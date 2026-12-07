@@ -10,9 +10,11 @@ export {
 	type AssemblyAiPollPolicy,
 	type LocalSpeechBridgeProbeState,
 	type LocalSpeechBridgeProbeStatus,
+	type LocalSpeechProvider,
 	type ProviderTranscript,
 	type SpeechRemoteArtifactDeletion,
 	type SpeechResolvedProvider,
+	type WiredServerProvider,
 } from "./types.js";
 
 export {

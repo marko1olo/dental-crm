@@ -1,10 +1,11 @@
-import type {
-	SpeechGatewayHealthReport,
-	SpeechGatewayProvider,
-	SpeechGatewayStatus,
-	SpeechProviderHealthLevel,
-	SpeechProviderKind,
-	SpeechProviderRuntimeStatus,
+import {
+	speechGatewayProviderSchema,
+	type SpeechGatewayHealthReport,
+	type SpeechGatewayProvider,
+	type SpeechGatewayStatus,
+	type SpeechProviderHealthLevel,
+	type SpeechProviderKind,
+	type SpeechProviderRuntimeStatus,
 } from "@dental/shared";
 import { getDentalSttPromptPolicy } from "../dentalPrompt.js";
 import {
@@ -37,12 +38,10 @@ export function selectedProvider(): SpeechGatewayProvider {
 	const rawProvider = (process.env.DENTAL_SPEECH_PROVIDER ?? "")
 		.trim()
 		.toLowerCase();
-	return (
-		providerAliases[rawProvider] ??
-		(rawProvider in providerLabels
-			? (rawProvider as SpeechGatewayProvider)
-			: "none")
-	);
+	const aliased = providerAliases[rawProvider];
+	if (aliased) return aliased;
+	const parsed = speechGatewayProviderSchema.safeParse(rawProvider);
+	return parsed.success ? parsed.data : "none";
 }
 
 export function providerConnector(
@@ -155,7 +154,7 @@ export function resolveSpeechProvider(): SpeechResolvedProvider {
 		requestedConfigured
 	) {
 		const fallbackProviderIds: SpeechProviderKind[] = [
-			requestedProviderId as SpeechProviderKind,
+			requestedProviderId,
 			...configuredProviderIds.filter(
 				(providerId) => providerId !== requestedProviderId,
 			),

@@ -27,26 +27,30 @@ export interface ApptReasonMeta {
 
 export type StomxApptReasonMeta = ApptReasonMeta;
 
-export const APPT_REASONS_CATALOG: readonly ApptReasonMeta[] = [
-	{ id: 1, code: "acute_pain", nameRu: "Острая боль", type: "common", isEmergency: true, colorHex: "#ef4444" },
-	{ id: 2, code: "routine_checkup", nameRu: "Плановое обследование", type: "common", isEmergency: false, colorHex: "#3b82f6" },
-	{ id: 3, code: "follow_up", nameRu: "Повторно", type: "common", isEmergency: false, colorHex: "#10b981" },
-	{ id: 4, code: "treatment", nameRu: "Лечение", type: "common", isEmergency: false, colorHex: "#8b5cf6" },
-	{ code: "consultation", nameRu: "Первичная консультация", type: "common", isEmergency: false, colorHex: "#06b6d4" },
-	{ code: "hygiene", nameRu: "Профессиональная гигиена", type: "common", isEmergency: false, colorHex: "#14b8a6" },
-	{ id: 5, code: "lunch", nameRu: "Обед", type: "block", isEmergency: false, colorHex: "#f59e0b" },
-	{ id: 6, code: "break", nameRu: "Перерыв", type: "block", isEmergency: false, colorHex: "#eab308" },
-	{ id: 7, code: "vacation", nameRu: "Отпуск", type: "block", isEmergency: false, colorHex: "#64748b" },
-	{ id: 8, code: "study", nameRu: "Учеба", type: "block", isEmergency: false, colorHex: "#6366f1" },
-	{ id: 9, code: "absent", nameRu: "Отсутствует", type: "block", isEmergency: false, colorHex: "#94a3b8" },
-	{ id: 10, code: "other_block", nameRu: "Другое", type: "block", isEmergency: false, colorHex: "#71717a" },
-];
+const APPT_REASON_BY_CODE_ENTRIES = {
+	acute_pain: { id: 1, code: "acute_pain", nameRu: "Острая боль", type: "common", isEmergency: true, colorHex: "#ef4444" },
+	routine_checkup: { id: 2, code: "routine_checkup", nameRu: "Плановое обследование", type: "common", isEmergency: false, colorHex: "#3b82f6" },
+	follow_up: { id: 3, code: "follow_up", nameRu: "Повторно", type: "common", isEmergency: false, colorHex: "#10b981" },
+	treatment: { id: 4, code: "treatment", nameRu: "Лечение", type: "common", isEmergency: false, colorHex: "#8b5cf6" },
+	consultation: { code: "consultation", nameRu: "Первичная консультация", type: "common", isEmergency: false, colorHex: "#06b6d4" },
+	hygiene: { code: "hygiene", nameRu: "Профессиональная гигиена", type: "common", isEmergency: false, colorHex: "#14b8a6" },
+	lunch: { id: 5, code: "lunch", nameRu: "Обед", type: "block", isEmergency: false, colorHex: "#f59e0b" },
+	break: { id: 6, code: "break", nameRu: "Перерыв", type: "block", isEmergency: false, colorHex: "#eab308" },
+	vacation: { id: 7, code: "vacation", nameRu: "Отпуск", type: "block", isEmergency: false, colorHex: "#64748b" },
+	study: { id: 8, code: "study", nameRu: "Учеба", type: "block", isEmergency: false, colorHex: "#6366f1" },
+	absent: { id: 9, code: "absent", nameRu: "Отсутствует", type: "block", isEmergency: false, colorHex: "#94a3b8" },
+	other_block: { id: 10, code: "other_block", nameRu: "Другое", type: "block", isEmergency: false, colorHex: "#71717a" },
+} satisfies Record<ApptReason, ApptReasonMeta>;
+
+export const APPT_REASONS_CATALOG: readonly ApptReasonMeta[] = Object.freeze(
+	Object.values(APPT_REASON_BY_CODE_ENTRIES),
+);
 
 export const STOMX_APPT_REASONS_CATALOG = APPT_REASONS_CATALOG;
 export const APPOINTMENT_REASONS_CATALOG = APPT_REASONS_CATALOG;
 
-export const APPT_REASON_BY_CODE = Object.freeze(
-	Object.fromEntries(APPT_REASONS_CATALOG.map((item) => [item.code, item])) as Record<ApptReason, ApptReasonMeta>,
+export const APPT_REASON_BY_CODE: Readonly<Record<ApptReason, ApptReasonMeta>> = Object.freeze(
+	APPT_REASON_BY_CODE_ENTRIES,
 );
 
 export const STOMX_APPT_REASON_BY_CODE = APPT_REASON_BY_CODE;
@@ -79,25 +83,29 @@ export interface ApptRefuseReasonMeta {
 
 export type StomxApptRefuseReasonMeta = ApptRefuseReasonMeta;
 
-export const REFUSE_REASONS_CATALOG: readonly ApptRefuseReasonMeta[] = [
-	{ id: 1, code: "no_show_confirmed", nameRu: "Пациент не пришел (после подтверждения)", responsibility: "patient", isSystem: false },
-	{ id: 2, code: "no_show_unconfirmed", nameRu: "Пациент не пришел (без подтверждения)", responsibility: "patient", isSystem: false },
-	{ id: 3, code: "patient_cancelled", nameRu: "Пациент отказался от приема", responsibility: "patient", isSystem: false },
-	{ id: 4, code: "patient_refused_clinic", nameRu: "Пациент отказался от клиники", responsibility: "patient", isSystem: false },
-	{ id: 5, code: "patient_rescheduled", nameRu: "Пациент перенес прием", responsibility: "patient", isSystem: false },
-	{ id: 6, code: "clinic_cancelled", nameRu: "Клиника отменила прием", responsibility: "clinic", isSystem: false },
-	{ id: 7, code: "clinic_rescheduled_better_time", nameRu: "Клиника предложила лучшее время", responsibility: "clinic", isSystem: false },
-	{ id: 8, code: "clinic_error", nameRu: "Клиника ошибочно добавила", responsibility: "clinic", isSystem: false },
-	{ id: 9, code: "no_available_time", nameRu: "Нет свободного времени", responsibility: "clinic", isSystem: false },
-	{ id: 10, code: "expired_slot", nameRu: "Истек срок приема", responsibility: "system", isSystem: true },
-];
+const REFUSE_REASON_BY_CODE_ENTRIES = {
+	no_show_confirmed: { id: 1, code: "no_show_confirmed", nameRu: "Пациент не пришел (после подтверждения)", responsibility: "patient", isSystem: false },
+	no_show_unconfirmed: { id: 2, code: "no_show_unconfirmed", nameRu: "Пациент не пришел (без подтверждения)", responsibility: "patient", isSystem: false },
+	patient_cancelled: { id: 3, code: "patient_cancelled", nameRu: "Пациент отказался от приема", responsibility: "patient", isSystem: false },
+	patient_refused_clinic: { id: 4, code: "patient_refused_clinic", nameRu: "Пациент отказался от клиники", responsibility: "patient", isSystem: false },
+	patient_rescheduled: { id: 5, code: "patient_rescheduled", nameRu: "Пациент перенес прием", responsibility: "patient", isSystem: false },
+	clinic_cancelled: { id: 6, code: "clinic_cancelled", nameRu: "Клиника отменила прием", responsibility: "clinic", isSystem: false },
+	clinic_rescheduled_better_time: { id: 7, code: "clinic_rescheduled_better_time", nameRu: "Клиника предложила лучшее время", responsibility: "clinic", isSystem: false },
+	clinic_error: { id: 8, code: "clinic_error", nameRu: "Клиника ошибочно добавила", responsibility: "clinic", isSystem: false },
+	no_available_time: { id: 9, code: "no_available_time", nameRu: "Нет свободного времени", responsibility: "clinic", isSystem: false },
+	expired_slot: { id: 10, code: "expired_slot", nameRu: "Истек срок приема", responsibility: "system", isSystem: true },
+} satisfies Record<ApptRefuseReason, ApptRefuseReasonMeta>;
+
+export const REFUSE_REASONS_CATALOG: readonly ApptRefuseReasonMeta[] = Object.freeze(
+	Object.values(REFUSE_REASON_BY_CODE_ENTRIES),
+);
 
 export const STOMX_REFUSE_REASONS_CATALOG = REFUSE_REASONS_CATALOG;
 export const STOMX_APPT_REFUSE_REASONS_CATALOG = REFUSE_REASONS_CATALOG;
 export const APPOINTMENT_REFUSAL_REASONS_CATALOG = REFUSE_REASONS_CATALOG;
 
-export const REFUSE_REASON_BY_CODE = Object.freeze(
-	Object.fromEntries(REFUSE_REASONS_CATALOG.map((item) => [item.code, item])) as Record<ApptRefuseReason, ApptRefuseReasonMeta>,
+export const REFUSE_REASON_BY_CODE: Readonly<Record<ApptRefuseReason, ApptRefuseReasonMeta>> = Object.freeze(
+	REFUSE_REASON_BY_CODE_ENTRIES,
 );
 
 export const STOMX_REFUSE_REASON_BY_CODE = REFUSE_REASON_BY_CODE;

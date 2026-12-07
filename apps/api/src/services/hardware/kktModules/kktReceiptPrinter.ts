@@ -18,6 +18,7 @@ import {
 	formatShtrikhExtendedPacket,
 	formatShtrikhMCommandPacket,
 	getDefaultKktConfig,
+	isPlainRecord,
 	sendShtrikhCommand,
 } from "./kktProtocolFraming.js";
 import { checkKktDeviceStatus } from "./kktStatusChecker.js";
@@ -244,10 +245,7 @@ export async function printKktFiscalReceipt(
 			}
 
 			const rawFiscalParams = syncOutcome.firstResult.fiscalParams;
-			const fiscalParams =
-				rawFiscalParams && typeof rawFiscalParams === "object" && !Array.isArray(rawFiscalParams)
-					? (rawFiscalParams as Record<string, unknown>)
-					: {};
+			const fiscalParams = isPlainRecord(rawFiscalParams) ? rawFiscalParams : {};
 			const fiscalDocNumber =
 				fiscalParams.fiscalDocumentNumber !== undefined
 					? String(fiscalParams.fiscalDocumentNumber)

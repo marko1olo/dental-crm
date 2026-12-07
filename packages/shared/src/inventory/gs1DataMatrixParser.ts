@@ -296,9 +296,11 @@ export function parseGs1DataMatrixWithPku(
 		parenMatch = parenRegex.exec(normalized);
 		if (!parenMatch) break;
 		foundParens = true;
-		const ai = parenMatch[1]!;
-		const val = parenMatch[2]!.trim();
-		parsedAIs[ai] = val;
+		const ai = parenMatch[1];
+		const val = parenMatch[2];
+		if (ai !== undefined && val !== undefined) {
+			parsedAIs[ai] = val.trim();
+		}
 	}
 
 	// Mode 2: Standard GS1 DataMatrix with Group Separators
@@ -622,7 +624,8 @@ export function generateSecureAlphanumeric(length: number): string {
 		const bytes = new Uint8Array(length);
 		globalThis.crypto.getRandomValues(bytes);
 		for (let i = 0; i < length; i++) {
-			result += charset[bytes[i]! % charset.length];
+			const byte = bytes[i] ?? 0;
+			result += charset[byte % charset.length] ?? "";
 		}
 		return result;
 	}

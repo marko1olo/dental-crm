@@ -38,7 +38,6 @@ import {
 	type PurchaseDeliveryHistoryItem,
 	type SupplierMetrics,
 	type SupplierReview,
-	type SupplierTier,
 } from "../supplierRatingsEngine.js";
 import {
 	computeSupplierMetrics as computeFromInvIndex,
@@ -632,7 +631,7 @@ describe("Wave 138: Supplier Ratings & Quality Defect Audit Engine", () => {
 			assert.equal(supplierTierSchema.parse("tier_3_probation"), "tier_3_probation");
 			assert.equal(supplierTierSchema.parse("tier_4_disqualified"), "tier_4_disqualified");
 			assert.throws(() => {
-				supplierTierSchema.parse("tier_unknown" as unknown as SupplierTier);
+				supplierTierSchema.parse("tier_unknown");
 			});
 		});
 

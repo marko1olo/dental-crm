@@ -4,7 +4,7 @@ import {
 	isPlainRecord,
 	parseResponseJsonSafe,
 } from "../lib/safeHttpJson.js";
-import { createApiLogger } from "../observability/logger.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { buildDentalSttPrompt } from "./dentalPrompt.js";
 import {
 	fetchWithProviderTimeout,
@@ -276,16 +276,22 @@ function parseGeminiBatchResponse(
 	}
 
 	try {
-		const parsed = JSON.parse(jsonStr) as Record<string, unknown>;
+		const rawParsed: unknown = JSON.parse(jsonStr);
+		if (!isPlainRecord(rawParsed)) {
+			throw new Error("Gemini batch JSON response is not an object");
+		}
+		const parsed = rawParsed;
 		const text = typeof parsed.text === "string" ? parsed.text.trim() : "";
 		const language =
 			typeof parsed.language === "string" ? parsed.language : fallbackLanguage;
 		const durationMs =
 			typeof parsed.durationMs === "number" ? parsed.durationMs : null;
 
-		const rawSegments = Array.isArray(parsed.segments) ? parsed.segments : [];
+		const rawSegments = Array.isArray(parsed.segments)
+			? parsed.segments.filter(isPlainRecord)
+			: [];
 		const segments: GeminiSpeakerSegment[] = rawSegments.map(
-			(seg: Record<string, unknown>) => {
+			(seg) => {
 				const segSpeaker =
 					typeof seg.speaker === "string"
 						? seg.speaker.trim()
@@ -296,9 +302,11 @@ function parseGeminiBatchResponse(
 				const startOffsetMs = parseTimeOffset(seg.startOffsetMs ?? seg.start);
 				const endOffsetMs = parseTimeOffset(seg.endOffsetMs ?? seg.end);
 
-				const segWordsRaw = Array.isArray(seg.words) ? seg.words : [];
+				const segWordsRaw = Array.isArray(seg.words)
+					? seg.words.filter(isPlainRecord)
+					: [];
 				const segWords: GeminiWordTimestamp[] = segWordsRaw.map(
-					(w: Record<string, unknown>) => ({
+					(w) => ({
 						word: String(w.word || "").trim(),
 						startOffsetMs: parseTimeOffset(w.startOffsetMs ?? w.start),
 						endOffsetMs: parseTimeOffset(w.endOffsetMs ?? w.end),
@@ -319,9 +327,11 @@ function parseGeminiBatchResponse(
 			},
 		);
 
-		const rawWords = Array.isArray(parsed.words) ? parsed.words : [];
-		let words: GeminiWordTimestamp[] = rawWords.map(
-			(w: Record<string, unknown>) => ({
+		const rawWords = Array.isArray(parsed.words)
+			? parsed.words.filter(isPlainRecord)
+			: [];
+		const words: GeminiWordTimestamp[] = rawWords.map(
+			(w) => ({
 				word: String(w.word || "").trim(),
 				startOffsetMs: parseTimeOffset(w.startOffsetMs ?? w.start),
 				endOffsetMs: parseTimeOffset(w.endOffsetMs ?? w.end),
@@ -362,7 +372,11 @@ function parseGeminiBatchResponse(
 			speakers: Array.from(speakersSet),
 			confidence: typeof parsed.confidence === "number" ? parsed.confidence : null,
 		};
-	} catch {
+	} catch (parseErr) {
+		logger.debug(
+			{ err: safeLogError(parseErr) },
+			"Falling back to line-by-line Gemini batch transcript parsing",
+		);
 		// Fallback: parse conversational line-by-line speaker headers
 		const lines = rawText.split("\n").map((l) => l.trim()).filter(Boolean);
 		const segments: GeminiSpeakerSegment[] = [];

@@ -124,6 +124,22 @@ export interface GeminiBidiKeyRotatedEvent {
 	readonly newFingerprint: string;
 }
 
+export interface SpeechWebSocketLike {
+	readonly readyState: number;
+	send(data: string, cb?: (err?: Error) => void): void;
+	close(code?: number, reason?: string): void;
+	removeAllListeners(): this;
+	on(event: "open", listener: () => void): this;
+	on(event: "message", listener: (data: WebSocket.RawData) => void): this;
+	on(event: "error", listener: (err: Error) => void): this;
+	on(event: "close", listener: (code: number, reason: Buffer) => void): this;
+}
+
+export type SpeechWebSocketConstructor = new (
+	url: string,
+	options?: ClientOptions,
+) => SpeechWebSocketLike;
+
 export interface GeminiBidiBridgeOptions {
 	readonly apiKey?: string | undefined;
 	readonly model?: string | undefined;
@@ -140,6 +156,6 @@ export interface GeminiBidiBridgeOptions {
 				url: string,
 				protocols?: string | string[],
 				options?: ClientOptions,
-		  ) => WebSocket)
+		  ) => SpeechWebSocketLike)
 		| undefined;
 }

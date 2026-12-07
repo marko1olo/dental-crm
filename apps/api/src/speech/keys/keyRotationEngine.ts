@@ -28,6 +28,7 @@ import {
 	speechProviderTimeoutMs,
 	splitKeyList,
 } from "./keyHashing.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("speechKeyRotationEngine");
@@ -172,11 +173,9 @@ function loadKeyHealthFromDisk(): void {
 	const filePath = keyHealthFilePath();
 	if (!filePath || !existsSync(filePath)) return;
 	try {
-		const parsed = JSON.parse(
-			readFileSync(filePath, "utf8"),
-		) as Partial<PersistedKeyHealthFile>;
+		const parsed: unknown = JSON.parse(readFileSync(filePath, "utf8"));
 		const health =
-			parsed.health && typeof parsed.health === "object" ? parsed.health : {};
+			isPlainRecord(parsed) && isPlainRecord(parsed.health) ? parsed.health : {};
 		for (const [key, value] of Object.entries(health)) {
 			if (!isPersistedHealthKey(key)) continue;
 			const normalized = normalizePersistedHealth(value);
@@ -205,8 +204,12 @@ function saveKeyHealthToDisk(): void {
 			),
 		};
 		writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-	} catch {
+	} catch (err) {
 		// Key cooldown persistence is a safety cache; request handling must keep working if disk is read-only.
+		logger.debug(
+			{ err: safeLogError(err), filePath },
+			"Failed to persist speech key health cache (non-fatal)",
+		);
 	}
 }
 
@@ -468,10 +471,9 @@ function extractErrorStatusCode(error: unknown): number | null {
 	if (error instanceof SpeechProviderRequestError) {
 		return error.statusCode;
 	}
-	if (typeof error === "object" && error !== null) {
-		const rec = error as Record<string, unknown>;
-		if (typeof rec.statusCode === "number") return rec.statusCode;
-		if (typeof rec.status === "number") return rec.status;
+	if (isPlainRecord(error)) {
+		if (typeof error.statusCode === "number") return error.statusCode;
+		if (typeof error.status === "number") return error.status;
 	}
 	return null;
 }

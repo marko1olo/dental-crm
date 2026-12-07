@@ -138,11 +138,13 @@ export type ToothOrJawCode = z.infer<typeof toothOrJawCodeSchema>;
 export const clinicalToothTypeSchema = z.enum(["T", "J"]);
 export type ClinicalToothType = z.infer<typeof clinicalToothTypeSchema>;
 
+const ALL_CLINICAL_TEETH_CODE_SET: ReadonlySet<string> = new Set(ALL_CLINICAL_TEETH_CODES);
+
 /**
  * Валидатор кода зуба / челюсти
  */
 export function isValidToothOrJawCode(code: string): code is ToothOrJawCode {
-	return (ALL_CLINICAL_TEETH_CODES as readonly string[]).includes(code);
+	return ALL_CLINICAL_TEETH_CODE_SET.has(code);
 }
 
 /**

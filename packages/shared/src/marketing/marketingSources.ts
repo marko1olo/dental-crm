@@ -147,11 +147,17 @@ export const MARKETING_SOURCES_CATALOG: readonly MarketingSourceMeta[] = [
 	{ channel: "other", nameRu: "Другой источник", isSystem: false, sort: 12 },
 ];
 
-export const MARKETING_BY_CHANNEL = Object.freeze(
-	Object.fromEntries([
-		...MARKETING_SOURCES_CATALOG.map((item) => [item.channel, item]),
-		["yandex", MARKETING_SOURCES_CATALOG[0]!],
-	]) as Record<string, MarketingSourceMeta>,
+const marketingByChannelEntries: Record<string, MarketingSourceMeta> = {};
+for (const item of MARKETING_SOURCES_CATALOG) {
+	marketingByChannelEntries[item.channel] = item;
+}
+const defaultYandexSource = MARKETING_SOURCES_CATALOG[0];
+if (defaultYandexSource) {
+	marketingByChannelEntries["yandex"] = defaultYandexSource;
+}
+
+export const MARKETING_BY_CHANNEL: Readonly<Record<string, MarketingSourceMeta>> = Object.freeze(
+	marketingByChannelEntries,
 );
 
 export interface MarketingSourceItem {

@@ -1,4 +1,4 @@
-import { type PatientTagCode, PATIENT_TAGS_MAP } from "./tagDefinitions.js";
+import { type PatientTagCode, PATIENT_TAGS_MAP, patientTagCodeSchema } from "./tagDefinitions.js";
 
 export interface AppleHigTagBadgeStyle {
 	readonly colorHex: string;
@@ -82,8 +82,9 @@ export function getTagBadgeStyle(code: PatientTagCode | string, isDark = false):
 	backgroundColor: string;
 	borderColor: string;
 } {
-	const custom = TAG_STYLE_REGISTRY[code as PatientTagCode];
-	const meta = PATIENT_TAGS_MAP[code as PatientTagCode];
+	const parsedCode = patientTagCodeSchema.safeParse(code);
+	const custom = parsedCode.success ? TAG_STYLE_REGISTRY[parsedCode.data] : undefined;
+	const meta = parsedCode.success ? PATIENT_TAGS_MAP[parsedCode.data] : undefined;
 
 	if (custom) {
 		return {

@@ -97,10 +97,13 @@ const ALIAS_TO_CANONICAL_MAP: Readonly<Record<string, CanonicalInventoryUnit>> =
 export function normalizeInventoryUnit(raw: string | null | undefined): CanonicalInventoryUnit {
 	if (!raw) return "pcs";
 	const trimmed = raw.trim().toLowerCase().replace(/\s+/g, " ");
-	if (trimmed in INVENTORY_UNITS_METADATA) {
-		return trimmed as CanonicalInventoryUnit;
+	const parsed = canonicalInventoryUnitSchema.safeParse(trimmed);
+	if (parsed.success) {
+		return parsed.data;
 	}
-	return ALIAS_TO_CANONICAL_MAP[trimmed] ?? "pcs";
+	return Object.hasOwn(ALIAS_TO_CANONICAL_MAP, trimmed)
+		? (ALIAS_TO_CANONICAL_MAP[trimmed] ?? "pcs")
+		: "pcs";
 }
 
 /**

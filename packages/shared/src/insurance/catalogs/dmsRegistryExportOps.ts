@@ -46,6 +46,7 @@ export interface DmsRegistryServiceRecord {
 	readonly patientOutOfPocketKopecks?: number | undefined;
 	readonly patientOutOfPocketRubles?: number | undefined;
 	readonly doctorFullName?: string | undefined;
+	readonly patientBirthDate?: string | undefined;
 	readonly isExcluded?: boolean | undefined;
 	readonly exclusionReason?: string | undefined;
 	readonly letterNumber?: string | undefined;
@@ -205,6 +206,22 @@ export function exportDmsRegistryToCsv(registry: {
 	return `\uFEFF${lines.join("\r\n")}`;
 }
 
+function isDmsRecordArray(
+	value:
+		| readonly DmsRegistryServiceRecord[]
+		| {
+				registryNumber?: string | undefined;
+				items?: readonly DmsRegistryServiceRecord[] | undefined;
+				splitResults?: readonly DmsRegistryServiceRecord[] | undefined;
+				visitServices?: readonly DmsRegistryServiceRecord[] | undefined;
+				totalRegistryAmountRubles?: number | undefined;
+				totalDmsClaimedRubles?: number | undefined;
+				totalPatientCoPaymentRubles?: number | undefined;
+		  },
+): value is readonly DmsRegistryServiceRecord[] {
+	return Array.isArray(value);
+}
+
 export function exportRegistryToCsv(
 	recordsOrRegistry: readonly DmsRegistryServiceRecord[] | {
 		registryNumber?: string | undefined;
@@ -219,7 +236,7 @@ export function exportRegistryToCsv(
 	insurerName?: string | undefined,
 	periodStr?: string | undefined,
 ): string {
-	if (Array.isArray(recordsOrRegistry)) {
+	if (isDmsRecordArray(recordsOrRegistry)) {
 		const records = recordsOrRegistry;
 		const info = clinicInfo || { name: "", inn: "" };
 		const insName = insurerName || "Все компании";
@@ -255,15 +272,7 @@ export function exportRegistryToCsv(
 		return `\uFEFF${[...headers, ...rows, "", totalRow].join("\r\n")}`;
 	}
 
-	const reg = recordsOrRegistry as {
-		registryNumber?: string | undefined;
-		items?: readonly DmsRegistryServiceRecord[] | undefined;
-		splitResults?: readonly DmsRegistryServiceRecord[] | undefined;
-		visitServices?: readonly DmsRegistryServiceRecord[] | undefined;
-		totalRegistryAmountRubles?: number | undefined;
-		totalDmsClaimedRubles?: number | undefined;
-		totalPatientCoPaymentRubles?: number | undefined;
-	};
+	const reg = recordsOrRegistry;
 	if ("visitServices" in reg && reg.visitServices) {
 		const lines = [
 			`# Реестр оказанных услуг по ДМС;${escapeCsvCell(reg.registryNumber || "РЕЕСТР-001")}`,

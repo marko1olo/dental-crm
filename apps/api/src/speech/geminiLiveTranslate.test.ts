@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import WebSocket, { type ClientOptions } from "ws";
 import {
 	createGeminiLiveTranslateSession,
 	GeminiLiveTranslateSession,
@@ -56,7 +55,7 @@ describe("geminiLiveTranslate", () => {
 		const session = createGeminiLiveTranslateSession({
 			sourceLanguageCode: "ru",
 			targetLanguageCode: "en",
-			WebSocketClass: MockWebSocket as unknown as typeof WebSocket,
+			WebSocketClass: MockWebSocket,
 		});
 
 		await assert.rejects(
@@ -81,7 +80,7 @@ describe("geminiLiveTranslate", () => {
 			targetLanguageCode: "en",
 			apiKey: "test-live-key",
 			voiceName: "Puck",
-			WebSocketClass: MockWebSocket as unknown as typeof WebSocket,
+			WebSocketClass: MockWebSocket,
 			onReady: () => {
 				readyCalled = true;
 			},
@@ -98,8 +97,8 @@ describe("geminiLiveTranslate", () => {
 		// Simulate server setupComplete response after WS opens
 		await new Promise((r) => setTimeout(r, 25));
 		const rawSocket = session.getRawSocket();
-		assert.ok(rawSocket);
-		const wsInstance = rawSocket as unknown as MockWebSocket;
+		assert.ok(rawSocket instanceof MockWebSocket);
+		const wsInstance = rawSocket;
 		assert.strictEqual(wsInstance.sentMessages.length, 1);
 
 		const setupMessage = JSON.parse(wsInstance.sentMessages[0] || "{}");

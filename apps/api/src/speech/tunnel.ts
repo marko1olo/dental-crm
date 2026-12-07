@@ -111,8 +111,8 @@ export function stopSshTunnel(): void {
 	if (tunnelProcess) {
 		try {
 			tunnelProcess.kill();
-		} catch {
-			// Игнорируем ошибки при закрытии
+		} catch (err) {
+			logger.debug({ err: safeLogError(err) }, "Failed to kill SSH tunnel process");
 		}
 		tunnelProcess = null;
 	}

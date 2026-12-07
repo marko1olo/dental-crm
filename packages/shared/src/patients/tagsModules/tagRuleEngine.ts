@@ -1,4 +1,5 @@
 import { type PatientTagCode } from "./tagDefinitions.js";
+import { parsePatientTags } from "./tagSerialization.js";
 
 export interface PatientTagEvaluationFacts {
 	readonly balanceKopecks?: number;
@@ -34,7 +35,7 @@ export function evaluatePatientTagRules(
 	facts: PatientTagEvaluationFacts,
 	existingTags: (PatientTagCode | string)[] = [],
 ): PatientTagCode[] {
-	const result = new Set<PatientTagCode>(existingTags as PatientTagCode[]);
+	const result = new Set<PatientTagCode>(parsePatientTags(existingTags));
 
 	if (facts.hasDrugAllergies) result.add("allergy");
 	if (facts.hasAcutePainEmergency) result.add("acute_pain");

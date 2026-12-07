@@ -28,6 +28,7 @@ import {
 	DEFAULT_SAMPLE_RATE,
 	type GeminiBidiBridgeOptions,
 	type GeminiBidiParsedMessage,
+	type SpeechWebSocketLike,
 } from "./types.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -182,7 +183,7 @@ export class GeminiBidiBridge extends EventEmitter {
 	private readonly options: GeminiBidiBridgeOptions;
 	private currentKey: SpeechProviderKeyCandidate | null = null;
 	private readonly triedFingerprints = new Set<string>();
-	private ws: WebSocket | null = null;
+	private ws: SpeechWebSocketLike | null = null;
 	private isConnected = false;
 	private isSetupDone = false;
 	private isClosed = false;

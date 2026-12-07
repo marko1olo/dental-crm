@@ -508,25 +508,28 @@ export const INVERSE_RELATIONSHIP_TYPE: Record<RelationshipType, RelationshipTyp
 	other: "other",
 };
 
-const EXTENDED_INVERSE_RELATIONSHIP_MAP: Readonly<Record<string, string>> = {
-	...INVERSE_RELATIONSHIP_MAP,
+const EXTENDED_INVERSE_RELATIONSHIP_MAP: Readonly<Record<string, RelationshipType | "grandparent" | "grandchild">> = {
+	...INVERSE_RELATIONSHIP_TYPE,
+	trustee: "ward",
 	grandparent: "grandchild",
 	grandchild: "grandparent",
 	payer: "other",
 };
 
-export function getInverseRelationshipType(type: RelationshipType | string): RelationshipType {
-	const mapped = EXTENDED_INVERSE_RELATIONSHIP_MAP[type];
-	return typeof mapped === "string" ? (mapped as RelationshipType) : "other";
+export function getInverseRelationshipType(type: RelationshipType): RelationshipType;
+export function getInverseRelationshipType(type: string): RelationshipType | "grandparent" | "grandchild";
+export function getInverseRelationshipType(type: RelationshipType | string): RelationshipType | "grandparent" | "grandchild" {
+	return Object.hasOwn(EXTENDED_INVERSE_RELATIONSHIP_MAP, type)
+		? (EXTENDED_INVERSE_RELATIONSHIP_MAP[type] ?? "other")
+		: "other";
 }
 
 export const getInverseRelationship = getInverseRelationshipType;
 
+const RELATIONSHIP_TYPE_SET: ReadonlySet<string> = new Set(RELATIONSHIP_TYPES);
+
 export function isRelationshipType(value: unknown): value is RelationshipType {
-	return (
-		typeof value === "string" &&
-		(RELATIONSHIP_TYPES as readonly string[]).includes(value)
-	);
+	return typeof value === "string" && RELATIONSHIP_TYPE_SET.has(value);
 }
 
 export const PATIENT_RELATIONSHIP_TYPES = [
@@ -640,14 +643,22 @@ export function getRelationshipLabelRu(
 	isInverseOrPerspective: boolean | "direct" | "inverse" = false,
 ): string {
 	if (typeof isInverseOrPerspective === "string") {
-		const emrLabel = EMR_RELATIONSHIP_LABELS_RU[type];
+		const emrLabel = Object.hasOwn(EMR_RELATIONSHIP_LABELS_RU, type)
+			? EMR_RELATIONSHIP_LABELS_RU[type]
+			: undefined;
 		if (emrLabel) {
 			return isInverseOrPerspective === "inverse" ? emrLabel.inverse : emrLabel.direct;
 		}
 	}
 	const isInverse = isInverseOrPerspective === true || isInverseOrPerspective === "inverse";
-	const effectiveType = isInverse ? getInverseRelationshipType(type) : (type as RelationshipType);
-	return RELATIONSHIP_LABELS_RU[effectiveType] ?? "Связанное лицо";
+	const effectiveType = isInverse ? getInverseRelationshipType(type) : type;
+	if (isRelationshipType(effectiveType)) {
+		return RELATIONSHIP_LABELS_RU[effectiveType];
+	}
+	const emrFallback = Object.hasOwn(EMR_RELATIONSHIP_LABELS_RU, effectiveType)
+		? EMR_RELATIONSHIP_LABELS_RU[effectiveType]
+		: undefined;
+	return emrFallback?.direct ?? "Связанное лицо";
 }
 
 export const RF_STATUTORY_CONSENT_AGE_THRESHOLD = RF_PEDIATRIC_CONSENT_AGE_THRESHOLD;

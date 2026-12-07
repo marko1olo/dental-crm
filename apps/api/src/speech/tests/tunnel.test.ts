@@ -3,6 +3,8 @@ import cp from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import { afterEach, beforeEach, describe, it, mock, test } from "node:test";
+import type { FastifyBaseLogger } from "fastify";
+import { bindServerLogger } from "../../observability/logger.js";
 import { ensureSshTunnel, stopSshTunnel } from "../tunnel.js";
 
 describe("tunnel", () => {
@@ -12,8 +14,14 @@ describe("tunnel", () => {
 		originalEnv = process.env;
 		process.env = { ...originalEnv };
 		stopSshTunnel(); // Ensure clean state
-		// biome-ignore lint/complexity/noBannedTypes: automated suppression
-		mock.method(global, "setTimeout", (cb: Function) => cb()); // mock delay
+		mock.method(
+			global,
+			"setTimeout",
+			(cb: (...args: unknown[]) => void) => {
+				cb();
+				return 0;
+			},
+		); // mock delay
 	});
 
 	afterEach(() => {
@@ -46,8 +54,7 @@ describe("tunnel", () => {
 		process.env.SSH_HOST = "host";
 
 		const serverMock = {
-			// biome-ignore lint/complexity/noBannedTypes: automated suppression
-			once: mock.fn((event: string, cb: Function) => {
+			once: mock.fn((event: string, cb: () => void) => {
 				if (event === "error") cb(); // Simulates port occupied
 				return serverMock;
 			}),
@@ -65,8 +72,7 @@ describe("tunnel", () => {
 		process.env.SSH_HOST = "host";
 
 		const serverMock = {
-			// biome-ignore lint/complexity/noBannedTypes: automated suppression
-			once: mock.fn((event: string, cb: Function) => {
+			once: mock.fn((event: string, cb: () => void) => {
 				if (event === "listening") cb(); // Simulates port free
 				return serverMock;
 			}),
@@ -87,8 +93,7 @@ describe("tunnel", () => {
 
 		let callCount = 0;
 		const serverMock = {
-			// biome-ignore lint/complexity/noBannedTypes: automated suppression
-			once: mock.fn((event: string, cb: Function) => {
+			once: mock.fn((event: string, cb: () => void) => {
 				if (callCount === 0) {
 					// First check: port is free
 					if (event === "listening") cb();
@@ -125,8 +130,7 @@ describe("tunnel", () => {
 		process.env.SSH_HOST = "host";
 
 		const serverMock = {
-			// biome-ignore lint/complexity/noBannedTypes: automated suppression
-			once: mock.fn((event: string, cb: Function) => {
+			once: mock.fn((event: string, cb: () => void) => {
 				// Port is always free
 				if (event === "listening") cb();
 				return serverMock;
@@ -153,8 +157,7 @@ describe("tunnel", () => {
 		process.env.SSH_HOST = "host";
 
 		const serverMock = {
-			// biome-ignore lint/complexity/noBannedTypes: automated suppression
-			once: mock.fn((event: string, cb: Function) => {
+			once: mock.fn((event: string, cb: () => void) => {
 				if (event === "listening") cb(); // Port free
 				return serverMock;
 			}),
@@ -179,8 +182,7 @@ describe("tunnel", () => {
 
 		let callCount = 0;
 		const serverMock = {
-			// biome-ignore lint/complexity/noBannedTypes: automated suppression
-			once: mock.fn((event: string, cb: Function) => {
+			once: mock.fn((event: string, cb: () => void) => {
 				if (callCount === 0) {
 					if (event === "listening") cb();
 				} else {
@@ -219,6 +221,7 @@ describe("ensureSshTunnel", () => {
 	const originalEnv = { ...process.env };
 
 	afterEach(() => {
+		bindServerLogger(null);
 		mock.restoreAll();
 
 		// Restore environment variables without replacing the process.env object itself
@@ -250,7 +253,22 @@ describe("ensureSshTunnel", () => {
 			close: () => {},
 		}));
 
-		const consoleErrorMock = mock.method(console, "error", () => {});
+		const errorCalls: unknown[][] = [];
+		const noop = () => undefined;
+		const testLogger: FastifyBaseLogger = {
+			level: "debug",
+			fatal: noop,
+			error: (...args: unknown[]) => {
+				errorCalls.push(args);
+			},
+			warn: noop,
+			info: noop,
+			debug: noop,
+			trace: noop,
+			silent: noop,
+			child: () => testLogger,
+		};
+		bindServerLogger(testLogger);
 
 		process.env.SSH_KEY_PATH = "/dummy/key";
 		process.env.SSH_HOST = "user@localhost";
@@ -259,15 +277,23 @@ describe("ensureSshTunnel", () => {
 
 		assert.strictEqual(result, false);
 
-		// Verify that the error was caught and logged
-		assert.strictEqual(consoleErrorMock.mock.calls.length, 1);
-		assert.strictEqual(
-			consoleErrorMock.mock.calls[0]?.arguments[0],
-			"[SSH Tunnel] Failed to launch SSH tunnel:",
+		// Verify that the error was caught and logged via structured logger
+		assert.strictEqual(errorCalls.length, 1);
+		const firstCall = errorCalls[0];
+		assert.ok(firstCall, "expected logger.error call arguments");
+		const payload = firstCall[0];
+		assert.ok(
+			typeof payload === "object" && payload !== null && "err" in payload,
+			"expected structured err field in logger.error payload",
 		);
-		assert.strictEqual(
-			consoleErrorMock.mock.calls[0]?.arguments[1].message,
-			"Simulated spawn error",
+		const errField = payload.err;
+		assert.ok(
+			typeof errField === "object" &&
+				errField !== null &&
+				"message" in errField,
+			"expected sanitized err.message",
 		);
+		assert.strictEqual(errField.message, "Simulated spawn error");
+		assert.strictEqual(firstCall[1], "Failed to launch SSH tunnel");
 	});
 });

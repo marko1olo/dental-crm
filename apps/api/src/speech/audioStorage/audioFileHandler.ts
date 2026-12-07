@@ -8,6 +8,7 @@ import {
 	type SpeechTranscriptionChunk,
 	speechTranscriptionChunkSchema,
 } from "@dental/shared";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	ALLOWED_SPEECH_AUDIO_MIME_TYPES,
 	MAX_AUDIO_CHUNK_FILE_BYTES,
@@ -56,19 +57,16 @@ export function readDurableEnvelope(
 	rawEnvelope: string | null,
 ): DurableEnvelopeRead {
 	if (!rawEnvelope) return { chunks: [], unreadableChunks: [] };
-	let parsed: { chunks?: unknown; unreadableChunks?: unknown };
+	let parsed: unknown;
 	try {
-		parsed = JSON.parse(rawEnvelope) as {
-			chunks?: unknown;
-			unreadableChunks?: unknown;
-		};
+		parsed = JSON.parse(rawEnvelope);
 	} catch (error) {
 		throw new SpeechDurableEnvelopeUnreadableError(
 			recordingId,
 			error instanceof Error ? error.message : "не разбирается как JSON",
 		);
 	}
-	if (!Array.isArray(parsed.chunks)) {
+	if (!isPlainRecord(parsed) || !Array.isArray(parsed.chunks)) {
 		throw new SpeechDurableEnvelopeUnreadableError(
 			recordingId,
 			"в конверте нет массива фрагментов",
@@ -108,12 +106,16 @@ export function withoutDurableFailureWarnings(
 	);
 }
 
+const ALLOWED_SPEECH_AUDIO_MIME_SET: ReadonlySet<string> = new Set(
+	ALLOWED_SPEECH_AUDIO_MIME_TYPES,
+);
+
 /**
  * Валидация MIME-типа аудиофайла диктовки.
  */
 export function validateAudioMimeType(mimeType: string): boolean {
 	const normalized = mimeType.toLowerCase().split(";")[0]?.trim() ?? "";
-	return (ALLOWED_SPEECH_AUDIO_MIME_TYPES as readonly string[]).includes(normalized);
+	return ALLOWED_SPEECH_AUDIO_MIME_SET.has(normalized);
 }
 
 /**

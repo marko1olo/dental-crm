@@ -64,6 +64,8 @@ export function getSocialTags(): PatientTagMeta[] {
 	return getTagsByCategory("social");
 }
 
+const PATIENT_TAG_CATEGORY_SET: ReadonlySet<string> = new Set(PATIENT_TAG_CATEGORIES);
+
 export function isClinicalCategory(category: string): category is PatientTagCategory {
-	return (PATIENT_TAG_CATEGORIES as readonly string[]).includes(category);
+	return PATIENT_TAG_CATEGORY_SET.has(category);
 }

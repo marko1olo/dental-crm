@@ -2,7 +2,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { Buffer } from "node:buffer";
-import WebSocket, { type ClientOptions } from "ws";
+import { type ClientOptions } from "ws";
 import {
 	buildBidiMediaChunkFrame,
 	buildBidiSetupFrame,
@@ -240,7 +240,7 @@ describe("GeminiBidiBridge & Dental STT Protocol", () => {
 				apiKey: "mock_bidi_test_key",
 				wsFactory: (url: string, _protocols?: string | string[] | undefined, options?: ClientOptions | undefined) => {
 					createdWs = new MockBridgeWebSocket(url, options);
-					return createdWs as unknown as WebSocket;
+					return createdWs;
 				},
 			});
 

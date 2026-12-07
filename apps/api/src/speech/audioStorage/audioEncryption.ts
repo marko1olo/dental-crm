@@ -125,10 +125,13 @@ export function countSpeechWords(text: string): number {
 }
 
 export function speechChunkQuality(
-	chunk: SpeechTranscriptionChunk,
+	chunk:
+		| SpeechTranscriptionChunk
+		| (Omit<SpeechTranscriptionChunk, "quality"> & {
+				quality?: SpeechTranscriptionQuality | undefined;
+		  }),
 ): SpeechTranscriptionQuality {
-	const existingQuality = (chunk as Partial<SpeechTranscriptionChunk>).quality;
-	if (existingQuality) return existingQuality;
+	if (chunk.quality) return chunk.quality;
 
 	const transcript = chunk.transcript.replace(/\s+/g, " ").trim();
 	const level: SpeechTranscriptionQuality["level"] =

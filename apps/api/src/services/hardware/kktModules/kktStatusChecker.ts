@@ -11,16 +11,13 @@ import {
 	formatShtrikhMCommandPacket,
 	getDefaultKktConfig,
 	getKktModelDisplayName,
+	isPlainRecord,
 	mapAtolErrorCode,
 	pingKktSocket,
 	sendShtrikhCommand,
 } from "./kktProtocolFraming.js";
 
 const logger = createApiLogger("kktStatusChecker");
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 export async function checkKktDeviceStatus(
 	config?: Partial<KktLanConfig>,
@@ -152,8 +149,12 @@ export async function checkKktDeviceStatus(
 						const rawDate = st.notSentFirstDocDateTime ?? ofdOutcome.firstResult.notSentFirstDocDateTime;
 						if (typeof rawDate === "string" && rawDate) ofdFirstUnsentAt = rawDate;
 					}
-				} catch {
+				} catch (err: unknown) {
 					// Non-fatal: OFD exchange check unavailable on older firmware
+					logger.debug(
+						{ err: safeLogError(err), host: cfg.host, port: cfg.port },
+						"[kktStatusChecker] ATOL OFD exchange status check unavailable",
+					);
 				}
 
 				try {
@@ -166,8 +167,12 @@ export async function checkKktDeviceStatus(
 					if (shiftOutcome.ok && typeof shiftOutcome.firstResult.shiftOpenedAt === "string") {
 						shiftOpenedAt = shiftOutcome.firstResult.shiftOpenedAt;
 					}
-				} catch {
+				} catch (err: unknown) {
 					// Non-fatal
+					logger.debug(
+						{ err: safeLogError(err), host: cfg.host, port: cfg.port },
+						"[kktStatusChecker] ATOL shift status check unavailable",
+					);
 				}
 
 				const watchdog = evaluateFnOfdWatchdog({
@@ -237,8 +242,12 @@ export async function checkKktDeviceStatus(
 				if (ofdRes.success && ofdRes.data && ofdRes.data.length >= 6) {
 					ofdNotSentCount = ofdRes.data.readUInt16LE(4);
 				}
-			} catch {
+			} catch (err: unknown) {
 				// Non-fatal on legacy Shtrikh firmware
+				logger.debug(
+					{ err: safeLogError(err), host: cfg.host, port: cfg.port },
+					"[kktStatusChecker] Shtrikh OFD exchange status check unavailable",
+				);
 			}
 			const watchdog = evaluateFnOfdWatchdog({ ofdNotSentCount });
 			return {

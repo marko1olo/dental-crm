@@ -45,7 +45,7 @@ export class SpeechChunkPayloadError extends Error {
 	}
 }
 
-export const wiredServerProviders: SpeechProviderKind[] = [
+export const wiredServerProviders = [
 	"google_speech",
 	"gemini_transcribe_live",
 	"groq_whisper",
@@ -53,12 +53,16 @@ export const wiredServerProviders: SpeechProviderKind[] = [
 	"deepgram_streaming",
 	"assemblyai_async",
 	"cloudflare_whisper",
-];
+] as const satisfies readonly SpeechProviderKind[];
 
-export const localSpeechProviders: SpeechProviderKind[] = [
+export type WiredServerProvider = (typeof wiredServerProviders)[number];
+
+export const localSpeechProviders = [
 	"local_whisper",
 	"vosk_local",
-];
+] as const satisfies readonly SpeechProviderKind[];
+
+export type LocalSpeechProvider = (typeof localSpeechProviders)[number];
 
 export type LocalSpeechBridgeProbeStatus =
 	| "unknown"

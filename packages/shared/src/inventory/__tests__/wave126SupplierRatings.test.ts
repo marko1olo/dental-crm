@@ -48,7 +48,6 @@ import {
 	supplierEvaluationSchema,
 	supplierRatingMetricsSchema,
 	supplierRatingSummarySchema,
-	type ReliabilityStatus,
 	type SupplierEvaluation,
 	type SupplierRatingMetrics,
 	type SupplierRatingSummary,
@@ -561,7 +560,7 @@ describe("Wave 126: Supplier Ratings & Reliability Engine", () => {
 			assert.throws(() => {
 				supplierEvaluationSchema.parse({
 					score: 3,
-					reliabilityStatus: "unknown_status" as unknown as ReliabilityStatus,
+					reliabilityStatus: "unknown_status",
 					evaluatedAt: "2026-09-12T12:00:00Z",
 				});
 			});

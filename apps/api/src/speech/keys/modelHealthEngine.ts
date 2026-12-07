@@ -5,6 +5,7 @@ import {
 	sanitizeProviderErrorMessage,
 	modelHealthFilePath,
 } from "./keyHashing.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("speechModelHealthEngine");
@@ -18,28 +19,30 @@ function loadModelHealthFromDisk(): void {
 	const filePath = modelHealthFilePath();
 	if (!filePath || !existsSync(filePath)) return;
 	try {
-		const parsed = JSON.parse(readFileSync(filePath, "utf8"));
-		if (parsed && typeof parsed.models === "object") {
+		const parsed: unknown = JSON.parse(readFileSync(filePath, "utf8"));
+		if (isPlainRecord(parsed) && isPlainRecord(parsed.models)) {
 			const now = Date.now();
 			for (const [model, data] of Object.entries(parsed.models)) {
-				const candidate = data as Partial<ModelHealthRecord>;
-				if (candidate && typeof candidate === "object") {
-					const bannedUntil = Number(candidate.bannedUntil ?? 0);
+				if (isPlainRecord(data)) {
+					const bannedUntil = Number(data.bannedUntil ?? 0);
 					if (bannedUntil > now) {
 						modelHealthByName.set(model, {
 							bannedUntil,
-							failures: Number(candidate.failures ?? 1),
-							lastFailureAt: candidate.lastFailureAt ?? null,
-							lastSuccessAt: candidate.lastSuccessAt ?? null,
-							lastError: candidate.lastError
-								? sanitizeProviderErrorMessage(String(candidate.lastError))
+							failures: Number(data.failures ?? 1),
+							lastFailureAt:
+								typeof data.lastFailureAt === "number" ? data.lastFailureAt : null,
+							lastSuccessAt:
+								typeof data.lastSuccessAt === "number" ? data.lastSuccessAt : null,
+							lastError: data.lastError
+								? sanitizeProviderErrorMessage(String(data.lastError))
 								: null,
 						});
 					}
 				}
 			}
 		}
-	} catch {
+	} catch (err) {
+		logger.debug({ err: safeLogError(err), filePath }, "Failed to load model health cache; resetting");
 		modelHealthByName.clear();
 	}
 }
@@ -56,8 +59,9 @@ function saveModelHealthToDisk(): void {
 			models: Object.fromEntries(modelHealthByName.entries()),
 		};
 		writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-	} catch {
+	} catch (err) {
 		// Non-fatal safety cache
+		logger.debug({ err: safeLogError(err), filePath }, "Failed to persist model health cache (non-fatal)");
 	}
 }
 

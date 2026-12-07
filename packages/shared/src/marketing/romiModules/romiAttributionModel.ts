@@ -9,13 +9,14 @@ export function attributeRevenueToChannels(
 	touchpoints: readonly TouchpointEvent[], totalRevenueKopecks: number, model: AttributionModelType = "last_touch",
 ): Map<string, number> {
 	const result = new Map<string, number>();
-	if (!touchpoints.length || totalRevenueKopecks <= 0) return result;
+	const firstTouchpoint = touchpoints[0];
+	if (!firstTouchpoint || totalRevenueKopecks <= 0) return result;
 	if (model === "first_touch") {
-		result.set(touchpoints.reduce((min, cur) => cur.timestamp < min.timestamp ? cur : min, touchpoints[0]!).channelKey, totalRevenueKopecks);
+		result.set(touchpoints.reduce((min, cur) => cur.timestamp < min.timestamp ? cur : min, firstTouchpoint).channelKey, totalRevenueKopecks);
 		return result;
 	}
 	if (model === "last_touch") {
-		result.set(touchpoints.reduce((max, cur) => cur.timestamp > max.timestamp ? cur : max, touchpoints[0]!).channelKey, totalRevenueKopecks);
+		result.set(touchpoints.reduce((max, cur) => cur.timestamp > max.timestamp ? cur : max, firstTouchpoint).channelKey, totalRevenueKopecks);
 		return result;
 	}
 	const count = touchpoints.length;

@@ -53,19 +53,20 @@ export function generateBilateralAcceptanceActHtml(params: {
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Акт сдачи-приемки № ${escapeXml(actNum)}</title><style>@page{size:A4 portrait;margin:15mm;}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.3;color:#000;padding:10px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:9.5pt;}th{border:1px solid #000;background:#f0f0f0;padding:5px;}</style></head><body><h2 style="text-align:center;">АКТ СДАЧИ-ПРИЕМКИ № ${escapeXml(actNum)}</h2><p>По Договору ДМС № ${escapeXml(insurer.contractNumber)}${insurer.contractDate ? ` от ${escapeXml(insurer.contractDate)} г.` : ""}</p><p>Исполнитель: ${escapeXml(clinic.name)}, ИНН ${escapeXml(clinic.inn)}. Заказчик: ${escapeXml(insurer.name)}</p><table><thead><tr><th>№</th><th>Дата</th><th>Пациент</th><th>Полис</th><th>Гар. письмо</th><th>Услуга</th><th>Кол-во</th><th>Тариф</th><th>ДМС</th><th>Пациент</th></tr></thead><tbody>${rows}</tbody></table><p>Всего к оплате Страховщиком: <strong>${escapeXml(formatRubKopecks(summary.totalDmsCoveredRub))}</strong>. Оплачено пациентом: <strong>${escapeXml(formatRubKopecks(summary.totalPatientPaidRub))}</strong>.</p><div style="display:flex;justify-content:space-between;margin-top:20px;"><div><strong>ОТ ИСПОЛНИТЕЛЯ:</strong> ${escapeXml(clinic.name)}</div><div><strong>ОТ ЗАКАЗЧИКА:</strong> ${escapeXml(insurer.name)}</div></div></body></html>`;
 }
 
+export type DmsClinicLegalInfo = ClinicLegalInfo & {
+	readonly kpp?: string | undefined;
+	readonly phone?: string | undefined;
+	readonly medicalLicenseNumber?: string | undefined;
+};
+
 export function convertRecordsToDmsRegistryData(
 	records: readonly DmsRegistryServiceRecord[],
-	clinic: ClinicLegalInfo,
+	clinic: DmsClinicLegalInfo,
 	contract: StatutoryInsuranceContract,
 	period: string,
 	regNum: string,
 ): DmsRegistryData {
 	const todayIso = new Date().toISOString().slice(0, 10);
-	const clinicExtra = clinic as ClinicLegalInfo & {
-		kpp?: string | undefined;
-		phone?: string | undefined;
-		medicalLicenseNumber?: string | undefined;
-	};
 	return {
 		registryNumber: regNum,
 		registryDate: todayIso,
@@ -74,11 +75,11 @@ export function convertRecordsToDmsRegistryData(
 		clinic: {
 			nameRu: clinic.name,
 			inn: clinic.inn,
-			kpp: clinicExtra.kpp ?? "",
+			kpp: clinic.kpp ?? "",
 			ogrn: clinic.ogrn || "",
 			addressRu: clinic.address || "",
-			phone: clinicExtra.phone ?? "",
-			medicalLicenseNumber: clinicExtra.medicalLicenseNumber ?? "",
+			phone: clinic.phone ?? "",
+			medicalLicenseNumber: clinic.medicalLicenseNumber ?? "",
 			chiefDoctorNameRu: clinic.chiefDoctor || "",
 			chiefAccountantNameRu: clinic.headNurse || "",
 		},
@@ -89,15 +90,11 @@ export function convertRecordsToDmsRegistryData(
 			contractNumber: contract.contractNumber,
 			contractDate: todayIso,
 		},
-		records: records.map((r, i) => {
-			const recordExtra = r as DmsRegistryServiceRecord & {
-				patientBirthDate?: string | undefined;
-			};
-			return {
-				recordId: r.id || `rec-${i + 1}`,
-				serviceDate: r.visitDate || todayIso,
-				patientFullName: r.patientFullName || "",
-				patientBirthDate: recordExtra.patientBirthDate ?? "",
+		records: records.map((r, i) => ({
+			recordId: r.id || `rec-${i + 1}`,
+			serviceDate: r.visitDate || todayIso,
+			patientFullName: r.patientFullName || "",
+			patientBirthDate: r.patientBirthDate ?? "",
 				patientGender: "М",
 				policyNumber: r.policyNumber || "",
 				guaranteeLetterNumber: r.letterNumber || r.guaranteeLetterNumber || "—",
@@ -113,8 +110,7 @@ export function convertRecordsToDmsRegistryData(
 				franchisePercent: 0,
 				patientPaidKopecks: r.patientPaidKopecks ?? (r.patientPaidRub ? rublesToKopecks(r.patientPaidRub) : 0),
 				insurerClaimKopecks: r.dmsCoveredKopecks ?? (r.dmsCoveredRub ? rublesToKopecks(r.dmsCoveredRub) : 0),
-			};
-		}),
+		})),
 	};
 }
 

@@ -5,7 +5,7 @@ export function patientHasTag(
 	target: PatientTagCode | string,
 ): boolean {
 	if (!tags || tags.length === 0) return false;
-	return tags.includes(target as PatientTagCode);
+	return tags.some((tag) => tag === target);
 }
 
 export function patientHasAnyTag(
@@ -13,7 +13,8 @@ export function patientHasAnyTag(
 	targets: readonly (PatientTagCode | string)[],
 ): boolean {
 	if (!tags || tags.length === 0 || targets.length === 0) return false;
-	return targets.some((t) => tags.includes(t as PatientTagCode));
+	const tagSet = new Set<string>(tags);
+	return targets.some((t) => tagSet.has(t));
 }
 
 export function patientHasAllTags(
@@ -22,7 +23,8 @@ export function patientHasAllTags(
 ): boolean {
 	if (targets.length === 0) return true;
 	if (!tags || tags.length === 0) return false;
-	return targets.every((t) => tags.includes(t as PatientTagCode));
+	const tagSet = new Set<string>(tags);
+	return targets.every((t) => tagSet.has(t));
 }
 
 export function filterPatientsByTags<T extends { tags?: readonly string[] | null }>(

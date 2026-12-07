@@ -2,7 +2,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { Buffer } from "node:buffer";
-import WebSocket, { type ClientOptions } from "ws";
+import { type ClientOptions } from "ws";
 import {
 	buildGeminiLiveSetupFrame,
 	buildGeminiLiveMediaChunkFrame,
@@ -334,7 +334,7 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 				apiKey: "mock_live_test_key",
 				wsFactory: (url) => {
 					createdSocket = new MockWebSocket(url);
-					return createdSocket as unknown as WebSocket;
+					return createdSocket;
 				},
 			});
 
@@ -416,7 +416,7 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 				apiKey: "test-api-key-finish",
 				wsFactory: (url) => {
 					createdSocket = new MockWebSocket(url);
-					return createdSocket as unknown as WebSocket;
+					return createdSocket;
 				},
 			});
 
@@ -447,7 +447,7 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 				wsFactory: (url) => {
 					const s = new MockWebSocket(url);
 					sockets.push(s);
-					return s as unknown as WebSocket;
+					return s;
 				},
 			});
 
@@ -516,7 +516,7 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 				wsFactory: (url) => {
 					const s = new MockWebSocket(url);
 					sockets.push(s);
-					return s as unknown as WebSocket;
+					return s;
 				},
 			});
 
@@ -552,7 +552,7 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 				wsFactory: (url) => {
 					const s = new MockWebSocket(url);
 					sockets.push(s);
-					return s as unknown as WebSocket;
+					return s;
 				},
 			});
 
@@ -590,7 +590,7 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 				wsFactory: (url) => {
 					const s = new MockWebSocket(url);
 					sockets.push(s);
-					return s as unknown as WebSocket;
+					return s;
 				},
 			});
 
@@ -650,13 +650,13 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 		it("should forward custom proxy agent to WebSocket options when PROXY_URL is configured", async () => {
 			process.env.PROXY_URL = "http://127.0.0.1:8080";
 
-			let capturedOptions: (ClientOptions & { agent?: unknown }) | undefined = undefined;
+			let capturedOptions: ClientOptions | undefined = undefined;
 			const session = new GeminiLiveSession({
 				apiKey: "test-proxy-key",
 				wsFactory: (url, _protocols, opts) => {
-					capturedOptions = opts as ClientOptions & { agent?: unknown };
+					capturedOptions = opts;
 					const s = new MockWebSocket(url);
-					return s as unknown as WebSocket;
+					return s;
 				},
 			});
 
@@ -664,7 +664,7 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 			if (!capturedOptions) {
 				assert.fail("Expected wsFactory to receive options");
 			}
-			const connectedOptions: ClientOptions & { agent?: unknown } = capturedOptions;
+			const connectedOptions: ClientOptions = capturedOptions;
 			assert.equal(connectedOptions.headers?.["User-Agent"], "Dente-Clinic-LiveSTT/1.0");
 			assert.equal(typeof connectedOptions.agent, "object", "Expected wsFactory options to contain proxy agent");
 			assert.notEqual(connectedOptions.agent, null);
@@ -685,11 +685,12 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 				config: {
 					apiKey: "manual-gemini-key",
 					wsFactory: (url) => {
-						socket = new MockWebSocket(url);
+						const created = new MockWebSocket(url);
+						socket = created;
 						process.nextTick(() => {
-							socket!.simulateServerMessage({ setupComplete: {} });
+							created.simulateServerMessage({ setupComplete: {} });
 						});
-						return socket as unknown as WebSocket;
+						return created;
 					},
 				},
 			});

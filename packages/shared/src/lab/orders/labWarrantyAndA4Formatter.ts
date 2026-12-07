@@ -327,10 +327,10 @@ export const formatLabOrderFormZtl1A4Protocol = (
 	clinicName?: string,
 ): string => {
 	if (!order) return "";
-	const safeWorkType: LabWorkType =
-		order.workType && (labWorkTypeSchema.options as readonly string[]).includes(order.workType)
-			? (order.workType as LabWorkType)
-			: "other";
+	const parsedWorkType = labWorkTypeSchema.safeParse(order.workType);
+	const safeWorkType: LabWorkType = parsedWorkType.success
+		? parsedWorkType.data
+		: "other";
 	return formatLabOrderPrescriptionA4(
 		{
 			id: typeof order.id === "string" && order.id.length === 36 ? order.id : undefined,

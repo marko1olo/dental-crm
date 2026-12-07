@@ -1,7 +1,9 @@
 import assert from "node:assert";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import fastify from "fastify";
+import { z } from "zod";
 import { registerSystemRoutes } from "../../routes/system.js";
+import { signTokenWithKeyRing } from "../../security/keyRing.js";
 
 /**
  * Что именно продукт УТВЕРЖДАЕТ о судьбе аудио пациента.
@@ -62,26 +64,46 @@ const speechEnvNamesToClear = [
 	"LOCAL_VOSK_URL",
 ];
 
+const localBridgeUsePlansResponseSchema = z.object({
+	plans: z.array(
+		z.object({
+			scenario: z.string(),
+			steps: z.array(
+				z.object({
+					order: z.number(),
+					detail: z.string(),
+				}),
+			),
+		}),
+	),
+});
+
 async function visitDictationStepDetail(): Promise<string> {
 	const app = fastify();
 	try {
 		await registerSystemRoutes(app);
+		const { token } = signTokenWithKeyRing({
+			organizationId: "00000000-0000-4000-8000-000000000001",
+			role: "owner",
+		});
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/system/local-bridges/use-plans",
+			headers: {
+				authorization: `Bearer ${token}`,
+			},
 		});
 		assert.strictEqual(
 			response.statusCode,
 			200,
 			`маршрут должен отдать 200, получено ${response.statusCode}`,
 		);
-		const payload = response.json() as {
-			plans: Array<{
-				scenario: string;
-				steps: Array<{ order: number; detail: string }>;
-			}>;
-		};
-		const dictationPlan = payload.plans.find(
+		const parsed = localBridgeUsePlansResponseSchema.safeParse(response.json());
+		assert.ok(
+			parsed.success,
+			"ответ маршрута должен соответствовать схеме планов локальных мостов",
+		);
+		const dictationPlan = parsed.data.plans.find(
 			(plan) => plan.scenario === "visit_dictation",
 		);
 		assert.ok(dictationPlan, "в ответе должен быть план диктовки приёма");
@@ -107,6 +129,7 @@ describe("Утверждение продукта о судьбе аудио п�
 		// вне production и только явным флагом — тем же, что стоит в .env.example.
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
+		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		process.env.DENTAL_SPEECH_FALLBACK_LIMIT = "2";
 	});
 

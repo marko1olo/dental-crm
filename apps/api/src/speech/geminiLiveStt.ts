@@ -6,6 +6,7 @@ import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	buildGeminiLiveSystemInstruction,
 } from "./dentalPrompt.js";
+import type { SpeechWebSocketLike } from "./geminiBidi/types.js";
 
 const logger = createApiLogger("geminiLiveStt");
 import {
@@ -87,7 +88,7 @@ export type GeminiLiveSessionConfig = {
 				url: string,
 				protocols?: string | string[],
 				options?: ClientOptions,
-		  ) => WebSocket)
+		  ) => SpeechWebSocketLike)
 		| undefined;
 };
 
@@ -255,7 +256,11 @@ export function parseGeminiLiveServerMessage(
 		}
 
 		return null;
-	} catch {
+	} catch (err) {
+		logger.debug(
+			{ err: safeLogError(err) },
+			"[GeminiLiveStt] Failed to parse Gemini Live server message",
+		);
 		return null;
 	}
 }
@@ -264,7 +269,7 @@ export class GeminiLiveSession extends EventEmitter {
 	private readonly config: GeminiLiveSessionConfig;
 	private currentKey: SpeechProviderKeyCandidate | null = null;
 	private readonly triedFingerprints = new Set<string>();
-	private ws: WebSocket | null = null;
+	private ws: SpeechWebSocketLike | null = null;
 	private isConnected = false;
 	private isSetupDone = false;
 	private isClosed = false;

@@ -1,12 +1,13 @@
 import tls from "node:tls";
 import http from "node:http";
 import https from "node:https";
-import { PassThrough } from "node:stream";
+import { type Duplex, PassThrough } from "node:stream";
 import { SocksClient } from "socks";
-import type { RequestInfo, RequestInit } from "undici";
+import type { RequestInit, Response as UndiciResponse } from "undici";
 import {
 	Agent,
 	type Dispatcher,
+	FormData as UndiciFormData,
 	ProxyAgent,
 	fetch as undiciFetch,
 } from "undici";
@@ -40,7 +41,8 @@ function resolveOutboundUrlString(input: Parameters<typeof fetch>[0]): string {
 function resolveProviderCircuitKey(rawUrl: string): string {
 	try {
 		return `ai:${new URL(rawUrl).hostname}`;
-	} catch {
+	} catch (err) {
+		logger.debug({ err: safeLogError(err), rawUrl }, "Failed to parse outbound URL for circuit key; using fallback");
 		return "ai:provider";
 	}
 }
@@ -104,12 +106,12 @@ export function getProxyAgent(): Dispatcher | null {
 				const parsed = new URL(proxyUrl);
 				const proxyHost = parsed.hostname;
 				const proxyPort = Number(parsed.port || 1080);
-				const proxyType = proxyUrl.includes("socks4") ? 4 : 5;
+				const proxyType: 4 | 5 = proxyUrl.includes("socks4") ? 4 : 5;
 
 				const socksProxyOpts: import("socks").SocksProxy = {
 					host: proxyHost,
 					port: proxyPort,
-					type: proxyType as 4 | 5,
+					type: proxyType,
 					...(parsed.username
 						? { userId: decodeURIComponent(parsed.username) }
 						: {}),
@@ -184,6 +186,122 @@ export function getProxyAgent(): Dispatcher | null {
 	return cachedProxyAgent;
 }
 
+class SocksWsProxyAgent extends https.Agent {
+	private readonly socksProxyConfig: import("socks").SocksProxy;
+
+	constructor(socksProxyConfig: import("socks").SocksProxy) {
+		super();
+		this.socksProxyConfig = socksProxyConfig;
+	}
+
+	override createConnection(
+		options: https.RequestOptions,
+		callback?: (err: Error | null, stream: Duplex) => void,
+	): Duplex | null | undefined {
+		const targetHost = options.host || options.hostname || "";
+		const targetPort = Number(options.port || 443);
+
+		SocksClient.createConnection(
+			{
+				proxy: this.socksProxyConfig,
+				command: "connect",
+				destination: {
+					host: targetHost,
+					port: targetPort,
+				},
+			},
+			(err, info) => {
+				if (err || !info) {
+					if (callback) {
+						callback(
+							err || new Error("SOCKS connection failed"),
+							info?.socket || new PassThrough(),
+						);
+					}
+					return;
+				}
+				const tlsSocket = tls.connect(
+					{
+						socket: info.socket,
+						servername: options.servername || targetHost,
+					},
+					() => {
+						if (callback) callback(null, tlsSocket);
+					},
+				);
+				tlsSocket.on("error", (tlsErr) => {
+					if (callback) callback(tlsErr, tlsSocket);
+				});
+			},
+		);
+		return undefined;
+	}
+}
+
+class HttpConnectWsProxyAgent extends https.Agent {
+	private readonly proxyHost: string;
+	private readonly proxyPort: number;
+	private readonly authHeader: string | undefined;
+
+	constructor(config: { proxyHost: string; proxyPort: number; authHeader?: string | undefined }) {
+		super();
+		this.proxyHost = config.proxyHost;
+		this.proxyPort = config.proxyPort;
+		this.authHeader = config.authHeader;
+	}
+
+	override createConnection(
+		options: https.RequestOptions,
+		callback?: (err: Error | null, stream: Duplex) => void,
+	): Duplex | null | undefined {
+		const targetHost = options.host || options.hostname || "";
+		const targetPort = Number(options.port || 443);
+
+		const req = http.request({
+			host: this.proxyHost,
+			port: this.proxyPort,
+			method: "CONNECT",
+			path: `${targetHost}:${targetPort}`,
+			headers: {
+				Host: `${targetHost}:${targetPort}`,
+				...(this.authHeader ? { "Proxy-Authorization": this.authHeader } : {}),
+			},
+		});
+
+		req.on("connect", (res, socket, _head) => {
+			if (res.statusCode !== 200) {
+				if (callback) {
+					callback(
+						new Error(`Proxy CONNECT failed with status: ${res.statusCode}`),
+						socket,
+					);
+				}
+				return;
+			}
+			const tlsSocket = tls.connect(
+				{
+					socket,
+					servername: options.servername || targetHost,
+				},
+				() => {
+					if (callback) callback(null, tlsSocket);
+				},
+			);
+			tlsSocket.on("error", (tlsErr) => {
+				if (callback) callback(tlsErr, tlsSocket);
+			});
+		});
+
+		req.on("error", (err) => {
+			if (callback) {
+				callback(err, new PassThrough());
+			}
+		});
+		req.end();
+		return undefined;
+	}
+}
+
 let cachedWsAgent: https.Agent | http.Agent | null = null;
 let cachedWsProxyUrl: string | undefined;
 export function getWsProxyAgent(): https.Agent | http.Agent | null {
@@ -211,24 +329,17 @@ export function getWsProxyAgent(): https.Agent | http.Agent | null {
 	}
 	if (cachedWsAgent) return cachedWsAgent;
 
-	type CustomAgentOptions = https.AgentOptions & {
-		createConnection?: (
-			options: http.ClientRequestArgs & { servername?: string },
-			callback?: (err: Error | null, stream: import("node:stream").Duplex) => void,
-		) => import("node:stream").Duplex | undefined;
-	};
-
 	try {
 		const parsedProxy = new URL(proxyUrl);
 		if (proxyUrl.startsWith("socks")) {
-			const proxyType = proxyUrl.includes("socks4") ? 4 : 5;
+			const proxyType: 4 | 5 = proxyUrl.includes("socks4") ? 4 : 5;
 			const proxyHost = parsedProxy.hostname;
 			const proxyPort = Number(parsedProxy.port || 1080);
 
 			const socksProxyConfig: import("socks").SocksProxy = {
 				host: proxyHost,
 				port: proxyPort,
-				type: proxyType as 4 | 5,
+				type: proxyType,
 				...(parsedProxy.username
 					? { userId: decodeURIComponent(parsedProxy.username) }
 					: {}),
@@ -237,51 +348,7 @@ export function getWsProxyAgent(): https.Agent | http.Agent | null {
 					: {}),
 			};
 
-			const socksAgentOpts: CustomAgentOptions = {
-				createConnection: (
-					options: http.ClientRequestArgs & { servername?: string },
-					callback?: (err: Error | null, stream: import("node:stream").Duplex) => void,
-				) => {
-					const targetHost = options.host || options.hostname || "";
-					const targetPort = Number(options.port || 443);
-
-					SocksClient.createConnection(
-						{
-							proxy: socksProxyConfig,
-							command: "connect",
-							destination: {
-								host: targetHost,
-								port: targetPort,
-							},
-						},
-						(err, info) => {
-							if (err || !info) {
-								if (callback) {
-									callback(
-										err || new Error("SOCKS connection failed"),
-										info?.socket || new PassThrough(),
-									);
-								}
-								return;
-							}
-							const tlsSocket = tls.connect(
-								{
-									socket: info.socket,
-									servername: options.servername || targetHost,
-								},
-								() => {
-									if (callback) callback(null, tlsSocket);
-								},
-							);
-							tlsSocket.on("error", (tlsErr) => {
-								if (callback) callback(tlsErr, tlsSocket);
-							});
-						},
-					);
-					return undefined;
-				},
-			};
-			cachedWsAgent = new https.Agent(socksAgentOpts as https.AgentOptions);
+			cachedWsAgent = new SocksWsProxyAgent(socksProxyConfig);
 		} else {
 			// HTTP / HTTPS CONNECT tunneling agent
 			const proxyHost = parsedProxy.hostname;
@@ -292,61 +359,11 @@ export function getWsProxyAgent(): https.Agent | http.Agent | null {
 				? `Basic ${Buffer.from(`${decodeURIComponent(parsedProxy.username)}:${decodeURIComponent(parsedProxy.password || "")}`).toString("base64")}`
 				: undefined;
 
-			const httpAgentOpts: CustomAgentOptions = {
-				createConnection: (
-					options: http.ClientRequestArgs & { servername?: string },
-					callback?: (err: Error | null, stream: import("node:stream").Duplex) => void,
-				) => {
-					const targetHost = options.host || options.hostname || "";
-					const targetPort = Number(options.port || 443);
-
-					const req = http.request({
-						host: proxyHost,
-						port: proxyPort,
-						method: "CONNECT",
-						path: `${targetHost}:${targetPort}`,
-						headers: {
-							Host: `${targetHost}:${targetPort}`,
-							...(authHeader ? { "Proxy-Authorization": authHeader } : {}),
-						},
-					});
-
-					req.on("connect", (res, socket, _head) => {
-						if (res.statusCode !== 200) {
-							if (callback) {
-								callback(
-									new Error(
-										`Proxy CONNECT failed with status: ${res.statusCode}`,
-									),
-									socket,
-								);
-							}
-							return;
-						}
-						const tlsSocket = tls.connect(
-							{
-								socket,
-								servername: options.servername || targetHost,
-							},
-							() => {
-								if (callback) callback(null, tlsSocket);
-							},
-						);
-						tlsSocket.on("error", (tlsErr) => {
-							if (callback) callback(tlsErr, tlsSocket);
-						});
-					});
-
-					req.on("error", (err) => {
-						if (callback) {
-							callback(err, new PassThrough());
-						}
-					});
-					req.end();
-					return undefined;
-				},
-			};
-			cachedWsAgent = new https.Agent(httpAgentOpts as https.AgentOptions);
+			cachedWsAgent = new HttpConnectWsProxyAgent({
+				proxyHost,
+				proxyPort,
+				authHeader,
+			});
 		}
 	} catch (err) {
 		logger.error({ err: safeLogError(err) }, "Failed to create WebSocket proxy agent");
@@ -354,6 +371,74 @@ export function getWsProxyAgent(): https.Agent | http.Agent | null {
 	}
 
 	return cachedWsAgent;
+}
+
+function toUndiciHeaders(
+	headers: NonNullable<Parameters<typeof fetch>[1]>["headers"] | undefined,
+): Array<[string, string]> | undefined {
+	if (!headers) return undefined;
+	return Array.from(new Headers(headers).entries());
+}
+
+async function toUndiciBody(
+	body: NonNullable<Parameters<typeof fetch>[1]>["body"] | undefined,
+): Promise<NonNullable<RequestInit["body"]> | undefined> {
+	if (body === undefined || body === null) return undefined;
+	if (
+		typeof body === "string" ||
+		body instanceof ArrayBuffer ||
+		ArrayBuffer.isView(body) ||
+		body instanceof URLSearchParams
+	) {
+		return body;
+	}
+	if (body instanceof Blob) {
+		return new Uint8Array(await body.arrayBuffer());
+	}
+	if (body instanceof FormData) {
+		const out = new UndiciFormData();
+		for (const [k, v] of body.entries()) {
+			if (typeof v === "string") {
+				out.append(k, v);
+			} else {
+				const bytes = new Uint8Array(await v.arrayBuffer());
+				out.append(k, new Blob([bytes], { type: v.type }), v.name);
+			}
+		}
+		return out;
+	}
+	return body;
+}
+
+async function buildUndiciRequestInit(
+	input: Parameters<typeof fetch>[0],
+	init: Parameters<typeof fetch>[1],
+	dispatcher: Dispatcher,
+	signal: AbortSignal,
+): Promise<RequestInit> {
+	const reqObj = input instanceof Request ? input : null;
+	const method = init?.method ?? reqObj?.method;
+	const headers = toUndiciHeaders(init?.headers ?? reqObj?.headers);
+	const body = await toUndiciBody(init?.body ?? reqObj?.body);
+	const out: RequestInit = { dispatcher, signal };
+	if (method) out.method = method;
+	if (headers) out.headers = headers;
+	if (body !== undefined) out.body = body;
+	return out;
+}
+
+function toGlobalResponse(res: UndiciResponse): Response {
+	const headers = Array.from(res.headers.entries());
+	const hasEmptyBody =
+		res.body === null ||
+		res.status === 204 ||
+		res.status === 205 ||
+		res.status === 304;
+	return new Response(hasEmptyBody ? null : res.body, {
+		status: res.status,
+		statusText: res.statusText,
+		headers,
+	});
 }
 
 export async function fetchWithProviderTimeout(
@@ -394,20 +479,14 @@ export async function fetchWithProviderTimeout(
 				signal: controller.signal,
 			});
 		}
-		const undiciInit: RequestInit = {
+		const undiciInit = await buildUndiciRequestInit(
+			input,
+			init,
 			dispatcher,
-			signal: controller.signal,
-		};
-		if (init.method) undiciInit.method = init.method;
-		if (init.headers !== undefined) {
-			undiciInit.headers = init.headers as NonNullable<RequestInit["headers"]>;
-		}
-		if (init.body !== undefined && init.body !== null) {
-			undiciInit.body = init.body as NonNullable<RequestInit["body"]>;
-		}
-
-		const res = await undiciFetch(input as URL | RequestInfo, undiciInit);
-		return res as Response;
+			controller.signal,
+		);
+		const res = await undiciFetch(rawUrl, undiciInit);
+		return toGlobalResponse(res);
 	};
 
 	try {
@@ -519,17 +598,16 @@ export async function fetchWithProviderTimeout(
 				clearTimeout(timer);
 				const retryController = new AbortController();
 				const retryTimer = setTimeout(() => retryController.abort(), timeoutMs);
-				const retryInit: RequestInit = {
-					dispatcher: socksDispatcher,
-					signal: retryController.signal,
-				};
-				if (init.method) retryInit.method = init.method;
-				if (init.headers !== undefined) retryInit.headers = init.headers as NonNullable<RequestInit["headers"]>;
-				if (init.body !== undefined && init.body !== null) retryInit.body = init.body as NonNullable<RequestInit["body"]>;
 
 				try {
-					const retryRes = await undiciFetch(input as URL | RequestInfo, retryInit);
-					return retryRes as Response;
+					const retryInit = await buildUndiciRequestInit(
+						input,
+						init,
+						socksDispatcher,
+						retryController.signal,
+					);
+					const retryRes = await undiciFetch(rawUrl, retryInit);
+					return toGlobalResponse(retryRes);
 				} catch (retryError) {
 					logger.error({ err: safeLogError(retryError) }, "SOCKS5 retry also failed");
 				} finally {

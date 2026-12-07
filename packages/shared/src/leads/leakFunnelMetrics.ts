@@ -2,6 +2,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 	sumKopecks,
+	toExactKopecks,
 	type Kopecks,
 } from "../money.js";
 
@@ -62,7 +63,8 @@ export function calculateLeakFunnelMetrics(
 		else if (status === "declined") declinedCount++;
 
 		if (lead.uncompletedPlanKopecks !== undefined && lead.uncompletedPlanKopecks !== null) {
-			kopeckParts.push(Math.round(Number(lead.uncompletedPlanKopecks) || 0) as Kopecks);
+			const rawKop = Number(lead.uncompletedPlanKopecks);
+			kopeckParts.push(toExactKopecks(Number.isFinite(rawKop) ? Math.round(rawKop) : 0));
 		} else {
 			const rub = Number(lead.uncompletedPlanSumRub) || 0;
 			kopeckParts.push(rublesToKopecks(rub));

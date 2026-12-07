@@ -438,6 +438,10 @@ export async function transcribeAssemblyAi(input: {
 		}
 	} catch (error) {
 		failure = error;
+		(input.logger ?? pinoLogger).warn(
+			{ err: safeLogError(error), transcriptId, pollCount },
+			`[SpeechGateway] ${providerLabel}: unexpected error during AssemblyAI polling`,
+		);
 	}
 
 	if (

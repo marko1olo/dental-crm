@@ -9,6 +9,7 @@ import {
 	formatAtolShiftTask,
 	formatShtrikhShiftPacket,
 	getDefaultKktConfig,
+	isPlainRecord,
 	sendShtrikhCommand,
 } from "./kktProtocolFraming.js";
 import { checkKktDeviceStatus } from "./kktStatusChecker.js";
@@ -80,8 +81,9 @@ async function executeShiftAction(
 				};
 			}
 
-			const fiscalParams =
-				(syncRes.firstResult.fiscalParams as Record<string, unknown> | undefined) || {};
+			const fiscalParams = isPlainRecord(syncRes.firstResult.fiscalParams)
+				? syncRes.firstResult.fiscalParams
+				: {};
 			const shiftNumber =
 				fiscalParams.shiftNumber !== undefined
 					? Number(fiscalParams.shiftNumber)
@@ -94,7 +96,9 @@ async function executeShiftAction(
 				fiscalParams.fiscalDocumentSign !== undefined
 					? String(fiscalParams.fiscalDocumentSign)
 					: undefined;
-			const fnSerial = (fiscalParams.fnNumber as string | undefined) || fallbackFn;
+			const fnSerial =
+				(typeof fiscalParams.fnNumber === "string" ? fiscalParams.fnNumber : undefined) ||
+				fallbackFn;
 
 			let qrString: string | undefined;
 			if (action === "closeShift" && fnSerial && fiscalDocNumber && fiscalSign) {

@@ -311,8 +311,10 @@ export function calculateProcedureDeductionSummary(
 		const lineCost = Math.round(deductedQty * unitCost);
 		totalCostKopecks += lineCost;
 
-		const category = (canonicalProcedureCategorySchema.safeParse(raw.category).data ||
-			"other") as ProcedureMaterialCategory;
+		const parsedCategory = canonicalProcedureCategorySchema.safeParse(raw.category);
+		const category: ProcedureMaterialCategory = parsedCategory.success
+			? parsedCategory.data
+			: "other";
 		const isClassB = Boolean(raw.isClassBWaste);
 		if (isClassB) classBWasteCount++;
 

@@ -5,8 +5,11 @@
 import { randomUUID } from "node:crypto";
 import * as net from "node:net";
 import { kopecksToRubles } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { type Ffd12ReceiptPayload } from "../../kkt/FiscalReceiptFactory.js";
 import type { KktLanConfig, KktModelType } from "../types.js";
+
+const logger = createApiLogger("kktProtocolFraming");
 
 export const DEFAULT_ATOL_PORT = 16732;
 export const DEFAULT_SHTRIKH_PORT = 4001;
@@ -349,7 +352,7 @@ export type AtolSyncOutcome =
 			rawData?: Record<string, unknown>;
 	  };
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -436,8 +439,12 @@ export async function dispatchAtolSyncTask(
 						return { ok: true, firstResult: payload, rawData: existingData };
 					}
 				}
-			} catch {
+			} catch (err: unknown) {
 				// 404 or transient GET error — proceed to idempotent POST with same UUID
+				logger.debug(
+					{ err: safeLogError(err), requestUuid, host: cfg.host, port: cfg.port },
+					"ATOL pre-POST idempotency check failed; proceeding to POST",
+				);
 			}
 		}
 

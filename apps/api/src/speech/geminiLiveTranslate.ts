@@ -9,6 +9,11 @@ import {
 	SpeechProviderRequestError,
 } from "./keyPool.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
+import type {
+	SpeechWebSocketConstructor,
+	SpeechWebSocketLike,
+} from "./geminiBidi/types.js";
 
 const logger = createApiLogger("geminiLiveTranslate");
 
@@ -27,7 +32,7 @@ export interface GeminiLiveTranslateOptions {
 	onClose?: ((code: number, reason: string) => void) | undefined;
 	onReady?: (() => void) | undefined;
 	// Dependency injection for testing/mocking
-	WebSocketClass?: (new (url: string | URL, options?: ClientOptions) => WebSocket) | typeof WebSocket | undefined;
+	WebSocketClass?: SpeechWebSocketConstructor | undefined;
 }
 
 export interface GeminiLiveTranslateSessionState {
@@ -50,7 +55,7 @@ export function getGeminiLiveTranslateModel(): string {
 }
 
 export class GeminiLiveTranslateSession {
-	private ws: WebSocket | null = null;
+	private ws: SpeechWebSocketLike | null = null;
 	private options: GeminiLiveTranslateOptions;
 	private isConnectedState = false;
 	private isReadyState = false;
@@ -94,7 +99,7 @@ export class GeminiLiveTranslateSession {
 		return this.sessionId;
 	}
 
-	getRawSocket(): WebSocket | null {
+	getRawSocket(): SpeechWebSocketLike | null {
 		return this.ws;
 	}
 
@@ -165,7 +170,12 @@ export class GeminiLiveTranslateSession {
 			this.ws.on("message", (data: WebSocket.RawData) => {
 				try {
 					const text = data.toString("utf8");
-					const message = JSON.parse(text) as Record<string, unknown>;
+					const parsedMessage: unknown = JSON.parse(text);
+					if (!isPlainRecord(parsedMessage)) {
+						logger.warn({ sessionId: this.sessionId }, "Ignoring non-object server message");
+						return;
+					}
+					const message = parsedMessage;
 
 					// Handle setup confirmation or ready state
 					if (message.setupComplete || message.serverContent) {
@@ -319,27 +329,31 @@ export class GeminiLiveTranslateSession {
 	}
 
 	private handleServerMessage(message: Record<string, unknown>): void {
-		const serverContent = message.serverContent as
-			| Record<string, unknown>
-			| undefined;
+		const serverContent = isPlainRecord(message.serverContent)
+			? message.serverContent
+			: null;
 		if (!serverContent) return;
 
-		const modelTurn = serverContent.modelTurn as
-			| Record<string, unknown>
-			| undefined;
+		const modelTurn = isPlainRecord(serverContent.modelTurn)
+			? serverContent.modelTurn
+			: null;
 		const isTurnComplete = Boolean(serverContent.turnComplete);
 
 		if (modelTurn && Array.isArray(modelTurn.parts)) {
 			for (const part of modelTurn.parts) {
+				if (!isPlainRecord(part)) continue;
 				if (typeof part.text === "string" && part.text.length > 0) {
 					if (this.options.onTextTranslated) {
 						this.options.onTextTranslated(part.text, isTurnComplete);
 					}
 				}
 
-				if (part.inlineData && typeof part.inlineData.data === "string") {
+				if (isPlainRecord(part.inlineData) && typeof part.inlineData.data === "string") {
 					const audioBuf = Buffer.from(part.inlineData.data, "base64");
-					const mime = part.inlineData.mimeType || "audio/pcm;rate=24000";
+					const mime =
+						typeof part.inlineData.mimeType === "string" && part.inlineData.mimeType
+							? part.inlineData.mimeType
+							: "audio/pcm;rate=24000";
 					if (this.options.onAudioTranslated) {
 						this.options.onAudioTranslated(audioBuf, mime);
 					}
@@ -375,8 +389,11 @@ export class GeminiLiveTranslateSession {
 				) {
 					this.ws.close(code, reason);
 				}
-			} catch {
-				// Ignore close error
+			} catch (closeErr) {
+				logger.debug(
+					{ err: safeLogError(closeErr), sessionId: this.sessionId },
+					"Failed to close Gemini Live Translate WebSocket cleanly",
+				);
 			}
 			this.ws = null;
 		}

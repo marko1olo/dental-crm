@@ -1,27 +1,35 @@
 import type {
 	SpeechGatewayProvider,
-	SpeechProviderKind,
 } from "@dental/shared";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { numberFromEnv, providerKeyCount } from "../keyPool.js";
 import {
 	type LocalSpeechBridgeProbeState,
+	type LocalSpeechProvider,
 	localSpeechProviders,
 	providerLabels,
+	type WiredServerProvider,
 	wiredServerProviders,
 } from "./types.js";
 
-export function isWiredServerProvider(providerId: SpeechGatewayProvider): boolean {
+const logger = createApiLogger("speechLocalBridgeProbe");
+const WIRED_SERVER_PROVIDER_SET: ReadonlySet<string> = new Set(wiredServerProviders);
+const LOCAL_SPEECH_PROVIDER_SET: ReadonlySet<string> = new Set(localSpeechProviders);
+
+export function isWiredServerProvider(
+	providerId: SpeechGatewayProvider,
+): providerId is WiredServerProvider {
 	return (
-		providerId !== "none" &&
-		wiredServerProviders.includes(providerId as SpeechProviderKind)
+		providerId !== "none" && WIRED_SERVER_PROVIDER_SET.has(providerId)
 	);
 }
 
-export function isLocalSpeechProvider(providerId: SpeechGatewayProvider): boolean {
+export function isLocalSpeechProvider(
+	providerId: SpeechGatewayProvider,
+): providerId is LocalSpeechProvider {
 	return (
-		providerId !== "none" &&
-		localSpeechProviders.includes(providerId as SpeechProviderKind)
+		providerId !== "none" && LOCAL_SPEECH_PROVIDER_SET.has(providerId)
 	);
 }
 
@@ -66,7 +74,8 @@ export function localBridgeUrlAllowed(value: string): boolean {
 			(url.protocol === "http:" || url.protocol === "https:") &&
 			(localBridgeRemoteAllowed() || isPrivateBridgeHost(url.hostname))
 		);
-	} catch {
+	} catch (err) {
+		logger.debug({ err: safeLogError(err), value }, "Invalid local bridge URL");
 		return false;
 	}
 }
@@ -79,7 +88,8 @@ export function redactedBridgeUrl(value: string): string | null {
 		url.search = "";
 		url.hash = "";
 		return url.toString();
-	} catch {
+	} catch (err) {
+		logger.debug({ err: safeLogError(err) }, "Failed to redact invalid bridge URL");
 		return null;
 	}
 }

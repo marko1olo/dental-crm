@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import type { KeyHealth } from "./types.js";
 
 export function numberFromEnv(name: string, fallback: number): number {
@@ -81,8 +82,8 @@ export function sanitizeProviderErrorMessage(message: string): string {
 }
 
 export function normalizePersistedHealth(value: unknown): KeyHealth | null {
-	if (!value || typeof value !== "object") return null;
-	const candidate = value as Partial<KeyHealth>;
+	if (!isPlainRecord(value)) return null;
+	const candidate = value;
 	const cooldownUntil = Number(candidate.cooldownUntil ?? 0);
 	const failures = Number(candidate.failures ?? 0);
 	const consecutiveFailures = Number(

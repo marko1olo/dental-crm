@@ -708,11 +708,20 @@ export function deductBatchStockFifo<T extends GenericStockBatch>(
  * Result of FIFO batch deduction with soft overdraft support (Mandates 8e, 8k, 8n).
  * Allows clinical operations to proceed even when stock balance is temporarily zero or delayed in arrival.
  */
-export interface SoftOverdraftBatchDeductionResult<T extends GenericStockBatch>
-	extends FifoBatchDeductionResult<T> {
+export interface SoftOverdraftBatchDeductionResult<T extends GenericStockBatch> {
+	deductions: Array<{
+		batch: T | GenericStockBatch;
+		deductedQuantity: number;
+		costKopecks: number;
+		isOverdraftBatch?: boolean | undefined;
+	}>;
+	totalDeductedQuantity: number;
+	remainingQuantityNeeded: number;
+	fullyCovered: boolean;
+	totalCostKopecks: number;
 	isOverdraft: boolean;
 	overdraftQuantity: number;
-	overdraftBatch?: T | undefined;
+	overdraftBatch?: T | GenericStockBatch | undefined;
 	warning?: StockDeductionWarning | undefined;
 }
 
@@ -752,7 +761,7 @@ export function deductBatchStockWithSoftOverdraft<T extends GenericStockBatch>(
 	const overdraftCost = Math.round(unitCostKopecks * overdraftQuantity);
 
 	const templateBatch = batches[0];
-	const overdraftBatch: T = templateBatch
+	const overdraftBatch: T | GenericStockBatch = templateBatch
 		? {
 				...templateBatch,
 				batchId: `overdraft-${Date.now()}`,
@@ -761,13 +770,13 @@ export function deductBatchStockWithSoftOverdraft<T extends GenericStockBatch>(
 				unitCostKopecks,
 				lotNumber: "ОФ-НАКЛАДНАЯ-В-ПУТИ",
 			}
-		: ({
+		: {
 				batchId: `overdraft-${Date.now()}`,
 				quantityAvailable: -overdraftQuantity,
 				receiptDate: new Date().toISOString().slice(0, 10),
 				unitCostKopecks,
 				lotNumber: "ОФ-НАКЛАДНАЯ-В-ПУТИ",
-			} as T);
+			};
 
 	const deductions = [
 		...fifoResult.deductions,

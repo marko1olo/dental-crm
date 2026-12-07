@@ -3,20 +3,21 @@ import { type PatientTagCode, PATIENT_TAG_CODES, patientTagCodeSchema } from "./
 
 export const patientTagsArraySchema = z.array(patientTagCodeSchema).default([]);
 
+const PATIENT_TAG_CODE_SET: ReadonlySet<string> = new Set(PATIENT_TAG_CODES);
+
 export const patientTagInputSchema = z.string().trim().toLowerCase().refine(
-	(val): val is PatientTagCode => (PATIENT_TAG_CODES as readonly string[]).includes(val),
+	(val): val is PatientTagCode => PATIENT_TAG_CODE_SET.has(val),
 	{ message: "Недопустимый код тега пациента" },
 );
 
 export function parsePatientTags(raw: unknown): PatientTagCode[] {
 	if (!Array.isArray(raw)) return [];
-	const valid = new Set<string>(PATIENT_TAG_CODES);
 	const results: PatientTagCode[] = [];
 	for (const item of raw) {
 		if (typeof item === "string") {
-			const clean = item.trim().toLowerCase();
-			if (valid.has(clean) && !results.includes(clean as PatientTagCode)) {
-				results.push(clean as PatientTagCode);
+			const parsed = patientTagCodeSchema.safeParse(item.trim().toLowerCase());
+			if (parsed.success && !results.includes(parsed.data)) {
+				results.push(parsed.data);
 			}
 		}
 	}
