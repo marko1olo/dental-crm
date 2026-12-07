@@ -7,6 +7,7 @@
 
 const fs = require("node:fs");
 const http = require("node:http");
+const net = require("node:net");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
@@ -30,6 +31,21 @@ const MIME_TYPES = {
 	".map": "application/json; charset=utf-8",
 };
 
+const STREAMING_PATH_PREFIXES = [
+	"/api/copilot",
+	"/api/speech",
+	"/api/imaging",
+	"/api/backup",
+	"/api/events",
+	"/api/photo-bridge",
+	"/api/intraoral",
+];
+
+function isStreamingProxyPath(reqUrl) {
+	const pathOnly = String(reqUrl || "/").split("?")[0];
+	return STREAMING_PATH_PREFIXES.some((prefix) => pathOnly.startsWith(prefix));
+}
+
 function proxyRequestToApi(req, res, targetApiBaseUrl) {
 	let target;
 	try {
@@ -40,7 +56,12 @@ function proxyRequestToApi(req, res, targetApiBaseUrl) {
 		return;
 	}
 
-	const headers = { ...req.headers, host: target.host, connection: "close" };
+	const streaming = isStreamingProxyPath(req.url);
+	const headers = {
+		...req.headers,
+		host: target.host,
+		...(streaming ? {} : { connection: "close" }),
+	};
 	const proxyReq = http.request(
 		{
 			hostname: target.hostname,
@@ -48,7 +69,7 @@ function proxyRequestToApi(req, res, targetApiBaseUrl) {
 			path: `${target.pathname}${target.search}`,
 			method: req.method,
 			headers,
-			timeout: 15000,
+			timeout: streaming ? 0 : 30000,
 		},
 		(proxyRes) => {
 			res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
@@ -139,8 +160,44 @@ function serveStaticAsset(req, res, webDistDir) {
 	stream.pipe(res);
 }
 
+function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl) {
+	let target;
+	try {
+		target = new URL(req.url || "/", targetApiBaseUrl);
+	} catch {
+		clientSocket.destroy();
+		return;
+	}
+	const targetPort = Number(target.port || (target.protocol === "https:" ? 443 : 80));
+	const upstreamSocket = net.connect(targetPort, target.hostname, () => {
+		const headerLines = [`${req.method || "GET"} ${target.pathname}${target.search} HTTP/${req.httpVersion || "1.1"}`];
+		for (const [rawKey, rawVal] of Object.entries(req.headers || {})) {
+			if (rawVal === undefined) continue;
+			const val = rawKey.toLowerCase() === "host" ? target.host : rawVal;
+			if (Array.isArray(val)) {
+				for (const item of val) headerLines.push(`${rawKey}: ${item}`);
+			} else {
+				headerLines.push(`${rawKey}: ${val}`);
+			}
+		}
+		headerLines.push("", "");
+		upstreamSocket.write(headerLines.join("\r\n"));
+		if (head && head.length > 0) {
+			upstreamSocket.write(head);
+		}
+		clientSocket.pipe(upstreamSocket);
+		upstreamSocket.pipe(clientSocket);
+	});
+	upstreamSocket.on("error", () => {
+		clientSocket.destroy();
+	});
+	clientSocket.on("error", () => {
+		upstreamSocket.destroy();
+	});
+}
+
 function createLoopbackServer({ webDistDir, getApiBaseUrl }) {
-	return http.createServer((req, res) => {
+	const server = http.createServer((req, res) => {
 		const reqUrl = req.url || "/";
 		if (reqUrl.startsWith("/api/") || reqUrl === "/api" || reqUrl.startsWith("/health")) {
 			proxyRequestToApi(req, res, getApiBaseUrl());
@@ -148,10 +205,16 @@ function createLoopbackServer({ webDistDir, getApiBaseUrl }) {
 		}
 		serveStaticAsset(req, res, webDistDir);
 	});
+	server.on("upgrade", (req, socket, head) => {
+		proxyUpgradeToApi(req, socket, head, getApiBaseUrl());
+	});
+	return server;
 }
 
 module.exports = {
+	isStreamingProxyPath,
 	createLoopbackServer,
 	proxyRequestToApi,
+	proxyUpgradeToApi,
 	serveStaticAsset,
 };

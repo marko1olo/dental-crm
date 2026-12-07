@@ -28,6 +28,7 @@ import {
 	installmentContracts,
 } from "../finance.js";
 import { patients } from "../patients.js";
+import { workstationProfiles } from "../settingsV2.js";
 import { patientInvoices } from "./billingInvoicesSchema.js";
 
 export const payments = pgTable(
@@ -135,6 +136,18 @@ export const fiscalReceiptQueue = pgTable(
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
+		workstationId: uuid("workstation_id").references(
+			() => workstationProfiles.id,
+			{ onDelete: "set null" },
+		),
+		fiscalProvider: text("fiscal_provider").notNull().default("atol_dto10"),
+		externalRequestId: text("external_request_id"),
+		nextRetryAt: timestamp("next_retry_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		markingValidationJson: jsonb("marking_validation_json").$type<
+			Record<string, unknown> | null
+		>(),
 		clientMutationId: text("client_mutation_id"),
 		receiptType: varchar("receipt_type", { length: 32 }).notNull(),
 		status: varchar("status", { length: 32 })
@@ -176,6 +189,13 @@ export const fiscalReceiptQueue = pgTable(
 		fiscalReceiptQueueOrgClientMutationUnique: unique(
 			"fiscal_receipt_queue_org_client_mutation_unique",
 		).on(table.organizationId, table.clientMutationId),
+		orgExtReqUnique: uniqueIndex("uq_fiscal_receipt_queue_org_ext_req")
+			.on(table.organizationId, table.externalRequestId)
+			.where(sql`${table.externalRequestId} IS NOT NULL`),
+		retryIdx: index("idx_fiscal_receipt_queue_retry").on(
+			table.status,
+			table.nextRetryAt,
+		),
 	}),
 );
 

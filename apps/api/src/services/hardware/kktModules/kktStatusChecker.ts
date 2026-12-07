@@ -3,9 +3,11 @@
  */
 
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { evaluateFnOfdWatchdog } from "../../kkt/fnOfdWatchdogService.js";
 import type { KktDeviceStatus, KktLanConfig } from "../types.js";
 import {
 	dispatchAtolSyncTask,
+	formatShtrikhExtendedPacket,
 	formatShtrikhMCommandPacket,
 	getDefaultKktConfig,
 	getKktModelDisplayName,
@@ -130,13 +132,71 @@ export async function checkKktDeviceStatus(
 				const fnFiscalized =
 					fnInfo.fiscalized !== undefined ? Boolean(fnInfo.fiscalized) : true;
 
+				// Query OFD exchange queue (tag 1097/1098) & shift 24h status in parallel
+				let ofdNotSentCount = 0;
+				let ofdFirstUnsentAt: string | null = null;
+				let shiftOpenedAt: string | null = null;
+				try {
+					const ofdOutcome = await dispatchAtolSyncTask(
+						cfg,
+						{ type: "ofdExchangeStatus" },
+						"при опросе очереди ОФД",
+						Math.min(cfg.timeoutMs || 2500, 2500),
+					);
+					if (ofdOutcome.ok) {
+						const st = isPlainRecord(ofdOutcome.firstResult.status)
+							? ofdOutcome.firstResult.status
+							: ofdOutcome.firstResult;
+						const rawUnsent = st.notSentCount ?? ofdOutcome.firstResult.notSentCount;
+						if (typeof rawUnsent === "number") ofdNotSentCount = rawUnsent;
+						const rawDate = st.notSentFirstDocDateTime ?? ofdOutcome.firstResult.notSentFirstDocDateTime;
+						if (typeof rawDate === "string" && rawDate) ofdFirstUnsentAt = rawDate;
+					}
+				} catch {
+					// Non-fatal: OFD exchange check unavailable on older firmware
+				}
+
+				try {
+					const shiftOutcome = await dispatchAtolSyncTask(
+						cfg,
+						{ type: "getShiftStatus" },
+						"при проверке 24ч смены",
+						Math.min(cfg.timeoutMs || 2000, 2000),
+					);
+					if (shiftOutcome.ok && typeof shiftOutcome.firstResult.shiftOpenedAt === "string") {
+						shiftOpenedAt = shiftOutcome.firstResult.shiftOpenedAt;
+					}
+				} catch {
+					// Non-fatal
+				}
+
+				const watchdog = evaluateFnOfdWatchdog({
+					ofdNotSentCount,
+					ofdFirstUnsentAt,
+					fnValidityEndsAt:
+						typeof fnInfo.validityEndsAt === "string" ? fnInfo.validityEndsAt : null,
+					fnMemoryUsedPercent:
+						typeof fnInfo.memoryUsedPercent === "number" ? fnInfo.memoryUsedPercent : null,
+					shiftOpenedAt,
+				});
+
+				const baseWarning = errorCode !== 0 ? mapAtolErrorCode(errorCode) : null;
+
 				return {
 					online: true,
 					paperOk,
 					coverClosed,
 					fnPresent,
 					fnFiscalized,
-					fnWarning: errorCode !== 0 ? mapAtolErrorCode(errorCode) : null,
+					fnWarning: watchdog.fnWarning || baseWarning,
+					ofdNotSentCount: watchdog.ofdNotSentCount,
+					ofdFirstUnsentAt: watchdog.ofdFirstUnsentAt,
+					daysUntilFnOfdBlock: watchdog.daysUntilFnOfdBlock,
+					ofdAlertTier: watchdog.ofdAlertTier,
+					shiftOpenedAt,
+					shiftExpiresAt: watchdog.shiftExpiresAt,
+					shiftExpiresInMinutes: watchdog.shiftExpiresInMinutes,
+					shiftExceeded24h: watchdog.shiftExceeded24h,
 					modelName: String(deviceInfo.modelName || first.modelName || modelName),
 					firmwareVersion: deviceInfo.firmwareVersion
 						? String(deviceInfo.firmwareVersion)
@@ -170,13 +230,28 @@ export async function checkKktDeviceStatus(
 		const statusPacket = formatShtrikhMCommandPacket(0x11, Buffer.alloc(0), 30);
 		const cmdRes = await sendShtrikhCommand(cfg.host, cfg.port, statusPacket, cfg.timeoutMs);
 		if (cmdRes.success) {
+			let ofdNotSentCount = 0;
+			try {
+				const ofdPacket = formatShtrikhExtendedPacket(0x39, Buffer.alloc(0), 30);
+				const ofdRes = await sendShtrikhCommand(cfg.host, cfg.port, ofdPacket, cfg.timeoutMs);
+				if (ofdRes.success && ofdRes.data && ofdRes.data.length >= 6) {
+					ofdNotSentCount = ofdRes.data.readUInt16LE(4);
+				}
+			} catch {
+				// Non-fatal on legacy Shtrikh firmware
+			}
+			const watchdog = evaluateFnOfdWatchdog({ ofdNotSentCount });
 			return {
 				online: true,
 				paperOk: true,
 				coverClosed: true,
 				fnPresent: true,
 				fnFiscalized: true,
-				fnWarning: null,
+				fnWarning: watchdog.fnWarning,
+				ofdNotSentCount: watchdog.ofdNotSentCount,
+				ofdFirstUnsentAt: watchdog.ofdFirstUnsentAt,
+				daysUntilFnOfdBlock: watchdog.daysUntilFnOfdBlock,
+				ofdAlertTier: watchdog.ofdAlertTier,
 				modelName,
 				fnSerial: process.env.KKT_FN_SERIAL || "",
 				kktSerialNumber: "",

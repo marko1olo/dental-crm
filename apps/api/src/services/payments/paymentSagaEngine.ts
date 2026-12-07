@@ -1,0 +1,590 @@
+/**
+ * paymentSagaEngine.ts — Crash-Safe Payment Execution Saga (`POS/SBP -> PG18 Ledger -> KKT`) (H4 / GAP-02)
+ *
+ * Strictly executes TX-Split:
+ * - Micro-TX 1 (`INITIATED` -> `TERMINAL_PENDING`): locks `client_mutation_id` idempotently.
+ * - Micro-TX 2 (`TERMINAL_APPROVED` -> `LEDGER_COMMITTED`): writes `payments` & `fiscal_receipt_queue` atomically.
+ * - Off-TX 3: runs physical/cloud KKT print via `FiscalQueueRetryWorker.retrySingleReceipt`.
+ * - Micro-TX 4 (`FISCAL_PRINTING` -> `COMPLETED` | `FISCAL_DEFERRED`): records outcome without ever rolling back a paid terminal charge.
+ */
+
+import { randomUUID } from "node:crypto";
+import {
+	type ConfirmPaymentSagaTerminalInput,
+	type InitiatePaymentSagaInput,
+	type PaymentExecutionSagaDto,
+	type PaymentSagaOperationKind,
+	type PaymentSagaState,
+} from "@dental/shared";
+import { and, eq } from "drizzle-orm";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import * as schema from "../../db/schema.js";
+import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
+import type { KktLanConfig } from "../hardware/types.js";
+import { FiscalReceiptFactory } from "../kkt/FiscalReceiptFactory.js";
+
+function toOpKind(raw: string): PaymentSagaOperationKind {
+	if (raw === "refund" || raw === "void" || raw === "sale") return raw;
+	return "sale";
+}
+
+function toSagaState(raw: string): PaymentSagaState {
+	switch (raw) {
+		case "INITIATED":
+		case "TERMINAL_PENDING":
+		case "TERMINAL_APPROVED":
+		case "TERMINAL_DECLINED":
+		case "RECONCILING_CRASH":
+		case "NEEDS_MANUAL_RECONCILIATION":
+		case "LEDGER_COMMITTED":
+		case "FISCAL_PRINTING":
+		case "FISCAL_DEFERRED":
+		case "COMPLETED":
+			return raw;
+		default:
+			return "RECONCILING_CRASH";
+	}
+}
+
+function mapSagaRowToDto(
+	row: typeof schema.paymentExecutionSagas.$inferSelect,
+): PaymentExecutionSagaDto {
+	return {
+		id: row.id,
+		organizationId: row.organizationId,
+		workstationId: row.workstationId ?? null,
+		patientId: row.patientId,
+		invoiceId: row.invoiceId ?? null,
+		visitId: row.visitId ?? null,
+		clientMutationId: row.clientMutationId,
+		operationKind: toOpKind(row.operationKind),
+		paymentChannel: row.paymentChannel,
+		amountKopecks: row.amountKopecks,
+		state: toSagaState(row.state),
+		providerOrderId: row.providerOrderId ?? null,
+		qrcId: row.qrcId ?? null,
+		providerTrxId: row.providerTrxId ?? null,
+		rrn: row.rrn ?? null,
+		authCode: row.authCode ?? null,
+		cardMask: row.cardMask ?? null,
+		slipText: row.slipText ?? null,
+		paymentId: row.paymentId ?? null,
+		fiscalQueueId: row.fiscalQueueId ?? null,
+		lastError: row.lastError ?? null,
+		expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	};
+}
+
+function mapChannelToPaymentMethod(
+	channel: string,
+): "cash" | "card" | "online" {
+	if (channel === "cash") return "cash";
+	if (channel === "sbp_qr") return "online";
+	return "card";
+}
+
+export interface SagaExecutionOptions {
+	readonly kktConfig?: Partial<KktLanConfig> | undefined;
+	readonly terminalProbeFn?: ((
+		saga: PaymentExecutionSagaDto,
+	) => Promise<{
+		readonly status: "approved" | "declined" | "pending" | "unknown";
+		readonly rrn?: string | undefined;
+		readonly authCode?: string | undefined;
+		readonly cardMask?: string | undefined;
+		readonly slipText?: string | undefined;
+		readonly providerTrxId?: string | undefined;
+		readonly errorMessage?: string | undefined;
+	}>) | undefined;
+}
+
+export async function initiatePaymentSaga(
+	organizationId: string,
+	input: InitiatePaymentSagaInput,
+): Promise<{ readonly saga: PaymentExecutionSagaDto; readonly deduplicated: boolean }> {
+	const ttlSec = input.expiresInSeconds ?? 300;
+	const expiresAt = new Date(Date.now() + ttlSec * 1000);
+
+	return withTenantWriteCtx(organizationId, async (tx) => {
+		const [existing] = await tx
+			.select()
+			.from(schema.paymentExecutionSagas)
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+					eq(
+						schema.paymentExecutionSagas.clientMutationId,
+						input.clientMutationId,
+					),
+				),
+			)
+			.limit(1);
+
+		if (existing) {
+			return { saga: mapSagaRowToDto(existing), deduplicated: true };
+		}
+
+		const [inserted] = await tx
+			.insert(schema.paymentExecutionSagas)
+			.values({
+				organizationId,
+				workstationId: input.workstationId ?? null,
+				patientId: input.patientId,
+				invoiceId: input.invoiceId ?? null,
+				visitId: input.visitId ?? null,
+				clientMutationId: input.clientMutationId,
+				operationKind: input.operationKind,
+				paymentChannel: input.paymentChannel,
+				amountKopecks: input.amountKopecks,
+				state: "TERMINAL_PENDING",
+				expiresAt,
+			})
+			.returning();
+
+		if (!inserted) {
+			throw new Error("Не удалось создать запись платёжной саги");
+		}
+		return { saga: mapSagaRowToDto(inserted), deduplicated: false };
+	});
+}
+
+async function commitLedgerAndEnqueueFiscalInTx(
+	organizationId: string,
+	sagaId: string,
+): Promise<{
+	readonly saga: PaymentExecutionSagaDto;
+	readonly fiscalQueueId: string | null;
+}> {
+	return withTenantWriteCtx(organizationId, async (tx) => {
+		const [saga] = await tx
+			.select()
+			.from(schema.paymentExecutionSagas)
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.id, sagaId),
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+				),
+			)
+			.for("update")
+			.limit(1);
+
+		if (!saga) {
+			throw new Error("PaymentSagaNotFound");
+		}
+
+		// Already committed? Return idempotently without duplicate payment/fiscal row
+		if (saga.paymentId) {
+			return {
+				saga: mapSagaRowToDto(saga),
+				fiscalQueueId: saga.fiscalQueueId ?? null,
+			};
+		}
+
+		// Check if payment already exists for this clientMutationId
+		const [existingPayment] = await tx
+			.select()
+			.from(schema.payments)
+			.where(
+				and(
+					eq(schema.payments.organizationId, organizationId),
+					eq(schema.payments.clientMutationId, saga.clientMutationId),
+				),
+			)
+			.limit(1);
+
+		const paymentMethodVal = mapChannelToPaymentMethod(saga.paymentChannel);
+		const isRefundOp = saga.operationKind === "refund" || saga.operationKind === "void";
+
+		let paymentId = existingPayment?.id ?? null;
+		if (!paymentId) {
+			const [newPay] = await tx
+				.insert(schema.payments)
+				.values({
+					organizationId,
+					patientId: saga.patientId,
+					invoiceId: saga.invoiceId ?? null,
+					visitId: saga.visitId ?? null,
+					amountKopecks: isRefundOp ? -Math.abs(saga.amountKopecks) : saga.amountKopecks,
+					method: paymentMethodVal,
+					status: isRefundOp ? "refunded" : "paid",
+					clientMutationId: saga.clientMutationId,
+					note: saga.rrn ? `RRN: ${saga.rrn}` : null,
+				})
+				.returning({ id: schema.payments.id });
+			paymentId = newPay?.id ?? null;
+		}
+
+		const [existingQueue] = await tx
+			.select()
+			.from(schema.fiscalReceiptQueue)
+			.where(
+				and(
+					eq(schema.fiscalReceiptQueue.organizationId, organizationId),
+					eq(schema.fiscalReceiptQueue.externalRequestId, saga.id),
+				),
+			)
+			.limit(1);
+
+		let queueId = existingQueue?.id ?? saga.fiscalQueueId ?? null;
+		if (!queueId) {
+			const receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
+				patientId: saga.patientId,
+				payerType: "individual",
+				operationType: isRefundOp ? "income_return" : "income",
+				taxationSystem: "usn_income",
+				cashierFullName: "Кассир",
+				cashKopecks: paymentMethodVal === "cash" ? saga.amountKopecks : 0,
+				electronicCardKopecks:
+					saga.paymentChannel !== "cash" && saga.paymentChannel !== "sbp_qr"
+						? saga.amountKopecks
+						: 0,
+				sbpKopecks: saga.paymentChannel === "sbp_qr" ? saga.amountKopecks : 0,
+				prepaidKopecks: 0,
+				creditKopecks: 0,
+				totalKopecks: saga.amountKopecks,
+				taxDeductionSummaryCode: "code_1_standard",
+				isCorrection: false,
+				addendumConfirmed: false,
+				items: [
+					{
+						name: "Стоматологические медицинские услуги",
+						priceKopecks: saga.amountKopecks,
+						quantity: 1,
+						amountKopecks: saga.amountKopecks,
+						method: "full_payment",
+						subject: "service",
+						vatRate: "vat_none",
+						measure: "piece",
+						taxDeductionCode: "code_1_standard",
+						medicalServiceCode804n: "A16.07.001",
+						isUpsell: false,
+						requiresAddendum: false,
+						addendumConfirmed: false,
+					},
+				],
+			});
+
+			const [qRow] = await tx
+				.insert(schema.fiscalReceiptQueue)
+				.values({
+					organizationId,
+					paymentId,
+					visitId: saga.visitId ?? null,
+					workstationId: saga.workstationId ?? null,
+					externalRequestId: saga.id,
+					clientMutationId: `${saga.clientMutationId}:fiscal`,
+					receiptType: isRefundOp ? "sell_return" : "sell",
+					status: "pending_print",
+					payloadJson: {
+						...receiptPayload,
+						sagaId: saga.id,
+					},
+				})
+				.returning({ id: schema.fiscalReceiptQueue.id });
+			queueId = qRow?.id ?? null;
+		}
+
+		const [updatedSaga] = await tx
+			.update(schema.paymentExecutionSagas)
+			.set({
+				state: "LEDGER_COMMITTED",
+				paymentId,
+				fiscalQueueId: queueId,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.id, sagaId),
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+				),
+			)
+			.returning();
+
+		return {
+			saga: mapSagaRowToDto(updatedSaga ?? saga),
+			fiscalQueueId: queueId,
+		};
+	});
+}
+
+async function runFiscalStepOffTx(
+	organizationId: string,
+	sagaId: string,
+	fiscalQueueId: string | null,
+	deferOnOffline: boolean,
+	options: SagaExecutionOptions = {},
+): Promise<PaymentExecutionSagaDto> {
+	if (!fiscalQueueId) {
+		const [row] = await withTenantWriteCtx(organizationId, async (tx) =>
+			tx
+				.update(schema.paymentExecutionSagas)
+				.set({ state: "COMPLETED", updatedAt: new Date() })
+				.where(
+					and(
+						eq(schema.paymentExecutionSagas.id, sagaId),
+						eq(schema.paymentExecutionSagas.organizationId, organizationId),
+					),
+				)
+				.returning(),
+		);
+		if (!row) throw new Error("PaymentSagaNotFound");
+		return mapSagaRowToDto(row);
+	}
+
+	await withTenantWriteCtx(organizationId, async (tx) => {
+		await tx
+			.update(schema.paymentExecutionSagas)
+			.set({ state: "FISCAL_PRINTING", updatedAt: new Date() })
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.id, sagaId),
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+				),
+			);
+	});
+
+	const workerOutcome = await FiscalQueueRetryWorker.retrySingleReceipt(
+		organizationId,
+		fiscalQueueId,
+		options.kktConfig,
+	);
+
+	const finalState: PaymentSagaState =
+		workerOutcome.success && workerOutcome.status === "printed"
+			? "COMPLETED"
+			: "FISCAL_DEFERRED";
+
+	return withTenantWriteCtx(organizationId, async (tx) => {
+		const [updated] = await tx
+			.update(schema.paymentExecutionSagas)
+			.set({
+				state: finalState,
+				lastError:
+					finalState === "COMPLETED"
+						? null
+						: workerOutcome.error ?? "ККТ офлайн — чек поставлен в автодопечатку",
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.id, sagaId),
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+				),
+			)
+			.returning();
+		if (!updated) throw new Error("PaymentSagaNotFound");
+		return mapSagaRowToDto(updated);
+	});
+}
+
+export async function confirmPaymentSagaTerminal(
+	organizationId: string,
+	sagaId: string,
+	input: ConfirmPaymentSagaTerminalInput,
+	options: SagaExecutionOptions = {},
+): Promise<PaymentExecutionSagaDto> {
+	const stage1 = await withTenantWriteCtx(organizationId, async (tx) => {
+		const [row] = await tx
+			.select()
+			.from(schema.paymentExecutionSagas)
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.id, sagaId),
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+				),
+			)
+			.for("update")
+			.limit(1);
+
+		if (!row) throw new Error("PaymentSagaNotFound");
+		if (
+			row.state === "COMPLETED" ||
+			row.state === "TERMINAL_DECLINED" ||
+			row.state === "FISCAL_DEFERRED"
+		) {
+			return { alreadyDone: true as const, saga: mapSagaRowToDto(row) };
+		}
+
+		if (!input.approved) {
+			const [declined] = await tx
+				.update(schema.paymentExecutionSagas)
+				.set({
+					state: "TERMINAL_DECLINED",
+					lastError: input.errorMessage || "Оплата отклонена терминалом/банком",
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(schema.paymentExecutionSagas.id, sagaId),
+						eq(schema.paymentExecutionSagas.organizationId, organizationId),
+					),
+				)
+				.returning();
+			return {
+				alreadyDone: true as const,
+				saga: mapSagaRowToDto(declined ?? row),
+			};
+		}
+
+		const [approved] = await tx
+			.update(schema.paymentExecutionSagas)
+			.set({
+				state: "TERMINAL_APPROVED",
+				providerOrderId: input.providerOrderId ?? row.providerOrderId,
+				qrcId: input.qrcId ?? row.qrcId,
+				providerTrxId: input.providerTrxId ?? row.providerTrxId,
+				rrn: input.rrn ?? row.rrn,
+				authCode: input.authCode ?? row.authCode,
+				cardMask: input.cardMask ?? row.cardMask,
+				slipText: input.slipText ?? row.slipText,
+				lastError: null,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.id, sagaId),
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+				),
+			)
+			.returning();
+
+		return {
+			alreadyDone: false as const,
+			saga: mapSagaRowToDto(approved ?? row),
+		};
+	});
+
+	if (stage1.alreadyDone) {
+		return stage1.saga;
+	}
+
+	const committed = await commitLedgerAndEnqueueFiscalInTx(organizationId, sagaId);
+	return runFiscalStepOffTx(
+		organizationId,
+		sagaId,
+		committed.fiscalQueueId,
+		input.deferFiscalOnOffline !== false,
+		options,
+	);
+}
+
+export async function reconcilePaymentSaga(
+	organizationId: string,
+	sagaId: string,
+	options: SagaExecutionOptions = {},
+): Promise<PaymentExecutionSagaDto> {
+	const current = await withTenantWriteCtx(organizationId, async (tx) => {
+		const [row] = await tx
+			.select()
+			.from(schema.paymentExecutionSagas)
+			.where(
+				and(
+					eq(schema.paymentExecutionSagas.id, sagaId),
+					eq(schema.paymentExecutionSagas.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		if (!row) throw new Error("PaymentSagaNotFound");
+		return mapSagaRowToDto(row);
+	});
+
+	if (current.state === "COMPLETED" || current.state === "TERMINAL_DECLINED") {
+		return current;
+	}
+
+	if (
+		current.state === "TERMINAL_PENDING" ||
+		current.state === "INITIATED" ||
+		current.state === "RECONCILING_CRASH" ||
+		current.state === "NEEDS_MANUAL_RECONCILIATION"
+	) {
+		await withTenantWriteCtx(organizationId, async (tx) => {
+			await tx
+				.update(schema.paymentExecutionSagas)
+				.set({ state: "RECONCILING_CRASH", updatedAt: new Date() })
+				.where(
+					and(
+						eq(schema.paymentExecutionSagas.id, sagaId),
+						eq(schema.paymentExecutionSagas.organizationId, organizationId),
+					),
+				);
+		});
+
+		if (options.terminalProbeFn) {
+			const probe = await options.terminalProbeFn(current);
+			if (probe.status === "approved") {
+				return confirmPaymentSagaTerminal(
+					organizationId,
+					sagaId,
+					{
+						approved: true,
+						...(probe.rrn ? { rrn: probe.rrn } : {}),
+						...(probe.authCode ? { authCode: probe.authCode } : {}),
+						...(probe.cardMask ? { cardMask: probe.cardMask } : {}),
+						...(probe.slipText ? { slipText: probe.slipText } : {}),
+						...(probe.providerTrxId
+							? { providerTrxId: probe.providerTrxId }
+							: {}),
+					},
+					options,
+				);
+			}
+			if (probe.status === "declined") {
+				return confirmPaymentSagaTerminal(
+					organizationId,
+					sagaId,
+					{
+						approved: false,
+						errorMessage:
+							probe.errorMessage || "Транзакция не подтверждена на терминале",
+					},
+					options,
+				);
+			}
+		}
+
+		return withTenantWriteCtx(organizationId, async (tx) => {
+			const [manual] = await tx
+				.update(schema.paymentExecutionSagas)
+				.set({
+					state: "NEEDS_MANUAL_RECONCILIATION",
+					lastError:
+						"Статус терминала после сбоя не подтверждён — проверьте слип на терминале.",
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(schema.paymentExecutionSagas.id, sagaId),
+						eq(schema.paymentExecutionSagas.organizationId, organizationId),
+					),
+				)
+				.returning();
+			return mapSagaRowToDto(manual ?? { ...current, createdAt: new Date(current.createdAt), updatedAt: new Date(), expiresAt: current.expiresAt ? new Date(current.expiresAt) : null });
+		});
+	}
+
+	if (current.state === "TERMINAL_APPROVED") {
+		const committed = await commitLedgerAndEnqueueFiscalInTx(
+			organizationId,
+			sagaId,
+		);
+		return runFiscalStepOffTx(
+			organizationId,
+			sagaId,
+			committed.fiscalQueueId,
+			true,
+			options,
+		);
+	}
+
+	// LEDGER_COMMITTED / FISCAL_PRINTING / FISCAL_DEFERRED
+	return runFiscalStepOffTx(
+		organizationId,
+		sagaId,
+		current.fiscalQueueId ?? randomUUID(),
+		true,
+		options,
+	);
+}

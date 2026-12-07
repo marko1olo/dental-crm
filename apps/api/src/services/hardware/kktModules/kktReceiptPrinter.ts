@@ -4,12 +4,18 @@
 
 import { kopecksToRubles } from "@dental/shared";
 import { Fiscal54FzService } from "../../billing/fiscal54fzService.js";
+import { dispatchCloudOrMiddlewareReceipt } from "../../kkt/cloudFiscalProviders.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../kkt/FiscalReceiptFactory.js";
+import { createApiLogger } from "../../../observability/index.js";
 import type { KktLanConfig, KktPrintResult } from "../types.js";
+
+const logger = createApiLogger("kktReceiptPrinter");
 import {
+	buildShtrikhTlvTag,
 	dispatchAtolSyncTask,
 	encodeWindows1251,
 	formatAtolJsonTask,
+	formatShtrikhExtendedPacket,
 	formatShtrikhMCommandPacket,
 	getDefaultKktConfig,
 	sendShtrikhCommand,
@@ -44,7 +50,8 @@ async function printViaShtrikhMTcp(
 		};
 	}
 
-	// 2. Register line positions (0x80 sell / 0x82 sellReturn)
+	// 2. Register line positions: FFD 1.2 `0xFF 0x4D` (with TLV) when enabled, else `0x80`/`0x82`
+	const useFfd12 = cfg.useShtrikhFfd12Tlv === true;
 	const lineCmd = docType === 2 ? 0x82 : 0x80;
 	for (const item of receipt.items) {
 		const qtyBuf = encodeUIntLE40(Math.round(item.quantity * 1000));
@@ -58,9 +65,36 @@ async function printViaShtrikhMTcp(
 			Buffer.from([1, 0, 0, 0, 0]),
 			paddedName,
 		]);
-		const itemPacket = formatShtrikhMCommandPacket(lineCmd, itemPayload, 30);
+		const itemPacket = useFfd12
+			? formatShtrikhExtendedPacket(
+					0x4d,
+					Buffer.concat([
+						Buffer.from([docType === 2 ? 2 : 1, item.tag1214_paymentMethod, item.tag1212_paymentSubject]),
+						itemPayload,
+					]),
+					30,
+				)
+			: formatShtrikhMCommandPacket(lineCmd, itemPayload, 30);
 		const itemRes = await sendShtrikhCommand(cfg.host, cfg.port, itemPacket, cfg.timeoutMs);
 		if (!itemRes.success) {
+			// Void aborted receipt (0x88) to avoid leaving Shtrikh state machine locked
+			try {
+				await sendShtrikhCommand(
+					cfg.host,
+					cfg.port,
+					formatShtrikhMCommandPacket(0x88, Buffer.alloc(0), 30),
+					cfg.timeoutMs,
+				);
+			} catch (voidErr) {
+				logger.warn(
+					{
+						host: cfg.host,
+						port: cfg.port,
+						error: voidErr instanceof Error ? voidErr.message : String(voidErr),
+					},
+					"Shtrikh 0x88 void recovery failed after item error",
+				);
+			}
 			return {
 				success: false,
 				status: "hardware_offline",
@@ -70,16 +104,23 @@ async function printViaShtrikhMTcp(
 				errorMessage: itemRes.errorMessage || "Ошибка регистрации позиции на ШТРИХ-М",
 			};
 		}
+		if (useFfd12 && item.tag2000_markingPayload) {
+			const tlv1163 = buildShtrikhTlvTag(1163, item.tag2000_markingPayload.tag1163_markingCode);
+			const tlvPacket = formatShtrikhExtendedPacket(0x46, tlv1163, 30);
+			await sendShtrikhCommand(cfg.host, cfg.port, tlvPacket, cfg.timeoutMs);
+		}
 	}
 
-	// 3. Close receipt (0x85) with cash + electronic + advance totals
+	// 3. Close receipt (0x85 or FFD 1.2 0xFF 0x45) with cash + electronic + advance totals
 	const closePayload = Buffer.concat([
 		encodeUIntLE40(receipt.payments.cashKopecks),
 		encodeUIntLE40(receipt.payments.electronicCardKopecks + receipt.payments.sbpKopecks),
 		encodeUIntLE40(receipt.payments.prepaidKopecks),
 		encodeUIntLE40(0),
 	]);
-	const closePacket = formatShtrikhMCommandPacket(0x85, closePayload, 30);
+	const closePacket = useFfd12
+		? formatShtrikhExtendedPacket(0x45, closePayload, 30)
+		: formatShtrikhMCommandPacket(0x85, closePayload, 30);
 	const closeRes = await sendShtrikhCommand(cfg.host, cfg.port, closePacket, cfg.timeoutMs);
 
 	if (!closeRes.success) {
@@ -185,6 +226,11 @@ export async function printKktFiscalReceipt(
 				cfg,
 				formatAtolJsonTask(receipt),
 				"при печати чека",
+				undefined,
+				{
+					externalRequestId: cfg.externalRequestId,
+					checkExistingBeforePost: Boolean(cfg.externalRequestId),
+				},
 			);
 			if (!syncOutcome.ok) {
 				return {
@@ -256,6 +302,16 @@ export async function printKktFiscalReceipt(
 
 		if (cfg.model === "shtrikh_m_tcp") {
 			return await printViaShtrikhMTcp(receipt, cfg, fallbackFn, now);
+		}
+
+		if (cfg.model === "kkm_server") {
+			return await dispatchCloudOrMiddlewareReceipt(receipt, {
+				provider: "kkm_server",
+				baseUrl: `http://${cfg.host}:${cfg.port}`,
+				companyInn: "0000000000",
+				externalRequestId: cfg.externalRequestId || `kkm-${Date.now()}`,
+				timeoutMs: cfg.timeoutMs,
+			});
 		}
 
 		if (cfg.model === "emulator") {

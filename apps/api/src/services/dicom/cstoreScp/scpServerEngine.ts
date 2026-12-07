@@ -32,9 +32,23 @@ import {
 	TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN,
 	TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN,
 } from "../dicomProtocolConstants.js";
+import { resolveDicomAeRoutePolicy } from "../dicomAeRoutesService.js";
 import { dicomStudyIngestService } from "../dicomStudyIngestService.js";
 import { dicomIngestLogger } from "../ingest/dicomIngestLogger.js";
 import { buildDicomPart10Header } from "./dicomPart10Wrapper.js";
+import {
+	buildAssociateAcPdu,
+	buildCEchoRspPdu,
+	buildCFindRspPdu,
+	buildCStoreRspPdu,
+	buildMwlWorklistDataSet,
+	parseAssociateRqPdu,
+	parseDimseCommand,
+	parseMwlQueryFilter,
+	wrapDimseInPDataTf,
+	type MwlQueryFilter,
+	type MwlWorklistEntry,
+} from "./pduParser.js";
 
 async function unlinkTempDicomFile(tempPath: string, callingAe: string): Promise<void> {
 	try {
@@ -49,17 +63,6 @@ async function unlinkTempDicomFile(tempPath: string, callingAe: string): Promise
 		}
 	}
 }
-import {
-	buildAssociateAcPdu,
-	buildCEchoRspPdu,
-	buildCFindRspPdu,
-	buildCStoreRspPdu,
-	buildMwlWorklistDataSet,
-	type MwlWorklistEntry,
-	parseAssociateRqPdu,
-	parseDimseCommand,
-	wrapDimseInPDataTf,
-} from "./pduParser.js";
 import type {
 	DicomScpServerOptions,
 	DicomScpServerStats,
@@ -102,7 +105,7 @@ export class DicomCStoreScpServer {
 			return;
 		}
 
-		if (overridePort) {
+		if (overridePort !== undefined) {
 			this.port = overridePort;
 		}
 
@@ -122,6 +125,10 @@ export class DicomCStoreScpServer {
 			});
 
 			this.server.listen(this.port, () => {
+				const addr = this.server?.address();
+				if (typeof addr === "object" && addr) {
+					this.port = addr.port;
+				}
 				this.isServerRunning = true;
 				resolve();
 			});
@@ -172,10 +179,28 @@ export class DicomCStoreScpServer {
 	/**
 	 * Запрос списка запланированных приемов для Modality Worklist (C-FIND).
 	 */
-	private async queryMwlEntries(organizationId: string, calledAe: string): Promise<MwlWorklistEntry[]> {
+	private async queryMwlEntries(
+		organizationId: string,
+		calledAe: string,
+		queryFilter: MwlQueryFilter = {},
+		modalityOverride?: string | null,
+	): Promise<MwlWorklistEntry[]> {
 		const now = new Date();
-		const windowStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-		const windowEnd = new Date(now.getTime() + 36 * 60 * 60 * 1000);
+		const parseDicomDateStart = (yyyymmdd: string): Date =>
+			new Date(
+				`${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}T00:00:00.000Z`,
+			);
+		const parseDicomDateEnd = (yyyymmdd: string): Date =>
+			new Date(
+				`${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}T23:59:59.999Z`,
+			);
+
+		const windowStart = queryFilter.scheduledDateFrom
+			? parseDicomDateStart(queryFilter.scheduledDateFrom)
+			: new Date(now.getTime() - 24 * 60 * 60 * 1000);
+		const windowEnd = queryFilter.scheduledDateTo
+			? parseDicomDateEnd(queryFilter.scheduledDateTo)
+			: new Date(now.getTime() + 36 * 60 * 60 * 1000);
 
 		const rows = await withTenantReadCtx(organizationId, async (tx) => {
 			return tx
@@ -187,6 +212,7 @@ export class DicomCStoreScpServer {
 					patientId: schema.patients.id,
 					fullName: schema.patients.fullName,
 					birthDate: schema.patients.birthDate,
+					administrativeProfile: schema.patients.administrativeProfile,
 				})
 				.from(schema.appointments)
 				.innerJoin(
@@ -213,35 +239,81 @@ export class DicomCStoreScpServer {
 		const filtered = rows.filter((r) => Boolean(r.patientId));
 		const pad2 = (n: number) => String(n).padStart(2, "0");
 
-		return filtered.map((row) => {
+		const wildcardToRegex = (pattern: string): RegExp => {
+			const escaped = pattern
+				.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+				.replace(/\*/g, ".*")
+				.replace(/\?/g, ".");
+			return new RegExp(`^${escaped}$`, "i");
+		};
+		const nameRegex = queryFilter.patientNamePattern
+			? wildcardToRegex(queryFilter.patientNamePattern.replace(/\^/g, " "))
+			: null;
+
+		const mapped: MwlWorklistEntry[] = filtered.map((row) => {
 			const dt = row.startsAt instanceof Date ? row.startsAt : new Date(row.startsAt);
 			const scheduledDateDicom = `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
 			const scheduledTimeDicom = `${pad2(dt.getHours())}${pad2(dt.getMinutes())}00`;
 			const reasonLower = (row.reason || "").toLowerCase();
-			const modality =
+			const inferredModality =
 				reasonLower.includes("кт") || reasonLower.includes("клкт") || reasonLower.includes("cbct")
 					? "CT"
 					: reasonLower.includes("оптг") || reasonLower.includes("панорам")
 						? "PX"
 						: "IO";
+			const modality = modalityOverride?.trim() || inferredModality;
 			const patientNameDicom = (row.fullName || "Пациент")
 				.trim()
 				.split(/\s+/)
 				.join("^");
 			const birthDigits = (row.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
+			const adminProfile = row.administrativeProfile;
+			const rawGender =
+				adminProfile && typeof adminProfile === "object" && "gender" in adminProfile
+					? String(adminProfile.gender ?? "").trim().toLowerCase()
+					: "";
+			const patientSexDicom =
+				rawGender === "m" || rawGender === "male" || rawGender === "м" || rawGender === "муж"
+					? "M"
+					: rawGender === "f" || rawGender === "female" || rawGender === "ж" || rawGender === "жен"
+						? "F"
+						: "O";
 
 			return {
 				accessionNumber: `ACC-${row.appointmentId.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
 				patientId: row.patientId,
 				patientNameDicom,
 				patientBirthDateDicom: birthDigits.length === 8 ? birthDigits : "19800101",
-				patientSexDicom: "O",
+				patientSexDicom,
 				scheduledDateDicom,
 				scheduledTimeDicom,
 				modality,
 				scheduledStationAeTitle: calledAe.slice(0, 16),
 				procedureDescription: row.reason || "Стоматологическая рентгенография",
 			};
+		});
+
+		return mapped.filter((entry) => {
+			if (
+				queryFilter.modality &&
+				entry.modality.toUpperCase() !== queryFilter.modality.toUpperCase()
+			) {
+				return false;
+			}
+			if (
+				queryFilter.scheduledStationAe &&
+				entry.scheduledStationAeTitle.toUpperCase() !==
+					queryFilter.scheduledStationAe.toUpperCase()
+			) {
+				return false;
+			}
+			if (nameRegex) {
+				const normalizedFullName = entry.patientNameDicom.replace(/\^/g, " ");
+				if (!nameRegex.test(normalizedFullName) && !nameRegex.test(entry.patientNameDicom)) {
+					return false;
+				}
+			}
+			return true;
 		});
 	}
 
@@ -256,6 +328,7 @@ export class DicomCStoreScpServer {
 
 		let rxBuffer = Buffer.alloc(0);
 		let callingAe = "UNKNOWN";
+		let negotiatedCalledAe = this.calledAeTitle;
 		let presentationContexts = new Map<number, PresentationContextItem>();
 
 		interface ActiveStoreSink {
@@ -384,6 +457,7 @@ export class DicomCStoreScpServer {
 					case PDU_A_ASSOCIATE_RQ: {
 						const negotiation = parseAssociateRqPdu(pdu);
 						callingAe = negotiation.callingAe;
+						negotiatedCalledAe = negotiation.calledAe || this.calledAeTitle;
 						presentationContexts = negotiation.contexts;
 
 						const acPdu = buildAssociateAcPdu(
@@ -458,6 +532,7 @@ export class DicomCStoreScpServer {
 									mwlQueryChunks.push(payload);
 								}
 								if (isLast) {
+									const fullQueryBuffer = Buffer.concat(mwlQueryChunks);
 									mwlQueryChunks = [];
 									const context = presentationContexts.get(contextId);
 									const sopClassUid =
@@ -468,10 +543,28 @@ export class DicomCStoreScpServer {
 										context?.acceptedTransferSyntax || TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN;
 
 									try {
-										const orgId = await this.resolveTargetOrganizationId(this.calledAeTitle, callingAe);
-										const entries = await this.queryMwlEntries(orgId, this.calledAeTitle);
+										const policy = await resolveDicomAeRoutePolicy({
+											calledAe: negotiatedCalledAe,
+											callingAe,
+											defaultOrganizationId: this.defaultOrganizationId,
+										});
+										const orgId =
+											policy.organizationId ??
+											(await this.resolveTargetOrganizationId(negotiatedCalledAe, callingAe));
+										const queryFilter = parseMwlQueryFilter(fullQueryBuffer);
+										const entries = await this.queryMwlEntries(
+											orgId,
+											negotiatedCalledAe,
+											queryFilter,
+											policy.route?.modalityOverride,
+										);
+										const charsetProfile = policy.route?.charsetProfile ?? "utf8";
 										for (const entry of entries) {
-											const ds = buildMwlWorklistDataSet(entry, transferSyntaxUid);
+											const ds = buildMwlWorklistDataSet(
+												entry,
+												transferSyntaxUid,
+												charsetProfile,
+											);
 											socket.write(
 												buildCFindRspPdu(
 													contextId,
@@ -538,11 +631,22 @@ export class DicomCStoreScpServer {
 										await closeWriteStream(sink.writeStream);
 										sink.writeStream = null;
 
-										const orgId = await this.resolveTargetOrganizationId(this.calledAeTitle, callingAe);
+										const policy = await resolveDicomAeRoutePolicy({
+											calledAe: negotiatedCalledAe,
+											callingAe,
+											defaultOrganizationId: this.defaultOrganizationId,
+										});
+										const orgId =
+											policy.organizationId ??
+											(await this.resolveTargetOrganizationId(negotiatedCalledAe, callingAe));
 										await dicomStudyIngestService.ingestFileStream(sink.tempPath, {
 											organizationId: orgId,
 											sourceKind: "pacs",
-											sourceName: `DICOM SCP (${callingAe})`,
+											sourceName: policy.route
+												? `DICOM SCP (${policy.route.displayLabel})`
+												: `DICOM SCP (${callingAe})`,
+											autoCreateDraftIfNotFound:
+												policy.route?.autoBindPolicy !== "unassigned_inbox",
 										});
 										this.totalCStoresSuccess++;
 										socket.write(

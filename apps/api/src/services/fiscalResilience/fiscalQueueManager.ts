@@ -243,6 +243,7 @@ export class FiscalQueueManager {
 					organizationId,
 					paymentId: newPayment.id,
 					visitId: visitId || null,
+					externalRequestId: clientMutationId || autoRetryToken,
 					receiptType: "sell",
 					status: "pending_print",
 					payloadJson: {

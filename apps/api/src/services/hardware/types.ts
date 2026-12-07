@@ -5,10 +5,16 @@
  * KKT device telemetry statuses, and local PACS / Visiograph acquisition models.
  */
 
-import type { ImagingStudyKind } from "@dental/shared";
+import type { ImagingStudyKind, OfdAlertTier } from "@dental/shared";
 import type { Ffd12ReceiptPayload } from "../kkt/FiscalReceiptFactory.js";
 
-export type KktModelType = "atol_json_tcp" | "atol_web_server" | "shtrikh_m_tcp" | "emulator";
+export type KktModelType =
+	| "atol_json_tcp"
+	| "atol_web_server"
+	| "shtrikh_m_tcp"
+	| "kkm_server"
+	| "evotor_local"
+	| "emulator";
 
 export interface KktLanConfig {
 	readonly host: string;
@@ -17,6 +23,8 @@ export interface KktLanConfig {
 	readonly timeoutMs?: number | undefined;
 	readonly password?: string | undefined;
 	readonly deviceNumber?: number | undefined;
+	readonly externalRequestId?: string | undefined;
+	readonly useShtrikhFfd12Tlv?: boolean | undefined;
 }
 
 export interface KktDeviceStatus {
@@ -26,6 +34,16 @@ export interface KktDeviceStatus {
 	readonly fnPresent: boolean;
 	readonly fnFiscalized: boolean;
 	readonly fnWarning?: string | null | undefined;
+	readonly ofdNotSentCount?: number | undefined;
+	readonly ofdFirstUnsentAt?: string | null | undefined;
+	readonly daysUntilFnOfdBlock?: number | null | undefined;
+	readonly ofdAlertTier?: OfdAlertTier | undefined;
+	readonly fnValidityEndsAt?: string | null | undefined;
+	readonly fnMemoryUsedPercent?: number | null | undefined;
+	readonly shiftOpenedAt?: string | null | undefined;
+	readonly shiftExpiresAt?: string | null | undefined;
+	readonly shiftExpiresInMinutes?: number | null | undefined;
+	readonly shiftExceeded24h?: boolean | undefined;
 	readonly modelName: string;
 	readonly firmwareVersion?: string | undefined;
 	readonly fnSerial: string;

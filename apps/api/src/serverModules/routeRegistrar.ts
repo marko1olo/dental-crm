@@ -88,6 +88,7 @@ import { registerManagerReportsRoutes } from "../routes/managerReportsRoutes.js"
 import { registerSberbankRoutes } from "../routes/sberbankRoutes/index.js";
 import { registerSberPosWebhookRoutes } from "../routes/payments/sberWebhook/index.js";
 import { registerFiscalReceiptRoutes } from "../routes/fiscal/fiscalReceiptRoutes.js";
+import { registerPaymentSagaRoutes } from "../routes/payments/paymentSagaRoutes.js";
 import { registerSbpRoutes as registerSbpQrRoutes } from "../routes/sbp/index.js";
 import { registerScheduleRoutes } from "../routes/schedule.js";
 import { registerSettingsRoutes } from "../routes/settings.js";
@@ -179,6 +180,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerClinicalImplantRoutes(app);
 	await registerSurgeryRoutes(app);
 	await registerSbpQrRoutes(app);
+	await registerPaymentSagaRoutes(app);
 	await registerFiscalReceiptRoutes(app);
 	await registerPharmacologyRoutes(app);
 	await registerPrescriptionRoutes(app);

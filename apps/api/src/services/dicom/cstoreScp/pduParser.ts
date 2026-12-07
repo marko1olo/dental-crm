@@ -4,6 +4,11 @@
  * - P-DATA-TF (PDV, DIMSE C-ECHO-RQ / C-ECHO-RSP, C-STORE-RQ / C-STORE-RSP)
  */
 
+import type { DicomCharsetProfile } from "@dental/shared";
+import {
+	encodeDicomTextByProfile,
+	resolveSpecificCharacterSetTag,
+} from "../dicomAeRoutesService.js";
 import {
 	COMMAND_C_ECHO_RSP,
 	COMMAND_C_FIND_RSP,
@@ -266,27 +271,141 @@ function encodeDicomSequenceItem(innerBytes: Buffer): Buffer {
 	return Buffer.concat([itemHdr, innerBytes]);
 }
 
+export interface MwlQueryFilter {
+	readonly patientNamePattern?: string | undefined;
+	readonly modality?: string | undefined;
+	readonly scheduledDateFrom?: string | undefined;
+	readonly scheduledDateTo?: string | undefined;
+	readonly scheduledStationAe?: string | undefined;
+}
+
 /**
- * Кодирует запись расписания в DataSet ответа C-FIND-RSP Modality Worklist.
+ * Lightweight DICOM C-FIND DataSet tag scanner extracting Modality Worklist filter tags
+ * (0010,0010 PatientName, 0008,0060 Modality, 0040,0002 ScheduledDate, 0040,0001 ScheduledAE).
+ */
+export function parseMwlQueryFilter(dsBuffer: Buffer): MwlQueryFilter {
+	if (!dsBuffer || dsBuffer.length < 8) return {};
+	let patientNamePattern: string | undefined;
+	let modality: string | undefined;
+	let scheduledDateFrom: string | undefined;
+	let scheduledDateTo: string | undefined;
+	let scheduledStationAe: string | undefined;
+
+	const extractText = (raw: Buffer): string =>
+		raw.toString("utf8").replace(/\0/g, "").trim();
+
+	const scanBuffer = (buf: Buffer) => {
+		let offset = 0;
+		while (offset + 8 <= buf.length) {
+			const group = buf.readUInt16LE(offset);
+			const element = buf.readUInt16LE(offset + 2);
+			if (group === 0xfffe) {
+				// Item / Delimitation tag: 4-byte length
+				offset += 8;
+				continue;
+			}
+			const b4 = buf[offset + 4] ?? 0;
+			const b5 = buf[offset + 5] ?? 0;
+			const isUpperAscii = b4 >= 0x41 && b4 <= 0x5a && b5 >= 0x41 && b5 <= 0x5a;
+			let valueLen = 0;
+			let headerSize = 8;
+			if (isUpperAscii) {
+				const vr = String.fromCharCode(b4, b5);
+				if (vr === "SQ" || vr === "OB" || vr === "OW" || vr === "UN" || vr === "UT") {
+					if (offset + 12 > buf.length) break;
+					valueLen = buf.readUInt32LE(offset + 8);
+					headerSize = 12;
+					if (vr === "SQ") {
+						if (valueLen === 0xffffffff) {
+							offset += 12;
+							continue;
+						}
+						const seqEnd = Math.min(buf.length, offset + 12 + valueLen);
+						scanBuffer(buf.subarray(offset + 12, seqEnd));
+						offset = seqEnd;
+						continue;
+					}
+				} else {
+					valueLen = buf.readUInt16LE(offset + 6);
+					headerSize = 8;
+				}
+			} else {
+				valueLen = buf.readUInt32LE(offset + 4);
+				headerSize = 8;
+			}
+
+			if (valueLen === 0xffffffff) {
+				offset += headerSize;
+				continue;
+			}
+			const valueEnd = offset + headerSize + valueLen;
+			if (valueEnd > buf.length) break;
+			const valStr = extractText(buf.subarray(offset + headerSize, valueEnd));
+			if (group === 0x0010 && element === 0x0010 && valStr) {
+				patientNamePattern = valStr;
+			} else if (group === 0x0008 && element === 0x0060 && valStr) {
+				modality = valStr.toUpperCase();
+			} else if (group === 0x0040 && element === 0x0001 && valStr) {
+				scheduledStationAe = valStr;
+			} else if (group === 0x0040 && element === 0x0002 && valStr) {
+				const parts = valStr.split("-");
+				const dFrom = (parts[0] ?? "").replace(/\D/g, "").slice(0, 8);
+				const dTo = (parts[1] ?? parts[0] ?? "").replace(/\D/g, "").slice(0, 8);
+				if (dFrom.length === 8) scheduledDateFrom = dFrom;
+				if (dTo.length === 8) scheduledDateTo = dTo;
+			}
+			offset = valueEnd;
+		}
+	};
+
+	scanBuffer(dsBuffer);
+	return {
+		...(patientNamePattern ? { patientNamePattern } : {}),
+		...(modality ? { modality } : {}),
+		...(scheduledDateFrom ? { scheduledDateFrom } : {}),
+		...(scheduledDateTo ? { scheduledDateTo } : {}),
+		...(scheduledStationAe ? { scheduledStationAe } : {}),
+	};
+}
+
+/**
+ * Кодирует запись расписания в DataSet ответа C-FIND-RSP Modality Worklist
+ * с учетом выбранного профиля кодировки (`utf8` | `cyrillic_iso` | `latin_translit`).
  */
 export function buildMwlWorklistDataSet(
 	entry: MwlWorklistEntry,
 	transferSyntaxUid = TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN,
+	charsetProfile: DicomCharsetProfile = "utf8",
 ): Buffer {
 	const explicitVr = transferSyntaxUid === TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN;
+	const charSetTagVal = resolveSpecificCharacterSetTag(charsetProfile);
+	const encodeText = (val: string) => encodeDicomTextByProfile(val, charsetProfile);
+
 	const spsItemContent = Buffer.concat([
 		encodeDicomTagElement(0x0008, 0x0060, "CS", entry.modality, explicitVr),
 		encodeDicomTagElement(0x0040, 0x0001, "AE", entry.scheduledStationAeTitle, explicitVr),
 		encodeDicomTagElement(0x0040, 0x0002, "DA", entry.scheduledDateDicom, explicitVr),
 		encodeDicomTagElement(0x0040, 0x0003, "TM", entry.scheduledTimeDicom, explicitVr),
-		encodeDicomTagElement(0x0040, 0x0007, "LO", entry.procedureDescription.slice(0, 64), explicitVr),
+		encodeDicomTagElement(
+			0x0040,
+			0x0007,
+			"LO",
+			encodeText(entry.procedureDescription.slice(0, 64)),
+			explicitVr,
+		),
 	]);
 	const spsSeqPayload = encodeDicomSequenceItem(spsItemContent);
 
 	return Buffer.concat([
-		encodeDicomTagElement(0x0008, 0x0005, "CS", "ISO_IR 192", explicitVr),
+		encodeDicomTagElement(0x0008, 0x0005, "CS", charSetTagVal, explicitVr),
 		encodeDicomTagElement(0x0008, 0x0050, "SH", entry.accessionNumber.slice(0, 16), explicitVr),
-		encodeDicomTagElement(0x0010, 0x0010, "PN", entry.patientNameDicom.slice(0, 64), explicitVr),
+		encodeDicomTagElement(
+			0x0010,
+			0x0010,
+			"PN",
+			encodeText(entry.patientNameDicom.slice(0, 64)),
+			explicitVr,
+		),
 		encodeDicomTagElement(0x0010, 0x0020, "LO", entry.patientId.slice(0, 64), explicitVr),
 		encodeDicomTagElement(0x0010, 0x0030, "DA", entry.patientBirthDateDicom, explicitVr),
 		encodeDicomTagElement(0x0010, 0x0040, "CS", entry.patientSexDicom, explicitVr),

@@ -28,7 +28,9 @@ import {
 	labelPrinterEmulationSchema,
 	testPrintPatternTypeSchema,
 	thermalPaperWidthMmSchema,
+	triggerSelfHealRequestSchema,
 } from "@dental/shared";
+import { executeBackendSelfHeal } from "../services/hardware/selfHealingAndBundleService.js";
 import {
 	HardwareDiscoveryService,
 	hardwareDiscoveryService,
@@ -963,6 +965,32 @@ export async function registerHardwareRoutes(
 				workstationId: targetWorkstationId ?? null,
 				devices: updated,
 			});
+		},
+	});
+
+	/**
+	 * POST /api/hardware/self-heal
+	 * Выполняет серверный контур самолечения (DICOM SCP watchdog, аудит USB/LAN состояния рабочей станции).
+	 */
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/hardware/self-heal",
+		permission: { anyOf: ["settings.write", "workstation.write"] },
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, request, reply }) => {
+			const parsed = triggerSelfHealRequestSchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректный список действий самолечения.",
+					issues: parsed.error.issues,
+				});
+			}
+			const result = await executeBackendSelfHeal(organizationId, parsed.data);
+			return reply.status(200).send(result);
 		},
 	});
 }

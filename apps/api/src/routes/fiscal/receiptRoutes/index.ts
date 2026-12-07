@@ -15,8 +15,10 @@
  * - POST /api/fiscal/queue/auto-retry/stop
  */
 
+import { crptMarkingValidationRequestSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { validateCrptMarkingCodes } from "../../../services/kkt/crptMarkingService.js";
 import { handleFiscalValidate } from "./receiptDraftHandlers.js";
 import { handleFiscalReceipt } from "./receiptFiscalizeHandlers.js";
 import {
@@ -213,6 +215,30 @@ export async function registerFiscalReceiptRoutes(
 		authOptions: fiscalAuthOptions,
 		schema: fiscalTelemetrySchema,
 		handler: async ({ request, reply }) => handleFiscalQueueAutoRetryStop(request, reply),
+	});
+
+	/**
+	 * POST /api/fiscal/marking/validate
+	 * Проверка DataMatrix Честный ЗНАК (ПП РФ 1944, Тег 1260) с таймаутом 1500мс и записью в fiscal_marking_checks.
+	 */
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/marking/validate",
+		permission: "finance.write",
+		authOptions: fiscalAuthOptions,
+		schema: fiscalMutationSchema,
+		handler: async ({ organizationId, request, reply }) => {
+			const parsed = crptMarkingValidationRequestSchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры проверки кодов маркировки.",
+					issues: parsed.error.issues,
+				});
+			}
+			const result = await validateCrptMarkingCodes(organizationId, parsed.data);
+			return reply.status(200).send(result);
+		},
 	});
 }
 

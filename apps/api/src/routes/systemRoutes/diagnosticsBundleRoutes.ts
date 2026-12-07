@@ -411,4 +411,71 @@ export function registerDiagnosticsBundleRoutes(app: FastifyInstance): void {
 			return reply.send(zipStream);
 		},
 	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/system/support-bundle",
+		permission: {
+			customCheck: async (principal) => {
+				if (
+					principal.authMode === "admin_secret" ||
+					principal.role === "superadmin"
+				) {
+					return true;
+				}
+				const overrides = await fetchRoleMatrixOverrides(
+					principal.organizationId,
+				);
+				return roleHasPermissionWithOverrides(
+					principal.role,
+					"system.it_admin",
+					overrides,
+				);
+			},
+		},
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId, runReadTx, reply }) => {
+			const recentErrors = await runReadTx(async (tx) => {
+				const collected: SanitizedDiagnosticsErrorEntry[] = [];
+				const bgRows = await tx
+					.select({
+						id: systemBackgroundJobs.id,
+						status: systemBackgroundJobs.status,
+						lastError: systemBackgroundJobs.lastError,
+						createdAt: systemBackgroundJobs.createdAt,
+					})
+					.from(systemBackgroundJobs)
+					.where(inArray(systemBackgroundJobs.status, ["failed", "dead_letter"]))
+					.orderBy(desc(systemBackgroundJobs.createdAt))
+					.limit(10);
+				for (const r of bgRows) {
+					collected.push({
+						sourceTable: "system_background_jobs",
+						id: r.id,
+						status: r.status,
+						message: formatScrubbedDbError(r.lastError),
+						createdAt: r.createdAt.toISOString(),
+					});
+				}
+				return collected;
+			});
+
+			const payloads = await buildDiagnosticsBundleJsonPayloads({
+				organizationId,
+				recentErrors,
+			});
+			const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+			const zipStream = createDiagnosticsZipStream(payloads);
+			reply.header("Content-Type", "application/zip");
+			reply.header(
+				"Content-Disposition",
+				`attachment; filename="dente-support-bundle-${stamp}.zip"`,
+			);
+			reply.header("Cache-Control", "no-store");
+			return reply.send(zipStream);
+		},
+	});
 }

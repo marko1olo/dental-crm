@@ -91,6 +91,11 @@ export const imagingStudies = pgTable(
 		dicomPatientName: text("dicom_patient_name"),
 		dicomPatientId: text("dicom_patient_id"),
 		dicomBirthDate: text("dicom_birth_date"),
+		previewThumbPath: text("preview_thumb_path"),
+		previewViewPath: text("preview_view_path"),
+		previewGeneratedAt: timestamp("preview_generated_at", {
+			withTimezone: true,
+		}),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -231,6 +236,8 @@ export const imagingInstances = pgTable(
 		rows: integer("rows"),
 		columns: integer("columns"),
 		cols: integer("cols"),
+		previewThumbPath: text("preview_thumb_path"),
+		previewViewPath: text("preview_view_path"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

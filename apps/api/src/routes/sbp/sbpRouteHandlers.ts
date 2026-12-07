@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { definePublicRoute, defineStreamRoute, defineWebhookRoute } from "../../core/routeFactories.js";
 import { handleGenerateQr, handleVerifyPayload } from "./handlers/sbpQrRouteHandlers.js";
+import { handleRefundSbpQr } from "./handlers/sbpRefundRouteHandler.js";
 import { handleGetSbpStatus } from "./handlers/sbpStatusRouteHandler.js";
 import { handleSbpWebhook } from "./handlers/sbpWebhookRouteHandler.js";
 
@@ -47,6 +48,7 @@ export function registerSbpRoutes(app: FastifyInstance): void {
 		"/api/billing/sbp/generate-qr",
 		"/api/sbp/generate-qr",
 		"/api/sbp/create-qr",
+		"/api/sbp/qr/create",
 	] as const) {
 		defineStreamRoute(app, {
 			method: "POST",
@@ -80,7 +82,11 @@ export function registerSbpRoutes(app: FastifyInstance): void {
 		handler: async ({ request, reply }) => handleSbpWebhook(request, reply),
 	});
 
-	for (const path of ["/api/billing/sbp/status/:id", "/api/sbp/status/:id"] as const) {
+	for (const path of [
+		"/api/billing/sbp/status/:id",
+		"/api/sbp/status/:id",
+		"/api/sbp/qr/:id/status",
+	] as const) {
 		defineStreamRoute(app, {
 			method: "GET",
 			path,
@@ -97,4 +103,21 @@ export function registerSbpRoutes(app: FastifyInstance): void {
 			},
 		});
 	}
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/sbp/qr/:id/refund",
+		permission: "finance.write",
+		authOptions: sbpAuthOptions,
+		schema: sbpQrSchema,
+		handler: async ({ request, reply }) => {
+			if (!isSbpStatusRequest(request)) {
+				return reply.status(400).send({
+					error: "MissingOperationId",
+					message: "Идентификатор операции не указан.",
+				});
+			}
+			return handleRefundSbpQr(request, reply);
+		},
+	});
 }

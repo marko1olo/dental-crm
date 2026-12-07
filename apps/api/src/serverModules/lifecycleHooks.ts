@@ -271,6 +271,14 @@ export async function setupBackgroundWorkers(
 		});
 	}
 
+	if (allowBackgroundWorkers && process.env.DENTE_DICOM_SCP_AUTOSTART === "1") {
+		const rawPort = Number.parseInt(process.env.DENTE_DICOM_SCP_PORT ?? "", 10);
+		const scpPort = Number.isInteger(rawPort) && rawPort >= 0 ? rawPort : undefined;
+		dicomCStoreScpServer.start(scpPort).catch((err) => {
+			app.log.warn({ err }, "DICOM C-STORE SCP auto-start failed");
+		});
+	}
+
 	// Фоновая асинхронная очередь отправки подписанных СЭМД в РЭМД ЕГИСЗ Минздрава РФ.
 	if (allowBackgroundWorkers && options.startEgiszWorker !== false) {
 		const egiszWorker = startEgiszQueueWorker({

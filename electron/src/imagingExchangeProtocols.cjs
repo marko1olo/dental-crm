@@ -10,6 +10,36 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 
 const logger = createDesktopLogger("ImagingExchangeProtocols");
 
+function encodeCp1251Buffer(text) {
+	const src = String(text ?? "");
+	const out = Buffer.alloc(src.length);
+	for (let i = 0; i < src.length; i += 1) {
+		const code = src.charCodeAt(i);
+		if (code <= 0x7f) {
+			out[i] = code;
+		} else if (code >= 0x0410 && code <= 0x044f) {
+			out[i] = code - 0x0410 + 0xc0;
+		} else if (code === 0x0401) {
+			out[i] = 0xa8; // Ё
+		} else if (code === 0x0451) {
+			out[i] = 0xb8; // ё
+		} else if (code === 0x2116) {
+			out[i] = 0xb9; // №
+		} else {
+			out[i] = 0x3f; // '?'
+		}
+	}
+	return out;
+}
+
+function writeBridgeTextFile(filePath, content, encoding = "cp1251") {
+	if (String(encoding).toLowerCase() === "utf8") {
+		fs.writeFileSync(filePath, content, "utf8");
+		return;
+	}
+	fs.writeFileSync(filePath, encodeCp1251Buffer(content));
+}
+
 function escapeXmlAttr(value) {
 	return String(value ?? "")
 		.replace(/&/g, "&amp;")
@@ -218,7 +248,7 @@ const VENDOR_CLI_TEMPLATES = {
 	generic: '"{exePath}" /P:{patientId}',
 };
 
-function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiledbPath } = {}, deps = {}) {
+function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiledbPath, encoding = "cp1251" } = {}, deps = {}) {
 	const outDir = targetDir || path.join(os.tmpdir(), "dente_slida_bridge");
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
@@ -307,11 +337,15 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiled
 		if (!sdxPath) {
 			sdxPath = path.join(outDir, "siomin.sdx");
 		}
-		fs.writeFileSync(sdxPath, sdxContent, "utf8");
+		writeBridgeTextFile(sdxPath, sdxContent, encoding);
 	}
 
 	const exportFilePath = path.join(outDir, fileName);
-	fs.writeFileSync(exportFilePath, content, "utf8");
+	writeBridgeTextFile(
+		exportFilePath,
+		content,
+		format === "xml" ? "utf8" : encoding,
+	);
 
 	return {
 		success: true,
@@ -482,7 +516,7 @@ function parseVddsMediaResponse(content) {
 	};
 }
 
-function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath, executePatdat = false } = {}, deps = {}) {
+function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath, executePatdat = false, encoding = "cp1251" } = {}, deps = {}) {
 	const outDir = targetDir || path.join(os.tmpdir(), "dente_vdds_bridge");
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
@@ -495,11 +529,11 @@ function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath
 	};
 	const content = generateVddsMediaContent(patientData, { returnFilePath });
 	const exportFilePath = path.join(outDir, "vdds_media.ini");
-	fs.writeFileSync(exportFilePath, content, "utf8");
+	writeBridgeTextFile(exportFilePath, content, encoding);
 
 	const vddsPatContent = generateVddsPatIniContent(patientData);
 	const vddsPatIniPath = path.join(outDir, "VDDSPAT.INI");
-	fs.writeFileSync(vddsPatIniPath, vddsPatContent, "utf8");
+	writeBridgeTextFile(vddsPatIniPath, vddsPatContent, encoding);
 
 	const mmiInfo = readVddsMmiIni(mmiIniPath || (process.platform === "win32" ? "C:\\Windows\\VDDS_MMI.INI" : ""), deps);
 	const baseResult = {
@@ -705,7 +739,7 @@ function buildCliArgsFromTemplate(template, patient, options = {}) {
 	return parsedArgs;
 }
 
-async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs } = {}, deps = {}) {
+async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs, encoding = "cp1251" } = {}, deps = {}) {
 	const activeVendor = vendor || "generic";
 	const patientPayload = patient || {};
 
@@ -721,7 +755,14 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs 
 		};
 	}
 
-	const bridgeWorkDir = outputDir || path.join(os.tmpdir(), `dente_${activeVendor}_bridge`);
+	const defaultVatechDir =
+		activeVendor === "vatech" && typeof exePath === "string" && exePath.trim()
+			? path.dirname(path.resolve(exePath.trim()))
+			: null;
+	const bridgeWorkDir =
+		outputDir ||
+		defaultVatechDir ||
+		path.join(os.tmpdir(), `dente_${activeVendor}_bridge`);
 	let linkageXmlPath;
 	let importIniPath;
 	let carestreamPatientDir;
@@ -733,14 +774,14 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs 
 	} else if (activeVendor === "genoray") {
 		fs.mkdirSync(bridgeWorkDir, { recursive: true });
 		importIniPath = path.join(bridgeWorkDir, "import.ini");
-		fs.writeFileSync(importIniPath, generateGenorayImportIniContent(patientPayload), "utf8");
+		writeBridgeTextFile(importIniPath, generateGenorayImportIniContent(patientPayload), encoding);
 	} else if (activeVendor === "carestream") {
 		carestreamPatientDir = path.join(bridgeWorkDir, String(patientPayload.patientId || "P-001"));
 		fs.mkdirSync(carestreamPatientDir, { recursive: true });
-		fs.writeFileSync(
+		writeBridgeTextFile(
 			path.join(carestreamPatientDir, "FILEDATA.txt"),
 			generateCarestreamFileDataContent(patientPayload),
-			"utf8",
+			encoding,
 		);
 	}
 
@@ -865,6 +906,7 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs 
 }
 
 module.exports = {
+	encodeCp1251Buffer,
 	VENDOR_CLI_TEMPLATES,
 	sanitizeVddsPatId,
 	generateVddsPatIniContent,

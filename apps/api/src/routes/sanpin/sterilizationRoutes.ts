@@ -7,8 +7,11 @@
  * Мандат 8b: строго <= 140 строк.
  */
 
+import { autoclaveImportRequestSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { importAutoclaveLogBatch } from "../../services/sterilization/autoclaveLogParser.js";
+import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	handleCreateDailyTest,
 	handleCreatePsoTest,
@@ -307,6 +310,32 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		schema: sanpinMutationSchema,
 		handler: handleSterilizationLink,
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/sterilization/autoclave-import",
+		permission: "inventory.write",
+		authOptions: SANPIN_STERILIZATION_AUTH,
+		schema: sanpinMutationSchema,
+		handler: async ({ organizationId, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				return reply.status(400).send({
+					error: "InvalidIdempotencyKey",
+					message: "Некорректный Idempotency-Key (ожидается UUID).",
+				});
+			}
+			const parsed = autoclaveImportRequestSchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректные данные файла лога автоклава.",
+					issues: parsed.error.issues,
+				});
+			}
+			const result = await importAutoclaveLogBatch(organizationId, parsed.data);
+			return reply.status(200).send({ success: true, ...result });
+		},
 	});
 }
 

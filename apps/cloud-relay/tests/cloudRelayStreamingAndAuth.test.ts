@@ -439,4 +439,11 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 		);
 		assert.equal(disabledClinicRes.status, 403);
 	});
+
+	it("allows /api/photo-bridge/* public mobile QR session and transport-info routes through Cloud Relay", () => {
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/transport-info", "public"), true);
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/session/abc123", "public"), true);
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/upload/abc123", "public"), true);
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/presign-put", "public"), true);
+	});
 });

@@ -252,7 +252,52 @@ async function acquireViaWindowsWia(deviceId, options = {}, deps = {}) {
 	return null;
 }
 
+async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = {}) {
+	const helperPath =
+		options.twainHelperPath ||
+		process.env.DENTE_TWAIN_HELPER_PATH ||
+		path.join(__dirname, "..", "sidecars", "dente-twain-helper", "dente-twain-helper.exe");
+	const existsFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+	if (!helperPath || !existsFn(helperPath)) {
+		return null;
+	}
+	const runExec = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+	const tempOut = path.join(os.tmpdir(), `dente-twain-${Date.now()}.png`);
+	try {
+		const { stdout } = await runExec(
+			helperPath,
+			["--device-id", String(deviceId || "default"), "--output", tempOut],
+			{ timeout: Number(options.timeoutMs || 15000), windowsHide: true },
+		);
+		const parsed = JSON.parse(String(stdout || "{}").trim());
+		if (!parsed || !parsed.success) return null;
+		const fileBuf = parsed.filePath && existsFn(parsed.filePath)
+			? await fs.promises.readFile(parsed.filePath)
+			: null;
+		return {
+			success: true,
+			filePath: parsed.filePath || tempOut,
+			dataBase64: fileBuf
+				? `data:image/png;base64,${fileBuf.toString("base64")}`
+				: parsed.dataBase64,
+			deviceId,
+			vendor: detectHardwareVendorFromPath(deviceId || ""),
+			source: "twain_out_of_process_helper",
+		};
+	} catch (err) {
+		logger.warn("Out-of-process 32-bit TWAIN helper failed, falling back", {
+			deviceId,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+}
+
 async function acquireTwainImage(deviceId, options = {}, deps = {}) {
+	const helperRes = await acquireViaOutOfProcessTwainHelper(deviceId, options, deps);
+	if (helperRes) {
+		return helperRes;
+	}
 	if (options.preferWia !== false && (!options.hotFolders || options.forceWia)) {
 		const wiaResult = await acquireViaWindowsWia(deviceId, options, deps);
 		if (wiaResult) {
@@ -469,6 +514,7 @@ module.exports = {
 	queryWiaDevices,
 	validateHotFolderPath,
 	getTwainDevices,
+	acquireViaOutOfProcessTwainHelper,
 	acquireViaWindowsWia,
 	acquireTwainImage,
 	setupDicomFolderWatch,

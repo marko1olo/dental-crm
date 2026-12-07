@@ -198,6 +198,46 @@ function httpJsonRequest({ host, port, method, path, body, timeoutMs }) {
 async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) {
 	const envelope = framing.buildAtol10ReceiptEnvelope(payload);
 	const deadline = Date.now() + timeoutMs;
+
+	// Deterministic pre-POST check: if this UUID already fiscalized before network drop, return it immediately (0 duplicates)
+	if (envelope.uuid) {
+		try {
+			const existing = await httpJsonRequest({
+				host,
+				port,
+				method: "GET",
+				path: `/api/v2/requests/${encodeURIComponent(envelope.uuid)}`,
+				timeoutMs: Math.min(800, Math.max(200, deadline - Date.now())),
+			});
+			if (existing.statusCode >= 200 && existing.statusCode < 300) {
+				const existingParsed =
+					framing.tryExtractJsonFromKktBuffer(Buffer.from(existing.rawText, "utf8")) || {};
+				const existingFirst = Array.isArray(existingParsed.results)
+					? existingParsed.results[0]
+					: existingParsed;
+				const existingStatus =
+					typeof existingFirst?.status === "string"
+						? existingFirst.status
+						: typeof existingParsed.status === "string"
+							? existingParsed.status
+							: "";
+				if (existingStatus === "ready" || Array.isArray(existingParsed.results)) {
+					const normalizedBuf = Buffer.from(
+						JSON.stringify(
+							existingParsed.result
+								? { results: [existingParsed.result] }
+								: existingParsed,
+						),
+						"utf8",
+					);
+					return framing.parseKktTcpResponse("atol", normalizedBuf, payload);
+				}
+			}
+		} catch {
+			// Proceed to POST with deterministic UUID
+		}
+	}
+
 	const submit = await httpJsonRequest({
 		host,
 		port,

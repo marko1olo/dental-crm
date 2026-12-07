@@ -1,0 +1,680 @@
+/**
+ * externalCtMediaService.ts — Safe External CT Flash/CD/Archive Scanner & Importer (H2-Delta)
+ *
+ * Security invariants:
+ * - ZERO executable execution (`0` spawn/execFile, skips `.exe/.msi/.bat/.cmd/.ps1/.vbs/.dll/.scr/autorun.inf`).
+ * - Skips symlinks (`fs.lstat`) to prevent directory escape / loop traps.
+ * - Verifies true DICOM Part 10 `DICM` magic at byte offset 128..132 (or DICOMDIR marker).
+ * - Imports strictly sequentially (`concurrency = 1`) with patient mismatch protection.
+ */
+
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import type {
+	ExternalCtDetectedSeries,
+	ExternalCtImportRequest,
+	ExternalCtImportResult,
+	ExternalCtPatientCandidate,
+	ExternalCtScanRequest,
+	ExternalCtScanResult,
+} from "@dental/shared";
+import dicomParser from "dicom-parser";
+import { and, eq, ilike, isNull } from "drizzle-orm";
+import yauzl from "yauzl";
+import { withTenantReadCtx } from "../../db/rls.js";
+import * as schema from "../../db/schema.js";
+import { createApiLogger } from "../../observability/index.js";
+import { generateStudyWebpPreviewsOffTx } from "./dicomPreviewCacheGenerator.js";
+import { dicomStudyIngestService } from "./dicomStudyIngestService.js";
+
+const logger = createApiLogger("externalCtMediaService");
+
+const BLOCKED_EXECUTABLE_NAMES = new Set([
+	"autorun.inf",
+	"desktop.ini",
+	"thumbs.db",
+]);
+
+const BLOCKED_EXECUTABLE_EXTS = new Set([
+	".exe",
+	".dll",
+	".sys",
+	".drv",
+	".bat",
+	".cmd",
+	".ps1",
+	".psm1",
+	".vbs",
+	".vbe",
+	".js",
+	".jse",
+	".wsf",
+	".wsh",
+	".msi",
+	".msp",
+	".scr",
+	".com",
+	".cpl",
+	".hta",
+]);
+
+const MAX_SCAN_DEPTH = 10;
+const MAX_SINGLE_DICOM_BYTES = 128 * 1024 * 1024;
+const MAX_ZIP_ENTRY_BYTES = 128 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 512 * 1024 * 1024;
+
+function isBlockedExecutableFile(fileName: string): boolean {
+	const lower = fileName.toLowerCase();
+	if (BLOCKED_EXECUTABLE_NAMES.has(lower)) return true;
+	const ext = path.extname(lower);
+	return BLOCKED_EXECUTABLE_EXTS.has(ext);
+}
+
+function hasDicomPart10Magic(buf: Buffer): boolean {
+	return (
+		buf.length >= 132 &&
+		buf[128] === 0x44 &&
+		buf[129] === 0x49 &&
+		buf[130] === 0x43 &&
+		buf[131] === 0x4d
+	);
+}
+
+async function readMagicSlice(filePath: string): Promise<boolean> {
+	const fh = await fs.open(filePath, "r");
+	try {
+		const header = Buffer.alloc(132);
+		const { bytesRead } = await fh.read(header, 0, 132, 0);
+		return bytesRead === 132 && hasDicomPart10Magic(header);
+	} finally {
+		await fh.close();
+	}
+}
+
+interface ParsedSliceTags {
+	readonly studyInstanceUid: string;
+	readonly seriesInstanceUid: string;
+	readonly modality: string;
+	readonly dicomPatientName: string | null;
+	readonly dicomPatientId: string | null;
+	readonly dicomBirthDate: string | null;
+	readonly studyDate: string | null;
+	readonly seriesDescription: string | null;
+	readonly voxelSpacing: string | null;
+}
+
+function parseSliceHeaderTags(buf: Buffer, fallbackName: string): ParsedSliceTags | null {
+	if (!hasDicomPart10Magic(buf)) return null;
+	try {
+		const ds = dicomParser.parseDicom(new Uint8Array(buf));
+		const studyUid = ds.string("x0020000d")?.trim();
+		const seriesUid = ds.string("x0020000e")?.trim();
+		const sopClass = ds.string("x00080016")?.trim() ?? "";
+		// Skip DICOMDIR directory file itself (Media Storage Directory Storage = 1.2.840.10008.1.3.10)
+		if (sopClass === "1.2.840.10008.1.3.10") {
+			return null;
+		}
+		if (!studyUid && !seriesUid) {
+			return null;
+		}
+		const pixelSpacing = ds.string("x00280030")?.trim() ?? null;
+		const sliceThickness = ds.string("x00180050")?.trim() ?? null;
+		const voxelSpacing = pixelSpacing
+			? sliceThickness
+				? `${pixelSpacing}\\${sliceThickness}`
+				: pixelSpacing
+			: sliceThickness;
+
+		return {
+			studyInstanceUid: studyUid || `ext-study-${fallbackName}`,
+			seriesInstanceUid: seriesUid || `ext-series-${studyUid || fallbackName}`,
+			modality: (ds.string("x00080060")?.trim() || "CT").toUpperCase(),
+			dicomPatientName: ds.string("x00100010")?.trim() || null,
+			dicomPatientId: ds.string("x00100020")?.trim() || null,
+			dicomBirthDate: ds.string("x00100030")?.trim() || null,
+			studyDate: ds.string("x00080020")?.trim() || null,
+			seriesDescription: ds.string("x0008103e")?.trim() || null,
+			voxelSpacing,
+		};
+	} catch {
+		return null;
+	}
+}
+
+function normalizePersonNameTokens(raw: string | null | undefined): string[] {
+	if (!raw) return [];
+	return raw
+		.replace(/\^+/g, " ")
+		.toLowerCase()
+		.replace(/[^a-zа-яё0-9\s]/gi, " ")
+		.trim()
+		.split(/\s+/)
+		.filter((t) => t.length >= 2);
+}
+
+function normalizeDigits(raw: string | null | undefined): string {
+	return (raw ?? "").replace(/\D/g, "");
+}
+
+async function resolvePatientCandidatesAndMismatch(params: {
+	readonly organizationId: string;
+	readonly targetPatientId?: string | undefined;
+	readonly dicomPatientName: string | null;
+	readonly dicomBirthDate: string | null;
+}): Promise<{
+	readonly candidates: ExternalCtPatientCandidate[];
+	readonly mismatchWarning: string | null;
+}> {
+	const tokens = normalizePersonNameTokens(params.dicomPatientName);
+	const firstToken = tokens[0] ?? "";
+	const dobDigits = normalizeDigits(params.dicomBirthDate);
+
+	return withTenantReadCtx(params.organizationId, async (tx) => {
+		let mismatchWarning: string | null = null;
+		if (params.targetPatientId) {
+			const [target] = await tx
+				.select({
+					id: schema.patients.id,
+					fullName: schema.patients.fullName,
+					birthDate: schema.patients.birthDate,
+				})
+				.from(schema.patients)
+				.where(
+					and(
+						eq(schema.patients.organizationId, params.organizationId),
+						eq(schema.patients.id, params.targetPatientId),
+						isNull(schema.patients.mergedIntoPatientId),
+					),
+				)
+				.limit(1);
+
+			if (target && params.dicomPatientName) {
+				const targetTokens = new Set(normalizePersonNameTokens(target.fullName));
+				const hasNameOverlap = tokens.some((tok) => targetTokens.has(tok));
+				const targetDob = normalizeDigits(target.birthDate);
+				const dobDiffers =
+					dobDigits.length === 8 &&
+					targetDob.length === 8 &&
+					dobDigits !== targetDob;
+				if (!hasNameOverlap || dobDiffers) {
+					mismatchWarning =
+						`Данные пациента в DICOM (${params.dicomPatientName}${params.dicomBirthDate ? `, ${params.dicomBirthDate}` : ""}) ` +
+						`не совпадают с выбранной карточкой (${target.fullName}). Подтвердите привязку вручную.`;
+				}
+			}
+		}
+
+		if (!firstToken) {
+			return { candidates: [], mismatchWarning };
+		}
+
+		const rows = await tx
+			.select({
+				id: schema.patients.id,
+				fullName: schema.patients.fullName,
+				birthDate: schema.patients.birthDate,
+			})
+			.from(schema.patients)
+			.where(
+				and(
+					eq(schema.patients.organizationId, params.organizationId),
+					eq(schema.patients.isTrainingSandbox, false),
+					isNull(schema.patients.mergedIntoPatientId),
+					ilike(schema.patients.fullName, `%${firstToken}%`),
+				),
+			)
+			.limit(10);
+
+		const candidates: ExternalCtPatientCandidate[] = rows.map((row) => {
+			const rowTokens = new Set(normalizePersonNameTokens(row.fullName));
+			const matchedCount = tokens.filter((t) => rowTokens.has(t)).length;
+			const rowDob = normalizeDigits(row.birthDate);
+			const dobMatch =
+				dobDigits.length === 8 && rowDob.length === 8 && dobDigits === rowDob;
+			const confidence = Math.min(
+				100,
+				matchedCount * 35 + (dobMatch ? 30 : 0),
+			);
+			return {
+				patientId: row.id,
+				fullName: row.fullName,
+				birthDate: row.birthDate ?? null,
+				confidence,
+				matchReason: dobMatch ? "ФИО + дата рождения" : "Совпадение по ФИО",
+			};
+		});
+
+		candidates.sort((a, b) => b.confidence - a.confidence);
+		return { candidates, mismatchWarning };
+	});
+}
+
+async function readZipArchiveEntriesSafe(
+	zipPath: string,
+	maxFiles: number,
+): Promise<{
+	readonly dicomBuffers: Array<{ entryName: string; buffer: Buffer }>;
+	readonly skippedExe: number;
+	readonly skippedSymlinkOrOversize: number;
+}> {
+	return new Promise((resolve, reject) => {
+		yauzl.open(zipPath, { lazyEntries: true }, (openErr, zipfile) => {
+			if (openErr || !zipfile) {
+				reject(openErr ?? new Error("Unable to open zip archive"));
+				return;
+			}
+			const dicomBuffers: Array<{ entryName: string; buffer: Buffer }> = [];
+			let skippedExe = 0;
+			let skippedSymlinkOrOversize = 0;
+			let totalReadBytes = 0;
+			let finished = false;
+
+			const finish = () => {
+				if (finished) return;
+				finished = true;
+				resolve({ dicomBuffers, skippedExe, skippedSymlinkOrOversize });
+			};
+
+			zipfile.on("error", (err) => {
+				if (!finished) {
+					finished = true;
+					reject(err);
+				}
+			});
+			zipfile.on("end", finish);
+
+			zipfile.on("entry", (entry: yauzl.Entry) => {
+				const baseName = path.basename(entry.fileName);
+				if (entry.fileName.endsWith("/")) {
+					zipfile.readEntry();
+					return;
+				}
+				if (isBlockedExecutableFile(baseName)) {
+					skippedExe += 1;
+					zipfile.readEntry();
+					return;
+				}
+				if (
+					entry.uncompressedSize > MAX_ZIP_ENTRY_BYTES ||
+					totalReadBytes + entry.uncompressedSize > MAX_ZIP_TOTAL_BYTES ||
+					dicomBuffers.length >= maxFiles
+				) {
+					skippedSymlinkOrOversize += 1;
+					zipfile.readEntry();
+					return;
+				}
+
+				zipfile.openReadStream(entry, (streamErr, readStream) => {
+					if (streamErr || !readStream) {
+						skippedSymlinkOrOversize += 1;
+						zipfile.readEntry();
+						return;
+					}
+					const chunks: Buffer[] = [];
+					let bytes = 0;
+					readStream.on("data", (chunk: Buffer) => {
+						bytes += chunk.length;
+						if (bytes > MAX_ZIP_ENTRY_BYTES) {
+							readStream.destroy(new Error("ZIP_ENTRY_OVERFLOW"));
+							return;
+						}
+						chunks.push(chunk);
+					});
+					readStream.on("error", () => {
+						skippedSymlinkOrOversize += 1;
+						zipfile.readEntry();
+					});
+					readStream.on("end", () => {
+						totalReadBytes += bytes;
+						const buf = Buffer.concat(chunks);
+						if (hasDicomPart10Magic(buf)) {
+							dicomBuffers.push({
+								entryName: `${zipPath}::${entry.fileName}`,
+								buffer: buf,
+							});
+						}
+						zipfile.readEntry();
+					});
+				});
+			});
+
+			zipfile.readEntry();
+		});
+	});
+}
+
+export async function scanExternalCtMedia(
+	organizationId: string,
+	input: ExternalCtScanRequest,
+): Promise<ExternalCtScanResult> {
+	const rootResolved = path.resolve(input.rootPath);
+	const maxFiles = input.maxFiles ?? 1500;
+	const rootStat = await fs.lstat(rootResolved);
+	if (rootStat.isSymbolicLink()) {
+		return {
+			rootPath: rootResolved,
+			hasDicomDir: false,
+			detectedSeries: [],
+			skippedExecutableFilesCount: 0,
+			skippedSymlinkCount: 1,
+			skippedArchiveEntriesCount: 0,
+			patientMismatchWarning: null,
+			candidatePatients: [],
+		};
+	}
+
+	let hasDicomDir = false;
+	let skippedExecutableFilesCount = 0;
+	let skippedSymlinkCount = 0;
+	let skippedArchiveEntriesCount = 0;
+	let inspectedFiles = 0;
+
+	const seriesAccumulator = new Map<
+		string,
+		{
+			studyInstanceUid: string;
+			seriesInstanceUid: string;
+			modality: string;
+			dicomPatientName: string | null;
+			dicomPatientId: string | null;
+			dicomBirthDate: string | null;
+			studyDate: string | null;
+			seriesDescription: string | null;
+			voxelSpacing: string | null;
+			totalBytes: number;
+			sampleFilePath: string;
+			filePaths: string[];
+		}
+	>();
+
+	const recordSlice = (
+		tags: ParsedSliceTags,
+		filePathLabel: string,
+		sizeBytes: number,
+	) => {
+		const existing = seriesAccumulator.get(tags.seriesInstanceUid);
+		if (!existing) {
+			seriesAccumulator.set(tags.seriesInstanceUid, {
+				...tags,
+				totalBytes: sizeBytes,
+				sampleFilePath: filePathLabel,
+				filePaths: [filePathLabel],
+			});
+			return;
+		}
+		existing.totalBytes += sizeBytes;
+		existing.filePaths.push(filePathLabel);
+	};
+
+	const walkDir = async (dirPath: string, depth: number): Promise<void> => {
+		if (depth > MAX_SCAN_DEPTH || inspectedFiles >= maxFiles) return;
+		const entries = await fs.readdir(dirPath);
+		for (const entryName of entries) {
+			if (inspectedFiles >= maxFiles) break;
+			const fullPath = path.join(dirPath, entryName);
+			let st: fsSync.Stats | null = null;
+			try {
+				st = await fs.lstat(fullPath);
+			} catch (lstatErr) {
+				logger.debug(
+					{
+						fullPath,
+						error: lstatErr instanceof Error ? lstatErr.message : String(lstatErr),
+					},
+					"Skipped unstatable external CT entry",
+				);
+			}
+			if (!st) continue;
+			if (st.isSymbolicLink()) {
+				skippedSymlinkCount += 1;
+				continue;
+			}
+			if (st.isDirectory()) {
+				await walkDir(fullPath, depth + 1);
+				continue;
+			}
+			if (!st.isFile()) continue;
+
+			if (entryName.toUpperCase() === "DICOMDIR") {
+				hasDicomDir = true;
+				continue;
+			}
+			if (isBlockedExecutableFile(entryName)) {
+				skippedExecutableFilesCount += 1;
+				continue;
+			}
+
+			inspectedFiles += 1;
+
+			if (entryName.toLowerCase().endsWith(".zip")) {
+				try {
+					const zipScan = await readZipArchiveEntriesSafe(fullPath, maxFiles);
+					skippedExecutableFilesCount += zipScan.skippedExe;
+					skippedArchiveEntriesCount += zipScan.skippedSymlinkOrOversize;
+					for (const item of zipScan.dicomBuffers) {
+						const tags = parseSliceHeaderTags(
+							item.buffer,
+							path.basename(item.entryName),
+						);
+						if (tags) {
+							recordSlice(tags, item.entryName, item.buffer.length);
+						}
+					}
+				} catch (err) {
+					logger.warn(
+						{
+							fullPath,
+							error: err instanceof Error ? err.message : String(err),
+						},
+						"Skipped unreadable CT zip archive",
+					);
+				}
+				continue;
+			}
+
+			if (st.size < 132 || st.size > MAX_SINGLE_DICOM_BYTES) continue;
+			let isMagic = false;
+			try {
+				isMagic = await readMagicSlice(fullPath);
+			} catch (magicErr) {
+				logger.debug(
+					{
+						fullPath,
+						error: magicErr instanceof Error ? magicErr.message : String(magicErr),
+					},
+					"Skipped unreadable CT magic slice",
+				);
+			}
+			if (!isMagic) continue;
+
+			let buf: Buffer | null = null;
+			try {
+				buf = await fs.readFile(fullPath);
+			} catch (readErr) {
+				logger.debug(
+					{
+						fullPath,
+						error: readErr instanceof Error ? readErr.message : String(readErr),
+					},
+					"Skipped unreadable CT file",
+				);
+			}
+			if (!buf) continue;
+			const tags = parseSliceHeaderTags(buf, entryName);
+			if (tags) {
+				recordSlice(tags, fullPath, st.size);
+			}
+		}
+	};
+
+	if (rootStat.isDirectory()) {
+		await walkDir(rootResolved, 0);
+	} else if (rootStat.isFile()) {
+		if (rootResolved.toLowerCase().endsWith(".zip")) {
+			const zipScan = await readZipArchiveEntriesSafe(rootResolved, maxFiles);
+			skippedExecutableFilesCount += zipScan.skippedExe;
+			skippedArchiveEntriesCount += zipScan.skippedSymlinkOrOversize;
+			for (const item of zipScan.dicomBuffers) {
+				const tags = parseSliceHeaderTags(
+					item.buffer,
+					path.basename(item.entryName),
+				);
+				if (tags) {
+					recordSlice(tags, item.entryName, item.buffer.length);
+				}
+			}
+		} else if (!isBlockedExecutableFile(path.basename(rootResolved))) {
+			const buf = await fs.readFile(rootResolved);
+			const tags = parseSliceHeaderTags(buf, path.basename(rootResolved));
+			if (tags) {
+				recordSlice(tags, rootResolved, buf.length);
+			}
+		} else {
+			skippedExecutableFilesCount += 1;
+		}
+	}
+
+	const detectedSeries: ExternalCtDetectedSeries[] = Array.from(
+		seriesAccumulator.values(),
+	).map((s) => ({
+		...s,
+		fileCount: s.filePaths.length,
+	}));
+
+	const primary = detectedSeries[0];
+	const { candidates, mismatchWarning } =
+		await resolvePatientCandidatesAndMismatch({
+			organizationId,
+			targetPatientId: input.patientId,
+			dicomPatientName: primary?.dicomPatientName ?? null,
+			dicomBirthDate: primary?.dicomBirthDate ?? null,
+		});
+
+	return {
+		rootPath: rootResolved,
+		hasDicomDir,
+		detectedSeries,
+		skippedExecutableFilesCount,
+		skippedSymlinkCount,
+		skippedArchiveEntriesCount,
+		patientMismatchWarning: mismatchWarning,
+		candidatePatients: candidates,
+	};
+}
+
+export class ExternalCtPatientMismatchError extends Error {
+	public readonly candidates: readonly ExternalCtPatientCandidate[];
+	constructor(message: string, candidates: readonly ExternalCtPatientCandidate[]) {
+		super(message);
+		this.name = "ExternalCtPatientMismatchError";
+		this.candidates = candidates;
+	}
+}
+
+export async function importExternalCtMedia(
+	organizationId: string,
+	input: ExternalCtImportRequest,
+): Promise<ExternalCtImportResult> {
+	const scanResult = await scanExternalCtMedia(organizationId, {
+		rootPath: input.rootPath,
+		...(input.patientId ? { patientId: input.patientId } : {}),
+	});
+
+	if (scanResult.patientMismatchWarning && !input.confirmMismatch) {
+		throw new ExternalCtPatientMismatchError(
+			scanResult.patientMismatchWarning,
+			scanResult.candidatePatients,
+		);
+	}
+
+	const selectedSeries = input.seriesInstanceUid
+		? scanResult.detectedSeries.find(
+				(s) => s.seriesInstanceUid === input.seriesInstanceUid,
+			)
+		: scanResult.detectedSeries[0];
+
+	if (!selectedSeries || selectedSeries.filePaths.length === 0) {
+		throw new Error(
+			"На выбранном носителе не найдено ни одной валидной DICOM-серии (magic DICM).",
+		);
+	}
+
+	// Load buffers strictly sequentially (concurrency = 1) to protect 5400 RPM HDD
+	const buffers: Buffer[] = [];
+	const zipCache = new Map<string, Map<string, Buffer>>();
+
+	for (const fileSpec of selectedSeries.filePaths) {
+		const sepIdx = fileSpec.indexOf("::");
+		if (sepIdx !== -1) {
+			const zipPath = fileSpec.slice(0, sepIdx);
+			let entriesMap = zipCache.get(zipPath);
+			if (!entriesMap) {
+				const extracted = await readZipArchiveEntriesSafe(zipPath, 5000);
+				entriesMap = new Map(
+					extracted.dicomBuffers.map((b) => [b.entryName, b.buffer]),
+				);
+				zipCache.set(zipPath, entriesMap);
+			}
+			const zipBuf = entriesMap.get(fileSpec);
+			if (zipBuf) buffers.push(zipBuf);
+		} else {
+			if (!fsSync.existsSync(fileSpec)) continue;
+			const st = await fs.lstat(fileSpec);
+			if (st.isSymbolicLink() || !st.isFile()) continue;
+			const fileBuf = await fs.readFile(fileSpec);
+			if (hasDicomPart10Magic(fileBuf)) {
+				buffers.push(fileBuf);
+			}
+		}
+	}
+
+	if (buffers.length === 0) {
+		throw new Error("Не удалось прочитать ни одного DICOM-файла из выбранной серии.");
+	}
+
+	const ingestRes = await dicomStudyIngestService.ingestBatch(buffers, {
+		organizationId,
+		...(input.patientId ? { resolvedPatientId: input.patientId } : {}),
+		...(input.visitId ? { visitId: input.visitId } : {}),
+		sourceKind: "dicom_file",
+		sourceName: `USB/CD CT Import (${path.basename(scanResult.rootPath)})`,
+		copyConcurrency: 1,
+	});
+
+	// Off-TX WebP preview generation on the central slice
+	const middleIdx = Math.floor(buffers.length / 2);
+	const centralBuf = buffers[middleIdx] ?? buffers[0];
+	let previewThumbPath: string | null = null;
+	let previewViewPath: string | null = null;
+	if (centralBuf) {
+		const preview = await generateStudyWebpPreviewsOffTx({
+			organizationId,
+			studyId: ingestRes.studyId,
+			studyInstanceUid: ingestRes.studyInstanceUid,
+			sopInstanceUid: `${ingestRes.seriesInstanceUid}-center`,
+			sourceBuffer: centralBuf,
+		});
+		if (preview) {
+			previewThumbPath = preview.previewThumbPath;
+			previewViewPath = preview.previewViewPath;
+		}
+	}
+
+	const normalizedBindingStatus: ExternalCtImportResult["bindingStatus"] =
+		ingestRes.bindingStatus === "auto_bound" || ingestRes.bindingStatus === "ambiguous"
+			? ingestRes.bindingStatus
+			: "unassigned";
+
+	return {
+		studyId: ingestRes.studyId,
+		studyInstanceUid: ingestRes.studyInstanceUid,
+		seriesInstanceUid: ingestRes.seriesInstanceUid,
+		importedInstancesCount: ingestRes.newSlicesInserted,
+		skippedExecutableFilesCount: scanResult.skippedExecutableFilesCount,
+		patientId: ingestRes.patientId,
+		bindingStatus: normalizedBindingStatus,
+		previewThumbPath,
+		previewViewPath,
+	};
+}

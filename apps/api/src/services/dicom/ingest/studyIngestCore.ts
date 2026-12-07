@@ -18,6 +18,10 @@ import {
 } from "../../imaging/localPacsSanitizer.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { readFilePrefixAsync } from "../../../routes/imaging/dicomParsingModules/dicomFileIoAndSafety.js";
+import {
+	enqueuePreviewGenerationTask,
+	generateStudyWebpPreviewsOffTx,
+} from "../dicomPreviewCacheGenerator.js";
 import { dicomIngestLogger } from "./dicomIngestLogger.js";
 import {
 	mapModalityKindToStudyKind,
@@ -271,6 +275,18 @@ export class DicomStudyIngestService {
 				bindingStatus: patientBinding.bindingStatus,
 				sourceName,
 			},
+		});
+
+		void enqueuePreviewGenerationTask(async () => {
+			const buf = await fs.readFile(fullFilePath);
+			await generateStudyWebpPreviewsOffTx({
+				organizationId,
+				studyId,
+				instanceId,
+				studyInstanceUid: metadata.studyInstanceUid,
+				sopInstanceUid: metadata.sopInstanceUid,
+				sourceBuffer: buf,
+			});
 		});
 
 		return {
@@ -556,6 +572,19 @@ export class DicomStudyIngestService {
 				sourceName,
 			},
 		});
+
+		const centralBuf = buffers[Math.floor(buffers.length / 2)] ?? buffers[0];
+		if (centralBuf) {
+			void enqueuePreviewGenerationTask(async () => {
+				await generateStudyWebpPreviewsOffTx({
+					organizationId,
+					studyId,
+					studyInstanceUid: baseMeta.studyInstanceUid,
+					sopInstanceUid: `${baseMeta.seriesInstanceUid}-center`,
+					sourceBuffer: centralBuf,
+				});
+			});
+		}
 
 		return {
 			studyId,

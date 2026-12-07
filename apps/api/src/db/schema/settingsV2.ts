@@ -144,6 +144,15 @@ export const workstationProfiles = pgTable(
 			.default(sql`'{}'::jsonb`),
 		lanIp: text("lan_ip"),
 		appVersion: text("app_version"),
+		lanHttpsPort: integer("lan_https_port").notNull().default(4443),
+		localAgentPort: integer("local_agent_port").notNull().default(4190),
+		caFingerprintSha256: text("ca_fingerprint_sha256"),
+		secondMonitorDisplayId: text("second_monitor_display_id"),
+		firewallStatusJson: jsonb("firewall_status_json")
+			.$type<Record<string, unknown>>()
+			.notNull()
+			.default(sql`'{}'::jsonb`),
+		lastSelfHealAt: timestamp("last_self_heal_at", { withTimezone: true }),
 		isActive: boolean("is_active").notNull().default(true),
 		lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
 			.notNull()

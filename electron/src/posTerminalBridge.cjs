@@ -1,0 +1,402 @@
+/**
+ * DENTE Dental CRM — Hardware Banking POS Terminal Bridge (H4)
+ *
+ * Protocols:
+ * 1. Sberbank `sb_pilot.exe` CLI Bridge (CP866 `e`/`p` files + crash recovery journal `pos-approved-journal.jsonl`, `pinpad.ini` safe cwd).
+ * 2. Inpas `DCService` XML HTTP Bridge (Op `1` Sale, `2` Refund, `3` Void, `26` Response, `53` Ping, `59` Settlement).
+ * 3. T-Bank SmartPOS Local JSON HTTP Bridge.
+ * 4. WorkstationPosMutex ensuring serial execution per terminal without port collisions.
+ */
+
+const { execFile } = require("node:child_process");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const { promisify } = require("node:util");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
+
+const execFileAsync = promisify(execFile);
+const logger = createDesktopLogger("PosTerminalBridge");
+
+// ============================================================================
+// 1. DOS CP866 CODEC (sb_pilot.exe `e` / `p` files)
+// ============================================================================
+
+function decodeCp866Buffer(buf) {
+	if (!Buffer.isBuffer(buf)) return String(buf ?? "");
+	let out = "";
+	for (let i = 0; i < buf.length; i += 1) {
+		const b = buf[i];
+		if (b <= 0x7f) {
+			out += String.fromCharCode(b);
+		} else if (b >= 0x80 && b <= 0xaf) {
+			// 'А'..'п' -> U+0410..U+043F
+			out += String.fromCharCode(0x0410 + (b - 0x80));
+		} else if (b >= 0xe0 && b <= 0xef) {
+			// 'р'..'я' -> U+0440..U+044F
+			out += String.fromCharCode(0x0440 + (b - 0xe0));
+		} else if (b === 0xf0) {
+			out += "Ё";
+		} else if (b === 0xf1) {
+			out += "ё";
+		} else if (b === 0xfc) {
+			out += "№";
+		} else {
+			out += " ";
+		}
+	}
+	return out;
+}
+
+function encodeCp866Buffer(text) {
+	const src = String(text ?? "");
+	const out = Buffer.alloc(src.length);
+	for (let i = 0; i < src.length; i += 1) {
+		const code = src.charCodeAt(i);
+		if (code <= 0x7f) {
+			out[i] = code;
+		} else if (code >= 0x0410 && code <= 0x043f) {
+			out[i] = 0x80 + (code - 0x0410);
+		} else if (code >= 0x0440 && code <= 0x044f) {
+			out[i] = 0xe0 + (code - 0x0440);
+		} else if (code === 0x0401) {
+			out[i] = 0xf0;
+		} else if (code === 0x0451) {
+			out[i] = 0xf1;
+		} else if (code === 0x2116) {
+			out[i] = 0xfc;
+		} else {
+			out[i] = 0x3f;
+		}
+	}
+	return out;
+}
+
+// ============================================================================
+// 2. PER-WORKSTATION POS MUTEX (NO CONCURRENT TERMINAL CALLS)
+// ============================================================================
+
+const terminalMutexTails = new Map();
+
+async function withTerminalMutex(key, fn) {
+	const lockKey = key || "default";
+	const prev = terminalMutexTails.get(lockKey) || Promise.resolve();
+	const next = prev.then(fn, fn);
+	const settled = next.catch((mutexErr) => {
+		logger.debug("POS terminal mutex serialized error", {
+			key: lockKey,
+			error: mutexErr instanceof Error ? mutexErr.message : String(mutexErr),
+		});
+	});
+	terminalMutexTails.set(lockKey, settled);
+	try {
+		return await next;
+	} finally {
+		if (terminalMutexTails.get(lockKey) === settled) {
+			terminalMutexTails.delete(lockKey);
+		}
+	}
+}
+
+// ============================================================================
+// 3. SBERBANK `sb_pilot.exe` ADAPTER (`CP866` `e` / `p` FILES + CRASH JOURNAL)
+// ============================================================================
+
+function parseSbPilotResultFiles(eContent, pContent) {
+	const lines = String(eContent || "")
+		.split(/\r?\n/)
+		.map((l) => l.trim());
+	const codeRaw = lines[0] ?? "99";
+	const approved = codeRaw === "0" || codeRaw === "00";
+	const rrn = lines.find((l) => /^RRN\s*[:=]/i.test(l))?.split(/[:=]/)[1]?.trim() || lines[2] || undefined;
+	const authCode =
+		lines.find((l) => /^AUTH/i.test(l))?.split(/[:=]/)[1]?.trim() || lines[3] || undefined;
+	const cardMask =
+		lines.find((l) => /\*{4}/.test(l)) || lines[4] || undefined;
+	const humanMessage = approved
+		? "Оплата картой одобрена терминалом Сбер"
+		: lines[1] || `Терминал отклонил операцию (код ${codeRaw})`;
+
+	return {
+		approved,
+		hostCode: codeRaw,
+		...(rrn ? { rrn } : {}),
+		...(authCode ? { authCode } : {}),
+		...(cardMask ? { cardMask } : {}),
+		...(pContent ? { slipText: pContent } : {}),
+		humanMessage,
+	};
+}
+
+function appendCrashJournalEntry(journalPath, entry) {
+	try {
+		fs.mkdirSync(path.dirname(journalPath), { recursive: true });
+		fs.appendFileSync(journalPath, `${JSON.stringify(entry)}\n`, "utf8");
+	} catch (err) {
+		logger.warn("Failed to append POS approved crash journal", {
+			journalPath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+}
+
+async function executeSbPilotCommand(command, config = {}, deps = {}) {
+	const exePath = String(config.sbPilotPath || "C:\\sc552\\sb_pilot.exe").trim();
+	const workDir = String(config.workDir || path.dirname(exePath));
+	const mutexKey = `sbpilot:${workDir}`;
+
+	return withTerminalMutex(mutexKey, async () => {
+		const opMap = {
+			sale: "1",
+			refund: "3",
+			void: "8",
+			settlement: "7",
+		};
+		const opNum = opMap[command.operation] || "1";
+		const args = [opNum, String(Math.max(0, Math.round(command.amountKopecks || 0)))];
+		if ((command.operation === "refund" || command.operation === "void") && command.rrn) {
+			args.push(String(command.rrn));
+		}
+
+		const existsFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+		if (!existsFn(exePath)) {
+			return {
+				approved: false,
+				hostCode: "EXEC_NOT_FOUND",
+				humanMessage: `Исполняемый файл терминала не найден: ${exePath}`,
+			};
+		}
+
+		const eFilePath = path.join(workDir, "e");
+		const pFilePath = path.join(workDir, "p");
+		try {
+			if (fs.existsSync(eFilePath)) fs.unlinkSync(eFilePath);
+			if (fs.existsSync(pFilePath)) fs.unlinkSync(pFilePath);
+		} catch {
+			// Best effort cleanup before invoking sb_pilot
+		}
+
+		const execFn = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+		try {
+			await execFn(exePath, args, {
+				cwd: workDir,
+				timeout: Number(command.timeoutMs || 65000),
+				windowsHide: true,
+			});
+		} catch (err) {
+			// sb_pilot may return non-zero exit code on declined card while still writing `e`
+			logger.debug("sb_pilot exited with status", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+
+		const eBuf = fs.existsSync(eFilePath) ? await fs.promises.readFile(eFilePath) : null;
+		const pBuf = fs.existsSync(pFilePath) ? await fs.promises.readFile(pFilePath) : null;
+		if (!eBuf) {
+			return {
+				approved: false,
+				hostCode: "NO_RESULT_FILE",
+				humanMessage: "Терминал Сбер (sb_pilot.exe) не сформировал файл результата 'e'.",
+			};
+		}
+
+		const result = parseSbPilotResultFiles(
+			decodeCp866Buffer(eBuf),
+			pBuf ? decodeCp866Buffer(pBuf) : undefined,
+		);
+		if (result.approved) {
+			const journalPath = path.join(workDir, "pos-approved-journal.jsonl");
+			appendCrashJournalEntry(journalPath, {
+				sagaId: command.sagaId,
+				operation: command.operation,
+				amountKopecks: command.amountKopecks,
+				rrn: result.rrn,
+				authCode: result.authCode,
+				cardMask: result.cardMask,
+				recordedAt: new Date().toISOString(),
+			});
+		}
+		return result;
+	});
+}
+
+// ============================================================================
+// 4. INPAS `DCService` XML HTTP ADAPTER (Op 1/2/3/26/53/59)
+// ============================================================================
+
+function buildInpasDcServiceXml(opCode, command = {}, terminalId = "00000001") {
+	const fields = [
+		`<field id="25">${opCode}</field>`,
+		`<field id="27">${terminalId}</field>`,
+	];
+	if (opCode === 1 || opCode === 2 || opCode === 3) {
+		fields.push(`<field id="00">${Math.max(0, Math.round(command.amountKopecks || 0))}</field>`);
+		fields.push(`<field id="04">643</field>`);
+	}
+	if (command.rrn) {
+		fields.push(`<field id="14">${String(command.rrn).replace(/[<>&]/g, "")}</field>`);
+	}
+	return `<?xml version="1.0" encoding="utf-8"?><request>${fields.join("")}</request>`;
+}
+
+function parseInpasDcServiceXml(xmlText) {
+	const readField = (id) => {
+		const m = String(xmlText || "").match(
+			new RegExp(`<field\\s+id=["']${id}["'][^>]*>([\\s\\S]*?)<\\/field>`, "i"),
+		);
+		return m ? m[1].trim() : undefined;
+	};
+	const hostCode = readField("39") ?? readField("15") ?? "99";
+	const rrn = readField("14");
+	const authCode = readField("13");
+	const cardMask = readField("10");
+	const slipText = readField("90");
+	const statusMsg = readField("19");
+	const approved = hostCode === "00" || hostCode === "0" || hostCode === "1";
+
+	return {
+		approved,
+		hostCode,
+		...(rrn ? { rrn } : {}),
+		...(authCode ? { authCode } : {}),
+		...(cardMask ? { cardMask } : {}),
+		...(slipText ? { slipText } : {}),
+		humanMessage: approved
+			? statusMsg || "Операция одобрена POS-терминалом Inpas"
+			: statusMsg || `Отказ POS-терминала Inpas (код ${hostCode})`,
+	};
+}
+
+function httpPostText({ host, port, pathName = "/", body, contentType, timeoutMs }) {
+	return new Promise((resolve, reject) => {
+		const buf = Buffer.from(body, "utf8");
+		const req = http.request(
+			{
+				host,
+				port,
+				method: "POST",
+				path: pathName,
+				headers: {
+					"Content-Type": contentType,
+					"Content-Length": String(buf.length),
+				},
+				timeout: timeoutMs,
+			},
+			(res) => {
+				const chunks = [];
+				res.on("data", (c) => chunks.push(c));
+				res.on("end", () => {
+					resolve({
+						statusCode: res.statusCode ?? 0,
+						body: Buffer.concat(chunks).toString("utf8"),
+					});
+				});
+			},
+		);
+		req.on("timeout", () => req.destroy(new Error(`POS timeout ${host}:${port}`)));
+		req.on("error", reject);
+		req.write(buf);
+		req.end();
+	});
+}
+
+async function executeInpasDcServiceCommand(command, config = {}) {
+	const host = String(config.host || "127.0.0.1");
+	const port = Number(config.port || 27015);
+	const terminalId = String(config.terminalId || "00000001");
+	const timeoutMs = Number(command.timeoutMs || config.timeoutMs || 60000);
+
+	return withTerminalMutex(`inpas:${host}:${port}`, async () => {
+		const opMap = {
+			sale: 1,
+			refund: 2,
+			void: 3,
+			ping: 53,
+			settlement: 59,
+			status: 26,
+		};
+		const opCode = opMap[command.operation] ?? 1;
+		const xmlReq = buildInpasDcServiceXml(opCode, command, terminalId);
+		const res = await httpPostText({
+			host,
+			port,
+			pathName: "/",
+			body: xmlReq,
+			contentType: "application/xml; charset=utf-8",
+			timeoutMs,
+		});
+		if (res.statusCode >= 400) {
+			return {
+				approved: false,
+				hostCode: `INPAS_HTTP_${res.statusCode}`,
+				humanMessage: `Ошибка связи с DCService Inpas (HTTP ${res.statusCode})`,
+			};
+		}
+		return parseInpasDcServiceXml(res.body);
+	});
+}
+
+async function executeTbankSmartPosCommand(command, config = {}) {
+	const host = String(config.host || "127.0.0.1");
+	const port = Number(config.port || 8080);
+	const timeoutMs = Number(command.timeoutMs || config.timeoutMs || 60000);
+
+	return withTerminalMutex(`tbank:${host}:${port}`, async () => {
+		const res = await httpPostText({
+			host,
+			port,
+			pathName: "/v1/operation",
+			body: JSON.stringify({
+				sagaId: command.sagaId,
+				operation: command.operation,
+				amountKopecks: command.amountKopecks,
+				...(command.rrn ? { rrn: command.rrn } : {}),
+			}),
+			contentType: "application/json",
+			timeoutMs,
+		});
+		let parsed = {};
+		try {
+			parsed = JSON.parse(res.body || "{}");
+		} catch {
+			parsed = {};
+		}
+		const approved = res.statusCode < 400 && parsed.approved === true;
+		return {
+			approved,
+			...(parsed.rrn ? { rrn: String(parsed.rrn) } : {}),
+			...(parsed.authCode ? { authCode: String(parsed.authCode) } : {}),
+			...(parsed.cardMask ? { cardMask: String(parsed.cardMask) } : {}),
+			...(parsed.slipText ? { slipText: String(parsed.slipText) } : {}),
+			hostCode: String(parsed.hostCode ?? (approved ? "00" : String(res.statusCode))),
+			humanMessage: String(
+				parsed.humanMessage ||
+					(approved ? "Оплата одобрена Т-Банк SmartPOS" : "Отказ Т-Банк SmartPOS"),
+			),
+		};
+	});
+}
+
+async function executePosTerminalCommand(command, config = {}, deps = {}) {
+	const driver = String(config.driver || "sb_pilot");
+	if (driver === "inpas_dcservice") {
+		return executeInpasDcServiceCommand(command, config);
+	}
+	if (driver === "tbank_smartpos") {
+		return executeTbankSmartPosCommand(command, config);
+	}
+	return executeSbPilotCommand(command, config, deps);
+}
+
+module.exports = {
+	decodeCp866Buffer,
+	encodeCp866Buffer,
+	withTerminalMutex,
+	parseSbPilotResultFiles,
+	executeSbPilotCommand,
+	buildInpasDcServiceXml,
+	parseInpasDcServiceXml,
+	executeInpasDcServiceCommand,
+	executeTbankSmartPosCommand,
+	executePosTerminalCommand,
+};

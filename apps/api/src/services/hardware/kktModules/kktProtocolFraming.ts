@@ -186,6 +186,8 @@ const ATOL_VAT_BY_TAG_1199: Record<number, string> = {
 	8: "vat7",
 	9: "vat105",
 	10: "vat107",
+	11: "vat22",
+	12: "vat122",
 };
 
 const ATOL_PAYMENT_METHOD_BY_TAG_1214: Record<number, string> = {
@@ -302,13 +304,22 @@ export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string,
 			},
 			measurementUnit: ATOL_MEASURE_BY_TAG_2108[item.tag2108_quantityMeasure] ?? "piece",
 			...(item.tag2000_markingPayload
-				? {
-						imcParams: {
-							imcType: "auto",
-							imc: item.tag2000_markingPayload.tag1163_markingCode,
-							itemEstimatedStatus: "itemPiece",
-						},
-					}
+				? (() => {
+						const tag1260 = Reflect.get(
+							item.tag2000_markingPayload,
+							"tag1260_industryInfo",
+						);
+						return {
+							imcParams: {
+								imcType: "auto",
+								imc: item.tag2000_markingPayload.tag1163_markingCode,
+								itemEstimatedStatus: "itemPiece",
+							},
+							...(tag1260 && typeof tag1260 === "object"
+								? { industryInfo: [tag1260] }
+								: {}),
+						};
+					})()
 				: {}),
 		})),
 		total: kopecksToRubles(receipt.totalKopecks),
@@ -368,23 +379,68 @@ function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
 	});
 }
 
+export interface DispatchAtolSyncOptions {
+	readonly externalRequestId?: string | undefined;
+	readonly checkExistingBeforePost?: boolean | undefined;
+}
+
 /**
  * Dispatches an ATOL Driver v10 Web Server REST v2 job (`POST /api/v2/requests`)
  * and polls `GET /api/v2/requests/{uuid}` until ready or error within the shared deadline.
+ * When `externalRequestId` + `checkExistingBeforePost` are provided, inspects `GET /api/v2/requests/{uuid}`
+ * BEFORE issuing `POST` so network drops never produce duplicate fiscal receipts.
  */
 export async function dispatchAtolSyncTask(
 	cfg: KktLanConfig,
 	task: Record<string, unknown>,
 	contextLabel: string,
 	defaultTimeoutMs = 5000,
+	options: DispatchAtolSyncOptions = {},
 ): Promise<AtolSyncOutcome> {
 	const controller = new AbortController();
 	const timeoutMs = cfg.timeoutMs || defaultTimeoutMs;
 	const timeoutTimer = setTimeout(() => controller.abort(), timeoutMs);
-	const requestUuid = randomUUID();
+	const requestUuid =
+		options.externalRequestId?.trim() ||
+		cfg.externalRequestId?.trim() ||
+		randomUUID();
 	const baseUrl = `http://${cfg.host}:${cfg.port}`;
 
 	try {
+		if (options.checkExistingBeforePost && requestUuid) {
+			try {
+				const existingResp = await fetch(
+					`${baseUrl}/api/v2/requests/${encodeURIComponent(requestUuid)}`,
+					{
+						method: "GET",
+						headers: { Accept: "application/json" },
+						signal: controller.signal,
+					},
+				);
+				if (existingResp.ok) {
+					const existingRaw: unknown = await existingResp.json();
+					const existingData: Record<string, unknown> = isPlainRecord(existingRaw)
+						? existingRaw
+						: {};
+					const existingFirst = extractAtolFirstResult(existingData);
+					const existingStatus =
+						typeof existingFirst.status === "string"
+							? existingFirst.status
+							: typeof existingData.status === "string"
+								? existingData.status
+								: "";
+					if (existingStatus === "ready" || Array.isArray(existingData.results)) {
+						const payload = isPlainRecord(existingFirst.result)
+							? existingFirst.result
+							: existingFirst;
+						return { ok: true, firstResult: payload, rawData: existingData };
+					}
+				}
+			} catch {
+				// 404 or transient GET error — proceed to idempotent POST with same UUID
+			}
+		}
+
 		const resp = await fetch(`${baseUrl}/api/v2/requests`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -491,6 +547,32 @@ export function formatShtrikhMCommandPacket(
 		crc ^= payload[i] ?? 0;
 	}
 	return Buffer.concat([payload, Buffer.from([crc])]);
+}
+
+/**
+ * Shtrikh-M FFD 1.2 Extended Command (`0xFF` + subCommand: `0x4D` Position v2, `0x46` TLV tag, `0x45` Close v2, `0x39` FN/OFD status).
+ */
+export function formatShtrikhExtendedPacket(
+	subCommand: number,
+	dataBuffer: Buffer = Buffer.alloc(0),
+	password = 30,
+): Buffer {
+	return formatShtrikhMCommandPacket(
+		0xff,
+		Buffer.concat([Buffer.from([subCommand & 0xff]), dataBuffer]),
+		password,
+	);
+}
+
+/**
+ * Encodes FFD 1.2 TLV attribute for Shtrikh-M command `0xFF 0x46` (Tag LE16 + Len LE16 + Value bytes).
+ */
+export function buildShtrikhTlvTag(tag: number, value: Buffer | string): Buffer {
+	const valBuf = Buffer.isBuffer(value) ? value : encodeWindows1251(value);
+	const hdr = Buffer.alloc(4);
+	hdr.writeUInt16LE(tag & 0xffff, 0);
+	hdr.writeUInt16LE(valBuf.length, 2);
+	return Buffer.concat([hdr, valBuf]);
 }
 
 export function formatShtrikhShiftPacket(

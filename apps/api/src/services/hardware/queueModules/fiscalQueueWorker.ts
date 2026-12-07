@@ -3,7 +3,7 @@
  * Decouples KKT LAN I/O from PostgreSQL transactions using Outbox Claim -> Print -> Commit.
  */
 
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
@@ -157,10 +157,13 @@ export class FiscalQueueRetryWorker {
 				return { kind: "already_printing" as const, item };
 			}
 
+			const deterministicExternalRequestId =
+				item.externalRequestId?.trim() || randomUUID();
 			const [claimed] = await targetDb
 				.update(fiscalReceiptQueue)
 				.set({
 					status: "printing",
+					externalRequestId: deterministicExternalRequestId,
 					updatedAt: claimTime,
 				})
 				.where(
@@ -253,7 +256,12 @@ export class FiscalQueueRetryWorker {
 		const payload = parseFfd12Payload(queueItem.payloadJson);
 		let printResult: KktPrintResult;
 		try {
-			printResult = await LanKktDriverService.printFiscalReceipt(payload, config);
+			printResult = await LanKktDriverService.printFiscalReceipt(payload, {
+				...config,
+				...(queueItem.externalRequestId
+					? { externalRequestId: queueItem.externalRequestId }
+					: {}),
+			});
 		} catch (err: unknown) {
 			const printErrorMsg = err instanceof Error ? err.message : "LanKktDriver print error";
 			printResult = {
@@ -448,19 +456,38 @@ export class FiscalQueueRetryWorker {
 				return [];
 			}
 
-			const eligibleIds = eligible.map((row) => row.id);
-			await targetDb
-				.update(fiscalReceiptQueue)
-				.set({
-					status: "printing",
-					updatedAt: claimTime,
-				})
-				.where(
-					and(
-						inArray(fiscalReceiptQueue.id, eligibleIds),
-						eq(fiscalReceiptQueue.organizationId, organizationId),
-					),
-				);
+			for (const row of eligible) {
+				if (!row.externalRequestId) {
+					const extId = randomUUID();
+					row.externalRequestId = extId;
+					await targetDb
+						.update(fiscalReceiptQueue)
+						.set({
+							status: "printing",
+							externalRequestId: extId,
+							updatedAt: claimTime,
+						})
+						.where(
+							and(
+								eq(fiscalReceiptQueue.id, row.id),
+								eq(fiscalReceiptQueue.organizationId, organizationId),
+							),
+						);
+				} else {
+					await targetDb
+						.update(fiscalReceiptQueue)
+						.set({
+							status: "printing",
+							updatedAt: claimTime,
+						})
+						.where(
+							and(
+								eq(fiscalReceiptQueue.id, row.id),
+								eq(fiscalReceiptQueue.organizationId, organizationId),
+							),
+						);
+				}
+			}
 
 			return eligible;
 		});
@@ -518,7 +545,12 @@ export class FiscalQueueRetryWorker {
 			let printResult: KktPrintResult;
 			const payload = parseFfd12Payload(item.payloadJson);
 			try {
-				printResult = await LanKktDriverService.printFiscalReceipt(payload, config);
+				printResult = await LanKktDriverService.printFiscalReceipt(payload, {
+					...config,
+					...(item.externalRequestId
+						? { externalRequestId: item.externalRequestId }
+						: {}),
+				});
 			} catch (err: unknown) {
 				const printErrorMsg = err instanceof Error ? err.message : "LAN print error";
 				printResult = {

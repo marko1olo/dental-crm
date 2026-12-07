@@ -12,14 +12,14 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1493,
-	"uniquePaths": 1262,
+	"totalOperations": 1508,
+	"uniquePaths": 1276,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 328,
+		"tenant_query": 329,
 		"tenant_mutation": 360,
-		"stream_route": 586,
-		"public_route": 191,
+		"stream_route": 597,
+		"public_route": 194,
 		"webhook_route": 25,
 		"websocket_upgrade": 3,
 		"raw_http": 0
@@ -5601,6 +5601,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_photo_bridge_transport_info",
+		"method": "GET",
+		"path": "/api/photo-bridge/transport-info",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "photo-bridge",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_platform_api_keys",
 		"method": "GET",
 		"path": "/api/platform/api-keys",
@@ -6311,6 +6325,20 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "radiology",
 		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_radiology_dicom_ae_routes",
+		"method": "GET",
+		"path": "/api/radiology/dicom/ae-routes",
+		"factoryKind": "tenant_query",
+		"permission": "clinical.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "radiology",
+		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
 	},
@@ -12251,6 +12279,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_fiscal_marking_validate",
+		"method": "POST",
+		"path": "/api/fiscal/marking/validate",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "fiscal",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_fiscal_queue_auto_retry_start",
 		"method": "POST",
 		"path": "/api/fiscal/queue/auto-retry/start",
@@ -12425,6 +12467,20 @@ export const DENTE_API_OPERATIONS = [
 		"factoryKind": "tenant_mutation",
 		"permission": "settings.write",
 		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "hardware",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_hardware_self_heal",
+		"method": "POST",
+		"path": "/api/hardware/self-heal",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(settings.write|workstation.write)",
+		"idempotency": null,
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "hardware",
@@ -15499,6 +15555,48 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_payments_sagas_by_idby_confirm_terminal",
+		"method": "POST",
+		"path": "/api/payments/sagas/{id}/confirm-terminal",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "payments",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_payments_sagas_by_idby_reconcile",
+		"method": "POST",
+		"path": "/api/payments/sagas/{id}/reconcile",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "payments",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_payments_sagas_initiate",
+		"method": "POST",
+		"path": "/api/payments/sagas/initiate",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "payments",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_payments_sberbank_pos_initiate",
 		"method": "POST",
 		"path": "/api/payments/sberbank/pos/initiate",
@@ -15662,6 +15760,34 @@ export const DENTE_API_OPERATIONS = [
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "pharmacology",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_photo_bridge_barcode_by_tokenby",
+		"method": "POST",
+		"path": "/api/photo-bridge/barcode/{token}",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "photo-bridge",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_photo_bridge_presign_put",
+		"method": "POST",
+		"path": "/api/photo-bridge/presign-put",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "photo-bridge",
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
@@ -16549,6 +16675,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_radiology_external_media_import",
+		"method": "POST",
+		"path": "/api/radiology/external-media/import",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(clinical.write|workstation.write)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "radiology",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_radiology_external_media_scan",
+		"method": "POST",
+		"path": "/api/radiology/external-media/scan",
+		"factoryKind": "stream_route",
+		"permission": "clinical.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "radiology",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_radiology_studies",
 		"method": "POST",
 		"path": "/api/radiology/studies",
@@ -17403,6 +17557,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_sbp_qr_by_idby_refund",
+		"method": "POST",
+		"path": "/api/sbp/qr/{id}/refund",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sbp",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_sbp_verify_payload",
 		"method": "POST",
 		"path": "/api/sbp/verify-payload",
@@ -17977,6 +18145,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_sterilization_autoclave_import",
+		"method": "POST",
+		"path": "/api/sterilization/autoclave-import",
+		"factoryKind": "stream_route",
+		"permission": "inventory.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sterilization",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "post_api_sterilization_cycles",
 		"method": "POST",
 		"path": "/api/sterilization/cycles",
@@ -18227,6 +18409,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": true
+	},
+	{
+		"operationId": "post_api_system_support_bundle",
+		"method": "POST",
+		"path": "/api/system/support-bundle",
+		"factoryKind": "stream_route",
+		"permission": "customCheck",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "system",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_tasks",
@@ -20493,6 +20689,20 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "pricelist",
 		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "put_api_radiology_dicom_ae_routes",
+		"method": "PUT",
+		"path": "/api/radiology/dicom/ae-routes",
+		"factoryKind": "stream_route",
+		"permission": "dynamic",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "radiology",
+		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
 	},

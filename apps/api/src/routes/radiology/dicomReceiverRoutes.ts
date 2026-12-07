@@ -4,16 +4,28 @@
  */
 
 import path from "node:path";
+import {
+	dicomAeRouteUpsertSchema,
+	externalCtImportRequestSchema,
+	externalCtScanRequestSchema,
+} from "@dental/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { safeLogError } from "../../observability/logger.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
 import {
+	ExternalCtPatientMismatchError,
 	dicomCStoreScpServer,
 	dicomStudyIngestService,
+	importExternalCtMedia,
+	listDicomAeRoutes,
+	scanExternalCtMedia,
+	syncDicomAePublicIndexOffTx,
+	upsertDicomAeRoutesInTx,
 	vatechDirectBridgeService,
 } from "../../services/dicom/index.js";
 
@@ -497,6 +509,146 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 			scannedCount,
 			status: sanitizeBridgeStatusForTenant(orgId, vatechDirectBridgeService.getStatus()),
 		});
+		},
+	});
+
+	/**
+	 * GET /api/radiology/dicom/ae-routes
+	 * Список настроенных DICOM AE маршрутов клиники/филиалов/аппаратов.
+	 */
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/radiology/dicom/ae-routes",
+		permission: "clinical.read",
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ tx, organizationId, reply }) => {
+			const routes = await listDicomAeRoutes(tx, organizationId);
+			return reply.status(200).send({ routes });
+		},
+	});
+
+	/**
+	 * PUT /api/radiology/dicom/ae-routes
+	 * Сохраняет список маршрутов dicom_ae_routes + синхронизирует public_route_index вне TX.
+	 */
+	defineStreamRoute(app, {
+		method: "PUT",
+		path: "/api/radiology/dicom/ae-routes",
+		permission: RADIOLOGY_ADMIN_PERM,
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!requireDicomServiceAdminAccess(principal, reply, "radiology_dicom_ae_routes")) {
+				return;
+			}
+			const putSchema = z
+				.object({
+					routes: z.array(dicomAeRouteUpsertSchema).max(64),
+				})
+				.strict();
+			const parsed = putSchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры маршрутов DICOM AE.",
+					issues: parsed.error.issues,
+				});
+			}
+
+			const saved = await withTenantWriteCtx(organizationId, async (tx) =>
+				upsertDicomAeRoutesInTx(tx, organizationId, parsed.data.routes),
+			);
+			await syncDicomAePublicIndexOffTx({
+				organizationId,
+				routes: saved.routes,
+				removedAeTitles: saved.removedAeTitles,
+			});
+			return reply.status(200).send({
+				success: true,
+				routes: saved.routes,
+			});
+		},
+	});
+
+	/**
+	 * POST /api/radiology/external-media/scan
+	 * Безопасное сканирование внешней КТ-флешки/диска/ZIP-архива (DICOMDIR + DICM magic, 0 запуска .exe).
+	 */
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/radiology/external-media/scan",
+		permission: "clinical.read",
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId, request, reply }) => {
+			const parsed = externalCtScanRequestSchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректный путь или параметры сканирования КТ-носителя.",
+					issues: parsed.error.issues,
+				});
+			}
+			try {
+				const result = await scanExternalCtMedia(organizationId, parsed.data);
+				return reply.status(200).send(result);
+			} catch (err) {
+				return reply.status(400).send({
+					error: "ExternalMediaScanError",
+					message:
+						err instanceof Error
+							? err.message
+							: "Не удалось просканировать внешний носитель КТ.",
+				});
+			}
+		},
+	});
+
+	/**
+	 * POST /api/radiology/external-media/import
+	 * Безопасный импорт серии DICOM с внешней КТ-флешки с защитой от чужого пациента и <50мс WebP превью.
+	 */
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/radiology/external-media/import",
+		permission: { anyOf: ["clinical.write", "workstation.write"] },
+		authOptions: RADIOLOGY_AUTH,
+		handler: async ({ organizationId, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				return reply.status(400).send({
+					error: "InvalidIdempotencyKey",
+					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562).",
+				});
+			}
+			const parsed = externalCtImportRequestSchema.safeParse(request.body ?? {});
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры импорта КТ-носителя.",
+					issues: parsed.error.issues,
+				});
+			}
+			try {
+				const imported = await importExternalCtMedia(organizationId, parsed.data);
+				return reply.status(200).send({
+					success: true,
+					...imported,
+				});
+			} catch (err) {
+				if (err instanceof ExternalCtPatientMismatchError) {
+					return reply.status(409).send({
+						error: "PatientMismatchWarning",
+						message: err.message,
+						candidates: err.candidates,
+					});
+				}
+				return reply.status(400).send({
+					error: "ExternalMediaImportError",
+					message:
+						err instanceof Error
+							? err.message
+							: "Не удалось импортировать КТ-исследование с внешнего носителя.",
+				});
+			}
 		},
 	});
 }

@@ -1,0 +1,257 @@
+/**
+ * crptMarkingService.ts — Chestny Znak Permissive Mode Validation (PP RF 1944, Tag 1260) (H3)
+ *
+ * Strictly executes CDN / Local Module HTTP calls OUTSIDE PG transactions,
+ * falls back to local CRPT module on >=1500ms CDN timeout, and records audit trail in `fiscal_marking_checks`.
+ */
+
+import crypto from "node:crypto";
+import type {
+	CrptCheckMode,
+	CrptMarkingValidationRequest,
+	CrptMarkingValidationResponse,
+	CrptSingleCodeValidationResult,
+} from "@dental/shared";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import * as schema from "../../db/schema.js";
+import { createApiLogger } from "../../observability/index.js";
+
+const logger = createApiLogger("crptMarkingService");
+
+export interface CrptValidationServiceOptions {
+	readonly cdnBaseUrl?: string | undefined;
+	readonly localModuleUrl?: string | undefined;
+	readonly cdnToken?: string | undefined;
+	readonly timeoutMs?: number | undefined;
+}
+
+function sha256Hex(val: string): string {
+	return crypto.createHash("sha256").update(val, "utf8").digest("hex");
+}
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+	return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+interface RawCrptCodeCheckItem {
+	readonly cis: string;
+	readonly valid: boolean;
+	readonly verified: boolean;
+	readonly found: boolean;
+	readonly isBlocked: boolean;
+	readonly isExpired: boolean;
+	readonly errorMessage?: string | undefined;
+}
+
+function parseCrptCodeItem(raw: unknown, fallbackCode: string): RawCrptCodeCheckItem {
+	if (!isPlainRecord(raw)) {
+		return {
+			cis: fallbackCode,
+			valid: false,
+			verified: false,
+			found: false,
+			isBlocked: true,
+			isExpired: false,
+			errorMessage: "Некорректный ответ проверки кода маркировки",
+		};
+	}
+	const cis = typeof raw.cis === "string" && raw.cis ? raw.cis : fallbackCode;
+	const valid = raw.valid !== false;
+	const verified = raw.verified !== false;
+	const found = raw.found !== false;
+	const isBlocked = raw.isBlocked === true || raw.sold === true || raw.utilised === false;
+	const expireDateRaw = typeof raw.expireDate === "string" ? raw.expireDate : undefined;
+	let isExpired = raw.isExpired === true;
+	if (!isExpired && expireDateRaw) {
+		const expTs = Date.parse(expireDateRaw);
+		if (!Number.isNaN(expTs) && expTs < Date.now()) {
+			isExpired = true;
+		}
+	}
+	const errorMessage =
+		typeof raw.errorMessage === "string" && raw.errorMessage
+			? raw.errorMessage
+			: undefined;
+	return { cis, valid, verified, found, isBlocked, isExpired, errorMessage };
+}
+
+async function callCrptEndpoint(params: {
+	readonly url: string;
+	readonly codes: readonly string[];
+	readonly token?: string | undefined;
+	readonly timeoutMs: number;
+}): Promise<{
+	readonly reqId: string;
+	readonly reqTimestamp: number;
+	readonly inst?: string | undefined;
+	readonly ver?: string | undefined;
+	readonly items: RawCrptCodeCheckItem[];
+}> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+	try {
+		const headers: Record<string, string> = {
+			"Content-Type": "application/json",
+			Accept: "application/json",
+		};
+		if (params.token) {
+			headers["X-API-KEY"] = params.token;
+		}
+		const resp = await fetch(params.url, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ codes: params.codes }),
+			signal: controller.signal,
+		});
+		if (!resp.ok) {
+			throw new Error(`CRPT HTTP ${resp.status}`);
+		}
+		const jsonRaw: unknown = await resp.json();
+		if (!isPlainRecord(jsonRaw)) {
+			throw new Error("Invalid JSON envelope from CRPT endpoint");
+		}
+		const reqId =
+			typeof jsonRaw.reqId === "string" && jsonRaw.reqId
+				? jsonRaw.reqId
+				: crypto.randomUUID();
+		const reqTimestamp =
+			typeof jsonRaw.reqTimestamp === "number"
+				? jsonRaw.reqTimestamp
+				: Date.now();
+		const inst = typeof jsonRaw.inst === "string" ? jsonRaw.inst : undefined;
+		const ver = typeof jsonRaw.ver === "string" ? jsonRaw.ver : undefined;
+		const rawCodes = Array.isArray(jsonRaw.codes) ? jsonRaw.codes : [];
+		const items = params.codes.map((c, idx) => parseCrptCodeItem(rawCodes[idx], c));
+		return { reqId, reqTimestamp, inst, ver, items };
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+export async function validateCrptMarkingCodes(
+	organizationId: string,
+	input: CrptMarkingValidationRequest,
+	options: CrptValidationServiceOptions = {},
+): Promise<CrptMarkingValidationResponse> {
+	const timeoutMs = Math.min(1500, Math.max(200, input.timeoutMs ?? options.timeoutMs ?? 1500));
+	const cdnUrl =
+		options.cdnBaseUrl ||
+		process.env.DENTE_CRPT_CDN_URL ||
+		"https://cdn01.crpt.ru/api/v4/true-api/codes/check";
+	const localUrl =
+		options.localModuleUrl ||
+		process.env.DENTE_CRPT_LOCAL_MODULE_URL ||
+		"";
+	const cdnToken = options.cdnToken || process.env.DENTE_CRPT_CDN_TOKEN || undefined;
+
+	let checkMode: CrptCheckMode = "online_cdn";
+	let apiPayload: Awaited<ReturnType<typeof callCrptEndpoint>> | null = null;
+
+	try {
+		apiPayload = await callCrptEndpoint({
+			url: cdnUrl,
+			codes: input.codes,
+			token: cdnToken,
+			timeoutMs,
+		});
+	} catch (cdnErr) {
+		logger.warn(
+			{
+				organizationId,
+				error: cdnErr instanceof Error ? cdnErr.message : String(cdnErr),
+			},
+			"CRPT CDN validation failed or timed out, checking local module",
+		);
+		if (localUrl) {
+			checkMode = "local_module";
+			try {
+				apiPayload = await callCrptEndpoint({
+					url: localUrl,
+					codes: input.codes,
+					token: cdnToken,
+					timeoutMs: Math.max(timeoutMs, 1500),
+				});
+			} catch (localErr) {
+				logger.warn(
+					{
+						organizationId,
+						error: localErr instanceof Error ? localErr.message : String(localErr),
+					},
+					"CRPT local module also unavailable",
+				);
+			}
+		}
+	}
+
+	const results: CrptSingleCodeValidationResult[] = input.codes.map((code, idx) => {
+		const reqId = apiPayload?.reqId ?? crypto.randomUUID();
+		const reqTimestamp = apiPayload?.reqTimestamp ?? Date.now();
+		const matched = apiPayload?.items[idx];
+		let isAllowed = false;
+		let blockReason: string | null = null;
+
+		if (!apiPayload || !matched) {
+			// Emergency offline bypass only if explicitly allowed; by default report unverified
+			isAllowed = false;
+			blockReason = "Сервер проверки маркировки и локальный модуль временно недоступны";
+		} else if (!matched.found) {
+			isAllowed = false;
+			blockReason = matched.errorMessage || "Код маркировки не найден в системе маркировки";
+		} else if (!matched.valid || !matched.verified) {
+			isAllowed = false;
+			blockReason = matched.errorMessage || "Код маркировки не прошёл криптопроверку";
+		} else if (matched.isExpired) {
+			isAllowed = false;
+			blockReason = "Срок годности маркированного товара истёк";
+		} else if (matched.isBlocked) {
+			isAllowed = false;
+			blockReason = matched.errorMessage || "Реализация данного кода маркировки заблокирована (уже выбыт)";
+		} else {
+			isAllowed = true;
+			blockReason = null;
+		}
+
+		const industryParts = [`UUID=${reqId}`, `Time=${reqTimestamp}`];
+		if (apiPayload?.inst) industryParts.push(`Inst=${apiPayload.inst}`);
+		if (apiPayload?.ver) industryParts.push(`Ver=${apiPayload.ver}`);
+
+		return {
+			code,
+			kizSha256: sha256Hex(code),
+			reqId,
+			reqTimestamp,
+			checkMode,
+			isAllowed,
+			blockReason,
+			...(apiPayload?.inst ? { inst: apiPayload.inst } : {}),
+			...(apiPayload?.ver ? { ver: apiPayload.ver } : {}),
+			tag1260: {
+				fois: "030",
+				date: "2023-11-21",
+				number: "1944",
+				industryAttribute: industryParts.join("&"),
+			},
+		};
+	});
+
+	await withTenantWriteCtx(organizationId, async (tx) => {
+		await tx.insert(schema.fiscalMarkingChecks).values(
+			results.map((item) => ({
+				organizationId,
+				fiscalQueueId: input.fiscalQueueId ?? null,
+				kizSha256: item.kizSha256,
+				reqId: item.reqId,
+				reqTimestamp: item.reqTimestamp,
+				checkMode: item.checkMode,
+				isAllowed: item.isAllowed,
+				blockReason: item.blockReason,
+				tag1260Json: { ...item.tag1260 },
+			})),
+		);
+	});
+
+	return {
+		allAllowed: results.every((r) => r.isAllowed),
+		results,
+	};
+}

@@ -479,10 +479,18 @@ async function ensureManagedApiStarted(options = {}) {
 		supervisorState.loopbackUrl ||
 		(runtimeConfig.loopbackUrl ? String(runtimeConfig.loopbackUrl) : "http://127.0.0.1:5173");
 
+	const nodeRole = String(
+		options.nodeRole ||
+			runtimeConfig.nodeRole ||
+			process.env.DENTE_NODE_ROLE ||
+			"client_workstation",
+	);
+	const resolvedApiHost = nodeRole === "server_host" ? "0.0.0.0" : "127.0.0.1";
+
 	const childEnv = {
 		...process.env,
 		ELECTRON_RUN_AS_NODE: "1",
-		API_HOST: "127.0.0.1",
+		API_HOST: resolvedApiHost,
 		API_PORT: String(apiPort),
 		DENTE_PG_PORT: String(pgPort),
 		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",

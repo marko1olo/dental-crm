@@ -282,3 +282,45 @@ export function createSampleAutoclavePouchLabelPayload(
 function escapeTsplString(str: string): string {
 	return str.replace(/"/g, '\\"');
 }
+
+/**
+ * Builds TSPL `BITMAP` command for monochrome 1-bit raster (row-major packed bytes, 1 = black or TSPL mode 0).
+ */
+export function buildTsplRasterBitmapCommand(params: {
+	readonly x: number;
+	readonly y: number;
+	readonly widthBytes: number;
+	readonly heightDots: number;
+	readonly bitmapData: Uint8Array;
+	readonly mode?: 0 | 1 | 2 | undefined;
+}): Uint8Array {
+	const mode = params.mode ?? 0;
+	const header = new TextEncoder().encode(
+		`BITMAP ${params.x},${params.y},${params.widthBytes},${params.heightDots},${mode},`,
+	);
+	const trailer = new TextEncoder().encode("\r\n");
+	const out = new Uint8Array(
+		header.length + params.bitmapData.length + trailer.length,
+	);
+	out.set(header, 0);
+	out.set(params.bitmapData, header.length);
+	out.set(trailer, header.length + params.bitmapData.length);
+	return out;
+}
+
+/**
+ * Builds ZPL II `^GFA` monochrome graphic field command from row-major packed 1-bit bytes.
+ */
+export function buildZplRasterGfaCommand(params: {
+	readonly x: number;
+	readonly y: number;
+	readonly widthBytes: number;
+	readonly heightDots: number;
+	readonly bitmapData: Uint8Array;
+}): string {
+	const totalBytes = params.widthBytes * params.heightDots;
+	const hex = Array.from(params.bitmapData.subarray(0, totalBytes))
+		.map((b) => b.toString(16).padStart(2, "0").toUpperCase())
+		.join("");
+	return `^FO${params.x},${params.y}^GFA,${totalBytes},${totalBytes},${params.widthBytes},${hex}^FS`;
+}

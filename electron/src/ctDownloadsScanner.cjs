@@ -226,9 +226,118 @@ async function scanDownloadsForCt({ hotFolderPath, maxDays = 7, maxDepth = 2 } =
 	return results;
 }
 
+const EXTERNAL_BLOCKED_NAMES = new Set(["autorun.inf", "desktop.ini", "thumbs.db"]);
+const EXTERNAL_BLOCKED_EXTS = new Set([
+	".exe", ".dll", ".sys", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".msi", ".scr", ".com", ".hta",
+]);
+
+async function hasDicomMagicHeader(filePath) {
+	const fh = await fs.promises.open(filePath, "r");
+	try {
+		const buf = Buffer.alloc(132);
+		const { bytesRead } = await fh.read(buf, 0, 132, 0);
+		return (
+			bytesRead === 132 &&
+			buf[128] === 0x44 &&
+			buf[129] === 0x49 &&
+			buf[130] === 0x43 &&
+			buf[131] === 0x4d
+		);
+	} finally {
+		await fh.close();
+	}
+}
+
+/**
+ * Safe external CT flash/CD scanner: inspects DICOMDIR & DICM magic at offset 128,
+ * skips symlinks via lstat, ignores executables (zero process spawn), and never auto-runs viewers.
+ */
+async function scanExternalCtMediaDirectory(rootDir, options = {}) {
+	const resolvedRoot = path.resolve(String(rootDir || ""));
+	const maxFiles = Number(options.maxFiles || 1500);
+	const maxDepth = Number(options.maxDepth || 8);
+	const dicomFiles = [];
+	const archiveFiles = [];
+	let hasDicomDir = false;
+	let skippedExecutableFilesCount = 0;
+	let skippedSymlinkCount = 0;
+
+	async function walk(currentDir, depth) {
+		if (depth > maxDepth || dicomFiles.length >= maxFiles) return;
+		const names = await fs.promises.readdir(currentDir);
+		for (const name of names) {
+			if (dicomFiles.length >= maxFiles) break;
+			const fullPath = path.join(currentDir, name);
+			let st;
+			try {
+				st = await fs.promises.lstat(fullPath);
+			} catch (lstatErr) {
+				logger.debug("Skipping inaccessible entry during external CT media scan", {
+					fullPath,
+					error: lstatErr instanceof Error ? lstatErr.message : String(lstatErr),
+				});
+				continue;
+			}
+			if (st.isSymbolicLink()) {
+				skippedSymlinkCount += 1;
+				continue;
+			}
+			if (st.isDirectory()) {
+				await walk(fullPath, depth + 1);
+				continue;
+			}
+			if (!st.isFile()) continue;
+			const lower = name.toLowerCase();
+			if (name.toUpperCase() === "DICOMDIR") {
+				hasDicomDir = true;
+				continue;
+			}
+			if (EXTERNAL_BLOCKED_NAMES.has(lower) || EXTERNAL_BLOCKED_EXTS.has(path.extname(lower))) {
+				skippedExecutableFilesCount += 1;
+				continue;
+			}
+			if (lower.endsWith(".zip")) {
+				archiveFiles.push({ path: fullPath, sizeBytes: st.size });
+				continue;
+			}
+			if (st.size >= 132) {
+				let isDicom = false;
+				try {
+					isDicom = await hasDicomMagicHeader(fullPath);
+				} catch (readErr) {
+					logger.debug("Skipping unreadable candidate file during external CT media scan", {
+						fullPath,
+						error: readErr instanceof Error ? readErr.message : String(readErr),
+					});
+				}
+				if (isDicom) {
+					dicomFiles.push({ path: fullPath, sizeBytes: st.size });
+				}
+			}
+		}
+	}
+
+	const rootStat = await fs.promises.lstat(resolvedRoot);
+	if (rootStat.isSymbolicLink()) {
+		skippedSymlinkCount += 1;
+	} else if (rootStat.isDirectory()) {
+		await walk(resolvedRoot, 0);
+	}
+
+	return {
+		rootPath: resolvedRoot,
+		hasDicomDir,
+		dicomFiles,
+		archiveFiles,
+		skippedExecutableFilesCount,
+		skippedSymlinkCount,
+	};
+}
+
 module.exports = {
 	KNOWN_CT_VIEWER_CANDIDATES,
 	extractPatientHint,
 	detectCtModality,
 	scanDownloadsForCt,
+	scanExternalCtMediaDirectory,
 };

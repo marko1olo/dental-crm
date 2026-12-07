@@ -7924,7 +7924,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:61",
+        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:63",
         "x-dente-mounted": true
       }
     },
@@ -7951,7 +7951,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:72",
+        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:74",
         "x-dente-mounted": true
       }
     },
@@ -20273,7 +20273,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:152",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:154",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20315,7 +20315,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:168",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:170",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20357,7 +20357,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:160",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:162",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20399,7 +20399,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:107",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:109",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.read"
       }
@@ -20441,7 +20441,49 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:114",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:116",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/fiscal/marking/validate": {
+      "post": {
+        "operationId": "post_api_fiscal_marking_validate",
+        "tags": [
+          "fiscal"
+        ],
+        "summary": "POST /api/fiscal/marking/validate",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:224",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20483,7 +20525,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:178",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:180",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.read"
       }
@@ -20525,7 +20567,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:201",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:203",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20567,7 +20609,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:209",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:211",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20609,7 +20651,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:193",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:195",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20661,7 +20703,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:185",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:187",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -20703,7 +20745,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:97",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:99",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.read"
       }
@@ -21341,7 +21383,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:346",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:348",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(workstation.read|settings.read|clinical.read)"
       },
@@ -21396,7 +21438,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:624",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:626",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -21438,7 +21480,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:431",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:433",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(workstation.read|settings.read|clinical.read)"
       }
@@ -21495,7 +21537,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:837",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:839",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -21550,7 +21592,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:698",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:700",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       },
@@ -21603,7 +21645,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:796",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:798",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -21631,8 +21673,50 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:527",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:529",
         "x-dente-mounted": true
+      }
+    },
+    "/api/hardware/self-heal": {
+      "post": {
+        "operationId": "post_api_hardware_self_heal",
+        "tags": [
+          "hardware"
+        ],
+        "summary": "POST /api/hardware/self-heal",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:975",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(settings.write|workstation.write)"
       }
     },
     "/api/hardware/sensor-status": {
@@ -21672,7 +21756,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:552",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:554",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(workstation.read|settings.read|clinical.read)"
       }
@@ -21714,7 +21798,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/hardware.ts:476",
+        "x-dente-source": "apps/api/src/routes/hardware.ts:478",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(workstation.write|settings.write|clinical.write)"
       }
@@ -47026,6 +47110,152 @@
         "x-dente-permission": "finance.read"
       }
     },
+    "/api/payments/sagas/initiate": {
+      "post": {
+        "operationId": "post_api_payments_sagas_initiate",
+        "tags": [
+          "payments"
+        ],
+        "summary": "POST /api/payments/sagas/initiate",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/payments/paymentSagaRoutes.ts:25",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/payments/sagas/{id}/confirm-terminal": {
+      "post": {
+        "operationId": "post_api_payments_sagas_by_idby_confirm_terminal",
+        "tags": [
+          "payments"
+        ],
+        "summary": "POST /api/payments/sagas/{id}/confirm-terminal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/payments/paymentSagaRoutes.ts:51",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/payments/sagas/{id}/reconcile": {
+      "post": {
+        "operationId": "post_api_payments_sagas_by_idby_reconcile",
+        "tags": [
+          "payments"
+        ],
+        "summary": "POST /api/payments/sagas/{id}/reconcile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/payments/paymentSagaRoutes.ts:94",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
     "/api/payments/sberbank/pos/initiate": {
       "post": {
         "operationId": "post_api_payments_sberbank_pos_initiate",
@@ -48314,6 +48544,43 @@
         "x-dente-mounted": true
       }
     },
+    "/api/photo-bridge/barcode/{token}": {
+      "post": {
+        "operationId": "post_api_photo_bridge_barcode_by_tokenby",
+        "tags": [
+          "photo-bridge"
+        ],
+        "summary": "POST /api/photo-bridge/barcode/{token}",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:605",
+        "x-dente-mounted": true
+      }
+    },
     "/api/photo-bridge/poll/{token}": {
       "get": {
         "operationId": "get_api_photo_bridge_poll_by_tokenby",
@@ -48361,9 +48628,36 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:909",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:1151",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(clinical.read|patients.read)"
+      }
+    },
+    "/api/photo-bridge/presign-put": {
+      "post": {
+        "operationId": "post_api_photo_bridge_presign_put",
+        "tags": [
+          "photo-bridge"
+        ],
+        "summary": "POST /api/photo-bridge/presign-put",
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:561",
+        "x-dente-mounted": true
       }
     },
     "/api/photo-bridge/session": {
@@ -48403,7 +48697,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:323",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:373",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(clinical.write|patients.write)"
       }
@@ -48441,7 +48735,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:448",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:662",
         "x-dente-mounted": true
       },
       "delete": {
@@ -48493,9 +48787,36 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:957",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:1199",
         "x-dente-mounted": true,
         "x-dente-permission": "customCheck"
+      }
+    },
+    "/api/photo-bridge/transport-info": {
+      "get": {
+        "operationId": "get_api_photo_bridge_transport_info",
+        "tags": [
+          "photo-bridge"
+        ],
+        "summary": "GET /api/photo-bridge/transport-info",
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:516",
+        "x-dente-mounted": true
       }
     },
     "/api/photo-bridge/upload/{token}": {
@@ -48531,7 +48852,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:488",
+        "x-dente-source": "apps/api/src/routes/photoBridgeRoutes.ts:702",
         "x-dente-mounted": true
       }
     },
@@ -52944,6 +53265,88 @@
         "x-dente-mounted": true
       }
     },
+    "/api/radiology/dicom/ae-routes": {
+      "get": {
+        "operationId": "get_api_radiology_dicom_ae_routes",
+        "tags": [
+          "radiology"
+        ],
+        "summary": "GET /api/radiology/dicom/ae-routes",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:519",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
+      },
+      "put": {
+        "operationId": "put_api_radiology_dicom_ae_routes",
+        "tags": [
+          "radiology"
+        ],
+        "summary": "PUT /api/radiology/dicom/ae-routes",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:534",
+        "x-dente-mounted": true,
+        "x-dente-permission": "dynamic"
+      }
+    },
     "/api/radiology/dicom/bridge/scan-now": {
       "post": {
         "operationId": "post_api_radiology_dicom_bridge_scan_now",
@@ -52981,7 +53384,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:435",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:447",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -53023,7 +53426,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:306",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:318",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -53065,7 +53468,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:383",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:395",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -53107,7 +53510,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:239",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:251",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -53149,7 +53552,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:120",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:132",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -53191,7 +53594,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:92",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:104",
         "x-dente-mounted": true,
         "x-dente-permission": "clinical.read"
       }
@@ -53233,9 +53636,93 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:187",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:199",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
+      }
+    },
+    "/api/radiology/external-media/import": {
+      "post": {
+        "operationId": "post_api_radiology_external_media_import",
+        "tags": [
+          "radiology"
+        ],
+        "summary": "POST /api/radiology/external-media/import",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:609",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(clinical.write|workstation.write)"
+      }
+    },
+    "/api/radiology/external-media/scan": {
+      "post": {
+        "operationId": "post_api_radiology_external_media_scan",
+        "tags": [
+          "radiology"
+        ],
+        "summary": "POST /api/radiology/external-media/scan",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/radiology/dicomReceiverRoutes.ts:576",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
       }
     },
     "/api/radiology/slices": {
@@ -57479,7 +57966,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:80",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:83",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -57519,7 +58006,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:88",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:91",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -57645,7 +58132,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:64",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:67",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -57685,7 +58172,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:72",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:75",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -57727,7 +58214,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:170",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:173",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -57769,7 +58256,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:146",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:149",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -57811,7 +58298,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:154",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:157",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -57853,7 +58340,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:162",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:165",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -57895,7 +58382,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:112",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:115",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -57935,7 +58422,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:120",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:123",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -57977,7 +58464,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:213",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:216",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -58017,7 +58504,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:220",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:223",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58059,7 +58546,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:230",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:233",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -58099,7 +58586,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:237",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:240",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58151,7 +58638,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:245",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:248",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       },
@@ -58201,7 +58688,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:253",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:256",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58243,7 +58730,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:279",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:282",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58285,7 +58772,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:271",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:274",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58327,7 +58814,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:188",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:191",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -58367,7 +58854,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:195",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:198",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58409,7 +58896,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:203",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:206",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58451,7 +58938,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:130",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:133",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58493,7 +58980,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:138",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:141",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58535,7 +59022,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:263",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:266",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58577,7 +59064,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:178",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:181",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58619,7 +59106,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:287",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:290",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -58837,6 +59324,58 @@
         "x-dente-mounted": true
       }
     },
+    "/api/sbp/qr/{id}/refund": {
+      "post": {
+        "operationId": "post_api_sbp_qr_by_idby_refund",
+        "tags": [
+          "sbp"
+        ],
+        "summary": "POST /api/sbp/qr/{id}/refund",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:107",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
     "/api/sbp/verify-payload": {
       "post": {
         "operationId": "post_api_sbp_verify_payload",
@@ -58860,7 +59399,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:66",
+        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:68",
         "x-dente-mounted": true
       }
     },
@@ -58887,7 +59426,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:77",
+        "x-dente-source": "apps/api/src/routes/sbp/sbpRouteHandlers.ts:79",
         "x-dente-mounted": true
       }
     },
@@ -65481,6 +66020,48 @@
         "x-dente-permission": "customCheck"
       }
     },
+    "/api/sterilization/autoclave-import": {
+      "post": {
+        "operationId": "post_api_sterilization_autoclave_import",
+        "tags": [
+          "sterilization"
+        ],
+        "summary": "POST /api/sterilization/autoclave-import",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:314",
+        "x-dente-mounted": true,
+        "x-dente-permission": "inventory.write"
+      }
+    },
     "/api/sterilization/cycles": {
       "get": {
         "operationId": "get_api_sterilization_cycles",
@@ -65518,7 +66099,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:96",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:99",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -65558,7 +66139,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:104",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:107",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -65600,7 +66181,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:303",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:306",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -65642,7 +66223,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:295",
+        "x-dente-source": "apps/api/src/routes/sanpin/sterilizationRoutes.ts:298",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -67870,6 +68451,48 @@
         "x-dente-source": "apps/api/src/routes/systemRoutes/systemSessionHandlers.ts:10",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(settings.read|schedule.read|clinical.read)"
+      }
+    },
+    "/api/system/support-bundle": {
+      "post": {
+        "operationId": "post_api_system_support_bundle",
+        "tags": [
+          "system"
+        ],
+        "summary": "POST /api/system/support-bundle",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/systemRoutes/diagnosticsBundleRoutes.ts:415",
+        "x-dente-mounted": true,
+        "x-dente-permission": "customCheck"
       }
     },
     "/api/tasks": {
@@ -79342,15 +79965,15 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1121,
-    "totalOperations": 1493,
-    "uniquePaths": 1262,
+    "scannedRouteFiles": 1123,
+    "totalOperations": 1508,
+    "uniquePaths": 1276,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 328,
+      "tenant_query": 329,
       "tenant_mutation": 360,
-      "stream_route": 586,
-      "public_route": 191,
+      "stream_route": 597,
+      "public_route": 194,
       "webhook_route": 25,
       "websocket_upgrade": 3,
       "raw_http": 0

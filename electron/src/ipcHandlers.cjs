@@ -44,6 +44,16 @@ const {
 	openCbctPopoutWindow,
 	scanDownloadsForCt,
 } = require("./ctViewerBridge.cjs");
+const { scanExternalCtMediaDirectory } = require("./ctDownloadsScanner.cjs");
+const { executePosTerminalCommand } = require("./posTerminalBridge.cjs");
+const {
+	getAvailableDisplaysSafe,
+	getSecondDisplayScene,
+	resetSecondDisplayToIdle,
+	updateSecondDisplayScene,
+} = require("./secondDisplayController.cjs");
+const { runSelfHealingActions } = require("./selfHealingEngine.cjs");
+const { buildAnonymizedSupportBundleBuffer } = require("./supportBundleBuilder.cjs");
 const {
 	getLocalServerStatus,
 	getLoopbackBaseUrl,
@@ -215,6 +225,28 @@ function registerIpcHandlers({
 	ipcMain.handle("dente:export-recovery-key-sheet", async (_event, options) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return exportRecoveryKeySheet(options || {}, { userDataDir });
+	});
+
+	ipcMain.handle("dente:scan-external-ct-media", async (_event, params) => {
+		return await scanExternalCtMediaDirectory(params?.rootPath, params || {});
+	});
+	ipcMain.handle("dente:execute-pos-terminal", async (_event, params) => {
+		return await executePosTerminalCommand(params?.command || params, params?.config || {});
+	});
+	ipcMain.handle("dente:second-display-get-displays", async () => getAvailableDisplaysSafe());
+	ipcMain.handle("dente:second-display-update", async (_event, params) => {
+		if (params?.reset) {
+			return resetSecondDisplayToIdle(params.clinicBrandTitle);
+		}
+		return updateSecondDisplayScene(params?.scene || params || {}, { patientId: params?.patientId });
+	});
+	ipcMain.handle("dente:second-display-get-state", async () => getSecondDisplayScene());
+	ipcMain.handle("dente:run-self-healing", async (_event, params) => {
+		return await runSelfHealingActions(params?.actions || [], params?.context || {});
+	});
+	ipcMain.handle("dente:build-support-bundle", async (_event, params) => {
+		const buf = await buildAnonymizedSupportBundleBuffer(params || {});
+		return { zipBase64: buf.toString("base64"), sizeBytes: buf.length };
 	});
 }
 

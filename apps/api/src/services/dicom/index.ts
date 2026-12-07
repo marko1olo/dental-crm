@@ -11,3 +11,6 @@ export * from "./hotFolderWatcherService.js";
 export * from "./vatechDirectBridgeService.js";
 export * from "./DicomCrawlerDaemon.js";
 export * from "./DicomStoragePackagingService.js";
+export * from "./dicomAeRoutesService.js";
+export * from "./dicomPreviewCacheGenerator.js";
+export * from "./externalCtMediaService.js";

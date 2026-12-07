@@ -113,6 +113,10 @@ const ATOL_VAT_BY_CODE = {
 	vat105: "vat105",
 	vat_7_107: "vat107",
 	vat107: "vat107",
+	vat_22: "vat22",
+	vat22: "vat22",
+	vat_22_122: "vat122",
+	vat122: "vat122",
 };
 
 function buildAtol10ReceiptEnvelope(payload) {
@@ -120,7 +124,10 @@ function buildAtol10ReceiptEnvelope(payload) {
 	if (typeof p.uuid === "string" && p.request && typeof p.request === "object") {
 		return p;
 	}
-	const uuid = typeof p.uuid === "string" && p.uuid ? p.uuid : crypto.randomUUID();
+	const uuid =
+		(typeof p.externalRequestId === "string" && p.externalRequestId) ||
+		(typeof p.uuid === "string" && p.uuid) ||
+		crypto.randomUUID();
 	if (typeof p.type === "string" && Array.isArray(p.items)) {
 		return { uuid, request: p };
 	}
@@ -611,6 +618,12 @@ function parseKktTcpResponse(protocol, responseData, requestPayload) {
 }
 
 module.exports = {
+	buildShtrikhExtendedCommandPacket: (subCommand, dataBuf = Buffer.alloc(0), password = 30) =>
+		buildShtrikhMCommandPacket(
+			0xff,
+			Buffer.concat([Buffer.from([subCommand & 0xff]), dataBuf]),
+			password,
+		),
 	mapAtolKktErrorCode,
 	mapShtrikhKktErrorCode,
 	computeXorChecksum,

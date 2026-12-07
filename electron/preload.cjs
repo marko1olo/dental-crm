@@ -119,4 +119,21 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:detect-local-legacy-crms", options),
 	exportRecoveryKeySheet: async (options) =>
 		await ipcRenderer.invoke("dente:export-recovery-key-sheet", options),
+
+	scanExternalCtMedia: async (params) =>
+		await ipcRenderer.invoke("dente:scan-external-ct-media", params),
+	executePosTerminal: async (params) =>
+		await ipcRenderer.invoke("dente:execute-pos-terminal", params),
+	secondDisplayGetDisplays: async () =>
+		await ipcRenderer.invoke("dente:second-display-get-displays"),
+	secondDisplayUpdate: async (params) =>
+		await ipcRenderer.invoke("dente:second-display-update", params),
+	secondDisplayGetState: async () =>
+		await ipcRenderer.invoke("dente:second-display-get-state"),
+	onSecondDisplayState: (callback) =>
+		subscribeChannel("dente:second-display-state", callback),
+	runSelfHealing: async (params) =>
+		await ipcRenderer.invoke("dente:run-self-healing", params),
+	buildSupportBundle: async (params) =>
+		await ipcRenderer.invoke("dente:build-support-bundle", params),
 });

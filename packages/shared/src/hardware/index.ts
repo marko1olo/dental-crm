@@ -14,3 +14,4 @@ export * from "./dentalHardwareBridge.js";
 export * from "./intraoralScannerTypes.js";
 export * from "./intraoralScannerClassifier.js";
 export * from "./exocadProjectGenerator.js";
+export * from "./hardwareBridgeV2Contracts.js";
