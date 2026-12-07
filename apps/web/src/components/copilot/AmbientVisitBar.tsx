@@ -1,21 +1,37 @@
 /**
  * AmbientVisitBar.tsx — Компактная полоса фоновой голосовой диктовки приёма (>= 44px)
- * с предпросмотром Ghost Staging и мгновенной гидратацией дневника, формулы и сметы.
+ * с предпросмотром Ghost Staging, Linked Evidence (цитатами и таймкодами),
+ * индикацией локального буфера диктовки и мгновенной гидратацией дневника, формулы и сметы.
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Mic, MicOff, RotateCcw, Sparkles, X } from "lucide-react";
-import type { DentalSpecialty } from "@dental/shared";
+import { Check, CloudOff, Mic, MicOff, RotateCcw, Sparkles, X } from "lucide-react";
+import type { AmbientEvidenceItemDto, DentalSpecialty } from "@dental/shared";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
+import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	globalOfflineDictationSpool,
+	type SpoolStatusSummary,
+} from "../../services/voice/offlineDictationSpool";
+import { useAppStore } from "../../store/appStore";
 import { useCopilotStore } from "../../store/copilotStore";
 import { useVisitStore, type VisitToothUiState } from "../../store/visitStore";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui/index.js";
+import { DenteBadge, DenteButton } from "../ui/index.js";
+import {
+	AmbientLinkedEvidenceBadge,
+	type AmbientEvidenceBadgeEntry,
+} from "./AmbientLinkedEvidenceBadge";
 import {
 	applyAmbientProposalToVisit,
 	buildAmbientProposalFromTranscript,
 	type AmbientClinicalProposal,
 } from "./ambientVisitProposal";
+import { toCleanUuid } from "./client/copilotStreamClient";
+import {
+	fetchVisitAmbientEvidence,
+	submitVisitAmbientEvidenceBatch,
+} from "./client/v2v5AiBrainApi";
 
 export interface AmbientVisitBarProps {
 	readonly patientId?: string | null | undefined;
@@ -24,6 +40,7 @@ export interface AmbientVisitBarProps {
 	readonly updateVisitNoteField?: ((field: string, value: string) => void) | undefined;
 	readonly setToothState?: ((code: string, state: VisitToothUiState) => void) | undefined;
 	readonly initialProposal?: AmbientClinicalProposal | null | undefined;
+	readonly initialEvidenceItems?: readonly AmbientEvidenceItemDto[] | undefined;
 	readonly compactMobile?: boolean | undefined;
 	readonly className?: string | undefined;
 }
@@ -63,16 +80,93 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 	updateVisitNoteField,
 	setToothState,
 	initialProposal = null,
+	initialEvidenceItems,
 	compactMobile = false,
 	className = "",
 }) => {
 	const [proposal, setProposal] = useState<AmbientClinicalProposal | null>(initialProposal);
 	const [lastAppliedSummary, setLastAppliedSummary] = useState<string | null>(null);
+	const [persistedEvidence, setPersistedEvidence] = useState<readonly AmbientEvidenceItemDto[]>(
+		initialEvidenceItems ?? [],
+	);
+	const [spoolStatus, setSpoolStatus] = useState<SpoolStatusSummary>({
+		pendingCount: 0,
+		drainingCount: 0,
+		isOffline:
+			typeof navigator !== "undefined" && typeof navigator.onLine === "boolean"
+				? !navigator.onLine
+				: false,
+	});
+
+	const rawCleanVisitUuid = toCleanUuid(visitId);
+	const dashboardActiveVisit = useAppStore((s) => s.dashboard?.activeVisit ?? null);
+	const cleanVisitUuid = useMemo(() => {
+		if (dashboardActiveVisit?.id) {
+			if (
+				dashboardActiveVisit.id === rawCleanVisitUuid ||
+				(rawCleanVisitUuid && dashboardActiveVisit.appointmentId === rawCleanVisitUuid) ||
+				(!rawCleanVisitUuid && patientId && dashboardActiveVisit.patientId === patientId)
+			) {
+				return toCleanUuid(dashboardActiveVisit.id);
+			}
+		}
+		return rawCleanVisitUuid;
+	}, [dashboardActiveVisit, patientId, rawCleanVisitUuid]);
 
 	useEffect(() => {
 		setProposal(initialProposal ?? null);
 		setLastAppliedSummary(null);
 	}, [patientId, visitId, initialProposal]);
+
+	useEffect(() => {
+		if (initialEvidenceItems) {
+			setPersistedEvidence(initialEvidenceItems);
+			return;
+		}
+		if (!cleanVisitUuid) {
+			setPersistedEvidence([]);
+			return;
+		}
+		let cancelled = false;
+		void fetchVisitAmbientEvidence(cleanVisitUuid)
+			.then((items) => {
+				if (!cancelled) setPersistedEvidence(items);
+			})
+			.catch((err: unknown) => {
+				clientLogger.debug("[AmbientVisitBar] Ambient evidence load skipped:", err);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [cleanVisitUuid, initialEvidenceItems]);
+
+	useEffect(() => {
+		let cancelled = false;
+		const refreshSpool = () => {
+			void globalOfflineDictationSpool
+				.getStatusSummary(cleanVisitUuid ?? undefined)
+				.then((summary) => {
+					if (!cancelled) setSpoolStatus(summary);
+				})
+				.catch((err: unknown) => {
+					clientLogger.debug("[AmbientVisitBar] Spool status check skipped:", err);
+				});
+		};
+		refreshSpool();
+		const unsubscribe = globalOfflineDictationSpool.subscribe(refreshSpool);
+		if (typeof window !== "undefined") {
+			window.addEventListener("online", refreshSpool);
+			window.addEventListener("offline", refreshSpool);
+		}
+		return () => {
+			cancelled = true;
+			unsubscribe();
+			if (typeof window !== "undefined") {
+				window.removeEventListener("online", refreshSpool);
+				window.removeEventListener("offline", refreshSpool);
+			}
+		};
+	}, [cleanVisitUuid]);
 
 	const resolvedSpecialty = toDentalSpecialty(specialty);
 	const {
@@ -119,12 +213,35 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 		if (res.teethCount > 0) parts.push(`зубы: ${res.teethCount}`);
 		if (res.soapFieldsCount > 0) parts.push(`дневник: ${res.soapFieldsCount}`);
 		if (res.servicesCount > 0) parts.push(`услуги: ${res.servicesCount}`);
-		const summary = parts.length > 0 ? `Применено (${parts.join(", ")})` : "Протокол внесён в приём";
+		const summary =
+			parts.length > 0 ? `Применено (${parts.join(", ")})` : "Протокол внесён в приём";
 		setLastAppliedSummary(summary);
+		const evidenceToSave = proposal.evidenceItems;
 		setProposal(null);
 		clearTranscript();
 		showToast(summary, "success");
-	}, [proposal, patientId, visitId, updateVisitNoteField, setToothState, clearTranscript]);
+
+		if (cleanVisitUuid && evidenceToSave && evidenceToSave.length > 0) {
+			void submitVisitAmbientEvidenceBatch({
+				visitId: cleanVisitUuid,
+				items: [...evidenceToSave],
+			})
+				.then((saved) => {
+					setPersistedEvidence((prev) => [...prev, ...saved]);
+				})
+				.catch((err: unknown) => {
+					clientLogger.warn("[AmbientVisitBar] Failed to persist ambient evidence:", err);
+				});
+		}
+	}, [
+		proposal,
+		patientId,
+		visitId,
+		cleanVisitUuid,
+		updateVisitNoteField,
+		setToothState,
+		clearTranscript,
+	]);
 
 	const handleDismissProposal = useCallback(() => {
 		setProposal(null);
@@ -153,7 +270,56 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 		});
 	}, []);
 
+	const draftEvidenceList: readonly AmbientEvidenceBadgeEntry[] = useMemo(() => {
+		if (!proposal?.evidenceItems?.length) return [];
+		return proposal.evidenceItems.map((item) => ({
+			diaryField: item.diaryField,
+			speakerRole: item.speakerRole ?? "doctor",
+			quoteText: item.quoteText,
+			startMs: item.startMs,
+			endMs: item.endMs,
+		}));
+	}, [proposal]);
+
+	const persistedEvidenceEntries: readonly AmbientEvidenceBadgeEntry[] = useMemo(
+		() =>
+			persistedEvidence.map((item) => ({
+				id: item.id,
+				diaryField: item.diaryField,
+				speakerRole: item.speakerRole,
+				quoteText: item.quoteText,
+				startMs: item.startMs,
+				endMs: item.endMs,
+			})),
+		[persistedEvidence],
+	);
+
+	const diaryEvidence = useMemo(
+		() =>
+			draftEvidenceList.filter(
+				(e) =>
+					e.diaryField === "complaint" ||
+					e.diaryField === "objectiveStatus" ||
+					e.diaryField === "diagnosis" ||
+					e.diaryField === "treatmentPlan",
+			),
+		[draftEvidenceList],
+	);
+	const billingEvidence = useMemo(
+		() => draftEvidenceList.filter((e) => e.diaryField === "billing"),
+		[draftEvidenceList],
+	);
+	const odontogramEvidence = useMemo(
+		() => draftEvidenceList.filter((e) => e.diaryField === "odontogram"),
+		[draftEvidenceList],
+	);
+
 	const liveSnippet = interimText.trim() || fullTranscript.trim();
+	const showLocalSpoolIndicator = spoolStatus.isOffline || spoolStatus.pendingCount > 0;
+	const localSpoolText =
+		spoolStatus.pendingCount > 0
+			? `Запись сохраняется локально (${spoolStatus.pendingCount})`
+			: "Запись сохраняется локально";
 
 	return (
 		<section
@@ -180,44 +346,77 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 					{isRecording ? "Стоп записи" : isConnecting ? "Подключение" : "Голос приёма"}
 				</DenteButton>
 
-				{( !compactMobile || isRecording || Boolean(lastAppliedSummary) ) && (
-				<div className="order-last basis-full sm:order-none sm:basis-auto sm:flex-1 flex items-center gap-2 min-w-0 text-xs">
-					{isRecording ? (
-						<span
-							className="inline-flex items-center gap-1.5 text-[var(--primary)] font-semibold truncate"
-							data-testid="ambient-recording-status"
-						>
+				{(!compactMobile ||
+					isRecording ||
+					Boolean(lastAppliedSummary) ||
+					persistedEvidenceEntries.length > 0 ||
+					showLocalSpoolIndicator) && (
+					<div className="order-last basis-full sm:order-none sm:basis-auto sm:flex-1 flex flex-wrap items-center gap-2 min-w-0 text-xs">
+						{isRecording ? (
 							<span
-								className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse shrink-0"
-								style={{ transform: `scale(${1 + Math.min(0.45, audioLevel * 0.4)})` }}
-							/>
-							<span className="truncate">
-								{liveSnippet || "Голосовая запись приёма..."}
-							</span>
-						</span>
-					) : lastAppliedSummary ? (
-						<div className="flex items-center gap-1.5 min-w-0">
-							<span className="text-[var(--primary)] font-medium truncate">
-								{lastAppliedSummary}
-							</span>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={handleUndoLast}
-								className="shrink-0 whitespace-nowrap"
-								leftIcon={<RotateCcw size={13} />}
-								data-testid="ambient-undo-btn"
+								className="inline-flex items-center gap-1.5 text-[var(--primary)] font-semibold truncate"
+								data-testid="ambient-recording-status"
 							>
-								Отменить
-							</DenteButton>
-						</div>
-					) : (
-						<span className="text-[var(--ink-muted)] truncate">
-							{`${activeEngineLabel} — для формулы, дневника и сметы`}
-						</span>
-					)}
-				</div>
+								<span
+									className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse shrink-0"
+									style={{
+										transform: `scale(${1 + Math.min(0.45, audioLevel * 0.4)})`,
+									}}
+								/>
+								<span className="truncate">
+									{liveSnippet || "Голосовая запись приёма..."}
+								</span>
+							</span>
+						) : lastAppliedSummary ? (
+							<div className="flex flex-wrap items-center gap-1.5 min-w-0">
+								<span className="text-[var(--primary)] font-medium truncate">
+									{lastAppliedSummary}
+								</span>
+								{persistedEvidenceEntries.length > 0 && (
+									<AmbientLinkedEvidenceBadge
+										evidenceItems={persistedEvidenceEntries}
+										label="Источник в диктовке"
+										testId="ambient-applied-evidence-badge"
+									/>
+								)}
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={handleUndoLast}
+									className="shrink-0 whitespace-nowrap"
+									leftIcon={<RotateCcw size={13} />}
+									data-testid="ambient-undo-btn"
+								>
+									Отменить
+								</DenteButton>
+							</div>
+						) : (
+							<div className="flex flex-wrap items-center gap-2 min-w-0">
+								<span className="text-[var(--ink-muted)] truncate">
+									{`${activeEngineLabel} — для формулы, дневника и сметы`}
+								</span>
+								{persistedEvidenceEntries.length > 0 && (
+									<AmbientLinkedEvidenceBadge
+										evidenceItems={persistedEvidenceEntries}
+										label={`Источники (${persistedEvidenceEntries.length})`}
+										testId="ambient-persisted-evidence-badge"
+									/>
+								)}
+							</div>
+						)}
+
+						{showLocalSpoolIndicator && (
+							<span data-testid="ambient-offline-spool-badge" className="inline-flex">
+								<DenteBadge
+									tone="warning"
+									icon={<CloudOff className="w-3 h-3 shrink-0" />}
+								>
+									{localSpoolText}
+								</DenteBadge>
+							</span>
+						)}
+					</div>
 				)}
 
 				<DenteButton
@@ -260,20 +459,45 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 								/>
 							</span>
 						))}
+						{odontogramEvidence.length > 0 && (
+							<AmbientLinkedEvidenceBadge
+								evidenceItems={odontogramEvidence}
+								label="Цитата (зубы)"
+								testId="ambient-evidence-odontogram"
+							/>
+						)}
 						{Object.keys(proposal.soapPatch).length > 0 && (
-							<span
-								className="inline-flex items-center px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap"
-								data-testid="ambient-chip-soap"
-							>
-								{`Дневник (${Object.keys(proposal.soapPatch).length})`}
+							<span className="inline-flex items-center gap-1">
+								<span
+									className="inline-flex items-center px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap"
+									data-testid="ambient-chip-soap"
+								>
+									{`Дневник (${Object.keys(proposal.soapPatch).length})`}
+								</span>
+								{diaryEvidence.length > 0 && (
+									<AmbientLinkedEvidenceBadge
+										evidenceItems={diaryEvidence}
+										label="Цитата (дневник)"
+										testId="ambient-evidence-diary"
+									/>
+								)}
 							</span>
 						)}
 						{proposal.billingItems.length > 0 && (
-							<span
-								className="inline-flex items-center px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap font-mono tabular-nums"
-								data-testid="ambient-chip-billing"
-							>
-								{`Смета: ${proposal.billingItems.length} усл.`}
+							<span className="inline-flex items-center gap-1">
+								<span
+									className="inline-flex items-center px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap font-mono tabular-nums"
+									data-testid="ambient-chip-billing"
+								>
+									{`Смета: ${proposal.billingItems.length} усл.`}
+								</span>
+								{billingEvidence.length > 0 && (
+									<AmbientLinkedEvidenceBadge
+										evidenceItems={billingEvidence}
+										label="Цитата (смета)"
+										testId="ambient-evidence-billing"
+									/>
+								)}
 							</span>
 						)}
 					</div>

@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { Calendar, Activity, Receipt, BookOpen, Sparkles, Brain } from "lucide-react";
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks, type AiUndoLedgerItemSummary } from "@dental/shared";
 import { CRM_FASTIFY_TOOLS_REGISTRY } from "./copilotCatalogData";
 import { showToast } from "../GlobalToast";
 import { ActiveDiffCard } from "./cards/ActiveDiffCard";
 import { CopilotToolLogsView } from "./cards/CopilotToolLogsView";
-import type { ToolExecutionLog, ActiveDiff } from "../../store/copilotStore";
+import { UndoBatchHistoryCard } from "./UndoBatchHistoryCard";
+import type { ToolExecutionLog, ActiveDiff, CopilotUndoBatchRecord } from "../../store/copilotStore";
 import { DenteButton } from "../ui/index.js";
 
 export interface CopilotStudioActionsTabProps {
@@ -18,6 +19,8 @@ export interface CopilotStudioActionsTabProps {
   applyActiveDiff: () => void;
   rejectActiveDiff: () => void;
   executeApiTool: (toolKey: string, payload: Record<string, unknown>) => Promise<void>;
+  undoBatches?: readonly CopilotUndoBatchRecord[] | undefined;
+  initialUndoItemsByBatch?: Readonly<Record<string, readonly AiUndoLedgerItemSummary[]>> | undefined;
 }
 
 export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = ({
@@ -30,8 +33,11 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
   applyActiveDiff,
   rejectActiveDiff,
   executeApiTool,
+  undoBatches = [],
+  initialUndoItemsByBatch,
 }) => {
   const [actionsSubTab, setActionsSubTab] = useState<"quick" | "logs">("quick");
+  const latestUndoBatch = undoBatches[0];
 
   return (
     <div className="copilot-actions-grid flex-1 overflow-y-auto p-5 space-y-3.5">
@@ -174,20 +180,28 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
           ))}
         </>
       ) : (
-        <CopilotToolLogsView
-          logs={toolExecutionLogs}
-          onViewDiff={(log) => {
-            const a = log.args || {};
-            setActiveDiff({
-              id: `diff-${log.id}`,
-              title: `Дифф: ${log.toolName}`,
-              targetEntity: String(a.targetEntity || a.path || a.target || log.toolName),
-              beforeText: String(a.beforeText || a.target || "(Исходный фрагмент)"),
-              afterText: String(a.afterText || a.replacement || log.resultSummary || "(Измененный фрагмент)"),
-              applied: log.status === "success",
-            });
-          }}
-        />
+        <div className="space-y-3">
+          {latestUndoBatch && (
+            <UndoBatchHistoryCard
+              undoBatchId={latestUndoBatch.undoBatchId}
+              initialItems={initialUndoItemsByBatch?.[latestUndoBatch.undoBatchId]}
+            />
+          )}
+          <CopilotToolLogsView
+            logs={toolExecutionLogs}
+            onViewDiff={(log) => {
+              const a = log.args || {};
+              setActiveDiff({
+                id: `diff-${log.id}`,
+                title: `Дифф: ${log.toolName}`,
+                targetEntity: String(a.targetEntity || a.path || a.target || log.toolName),
+                beforeText: String(a.beforeText || a.target || "(Исходный фрагмент)"),
+                afterText: String(a.afterText || a.replacement || log.resultSummary || "(Измененный фрагмент)"),
+                applied: log.status === "success",
+              });
+            }}
+          />
+        </div>
       )}
     </div>
   );

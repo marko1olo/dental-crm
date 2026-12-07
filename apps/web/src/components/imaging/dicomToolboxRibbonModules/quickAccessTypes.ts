@@ -3,6 +3,7 @@ import type { HuProfileStats } from "../rvgViewerEngine.js";
 import type {
 	ClippingDir,
 	ClippingPlane,
+	ClippingPresetKey,
 	ClippingRef,
 	DicomTabType,
 	DicomViewportExtended,
@@ -36,6 +37,8 @@ export interface DicomRibbonControllerResult {
 	handleInsertHuToProtocol: () => void;
 	toggleFullscreen: () => void;
 	handleApplyClippingToggle: () => void;
+	activeClippingPreset: ClippingPresetKey | undefined;
+	handleApplyClippingPreset: (preset: ClippingPresetKey) => void;
 }
 
 export interface DicomQuickAccessBarProps {

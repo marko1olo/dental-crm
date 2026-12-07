@@ -24,7 +24,7 @@ export function ImagingViewport({
 	imagingKindLabels, isDicomwebLoading, dicomwebLoadProgress, onOpenCbctStudio,
 	onLoadFromDicomweb, enhancementOn, isRulerActive, currentPixelSpacingMm,
 	rulerMeasurements, setRulerMeasurements, isPanActive, onAttachFile,
-	isAnalyzingAI, onStudyUploaded,
+	isAnalyzingAI, selectedStudyAttentionZones, onStudyUploaded,
 }: ImagingViewportProps) {
 	const isCbctOrLocalArchive = localImageIds?.length > 0 || selectedImagingStudy?.kind === "cbct";
 
@@ -91,7 +91,10 @@ export function ImagingViewport({
 					pan={imagingViewerState.pan || { x: 0, y: 0 }}
 					onPanChange={(pan) => setImagingViewerState((state: ImagingViewerState) => ({ ...state, pan }))}
 					studyTitle={selectedImagingStudy?.title}
+					studyId={selectedImagingStudy?.id}
+					deviceModel={selectedImagingStudy?.sourceName ?? null}
 					toothCode={selectedImagingStudy?.toothCode}
+					attentionZones={selectedStudyAttentionZones}
 				/>
 			) : (
 				<RvgSensorVectorVisualizer

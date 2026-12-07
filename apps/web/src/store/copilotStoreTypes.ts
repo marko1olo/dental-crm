@@ -59,6 +59,17 @@ export interface ActiveDiff {
 	id: string; callId?: string | undefined; title: string; targetEntity: string; beforeText: string; afterText: string; applied?: boolean | undefined;
 }
 
+export interface CopilotUndoBatchRecord {
+	readonly undoBatchId: string;
+	readonly summaryRu: string;
+	readonly createdAt: string;
+	readonly patientId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly revertedCount?: number | undefined;
+	readonly skippedCount?: number | undefined;
+	readonly isReverted?: boolean | undefined;
+}
+
 export type CopilotActiveDiff = ActiveDiff;
 
 export interface CopilotUnconfirmedDraft {
@@ -102,6 +113,7 @@ export interface CopilotStoreState {
 	isSettingsOpen: boolean; isHistoryOpen: boolean; isStudioOpen: boolean;
 	isHudOpen: boolean;
 	telemetry: ContextTelemetryData;
+	undoBatches: readonly CopilotUndoBatchRecord[];
 
 	// Actions
 	updateSettings: (patch: Partial<CopilotSettings>) => void;
@@ -140,4 +152,6 @@ export interface CopilotStoreState {
 	setUnconfirmedDraft: (draft: CopilotUnconfirmedDraft | null) => void;
 	savePendingDictationDraft: (patch: Partial<CopilotUnconfirmedDraft>) => void;
 	clearUnconfirmedDraft: () => void;
+	registerUndoBatch: (batch: Omit<CopilotUndoBatchRecord, "createdAt"> & { createdAt?: string | undefined }) => void;
+	markUndoBatchOutcome: (undoBatchId: string, outcome: { revertedCount: number; skippedCount: number }) => void;
 }

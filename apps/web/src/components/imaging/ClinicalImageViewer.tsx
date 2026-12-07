@@ -8,6 +8,7 @@ import { extractTransformParams } from "./clinicalImageViewer/transformHelpers.j
 import { ClinicalRulerOverlay } from "./clinicalImageViewer/ClinicalRulerOverlay.js";
 import { ClinicalEmptyDropzone } from "./clinicalImageViewer/ClinicalEmptyDropzone.js";
 import { useClinicalImageInteractions } from "./clinicalImageViewer/useClinicalImageInteractions.js";
+import { VisionOverlayLayer } from "./VisionOverlayLayer.js";
 
 export type { ClinicalImageViewerProps, ViewerRulerMeasurement };
 export { extractTransformParams };
@@ -30,11 +31,16 @@ export function ClinicalImageViewer({
 	pan,
 	onPanChange,
 	studyTitle,
+	studyId,
+	deviceModel,
 	toothCode,
+	attentionZones,
+	showAttentionOverlay,
 	onMeasureApexLength,
 }: ClinicalImageViewerProps) {
 	const resolvedImageUrl = useSafeObjectUrl(imageUrl, { autoRevokeBlobStrings: autoRevokeBlobUrl });
 	const [imageLoadError, setImageLoadError] = useState(false);
+	const [overlayVisible, setOverlayVisible] = useState(showAttentionOverlay ?? true);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
 
@@ -127,6 +133,27 @@ export function ClinicalImageViewer({
 				drawingRuler={drawingRuler}
 				onDeleteMeasurement={deleteMeasurement}
 			/>
+
+			{studyId && attentionZones && attentionZones.length > 0 && (
+				<>
+					<button
+						type="button"
+						onClick={() => setOverlayVisible((prev) => !prev)}
+						data-testid="vision-overlay-toggle-btn"
+						className="absolute top-2 right-2 z-20 px-2.5 py-1 max-md:min-h-[44px] max-md:px-3 rounded-md bg-[#090d0c]/88 border border-[var(--primary)]/40 text-[#f1f5f9] text-xs font-medium cursor-pointer hover:bg-[#151d1b]"
+					>
+						{overlayVisible
+							? `Скрыть области (${attentionZones.length})`
+							: `Подсветка снимка (${attentionZones.length})`}
+					</button>
+					<VisionOverlayLayer
+						studyId={studyId}
+						deviceModel={deviceModel}
+						zones={attentionZones}
+						visible={overlayVisible}
+					/>
+				</>
+			)}
 		</div>
 	);
 }

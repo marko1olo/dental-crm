@@ -80,13 +80,13 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 			<button
 				className={`${btnBase} ${enhancementOn ? activeToggleCls : idleToggleCls}`}
 				type="button"
-				title="Улучшение контраста костных структур (CLAHE)"
-				aria-label="Переключить CLAHE улучшение снимка"
+				title="Улучшение контраста костных структур"
+				aria-label="Переключить локальную чёткость снимка"
 				aria-pressed={enhancementOn}
 				onClick={() => setEnhancementOn((prev: boolean) => !prev)}
 			>
 				<Sparkles size={14} aria-hidden="true" />
-				<span>CLAHE</span>
+				<span>Чёткость</span>
 			</button>
 			<button
 				className={`${btnBase} ${isRulerActive ? activeToggleCls : idleToggleCls}`}

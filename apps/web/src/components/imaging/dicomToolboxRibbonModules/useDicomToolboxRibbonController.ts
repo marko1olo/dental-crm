@@ -8,7 +8,7 @@ import { showToast } from "../../GlobalToast.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { calculateBoneDensityProfile, type HuProfileStats, type Point2D } from "../rvgViewerEngine.js";
 import type {
-	ClippingDir, ClippingPlane, ClippingRef,
+	ClippingDir, ClippingPlane, ClippingPresetKey, ClippingRef,
 	DicomRibbonControllerResult, DicomTabType, DicomToolboxRibbonProps,
 } from "./types.js";
 import { captureDicomCanvas } from "./dicomScreenCaptureHelper.js";
@@ -31,6 +31,7 @@ export function useDicomToolboxRibbonController(
 	const [clippingRef, setClippingRef] = useState<ClippingRef>("user");
 	const [clippingDir, setClippingDir] = useState<ClippingDir>(viewportState.clippingDirection || "right");
 	const [isClippingApplied, setIsClippingApplied] = useState(Boolean(viewportState.clippingActive));
+	const [activeClippingPreset, setActiveClippingPreset] = useState<ClippingPresetKey | undefined>(viewportState.clippingPreset);
 	const [huProfileStats, setHuProfileStats] = useState<HuProfileStats | null>(null);
 
 	const measureMenuRef = useRef<HTMLDivElement | null>(null);
@@ -105,8 +106,51 @@ export function useDicomToolboxRibbonController(
 	const handleApplyClippingToggle = () => {
 		const next = !isClippingApplied;
 		setIsClippingApplied(next);
-		onViewportChange({ clippingActive: next, clippingPlane, clippingDirection: clippingDir });
+		onViewportChange({
+			clippingActive: next,
+			clippingPlane,
+			clippingDirection: clippingDir,
+			clippingPreset: activeClippingPreset,
+		});
 		showToast(next ? `Обрезка применена (${clippingPlane}, ${clippingDir === "right" ? "справа" : "слева"})` : "Обрезка отключена", "success");
+	};
+
+	const handleApplyClippingPreset = (preset: ClippingPresetKey) => {
+		setActiveClippingPreset(preset);
+		if (preset === "full_jaw") {
+			setClippingPlane("axial");
+			setClippingRef("arch_center");
+			setIsClippingApplied(false);
+			onViewportChange({
+				clippingActive: false,
+				clippingPlane: "axial",
+				clippingDirection: clippingDir,
+				clippingPreset: preset,
+			});
+			showToast("Обрезка сброшена: вся челюсть", "info");
+		} else if (preset === "tooth_segment") {
+			setClippingPlane("sagittal");
+			setClippingRef("user");
+			setIsClippingApplied(true);
+			onViewportChange({
+				clippingActive: true,
+				clippingPlane: "sagittal",
+				clippingDirection: clippingDir,
+				clippingPreset: preset,
+			});
+			showToast("Выделен сегмент зуба", "success");
+		} else {
+			setClippingPlane("custom");
+			setClippingRef("arch_center");
+			setIsClippingApplied(true);
+			onViewportChange({
+				clippingActive: true,
+				clippingPlane: "custom",
+				clippingDirection: clippingDir,
+				clippingPreset: preset,
+			});
+			showToast("Противоположная челюсть скрыта по наклонной плоскости", "success");
+		}
 	};
 
 	const setTab = (tab: DicomTabType) => {
@@ -121,6 +165,6 @@ export function useDicomToolboxRibbonController(
 		clippingRef, setClippingRef, clippingDir, setClippingDir, isClippingApplied,
 		huProfileStats, measureMenuRef, windowPanelRef, clippingPanelRef,
 		handleInstantScreenCapture, handleOpenHuProfile, handleInsertHuToProtocol,
-		toggleFullscreen, handleApplyClippingToggle,
+		toggleFullscreen, handleApplyClippingToggle, activeClippingPreset, handleApplyClippingPreset,
 	};
 }

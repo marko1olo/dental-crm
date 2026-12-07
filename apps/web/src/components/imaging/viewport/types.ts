@@ -10,6 +10,7 @@ import type {
 	ViewerRulerMeasurement,
 } from "../types.js";
 import type { BrowserPickedImagingFolderPreview } from "../../../AppConstants.js";
+import type { VisionAttentionZoneItem } from "../VisionOverlayLayer.js";
 
 export interface ImagingViewportProps {
 	selectedImagingStudy?: ImagingStudy | null | undefined;
@@ -40,6 +41,7 @@ export interface ImagingViewportProps {
 	isAnalyzingAI: boolean;
 	onAnalyzeAI: () => void;
 	selectedStudySummary: string | null | undefined;
+	selectedStudyAttentionZones?: readonly VisionAttentionZoneItem[] | undefined;
 	pendingAiProposal: AiProposal | null;
 	setPendingAiProposal: (proposal: AiProposal | null) => void;
 	onStudyUploaded?: ((study: ImagingStudy) => void) | undefined;

@@ -57,6 +57,7 @@ export function useImagingViewState(
 	const {
 		isAnalyzingAI, enhancementOn, setEnhancementOn, selectedStudyHasFile,
 		handleAnalyzeAI, selectedStudySummary, selectedStudyToothUpdates,
+		selectedStudyAttentionZones,
 	} = useImagingAiAnalysis({ selectedImagingStudy: selectedImagingStudy ?? null, auth });
 
 	const [pendingAiProposal, setPendingAiProposal] = useState<AiProposal | null>(null);
@@ -100,7 +101,7 @@ export function useImagingViewState(
 		isRulerActive, setIsRulerActive, currentPixelSpacingMm, rulerMeasurements,
 		setRulerMeasurements, isPanActive, setIsPanActive, pickBrowserImagingFiles: controller.pickBrowserImagingFiles,
 		isAnalyzingAI, onAnalyzeAI: handleAnalyzeAI, selectedStudySummary,
-		selectedStudyToothUpdates, pendingAiProposal, setPendingAiProposal,
+		selectedStudyToothUpdates, selectedStudyAttentionZones, pendingAiProposal, setPendingAiProposal,
 		onAttachToTooth: controller.handleAttachTooth, onAttachToVisit: controller.handleAttachVisit,
 	};
 

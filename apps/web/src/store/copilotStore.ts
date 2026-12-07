@@ -69,6 +69,7 @@ import type {
 	ToolExecutionLog,
 	CopilotMessage,
 	CopilotUnconfirmedDraft,
+	CopilotUndoBatchRecord,
 	CopilotStoreState,
 } from "./copilotStoreTypes";
 
@@ -92,6 +93,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	isStudioOpen: false,
 	isHudOpen: false,
 	telemetry: initialState.telemetry,
+	undoBatches: [],
 	unconfirmedDraft: null,
 
 	setUnconfirmedDraft: (draft) => { set({ unconfirmedDraft: draft }); },
@@ -423,6 +425,30 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	setIsStudioOpen: (open) => set({ isStudioOpen: open }), setStudioOpen: (open) => set({ isStudioOpen: open }),
 	setIsHudOpen: (open) => set({ isHudOpen: open }), setHudOpen: (open) => set({ isHudOpen: open }),
 	expandToStudio: () => set({ isStudioOpen: true, isHudOpen: false }), collapseToHud: () => set({ isStudioOpen: false, isHudOpen: true }),
+	registerUndoBatch: (batch) => {
+		const record: CopilotUndoBatchRecord = {
+			...batch,
+			createdAt: batch.createdAt ?? new Date().toISOString(),
+		};
+		set((state) => {
+			const filtered = state.undoBatches.filter((b) => b.undoBatchId !== record.undoBatchId);
+			return { undoBatches: [record, ...filtered].slice(0, 12) };
+		});
+	},
+	markUndoBatchOutcome: (undoBatchId, outcome) => {
+		set((state) => ({
+			undoBatches: state.undoBatches.map((b) =>
+				b.undoBatchId === undoBatchId
+					? {
+							...b,
+							revertedCount: outcome.revertedCount,
+							skippedCount: outcome.skippedCount,
+							isReverted: outcome.revertedCount > 0 && outcome.skippedCount === 0,
+						}
+					: b,
+			),
+		}));
+	},
 }));
 
 if (typeof window !== "undefined") {

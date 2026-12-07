@@ -15,6 +15,7 @@ import type {
 	AiProposal,
 } from "../types.js";
 import type { ToothUpdate } from "../xrayProtocol/types.js";
+import type { VisionAttentionZoneItem } from "../VisionOverlayLayer.js";
 import type { BrowserPickedImagingFolderPreview } from "../../../AppConstants";
 
 export interface Imaging2dViewerSectionProps {
@@ -56,6 +57,7 @@ export interface Imaging2dViewerSectionProps {
 	onAnalyzeAI: () => void;
 	selectedStudySummary: string | null;
 	selectedStudyToothUpdates?: ToothUpdate[] | undefined;
+	selectedStudyAttentionZones?: readonly VisionAttentionZoneItem[] | undefined;
 	pendingAiProposal: AiProposal | null;
 	setPendingAiProposal: (p: AiProposal | null) => void;
 	setImagingViewerActiveTool?: ((tool: string) => void) | undefined;

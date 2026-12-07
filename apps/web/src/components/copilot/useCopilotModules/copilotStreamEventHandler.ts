@@ -305,6 +305,20 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       const alertId = String(data.alertId || "");
       setProactiveAlerts((prev) => prev.filter((a) => a.id !== alertId));
     } else if (event === "done" || event === "finish") {
+      if (
+        typeof data.undoBatchId === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          data.undoBatchId,
+        )
+      ) {
+        useCopilotStore.getState().registerUndoBatch({
+          undoBatchId: data.undoBatchId,
+          summaryRu:
+            typeof data.actionSummaryRu === "string" && data.actionSummaryRu.trim()
+              ? data.actionSummaryRu.trim()
+              : "Изменения ассистента в приёме",
+        });
+      }
       setPhase(null);
       setMessages((prev) =>
         prev.map((m) =>

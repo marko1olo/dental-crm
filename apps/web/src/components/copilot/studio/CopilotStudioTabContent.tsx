@@ -4,16 +4,19 @@
  */
 
 import React from "react";
+import type { AiUndoLedgerItemSummary } from "@dental/shared";
 import type {
   ActiveDiff,
   AiSpeedMode,
   CopilotMessage,
   CopilotThread,
+  CopilotUndoBatchRecord,
   ToolExecutionLog,
 } from "../../../store/copilotStore";
 import type { AudioStreamManager } from "../../audio/AudioStreamManager";
 import type { SpeechGatewayHealthSummary } from "../../../hooks/useUnifiedDictation";
 import type { UnifiedAudioMode } from "../../../services/voice/UnifiedAudioClient";
+import { AiActionUndoBar } from "../AiActionUndoBar";
 import { CopilotHistoryDrawer } from "../CopilotHistoryDrawer";
 import { CopilotMemoryTab } from "../CopilotMemoryTab";
 import { CopilotSettingsModal } from "../CopilotSettingsModal";
@@ -71,6 +74,12 @@ export interface CopilotStudioTabContentProps {
   threadMessages: Record<string, CopilotMessage[]>;
   selectThread: (id: string) => void;
   hydrateSession: (id: string) => Promise<boolean>;
+  undoBatches?: readonly CopilotUndoBatchRecord[] | undefined;
+  initialUndoItemsByBatch?: Readonly<Record<string, readonly AiUndoLedgerItemSummary[]>> | undefined;
+  onUndoBatchOutcome?: ((
+    undoBatchId: string,
+    outcome: { readonly revertedCount: number; readonly skippedCount: number },
+  ) => void) | undefined;
 }
 
 export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = ({
@@ -81,7 +90,8 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
   onSendMessage, executeApiTool, messagesEndRef, isListening, audioLevel, audioMode,
   speechHealth, streamManager, inputText, onInputChange, onToggleListening,
   onStopListening, isSettingsOpen, setSettingsOpen, isHistoryOpen, setHistoryOpen,
-  threads, threadMessages, selectThread, hydrateSession,
+  threads, threadMessages, selectThread, hydrateSession, undoBatches = [],
+  initialUndoItemsByBatch, onUndoBatchOutcome,
 }) => (
   <>
     {isSettingsOpen ? (
@@ -154,6 +164,13 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
               activeToolName={activeToolName}
               messagesEndRef={messagesEndRef}
             />
+            {undoBatches.length > 0 && (
+              <AiActionUndoBar
+                batches={undoBatches}
+                initialItemsByBatch={initialUndoItemsByBatch}
+                onBatchOutcome={onUndoBatchOutcome}
+              />
+            )}
             <CopilotVoiceDock
               messages={messages}
               isStreaming={isStreaming}
@@ -181,6 +198,8 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
             applyActiveDiff={applyActiveDiff}
             rejectActiveDiff={rejectActiveDiff}
             executeApiTool={executeApiTool}
+            undoBatches={undoBatches}
+            initialUndoItemsByBatch={initialUndoItemsByBatch}
           />
         )}
         {activeTab === "memory" && <CopilotMemoryTab />}

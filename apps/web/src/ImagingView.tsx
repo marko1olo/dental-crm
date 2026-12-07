@@ -1,9 +1,12 @@
 import React, { useCallback, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
 import type { ImagingStudy } from "./components/imaging/types.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { MobileChairsideRadiologyViewer } from "./components/radiology/MobileChairsideRadiologyViewer.js";
 import { imagingKindLabels as defKindLabels, imagingKindOptions as defKindOptions, imagingSourceLabels as defSourceLabels } from "./imagingUiLabels";
 import { ImagingHiddenInputs, imagingStudyHasFile } from "./components/imaging";
+import { VisionOverlayLayer } from "./components/imaging/VisionOverlayLayer";
+import { DenteButton } from "./components/ui";
 import { ImagingDesktopWorkspace, ImagingViewModals, useImagingViewController, useImagingViewState, useResolvedImagingStudies, type ImagingViewProps } from "./views/imagingViewModules";
 
 export * from "./views/imagingViewModules";
@@ -76,7 +79,7 @@ export function ImagingView(props: ImagingViewProps) {
 				handleBrowserDirectoryInputChange={handleBrowserDirectoryInputChange ?? (() => {})}
 				handleCameraPhotoCapture={handleCameraPhotoCapture}
 			/>
-			<div className="block md:hidden w-full h-full">
+			<div className="block md:hidden w-full h-full relative">
 				<MobileChairsideRadiologyViewer
 					selectedImagingStudy={effectiveSelectedStudy}
 					activeImagingStudies={resolvedStudies}
@@ -95,6 +98,48 @@ export function ImagingView(props: ImagingViewProps) {
 					onOpenPanoramic={handleOpenPanoramic}
 					onOpenRadiologyModule={() => setActiveModal("radiology_module")}
 				/>
+				{!viewState.isCbctActive &&
+					effectiveSelectedStudy &&
+					viewState.effectivePreviewUrl &&
+					!viewState.previewLoadError && (
+						<div
+							data-radiology-darkroom="true"
+							style={
+								{
+									"--paper": "#101816",
+									"--paper-soft": "#16211e",
+									"--ink": "#f1f5f9",
+									"--ink-muted": "#94a3b8",
+									"--line": "#26332f",
+								} as React.CSSProperties
+							}
+						>
+							<div className="fixed top-14 left-3 z-[105] pointer-events-auto">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									loading={viewState.isAnalyzingAI}
+									onClick={viewState.handleAnalyzeAI}
+									data-testid="btn-imaging-ai-analyze"
+									className="min-h-[44px] bg-[#141c19]/95 border-[#293732] text-[#f1f5f9] hover:bg-[#1c2623]"
+									leftIcon={<Sparkles className="w-4 h-4 text-[#5eead4] shrink-0" />}
+								>
+									{viewState.isAnalyzingAI ? "Анализ..." : "Анализ снимка"}
+								</DenteButton>
+							</div>
+							{(viewState.viewer2dProps.selectedStudyAttentionZones?.length ?? 0) > 0 && (
+								<div className="pointer-events-none fixed top-28 bottom-36 left-3 right-3 z-[105]">
+									<VisionOverlayLayer
+										studyId={effectiveSelectedStudy.id}
+										deviceModel={effectiveSelectedStudy.sourceName ?? null}
+										zones={viewState.viewer2dProps.selectedStudyAttentionZones ?? []}
+										visible={true}
+									/>
+								</div>
+							)}
+						</div>
+					)}
 			</div>
 			<ImagingDesktopWorkspace
 				props={{ ...props, selectedImagingStudy: effectiveSelectedStudy, visibleImagingStudies: resolvedStudies }}

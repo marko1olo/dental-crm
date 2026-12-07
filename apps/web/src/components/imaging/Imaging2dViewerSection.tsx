@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { Link2, Unlink2 } from "lucide-react";
+import { Link2, Sparkles, Unlink2 } from "lucide-react";
 import { ImagingViewport } from "./ImagingViewport.js";
 import { ImagingSessionNotesSection } from "./imagingToolbar/ImagingSessionNotesSection.js";
 import { ClinicalXrayProtocolPanel } from "./ClinicalXrayProtocolPanel.js";
@@ -39,7 +39,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 		onLoadFromDicomweb, enhancementOn, isRulerActive, setIsRulerActive, currentPixelSpacingMm,
 		rulerMeasurements, setRulerMeasurements, isPanActive, pickBrowserImagingFiles,
 		isAnalyzingAI, onAnalyzeAI, selectedStudySummary, selectedStudyToothUpdates,
-		pendingAiProposal, setPendingAiProposal, activeAppointment, activePatient,
+		selectedStudyAttentionZones, pendingAiProposal, setPendingAiProposal, activeAppointment, activePatient,
 		onPickFolder, onCaptureCamera, onOpenRvgCapture, onStudyUploaded,
 		visibleImagingStudies, activeImagingStudies, imagingPreviewSource, auth,
 	} = props;
@@ -101,9 +101,25 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 						</DenteButton>
 					)}
 				</div>
-				<span className="text-xs text-[#94a3b8]">
-					{layoutMode === "1x1" ? "Тёмная комната просмотра" : `Сравнение: ${comparisonStudies.length} сним.`}
-				</span>
+				<div className="flex items-center gap-2">
+					{selectedImagingStudy && selectedStudyHasFile && onAnalyzeAI && (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							type="button"
+							loading={isAnalyzingAI}
+							onClick={onAnalyzeAI}
+							data-testid="btn-imaging-ai-analyze"
+							className="bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[#5eead4] shrink-0" />}
+						>
+							{isAnalyzingAI ? "Анализ..." : "Анализ снимка"}
+						</DenteButton>
+					)}
+					<span className="text-xs text-[#94a3b8]">
+						{layoutMode === "1x1" ? "Тёмная комната просмотра" : `Сравнение: ${comparisonStudies.length} сним.`}
+					</span>
+				</div>
 			</div>
 
 			{layoutMode === "1x1" ? (
@@ -134,6 +150,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 					isAnalyzingAI={isAnalyzingAI}
 					onAnalyzeAI={onAnalyzeAI}
 					selectedStudySummary={selectedStudySummary}
+					selectedStudyAttentionZones={selectedStudyAttentionZones}
 					pendingAiProposal={pendingAiProposal}
 					setPendingAiProposal={setPendingAiProposal}
 					{...(onStudyUploaded ? { onStudyUploaded } : {})}

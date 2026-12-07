@@ -11,7 +11,9 @@ import {
 	Sparkles,
 } from "lucide-react";
 import React, { useState } from "react";
+import type { DoctorClinicalStyleProfileDto } from "@dental/shared";
 import { CopilotSettingsMemoryTab } from "../../../../components/copilot/settings/CopilotSettingsMemoryTab";
+import { DoctorVoiceStyleCard } from "./DoctorVoiceStyleCard";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
@@ -102,6 +104,7 @@ export interface AiAndVoiceSectionProps {
 	readonly getEffectiveSettingValue?: ((key: string) => unknown) | undefined;
 	readonly onChangeRegistryValue?: ((key: string, value: unknown) => void) | undefined;
 	readonly renderRegistryList: () => React.ReactNode;
+	readonly initialStyleProfile?: DoctorClinicalStyleProfileDto | null | undefined;
 }
 
 function parsePrivacyMode(val: unknown): "disabled" | "rf_only" | "anonymized_cloud" {
@@ -125,6 +128,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	getEffectiveSettingValue,
 	onChangeRegistryValue,
 	renderRegistryList,
+	initialStyleProfile = null,
 }) => {
 	const [subView, setSubView] = useState<AiConfiguratorSubView>("main");
 	const [enabledSkills, setEnabledSkills] = useState<Readonly<Record<string, boolean>>>(() =>
@@ -269,6 +273,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 
 			{subView === "main" ? (
 				<div className="space-y-4">
+					<DoctorVoiceStyleCard initialProfile={initialStyleProfile} />
+
 					<DenteCard padding="md" className="space-y-4" data-testid="ai-152fz-privacy-card">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-2">

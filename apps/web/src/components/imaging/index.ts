@@ -41,3 +41,4 @@ export * from "./imagingUploadService";
 export * from "./ImagingEmptyStateStage";
 export * from "./imagingToothBindingHelper";
 export * from "./imagingExportPrintHelper";
+export * from "./VisionOverlayLayer";

@@ -13,6 +13,7 @@ import type {
 export type ClippingPlane = "sagittal" | "coronal" | "axial" | "custom";
 export type ClippingRef = "user" | "arch_center" | "symphysis";
 export type ClippingDir = "left" | "right";
+export type ClippingPresetKey = "full_jaw" | "tooth_segment" | "remove_antagonist";
 export type DicomTabType = "2D" | "MPR" | "SECTION" | "3D_PANO" | "TMJ";
 
 export type DicomViewportExtended = DicomViewportState & {
@@ -23,6 +24,9 @@ export type DicomViewportExtended = DicomViewportState & {
 	clippingActive?: boolean | undefined;
 	clippingPlane?: ClippingPlane | undefined;
 	clippingDirection?: ClippingDir | undefined;
+	clippingPreset?: ClippingPresetKey | undefined;
+	clippingSlopePitchDeg?: number | undefined;
+	clippingSlopeRollDeg?: number | undefined;
 };
 
 export interface DicomToolboxRibbonProps {
@@ -67,6 +71,8 @@ export interface DicomClippingRoiPanelProps {
 	readonly isClippingApplied: boolean;
 	readonly onToggleClipping: () => void;
 	readonly onClose: () => void;
+	readonly activePreset?: ClippingPresetKey | undefined;
+	readonly onApplyPreset?: ((preset: ClippingPresetKey) => void) | undefined;
 }
 
 export type { DicomViewportState };

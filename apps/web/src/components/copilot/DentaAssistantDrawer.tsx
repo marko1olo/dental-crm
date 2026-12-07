@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import "./styles/copilotStudio.css";
+import type { AiUndoLedgerItemSummary } from "@dental/shared";
 import { useShallow } from "zustand/react/shallow";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { showToast } from "../GlobalToast";
@@ -21,6 +22,7 @@ import {
   type CopilotInteractionMode,
   type CopilotMessage,
   type CopilotRuntimeEnvironment,
+  type CopilotUndoBatchRecord,
 } from "../../store/copilotStore";
 import { isSessionUuid } from "../../store/copilotSessionApi";
 import type { CopilotUiMessage } from "./copilotTypes";
@@ -56,6 +58,8 @@ export interface DentaAssistantDrawerProps {
   initialTab?: CopilotStudioTab | undefined;
   initialInteractionMode?: CopilotInteractionMode | undefined;
   initialMessages?: Array<CopilotChatMessage | CopilotUiMessage | CopilotMessage> | undefined;
+  initialUndoBatches?: readonly CopilotUndoBatchRecord[] | undefined;
+  initialUndoItemsByBatch?: Readonly<Record<string, readonly AiUndoLedgerItemSummary[]>> | undefined;
   isThinking?: boolean | undefined;
   thoughtProcess?: string | undefined;
 }
@@ -80,6 +84,8 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   initialTab = "dialog",
   initialInteractionMode,
   initialMessages,
+  initialUndoBatches,
+  initialUndoItemsByBatch,
   isThinking,
   thoughtProcess,
 }) => {
@@ -106,6 +112,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     applyActiveDiff,
     rejectActiveDiff,
     toolExecutionLogs,
+    undoBatches,
+    registerUndoBatch,
+    markUndoBatchOutcome,
   } = useCopilotStore(
     useShallow((s) => ({
       settings: s.settings,
@@ -127,6 +136,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       applyActiveDiff: s.applyActiveDiff,
       rejectActiveDiff: s.rejectActiveDiff,
       toolExecutionLogs: s.toolExecutionLogs,
+      undoBatches: s.undoBatches,
+      registerUndoBatch: s.registerUndoBatch,
+      markUndoBatchOutcome: s.markUndoBatchOutcome,
     })),
   );
   const { runtimeMode, speedMode, showThinkingProcess } = settings;
@@ -350,6 +362,13 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         setCurrentThought,
         setActiveDiff,
         addToolLog,
+        onUndoBatchDetected: (batch) => {
+          registerUndoBatch({
+            ...batch,
+            ...(ctxSnapshot.patientId ? { patientId: ctxSnapshot.patientId } : {}),
+            ...(ctxSnapshot.activeVisitId ? { visitId: ctxSnapshot.activeVisitId } : {}),
+          });
+        },
         setAndTrackMessages,
         defaultToolName: CRM_FASTIFY_TOOLS_REGISTRY.updateToothStatus,
       });
@@ -571,6 +590,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           threadMessages={threadMessages}
           selectThread={selectThread}
           hydrateSession={hydrateSession}
+          undoBatches={initialUndoBatches ?? undoBatches}
+          initialUndoItemsByBatch={initialUndoItemsByBatch}
+          onUndoBatchOutcome={markUndoBatchOutcome}
         />
       </aside>
     </div>

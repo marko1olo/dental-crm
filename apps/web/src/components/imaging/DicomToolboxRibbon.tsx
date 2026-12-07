@@ -79,6 +79,8 @@ export const DicomToolboxRibbon: React.FC<DicomToolboxRibbonProps> = (props) => 
 					isClippingApplied={controller.isClippingApplied}
 					onToggleClipping={controller.handleApplyClippingToggle}
 					onClose={() => controller.setIsClippingPanelOpen(false)}
+					activePreset={controller.activeClippingPreset}
+					onApplyPreset={controller.handleApplyClippingPreset}
 				/>
 			)}
 

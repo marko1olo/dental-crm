@@ -4,13 +4,14 @@
  */
 
 import { showToast } from "../../GlobalToast";
-import type { ToolExecutionLog } from "../../../store/copilotStore";
+import type { CopilotUndoBatchRecord, ToolExecutionLog } from "../../../store/copilotStore";
 import {
   type CopilotChatMessage,
   type StudioContextSnapshot,
   extractSuggestions,
 } from "./copilotStudioHelpers";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
 export interface SseProcessState {
   accumulatedText: string;
@@ -19,7 +20,10 @@ export interface SseProcessState {
   pendingToolResult?: unknown | undefined;
   pendingToolName?: string | undefined;
   resolvedServerSessionId: string;
+  undoBatchId?: string | undefined;
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function processCopilotSseEvent(params: {
   event: string;
@@ -38,6 +42,7 @@ export function processCopilotSseEvent(params: {
     applied: boolean;
   }) => void;
   addToolLog: (log: Omit<ToolExecutionLog, "id" | "timestamp">) => void;
+  onUndoBatchDetected?: ((batch: Omit<CopilotUndoBatchRecord, "createdAt">) => void) | undefined;
   setAndTrackMessages: (
     updater: CopilotChatMessage[] | ((prev: CopilotChatMessage[]) => CopilotChatMessage[]),
   ) => void;
@@ -46,17 +51,31 @@ export function processCopilotSseEvent(params: {
   const {
     event, data, state, assistantMsgId, localPendingAction,
     setActiveToolName, setCurrentThought, setActiveDiff,
-    addToolLog, setAndTrackMessages, defaultToolName,
+    addToolLog, onUndoBatchDetected, setAndTrackMessages, defaultToolName,
   } = params;
   const evType = typeof data.type === "string" ? data.type : event;
-  if (typeof data.sessionId === "string" && /^[0-9a-f-]{36}$/i.test(data.sessionId)) {
+  if (typeof data.sessionId === "string" && UUID_REGEX.test(data.sessionId)) {
     state.resolvedServerSessionId = data.sessionId;
   }
-  const evArgsRaw = data.args || data.arguments;
-  const evArgs =
-    evArgsRaw && typeof evArgsRaw === "object"
-      ? (evArgsRaw as Record<string, unknown>)
-      : {};
+  const evUndoBatch =
+    typeof data.undoBatchId === "string" && UUID_REGEX.test(data.undoBatchId)
+      ? data.undoBatchId
+      : isPlainRecord(data.result) &&
+          typeof data.result.undoBatchId === "string" &&
+          UUID_REGEX.test(data.result.undoBatchId)
+        ? data.result.undoBatchId
+        : undefined;
+  if (evUndoBatch && state.undoBatchId !== evUndoBatch) {
+    state.undoBatchId = evUndoBatch;
+    onUndoBatchDetected?.({
+      undoBatchId: evUndoBatch,
+      summaryRu:
+        readOptionalStringProp(data, "actionSummaryRu") ??
+        "Изменения ассистента в приёме",
+    });
+  }
+  const evArgsRaw = data.args ?? data.arguments;
+  const evArgs: Record<string, unknown> = isPlainRecord(evArgsRaw) ? evArgsRaw : {};
 
   if (evType === "token" && typeof data.text === "string") {
     state.accumulatedText += data.text;
@@ -142,7 +161,7 @@ export function processCopilotSseEvent(params: {
     const { cleanText, suggestions } = extractSuggestions(state.accumulatedText);
     const effectiveAction =
       state.pendingAction ??
-      (localPendingAction
+      (!state.undoBatchId && localPendingAction
         ? { ...localPendingAction, payload: { ...(localPendingAction.payload || {}) } }
         : undefined);
     setAndTrackMessages((prev) =>
@@ -151,7 +170,9 @@ export function processCopilotSseEvent(params: {
           ? {
               ...m,
               text: cleanText,
-              actionProposal: effectiveAction ?? m.actionProposal,
+              actionProposal: state.undoBatchId && !state.pendingAction
+                ? undefined
+                : (effectiveAction ?? m.actionProposal),
               citation: m.citation ?? "Клинический протокол СтАР",
               suggestedReplies: suggestions,
               toolResult: state.pendingToolResult ?? m.toolResult,
@@ -174,16 +195,17 @@ export function dispatchAppliedProposalToClinicalEvents(params: {
   const rawTooth = payload.tooth ?? payload.toothNumber ?? ctxSnapshot.activeTooth;
   const targetTooth = Number(rawTooth) || undefined;
   const targetDiag =
-    (payload.diagnosis as string) ||
+    readOptionalStringProp(payload, "diagnosis") ||
     act.description ||
     (targetTooth ? `Клинический статус (Зуб ${targetTooth})` : "Клинический статус");
   const targetPlan =
-    (payload.treatmentPlan as string) ||
-    (payload.plan as string) ||
+    readOptionalStringProp(payload, "treatmentPlan") ||
+    readOptionalStringProp(payload, "plan") ||
     (act.description ? `План: ${act.description}` : "План лечения");
-  const stateCode = (payload.state as string) || (payload.status as string) || undefined;
+  const stateCode =
+    readOptionalStringProp(payload, "state") || readOptionalStringProp(payload, "status");
   const icdCode =
-    (payload.diagnosisIcd10 as string) || (payload.icd10 as string) || undefined;
+    readOptionalStringProp(payload, "diagnosisIcd10") || readOptionalStringProp(payload, "icd10");
   const isVisitOpen = Boolean(
     ctxSnapshot.activeVisitId || window.__useVisitStore?.getState()?.visitNoteForm,
   );

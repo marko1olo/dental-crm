@@ -5,6 +5,56 @@ import { logger } from "../../utils/logger";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { type ImagingStudy, imagingStudyHasFile } from "./types";
 import type { ToothUpdate } from "./xrayProtocol/types";
+import type { VisionAttentionZoneItem, VisionNormalizedBox } from "./VisionOverlayLayer";
+
+function parseVisionBox(raw: unknown): VisionNormalizedBox | null {
+	if (!isPlainRecord(raw)) return null;
+	const x = typeof raw.x === "number" ? raw.x : Number.NaN;
+	const y = typeof raw.y === "number" ? raw.y : Number.NaN;
+	const width = typeof raw.width === "number" ? raw.width : Number.NaN;
+	const height = typeof raw.height === "number" ? raw.height : Number.NaN;
+	if (![x, y, width, height].every((v) => Number.isFinite(v))) return null;
+	if (width <= 0 || height <= 0) return null;
+	return {
+		x: Math.min(1, Math.max(0, x)),
+		y: Math.min(1, Math.max(0, y)),
+		width: Math.min(1, width),
+		height: Math.min(1, height),
+	};
+}
+
+function normalizeAttentionZones(rawList: unknown): VisionAttentionZoneItem[] {
+	if (!Array.isArray(rawList)) return [];
+	const items: VisionAttentionZoneItem[] = [];
+	for (const raw of rawList) {
+		if (!isPlainRecord(raw)) continue;
+		const box = parseVisionBox(raw.box ?? raw.bbox ?? raw.zoneBox);
+		if (!box) continue;
+		const toothCode =
+			readOptionalStringProp(raw, "toothCode") ??
+			readOptionalStringProp(raw, "code") ??
+			"";
+		const state = readOptionalStringProp(raw, "state") ?? "attention";
+		const label =
+			readOptionalStringProp(raw, "label") ??
+			readOptionalStringProp(raw, "diagnosisOrFinding") ??
+			"Область внимания";
+		const confidence =
+			typeof raw.confidence === "number" && Number.isFinite(raw.confidence)
+				? raw.confidence
+				: undefined;
+		items.push({
+			id: readOptionalStringProp(raw, "id"),
+			findingId: readOptionalStringProp(raw, "findingId") ?? null,
+			toothCode,
+			state,
+			label,
+			confidence,
+			box,
+		});
+	}
+	return items;
+}
 
 function normalizeToothUpdatesList(rawList: unknown): ToothUpdate[] {
 	if (!Array.isArray(rawList)) return [];
@@ -44,7 +94,14 @@ export function useImagingAiAnalysis({
 	auth,
 }: UseImagingAiAnalysisOptions) {
 	const [analysisByStudy, setAnalysisByStudy] = useState<
-		Record<string, { summary: string; toothUpdates: ToothUpdate[] }>
+		Record<
+			string,
+			{
+				summary: string;
+				toothUpdates: ToothUpdate[];
+				attentionZones: VisionAttentionZoneItem[];
+			}
+		>
 	>({});
 	const [isAnalyzingAI, setIsAnalyzingAI] = useState(false);
 	const [enhancementOn, setEnhancementOn] = useState(false);
@@ -108,9 +165,13 @@ export function useImagingAiAnalysis({
 
 			const summary = readOptionalStringProp(analysisResult, "summary") ?? "";
 			const toothUpdates = normalizeToothUpdatesList(analysisResult.toothUpdates);
+			const rawZones = Array.isArray(analysisResult.attentionZones)
+				? analysisResult.attentionZones
+				: analysisResult.toothUpdates;
+			const attentionZones = normalizeAttentionZones(rawZones);
 			setAnalysisByStudy((current) => ({
 				...current,
-				[studyId]: { summary, toothUpdates },
+				[studyId]: { summary, toothUpdates, attentionZones },
 			}));
 
 			setEnhancementOn(true);
@@ -134,6 +195,9 @@ export function useImagingAiAnalysis({
 		(Array.isArray(selectedImagingStudy?.aiToothUpdates)
 			? normalizeToothUpdatesList(selectedImagingStudy.aiToothUpdates)
 			: undefined);
+	const selectedStudyAttentionZones: readonly VisionAttentionZoneItem[] =
+		analysisForSelected?.attentionZones ??
+		normalizeAttentionZones(selectedImagingStudy?.aiToothUpdates);
 
 	return {
 		isAnalyzingAI,
@@ -143,5 +207,6 @@ export function useImagingAiAnalysis({
 		handleAnalyzeAI,
 		selectedStudySummary,
 		selectedStudyToothUpdates,
+		selectedStudyAttentionZones,
 	};
 }

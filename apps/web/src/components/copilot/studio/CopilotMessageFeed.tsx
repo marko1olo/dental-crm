@@ -69,7 +69,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   const lastMsgId = messages[messages.length - 1]?.id;
 
   return (
-    <div className="copilot-chat-messages-container flex-1 overflow-y-auto px-3 sm:px-5 py-2 sm:py-3.5 space-y-2 sm:space-y-2.5">
+    <div className="copilot-chat-messages-container flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-2 sm:py-3.5 space-y-2 sm:space-y-2.5">
       <CopilotVisitClinicalDigest
         activeTooth={activeTooth}
         patientId={patientId}

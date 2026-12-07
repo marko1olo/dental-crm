@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { VisionAttentionZoneItem } from "../VisionOverlayLayer.js";
 
 export interface ViewerRulerMeasurement {
 	id: string;
@@ -29,7 +30,11 @@ export interface ClinicalImageViewerProps {
 	pan?: { x: number; y: number } | undefined;
 	onPanChange?: ((pan: { x: number; y: number }) => void) | undefined;
 	studyTitle?: string | undefined;
+	studyId?: string | undefined;
+	deviceModel?: string | null | undefined;
 	patientName?: string | undefined;
 	toothCode?: string | number | null | undefined;
+	attentionZones?: readonly VisionAttentionZoneItem[] | undefined;
+	showAttentionOverlay?: boolean | undefined;
 	onMeasureApexLength?: ((lengthMm: number) => void) | undefined;
 }

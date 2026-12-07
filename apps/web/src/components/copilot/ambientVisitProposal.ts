@@ -3,7 +3,12 @@
  * for AmbientVisitBar Ghost Staging (Diary + Wheeler Odontogram batch + *Kopecks Billing).
  */
 
-import { kopecksToRubles, rublesToKopecks, type ToothClinicalServicePayload } from "@dental/shared";
+import {
+	kopecksToRubles,
+	rublesToKopecks,
+	type AmbientEvidenceItemInput,
+	type ToothClinicalServicePayload,
+} from "@dental/shared";
 import type { VisitNoteForm } from "../../AppConstants";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { parseDentalVoiceSpeech } from "../../services/voice";
@@ -49,6 +54,7 @@ export interface AmbientClinicalProposal {
 	readonly soapPatch: AmbientSoapPatch;
 	readonly billingItems: AmbientBillingProposal[];
 	readonly anesthesiaLabel?: string | undefined;
+	readonly evidenceItems?: readonly AmbientEvidenceItemInput[] | undefined;
 }
 
 function toChartToothState(raw: string, fallbackState: ToothState): ToothState {
@@ -175,6 +181,61 @@ export function buildAmbientProposalFromTranscript(
 		? soapPatch
 		: { complaint: transcript };
 
+	const evidenceItems: AmbientEvidenceItemInput[] = [];
+	const baseDurationMs = Math.max(1500, Math.min(45000, transcript.length * 65));
+	let cursorMs = 0;
+
+	const pushEvidence = (
+		diaryField: string,
+		quote: string,
+		targetEntityType?: string | null,
+		targetEntityId?: string | null,
+		speakerRole: "doctor" | "patient" | "assistant" = "doctor",
+	) => {
+		const cleanQuote = quote.trim();
+		if (!cleanQuote) return;
+		const spanMs = Math.max(1200, Math.min(12000, cleanQuote.length * 55));
+		const startMs = cursorMs;
+		const endMs = Math.max(startMs, Math.min(baseDurationMs, startMs + spanMs));
+		cursorMs = endMs;
+		evidenceItems.push({
+			diaryField,
+			targetEntityType: targetEntityType ?? null,
+			targetEntityId: targetEntityId ?? null,
+			transcriptChunkId: `chunk-${evidenceItems.length + 1}`,
+			speakerRole,
+			quoteText: cleanQuote.slice(0, 950),
+			startMs,
+			endMs,
+			confidence: 0.92,
+		});
+	};
+
+	for (const tooth of teethUpdates) {
+		pushEvidence(
+			"odontogram",
+			transcript,
+			"tooth_states",
+			String(tooth.toothNumber),
+			"doctor",
+		);
+	}
+	if (finalSoapPatch.complaint) {
+		pushEvidence("complaint", finalSoapPatch.complaint, "visits", null, "patient");
+	}
+	if (finalSoapPatch.objectiveStatus) {
+		pushEvidence("objectiveStatus", finalSoapPatch.objectiveStatus, "visits", null, "doctor");
+	}
+	if (finalSoapPatch.diagnosis) {
+		pushEvidence("diagnosis", finalSoapPatch.diagnosis, "visits", null, "doctor");
+	}
+	if (finalSoapPatch.treatmentPlan) {
+		pushEvidence("treatmentPlan", finalSoapPatch.treatmentPlan, "visits", null, "doctor");
+	}
+	if (billingItems.length > 0) {
+		pushEvidence("billing", transcript, "treatment_items", billingItems[0]?.code ?? null, "doctor");
+	}
+
 	return {
 		id: `ambient-prop-${Date.now()}`,
 		transcript,
@@ -187,6 +248,7 @@ export function buildAmbientProposalFromTranscript(
 					anesthesiaLabel: `${intent.anesthesia.displayName || intent.anesthesia.tradeName} (${intent.anesthesia.volumeMl} мл)`,
 				}
 			: {}),
+		evidenceItems,
 	};
 }
 
