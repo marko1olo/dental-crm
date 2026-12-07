@@ -10,7 +10,11 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import {
+	generateUuidV7,
+	type SelfHealAction,
+	type TriggerSelfHealResponse,
+} from "@dental/shared";
 import {
 	HARDWARE_PRESETS,
 	createDefaultDeviceConfig,
@@ -56,6 +60,12 @@ import { clientLogger } from "../services/logging/clientLogger";
 export type HardwareNodeRole = Exclude<WorkstationNodeRole, "second_monitor">;
 export type HardwareSyncStatus = "idle" | "syncing" | "synced" | "error";
 
+export interface WorkstationFirewallStatus {
+	readonly isOpen?: boolean | undefined;
+	readonly profile?: string | undefined;
+	readonly message?: string | undefined;
+}
+
 export interface WorkstationPassportState {
 	workstationId: string | null;
 	deviceFingerprint: string;
@@ -69,6 +79,12 @@ export interface WorkstationPassportState {
 		| "ios_web";
 	nodeRole: HardwareNodeRole;
 	lowSpecOverride: LowSpecOverrideMode;
+	lanIp?: string | null | undefined;
+	lanHttpsPort?: number | undefined;
+	localAgentPort?: number | undefined;
+	secondMonitorDisplayId?: string | null | undefined;
+	firewallStatus?: WorkstationFirewallStatus | null | undefined;
+	lastSelfHealAt?: string | null | undefined;
 }
 
 const WORKSTATION_LOCAL_STORAGE_KEY = "dente:workstation-passport:v1";
@@ -301,6 +317,26 @@ export async function persistWorkstationPassportLocally(
 	}
 }
 
+function parseFirewallStatus(raw: unknown): WorkstationFirewallStatus | null {
+	if (!isPlainRecord(raw)) return null;
+	const isOpen =
+		typeof raw.isOpen === "boolean"
+			? raw.isOpen
+			: typeof raw.privateNetworkAllowed === "boolean"
+				? raw.privateNetworkAllowed
+				: typeof raw.status === "string"
+					? raw.status === "ok" || raw.status === "open" || raw.status === "private_ok"
+					: undefined;
+	const profile = typeof raw.profile === "string" ? raw.profile : undefined;
+	const message = typeof raw.message === "string" ? raw.message : undefined;
+	if (isOpen === undefined && !profile && !message) return null;
+	return {
+		...(isOpen !== undefined ? { isOpen } : {}),
+		...(profile !== undefined ? { profile } : {}),
+		...(message !== undefined ? { message } : {}),
+	};
+}
+
 export async function upsertWorkstationHeartbeatOnServer(
 	passport: WorkstationPassportState,
 	fetchImpl: typeof fetch = fetch,
@@ -344,6 +380,92 @@ export async function upsertWorkstationHeartbeatOnServer(
 				: passport.displayName,
 		nodeRole: parseNodeRoleStrict(ws.nodeRole),
 		lowSpecOverride: parseLowSpecModeStrict(ws.lowSpecOverride),
+		lanIp: typeof ws.lanIp === "string" ? ws.lanIp : (passport.lanIp ?? null),
+		lanHttpsPort:
+			typeof ws.lanHttpsPort === "number" && Number.isFinite(ws.lanHttpsPort)
+				? ws.lanHttpsPort
+				: (passport.lanHttpsPort ?? 4443),
+		localAgentPort:
+			typeof ws.localAgentPort === "number" && Number.isFinite(ws.localAgentPort)
+				? ws.localAgentPort
+				: (passport.localAgentPort ?? 4190),
+		secondMonitorDisplayId:
+			typeof ws.secondMonitorDisplayId === "string"
+				? ws.secondMonitorDisplayId
+				: (passport.secondMonitorDisplayId ?? null),
+		firewallStatus: parseFirewallStatus(ws.firewallStatusJson) ?? passport.firewallStatus ?? null,
+		lastSelfHealAt:
+			typeof ws.lastSelfHealAt === "string"
+				? ws.lastSelfHealAt
+				: (passport.lastSelfHealAt ?? null),
+	};
+}
+
+function isSelfHealAction(value: unknown): value is SelfHealAction {
+	return (
+		value === "rebind_usb_com" ||
+		value === "restart_print_spooler" ||
+		value === "rotate_kkt_shift" ||
+		value === "repair_lan_firewall" ||
+		value === "restart_dicom_scp"
+	);
+}
+
+function isSelfHealOutcomeStatus(
+	value: unknown,
+): value is "repaired" | "healthy" | "manual_required" | "failed" {
+	return (
+		value === "repaired" ||
+		value === "healthy" ||
+		value === "manual_required" ||
+		value === "failed"
+	);
+}
+
+export async function triggerWorkstationSelfHeal(
+	actions: readonly SelfHealAction[],
+	workstationId: string | null,
+	fetchImpl: typeof fetch = fetch,
+): Promise<TriggerSelfHealResponse> {
+	const res = await fetchImpl("/api/hardware/self-heal", {
+		method: "POST",
+		headers: {
+			...denteClinicalMutationHeaders({
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({
+			actions: [...actions],
+			...(workstationId ? { workstationId } : {}),
+		}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(
+			res,
+			"Не удалось выполнить самовосстановление рабочего места",
+		);
+		throw new Error(message);
+	}
+	const raw: unknown = await res.json();
+	if (!isPlainRecord(raw) || !Array.isArray(raw.outcomes)) {
+		throw new Error("Некорректный ответ сервера при самовосстановлении оборудования");
+	}
+	const outcomes: TriggerSelfHealResponse["outcomes"][number][] = [];
+	for (const item of raw.outcomes) {
+		if (!isPlainRecord(item) || !isSelfHealAction(item.action) || !isSelfHealOutcomeStatus(item.status)) {
+			continue;
+		}
+		outcomes.push({
+			action: item.action,
+			status: item.status,
+			message: typeof item.message === "string" ? item.message : "",
+		});
+	}
+	return {
+		workstationId: typeof raw.workstationId === "string" ? raw.workstationId : null,
+		executedAt: typeof raw.executedAt === "string" ? raw.executedAt : new Date().toISOString(),
+		outcomes,
 	};
 }
 
@@ -441,6 +563,9 @@ export function useHardwareSettings() {
 	const [syncStatus, setSyncStatus] = useState<HardwareSyncStatus>("idle");
 	const [syncError, setSyncError] = useState<string | null>(null);
 	const [loadError, setLoadError] = useState<string | null>(null);
+	const [isSelfHealing, setIsSelfHealing] = useState<boolean>(false);
+	const [selfHealResult, setSelfHealResult] = useState<TriggerSelfHealResponse | null>(null);
+	const [selfHealError, setSelfHealError] = useState<string | null>(null);
 
 	const workstationRef = useRef<WorkstationPassportState>(workstation);
 	workstationRef.current = workstation;
@@ -784,6 +909,52 @@ export function useHardwareSettings() {
 		[devices],
 	);
 
+	const runSelfHeal = useCallback(
+		async (actions: readonly SelfHealAction[]): Promise<TriggerSelfHealResponse | null> => {
+			if (actions.length === 0) return null;
+			setIsSelfHealing(true);
+			setSelfHealError(null);
+			try {
+				const result = await triggerWorkstationSelfHeal(
+					actions,
+					workstationRef.current.workstationId,
+				);
+				setSelfHealResult(result);
+				const updatedPassport: WorkstationPassportState = {
+					...workstationRef.current,
+					lastSelfHealAt: result.executedAt,
+				};
+				setWorkstation(updatedPassport);
+				workstationRef.current = updatedPassport;
+				return result;
+			} catch (err: unknown) {
+				const msg =
+					err instanceof Error
+						? err.message
+						: "Не удалось выполнить самовосстановление оборудования";
+				clientLogger.warn("[useHardwareSettings] Self-heal execution failed", err, {
+					module: "useHardwareSettings",
+					workstationId: workstationRef.current.workstationId,
+				});
+				setSelfHealError(msg);
+				emitClinicEvent("toast:show", {
+					type: "error",
+					text: msg,
+					action: {
+						label: "Повторить",
+						onAction: () => {
+							void runSelfHeal(actions);
+						},
+					},
+				});
+				return null;
+			} finally {
+				setIsSelfHealing(false);
+			}
+		},
+		[],
+	);
+
 	// Filtered devices list
 	const filteredDevices = devices.filter((dev) => {
 		if (filterCategory === "all") return true;
@@ -818,6 +989,10 @@ export function useHardwareSettings() {
 		syncError,
 		loadError,
 		retrySync,
+		isSelfHealing,
+		selfHealResult,
+		selfHealError,
+		runSelfHeal,
 		addDeviceFromPreset,
 		updateDevice,
 		removeDevice,

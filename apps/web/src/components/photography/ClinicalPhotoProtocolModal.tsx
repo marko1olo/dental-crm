@@ -252,6 +252,26 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 		);
 	}
 
+	if (isQrBridgeOpen) {
+		return (
+			<ChairsidePhotoQrBridgeModal
+				isOpen={isQrBridgeOpen}
+				onClose={() => setIsQrBridgeOpen(false)}
+				patientId={patientId || "chairside"}
+				patientName={patientName}
+				visitId={props.visitId}
+				presetId={activePreset.id}
+				onPhotoReceived={(photo) => {
+					updateSlotRecord(photo.slotId, {
+						imageUrl: photo.url,
+						uploadedAt: photo.uploadedAt || new Date().toISOString(),
+						...(toothCode ? { toothCode } : {}),
+					});
+				}}
+			/>
+		);
+	}
+
 	const modalContent = (
 		<div className="photo-protocol-modal-backdrop fixed inset-0">
 			<input
@@ -425,21 +445,6 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 						</div>
 					)}
 				</div>
-				<ChairsidePhotoQrBridgeModal
-					isOpen={isQrBridgeOpen}
-					onClose={() => setIsQrBridgeOpen(false)}
-					patientId={patientId || 'chairside'}
-					patientName={patientName}
-					visitId={props.visitId}
-					presetId={activePreset.id}
-					onPhotoReceived={(photo) => {
-						updateSlotRecord(photo.slotId, {
-							imageUrl: photo.url,
-							uploadedAt: photo.uploadedAt || new Date().toISOString(),
-							...(toothCode ? { toothCode } : {}),
-						});
-					}}
-				/>
 			</div>
 		</div>
 	);

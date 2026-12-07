@@ -13,7 +13,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { ShieldCheck, X, User, CheckCircle2, PackageCheck, FlaskConical, Printer } from "lucide-react";
-import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSelect } from "../ui/index.js";
+import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSegmented, DenteSelect } from "../ui/index.js";
 import { readApiErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -23,6 +23,7 @@ import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { DentePrintEngine } from "../print/DentePrintEngine";
+import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
 import { generateSanpinPrintHtml, getSanpinBatchRecords, type SterilizationBatchCycleRecord } from "./sanpinCatalogData";
 import "./sanpin.css";
 
@@ -97,6 +98,9 @@ export function SterilizationBatchCycleModal({
 	const [indicatorClass, setIndicatorClass] = useState<"4" | "5">("5");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+	const [activeSectionTab, setActiveSectionTab] = useState<"cycle" | "import">(
+		_initialTab === "import" ? "import" : "cycle",
+	);
 
 	const isStandard = regime === "standard_134";
 	const isDelicate = regime === "delicate_121";
@@ -223,12 +227,12 @@ export function SterilizationBatchCycleModal({
 		<div className="sanpin-studio-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-label="Запуск цикла стерилизации" data-testid="sterilization-cycle-drawer" onClick={onClose}>
 			<div className="sanpin-studio-modal w-full sm:max-w-lg max-h-[92dvh] overflow-hidden rounded-t-[24px] sm:rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl flex flex-col text-[var(--ink)]" data-testid="sanpin-studio-modal" onClick={(e) => e.stopPropagation()}>
 				<div className="flex sm:hidden justify-center pt-2.5 pb-1 sanpin-drag-handle pointer-events-none" aria-hidden="true"><div className="w-9 h-1.5 rounded-full bg-[var(--line)] opacity-70" /></div>
-				<div className="flex items-center justify-between px-4 sm:px-5 h-14 border-b border-[var(--line)] gap-2 shrink-0">
+				<div className="flex items-center justify-between px-4 sm:px-5 min-h-14 py-2 border-b border-[var(--line)] gap-2 shrink-0">
 					<div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
 						<div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0"><ShieldCheck size={20} /></div>
 						<div className="min-w-0">
 							<h2 className="text-sm sm:text-base font-semibold m-0 text-[var(--ink)] leading-snug break-words">Утверждение цикла автоклава</h2>
-							<p className="text-xs text-[var(--ink-muted)] m-0 break-words">Журнал стерилизации • Стандартные режимы смены</p>
+							<p className="text-xs text-[var(--ink-muted)] m-0 break-words">Журнал стерилизации — режимы смены</p>
 						</div>
 					</div>
 					<div className="flex items-center gap-2 shrink-0">
@@ -238,8 +242,38 @@ export function SterilizationBatchCycleModal({
 						<DenteButton type="button" variant="ghost" size="sm" onClick={onClose} aria-label="Закрыть" leftIcon={<X className="w-4 h-4" />} />
 					</div>
 				</div>
-				<div className="p-3 sm:p-5 flex-1 overflow-y-auto overflow-x-hidden flex flex-col gap-2 sm:gap-3 text-xs">
-					<div className="flex flex-col gap-1 min-w-0">
+				<div className="p-3 sm:p-5 pb-6 flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 sm:gap-3 text-xs">
+					<DenteSegmented<"cycle" | "import">
+						value={activeSectionTab}
+						onChange={setActiveSectionTab}
+						size="sm"
+						fullWidth
+						ariaLabel="Режим работы со стерилизацией"
+						options={[
+							{
+								value: "cycle",
+								label: "Цикл смены",
+								testId: "tab-sterilization-cycle",
+							},
+							{
+								value: "import",
+								label: "Импорт логов автоклава",
+								shortLabel: "Импорт логов",
+								testId: "tab-sterilization-autoclave-import",
+							},
+						]}
+					/>
+					{activeSectionTab === "import" ? (
+						<AutoclaveLogImportCard
+							operatorName={operatorName}
+							defaultCollapsed={false}
+							onImported={(res) => {
+								onCycleApproved?.(res);
+							}}
+						/>
+					) : (
+						<>
+							<div className="flex flex-col gap-1 min-w-0">
 						<span className="font-semibold text-[var(--ink)]">Клинический шаблон партии:</span>
 						<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
 							{CLINICAL_BATCH_TEMPLATES.map((tpl) => (
@@ -293,21 +327,21 @@ export function SterilizationBatchCycleModal({
 					<div className="flex flex-col gap-1 min-w-0">
 						<span className="font-semibold text-[var(--ink)]">Программа стерилизации:</span>
 						<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-standard_134_5" onClick={() => setRegime("standard_134")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("standard_134"); } }} className={`flex flex-col gap-1 ${isStandard ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
-								<div className="font-semibold text-xs leading-snug text-[var(--ink)]">134°C • Стандартная (2.1 бар, 5 мин)</div>
-								<div className="text-xs leading-snug text-[var(--ink-muted)]">Стандартный цикл</div>
+							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-standard_134_5" onClick={() => setRegime("standard_134")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("standard_134"); } }} className={`flex flex-col gap-1 min-w-0 ${isStandard ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
+								<div className="font-semibold text-xs leading-snug text-[var(--ink)] break-words whitespace-normal">134°C • Стандартная (2.1 бар, 5 мин)</div>
+								<div className="text-xs leading-snug text-[var(--ink-muted)] break-words whitespace-normal">Стандартный цикл</div>
 							</DenteCard>
-							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-delicate_121_20" onClick={() => setRegime("delicate_121")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("delicate_121"); } }} className={`flex flex-col gap-1 ${isDelicate ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
-								<div className="font-semibold text-xs leading-snug text-[var(--ink)]">121°C • Бережная (1.15 бар, 20 мин)</div>
-								<div className="text-xs leading-snug text-[var(--ink-muted)]">Бережный цикл</div>
+							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-delicate_121_20" onClick={() => setRegime("delicate_121")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("delicate_121"); } }} className={`flex flex-col gap-1 min-w-0 ${isDelicate ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
+								<div className="font-semibold text-xs leading-snug text-[var(--ink)] break-words whitespace-normal">121°C • Бережная (1.15 бар, 20 мин)</div>
+								<div className="text-xs leading-snug text-[var(--ink-muted)] break-words whitespace-normal">Бережный цикл</div>
 							</DenteCard>
-							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-quick_134_3" onClick={() => setRegime("quick_134")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("quick_134"); } }} className={`flex flex-col gap-1 ${regime === "quick_134" ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
-								<div className="font-semibold text-xs leading-snug text-[var(--ink)]">134°C • Экспресс (3 мин)</div>
-								<div className="text-xs leading-snug text-[var(--ink-muted)]">Экспресс цикл</div>
+							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-quick_134_3" onClick={() => setRegime("quick_134")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("quick_134"); } }} className={`flex flex-col gap-1 min-w-0 ${regime === "quick_134" ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
+								<div className="font-semibold text-xs leading-snug text-[var(--ink)] break-words whitespace-normal">134°C • Экспресс (3 мин)</div>
+								<div className="text-xs leading-snug text-[var(--ink-muted)] break-words whitespace-normal">Экспресс цикл</div>
 							</DenteCard>
-							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-prion_134_18" onClick={() => setRegime("prion_134")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("prion_134"); } }} className={`flex flex-col gap-1 ${isPrion ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
-								<div className="font-semibold text-xs leading-snug text-[var(--ink)]">Прион 134°C (18 мин)</div>
-								<div className="text-xs leading-snug text-[var(--ink-muted)]">18 мин усиленный</div>
+							<DenteCard as="div" interactive padding="sm" role="button" tabIndex={0} data-testid="drawer-preset-btn-prion_134_18" onClick={() => setRegime("prion_134")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegime("prion_134"); } }} className={`flex flex-col gap-1 min-w-0 ${isPrion ? "border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}>
+								<div className="font-semibold text-xs leading-snug text-[var(--ink)] break-words whitespace-normal">Прион 134°C (18 мин)</div>
+								<div className="text-xs leading-snug text-[var(--ink-muted)] break-words whitespace-normal">18 мин усиленный</div>
 							</DenteCard>
 						</div>
 					</div>
@@ -369,6 +403,8 @@ export function SterilizationBatchCycleModal({
 						</div>
 					</div>
 					{feedbackToast && (<div className="p-2 rounded-xl bg-[var(--success-soft)] border border-[var(--success)]/20 text-[var(--success)] text-xs font-semibold text-center">{feedbackToast}</div>)}
+						</>
+					)}
 				</div>
 				<div className="px-4 sm:px-6 py-2.5 sm:h-16 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 grid grid-cols-2 sm:flex sm:items-center justify-between gap-2 sm:gap-2.5 shrink-0">
 					<DenteButton type="button" variant="secondary" size="md" onClick={onClose} className="w-full sm:w-auto order-2 sm:order-1">Отмена</DenteButton>
@@ -383,7 +419,7 @@ export function SterilizationBatchCycleModal({
 						title="Запустить автоклавирование смены (2 цикла 134°C + очистка норма)"
 						className="w-full sm:w-auto order-3 sm:order-2"
 					>
-						<span className="sm:hidden">Цикл смены</span>
+						<span className="sm:hidden">Запустить цикл</span>
 						<span className="hidden sm:inline">Запустить цикл стерилизации смены</span>
 					</DenteButton>
 					<DenteButton

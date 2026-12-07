@@ -1,8 +1,8 @@
 import React from "react";
-import { Barcode, Mic, Printer, Scan, Tag } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { Barcode, Cpu, Mic, Printer, Scan, Tag } from "lucide-react";
+import { DenteSegmented } from "../../ui";
 
-export type HardwareDomainTab = "imaging" | "kkt" | "scanners" | "labels" | "audio";
+export type HardwareDomainTab = "workstation" | "imaging" | "kkt" | "scanners" | "labels" | "audio";
 
 interface Props {
 	activeDomain: HardwareDomainTab;
@@ -10,36 +10,59 @@ interface Props {
 }
 
 export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDomain }) => {
-	const tabs: Array<{ id: HardwareDomainTab; label: string; icon: React.ReactNode; testId: string }> = [
-		{ id: "imaging", label: "Рентген и визиографы", icon: <Scan size={14} className="shrink-0" />, testId: "domain-tab-imaging" },
-		{ id: "kkt", label: "Касса и чеки", icon: <Printer size={14} className="shrink-0" />, testId: "domain-tab-kkt" },
-		{ id: "scanners", label: "Сканеры маркировки", icon: <Barcode size={14} className="shrink-0" />, testId: "domain-tab-scanners" },
-		{ id: "labels", label: "Принтеры этикеток", icon: <Tag size={14} className="shrink-0" />, testId: "domain-tab-labels" },
-		{ id: "audio", label: "Микрофоны", icon: <Mic size={14} className="shrink-0" />, testId: "domain-tab-audio" },
-	];
-
 	return (
-		<div
-			className="hw-studio-domain-tabs"
-			role="tablist"
-			aria-label="Разделы аппаратного обеспечения"
-		>
-			{tabs.map((tab) => (
-				<DenteButton
-					key={tab.id}
-					type="button"
-					variant={activeDomain === tab.id ? "primary" : "secondary"}
-					size="sm"
-					leftIcon={tab.icon}
-					role="tab"
-					aria-selected={activeDomain === tab.id}
-					className={`hw-studio-category-tab ${activeDomain === tab.id ? "active" : ""}`}
-					onClick={() => onSelectDomain(tab.id)}
-					data-testid={tab.testId}
-				>
-					<span>{tab.label}</span>
-				</DenteButton>
-			))}
+		<div className="hw-domain-tabs-wrap w-full max-w-full pb-1">
+			<DenteSegmented<HardwareDomainTab>
+				value={activeDomain}
+				onChange={onSelectDomain}
+				size="sm"
+				mobileLayout="grid2"
+				ariaLabel="Разделы аппаратного обеспечения"
+				options={[
+					{
+						value: "workstation",
+						label: "Рабочее место",
+						shortLabel: "Станция",
+						icon: <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />,
+						testId: "domain-tab-workstation",
+					},
+					{
+						value: "imaging",
+						label: "Рентген и снимки",
+						shortLabel: "Рентген",
+						icon: <Scan className="w-4 h-4 shrink-0" aria-hidden="true" />,
+						testId: "domain-tab-imaging",
+					},
+					{
+						value: "kkt",
+						label: "Касса и чеки",
+						shortLabel: "Касса",
+						icon: <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />,
+						testId: "domain-tab-kkt",
+					},
+					{
+						value: "scanners",
+						label: "Сканеры",
+						shortLabel: "Сканеры",
+						icon: <Barcode className="w-4 h-4 shrink-0" aria-hidden="true" />,
+						testId: "domain-tab-scanners",
+					},
+					{
+						value: "labels",
+						label: "Этикетки",
+						shortLabel: "Этикетки",
+						icon: <Tag className="w-4 h-4 shrink-0" aria-hidden="true" />,
+						testId: "domain-tab-labels",
+					},
+					{
+						value: "audio",
+						label: "Микрофоны",
+						shortLabel: "Звук",
+						icon: <Mic className="w-4 h-4 shrink-0" aria-hidden="true" />,
+						testId: "domain-tab-audio",
+					},
+				]}
+			/>
 		</div>
 	);
 };

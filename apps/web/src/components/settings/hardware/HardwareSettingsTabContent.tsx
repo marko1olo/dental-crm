@@ -10,6 +10,7 @@ import { HardwareLabelPrinterSection } from "./HardwareLabelPrinterSection.js";
 import { HardwareAudioSection } from "./HardwareAudioSection.js";
 import { HardwareDomainTabs, type HardwareDomainTab } from "./HardwareDomainTabs.js";
 import { HardwareImagingSection } from "./HardwareImagingSection.js";
+import { WorkstationPassportAndSelfHealCard } from "./WorkstationPassportAndSelfHealCard.js";
 
 export type { HardwareDomainTab };
 
@@ -72,10 +73,27 @@ export function HardwareSettingsTabContent({
 
 	return (
 		<div className="hw-studio-container" data-testid="hardware-studio-container">
+			<HardwareDomainTabs activeDomain={activeDomain} onSelectDomain={setActiveDomain} />
 			{!hideCockpitBar ? (
 				<HardwareCockpitBar onTestHotFolder={() => { void hw.testAllDevices(); }} />
 			) : null}
-			<HardwareDomainTabs activeDomain={activeDomain} onSelectDomain={setActiveDomain} />
+			{activeDomain === "workstation" && (
+				<WorkstationPassportAndSelfHealCard
+					workstation={hw.workstation}
+					isSelfHealing={hw.isSelfHealing}
+					selfHealResult={hw.selfHealResult}
+					selfHealError={hw.selfHealError}
+					onChangeNodeRole={(role) => {
+						void hw.setNodeRole(role);
+					}}
+					onChangeLowSpecMode={(mode) => {
+						void hw.setLowSpecMode(mode);
+					}}
+					onRunSelfHeal={(actions) => {
+						void hw.runSelfHeal(actions);
+					}}
+				/>
+			)}
 			{activeDomain === "kkt" && <HardwareKktSection />}
 			{activeDomain === "scanners" && <HardwareScannerSection />}
 			{activeDomain === "labels" && <HardwareLabelPrinterSection />}

@@ -33,12 +33,14 @@ import {
 } from "./journalModules";
 import { SterilizationBatchCycleModal } from "./SterilizationBatchCycleModal";
 import { SterilizerFleetManager } from "./SterilizerFleetManager";
+import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 
 export type { SanPinCycleEntry, SanPinSterilizationJournalProps } from "./journalModules";
 export { DEFAULT_CYCLES, useSanPinJournalLogic } from "./journalModules";
@@ -56,13 +58,30 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 	const [packagesCount, setPackagesCount] = useState<number>(12);
 	const appLogic = useOptionalAppLogicContext();
 	const resolvedOperator = useMemo(() => {
-		const authAny = appLogic?.auth as { currentUser?: { fullName?: string; name?: string }; activeWorkspaceProfile?: { title?: string } } | undefined;
-		const userAny = appLogic as { user?: { name?: string } } | null | undefined;
-		const fromAuth = authAny?.currentUser?.fullName || authAny?.currentUser?.name || userAny?.user?.name || authAny?.activeWorkspaceProfile?.title;
+		const authUnknown: unknown = appLogic?.auth;
+		const authObj = isPlainRecord(authUnknown) ? authUnknown : null;
+		const currentUser = authObj && isPlainRecord(authObj.currentUser) ? authObj.currentUser : null;
+		const activeProfile =
+			authObj && isPlainRecord(authObj.activeWorkspaceProfile)
+				? authObj.activeWorkspaceProfile
+				: null;
+		const appUnknown: unknown = appLogic;
+		const appObj = isPlainRecord(appUnknown) ? appUnknown : null;
+		const legacyUser = appObj && isPlainRecord(appObj.user) ? appObj.user : null;
+
+		const fromAuth =
+			readOptionalStringProp(currentUser, "fullName") ||
+			readOptionalStringProp(currentUser, "name") ||
+			readOptionalStringProp(legacyUser, "name") ||
+			readOptionalStringProp(activeProfile, "title");
 		if (fromAuth && fromAuth.trim()) return fromAuth.trim();
-		const cached = getCachedActiveStaffUser() as { fullName?: string; name?: string; role?: string } | null;
-		if (cached?.fullName?.trim()) return cached.fullName.trim();
-		if (cached?.name?.trim()) return cached.name.trim();
+
+		const cached = getCachedActiveStaffUser();
+		const cachedObj = isPlainRecord(cached) ? cached : null;
+		const cachedName =
+			readOptionalStringProp(cachedObj, "fullName") ||
+			readOptionalStringProp(cachedObj, "name");
+		if (cachedName && cachedName.trim()) return cachedName.trim();
 		return "Дежурная медсестра ЦСО";
 	}, [appLogic]);
 
@@ -386,6 +405,13 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 						</div>
 					</div>
 
+					{/* Пакетный импорт логов автоклава Melag / W&H Lisa / Euronda */}
+					<AutoclaveLogImportCard
+						operatorName={operatorName}
+						defaultCollapsed
+						onImported={() => void fetchCyclesFromDb()}
+					/>
+
 					{/* ТАБЛИЦА ЖУРНАЛА + МОБИЛЬНЫЕ КАРТОЧКИ */}
 					<div className="autoclave-desktop-view autoclave-mobile-view pb-20 md:pb-0">
 						<DenteVirtualTable
@@ -496,20 +522,26 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 
 			{/* ВКЛАДКА 2: ПРОВЕСТИ ЦИКЛ АВТОКЛАВА */}
 			{activeTab === "cycle" && (
-				<SanPinRunCycleTab
-					selectedAutoclaveId={selectedAutoclaveId}
-					setSelectedAutoclaveId={setSelectedAutoclaveId}
-					selectedRegime={selectedRegime}
-					setSelectedRegime={setSelectedRegime}
-					packagesCount={packagesCount}
-					setPackagesCount={setPackagesCount}
-					itemsSummaryInput={itemsSummaryInput}
-					setItemsSummaryInput={setItemsSummaryInput}
-					operatorName={operatorName}
-					setOperatorName={setOperatorName}
-					isBatchSubmitting={isBatchSubmitting}
-					onSubmitBatch={handleShiftBatch1Click}
-				/>
+				<div className="flex flex-col gap-3">
+					<AutoclaveLogImportCard
+						operatorName={operatorName}
+						onImported={() => void fetchCyclesFromDb()}
+					/>
+					<SanPinRunCycleTab
+						selectedAutoclaveId={selectedAutoclaveId}
+						setSelectedAutoclaveId={setSelectedAutoclaveId}
+						selectedRegime={selectedRegime}
+						setSelectedRegime={setSelectedRegime}
+						packagesCount={packagesCount}
+						setPackagesCount={setPackagesCount}
+						itemsSummaryInput={itemsSummaryInput}
+						setItemsSummaryInput={setItemsSummaryInput}
+						operatorName={operatorName}
+						setOperatorName={setOperatorName}
+						isBatchSubmitting={isBatchSubmitting}
+						onSubmitBatch={handleShiftBatch1Click}
+					/>
+				</div>
 			)}
 
 			{/* ВКЛАДКА 3: ОБОРУДОВАНИЕ И АВТОКЛАВЫ */}

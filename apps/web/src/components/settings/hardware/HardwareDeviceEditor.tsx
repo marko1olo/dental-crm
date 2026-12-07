@@ -30,7 +30,7 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 
 			<div className="hw-editor-grid">
 				<div className="hw-field-group">
-					<label className="hw-field-label"><span>Папка автозахвата снимков</span><span className="text-[10px] text-[var(--muted)]">Стандарт Windows</span></label>
+					<label className="hw-field-label"><span>Папка автозахвата снимков</span><span className="text-xs text-[var(--muted)]">Стандарт Windows</span></label>
 					<input type="text" className="hw-field-input" value={dev.hotFolderPath} onChange={(e) => onUpdate(dev.id, { hotFolderPath: e.target.value })} placeholder="C:\DentalImages\Incoming" />
 				</div>
 
@@ -54,14 +54,14 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 						<option value="hot_folder">Папка автозахвата снимков (автоимпорт TWAIN/DICOM)</option>
 						<option value="slida">SLIDA (Sirona Command Link SiCoIn)</option>
 						<option value="vdds">VDDS-Media (Немецкий стоматологический стандарт)</option>
-						<option value="cli_launch">Командная строка CLI с параметрами пациента</option>
+						<option value="cli_launch">Запуск программы просмотра с параметрами пациента</option>
 						<option value="twain">Прямой драйвер TWAIN DSM</option>
 						<option value="smb_scan">Сетевое сканирование МФУ (SMB/FTP)</option>
 					</select>
 				</div>
 
 				<div className="hw-field-group">
-					<label className="hw-field-label"><span>Шаблон параметров (SLIDA / VDDS / CLI)</span></label>
+					<label className="hw-field-label"><span>Шаблон параметров подключения</span></label>
 					<input type="text" className="hw-field-input" value={dev.protocolTemplate} onChange={(e) => onUpdate(dev.id, { protocolTemplate: e.target.value })} placeholder='"{exe}" -p "{patientId}"' />
 				</div>
 			</div>

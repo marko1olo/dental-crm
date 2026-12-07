@@ -25,7 +25,9 @@ export const HardwareAndWorkstationSection: React.FC<HardwareAndWorkstationSecti
 
 	return (
 		<div className="space-y-6" data-testid="settings-domain-hardware">
-			<section className="space-y-3" aria-label="Живая диагностика оборудования">
+			<HardwareSettingsTab hideCockpitBar={true} />
+
+			<section className="space-y-3 pt-24 md:pt-8" aria-label="Живая диагностика оборудования">
 				<div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
 					<ConnectionTesterCard target="kkt" compact />
 					<ConnectionTesterCard target="printer" compact />
@@ -33,7 +35,6 @@ export const HardwareAndWorkstationSection: React.FC<HardwareAndWorkstationSecti
 				</div>
 			</section>
 
-			<HardwareSettingsTab hideCockpitBar={true} />
 			{renderRegistryList()}
 		</div>
 	);

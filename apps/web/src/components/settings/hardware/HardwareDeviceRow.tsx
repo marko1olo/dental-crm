@@ -33,6 +33,17 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 				? "Каталог не найден"
 				: "Проверить связь";
 
+	const protocolLabel =
+		dev.protocol === "cli_launch"
+			? "Запуск программы просмотра"
+			: dev.protocol === "smb_scan"
+				? "Сетевое сканирование (МФУ)"
+				: dev.protocol === "twain"
+					? "Прямое подключение"
+					: dev.protocol === "hot_folder"
+						? "Папка автозахвата"
+						: HARDWARE_PROTOCOL_LABELS[dev.protocol];
+
 	return (
 		<div className="hw-device-header cursor-pointer select-none" onClick={onToggleExpand}>
 			<div className="hw-device-header-left">
@@ -41,15 +52,15 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 					<div className="hw-device-name-line">
 						<span className="hw-device-title">{dev.name}</span>
 						<span className="hw-device-vendor-badge">{dev.vendor}</span>
-						<span className="text-[11px] text-[var(--muted)]">({HARDWARE_CATEGORY_LABELS[dev.category]})</span>
+						<span className="text-xs text-[var(--muted)]">({HARDWARE_CATEGORY_LABELS[dev.category]})</span>
 					</div>
 					<div className="hw-device-path-line">
-						<span className="inline-flex items-center gap-1">
+						<span className="inline-flex items-center gap-1 min-w-0 break-all">
 							<Folder size={11} className="text-[var(--muted)] shrink-0" />
 							<span>{dev.hotFolderPath}</span>
 						</span>
 						<span>•</span>
-						<span>{HARDWARE_PROTOCOL_LABELS[dev.protocol]}</span>
+						<span>{protocolLabel}</span>
 						{dev.latencyMs !== null && (
 							<>
 								<span>•</span>

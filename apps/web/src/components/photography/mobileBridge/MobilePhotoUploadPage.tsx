@@ -1,10 +1,20 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { Camera, Check, CheckCircle, RefreshCw, Upload, Smartphone, AlertCircle, ChevronRight } from "lucide-react";
+import { Camera, Check, RefreshCw, Smartphone, AlertCircle, Wifi, Cloud, WifiOff } from "lucide-react";
 import { compressChairsidePhotoToBlobUrl } from "../chairsidePhotoCompressor";
 import { showToast } from "../../GlobalToast";
-import { logger } from "../../../utils/logger";
+import {
+	isPlainRecord,
+	readApiErrorMessage,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteButton } from "../../ui/DenteButton";
+import {
+	diagnosePhotoBridgeTransport,
+	extractPhotoBridgeParamsFromLocation,
+	type PhotoBridgeChannelDiagnostic,
+} from "./photoBridgeTransport";
 
 export interface MobilePhotoSlot {
 	id: string;
@@ -26,16 +36,48 @@ export interface MobilePhotoUploadPageProps {
 	tokenFromUrl?: string;
 }
 
+interface PendingRetryUpload {
+	readonly blob: Blob;
+	readonly fileName: string;
+	readonly slotId: string;
+	readonly errorMessage: string;
+}
+
+function parseMobileSlots(raw: unknown): MobilePhotoSlot[] | undefined {
+	if (!Array.isArray(raw) || raw.length === 0) return undefined;
+	const parsed: MobilePhotoSlot[] = [];
+	for (const item of raw) {
+		if (!isPlainRecord(item) || typeof item.id !== "string") continue;
+		const titleRu =
+			typeof item.titleRu === "string"
+				? item.titleRu
+				: typeof item.shortLabelRu === "string"
+					? item.shortLabelRu
+					: item.id;
+		const shortLabelRu =
+			typeof item.shortLabelRu === "string" ? item.shortLabelRu : titleRu;
+		const instructionRu =
+			typeof item.instructionRu === "string"
+				? item.instructionRu
+				: typeof item.descriptionRu === "string"
+					? item.descriptionRu
+					: "Клинический снимок";
+		parsed.push({ id: item.id, titleRu, shortLabelRu, instructionRu });
+	}
+	return parsed.length > 0 ? parsed : undefined;
+}
+
 export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ tokenFromUrl }) => {
-	// Извлечение токена из props или location.hash/search
-	const [token, setToken] = useState<string>(() => {
-		if (tokenFromUrl) return tokenFromUrl;
-		const hash = window.location.hash;
-		const hashMatch = hash.match(/token=([a-f0-9]+)/i);
-		if (hashMatch?.[1]) return hashMatch[1];
-		const searchParams = new URLSearchParams(window.location.search);
-		return searchParams.get("token") || searchParams.get("photoBridgeToken") || "";
+	// Извлечение токена, lan и подписи из props или location.hash/search
+	const [bridgeParams] = useState(() => {
+		const fromLoc = extractPhotoBridgeParamsFromLocation();
+		return {
+			token: tokenFromUrl || fromLoc.token,
+			lan: fromLoc.lan,
+			sig: fromLoc.sig,
+		};
 	});
+	const token = bridgeParams.token;
 
 	const [sessionData, setSessionData] = useState<{
 		patientInitials: string;
@@ -45,6 +87,9 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 	const [selectedSlotId, setSelectedSlotId] = useState<string>("portrait_smile");
 	const [uploadedSlots, setUploadedSlots] = useState<Record<string, { url: string; fileName: string }>>({});
+	const [transportDiag, setTransportDiag] = useState<PhotoBridgeChannelDiagnostic | null>(null);
+	const [isCheckingTransport, setIsCheckingTransport] = useState<boolean>(false);
+	const [pendingRetry, setPendingRetry] = useState<PendingRetryUpload | null>(null);
 	const createdBlobUrlsRef = useRef<Set<string>>(new Set());
 
 	useEffect(() => {
@@ -65,35 +110,70 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+	const runTransportCheck = useCallback(async () => {
+		setIsCheckingTransport(true);
+		try {
+			const diag = await diagnosePhotoBridgeTransport({
+				token: bridgeParams.token || null,
+				lan: bridgeParams.lan,
+				sig: bridgeParams.sig,
+			});
+			setTransportDiag(diag);
+			return diag;
+		} finally {
+			setIsCheckingTransport(false);
+		}
+	}, [bridgeParams.token, bridgeParams.lan, bridgeParams.sig]);
+
 	// Загрузка метаданных сессии с бэкенда
-	const fetchSession = async (activeToken: string) => {
+	const fetchSession = useCallback(async (activeToken: string) => {
 		setIsLoadingSession(true);
 		setError(null);
 		try {
-			const res = await fetch(`/api/photo-bridge/session/${activeToken}`);
-			if (!res.ok) {
-				let errMsg = "Сессия не найдена или срок действия истек.";
-				try {
-					const errData = (await res.json()) as { message?: string };
-					if (errData?.message) errMsg = errData.message;
-				} catch (parseErr) {
-					logger.warn("[MobilePhotoUploadPage] Non-JSON error on session fetch", parseErr);
+			const diag = await runTransportCheck();
+			const baseOrigin = diag.activeOrigin ? diag.activeOrigin.replace(/\/+$/, "") : "";
+			const sessionUrl = baseOrigin
+				? `${baseOrigin}/api/photo-bridge/session/${activeToken}`
+				: `/api/photo-bridge/session/${activeToken}`;
+
+			let res: Response;
+			try {
+				res = await fetch(sessionUrl);
+			} catch (lanErr: unknown) {
+				if (baseOrigin) {
+					clientLogger.warn("[MobilePhotoUploadPage] Active origin session fetch failed, falling back to relative URL", lanErr, {
+						module: "Photography",
+					});
+					res = await fetch(`/api/photo-bridge/session/${activeToken}`);
+				} else {
+					throw lanErr;
 				}
+			}
+
+			if (!res.ok) {
+				const errMsg = await readApiErrorMessage(res, "Сессия не найдена или срок действия истек.");
 				throw new Error(errMsg);
 			}
-			const data = await res.json();
-			const receivedSlots: MobilePhotoSlot[] | undefined = Array.isArray(data.slots) && data.slots.length > 0
-				? data.slots.map((s: { id: string; titleRu?: string; shortLabelRu?: string; descriptionRu?: string; instructionRu?: string }) => ({
-						id: s.id,
-						titleRu: s.titleRu || s.shortLabelRu || s.id,
-						shortLabelRu: s.shortLabelRu || s.titleRu || s.id,
-						instructionRu: s.instructionRu || s.descriptionRu || "Клинический снимок",
-				  }))
-				: undefined;
+			const rawData: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(rawData);
+			const data = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawData) ? rawData : null;
+			if (!data) {
+				throw new Error("Сервер вернул некорректные данные сессии.");
+			}
+
+			const receivedSlots = parseMobileSlots(data.slots);
+			const patientInitials =
+				typeof data.patientInitials === "string" && data.patientInitials.trim().length > 0
+					? data.patientInitials
+					: "Пациент";
+			const expiresAt =
+				typeof data.expiresAt === "number" && Number.isFinite(data.expiresAt)
+					? data.expiresAt
+					: Date.now() + 15 * 60 * 1000;
 
 			setSessionData({
-				patientInitials: data.patientInitials || "Пациент",
-				expiresAt: data.expiresAt,
+				patientInitials,
+				expiresAt,
 				slots: receivedSlots,
 			});
 
@@ -104,19 +184,28 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 			if (Array.isArray(data.uploadedPhotos)) {
 				const map: Record<string, { url: string; fileName: string }> = {};
-				for (const p of data.uploadedPhotos) {
-					if (p.slotId) map[p.slotId] = { url: p.url, fileName: p.fileName };
+				for (const item of data.uploadedPhotos) {
+					if (
+						isPlainRecord(item) &&
+						typeof item.slotId === "string" &&
+						typeof item.url === "string" &&
+						typeof item.fileName === "string"
+					) {
+						map[item.slotId] = { url: item.url, fileName: item.fileName };
+					}
 				}
 				setUploadedSlots(map);
 			}
 		} catch (err: unknown) {
-			logger.warn("[MobilePhotoUploadPage] Session fetch failed", err);
+			clientLogger.warn("[MobilePhotoUploadPage] Session fetch failed", err, {
+				module: "Photography",
+			});
 			const msg = err instanceof Error ? err.message : String(err);
 			setError(msg || "Сессия не найдена или срок действия истек.");
 		} finally {
 			setIsLoadingSession(false);
 		}
-	};
+	}, [runTransportCheck]);
 
 	useEffect(() => {
 		if (token) {
@@ -125,7 +214,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			setIsLoadingSession(false);
 			setError("Отсутствует токен сессии. Отсканируйте QR-код на экране монитора врача.");
 		}
-	}, [token]);
+	}, [token, fetchSession]);
 
 	// Таймер обратного отсчета
 	useEffect(() => {
@@ -141,70 +230,87 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 		return () => clearInterval(timer);
 	}, [sessionData]);
 
-	// Обработка сделанного снимка
-	const handleFileCaptured = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
-		if (!file || !token) return;
-
+	const uploadBlobToSlot = async (
+		uploadBlob: Blob,
+		safeFilename: string,
+		targetSlotId: string,
+		previewBlobUrl?: string,
+	) => {
+		if (!token) return;
 		setIsUploading(true);
+		setPendingRetry(null);
 		try {
-			// 1. Аппаратная компрессия на мобильном телефоне (Canvas/WebP до 1920px, 85%)
-			const compressed = await compressChairsidePhotoToBlobUrl(file, {
-				maxDimension: 1920,
-				quality: 0.85,
-			}).catch((compressErr) => {
-				logger.warn("[MobilePhotoUploadPage] Chairside compression fallback to original file", compressErr);
-				return null;
-			});
-
-			const uploadBlob = compressed ? compressed.blob : file;
-			const safeFilename = `${selectedSlotId}-${Date.now()}.webp`;
-
-			// 2. Отправка multipart на Fastify бэкенд
 			const fd = new FormData();
 			fd.append("file", uploadBlob, safeFilename);
-			fd.append("slotId", selectedSlotId);
+			fd.append("slotId", targetSlotId);
 
-			const uploadRes = await fetch(`/api/photo-bridge/upload/${token}?slotId=${selectedSlotId}`, {
-				method: "POST",
-				headers: {
-					"Idempotency-Key": generateUuidV7(),
-				},
-				body: fd,
-			});
+			const relativePath = `/api/photo-bridge/upload/${token}?slotId=${targetSlotId}`;
+			const baseOrigin = transportDiag?.activeOrigin
+				? transportDiag.activeOrigin.replace(/\/+$/, "")
+				: "";
+			const primaryUrl = baseOrigin ? `${baseOrigin}${relativePath}` : relativePath;
 
-			if (!uploadRes.ok) {
-				if (compressed?.blobUrl && compressed.blobUrl.startsWith("blob:")) {
-					URL.revokeObjectURL(compressed.blobUrl);
+			let uploadRes: Response;
+			try {
+				uploadRes = await fetch(primaryUrl, {
+					method: "POST",
+					headers: {
+						"Idempotency-Key": generateUuidV7(),
+					},
+					body: fd,
+				});
+			} catch (networkErr: unknown) {
+				if (baseOrigin) {
+					clientLogger.warn("[MobilePhotoUploadPage] Primary upload channel failed, retrying fallback", networkErr, {
+						module: "Photography",
+					});
+					uploadRes = await fetch(relativePath, {
+						method: "POST",
+						headers: {
+							"Idempotency-Key": generateUuidV7(),
+						},
+						body: fd,
+					});
+				} else {
+					throw networkErr;
 				}
-				let errData: { message?: string } = {};
-				try {
-					errData = (await uploadRes.json()) as { message?: string };
-				} catch (parseErr) {
-					logger.debug("[MobilePhotoUploadPage] Failed to parse upload error JSON", parseErr);
-				}
-				throw new Error(errData.message || "Ошибка отправки снимка на сервер.");
 			}
 
-			const uploadJson = await uploadRes.json();
-			const serverUrl = typeof uploadJson.photo?.url === "string" ? uploadJson.photo.url : "";
+			if (!uploadRes.ok) {
+				if (previewBlobUrl && previewBlobUrl.startsWith("blob:")) {
+					URL.revokeObjectURL(previewBlobUrl);
+				}
+				const errMsg = await readApiErrorMessage(uploadRes, "Ошибка отправки снимка на сервер.");
+				throw new Error(errMsg);
+			}
+
+			const rawUploadJson: unknown = await uploadRes.json();
+			const unwrappedUpload = unwrapApiEnvelope(rawUploadJson);
+			const uploadObj = isPlainRecord(unwrappedUpload)
+				? unwrappedUpload
+				: isPlainRecord(rawUploadJson)
+					? rawUploadJson
+					: null;
+			const serverPhoto = uploadObj && isPlainRecord(uploadObj.photo) ? uploadObj.photo : null;
+			const serverUrl = serverPhoto && typeof serverPhoto.url === "string" ? serverPhoto.url : "";
+
 			let photoUrl = serverUrl;
 			if (serverUrl) {
-				if (compressed?.blobUrl && compressed.blobUrl.startsWith("blob:")) {
-					URL.revokeObjectURL(compressed.blobUrl);
+				if (previewBlobUrl && previewBlobUrl.startsWith("blob:")) {
+					URL.revokeObjectURL(previewBlobUrl);
 				}
-			} else if (compressed?.blobUrl) {
-				photoUrl = compressed.blobUrl;
+			} else if (previewBlobUrl) {
+				photoUrl = previewBlobUrl;
 				if (photoUrl.startsWith("blob:")) {
 					createdBlobUrlsRef.current.add(photoUrl);
 				}
 			} else {
-				photoUrl = URL.createObjectURL(file);
+				photoUrl = URL.createObjectURL(uploadBlob);
 				createdBlobUrlsRef.current.add(photoUrl);
 			}
 
 			setUploadedSlots((prev) => {
-				const previousSlotUrl = prev[selectedSlotId]?.url;
+				const previousSlotUrl = prev[targetSlotId]?.url;
 				if (
 					previousSlotUrl &&
 					previousSlotUrl !== photoUrl &&
@@ -215,29 +321,59 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 				}
 				return {
 					...prev,
-					[selectedSlotId]: { url: photoUrl, fileName: safeFilename },
+					[targetSlotId]: { url: photoUrl, fileName: safeFilename },
 				};
 			});
 
-			const effectiveSlotsList = sessionData?.slots && sessionData.slots.length > 0 ? sessionData.slots : CHAIRSIDE_MOBILE_SLOTS;
-			showToast(`Снимок «${effectiveSlotsList.find((s) => s.id === selectedSlotId)?.shortLabelRu}» принят!`, "success", 2500);
+			const effectiveSlotsList =
+				sessionData?.slots && sessionData.slots.length > 0 ? sessionData.slots : CHAIRSIDE_MOBILE_SLOTS;
+			const slotLabel = effectiveSlotsList.find((s) => s.id === targetSlotId)?.shortLabelRu ?? targetSlotId;
+			showToast(`Снимок «${slotLabel}» принят!`, "success", 2500);
 
-			// 3. Zero-Friction: автоматический переход к следующему незаполненному ракурсу
-			const currentIndex = effectiveSlotsList.findIndex((s) => s.id === selectedSlotId);
+			// Zero-Friction: автоматический переход к следующему незаполненному ракурсу
+			const currentIndex = effectiveSlotsList.findIndex((s) => s.id === targetSlotId);
 			const remainingSlots = effectiveSlotsList.filter(
-				(s, idx) => idx > currentIndex && !uploadedSlots[s.id] && s.id !== selectedSlotId,
+				(s, idx) => idx > currentIndex && !uploadedSlots[s.id] && s.id !== targetSlotId,
 			);
 			if (remainingSlots.length > 0 && remainingSlots[0]) {
 				setSelectedSlotId(remainingSlots[0].id);
 			}
 		} catch (err: unknown) {
-			logger.error("[MobilePhotoUploadPage] Upload failed", err);
+			clientLogger.error("[MobilePhotoUploadPage] Upload failed", err, {
+				module: "Photography",
+			});
 			const errMsg = err instanceof Error ? err.message : "Не удалось загрузить снимок.";
+			setPendingRetry({
+				blob: uploadBlob,
+				fileName: safeFilename,
+				slotId: targetSlotId,
+				errorMessage: errMsg || "Не удалось загрузить снимок.",
+			});
 			showToast(errMsg || "Не удалось загрузить снимок.", "error");
 		} finally {
 			setIsUploading(false);
 			if (fileInputRef.current) fileInputRef.current.value = "";
 		}
+	};
+
+	// Обработка сделанного снимка
+	const handleFileCaptured = async (e: React.ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		if (!file || !token) return;
+
+		const compressed = await compressChairsidePhotoToBlobUrl(file, {
+			maxDimension: 1920,
+			quality: 0.85,
+		}).catch((compressErr: unknown) => {
+			clientLogger.warn("[MobilePhotoUploadPage] Chairside compression fallback to original file", compressErr, {
+				module: "Photography",
+			});
+			return null;
+		});
+
+		const uploadBlob = compressed ? compressed.blob : file;
+		const safeFilename = `${selectedSlotId}-${Date.now()}.webp`;
+		await uploadBlobToSlot(uploadBlob, safeFilename, selectedSlotId, compressed?.blobUrl);
 	};
 
 	const triggerCamera = () => {
@@ -296,7 +432,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 	return (
 		<div
-			className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col pb-28 select-none"
+			className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col pb-28 select-none overflow-x-clip max-w-[100vw]"
 			data-testid="mobile-photo-upload-page"
 		>
 			{/* Скрытый нативный инпут камеры смартфона */}
@@ -319,33 +455,116 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 					<div className="truncate">
 						<div className="text-xs font-bold truncate flex items-center gap-1.5">
 							<span>{sessionData?.patientInitials || "Пациент"}</span>
-							<span className="text-[10px] font-normal text-[var(--primary)] bg-[var(--primary-soft)] px-1.5 py-0.2 rounded-full">
+							<span className="text-xs font-medium text-[var(--ink)] bg-[var(--primary-soft)] border border-[var(--primary)]/25 px-1.5 rounded-full">
 								{uploadedCount}/{totalSlotsCount}
 							</span>
 						</div>
-						<div className="text-[10px] text-[var(--muted)] font-mono">
+						<div className="text-xs text-[var(--ink-muted)] font-mono">
 							Сессия: {formatTimer(secondsRemaining)}
 						</div>
 					</div>
 				</div>
 
-				<div className="flex items-center gap-1">
-					<span className="text-[11px] font-bold text-[var(--primary)] px-2 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
-						DENTE Мост
+				<div className="flex items-center gap-1 shrink-0">
+					<span className="text-xs font-semibold text-[var(--ink)] px-2.5 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
+						Фото-мост
 					</span>
 				</div>
 			</header>
 
 			{/* Основной контент */}
 			<main className="p-4 flex flex-col gap-4">
+				{/* Индикатор канала связи LAN / Облако с кнопкой проверки >= 44px */}
+				<div
+					className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)]"
+					data-testid="mobile-photo-transport-banner"
+				>
+					<div className="flex items-center gap-2.5 min-w-0">
+						<div
+							className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+								transportDiag?.channel === "lan"
+									? "bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--success,#059669)]"
+									: transportDiag?.channel === "offline"
+										? "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger,#dc2626)]"
+										: "bg-[var(--primary-soft)] text-[var(--primary)]"
+							}`}
+						>
+							{isCheckingTransport ? (
+								<RefreshCw size={16} className="animate-spin" />
+							) : transportDiag?.channel === "lan" ? (
+								<Wifi size={16} />
+							) : transportDiag?.channel === "offline" ? (
+								<WifiOff size={16} />
+							) : (
+								<Cloud size={16} />
+							)}
+						</div>
+						<div className="min-w-0">
+							<div className="text-xs font-semibold text-[var(--ink)] leading-snug">
+								{isCheckingTransport
+									? "Проверка сети клиники..."
+									: transportDiag?.labelRu ?? "Определение канала связи"}
+							</div>
+							<div className="text-xs text-[var(--ink-muted)] leading-snug">
+								{transportDiag?.detailRu ?? "Выбор оптимального канала отправки"}
+							</div>
+						</div>
+					</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						loading={isCheckingTransport}
+						onClick={() => void runTransportCheck()}
+						className="min-h-[44px] px-3 rounded-xl shrink-0"
+						data-testid="btn-mobile-recheck-transport"
+					>
+						Проверить
+					</DenteButton>
+				</div>
+
+				{/* Повтор отправки последнего снимка при временном обрыве связи */}
+				{pendingRetry && (
+					<div
+						className="p-3.5 rounded-2xl bg-[var(--danger-soft,rgba(239,68,68,0.08))] border border-[var(--danger,#ef4444)]/30 flex items-center justify-between gap-3"
+						data-testid="mobile-photo-retry-banner"
+					>
+						<div className="min-w-0">
+							<div className="text-xs font-bold text-[var(--danger,#dc2626)]">
+								Снимок не отправлен
+							</div>
+							<div className="text-xs text-[var(--ink-muted)] truncate">
+								{pendingRetry.errorMessage}
+							</div>
+						</div>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							loading={isUploading}
+							onClick={() =>
+								void uploadBlobToSlot(
+									pendingRetry.blob,
+									pendingRetry.fileName,
+									pendingRetry.slotId,
+								)
+							}
+							className="min-h-[44px] px-3 rounded-xl shrink-0"
+							data-testid="btn-mobile-retry-upload"
+						>
+							Повторить
+						</DenteButton>
+					</div>
+				)}
+
 				{/* Инструкция к текущему выбранному ракурсу */}
 				<div className="bg-[var(--paper-soft)] p-3.5 rounded-2xl border border-[var(--line)] flex flex-col gap-1 shadow-xs">
 					<div className="flex items-center justify-between">
-						<span className="text-[11px] font-semibold text-[var(--primary)]">
+						<span className="text-xs font-semibold text-[var(--ink-muted)]">
 							Текущий ракурс
 						</span>
 						{uploadedSlots[selectedSlotId] && (
-							<span className="flex items-center gap-1 text-[11px] font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-full border border-[var(--primary)]/20">
+							<span className="flex items-center gap-1 text-xs font-semibold text-[var(--ink)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-full border border-[var(--primary)]/30">
 								<Check size={12} />
 								<span>Снимок сделан</span>
 							</span>
@@ -354,14 +573,14 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 					<h3 className="text-base font-bold m-0 text-[var(--ink)]">
 						{activeSlot.titleRu}
 					</h3>
-					<p className="text-xs text-[var(--muted)] m-0 leading-relaxed">
+					<p className="text-xs text-[var(--ink-muted)] m-0 leading-relaxed">
 						{activeSlot.instructionRu}
 					</p>
 				</div>
 
 				{/* Сетка/список клинических ракурсов (тач >= 44x44px) */}
 				<div className="flex flex-col gap-2">
-					<div className="text-xs font-bold text-[var(--muted)] px-1">
+					<div className="text-xs font-bold text-[var(--ink-muted)] px-1">
 						Выберите клинический ракурс:
 					</div>
 					<div className="grid grid-cols-2 gap-2">
@@ -376,31 +595,33 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 									variant="secondary"
 									size="lg"
 									onClick={() => setSelectedSlotId(slot.id)}
-									className={`min-h-[52px] p-2.5 rounded-xl justify-between gap-2 text-left font-normal ${
+									className={`min-h-[52px] !p-2.5 rounded-xl text-left font-normal ${
 										isSelected
 											? "border-[var(--primary)] bg-[var(--primary-soft)] shadow-xs"
 											: ""
 									}`}
 								>
-									<div className="truncate flex-1 text-left">
-										<div className={`text-xs font-bold truncate ${isSelected ? "text-[var(--primary)]" : "text-[var(--ink)]"}`}>
-											{slot.shortLabelRu}
+									<div className="flex items-center justify-between w-full gap-2">
+										<div className="truncate flex-1 text-left">
+											<div className="text-xs font-bold truncate text-[var(--ink)]">
+												{slot.shortLabelRu}
+											</div>
+											<div className="text-xs text-[var(--ink-muted)] truncate">
+												{isDone ? "В карточке" : "Ожидает"}
+											</div>
 										</div>
-										<div className="text-[10px] text-[var(--muted)] truncate">
-											{isDone ? "В карточке" : "Ожидает"}
-										</div>
-									</div>
 
-									<div className="shrink-0">
-										{isDone ? (
-											<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
-												<Check size={14} />
-											</div>
-										) : (
-											<div className={`w-6 h-6 rounded-full border flex items-center justify-center ${isSelected ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
-												<Camera size={12} />
-											</div>
-										)}
+										<div className="shrink-0">
+											{isDone ? (
+												<div className="w-7 h-7 rounded-full bg-[var(--primary)] text-white flex items-center justify-center">
+													<Check size={14} />
+												</div>
+											) : (
+												<div className={`w-7 h-7 rounded-full border flex items-center justify-center ${isSelected ? "border-[var(--primary)] text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink-muted)]"}`}>
+													<Camera size={13} />
+												</div>
+											)}
+										</div>
 									</div>
 								</DenteButton>
 							);
@@ -411,16 +632,19 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 				{/* Галерея сделанных кадров */}
 				{uploadedCount > 0 && (
 					<div className="flex flex-col gap-2 mt-2">
-						<div className="text-xs font-bold text-[var(--muted)] px-1 flex items-center justify-between">
+						<div className="text-xs font-bold text-[var(--ink-muted)] px-1 flex items-center justify-between">
 							<span>Снимки на мониторе врача ({uploadedCount}):</span>
-							<span className="text-green-600 dark:text-green-400 font-semibold text-[11px]">Мгновенно синхронизировано</span>
+							<span className="text-green-600 dark:text-green-400 font-semibold text-xs">Синхронизировано</span>
 						</div>
 						<div className="flex gap-2 overflow-x-auto py-1">
 							{effectiveSlots.filter((s) => uploadedSlots[s.id]).map((s) => (
-								<div
+								<DenteButton
 									key={s.id}
+									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setSelectedSlotId(s.id)}
-									className="relative w-20 h-20 rounded-xl overflow-hidden border border-[var(--line)] shrink-0 bg-black/5 cursor-pointer"
+									className="relative !w-20 !h-20 min-h-[44px] !p-0 rounded-xl overflow-hidden border border-[var(--line)] shrink-0 bg-black/5"
 								>
 									<img
 										src={uploadedSlots[s.id]?.url}
@@ -430,7 +654,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 									<div className="absolute bottom-0 inset-x-0 bg-black/60 text-[9px] text-white font-semibold text-center truncate px-1 py-0.5">
 										{s.shortLabelRu}
 									</div>
-								</div>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -438,20 +662,20 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			</main>
 
 			{/* Фиксированная нижняя панель Apple HIG (Natural Thumb Zone) */}
-			<div className="fixed bottom-0 inset-x-0 p-4 bg-[var(--paper)]/95 backdrop-blur-md border-t border-[var(--line)] shadow-lg z-40">
+			<div className="fixed bottom-0 inset-x-0 p-4 pb-[max(16px,env(safe-area-inset-bottom))] bg-[var(--paper)]/95 backdrop-blur-md border-t border-[var(--line)] shadow-lg z-40">
 				<DenteButton
 					type="button"
 					variant="primary"
 					size="lg"
 					fullWidth
 					onClick={triggerCamera}
-					aria-disabled={isUploading}
-					leftIcon={isUploading ? <RefreshCw size={20} className="animate-spin" /> : <Camera size={22} />}
-					className="h-14 rounded-2xl font-bold text-base shadow-md"
+					loading={isUploading}
+					leftIcon={<Camera size={22} />}
+					className="min-h-[52px] h-14 rounded-2xl font-bold text-base shadow-md"
 					data-testid="btn-mobile-take-photo"
 				>
 					{isUploading
-						? "Сжатие и отправка на ПК..."
+						? "Сжатие и отправка..."
 						: uploadedSlots[selectedSlotId]
 							? "Переснять ракурс"
 							: `Снять «${activeSlot.shortLabelRu}»`}

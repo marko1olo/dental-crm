@@ -1,0 +1,251 @@
+[
+  {
+    "file": "01_hardware_passport_self_heal_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\01_hardware_passport_self_heal_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02_hardware_dicom_ae_and_ct_import_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02_hardware_dicom_ae_and_ct_import_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02b_hardware_ct_import_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02b_hardware_ct_import_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02c_hardware_devices_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02c_hardware_devices_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "CLIPPED_TEXT_ELLIPSIS",
+        "message": "[02c_hardware_devices HardwareDevicesList pc/light] Обрезка текста (1 шт.), напр. \"Статус: Датчик не обнаружен (проверьте подключение)\"."
+      }
+    ]
+  },
+  {
+    "file": "03_chairside_photo_qr_bridge_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\03_chairside_photo_qr_bridge_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "CLIPPED_TEXT_ELLIPSIS",
+        "message": "[03_chairside_photo_qr_bridge ChairsidePhotoQrBridgeModal pc/light] Обрезка текста (1 шт.), напр. \"http://127.0.0.1:5179/#photo-bridge?token=3123bad7f553eb98b6f74682d2e0ccfc\"."
+      }
+    ]
+  },
+  {
+    "file": "04_mobile_photo_upload_bridge_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\04_mobile_photo_upload_bridge_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "05_cash_shift_closing_sagas_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\05_cash_shift_closing_sagas_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "06_sanpin_autoclave_import_pc_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\06_sanpin_autoclave_import_pc_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "01_hardware_passport_self_heal_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\01_hardware_passport_self_heal_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02_hardware_dicom_ae_and_ct_import_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02_hardware_dicom_ae_and_ct_import_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02b_hardware_ct_import_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02b_hardware_ct_import_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02c_hardware_devices_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02c_hardware_devices_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "CLIPPED_TEXT_ELLIPSIS",
+        "message": "[02c_hardware_devices HardwareDevicesList pc/dark] Обрезка текста (1 шт.), напр. \"Статус: Датчик не обнаружен (проверьте подключение)\"."
+      }
+    ]
+  },
+  {
+    "file": "03_chairside_photo_qr_bridge_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\03_chairside_photo_qr_bridge_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "CLIPPED_TEXT_ELLIPSIS",
+        "message": "[03_chairside_photo_qr_bridge ChairsidePhotoQrBridgeModal pc/dark] Обрезка текста (1 шт.), напр. \"http://127.0.0.1:5179/#photo-bridge?token=8dccdd0412d2889544c1a48c7af5f0f9\"."
+      }
+    ]
+  },
+  {
+    "file": "04_mobile_photo_upload_bridge_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\04_mobile_photo_upload_bridge_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "05_cash_shift_closing_sagas_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\05_cash_shift_closing_sagas_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "06_sanpin_autoclave_import_pc_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\06_sanpin_autoclave_import_pc_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "01_hardware_passport_self_heal_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\01_hardware_passport_self_heal_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02_hardware_dicom_ae_and_ct_import_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02_hardware_dicom_ae_and_ct_import_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02b_hardware_ct_import_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02b_hardware_ct_import_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02c_hardware_devices_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02c_hardware_devices_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "03_chairside_photo_qr_bridge_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\03_chairside_photo_qr_bridge_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "CLIPPED_TEXT_ELLIPSIS",
+        "message": "[03_chairside_photo_qr_bridge ChairsidePhotoQrBridgeModal mob/light] Обрезка текста (1 шт.), напр. \"http://127.0.0.1:5179/#photo-bridge?token=0730dd6d595fa4dd91e0d469ce3a1ce3\"."
+      }
+    ]
+  },
+  {
+    "file": "04_mobile_photo_upload_bridge_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\04_mobile_photo_upload_bridge_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "05_cash_shift_closing_sagas_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\05_cash_shift_closing_sagas_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "06_sanpin_autoclave_import_mob_light.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\06_sanpin_autoclave_import_mob_light.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "01_hardware_passport_self_heal_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\01_hardware_passport_self_heal_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02_hardware_dicom_ae_and_ct_import_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02_hardware_dicom_ae_and_ct_import_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02b_hardware_ct_import_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02b_hardware_ct_import_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "02c_hardware_devices_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\02c_hardware_devices_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "03_chairside_photo_qr_bridge_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\03_chairside_photo_qr_bridge_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "04_mobile_photo_upload_bridge_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\04_mobile_photo_upload_bridge_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "05_cash_shift_closing_sagas_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\05_cash_shift_closing_sagas_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "file": "06_sanpin_autoclave_import_mob_dark.png",
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\h2h6-hardware-ui\\06_sanpin_autoclave_import_mob_dark.png",
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  }
+]

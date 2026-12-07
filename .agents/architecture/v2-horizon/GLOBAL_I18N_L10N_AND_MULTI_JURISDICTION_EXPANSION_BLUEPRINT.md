@@ -1,0 +1,250 @@
+# 🌍 ГЛОБАЛЬНАЯ ИНТЕРНАЦИОНАЛИЗАЦИЯ (`i18n / l10n`), МУЛЬТИ-ЮРИСДИКЦИИ И МЕЖДУНАРОДНОЕ МАСШТАБИРОВАНИЕ (`СНГ → ЕС / UK → MENA → US / GLOBAL`, `I1–I5`)
+
+> **Статус документа:** Мастер-чертёж глобального масштабирования (`I1–I5`, поверх текущей базы РФ и `V3-B4 DDL 0321`).
+> **Цель:** Гарантировать, что **все новые модули закладываются без мёртвой привязки ядра к РФ/RUB/кириллице**, а сам продукт можно поэтапно вывести на рынки **СНГ (`KZ, UZ, BY, AM, AZ, KG, GE`), Европы (`EU/UK/TR`), Ближнего Востока (`UAE/SA/IL`) и Северной Америки/APAC (`US/CA/AU`)** — силами небольшой команды и **без переписывания 240+ таблиц PostgreSQL 18 и ядра React/Fastify с нуля**.
+> **Главное конкурентное преимущество на Западе и в СНГ:** 90% западных и СНГ облачных CRM умирают при плохом интернете и держат клинику в заложниках облачной подписки (`Vendor Lock-In`). DENTE сохраняет свой главный ров: **Local-First Electron `.exe` (4 ГБ ОЗУ / HDD) + автономная работа у кресла + честная гибридная синхронизация + 3D DICOM/MPR + AI-диктовка без тормозов**.
+> **Связанные SSOT-документы:**
+> - [00_MASTER_EXECUTION_ORDER.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — диспетчер волн и линейный реестр DDL (резервный слот данного чертежа — **`0345` `INTL-01`** поверх `0344 HYB-05`);
+> - [PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md) — Cell-шардирование и гео-разнесение `cell_shards` по странам хранения ПДн;
+> - [FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md) — `FiscalAdapter` и `PaymentFiscalSaga`;
+> - [UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT.md) — Omni-Migrator 2.0 (`Open Dental`, `Dentrix`, `Damumed`, `1С`).
+
+---
+
+## §0. Факт-аудит кодовой базы (Что уже заложено vs Какие РФ-гвозди мешают выходу)
+
+Прежде чем строить планы экспансии, фиксируем реальное состояние живых файлов и число точек завязки на РФ:
+
+| Слой / Узел | Живые файлы в репозитории (`[ФАЙЛ:СТРОКА]`) | Что уже готово для других стран | Что сейчас жёстко прибито к РФ (`Блокеры глобализации`) |
+|---|---|---|---|
+| **Организация и валюта PG18** | [auth.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/db/schema/auth.ts#L71-L108), [v3b4AggregatorsAndCis.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/db/schema/v3b4AggregatorsAndCis.ts#L203-L232) | В `organizations` (из `DDL 0321`) уже есть `currency_code`, `minor_unit_digits`, `display_fraction_digits`, `regulatory_profile`, `clinics.timezone`, `currency_exchange_snapshots`. | `CisCurrencyCode` ограничен 5 валютами СНГ (`RUB/KZT/BYN/UZS/AMD`); `clinics` содержит плоские РФ-колонки (`legal_inn`, `kpp`); нет `clinic_locale`, `country_code`, `tooth_notation`, `date_format`, `patient.preferred_locale`. |
+| **Денежный движок (`money.ts`)** | [money.ts](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/money.ts#L1-L100) | Целочисленный `BIGINT`/`Kopecks` подход защищает от `IEEE-754` float drift в любой валюте мира. | Хардкод `* 100` / `.toFixed(2)` (`minorUnitDigits = 2` всегда!): ломает `0`-десятичные валюты (`JPY`, `KRW`, показ `UZS`/`AMD`/`KZT`) и `3`-десятичные валюты MENA (`KWD`, `BHD`, `OMR` — деление на `1000`!). ВUI-файлах `apps/web/src` и `packages/shared/src` десятки захардкоженных `"₽"` и `"ru-RU"`. |
+| **Реестр настроек (`143` ключа)** | [packages/shared/src/settings/](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/settings/registrySearch.ts#L307) | 4-скоуповый движок настроек (`org -> clinic -> workstation -> user`) с быстрым поиском и RBAC. | **0** ключей для `country`, `locale`, `fallbackLocale`, `dateFormat`, `timeFormat` (`24h`/`12h`), `toothNotation` (`FDI`/`Universal`/`Palmer`), `taxIdSchema`. |
+| **Зубная формула и коды** | [cda/](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/cda/generator.ts#L32-L35), [toothSpeechGrammar.ts](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/clinical/speech/toothSpeechGrammar.ts#L1-L40), [Wheeler SVG](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/odontogram/) | Вся клиническая логика внутри сидит на строгом стандарте **ISO 3950 (FDI)** (`11..48`, `51..85`) — идеальное каноническое внутреннее хранение! | Нет слоя отображения/ввода для **Universal (`1–32`, `A–T` — США)** и **Palmer (`UR/UL/LL/LR 1–8` — UK/Ирландия/Япония)**. Коды услуг привязаны только к прайсам РФ (`804н`) и МКБ-10; отсутствуют адаптеры **ADA CDT** (США), **GOZ/BEMA** (DE), **NHS UDA** (UK) и **HL7 FHIR R4**. |
+| **Фискалка, эквайринг и ПДн** | [paymentFiscalSagaService.ts](file:///C:/Clinic_MVP/dental-crm/apps/api/src/services/fiscal/paymentFiscalSagaService.ts), [clinicalRules/](file:///C:/Clinic_MVP/dental-crm/apps/api/src/db/schema/) | Саги оплаты (`PaymentFiscalSaga`) и `ClinicSecretVaultService` уже отделены от приёма у кресла. | В коде присутствуют только ККТ РФ (`АТОЛ`, `Штрих-М`), НДС 5/7/22%, СБП/Сбер, `СНИЛС`, `КНД 1151156`, `ЕГИСЗ CDA R2`, `МДЛП 10531`. Нет нейтральных интерфейсов под **Stripe / Adyen / SEPA / Kaspi / Payme / Peppol / ZATCA / German TSE / GDPR Delete / HIPAA BAA**. |
+| **UI, локали и RTL** | [apps/web/src/](file:///C:/Clinic_MVP/dental-crm/apps/web/src/styles/index.css), [packages/shared/src/](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/) | `6`-слойный CSS DAG, `DentePrintEngine`, `<DenteButton>` UI Kit — отличный фундамент без каскадного хаоса. | Сотни строк UI написаны инлайново на русском языке без словарных ключей; местами встречаются левые/правые физические отступы (`ml-`/`mr-`/`left-`/`right-`) вместо CSS Logical Properties для **RTL (`ar`, `he`)**; ручная плюрализация вместо `Intl.PluralRules`. |
+| **On-Device & Cloud AI / STT** | [apps/api/src/speech/](file:///C:/Clinic_MVP/dental-crm/apps/api/src/speech/), [clinicalTriageEngine.ts](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/ai/clinicalTriageEngine.ts) | `Whisper-large-v3-turbo` и `Gemini Audio / Live BiDi` изначально мультиязычны; `toothGrammarSsot` можно расширять грамматиками языков. | Промпты и парсеры `Tier 0` заточены строго под русский стоматологический лексикон (`кариес зуба тридцать шесть`, `артикаин`). Названия РФ-приказов в исторических текстах CDA/доков мешают чистому переводу. |
+
+---
+
+## §1. Карта рынков и регуляторно-языковых пакетов (`CountryCompliancePack`)
+
+Выход в мир не должен быть абстрактной «поддержкой 100 языков сразу». Каждый регион открывается подключением типизированного пакета **`CountryCompliancePack`**, где **`ru_default` остаётся эталонным первым драйвером (никаких регрессий для текущих клиник РФ!)**:
+
+| Эшелон / Рынок | Страны и коды (`ISO 3166-1`) | Языки (`BCP 47`) | Валюты (`ISO 4217` + `minorDigits`) | Зубная нотация (UI) & Коды | Фискалка, Платежи & Медправо (`Adapters`) |
+|---|---|---|---|---|---|
+| **Волна A: СНГ и Закавказье** *(минимальный порог входа, общие привычки врачей)* | `KZ`, `UZ`, `BY`, `AM`, `AZ`, `KG`, `GE` | `ru`, `kk`, `uz` (lat+cyr), `be`, `hy`, `az`, `ky`, `ka`, `en` | `KZT` (`2`), `UZS` (`2`/`0` display), `BYN` (`2`), `AMD` (`2`/`0`), `AZN` (`2`), `KGS` (`2`), `GEL` (`2`) | **FDI** (`11–85`), МКБ-10 (с локальными прайсами) | **KZ:** WebKassa / ReKassa ОФД, Kaspi QR / Halyk, Damumed/eGov; **UZ:** Soliq OFD.uz + GNK QR, Payme / Click / Uzum, DMED, ПИНФЛ; **BY:** СККО, ЕРИП, УНП; резидентность ПДн локальных ДЦ. |
+| **Волна B: Турция, MENA и Израиль** *(бум медтуризма и дорогих имплант-центров)* | `TR`, `AE`, `SA`, `IL`, `QA` | `tr`, `en`, `ar` (**RTL!**), `he` (**RTL!**), `ru` | `TRY` (`2`), `AED` (`2`), `SAR` (`2`), `ILS` (`2`), `KWD`/`BHD` (**`3` знака!**) | **FDI** + переключение под экспатов/врачей, ICD-10 | **UAE/SA:** VAT 5%/15%, **ZATCA Phase 2 e-Invoicing** (Саудовская Аравия, QR + XML UBL 2.1), Stripe/Telr/Mada/Tabby BNPL, **Emirates ID**, ADHICS/NABIDH (Дубай); **TR:** e-Fatura/e-Arşiv, İyzico; мультиязычный пациентский счёт/PDF (`врач на EN/AR -> пациент на RU/DE/EN`!). |
+| **Волна C: Европа и UK** *(высокий чек, жёсткий GDPR)* | `DE`, `AT`, `CH`, `PL`, `ES`, `FR`, `IT`, `GB`, `Baltics` | `en`, `de`, `fr`, `es`, `it`, `pl`, `lt`, `lv`, `et` | `EUR` (`2`), `GBP` (`2`), `CHF` (`2`), `PLN` (`2`) | **FDI** (ЕС) / **Palmer + FDI** (UK), ICD-10, **GOZ/BEMA** (DE), **CCAM** (FR), **NHS UDA** (UK) | **Stripe + SEPA Direct Debit + Adyen + Klarna/Alma**; **Peppol BIS 3.0 / EN 16931** B2B/B2G счета (EU ViDA); **TSE (`KassenSichV`)** (DE); **NF525** (FR); **GDPR** (EU/UK Cell-регион `eu-fra`, Art. 15/20 Portable Export, Art. 17 Anonymize vs Statutory Clinical Hold 10–25 лет!). |
+| **Волна D: США, Канада, Австралия / APAC** | `US`, `CA`, `AU`, `SG`, `JP` | `en-US`, `es-US`, `fr-CA`, `ja` | `USD` (`2`), `CAD` (`2`), `AUD` (`2`), `SGD` (`2`), `JPY` (**`0` знаков!**) | **Universal (`1–32`, `A–T`)** + FDI switch! **ADA CDT** коды, **ICD-10-CM / SNODENT** | **HIPAA** (BAA, шифрование полей PHI, `audit_events` access log каждого просмотра карты!), **ADA EDI 837D** (страховые клиринги США), **State Sales Tax** (если применимо к товарам гигиены), **Stripe / Square / CareCredit**, адреса `ZIP + State`, телефон NANP (`+1`), `12h AM/PM` + `MM/DD/YYYY`. |
+
+---
+
+## §2. Пять несущих архитектурных законов Global-Ready Ядра (Закладываем УЖЕ СЕЙЧАС)
+
+Правило для всех разработчиков и субагентов на каждый день: **даже пока мы закрываем продуктовые волны РФ, запрещено вбивать РФ-гвозди в общее ядро `@dental/shared`, общие UI-компоненты и общие таблицы БД.**
+
+### Закон 1. Ядро наднационально — Страна подключается строго через `CompliancePack` (`Plugins, not If/Else`)
+- **ЗАПРЕЩЕНО** писать в UI или бизнес-логике `if (country === "KZ") ... else if (country === "DE") ...`.
+- Все страновые правила описываются декларативным контрактом **`CountryCompliancePack`** в `@dental/shared/src/intl/countryPackContracts.ts`:
+  ```ts
+  export type ToothNotation = "fdi" | "universal" | "palmer";
+  export type TextDirection = "ltr" | "rtl";
+  export type TaxMode = "none" | "vat_inclusive" | "vat_exclusive" | "sales_tax_line";
+
+  export interface CountryCompliancePack {
+    readonly countryCode: string;           // ISO 3166-1 alpha-2 ("RU", "KZ", "DE", "AE", "US")
+    readonly defaultLocale: string;         // BCP 47 ("ru-RU", "kk-KZ", "de-DE", "ar-AE", "en-US")
+    readonly supportedLocales: readonly string[];
+    readonly defaultCurrency: string;       // ISO 4217 ("RUB", "KZT", "EUR", "AED", "USD")
+    readonly defaultToothNotation: ToothNotation;
+    readonly codingSystems: readonly ("ICD-10" | "ICD-11" | "CDT" | "GOZ" | "BEMA" | "NHS_UDA" | "RF_804N")[];
+    readonly taxMode: TaxMode;
+    readonly defaultTaxRatesBps: readonly number[]; // e.g., [0, 500, 700, 1900, 2000, 2200]
+    readonly phoneDefaultCountry: string;   // Для E.164 парсера (libphonenumber-js)
+    readonly orgTaxIdSpec: IdentityFieldSpec;     // ИНН vs БИН vs VAT-ID vs EIN vs TRN
+    readonly patientGovIdSpec: IdentityFieldSpec; // СНИЛС/Полис vs ИИН vs ПИНФЛ vs Emirates ID vs SSN-last4
+    readonly statutoryRetentionYears: { readonly medicalRecord: number; readonly radiology: number; readonly financial: number };
+    readonly privacyFramework: "fz152" | "gdpr" | "hipaa" | "uae_pdpl" | "kz_pd";
+    readonly fiscalDriver: "rf_54fz" | "kz_webkassa" | "uz_soliq" | "de_tse" | "sa_zatca" | "eu_peppol" | "invoice_only";
+    readonly govExchangeDriver: "rf_egisz" | "kz_damumed" | "uz_dmed" | "fhir_r4" | "none";
+  }
+  ```
+- **Где сидят порты (`apps/api/src/ports/jurisdiction/`):**
+  - `FiscalPort` (`issueReceipt`, `issueRefundReceipt`, `pollAsyncStatus`, `issueCorrection`) — РФ 54-ФЗ лишь одна из реализаций (`Rf54FzFiscalAdapter`), рядом подключаются `KzWebkassaAdapter`, `UzSoliqOfdAdapter`, `DeTseAdapter`, `SaZatcaAdapter`, `NoopInvoiceOnlyAdapter`.
+  - `PaymentRailsPort` (`createCheckout`, `createQrLink`, `verifyWebhook`, `issueRefund`) — СБП/Сбер РФ живут как драйверы наравне с `StripePaymentAdapter`, `KaspiPayAdapter`, `PaymeClickAdapter`, `SepaDirectDebitAdapter`.
+  - `HealthExchangePort` (`exportClinicalSummary`, `importReferral`) — канонический **HL7 FHIR R4 Bundle (`Patient`, `Encounter`, `Condition`, `Procedure`, `Observation`, `ImagingStudy`)** для Европы/США/СНГ/Дубая, и от него транслятор в локальный `EGISZ CDA R2` РФ или `DMED` / `Damumed`!
+  - `TaxDeductionOrClaimPort` — РФ `КНД 1151156`, а для US — `ADA EDI 837D` / Superbill PDF, для DE — `HKP (Heil- und Kostenplan)` для GKV/PKV!
+
+### Закон 2. Универсальные минорные единицы (`MinorUnits BIGINT`) в `money.ts` — без хардкода `100` и `₽`
+- В БД все новые денежные колонки именуем семантически нейтрально: `*_minor_units` (а существующие `*_kopecks BIGINT` исторически считаются алиасом минорных единиц валюты организации `organizations.currency_code` — переименовывать 300+ старых колонок НЕ требуется!).
+- В [money.ts](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/money.ts) расширяем существующие функции (сохраняя 100% обратную совместимость `rublesToKopecks` / `formatKopecksToRub` для старых вызовов, чтобы не сломать ни один тест!) новым ядром **`MoneyCurrencySpec`**:
+  - `CURRENCY_SPECS`: таблица всех мировых/СНГ валют (`RUB:2`, `KZT:2`, `UZS:2/0`, `BYN:2`, `AMD:2/0`, `USD:2`, `EUR:2`, `GBP:2`, `AED:2`, `SAR:2`, `TRY:2`, `JPY:0`, `KRW:0`, `KWD:3`, `BHD:3`, `OMR:3`).
+  - `majorToMinorUnits(amount, currencyCode)` и `formatMinorMoney(minorUnits, { currencyCode, locale, displayFractionDigits })` на базе стандартного `Intl.NumberFormat(locale, { style: "currency", currency: currencyCode, minimumFractionDigits, maximumFractionDigits })`.
+  - Компонент `<DenteMoney>` на фронте читает `currencyCode` и `clinicLocale` из контекста клиники (а не вставляет `" ₽"` строкой!).
+  - В `check:ratchet` сохраняем запрет float-арифметики, а для новых файлов запрещаем голый литерал `"₽"` в JSX/форматтерах в пользу `<DenteMoney>` / `formatMinorMoney`.
+
+### Закон 3. Каноническая зубная формула (`FDI`) в БД + Проекция нотаций (`FDI | Universal | Palmer`) на краях UI/Голоса/Печати
+- **Хранение в PG18 и API — СТРОГО FDI (`11..48`, `51..85`)!** Это спасает всю одонтограмму Wheeler 2.5D, КЛКТ-сегментацию, планы лечения, сметы и AI-ассистента от расщепления БД.
+- На уровне **слоя представления (`packages/shared/src/dental/toothNotationMapper.ts`)** вводится чистый биективный маппер:
+  - `formatToothLabel(fdi: string, notation: ToothNotation): string` — например, зуб `11` отображается как `11` (FDI), `#8` (Universal US) или `UR1` / `1┘` (Palmer UK), молочный `55` -> `55` / `A` / `URE`.
+  - `parseToothInput(rawToken: string, activeNotation: ToothNotation): string | null` — для голосового ввода, быстрого поиска и импортеров (`Open Dental` / `Dentrix` в Universal -> автоматически конвертируется в FDI при миграции!).
+  - Поверхности зуба (`M, O, D, B, L` / `I`) в США и ЕС совпадают почти полностью (`F` Facial = `B` Buccal для фронта — добавляем алиас в словарь локализации).
+
+### Закон 4. Двухконтурная интернационализация `i18n` (`Clinic Locale ≠ Patient Locale`) + RTL и Lazy Bundles
+1. **Стек `i18n` с защитой ОЗУ (`4 ГБ`) и `.apk` (`8.81 МБ`):**
+   - Используем проверенный лёгкий движок формата **ICU MessageFormat** (например, `@formatjs/intl` / `intl-messageformat` или `i18next` без тяжеловесных плагинов) с **типобезопасными ключами TypeScript** (компилятор `tsc` падает, если забыт параметр или опечатка в ключе перевода!).
+   - **Разбиение словарей (Namespace + Dynamic Chunking):** в начальный бандл приложения попадает только базовая оболочка (`common`, `auth`, `nav`) активного языка; тяжёлые домены (`radiology`, `medlegal`, `settings`, `analytics`) подгружаются лениво; остальные языки загружаются с сервера по требованию — **0 байт лишней нагрузки на `.apk` и память слабых ПК**.
+   - **Никаких зашитых падежей (`"3 согласия"`):** только ICU pluralization `{count, plural, one {# consent} other {# consents}}` / для `ru/uk/be` `{one/few/many/other}` / для `ar` 6 плюральных форм / для `kk/uz/tr` универсальная форма без ошибок!
+2. **Двуязычный приём (`Doctor Locale` vs `Patient Preferred Locale`):**
+   - Клиника задаёт `clinicDefaultLocale` (напр. `kk-KZ` или `en-AE`), каждый сотрудник может выбрать `staff.uiLocale` (напр. русскоязычный имплантолог в Дубае/Ташкенте работает в интерфейсе на `ru` или `en`), а у каждого пациента в `patients.preferred_locale` хранится язык общения пациента (`ar`, `de`, `kk`, `uz`, `en`, `ru`).
+   - Сметы 3-Tier (`DentePrintEngine`), SMS/WhatsApp/Email триггеры, ИДС, напоминания и White-Label PWA автоматически рендерятся **на языке пациента (`patient.preferred_locale`)** с указанием его валюты/пересчёта при медтуризме!
+3. **RTL-готовность (`ar`, `he`) и CSS Logical Properties:**
+   - На корневом `<html>` выставляется `dir={isRtlLocale(locale) ? "rtl" : "ltr"}` и `lang={locale}`.
+   - В CSS DAG (`apps/web/src/styles/`) и новых компонентах вместо `margin-left` / `padding-right` / `text-left` / `border-l` применяются **CSS Logical Properties**: `ms-*`, `me-*`, `ps-*`, `pe-*`, `text-start`, `border-s` (Tailwind v4 уже поддерживает их из коробки с `0` накладных расходов!). Свайпы `BottomSheet` и одонтограмма (анатомический зеркальный порядок правая-левая челюсть неизменен в медицине!) защищены явно: зубная формула и 3D-вьюер всегда остаются `dir="ltr"`, зеркалируется только текстовый хром интерфейса!
+4. **Локализованные адреса, имена, даты и телефоны:**
+   - Телефоны парсятся и хранятся строго в **E.164 (`+7...`, `+998...`, `+49...`, `+971...`, `+1...`)** через `libphonenumber-js/min` (`~65 KB` lazy, вместо regex `^\+7`), с отображением по стране клиента.
+   - ФИО: в РФ/СНГ это `Last First Middle (Отчество)`, в ЕС/US/UK — `First [Middle] Last` (без принудительного поля «Отчество» и без валидации кириллицы!). Добавляем helper `formatPersonFullName(person, nameOrderStyle: "family_first" | "given_first")`.
+   - Адреса: свободный структурированный адрес `postalCode`, `regionOrState`, `city`, `streetLine1`, `streetLine2` + валидация ZIP/Eircode/Postleitzahl без завязки на КЛАДР/ФИАС!
+   - Календарь: начало недели (`Mon` в Европе/СНГ vs `Sun` в US/IL/SA) через `Intl.Locale(locale).getWeekInfo()`, формат `24h`/`12h`, настраиваемый список праздников страны (вместо только производственного календаря РФ) для SLA и авторасписания!
+
+### Закон 5. Мульти-региональное хранение ПДн и конфликт законов (`Residency + GDPR + HIPAA`)
+1. **Control Plane vs Regional Tenant Cells (`dente_control_plane`):**
+   - В таблице `cell_shards` (`PLATFORM_SCALE §2`) добавляем `country_code`, `data_residency_zone` (`ru-152fz`, `kz-law94`, `uz-zru547`, `eu-gdpr`, `uk-gdpr`, `uae-adhics`, `us-hipaa`) и `compliance_pack_version`.
+   - Маршрутизатор по `cell_id` гарантирует: пациенты клиники в Германии физически никогда не покидают ДЦ Франкфурта (`eu-fra`), клиники в Казахстане — Алматы/Астаны (`kz-ala`), клиники в РФ — Москвы/СПб (`ru-msk`).
+   - Для AI-шлюза (`ModelManifestV2`) флаг `rf_only` обобщается в **`dataResidencyStrictness: "strict_country_only" | "regional_dpa_zone" | "global_anonymized_relay"`**, запрещая нелегальный трансграничный трафик моделей (например, для РФ только РФ-хостинг/on-prem при строгом режиме, для ЕС — только EU-регионы `eu-west`/`eu-central` с подписанным DPA, для US — ZDR/BAA-эндпоинты)!
+2. **GDPR «Право на забвение» vs Стоматологический закон хранения карты (10–25 лет) и HIPAA:**
+   - Запрос пациента на удаление по GDPR Art. 17 **НИКОГДА** не делает тупой `DELETE FROM patients` (который уничтожит финансовый леджер, налоги и юридическую защиту врача при иске через 5 лет!).
+   - Вводится 2-фазный **`GdprPatientErasureService`**:
+     * Если нет неистёкшего законного срока хранения (`statutoryRetentionEndDate`) и долгов — криптографическая псевдонимизация ПДн пациента (`ФИО/телефон/email/адрес -> [REDACTED_GDPR]` + уничтожение персонального ключа поля), с сохранением обезличенных клинико-финансовых агрегатов;
+     * Если срок медкарты ещё не вышел (напр., 10 лет по закону Германии/UK, 6 лет HIPAA, 25 лет РФ) — блокировка маркетинга/портала (`marketing_opt_out + portal_revoked + archive_legal_hold`) с честным автоматическим ответом пациенту с указанием законного основания и даты авто-очистки!
+   - Под **HIPAA (США/глобальный Enterprise)**: обязательная запись в `phi_access_audit_logs` на **каждое чтение** карты/снимков пациента (`GET /patients/:id`, `WADO-RS`), авто-блокировка неактивного экрана (`screen_idle_lock_minutes`), и настройка `BAA` для всех внешних каналов (отключение обычных нешифрованных SMS с диагнозами — только zero-PHI ссылки в защищённый портал, как уже заложено в нашей архитектуре `323-ФЗ`!).
+
+---
+
+## §3. Расширение схемы БД и контрактов (`DDL 0345 INTL-01`, `FORCE RLS`)
+
+Минимальное, неинвазивное расширение поверх существующих `organizations`, `clinics`, `patients` и `v3b4` (`0321`):
+
+```sql
+-- Слот 0345_intl_01_multi_jurisdiction_and_i18n.sql (поверх 0344 HYB-05)
+ALTER TABLE organizations
+  ADD COLUMN IF NOT EXISTS country_code CHAR(2) NOT NULL DEFAULT 'RU',
+  ADD COLUMN IF NOT EXISTS default_locale VARCHAR(16) NOT NULL DEFAULT 'ru-RU',
+  ADD COLUMN IF NOT EXISTS tooth_notation VARCHAR(16) NOT NULL DEFAULT 'fdi'
+    CHECK (tooth_notation IN ('fdi', 'universal', 'palmer')),
+  ADD COLUMN IF NOT EXISTS name_order_style VARCHAR(16) NOT NULL DEFAULT 'family_first'
+    CHECK (name_order_style IN ('family_first', 'given_first')),
+  ADD COLUMN IF NOT EXISTS date_format_style VARCHAR(16) NOT NULL DEFAULT 'dmy_dot'
+    CHECK (date_format_style IN ('dmy_dot', 'dmy_slash', 'mdy_slash', 'ymd_iso')),
+  ADD COLUMN IF NOT EXISTS time_format_style VARCHAR(8) NOT NULL DEFAULT '24h'
+    CHECK (time_format_style IN ('24h', '12h')),
+  ADD COLUMN IF NOT EXISTS compliance_pack_overrides_json JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+ALTER TABLE staff_users
+  ADD COLUMN IF NOT EXISTS preferred_locale VARCHAR(16);
+
+ALTER TABLE patients
+  ADD COLUMN IF NOT EXISTS preferred_locale VARCHAR(16),
+  ADD COLUMN IF NOT EXISTS gdpr_erasure_requested_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS legal_retention_until DATE;
+
+-- Гибкие налоговые/гос-идентификаторы клиники и пациента вместо только ИНН/КПП/СНИЛС
+CREATE TABLE IF NOT EXISTS organization_tax_identities (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  clinic_id UUID REFERENCES clinics(id) ON DELETE CASCADE,
+  country_code CHAR(2) NOT NULL,
+  identity_kind VARCHAR(32) NOT NULL, -- 'ru_inn' | 'ru_kpp' | 'kz_bin' | 'uz_inn' | 'eu_vat' | 'de_steuernummer' | 'us_ein' | 'us_npi' | 'ae_trn'
+  identity_value_encrypted TEXT NOT NULL,
+  identity_masked TEXT NOT NULL,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Словарь страновых прейскурантных кодов поверх clinic service catalog (CDT / GOZ / CCAM / 804n / custom)
+CREATE TABLE IF NOT EXISTS service_catalog_coding_mappings (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  service_item_id UUID NOT NULL REFERENCES service_catalog_items(id) ON DELETE CASCADE,
+  coding_system VARCHAR(24) NOT NULL, -- 'RF_804N' | 'ADA_CDT' | 'DE_GOZ' | 'DE_BEMA' | 'UK_NHS_UDA' | 'FR_CCAM'
+  external_code VARCHAR(32) NOT NULL,
+  localized_names_json JSONB NOT NULL DEFAULT '{}'::jsonb, -- { "en": "...", "de": "...", "kk": "..." }
+  default_tax_rate_bps INTEGER NOT NULL DEFAULT 0 CHECK (default_tax_rate_bps >= 0 AND default_tax_rate_bps <= 10000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, service_item_id, coding_system)
+);
+
+-- Все новые тенантные таблицы строго с ENABLE + FORCE ROW LEVEL SECURITY + dente_rls_tester!
+```
+
+*Плюс в `dente_control_plane`:* `cell_shards` получает `country_code CHAR(2)`, `data_residency_zone VARCHAR(32)`, `available_compliance_packs TEXT[]`; глобальные переводы и обновления `CompliancePack` версионируются без пересборки `.exe`/`.apk`.
+
+---
+
+## §4. Поэтапный план внедрения (`I1 → I5`) без торможения текущих волн
+
+| Фаза | Скоуп | Что делаем практически | Машинный критерий приёмки (DoD) |
+|---|---|---|---|
+| **`I1` (`Foundation Zero-Friction`, идёт попутно во всех новых волнах)** | `@dental/shared`, `SETTINGS_REGISTRY`, AST-правила | Расширяем `money.ts` под `CURRENCY_SPECS` (`0/2/3` знака) и `Intl.NumberFormat`; добавляем `toothNotationMapper.ts` (`FDI <-> Universal <-> Palmer`), `CountryCompliancePack` интерфейсы, `formatPersonFullName` и E.164 валидатор `libphonenumber-js`; запрещаем новые `"₽"`/`"ru-RU"`/СНИЛС-хардкоды в новом коде. | `0` регрессий в существующих РФ-тестах; `unit/fuzz` тесты на `KWD (3 знака)`, `JPY (0 знаков)`, `UZS`, `USD`, `Universal #1..32` и `Palmer`. |
+| **`I2` (`i18n Infrastructure + RTL + English & CIS Pilot`)** | `apps/web`, `DentePrintEngine`, `packages/shared/src/i18n/` | Поднимаем типобезопасный lazy `i18n` рантайм (`en`, `ru`, `kk`, `uz`), мигрируем UI-хром (TopBar, Навигация, Расписание, Пациенты, Смета, Портал) из зашитого текста в словари, переводим CSS отступы в Logical Properties (`ms-`/`me-`), подключаем **AST-гейт `check:i18n`** на пропуски и битые ключи. | Переключение языка `ru -> en -> kk -> uz` на лету без перезагрузки; бинарник `.apk` не растёт за счёт lazy-словаря (`<= 10 МБ`); `0` `missing_i18n_key`; **4-State + RTL (`ar`) VisualQA `ACCEPT`**. |
+| **`I3` (`СНГ Экспансия: KZ + UZ + BY + AM/GE`)** | `FiscalPort`, `PaymentRailsPort`, `Omni-Migrator` | Реализуем `KzWebkassaAdapter`, `KaspiPayAdapter`, `UzSoliqOfdAdapter`, `Payme/Click`, `Damumed`/`DMED` шлюзы; подключаем в `Omni-Migrator 2.0` (`M4–M7`) импорт популярных СНГ-систем (`1C`, `Damumed`, `MacDent`, `ArchiMed+`); локализуем `clinicLocale` + `patient.preferred_locale` печать/сообщения. | Сквозной интеграционный прогон оплаты и фискализации в тестовых песочницах KZ/UZ; корректный чек `UZS`/`KZT` в `MinorUnits`. |
+| **`I4` (`Европа & MENA: GDPR, FHIR R4, Stripe/SEPA, Peppol, ZATCA, RTL`)** | `HealthExchangePort`, `apps/api`, `dente_control_plane`, UI RTL | Добавляем `HL7 FHIR R4` экспорт/импорт (`Patient`, `Encounter`, `Procedure`, `ImagingStudy`), `Stripe + SEPA` платежи, `Peppol BIS 3.0` / `DE TSE` / `SA ZATCA` адаптеры, 2-фазный `GdprPatientErasureService`, арабский/иврит `dir="rtl"` с `4-State RTL` приёмкой и EU/MENA Cell-подами (`eu-fra`, `me-dxb`). | Сертифицированный валидатор `FHIR R4` bundle = `0` ошибок; Chaos/GDPR тест подтверждает удаление ПДн без разрушения налоговой/клинической целостности; RTL-скриншоты без зеркальных сломов Wheeler/КЛКТ. |
+| **`I5` (`US / UK / Global: Universal #1-32, CDT, HIPAA Audit, OpenDental/Dentrix`)** | `toothNotation`, `coding`, `HIPAA audit`, `Migrator` | Включаем переключение отображения одонтограммы и голоса на **Universal (`#1–32`, `A–T`)** и **Palmer**, адаптер кодов **ADA CDT / GOZ / NHS**, `phi_access_audit_logs` (чтение каждой карты), миграторы из **`Open Dental` (MySQL)** / **`Dentrix`** / **`Exact`** и глобальный сайт/Stripe-биллинг `dente_control_plane`. | Полный круг: импорт базы Open Dental (Universal #1..32) -> хранение в FDI PG18 -> план лечения в USD с CDT кодами -> отображение и печать пациенту в Universal (`#19`) с **0 расхождений**. |
+
+---
+
+## §5. Инварианты для всех команд прямо сейчас («Между делом, без торможения работы»)
+
+Чтобы не пришлось потом переписывать уже созданное:
+1. **В каждом новом UI-экране и печатной форме (`DentePrintEngine`):** суммы выводить только через `<DenteMoney>` / `formatMinorMoney`, даты — через форматтер с `clinicTimezone` и локалью, плюрализацию не склеивать ручными условиями для 3 падежей, а отступы в новом Tailwind/CSS писать через `ms-`/`me-`/`ps-`/`pe-`/`text-start`.
+2. **В каждом новом сервисе БД и API:** никаких строковых зашивок `"RUB"`, `"+7"`, `"Россия"`, `"Europe/Moscow"` в бизнес-логике — читать `organization.currencyCode`, `clinic.timezone`, `organization.countryCode` (`RU` как дефолт на уровне профиля).
+3. **В каждом новом маршруте платежей/документов/госинтеграций:** писать бизнес-транзакцию отдельно от конкретного провайдера через интерфейс-порт (`FiscalPort`, `PaymentRailsPort`, `HealthExchangePort`), чтобы РФ (`54-ФЗ`/`ЕГИСЗ`/`СБП`) была первым чистым адаптером, а не зашитой в `core`.
+4. **В клиническом ИИ и голосе:** привязывать голос и подсказки к каноническим FDI/МКБ-10 идентификаторам и выносить фразы-триггеры в языковой словарь (`toothLexicon[locale]`), чтобы добавление английской, казахской, узбекской или немецкой речи расширяло словарь без переделки пайплайна Gemini/Whisper.
+
+---
+
+## §6. Анти-грабли глобализации (8 смертельных ошибок SaaS при выходе из РФ)
+
+1. **НЕ ломать внутренний стандарт FDI ради Universal (`#1–32`)** — в БД всегда живёт FDI `11..85`; `Universal` и `Palmer` — строго маски ввода/отображения. Иначе сломаются одонтограмма, КЛКТ, сметы и статистика по зубам.
+2. **НЕ делить все валюты на `100`** — для `KWD`/`BHD`/`OMR` это ошибка в `10×` на кассе, а для `JPY`/`UZS` лишние копейки ломают печать и фискальные чеки. Всегда читать `minorUnitDigits` из `CURRENCY_SPECS`.
+3. **НЕ делать `DELETE FROM patients` под предлогом GDPR** — немедленно нарушит законы о сроках хранения медкарты (`10–25` лет) и уничтожит бухгалтерский след. Только 2-фазная крипто-псевдонимизация + Legal Hold до окончания срока.
+4. **НЕ хранить клиентские ПДн ЕС/ОАЭ/США/СНГ в одном общем кластере в РФ** — регион Cell (`cell_shards.country_code`) выбирается при создании клиники необратимо (с переездом только через явный регламент экспорта).
+5. **НЕ зеркалить (`RTL`) медицинские проекции** — правый и левый квадрант челюсти в одонтограмме и аксиальные/3D-проекции КЛКТ анатомически инвариантны на всех языках мира (`dir="ltr"` строго на холстах ЭМК и КЛКТ!).
+6. **НЕ валидировать телефоны регуляркой `^(\+7|8)` и ФИО наличием Отчества** — 80% пациентов мира не имеют отчества, а коды стран `E.164` бывают от 1 до 3 цифр.
+7. **НЕ перегружать `.apk` и 4 ГБ ПК десятками языковых словарей** — словари грузятся строго лениво по выбранному языку.
+8. **НЕ смешивать язык врача и язык пациента** — врач-экспат в Дубае, Алматы или Берлине должен видеть интерфейс на привычном языке, а смета, СМС и ИДС пациенту обязаны выходить на языке пациента.
+
+---
+
+## §7. Безопасная стратегия постепенной миграции (100% RU-монолит -> Весь мир без поломки тестов)
+
+Реальный факт проекта на `07.12.2026`: тысячи существующих компонентов React, сотни DTO/сообщений об ошибках Fastify и **20 000+ тестов** написаны на русском языке. Попытка за один PR «перевести всё через `i18next`» гарантированно сломает половину UI-тестов, `check:ui-purity` и развалит активный конвейер волн. Поэтому применяется **стратегия Strangler Fig (постепенного удушения хардкода без стопа разработки):**
+
+1. **Что НЕ нужно переводить (правило разделения инженерного и пользовательского слоёв):**
+   - **Комментарии в коде, внутренние логи разработки, внутренние тесты, архитектурные `.md` в `.agents/`:** остаются на одном рабочем языке команды (RU/EN) — это не влияет ни на клиента в Берлине, ни на клинику в Дубае.
+   - **Внутренние enum-ключи в БД (`status = 'scheduled' | 'completed'`, `FDI '11'..'85'`):** уже на английском / международных стандартах и миграции не требуют.
+   - **Ошибки API (`Fastify`):** бэкенд возвращает **машинный код ошибки (`code: "BOOKING_SLOT_TAKEN"`) + нейтральные `params: { startAt, doctorName }` + `message` fallback**. Клиент (`apps/web`) локализует сообщение пользователю по `code + params` в активной `uiLocale`!
+2. **Трёхслойная перекладка UI-строк без массового слома тестов:**
+   - **Слой А (Оболочка, Навигация, Модульные кнопки, Касса, Пациентский портал — первыми):** выносим тексты в `@dental/shared/src/i18n/dictionaries/<ns>/ru.ts` (исходная правда), а рядом `en.ts`, `kk.ts`, `uz.ts`, `de.ts`, `ar.ts`. Пока `ru.ts` совпадает с исходной строкой 1-в-1, **существующие тесты, проверяющие русский текст на экране в `ru-RU` окружении, не ломаются вообще!**
+   - **Слой Б (Новые фичи и переделки):** любой новый экран/модал/печатный бланк (начиная с `I1/I2`) сразу пишет тексты через `t("ns.key", params)`, `<DenteMoney>`, `<DenteDate>` и логические отступы (`ms-`/`me-`), а тест проверяет, что `en` и `ru` оба дают валидный непустой рендер без сырых ключей вида `"patient.card.title"`.
+   - **Слой В (Динамический контент из БД — прайс, шаблоны дневников, согласия):** названия услуг в `service_catalog_items`, шаблоны осмотров и печатные согласия получают опциональную колонку `localized_names_json JSONB` / `locale`, либо при создании клиники в конкретной стране сразу сидируются из стартового пакета страны (`seed_pack_en_us`, `seed_pack_de`, `seed_pack_kk`, `seed_pack_ru`).
+3. **Контроль целостности переводов (`scripts/check-i18n.mjs` — будущий гейт в CI):**
+   - Проверка **Parity**: каждый ключ из `ru` (канонический словарь) обязан существовать либо в целевом языке `en`, либо помечен как `wip` в статусе до перевода, без падения рантайма (`fallbackLocale: "en" -> "ru"`).
+   - Проверка **ICU Placeholder Parity**: если в `ru` есть `{patientName}` или `{amount}`, то в `en`/`kk`/`de`/`ar` обязаны присутствовать **те же самые переменные** — иначе компилятор/скрипт валит сборку Exit Code 1!
+   - Сохранение правил `check:ui-purity` (бан на канцелярит и дев-жаргон) адаптируется под `locale`: словари клинических формулировок хранятся по-человечески для врачей каждой страны (`Treatment Record`, `Behandlungsblatt`, `Медкарта приёма`).
+
+---
+
+## §8. Матрица DoD и Чеклист для каждого нового модуля / PR (Действует с `07.12.2026`)
+
+| Проверяемый аспект | Запрещено с этого момента (`❌ Брак`) | Канонически правильно (`✅ Global-Ready`) |
+|---|---|---|
+| **Деньги в UI / shared / API** | `.toFixed(2) + " ₽"`, `/ 100`, `Math.round(x * 100)`, `ru-RU` гвоздями | `formatMinorMoney(minorUnits, { currencyCode, locale, displayFractionDigits })` из `money.ts` / `<DenteMoney>` |
+| **Зубная формула** | Хардкод отображения строки `"36"` в обход форматтера / предположение что клиент не в US | Хранение в БД строго `FDI` (`11..85`), отображение/парсинг через `toothNotationMapper` (`fdi \| universal \| palmer`) |
+| **Телефоны и Имена** | Regex `/^\+7/`, обязательное поле `Отчество`, проверка кириллицы в ФИО | Нормализация `E.164` (`normalizePhoneE164`), отображение `formatPersonFullName(person, nameOrderStyle)` |
+| **Даты, время, неделя** | `toISOString().slice(0,10)`, зашитое `Пн–Вс`, `DD.MM.YYYY` гвоздями | `Intl.DateTimeFormat(locale, { timeZone: clinicTimezone })`, `dateFormatStyle`, `timeFormatStyle` (`24h`/`12h`), старт недели из локали |
+| **Госинтеграции и Налоги** | Вызов АТОЛ/54-ФЗ/ЕГИСЗ/КНД прямо из ядра счёта/визита без интерфейса | Порт-адаптер (`FiscalPort`, `PaymentRailsPort`, `HealthExchangePort`), выбираемый по `organization.countryCode` / `regulatoryProfile` |
+| **CSS & Вёрстка** | Новые жёсткие `ml-4`, `pr-2`, `left-0`, `text-left` в общих компонентах | CSS Logical Properties (`ms-4`, `pe-2`, `start-0`, `text-start`) + `dir="ltr"` строго на холстах Wheeler 2.5D / КЛКТ |
+| **AI & STT** | Одиночная русская строка-триггер без словаря локали; трансграничный вызов без политики страны | Лексиконы по `locale` + маппинг в канонический FDI/МКБ-10; контроль `dataResidencyStrictness` в `ModelManifestV2` |
+

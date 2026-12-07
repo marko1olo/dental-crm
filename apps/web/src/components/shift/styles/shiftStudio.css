@@ -337,22 +337,3 @@
 }
 
 /* Z-Report Paper Print Stylesheet (Clean A4 & Thermal 80mm) */
-@media print {
-	.shift-z-report-printable,
-	.shift-z-report-printable * {
-		visibility: visible;
-	}
-	.shift-z-report-printable {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 100%;
-		max-width: 80mm;
-		margin: 0 auto;
-		padding: 10px;
-		font-family: monospace;
-		font-size: 11px;
-		color: #000000;
-		background: #ffffff;
-	}
-}
