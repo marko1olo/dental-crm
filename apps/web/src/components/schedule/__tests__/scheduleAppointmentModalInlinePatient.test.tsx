@@ -16,16 +16,18 @@ import { describe, it, beforeEach } from "node:test";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
 import {
-	type MockDomNode,
 	setupMockDom,
 	findNodeByTestId,
 	clickNode,
 	changeNode,
 	createMockFn,
 } from "./scheduleMockDomHarness";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
 const vi = {
-	fn: (impl?: any) => createMockFn(impl),
+	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
+		impl?: (...args: TArgs) => TResult,
+	) => createMockFn<TArgs, TResult>(impl),
 };
 
 const mockDoctors = [
@@ -81,7 +83,7 @@ const mockPatients = [
 	},
 ];
 
-const mockDashboard = {
+const mockDashboard: Dashboard = createTestDashboard({
 	stats: {
 		totalPatients: 2,
 		activeTreatmentPlans: 1,
@@ -95,13 +97,26 @@ const mockDashboard = {
 			clinicName: "Клиника ДЕНТЕ",
 			timezone: "Europe/Moscow",
 		},
-		staff: mockDoctors,
-		chairs: mockChairs,
+		staff: mockDoctors.map((doc) => ({
+			...doc,
+			role: "doctor" as const,
+			specialties: doc.specialties.map((s) =>
+				s === "surgeon" ? ("surgeon" as const) : ("therapist" as const),
+			),
+		})),
+		chairs: mockChairs.map((chair) => ({
+			...chair,
+			specialization:
+				chair.specialization === "surgeon" ? ("surgeon" as const) : ("therapist" as const),
+		})),
 	},
-	patients: mockPatients,
+	patients: mockPatients.map((p) => ({
+		...p,
+		status: "active" as const,
+	})),
 	appointments: [],
 	activeVisit: null,
-} as unknown as Dashboard;
+});
 
 const defaultAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
@@ -114,22 +129,20 @@ const defaultAppointmentLabels: Record<Appointment["status"], string> = {
 };
 
 describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () => {
-	setupMockDom();
+	const mockDom = setupMockDom();
 
 	beforeEach(() => {
-		if (typeof document !== "undefined" && document.body) {
-			(document.body as unknown as MockDomNode).children.length = 0;
-		}
+		mockDom.mockDoc.body.children.length = 0;
 		if (typeof localStorage !== "undefined" && typeof localStorage.clear === "function") {
 			localStorage.clear();
 		}
 	});
 
 	it("renders mode toggle buttons: 'Из базы' and '+ Новый пациент'", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const appt: Partial<Appointment> = {
+		const appt: Appointment = createTestAppointment({
 			id: "new-123",
 			patientId: "pat-1",
 			doctorUserId: "doc-1",
@@ -137,13 +150,13 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			startsAt: "2026-09-08T10:00:00.000Z",
 			endsAt: "2026-09-08T11:00:00.000Z",
 			status: "planned",
-		};
+		});
 
 		await act(async () => {
 			root.render(
 				<QuickBookingDrawer
 					isOpen={true}
-					editingAppointment={appt as Appointment}
+					editingAppointment={appt}
 					dashboard={mockDashboard}
 					onClose={() => {}}
 					toDateTimeLocalValue={(iso) => iso.slice(0, 16)}
@@ -153,11 +166,11 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 		});
 
 		const modeSelectBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-patient-mode-select",
 		);
 		const modeCreateBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-patient-mode-create",
 		);
 
@@ -174,10 +187,10 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 	});
 
 	it("switches to inline patient creation form when '+ Новый пациент' is clicked", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const appt: Partial<Appointment> = {
+		const appt: Appointment = createTestAppointment({
 			id: "new-123",
 			patientId: "",
 			doctorUserId: "doc-1",
@@ -185,13 +198,13 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			startsAt: "2026-09-08T10:00:00.000Z",
 			endsAt: "2026-09-08T11:00:00.000Z",
 			status: "planned",
-		};
+		});
 
 		await act(async () => {
 			root.render(
 				<QuickBookingDrawer
 					isOpen={true}
-					editingAppointment={appt as Appointment}
+					editingAppointment={appt}
 					dashboard={mockDashboard}
 					onClose={() => {}}
 					toDateTimeLocalValue={(iso) => iso.slice(0, 16)}
@@ -201,7 +214,7 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 		});
 
 		const modeCreateBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-patient-mode-create",
 		);
 		assert.ok(modeCreateBtn);
@@ -209,23 +222,23 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 		await clickNode(modeCreateBtn);
 
 		const panel = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-inline-new-patient-panel",
 		);
 		const nameInput = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-name",
 		);
 		const phoneInput = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-phone",
 		);
 		const savePatientBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-save-btn",
 		);
 		const cancelBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-cancel-btn",
 		);
 
@@ -237,8 +250,8 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 	});
 
 	it("creates patient via onQuickCreatePatient and auto-selects them", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		const onQuickCreateMock = vi.fn(async (data: { fullName: string; phone?: string | null }) => {
 			return {
@@ -248,7 +261,7 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			};
 		});
 
-		const appt: Partial<Appointment> = {
+		const appt: Appointment = createTestAppointment({
 			id: "new-123",
 			patientId: "",
 			doctorUserId: "doc-1",
@@ -256,13 +269,13 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			startsAt: "2026-09-08T10:00:00.000Z",
 			endsAt: "2026-09-08T11:00:00.000Z",
 			status: "planned",
-		};
+		});
 
 		await act(async () => {
 			root.render(
 				<QuickBookingDrawer
 					isOpen={true}
-					editingAppointment={appt as Appointment}
+					editingAppointment={appt}
 					dashboard={mockDashboard}
 					onClose={() => {}}
 					onQuickCreatePatient={onQuickCreateMock}
@@ -274,18 +287,18 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 
 		// 1. Switch to create mode
 		const modeCreateBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-patient-mode-create",
 		);
 		await clickNode(modeCreateBtn);
 
 		// 2. Type patient name and phone
 		const nameInput = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-name",
 		);
 		const phoneInput = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-phone",
 		);
 
@@ -294,27 +307,26 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 
 		// 3. Click save patient button
 		const savePatientBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-save-btn",
 		);
 		await clickNode(savePatientBtn);
 
 		assert.strictEqual(onQuickCreateMock.calls.length, 1);
-		assert.strictEqual(onQuickCreateMock.calls[0]![0].fullName, "Соколов Дмитрий Петрович");
-		assert.strictEqual(onQuickCreateMock.calls[0]![0].phone, "+7 900 123-45-67");
+		assert.strictEqual(onQuickCreateMock.calls[0]?.[0].fullName, "Соколов Дмитрий Петрович");
+		assert.strictEqual(onQuickCreateMock.calls[0]?.[0].phone, "+7 (900) 123-45-67");
 	});
 
 	it("auto-creates inline patient on handleSave if name was typed", async () => {
-		const onSaveMock = vi.fn(async () => true);
 		const onQuickCreateMock = vi.fn(async (data: { fullName: string }) => ({
 			id: "pat-auto-created",
 			fullName: data.fullName,
 		}));
 
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const appt: Partial<Appointment> = {
+		const appt: Appointment = createTestAppointment({
 			id: "new-auto-save",
 			patientId: "",
 			doctorUserId: "doc-1",
@@ -322,13 +334,13 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			startsAt: "2026-09-08T10:00:00.000Z",
 			endsAt: "2026-09-08T11:00:00.000Z",
 			status: "planned",
-		};
+		});
 
 		await act(async () => {
 			root.render(
 				<QuickBookingDrawer
 					isOpen={true}
-					editingAppointment={appt as Appointment}
+					editingAppointment={appt}
 					dashboard={mockDashboard}
 					onClose={() => {}}
 					onQuickCreatePatient={onQuickCreateMock}
@@ -340,25 +352,25 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 
 		// Switch to create mode and fill name
 		const modeCreateBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-patient-mode-create",
 		);
 		await clickNode(modeCreateBtn);
 
 		const nameInput = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-name",
 		);
 		await changeNode(nameInput, "Быстрый Пациент Без Спешки");
 
 		// Save via inline button
 		const savePatientBtn = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-patient-save-btn",
 		);
 		await clickNode(savePatientBtn);
 
 		assert.strictEqual(onQuickCreateMock.calls.length, 1);
-		assert.strictEqual(onQuickCreateMock.calls[0]![0].fullName, "Быстрый Пациент Без Спешки");
+		assert.strictEqual(onQuickCreateMock.calls[0]?.[0].fullName, "Быстрый Пациент Без Спешки");
 	});
 });

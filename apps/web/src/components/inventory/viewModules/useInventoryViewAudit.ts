@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { rublesToKopecks } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
@@ -66,32 +67,38 @@ export function useInventoryViewAudit(
 					}),
 				});
 				if (!res.ok) {
-					let rawJson: { data?: { message?: string; error?: string }; message?: string; error?: string } | null = null;
+					let errMsg: string | null = null;
 					try {
-						rawJson = (await res.json()) as {
-							data?: { message?: string; error?: string };
-							message?: string;
-							error?: string;
-						} | null;
+						const rawJson: unknown = await res.json();
+						const unwrapped = unwrapApiEnvelope(rawJson);
+						for (const candidate of [unwrapped, rawJson]) {
+							if (!isPlainRecord(candidate)) continue;
+							if (typeof candidate.message === "string" && candidate.message.trim()) {
+								errMsg = candidate.message;
+								break;
+							}
+							if (typeof candidate.error === "string" && candidate.error.trim()) {
+								errMsg = candidate.error;
+								break;
+							}
+						}
 					} catch (parseErr) {
 						clientLogger.warn("[useInventoryViewAudit] Error JSON parse failed", {
 							status: res.status,
 							error: String(parseErr),
 						}, { module: "Inventory" });
 					}
-					const errPayload = rawJson?.data ?? rawJson;
-					throw new Error(errPayload?.message || errPayload?.error || `Ошибка сервера (${res.status})`);
+					throw new Error(errMsg || `Ошибка сервера (${res.status})`);
 				}
-				let okJson: { data?: unknown } | null = null;
 				try {
-					okJson = (await res.json()) as { data?: unknown } | null;
+					const okJson: unknown = await res.json();
+					const okPayload = unwrapApiEnvelope(okJson);
+					void okPayload;
 				} catch (parseErr) {
 					clientLogger.warn("[useInventoryViewAudit] Response JSON parse failed", {
 						error: String(parseErr),
 					}, { module: "Inventory" });
 				}
-				const _okPayload = okJson?.data ?? okJson;
-				void _okPayload;
 				showToast(`Инвентаризация утверждена: скорректировано ${discrepancyItems.length} позиций на складе`, "info");
 			} else {
 				showToast("Инвентаризация утверждена: расхождений по остаткам не выявлено", "info");

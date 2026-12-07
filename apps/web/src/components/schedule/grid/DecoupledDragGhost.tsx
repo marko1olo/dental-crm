@@ -16,6 +16,7 @@
 import React, { useEffect, useRef } from "react";
 import { Clock, GripVertical, User, Zap } from "lucide-react";
 import type { Appointment } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface DragGhostData {
   appointmentId: string;
@@ -44,8 +45,8 @@ export function setEmptyDragImage(dataTransfer: DataTransfer): void {
     if (emptyDragCanvas && typeof dataTransfer.setDragImage === "function") {
       dataTransfer.setDragImage(emptyDragCanvas, 0, 0);
     }
-  } catch {
-    // Non-fatal fallback
+  } catch (err) {
+    clientLogger.debug("[DecoupledDragGhost] Failed to set empty drag image", err);
   }
 }
 

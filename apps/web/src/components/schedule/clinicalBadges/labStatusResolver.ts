@@ -1,9 +1,55 @@
 import type {
 	Appointment,
 	AppointmentLabStatusInfo,
+	MinimalLabOrderForSchedule,
 } from "@dental/shared";
 import { evaluateAppointmentLabStatus } from "@dental/shared";
-import type { ExtendedAppointmentBadgeData } from "./types";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function isAppointmentLabStatusInfo(value: unknown): value is AppointmentLabStatusInfo {
+	return (
+		isPlainRecord(value) &&
+		typeof value.state === "string" &&
+		typeof value.badgeClass === "string" &&
+		typeof value.labelRu === "string" &&
+		typeof value.shortLabelRu === "string"
+	);
+}
+
+function readLabOrderRecord(value: unknown): MinimalLabOrderForSchedule | null {
+	if (!isPlainRecord(value)) return null;
+	const orderNumberRaw = value.orderNumber;
+	const orderNumber =
+		typeof orderNumberRaw === "string" || typeof orderNumberRaw === "number"
+			? orderNumberRaw
+			: undefined;
+	const toothFdiRaw = value.toothFdi;
+	const toothFdi =
+		typeof toothFdiRaw === "string"
+			? toothFdiRaw
+			: typeof toothFdiRaw === "number"
+				? String(toothFdiRaw)
+				: undefined;
+	const dueRaw = value.dueDate;
+	const dueDate = typeof dueRaw === "string" || dueRaw instanceof Date ? dueRaw : undefined;
+	const receivedRaw = value.receivedDate;
+	const receivedDate =
+		typeof receivedRaw === "string" || receivedRaw instanceof Date ? receivedRaw : undefined;
+	return {
+		id: readOptionalStringProp(value, "id"),
+		orderNumber,
+		patientId: readOptionalStringProp(value, "patientId"),
+		toothFdi,
+		workType: readOptionalStringProp(value, "workType"),
+		workTypeRu: readOptionalStringProp(value, "workTypeRu"),
+		material: readOptionalStringProp(value, "material"),
+		colorVita: readOptionalStringProp(value, "colorVita"),
+		dueDate,
+		status: readOptionalStringProp(value, "status"),
+		stage: readOptionalStringProp(value, "stage"),
+		receivedDate,
+	};
+}
 
 /**
  * Resolves lab order status info:
@@ -18,40 +64,47 @@ export function resolveAppointmentLabStatus(
 ): AppointmentLabStatusInfo | null {
 	if (!appointment && !explicitLabOrder) return null;
 
-	if (
-		explicitLabOrder &&
-		typeof explicitLabOrder === "object" &&
-		"state" in explicitLabOrder &&
-		"badgeClass" in explicitLabOrder
-	) {
-		return explicitLabOrder as AppointmentLabStatusInfo;
+	if (isAppointmentLabStatusInfo(explicitLabOrder)) {
+		return explicitLabOrder;
 	}
 
-	const aAny = appointment as ExtendedAppointmentBadgeData | null | undefined;
-	const candidate =
-		explicitLabOrder ||
-		aAny?.labOrder ||
-		(aAny?.labOrderId ||
-		aAny?.labWorkTitle ||
-		aAny?.labDueDate ||
-		aAny?.labStatus
+	const labOrderId = readOptionalStringProp(appointment, "labOrderId");
+	const labWorkTitle = readOptionalStringProp(appointment, "labWorkTitle");
+	const labDueDate = readOptionalStringProp(appointment, "labDueDate");
+	const labStatus = readOptionalStringProp(appointment, "labStatus");
+
+	const explicitOrder = readLabOrderRecord(explicitLabOrder);
+	const nestedOrder = readLabOrderRecord(appointment?.labOrder);
+	const rawTooth =
+		readOptionalStringProp(appointment, "toothNumber") ||
+		readOptionalStringProp(appointment, "tooth") ||
+		(appointment?.toothNumber !== undefined && appointment?.toothNumber !== null
+			? String(appointment.toothNumber)
+			: undefined);
+
+	const candidate: MinimalLabOrderForSchedule | null =
+		explicitOrder ||
+		nestedOrder ||
+		(labOrderId || labWorkTitle || labDueDate || labStatus
 			? {
-					id: aAny?.labOrderId,
-					orderNumber: aAny?.labOrderNumber,
+					id: labOrderId,
+					orderNumber: readOptionalStringProp(appointment, "labOrderNumber"),
 					patientId: appointment?.patientId,
-					toothFdi: aAny?.toothNumber || aAny?.tooth,
-					workType: aAny?.labWorkTitle || aAny?.labWorkType,
-					material: aAny?.labMaterial,
-					colorVita: aAny?.colorVita || aAny?.vitaShade,
-					dueDate: aAny?.labDueDate || aAny?.expectedLabDeliveryDate,
-					status: aAny?.labStatus,
-					stage: aAny?.labStage,
-					receivedDate: aAny?.labReceivedDate,
+					toothFdi: rawTooth,
+					workType: labWorkTitle || readOptionalStringProp(appointment, "labWorkType"),
+					material: readOptionalStringProp(appointment, "labMaterial"),
+					colorVita:
+						readOptionalStringProp(appointment, "colorVita") ||
+						readOptionalStringProp(appointment, "vitaShade"),
+					dueDate: labDueDate || readOptionalStringProp(appointment, "expectedLabDeliveryDate"),
+					status: labStatus,
+					stage: readOptionalStringProp(appointment, "labStage"),
+					receivedDate: readOptionalStringProp(appointment, "labReceivedDate"),
 				}
 			: null);
 
 	if (candidate) {
-		return evaluateAppointmentLabStatus(candidate as Parameters<typeof evaluateAppointmentLabStatus>[0], referenceDate);
+		return evaluateAppointmentLabStatus(candidate, referenceDate);
 	}
 
 	return null;

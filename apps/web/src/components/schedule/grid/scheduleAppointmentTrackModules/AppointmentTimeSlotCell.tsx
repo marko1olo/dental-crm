@@ -80,18 +80,20 @@ export function AppointmentTimeSlotCell({
         props.activeStatusPickerApptId === a.id,
     );
 
+    const occupiedStyle: SlotCustomCssVars = {
+      gridColumn: colIndex,
+      gridRow: `${rowIndex} / span ${clampedSpan}`,
+      zIndex: isCellHovered ? 60 : 10,
+      "--slot-position": hIndex,
+      "--slot-size": clampedSpan,
+      "--slot-step": props.gridStep,
+    };
+
     return (
       <div
         key={`occupied-${chair.id}-${hour}`}
         className={`p-1 border-b border-[var(--line)] ${isLastCol ? "" : "border-r"} space-y-1 relative h-full flex flex-col`}
-        style={{
-          gridColumn: colIndex,
-          gridRow: `${rowIndex} / span ${clampedSpan}`,
-          zIndex: isCellHovered ? 60 : 10,
-          "--slot-position": hIndex,
-          "--slot-size": clampedSpan,
-          "--slot-step": props.gridStep,
-        } as SlotCustomCssVars}
+        style={occupiedStyle}
         data-chair-id={chair.id}
         data-chair-palette={chairPalette.nameRu}
         onDragOver={(e) => {
@@ -156,18 +158,20 @@ export function AppointmentTimeSlotCell({
         props.activeStatusPickerApptId === a.id,
     );
 
+    const continuingStyle: SlotCustomCssVars = {
+      gridColumn: colIndex,
+      gridRow: `${rowIndex} / span ${clampedSpan}`,
+      zIndex: isContinuingHovered ? 60 : 10,
+      "--slot-position": hIndex,
+      "--slot-size": clampedSpan,
+      "--slot-step": props.gridStep,
+    };
+
     return (
       <div
         key={`continuing-start-${chair.id}-${hour}`}
         className={`p-1 border-b border-[var(--line)] ${isLastCol ? "" : "border-r"} space-y-1 relative h-full flex flex-col`}
-        style={{
-          gridColumn: colIndex,
-          gridRow: `${rowIndex} / span ${clampedSpan}`,
-          zIndex: isContinuingHovered ? 60 : 10,
-          "--slot-position": hIndex,
-          "--slot-size": clampedSpan,
-          "--slot-step": props.gridStep,
-        } as SlotCustomCssVars}
+        style={continuingStyle}
         data-chair-id={chair.id}
         data-chair-palette={chairPalette.nameRu}
         onDragOver={(e) => {
@@ -218,17 +222,19 @@ export function AppointmentTimeSlotCell({
   );
   const isOffDuty = hasDoctorForDay && !assignedDocId;
 
+  const emptyStyle: SlotCustomCssVars = {
+    gridColumn: colIndex,
+    gridRow: rowIndex,
+    "--slot-position": hIndex,
+    "--slot-size": 1,
+    "--slot-step": props.gridStep,
+  };
+
   return (
     <div
       key={`empty-${chair.id}-${hour}`}
       className={`p-0.5 sm:p-1 border-b border-[var(--line)] ${isLastCol ? "" : "border-r"} min-h-[52px] flex flex-col items-center justify-center hover:bg-[var(--paper-soft)]/50 transition-colors relative`}
-      style={{
-        gridColumn: colIndex,
-        gridRow: rowIndex,
-        "--slot-position": hIndex,
-        "--slot-size": 1,
-        "--slot-step": props.gridStep,
-      } as SlotCustomCssVars}
+      style={emptyStyle}
       data-chair-id={chair.id}
       data-chair-palette={chairPalette.nameRu}
       data-tour="schedule-slot"

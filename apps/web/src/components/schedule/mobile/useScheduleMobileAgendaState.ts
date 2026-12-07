@@ -10,6 +10,7 @@ import { RUSSIAN_MONTHS } from "./scheduleMobileAgendaTypes";
 import { useMobileWeekDays } from "./useMobileWeekDays";
 import { useMobileTimelineItems } from "./useMobileTimelineItems";
 import { useMobileAppointmentActions } from "./useMobileAppointmentActions";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export function useScheduleMobileAgendaState(props: ScheduleMobileAgendaViewProps) {
   const {
@@ -58,8 +59,8 @@ export function useScheduleMobileAgendaState(props: ScheduleMobileAgendaViewProp
       (s) =>
         s.active !== false &&
         (s.role === "doctor" ||
-          Boolean((s as { specialties?: unknown[] }).specialties?.length) ||
-          Boolean((s as { specialty?: unknown }).specialty)),
+          (Array.isArray(s.specialties) && s.specialties.length > 0) ||
+          Boolean(isPlainRecord(s) && "specialty" in s && s["specialty"])),
     );
   }, [dashboard?.clinicSettings?.staff]);
 

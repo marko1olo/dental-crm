@@ -16,6 +16,11 @@ import {
 } from "../freeSlotsModules";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import { buildLabOrderLookupMaps } from "../appointmentCardHelpers";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+function readApptProp(value: unknown, key: string): unknown {
+  return isPlainRecord(value) ? value[key] : undefined;
+}
 
 export interface ExtendedAppointmentProps {
   readonly durationMinutes?: number | undefined;
@@ -73,8 +78,8 @@ export function useScheduleGridData({
       const [sH, sM] = startStr.split(":").map(Number);
       const startMin = (sH ?? 0) * 60 + (sM ?? 0);
 
-      const ext = a as GridAppointment;
-      const rawDuration = Number(ext.durationMinutes) || 0;
+      const rawDurVal = readApptProp(a, "durationMinutes");
+      const rawDuration = typeof rawDurVal === "number" && Number.isFinite(rawDurVal) ? rawDurVal : 0;
       let endMin: number;
       if (a.endsAt) {
         const endStr = toDateTimeLocalValue
@@ -247,7 +252,7 @@ export function useScheduleGridData({
       : doctors;
 
     const mappedEmergencyAppts = dayAppointments.map((a) => {
-      const ext = a as GridAppointment;
+      const isCitoFlag = readApptProp(a, "isCito") === true || readApptProp(a, "isEmergency") === true;
       return {
         id: a.id,
         clinicId:
@@ -258,7 +263,7 @@ export function useScheduleGridData({
         startTime: a.startsAt,
         endTime: a.endsAt,
         status: a.status ?? "planned",
-        isEmergency: Boolean(ext.isCito || ext.isEmergency),
+        isEmergency: Boolean(isCitoFlag || a.isCito),
       };
     });
 

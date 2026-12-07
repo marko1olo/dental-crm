@@ -10,7 +10,13 @@ import { ScheduleMobileAgendaView } from "../mobile/ScheduleMobileAgendaView";
 import { buildQuickBookingPayload } from "../quickBookingSubmitPayload";
 import { resolveOrAutoCreateSubmitPatient } from "../quickBookingInlinePatient";
 import { useScheduleStore } from "../../../store/scheduleStore";
-import { isUuidV7, type Patient } from "@dental/shared";
+import { isUuidV7 } from "@dental/shared";
+import {
+  createTestChair,
+  createTestDashboard,
+  createTestQuickBookingPatientSearch,
+  createTestQuickBookingSubmitParams,
+} from "./scheduleTestFixtures";
 
 const noop = () => {};
 
@@ -96,23 +102,23 @@ describe("Red Team Schedule & 3-Second Booking Inquisitor Suite (Mandates 8e, 8n
   });
 
   it("3. Mobile Schedule Agenda View (Apple HIG): renders vertical timeline with dedicated floating action bar", () => {
-    const mockDashboard = {
+    const mockDashboard = createTestDashboard({
       clinicSettings: {
         profile: { timezone: "Europe/Moscow" },
         staff: [
           { id: "doc-1", fullName: "Д-р Воронов А. В.", role: "doctor" },
         ],
-        cabinets: [
+        chairs: [
           { id: "chair-1", name: "Кресло 1 (Терапия)" },
         ],
       },
       appointments: [],
       patients: [],
-    };
+    });
 
     const html = renderToString(
       <ScheduleMobileAgendaView
-        dashboard={mockDashboard as any}
+        dashboard={mockDashboard}
         dateKey="2026-11-05"
         appointments={[]}
         onDateChange={noop}
@@ -147,19 +153,19 @@ describe("Red Team Schedule & 3-Second Booking Inquisitor Suite (Mandates 8e, 8n
     assert.ok(!footerHtml.includes("disabled"));
 
     // 4.2 Check solo-doctor payload generation: assistant is null, UUIDv7 idempotency keys present
-    const mockParams: any = {
+    const mockParams = createTestQuickBookingSubmitParams({
       doctorUserId: "doc-solo-uuid-1",
       dutyDoctorId: null,
       doctors: [{ id: "doc-solo-uuid-1", fullName: "Д-р Сеченов И. М." }],
       chairId: "chair-solo-uuid-1",
-      chairs: [{ id: "chair-solo-uuid-1", name: "Кабинет 1" }],
+      chairs: [createTestChair({ id: "chair-solo-uuid-1", name: "Кабинет 1" })],
       assistantUserId: "asst-rogue-uuid",
       isSoloClinic: true, // Solo Doctor Sovereignty (Mandate 8n)
       reason: "Терапевтический приём",
       comment: "",
       status: "planned",
       initialSlot: null,
-    };
+    });
 
     const payload = buildQuickBookingPayload({
       params: mockParams,
@@ -181,14 +187,14 @@ describe("Red Team Schedule & 3-Second Booking Inquisitor Suite (Mandates 8e, 8n
     assert.strictEqual(payload.idempotencyKey, payload.clientMutationId);
 
     // 4.3 Protection against dummy ghost patients: empty candidate returns null when not emergency
-    const mockEmptyPatientSearch: any = {
+    const mockEmptyPatientSearch = createTestQuickBookingPatientSearch({
       patientId: "",
       newPatientFullName: "",
       newPatientPhone: "",
       searchQuery: "",
       showInlineNewPatient: false,
-    };
-    const resolvedPatId = resolveOrAutoCreateSubmitPatient(mockEmptyPatientSearch, "routine");
+    });
+    const resolvedPatId = resolveOrAutoCreateSubmitPatient(mockEmptyPatientSearch, "primary");
     // Returns a Promise that resolves to null
     assert.ok(resolvedPatId instanceof Promise);
   });
@@ -276,19 +282,19 @@ describe("Red Team Schedule & 3-Second Booking Inquisitor Suite (Mandates 8e, 8n
   });
 
   it("7. Mobile Apple HIG Segmented Controls: [ Сетка | Лента ] & Apple HIG week calendar strip without clipping", () => {
-    const mockDashboard = {
+    const mockDashboard = createTestDashboard({
       clinicSettings: {
         profile: { timezone: "Europe/Moscow" },
         staff: [{ id: "doc-1", fullName: "Д-р Воронов А. В.", role: "doctor" }],
-        cabinets: [{ id: "chair-1", name: "Кресло 1 (Терапия)" }],
+        chairs: [{ id: "chair-1", name: "Кресло 1 (Терапия)" }],
       },
       appointments: [],
       patients: [],
-    };
+    });
 
     const html = renderToString(
       <ScheduleMobileAgendaView
-        dashboard={mockDashboard as any}
+        dashboard={mockDashboard}
         dateKey="2026-11-06"
         appointments={[]}
         onDateChange={noop}

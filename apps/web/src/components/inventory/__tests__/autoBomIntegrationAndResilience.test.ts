@@ -7,9 +7,12 @@ const EMOJI_REGEX = /[\u{1F300}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{
 
 describe("BOM Deduction: Resilience & Clinical Workflow Integration", () => {
 	it("фоновая сетевая ошибка синхронизации не роняет процесс списания", async () => {
-		const failingFetch = async (): Promise<Response> => {
-			throw new Error("Сетевой сбой при отправке на склад");
-		};
+		const failingFetch: typeof fetch = Object.assign(
+			async (): Promise<Response> => {
+				throw new Error("Сетевой сбой при отправке на склад");
+			},
+			{ preconnect: () => {} },
+		);
 
 		const result = await performAutoVisitBomDeduction({
 			visitId: "VIS-AUTO-03",
@@ -17,7 +20,7 @@ describe("BOM Deduction: Resilience & Clinical Workflow Integration", () => {
 			doctorId: "DOC-03",
 			renderedServices: [{ serviceCode: "A16.07.002", quantity: 1 }],
 			organizationId: "org-test",
-			fetchFn: failingFetch as unknown as typeof fetch,
+			fetchFn: failingFetch,
 			onToast: () => {},
 		});
 

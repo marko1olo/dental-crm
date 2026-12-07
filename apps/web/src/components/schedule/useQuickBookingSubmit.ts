@@ -19,6 +19,25 @@ import { executeCopyConfirmationFlow } from "./quickBookingConfirmationText";
 import { resolveOrAutoCreateSubmitPatient } from "./quickBookingInlinePatient";
 import { buildQuickBookingPayload, handleBookingError } from "./quickBookingSubmitPayload";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+
+function isAppointmentResult(value: unknown): value is Appointment {
+  return (
+    isPlainRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.startsAt === "string" &&
+    typeof value.endsAt === "string" &&
+    typeof value.status === "string"
+  );
+}
+
+function isDashboardResult(value: unknown): value is Dashboard {
+  return (
+    isPlainRecord(value) &&
+    Array.isArray(value.appointments) &&
+    Array.isArray(value.patients)
+  );
+}
 
 const quickBookingResponseSchema = z
   .object({
@@ -113,20 +132,22 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
       }
 
       const rawResult: unknown = await res.json();
-      const unwrappedData =
-        typeof rawResult === "object" && rawResult !== null && "data" in rawResult
-          ? Reflect.get(rawResult, "data")
-          : rawResult;
-      const result = (
-        typeof unwrappedData === "object" && unwrappedData !== null ? unwrappedData : {}
-      ) as { success?: boolean; appointment?: Appointment; dashboard?: Dashboard };
+      const unwrappedData = unwrapApiEnvelope(rawResult);
+      const resultAppointment =
+        isPlainRecord(unwrappedData) && isAppointmentResult(unwrappedData.appointment)
+          ? unwrappedData.appointment
+          : undefined;
+      const resultDashboard =
+        isPlainRecord(unwrappedData) && isDashboardResult(unwrappedData.dashboard)
+          ? unwrappedData.dashboard
+          : undefined;
       const scheduleStore = useScheduleStore.getState();
-      if (result?.appointment) {
-        scheduleStore.upsertAppointment(result.appointment);
+      if (resultAppointment) {
+        scheduleStore.upsertAppointment(resultAppointment);
       }
-      if (result?.dashboard) {
-        scheduleStore.setDashboard(result.dashboard);
-        if (typeof setDashboard === "function") setDashboard(result.dashboard);
+      if (resultDashboard) {
+        scheduleStore.setDashboard(resultDashboard);
+        if (typeof setDashboard === "function") setDashboard(resultDashboard);
       } else {
         void invalidateDomains(["schedule", "patients"]);
       }
@@ -134,20 +155,19 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
       const patientName = patientSearch.selectedPatient?.fullName || patientSearch.newPatientFullName.trim() || (isTechBreak ? "Технический перерыв" : (activePatientId ? "Пациент" : "Бронь слота"));
       if (isEditing) {
         showToast(activePatientId ? `Запись для «${patientName}» обновлена!` : `Бронь слота обновлена!`, "success", 4000);
-        const updatedAppt =
-          result?.appointment ||
-          ({
-            id: editingAppointmentId ?? generateUuidV7(),
-            organizationId: dashboard?.clinicSettings?.profile?.organizationId || "",
-            patientId: payload.patientId,
-            doctorUserId: payload.doctorUserId,
-            chairId: payload.chairId,
-            startsAt: startsAtIso,
-            endsAt: endsAtIso,
-            status: payload.status,
-            reason: payload.reason,
-            comment: payload.comment,
-          } as Appointment);
+        const fallbackUpdatedAppt: Appointment = {
+          id: editingAppointmentId ?? generateUuidV7(),
+          organizationId: dashboard?.clinicSettings?.profile?.organizationId || "",
+          patientId: payload.patientId,
+          doctorUserId: payload.doctorUserId,
+          chairId: payload.chairId,
+          startsAt: startsAtIso,
+          endsAt: endsAtIso,
+          status: payload.status,
+          reason: payload.reason,
+          comment: payload.comment,
+        };
+        const updatedAppt = resultAppointment || fallbackUpdatedAppt;
         if (typeof onAppointmentUpdated === "function") onAppointmentUpdated(updatedAppt);
       } else {
         showToast(
@@ -157,24 +177,25 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
           "success",
           5000,
         );
+        const fallbackCreatedAppt: Appointment = {
+          id: generateUuidV7(),
+          organizationId: dashboard?.clinicSettings?.profile?.organizationId || "",
+          patientId: payload.patientId,
+          doctorUserId: payload.doctorUserId,
+          chairId: payload.chairId,
+          startsAt: startsAtIso,
+          endsAt: endsAtIso,
+          status: payload.status,
+          reason: payload.reason,
+          comment: payload.comment,
+        };
         const createdAppt =
-          result?.appointment ||
-          result?.dashboard?.appointments?.find((a) => (a.patientId === activePatientId || a.patientId === patientSearch.patientId) && a.startsAt === startsAtIso) ||
-          ({
-            id: generateUuidV7(),
-            organizationId: dashboard?.clinicSettings?.profile?.organizationId || "",
-            patientId: payload.patientId,
-            doctorUserId: payload.doctorUserId,
-            chairId: payload.chairId,
-            startsAt: startsAtIso,
-            endsAt: endsAtIso,
-            status: payload.status,
-            reason: payload.reason,
-            comment: payload.comment,
-          } as Appointment);
+          resultAppointment ||
+          resultDashboard?.appointments?.find((a) => (a.patientId === activePatientId || a.patientId === patientSearch.patientId) && a.startsAt === startsAtIso) ||
+          fallbackCreatedAppt;
         if (typeof onAppointmentCreated === "function") onAppointmentCreated(createdAppt);
         if (typeof window !== "undefined") {
-          emitClinicEvent("schedule:stage-appointment-booked", { appointmentId: result?.appointment?.id || createdAppt?.id || null, startsAt: startsAtIso });
+          emitClinicEvent("schedule:stage-appointment-booked", { appointmentId: resultAppointment?.id || createdAppt?.id || null, startsAt: startsAtIso });
         }
       }
 

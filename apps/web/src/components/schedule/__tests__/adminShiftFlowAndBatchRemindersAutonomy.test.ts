@@ -17,7 +17,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Dashboard, Appointment, Patient } from "@dental/shared";
+import type { Dashboard } from "@dental/shared";
+import { createTestDashboard, createTestJsonResponse, createTestMockFetch } from "./scheduleTestFixtures";
 
 import { TomorrowRemindersModal } from "../TomorrowRemindersModal";
 import {
@@ -36,7 +37,7 @@ const EMOJI_REGEX = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 	const mockDateIso = "2026-09-26";
 
-	const mockDashboard: Dashboard = {
+	const mockDashboard: Dashboard = createTestDashboard({
 		clinicSettings: {
 			profile: {
 				clinicName: "Стоматология «ДЕНТЕ Плюс»",
@@ -51,7 +52,7 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 				{
 					id: "doc-solo-1",
 					fullName: "Доктор Стоматологов Петр Алексеевич",
-					specialties: ["general", "therapist"],
+					specialties: ["universal", "therapist"],
 					active: true,
 					role: "doctor",
 				},
@@ -75,19 +76,19 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 				phone: "+7 (916) 111-22-33",
 				telegramUsername: "masha_ivanova",
 				allergies: "Амоксициллин",
-			} as unknown as Patient,
+			},
 			{
 				id: "pat-2",
 				fullName: "Кузнецов Дмитрий Сергеевич",
 				phone: "+7 (926) 444-55-66",
 				telegramUsername: null,
-			} as unknown as Patient,
+			},
 			{
 				id: "pat-3-cito",
 				fullName: "Семенов Артем Игоревич",
 				phone: "+7 (903) 999-00-11",
 				telegramUsername: null,
-			} as unknown as Patient,
+			},
 		],
 		appointments: [
 			{
@@ -99,7 +100,7 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 				endsAt: "2026-09-26T10:00:00.000Z",
 				status: "planned",
 				reason: "Лечение кариеса 1.6",
-			} as unknown as Appointment,
+			},
 			{
 				id: "appt-2",
 				patientId: "pat-2",
@@ -109,7 +110,7 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 				endsAt: "2026-09-26T12:00:00.000Z",
 				status: "confirmed",
 				reason: "Профгигиена полости рта",
-			} as unknown as Appointment,
+			},
 			{
 				id: "appt-3",
 				patientId: "pat-3-cito",
@@ -120,9 +121,9 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 				status: "planned",
 				reason: "CITO Острая боль пульпит",
 				isCito: true,
-			} as unknown as Appointment,
+			},
 		],
-	} as unknown as Dashboard;
+	});
 
 	/* -------------------------------------------------------------------------- */
 	/* 1. 1-Click Tomorrow Reminders Batch Autopilot (TomorrowRemindersModal)     */
@@ -154,14 +155,22 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 		});
 
 		it("dispatches batch reminders without manual per-contact clicking", async () => {
-			const summary = compileTomorrowReminders(mockDashboard, mockDateIso);
-			const dispatchResult = await dispatchBatchReminders(summary.reminders, {
-				allowQuietHoursOverride: true,
-			});
+			const originalFetch = globalThis.fetch;
+			globalThis.fetch = createTestMockFetch(async () =>
+				createTestJsonResponse({ dispatched: 3 }, 200),
+			);
+			try {
+				const summary = compileTomorrowReminders(mockDashboard, mockDateIso);
+				const dispatchResult = await dispatchBatchReminders(summary.reminders, {
+					allowQuietHoursOverride: true,
+				});
 
-			assert.equal(dispatchResult.total, 3, "Dispatched total count matches");
-			assert.equal(dispatchResult.dispatched, 3, "All 3 reminders dispatched in batch");
-			assert.equal(dispatchResult.skippedNoContact, 0, "No contacts skipped");
+				assert.equal(dispatchResult.total, 3, "Dispatched total count matches");
+				assert.equal(dispatchResult.dispatched, 3, "All 3 reminders dispatched in batch");
+				assert.equal(dispatchResult.skippedNoContact, 0, "No contacts skipped");
+			} finally {
+				globalThis.fetch = originalFetch;
+			}
 		});
 
 		it("renders TomorrowRemindersModal with 0 disabled buttons and zero cartoon emojis (Mandate 8e, 8d pt 7)", () => {
@@ -398,7 +407,10 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 			assert.ok(html.includes("Рабочая смена врача открыта"), "Shows open doctor shift status");
 			assert.ok(html.includes("45\u00A0000") || html.includes("45 000"), "Shows total revenue");
 			assert.ok(html.includes("11\u00A0250") || html.includes("11 250"), "Shows doctor calculated payout");
-			assert.ok(html.includes("Расчет зарплаты") || html.includes("Зарплатная ведомость"), "Shows payroll action");
+			assert.ok(
+				html.includes("Расчёт зарплаты") || html.includes("Расчет зарплаты") || html.includes("Зарплатная ведомость"),
+				"Shows payroll action",
+			);
 
 			// Check Mandate 8e: ZERO disabled buttons
 			const buttonMatches = html.match(/<button[^>]*>/g) || [];

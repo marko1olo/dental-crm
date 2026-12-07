@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
 import { ScheduleGrid, DEFAULT_SOLO_CHAIR } from "../ScheduleGrid";
 import type { Dashboard } from "@dental/shared";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 const mockLabels = {
 	planned: "Запланирован",
@@ -24,7 +25,7 @@ describe("Solo Doctor Schedule Autonomy (Mandates 8e, 8n)", () => {
 	});
 
 	it("renders ScheduleGrid with DEFAULT_SOLO_CHAIR when chairs array is completely empty", () => {
-		const emptyChairsDashboard = {
+		const emptyChairsDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
 				profile: {
 					organizationId: "c-solo",
@@ -33,7 +34,7 @@ describe("Solo Doctor Schedule Autonomy (Mandates 8e, 8n)", () => {
 					phone: "+7 900 123-45-67",
 					address: "Москва",
 					inn: "770123456789",
-					mode: "solo_practice",
+					mode: "solo_doctor",
 					updatedAt: new Date().toISOString(),
 				},
 				chairs: [],
@@ -55,7 +56,7 @@ describe("Solo Doctor Schedule Autonomy (Mandates 8e, 8n)", () => {
 			inventory: [],
 			treatmentPlans: [],
 			invoices: [],
-		} as unknown as Dashboard;
+		});
 
 		const html = renderToString(
 			React.createElement(ScheduleGrid, {
@@ -78,15 +79,16 @@ describe("Solo Doctor Schedule Autonomy (Mandates 8e, 8n)", () => {
 	});
 
 	it("renders ScheduleGrid with DEFAULT_SOLO_CHAIR when clinicSettings has undefined chairs", () => {
-		const undefinedChairsDashboard = {
+		const undefinedChairsDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
 				profile: {
 					timezone: "Europe/Moscow",
+					mode: "solo_doctor",
 				},
 			},
 			appointments: [],
 			patients: [],
-		} as unknown as Dashboard;
+		});
 
 		const html = renderToString(
 			React.createElement(ScheduleGrid, {

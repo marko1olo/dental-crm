@@ -19,6 +19,44 @@ import {
 } from "../roster/doctorShiftRosterPresets";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+function toMedicalStaffRole(role: string | undefined): MedicalStaffRole {
+  switch (role) {
+    case "therapist":
+    case "surgeon":
+    case "orthopedist":
+    case "orthodontist":
+    case "pediatric":
+    case "hygienist":
+    case "assistant":
+      return role;
+    default:
+      return "therapist";
+  }
+}
+
+function toPartialDoctorShift(detail: unknown): Partial<DoctorShift> | null {
+  if (!isPlainRecord(detail)) return null;
+  const shift: Partial<DoctorShift> = {};
+  if (typeof detail.id === "string") shift.id = detail.id;
+  if (typeof detail.doctorId === "string") shift.doctorId = detail.doctorId;
+  if (typeof detail.doctorName === "string") shift.doctorName = detail.doctorName;
+  if (typeof detail.doctorRole === "string") shift.doctorRole = toMedicalStaffRole(detail.doctorRole);
+  if (typeof detail.assistantId === "string" || detail.assistantId === null) shift.assistantId = detail.assistantId;
+  if (typeof detail.assistantName === "string" || detail.assistantName === null) shift.assistantName = detail.assistantName;
+  if (typeof detail.cabinetId === "string") shift.cabinetId = detail.cabinetId;
+  if (typeof detail.chairId === "string") shift.chairId = detail.chairId;
+  if (typeof detail.dateIso === "string") shift.dateIso = detail.dateIso;
+  if (typeof detail.startTime === "string") shift.startTime = detail.startTime;
+  if (typeof detail.endTime === "string") shift.endTime = detail.endTime;
+  if (typeof detail.durationHours === "number") shift.durationHours = detail.durationHours;
+  if (typeof detail.breakMinutes === "number") shift.breakMinutes = detail.breakMinutes;
+  if (typeof detail.isNight === "boolean") shift.isNight = detail.isNight;
+  if (typeof detail.nightHours === "number") shift.nightHours = detail.nightHours;
+  if (typeof detail.customNotes === "string") shift.customNotes = detail.customNotes;
+  return shift;
+}
 
 export type ScheduleShiftDrawerControllerProps = {
   currentDateKey: string;
@@ -98,7 +136,7 @@ export function useScheduleShiftDrawerController(props: ScheduleShiftDrawerContr
           doctorId: defaultDoc?.id || scheduleDoctors[0]?.id || "",
           doctorName:
             defaultDoc?.shortName || defaultDoc?.fullName || "Врач",
-          doctorRole: (defaultDoc?.role as MedicalStaffRole) || "therapist",
+          doctorRole: toMedicalStaffRole(defaultDoc?.role),
           assistantId: defaultDoc?.defaultAssistantId || null,
           assistantName: null,
           cabinetId: defaultCab.id,
@@ -236,9 +274,7 @@ export function useScheduleShiftDrawerController(props: ScheduleShiftDrawerContr
 
   useEffect(() => {
     const unsubShift = onClinicEvent("schedule:open-doctor-shift-drawer", (detail) => {
-      const shiftDetail =
-        detail && typeof detail === "object" ? (detail as Partial<DoctorShift>) : null;
-      handleOpenDoctorShiftDrawer(shiftDetail);
+      handleOpenDoctorShiftDrawer(toPartialDoctorShift(detail));
     });
     const unsubChairRange = onClinicEvent("schedule:open-chair-range-modal", () => {
       handleOpenChairDateRangeModal();

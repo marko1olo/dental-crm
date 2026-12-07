@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { InventoryServiceUsagePanel } from "../../InventoryServiceUsagePanel.js";
 import { WarehouseWaybillsTab } from "../WarehouseWaybillsTab.js";
 import { WarehouseInventoryTab } from "../WarehouseInventoryTab.js";
+import { NetworkStockTransfersTab } from "../../../features/network-hq/NetworkStockTransfersTab.js";
 import { InventoryBatchFefoPanel } from "../../InventoryBatchFefoPanel.js";
 import { InventoryStockTable, type WarehouseStockItem } from "../WarehouseStockTable.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
@@ -74,6 +75,9 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 	}
 	if (activeSubTab === "audit") {
 		return <WarehouseInventoryTab organizationId={organizationId} items={items} onRefresh={fetchItems} onApplyAudit={handleApplyInventoryAudit} />;
+	}
+	if (activeSubTab === "transfers") {
+		return <NetworkStockTransfersTab inventoryItems={items} onRefreshStock={fetchItems} />;
 	}
 	if (stockViewMode === "fefo") {
 		return (

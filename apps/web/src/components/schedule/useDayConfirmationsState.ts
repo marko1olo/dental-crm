@@ -15,6 +15,12 @@ import {
   dayConfirmationsRequestPath,
 } from "./dayConfirmationsTypes";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { isPlainRecord } from "../../utils/typeGuards";
+
+function readErrorStatus(err: unknown): number | null {
+  if (!isPlainRecord(err)) return null;
+  return typeof err.status === "number" ? err.status : null;
+}
 
 export function useDayConfirmationsState() {
   const appLogic = useAppLogicContext();
@@ -42,7 +48,7 @@ export function useDayConfirmationsState() {
       setData(payload);
       setHandled(new Set());
     } catch (loadError) {
-      showToast(actionFailureToast("Ошибка выполнения операции", (loadError as { status?: number })?.status ?? null), "error");
+      showToast(actionFailureToast("Ошибка выполнения операции", readErrorStatus(loadError)), "error");
       setData(null);
       setError(loadError instanceof Error ? loadError.message : String(loadError));
     } finally {
@@ -104,7 +110,7 @@ export function useDayConfirmationsState() {
         }
       }
     } catch (err) {
-      showToast(actionFailureToast("Не удалось обновить статус визита", (err as { status?: number })?.status ?? null), "error");
+      showToast(actionFailureToast("Не удалось обновить статус визита", readErrorStatus(err)), "error");
     } finally {
       setStatusUpdatingId(null);
     }

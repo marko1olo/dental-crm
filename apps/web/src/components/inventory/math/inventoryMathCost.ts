@@ -77,17 +77,20 @@ export function calculateDeductionSummary(
 		cat.costKopecks += lineCost;
 	}
 
-	const categoryBreakdown = {} as DeductionSummary["categoryBreakdown"];
-	for (const [key, val] of Object.entries(categoryMap) as [
-		TechMapCategory,
-		{ count: number; costKopecks: Kopecks },
-	][]) {
-		categoryBreakdown[key] = {
-			count: val.count,
-			costKopecks: val.costKopecks,
-			costFormatted: formatKopecksRu(val.costKopecks),
-		};
-	}
+	const toBreakdown = (val: { count: number; costKopecks: Kopecks }) => ({
+		count: val.count,
+		costKopecks: val.costKopecks,
+		costFormatted: formatKopecksRu(val.costKopecks),
+	});
+	const categoryBreakdown: DeductionSummary["categoryBreakdown"] = {
+		ppe: toBreakdown(categoryMap.ppe),
+		anesthesia: toBreakdown(categoryMap.anesthesia),
+		caries: toBreakdown(categoryMap.caries),
+		endo: toBreakdown(categoryMap.endo),
+		hygiene: toBreakdown(categoryMap.hygiene),
+		surgery: toBreakdown(categoryMap.surgery),
+		other: toBreakdown(categoryMap.other),
+	};
 
 	return {
 		totalLines: lines.length,

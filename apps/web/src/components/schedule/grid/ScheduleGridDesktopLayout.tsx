@@ -99,7 +99,7 @@ export function ScheduleGridDesktopLayout({
   const effectiveSelectedAppt = React.useMemo(() => {
     if (!selectedInspectorAppt) return null;
     return (
-      (appointments as Appointment[]).find((a) => a.id === selectedInspectorAppt.id) ||
+      appointments.find((a) => a.id === selectedInspectorAppt.id) ||
       selectedInspectorAppt
     );
   }, [selectedInspectorAppt, appointments]);
@@ -158,7 +158,7 @@ export function ScheduleGridDesktopLayout({
           onToggleOpen={handleToggleCockpit}
           dateKey={dateKey}
           onDateChange={handleDateChange}
-          appointments={appointments as Appointment[]}
+          appointments={appointments}
           toDateTimeLocalValue={toDateTimeLocalValue}
           timezone={timezone}
           onBookUrgentRequest={handleBookUrgentRequest}

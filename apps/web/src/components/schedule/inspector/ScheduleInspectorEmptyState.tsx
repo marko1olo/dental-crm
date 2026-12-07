@@ -2,6 +2,11 @@ import React from "react";
 import { Clock, CheckCircle2, Armchair, Users } from "lucide-react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
 import { EmptyStateIllustration } from "../../ui/emptyStates/EmptyStateIllustrations";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readInspectorNestedPatient(appt: unknown): unknown {
+  return isPlainRecord(appt) && isPlainRecord(appt.patient) ? appt.patient : null;
+}
 import {
   formatDoctorShortName,
   formatPatientDisplayFio,
@@ -105,9 +110,10 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
             {dayAppointments.map((a) => {
               const aTime = toDateTimeLocalValue(a.startsAt, timezone).slice(11, 16);
               const patObj = a.patientId ? patientLookupMap.get(a.patientId) : undefined;
+              const nestedPatient = readInspectorNestedPatient(a);
               const pName =
                 patObj?.fullName ||
-                (a as { patient?: { fullName?: string } }).patient?.fullName ||
+                readOptionalStringProp(nestedPatient, "fullName") ||
                 "Пациент";
               const docObj = a.doctorUserId ? staffLookupMap.get(a.doctorUserId) : undefined;
               const docName = docObj?.fullName || "";

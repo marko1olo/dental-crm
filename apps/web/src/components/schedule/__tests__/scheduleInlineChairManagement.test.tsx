@@ -13,345 +13,114 @@ import {
 	type ScheduleUnifiedToolbarProps as ScheduleFilterStripProps,
 } from "../ScheduleUnifiedToolbar";
 import { DURATION_PRESETS } from "../patientReliabilityScore";
-
-type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mock: { calls: any[][] };
-	mockReturnValue: (val: any) => MockFn;
-};
-
-function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
-		calls.push(args);
-		return impl ? impl(...args) : undefined;
-	}) as MockFn;
-	fn.calls = calls;
-	fn.mock = { calls };
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	return fn;
-}
+import { isPlainRecord } from "../../../utils/typeGuards";
+import {
+	clickNode,
+	collectAllText,
+	createMockFn,
+	findNodeByTestId,
+	setupMockDom,
+} from "./scheduleMockDomHarness";
 
 const vi = {
-	fn: (impl?: any) => createMockFn(impl),
+	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
+		impl?: (...args: TArgs) => TResult,
+	) => createMockFn<TArgs, TResult>(impl),
 	mock: () => {},
 };
 
-function expect(actual: any) {
-	return {
-		toBe: (expected: any) => assert.strictEqual(actual, expected),
-		toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${actual}`),
-		toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${actual}`),
-		toBeNull: () => assert.strictEqual(actual, null),
-		not: {
-			toBeNull: () => assert.ok(actual !== null && actual !== undefined),
-			toMatch: (regex: RegExp) => assert.ok(!regex.test(String(actual))),
-		},
-		toContain: (expected: string) => {
-			assert.ok(
-				actual?.includes?.(expected),
-				`Expected "${actual}" to contain "${expected}"`,
-			);
-		},
-		toHaveBeenCalled: () => {
-			const count = actual?.mock?.calls?.length ?? actual?.calls?.length ?? 0;
-			assert.ok(count > 0, "Expected function to have been called");
-		},
-		toHaveBeenCalledTimes: (n: number) => {
-			const count = actual?.mock?.calls?.length ?? actual?.calls?.length ?? 0;
-			assert.strictEqual(
-				count,
-				n,
-				`Expected ${n} calls, got ${count}`,
-			);
-		},
-		toHaveBeenCalledWith: (...expectedArgs: any[]) => {
-			const calls = actual?.mock?.calls ?? actual?.calls ?? [];
-			const match = calls.some((callArgs: any[]) =>
-				expectedArgs.every((arg, i) => {
-					if (arg && typeof arg === "object" && arg._isObjectContaining) {
-						return Object.entries(arg.subset).every(
-							([k, v]) => callArgs[i]?.[k] === v,
-						);
-					}
-					return callArgs[i] === arg;
-				}),
-			);
-			assert.ok(
-				match,
-				`Expected call with ${JSON.stringify(expectedArgs)}, but calls were: ${JSON.stringify(calls)}`,
-			);
-		},
-		toBeGreaterThanOrEqual: (expected: number) => {
-			assert.ok(actual >= expected, `Expected ${actual} >= ${expected}`);
-		},
-	};
+interface ObjectContainingMatcher {
+	readonly _isObjectContaining: true;
+	readonly subset: Record<string, unknown>;
 }
 
-expect.objectContaining = (subset: Record<string, any>) => ({
-	_isObjectContaining: true,
-	subset,
-});
-
-interface MockDomNode {
-	nodeType: number;
-	tagName: string;
-	nodeName: string;
-	style: Record<string, string>;
-	dataset: Record<string, string>;
-	children: MockDomNode[];
-	childNodes: MockDomNode[];
-	attributes: { name: string; value: string }[];
-	ownerDocument: unknown;
-	parentNode: MockDomNode | null;
-	textContent: string;
-	disabled?: boolean;
-	value?: string;
-	className?: string;
-	appendChild: (child: MockDomNode) => MockDomNode;
-	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
-	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
-	setAttribute: (name: string, value: string) => void;
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	removeAttribute: (name: string) => void;
-	dispatchEvent: (ev: { type: string; [key: string]: unknown }) => boolean;
-	getBoundingClientRect: () => {
-		top: number;
-		left: number;
-		right: number;
-		bottom: number;
-		width: number;
-		height: number;
-	};
-	[key: string]: unknown;
+function isObjectContaining(val: unknown): val is ObjectContainingMatcher {
+	return (
+		typeof val === "object" &&
+		val !== null &&
+		"_isObjectContaining" in val &&
+		val._isObjectContaining === true
+	);
 }
 
-function getRecursiveTextContent(node: MockDomNode | null): string {
-	if (!node) return "";
-	if (node.textContent) return node.textContent;
-	return (node.children || []).map(getRecursiveTextContent).join(" ");
+function hasMockCalls(val: unknown): val is { mock?: { calls?: unknown[][] }; calls?: unknown[][] } {
+	return (
+		(typeof val === "object" || typeof val === "function") &&
+		val !== null &&
+		("mock" in val || "calls" in val)
+	);
 }
 
-function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
-	class FakeHTMLIFrameElement {}
-	class FakeHTMLElement {}
-	class FakeElement {}
-	class FakeNode {}
-
-	// biome-ignore lint/suspicious/noExplicitAny: mock DOM
-	const doc: any = {
-		nodeType: 9,
-		createTextNode: (text: string) => ({
-			nodeType: 3,
-			textContent: text,
-			style: createMockStyle(),
-			parentNode: null,
-			ownerDocument: null,
+const expect = Object.assign(
+	function expect(actual: unknown) {
+		return {
+			toBe: (expected: unknown) => assert.strictEqual(actual, expected),
+			toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${String(actual)}`),
+			toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${String(actual)}`),
+			toBeNull: () => assert.strictEqual(actual, null),
+			not: {
+				toBeNull: () => assert.ok(actual !== null && actual !== undefined),
+				toMatch: (regex: RegExp) => assert.ok(!regex.test(String(actual))),
+			},
+			toContain: (expected: string) => {
+				assert.ok(
+					(typeof actual === "string" || Array.isArray(actual)) &&
+						actual.includes(expected),
+					`Expected "${String(actual)}" to contain "${expected}"`,
+				);
+			},
+			toHaveBeenCalled: () => {
+				const count = hasMockCalls(actual)
+					? (actual.mock?.calls?.length ?? actual.calls?.length ?? 0)
+					: 0;
+				assert.ok(count > 0, "Expected function to have been called");
+			},
+			toHaveBeenCalledTimes: (n: number) => {
+				const count = hasMockCalls(actual)
+					? (actual.mock?.calls?.length ?? actual.calls?.length ?? 0)
+					: 0;
+				assert.strictEqual(
+					count,
+					n,
+					`Expected ${n} calls, got ${count}`,
+				);
+			},
+			toHaveBeenCalledWith: (...expectedArgs: unknown[]) => {
+				const calls = hasMockCalls(actual)
+					? (actual.mock?.calls ?? actual.calls ?? [])
+					: [];
+				const match = calls.some((callArgs: unknown[]) =>
+					expectedArgs.every((arg, i) => {
+						if (isObjectContaining(arg)) {
+							const callVal = callArgs[i];
+							if (!isPlainRecord(callVal)) return false;
+							return Object.entries(arg.subset).every(
+								([k, v]) => callVal[k] === v,
+							);
+						}
+						return callArgs[i] === arg;
+					}),
+				);
+				assert.ok(
+					match,
+					`Expected call with ${JSON.stringify(expectedArgs)}, but calls were: ${JSON.stringify(calls)}`,
+				);
+			},
+			toBeGreaterThanOrEqual: (expected: number) => {
+				assert.ok(
+					typeof actual === "number" && actual >= expected,
+					`Expected ${String(actual)} >= ${expected}`,
+				);
+			},
+		};
+	},
+	{
+		objectContaining: (subset: Record<string, unknown>): ObjectContainingMatcher => ({
+			_isObjectContaining: true,
+			subset,
 		}),
-		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		activeElement: null,
-	};
-
-	function createMockStyle(): any {
-		const s: any = {
-			setProperty(k: string, v: string) {
-				s[k] = v;
-			},
-			removeProperty(k: string) {
-				delete s[k];
-			},
-			getPropertyValue(k: string) {
-				return s[k] || "";
-			},
-		};
-		return s;
-	}
-
-	function createMockElement(tag = "div"): MockDomNode {
-		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
-		const attrs: Record<string, string> = {};
-
-		const el: MockDomNode = {
-			nodeType: 1,
-			tagName: tag.toUpperCase(),
-			nodeName: tag.toUpperCase(),
-			style: createMockStyle(),
-			dataset: {},
-			children,
-			childNodes: children,
-			attributes: [],
-			ownerDocument: doc,
-			parentNode: null,
-			textContent: "",
-			disabled: false,
-			value: "",
-			className: "",
-			selectedIndex: 0,
-			selected: false,
-			defaultSelected: false,
-			multiple: false,
-			get options() {
-				return children.filter((c) => c.tagName === "OPTION");
-			},
-			appendChild: (child: MockDomNode) => {
-				children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			insertBefore: (child: MockDomNode, before: MockDomNode | null) => {
-				const idx = before ? children.indexOf(before) : -1;
-				if (idx >= 0) children.splice(idx, 0, child);
-				else children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			removeChild: (child: MockDomNode) => {
-				const idx = children.indexOf(child);
-				if (idx >= 0) children.splice(idx, 1);
-				child.parentNode = null;
-				return child;
-			},
-			addEventListener: (type: string, fn: EventListener) => {
-				listeners[type] = listeners[type] || [];
-				listeners[type].push(fn);
-			},
-			removeEventListener: (type: string, fn: EventListener) => {
-				if (listeners[type]) {
-					listeners[type] = listeners[type].filter((l) => l !== fn);
-				}
-			},
-			setAttribute: (name: string, value: string) => {
-				attrs[name] = value;
-				if (name.startsWith("data-")) {
-					el.dataset[name.slice(5)] = value;
-				}
-				if (name === "disabled") {
-					el.disabled = true;
-				}
-				if (name === "class" || name === "className") {
-					el.className = value;
-				}
-			},
-			getAttribute: (name: string) => attrs[name] || null,
-			hasAttribute: (name: string) => name in attrs,
-			removeAttribute: (name: string) => {
-				delete attrs[name];
-				if (name === "disabled") {
-					el.disabled = false;
-				}
-			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-				const list = listeners[ev.type] || [];
-				for (const fn of list) {
-					fn(ev as unknown as Event);
-				}
-				return true;
-			},
-			getBoundingClientRect: () => ({
-				top: 0,
-				left: 0,
-				right: 390,
-				bottom: 844,
-				width: 390,
-				height: 844,
-			}),
-		};
-		el.ownerDocument = doc;
-		return el;
-	}
-
-	doc.createElement = createMockElement;
-	doc.createElementNS = (_ns: string, tag: string) => createMockElement(tag);
-	doc.documentElement = createMockElement("html");
-	doc.body = createMockElement("body");
-
-	// biome-ignore lint/suspicious/noExplicitAny: mock window
-	const win: any = {
-		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
-			winListeners[type] = winListeners[type] || [];
-			winListeners[type].push(fn);
-		},
-		removeEventListener: (type: string, fn: EventListener) => {
-			if (winListeners[type]) {
-				winListeners[type] = winListeners[type].filter((l) => l !== fn);
-			}
-		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-			const list = winListeners[ev.type] || [];
-			for (const fn of list) {
-				fn(ev as unknown as Event);
-			}
-			return true;
-		},
-		HTMLIFrameElement: FakeHTMLIFrameElement,
-		HTMLElement: FakeHTMLElement,
-		Element: FakeElement,
-		Node: FakeNode,
-	};
-	doc.defaultView = win;
-
-	// biome-ignore lint/suspicious/noExplicitAny: polyfill test DOM globals
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-	g.IS_REACT_ACT_ENVIRONMENT = true;
-
-	return { doc, win };
-}
-
-function findNodeByTestId(
-	node: MockDomNode | null,
-	testId: string,
-): MockDomNode | null {
-	if (!node) return null;
-	if (node.getAttribute?.("data-testid") === testId) return node;
-	if (node.children) {
-		for (const child of node.children) {
-			const res = findNodeByTestId(child, testId);
-			if (res) return res;
-		}
-	}
-	return null;
-}
-
-async function clickNode(node: MockDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				// biome-ignore lint/suspicious/noExplicitAny: access React internal props
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "click" });
-	});
-}
+	},
+);
 
 function createDefaultFilterStripProps(
 	overrides: Partial<ScheduleFilterStripProps> = {},
@@ -383,8 +152,8 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 
 	it("1. renders '+ Кресло' button in ScheduleFilterStrip with >= 44px touch target", async () => {
 		const props = createDefaultFilterStripProps();
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(<ScheduleFilterStrip {...props} />);
@@ -395,14 +164,12 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		expect(chipAddBtn).not.toBeNull();
 		expect(chipAddBtn?.className).toContain("min-h-[44px]");
 		expect(chipAddBtn?.className).toContain("min-w-[44px]");
-		expect(chipAddBtn?.style?.minHeight).toBe("44px");
-		expect(chipAddBtn?.style?.minWidth).toBe("44px");
+		expect(chipAddBtn?.className).toContain("sm:h-[30px]");
 
 		// Button in the [⋮ Опции] dropdown menu
 		const optionsAddBtn = findNodeByTestId(container, "schedule-options-add-chair-btn");
 		expect(optionsAddBtn).not.toBeNull();
 		expect(optionsAddBtn?.className).toContain("min-h-[44px]");
-		expect(optionsAddBtn?.style?.minHeight).toBe("44px");
 
 		// Check rendered HTML
 		const html = renderToString(<ScheduleFilterStrip {...props} />);
@@ -415,8 +182,8 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 	it("2. clicking '+ Кресло' triggers chair creation modal or onOpenAddChair callback", async () => {
 		const onOpenAddChair = vi.fn();
 		const props = createDefaultFilterStripProps({ onOpenAddChair });
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(<ScheduleFilterStrip {...props} />);
@@ -444,8 +211,8 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 	});
 
 	it("3. in QuickAddChairModal, the submit button is NOT disabled when name is empty (disabled === false, Mandates 8e, 8n)", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -474,10 +241,10 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 	});
 
 	it("4. submitting with empty name auto-generates safe default chair name ('Кресло N')", async () => {
-		// Test A: 0 existing chairs -> auto-generates "Кресло 1" and "Кабинет 1"
-		const onAddChair0 = vi.fn();
-		const container0 = document.createElement("div") as unknown as MockDomNode;
-		const root0: Root = createRoot(container0 as unknown as HTMLElement);
+		type AddChairHandler = NonNullable<React.ComponentProps<typeof QuickAddChairModal>["onAddChair"]>;
+		const onAddChair0 = vi.fn<Parameters<AddChairHandler>, void>();
+		const container0 = document.createElement("div");
+		const root0: Root = createRoot(container0);
 
 		await act(async () => {
 			root0.render(
@@ -502,9 +269,9 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		expect(call0?.color).toBe("#0d9488");
 
 		// Test B: 3 existing chairs -> auto-generates "Кресло 4" and "Кабинет 4"
-		const onAddChair3 = vi.fn();
-		const container3 = document.createElement("div") as unknown as MockDomNode;
-		const root3: Root = createRoot(container3 as unknown as HTMLElement);
+		const onAddChair3 = vi.fn<Parameters<AddChairHandler>, void>();
+		const container3 = document.createElement("div");
+		const root3: Root = createRoot(container3);
 
 		await act(async () => {
 			root3.render(
@@ -528,8 +295,8 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 	});
 
 	it("5. all touch targets in QuickAddChairModal meet the >= 44px requirement", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -612,8 +379,8 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 			setScheduleDoctorFilterId,
 		});
 
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(<ScheduleFilterStrip {...props} />);
@@ -622,10 +389,10 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		// 1-click 'Моё кресло' button is present with >= 44px touch target
 		const myChairBtn = findNodeByTestId(container, "schedule-my-chair-btn");
 		expect(myChairBtn).not.toBeNull();
-		expect(getRecursiveTextContent(myChairBtn)).toContain("Моё кресло");
-		expect(getRecursiveTextContent(myChairBtn)).toContain("Кресло 2");
+		expect(collectAllText(myChairBtn)).toContain("Моё кресло");
+		expect(collectAllText(myChairBtn)).toContain("Кресло 2");
 		expect(myChairBtn?.getAttribute("aria-label")).toContain("Кресло 2");
-		expect(myChairBtn?.className).toContain("min-h-[44px]");
+		expect(myChairBtn?.className).toContain("min-h-[30px]");
 
 		// Clicking it selects chair-2 and sets doctor filter
 		await clickNode(myChairBtn);

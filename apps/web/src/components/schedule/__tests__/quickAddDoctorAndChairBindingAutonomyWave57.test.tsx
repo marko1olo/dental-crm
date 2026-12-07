@@ -28,413 +28,37 @@ import {
 	type ChairDoctorShiftAssignment,
 } from "../ScheduleGrid";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
-
-// Cartoon emoji detector per Mandate 8d п. 7
-const CARTOON_EMOJI_REGEX =
-	/[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-
-function hasCartoonEmojis(text: string): boolean {
-	return CARTOON_EMOJI_REGEX.test(text);
-}
-
-type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mock: { calls: any[][] };
-	mockReturnValue: (val: any) => MockFn;
-};
-
-function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
-		calls.push(args);
-		return impl ? impl(...args) : undefined;
-	}) as MockFn;
-	fn.calls = calls;
-	fn.mock = { calls };
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	return fn;
-}
+import { isPlainRecord } from "../../../utils/typeGuards";
+import {
+	changeNode,
+	clickNode,
+	collectAllText,
+	createMockFn,
+	findAllNodesByTag,
+	findNodeByTestId,
+	hasCartoonEmojis,
+	setupMockDom,
+	type MockDomNode,
+	type MockDomSearchTarget,
+} from "./scheduleMockDomHarness";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
 const vi = {
-	fn: (impl?: any) => createMockFn(impl),
+	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
+		impl?: (...args: TArgs) => TResult,
+	) => createMockFn<TArgs, TResult>(impl),
 };
 
-interface MockDomNode {
-	nodeType: number;
-	tagName: string;
-	nodeName: string;
-	style: Record<string, string>;
-	dataset: Record<string, string>;
-	children: MockDomNode[];
-	childNodes: MockDomNode[];
-	attributes: { name: string; value: string }[];
-	ownerDocument: unknown;
-	parentNode: MockDomNode | null;
-	textContent: string;
-	disabled?: boolean;
-	value?: string;
-	className?: string;
-	appendChild: (child: MockDomNode) => MockDomNode;
-	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
-	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
-	setAttribute: (name: string, value: string) => void;
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	removeAttribute: (name: string) => void;
-	dispatchEvent: (ev: { type: string; [key: string]: unknown }) => boolean;
-	getBoundingClientRect: () => {
-		top: number;
-		left: number;
-		right: number;
-		bottom: number;
-		width: number;
-		height: number;
-	};
-	focus: () => void;
-	blur: () => void;
-	contains: (other: MockDomNode) => boolean;
-	[key: string]: unknown;
-}
-
-let mockDoc: any = null;
-
-function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
-	class FakeHTMLIFrameElement {}
-	class FakeHTMLElement {}
-	class FakeElement {}
-	class FakeNode {}
-
-	const doc: any = {
-		nodeType: 9,
-		createTextNode: (text: string) => {
-			const tn: any = {
-				nodeType: 3,
-				_val: String(text ?? ""),
-				get textContent(): string {
-					return this._val;
-				},
-				set textContent(v: string) {
-					this._val = String(v ?? "");
-				},
-				get nodeValue(): string {
-					return this._val;
-				},
-				set nodeValue(v: string) {
-					this._val = String(v ?? "");
-				},
-				get data(): string {
-					return this._val;
-				},
-				set data(v: string) {
-					this._val = String(v ?? "");
-				},
-				style: createMockStyle(),
-				parentNode: null,
-				ownerDocument: null,
-			};
-			return tn;
-		},
-		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		activeElement: null,
-	};
-
-	function createMockStyle(): any {
-		const s: any = {
-			setProperty(k: string, v: string) {
-				s[k] = v;
-			},
-			removeProperty(k: string) {
-				delete s[k];
-			},
-			getPropertyValue(k: string) {
-				return s[k] || "";
-			},
-		};
-		return s;
-	}
-
-	function createMockElement(tag = "div"): MockDomNode {
-		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
-		const attrs: Record<string, string> = {};
-
-		const el: MockDomNode = {
-			nodeType: 1,
-			tagName: tag.toUpperCase(),
-			nodeName: tag.toUpperCase(),
-			style: createMockStyle(),
-			dataset: {},
-			children,
-			childNodes: children,
-			attributes: [],
-			ownerDocument: doc,
-			parentNode: null,
-			textContent: "",
-			disabled: false,
-			value: "",
-			className: "",
-			appendChild: (child: MockDomNode) => {
-				children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			insertBefore: (child: MockDomNode, before: MockDomNode | null) => {
-				const idx = before ? children.indexOf(before) : -1;
-				if (idx >= 0) children.splice(idx, 0, child);
-				else children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			removeChild: (child: MockDomNode) => {
-				const idx = children.indexOf(child);
-				if (idx >= 0) children.splice(idx, 1);
-				child.parentNode = null;
-				return child;
-			},
-			addEventListener: (type: string, fn: EventListener) => {
-				listeners[type] = listeners[type] || [];
-				listeners[type].push(fn);
-			},
-			removeEventListener: (type: string, fn: EventListener) => {
-				if (listeners[type]) {
-					listeners[type] = listeners[type].filter((l) => l !== fn);
-				}
-			},
-			setAttribute: (name: string, value: string) => {
-				attrs[name] = value;
-				if (name.startsWith("data-")) {
-					el.dataset[name.slice(5)] = value;
-				}
-				if (name === "disabled") {
-					el.disabled = true;
-				}
-				if (name === "class" || name === "className") {
-					el.className = value;
-				}
-			},
-			getAttribute: (name: string) => attrs[name] || null,
-			hasAttribute: (name: string) => name in attrs,
-			removeAttribute: (name: string) => {
-				delete attrs[name];
-				if (name === "disabled") {
-					el.disabled = false;
-				}
-			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-				const list = listeners[ev.type] || [];
-				for (const fn of list) {
-					fn(ev as unknown as Event);
-				}
-				return true;
-			},
-			getBoundingClientRect: () => ({
-				top: 0,
-				left: 0,
-				right: 1200,
-				bottom: 900,
-				width: 1200,
-				height: 900,
-			}),
-			focus: () => {},
-			blur: () => {},
-			contains: (other: MockDomNode) => {
-				let curr: MockDomNode | null = other;
-				while (curr) {
-					if (curr === el) return true;
-					curr = curr.parentNode;
-				}
-				return false;
-			},
-		};
-
-		if (tag.toUpperCase() === "SELECT") {
-			(el as any).multiple = false;
-			Object.defineProperty(el, "options", {
-				get() {
-					return children.filter((c) => c.tagName === "OPTION");
-				},
-			});
-			Object.defineProperty(el, "value", {
-				get() {
-					const opts = (el as any).options as MockDomNode[];
-					const selectedOpts = opts.filter((o) => (o as any).selected);
-					if (selectedOpts.length > 0) return (selectedOpts[selectedOpts.length - 1] as any).value;
-					if (attrs.value !== undefined) return attrs.value;
-					if ((el as any)._value !== undefined) return (el as any)._value;
-					return "";
-				},
-				set(v) {
-					(el as any)._value = String(v);
-					attrs.value = String(v);
-					const opts = (el as any).options as MockDomNode[];
-					for (const o of opts) {
-						(o as any).selected = (o as any).value === String(v);
-					}
-				},
-			});
-		}
-
-		el.ownerDocument = doc;
-		return el;
-	}
-
-	doc.createElement = createMockElement;
-	doc.createElementNS = (_ns: string, tag: string) => createMockElement(tag);
-	doc.documentElement = createMockElement("html");
-	doc.body = createMockElement("body");
-
-	const win: any = {
-		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
-			winListeners[type] = winListeners[type] || [];
-			winListeners[type].push(fn);
-		},
-		removeEventListener: (type: string, fn: EventListener) => {
-			if (winListeners[type]) {
-				winListeners[type] = winListeners[type].filter((l) => l !== fn);
-			}
-		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-			const list = winListeners[ev.type] || [];
-			for (const fn of list) {
-				fn(ev as unknown as Event);
-			}
-			return true;
-		},
-		HTMLIFrameElement: FakeHTMLIFrameElement,
-		HTMLElement: FakeHTMLElement,
-		Element: FakeElement,
-		Node: FakeNode,
-		innerWidth: 1200,
-		matchMedia: (query: string) => ({
-			matches: false,
-			media: query,
-			onchange: null,
-			addListener: () => {},
-			removeListener: () => {},
-			addEventListener: () => {},
-			removeEventListener: () => {},
-			dispatchEvent: () => false,
-		}),
-	};
-	doc.defaultView = win;
-
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-
-	// In-memory localStorage mock
-	const storage: Record<string, string> = {};
-	g.localStorage = {
-		getItem: (k: string) => (k in storage ? storage[k] : null),
-		setItem: (k: string, v: string) => {
-			storage[k] = String(v);
-		},
-		removeItem: (k: string) => {
-			delete storage[k];
-		},
-		clear: () => {
-			for (const k of Object.keys(storage)) delete storage[k];
-		},
-	};
-
-	// Mock fetch
-	g.fetch = vi.fn().mockReturnValue(
-		Promise.resolve({
-			ok: true,
-			status: 200,
-			json: async () => ({ id: "doc-new-1", name: "Врач Новый", shortName: "Новый В." }),
-		}),
-	);
-
-	mockDoc = doc;
-	return { doc, win };
-}
-
-function findNodeByTestId(
-	node: MockDomNode | null,
-	testId: string,
-): MockDomNode | null {
-	if (!node) return null;
-	if (node.getAttribute && typeof node.getAttribute === "function" && node.getAttribute("data-testid") === testId) {
-		return node;
-	}
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			const res = findNodeByTestId(child, testId);
-			if (res) return res;
-		}
-	}
-	return null;
-}
-
-function findAllNodesByTag(node: MockDomNode | null, tag: string): MockDomNode[] {
-	const res: MockDomNode[] = [];
-	if (!node) return res;
-	const upper = tag.toUpperCase();
-	if (node.tagName === upper) res.push(node);
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			res.push(...findAllNodesByTag(child, tag));
-		}
-	}
-	return res;
-}
-
-function collectAllText(node: MockDomNode): string {
-	let text = node.textContent || "";
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			text += " " + collectAllText(child);
-		}
-	}
-	return text;
-}
-
-async function clickNode(node: MockDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "click" });
-	});
-}
-
-async function submitForm(modal: MockDomNode | null) {
+async function submitForm(modal: MockDomSearchTarget) {
 	if (!modal) return;
 	const forms = findAllNodesByTag(modal, "form");
 	if (forms.length > 0) {
-		const form = forms[0]!;
+		const form = forms[0];
+		if (!form) return;
 		const formKey = Object.keys(form).find((k) => k.startsWith("__reactProps$"));
 		if (formKey) {
-			const formProps = (form as any)[formKey];
-			if (formProps && typeof formProps.onSubmit === "function") {
+			const formProps = Reflect.get(form, formKey);
+			if (isPlainRecord(formProps) && typeof formProps.onSubmit === "function") {
 				await act(async () => {
 					await formProps.onSubmit({
 						preventDefault: () => {},
@@ -446,41 +70,16 @@ async function submitForm(modal: MockDomNode | null) {
 	}
 }
 
-async function simulateChange(node: MockDomNode | null, value: string) {
-	if (!node) return;
-	await act(async () => {
-		(node as any).value = value;
-		if (node.setAttribute) {
-			node.setAttribute("value", value);
-		}
-		const reactPropKey = Object.keys(node).find((k) =>
-			k.startsWith("__reactProps$"),
-		);
-		if (reactPropKey) {
-			const props = (node as any)[reactPropKey];
-			if (props && typeof props.onChange === "function") {
-				await props.onChange({
-					type: "change",
-					target: { value },
-				});
-				return;
-			}
-		}
-		node.dispatchEvent({ type: "change", target: { value } });
-	});
-}
-
-const mockDashboard: any = {
+const mockDashboard: Dashboard = createTestDashboard({
 	stats: {},
 	todayAppointments: [],
 	patients: [],
 	clinicSettings: {
-		clinicName: "Денте Люкс",
 		profile: {
 			organizationId: "clinic-test",
 			clinicName: "Стоматология DENTE",
 			timezone: "Europe/Moscow",
-			mode: "standard",
+			mode: "small_clinic",
 		},
 		chairs: [
 			{ id: "chair-1", name: "Кресло 1", active: true, color: "#0d9488" },
@@ -489,17 +88,19 @@ const mockDashboard: any = {
 			{ id: "doc-1", fullName: "Терапевт Тест", role: "doctor", active: true },
 		],
 	},
-};
+});
 
 describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", () => {
-	let rootNode: MockDomNode;
+	let rootNode: HTMLElement;
+	let mockDoc: MockDomNode;
 	let reactRoot: Root;
 
 	beforeEach(() => {
-		const { doc } = setupMockDom();
+		const { doc, mockDoc: domDoc } = setupMockDom();
+		mockDoc = domDoc.body;
 		rootNode = doc.createElement("div");
 		doc.body.appendChild(rootNode);
-		reactRoot = createRoot(rootNode as unknown as HTMLElement);
+		reactRoot = createRoot(rootNode);
 	});
 
 	it("Short name auto-formatting produces standard Russian initials", () => {
@@ -528,7 +129,7 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 			);
 		});
 
-		const modal = findNodeByTestId(mockDoc.body, "quick-doctor-modal");
+		const modal = findNodeByTestId(mockDoc, "quick-doctor-modal");
 		assert.ok(modal, "QuickAddDoctorModal root element must be mounted");
 
 		// Core form controls
@@ -577,8 +178,9 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 		const chairs = [
 			{ id: "chair-1", name: "Кресло 1 (Хирургия)", room: "Кабинет 101" },
 		];
-		let addedDoctor: any = null;
-		const onDoctorAdded = (doc: any) => {
+		type AddedDoctor = Parameters<React.ComponentProps<typeof QuickAddDoctorModal>["onDoctorAdded"]>[0];
+		let addedDoctor: AddedDoctor | null = null;
+		const onDoctorAdded = (doc: AddedDoctor) => {
 			addedDoctor = doc;
 		};
 
@@ -593,7 +195,7 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 			);
 		});
 
-		const modal = findNodeByTestId(mockDoc.body, "quick-doctor-modal");
+		const modal = findNodeByTestId(mockDoc, "quick-doctor-modal");
 		assert.ok(modal);
 
 		const nameInput = findNodeByTestId(modal, "quick-doctor-name");
@@ -602,26 +204,28 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 
 		assert.ok(nameInput && chairSelect && submitBtn);
 
-		await simulateChange(nameInput, "Смирнов Алексей Викторович");
-		await simulateChange(chairSelect, "chair-1");
+		await changeNode(nameInput, "Смирнов Алексей Викторович");
+		await changeNode(chairSelect, "chair-1");
 		await submitForm(modal);
 
 		assert.ok(addedDoctor, "Doctor must be added on form submit");
-		assert.equal(addedDoctor.fullName, "Смирнов Алексей Викторович");
-		assert.equal(addedDoctor.name, "Смирнов Алексей Викторович");
-		assert.equal(addedDoctor.shortName, "Смирнов А.В.");
-		assert.equal(addedDoctor.preferredChairId, "chair-1");
+		const createdDoctor: AddedDoctor = addedDoctor;
+		assert.equal(createdDoctor.fullName, "Смирнов Алексей Викторович");
+		assert.equal(createdDoctor.name, "Смирнов Алексей Викторович");
+		assert.equal(createdDoctor.shortName, "Смирнов А.В.");
+		assert.equal(createdDoctor.preferredChairId, "chair-1");
 
 		// Verify localStorage persistence
-		const storedChairs = JSON.parse(globalThis.localStorage.getItem("dente_doctor_preferred_chairs") || "{}");
-		assert.equal(storedChairs[addedDoctor.id], "chair-1", "Preferred chair must be stored in localStorage");
+		const storedRaw: unknown = JSON.parse(globalThis.localStorage.getItem("dente_doctor_preferred_chairs") || "{}");
+		assert.ok(isPlainRecord(storedRaw));
+		assert.equal(storedRaw[createdDoctor.id], "chair-1", "Preferred chair must be stored in localStorage");
 	});
 
 	it("ScheduleGrid: has btn-grid-quick-add-doctor and chair binding in popover", async () => {
 		await act(async () => {
 			reactRoot.render(
 				<ScheduleGrid
-					dashboard={mockDashboard as Dashboard}
+					dashboard={mockDashboard}
 					dateKey="2026-09-08"
 					appointments={[]}
 					onSlotClick={() => {}}
@@ -673,19 +277,19 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 						chairId: "chair-1",
 						doctorUserId: "doc-1",
 					}}
-					dashboard={mockDashboard as Dashboard}
+					dashboard={mockDashboard}
 					onAppointmentCreated={onSave}
 				/>,
 			);
 		});
 
-		const quickDrawer = findNodeByTestId(mockDoc.body, "quick-booking-drawer");
+		const quickDrawer = findNodeByTestId(mockDoc, "quick-booking-drawer");
 		assert.ok(quickDrawer, "QuickBookingDrawer must mount properly in document.body via createPortal");
 		assert.equal(quickDrawer.getAttribute("data-testid"), "quick-booking-drawer");
 		assert.equal(quickDrawer.getAttribute("role"), "dialog");
 
 		// Mandate 8n: Solo doctor fallback in AppointmentModal with empty chairs array
-		const mockAppointment: Appointment = {
+		const mockAppointment: Appointment = createTestAppointment({
 			id: "new-solo-1",
 			patientId: "pat-1",
 			doctorUserId: "solo-doc-1",
@@ -694,24 +298,21 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 			endsAt: "2026-09-08T10:30:00.000Z",
 			status: "planned",
 			type: "consultation",
-		};
+		});
 
 		await act(async () => {
 			reactRoot.render(
 				<QuickBookingDrawer
 					isOpen={true}
 					onClose={() => {}}
-					dashboard={{
+					dashboard={createTestDashboard({
 						appointments: [mockAppointment],
 						clinicSettings: {
 							staff: [{ id: "solo-doc-1", fullName: "Доктор Соло", role: "doctor", active: true }],
 							chairs: [],
-						} as Dashboard["clinicSettings"],
-						patients: [{ id: "pat-1", fullName: "Тестовый Пациент" } as Dashboard["patients"][number]],
-						stats: {} as Dashboard["stats"],
-						inventory: [],
-						invoices: [],
-					}}
+						},
+						patients: [{ id: "pat-1", fullName: "Тестовый Пациент" }],
+					})}
 					editingAppointment={mockAppointment}
 					toDateTimeLocalValue={(iso) => iso.slice(0, 16)}
 					fromDateTimeLocalValue={(val) => new Date(val).toISOString()}
@@ -720,7 +321,7 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 		});
 
 		// Modal should render without throwing even when chairs is empty
-		const apptModal = findNodeByTestId(mockDoc.body, "quick-booking-drawer");
+		const apptModal = findNodeByTestId(mockDoc, "quick-booking-drawer");
 		assert.ok(apptModal, "QuickBookingDrawer must mount safely with 0 chairs under solo doctor mode (Mandate 8n)");
 		assert.equal(apptModal.getAttribute("data-testid"), "quick-booking-drawer");
 		assert.equal(apptModal.getAttribute("aria-modal"), "true");

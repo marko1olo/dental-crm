@@ -1,4 +1,4 @@
-import type { DentalSpecialty } from "@dental/shared";
+import { dentalSpecialtySchema } from "@dental/shared";
 import { specialtyLabels } from "../../../workspaceUiLabels";
 import type { ScheduleChair } from "./toolbarTypes";
 
@@ -19,7 +19,7 @@ export function formatChairSpecialtyLabel(rawSpec?: string | null): string | nul
 	if (lower === "hygienist" || lower === "гигиенист" || lower === "гигиена") return "Гигиена";
 	if (lower === "pediatric" || lower === "детский" || lower === "детская") return "Детская";
 	if (lower === "implantologist" || lower === "имплантолог" || lower === "имплантация") return "Имплант.";
-	const specKey = rawSpec as DentalSpecialty;
-	const label = specialtyLabels[specKey] || rawSpec;
+	const parsedSpec = dentalSpecialtySchema.safeParse(rawSpec);
+	const label = (parsedSpec.success ? specialtyLabels[parsedSpec.data] : undefined) || rawSpec;
 	return label.charAt(0).toUpperCase() + label.slice(1);
 }

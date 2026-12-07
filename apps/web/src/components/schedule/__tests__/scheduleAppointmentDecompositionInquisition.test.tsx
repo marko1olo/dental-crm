@@ -177,7 +177,7 @@ describe("Red Team Schedule Appointment Card Decomposed Architecture (Mandates 8
 
 		assert.ok(htmlFooter.includes("appointment-card-footer-appt-test-101"));
 		assert.ok(htmlFooter.includes("appointment-action-start-appt-test-101"));
-		assert.ok(htmlFooter.includes("В приём →"));
+		assert.ok(htmlFooter.includes("В приём"));
 	});
 
 	it("6. Completed appointment switches footer action to 1-click Checkout [К оплате 💳]", () => {

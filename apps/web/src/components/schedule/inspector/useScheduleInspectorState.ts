@@ -7,14 +7,10 @@ import {
   getDoctorSpecialtyTheme,
   formatRussianAge,
 } from "../appointmentCardHelpers";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
-interface ExtendedInspectorAppointmentState extends Appointment {
-  patient?: {
-    fullName?: string | null;
-    phone?: string | null;
-  } | null;
-  patientName?: string | null;
-  durationMinutes?: number | null;
+function readInspectorProp(obj: unknown, key: string): unknown {
+  return isPlainRecord(obj) ? obj[key] : undefined;
 }
 
 export function useScheduleInspectorState(
@@ -28,17 +24,26 @@ export function useScheduleInspectorState(
 ) {
   const [isCopiedPhone, setIsCopiedPhone] = useState(false);
 
-  const extA = a as ExtendedInspectorAppointmentState;
+  const rawNestedPatient = readInspectorProp(a, "patient");
+  const nestedPatient = isPlainRecord(rawNestedPatient) ? rawNestedPatient : null;
   const patObj = a.patientId ? patientLookupMap.get(a.patientId) : undefined;
-  const pName = patObj?.fullName || extA.patient?.fullName || extA.patientName || "Пациент";
-  const pPhone = patObj?.phone || extA.patient?.phone || "";
+  const pName =
+    patObj?.fullName ||
+    readOptionalStringProp(nestedPatient, "fullName") ||
+    readOptionalStringProp(a, "patientName") ||
+    "Пациент";
+  const pPhone = patObj?.phone || readOptionalStringProp(nestedPatient, "phone") || "";
 
   const timeVal = toDateTimeLocalValue ? toDateTimeLocalValue(a.startsAt, timezone) : a.startsAt;
   const timeEndVal = toDateTimeLocalValue ? toDateTimeLocalValue(a.endsAt, timezone) : a.endsAt;
   const aStart = timeVal.slice(11, 16);
   const aEnd = timeEndVal.slice(11, 16);
   const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
-  const durationMin = (Number.isFinite(diffMs) && diffMs > 0 ? Math.round(diffMs / 60000) : 0) || extA.durationMinutes || 30;
+  const rawDuration = readInspectorProp(a, "durationMinutes");
+  const durationMin =
+    (Number.isFinite(diffMs) && diffMs > 0 ? Math.round(diffMs / 60000) : 0) ||
+    (typeof rawDuration === "number" ? rawDuration : undefined) ||
+    30;
 
   const docObj = a.doctorUserId ? staffLookupMap.get(a.doctorUserId) : undefined;
   const doctorSpecialty = docObj?.specialties?.[0] || docObj?.role;

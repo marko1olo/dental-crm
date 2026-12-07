@@ -1,6 +1,11 @@
 import type { Appointment, AppointmentLabStatusInfo } from "@dental/shared";
-import type { ClinicalBadgeItem, ExtendedAppointmentBadgeData, PatientBadgeData } from "./types";
+import type { ClinicalBadgeItem, PatientBadgeData } from "./types";
 import { resolveAppointmentLabStatus } from "./labStatusResolver";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readBadgeProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 export function resolveBadgesPart1(
 	appointment: Appointment,
@@ -11,9 +16,9 @@ export function resolveBadgesPart1(
 ): ClinicalBadgeItem[] {
 	const badges: ClinicalBadgeItem[] = [];
 	const reason = (appointment?.reason || "").toLowerCase();
-	const aAny = appointment as ExtendedAppointmentBadgeData;
+	const anamnesisAllergies = readBadgeProp(readBadgeProp(patient, "anamnesis"), "allergies");
 
-	if (allergyAlert || patient?.allergies || (patient?.anamnesis as { allergies?: unknown } | undefined)?.allergies) {
+	if (allergyAlert || patient?.allergies || anamnesisAllergies) {
 		badges.push({
 			id: "somatic_allergy",
 			schiCode: "schi-1",
@@ -25,7 +30,7 @@ export function resolveBadgesPart1(
 	}
 
 	const isPrimary =
-		Boolean(aAny?.isPrimary) || Boolean(aAny?.isFirstVisit) ||
+		Boolean(readBadgeProp(appointment, "isPrimary")) || Boolean(readBadgeProp(appointment, "isFirstVisit")) ||
 		reason.includes("первичн") || reason.includes("консультац");
 	if (isPrimary) {
 		badges.push({
@@ -38,7 +43,7 @@ export function resolveBadgesPart1(
 		});
 	}
 
-	if (Boolean(patient?.contractSigned) || Boolean(aAny?.contractSigned)) {
+	if (Boolean(patient?.contractSigned) || Boolean(readBadgeProp(appointment, "contractSigned"))) {
 		badges.push({
 			id: "contract",
 			schiCode: "schi-3",
@@ -52,7 +57,7 @@ export function resolveBadgesPart1(
 	const hasConsent =
 		Boolean(patient?.hasInformedConsent) ||
 		Boolean((patient?.consents?.length ?? 0) > 0) ||
-		Boolean(aAny?.hasConsent);
+		Boolean(readBadgeProp(appointment, "hasConsent"));
 	if (hasConsent) {
 		badges.push({
 			id: "consent",
@@ -86,7 +91,11 @@ export function resolveBadgesPart1(
 		});
 	}
 
-	if (Boolean(patient?.hasInstallment) || Boolean(aAny?.hasInstallment) || Boolean(aAny?.isSplitPayment)) {
+	if (
+		Boolean(patient?.hasInstallment) ||
+		Boolean(readBadgeProp(appointment, "hasInstallment")) ||
+		Boolean(readBadgeProp(appointment, "isSplitPayment"))
+	) {
 		badges.push({
 			id: "installment",
 			schiCode: "schi-7",

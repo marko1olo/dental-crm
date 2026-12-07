@@ -3,10 +3,16 @@ import {
   buildPatientShiftQueue,
   type PatientQueueAction,
   type PatientQueueItem,
+  type PatientShiftQueueAppointmentInput,
   type PatientShiftQueueResult,
   type PatientShiftQueueTab,
 } from "@dental/shared";
 import type { TodayQueueBoardProps } from "./todayQueueTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+function isQueueAppointmentInput(value: unknown): value is PatientShiftQueueAppointmentInput {
+  return isPlainRecord(value) && typeof value.id === "string";
+}
 
 export function useTodayQueueState(props: TodayQueueBoardProps) {
   const {
@@ -39,8 +45,9 @@ export function useTodayQueueState(props: TodayQueueBoardProps) {
   }, [chairsList]);
 
   const queueResult: PatientShiftQueueResult = useMemo(() => {
+    const safeAppointments = appointments.filter(isQueueAppointmentInput);
     return buildPatientShiftQueue(
-      appointments as Parameters<typeof buildPatientShiftQueue>[0],
+      safeAppointments,
       {
         targetDateKey,
         selectedDoctorId: doctorFilter,

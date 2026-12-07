@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { z } from "zod";
 import type { Appointment, Dashboard } from "@dental/shared";
-import { appointmentScheduleMissingFields } from "../../../AppHelpers";
+import {
+  appointmentScheduleDraftFromAppointment as canonicalAppointmentScheduleDraftFromAppointment,
+  appointmentScheduleMissingFields,
+  normalizedAppointmentStatus as canonicalNormalizedAppointmentStatus,
+  patientName as canonicalPatientName,
+} from "../../../AppHelpers";
+import { toDateTimeLocalValue as canonicalToDateTimeLocalValue } from "../../../utils/dateTimeUtils";
+import { appointmentLabels as canonicalAppointmentLabels } from "../../../workspaceUiLabels";
 import { showToast } from "../../GlobalToast";
+import type { ScheduleShiftWarning } from "../ScheduleShiftAnalytics";
 import { useScheduleStore } from "../../../store/scheduleStore";
 import { useSettingsStore } from "../../../store/settingsStore";
-import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { useAppLogicContext, type AppLogicContextType } from "../../../contexts/AppLogicContext";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { useScheduleRealtime } from "../../../hooks/useScheduleRealtime";
 import {
   clinicQueryKeys,
@@ -39,21 +48,42 @@ const scheduleAppointmentsResponseSchema = z.union([
     .passthrough(),
 ]);
 
+function isAppointmentRecord(value: unknown): value is Appointment {
+  return (
+    isPlainRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.startsAt === "string" &&
+    typeof value.endsAt === "string" &&
+    typeof value.status === "string"
+  );
+}
+
 export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>) {
   const logicContext = useAppLogicContext();
   const raw = rawProps ?? {};
-  const setDashboard = raw.setDashboard ?? logicContext?.setDashboard;
-  const auth = (raw as { auth?: typeof logicContext.auth }).auth ?? logicContext?.auth;
-  const toDateTimeLocalValue = raw.toDateTimeLocalValue ?? logicContext?.toDateTimeLocalValue;
-  const updateNewAppointmentDraft = raw.updateNewAppointmentDraft ?? logicContext?.updateNewAppointmentDraft;
-  const patientName = raw.patientName ?? logicContext?.patientName;
-  const appointmentLabels = raw.appointmentLabels ?? logicContext?.appointmentLabels;
-  const shiftWarnings = raw.shiftWarnings ?? logicContext?.shiftWarnings;
-  const openScheduleWarning = raw.openScheduleWarning ?? logicContext?.openScheduleWarning;
+  const setDashboard = raw.setDashboard ?? logicContext.setDashboard;
+  const auth = raw.auth ?? logicContext.auth;
+  const toDateTimeLocalValue = raw.toDateTimeLocalValue ?? canonicalToDateTimeLocalValue;
+  const updateNewAppointmentDraft = raw.updateNewAppointmentDraft ?? logicContext.schedule?.updateNewAppointmentDraft ?? (() => {});
+  const patientName = raw.patientName ?? canonicalPatientName;
+  const appointmentLabels = raw.appointmentLabels ?? canonicalAppointmentLabels;
+  const effectiveDashboard = raw.dashboard ?? logicContext.dashboard;
+  const shiftWarnings = raw.shiftWarnings ?? effectiveDashboard?.shiftIntelligence?.scheduleWarnings ?? [];
+  const openScheduleWarning = useMemo(() => {
+    if (typeof raw.openScheduleWarning === "function") {
+      return raw.openScheduleWarning;
+    }
+    const ctxWarningFn = logicContext.schedule ? Reflect.get(logicContext.schedule, "openScheduleWarning") : undefined;
+    if (typeof ctxWarningFn === "function") {
+      return (warning: ScheduleShiftWarning) => {
+        Reflect.apply(ctxWarningFn, undefined, [warning]);
+      };
+    }
+    return undefined;
+  }, [raw.openScheduleWarning, logicContext.schedule]);
 
   const activeOrgId = resolveActiveClinicQueryOrgId();
   const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
-  const effectiveDashboard = raw.dashboard ?? logicContext?.dashboard;
   const scheduleQuery = useClinicQuery({
     queryKey: clinicQueryKeys.schedule.all(activeOrgId),
     endpoint: "/api/appointments",
@@ -78,10 +108,9 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
     if (!items || items.length === 0) {
       return;
     }
-    const dispatch = setDashboard as (action: (current: Dashboard | null) => Dashboard | null) => void;
-    dispatch((prev) => {
+    setDashboard((prev) => {
       if (!prev) return prev;
-      const incoming = items as Appointment[];
+      const incoming = items.filter(isAppointmentRecord);
       if (
         prev.appointments.length === incoming.length &&
         prev.appointments.every((item, idx) => {
@@ -179,8 +208,7 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
   const chairOpsSetDashboard = useMemo(() => {
     if (!setDashboard) return undefined;
     return (updater: (prev: Dashboard) => Dashboard) => {
-      const dispatch = setDashboard as (action: (current: Dashboard | null) => Dashboard | null) => void;
-      dispatch((current) => {
+      setDashboard((current) => {
         if (!current) return current;
         return updater(current);
       });
@@ -238,7 +266,7 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
     setShowCreateForm: modalStates.setShowCreateForm,
     updateNewAppointmentDraft,
     focusNewAppointmentEditor,
-    patientName: patientName as ((patients: Dashboard["patients"], id: string | null) => string) | undefined,
+    patientName,
     setUseManualSelects: modalStates.setUseManualSelects,
     setShowClipboardPanel: modalStates.setShowClipboardPanel,
     setShowFreedSlotsPanel: modalStates.setShowFreedSlotsPanel,
@@ -282,7 +310,7 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
     shiftWarnings,
     resetScheduleFilters: gridNav.resetScheduleFilters,
     setScheduleDateFilter: scheduleStore.setScheduleDateFilter,
-    openScheduleWarning: typeof openScheduleWarning === "function" ? (openScheduleWarning as (warning: Dashboard["shiftIntelligence"]["scheduleWarnings"][number]) => void) : undefined,
+    openScheduleWarning,
   });
 
   const handleRetryDashboard = useCallback(() => {
@@ -301,7 +329,7 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
       shortcuts,
       scheduleStore,
       settingsStore,
-      props: { ...(logicContext ?? {}), ...(rawProps ?? {}) } as Record<string, unknown>,
+      rawProps: raw,
       logicContext,
       effectiveDashboard,
       clinicToday,
@@ -311,6 +339,10 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
       pendingOnlineBookings,
       appointmentDraftMissingSteps,
       focusNewAppointmentEditor,
+      openScheduleWarning,
+      normalizedAppointmentStatus: raw.normalizedAppointmentStatus ?? canonicalNormalizedAppointmentStatus,
+      appointmentScheduleDraftFromAppointment:
+        raw.appointmentScheduleDraftFromAppointment ?? canonicalAppointmentScheduleDraftFromAppointment,
     });
 
   return {

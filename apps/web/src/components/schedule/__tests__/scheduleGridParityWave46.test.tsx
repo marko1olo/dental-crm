@@ -32,6 +32,7 @@ import {
 import { DoctorRosterToolbar } from "../roster/DoctorRosterToolbar";
 import { DoctorShiftRosterModal } from "../roster/DoctorShiftRosterModal";
 import type { Dashboard } from "@dental/shared";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 const mockStaff: StaffMember[] = [
 	{
@@ -89,7 +90,7 @@ const mockCabinets: CabinetDefinition[] = [
 	},
 ];
 
-const mockDashboard = {
+const mockDashboard = createTestDashboard({
 	stats: {
 		totalPatients: 10,
 		activeTreatmentPlans: 2,
@@ -146,7 +147,7 @@ const mockDashboard = {
 		],
 	},
 	patients: [],
-} as unknown as Dashboard;
+});
 
 const mockChairAssignments: Record<string, ChairDoctorShiftAssignment> = {
 	"chair-1": {
@@ -217,12 +218,14 @@ describe("Wave 46 — StomX & IDENT Chair-Doctor Shift Assignment Parity Suite",
 					formatTime={(iso) => (iso ? iso.slice(11, 16) : "10:00")}
 					toDateTimeLocalValue={(iso) => (iso ? iso.slice(0, 16) : "")}
 					appointmentLabels={{
-						scheduled: "Запланирован",
+						planned: "Запланирован",
 						confirmed: "Подтвержден",
+						arrived: "В клинике",
+						in_treatment: "В кресле",
 						completed: "Завершен",
 						cancelled: "Отменен",
-						in_chair: "В кресле",
-					} as any}
+						no_show: "Не явился",
+					}}
 				/>,
 			);
 

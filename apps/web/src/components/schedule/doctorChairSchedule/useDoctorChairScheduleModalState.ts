@@ -26,6 +26,20 @@ import type {
 	ScheduleModalTab,
 } from "./types";
 
+function toChairShiftPresetId(preset: string | undefined): ChairShiftPresetId {
+	switch (preset) {
+		case "two_shifts":
+		case "morning_9":
+		case "evening":
+		case "evening_15":
+		case "full":
+		case "morning":
+			return preset;
+		default:
+			return "morning";
+	}
+}
+
 export function useDoctorChairScheduleModalState(
 	props: DoctorChairScheduleModalProps,
 ): DoctorChairScheduleState {
@@ -46,14 +60,9 @@ export function useDoctorChairScheduleModalState(
 	const [activeTab, setActiveTab] = useState<ScheduleModalTab>("day");
 
 	// Day mode states
-	const [selectedShiftPreset, setSelectedShiftPreset] = useState<ChairShiftPresetId>(() => {
-		if (currentAssignment?.shiftPreset === "two_shifts") return "two_shifts";
-		if (currentAssignment?.shiftPreset === "morning_9") return "morning_9";
-		if (currentAssignment?.shiftPreset === "evening") return "evening";
-		if (currentAssignment?.shiftPreset === "evening_15") return "evening_15";
-		if (currentAssignment?.shiftPreset === "full") return "full";
-		return "morning";
-	});
+	const [selectedShiftPreset, setSelectedShiftPreset] = useState<ChairShiftPresetId>(() =>
+		toChairShiftPresetId(currentAssignment?.shiftPreset),
+	);
 
 	const [selectedDoctorId, setSelectedDoctorId] = useState<string>(() => {
 		return currentAssignment?.doctorId || doctors[0]?.id || "";
@@ -89,9 +98,7 @@ export function useDoctorChairScheduleModalState(
 				setSelectedShiftPreset("two_shifts");
 				setSelectedEveningDoctorId(currentAssignment.subShifts[1]?.doctorId || doctors[0]?.id || "");
 			} else {
-				setSelectedShiftPreset(
-					(currentAssignment.shiftPreset as ChairShiftPresetId) || "morning",
-				);
+				setSelectedShiftPreset(toChairShiftPresetId(currentAssignment.shiftPreset));
 			}
 		} else {
 			setSelectedDoctorId(doctors[0]?.id || "");
@@ -278,7 +285,8 @@ export function useDoctorChairScheduleModalState(
 				? crypto.randomUUID()
 				: `doc-${doctors.length + 1}`;
 
-		const defaultSpecialty = QUICK_DOCTOR_SPECIALTIES[0] ?? { id: "therapist" as DentalSpecialty, label: "Терапевт" };
+		const defaultSpecialty: { id: DentalSpecialty; label: string } =
+			QUICK_DOCTOR_SPECIALTIES[0] ?? { id: "therapist", label: "Терапевт" };
 		const specialtyObj =
 			QUICK_DOCTOR_SPECIALTIES.find((s) => s.id === newDocSpecialty) ?? defaultSpecialty;
 

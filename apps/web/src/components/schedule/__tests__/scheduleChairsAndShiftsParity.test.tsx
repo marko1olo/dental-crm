@@ -15,11 +15,9 @@ import { describe, it, beforeEach } from "node:test";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Dashboard } from "@dental/shared";
-
+import type { Appointment, Chair, Dashboard, StaffMember } from "@dental/shared";
 import {
 	type ChairDoctorShiftAssignment,
-	type ChairDoctorSubShift,
 	ScheduleGrid,
 	DEFAULT_SOLO_CHAIR,
 	formatDoctorShortName,
@@ -30,518 +28,79 @@ import {
 } from "../chairRosterMath";
 import { buildChairDoctorAssignmentsFromShifts } from "../view/scheduleViewShifts";
 import { appointmentScheduleMissingFields } from "../../../AppHelpers";
-import { ScheduleShiftAnalytics } from "../ScheduleShiftAnalytics";
+import { ScheduleShiftAnalytics, type ScheduleShiftWarning } from "../ScheduleShiftAnalytics";
 import { ScheduleUnifiedToolbar } from "../ScheduleUnifiedToolbar";
-
-// Cartoon emoji detector per Mandate 8d п. 7
-const CARTOON_EMOJI_REGEX =
-	/[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-
-function hasCartoonEmojis(text: string): boolean {
-	return CARTOON_EMOJI_REGEX.test(text);
-}
-
-type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mock: { calls: any[][] };
-	mockReturnValue: (val: any) => MockFn;
-};
-
-function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
-		calls.push(args);
-		return impl ? impl(...args) : undefined;
-	}) as MockFn;
-	fn.calls = calls;
-	fn.mock = { calls };
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	return fn;
-}
+import {
+	changeNode,
+	clickNode,
+	collectAllText,
+	createMockFn,
+	findNodeByTestId,
+	hasCartoonEmojis,
+	setupMockDom,
+} from "./scheduleMockDomHarness";
+import {
+	createTestChair,
+	createTestDashboard,
+	createTestStaffMember,
+} from "./scheduleTestFixtures";
 
 const vi = {
-	fn: (impl?: any) => createMockFn(impl),
+	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
+		impl?: (...args: TArgs) => TResult,
+	) => createMockFn<TArgs, TResult>(impl),
 };
 
-const mockAppointmentLabels = {
+const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
 	confirmed: "Подтвержден",
-	in_progress: "На приеме",
+	arrived: "Пришел",
+	in_treatment: "В кресле",
 	completed: "Завершен",
 	cancelled: "Отменен",
 	no_show: "Не явился",
-} as any;
+};
 const mockPatientName = () => "Пациент";
 const mockFormatTime = (iso: string) => iso.slice(11, 16);
 const mockToDateTimeLocalValue = () => "2026-09-09T10:00";
 const noop = () => {};
 const mockEmptyAssignments = {};
 
-interface MockDomNode {
-	nodeType: number;
-	tagName: string;
-	nodeName: string;
-	style: Record<string, string>;
-	dataset: Record<string, string>;
-	children: MockDomNode[];
-	childNodes: MockDomNode[];
-	attributes: { name: string; value: string }[];
-	ownerDocument: unknown;
-	parentNode: MockDomNode | null;
-	textContent: string;
-	disabled?: boolean;
-	value?: string;
-	className?: string;
-	appendChild: (child: MockDomNode) => MockDomNode;
-	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
-	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
-	setAttribute: (name: string, value: string) => void;
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	removeAttribute: (name: string) => void;
-	dispatchEvent: (ev: { type: string; [key: string]: unknown }) => boolean;
-	getBoundingClientRect: () => {
-		top: number;
-		left: number;
-		right: number;
-		bottom: number;
-		width: number;
-		height: number;
-	};
-	focus: () => void;
-	blur: () => void;
-	contains: (other: MockDomNode) => boolean;
-	[key: string]: unknown;
-}
-
-let mockDoc: any = null;
-
-function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
-	class FakeHTMLIFrameElement {}
-	class FakeHTMLElement {}
-	class FakeElement {}
-	class FakeNode {}
-
-	const doc: any = {
-		nodeType: 9,
-		createTextNode: (text: string) => {
-			const tn: any = {
-				nodeType: 3,
-				_val: String(text ?? ""),
-				get textContent(): string {
-					return this._val;
-				},
-				set textContent(v: string) {
-					this._val = String(v ?? "");
-				},
-				get nodeValue(): string {
-					return this._val;
-				},
-				set nodeValue(v: string) {
-					this._val = String(v ?? "");
-				},
-				get data(): string {
-					return this._val;
-				},
-				set data(v: string) {
-					this._val = String(v ?? "");
-				},
-				style: createMockStyle(),
-				parentNode: null,
-				ownerDocument: null,
-			};
-			return tn;
-		},
-		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		activeElement: null,
-	};
-
-	function createMockStyle(): any {
-		const s: any = {
-			setProperty(k: string, v: string) {
-				s[k] = v;
-			},
-			removeProperty(k: string) {
-				delete s[k];
-			},
-			getPropertyValue(k: string) {
-				return s[k] || "";
-			},
-		};
-		return s;
-	}
-
-	function createMockElement(tag = "div"): MockDomNode {
-		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
-		const attrs: Record<string, string> = {};
-
-		const el: MockDomNode = {
-			nodeType: 1,
-			tagName: tag.toUpperCase(),
-			nodeName: tag.toUpperCase(),
-			style: createMockStyle(),
-			dataset: {},
-			children,
-			childNodes: children,
-			attributes: [],
-			ownerDocument: doc,
-			parentNode: null,
-			textContent: "",
-			disabled: false,
-			value: "",
-			className: "",
-			appendChild: (child: MockDomNode) => {
-				children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			insertBefore: (child: MockDomNode, before: MockDomNode | null) => {
-				const idx = before ? children.indexOf(before) : -1;
-				if (idx >= 0) children.splice(idx, 0, child);
-				else children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			removeChild: (child: MockDomNode) => {
-				const idx = children.indexOf(child);
-				if (idx >= 0) children.splice(idx, 1);
-				child.parentNode = null;
-				return child;
-			},
-			addEventListener: (type: string, fn: EventListener) => {
-				listeners[type] = listeners[type] || [];
-				listeners[type].push(fn);
-			},
-			removeEventListener: (type: string, fn: EventListener) => {
-				if (listeners[type]) {
-					listeners[type] = listeners[type].filter((l) => l !== fn);
-				}
-			},
-			setAttribute: (name: string, value: string) => {
-				attrs[name] = value;
-				if (name.startsWith("data-")) {
-					el.dataset[name.slice(5)] = value;
-				}
-				if (name === "disabled") {
-					el.disabled = true;
-				}
-				if (name === "class" || name === "className") {
-					el.className = value;
-				}
-			},
-			getAttribute: (name: string) => attrs[name] || null,
-			hasAttribute: (name: string) => name in attrs,
-			removeAttribute: (name: string) => {
-				delete attrs[name];
-				if (name === "disabled") {
-					el.disabled = false;
-				}
-			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-				const list = listeners[ev.type] || [];
-				for (const fn of list) {
-					fn(ev as unknown as Event);
-				}
-				return true;
-			},
-			getBoundingClientRect: () => ({
-				top: 0,
-				left: 0,
-				right: 1200,
-				bottom: 900,
-				width: 1200,
-				height: 900,
-			}),
-			focus: () => {},
-			blur: () => {},
-			contains: (other: MockDomNode) => {
-				let curr: MockDomNode | null = other;
-				while (curr) {
-					if (curr === el) return true;
-					curr = curr.parentNode;
-				}
-				return false;
-			},
-		};
-
-		if (tag.toUpperCase() === "SELECT") {
-			(el as any).multiple = false;
-			Object.defineProperty(el, "options", {
-				get() {
-					return children.filter((c) => c.tagName === "OPTION");
-				},
-			});
-			let selValue = "";
-			Object.defineProperty(el, "value", {
-				get() {
-					if ((el as any)._value !== undefined) return (el as any)._value;
-					const opts = (el as any).options as MockDomNode[];
-					const selectedOpts = opts.filter((o) => (o as any).selected);
-					if (selectedOpts.length > 0) return (selectedOpts[selectedOpts.length - 1] as any).value;
-					if (attrs.value !== undefined) return attrs.value;
-					return selValue;
-				},
-				set(v: string) {
-					selValue = String(v);
-					(el as any)._value = String(v);
-					attrs.value = String(v);
-					const opts = (el as any).options as MockDomNode[];
-					for (const opt of opts) {
-						(opt as any).selected = String((opt as any).value) === String(v);
-					}
-				},
-			});
-		}
-
-		if (tag.toUpperCase() === "OPTION") {
-			Object.defineProperty(el, "value", {
-				get() {
-					return attrs.value !== undefined ? attrs.value : el.textContent;
-				},
-				set(v) {
-					attrs.value = String(v);
-					if (el.parentNode && el.parentNode.tagName === "SELECT" && (el.parentNode as any)._value !== undefined) {
-						(el as any).selected = String((el.parentNode as any)._value) === String(v);
-					}
-				},
-			});
-			Object.defineProperty(el, "selected", {
-				get() {
-					return Boolean((el as any)._selected) || attrs.selected === "true" || attrs.selected === "";
-				},
-				set(v) {
-					(el as any)._selected = Boolean(v);
-					if (v) {
-						attrs.selected = "true";
-						if (el.parentNode && el.parentNode.tagName === "SELECT" && !(el.parentNode as any).multiple) {
-							for (const sibling of el.parentNode.children || []) {
-								if (sibling !== el && sibling.tagName === "OPTION") {
-									(sibling as any)._selected = false;
-									delete (sibling as any).dataset?.selected;
-									if (sibling.removeAttribute) sibling.removeAttribute("selected");
-								}
-							}
-						}
-					} else {
-						attrs.selected = "false";
-					}
-				},
-			});
-		}
-
-		if (tag.toUpperCase() === "INPUT") {
-			let inputVal = "";
-			Object.defineProperty(el, "value", {
-				get() {
-					if (attrs.value !== undefined) return attrs.value;
-					return inputVal;
-				},
-				set(v: string) {
-					inputVal = v;
-					attrs.value = v;
-				},
-			});
-		}
-
-		return el;
-	}
-
-	doc.createElement = createMockElement;
-	doc.createElementNS = (_ns: string, tag: string) => createMockElement(tag);
-	doc.body = createMockElement("body");
-	doc.documentElement = createMockElement("html");
-
-	const win: any = {
-		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
-			winListeners[type] = winListeners[type] || [];
-			winListeners[type].push(fn);
-		},
-		removeEventListener: (type: string, fn: EventListener) => {
-			if (winListeners[type]) {
-				winListeners[type] = winListeners[type].filter((l) => l !== fn);
-			}
-		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-			const list = winListeners[ev.type] || [];
-			for (const fn of list) {
-				fn(ev as unknown as Event);
-			}
-			return true;
-		},
-		HTMLIFrameElement: FakeHTMLIFrameElement,
-		HTMLElement: FakeHTMLElement,
-		Element: FakeElement,
-		Node: FakeNode,
-		innerWidth: 1200,
-		matchMedia: (query: string) => ({
-			matches: false,
-			media: query,
-			onchange: null,
-			addListener: () => {},
-			removeListener: () => {},
-			addEventListener: () => {},
-			removeEventListener: () => {},
-			dispatchEvent: () => false,
-		}),
-	};
-	doc.defaultView = win;
-
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-
-	// In-memory localStorage mock
-	const storage: Record<string, string> = {};
-	g.localStorage = {
-		getItem: (k: string) => (k in storage ? storage[k] : null),
-		setItem: (k: string, v: string) => {
-			storage[k] = String(v);
-		},
-		removeItem: (k: string) => {
-			delete storage[k];
-		},
-		clear: () => {
-			for (const k of Object.keys(storage)) delete storage[k];
-		},
-	};
-
-	// Mock fetch
-	g.fetch = vi.fn().mockReturnValue(
-		Promise.resolve({
-			ok: true,
-			status: 200,
-			json: async () => ({ ok: true, shifts: [] }),
-		}),
-	);
-
-	mockDoc = doc;
-	return { doc, win };
-}
-
-function findNodeByTestId(
-	node: MockDomNode | null,
-	testId: string,
-): MockDomNode | null {
-	if (!node) return null;
-	if (node.getAttribute && typeof node.getAttribute === "function" && node.getAttribute("data-testid") === testId) {
-		return node;
-	}
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			const res = findNodeByTestId(child, testId);
-			if (res) return res;
-		}
-	}
-	return null;
-}
-
-function collectAllText(node: MockDomNode): string {
-	let text = node.textContent || "";
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			text += " " + collectAllText(child);
-		}
-	}
-	return text;
-}
-
-async function clickNode(node: MockDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "click" });
-	});
-}
-
-async function changeSelectValue(node: MockDomNode | null, newValue: string) {
-	if (!node) return;
-	await act(async () => {
-		(node as any).value = newValue;
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onChange === "function") {
-					await props.onChange({
-						target: { value: newValue },
-						currentTarget: { value: newValue },
-						type: "change",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "change" });
-	});
-}
-
-const mockStaff = [
-	{
+const mockStaff: StaffMember[] = [
+	createTestStaffMember({
 		id: "doc-1",
 		fullName: "Иванов Иван Иванович",
 		role: "doctor",
 		active: true,
+		specialties: ["therapist"],
 		specialty: "Терапевт",
-	},
-	{
+	}),
+	createTestStaffMember({
 		id: "doc-2",
 		fullName: "Петров Петр Петрович",
 		role: "doctor",
 		active: true,
+		specialties: ["surgeon"],
 		specialty: "Хирург-имплантолог",
-	},
-	{
+	}),
+	createTestStaffMember({
 		id: "doc-3",
 		fullName: "Сидорова Анна Сергеевна",
 		role: "doctor",
 		active: true,
+		specialties: ["orthodontist"],
 		specialty: "Ортодонт",
-	},
-	{
+	}),
+	createTestStaffMember({
 		id: "asst-1",
 		fullName: "Смирнова Ольга Владимировна",
 		role: "assistant",
 		active: true,
-	},
+	}),
 ];
 
-const mockChairs = [
-	{
+const mockChairs: Chair[] = [
+	createTestChair({
 		id: "chair-1",
 		name: "Кресло 1 (Терапия)",
 		roomNumber: "1",
@@ -549,27 +108,27 @@ const mockChairs = [
 		active: true,
 		specialization: "therapist",
 		defaultDoctorId: "doc-1",
-	},
-	{
+	}),
+	createTestChair({
 		id: "chair-2",
 		name: "Кресло 2 (Хирургия)",
 		roomNumber: "2",
 		color: "#2563eb",
 		active: true,
-		specialization: "surgery",
+		specialization: "surgeon",
 		defaultDoctorId: "doc-2",
-	},
-	{
+	}),
+	createTestChair({
 		id: "chair-3",
 		name: "Кресло 3 (Дежурное)",
 		roomNumber: "3",
 		color: "#f59e0b",
 		active: true,
-		specialization: "general",
-	},
+		specialization: "universal",
+	}),
 ];
 
-const mockDashboard: any = {
+const mockDashboard: Dashboard = createTestDashboard({
 	clinicName: "Клиника ДЕНТЕ",
 	todayIso: "2026-09-09",
 	clinicSettings: {
@@ -589,7 +148,7 @@ const mockDashboard: any = {
 			phone: "+7 (999) 111-22-33",
 		},
 	],
-};
+});
 
 describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () => {
 	beforeEach(() => {
@@ -610,7 +169,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "morning",
 				doctorId: "doc-1",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 			const assignment = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-09")["chair-1"]!;
 
@@ -629,7 +188,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "evening",
 				doctorId: "doc-2",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 			const assignment = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-09")["chair-1"]!;
 
@@ -647,7 +206,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "morning",
 				doctorId: "doc-1",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 
 			const eveShifts = applyCellShiftPreset([], {
@@ -656,7 +215,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "evening",
 				doctorId: "doc-2",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 			const dualShifts = [...mornShifts, ...eveShifts];
 			const dualAssignment = buildChairDoctorAssignmentsFromShifts(dualShifts, "2026-09-09")["chair-1"]!;
@@ -678,7 +237,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "morning",
 				doctorId: "doc-1",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 			const replacedShifts = applyCellShiftPreset(morningShifts, {
 				dateIso: "2026-09-09",
@@ -686,7 +245,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "morning",
 				doctorId: "doc-2",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 			const assignment = buildChairDoctorAssignmentsFromShifts(replacedShifts, "2026-09-09")["chair-1"]!;
 			assert.equal(assignment.doctorId, "doc-2");
@@ -702,7 +261,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "full_day",
 				doctorId: "doc-1",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 			assert.equal(
 				buildChairDoctorAssignmentsFromShifts(fullShifts, "2026-09-09")["chair-1"]?.startHour,
@@ -714,7 +273,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 				chairId: "chair-1",
 				presetType: "clear",
 				doctorId: "doc-1",
-				staffList: mockStaff as any,
+				staffList: mockStaff,
 			});
 			assert.equal(
 				buildChairDoctorAssignmentsFromShifts(clearedShifts, "2026-09-09")["chair-1"],
@@ -737,13 +296,14 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 					patientId: "pat-1",
 					chairId: "chair-1",
 					doctorUserId: "doc-1",
+					status: "planned",
 					startsAt: "2026-09-09T10:00:00.000Z",
 					endsAt: "2026-09-09T10:30:00.000Z",
 					assistantUserId: "",
-				} as any,
+				},
 				"solo_doctor",
-				mockStaff as any,
-				{ chairs: mockChairs as any, patients: mockDashboard.patients },
+				mockStaff,
+				{ chairs: mockChairs, patients: mockDashboard.patients },
 			);
 
 			assert.deepEqual(missing, [], "Assistant must never be mandatory for solo doctor");
@@ -755,13 +315,14 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 					patientId: "pat-1",
 					chairId: "chair-1",
 					doctorUserId: "doc-1",
+					status: "planned",
 					startsAt: "2026-09-09T10:00:00.000Z",
 					endsAt: "2026-09-09T10:30:00.000Z",
 					assistantUserId: "",
-				} as any,
+				},
 				"small_clinic",
-				mockStaff as any,
-				{ chairs: mockChairs as any, patients: mockDashboard.patients },
+				mockStaff,
+				{ chairs: mockChairs, patients: mockDashboard.patients },
 			);
 
 			assert.deepEqual(missing, [], "Assistant is purely optional in clinic mode per Mandate 8e");
@@ -770,8 +331,8 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 
 	describe("3. ScheduleGrid Visual & Functional Parity", () => {
 		it("ScheduleGrid renders prominent + Врач badge (chair-grid-unstaffed-badge-${chair.id}) on unstaffed chair", async () => {
-			const container = document.createElement("div") as unknown as MockDomNode;
-			const root: Root = createRoot(container as unknown as HTMLElement);
+			const container = document.createElement("div");
+			const root: Root = createRoot(container);
 
 			const onAssignMock = vi.fn();
 
@@ -807,10 +368,10 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 
 	describe("4. 1-Click Chair Doctor & Shift Assignment in Column Header & ScheduleShiftAnalytics", () => {
 		it("ScheduleGrid renders duty doctor and shift selects in column header", async () => {
-			const container = document.createElement("div") as unknown as MockDomNode;
-			const root: Root = createRoot(container as unknown as HTMLElement);
+			const container = document.createElement("div");
+			const root: Root = createRoot(container);
 
-			const onAssignMock = vi.fn();
+			const onAssignMock = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
 
 			await act(async () => {
 				root.render(
@@ -848,44 +409,46 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 			assert.ok(shiftSelect, "ScheduleGrid column header must render chair-shift-select-chair-1");
 
 			// Trigger doctor change to doc-2
-			await changeSelectValue(docSelect, "doc-2");
+			await changeNode(docSelect, "doc-2");
 			assert.ok(onAssignMock.calls.length >= 1, "onAssignChairDoctor must be called on doctor select change");
-			const [chairId, assignment] = (onAssignMock.calls[0] ?? []) as [string, ChairDoctorShiftAssignment];
-			assert.equal(chairId, "chair-1");
-			assert.equal(assignment?.doctorId, "doc-2");
+			const firstCall = onAssignMock.calls[0];
+			assert.equal(firstCall?.[0], "chair-1");
+			assert.equal(firstCall?.[1]?.doctorId, "doc-2");
 
 			// Trigger shift preset change to evening_15 (which combines morning_9 + evening_15 into dual shift)
 			onAssignMock.calls.length = 0;
-			await changeSelectValue(shiftSelect, "evening_15");
+			await changeNode(shiftSelect, "evening_15");
 			assert.ok(onAssignMock.calls.length >= 1, "onAssignChairDoctor must be called on shift preset change");
-			const [, shiftAssignment] = (onAssignMock.calls[0] ?? []) as [string, ChairDoctorShiftAssignment];
+			const shiftCall = onAssignMock.calls[0];
+			const shiftAssignment = shiftCall?.[1];
 			assert.equal(shiftAssignment?.shiftPreset, "custom", "Combines morning and evening into dual shift");
 			assert.ok(shiftAssignment?.subShifts && shiftAssignment.subShifts.length === 2, "Must contain 2 subshifts");
 			assert.equal(shiftAssignment?.endHour, 21);
 		});
 
 		it("ScheduleShiftAnalytics renders 4 distinct KPI cards without duplicates", async () => {
-			const container = document.createElement("div") as unknown as MockDomNode;
-			const root: Root = createRoot(container as unknown as HTMLElement);
+			const container = document.createElement("div");
+			const root: Root = createRoot(container);
 
-			const warningSpy = vi.fn();
-			const testDashboard = {
+			const warningSpy = vi.fn<[ScheduleShiftWarning], void>();
+			const testDashboard: Dashboard = createTestDashboard({
 				...mockDashboard,
 				shiftIntelligence: {
+					...mockDashboard.shiftIntelligence,
 					doctorLoads: [
-						{ resourceId: "doc-1", title: "Иванов И.И.", utilizationPercent: 75, appointmentsCount: 5 },
-						{ resourceId: "doc-2", title: "Петров П.П.", utilizationPercent: 50, appointmentsCount: 3 },
+						{ id: "doc-1", name: "Иванов И.И.", role: "doctor", appointmentsCount: 5, busyMinutes: 180, utilizationPercent: 75, nextFreeAt: null },
+						{ id: "doc-2", name: "Петров П.П.", role: "doctor", appointmentsCount: 3, busyMinutes: 120, utilizationPercent: 50, nextFreeAt: null },
 					],
 					assistantLoads: [
-						{ resourceId: "asst-1", title: "Смирнова О.В.", utilizationPercent: 60, appointmentsCount: 4 },
+						{ id: "asst-1", name: "Смирнова О.В.", role: "assistant", appointmentsCount: 4, busyMinutes: 150, utilizationPercent: 60, nextFreeAt: null },
 					],
 					chairLoads: [
-						{ resourceId: "chair-1", title: "Кресло 1", utilizationPercent: 80, appointmentsCount: 6 },
+						{ chairId: "chair-1", name: "Кресло 1", appointmentsCount: 6, busyMinutes: 240, utilizationPercent: 80, nextFreeAt: null },
 					],
 				},
-			};
+			});
 
-			const testWarnings = [
+			const testWarnings: ScheduleShiftWarning[] = [
 				{
 					id: "warn-1",
 					title: "Превышение нагрузки врача",
@@ -897,7 +460,7 @@ describe("Schedule, Chairs & Shifts Architecture Parity (Schedule & Chair)", () 
 			await act(async () => {
 				root.render(
 					<ScheduleShiftAnalytics
-						dashboard={testDashboard as any}
+						dashboard={testDashboard}
 						shiftWarnings={testWarnings}
 						onOpenWarning={warningSpy}
 					/>,

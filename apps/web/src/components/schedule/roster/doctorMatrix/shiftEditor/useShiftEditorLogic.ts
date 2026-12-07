@@ -42,7 +42,7 @@ export function useShiftEditorLogic({
 	useEffect(() => {
 		if (!activePopover) return;
 		const handleClickOutside = (e: MouseEvent) => {
-			if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+			if (popoverRef.current && e.target instanceof Node && !popoverRef.current.contains(e.target)) {
 				onClosePopover();
 			}
 		};

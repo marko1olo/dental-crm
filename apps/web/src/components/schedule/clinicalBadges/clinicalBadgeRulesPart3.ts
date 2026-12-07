@@ -1,13 +1,17 @@
 import type { Appointment } from "@dental/shared";
-import type { ClinicalBadgeItem, ExtendedAppointmentBadgeData, PatientBadgeData } from "./types";
+import type { ClinicalBadgeItem, PatientBadgeData } from "./types";
 import { isAppointmentInChair } from "../appointmentCardHelpers";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+function readDiscountProp(obj: unknown): unknown {
+	return isPlainRecord(obj) ? obj.discountPercent : undefined;
+}
 
 export function resolveBadgesPart3(
 	appointment: Appointment,
 	patient: PatientBadgeData | null | undefined,
 ): ClinicalBadgeItem[] {
 	const badges: ClinicalBadgeItem[] = [];
-	const aAny = appointment as ExtendedAppointmentBadgeData;
 
 	// 14. schi-14: Pediatric
 	if (patient?.birthDate) {
@@ -30,7 +34,7 @@ export function resolveBadgesPart3(
 	}
 
 	// 15. schi-15: Loyalty discount
-	const discount = Number(patient?.discountPercent || aAny?.discountPercent || 0);
+	const discount = Number(patient?.discountPercent || readDiscountProp(appointment) || 0);
 	if (discount > 0) {
 		badges.push({
 			id: "discount",

@@ -10,6 +10,18 @@ import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistUrgency } from "./waitlistTypes";
 import { filterWaitlistCandidates, generateWaitlistOfferMessage } from "./waitlistTypes";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readWaitlistClinicName(dashboard: UseWaitlistOptions["dashboard"]): string | null {
+  if (!isPlainRecord(dashboard)) return null;
+  if (typeof dashboard.clinicName === "string") return dashboard.clinicName;
+  const settings = dashboard.clinicSettings;
+  if (!isPlainRecord(settings)) return null;
+  const directName = readOptionalStringProp(settings, "name");
+  if (directName) return directName;
+  const profile = settings.profile;
+  return readOptionalStringProp(profile, "clinicName") ?? null;
+}
 
 export interface UseWaitlistOptions {
   isOpen: boolean;
@@ -183,8 +195,8 @@ export function useWaitlistState(options: UseWaitlistOptions) {
           let message = "";
           try {
             const errRaw: unknown = await res.json();
-            if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-              message = (errRaw as { message: string }).message;
+            if (isPlainRecord(errRaw) && typeof errRaw.message === "string") {
+              message = errRaw.message;
             }
           } catch (parseErr) {
             clientLogger.warn("[useWaitlistState] Failed to parse waitlist POST error JSON", parseErr);
@@ -225,11 +237,8 @@ export function useWaitlistState(options: UseWaitlistOptions) {
   // Копирование вежливого сообщения в буфер
   const handleCopyOfferMessage = useCallback(
     (candidate: WaitlistCandidateItem) => {
-      const clinicSettings = dashboard?.clinicSettings as { name?: string; profile?: { clinicName?: string } } | undefined;
       const clinicName =
-        (typeof dashboard?.clinicName === "string" ? dashboard.clinicName : null) ||
-        clinicSettings?.name ||
-        clinicSettings?.profile?.clinicName ||
+        readWaitlistClinicName(dashboard) ||
         "Стоматология DENTE";
       const message = generateWaitlistOfferMessage({
         patientName: candidate.patientName,

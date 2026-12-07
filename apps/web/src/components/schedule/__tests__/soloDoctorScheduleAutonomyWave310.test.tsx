@@ -28,6 +28,7 @@ import { renderToString } from "react-dom/server";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { ScheduleUnifiedToolbar } from "../ScheduleUnifiedToolbar";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,7 +47,7 @@ const mockAppointmentLabels = {
 	no_show: "Не явился",
 };
 
-const soloDoctorDashboard: Dashboard = {
+const soloDoctorDashboard: Dashboard = createTestDashboard({
 	clinicSettings: {
 		profile: {
 			organizationId: "org-solo",
@@ -55,7 +56,7 @@ const soloDoctorDashboard: Dashboard = {
 			phone: "+7 900 123-45-67",
 			address: "Москва, ул. Клиническая, 1",
 			inn: "770123456789",
-			mode: "solo_practice",
+			mode: "solo_doctor",
 			updatedAt: "2026-09-24T00:00:00.000Z",
 		},
 		chairs: [
@@ -96,15 +97,15 @@ const soloDoctorDashboard: Dashboard = {
 	inventory: [],
 	treatmentPlans: [],
 	invoices: [],
-} as unknown as Dashboard;
+});
 
-const multiStaffDashboard: Dashboard = {
+const multiStaffDashboard: Dashboard = createTestDashboard({
 	clinicSettings: {
 		profile: {
 			organizationId: "org-multi",
 			clinicName: "Стоматология ДЕНТЕ",
 			timezone: "Europe/Moscow",
-			mode: "clinic_standard",
+			mode: "small_clinic",
 		},
 		chairs: [
 			{ id: "chair-1", name: "Кресло 1", active: true },
@@ -140,7 +141,7 @@ const multiStaffDashboard: Dashboard = {
 			status: "active",
 		},
 	],
-} as unknown as Dashboard;
+});
 
 describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics Inquisitor", () => {
 	describe("1. 5-Second Booking Speed & Optional Assistant (Mandates 8n, 8e item 8)", () => {
@@ -411,7 +412,7 @@ describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics In
 		});
 
 		it("AppointmentModal visit status buttons are NEVER disabled even with open visit", () => {
-			const sampleAppt: Appointment = {
+			const sampleAppt: Appointment = createTestAppointment({
 				id: "appt-active",
 				patientId: "pat-1",
 				doctorUserId: "doc-solo-1",
@@ -420,22 +421,21 @@ describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics In
 				endsAt: "2026-09-24T10:30:00.000Z",
 				status: "in_treatment",
 				reason: "Лечение кариеса",
-			} as Appointment;
+			});
 
 			const html = renderToString(
 				React.createElement(QuickBookingDrawer, {
 					isOpen: true,
 					editingAppointment: sampleAppt,
-					dashboard: {
+					dashboard: createTestDashboard({
 						...soloDoctorDashboard,
 						activeVisit: {
 							id: "visit-1",
 							appointmentId: "appt-active",
 							patientId: "pat-1",
 							doctorId: "doc-solo-1",
-							startedAt: "2026-09-24T10:00:00.000Z",
 						},
-					} as any,
+					}),
 					onClose: () => {},
 				}),
 			);

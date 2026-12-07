@@ -23,9 +23,11 @@ export function useScheduleGridController(props: ScheduleGridProps) {
   } = props;
 
   const patientName: (patients: Dashboard["patients"] | undefined, id: string | null) => string =
-    (propPatientName as ((patients: Dashboard["patients"] | undefined, id: string | null) => string) | undefined) ||
-    (propGetPatientName as ((patients: Dashboard["patients"] | undefined, id: string | null) => string) | undefined) ||
-    ((_p: Dashboard["patients"] | undefined, _id: string | null) => "Пациент");
+    propPatientName
+      ? (patients, id) => propPatientName(patients ?? [], id)
+      : propGetPatientName
+        ? (patients, id) => propGetPatientName(patients ?? [], id)
+        : () => "Пациент";
   const timezone = dashboard?.clinicSettings?.profile?.timezone ?? "Europe/Moscow";
 
   const duty = useScheduleChairDuty({

@@ -8,7 +8,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { motionSafeScrollIntoView } from "../../../../motionPreference";
 import {
-  type DayGroupingAppointment,
   groupAppointmentsByClinicDay,
   shiftDayKey,
 } from "../../scheduleDayGrouping";
@@ -44,7 +43,7 @@ export function useScheduleGridNavigation({
   const scheduleDayGroups = useMemo(
     () =>
       groupAppointmentsByClinicDay(
-        (effectiveSortedAppointments ?? []) as DayGroupingAppointment[],
+        effectiveSortedAppointments ?? [],
         {
           toClinicLocal: (iso: string) =>
             toDateTimeLocalValue

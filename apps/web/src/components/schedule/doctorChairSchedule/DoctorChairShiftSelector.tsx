@@ -7,7 +7,7 @@
 
 import React from "react";
 import { Check, User, UserPlus } from "lucide-react";
-import type { DentalSpecialty } from "@dental/shared";
+import { dentalSpecialtySchema, type DentalSpecialty } from "@dental/shared";
 import {
 	CHAIR_SHIFT_PRESETS,
 	type ChairShiftPresetId,
@@ -223,7 +223,12 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 								/>
 								<select
 									value={newDocSpecialty}
-									onChange={(e) => onChangeNewDocSpecialty(e.target.value as DentalSpecialty)}
+									onChange={(e) => {
+										const parsed = dentalSpecialtySchema.safeParse(e.target.value);
+										if (parsed.success) {
+											onChangeNewDocSpecialty(parsed.data);
+										}
+									}}
 									className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] font-medium outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
 									style={{ minHeight: "44px" }}
 								>

@@ -111,7 +111,7 @@ export function ScheduleViewModals(props: ScheduleViewModalsProps) {
             ? (dash: Dashboard) => {
                 const setter = logicContext.setDashboard;
                 if (typeof setter === "function") {
-                  (setter as (d: Dashboard) => void)(dash);
+                  setter(dash);
                 }
               }
             : undefined

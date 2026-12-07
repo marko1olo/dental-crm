@@ -40,14 +40,13 @@ export async function saveInventoryItemApi({
 			lotNumber: formData.lotNumber.trim() || null,
 			expirationDate: formData.expirationDate.trim() || null,
 		};
-		const isEdit = Boolean(editingItem);
-		const url = isEdit
-			? `/api/inventory/${effectiveOrgId}/${editingItem!.id}`
+		const url = editingItem
+			? `/api/inventory/${effectiveOrgId}/${editingItem.id}`
 			: `/api/inventory/${effectiveOrgId}`;
 		const res = await fetch(url, {
-			method: isEdit ? "PUT" : "POST",
+			method: editingItem ? "PUT" : "POST",
 			headers: getHeaders({ "Content-Type": "application/json" }),
-			body: JSON.stringify(isEdit ? bodyData : { ...bodyData, stockQuantity: 0 }),
+			body: JSON.stringify(editingItem ? bodyData : { ...bodyData, stockQuantity: 0 }),
 		});
 		return { success: res.ok };
 	} catch (e) {

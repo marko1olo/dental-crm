@@ -65,13 +65,9 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
     const interval = setInterval(() => {
       setTimeInfo(getCurrentTimeInfo(dateKey, timezone));
     }, 30_000);
-    if (
-      typeof interval === "object" &&
-      interval !== null &&
-      "unref" in interval &&
-      typeof (interval as { unref: () => void }).unref === "function"
-    ) {
-      (interval as { unref: () => void }).unref();
+    const unrefFn = typeof interval === "object" && interval !== null ? Reflect.get(interval, "unref") : undefined;
+    if (typeof unrefFn === "function") {
+      Reflect.apply(unrefFn, interval, []);
     }
     return () => clearInterval(interval);
   }, [dateKey, timezone, now]);

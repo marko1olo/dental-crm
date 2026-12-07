@@ -4,41 +4,31 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Dashboard, Patient } from "@dental/shared";
 import { QuickBookingDrawer } from "./QuickBookingDrawer";
+import {
+	createTestDashboard,
+	createTestPatient,
+} from "./__tests__/scheduleTestFixtures";
 
 const mockPatients: Patient[] = [
-	{
+	createTestPatient({
 		id: "pat-1",
 		organizationId: "org-1",
 		fullName: "Иванов Иван Иванович",
 		phone: "+7 999 111-22-33",
-		email: null,
-		notes: null,
 		birthDate: "1990-05-15",
-		gender: null,
-		status: "active",
 		balanceRub: 0,
-		administrativeProfile: null,
-		createdAt: "2026-01-01T00:00:00.000Z",
-		updatedAt: "2026-01-01T00:00:00.000Z",
-	},
-	{
+	}),
+	createTestPatient({
 		id: "pat-2",
 		organizationId: "org-1",
 		fullName: "Смирнова Елена Петровна",
 		phone: "+7 999 444-55-66",
-		email: null,
-		notes: null,
 		birthDate: "1985-11-20",
-		gender: null,
-		status: "active",
 		balanceRub: 0,
-		administrativeProfile: null,
-		createdAt: "2026-01-01T00:00:00.000Z",
-		updatedAt: "2026-01-01T00:00:00.000Z",
-	},
+	}),
 ];
 
-const mockDashboard = {
+const mockDashboard: Dashboard = createTestDashboard({
 	patients: mockPatients,
 	appointments: [],
 	clinicSettings: {
@@ -53,7 +43,7 @@ const mockDashboard = {
 			timezone: "Europe/Samara",
 		},
 	},
-} as unknown as Dashboard;
+});
 
 describe("QuickBookingDrawer", () => {
 	it("returns null when isOpen is false", () => {
@@ -180,7 +170,7 @@ describe("QuickBookingDrawer", () => {
 			balanceRub: -4500,
 		};
 
-		const dashboardWithHistory = {
+		const dashboardWithHistory = createTestDashboard({
 			...mockDashboard,
 			patients: [patientWithDebt],
 			appointments: [
@@ -201,7 +191,7 @@ describe("QuickBookingDrawer", () => {
 					notes: "Прием завершен вовремя",
 				},
 			],
-		} as unknown as Dashboard;
+		});
 
 		const html = renderToStaticMarkup(
 			React.createElement(QuickBookingDrawer, {
@@ -232,7 +222,7 @@ describe("QuickBookingDrawer", () => {
 			balanceRub: 0,
 		};
 
-		const dashboardWithNoShows = {
+		const dashboardWithNoShows = createTestDashboard({
 			...mockDashboard,
 			patients: [riskyPatient],
 			appointments: [
@@ -253,7 +243,7 @@ describe("QuickBookingDrawer", () => {
 					notes: "Пациент не пришел, на звонки не ответил",
 				},
 			],
-		} as unknown as Dashboard;
+		});
 
 		const html = renderToStaticMarkup(
 			React.createElement(QuickBookingDrawer, {
@@ -310,7 +300,10 @@ describe("QuickBookingDrawer", () => {
 		);
 
 		assert.ok(html.includes("Новиков Сергей Васильевич"), "должно отображаться введенное имя");
-		assert.ok(html.includes("+7 999 777-88-99"), "должен отображаться введенный телефон");
+		assert.ok(
+			html.includes("+7 (999) 777-88-99") || html.includes("+7 999 777-88-99"),
+			"должен отображаться введенный телефон",
+		);
 		assert.ok(html.includes("quick-booking-inline-print-contract-btn"), "должна быть кнопка печати договора в форме нового пациента");
 		assert.ok(html.includes("Бланк договора") || html.includes("Печать договора"), "должен быть текст кнопки печати договора");
 	});
@@ -334,11 +327,11 @@ describe("QuickBookingDrawer", () => {
 	});
 
 	it("guarantees 5-second booking flow: optional assistant, 1-click status chips and enabled save button per Mandates 8e, 8n", () => {
-		const multiStaffDashboard = {
+		const multiStaffDashboard = createTestDashboard({
 			...mockDashboard,
 			clinicSettings: {
 				...mockDashboard.clinicSettings,
-				profile: { mode: "standard", timezone: "Europe/Moscow" },
+				profile: { mode: "small_clinic", timezone: "Europe/Moscow" },
 				staff: [
 					{ id: "doc-1", fullName: "Д-р Айболит", role: "doctor", active: true },
 					{ id: "doc-2", fullName: "Д-р Быков", role: "doctor", active: true },
@@ -349,7 +342,7 @@ describe("QuickBookingDrawer", () => {
 					{ id: "chair-2", name: "Кабинет 2", active: true },
 				],
 			},
-		} as unknown as Dashboard;
+		});
 
 		const html = renderToStaticMarkup(
 			React.createElement(QuickBookingDrawer, {

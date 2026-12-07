@@ -28,6 +28,7 @@ import { DoctorRosterToolbar } from "../roster/DoctorRosterToolbar";
 import { DoctorRosterMatrix } from "../roster/DoctorRosterMatrix";
 import { checkAppointmentResourceCollision } from "../../../utils/scheduleCollisionUtils";
 import type { Dashboard } from "@dental/shared";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 const mockStaff: StaffMember[] = [
 	{
@@ -73,7 +74,7 @@ const mockCabinets: CabinetDefinition[] = [
 	},
 ];
 
-const mockDashboard = {
+const mockDashboard: Dashboard = createTestDashboard({
 	stats: {
 		totalPatients: 10,
 		activeTreatmentPlans: 2,
@@ -136,7 +137,7 @@ const mockDashboard = {
 			birthDate: "1990-12-15",
 		},
 	],
-} as unknown as Dashboard;
+});
 
 const defaultAppointmentLabels = {
 	planned: "Запланирован",

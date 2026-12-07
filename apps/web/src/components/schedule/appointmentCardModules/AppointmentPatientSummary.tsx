@@ -5,6 +5,7 @@ import { usePatientStore } from "../../../store/patientStore";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import type { AppointmentPatientSummaryProps } from "./appointmentCardTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export const AppointmentPatientSummary: React.FC<AppointmentPatientSummaryProps> = ({
 	appointment: a,
@@ -25,10 +26,7 @@ export const AppointmentPatientSummary: React.FC<AppointmentPatientSummaryProps>
 		}
 	};
 
-	const rawAllergies =
-		patObj && typeof patObj === "object" && "allergies" in patObj
-			? (patObj as { allergies?: unknown }).allergies
-			: undefined;
+	const rawAllergies = isPlainRecord(patObj) ? patObj.allergies : undefined;
 	const allergyText = Array.isArray(rawAllergies)
 		? rawAllergies.filter((x): x is string => typeof x === "string").join(", ")
 		: typeof rawAllergies === "string"

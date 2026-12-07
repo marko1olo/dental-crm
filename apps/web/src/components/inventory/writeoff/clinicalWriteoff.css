@@ -312,15 +312,3 @@
 }
 
 /* Стили печати для документов */
-@media print {
-	.cw-modal-overlay,
-	.cw-modal-header,
-	.cw-modal-footer,
-	.no-print {
-		display: none !important;
-	}
-	body {
-		background: #ffffff !important;
-		color: #000000 !important;
-	}
-}

@@ -1,19 +1,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { Dashboard, Appointment, Patient } from "@dental/shared";
+import type { Dashboard } from "@dental/shared";
 import {
 	compileTomorrowReminders,
 	formatAllRemindersClipboardBuffer,
 	getTomorrowDateIso,
 } from "../tomorrowRemindersEngine";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 describe("Tomorrow Appointment Reminders Engine Suite", () => {
 	const mockTomorrowIso = "2026-08-26";
 
-	const mockDashboard: Dashboard = {
+	const mockDashboard: Dashboard = createTestDashboard({
 		clinicSettings: {
 			profile: {
-				name: "Стоматология «ДЕНТЕ Плюс»",
+				clinicName: "Стоматология «ДЕНТЕ Плюс»",
 				address: "Москва, ул. Ленина, 25",
 				phone: "+7 (495) 777-88-99",
 				timezone: "Europe/Moscow",
@@ -45,17 +46,17 @@ describe("Tomorrow Appointment Reminders Engine Suite", () => {
 				fullName: "Смирнова Анна Сергеевна",
 				phone: "+7 (916) 123-45-67",
 				allergies: "Аллергия на лидокаин",
-			} as unknown as Patient,
+			},
 			{
 				id: "pat-2",
 				fullName: "Кузнецов Дмитрий Павлович",
 				phone: "+7 (925) 987-65-43",
-			} as unknown as Patient,
+			},
 			{
 				id: "pat-3",
 				fullName: "Федоров Алексей Викторович",
 				phone: "", // no phone
-			} as unknown as Patient,
+			},
 		],
 		appointments: [
 			{
@@ -67,7 +68,7 @@ describe("Tomorrow Appointment Reminders Engine Suite", () => {
 				endsAt: "2026-08-26T11:00:00.000Z",
 				status: "confirmed",
 				reason: "Лечение кариеса 24 зуба",
-			} as unknown as Appointment,
+			},
 			{
 				id: "appt-2",
 				patientId: "pat-2",
@@ -77,7 +78,7 @@ describe("Tomorrow Appointment Reminders Engine Suite", () => {
 				endsAt: "2026-08-26T15:30:00.000Z",
 				status: "planned",
 				reason: "Удаление зуба мудрости 38 (хирургия)",
-			} as unknown as Appointment,
+			},
 			{
 				id: "appt-3",
 				patientId: "pat-3",
@@ -87,7 +88,7 @@ describe("Tomorrow Appointment Reminders Engine Suite", () => {
 				endsAt: "2026-08-26T16:30:00.000Z",
 				status: "planned",
 				reason: "Консультация ортопеда",
-			} as unknown as Appointment,
+			},
 			{
 				id: "appt-cancelled",
 				patientId: "pat-1",
@@ -97,7 +98,7 @@ describe("Tomorrow Appointment Reminders Engine Suite", () => {
 				endsAt: "2026-08-26T18:30:00.000Z",
 				status: "cancelled",
 				reason: "Отмененная запись",
-			} as unknown as Appointment,
+			},
 			{
 				id: "appt-other-day",
 				patientId: "pat-2",
@@ -107,9 +108,9 @@ describe("Tomorrow Appointment Reminders Engine Suite", () => {
 				endsAt: "2026-08-27T11:00:00.000Z",
 				status: "confirmed",
 				reason: "Запись на послезавтра",
-			} as unknown as Appointment,
+			},
 		],
-	} as unknown as Dashboard;
+	});
 
 	it("1.1 compileTomorrowReminders — Correctly filters active appointments for target date", () => {
 		const summary = compileTomorrowReminders(mockDashboard, mockTomorrowIso);

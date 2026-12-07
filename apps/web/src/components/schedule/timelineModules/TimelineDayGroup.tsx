@@ -1,4 +1,3 @@
-import type { Appointment } from "@dental/shared";
 import { AlertTriangle } from "lucide-react";
 import React, { Fragment } from "react";
 import { formatMinutesForHumans } from "../scheduleDayGrouping";
@@ -61,8 +60,8 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 
 				return (
 					<TimelineAppointmentRow
-						key={(row.appointment as Appointment).id}
-						appointment={row.appointment as Appointment}
+						key={row.appointment.id}
+						appointment={row.appointment}
 						{...props}
 					/>
 				);

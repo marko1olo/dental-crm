@@ -1,10 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import { showToast } from "../../GlobalToast";
 import type { ScheduleTimeReservationItem } from "../ScheduleTimeReservationModal";
+
+function isReservationItem(value: unknown): value is ScheduleTimeReservationItem {
+	return (
+		isPlainRecord(value) &&
+		typeof value.id === "string" &&
+		typeof value.organizationId === "string" &&
+		typeof value.chairName === "string" &&
+		typeof value.reservationType === "string" &&
+		typeof value.startTime === "string" &&
+		typeof value.endTime === "string" &&
+		typeof value.bookingLocked === "boolean" &&
+		typeof value.hatchingStyle === "string" &&
+		typeof value.note === "string" &&
+		typeof value.createdAt === "string"
+	);
+}
 
 const RESERVATIONS_UPDATED_EVENT = "dente:schedule-reservations-updated";
 
@@ -83,9 +100,10 @@ export function useScheduleTimeReservations(
 				{ headers: getDenteAuthHeaders() },
 			);
 			if (!res.ok) return;
-			const json = (await res.json()) as { data?: ScheduleTimeReservationItem[] };
-			if (Array.isArray(json?.data)) {
-				setReservations(json.data);
+			const rawJson: unknown = await res.json();
+			const payload = unwrapApiEnvelope(rawJson);
+			if (Array.isArray(payload)) {
+				setReservations(payload.filter(isReservationItem));
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[useScheduleTimeReservations] Failed to fetch reservations", err);

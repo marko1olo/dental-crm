@@ -100,12 +100,13 @@ export function applyDoctorChairDateRange(
 		(isDemoShowcaseMode()
 			? DEFAULT_CLINIC_STAFF.find((s) => s.id === doctorId)
 			: undefined);
+	const defaultDoctorRole: MedicalStaffRole = "therapist";
 	const doc =
 		foundDoc || {
 			id: doctorId,
 			fullName: `Врач ${doctorId}`,
 			shortName: `Врач ${doctorId}`,
-			role: "therapist" as MedicalStaffRole,
+			role: defaultDoctorRole,
 			tabNumber: "001",
 			isDoctor: true,
 			isAssistant: false,

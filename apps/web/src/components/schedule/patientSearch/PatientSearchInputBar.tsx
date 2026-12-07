@@ -18,7 +18,7 @@ export const PatientSearchInputBar: React.FC<Props> = ({
 		<div className="p-3 border-b border-[var(--line)] flex items-center gap-3 bg-[var(--paper-soft)]">
 			<Search className="w-5 h-5 text-[var(--teal,var(--brand-primary))] shrink-0 ml-1" />
 			<input
-				ref={inputRef as React.RefObject<HTMLInputElement>}
+				ref={inputRef}
 				type="text"
 				value={rawQuery}
 				onChange={(e) => setRawQuery(e.target.value)}

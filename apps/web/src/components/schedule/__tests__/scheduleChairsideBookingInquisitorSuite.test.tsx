@@ -12,30 +12,46 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { Appointment, Dashboard, Patient } from "@dental/shared";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
 import { ScheduleGrid } from "../ScheduleGrid";
 import { PlannedConfirmedActions } from "../appointmentCardActions/PlannedConfirmedActions";
 import { ArrivedInTreatmentActions } from "../appointmentCardActions/ArrivedInTreatmentActions";
 import { CompletedActions } from "../appointmentCardActions/CompletedActions";
+import {
+	createTestAppointment,
+	createTestDashboard,
+	createTestPatient,
+} from "./scheduleTestFixtures";
+
+const appointmentLabels: Record<Appointment["status"], string> = {
+	planned: "Запланирован",
+	confirmed: "Подтвержден",
+	arrived: "В клинике",
+	in_treatment: "В кресле",
+	completed: "Завершен",
+	cancelled: "Отменен",
+	no_show: "Не явился",
+};
 
 describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
-	const mockAppointment: any = {
+	const mockAppointment: Appointment = createTestAppointment({
 		id: "appt-inq-1",
 		patientId: "pat-1",
-		doctorId: "doc-1",
+		doctorUserId: "doc-1",
 		chairId: "chair-1",
 		startsAt: "2026-11-04T10:00:00.000Z",
 		endsAt: "2026-11-04T10:30:00.000Z",
 		status: "planned",
-	};
+	});
 
-	const mockPatient: any = {
+	const mockPatient: Patient = createTestPatient({
 		id: "pat-1",
 		fullName: "Пациент Тест Тестович",
 		phone: "+7 (999) 000-11-22",
-	};
+	});
 
-	const mockDashboard: any = {
+	const mockDashboard: Dashboard = createTestDashboard({
 		clinicSettings: {
 			profile: { mode: "solo_doctor" },
 			staff: [
@@ -47,7 +63,7 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 		},
 		appointments: [mockAppointment],
 		patients: [mockPatient],
-	};
+	});
 
 	it("1. QuickBookingDrawer renders when open without requiring assistant (Mandates 8e, 8n)", () => {
 		const html = renderToStaticMarkup(
@@ -55,10 +71,6 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 				isOpen: true,
 				onClose: () => {},
 				dashboard: mockDashboard,
-				patientSearchProps: {
-					patients: mockDashboard.patients,
-					onSelectPatient: () => {},
-				} as any,
 			}),
 		);
 
@@ -100,7 +112,8 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 				appointmentPatientName: mockPatient.fullName,
 				onOpenVisit: () => {},
 				handleQuickStatusChange: async () => {},
-			} as any),
+				handleShiftAppointmentTime: async () => {},
+			}),
 		);
 		assert.ok(htmlPlanned.includes("appointment-action-arrived-btn"), "Arrived CTA rendered");
 		assert.ok(htmlPlanned.includes("appointment-action-in-treatment-btn"), "In-treatment CTA rendered");
@@ -116,7 +129,7 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 				onOpenVisit: () => {},
 				handleQuickStatusChange: async () => {},
 				handleShiftAppointmentTime: async () => {},
-			} as any),
+			}),
 		);
 		assert.ok(htmlArrived.includes("В кресло"), "In-chair button rendered");
 
@@ -131,7 +144,7 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 				onOpenVisit: () => {},
 				handleQuickStatusChange: async () => {},
 				handleShiftAppointmentTime: async () => {},
-			} as any),
+			}),
 		);
 		assert.ok(htmlInTreatment.includes("appointment-action-complete-btn"), "Complete CTA rendered");
 		assert.ok(htmlInTreatment.includes("appointment-action-open-visit-btn"), "Visit diary CTA rendered");
@@ -141,10 +154,13 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 			React.createElement(CompletedActions, {
 				appointment: mockAppointment,
 				displayStatus: "completed",
+				isQuickStatusUpdating: false,
 				appointmentPatient: mockPatient,
 				appointmentPatientName: mockPatient.fullName,
+				handleQuickStatusChange: async () => {},
+				handleShiftAppointmentTime: async () => {},
 				repeatAppointment: () => {},
-			} as any),
+			}),
 		);
 		assert.ok(htmlCompleted.includes("appointment-action-billing-btn"), "Payment billing CTA rendered");
 		assert.ok(htmlCompleted.includes("appointment-action-repeat-btn"), "Repeat appointment CTA rendered");
@@ -156,22 +172,12 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 				dashboard: mockDashboard,
 				dateKey: "2026-11-04",
 				appointments: mockDashboard.appointments,
-				chairs: mockDashboard.clinicSettings.chairs,
-				doctors: mockDashboard.clinicSettings.staff,
 				onAppointmentClick: () => {},
 				onSlotClick: () => {},
 				onQuickStatusChange: () => {},
 				formatTime: (t: string) => t,
 				toDateTimeLocalValue: (t: string) => t,
-				appointmentLabels: {
-					planned: "Запланирован",
-					confirmed: "Подтвержден",
-					arrived: "В клинике",
-					in_treatment: "В кресле",
-					completed: "Завершен",
-					cancelled: "Отменен",
-					no_show: "Не явился",
-				},
+				appointmentLabels,
 			}),
 		);
 

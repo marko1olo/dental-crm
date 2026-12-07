@@ -16,25 +16,34 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import type { Appointment, Dashboard } from "@dental/shared";
 import {
 	AppointmentHoverHud,
 	type AppointmentStatusPopupProps,
 } from "../AppointmentStatusPopup.js";
 import { ScheduleMobileBottomSheet } from "../grid/ScheduleMobileBottomSheet.js";
+import type { ScheduleMobileBottomSheetProps } from "../grid/scheduleMobileSheet/types.js";
+import {
+	createTestAppointment,
+	createTestChair,
+	createTestDashboard,
+	createTestPatient,
+	createTestStaffMember,
+} from "./scheduleTestFixtures.js";
 
-const mockAppointment: any = {
+const mockAppointment: Appointment = createTestAppointment({
 	id: "appt-inquisitor-101",
 	patientId: "pat-101",
-	doctorId: "doc-101",
+	doctorUserId: "doc-101",
 	chairId: "chair-1",
 	startsAt: "2026-10-02T10:00:00.000Z",
 	endsAt: "2026-10-02T10:45:00.000Z",
 	status: "planned",
 	reason: "Острая боль, пульпит зуба 4.6 (CITO)",
 	notes: "Первичный экстренный прием",
-};
+});
 
-const mockDashboard: any = {
+const mockDashboard: Dashboard = createTestDashboard({
 	clinicSettings: {
 		profile: {
 			clinicName: "Клиника ДЕНТЕ",
@@ -42,29 +51,31 @@ const mockDashboard: any = {
 			phone: "+7 (999) 000-00-00",
 		},
 	},
+});
+
+const appointmentLabels: Record<Appointment["status"], string> = {
+	planned: "Запланирован",
+	confirmed: "Подтвержден",
+	arrived: "В клинике",
+	in_treatment: "В кресле",
+	completed: "Завершен",
+	no_show: "Не явился",
+	cancelled: "Отменен",
 };
 
 const mockProps: AppointmentStatusPopupProps = {
 	appointment: mockAppointment,
 	dashboard: mockDashboard,
 	displayStatus: "planned",
-	appointmentPatient: { id: "pat-101", fullName: "Иванов Иван", phone: "+7 (999) 111-22-33" },
+	appointmentPatient: createTestPatient({ id: "pat-101", fullName: "Иванов Иван", phone: "+7 (999) 111-22-33" }),
 	appointmentPatientName: "Иванов Иван",
 	patientBalance: -1500,
-	appointmentDoctor: { id: "doc-101", fullName: "Д-р Смирнов А.В.", role: "Терапевт" },
-	appointmentAssistant: { id: "asst-101", fullName: "Медсестра Анна" },
-	appointmentChair: { id: "chair-1", name: "Кабинет 1 (Кресло Planmeca)" },
+	appointmentDoctor: createTestStaffMember({ id: "doc-101", fullName: "Д-р Смирнов А.В.", role: "doctor" }),
+	appointmentAssistant: createTestStaffMember({ id: "asst-101", fullName: "Медсестра Анна", role: "assistant" }),
+	appointmentChair: createTestChair({ id: "chair-1", name: "Кабинет 1 (Кресло Planmeca)" }),
 	cardTeeth: ["46"],
 	allergyAlert: "Аллергия на лидокаин!",
-	appointmentLabels: {
-		planned: "Запланирован",
-		confirmed: "Подтвержден",
-		arrived: "В клинике",
-		in_treatment: "В кресле",
-		completed: "Завершен",
-		no_show: "Не явился",
-		cancelled: "Отменен",
-	} as any,
+	appointmentLabels,
 	formatTime: (iso: string) => iso.slice(11, 16),
 	handleQuickStatusChange: async () => {},
 	onCloseHover: () => {},
@@ -190,18 +201,23 @@ describe("Chairside Schedule Inquisitor Wave 52: 4-Stage Transitions, >=44px Tou
 
 	describe("3. SSR Render Integrity: ScheduleMobileBottomSheet", () => {
 		it("renders full 4-stage transition buttons with >=44px touch targets", () => {
-			const sheetProps: any = {
+			const sheetProps: ScheduleMobileBottomSheetProps = {
 				selectedMobileAppt: mockAppointment,
 				onClose: () => {},
 				patientName: () => "Иванов Иван",
-				dashboard: { ...mockDashboard, patients: [] },
+				dashboard: createTestDashboard({ ...mockDashboard, patients: [] }),
 				timezone: "Europe/Moscow",
 				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: mockProps.appointmentLabels,
+				appointmentLabels,
 				effectiveChairs: [{ id: "chair-1", name: "Кабинет 1" }],
 				doctors: [{ id: "doc-101", fullName: "Д-р Смирнов А.В." }],
 				onAppointmentClick: () => {},
 				onQuickStatusChange: () => {},
+				handleAdjustAppointmentDuration: () => {},
+				handleShiftAppointmentLateness: () => {},
+				handleReassignAppointmentChair: () => {},
+				handleReassignAppointmentDoctor: () => {},
+				handleFreeSlotToWaitlist: () => {},
 			};
 			const html = renderToString(React.createElement(ScheduleMobileBottomSheet, sheetProps));
 
@@ -229,17 +245,22 @@ describe("Chairside Schedule Inquisitor Wave 52: 4-Stage Transitions, >=44px Tou
 		});
 
 		it("renders nothing when selectedMobileAppt is null", () => {
-			const closedProps: any = {
+			const closedProps: ScheduleMobileBottomSheetProps = {
 				selectedMobileAppt: null,
 				onClose: () => {},
 				patientName: () => "",
-				dashboard: { ...mockDashboard, patients: [] },
+				dashboard: createTestDashboard({ ...mockDashboard, patients: [] }),
 				timezone: "Europe/Moscow",
 				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: mockProps.appointmentLabels,
+				appointmentLabels,
 				effectiveChairs: [],
 				doctors: [],
 				onAppointmentClick: () => {},
+				handleAdjustAppointmentDuration: () => {},
+				handleShiftAppointmentLateness: () => {},
+				handleReassignAppointmentChair: () => {},
+				handleReassignAppointmentDoctor: () => {},
+				handleFreeSlotToWaitlist: () => {},
 			};
 			const html = renderToString(React.createElement(ScheduleMobileBottomSheet, closedProps));
 			assert.equal(html, "");

@@ -1,3 +1,4 @@
+import { dentalSpecialtySchema } from "@dental/shared";
 import { UserCheck } from "lucide-react";
 import React from "react";
 import { specialtyLabels } from "../../../workspaceUiLabels";
@@ -45,9 +46,10 @@ export function QuickDoctorSelector({
         <option value="">-- Выберите врача --</option>
         {doctors.map((d) => {
           const specKey = d.specialties?.[0];
+          const parsedSpec = specKey ? dentalSpecialtySchema.safeParse(specKey) : null;
           const specLabel =
-            specKey && specKey in specialtyLabels
-              ? specialtyLabels[specKey as keyof typeof specialtyLabels]
+            parsedSpec?.success
+              ? specialtyLabels[parsedSpec.data]
               : specKey;
           return (
             <option key={d.id} value={d.id}>

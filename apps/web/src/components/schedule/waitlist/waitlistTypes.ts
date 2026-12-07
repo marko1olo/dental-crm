@@ -3,6 +3,8 @@
  * для листа ожидания клиники DENTE (Мандат 8ap: Ноль regex-скоринга, строго типизированные поля).
  */
 
+import { clientLogger } from "../../../services/logging/clientLogger";
+
 export type WaitlistUrgency =
   | "urgent"
   | "acute_pain"
@@ -200,7 +202,8 @@ export function generateWaitlistOfferMessage(params: {
         const month = String(date.getMonth() + 1).padStart(2, "0");
         timeStr = `на ${day}.${month} в ${hours}:${minutes}`;
       }
-    } catch {
+    } catch (err) {
+      clientLogger.warn("[waitlistTypes] Date parse fallback in generateWaitlistOfferMessage", err);
       timeStr = "";
     }
   }

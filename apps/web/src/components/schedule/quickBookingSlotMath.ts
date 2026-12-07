@@ -1,4 +1,4 @@
-import type { Appointment } from "@dental/shared";
+import { appointmentStatusSchema, type Appointment } from "@dental/shared";
 import { DEFAULT_SOLO_CHAIR } from "./grid/gridConstants";
 import { resolveChairDutyDoctor } from "./chairRosterMath";
 import type { QuickBookingSlotInfo } from "./QuickBookingDrawerTypes";
@@ -52,9 +52,10 @@ export function resolveQuickBookingInitialValues({
 
   const initReason = editingAppt?.reason || initialSlot?.reason || initialSlot?.stageTitle || (initialSlot?.isCitoEmergency ? "Срочно! Острая боль" : "");
   const initComment = editingAppt?.comment || initialSlot?.comment || "";
+  const parsedInitialStatus = appointmentStatusSchema.safeParse(initialSlot?.status);
   const initStatus: Appointment["status"] =
     editingAppt?.status ||
-    (initialSlot?.status as Appointment["status"] | undefined) ||
+    (parsedInitialStatus.success ? parsedInitialStatus.data : undefined) ||
     (initialSlot?.isCitoEmergency ? "confirmed" : "planned");
 
   if (!initDoctor && initialSlot?.doctorName) {

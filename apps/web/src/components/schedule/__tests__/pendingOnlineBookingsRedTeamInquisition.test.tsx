@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { PendingOnlineBookingsModal } from "../PendingOnlineBookingsModal";
 import { PendingOnlineBookingCard } from "../PendingOnlineBookingCard";
 import type { Appointment } from "@dental/shared";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,13 +30,13 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
     isOpen: true,
     onClose: vi.fn(),
     pendingBookings: [mockBooking],
-    dashboard: {
+    dashboard: createTestDashboard({
       clinicSettings: {
         staff: [{ id: "doc-1", fullName: "Д-р Петров П.П.", role: "doctor" }],
         chairs: [{ id: "chair-1", name: "Терапевтический кабинет №1" }],
       },
       patients: [{ id: "pat-100", fullName: "Иванов Иван Иванович", phone: "+7 (999) 123-45-67" }],
-    } as any,
+    }),
     onSelectAppointment: vi.fn(),
   };
 

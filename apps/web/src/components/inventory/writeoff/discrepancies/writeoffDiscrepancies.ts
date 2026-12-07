@@ -75,5 +75,8 @@ export const DISCREPANCY_REASONS: readonly DiscrepancyReasonDefinition[] = [
 
 export function getDiscrepancyReason(code: DiscrepancyReasonCode): DiscrepancyReasonDefinition {
 	const found = DISCREPANCY_REASONS.find((r) => r.code === code);
-	return found || DISCREPANCY_REASONS[0]!;
+	if (found) return found;
+	const fallback = DISCREPANCY_REASONS[0];
+	if (!fallback) throw new Error("DISCREPANCY_REASONS is empty");
+	return fallback;
 }

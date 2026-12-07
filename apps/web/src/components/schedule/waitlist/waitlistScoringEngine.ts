@@ -13,6 +13,15 @@ import {
   detectWaitlistUrgency,
   checkTimeWindowFit,
 } from "./waitlistTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+function isTargetSlotInfo(value: unknown): value is TargetSlotInfo {
+  return isPlainRecord(value) && "startsAt" in value;
+}
+
+function isWaitlistFilters(value: unknown): value is WaitlistCandidateFilters {
+  return isPlainRecord(value) && !("startsAt" in value);
+}
 
 /**
  * Детерминированный расчет рейтинга соответствия кандидата и окна.
@@ -155,12 +164,12 @@ export function filterWaitlistCandidates(
   let filters: WaitlistCandidateFilters = {};
 
   if (maybeFilters !== undefined) {
-    targetSlot = (targetSlotOrFilters as TargetSlotInfo) ?? null;
+    targetSlot = isTargetSlotInfo(targetSlotOrFilters) ? targetSlotOrFilters : null;
     filters = maybeFilters;
-  } else if (targetSlotOrFilters && "startsAt" in targetSlotOrFilters) {
-    targetSlot = targetSlotOrFilters as TargetSlotInfo;
-  } else if (targetSlotOrFilters) {
-    filters = targetSlotOrFilters as WaitlistCandidateFilters;
+  } else if (isTargetSlotInfo(targetSlotOrFilters)) {
+    targetSlot = targetSlotOrFilters;
+  } else if (isWaitlistFilters(targetSlotOrFilters)) {
+    filters = targetSlotOrFilters;
     targetSlot = filters.targetSlot;
   }
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import {
 	executeShiftCloseClassBWasteDisposal,
 	formatShiftCloseClassBWasteActHtml,
@@ -10,10 +11,13 @@ const EMOJI_REGEX = /[\u{1F300}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{
 describe("BOM Deduction: Shift Close Class B Disposal", () => {
 	it("формирует регламентный акт без эмодзи с пломбой и единоличным подтверждением", async () => {
 		let postedPayload: unknown = null;
-		const mockFetch = async (_url: string | URL | Request, init?: RequestInit): Promise<Response> => {
-			postedPayload = JSON.parse((init?.body as string) || "{}");
-			return new Response(JSON.stringify({ ok: true }), { status: 200 });
-		};
+		const mockFetch: typeof fetch = Object.assign(
+			async (_url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+				postedPayload = JSON.parse(typeof init?.body === "string" ? init.body : "{}");
+				return new Response(JSON.stringify({ ok: true }), { status: 200 });
+			},
+			{ preconnect: () => {} },
+		);
 
 		let capturedToast = "";
 		const result = await executeShiftCloseClassBWasteDisposal({
@@ -24,7 +28,7 @@ describe("BOM Deduction: Shift Close Class B Disposal", () => {
 			responsibleStaffName: "Иванова М. С.",
 			responsibleStaffPosition: "Старшая медсестра",
 			clinicName: "Стоматология «DENTE»",
-			fetchFn: mockFetch as unknown as typeof fetch,
+			fetchFn: mockFetch,
 			onToast: (msg) => {
 				capturedToast = msg;
 			},
@@ -44,13 +48,12 @@ describe("BOM Deduction: Shift Close Class B Disposal", () => {
 		assert.ok(!result.actHtml.includes("комиссии из 3 человек"));
 		assert.ok(!EMOJI_REGEX.test(result.actHtml));
 
-		assert.ok(postedPayload !== null);
-		const payload = postedPayload as Record<string, unknown>;
-		assert.equal(payload.wasteClass, "class_B");
-		assert.equal(payload.responsibleStaffName, undefined);
-		assert.ok(typeof payload.notes === "string" && payload.notes.includes("Иванова М. С."));
-		assert.ok(typeof payload.wasteDescription === "string" && payload.wasteDescription.length > 0);
-		assert.ok(typeof payload.disinfectantUsed === "string" && payload.disinfectantUsed.length > 0);
+		assert.ok(isPlainRecord(postedPayload));
+		assert.equal(postedPayload.wasteClass, "class_B");
+		assert.equal(postedPayload.responsibleStaffName, undefined);
+		assert.ok(typeof postedPayload.notes === "string" && postedPayload.notes.includes("Иванова М. С."));
+		assert.ok(typeof postedPayload.wasteDescription === "string" && postedPayload.wasteDescription.length > 0);
+		assert.ok(typeof postedPayload.disinfectantUsed === "string" && postedPayload.disinfectantUsed.length > 0);
 	});
 
 	it("formatShiftCloseClassBWasteActHtml генерирует строгий документ без эмодзи", () => {

@@ -22,6 +22,21 @@ import type {
 import type { MedicalStaffRole } from "../roster/doctorShiftRosterPresets";
 import { buildChairDoctorAssignmentsFromShifts } from "./scheduleViewShifts";
 
+function toMedicalStaffRole(role: string | undefined): MedicalStaffRole {
+  switch (role) {
+    case "therapist":
+    case "surgeon":
+    case "orthopedist":
+    case "orthodontist":
+    case "pediatric":
+    case "hygienist":
+    case "assistant":
+      return role;
+    default:
+      return "therapist";
+  }
+}
+
 export interface ScheduleOpsAuthContext {
   readonly denteClinicalMutationHeaders?: (() => Record<string, string>) | undefined;
 }
@@ -299,8 +314,7 @@ export function useScheduleChairDoctorOps({
               sub.startTime || `${String(sH).padStart(2, "0")}:00`;
             const endTime =
               sub.endTime || `${String(eH).padStart(2, "0")}:00`;
-            const doctorRole: MedicalStaffRole =
-              (sub.doctorSpecialty as MedicalStaffRole) || "therapist";
+            const doctorRole: MedicalStaffRole = toMedicalStaffRole(sub.doctorSpecialty);
             return {
               id: `shift-${currentDateKey}-${chairId}-${suffix}`,
               doctorId: sub.doctorId,
@@ -344,8 +358,7 @@ export function useScheduleChairDoctorOps({
             : assignment.shiftPreset === "morning"
               ? "morn"
               : "full";
-        const doctorRole: MedicalStaffRole =
-          (assignment.doctorSpecialty as MedicalStaffRole) || "therapist";
+        const doctorRole: MedicalStaffRole = toMedicalStaffRole(assignment.doctorSpecialty);
         const newShift: DoctorShift = {
           id: `shift-${currentDateKey}-${chairId}-${suffix}`,
           doctorId: assignment.doctorId,

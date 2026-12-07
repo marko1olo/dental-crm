@@ -10,7 +10,7 @@ import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import type { ScheduleDayGroup } from "../scheduleDayGrouping";
 
 export interface ScheduleTimelineProps {
-	visibleDayGroups: ScheduleDayGroup[];
+	visibleDayGroups: ScheduleDayGroup<Appointment>[];
 	dashboard: Dashboard;
 	visibleScheduleSuggestions: ScheduleSuggestion[];
 	appointmentReadinessById: Map<string, AppointmentReadiness>;
@@ -57,7 +57,7 @@ export interface ScheduleTimelineProps {
 }
 
 export interface TimelineDayGroupProps {
-	group: ScheduleDayGroup;
+	group: ScheduleDayGroup<Appointment>;
 	rowLimit: number;
 	onRowLimitIncrease: () => void;
 	onRowLimitShowAll: () => void;

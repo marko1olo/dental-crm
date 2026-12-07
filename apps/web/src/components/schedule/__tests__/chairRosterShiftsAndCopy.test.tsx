@@ -27,18 +27,17 @@ import {
 	findNodeByTestId,
 	clickNode,
 	getMockDashboard,
-	type MockDomNode,
 } from "./chairDoctorRosterTestHelpers";
 
 describe("Schedule Parity: Doctor Shifts Binding & Week/Month Copy", () => {
-	let container: MockDomNode;
+	let container: HTMLElement;
 	let root: Root;
 
 	beforeEach(() => {
-		const { doc } = setupMockDom();
-		container = doc.createElement("div");
-		doc.body.appendChild(container);
-		root = createRoot(container as unknown as HTMLElement);
+		setupMockDom();
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
 	});
 
 	describe("3. 1-Click Shift Presets & Doctor-to-Chair Binding", () => {

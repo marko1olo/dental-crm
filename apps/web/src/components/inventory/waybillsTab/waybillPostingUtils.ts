@@ -1,4 +1,5 @@
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
@@ -38,9 +39,11 @@ export async function fetchWaybillsFromApi(organizationId: string): Promise<Acce
 			);
 			return [];
 		}
-		const json = await res.json();
-		const payload = json?.data ?? json;
-		if (Array.isArray(payload?.waybills)) return payload.waybills;
+		const json: unknown = await res.json();
+		const payload = unwrapApiEnvelope(json);
+		if (isPlainRecord(payload) && Array.isArray(payload.waybills)) {
+			return payload.waybills.filter((item): item is AcceptanceWaybillDocument => isPlainRecord(item) && typeof item.id === "string");
+		}
 	} catch (err) {
 		clientLogger.warn("[waybillPostingUtils] fetchWaybills error", err, { module: "Inventory" });
 	}
@@ -76,16 +79,19 @@ export async function postWaybillToApi(waybill: AcceptanceWaybillDocument, organ
 			body: JSON.stringify(payload),
 		});
 		if (!res.ok) {
-			let errJson: { message?: string; error?: string } = {};
+			let msg = `Ошибка проведения накладной (${res.status})`;
 			try {
-				errJson = (await res.json()) as { message?: string; error?: string };
+				const errRaw: unknown = await res.json();
+				if (isPlainRecord(errRaw)) {
+					if (typeof errRaw.message === "string" && errRaw.message) msg = errRaw.message;
+					else if (typeof errRaw.error === "string" && errRaw.error) msg = errRaw.error;
+				}
 			} catch (parseErr) {
 				clientLogger.warn("[waybillPostingUtils] postWaybill error JSON parse failed", {
 					status: res.status,
 					error: String(parseErr),
 				}, { module: "Inventory" });
 			}
-			const msg = errJson?.message || errJson?.error || `Ошибка проведения накладной (${res.status})`;
 			clientLogger.warn("[waybillPostingUtils] postWaybill HTTP error", { status: res.status, msg }, { module: "Inventory" });
 			showToast(msg, "error");
 			throw new Error(msg);

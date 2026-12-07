@@ -18,13 +18,21 @@ export function generateDeterministicWaybillNumber(
 	return `ПН-${dateCode}-${String(seq).padStart(4, "0")}`;
 }
 
+function getDefaultDentalSupplier() {
+	const supplier = CANONICAL_DENTAL_SUPPLIERS[0];
+	if (!supplier) {
+		throw new Error("Список поставщиков пуст");
+	}
+	return supplier;
+}
+
 /**
  * Инициализирует пустой черновик накладной.
  */
 export function createDraftAcceptanceWaybill(
 	options?: Partial<AcceptanceWaybillDocument>,
 ): AcceptanceWaybillDocument {
-	const defaultSupplier = CANONICAL_DENTAL_SUPPLIERS[0]!;
+	const defaultSupplier = getDefaultDentalSupplier();
 	const today = new Date().toISOString().slice(0, 10);
 	const docNum = options?.waybillNumber || generateDeterministicWaybillNumber(options?.receiptDate || today);
 	const items = options?.items || [];
@@ -53,7 +61,7 @@ export function createDraftAcceptanceWaybill(
  */
 export function createSampleDentalWaybill(): AcceptanceWaybillDocument {
 	const today = new Date().toISOString().slice(0, 10);
-	const supplier = CANONICAL_DENTAL_SUPPLIERS[0]!;
+	const supplier = getDefaultDentalSupplier();
 	const items = getSampleDentalWaybillItems(today);
 	const totals = calculateWaybillTotals(items);
 

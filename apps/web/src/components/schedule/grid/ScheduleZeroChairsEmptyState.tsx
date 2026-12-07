@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
-import type { Dashboard } from "@dental/shared";
+import { dentalSpecialtySchema, type Dashboard } from "@dental/shared";
 import { QuickAddChairModal, type QuickAddChairData } from "../QuickAddChairModal";
 import { DenteButton, DenteEmptyState } from "../../ui";
 
@@ -69,13 +69,14 @@ export function ScheduleZeroChairsEmptyState({
 							: async (chairData) => {
 									const newChairId = chairData.id || `chair-${Date.now()}`;
 									if (dashboard?.clinicSettings) {
-										const chairItem: NonNullable<Dashboard["clinicSettings"]["chairs"]>[number] = {
+											const parsedSpec = dentalSpecialtySchema.safeParse(chairData.specialization);
+											const chairItem: NonNullable<Dashboard["clinicSettings"]["chairs"]>[number] = {
 											id: newChairId,
 											organizationId: dashboard.clinicSettings.profile?.organizationId || "",
 											name: chairData.name,
 											room: chairData.room || chairData.roomNumber || null,
 											color: chairData.color || "#0d9488",
-											specialization: (chairData.specialization as "pediatric" | "therapist" | "surgeon" | "orthopedist" | "orthodontist" | "hygienist" | "universal" | null) || null,
+											specialization: parsedSpec.success ? parsedSpec.data : null,
 											active: chairData.isActive ?? true,
 											hasXraySensor: false,
 											hasMicroscope: false,

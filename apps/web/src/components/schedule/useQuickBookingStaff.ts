@@ -3,15 +3,22 @@ import { useMemo } from "react";
 
 export function useQuickBookingStaff(dashboard?: Dashboard | null) {
   const staff = dashboard?.clinicSettings?.staff ?? [];
-  const doctors = useMemo(
+  const doctors: Array<{ id: string; fullName: string; role?: string; specialties?: DentalSpecialty[] }> = useMemo(
     () =>
-      staff.filter(
-        (m) =>
-          m.active &&
-          (m.role === "doctor" ||
-            m.role === "owner" ||
-            (m.role as string) === "chief_doctor"),
-      ) as Array<{ id: string; fullName: string; role?: string; specialties?: DentalSpecialty[] }>,
+      staff
+        .filter(
+          (m) =>
+            m.active &&
+            (m.role === "doctor" ||
+              m.role === "owner" ||
+              String(m.role) === "chief_doctor"),
+        )
+        .map((m) => ({
+          id: m.id,
+          fullName: m.fullName,
+          role: m.role,
+          specialties: m.specialties,
+        })),
     [staff],
   );
   const assistants = useMemo(() => staff.filter((m) => m.active && m.role === "assistant"), [staff]);

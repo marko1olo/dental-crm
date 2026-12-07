@@ -18,7 +18,7 @@ export function AppointmentCardContextMenu(props: AppointmentCardContextMenuProp
 
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
-			if (cardMenuRef.current && !cardMenuRef.current.contains(e.target as Node)) {
+			if (cardMenuRef.current && e.target instanceof Node && !cardMenuRef.current.contains(e.target)) {
 				setIsCardMenuOpen(false);
 			}
 		};

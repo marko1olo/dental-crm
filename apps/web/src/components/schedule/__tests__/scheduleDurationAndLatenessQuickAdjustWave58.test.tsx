@@ -19,360 +19,33 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { Dashboard, Appointment } from "@dental/shared";
 
-import { ScheduleGrid, DEFAULT_SOLO_CHAIR } from "../ScheduleGrid";
-
-// Cartoon emoji detector per Mandate 8d п. 7
-const CARTOON_EMOJI_REGEX =
-	/[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-
-function hasCartoonEmojis(text: string): boolean {
-	return CARTOON_EMOJI_REGEX.test(text);
-}
-
-type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mock: { calls: any[][] };
-	mockReturnValue: (val: any) => MockFn;
-};
-
-function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
-		calls.push(args);
-		return impl ? impl(...args) : undefined;
-	}) as MockFn;
-	fn.calls = calls;
-	fn.mock = { calls };
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	return fn;
-}
+import { ScheduleGrid, DEFAULT_SOLO_CHAIR, type ScheduleGridProps } from "../ScheduleGrid";
+import { isPlainRecord } from "../../../utils/typeGuards";
+import {
+	clickNode,
+	collectAllText,
+	createMockFn,
+	findAllNodesByTag,
+	findNodeByTestId,
+	hasCartoonEmojis,
+	isMockDomNode,
+	setupMockDom,
+	type MockDomNode,
+	type MockDomSearchTarget,
+	type MockWindow,
+} from "./scheduleMockDomHarness";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
 const vi = {
-	fn: (impl?: any) => createMockFn(impl),
+	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
+		impl?: (...args: TArgs) => TResult,
+	) => createMockFn<TArgs, TResult>(impl),
 };
 
-interface MockDomNode {
-	nodeType: number;
-	tagName: string;
-	nodeName: string;
-	style: Record<string, string>;
-	dataset: Record<string, string>;
-	children: MockDomNode[];
-	childNodes: MockDomNode[];
-	attributes: { name: string; value: string }[];
-	ownerDocument: unknown;
-	parentNode: MockDomNode | null;
-	textContent: string;
-	disabled?: boolean;
-	value?: string;
-	className?: string;
-	appendChild: (child: MockDomNode) => MockDomNode;
-	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
-	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
-	setAttribute: (name: string, value: string) => void;
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	removeAttribute: (name: string) => void;
-	dispatchEvent: (ev: { type: string; [key: string]: unknown }) => boolean;
-	getBoundingClientRect: () => {
-		top: number;
-		left: number;
-		right: number;
-		bottom: number;
-		width: number;
-		height: number;
-	};
-	focus: () => void;
-	blur: () => void;
-	contains: (other: MockDomNode) => boolean;
-	[key: string]: unknown;
-}
+type AppointmentMoveArgs = Parameters<NonNullable<ScheduleGridProps["onAppointmentMove"]>>;
 
-let mockDoc: any = null;
-let lastCopiedText = "";
-
-function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
-	class FakeHTMLIFrameElement {}
-	class FakeHTMLElement {}
-	class FakeElement {}
-	class FakeNode {}
-
-	const doc: any = {
-		nodeType: 9,
-		createTextNode: (text: string) => {
-			const tn: any = {
-				nodeType: 3,
-				_val: String(text ?? ""),
-				get textContent(): string {
-					return this._val;
-				},
-				set textContent(v: string) {
-					this._val = String(v ?? "");
-				},
-				get nodeValue(): string {
-					return this._val;
-				},
-				set nodeValue(v: string) {
-					this._val = String(v ?? "");
-				},
-				get data(): string {
-					return this._val;
-				},
-				set data(v: string) {
-					this._val = String(v ?? "");
-				},
-				style: createMockStyle(),
-				parentNode: null,
-				ownerDocument: null,
-			};
-			return tn;
-		},
-		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		activeElement: null,
-	};
-
-	function createMockStyle(): any {
-		const s: any = {
-			setProperty(k: string, v: string) {
-				s[k] = v;
-			},
-			removeProperty(k: string) {
-				delete s[k];
-			},
-			getPropertyValue(k: string) {
-				return s[k] || "";
-			},
-		};
-		return s;
-	}
-
-	function createMockElement(tag = "div"): MockDomNode {
-		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
-		const attrs: Record<string, string> = {};
-
-		const el: MockDomNode = {
-			nodeType: 1,
-			tagName: tag.toUpperCase(),
-			nodeName: tag.toUpperCase(),
-			style: createMockStyle(),
-			dataset: {},
-			children,
-			childNodes: children,
-			attributes: [],
-			options: [],
-			selectedIndex: 0,
-			ownerDocument: doc,
-			parentNode: null,
-			textContent: "",
-			disabled: false,
-			value: "",
-			className: "",
-			appendChild: (child: MockDomNode) => {
-				children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			insertBefore: (child: MockDomNode, before: MockDomNode | null) => {
-				const idx = before ? children.indexOf(before) : -1;
-				if (idx >= 0) children.splice(idx, 0, child);
-				else children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			removeChild: (child: MockDomNode) => {
-				const idx = children.indexOf(child);
-				if (idx >= 0) children.splice(idx, 1);
-				child.parentNode = null;
-				return child;
-			},
-			addEventListener: (type: string, fn: EventListener) => {
-				listeners[type] = listeners[type] || [];
-				listeners[type].push(fn);
-			},
-			removeEventListener: (type: string, fn: EventListener) => {
-				if (listeners[type]) {
-					listeners[type] = listeners[type].filter((l) => l !== fn);
-				}
-			},
-			setAttribute: (name: string, value: string) => {
-				attrs[name] = value;
-				if (name.startsWith("data-")) {
-					el.dataset[name.slice(5)] = value;
-				}
-				if (name === "disabled") {
-					el.disabled = true;
-				}
-				if (name === "class" || name === "className") {
-					el.className = value;
-				}
-			},
-			getAttribute: (name: string) => attrs[name] || null,
-			hasAttribute: (name: string) => name in attrs,
-			removeAttribute: (name: string) => {
-				delete attrs[name];
-				if (name === "disabled") {
-					el.disabled = false;
-				}
-			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-				const list = listeners[ev.type] || [];
-				for (const fn of list) {
-					fn(ev as unknown as Event);
-				}
-				return true;
-			},
-			getBoundingClientRect: () => ({
-				top: 0,
-				left: 0,
-				right: 1200,
-				bottom: 900,
-				width: 1200,
-				height: 900,
-			}),
-			focus: () => {},
-			blur: () => {},
-			contains: (other: MockDomNode) => {
-				let curr: MockDomNode | null = other;
-				while (curr) {
-					if (curr === el) return true;
-					curr = curr.parentNode;
-				}
-				return false;
-			},
-		};
-
-		el.ownerDocument = doc;
-		return el;
-	}
-
-	doc.createElement = createMockElement;
-	doc.createElementNS = (_ns: string, tag: string) => createMockElement(tag);
-	doc.documentElement = createMockElement("html");
-	doc.body = createMockElement("body");
-
-	const win: any = {
-		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
-			winListeners[type] = winListeners[type] || [];
-			winListeners[type].push(fn);
-		},
-		removeEventListener: (type: string, fn: EventListener) => {
-			if (winListeners[type]) {
-				winListeners[type] = winListeners[type].filter((l) => l !== fn);
-			}
-		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-			const list = winListeners[ev.type] || [];
-			for (const fn of list) fn(ev as unknown as Event);
-			return true;
-		},
-		setTimeout,
-		clearTimeout,
-		setInterval,
-		clearInterval,
-		HTMLIFrameElement: FakeHTMLIFrameElement,
-		HTMLElement: FakeHTMLElement,
-		Element: FakeElement,
-		Node: FakeNode,
-		innerWidth: 1200,
-		matchMedia: (query: string) => ({
-			matches: false,
-			media: query,
-			onchange: null,
-			addListener: () => {},
-			removeListener: () => {},
-			addEventListener: () => {},
-			removeEventListener: () => {},
-			dispatchEvent: () => false,
-		}),
-	};
-	doc.defaultView = win;
-
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-
-	// Clipboard mock
-	lastCopiedText = "";
-	try {
-		Object.defineProperty(globalThis.navigator, "clipboard", {
-			value: {
-				writeText: async (text: string) => {
-					lastCopiedText = text;
-					return Promise.resolve();
-				},
-			},
-			configurable: true,
-			writable: true,
-		});
-	} catch {
-		(globalThis as any).navigator = {
-			clipboard: {
-				writeText: async (text: string) => {
-					lastCopiedText = text;
-					return Promise.resolve();
-				},
-			},
-		};
-	}
-
-	mockDoc = doc;
-	return { doc, win };
-}
-
-function findNodeByTestId(
-	node: MockDomNode | null,
-	testId: string,
-): MockDomNode | null {
-	if (!node) return null;
-	if (node.getAttribute && typeof node.getAttribute === "function" && node.getAttribute("data-testid") === testId) {
-		return node;
-	}
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			const res = findNodeByTestId(child, testId);
-			if (res) return res;
-		}
-	}
-	return null;
-}
-
-function findAllNodesByTag(node: MockDomNode | null, tag: string): MockDomNode[] {
-	const res: MockDomNode[] = [];
-	if (!node) return res;
-	const upper = tag.toUpperCase();
-	if (node.tagName === upper) res.push(node);
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			res.push(...findAllNodesByTag(child, tag));
-		}
-	}
-	return res;
-}
-
-function collectAllText(node: MockDomNode): string {
-	let text = node.textContent || "";
-	if (node.children && Array.isArray(node.children)) {
-		for (const child of node.children) {
-			text += " " + collectAllText(child);
-		}
-	}
-	return text;
-}
-
-async function clickNode(node: MockDomNode | null) {
-	if (!node) return;
+async function mouseEnterNode(node: MockDomSearchTarget) {
+	if (!isMockDomNode(node)) return;
 	await act(async () => {
 		let curr: MockDomNode | null = node;
 		while (curr) {
@@ -380,33 +53,8 @@ async function clickNode(node: MockDomNode | null) {
 				k.startsWith("__reactProps$"),
 			);
 			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "click" });
-	});
-}
-
-async function mouseEnterNode(node: MockDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onMouseEnter === "function") {
+				const props = Reflect.get(curr, reactPropKey);
+				if (isPlainRecord(props) && typeof props.onMouseEnter === "function") {
 					await props.onMouseEnter({
 						type: "mouseenter",
 						preventDefault: () => {},
@@ -431,7 +79,7 @@ const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	no_show: "Не явился",
 };
 
-const baseSampleAppointment: Appointment = {
+const baseSampleAppointment: Appointment = createTestAppointment({
 	id: "appt-wave58-1",
 	patientId: "pat-1",
 	doctorUserId: "doc-1",
@@ -442,9 +90,9 @@ const baseSampleAppointment: Appointment = {
 	status: "planned",
 	reason: "Лечение кариеса 16",
 	comment: "Пациент просил без укола",
-};
+});
 
-const mockDashboard: any = {
+const mockDashboard: Dashboard = createTestDashboard({
 	stats: {},
 	todayAppointments: [],
 	patients: [
@@ -456,7 +104,6 @@ const mockDashboard: any = {
 		},
 	],
 	clinicSettings: {
-		clinicName: "Стоматология DENTE",
 		profile: {
 			organizationId: "clinic-test",
 			clinicName: "Стоматология DENTE",
@@ -471,21 +118,28 @@ const mockDashboard: any = {
 			{ id: "doc-1", fullName: "Иванов Иван Иванович", role: "doctor", active: true },
 		],
 	},
-};
+});
 
 describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free Slot to Waitlist", () => {
-	let rootNode: MockDomNode;
+	let rootNode: HTMLElement;
+	let mockDoc: MockDomNode;
+	let mockWin: MockWindow;
+	let getClipboardText: () => string;
 	let reactRoot: Root;
 
 	beforeEach(() => {
-		const { doc } = setupMockDom();
-		rootNode = doc.createElement("div");
-		doc.body.appendChild(rootNode);
-		reactRoot = createRoot(rootNode as unknown as HTMLElement);
+		const env = setupMockDom();
+		mockDoc = env.mockDoc.body;
+		mockWin = env.mockWin;
+		getClipboardText = env.getClipboardText;
+		env.clearClipboard();
+		rootNode = env.doc.createElement("div");
+		env.doc.body.appendChild(rootNode);
+		reactRoot = createRoot(rootNode);
 	});
 
 	it("1-click +15 and +30 min duration adjustment in context menu invokes onAppointmentMove with updated endsAt", async () => {
-		const onAppointmentMove = vi.fn();
+		const onAppointmentMove = vi.fn<AppointmentMoveArgs, void>();
 		const onQuickStatusChange = vi.fn();
 
 		await act(async () => {
@@ -507,18 +161,18 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 		});
 
 		// 1. Open context menu
-		const menuBtn = findNodeByTestId(mockDoc.body, `menu-btn-${baseSampleAppointment.id}`) ||
-			findAllNodesByTag(mockDoc.body, "button").find((b) => b.getAttribute("aria-label") === "Дополнительные действия визита");
+		const menuBtn = findNodeByTestId(mockDoc, `menu-btn-${baseSampleAppointment.id}`) ||
+			findAllNodesByTag(mockDoc, "button").find((b) => b.getAttribute("aria-label") === "Дополнительные действия визита");
 		assert.ok(menuBtn, "More actions button (...) must exist");
 
 		await clickNode(menuBtn);
 
 		// 2. Check duration buttons exist in menu
-		const plus15Btn = findNodeByTestId(mockDoc.body, `menu-duration-plus-15-${baseSampleAppointment.id}`);
-		const plus30Btn = findNodeByTestId(mockDoc.body, `menu-duration-plus-30-${baseSampleAppointment.id}`);
-		const minus15Btn = findNodeByTestId(mockDoc.body, `menu-duration-minus-15-${baseSampleAppointment.id}`);
-		const shiftLateBtn = findNodeByTestId(mockDoc.body, `menu-shift-late-15-${baseSampleAppointment.id}`);
-		const freeSlotBtn = findNodeByTestId(mockDoc.body, `menu-free-slot-waitlist-${baseSampleAppointment.id}`);
+		const plus15Btn = findNodeByTestId(mockDoc, `menu-duration-plus-15-${baseSampleAppointment.id}`);
+		const plus30Btn = findNodeByTestId(mockDoc, `menu-duration-plus-30-${baseSampleAppointment.id}`);
+		const minus15Btn = findNodeByTestId(mockDoc, `menu-duration-minus-15-${baseSampleAppointment.id}`);
+		const shiftLateBtn = findNodeByTestId(mockDoc, `menu-shift-late-15-${baseSampleAppointment.id}`);
+		const freeSlotBtn = findNodeByTestId(mockDoc, `menu-free-slot-waitlist-${baseSampleAppointment.id}`);
 
 		assert.ok(plus15Btn, "menu-duration-plus-15 button must exist in context menu");
 		assert.ok(plus30Btn, "menu-duration-plus-30 button must exist in context menu");
@@ -529,24 +183,24 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 		// 3. Test +15 min click
 		await clickNode(plus15Btn);
 		assert.equal(onAppointmentMove.calls.length, 1, "onAppointmentMove should be called once for +15 min");
-		const [apptId1, updates1] = (onAppointmentMove.calls[0] ?? []) as [string, any];
+		const [apptId1, updates1] = onAppointmentMove.calls[0] ?? [];
 		assert.equal(apptId1, baseSampleAppointment.id);
 		assert.equal(updates1?.endsAt, "2026-09-09T09:45:00.000Z", "+15 min should change endsAt from 09:30 to 09:45");
 		assert.equal(updates1?.allowOverbooking, true, "allowOverbooking must be true per Mandate 8e");
 
 		// 4. Test +30 min click (re-open menu)
 		await clickNode(menuBtn);
-		const plus30BtnReopened = findNodeByTestId(mockDoc.body, `menu-duration-plus-30-${baseSampleAppointment.id}`);
+		const plus30BtnReopened = findNodeByTestId(mockDoc, `menu-duration-plus-30-${baseSampleAppointment.id}`);
 		assert.ok(plus30BtnReopened);
 		await clickNode(plus30BtnReopened);
 		assert.equal(onAppointmentMove.calls.length, 2, "onAppointmentMove should be called for +30 min");
-		const [apptId2, updates2] = (onAppointmentMove.calls[1] ?? []) as [string, any];
+		const [apptId2, updates2] = onAppointmentMove.calls[1] ?? [];
 		assert.equal(apptId2, baseSampleAppointment.id);
 		assert.equal(updates2?.endsAt, "2026-09-09T10:00:00.000Z", "+30 min should change endsAt from 09:30 to 10:00");
 	});
 
 	it("1-click -15 min duration reduction with protection against shrinking below 15 minutes", async () => {
-		const onAppointmentMove = vi.fn();
+		const onAppointmentMove = vi.fn<AppointmentMoveArgs, void>();
 
 		// Case A: 30 min appointment reduced to 15 min succeeds
 		await act(async () => {
@@ -566,18 +220,18 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 			);
 		});
 
-		const menuBtn = findAllNodesByTag(mockDoc.body, "button").find(
+		const menuBtn = findAllNodesByTag(mockDoc, "button").find(
 			(b) => b.getAttribute("aria-label") === "Дополнительные действия визита",
 		);
 		assert.ok(menuBtn);
 		await clickNode(menuBtn);
 
-		const minus15Btn = findNodeByTestId(mockDoc.body, `menu-duration-minus-15-${baseSampleAppointment.id}`);
+		const minus15Btn = findNodeByTestId(mockDoc, `menu-duration-minus-15-${baseSampleAppointment.id}`);
 		assert.ok(minus15Btn);
 		await clickNode(minus15Btn);
 
 		assert.equal(onAppointmentMove.calls.length, 1);
-		const [, updates] = (onAppointmentMove.calls[0] ?? []) as [string, any];
+		const [, updates] = onAppointmentMove.calls[0] ?? [];
 		assert.equal(updates?.endsAt, "2026-09-09T09:15:00.000Z", "-15 min should reduce 30 min appointment to 15 min");
 
 		// Case B: Appointment already at 15 min duration — reduction blocked by protection
@@ -607,13 +261,13 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 			);
 		});
 
-		const menuBtn15 = findAllNodesByTag(mockDoc.body, "button").find(
+		const menuBtn15 = findAllNodesByTag(mockDoc, "button").find(
 			(b) => b.getAttribute("aria-label") === "Дополнительные действия визита",
 		);
 		assert.ok(menuBtn15);
 		await clickNode(menuBtn15);
 
-		const minusBtn15 = findNodeByTestId(mockDoc.body, `menu-duration-minus-15-${fifteenMinAppt.id}`);
+		const minusBtn15 = findNodeByTestId(mockDoc, `menu-duration-minus-15-${fifteenMinAppt.id}`);
 		assert.ok(minusBtn15);
 		await clickNode(minusBtn15);
 
@@ -625,7 +279,7 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 	});
 
 	it("1-click shift lateness +15 min shifts both startsAt and endsAt and prepares SMS / WhatsApp notification", async () => {
-		const onAppointmentMove = vi.fn();
+		const onAppointmentMove = vi.fn<AppointmentMoveArgs, void>();
 
 		await act(async () => {
 			reactRoot.render(
@@ -644,24 +298,25 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 			);
 		});
 
-		const menuBtn = findAllNodesByTag(mockDoc.body, "button").find(
+		const menuBtn = findAllNodesByTag(mockDoc, "button").find(
 			(b) => b.getAttribute("aria-label") === "Дополнительные действия визита",
 		);
 		assert.ok(menuBtn);
 		await clickNode(menuBtn);
 
-		const shiftBtn = findNodeByTestId(mockDoc.body, `menu-shift-late-15-${baseSampleAppointment.id}`);
+		const shiftBtn = findNodeByTestId(mockDoc, `menu-shift-late-15-${baseSampleAppointment.id}`);
 		assert.ok(shiftBtn);
 		await clickNode(shiftBtn);
 
 		assert.equal(onAppointmentMove.calls.length, 1);
-		const [apptId, updates] = (onAppointmentMove.calls[0] ?? []) as [string, any];
+		const [apptId, updates] = onAppointmentMove.calls[0] ?? [];
 		assert.equal(apptId, baseSampleAppointment.id);
 		assert.equal(updates?.startsAt, "2026-09-09T09:15:00.000Z", "startsAt must be shifted by +15 min (09:00 -> 09:15)");
 		assert.equal(updates?.endsAt, "2026-09-09T09:45:00.000Z", "endsAt must be shifted by +15 min (09:30 -> 09:45)");
 		assert.equal(updates?.allowOverbooking, true, "allowOverbooking must be true per Mandate 8e");
 
 		// Check clipboard notification text
+		const lastCopiedText = getClipboardText();
 		assert.ok(lastCopiedText.includes("Кузнецов А.С."), "Notification must address the patient");
 		assert.ok(lastCopiedText.includes("перенесен на 09:15"), "Notification must mention new start time 09:15");
 	});
@@ -686,13 +341,13 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 			);
 		});
 
-		const menuBtn = findAllNodesByTag(mockDoc.body, "button").find(
+		const menuBtn = findAllNodesByTag(mockDoc, "button").find(
 			(b) => b.getAttribute("aria-label") === "Дополнительные действия визита",
 		);
 		assert.ok(menuBtn);
 		await clickNode(menuBtn);
 
-		const freeSlotBtn = findNodeByTestId(mockDoc.body, `menu-free-slot-waitlist-${baseSampleAppointment.id}`);
+		const freeSlotBtn = findNodeByTestId(mockDoc, `menu-free-slot-waitlist-${baseSampleAppointment.id}`);
 		assert.ok(freeSlotBtn);
 		await clickNode(freeSlotBtn);
 
@@ -702,7 +357,7 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 	});
 
 	it("Hover HUD renders fast buttons: +15, +30, -15, and shift lateness +15 min", async () => {
-		const onAppointmentMove = vi.fn();
+		const onAppointmentMove = vi.fn<AppointmentMoveArgs, void>();
 
 		await act(async () => {
 			reactRoot.render(
@@ -722,7 +377,7 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 		});
 
 		// Trigger mouse enter on appointment container
-		const apptCard = findNodeByTestId(mockDoc.body, `appointment-card-${baseSampleAppointment.id}`);
+		const apptCard = findNodeByTestId(mockDoc, `appointment-card-${baseSampleAppointment.id}`);
 		assert.ok(apptCard, "Appointment card element must exist");
 
 		await mouseEnterNode(apptCard);
@@ -731,10 +386,10 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 			await new Promise((resolve) => setTimeout(resolve, 250));
 		});
 
-		const hoverPlus15 = findNodeByTestId(mockDoc.body, `hover-duration-plus-15-${baseSampleAppointment.id}`);
-		const hoverPlus30 = findNodeByTestId(mockDoc.body, `hover-duration-plus-30-${baseSampleAppointment.id}`);
-		const hoverMinus15 = findNodeByTestId(mockDoc.body, `hover-duration-minus-15-${baseSampleAppointment.id}`);
-		const hoverShiftLate = findNodeByTestId(mockDoc.body, `hover-shift-late-15-${baseSampleAppointment.id}`);
+		const hoverPlus15 = findNodeByTestId(mockDoc, `hover-duration-plus-15-${baseSampleAppointment.id}`);
+		const hoverPlus30 = findNodeByTestId(mockDoc, `hover-duration-plus-30-${baseSampleAppointment.id}`);
+		const hoverMinus15 = findNodeByTestId(mockDoc, `hover-duration-minus-15-${baseSampleAppointment.id}`);
+		const hoverShiftLate = findNodeByTestId(mockDoc, `hover-shift-late-15-${baseSampleAppointment.id}`);
 
 		assert.ok(hoverPlus15, "hover-duration-plus-15 button must exist in Hover HUD");
 		assert.ok(hoverPlus30, "hover-duration-plus-30 button must exist in Hover HUD");
@@ -754,10 +409,10 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 	});
 
 	it("Mobile drawer renders quick duration (+15, +30, -15), shift lateness, and waitlist buttons with >=44px touch targets", async () => {
-		const onAppointmentMove = vi.fn();
+		const onAppointmentMove = vi.fn<AppointmentMoveArgs, void>();
 		const onQuickStatusChange = vi.fn();
 
-		(globalThis as any).window.innerWidth = 400; // Mobile viewport
+		mockWin.innerWidth = 400; // Mobile viewport
 
 		await act(async () => {
 			reactRoot.render(
@@ -778,15 +433,15 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 		});
 
 		// Find appointment clickable card in grid
-		const innerClickable = findNodeByTestId(mockDoc.body, `appointment-card-clickable-${baseSampleAppointment.id}`);
+		const innerClickable = findNodeByTestId(mockDoc, `appointment-card-clickable-${baseSampleAppointment.id}`);
 		assert.ok(innerClickable, "Inner clickable element in card must exist");
 		await clickNode(innerClickable);
 
-		const mobilePlus15 = findNodeByTestId(mockDoc.body, `mobile-duration-plus-15-${baseSampleAppointment.id}`);
-		const mobilePlus30 = findNodeByTestId(mockDoc.body, `mobile-duration-plus-30-${baseSampleAppointment.id}`);
-		const mobileMinus15 = findNodeByTestId(mockDoc.body, `mobile-duration-minus-15-${baseSampleAppointment.id}`);
-		const mobileShiftLate = findNodeByTestId(mockDoc.body, `mobile-shift-late-15-${baseSampleAppointment.id}`);
-		const mobileWaitlist = findNodeByTestId(mockDoc.body, `mobile-free-slot-waitlist-${baseSampleAppointment.id}`);
+		const mobilePlus15 = findNodeByTestId(mockDoc, `mobile-duration-plus-15-${baseSampleAppointment.id}`);
+		const mobilePlus30 = findNodeByTestId(mockDoc, `mobile-duration-plus-30-${baseSampleAppointment.id}`);
+		const mobileMinus15 = findNodeByTestId(mockDoc, `mobile-duration-minus-15-${baseSampleAppointment.id}`);
+		const mobileShiftLate = findNodeByTestId(mockDoc, `mobile-shift-late-15-${baseSampleAppointment.id}`);
+		const mobileWaitlist = findNodeByTestId(mockDoc, `mobile-free-slot-waitlist-${baseSampleAppointment.id}`);
 
 		assert.ok(mobilePlus15, "mobile-duration-plus-15 must exist in mobile drawer");
 		assert.ok(mobilePlus30, "mobile-duration-plus-30 must exist in mobile drawer");
@@ -831,23 +486,23 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 		});
 
 		// Open menu
-		const menuBtn = findAllNodesByTag(mockDoc.body, "button").find(
+		const menuBtn = findAllNodesByTag(mockDoc, "button").find(
 			(b) => b.getAttribute("aria-label") === "Дополнительные действия визита",
 		);
 		assert.ok(menuBtn);
 		await clickNode(menuBtn);
 
-		const allButtons = findAllNodesByTag(mockDoc.body, "button");
+		const allButtons = findAllNodesByTag(mockDoc, "button");
 		for (const btn of allButtons) {
 			assert.equal(btn.disabled, false, `Button ${btn.getAttribute("data-testid") || btn.textContent} must not be disabled (Mandate 8e)`);
 		}
 
-		const fullText = collectAllText(mockDoc.body);
+		const fullText = collectAllText(mockDoc);
 		assert.equal(hasCartoonEmojis(fullText), false, "ScheduleGrid must contain 0 cartoon emojis (Mandate 8d п. 7)");
 	});
 
 	it("ScheduleGrid passes onAppointmentMove and onQuickStatusChange and functions seamlessly", async () => {
-		const onAppointmentMove = vi.fn();
+		const onAppointmentMove = vi.fn<AppointmentMoveArgs, void>();
 		const onQuickStatusChange = vi.fn();
 
 		await act(async () => {
@@ -868,13 +523,13 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 			);
 		});
 
-		const menuBtn = findAllNodesByTag(mockDoc.body, "button").find(
+		const menuBtn = findAllNodesByTag(mockDoc, "button").find(
 			(b) => b.getAttribute("aria-label") === "Дополнительные действия визита",
 		);
 		assert.ok(menuBtn, "More actions button must exist inside ScheduleGrid");
 		await clickNode(menuBtn);
 
-		const plus15Btn = findNodeByTestId(mockDoc.body, `menu-duration-plus-15-${baseSampleAppointment.id}`);
+		const plus15Btn = findNodeByTestId(mockDoc, `menu-duration-plus-15-${baseSampleAppointment.id}`);
 		assert.ok(plus15Btn, "Duration button must exist inside ScheduleGrid");
 		await clickNode(plus15Btn);
 
@@ -883,7 +538,7 @@ describe("Wave 58 (Feature 247) — Quick Adjust Duration, Lateness Shift & Free
 
 		// Test free slot to waitlist via ScheduleGrid
 		await clickNode(menuBtn);
-		const freeSlotBtn = findNodeByTestId(mockDoc.body, `menu-free-slot-waitlist-${baseSampleAppointment.id}`);
+		const freeSlotBtn = findNodeByTestId(mockDoc, `menu-free-slot-waitlist-${baseSampleAppointment.id}`);
 		assert.ok(freeSlotBtn);
 		await clickNode(freeSlotBtn);
 

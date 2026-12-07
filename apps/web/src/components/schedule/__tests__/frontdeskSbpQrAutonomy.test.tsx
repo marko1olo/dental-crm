@@ -18,21 +18,23 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
 import { ScheduleView } from "../../../ScheduleView";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
-const mockAppContext = {
-	dashboard: {
+const mockAuth: Partial<AppLogicContextType["auth"]> = {
+	denteClinicalMutationHeaders: (extra: Record<string, string> = {}) => ({
+		"x-test-auth": "true",
+		...extra,
+	}),
+};
+
+const mockAppContext: Partial<AppLogicContextType> = {
+	dashboard: createTestDashboard({
 		appointments: [],
 		patients: [],
 		staff: [],
-	},
-	auth: {
-		currentUser: { name: "Администратор" },
-		denteClinicalMutationHeaders: (extra: Record<string, string> = {}) => ({
-			"x-test-auth": "true",
-			...extra,
-		}),
-	},
-} as unknown as AppLogicContextType;
+	}),
+	auth: mockAuth as AppLogicContextType["auth"],
+};
 
 describe("ScheduleView — Direct Reception & Authentic SBP QR Matrix Generator", () => {
 	test("1. рендерит рабочий ScheduleView без фейковых черных заглушек и статичного QR", () => {
@@ -47,10 +49,10 @@ describe("ScheduleView — Direct Reception & Authentic SBP QR Matrix Generator"
 	});
 
 	test("2. рендерит empty state при отсутствии dashboard и не падает", () => {
-		const emptyContext = {
+		const emptyContext: Partial<AppLogicContextType> = {
 			dashboard: null,
-			auth: mockAppContext.auth,
-		} as unknown as AppLogicContextType;
+			...(mockAppContext.auth ? { auth: mockAppContext.auth } : {}),
+		};
 		const html = renderToStaticMarkup(
 			<AppLogicProvider value={emptyContext}>
 				<ScheduleView />

@@ -9,6 +9,7 @@ import type {
 	PatientSearchResultItem,
 	SearchablePatient,
 } from "./searchEngineTypes";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export function searchPatientsQuick(
 	patients: readonly Patient[],
@@ -30,13 +31,15 @@ export function searchPatientsQuick(
 	const results: PatientSearchResultItem[] = [];
 
 	for (const patient of patients) {
-		const patientWithData = patient as SearchablePatient;
+		const cardNumber = readOptionalStringProp(patient, "cardNumber");
+		const patientWithData: SearchablePatient = {
+			...patient,
+			...(cardNumber !== undefined ? { cardNumber } : {}),
+		};
 		const scored = scorePatientSearch(patientWithData, query);
 		if (!scored.isMatch) {
 			continue;
 		}
-
-		const cardNumber = patientWithData.cardNumber ?? undefined;
 
 		results.push({
 			patient,

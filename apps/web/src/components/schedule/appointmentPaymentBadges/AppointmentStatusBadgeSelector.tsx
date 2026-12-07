@@ -1,4 +1,4 @@
-import type { Appointment } from "@dental/shared";
+import { appointmentStatusSchema, type Appointment } from "@dental/shared";
 import { Check } from "lucide-react";
 import React from "react";
 
@@ -79,13 +79,19 @@ export function AppointmentStatusBadgeSelector({
 				disabled={isQuickStatusUpdating || isLocked}
 				onChange={(e) => {
 					e.stopPropagation();
-					onStatusChange(e.target.value as Appointment["status"]);
+					const parsed = appointmentStatusSchema.safeParse(e.target.value);
+					if (parsed.success) {
+						onStatusChange(parsed.data);
+					}
 				}}
 				title={`Статус записи: ${appointmentLabels?.[displayStatus] || displayStatus}`}
 				aria-label="Изменить статус приема"
 			>
-				{(Object.keys(appointmentLabels ?? {}) as Appointment["status"][]).map(
-					(status) => (
+				{Object.keys(appointmentLabels ?? {}).map((rawKey) => {
+					const parsed = appointmentStatusSchema.safeParse(rawKey);
+					if (!parsed.success) return null;
+					const status = parsed.data;
+					return (
 						<option
 							key={status}
 							value={status}
@@ -94,8 +100,8 @@ export function AppointmentStatusBadgeSelector({
 						>
 							{appointmentLabels?.[status] ?? status}
 						</option>
-					),
-				)}
+					);
+				})}
 			</select>
 		</div>
 	);

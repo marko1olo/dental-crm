@@ -3,6 +3,7 @@ import { checkQuietHoursPolicy } from "../generateAppointmentWhatsAppMessage";
 import { getTomorrowDateIso } from "./dateHelpers";
 import { buildTomorrowReminderItem } from "./itemBuilder";
 import type { CompileRemindersOptions, TomorrowReminderItem, TomorrowRemindersSummary } from "./types";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export function compileTomorrowReminders(
 	dashboard: Dashboard,
@@ -18,7 +19,7 @@ export function compileTomorrowReminders(
 	const clinicProfile = dashboard?.clinicSettings?.profile;
 	const clinicInfo = {
 		clinicName:
-			(clinicProfile as { name?: string; clinicName?: string } | undefined)?.name ||
+			readOptionalStringProp(clinicProfile, "name") ||
 			clinicProfile?.clinicName ||
 			"Стоматологическая клиника «ДЕНТЕ»",
 		clinicAddress: dashboard?.clinicSettings?.profile?.address || "г. Москва, ул. Медицинская, д. 10",

@@ -24,6 +24,22 @@ import {
 } from "./doctorShiftRosterEngine";
 import { showToast } from "../../GlobalToast";
 
+function toShiftArchetypeId(value: string): ShiftArchetypeId {
+	switch (value) {
+		case "morning_shift":
+		case "evening_shift":
+		case "saturday_shift":
+		case "sunday_duty":
+		case "night_duty":
+		case "day_off":
+		case "sick_leave":
+		case "vacation":
+			return value;
+		default:
+			return "morning_shift";
+	}
+}
+
 export interface DoctorShiftDrawerProps {
 	editingShift: Partial<DoctorShift> | null;
 	isNewShift: boolean;
@@ -318,7 +334,7 @@ export function DoctorShiftDrawer({
 							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
 							value={editingShift.archetypeId || "morning_shift"}
 							onChange={(e) => {
-								const archId = e.target.value as ShiftArchetypeId;
+								const archId = toShiftArchetypeId(e.target.value);
 								const arch = SHIFT_ARCHETYPES[archId];
 								onChangeEditingShift((prev) => ({
 									...prev,

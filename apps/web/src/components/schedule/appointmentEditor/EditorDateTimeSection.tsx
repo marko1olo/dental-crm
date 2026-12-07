@@ -27,7 +27,7 @@ export function EditorDateTimeSection({
 				Начало
 				<input
 					type="datetime-local"
-					value={toDateTimeLocalValue(appointmentDraft?.startsAt as string, timezone)}
+					value={toDateTimeLocalValue(typeof appointmentDraft?.startsAt === "string" ? appointmentDraft.startsAt : "", timezone)}
 					onChange={(event: TextFieldChangeEvent) =>
 						updateAppointmentScheduleDraft(
 							appointment.id,
@@ -41,7 +41,7 @@ export function EditorDateTimeSection({
 				Окончание
 				<input
 					type="datetime-local"
-					value={toDateTimeLocalValue(appointmentDraft?.endsAt as string, timezone)}
+					value={toDateTimeLocalValue(typeof appointmentDraft?.endsAt === "string" ? appointmentDraft.endsAt : "", timezone)}
 					onChange={(event: TextFieldChangeEvent) =>
 						updateAppointmentScheduleDraft(
 							appointment.id,

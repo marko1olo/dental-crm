@@ -18,8 +18,9 @@ import {
 	isCitoAppointment,
 } from "../../../utils/scheduleCollisionUtils";
 import type { Appointment, Dashboard } from "@dental/shared";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
-const mockDashboard = {
+const mockDashboard: Dashboard = createTestDashboard({
 	stats: {
 		totalPatients: 10,
 		activeTreatmentPlans: 2,
@@ -82,7 +83,7 @@ const mockDashboard = {
 			birthDate: "1990-12-15",
 		},
 	],
-} as unknown as Dashboard;
+});
 
 const defaultAppointmentLabels = {
 	planned: "Запланирован",
@@ -97,7 +98,7 @@ const defaultAppointmentLabels = {
 describe("Feature 192: CITO Overbooking & Configurable Grid Step", () => {
 	it("isCitoAppointment correctly detects CITO / emergency appointments", () => {
 		assert.strictEqual(isCitoAppointment({ isCito: true }), true);
-		assert.strictEqual(isCitoAppointment({ cito: true } as any), true);
+		assert.strictEqual(isCitoAppointment({ cito: true }), true);
 		assert.strictEqual(isCitoAppointment({ isEmergency: true }), true);
 		assert.strictEqual(isCitoAppointment({ reason: "Острая боль, пульпит" }), true);
 		assert.strictEqual(isCitoAppointment({ reason: "Плановый осмотр" }), false);
@@ -106,7 +107,7 @@ describe("Feature 192: CITO Overbooking & Configurable Grid Step", () => {
 
 	it("checkAppointmentResourceCollision permits CITO-overbooking on doctor/chair slot with isCitoOverbooking: true", () => {
 		const existingAppts: Appointment[] = [
-			{
+			createTestAppointment({
 				id: "appt-1",
 				startsAt: "2026-09-08T10:00:00.000Z",
 				endsAt: "2026-09-08T11:00:00.000Z",
@@ -117,7 +118,7 @@ describe("Feature 192: CITO Overbooking & Configurable Grid Step", () => {
 				reason: "Кариес",
 				organizationId: "org-1",
 				comment: null,
-			} as unknown as Appointment,
+			}),
 		];
 
 		// Standard non-CITO booking triggers hard collision
@@ -165,7 +166,7 @@ describe("Feature 192: CITO Overbooking & Configurable Grid Step", () => {
 
 	it("checkAppointmentResourceCollision still blocks duplicate patient even if CITO", () => {
 		const existingAppts: Appointment[] = [
-			{
+			createTestAppointment({
 				id: "appt-1",
 				startsAt: "2026-09-08T10:00:00.000Z",
 				endsAt: "2026-09-08T11:00:00.000Z",
@@ -176,7 +177,7 @@ describe("Feature 192: CITO Overbooking & Configurable Grid Step", () => {
 				organizationId: "org-1",
 				comment: null,
 				reason: null,
-			} as unknown as Appointment,
+			}),
 		];
 
 		// Same patient cannot physically be in two places at once
@@ -227,7 +228,7 @@ describe("Feature 192: CITO Overbooking & Configurable Grid Step", () => {
 	});
 
 	it("ScheduleGrid renders grid step selector with 15/30/60 buttons and appointment-cito-overbooking-badge", () => {
-		const citoAppt: Appointment = {
+		const citoAppt: Appointment = createTestAppointment({
 			id: "appt-cito",
 			startsAt: "2026-09-08T09:00:00.000Z",
 			endsAt: "2026-09-08T09:30:00.000Z",
@@ -238,7 +239,7 @@ describe("Feature 192: CITO Overbooking & Configurable Grid Step", () => {
 			reason: "Острая боль CITO",
 			organizationId: "org-1",
 			comment: null,
-		} as unknown as Appointment;
+		});
 
 		const html = renderToString(
 			<ScheduleGrid

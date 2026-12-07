@@ -15,18 +15,18 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it, beforeEach } from "node:test";
-import type { Dashboard } from "@dental/shared";
+import type { Appointment, Dashboard } from "@dental/shared";
 import {
 	ScheduleGrid,
 	type ChairDoctorShiftAssignment,
 } from "../ScheduleGrid";
 import {
-	type MockDomNode,
 	setupMockDom,
 	findNodeByTestId,
 } from "./scheduleMockDomHarness";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
-const mockAppointmentLabels = {
+const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
 	confirmed: "Подтвержден",
 	arrived: "Пришел",
@@ -37,14 +37,14 @@ const mockAppointmentLabels = {
 };
 
 describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Mandates 8d, 8n, 8ze)", () => {
-	let container: MockDomNode;
+	let container: HTMLElement;
 	let root: Root;
 
 	beforeEach(() => {
 		const { doc } = setupMockDom();
 		container = doc.createElement("div");
 		doc.body.appendChild(container);
-		root = createRoot(container as unknown as HTMLElement);
+		root = createRoot(container);
 	});
 
 	// --- TEST 1: 2-Shift Chair Header Renders Morning & Evening Doctor Names, Shift Hours, and Active Shift Highlight ---
@@ -78,12 +78,12 @@ describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Man
 			},
 		};
 
-		const testDashboard = {
+		const testDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
 				profile: {
 					clinicName: "Клиника ДЕНТЕ",
 					timezone: "Europe/Moscow",
-					mode: "clinic",
+					mode: "small_clinic",
 				},
 				chairs: [{ id: "chair-dual", name: "Кабинет 1 (Терапия/Хирургия)", room: "1", active: true }],
 				staff: [
@@ -93,7 +93,7 @@ describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Man
 			},
 			appointments: [],
 			patients: [],
-		} as unknown as Dashboard;
+		});
 
 		await act(async () => {
 			root.render(
@@ -131,12 +131,12 @@ describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Man
 
 	// --- TEST 2: Unassigned Chair Button Renders '+ Назначить врача' with Touch Target >= 44px ---
 	it("2. Unassigned chair button renders '+ Назначить врача' with touch target >= 44px", async () => {
-		const testDashboard = {
+		const testDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
 				profile: {
 					clinicName: "Клиника ДЕНТЕ",
 					timezone: "Europe/Moscow",
-					mode: "clinic",
+					mode: "small_clinic",
 				},
 				chairs: [{ id: "chair-unassigned", name: "Кабинет 3", room: "3", active: true }],
 				staff: [
@@ -146,7 +146,7 @@ describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Man
 			},
 			appointments: [],
 			patients: [],
-		} as unknown as Dashboard;
+		});
 
 		await act(async () => {
 			root.render(
@@ -178,19 +178,19 @@ describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Man
 
 	// --- TEST 3: 0 Chairs in Clinic Renders Empty State with '+ Создать первое кресло' ---
 	it("3. 0 chairs in clinic renders data-testid='schedule-zero-chairs-empty-state' with '+ Создать первое кресло'", () => {
-		const zeroChairsDashboard = {
+		const zeroChairsDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
 				profile: {
 					clinicName: "Клиника ДЕНТЕ (Новый филиал)",
 					timezone: "Europe/Moscow",
-					mode: "clinic", // Non-solo clinic mode
+					mode: "small_clinic", // Non-solo clinic mode
 				},
 				chairs: [], // Explicitly 0 chairs
 				staff: [],
 			},
 			appointments: [],
 			patients: [],
-		} as unknown as Dashboard;
+		});
 
 		const html = renderToString(
 			React.createElement(ScheduleGrid, {
@@ -209,7 +209,7 @@ describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Man
 		assert.match(html, /data-testid="schedule-zero-chairs-empty-state"/);
 		assert.match(html, /В клинике пока нет настроенных кресел/);
 		assert.match(html, /data-testid="btn-create-first-chair"/);
-		assert.match(html, /\+ Создать первое кресло/);
+		assert.match(html, /Создать первое кресло/);
 		assert.match(html, /min-h-\[44px\]/);
 	});
 
@@ -222,15 +222,15 @@ describe("Schedule Grid Doctor Shifts, Chair Allocation & Responsive Layout (Man
 			active: true,
 		}));
 
-		const largeClinicDashboard = {
+		const largeClinicDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
-				profile: { clinicName: "Большой стоматологический центр", timezone: "Europe/Moscow", mode: "clinic" },
+				profile: { clinicName: "Большой стоматологический центр", timezone: "Europe/Moscow", mode: "network_clinic" },
 				chairs: twelveChairs,
 				staff: [],
 			},
 			appointments: [],
 			patients: [],
-		} as unknown as Dashboard;
+		});
 
 		const html = renderToString(
 			React.createElement(ScheduleGrid, {

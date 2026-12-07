@@ -7,6 +7,8 @@ import {
   todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { deriveClinicWorkingHours } from "../freeSlotsModules";
 import { mapReservationsToMaintenanceBlocks } from "../grid/useScheduleTimeReservations";
@@ -41,11 +43,25 @@ export function useQuickBookingSlotFinder({
         headers: getDenteAuthHeaders(),
       });
       if (!res.ok) return [];
-      const json = (await res.json()) as { data?: ScheduleTimeReservationItem[] };
-      const list = Array.isArray(json?.data) ? json.data.filter((r) => r.bookingLocked !== false) : [];
+      const rawJson: unknown = await res.json();
+      const payload = unwrapApiEnvelope(rawJson);
+      const listRaw = Array.isArray(payload)
+        ? payload
+        : isPlainRecord(rawJson) && Array.isArray(rawJson.data)
+          ? rawJson.data
+          : [];
+      const list = listRaw.filter(
+        (r): r is ScheduleTimeReservationItem =>
+          isPlainRecord(r) &&
+          typeof r.id === "string" &&
+          typeof r.startsAt === "string" &&
+          typeof r.endsAt === "string" &&
+          r.bookingLocked !== false,
+      );
       setReservations(list);
       return list;
-    } catch {
+    } catch (err) {
+      clientLogger.warn("[useQuickBookingSlotFinder] Failed to load time reservations", err);
       return [];
     }
   }, []);

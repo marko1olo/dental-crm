@@ -5,7 +5,7 @@
 import React from "react";
 import { Phone, Pin, Stethoscope } from "lucide-react";
 import { DentalChairUnit } from "../../icons/DentalIcons";
-import type { DentalSpecialty } from "@dental/shared";
+import { dentalSpecialtySchema, type DentalSpecialty } from "@dental/shared";
 import { QUICK_DOCTOR_SPECIALTIES, formatDoctorShortName } from "./quickDoctorTypes";
 
 interface QuickDoctorFormFieldsProps {
@@ -51,7 +51,12 @@ export function QuickDoctorFormFields({
 					<span>Специальность *</span>
 				</label>
 				<select
-					id="quick-doctor-specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value as DentalSpecialty)}
+					id="quick-doctor-specialty" value={specialty} onChange={(e) => {
+						const parsed = dentalSpecialtySchema.safeParse(e.target.value);
+						if (parsed.success) {
+							setSpecialty(parsed.data);
+						}
+					}}
 					className="w-full h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-medium focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none transition-all cursor-pointer"
 					data-testid="quick-doctor-specialty"
 				>

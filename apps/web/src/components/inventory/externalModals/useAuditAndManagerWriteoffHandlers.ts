@@ -1,7 +1,35 @@
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
+
+async function readInventoryErrorMessage(
+	res: Response,
+	contextLabel: string,
+	fallbackMessage: string,
+): Promise<string> {
+	try {
+		const rawJson: unknown = await res.json();
+		const unwrapped = unwrapApiEnvelope(rawJson);
+		for (const candidate of [unwrapped, rawJson]) {
+			if (!isPlainRecord(candidate)) continue;
+			if (typeof candidate.message === "string" && candidate.message.trim()) {
+				return candidate.message;
+			}
+			if (typeof candidate.error === "string" && candidate.error.trim()) {
+				return candidate.error;
+			}
+		}
+	} catch (parseErr) {
+		clientLogger.warn(
+			`[useAuditAndManagerWriteoffHandlers] ${contextLabel} error JSON parse failed`,
+			{ status: res.status, error: String(parseErr) },
+			{ module: "Inventory" },
+		);
+	}
+	return fallbackMessage;
+}
 
 export interface WarehouseWriteoffItem {
 	readonly id: string;
@@ -37,32 +65,22 @@ export function useAuditAndManagerWriteoffHandlers(
 					}),
 				});
 				if (!res.ok) {
-					let rawJson: { data?: { message?: string; error?: string }; message?: string; error?: string } | null = null;
-					try {
-						rawJson = (await res.json()) as {
-							data?: { message?: string; error?: string };
-							message?: string;
-							error?: string;
-						} | null;
-					} catch (parseErr) {
-						clientLogger.warn("[useAuditAndManagerWriteoffHandlers] Audit error JSON parse failed", {
-							status: res.status,
-							error: String(parseErr),
-						}, { module: "Inventory" });
-					}
-					const errPayload = rawJson?.data ?? rawJson;
-					throw new Error(errPayload?.message || errPayload?.error || `Ошибка корректировки остатков (${res.status})`);
+					const errMsg = await readInventoryErrorMessage(
+						res,
+						"Audit",
+						`Ошибка корректировки остатков (${res.status})`,
+					);
+					throw new Error(errMsg);
 				}
-				let okJson: { data?: unknown } | null = null;
 				try {
-					okJson = (await res.json()) as { data?: unknown } | null;
+					const okJson: unknown = await res.json();
+					const okPayload = unwrapApiEnvelope(okJson);
+					void okPayload;
 				} catch (parseErr) {
 					clientLogger.warn("[useAuditAndManagerWriteoffHandlers] Audit response JSON parse failed", {
 						error: String(parseErr),
 					}, { module: "Inventory" });
 				}
-				const _okPayload = okJson?.data ?? okJson;
-				void _okPayload;
 				showToast(`Инвентаризация утверждена: скорректировано ${discrepancyItems.length} позиций на складе`, "info");
 			} else {
 				showToast("Инвентаризация утверждена: расхождений по остаткам не выявлено", "info");
@@ -104,16 +122,12 @@ export function useAuditAndManagerWriteoffHandlers(
 				}),
 			});
 			if (!res.ok) {
-				let errData: { message?: string } = {};
-				try {
-					errData = (await res.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("[useAuditAndManagerWriteoffHandlers] Writeoff error JSON parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					}, { module: "Inventory" });
-				}
-				throw new Error(errData.message || `Ошибка списания (${res.status})`);
+				const errMsg = await readInventoryErrorMessage(
+					res,
+					"Writeoff",
+					`Ошибка списания (${res.status})`,
+				);
+				throw new Error(errMsg);
 			}
 			showToast(`Списание материалов успешно проведено (${writeoffLines?.length ?? 0} поз.)`, "success");
 		} catch (e) {

@@ -20,6 +20,7 @@ import {
   resolveAppointmentLabStatus,
 } from "./appointmentCardHelpers";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 
 export interface ActiveLabOrderInput extends MinimalLabOrderForSchedule {
   readonly title?: string | null | undefined;
@@ -92,21 +93,20 @@ export function normalizeAppointmentLabItems(
       referenceDate,
     );
     if (apptLabInfo) {
-      const extAppt = appointment as AppointmentWithLabMeta;
-      const realOrderId = extAppt.labOrderId || appointment.labOrder?.id || "";
+      const realOrderId = readOptionalStringProp(appointment, "labOrderId") || appointment.labOrder?.id || "";
       items.push({
         id: realOrderId || `appt-lab-${appointment.id}`,
         orderNumber:
           apptLabInfo.orderNumber ||
-          extAppt.labOrderNumber ||
+          readOptionalStringProp(appointment, "labOrderNumber") ||
           appointment.labOrder?.orderNumber ||
           "Наряд ЗТЛ",
         statusInfo: apptLabInfo,
         construction:
           apptLabInfo.workTypeRu ||
-          extAppt.labWorkTitle ||
-          extAppt.labWorkType ||
-          extAppt.material ||
+          readOptionalStringProp(appointment, "labWorkTitle") ||
+          readOptionalStringProp(appointment, "labWorkType") ||
+          readOptionalStringProp(appointment, "material") ||
           appointment.labOrder?.workType ||
           appointment.reason ||
           "Ортопедическая конструкция",
@@ -118,9 +118,9 @@ export function normalizeAppointmentLabItems(
           extractTeethList(appointment)[0] ||
           null,
         colorVita:
-          apptLabInfo.colorVita || extAppt.colorVita || appointment.labOrder?.colorVita || null,
+          apptLabInfo.colorVita || readOptionalStringProp(appointment, "colorVita") || appointment.labOrder?.colorVita || null,
         dueDateIso:
-          apptLabInfo.dueDateIso || extAppt.labDueDate || appointment.labOrder?.dueDate || null,
+          apptLabInfo.dueDateIso || readOptionalStringProp(appointment, "labDueDate") || appointment.labOrder?.dueDate || null,
       });
     }
   }

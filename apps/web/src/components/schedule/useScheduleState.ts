@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { clientLogger } from "../../services/logging/clientLogger";
 import type { ScheduleDensityMode } from "./appointmentCardHelpers";
 export type { ScheduleDensityMode } from "./appointmentCardHelpers";
 
@@ -13,8 +14,8 @@ function getStoredDensityMode(): ScheduleDensityMode {
 		if (stored === "compact" || stored === "informative" || stored === "expanded") {
 			return stored;
 		}
-	} catch {
-		// ignore storage quota / access issues
+	} catch (err) {
+		clientLogger.warn("[useScheduleState] Failed to read density mode from localStorage", err);
 	}
 	return "informative";
 }
@@ -31,8 +32,8 @@ export const useScheduleDensityStore = create<ScheduleDensityState>((set) => ({
 			if (typeof window !== "undefined" && window.localStorage) {
 				window.localStorage.setItem(DENSITY_STORAGE_KEY, mode);
 			}
-		} catch {
-			// ignore storage errors
+		} catch (err) {
+			clientLogger.warn("[useScheduleState] Failed to persist density mode to localStorage", err);
 		}
 		set({ densityMode: mode });
 	},

@@ -1,4 +1,5 @@
 import type { Appointment, Dashboard } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
 import type { PatientInfoResult } from "./pendingOnlineBookingsTypes";
 
 export function formatDateTime(startsAt: string, endsAt?: string): string {
@@ -20,7 +21,8 @@ export function formatDateTime(startsAt: string, endsAt?: string): string {
         })
       : "";
     return `${dateStr}, ${startTime}${endTime ? ` - ${endTime}` : ""}`;
-  } catch {
+  } catch (err) {
+    clientLogger.warn("[pendingOnlineBookingsHelpers] Failed to format booking datetime", err);
     return startsAt;
   }
 }

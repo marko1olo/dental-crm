@@ -46,7 +46,7 @@ export const PatientQuickCreateInlineForm: React.FC<Props> = ({
 						ФИО пациента <span className="text-rose-500">*</span>
 					</label>
 					<input
-						ref={quickNameRef as React.RefObject<HTMLInputElement>}
+						ref={quickNameRef}
 						type="text"
 						data-testid="quick-patient-fullname-input"
 						value={quickFullName}

@@ -20,6 +20,7 @@ import {
 	type DoctorChairRosterTemplateId,
 } from "../doctorShiftRosterPresets";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import type {
 	DoctorRosterToolbarProps,
 	RosterChairOption,
@@ -70,7 +71,8 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 				const d = new Date(weekStartDateIso || Date.now());
 				const raw = new Intl.DateTimeFormat("ru-RU", { month: "long" }).format(d);
 				return raw.charAt(0).toUpperCase() + raw.slice(1);
-			} catch {
+			} catch (err) {
+				clientLogger.warn("[DoctorRosterToolbar] Month formatting fallback", err);
 				return "Текущий месяц";
 			}
 		}, [monthNormObj?.nameRu, weekStartDateIso]);

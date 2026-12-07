@@ -7,6 +7,7 @@ import { formatDoctorShortName } from "../appointmentCardHelpers";
 import { QuickDoctorSelector } from "./QuickDoctorSelector";
 import { QuickAssistantSelector } from "./QuickAssistantSelector";
 import type { QuickBookingServiceSectionProps } from "./types";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export type QuickResourceAllocationSectionProps = Pick<
   QuickBookingServiceSectionProps,
@@ -51,14 +52,14 @@ export function QuickResourceAllocationSection({
     const targetChair =
       chairs.find((c) => c.id === nextChairId) ||
       (nextChairId === DEFAULT_SOLO_CHAIR.id ? DEFAULT_SOLO_CHAIR : null);
-    const chairWithDoc = targetChair as { defaultDoctorId?: string | null } | null;
+    const defaultChairDocId = readOptionalStringProp(targetChair, "defaultDoctorId") ?? null;
     const duty = resolveChairDutyDoctor(
       nextChairId,
       startsAtLocal,
       chairDoctorAssignments,
       startsAtLocal ? startsAtLocal.slice(0, 10) : undefined,
       null,
-      chairWithDoc?.defaultDoctorId || (isSoloClinic && doctors[0] ? doctors[0].id : null),
+      defaultChairDocId || (isSoloClinic && doctors[0] ? doctors[0].id : null),
     );
     if (duty.doctorId) {
       setDoctorUserId(duty.doctorId);

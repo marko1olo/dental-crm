@@ -19,7 +19,7 @@
  */
 
 import React, { useRef, useState, useEffect, useMemo, type ReactElement } from "react";
-import { shiftCalendarDay, todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
+import { appointmentStatusSchema, shiftCalendarDay, todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
 import { Plus, Lock } from "lucide-react";
 import { useScheduleStore } from "../../store/scheduleStore";
 import { QuickAddChairModal } from "./QuickAddChairModal";
@@ -119,7 +119,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 
 	useEffect(() => {
 		const handleOutside = (e: MouseEvent) => {
-			if (optionsMenuRef.current && !optionsMenuRef.current.contains(e.target as Node)) {
+			if (optionsMenuRef.current && e.target instanceof Node && !optionsMenuRef.current.contains(e.target)) {
 				setIsOptionsMenuOpen(false);
 			}
 		};
@@ -270,7 +270,16 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						timezone={props.clinicTimezone}
 						onSelectWholeWeek={props.onSelectWholeWeek}
 						statusFilter={statusFilter}
-						onSetStatusFilter={(st: string) => setStatusFilter(st as Appointment["status"] | "all")}
+						onSetStatusFilter={(st: string) => {
+							if (st === "all") {
+								setStatusFilter("all");
+								return;
+							}
+							const parsed = appointmentStatusSchema.safeParse(st);
+							if (parsed.success) {
+								setStatusFilter(parsed.data);
+							}
+						}}
 						queueCounts={props.queueCounts}
 						onOpenAddChair={handleOpenAddChair}
 						onOpenWaitlist={props.onOpenWaitlist}

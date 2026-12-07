@@ -1,4 +1,4 @@
-import type { CabinetStockBatch, MaterialMeasurementUnit } from "./clinicalWriteoffPresets.js";
+import type { CabinetStockBatch, ClinicalMaterialDefinition, MaterialMeasurementUnit } from "./clinicalWriteoffPresets.js";
 import {
 	DENTAL_CABINET_STOCK_PRESETS,
 	CLINICAL_MATERIALS_CATALOG,
@@ -69,23 +69,43 @@ export interface QuickVisitWriteoffParams {
 	readonly isSingleSigner?: boolean | undefined;
 }
 
-export const VISIT_CONFIGS = {
+interface VisitMaterialConfigItem {
+	readonly materialId: string;
+	readonly quantity: number;
+	readonly fallbackName: string;
+	readonly fallbackCategory: ClinicalMaterialDefinition["category"];
+	readonly fallbackUnit: MaterialMeasurementUnit;
+	readonly fallbackCostKopecks: number;
+}
+
+export const VISIT_CONFIGS: Record<"therapy" | "surgery", readonly VisitMaterialConfigItem[]> = {
 	therapy: [
-		{ materialId: "mat_articaine_ultracain", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia" as const, fallbackUnit: "карп" as MaterialMeasurementUnit, fallbackCostKopecks: 23000 },
-		{ materialId: "mat_dental_needle_30g", quantity: 1, fallbackName: "Игла карпульная 30G", fallbackCategory: "anesthesia" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 3000 },
-		{ materialId: "mat_nitrile_gloves", quantity: 2, fallbackName: "Перчатки нитриловые (пара)", fallbackCategory: "ppe" as const, fallbackUnit: "пар" as MaterialMeasurementUnit, fallbackCostKopecks: 3800 },
-		{ materialId: "mat_saliva_ejector", quantity: 1, fallbackName: "Слюноотсос одноразовый", fallbackCategory: "ppe" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 1400 },
-		{ materialId: "mat_cotton_rolls", quantity: 6, fallbackName: "Ватные валики стерильные №2", fallbackCategory: "ppe" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 400 },
-		{ materialId: "mat_patient_bib", quantity: 1, fallbackName: "Салфетка нагрудная", fallbackCategory: "ppe" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 800 },
+		{ materialId: "mat_articaine_ultracain", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia", fallbackUnit: "карп", fallbackCostKopecks: 23000 },
+		{ materialId: "mat_dental_needle_30g", quantity: 1, fallbackName: "Игла карпульная 30G", fallbackCategory: "anesthesia", fallbackUnit: "шт", fallbackCostKopecks: 3000 },
+		{ materialId: "mat_nitrile_gloves", quantity: 2, fallbackName: "Перчатки нитриловые (пара)", fallbackCategory: "ppe", fallbackUnit: "пар", fallbackCostKopecks: 3800 },
+		{ materialId: "mat_saliva_ejector", quantity: 1, fallbackName: "Слюноотсос одноразовый", fallbackCategory: "ppe", fallbackUnit: "шт", fallbackCostKopecks: 1400 },
+		{ materialId: "mat_cotton_rolls", quantity: 6, fallbackName: "Ватные валики стерильные №2", fallbackCategory: "ppe", fallbackUnit: "шт", fallbackCostKopecks: 400 },
+		{ materialId: "mat_patient_bib", quantity: 1, fallbackName: "Салфетка нагрудная", fallbackCategory: "ppe", fallbackUnit: "шт", fallbackCostKopecks: 800 },
 	],
 	surgery: [
-		{ materialId: "mat_articaine_ultracain", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia" as const, fallbackUnit: "карп" as MaterialMeasurementUnit, fallbackCostKopecks: 23000 },
-		{ materialId: "mat_dental_needle_30g", quantity: 1, fallbackName: "Игла карпульная 30G", fallbackCategory: "anesthesia" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 3000 },
-		{ materialId: "mat_surg_blade_15", quantity: 1, fallbackName: "Лезвие скальпеля №15", fallbackCategory: "surgery" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 8500 },
-		{ materialId: "mat_suture_vicryl_40", quantity: 1, fallbackName: "Шовный материал Викрил 4-0", fallbackCategory: "suture" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 38000 },
-		{ materialId: "mat_hemostatic_sponge", quantity: 1, fallbackName: "Гемостатическая губка", fallbackCategory: "surgery" as const, fallbackUnit: "шт" as MaterialMeasurementUnit, fallbackCostKopecks: 32000 },
+		{ materialId: "mat_articaine_ultracain", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia", fallbackUnit: "карп", fallbackCostKopecks: 23000 },
+		{ materialId: "mat_dental_needle_30g", quantity: 1, fallbackName: "Игла карпульная 30G", fallbackCategory: "anesthesia", fallbackUnit: "шт", fallbackCostKopecks: 3000 },
+		{ materialId: "mat_surg_blade_15", quantity: 1, fallbackName: "Лезвие скальпеля №15", fallbackCategory: "surgery", fallbackUnit: "шт", fallbackCostKopecks: 8500 },
+		{ materialId: "mat_suture_vicryl_40", quantity: 1, fallbackName: "Шовный материал Викрил 4-0", fallbackCategory: "suture", fallbackUnit: "шт", fallbackCostKopecks: 38000 },
+		{ materialId: "mat_hemostatic_sponge", quantity: 1, fallbackName: "Гемостатическая губка", fallbackCategory: "surgery", fallbackUnit: "шт", fallbackCostKopecks: 32000 },
 	],
 };
+
+function resolveAnesthesiaMaterial(materialId?: string): ClinicalMaterialDefinition {
+	const found =
+		getClinicalMaterialById(materialId || "mat_articaine_ultracain") ||
+		CLINICAL_MATERIALS_CATALOG.find((m) => m.category === "anesthesia") ||
+		CLINICAL_MATERIALS_CATALOG[0];
+	if (!found) {
+		throw new Error("Каталог клинических материалов пуст");
+	}
+	return found;
+}
 
 export function createQuickAnesthesiaPackageWriteoffDocument(
 	params: QuickAnesthesiaPackageWriteoffParams = {},
@@ -101,9 +121,7 @@ export function createQuickAnesthesiaPackageWriteoffDocument(
 	const needleCount = Math.max(1, params.needleCount ?? 1);
 	const antisepticCount = Math.max(1, params.antisepticCount ?? 1);
 
-	const carpuleMat =
-		getClinicalMaterialById(params.carpuleMaterialId || "mat_articaine_ultracain") ||
-		CLINICAL_MATERIALS_CATALOG.find((m) => m.category === "anesthesia") || CLINICAL_MATERIALS_CATALOG[0]!;
+	const carpuleMat = resolveAnesthesiaMaterial(params.carpuleMaterialId);
 
 	const needleMat =
 		getClinicalMaterialById(params.needleMaterialId || "mat_dental_needle_30g") ||
@@ -205,10 +223,7 @@ export function createQuickCarpuleWriteoffDocument(
 	}
 
 	const materialId = params.materialId || "mat_articaine_ultracain";
-	const material =
-		getClinicalMaterialById(materialId) ||
-		CLINICAL_MATERIALS_CATALOG.find((m) => m.category === "anesthesia") ||
-		CLINICAL_MATERIALS_CATALOG[0]!;
+	const material = resolveAnesthesiaMaterial(materialId);
 	const count = Math.max(1, params.count ?? 1);
 	const batches = params.stockBatches || DENTAL_CABINET_STOCK_PRESETS;
 	const cabinetId = params.cabinetId || "cab-01";

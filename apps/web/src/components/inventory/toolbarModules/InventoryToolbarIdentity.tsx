@@ -1,5 +1,6 @@
-import { ClipboardCheck, Clock, FileText, Package, Truck } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, Clock, FileText, Package, Truck } from "lucide-react";
 import React from "react";
+import { useActiveBranchContext } from "../../../features/network-hq/useNetworkHqApi.js";
 import { DenteSegmented, type DenteSegmentedOption } from "../../ui/index.js";
 import type { InventorySubTab } from "../useInventoryRules.js";
 
@@ -12,11 +13,14 @@ export interface InventoryToolbarIdentityProps {
 	readonly rulesCount: number;
 }
 
-type InventorySegmentKey = "items" | "fefo" | "waybills" | "audit" | "rules";
+type InventorySegmentKey = "items" | "fefo" | "waybills" | "audit" | "rules" | "transfers";
 
 export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> = ({
 	activeSubTab, setActiveSubTab, stockViewMode, setStockViewMode, itemsCount, rulesCount,
 }) => {
+	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
+	const showTransfersTab = !isSoloDoctor && isMultiBranch;
+
 	const currentSegment: InventorySegmentKey =
 		activeSubTab === "waybills"
 			? "waybills"
@@ -24,9 +28,11 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 				? "audit"
 				: activeSubTab === "rules"
 					? "rules"
-					: stockViewMode === "fefo"
-						? "fefo"
-						: "items";
+					: activeSubTab === "transfers" && showTransfersTab
+						? "transfers"
+						: stockViewMode === "fefo"
+							? "fefo"
+							: "items";
 
 	const options: readonly DenteSegmentedOption<InventorySegmentKey>[] = [
 		{ value: "items", label: "Остатки", icon: <Package strokeWidth={1.75} />, count: itemsCount },
@@ -34,6 +40,16 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 		{ value: "waybills", label: "Приходные накладные", icon: <Truck strokeWidth={1.75} /> },
 		{ value: "audit", label: "Инвентаризация", icon: <ClipboardCheck strokeWidth={1.75} /> },
 		{ value: "rules", label: "Списание по приёму", icon: <FileText strokeWidth={1.75} />, count: rulesCount },
+		...(showTransfersTab
+			? [
+					{
+						value: "transfers" as const,
+						label: "Перемещения",
+						icon: <ArrowLeftRight strokeWidth={1.75} />,
+						testId: "inventory-tab-network-transfers",
+					},
+				]
+			: []),
 	];
 
 	const handleChange = (val: InventorySegmentKey) => {

@@ -3,33 +3,39 @@
  * SSOT для декомпозированных сьютов (Мандаты 8b, 8zi).
  */
 
-import React, { act } from "react";
 import type { Dashboard } from "@dental/shared";
 import {
 	type MockDomNode,
+	type MockDomSearchTarget,
+	isMockDomNode,
 	setupMockDom,
 	findNodeByTestId,
 	collectAllText,
 	hasCartoonEmojis,
 	CARTOON_EMOJI_REGEX,
+	clickNode,
+	changeNode,
 } from "./scheduleMockDomHarness";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 export {
 	type MockDomNode,
+	type MockDomSearchTarget,
 	setupMockDom,
 	findNodeByTestId,
 	collectAllText,
 	hasCartoonEmojis,
 	CARTOON_EMOJI_REGEX,
+	clickNode,
 };
 
 export function findAllNodesByTestId(
-	node: MockDomNode | null,
+	node: MockDomSearchTarget,
 	testIdPrefix: string,
 ): MockDomNode[] {
 	const res: MockDomNode[] = [];
-	function traverse(n: MockDomNode | null) {
-		if (!n) return;
+	function traverse(n: MockDomSearchTarget) {
+		if (!isMockDomNode(n)) return;
 		const tid = n.getAttribute?.("data-testid");
 		if (tid && tid.startsWith(testIdPrefix)) {
 			res.push(n);
@@ -42,10 +48,10 @@ export function findAllNodesByTestId(
 	return res;
 }
 
-export function findNodesByTag(node: MockDomNode | null, tag: string): MockDomNode[] {
+export function findNodesByTag(node: MockDomSearchTarget, tag: string): MockDomNode[] {
 	const res: MockDomNode[] = [];
-	function traverse(n: MockDomNode | null) {
-		if (!n) return;
+	function traverse(n: MockDomSearchTarget) {
+		if (!isMockDomNode(n)) return;
 		if (n.tagName === tag.toUpperCase()) {
 			res.push(n);
 		}
@@ -57,61 +63,10 @@ export function findNodesByTag(node: MockDomNode | null, tag: string): MockDomNo
 	return res;
 }
 
-export async function clickNode(node: MockDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-						target: node,
-						currentTarget: curr,
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "click" });
-	});
-}
-
-export async function changeInputNode(node: MockDomNode | null, value: string) {
-	if (!node) return;
-	await act(async () => {
-		node.value = value;
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onChange === "function") {
-					await props.onChange({
-						type: "change",
-						target: { value },
-						currentTarget: { value },
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "change", target: { value } });
-	});
-}
+export const changeInputNode = changeNode;
 
 export function getMockDashboard(): Dashboard {
-	return {
+	return createTestDashboard({
 		clinicSettings: {
 			chairs: [
 				{
@@ -140,7 +95,6 @@ export function getMockDashboard(): Dashboard {
 					role: "doctor",
 					specialties: ["therapist"],
 					active: true,
-					preferredChairId: "chair-1",
 				},
 				{
 					id: "doc-2",
@@ -148,7 +102,6 @@ export function getMockDashboard(): Dashboard {
 					role: "doctor",
 					specialties: ["surgeon"],
 					active: true,
-					preferredChairId: "chair-2",
 				},
 			],
 			profile: {
@@ -158,5 +111,5 @@ export function getMockDashboard(): Dashboard {
 		},
 		appointments: [],
 		patients: [],
-	} as unknown as Dashboard;
+	});
 }

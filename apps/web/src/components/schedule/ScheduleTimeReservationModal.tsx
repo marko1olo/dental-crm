@@ -7,6 +7,7 @@ import {
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fromDateTimeLocalValue } from "../../utils/dateTimeUtils";
 import { showToast } from "../GlobalToast";
@@ -24,6 +25,22 @@ export type ScheduleTimeReservationItem = {
 	note: string;
 	createdAt: string;
 };
+
+function isScheduleTimeReservationItem(value: unknown): value is ScheduleTimeReservationItem {
+	if (!isPlainRecord(value)) return false;
+	return (
+		typeof value.id === "string" &&
+		typeof value.organizationId === "string" &&
+		typeof value.chairName === "string" &&
+		typeof value.reservationType === "string" &&
+		typeof value.startTime === "string" &&
+		typeof value.endTime === "string" &&
+		typeof value.bookingLocked === "boolean" &&
+		typeof value.hatchingStyle === "string" &&
+		typeof value.note === "string" &&
+		typeof value.createdAt === "string"
+	);
+}
 
 export interface ScheduleTimeReservationModalProps {
 	isOpen: boolean;
@@ -153,11 +170,14 @@ export function ScheduleTimeReservationModal({
 				setDayReservations([]);
 				return;
 			}
-			const json = (await res.json()) as { data?: ScheduleTimeReservationItem[] };
-			const list = Array.isArray(json?.data) ? json.data : [];
+			const rawJson: unknown = await res.json();
+			const payload = unwrapApiEnvelope(rawJson);
+			const list = Array.isArray(payload) ? payload.filter(isScheduleTimeReservationItem) : [];
 			setDayReservations(list);
 		} catch (err) {
-			void err;
+			clientLogger.warn("ScheduleTimeReservationModal fetch failed", {
+				error: String(err),
+			});
 			setDayReservations([]);
 		} finally {
 			setIsLoadingList(false);
@@ -230,29 +250,35 @@ export function ScheduleTimeReservationModal({
 				}),
 			});
 			if (!res.ok) {
-				let errJson: { message?: string } | null = null;
+				let errorMessage: string | undefined;
 				try {
-					errJson = (await res.json()) as { message?: string } | null;
+					const parsed: unknown = await res.json();
+					if (isPlainRecord(parsed) && typeof parsed.message === "string") {
+						errorMessage = parsed.message;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("ScheduleTimeReservationModal error parse failed", {
 						status: res.status,
 						error: String(parseErr),
 					});
 				}
-				const msg = errJson?.message ?? `Ошибка сохранения резерва (${res.status})`;
+				const msg = errorMessage ?? `Ошибка сохранения резерва (${res.status})`;
 				setErrorText(msg);
 				showToast(msg, "error");
 				return;
 			}
-			let json: { data?: ScheduleTimeReservationItem } | null = null;
+			let created: ScheduleTimeReservationItem | null = null;
 			try {
-				json = (await res.json()) as { data?: ScheduleTimeReservationItem } | null;
+				const parsed: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(parsed);
+				if (isScheduleTimeReservationItem(unwrapped)) {
+					created = unwrapped;
+				}
 			} catch (parseErr) {
 				clientLogger.warn("ScheduleTimeReservationModal response parse failed", {
 					error: String(parseErr),
 				});
 			}
-			const created = json?.data ?? null;
 			if (created) {
 				setDayReservations((prev) => [...prev, created]);
 			}
@@ -285,7 +311,10 @@ export function ScheduleTimeReservationModal({
 			setDayReservations((prev) => prev.filter((item) => item.id !== id));
 			emitClinicEvent("schedule:reservations-updated");
 		} catch (err) {
-			void err;
+			clientLogger.warn("ScheduleTimeReservationModal delete failed", {
+				id,
+				error: String(err),
+			});
 			showToast("Ошибка сети при снятии резерва", "error");
 		} finally {
 			setDeletingId(null);

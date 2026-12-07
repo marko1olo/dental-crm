@@ -2,6 +2,11 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { isNegativeAllergyStatement } from "../../../../utils/somaticNorm";
 import { DEFAULT_SOLO_CHAIR } from "../gridConstants";
 import { extractTeethList } from "../gridSlotMath";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
+
+function readMobileSheetProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 export interface MobileSheetResolvedData {
 	mPatName: string;
@@ -47,7 +52,7 @@ export function useScheduleMobileSheetData(
 
 	const mRawBal =
 		mPatObj?.balanceRub ??
-		(mPatObj as { balance?: number | string | null } | undefined)?.balance;
+		readMobileSheetProp(mPatObj, "balance");
 	const mBalance =
 		mRawBal !== undefined &&
 		mRawBal !== null &&
@@ -68,9 +73,8 @@ export function useScheduleMobileSheetData(
 
 	const mAllergyAlert = (() => {
 		const rawAllergies =
-			(mPatObj as { allergies?: string | null } | undefined)?.allergies ||
-			(mPatObj as { anamnesis?: { allergies?: string | null } } | undefined)
-				?.anamnesis?.allergies;
+			readOptionalStringProp(mPatObj, "allergies") ||
+			readOptionalStringProp(readMobileSheetProp(mPatObj, "anamnesis"), "allergies");
 		if (
 			rawAllergies &&
 			typeof rawAllergies === "string" &&

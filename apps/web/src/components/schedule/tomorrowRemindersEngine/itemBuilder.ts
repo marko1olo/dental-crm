@@ -8,6 +8,11 @@ import {
 } from "../generateAppointmentWhatsAppMessage";
 import { resolvePatientReminderChannel } from "./dateHelpers";
 import type { CompileRemindersOptions, TomorrowReminderItem } from "./types";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readReminderProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 interface ClinicProfileInfo {
 	clinicName: string;
@@ -33,8 +38,8 @@ export function buildTomorrowReminderItem(
 	const patientName = patient?.fullName || "Пациент";
 	const patientPhone = patient?.phone || null;
 	const telegramUsername =
-		(patient as { telegramUsername?: string | null; telegram?: string | null })?.telegramUsername ||
-		(patient as { telegram?: string | null })?.telegram ||
+		readOptionalStringProp(patient, "telegramUsername") ||
+		readOptionalStringProp(patient, "telegram") ||
 		null;
 
 	const startsAtDate = new Date(appt.startsAt);
@@ -49,18 +54,18 @@ export function buildTomorrowReminderItem(
 	const doctorName = doctor?.fullName || null;
 	const doctorSpecialty = doctor?.specialties?.[0] || null;
 	const chairName = chair?.name || null;
-	const treatmentReason = appt.reason || (appt as { notes?: string | null })?.notes || appt.comment || null;
+	const treatmentReason = appt.reason || readOptionalStringProp(appt, "notes") || appt.comment || null;
 
 	const isCito = Boolean(
-		(appt as { isCito?: boolean; cito?: boolean })?.isCito ||
-		(appt as { isCito?: boolean; cito?: boolean })?.cito ||
+		readReminderProp(appt, "isCito") === true ||
+		readReminderProp(appt, "cito") === true ||
 		(treatmentReason ?? "").toLowerCase().includes("cito") ||
 		(treatmentReason ?? "").toLowerCase().includes("острая боль"),
 	);
 
 	const rawAllergies =
-		(patient as { allergies?: string | string[] | null })?.allergies ||
-		(patient as { anamnesis?: { allergies?: string | string[] | null } })?.anamnesis?.allergies ||
+		readReminderProp(patient, "allergies") ||
+		readReminderProp(readReminderProp(patient, "anamnesis"), "allergies") ||
 		"";
 	const allergiesStr = Array.isArray(rawAllergies)
 		? rawAllergies.join(", ")

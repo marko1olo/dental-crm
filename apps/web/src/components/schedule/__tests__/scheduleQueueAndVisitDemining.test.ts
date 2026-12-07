@@ -6,6 +6,12 @@ import type { Dashboard, Invoice } from "@dental/shared";
 import type { DayGroupingDay } from "../scheduleDayGrouping";
 import { calculateShiftQueueCounts } from "../view/useScheduleDayQueue";
 import {
+	createTestChair,
+	createTestDashboard,
+	createTestInvoice,
+	createTestQuickBookingSubmitParams,
+} from "./scheduleTestFixtures";
+import {
 	generatePrimaryIntakePackageHtml,
 	resolveClinicPrintPayload,
 	usePrimaryIntakePrint,
@@ -69,7 +75,7 @@ describe("Sanitary Sentinel: Schedule Queue, Intake Print & Visit Completion Dem
 			},
 		];
 
-		const mockInvoice: Partial<Invoice> = {
+		const mockInvoice = createTestInvoice({
 			id: "inv-3",
 			organizationId: "00000000-0000-0000-0000-000000000001",
 			patientId: "00000000-0000-0000-0000-000000000002",
@@ -82,19 +88,19 @@ describe("Sanitary Sentinel: Schedule Queue, Intake Print & Visit Completion Dem
 			paidAmountRub: 0,
 			invoiceNumber: "INV-001",
 			createdAt: "2026-11-13T10:30:00.000Z",
-		};
+		});
 
-		const mockDashboard: Partial<Dashboard> = {
-			invoices: [mockInvoice as Invoice],
+		const mockDashboard: Dashboard = createTestDashboard({
+			invoices: [mockInvoice],
 			payments: [],
-		};
+		});
 
 		// Run queue calculation
 		const shiftQueueCounts = calculateShiftQueueCounts(
 			mockGroups,
 			null,
 			null,
-			mockDashboard as unknown as Dashboard,
+			mockDashboard,
 		);
 
 		assert.equal(shiftQueueCounts.all, 3);
@@ -265,21 +271,20 @@ describe("Sanitary Sentinel: Schedule Queue, Intake Print & Visit Completion Dem
 				],
 			},
 		];
-		const mockInvoices = [
-			{
+		const mockInvoices: Invoice[] = [
+			createTestInvoice({
 				id: "inv-unpaid",
 				appointmentId: "appt-c",
 				patientId: "pat-3",
 				status: "draft",
-				totalAmount: 4500,
-				totalKopecks: 450000,
-			} as unknown as Invoice,
+				totalAmountRub: 4500,
+			}),
 		];
 		const counts = calculateShiftQueueCounts(
 			mockGroups,
 			null,
 			null,
-			{ appointments: [], invoices: mockInvoices } as unknown as Dashboard,
+			createTestDashboard({ appointments: [], invoices: mockInvoices }),
 		);
 		assert.equal(counts.arrived, 1);
 		assert.equal(counts.inTreatment, 1);
@@ -292,12 +297,12 @@ describe("Sanitary Sentinel: Schedule Queue, Intake Print & Visit Completion Dem
 		assert.equal(hasTreatmentPlanStageContext(null), false);
 
 		const stagePayload = buildQuickBookingPayload({
-			params: {
+			params: createTestQuickBookingSubmitParams({
 				doctorUserId: "doc-1",
 				dutyDoctorId: "",
-				doctors: [{ id: "doc-1" }],
+				doctors: [{ id: "doc-1", fullName: "Д-р Иванов" }],
 				chairId: "chair-1",
-				chairs: [{ id: "chair-1" }],
+				chairs: [createTestChair({ id: "chair-1" })],
 				assistantUserId: "",
 				isSoloClinic: false,
 				reason: "Протезирование",
@@ -309,7 +314,7 @@ describe("Sanitary Sentinel: Schedule Queue, Intake Print & Visit Completion Dem
 					stageTitle: "Коронки",
 					services: [{ id: "s1", title: "Циркониевая коронка" }],
 				},
-			} as never,
+			}),
 			activePatientId: "pat-1",
 			startsAtIso: "2026-11-13T11:00:00.000Z",
 			endsAtIso: "2026-11-13T12:00:00.000Z",

@@ -7,6 +7,19 @@ import {
 } from "./quickServicePresets";
 import type { QuickBookingSlotInfo } from "./types";
 import { QuickDurationAndSlotsSection } from "./QuickDurationAndSlotsSection";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+function readKopecksValue(obj: unknown, key: string): number | bigint | undefined {
+  if (!isPlainRecord(obj)) return undefined;
+  const val = obj[key];
+  return typeof val === "number" || typeof val === "bigint" ? val : undefined;
+}
+
+function readDurationValue(obj: unknown, key: string): number | undefined {
+  if (!isPlainRecord(obj)) return undefined;
+  const val = obj[key];
+  return typeof val === "number" ? val : undefined;
+}
 
 export { QuickDurationAndSlotsSection };
 
@@ -76,8 +89,8 @@ export function SelectedServicesSummaryCard({
                 "Стоматологическая процедура";
               const tooth = svc.toothNumber ?? svc.toothCode ?? svc.toothFdi;
               const rawKopecks =
-                (svc as { priceKopecks?: number | bigint; unitPriceKopecks?: number | bigint }).priceKopecks ??
-                (svc as { unitPriceKopecks?: number | bigint }).unitPriceKopecks;
+                readKopecksValue(svc, "priceKopecks") ??
+                readKopecksValue(svc, "unitPriceKopecks");
               const priceKopecks =
                 rawKopecks !== undefined
                   ? rawKopecks
@@ -89,10 +102,9 @@ export function SelectedServicesSummaryCard({
                         ? rublesToKopecks(svc.price)
                         : undefined;
               const duration =
-                (svc as { durationMinutes?: number; duration?: number; estimatedDurationMinutes?: number })
-                  .durationMinutes ??
-                (svc as { duration?: number }).duration ??
-                (svc as { estimatedDurationMinutes?: number }).estimatedDurationMinutes;
+                readDurationValue(svc, "durationMinutes") ??
+                readDurationValue(svc, "duration") ??
+                readDurationValue(svc, "estimatedDurationMinutes");
               return (
                 <div
                   key={svc.id || idx}

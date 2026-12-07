@@ -1,4 +1,9 @@
 import type { Appointment } from "@dental/shared";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readApptTeethProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 export type ExtendedAppointmentTeeth = Omit<Partial<Appointment>, "toothNumber"> & {
 	teeth?: unknown;
@@ -9,16 +14,15 @@ export type ExtendedAppointmentTeeth = Omit<Partial<Appointment>, "toothNumber">
 
 export function extractTeethList(appointment: Appointment): string[] {
 	if (!appointment) return [];
-	const apptExt = appointment as ExtendedAppointmentTeeth;
-	const explicitTeeth = apptExt?.teeth;
+	const explicitTeeth = readApptTeethProp(appointment, "teeth");
 	if (Array.isArray(explicitTeeth) && explicitTeeth.length > 0) {
 		return explicitTeeth.map(String);
 	}
-	const singleTooth = apptExt?.toothNumber || apptExt?.tooth;
+	const singleTooth = readApptTeethProp(appointment, "toothNumber") || readApptTeethProp(appointment, "tooth");
 	if (singleTooth) {
 		return [String(singleTooth)];
 	}
-	const text = `${appointment.reason || ""} ${apptExt.comment || ""}`;
+	const text = `${appointment.reason || ""} ${readOptionalStringProp(appointment, "comment") || ""}`;
 	if (!text.trim()) return [];
 	const matches = text.match(/\b([1-4][1-8]|[5-8][1-5])\b/g);
 	if (matches && matches.length > 0) {

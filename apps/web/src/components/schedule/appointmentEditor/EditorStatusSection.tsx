@@ -1,5 +1,5 @@
 import React from "react";
-import type { Appointment } from "@dental/shared";
+import { appointmentStatusSchema } from "@dental/shared";
 import { AppointmentQuickActions } from "../AppointmentQuickActions";
 import { specialtyLabels } from "../../../workspaceUiLabels";
 import type { AppointmentCardEditorProps } from "./types";
@@ -33,7 +33,7 @@ export function EditorStatusSection({
 	| "updateAppointmentScheduleDraft"
 	| "normalizedAppointmentStatus"
 > & { appointmentHandoffNoteId: string }) {
-	const currentStatus = (appointmentDraft?.status || appointment.status) as Appointment["status"];
+	const currentStatus = normalizedAppointmentStatus(appointmentDraft?.status || appointment.status);
 	const isSelectLocked =
 		appointmentHasOpenVisit &&
 		Boolean(activeVisitLockedAppointmentStatuses?.has?.(currentStatus));
@@ -48,14 +48,16 @@ export function EditorStatusSection({
 					updateAppointmentScheduleDraft(
 						appointment.id,
 						"status",
-						normalizedAppointmentStatus(e.target.value as Appointment["status"]),
+						normalizedAppointmentStatus(e.target.value),
 					);
 				}}
 				disabled={isSelectLocked}
 				aria-label="Статус приема"
 			>
 				{Object.keys(appointmentLabels ?? {}).map((key) => {
-					const statusKey = key as Appointment["status"];
+					const parsedStatus = appointmentStatusSchema.safeParse(key);
+					if (!parsedStatus.success) return null;
+					const statusKey = parsedStatus.data;
 					return (
 						<option
 							key={statusKey}

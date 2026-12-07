@@ -1,10 +1,15 @@
 import { generateUuidV7, type Patient } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { normalizePhoneToNational } from "../../utils/patientSearchUtils";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
-import type { useQuickBookingPatientSearch } from "./useQuickBookingPatientSearch";
+import {
+  buildMinimalSchedulePatient,
+  isPatientPayload,
+  type useQuickBookingPatientSearch,
+} from "./useQuickBookingPatientSearch";
 
 export async function resolveOrAutoCreateSubmitPatient(
   patientSearch: ReturnType<typeof useQuickBookingPatientSearch>,
@@ -27,21 +32,18 @@ export async function resolveOrAutoCreateSubmitPatient(
   const cleanPhone = rawPhone ? normalizePhoneToNational(rawPhone) : null;
   let inlinePat: Patient | null = null;
 
-  if (typeof (patientSearch as { onQuickCreatePatient?: unknown }).onQuickCreatePatient === "function") {
+  if (typeof patientSearch.onQuickCreatePatient === "function") {
     try {
-      const customCreated = await (patientSearch as { onQuickCreatePatient: (d: { fullName: string; phone?: string | null }) => Promise<{ id: string; fullName: string; phone?: string | null } | null | void> }).onQuickCreatePatient({
+      const customCreated = await patientSearch.onQuickCreatePatient({
         fullName: fallbackName,
         phone: cleanPhone || rawPhone || null,
       });
       if (customCreated && customCreated.id) {
-        inlinePat = {
+        inlinePat = buildMinimalSchedulePatient({
           id: customCreated.id,
           fullName: customCreated.fullName || fallbackName,
           phone: customCreated.phone || cleanPhone || rawPhone || null,
-          status: "active",
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        } as Patient;
+        });
       }
     } catch (e) {
       logger.error("[QuickBookingInlinePatient] onQuickCreatePatient error:", e);
@@ -64,26 +66,43 @@ export async function resolveOrAutoCreateSubmitPatient(
         }),
       });
       if (resp.ok) {
-        const body = await resp.json();
-        inlinePat = body.patient || body;
+        const rawBody: unknown = await resp.json();
+        const body = unwrapApiEnvelope(rawBody);
+        const candidate = isPlainRecord(body) && "patient" in body ? body.patient : body;
+        if (isPatientPayload(candidate)) {
+          inlinePat = candidate;
+        }
       } else if (resp.status === 409) {
-        let errBody: { existingPatient?: Patient; existingPatientId?: string } | null = null;
+        let existingPatient: Patient | null = null;
+        let existingPatientId: string | undefined;
         try {
           const parsed: unknown = await resp.json();
-          if (parsed && typeof parsed === "object") {
-            errBody = parsed as { existingPatient?: Patient; existingPatientId?: string };
+          const payload = unwrapApiEnvelope(parsed);
+          if (isPlainRecord(payload)) {
+            if (isPatientPayload(payload.existingPatient)) {
+              existingPatient = payload.existingPatient;
+            } else if (
+              isPlainRecord(payload.existingPatient) &&
+              typeof payload.existingPatient.id === "string"
+            ) {
+              existingPatientId = payload.existingPatient.id;
+            }
+            if (typeof payload.existingPatientId === "string") {
+              existingPatientId = payload.existingPatientId;
+            }
           }
         } catch (parseErr) {
           logger.warn("[QuickBookingInlinePatient] Failed to parse 409 conflict JSON", parseErr);
         }
-        const existingId = errBody?.existingPatient?.id || errBody?.existingPatientId;
+        const existingId = existingPatient?.id || existingPatientId;
         if (existingId) {
-          inlinePat = (errBody?.existingPatient || {
-            id: existingId,
-            fullName: fallbackName,
-            phone: cleanPhone || rawPhone || null,
-            status: "active",
-          }) as Patient;
+          inlinePat =
+            existingPatient ??
+            buildMinimalSchedulePatient({
+              id: existingId,
+              fullName: fallbackName,
+              phone: cleanPhone || rawPhone || null,
+            });
         }
       } else {
         showToast(`Не удалось создать пациента (HTTP ${resp.status})`, "error");

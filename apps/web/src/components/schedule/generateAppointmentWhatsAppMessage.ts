@@ -10,6 +10,8 @@
  *    терапия/лечение -> перекус до анестезии, ортодонтия -> кейсы/каппы).
  */
 
+import { clientLogger } from "../../services/logging/clientLogger";
+
 /**
  * Определяет клиническую рекомендацию по подготовке на основе повода приёма / диагноза.
  */
@@ -188,9 +190,10 @@ export function renderAppointmentMessageTemplate(
 	template: string,
 	tokens: Partial<AppointmentMessageTokens>,
 ): string {
+	const tokenEntries = Object.entries(tokens);
 	return template.replace(/\{(\w+)\}/g, (_match, tokenKey: string) => {
-		const val = tokens[tokenKey as keyof AppointmentMessageTokens];
-		return val !== undefined && val !== null ? val : "";
+		const found = tokenEntries.find(([k]) => k === tokenKey)?.[1];
+		return typeof found === "string" ? found : "";
 	});
 }
 
@@ -394,8 +397,8 @@ export function checkQuietHoursPolicy(
 		if (!Number.isNaN(parsed)) {
 			hour = parsed;
 		}
-	} catch {
-		// Fallback to local hour
+	} catch (err) {
+		clientLogger.warn("[generateAppointmentWhatsAppMessage] Timezone formatting fallback", err, { timezone });
 	}
 
 	const isQuietHours = hour >= 21 || hour < 8;

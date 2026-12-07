@@ -4,6 +4,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ScheduleMobileBottomSheet } from "../grid/ScheduleMobileBottomSheet";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 describe("ScheduleMobileBottomSheet Red Team Inquisition", () => {
 	const mockAppointment: Appointment = {
@@ -19,7 +20,7 @@ describe("ScheduleMobileBottomSheet Red Team Inquisition", () => {
 		comment: "",
 	};
 
-	const mockDashboard: Dashboard = {
+	const mockDashboard: Dashboard = createTestDashboard({
 		patients: [
 			{
 				id: "patient-101",
@@ -34,7 +35,7 @@ describe("ScheduleMobileBottomSheet Red Team Inquisition", () => {
 				{
 					id: "doc-1",
 					fullName: "Доктор Смирнов А. В.",
-					role: "Стоматолог-терапевт",
+					role: "doctor",
 				},
 			],
 			profile: {
@@ -43,7 +44,7 @@ describe("ScheduleMobileBottomSheet Red Team Inquisition", () => {
 				phone: "+7 (495) 123-45-67",
 			},
 		},
-	} as unknown as Dashboard;
+	});
 
 	const noop = () => {};
 	const mockProps = {

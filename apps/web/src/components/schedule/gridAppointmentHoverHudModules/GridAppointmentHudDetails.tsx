@@ -8,6 +8,7 @@ import {
 	resolveAppointmentLabStatus,
 	type LabOrderLookupMaps,
 } from "../appointmentCardHelpers";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export interface GridAppointmentHudDoctor {
 	readonly id?: string | undefined;
@@ -45,7 +46,7 @@ export function GridAppointmentHudDetails({
 	labOrderLookupMap,
 }: GridAppointmentHudDetailsProps) {
 	const teeth = extractTeethList(a);
-	const labOrders = (dashboard as DashboardWithLabOrders).labOrders;
+	const labOrders = dashboard.labOrders;
 	const fallbackLabMap = useMemo(
 		() => (labOrderLookupMap ? null : buildLabOrderLookupMaps(labOrders)),
 		[labOrderLookupMap, labOrders],
@@ -55,7 +56,7 @@ export function GridAppointmentHudDetails({
 		? findLabOrderO1(effectiveLabMap, a.id, undefined, a.patientId)
 		: null;
 	const labStatus = resolveAppointmentLabStatus(a, matchedLabOrder);
-	const vitaShade = (a as HudAppointment).vitaShade;
+	const vitaShade = readOptionalStringProp(a, "vitaShade");
 
 	return (
 		<div className="space-y-1.5 text-xs text-[var(--ink)]">

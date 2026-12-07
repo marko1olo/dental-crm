@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { showToast } from "../../GlobalToast";
 import { type FreedSlotsReport, DEMO_SHOWCASE_FREED_REPORT } from "./types";
+
+function isFreedSlotsReport(value: unknown): value is FreedSlotsReport {
+	return (
+		isPlainRecord(value) &&
+		Array.isArray(value.slots) &&
+		typeof value.horizonDays === "number" &&
+		typeof value.note === "string"
+	);
+}
 
 export function useFreedSlotsReport() {
 	const appLogic = useAppLogicContext();
@@ -40,12 +50,9 @@ export function useFreedSlotsReport() {
 				setError("Сервер клиники не ответил. Проверьте, что программа клиники запущена и есть сеть.");
 				return;
 			}
-			let payload: (FreedSlotsReport & { message?: string }) | null = null;
+			let parsedPayload: unknown = null;
 			try {
-				const parsed: unknown = await response.json();
-				if (parsed && typeof parsed === "object") {
-					payload = parsed as FreedSlotsReport & { message?: string };
-				}
+				parsedPayload = await response.json();
 			} catch (err) {
 				showToast(actionFailureToast("Ошибка ответа сервера", response.status), "error");
 				if (isDemoShowcaseMode()) {
@@ -62,6 +69,11 @@ export function useFreedSlotsReport() {
 				return;
 			}
 
+			const serverMessage =
+				isPlainRecord(parsedPayload) && typeof parsedPayload.message === "string"
+					? parsedPayload.message
+					: null;
+
 			if (!response.ok) {
 				if (isDemoShowcaseMode()) {
 					setReport(DEMO_SHOWCASE_FREED_REPORT);
@@ -69,10 +81,10 @@ export function useFreedSlotsReport() {
 					return;
 				}
 				setReport(null);
-				setError(loadFailureText(response.status, payload?.message ?? null));
+				setError(loadFailureText(response.status, serverMessage));
 				return;
 			}
-			if (!payload || !Array.isArray(payload.slots)) {
+			if (!isFreedSlotsReport(parsedPayload)) {
 				if (isDemoShowcaseMode()) {
 					setReport(DEMO_SHOWCASE_FREED_REPORT);
 					setError(null);
@@ -82,11 +94,11 @@ export function useFreedSlotsReport() {
 				setError("Сервер ответил, но списка окон в ответе нет.");
 				return;
 			}
-			if (payload.slots.length === 0 && isDemoShowcaseMode()) {
+			if (parsedPayload.slots.length === 0 && isDemoShowcaseMode()) {
 				setReport(DEMO_SHOWCASE_FREED_REPORT);
 				return;
 			}
-			setReport(payload);
+			setReport(parsedPayload);
 		} finally {
 			setLoading(false);
 		}

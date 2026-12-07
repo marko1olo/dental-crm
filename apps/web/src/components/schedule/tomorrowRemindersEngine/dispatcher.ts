@@ -1,4 +1,5 @@
 import { formatDateKeyInTimeZone, generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { BatchDispatchResult, ReminderChannel, TomorrowReminderItem } from "./types";
@@ -105,8 +106,8 @@ export async function dispatchBatchReminders(
 			let parsedErrMessage = "";
 			try {
 				const errRaw: unknown = await res.json();
-				if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-					parsedErrMessage = (errRaw as { message: string }).message.trim();
+				if (isPlainRecord(errRaw) && typeof errRaw.message === "string") {
+					parsedErrMessage = errRaw.message.trim();
 				}
 			} catch (parseErr) {
 				clientLogger.warn("[tomorrowRemindersEngine] Failed to parse dispatch error JSON", parseErr);
@@ -130,14 +131,11 @@ export async function dispatchBatchReminders(
 			return out;
 		}
 
-		const rawJson = (await res.json()) as unknown;
-		const payload =
-			rawJson && typeof rawJson === "object" && "data" in rawJson
-				? ((rawJson as { data?: unknown }).data ?? rawJson)
-				: rawJson;
-		const record = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+		const rawJson: unknown = await res.json();
+		const payload = unwrapApiEnvelope(rawJson);
+		const record = isPlainRecord(payload) ? payload : {};
 		const serverResults = Array.isArray(record.results)
-			? (record.results as Array<Record<string, unknown>>)
+			? record.results.filter(isPlainRecord)
 			: null;
 
 		if (serverResults && serverResults.length > 0) {

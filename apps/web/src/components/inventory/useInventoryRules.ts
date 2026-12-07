@@ -21,7 +21,7 @@ export interface UseInventoryRulesParams {
 	) => void;
 }
 
-export type InventorySubTab = "inventory" | "waybills" | "audit" | "rules";
+export type InventorySubTab = "inventory" | "waybills" | "audit" | "rules" | "transfers";
 
 export function useInventoryRules({
 	organizationId,

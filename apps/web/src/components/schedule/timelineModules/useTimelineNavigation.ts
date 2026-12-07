@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ScheduleDayGroup } from "../scheduleDayGrouping";
+import type { DayGroupingAppointment, ScheduleDayGroup } from "../scheduleDayGrouping";
 
-export function useTimelineNavigation(visibleDayGroups: ScheduleDayGroup[]) {
+export function useTimelineNavigation<T extends DayGroupingAppointment = DayGroupingAppointment>(
+	visibleDayGroups: ScheduleDayGroup<T>[],
+) {
 	const [rowLimitByDay, setRowLimitByDay] = useState<Record<string, number>>(
 		{},
 	);

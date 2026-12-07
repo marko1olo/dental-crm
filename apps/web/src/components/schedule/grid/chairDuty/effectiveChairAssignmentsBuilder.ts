@@ -1,6 +1,7 @@
-import type { Chair, DentalSpecialty, StaffMember } from "@dental/shared";
+import { dentalSpecialtySchema, type Chair, type StaffMember } from "@dental/shared";
 import { specialtyLabels } from "../../../../workspaceUiLabels";
 import type { ChairDoctorShiftAssignment } from "../gridTypes";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
 
 export function computeEffectiveChairAssignments(
 	effectiveChairs: Chair[],
@@ -15,14 +16,15 @@ export function computeEffectiveChairAssignments(
 	};
 
 	for (const chair of effectiveChairs) {
+		const currentAssignment = assignments[chair.id];
 		if (
-			assignments[chair.id]?.doctorId === "" ||
-			(assignments[chair.id] as { unassigned?: boolean })?.unassigned
+			currentAssignment?.doctorId === "" ||
+			(isPlainRecord(currentAssignment) && currentAssignment.unassigned === true)
 		) {
 			continue;
 		}
 		if (!assignments[chair.id]) {
-			const chairDefaultDocId = (chair as { defaultDoctorId?: string })?.defaultDoctorId;
+			const chairDefaultDocId = readOptionalStringProp(chair, "defaultDoctorId");
 			const defaultDoc = chairDefaultDocId
 				? doctors.find((d) => d.id === chairDefaultDocId)
 				: isSoloDoctor && doctors.length >= 1
@@ -30,9 +32,13 @@ export function computeEffectiveChairAssignments(
 					: null;
 
 			if (defaultDoc) {
+				const parsedSpec =
+					defaultDoc.specialties && defaultDoc.specialties.length > 0
+						? dentalSpecialtySchema.safeParse(defaultDoc.specialties[0])
+						: null;
 				const specialty =
 					defaultDoc.specialties && defaultDoc.specialties.length > 0
-						? specialtyLabels[defaultDoc.specialties[0] as DentalSpecialty] ||
+						? (parsedSpec?.success ? specialtyLabels[parsedSpec.data] : undefined) ||
 							defaultDoc.specialties[0]
 						: defaultDoc.role === "doctor"
 							? "Стоматолог"

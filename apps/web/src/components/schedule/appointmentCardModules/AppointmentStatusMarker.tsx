@@ -22,10 +22,11 @@ export const AppointmentStatusMarker: React.FC<AppointmentStatusMarkerProps> = (
 	const inChair = isAppointmentInChair(a.status);
 	const elapsedMinutes = getAppointmentElapsedMinutes(a);
 	const isCompleted = String(a.status).toLowerCase() === "completed";
+	const statusStr = String(a.status);
 	const isWaitingOrArrived =
 		a.status === "arrived" ||
-		(a.status as string) === "in_clinic" ||
-		(a.status as string) === "waiting";
+		statusStr === "in_clinic" ||
+		statusStr === "waiting";
 
 	return (
 		<div className="flex items-center gap-1 shrink-0 relative">

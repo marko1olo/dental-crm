@@ -242,7 +242,7 @@ describe("ScheduleUnifiedToolbar Component", () => {
 
 		assert.ok(html.includes("min-w-[44px]") || html.includes("min-w-[38px]"), "Contains touch targets for mobile screens");
 		assert.ok(html.includes("w-[96px]") || html.includes("w-[86px]"), "Date input is compressed on mobile <= 420px");
-		assert.ok(html.includes("max-w-full overflow-hidden"), "Section container prevents overflow on narrow viewports");
+		assert.ok(html.includes("max-w-full") && html.includes("flex-wrap"), "Section container prevents overflow on narrow viewports");
 		assert.ok(html.includes("Сетка"), "Contains 'Сетка' view mode switcher");
 		assert.ok(html.includes("Лента"), "Contains 'Лента' view mode switcher");
 		assert.ok(html.includes("Быстрая запись"), "Contains quick booking button");

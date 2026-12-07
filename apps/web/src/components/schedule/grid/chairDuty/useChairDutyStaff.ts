@@ -40,7 +40,7 @@ export function useChairDutyStaff(
 	const isSoloMode =
 		dashboard?.clinicSettings?.profile?.mode === "solo_doctor" ||
 		dashboard?.clinicSettings?.profile?.mode === "one_chair" ||
-		(dashboard?.clinicSettings?.profile?.mode as string) === "solo_practice";
+		String(dashboard?.clinicSettings?.profile?.mode) === "solo_practice";
 
 	const isZeroChairs = Array.isArray(rawChairs) && chairs.length === 0 && !isSoloMode;
 

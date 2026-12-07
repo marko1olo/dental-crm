@@ -8,6 +8,7 @@ import type { ChairDoctorShiftAssignment } from "./gridTypes";
 import type { ScheduleChairItem } from "./scheduleChairHeaderTypes";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export interface ScheduleGridModalsProps {
   assigningChairId: string | null;
@@ -161,7 +162,7 @@ export function ScheduleGridModals({
               const newStaffMember = {
                 id: docData.id || `doc-quick-${Date.now()}`,
                 organizationId:
-                  (dashboard as { organizationId?: string })?.organizationId ||
+                  readOptionalStringProp(dashboard, "organizationId") ||
                   dashboard?.clinicSettings?.profile?.organizationId ||
                   undefined,
                 fullName: docData.fullName,

@@ -6,8 +6,9 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { AppointmentGridCard as GridAppointmentCard } from "../AppointmentGridCard";
 import { getNormalizedAppointmentStatusLabel } from "../appointmentCardHelpers";
 import { appointmentLabels } from "../../../workspaceUiLabels";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
-const mockDashboard: Dashboard = {
+const mockDashboard: Dashboard = createTestDashboard({
 	clinicSettings: {
 		staff: [
 			{
@@ -39,7 +40,7 @@ const mockDashboard: Dashboard = {
 			balanceRub: 0,
 		},
 	],
-} as any;
+});
 
 const plannedAppt: Appointment = {
 	id: "a1000000-0000-0000-0000-000000000001",
@@ -130,9 +131,9 @@ test("Wave 61: Schedule Card Ergonomics — Vertical distribution and badge unif
 
 		// Vertical distribution classes: unified progressive-height layout on container hierarchy
 		assert.ok(html.includes("appointment-card-grid-unified w-full h-full min-w-0 flex-1"), "Grid must stretch to h-full flex-1");
-		assert.ok(html.includes("appointment-card-row-header flex items-center justify-between gap-1.5 w-full min-w-0"), "Header row must stretch to full width");
-		assert.ok(html.includes("appointment-card-row-procedure flex items-center gap-1.5"), "Procedure row must span full width");
-		assert.ok(html.includes("appointment-card-row-footer flex items-center justify-between gap-1.5 w-full min-w-0 pt-1 border-t border-[var(--line)]/50 mt-auto"), "Footer cluster must anchor to bottom with mt-auto");
+		assert.ok(html.includes("appointment-card-row-header flex items-center justify-between gap-1 w-full min-w-0"), "Header row must stretch to full width");
+		assert.ok(html.includes("appointment-card-row-procedure flex flex-col gap-1 min-w-0 w-full"), "Procedure row must span full width");
+		assert.ok(html.includes("appointment-card-row-footer flex items-center justify-between gap-1 w-full min-w-0 pt-1 border-t border-[var(--line)]/50 mt-auto"), "Footer cluster must anchor to bottom with mt-auto");
 
 		// Comments rendered
 		assert.ok(html.includes("Пациент предупрежден о длительности процедуры"), "Clinical comment must be displayed in card");
@@ -186,20 +187,23 @@ test("Wave 61: Schedule Card Ergonomics — Vertical distribution and badge unif
 	});
 
 	await t.test("4. Treatment plan badge is distinct from visit status", () => {
-		const apptWithPlan = {
+		const apptWithPlan = createTestAppointment({
 			...plannedAppt,
 			id: "a1000000-0000-0000-0000-000000000003",
 			treatmentPlanId: "PLAN-777",
-		};
+		});
+		const pat1 = mockDashboard.patients[0];
+		const doc1 = mockDashboard.clinicSettings.staff[0];
+		assert.ok(pat1 && doc1);
 
 		const html = renderToString(
 			React.createElement(GridAppointmentCard, {
-				appointment: apptWithPlan as any,
+				appointment: apptWithPlan,
 				chair: { id: "chair-2", name: "Кабинет 2" },
 				effectiveChairs: [{ id: "chair-2", name: "Кабинет 2" }],
 				doctors: [{ id: "doc-1", fullName: "Петров Сергей Михайлович" }],
-				patientLookupMap: new Map([["pat-1", mockDashboard.patients[0]]]),
-				staffLookupMap: new Map([["doc-1", mockDashboard.clinicSettings.staff[0]]]),
+				patientLookupMap: new Map([["pat-1", pat1]]),
+				staffLookupMap: new Map([["doc-1", doc1]]),
 				collisionMap: new Map(),
 				patientNameFn: () => "Петров Сергей Н.",
 				dashboard: mockDashboard,

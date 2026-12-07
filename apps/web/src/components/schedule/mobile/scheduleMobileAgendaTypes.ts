@@ -1,4 +1,5 @@
 import type { Appointment, Dashboard } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
 
@@ -59,17 +60,17 @@ export const extractToothBadge = (appt: Appointment): string | null => {
   return null;
 };
 
+function readRecordProp(obj: unknown, key: string): unknown {
+  return isPlainRecord(obj) ? obj[key] : undefined;
+}
+
 export const resolveMobileAllergyBadge = (appt: Appointment, pat: Dashboard["patients"][number] | null | undefined): string | null => {
-  const pRecord = pat as (Record<string, unknown> | null | undefined);
+  const anamnesisVal = readRecordProp(pat, "anamnesis");
+  const patAllergies = readRecordProp(pat, "allergies");
+  const anamnesisAllergies = readRecordProp(anamnesisVal, "allergies");
   const rawAllergies =
-    (typeof pRecord?.allergies === "string" ? pRecord.allergies : undefined) ||
-    (pRecord?.anamnesis &&
-    typeof pRecord.anamnesis === "object" &&
-    pRecord.anamnesis !== null &&
-    "allergies" in pRecord.anamnesis &&
-    typeof (pRecord.anamnesis as Record<string, unknown>).allergies === "string"
-      ? ((pRecord.anamnesis as Record<string, unknown>).allergies as string)
-      : undefined);
+    (typeof patAllergies === "string" ? patAllergies : undefined) ||
+    (typeof anamnesisAllergies === "string" ? anamnesisAllergies : undefined);
   if (rawAllergies && typeof rawAllergies === "string" && rawAllergies.trim() && !isNegativeAllergyStatement(rawAllergies)) {
     return rawAllergies.replace(/^аллерги[яи][: \t-]*/i, "").replace(/^на\s+/i, "").trim();
   }

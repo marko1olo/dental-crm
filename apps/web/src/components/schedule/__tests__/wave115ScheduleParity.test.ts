@@ -15,6 +15,7 @@ import { ScheduleChairHeader } from "../grid/ScheduleChairHeader";
 import { AppointmentRefusalBanner } from "../appointmentPaymentBadges/AppointmentRefusalBanner";
 import { formatPatientDisplayFio } from "../AppointmentCard";
 import { CashRegisterStudioModal } from "../../cashbox/CashRegisterStudioModal";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
 describe("Wave 115 Schedule Parity: Chair Palettes, Refusal Chips & Unified Cashbox SSOT", () => {
 	it("1. Workplace chair palettes expose all 5 canonical hues & numeric wrap-around lookup", () => {
@@ -39,12 +40,12 @@ describe("Wave 115 Schedule Parity: Chair Palettes, Refusal Chips & Unified Cash
 	});
 
 	it("2. ScheduleChairHeader renders chair palette attribute and chair title via real component", () => {
-		const minimalDashboard = {
+		const minimalDashboard: Dashboard = createTestDashboard({
 			patients: [],
 			appointments: [],
 			doctors: [{ id: "doc-1", fullName: "Иванов Сергей Петрович", role: "doctor" }],
-			clinicSettings: { staff: [], chairs: [], isSoloPractice: false },
-		} as unknown as Dashboard;
+			clinicSettings: { staff: [], chairs: [] },
+		});
 
 		const html = renderToStaticMarkup(
 			React.createElement(ScheduleChairHeader, {
@@ -76,7 +77,7 @@ describe("Wave 115 Schedule Parity: Chair Palettes, Refusal Chips & Unified Cash
 
 	it("3. APPOINTMENT_REFUSAL_REASONS_CATALOG & AppointmentRefusalBanner render quick refusal chips & patient FIO formatting", () => {
 		assert.strictEqual(APPOINTMENT_REFUSAL_REASONS_CATALOG.length, 10);
-		const cancelledAppt = {
+		const cancelledAppt: Appointment = createTestAppointment({
 			id: "appt-cancel-1",
 			patientId: "pat-1",
 			doctorUserId: "doc-1",
@@ -86,7 +87,7 @@ describe("Wave 115 Schedule Parity: Chair Palettes, Refusal Chips & Unified Cash
 			status: "cancelled",
 			reason: "Консультация",
 			comment: "",
-		} as unknown as Appointment;
+		});
 
 		const htmlUnreasoned = renderToStaticMarkup(
 			React.createElement(AppointmentRefusalBanner, {

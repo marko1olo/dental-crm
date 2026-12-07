@@ -17,6 +17,7 @@
  */
 
 import { generateUuidV7, type Appointment } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
@@ -76,7 +77,8 @@ export function formatRuDate(dateStr: string): string {
     ];
     const weekdays = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
     return `${d.getDate()} ${months[d.getMonth()]} (${weekdays[d.getDay()]})`;
-  } catch {
+  } catch (err) {
+    clientLogger.warn("[smartSequentialVisitsEngine] formatRuDate fallback", err);
     return dateStr;
   }
 }
@@ -361,19 +363,17 @@ export async function createSmartSequentialAppointment(
           toothNumber: payload.toothNumber,
           diagnosisMkb10: payload.diagnosisMkb10,
           createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        } as Appointment;
+        };
       } else {
         let message = "Не удалось запланировать следующий этап";
         try {
           const errRaw: unknown = await res.json();
-          if (errRaw && typeof errRaw === "object") {
-            const errObj = errRaw as { message?: unknown; suggestedSlots?: unknown };
-            if (typeof errObj.message === "string" && errObj.message) {
-              message = errObj.message;
+          if (isPlainRecord(errRaw)) {
+            if (typeof errRaw.message === "string" && errRaw.message) {
+              message = errRaw.message;
             }
-            if (Array.isArray(errObj.suggestedSlots) && errObj.suggestedSlots.length > 0) {
-              message += ` (свободно: ${errObj.suggestedSlots.slice(0, 3).map(String).join(", ")})`;
+            if (Array.isArray(errRaw.suggestedSlots) && errRaw.suggestedSlots.length > 0) {
+              message += ` (свободно: ${errRaw.suggestedSlots.slice(0, 3).map(String).join(", ")})`;
             }
           }
         } catch (parseErr) {
@@ -383,8 +383,45 @@ export async function createSmartSequentialAppointment(
         return { success: false, error: message };
       }
     } else {
-      const data = await res.json();
-      created = (data?.appointment || data) as Appointment;
+      const data: unknown = await res.json();
+      const unwrapped = unwrapApiEnvelope(data);
+      const apptCandidate =
+        isPlainRecord(unwrapped) && isPlainRecord(unwrapped.appointment)
+          ? unwrapped.appointment
+          : isPlainRecord(data) && isPlainRecord(data.appointment)
+            ? data.appointment
+            : unwrapped;
+      if (
+        !isPlainRecord(apptCandidate) ||
+        typeof apptCandidate.id !== "string" ||
+        typeof apptCandidate.startsAt !== "string" ||
+        typeof apptCandidate.endsAt !== "string"
+      ) {
+        const msg = "Сервер вернул некорректные данные созданного визита";
+        showToast(msg, "error");
+        return { success: false, error: msg };
+      }
+      created = {
+        id: apptCandidate.id,
+        organizationId: typeof apptCandidate.organizationId === "string" ? apptCandidate.organizationId : "org-default",
+        patientId: typeof apptCandidate.patientId === "string" || apptCandidate.patientId === null ? apptCandidate.patientId : payload.patientId,
+        doctorUserId: typeof apptCandidate.doctorUserId === "string" || apptCandidate.doctorUserId === null ? apptCandidate.doctorUserId : payload.doctorUserId ?? null,
+        chairId: typeof apptCandidate.chairId === "string" || apptCandidate.chairId === null ? apptCandidate.chairId : payload.chairId ?? null,
+        status:
+          apptCandidate.status === "planned" ||
+          apptCandidate.status === "confirmed" ||
+          apptCandidate.status === "arrived" ||
+          apptCandidate.status === "in_treatment" ||
+          apptCandidate.status === "completed" ||
+          apptCandidate.status === "cancelled" ||
+          apptCandidate.status === "no_show"
+            ? apptCandidate.status
+            : "planned",
+        startsAt: apptCandidate.startsAt,
+        endsAt: apptCandidate.endsAt,
+        reason: typeof apptCandidate.reason === "string" || apptCandidate.reason === null ? apptCandidate.reason : payload.reason,
+        comment: typeof apptCandidate.comment === "string" || apptCandidate.comment === null ? apptCandidate.comment : payload.comment,
+      };
     }
 
     onSuccess?.(created);

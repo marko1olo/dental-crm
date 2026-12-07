@@ -1,6 +1,16 @@
 import React, { lazy, Suspense } from "react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
 import type { ClinicalWriteoffDocument } from "../writeoff/clinicalWriteoffEngine.js";
+
+function isClinicalWriteoffDocument(doc: unknown): doc is ClinicalWriteoffDocument {
+	return (
+		isPlainRecord(doc) &&
+		typeof doc.actNumber === "string" &&
+		Array.isArray(doc.lines) &&
+		isPlainRecord(doc.totals)
+	);
+}
 
 const ConsumablesBatchWriteoffModal = lazy(() =>
 	import("../ConsumablesBatchWriteoffModal.js").then((module) => ({
@@ -52,7 +62,10 @@ export const InventoryClinicalModals: React.FC<InventoryClinicalModalsProps> = (
 						getHeaders={getHeaders}
 						onDeductionComplete={onDocumentSavedInventoryAudit}
 						onConfirmWriteoff={(doc) => {
-							if (doc) return onConfirmClinicalWriteoff(doc as ClinicalWriteoffDocument);
+							if (isClinicalWriteoffDocument(doc)) {
+								return onConfirmClinicalWriteoff(doc);
+							}
+							return undefined;
 						}}
 					/>
 				</Suspense>

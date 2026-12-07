@@ -3,6 +3,7 @@
  */
 
 import type { ClinicWorkingHoursWindow } from "./freeSlotsTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export function clockToHour(value: unknown): number | null {
 	const match = /^(\d{1,2}):(\d{2})$/.exec(
@@ -40,57 +41,41 @@ export function deriveClinicWorkingHours(
 	dashboard: unknown,
 	doctorId?: string | null | undefined,
 ): ClinicWorkingHoursWindow {
-	const settings = (
-		dashboard as
-			| { clinicSettings?: { profile?: unknown; staff?: unknown } | null }
-			| null
-			| undefined
-	)?.clinicSettings;
-	const profile = settings?.profile as
-		| {
-				scheduleDefaults?: {
-					workdayStart?: string | null;
-					workdayEnd?: string | null;
-					workingDays?: number[] | null;
-				} | null;
-		  }
-		| undefined;
-	const parsedStart = clockToHour(profile?.scheduleDefaults?.workdayStart);
-	const parsedEnd = clockToHour(profile?.scheduleDefaults?.workdayEnd);
+	const settings = isPlainRecord(dashboard) && isPlainRecord(dashboard.clinicSettings)
+		? dashboard.clinicSettings
+		: null;
+	const profile = settings && isPlainRecord(settings.profile) ? settings.profile : null;
+	const scheduleDefaults =
+		profile && isPlainRecord(profile.scheduleDefaults) ? profile.scheduleDefaults : null;
+
+	const parsedStart = clockToHour(scheduleDefaults?.workdayStart);
+	const parsedEnd = clockToHour(scheduleDefaults?.workdayEnd);
 	const clinicStartHour = parsedStart ?? 9;
 	const clinicEndHour = parsedEnd && parsedEnd > clinicStartHour ? parsedEnd : 20;
 
 	const result: ClinicWorkingHoursWindow = { clinicStartHour, clinicEndHour };
-	const clinicWorkingDays = profile?.scheduleDefaults?.workingDays;
-	if (Array.isArray(clinicWorkingDays) && clinicWorkingDays.length > 0) {
-		result.workingDays = [...clinicWorkingDays];
+	const rawWorkingDays = scheduleDefaults?.workingDays;
+	if (Array.isArray(rawWorkingDays) && rawWorkingDays.length > 0) {
+		const validDays = rawWorkingDays.filter((d): d is number => typeof d === "number");
+		if (validDays.length > 0) {
+			result.workingDays = validDays;
+		}
 	}
 
 	if (!doctorId) return result;
 
-	const staff = settings?.staff as
-		| Array<{
-				id?: string | null;
-				workingHours?:
-					| Array<{
-							weekday?: number | null;
-							enabled?: boolean | null;
-							start?: string | null;
-							end?: string | null;
-					  }>
-					| null;
-		  }>
-		| null
-		| undefined;
-	const doctor = staff?.find((member) => member?.id === doctorId);
-	const doctorSchedule = doctor?.workingHours;
-	if (!Array.isArray(doctorSchedule) || doctorSchedule.length === 0) {
+	const staff = settings && Array.isArray(settings.staff) ? settings.staff : null;
+	const doctor = staff?.find((member) => isPlainRecord(member) && member.id === doctorId);
+	const doctorSchedule = isPlainRecord(doctor) && Array.isArray(doctor.workingHours)
+		? doctor.workingHours
+		: null;
+	if (!doctorSchedule || doctorSchedule.length === 0) {
 		return result;
 	}
 
 	const perDay: Record<number, { startHour: number; endHour: number }> = {};
 	for (const day of doctorSchedule) {
-		if (!day || day.enabled === false) continue;
+		if (!isPlainRecord(day) || day.enabled === false) continue;
 		const weekday = day.weekday;
 		const dayStart = clockToHour(day.start);
 		const dayEnd = clockToHour(day.end);

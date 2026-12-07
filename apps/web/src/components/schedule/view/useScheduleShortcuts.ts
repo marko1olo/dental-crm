@@ -6,6 +6,7 @@ import { actionFailureToast } from "../../../lib/panelStateText";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useRegisterHotkeys } from "../../../lib/hotkeys/HotkeyScopeRegistry";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { AppointmentScheduleDraft } from "../../../AppHelpers";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
@@ -110,7 +111,8 @@ export function useScheduleShortcuts({
     const urgentTimeStr = `${hoursStr}:${minsStr}`;
 
     const targetDate = scheduleDateFilter || clinicToday || todayScheduleDate();
-    const clinicTz = (dashboard as { clinicSettings?: { profile?: { timezone?: string } } } | null | undefined)?.clinicSettings?.profile?.timezone;
+    const profile = dashboard?.clinicSettings?.profile;
+    const clinicTz = isPlainRecord(profile) && typeof profile.timezone === "string" ? profile.timezone : undefined;
 
     emitClinicEvent("schedule:open-cito-intake", {
       dateKey: targetDate,
@@ -148,8 +150,8 @@ export function useScheduleShortcuts({
         const rows = await response.json();
         if (!cancelled)
           setWaitlistCount(Array.isArray(rows) ? rows?.length : 0);
-      } catch {
-        /* Сеть отвалилась: кнопка остаётся без числа, но открывается. */
+      } catch (err) {
+        clientLogger.warn("[useScheduleShortcuts] Waitlist count fetch failed", err);
       }
     })();
     return () => {
@@ -323,21 +325,40 @@ export function useScheduleShortcuts({
         patientName?: string;
         title?: string;
         reason?: string;
-      } | null = ((e as CustomEvent)?.detail as {
-        doctorId?: string;
-        doctorUserId?: string;
-        doctorName?: string;
-        chairId?: string;
-        durationMinutes?: number;
-        patientId?: string;
-        patientName?: string;
-        title?: string;
-        reason?: string;
-      }) ?? null;
+      } | null = null;
+      const eventDetail: unknown = e instanceof CustomEvent ? e.detail : null;
+      if (isPlainRecord(eventDetail)) {
+        draft = {
+          ...(typeof eventDetail.doctorId === "string" ? { doctorId: eventDetail.doctorId } : {}),
+          ...(typeof eventDetail.doctorUserId === "string" ? { doctorUserId: eventDetail.doctorUserId } : {}),
+          ...(typeof eventDetail.doctorName === "string" ? { doctorName: eventDetail.doctorName } : {}),
+          ...(typeof eventDetail.chairId === "string" ? { chairId: eventDetail.chairId } : {}),
+          ...(typeof eventDetail.durationMinutes === "number" ? { durationMinutes: eventDetail.durationMinutes } : {}),
+          ...(typeof eventDetail.patientId === "string" ? { patientId: eventDetail.patientId } : {}),
+          ...(typeof eventDetail.patientName === "string" ? { patientName: eventDetail.patientName } : {}),
+          ...(typeof eventDetail.title === "string" ? { title: eventDetail.title } : {}),
+          ...(typeof eventDetail.reason === "string" ? { reason: eventDetail.reason } : {}),
+        };
+      }
       if (!draft && typeof window !== "undefined") {
         try {
           const raw = window.localStorage.getItem("dente_schedule_quick_booking_draft");
-          if (raw) draft = JSON.parse(raw);
+          if (raw) {
+            const parsedDraft: unknown = JSON.parse(raw);
+            if (isPlainRecord(parsedDraft)) {
+              draft = {
+                ...(typeof parsedDraft.doctorId === "string" ? { doctorId: parsedDraft.doctorId } : {}),
+                ...(typeof parsedDraft.doctorUserId === "string" ? { doctorUserId: parsedDraft.doctorUserId } : {}),
+                ...(typeof parsedDraft.doctorName === "string" ? { doctorName: parsedDraft.doctorName } : {}),
+                ...(typeof parsedDraft.chairId === "string" ? { chairId: parsedDraft.chairId } : {}),
+                ...(typeof parsedDraft.durationMinutes === "number" ? { durationMinutes: parsedDraft.durationMinutes } : {}),
+                ...(typeof parsedDraft.patientId === "string" ? { patientId: parsedDraft.patientId } : {}),
+                ...(typeof parsedDraft.patientName === "string" ? { patientName: parsedDraft.patientName } : {}),
+                ...(typeof parsedDraft.title === "string" ? { title: parsedDraft.title } : {}),
+                ...(typeof parsedDraft.reason === "string" ? { reason: parsedDraft.reason } : {}),
+              };
+            }
+          }
         } catch (err: unknown) {
           clientLogger.warn("Failed to parse quick booking draft from localStorage", err, { module: "useScheduleShortcuts" });
         }
@@ -448,8 +469,8 @@ export function useScheduleShortcuts({
         let serverMessage = "";
         try {
           const parsed: unknown = await response.json();
-          if (parsed && typeof parsed === "object" && "message" in parsed && typeof (parsed as { message?: unknown }).message === "string") {
-            serverMessage = (parsed as { message: string }).message.trim();
+          if (isPlainRecord(parsed) && typeof parsed.message === "string") {
+            serverMessage = parsed.message.trim();
           }
         } catch (parseErr) {
           showToast(

@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createSupplierPurchaseOrderFromLines,
 	formatSupplierPurchaseOrderTextRu,
@@ -37,7 +38,9 @@ describe("Red Team: Warehouse & Procedure Catalog Write-off Invariants (Part 2)"
 		assert.ok(po, "Заказ поставщику должен быть сформирован");
 		assert.equal(po.reason, "stock_deficit");
 		assert.equal(po.items.length, 1);
-		assert.ok(po.items[0]!.suggestedOrderQuantity >= 3, "Рекомендуемый заказ должен покрыть дефицит и порог");
+		const firstItem = po.items[0];
+		assert.ok(firstItem);
+		assert.ok(firstItem.suggestedOrderQuantity >= 3, "Рекомендуемый заказ должен покрыть дефицит и порог");
 		assert.ok(po.totalCostKopecks > 0, "Стоимость должна быть рассчитана в копейках");
 
 		const text = formatSupplierPurchaseOrderTextRu(po);
@@ -62,15 +65,20 @@ describe("Red Team: Warehouse & Procedure Catalog Write-off Invariants (Part 2)"
 			},
 		]);
 
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
 		const html = renderToString(
-			<WorkspaceSidebar
-				currentView="inventory"
-				onViewIntent={() => {}}
-				role="doctor"
-				collapsed={false}
-				onToggleCollapsed={() => {}}
-				onLockSession={() => {}}
-			/>,
+			<QueryClientProvider client={queryClient}>
+				<WorkspaceSidebar
+					currentView="inventory"
+					onViewIntent={() => {}}
+					role="owner"
+					collapsed={false}
+					onToggleCollapsed={() => {}}
+					onLockSession={() => {}}
+				/>
+			</QueryClientProvider>,
 		);
 
 		assert.ok(

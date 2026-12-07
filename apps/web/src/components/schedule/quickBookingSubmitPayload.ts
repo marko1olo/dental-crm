@@ -1,5 +1,7 @@
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import type { UseQuickBookingSubmitParams } from "./QuickBookingDrawerTypes";
 
@@ -91,9 +93,20 @@ export async function handleBookingError(
 ) {
   let errData: BookingErrorResponseBody | null = null;
   try {
-    errData = (await res.json()) as BookingErrorResponseBody;
-  } catch {
-    // Ignore JSON parse failure
+    const rawErr: unknown = await res.json();
+    if (isPlainRecord(rawErr)) {
+      errData = {
+        ...(typeof rawErr.message === "string" ? { message: rawErr.message } : {}),
+        ...(typeof rawErr.error === "string" ? { error: rawErr.error } : {}),
+        ...(typeof rawErr.code === "string" ? { code: rawErr.code } : {}),
+        ...(typeof rawErr.reason === "string" ? { reason: rawErr.reason } : {}),
+        ...(Array.isArray(rawErr.suggestedSlots)
+          ? { suggestedSlots: rawErr.suggestedSlots.filter((s): s is string => typeof s === "string") }
+          : {}),
+      };
+    }
+  } catch (parseErr) {
+    clientLogger.warn("[quickBookingSubmitPayload] Failed to parse booking error JSON", parseErr);
   }
 
   const conflictMessage = errData?.message || errData?.error;

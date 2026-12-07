@@ -1,5 +1,13 @@
-import type { DentalSpecialty, StaffMember } from "@dental/shared";
+import { dentalSpecialtySchema, type StaffMember } from "@dental/shared";
 import { specialtyLabels } from "../../../../workspaceUiLabels";
+
+function resolveSpecialtyDisplay(specialties: readonly string[] | undefined, role: string | undefined): string {
+	if (specialties && specialties.length > 0) {
+		const parsed = dentalSpecialtySchema.safeParse(specialties[0]);
+		return (parsed.success ? specialtyLabels[parsed.data] : undefined) || specialties[0] || "";
+	}
+	return role === "doctor" ? "Стоматолог" : "";
+}
 import { formatDoctorShortName } from "../../AppointmentGridCard";
 import { CHAIR_SHIFT_PRESETS } from "../gridConstants";
 import type { ChairDoctorShiftAssignment, ChairDoctorSubShift } from "../gridTypes";
@@ -22,17 +30,13 @@ export function buildChairShiftAssignment(
 	eveningDocId?: string,
 ): ChairDoctorShiftAssignment {
 	const doc = doctors.find((d) => d.id === docId);
-	const specialty = doc?.specialties && doc.specialties.length > 0
-		? specialtyLabels[doc.specialties[0] as DentalSpecialty] || doc.specialties[0]
-		: doc?.role === "doctor" ? "Стоматолог" : "";
+	const specialty = resolveSpecialtyDisplay(doc?.specialties, doc?.role);
 	const doctorName = doc?.fullName || "Врач";
 
 	if (shiftPreset === "two_shifts") {
 		const evDoc = doctors.find((d) => d.id === (eveningDocId || docId)) || doc;
 		const evDocName = evDoc?.fullName || "Врач";
-		const evDocSpecialty = evDoc?.specialties && evDoc.specialties.length > 0
-			? specialtyLabels[evDoc.specialties[0] as DentalSpecialty] || evDoc.specialties[0]
-			: evDoc?.role === "doctor" ? "Стоматолог" : "";
+		const evDocSpecialty = resolveSpecialtyDisplay(evDoc?.specialties, evDoc?.role);
 		const subShifts: ChairDoctorSubShift[] = [
 			{ doctorId: docId, doctorName, doctorSpecialty: specialty, startHour: 8, endHour: 14, shiftHours: "08:00–14:00" },
 			{ doctorId: evDoc?.id || docId, doctorName: evDocName, doctorSpecialty: evDocSpecialty, startHour: 14, endHour: 20, shiftHours: "14:00–20:00" },

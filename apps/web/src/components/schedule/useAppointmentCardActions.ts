@@ -1,6 +1,7 @@
 import type { Appointment, Dashboard } from "@dental/shared";
 import React, { useCallback, useState } from "react";
 import { showToast } from "../GlobalToast";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { broadcastVisitStatusChange } from "../../services/storage";
@@ -113,8 +114,8 @@ export function useAppointmentCardActions(options: AppointmentActionsOptions) {
 							patientName: appointmentPatientName,
 							updatedAt: new Date().toISOString(),
 						});
-					} catch {
-						// Non-blocking cross-tab broadcast
+					} catch (broadcastErr) {
+						clientLogger.warn("[useAppointmentCardActions] Cross-tab broadcast failed", broadcastErr);
 					}
 				} else {
 					setOptimisticStatus(null);
@@ -201,7 +202,8 @@ export function useAppointmentCardActions(options: AppointmentActionsOptions) {
 
 	const handleCardKeyDown = useCallback(
 		(e: React.KeyboardEvent<HTMLElement>) => {
-			const targetTag = (e.target as HTMLElement).tagName.toLowerCase();
+			if (!(e.target instanceof HTMLElement)) return;
+			const targetTag = e.target.tagName.toLowerCase();
 			if (targetTag === "input" || targetTag === "textarea" || targetTag === "select") return;
 
 			if (e.key === "Enter" && !appointmentEditing) {

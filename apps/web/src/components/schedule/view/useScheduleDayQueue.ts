@@ -1,6 +1,11 @@
 import { useMemo } from "react";
 import type { Dashboard } from "@dental/shared";
 import type { DayGroupingDay, DayGroupingAppointment } from "../scheduleDayGrouping";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readRecordProp(obj: unknown, key: string): unknown {
+  return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 export interface QueueAppointmentInvoice {
   id?: string | null | undefined;
@@ -39,8 +44,8 @@ export interface ShiftQueueCounts {
   awaitingPayment: number;
 }
 
-export interface UseScheduleDayQueueParams {
-  scheduleDayGroups: DayGroupingDay[];
+export interface UseScheduleDayQueueParams<T extends DayGroupingAppointment = DayGroupingAppointment> {
+  scheduleDayGroups: DayGroupingDay<T>[];
   scheduleDateFilter: string;
   clinicToday: string;
   scheduleDoctorFilterId: string | null;
@@ -48,8 +53,8 @@ export interface UseScheduleDayQueueParams {
   dashboard: Dashboard | null | undefined;
 }
 
-export function calculateShiftQueueCounts(
-  visibleDayGroups: readonly DayGroupingDay[],
+export function calculateShiftQueueCounts<T extends DayGroupingAppointment = DayGroupingAppointment>(
+  visibleDayGroups: readonly DayGroupingDay<T>[],
   scheduleDoctorFilterId: string | null,
   scheduleChairFilterId: string | null,
   dashboard: Dashboard | null | undefined,
@@ -76,29 +81,32 @@ export function calculateShiftQueueCounts(
         if (appt.status === "arrived") arrived++;
         else if (appt.status === "in_treatment") inTreatment++;
         else if (appt.status === "completed") {
-          const extAppt = appt as ExtendedQueueAppointment;
-          const visitId = extAppt.visitId || extAppt.visit?.id;
-          const rawInvoice = extAppt.invoice ?? extAppt.visit?.invoice;
-          const invoice =
-            (rawInvoice as QueueAppointmentInvoice | null | undefined) ??
-            (Array.isArray(dashboard?.invoices)
-              ? (dashboard.invoices.find(
+          const visitObj = readRecordProp(appt, "visit");
+          const visitId =
+            readOptionalStringProp(appt, "visitId") ||
+            readOptionalStringProp(visitObj, "id");
+          const rawInvoice =
+            readRecordProp(appt, "invoice") ??
+            readRecordProp(visitObj, "invoice");
+          const invoice: unknown = isPlainRecord(rawInvoice)
+            ? rawInvoice
+            : Array.isArray(dashboard?.invoices)
+              ? dashboard.invoices.find(
                   (inv) =>
                     inv?.appointmentId === appt.id ||
-                    (Boolean(inv?.visitId) &&
-                      (inv.visitId === visitId)),
-                ) as QueueAppointmentInvoice | undefined)
-              : undefined);
+                    (Boolean(inv?.visitId) && inv.visitId === visitId),
+                )
+              : undefined;
 
-          const invoiceStatus = String(invoice?.status || "")
+          const invoiceStatus = String(readOptionalStringProp(invoice, "status") || "")
             .toLowerCase()
             .trim();
           const isInvoicePaid =
             invoiceStatus === "paid" || invoiceStatus === "fully_paid";
 
           const directPaymentStatus = String(
-            extAppt.paymentStatus ||
-              extAppt.payment_status ||
+            readOptionalStringProp(appt, "paymentStatus") ||
+              readOptionalStringProp(appt, "payment_status") ||
               "",
           )
             .toLowerCase()
@@ -107,17 +115,15 @@ export function calculateShiftQueueCounts(
             directPaymentStatus === "paid" ||
             directPaymentStatus === "fully_paid";
 
-          const invoiceId = invoice?.id;
+          const invoiceId = readOptionalStringProp(invoice, "id");
           const matchingPayments = Array.isArray(dashboard?.payments)
             ? dashboard.payments.filter((p) => {
-                const paymentRecord = p as typeof p & {
-                  appointmentId?: string | null;
-                  invoiceId?: string | null;
-                };
+                const paymentApptId = readOptionalStringProp(p, "appointmentId");
+                const paymentInvoiceId = readOptionalStringProp(p, "invoiceId");
                 return (
-                  (Boolean(paymentRecord.appointmentId) && paymentRecord.appointmentId === appt.id) ||
+                  (Boolean(paymentApptId) && paymentApptId === appt.id) ||
                   (Boolean(visitId) && p.visitId === visitId) ||
-                  (Boolean(invoiceId) && paymentRecord.invoiceId === invoiceId)
+                  (Boolean(invoiceId) && paymentInvoiceId === invoiceId)
                 );
               })
             : [];
@@ -132,7 +138,7 @@ export function calculateShiftQueueCounts(
             isInvoicePaid ||
             isDirectPaid ||
             hasPaidPayment ||
-            extAppt.isPaid === true;
+            readRecordProp(appt, "isPaid") === true;
 
           if (!isPaid) {
             awaitingPayment++;
@@ -144,14 +150,14 @@ export function calculateShiftQueueCounts(
   return { all, arrived, inTreatment, awaitingPayment };
 }
 
-export function useScheduleDayQueue({
+export function useScheduleDayQueue<T extends DayGroupingAppointment = DayGroupingAppointment>({
   scheduleDayGroups,
   scheduleDateFilter,
   clinicToday,
   scheduleDoctorFilterId,
   scheduleChairFilterId,
   dashboard,
-}: UseScheduleDayQueueParams) {
+}: UseScheduleDayQueueParams<T>) {
   const effectiveSelectedDay = scheduleDateFilter.trim() || clinicToday;
   const selectedDayKey = effectiveSelectedDay;
   const visibleDayGroups = selectedDayKey

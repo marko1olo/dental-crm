@@ -1,6 +1,17 @@
 import { useCallback } from "react";
-import type { Dashboard, DentalSpecialty } from "@dental/shared";
+import { dentalSpecialtySchema, type Dashboard } from "@dental/shared";
 import { specialtyLabels } from "../../../workspaceUiLabels";
+
+function resolveBulkDoctorSpecialty(
+  specialties: readonly string[] | undefined,
+  role: string | undefined,
+): string {
+  if (specialties && specialties.length > 0) {
+    const parsed = dentalSpecialtySchema.safeParse(specialties[0]);
+    return (parsed.success ? specialtyLabels[parsed.data] : undefined) || specialties[0] || "";
+  }
+  return role === "doctor" ? "Стоматолог" : "";
+}
 import { showToast } from "../../GlobalToast";
 import { formatDoctorShortName } from "../AppointmentGridCard";
 import {
@@ -51,13 +62,7 @@ export function useScheduleChairShiftBulkOps({
       };
       if (!doc) return;
 
-      const specialty =
-        doc.specialties && doc.specialties.length > 0
-          ? specialtyLabels[doc.specialties[0] as DentalSpecialty] ||
-            doc.specialties[0]
-          : doc.role === "doctor"
-            ? "Стоматолог"
-            : "";
+      const specialty = resolveBulkDoctorSpecialty(doc.specialties, doc.role);
       const doctorName = doc.fullName || "Врач";
 
       const assignment: ChairDoctorShiftAssignment = {
@@ -148,13 +153,7 @@ export function useScheduleChairShiftBulkOps({
       };
       if (!doc) return;
 
-      const specialty =
-        doc.specialties && doc.specialties.length > 0
-          ? specialtyLabels[doc.specialties[0] as DentalSpecialty] ||
-            doc.specialties[0]
-          : doc.role === "doctor"
-            ? "Стоматолог"
-            : "";
+      const specialty = resolveBulkDoctorSpecialty(doc.specialties, doc.role);
       const doctorName = doc.fullName || "Врач";
 
       const assignment: ChairDoctorShiftAssignment = {
@@ -241,13 +240,7 @@ export function useScheduleChairShiftBulkOps({
       if (!candidate) return;
 
       const doctorName = candidate.fullName || "Врач";
-      const specialty =
-        candidate.specialties && candidate.specialties.length > 0
-          ? specialtyLabels[candidate.specialties[0] as DentalSpecialty] ||
-            candidate.specialties[0]
-          : candidate.role === "doctor"
-            ? "Стоматолог"
-            : "";
+      const specialty = resolveBulkDoctorSpecialty(candidate.specialties, candidate.role);
 
       const existing = effectiveChairAssignments?.[chairId];
       const updatedAssignment: ChairDoctorShiftAssignment = {

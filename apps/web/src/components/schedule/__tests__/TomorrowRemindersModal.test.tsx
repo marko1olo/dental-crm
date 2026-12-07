@@ -8,12 +8,13 @@ import {
 	dispatchBatchReminders,
 	type TomorrowReminderItem,
 } from "../tomorrowRemindersEngine";
-import type { Dashboard, Appointment, Patient } from "@dental/shared";
+import type { Dashboard } from "@dental/shared";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 describe("TomorrowRemindersModal Component Suite", () => {
 	const mockTomorrowIso = "2026-08-26";
 
-	const mockDashboard: Dashboard = {
+	const mockDashboard: Dashboard = createTestDashboard({
 		clinicSettings: {
 			profile: {
 				clinicName: "Стоматология «ДЕНТЕ Плюс»",
@@ -40,7 +41,7 @@ describe("TomorrowRemindersModal Component Suite", () => {
 				fullName: "Смирнова Анна Сергеевна",
 				phone: "+7 (916) 123-45-67",
 				allergies: "Лидокаин",
-			} as unknown as Patient,
+			},
 		],
 		appointments: [
 			{
@@ -52,9 +53,9 @@ describe("TomorrowRemindersModal Component Suite", () => {
 				endsAt: "2026-08-26T11:00:00.000Z",
 				status: "planned",
 				reason: "Лечение кариеса",
-			} as unknown as Appointment,
+			},
 		],
-	} as unknown as Dashboard;
+	});
 
 	it("renders nothing when isOpen is false", () => {
 		const html = renderToStaticMarkup(
@@ -89,7 +90,7 @@ describe("TomorrowRemindersModal Component Suite", () => {
 	});
 
 	it("compileTomorrowReminders buckets appointments by clinicTimezone rather than UTC slice(0,10)", () => {
-		const vladivostokDashboard = {
+		const vladivostokDashboard: Dashboard = createTestDashboard({
 			...mockDashboard,
 			clinicSettings: {
 				...mockDashboard.clinicSettings,
@@ -109,9 +110,9 @@ describe("TomorrowRemindersModal Component Suite", () => {
 					endsAt: "2026-08-26T19:00:00.000Z",
 					status: "planned",
 					reason: "Осмотр",
-				} as unknown as Appointment,
+				},
 			],
-		} as unknown as Dashboard;
+		});
 
 		const summary = compileTomorrowReminders(vladivostokDashboard, "2026-08-27", {
 			timezone: "Asia/Vladivostok",

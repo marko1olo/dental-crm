@@ -50,11 +50,22 @@ export function useScheduleChairDuty(props: UseScheduleChairDutyProps) {
 
   const handleConfirmAssignDoctor = useCallback(
     (chairId: string, docId: string, shiftPreset: string | unknown, eveningDocId?: string) => {
-      const validPresets = ["morning", "morning_9", "evening", "evening_15", "full", "full_9_21", "two_shifts"] as const;
-      type ValidPreset = typeof validPresets[number];
-      const normalizedPreset: ValidPreset = typeof shiftPreset === "string" && validPresets.includes(shiftPreset as ValidPreset)
-        ? (shiftPreset as ValidPreset)
-        : "morning";
+      type ValidPreset = "morning" | "morning_9" | "evening" | "evening_15" | "full" | "full_9_21" | "two_shifts";
+      let normalizedPreset: ValidPreset = "morning";
+      switch (shiftPreset) {
+        case "morning":
+        case "morning_9":
+        case "evening":
+        case "evening_15":
+        case "full":
+        case "full_9_21":
+        case "two_shifts":
+          normalizedPreset = shiftPreset;
+          break;
+        default:
+          normalizedPreset = "morning";
+          break;
+      }
       const assignment = buildChairShiftAssignment(chairId, docId, normalizedPreset, staffState.doctors, effectiveChairAssignments, eveningDocId);
       const chair = staffState.effectiveChairs.find((c) => c.id === chairId) || { id: chairId, name: "Кресло" };
       saveAssignment(chairId, assignment);
@@ -82,8 +93,8 @@ export function useScheduleChairDuty(props: UseScheduleChairDutyProps) {
         storedChairDef[chairId] = doctorId;
         safeLocalStorageSetJson("dente_chair_default_doctors", storedChairDef);
       }
-      if (targetDoc) (targetDoc as typeof targetDoc & { preferredChairId?: string }).preferredChairId = chairId;
-      if (targetChair) (targetChair as typeof targetChair & { defaultDoctorId?: string | null }).defaultDoctorId = doctorId;
+      if (targetDoc) Reflect.set(targetDoc, "preferredChairId", chairId);
+      if (targetChair) Reflect.set(targetChair, "defaultDoctorId", doctorId);
       handleConfirmAssignDoctor(chairId, doctorId, "full");
       showToast(`Врач ${targetDoc ? formatDoctorShortName(targetDoc.fullName) : doctorId} закреплен за креслом «${targetChair?.name || chairId}»`, "success", 3500);
     },

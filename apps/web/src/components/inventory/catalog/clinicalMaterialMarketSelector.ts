@@ -11,6 +11,7 @@ import {
 	searchClinicalMaterials,
 	findClinicalMaterialById,
 	rublesToKopecks,
+	consumableUnitSchema,
 } from "@dental/shared";
 import {
 	type MaterialOptionGroup,
@@ -43,6 +44,9 @@ export function convertMarketMaterialToBomLink(
 		category = "disinfectant";
 	}
 
+	const parsedUnit = consumableUnitSchema.safeParse(material.defaultUnit);
+	const unit: ConsumableItemLink["unit"] = parsedUnit.success ? parsedUnit.data : "шт";
+
 	return {
 		id: `link-${service804nCode.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${material.id}`,
 		service804nCode,
@@ -50,7 +54,7 @@ export function convertMarketMaterialToBomLink(
 		inventoryItemId: material.id,
 		itemName: material.nameRu,
 		category,
-		unit: material.defaultUnit as ConsumableItemLink["unit"],
+		unit,
 		quantityPerService: quantity,
 		isMandatory: true,
 		costPriceKopecks,

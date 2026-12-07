@@ -49,21 +49,21 @@ import { AppointmentProcedureBadge } from "./appointmentCardModules/AppointmentP
 import { AppointmentQuickActionsMenu } from "./appointmentCardModules/AppointmentQuickActionsMenu";
 import { AppointmentCardWaitlistRecovery } from "./appointmentCardModules/AppointmentCardWaitlistRecovery";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { useLabSlaAlertsQuery } from "../lab/exchange/useLabExchangeApi";
 
 export * from "./appointmentCardHelpers";
 export * from "./appointmentCardModules/appointmentCardTypes";
 
-interface AppointmentWithGridMeta extends Appointment {
-	readonly patient?: { readonly fullName?: string; readonly id?: string } | null;
-	readonly patientName?: string;
-	readonly labOrderId?: string | null;
-	readonly durationMinutes?: number;
-	readonly serviceTitle?: string;
+function readNestedPatientFullName(appt: Appointment): string | undefined {
+	if ("patient" in appt && isPlainRecord(appt.patient)) {
+		return readOptionalStringProp(appt.patient, "fullName");
+	}
+	return undefined;
 }
 
-interface DashboardWithLabOrders extends Omit<Partial<Dashboard>, "labOrders"> {
-	readonly labOrders?: readonly unknown[] | undefined;
+function readCardProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
 }
 
 /**
@@ -84,10 +84,9 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const cardRef = useRef<HTMLDivElement | null>(null);
 	const contextMenu = useContextMenuTrigger();
 
-	const extAppt = a as AppointmentWithGridMeta;
 	const patObj = a.patientId ? patientLookupMap.get(a.patientId) : undefined;
 	const resolveNameFn = getPatientName || patientNameFn;
-	const rawResolvedName = patObj?.fullName || extAppt.patient?.fullName || extAppt.patientName ||
+	const rawResolvedName = patObj?.fullName || readNestedPatientFullName(a) || readOptionalStringProp(a, "patientName") ||
 		(resolveNameFn ? resolveNameFn(dashboard.patients, a.patientId ?? null) : undefined);
 	const rawName = rawResolvedName && rawResolvedName.trim() && rawResolvedName.trim() !== "Пациент"
 		? rawResolvedName.trim() : (patObj?.fullName || (a.patientId ? `Пациент (${a.patientId.slice(0, 6)})` : "Пациент"));
@@ -96,7 +95,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const aEnd = toDateTimeLocalValue(a.endsAt, timezone).slice(11, 16);
 
 	const docObj = a.doctorUserId ? staffLookupMap.get(a.doctorUserId) : undefined;
-	const doctorSpecialty = (docObj as { specialty?: string; specialties?: string[]; role?: string } | undefined)?.specialty || (Array.isArray(docObj?.specialties) ? docObj?.specialties[0] : undefined) || docObj?.role;
+	const doctorSpecialty = readOptionalStringProp(docObj, "specialty") || (Array.isArray(docObj?.specialties) ? docObj?.specialties[0] : undefined) || docObj?.role;
 	const docTheme = getDoctorSpecialtyTheme(doctorSpecialty);
 	// Mandate 8n: Solo Doctor Scale Sovereignty.
 	// If an appointment has no assistant assigned (!a.assistantUserId),
@@ -119,14 +118,14 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const isCito = isAppointmentCito(a);
 	const pBalance = resolvePatientBalance(patObj);
 	const pAllergyAlert = getPatientAllergyAlert(patObj, a?.reason);
-	const labOrders = (dashboard as DashboardWithLabOrders | undefined)?.labOrders;
+	const labOrders = dashboard?.labOrders;
 	const fallbackLabMap = useMemo(
 		() => (labOrderLookupMap ? null : buildLabOrderLookupMaps(labOrders)),
 		[labOrderLookupMap, labOrders],
 	);
 	const effectiveLabMap = labOrderLookupMap ?? fallbackLabMap;
 	const matchedLabOrder = effectiveLabMap
-		? findLabOrderO1(effectiveLabMap, a.id, extAppt.labOrderId, a.patientId)
+		? findLabOrderO1(effectiveLabMap, a.id, readOptionalStringProp(a, "labOrderId"), a.patientId)
 		: undefined;
 	const labStatusInfo = resolveAppointmentLabStatus(a, matchedLabOrder);
 	const slaAlertsQuery = useLabSlaAlertsQuery(24, Boolean(a.patientId));
@@ -142,8 +141,9 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		);
 	}, [a.id, matchedLabOrder?.id, slaAlertsQuery.data?.alerts]);
 
+	const rawDuration = readCardProp(a, "durationMinutes");
 	const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
-	const durationMin = (Number.isFinite(diffMs) && diffMs > 0 ? Math.round(diffMs / 60000) : 0) || extAppt.durationMinutes || 30;
+	const durationMin = (Number.isFinite(diffMs) && diffMs > 0 ? Math.round(diffMs / 60000) : 0) || (typeof rawDuration === "number" ? rawDuration : undefined) || 30;
 	const proportionalHeight = calculateProportionalCardHeight(durationMin);
 
 	let patientAgeLabel: string | null = null;
@@ -156,7 +156,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	}
 
 	const teethList = extractTeethList(a);
-	const procedureLabel = sanitizeScheduleCardText(a.reason || extAppt.serviceTitle || "Приём") || "Приём";
+	const procedureLabel = sanitizeScheduleCardText(a.reason || readOptionalStringProp(a, "serviceTitle") || "Приём") || "Приём";
 	const cleanComment = sanitizeScheduleCardText(a.comment);
 	const normalizedStatusLabel = getNormalizedAppointmentStatusLabel(a.status, appointmentLabels);
 	const isCommentRedundant = isRedundantScheduleComment(cleanComment, procedureLabel, normalizedStatusLabel);
@@ -299,7 +299,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			onFocus={() => onMouseEnter(a.id)}
 			onBlur={onMouseLeave}
 			onDragStart={(e) => {
-				const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+				const rect = e.currentTarget.getBoundingClientRect();
 				dragGhostManager.startDrag(
 					{
 						appointmentId: a.id, patientName: pName, procedure: procedureLabel,

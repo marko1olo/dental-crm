@@ -1,4 +1,5 @@
 import type { Appointment, Patient, PatientInsight } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { money } from "../../../utils/financeUtils";
 
 export type ReliabilityCategory = "reliable" | "attention" | "risk" | "new";
@@ -310,13 +311,16 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 	return { category: "reliable", status: "reliable", score: 100, badge };
 }
 
+function readApptRecordProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
+
 export function calculateAppointmentLatenessMinutes(
 	appt: Appointment | Record<string, unknown> | null | undefined,
 ): number | null {
-	if (!appt || typeof appt !== "object") return null;
-	const record = appt as Record<string, unknown>;
-	const rawActual = record.actualStartTime ?? record.actualStartsAt;
-	const rawPlanned = record.startTime ?? (record as { startsAt?: unknown }).startsAt;
+	if (!isPlainRecord(appt)) return null;
+	const rawActual = readApptRecordProp(appt, "actualStartTime") ?? readApptRecordProp(appt, "actualStartsAt");
+	const rawPlanned = readApptRecordProp(appt, "startTime") ?? readApptRecordProp(appt, "startsAt");
 	if (!rawActual || !rawPlanned) return null;
 
 	const actualMs = typeof rawActual === "number" ? rawActual : Date.parse(String(rawActual));
@@ -467,7 +471,7 @@ export function computePatientVisitStats(
 }
 
 export function calculatePatientReliability(
-	patient: Patient | null | undefined,
+	patient: (Pick<Patient, "id"> & { readonly balanceRub?: number | string | null | undefined }) | null | undefined,
 	appointments?: readonly Appointment[] | null | undefined,
 	options?: ReliabilityCalculationOptions,
 ): PatientReliabilityAssessment {
@@ -538,7 +542,7 @@ export const calculatePatientReliabilityScore = (
 	options?: ReliabilityCalculationOptions,
 ) =>
 	calculatePatientReliability(
-		patient ? { ...patient, id: patientId } : ({ id: patientId } as Patient),
+		patient ? { ...patient, id: patientId } : { id: patientId },
 		appointments,
 		options,
 	);

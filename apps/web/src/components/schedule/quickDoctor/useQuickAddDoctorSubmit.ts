@@ -9,6 +9,7 @@ import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../../lib/safeLocalStorage";
 import { useSettingsStore } from "../../../store/settings";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import {
 	QUICK_DOCTOR_SPECIALTIES,
 	formatDoctorShortName,
@@ -40,7 +41,8 @@ export function useQuickAddDoctorSubmit({
 
 		const finalName = fullName.trim() || defaultDoctorName;
 		const shortName = formatDoctorShortName(finalName);
-		const defaultSpecialty = QUICK_DOCTOR_SPECIALTIES[0] ?? { id: "therapist" as DentalSpecialty, label: "Терапевт" };
+		const defaultSpecialty: { id: DentalSpecialty; label: string } =
+			QUICK_DOCTOR_SPECIALTIES[0] ?? { id: "therapist", label: "Терапевт" };
 		const specialtyOption = QUICK_DOCTOR_SPECIALTIES.find((s) => s.id === specialty) ?? defaultSpecialty;
 
 		if (!fullName.trim()) {
@@ -89,8 +91,8 @@ export function useQuickAddDoctorSubmit({
 					let message = "";
 					try {
 						const errRaw: unknown = await res.json();
-						if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-							message = (errRaw as { message: string }).message;
+						if (isPlainRecord(errRaw) && typeof errRaw.message === "string") {
+							message = errRaw.message;
 						}
 					} catch (parseErr) {
 						clientLogger.warn("[useQuickAddDoctorSubmit] Failed to parse error JSON", parseErr);

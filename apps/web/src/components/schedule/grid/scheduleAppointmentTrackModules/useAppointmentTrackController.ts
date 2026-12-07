@@ -258,8 +258,8 @@ export function useAppointmentTrackController(
           4000,
         );
       }
-    } catch {
-      // Ignore invalid JSON drop
+    } catch (err) {
+      clientLogger.warn("[useAppointmentTrackController] Invalid drag-and-drop JSON payload", err);
     }
   };
 

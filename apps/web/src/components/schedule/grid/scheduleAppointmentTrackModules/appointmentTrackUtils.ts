@@ -1,11 +1,18 @@
 import type { Appointment } from "@dental/shared";
 import type { ChairMaintenanceBlock } from "../../../../utils/scheduleCollisionUtils";
 import type { SlotCellData } from "./types";
+import { isPlainRecord } from "../../../../utils/typeGuards";
+
+function readOptionalNumberProp(value: unknown, key: string): number | undefined {
+  if (!isPlainRecord(value)) return undefined;
+  const field = value[key];
+  return typeof field === "number" && Number.isFinite(field) ? field : undefined;
+}
 
 export const DEFAULT_EMPTY_SLOT_CELL_DATA: SlotCellData = {
-  cellAppointments: [] as Appointment[],
-  continuingAppointments: [] as Appointment[],
-  cellMaintenance: [] as ChairMaintenanceBlock[],
+  cellAppointments: [],
+  continuingAppointments: [],
+  cellMaintenance: [],
 };
 
 export function calcBaseSlotHeightPx(gridStep?: number): number {
@@ -31,7 +38,7 @@ export function calcAppointmentsSpan(
   const maxSpan = Math.max(
     1,
     ...appointments.map((a) => {
-      let duration = (a as { durationMinutes?: number }).durationMinutes;
+      let duration = readOptionalNumberProp(a, "durationMinutes");
       if (!duration && a.startsAt && a.endsAt) {
         const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
         if (!Number.isNaN(diffMs) && diffMs > 0) {

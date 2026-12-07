@@ -25,13 +25,13 @@ export interface DoctorChairScheduleGridProps {
 	onSelectRangeRotationPreset: (preset: RangeRotationPreset) => void;
 }
 
-const ROTATION_TEMPLATES = [
+const ROTATION_TEMPLATES: readonly { id: RangeRotationPreset; label: string; sub: string }[] = [
 	{ id: "five_day", label: "Пятидневка Пн–Пт", sub: "08:00–20:00" },
 	{ id: "two_two", label: "График 2/2", sub: "Чередование" },
 	{ id: "full", label: "Каждый день", sub: "Без выходных" },
 	{ id: "morning", label: "1 см. 08–14", sub: "Утренний пул" },
 	{ id: "evening", label: "2 см. 14–20", sub: "Вечерний пул" },
-] as const;
+];
 
 export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = ({
 	activeTab,
@@ -171,7 +171,7 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 									<button
 										key={tpl.id}
 										type="button"
-										onClick={() => onSelectRangeRotationPreset(tpl.id as RangeRotationPreset)}
+										onClick={() => onSelectRangeRotationPreset(tpl.id)}
 										className={`min-h-[44px] p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
 											isSelected
 												? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-xs font-bold"

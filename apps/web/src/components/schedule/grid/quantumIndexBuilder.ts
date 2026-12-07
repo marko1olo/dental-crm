@@ -1,6 +1,13 @@
 import type { Appointment } from "@dental/shared";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import { QUANTUM_MINUTES, parseTimeToMinutes, snapMinutesTo15Min } from "./quantumTimeUtils";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readOptionalNumberProp(value: unknown, key: string): number | undefined {
+  if (!isPlainRecord(value)) return undefined;
+  const field = value[key];
+  return typeof field === "number" && Number.isFinite(field) ? field : undefined;
+}
 
 export interface QuantumIndexBuckets {
   chairOccupancy: Map<string, Map<number, Appointment | ChairMaintenanceBlock>>;
@@ -49,7 +56,7 @@ export function buildQuantumBuckets(
       if (appt.status === "cancelled" || appt.status === "no_show" || !appt.startsAt) continue;
       if (toLocal(appt.startsAt, timezone).slice(0, 10) !== dateKey) continue;
       const startMin = parseTimeToMinutes(toLocal(appt.startsAt, timezone).slice(11, 16));
-      const parsedDuration = appt && "durationMinutes" in appt ? Number((appt as { durationMinutes?: number }).durationMinutes) : 0;
+      const parsedDuration = readOptionalNumberProp(appt, "durationMinutes") ?? 0;
       const rawDur = parsedDuration || Math.round((Date.parse(appt.endsAt) - Date.parse(appt.startsAt)) / 60000) || 30;
       const sStart = snapMinutesTo15Min(startMin);
       const sEnd = Math.max(sStart + QUANTUM_MINUTES, snapMinutesTo15Min(startMin + Math.max(15, rawDur)));

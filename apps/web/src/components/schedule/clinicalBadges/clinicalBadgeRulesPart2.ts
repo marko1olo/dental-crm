@@ -1,6 +1,11 @@
 import type { Appointment } from "@dental/shared";
-import type { ClinicalBadgeItem, ExtendedAppointmentBadgeData, PatientBadgeData } from "./types";
+import type { ClinicalBadgeItem, PatientBadgeData } from "./types";
 import { isAppointmentCito } from "../appointmentCardHelpers";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function readBadgeProp2(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 export function resolveBadgesPart2(
 	appointment: Appointment,
@@ -8,16 +13,16 @@ export function resolveBadgesPart2(
 ): ClinicalBadgeItem[] {
 	const badges: ClinicalBadgeItem[] = [];
 	const reason = (appointment?.reason || "").toLowerCase();
-	const aAny = appointment as ExtendedAppointmentBadgeData;
+	const planNumber = readOptionalStringProp(appointment, "planNumber");
 
 	// 9. schi-9: Treatment plan
-	if (Boolean(aAny?.treatmentPlanId) || Boolean(aAny?.planNumber)) {
+	if (Boolean(appointment?.treatmentPlanId) || Boolean(planNumber)) {
 		badges.push({
 			id: "plan",
 			schiCode: "schi-9",
 			icon: "FileSpreadsheet",
 			labelRu: "План",
-			title: `Прикреплен активный план лечения: ${aAny?.planNumber || "План"}`,
+			title: `Прикреплен активный план лечения: ${planNumber || "План"}`,
 			badgeClass: "bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 border-indigo-500/30",
 		});
 	}
@@ -26,7 +31,7 @@ export function resolveBadgesPart2(
 	if (
 		Boolean(patient?.hasXrays) ||
 		Boolean((patient?.radiologyStudiesCount ?? 0) > 0) ||
-		Boolean(aAny?.hasXray) ||
+		Boolean(readBadgeProp2(appointment, "hasXray")) ||
 		/снимок|рентген|кт|cbct|оптг/i.test(reason)
 	) {
 		badges.push({
@@ -40,7 +45,7 @@ export function resolveBadgesPart2(
 	}
 
 	// 11. schi-11: Messenger confirmation
-	if (Boolean(aAny?.confirmedViaMessenger) || Boolean(aAny?.whatsappConfirmed)) {
+	if (Boolean(readBadgeProp2(appointment, "confirmedViaMessenger")) || Boolean(readBadgeProp2(appointment, "whatsappConfirmed"))) {
 		badges.push({
 			id: "chat_confirmed",
 			schiCode: "schi-11",
@@ -52,7 +57,7 @@ export function resolveBadgesPart2(
 	}
 
 	// 12. schi-12: DMS insurance policy
-	if (Boolean(patient?.insurancePolicy) || Boolean(aAny?.isDms) || /дмс|страхов/i.test(reason)) {
+	if (Boolean(patient?.insurancePolicy) || Boolean(readBadgeProp2(appointment, "isDms")) || /дмс|страхов/i.test(reason)) {
 		badges.push({
 			id: "dms_insurance",
 			schiCode: "schi-12",

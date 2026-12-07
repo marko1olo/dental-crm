@@ -17,12 +17,27 @@ import { GridAppointmentHoverHud } from "../GridAppointmentHoverHud";
 import { AppointmentGridCard as GridAppointmentCard } from "../AppointmentGridCard";
 import {
   resolveAppointmentClinicalBadges,
-  type ClinicalBadgeItem,
 } from "../appointmentCardHelpers";
 import type { Appointment, Dashboard } from "@dental/shared";
+import {
+  createTestAppointment,
+  createTestDashboard,
+  createTestPatient,
+  createTestStaffMember,
+} from "./scheduleTestFixtures";
+
+const appointmentLabels: Record<Appointment["status"], string> = {
+  planned: "Запланирован",
+  confirmed: "Подтвержден",
+  arrived: "Ожидает приёма",
+  in_treatment: "На приёме",
+  completed: "Завершён",
+  cancelled: "Отменен",
+  no_show: "Не явился",
+};
 
 describe("Expo26 Schedule Innovations Suite", () => {
-  const mockDashboard: Dashboard = {
+  const mockDashboard: Dashboard = createTestDashboard({
     appointments: [
       {
         id: "appt-1",
@@ -33,7 +48,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
         startsAt: "2026-10-15T10:00:00.000Z",
         endsAt: "2026-10-15T10:30:00.000Z",
         reason: "Осмотр",
-      } as Appointment,
+      },
     ],
     patients: [
       {
@@ -44,7 +59,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
         allergies: "Аллергия на пенициллин",
         contractSigned: true,
         hasInformedConsent: true,
-      } as any,
+      },
     ],
     clinicSettings: {
       profile: {
@@ -58,11 +73,13 @@ describe("Expo26 Schedule Innovations Suite", () => {
       staff: [
         { id: "doc-1", fullName: "Смирнов А. В.", role: "doctor", active: true },
       ],
-    } as any,
-  } as Dashboard;
+    },
+  });
+
+  const docUser = createTestStaffMember({ id: "doc-1", fullName: "Смирнов А. В.", role: "doctor", active: true });
 
   const defaultServiceProps = {
-    appointmentType: "treatment" as any,
+    appointmentType: "primary" as const,
     handleSelectAppointmentType: () => {},
     startsAtLocal: "2026-10-15T12:00",
     setStartsAtLocal: () => {},
@@ -74,7 +91,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
     setAssistantUserId: () => {},
     chairId: "chair-1",
     setChairId: () => {},
-    status: "planned",
+    status: "planned" as const,
     setStatus: () => {},
     reason: "Лечение кариеса",
     setReason: () => {},
@@ -126,7 +143,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
   });
 
   it("3. Renders 6-Action Clinical Micro-HUD on appointment card with direct clinical navigations", () => {
-    const mockAppt: Appointment = {
+    const mockAppt: Appointment = createTestAppointment({
       id: "appt-99",
       doctorUserId: "doc-1",
       chairId: "chair-1",
@@ -135,7 +152,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
       startsAt: "2026-10-15T14:00:00.000Z",
       endsAt: "2026-10-15T14:30:00.000Z",
       reason: "Консультация",
-    } as Appointment;
+    });
 
     const html = renderToStaticMarkup(
       <GridAppointmentHoverHud
@@ -143,13 +160,13 @@ describe("Expo26 Schedule Innovations Suite", () => {
         pName="Кузнецов Алексей Петрович"
         pBalance={5000}
         patObj={mockDashboard.patients[0]}
-        docObj={{ fullName: "Смирнов А. В." }}
+        docObj={docUser}
         docTheme={null}
         pAllergyAlert="Аллергия на пенициллин"
         chair={{ id: "chair-1", name: "Кабинет 1" }}
         aStart="14:00"
         aEnd="14:30"
-        appointmentLabels={{ planned: "Запланирован" } as any}
+        appointmentLabels={appointmentLabels}
         isNearRightEdge={false}
         isNearBottom={false}
         dashboard={mockDashboard}
@@ -186,7 +203,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
       discountPercent: 10, // schi-15
     };
 
-    const comprehensiveAppt: Appointment = {
+    const comprehensiveAppt: Appointment = createTestAppointment({
       id: "appt-full",
       doctorUserId: "doc-1",
       chairId: "chair-1",
@@ -199,7 +216,7 @@ describe("Expo26 Schedule Innovations Suite", () => {
       labOrderId: "lab-77",
       treatmentPlanId: "plan-12", // schi-9
       whatsappConfirmed: true, // schi-11
-    } as any;
+    });
 
     const badges = resolveAppointmentClinicalBadges(
       comprehensiveAppt,
@@ -244,10 +261,10 @@ describe("Expo26 Schedule Innovations Suite", () => {
     };
 
     const patientMap = new Map([
-      ["pat-1", { id: "pat-1", fullName: "Иванов Иван Иванович", phone: "+79991112233" }],
+      ["pat-1", createTestPatient({ id: "pat-1", fullName: "Иванов Иван Иванович", phone: "+79991112233" })],
     ]);
     const staffMap = new Map([
-      ["doc-1", { id: "doc-1", fullName: "Смирнов А. В.", role: "doctor" }],
+      ["doc-1", docUser],
     ]);
 
     const baseProps = {

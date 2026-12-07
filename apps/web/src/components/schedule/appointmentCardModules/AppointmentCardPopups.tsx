@@ -3,6 +3,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { AppointmentHoverHud } from "../AppointmentStatusPopup";
 import { WaitlistDrawer } from "../waitlist/WaitlistDrawer";
 import type { AppointmentCardPopupsProps } from "./types";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export function AppointmentCardHoverOverlay({
 	appointment,
@@ -106,9 +107,9 @@ export function AppointmentCardBottomPopups({
 						startsAt: appointment.startsAt,
 						endsAt: appointment.endsAt,
 						doctorUserId: appointment.doctorUserId,
-						doctorName: (appointmentDoctor as { fullName?: string | null })?.fullName || null,
+						doctorName: readOptionalStringProp(appointmentDoctor, "fullName") || null,
 						chairId: appointment.chairId,
-						chairName: (appointmentChair as { name?: string | null })?.name || null,
+						chairName: readOptionalStringProp(appointmentChair, "name") || null,
 						freedBecause: appointment.reason || "Отмена приёма",
 						patientName: appointmentPatientName,
 					}}

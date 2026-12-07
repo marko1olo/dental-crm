@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Appointment, Dashboard } from "@dental/shared";
+import type { Appointment } from "@dental/shared";
+import { createTestAppointment } from "./scheduleTestFixtures";
 import { ScheduleTimeReservationModal } from "../ScheduleTimeReservationModal";
 import { ScheduleMiniMonthCalendar } from "../inspector/ScheduleMiniMonthCalendar";
 import { ChairMaintenanceCard } from "../grid/scheduleAppointmentTrackModules/AppointmentTrackCardOverlay";
@@ -37,13 +38,13 @@ describe("Schedule Expo26 Cockpit & Time Reservations UI", () => {
 	});
 
 	it("renders ScheduleMiniMonthCalendar with clinicLoad day indicators and legend", () => {
-		const appts = [
-			{ id: "a1", startsAt: "2026-12-02T09:00:00Z", status: "planned" },
-			{ id: "a2", startsAt: "2026-12-02T10:00:00Z", status: "planned" },
-			{ id: "a3", startsAt: "2026-12-02T11:00:00Z", status: "planned" },
-			{ id: "a4", startsAt: "2026-12-02T12:00:00Z", status: "planned" },
-			{ id: "a5", startsAt: "2026-12-03T09:00:00Z", status: "cancelled" },
-		] as unknown as Appointment[];
+		const appts: Appointment[] = [
+			createTestAppointment({ id: "a1", startsAt: "2026-12-02T09:00:00Z", status: "planned" }),
+			createTestAppointment({ id: "a2", startsAt: "2026-12-02T10:00:00Z", status: "planned" }),
+			createTestAppointment({ id: "a3", startsAt: "2026-12-02T11:00:00Z", status: "planned" }),
+			createTestAppointment({ id: "a4", startsAt: "2026-12-02T12:00:00Z", status: "planned" }),
+			createTestAppointment({ id: "a5", startsAt: "2026-12-03T09:00:00Z", status: "cancelled" }),
+		];
 
 		const html = renderToStaticMarkup(
 			React.createElement(ScheduleMiniMonthCalendar, {
@@ -84,12 +85,14 @@ describe("Schedule Expo26 Cockpit & Time Reservations UI", () => {
 		);
 
 		assert.strictEqual(blocks.length, 2);
-		assert.strictEqual(extractReservationIdFromBlockId(blocks[0].id), "r1");
-		assert.strictEqual(blocks[0].isReservation, true);
+		const firstBlock = blocks[0];
+		assert.ok(firstBlock, "Expected first maintenance block");
+		assert.strictEqual(extractReservationIdFromBlockId(firstBlock.id), "r1");
+		assert.strictEqual(firstBlock.isReservation, true);
 
 		const html = renderToStaticMarkup(
 			React.createElement(ChairMaintenanceCard, {
-				mBlock: blocks[0],
+				mBlock: firstBlock,
 				chairId: "chair-1",
 				onRemove: () => undefined,
 			}),

@@ -19,6 +19,7 @@ import type { AppointmentScheduleSaveState } from "./scheduleViewTypes";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { ScheduleMobileAgendaView } from "../mobile/ScheduleMobileAgendaView";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
+import { appointmentStatusSchema } from "@dental/shared";
 
 export interface ScheduleViewBodyProps {
   scheduleViewMode: "timeline" | "grid" | "chairs";
@@ -63,7 +64,7 @@ export interface ScheduleViewBodyProps {
   showToast: (msg: string, type?: "success" | "error" | "info" | "warning", duration?: number) => void;
   setEditingChairData: (data: QuickAddChairData | null) => void;
   setIsQuickAddChairOpen: (open: boolean) => void;
-  visibleDayGroups: ScheduleDayGroup[];
+  visibleDayGroups: ScheduleDayGroup<Appointment>[];
   visibleScheduleSuggestions: ScheduleSuggestion[];
   appointmentReadinessById: Map<string, AppointmentReadiness>;
   appointmentScheduleDrafts: Record<string, AppointmentScheduleDraft>;
@@ -326,7 +327,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
     );
   }
 
-  if (scheduleViewMode === "grid" || (scheduleViewMode as string) === "chairs") {
+  if (scheduleViewMode === "grid" || String(scheduleViewMode) === "chairs") {
     return (
       <ScheduleGrid
         dashboard={dashboard}
@@ -391,13 +392,35 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
       repeatAppointment={repeatAppointment}
       copyAppointmentToBuffer={copyAppointmentToBuffer}
       closeAppointmentEditor={closeAppointmentEditor}
-      updateAppointmentScheduleDraft={(id, key, val) =>
-        updateAppointmentScheduleDraft(
-          id,
-          key as keyof AppointmentScheduleDraft,
-          val as AppointmentScheduleDraft[keyof AppointmentScheduleDraft],
-        )
-      }
+      updateAppointmentScheduleDraft={(id, key, val) => {
+        const strVal = typeof val === "string" ? val : "";
+        const optStrVal = typeof val === "string" ? val : val === null ? null : undefined;
+        switch (key) {
+          case "patientId":
+          case "assistantUserId":
+          case "reason":
+          case "comment":
+          case "notes":
+          case "cancellationReason":
+            updateAppointmentScheduleDraft(id, key, optStrVal);
+            break;
+          case "doctorUserId":
+          case "chairId":
+          case "startsAt":
+          case "endsAt":
+            updateAppointmentScheduleDraft(id, key, strVal);
+            break;
+          case "status": {
+            const parsed = appointmentStatusSchema.safeParse(val);
+            if (parsed.success) {
+              updateAppointmentScheduleDraft(id, "status", parsed.data);
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      }}
       saveAppointmentSchedule={saveAppointmentSchedule}
       normalizedAppointmentStatus={normalizedAppointmentStatus}
       toDateTimeLocalValue={toDateTimeLocalValue}

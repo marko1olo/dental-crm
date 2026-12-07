@@ -16,6 +16,13 @@ import {
 
 export type { InventoryViewMobileLayoutProps };
 
+function toMobileInventoryCategory(category: string): MobileInventoryCategoryType {
+	if (category === "therapy" || category === "composite") return "filling";
+	if (category === "disposables") return "ppe";
+	if (category === "all" || category === "anesthesia" || category === "endo") return category;
+	return "all";
+}
+
 export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps> = (props) => {
 	const {
 		items, organizationId, searchQuery, setSearchQuery, selectedCategory, setSelectedCategory,
@@ -54,11 +61,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 				items={items} organizationId={organizationId} searchQuery={searchQuery}
 				onSearchChange={setSearchQuery} onClearSearch={() => setSearchQuery("")}
 				hideTitleText={false}
-				selectedCategory={
-					selectedCategory === "therapy" || selectedCategory === "composite"
-						? "filling"
-						: (selectedCategory as MobileInventoryCategoryType)
-				}
+				selectedCategory={toMobileInventoryCategory(selectedCategory)}
 				onSelectCategory={(cat: MobileInventoryCategoryType) => {
 					if (cat === "filling") {
 						setSelectedCategory("composite");

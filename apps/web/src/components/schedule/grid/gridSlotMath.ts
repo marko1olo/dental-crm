@@ -1,19 +1,20 @@
 import { todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
+import { isPlainRecord } from "../../../utils/typeGuards";
+
+function readGridApptProp(obj: unknown, key: string): unknown {
+  return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 export function extractTeethList(appointment: Appointment): string[] {
   if (!appointment) return [];
-  const extendedAppt = appointment as Appointment & {
-    teeth?: unknown[];
-    toothNumber?: unknown;
-    tooth?: unknown;
-  };
-  const explicitTeeth = extendedAppt?.teeth;
+  const explicitTeeth = readGridApptProp(appointment, "teeth");
   if (Array.isArray(explicitTeeth) && explicitTeeth.length > 0) {
     return explicitTeeth.map(String);
   }
   const singleTooth =
-    extendedAppt?.toothNumber || extendedAppt?.tooth;
+    readGridApptProp(appointment, "toothNumber") ||
+    readGridApptProp(appointment, "tooth");
   if (singleTooth) {
     return [String(singleTooth)];
   }

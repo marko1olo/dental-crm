@@ -5,9 +5,36 @@ import { performAutoVisitBomDeduction } from "../autoBomDeductionEngine.js";
 describe("BOM Deduction: Web Orchestrator (performAutoVisitBomDeduction)", () => {
 	it("принимает различные форматы входящих услуг и сопоставляет остатки склада", async () => {
 		const warehouseItems = [
-			{ id: "mat-anes-art-100k", name: "Артикаин 4% с эпинефрином 1:100 000 (1.7 мл)", stockQuantity: 5, priceKopecks: 14500, minStock: 2, unit: "карпула", category: "anesthetic" },
-			{ id: "mat-anes-needle-30g", name: "Игла карпульная стоматологическая 30G евростандарт (25 мм)", stockQuantity: 20, priceKopecks: 2500, minStock: 5, unit: "шт", category: "anesthetic" },
-			{ id: "mat-anes-wipe", name: "Антисептическая спиртовая салфетка стерильная", stockQuantity: 50, priceKopecks: 500, minStock: 10, unit: "шт", category: "disinfectant" },
+			{
+				id: "mat-anes-art-100k",
+				name: "Артикаин 4% с эпинефрином 1:100 000 (1.7 мл)",
+				stockQuantity: 5,
+				criticalThreshold: 2,
+				unitCostRub: "145",
+				updatedAt: "",
+				unit: "карпула",
+				category: "anesthetic",
+			},
+			{
+				id: "mat-anes-needle-30g",
+				name: "Игла карпульная стоматологическая 30G евростандарт (25 мм)",
+				stockQuantity: 20,
+				criticalThreshold: 5,
+				unitCostRub: "25",
+				updatedAt: "",
+				unit: "шт",
+				category: "anesthetic",
+			},
+			{
+				id: "mat-anes-wipe",
+				name: "Антисептическая спиртовая салфетка стерильная",
+				stockQuantity: 50,
+				criticalThreshold: 10,
+				unitCostRub: "5",
+				updatedAt: "",
+				unit: "шт",
+				category: "disinfectant",
+			},
 		];
 
 		let toastCalled = false;
@@ -19,7 +46,7 @@ describe("BOM Deduction: Web Orchestrator (performAutoVisitBomDeduction)", () =>
 			doctorId: "DOC-01",
 			doctorFullName: "Д-р Смирнов А. А.",
 			renderedServices: [{ serviceCode: "A11.07.012", serviceTitle: "Инфильтрационная анестезия", quantity: 1, toothNumber: 47 }],
-			warehouseItems: warehouseItems as unknown as any,
+			warehouseItems,
 			allowOverdraft: true,
 			includeStandardPpe: false,
 			onToast: (_msg, type) => {
@@ -63,11 +90,25 @@ describe("BOM Deduction: Web Orchestrator (performAutoVisitBomDeduction)", () =>
 	});
 
 	it("при возникновении овердрафта отправляет alert на /api/inventory/:org/overdraft-alert", async () => {
-		const postedRequests: Array<{ url: string; body: Record<string, unknown> | null }> = [];
-		const mockFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-			postedRequests.push({ url: String(input), body: init?.body ? JSON.parse(String(init.body)) : null });
-			return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
-		};
+		const postedRequests: Array<{
+			url: string;
+			body: {
+				visitId?: string;
+				cabinetId?: string;
+				chairId?: string;
+				items?: Array<{ deficitQty: number }>;
+			} | null;
+		}> = [];
+		const mockFetch: typeof fetch = Object.assign(
+			async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+				postedRequests.push({
+					url: String(input),
+					body: init?.body ? JSON.parse(String(init.body)) : null,
+				});
+				return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+			},
+			{ preconnect: () => {} },
+		);
 
 		const result = await performAutoVisitBomDeduction({
 			visitId: "VIS-AUTO-ALERT",
@@ -80,7 +121,7 @@ describe("BOM Deduction: Web Orchestrator (performAutoVisitBomDeduction)", () =>
 			currentStockMap: { "mat-anes-art-100k": 0 },
 			allowOverdraft: true,
 			includeStandardPpe: false,
-			fetchFn: mockFetch as unknown as typeof fetch,
+			fetchFn: mockFetch,
 		});
 
 		assert.equal(result.hasOverdraft, true);
@@ -90,7 +131,7 @@ describe("BOM Deduction: Web Orchestrator (performAutoVisitBomDeduction)", () =>
 		assert.equal(alertReq.body?.visitId, "VIS-AUTO-ALERT");
 		assert.equal(alertReq.body?.cabinetId, "CAB-3");
 		assert.equal(alertReq.body?.chairId, "CHAIR-1");
-		const alertItems = alertReq.body?.items as Array<{ deficitQty: number }>;
+		const alertItems = alertReq.body?.items;
 		assert.ok(alertItems && alertItems.length >= 1);
 		assert.equal(alertItems[0]?.deficitQty, 2);
 	});

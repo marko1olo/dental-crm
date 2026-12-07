@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QuickBookingDrawerFooter } from "../QuickBookingDrawer";
 import { AppointmentCardContextMenu } from "../appointmentContextMenu/index";
 import { GridAppointmentQuickActions } from "../GridAppointmentQuickActions";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
 describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Red Team)", () => {
   it("2. QuickBookingDrawerFooter enforces Floating Bottom Bar with safe areas and canonical buttons", () => {
@@ -45,17 +46,17 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
   });
 
   it("3. AppointmentCardContextMenu enforces .icon-button trigger and consistent menuitem density", () => {
-    const defaultAppointment: any = {
+    const defaultAppointment = createTestAppointment({
       id: "appt-1",
       startsAt: "2026-10-16T10:00:00Z",
       status: "planned",
       reason: "Консультация",
-    };
+    });
 
     const html = renderToStaticMarkup(
       <AppointmentCardContextMenu
         appointment={defaultAppointment}
-        dashboard={{ clinicSettings: { staff: [] } } as any}
+        dashboard={createTestDashboard({ clinicSettings: { staff: [] } })}
         appointmentSuggestions={[]}
         appointmentPatient={{ id: "pat-1", fullName: "Сидоров С.С.", phone: "+79991234567" }}
         appointmentPatientName="Сидоров С.С."
@@ -76,10 +77,10 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
   });
 
   it("4. GridAppointmentQuickActions enforces clinical design tokens without hardcoded colors", () => {
-    const plannedAppt: any = {
+    const plannedAppt = createTestAppointment({
       id: "appt-100",
       status: "planned",
-    };
+    });
 
     const html = renderToStaticMarkup(
       <GridAppointmentQuickActions

@@ -8,6 +8,7 @@ import { showToast } from "../../../GlobalToast";
 import { formatDoctorShortName } from "../../AppointmentGridCard";
 import { DEFAULT_SOLO_CHAIR } from "../gridConstants";
 import type { TargetSlotInfo } from "../../waitlist/waitlistTypes";
+import { readOptionalStringProp } from "../../../../utils/typeGuards";
 
 export function useAppointmentReassignAndWaitlist(
   dashboard: Dashboard,
@@ -42,7 +43,7 @@ export function useAppointmentReassignAndWaitlist(
         startsAt: appt.startsAt,
         endsAt: appt.endsAt,
         doctorUserId: appt.doctorUserId,
-        doctorName: doc?.fullName || ((doc as { name?: string } | undefined)?.name ?? null),
+        doctorName: doc?.fullName || (readOptionalStringProp(doc, "name") ?? null),
         chairId: appt.chairId,
         chairName: chair?.name || null,
         patientId: appt.patientId,

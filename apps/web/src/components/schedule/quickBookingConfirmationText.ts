@@ -71,7 +71,8 @@ export function formatBookingConfirmationText({
   if (!formattedDate) {
     try {
       formattedDate = new Date().toLocaleDateString("ru-RU");
-    } catch {
+    } catch (err) {
+      logger.warn("[quickBookingConfirmationText] Date formatting fallback", err);
       formattedDate = "01.01.2026";
     }
   }

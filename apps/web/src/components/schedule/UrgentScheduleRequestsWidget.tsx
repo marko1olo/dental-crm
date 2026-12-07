@@ -1,6 +1,7 @@
 import { generateUuidV7, type UrgentScheduleRequest } from "@dental/shared";
 import { AlertTriangle, Check, Clock, Flame, Stethoscope, User } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders, denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { logger } from "../../utils/logger";
@@ -12,6 +13,21 @@ export interface UrgentScheduleRequestsWidgetProps {
 	readonly initialRequests?: readonly UrgentScheduleRequest[] | undefined;
 }
 
+function isUrgentScheduleRequest(value: unknown): value is UrgentScheduleRequest {
+	if (!isPlainRecord(value)) return false;
+	return (
+		typeof value.id === "string" &&
+		typeof value.organizationId === "string" &&
+		typeof value.patientName === "string" &&
+		typeof value.requestType === "string" &&
+		typeof value.urgencyLevel === "string" &&
+		typeof value.doctorName === "string" &&
+		typeof value.preferredSlotTime === "string" &&
+		typeof value.isResolved === "boolean" &&
+		typeof value.createdAt === "string"
+	);
+}
+
 export async function fetchUrgentScheduleRequests(): Promise<UrgentScheduleRequest[]> {
 	const res = await fetch("/api/schedule/urgent-schedule-requests", {
 		credentials: "include",
@@ -20,11 +36,12 @@ export async function fetchUrgentScheduleRequests(): Promise<UrgentScheduleReque
 	if (!res.ok) {
 		throw new Error(`HTTP ${res.status}`);
 	}
-	const data: unknown = await res.json();
+	const raw: unknown = await res.json();
+	const data = unwrapApiEnvelope(raw);
 	if (!Array.isArray(data)) {
 		throw new Error("Ответ сервера не является списком обращений");
 	}
-	return data as UrgentScheduleRequest[];
+	return data.filter(isUrgentScheduleRequest);
 }
 
 export async function resolveUrgentScheduleRequest(id: string): Promise<Response> {

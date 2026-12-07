@@ -27,8 +27,9 @@ import {
 import { applyDoctorChairWeeklyTemplate } from "../roster/doctorWeeklyScheduleGenerator";
 import { DoctorRosterMatrix } from "../roster/DoctorRosterMatrix";
 import { DoctorRosterToolbar } from "../roster/DoctorRosterToolbar";
-import { ScheduleGrid, type ChairDoctorShiftAssignment } from "../ScheduleGrid";
-import type { Dashboard } from "@dental/shared";
+import { ScheduleGrid } from "../ScheduleGrid";
+import type { Appointment, Dashboard } from "@dental/shared";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 const mockStaffList: StaffMember[] = [
 	{
@@ -82,8 +83,17 @@ const mockCabinets: CabinetDefinition[] = [
 	},
 ];
 
-const mockDashboard: any = {
-	clinicName: "ООО Стоматологическая Клиника ДЕНТЕ",
+const appointmentLabels: Record<Appointment["status"], string> = {
+	planned: "Запланирован",
+	confirmed: "Подтвержден",
+	arrived: "Пришел",
+	in_treatment: "В кресле",
+	completed: "Завершен",
+	cancelled: "Отменен",
+	no_show: "Не явился",
+};
+
+const mockDashboard: Dashboard = createTestDashboard({
 	clinicSettings: {
 		profile: {
 			clinicName: "Клиника ДЕНТЕ Премиум Стоматология",
@@ -109,7 +119,7 @@ const mockDashboard: any = {
 				active: true,
 			},
 		],
-	} as any,
+	},
 	patients: [],
 	appointments: [],
 	records: [],
@@ -117,7 +127,7 @@ const mockDashboard: any = {
 	treatments: [],
 	files: [],
 	prescriptions: [],
-};
+});
 
 const mockWeekDays = [
 	{ dateIso: "2026-09-07", dayName: "Пн", dayNumber: "07", isWeekend: false },
@@ -435,7 +445,7 @@ describe("Doctor-to-Chair Roster Parity Suite", () => {
 		it("renders quick doctor chips in chair header for instant 1-tap doctor binding", () => {
 			const html = renderToString(
 				<ScheduleGrid
-					dashboard={mockDashboard as any}
+					dashboard={mockDashboard}
 					dateKey="2026-09-07"
 					appointments={[]}
 					onSlotClick={() => {}}
@@ -443,7 +453,7 @@ describe("Doctor-to-Chair Roster Parity Suite", () => {
 					patientName={(_, id) => (id ? "Пациент" : "—")}
 					formatTime={(iso) => iso.slice(11, 16)}
 					toDateTimeLocalValue={(iso) => iso.slice(0, 16)}
-					appointmentLabels={{} as any}
+					appointmentLabels={appointmentLabels}
 				/>,
 			);
 
@@ -462,7 +472,7 @@ describe("Doctor-to-Chair Roster Parity Suite", () => {
 			// ScheduleGrid renders popover container when opened
 			const html = renderToString(
 				<ScheduleGrid
-					dashboard={mockDashboard as any}
+					dashboard={mockDashboard}
 					dateKey="2026-09-07"
 					appointments={[]}
 					onSlotClick={() => {}}
@@ -470,7 +480,7 @@ describe("Doctor-to-Chair Roster Parity Suite", () => {
 					patientName={(_, id) => (id ? "Пациент" : "—")}
 					formatTime={(iso) => iso.slice(11, 16)}
 					toDateTimeLocalValue={(iso) => iso.slice(0, 16)}
-					appointmentLabels={{} as any}
+					appointmentLabels={appointmentLabels}
 					onEditChair={() => {}}
 				/>,
 			);

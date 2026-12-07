@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import type { Appointment } from "@dental/shared";
+import { appointmentStatusSchema, type Appointment } from "@dental/shared";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 import {
   AlertTriangle,
   ChevronDown,
@@ -264,7 +265,7 @@ export function QuickBookingDrawerBody({ state, props }: QuickBookingDrawerBodyP
 
   const [isLabSectionOpen, setIsLabSectionOpen] = React.useState<boolean>(() => {
     const rawAppt = initialSlot?.appointment || initialSlot?.editingAppointment;
-    const rawLabOrderId = initialSlot?.labOrderId || (rawAppt && "labOrderId" in rawAppt ? (rawAppt as { labOrderId?: string }).labOrderId : undefined);
+    const rawLabOrderId = initialSlot?.labOrderId || readOptionalStringProp(rawAppt, "labOrderId");
     const labOrders = dashboard?.labOrders;
     return Boolean(
       rawLabOrderId ||
@@ -290,6 +291,7 @@ export function QuickBookingDrawerBody({ state, props }: QuickBookingDrawerBodyP
     if (rawAppt) {
       return rawAppt;
     }
+    const parsedStatus = appointmentStatusSchema.safeParse(status);
     return {
       id: initialSlot?.appointmentId || "draft-booking-lab",
       patientId: selectedPatient?.id || null,
@@ -299,7 +301,7 @@ export function QuickBookingDrawerBody({ state, props }: QuickBookingDrawerBodyP
       endsAt: startsAtLocal
         ? new Date(new Date(startsAtLocal).getTime() + (durationMinutes || 30) * 60000).toISOString()
         : new Date(Date.now() + 1800000).toISOString(),
-      status: (status as Appointment["status"]) || "planned",
+      status: parsedStatus.success ? parsedStatus.data : "planned",
       reason: reason || "",
       comment: comment || "",
       organizationId: effectiveOrgId,

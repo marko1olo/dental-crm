@@ -4,6 +4,7 @@ import type { QuickBookingSlotInfo } from "../../QuickBookingDrawer";
 import type { TargetSlotInfo } from "../../waitlist/waitlistTypes";
 import type {
   DoctorShift,
+  DoctorShiftRosterModalProps,
   StaffMember as RosterStaffMember,
   CabinetDefinition as RosterCabinetDefinition,
   DateRangeShiftPreset,
@@ -30,7 +31,7 @@ export interface ScheduleLogicSlotConflict {
 }
 
 export interface ScheduleLogicContext {
-  setDashboard?: React.Dispatch<React.SetStateAction<Dashboard>> | ((updater: (prev: Dashboard) => Dashboard) => void) | undefined;
+  setDashboard?: React.Dispatch<React.SetStateAction<Dashboard | null>> | undefined;
   slotConflict?: ScheduleLogicSlotConflict | null | undefined;
   setSlotConflict?: ((conflict: ScheduleLogicSlotConflict | null) => void) | undefined;
   applySuggestedSlot?: ((slotTime: string, appointmentId?: string) => void) | undefined;
@@ -80,7 +81,7 @@ export interface ScheduleViewModalsProps {
   savedDoctorShifts: DoctorShift[];
   rosterStaffList: RosterStaffMember[];
   rosterCabinets: RosterCabinetDefinition[];
-  rosterAppointments: Appointment[];
+  rosterAppointments: NonNullable<DoctorShiftRosterModalProps["appointments"]>;
   scheduleDoctors: Array<{ id: string; name?: string | undefined; fullName?: string | undefined; role?: string | undefined }>;
   currentDateKey: string;
   formatTime: (iso: string) => string;
@@ -91,13 +92,13 @@ export interface ScheduleViewModalsProps {
   activeVisitLockedAppointmentStatuses: Set<Appointment["status"]>;
   appointmentReadinessById: Map<string, AppointmentReadiness>;
   updateAppointmentScheduleDraft: <K extends keyof AppointmentScheduleDraft>(id: string, key: K, val: AppointmentScheduleDraft[K]) => void;
-  saveAppointmentSchedule: (id: string, opts?: { closeEditorOnSave?: boolean | undefined; allowOverbooking?: boolean | undefined; allowEmergencyOverride?: boolean | undefined } | undefined) => Promise<boolean>;
+  saveAppointmentSchedule: (id: string, opts?: { closeEditorOnSave?: boolean; allowOverbooking?: boolean; allowEmergencyOverride?: boolean }) => Promise<boolean>;
   repeatAppointment: (app: Appointment) => void;
   copyAppointmentToBuffer: (app: Appointment) => Promise<void>;
   handleOpenWaitlistForSlot: (slot: TargetSlotInfo) => void;
   updateNewAppointmentDraft: <K extends keyof AppointmentScheduleDraft>(key: K, val: AppointmentScheduleDraft[K]) => void;
   focusNewAppointmentEditor: () => void;
-  createAppointmentFromDraft: (opts?: { allowOverbooking?: boolean | undefined; allowEmergencyOverride?: boolean | undefined } | undefined) => Promise<boolean>;
+  createAppointmentFromDraft: (opts?: { allowOverbooking?: boolean; allowEmergencyOverride?: boolean }) => Promise<boolean>;
   handleSaveDoctorShifts: (shifts: DoctorShift[]) => Promise<void>;
   handleAddChairFromSchedule: (chairData: QuickAddChairData) => Promise<void>;
   showToast: (msg: string, type?: "success" | "error" | "info" | "warning", duration?: number) => void;

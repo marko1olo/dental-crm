@@ -6,6 +6,9 @@ import type {
   StaffRole,
 } from "@dental/shared";
 import type { ReactNode } from "react";
+import type React from "react";
+import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
+import type { ScheduleShiftWarning } from "../ScheduleShiftAnalytics";
 import type {
   AppointmentScheduleDraft,
   AppointmentScheduleSaveState,
@@ -42,6 +45,7 @@ export type {
 };
 
 export type ScheduleViewProps = {
+  auth?: AppLogicContextType["auth"] | undefined;
   appointmentLabels: Record<Appointment["status"], string>;
   appointmentReadinessById: Map<string, AppointmentReadiness>;
   appointmentReadinessLabels: Record<AppointmentReadiness["state"], string>;
@@ -68,7 +72,7 @@ export type ScheduleViewProps = {
   ) => Appointment["status"] | "all";
   openAppointmentEditor: (appointment: Appointment) => void;
   openScheduleWarning: (
-    warning: Dashboard["shiftIntelligence"]["scheduleWarnings"][number],
+    warning: ScheduleShiftWarning,
   ) => void;
   patientName: (
     patients: Dashboard["patients"],
@@ -106,15 +110,11 @@ export type ScheduleViewProps = {
   ) => void;
   visibleScheduleSuggestions: ScheduleSuggestion[];
   loadDashboard?: (options?: { adminSecret?: string }) => Promise<void>;
-  setDashboard?:
-    | ((
-        val: Dashboard | null | ((current: Dashboard | null) => Dashboard | null),
-      ) => void)
-    | ((updater: (prev: Dashboard) => Dashboard) => void);
+  setDashboard?: React.Dispatch<React.SetStateAction<Dashboard | null>> | undefined;
 };
 
 export type ScheduleHeaderToolbarProps = ScheduleViewToolbarProps & {
-  dashboard: Dashboard;
+  dashboard: Dashboard | null | undefined;
   scheduleStatusFilter: Appointment["status"] | "all";
   setScheduleStatusFilter: (status: string) => void;
   onOpenPreventiveInspection: () => void;
@@ -136,7 +136,10 @@ export type ScheduleHeaderToolbarProps = ScheduleViewToolbarProps & {
   newAppointmentDraft: AppointmentScheduleDraft;
   newAppointmentSaveState: AppointmentScheduleSaveState;
   newAppointmentError: string | null;
-  updateNewAppointmentDraft: (k: unknown, v: unknown) => void;
+  updateNewAppointmentDraft: <K extends keyof AppointmentScheduleDraft>(
+    key: K,
+    value: AppointmentScheduleDraft[K],
+  ) => void;
   createAppointmentFromDraft: (options?: {
     allowOverbooking?: boolean;
     allowEmergencyOverride?: boolean;

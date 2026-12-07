@@ -5,6 +5,7 @@ import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import { DentalToothIcon } from "../DentalToothIcon";
 import type { AppointmentProcedureBadgeProps } from "./appointmentCardTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export interface ScheduleLabBadgeDisplay {
 	readonly tone: "danger" | "success" | "warning";
@@ -67,9 +68,9 @@ export function resolveScheduleLabBadgeDisplay(
 	};
 }
 
-type AppointmentWithPlanInfo = Appointment & {
-	readonly planNumber?: string | number | null | undefined;
-};
+function readPlanProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 const DEFAULT_PREVIEW_APPOINTMENT: Appointment = {
 	id: "preview-appt-00000000-0000-0000-0000-000000000000",
@@ -105,9 +106,10 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 		);
 	};
 
-	const apptPlan = a as AppointmentWithPlanInfo;
-	const planBadgeTitle = apptPlan.planNumber || apptPlan.treatmentPlanId;
-	const hasTreatmentPlan = Boolean(apptPlan.treatmentPlanId || apptPlan.planNumber);
+	const rawPlanNumber = readPlanProp(a, "planNumber");
+	const planNumber = typeof rawPlanNumber === "string" || typeof rawPlanNumber === "number" ? rawPlanNumber : undefined;
+	const planBadgeTitle = planNumber || a.treatmentPlanId;
+	const hasTreatmentPlan = Boolean(a.treatmentPlanId || planNumber);
 
 	const labBadge = resolveScheduleLabBadgeDisplay(labStatusInfo, labSlaAlert);
 

@@ -15,6 +15,7 @@ import {
 	type ClinicalMaterialWriteoffResult,
 	type MaterialWriteoffTier,
 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { showToast } from "../../GlobalToast.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
@@ -25,12 +26,25 @@ async function safeReadWriteoffErrorMessage(res: Response, fallback: string): Pr
 	try {
 		const text = await res.text();
 		if (!text.trim()) return fallback;
-		const parsed = JSON.parse(text) as { message?: string; error?: string } | null;
-		return parsed?.message || parsed?.error || fallback;
+		const parsed: unknown = JSON.parse(text);
+		if (isPlainRecord(parsed)) {
+			if (typeof parsed.message === "string" && parsed.message) return parsed.message;
+			if (typeof parsed.error === "string" && parsed.error) return parsed.error;
+		}
+		return fallback;
 	} catch (err) {
 		clientLogger.warn("[useConsumablesBatchWriteoff] Failed to parse error JSON", err, { status: res.status });
 		return fallback;
 	}
+}
+
+function isShiftBatchWriteoffData(value: unknown): value is ShiftBatchWriteoffData {
+	return (
+		isPlainRecord(value) &&
+		typeof value.date === "string" &&
+		isPlainRecord(value.shiftStats) &&
+		Array.isArray(value.consumablesSummary)
+	);
 }
 
 export interface ShiftConsumableItem {
@@ -159,12 +173,9 @@ export function useConsumablesBatchWriteoff({
 				const orgParam = organizationId ? `/${organizationId}` : "";
 				const res = await fetch(`/api/inventory${orgParam}/shift-summary`, { headers });
 				if (res.ok) {
-					const resJson = await res.json();
-					const payload =
-						resJson && typeof resJson === "object" && "data" in resJson
-							? (resJson as { data?: ShiftBatchWriteoffData }).data
-							: (resJson as ShiftBatchWriteoffData);
-					if (isMounted && payload) setData(payload);
+					const resJson: unknown = await res.json();
+					const payload = unwrapApiEnvelope(resJson);
+					if (isMounted && isShiftBatchWriteoffData(payload)) setData(payload);
 				}
 			} catch (err) {
 				clientLogger.warn("[useConsumablesBatchWriteoff] Не удалось загрузить сводку списания смены, используются техкарты по умолчанию", err, { module: "Inventory" });
@@ -177,13 +188,10 @@ export function useConsumablesBatchWriteoff({
 	}, [isOpen, organizationId, getHeaders]);
 
 	const hasOverdraft =
-		Boolean(stockBatches?.some((b) => {
-			const item = b as { quantityAvailable?: number } | undefined;
-			return typeof item?.quantityAvailable === "number" && item.quantityAvailable <= 0;
-		})) ||
+		Boolean(stockBatches?.some((b) => isPlainRecord(b) && typeof b.quantityAvailable === "number" && b.quantityAvailable <= 0)) ||
 		Boolean(warehouseItems?.some((w) => {
-			const rec = w as { stockQuantity?: number; quantity?: number } | null | undefined;
-			const qty = typeof rec?.stockQuantity === "number" ? rec.stockQuantity : rec?.quantity;
+			if (!isPlainRecord(w)) return false;
+			const qty = typeof w.stockQuantity === "number" ? w.stockQuantity : typeof w.quantity === "number" ? w.quantity : undefined;
 			return typeof qty === "number" && qty <= 0;
 		})) ||
 		data.consumablesSummary.some((c) => c.isOverdraft);

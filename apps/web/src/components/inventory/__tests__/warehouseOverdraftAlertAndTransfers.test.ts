@@ -7,14 +7,25 @@ import {
 
 describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 	it("фоновый движок performAutoVisitBomDeduction отправляет alert на /overdraft-alert", async () => {
-		const capturedCalls: Array<{ url: string; body: any }> = [];
-		const mockFetch = async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-			capturedCalls.push({
-				url: String(url),
-				body: init?.body ? JSON.parse(String(init.body)) : null,
-			});
-			return new Response(JSON.stringify({ success: true, recordedCount: 1 }), { status: 200 });
-		};
+		const capturedCalls: Array<{
+			url: string;
+			body: {
+				visitId?: string;
+				cabinetId?: string;
+				chairId?: string;
+				items?: Array<{ deficitQty?: number }>;
+			} | null;
+		}> = [];
+		const mockFetch: typeof fetch = Object.assign(
+			async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+				capturedCalls.push({
+					url: String(url),
+					body: init?.body ? JSON.parse(String(init.body)) : null,
+				});
+				return new Response(JSON.stringify({ success: true, recordedCount: 1 }), { status: 200 });
+			},
+			{ preconnect: () => {} },
+		);
 
 		const result = await performAutoVisitBomDeduction({
 			visitId: "VIS-INQ-001",
@@ -36,17 +47,17 @@ describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 			},
 			allowOverdraft: true,
 			includeStandardPpe: false,
-			fetchFn: mockFetch as unknown as typeof fetch,
+			fetchFn: mockFetch,
 		});
 
 		assert.equal(result.hasOverdraft, true);
 
 		const alertCall = capturedCalls.find((c) => c.url.endsWith("/overdraft-alert"));
 		assert.ok(alertCall, "Должен быть вызван эндпоинт /overdraft-alert");
-		assert.equal(alertCall.body.visitId, "VIS-INQ-001");
-		assert.equal(alertCall.body.cabinetId, "Кабинет 2 (Терапия)");
-		assert.equal(alertCall.body.chairId, "Кресло 1 (A-dec)");
-		assert.equal(alertCall.body.items[0].deficitQty, 2);
+		assert.equal(alertCall.body?.visitId, "VIS-INQ-001");
+		assert.equal(alertCall.body?.cabinetId, "Кабинет 2 (Терапия)");
+		assert.equal(alertCall.body?.chairId, "Кресло 1 (A-dec)");
+		assert.equal(alertCall.body?.items?.[0]?.deficitQty, 2);
 	});
 
 	it("фоновый движок performAutoVisitBomDeduction без флагов перерасхода при наличии остатков пишет списание без alert", async () => {
@@ -75,15 +86,21 @@ describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 
 		const capturedCalls: Array<{ url: string; body: { items?: Array<{ name?: string; quantity?: number }> } | null }> = [];
 		const overdraftEvents: number[] = [];
-		const mockFetch = async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-			capturedCalls.push({
-				url: String(url),
-				body: init?.body
-					? (JSON.parse(String(init.body)) as { items?: Array<{ name?: string; quantity?: number }> })
-					: null,
-			});
-			return new Response(JSON.stringify({ success: true, recordedCount: 1 }), { status: 200 });
-		};
+		const mockFetch: typeof fetch = Object.assign(
+			async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+				const rawBody: unknown = init?.body ? JSON.parse(String(init.body)) : null;
+				const body =
+					typeof rawBody === "object" && rawBody !== null && "items" in rawBody && Array.isArray(rawBody.items)
+						? { items: rawBody.items }
+						: null;
+				capturedCalls.push({
+					url: String(url),
+					body,
+				});
+				return new Response(JSON.stringify({ success: true, recordedCount: 1 }), { status: 200 });
+			},
+			{ preconnect: () => {} },
+		);
 
 		const result = await performAutoVisitBomDeduction({
 			visitId: "VIS-INQ-002",
@@ -100,7 +117,7 @@ describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 			onOverdraftAlert: () => {
 				overdraftEvents.push(1);
 			},
-			fetchFn: mockFetch as unknown as typeof fetch,
+			fetchFn: mockFetch,
 		});
 
 		assert.equal(result.hasOverdraft, false);

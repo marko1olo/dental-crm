@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Patient } from "@dental/shared";
+import { createTestPatient } from "./scheduleTestFixtures";
 import {
 	findPotentialDuplicates,
 	highlightSearchMatches,
@@ -9,23 +10,23 @@ import {
 
 describe("Patient Quick Search & Highlighting Engine", () => {
 	const samplePatients: Patient[] = [
-		{
+		createTestPatient({
 			id: "pat-1",
 			fullName: "Иванов Иван Иванович",
 			phone: "+7 (916) 123-45-67",
 			birthDate: "1985-04-12",
 			cardNumber: "10042",
 			balanceRub: -4500,
-		} as unknown as Patient,
-		{
+		}),
+		createTestPatient({
 			id: "pat-2",
 			fullName: "Смирнова Елена Сергеевна",
 			phone: "+7 925 999-88-77",
 			birthDate: "1992-11-23",
 			cardNumber: "10043",
 			balanceRub: 12000,
-		} as unknown as Patient,
-		{
+		}),
+		createTestPatient({
 			id: "pat-3",
 			fullName: "Фёдоров Артём Павлович",
 			phone: "+7 (903) 555-44-33",
@@ -36,7 +37,7 @@ describe("Patient Quick Search & Highlighting Engine", () => {
 				legalRepresentativeFullName: "Фёдорова Ольга Викторовна",
 				legalRepresentativePhone: "+7 (916) 777-11-22",
 			},
-		} as unknown as Patient,
+		}),
 	];
 
 	it("1.1 searchPatientsQuick — Phone fragment search ('916', '925', '4567')", () => {

@@ -3,6 +3,7 @@ import React from "react";
 import { resolveChairDutyDoctor } from "../chairRosterMath";
 import { QuickFreeSlotsPanel } from "./QuickFreeSlotsPanel";
 import { QuickDurationPresetsRow } from "./QuickDurationPresetsRow";
+import { NetworkAvailableSlotsPanel } from "../../../features/network-hq/NetworkAvailableSlotsPanel";
 import type { SelectedServicesSummaryCardProps } from "./types";
 
 export function QuickDurationAndSlotsSection({
@@ -84,6 +85,15 @@ export function QuickDurationAndSlotsSection({
           handleSelectDuration={handleSelectDuration}
         />
       </div>
+
+      <NetworkAvailableSlotsPanel
+        durationMinutes={durationMinutes}
+        onSelectNetworkSlot={(slot) => {
+          setStartsAtLocal(`${slot.localDate}T${slot.localTime.slice(0, 5)}`);
+          if (slot.chairId) setChairId(slot.chairId);
+          setDoctorUserId(slot.doctorId);
+        }}
+      />
     </div>
   );
 }

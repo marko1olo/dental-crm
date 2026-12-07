@@ -1,4 +1,4 @@
-import type { Appointment, AppointmentLabStatusInfo, Dashboard, Patient } from "@dental/shared";
+import type { Appointment, AppointmentLabStatusInfo, Dashboard, LabSlaAlertDto, Patient } from "@dental/shared";
 import type { ScheduleDensityMode, DoctorSpecialtyTheme, LabOrderLookupMaps } from "../appointmentCardHelpers";
 
 export type ScheduleStaffMember = NonNullable<Dashboard["clinicSettings"]>["staff"][number];
@@ -107,6 +107,7 @@ export interface AppointmentProcedureBadgeProps {
 	docTheme: DoctorSpecialtyTheme | null;
 	durationMin: number;
 	labStatusInfo?: AppointmentLabStatusInfo | null | undefined;
+	labSlaAlert?: LabSlaAlertDto | null | undefined;
 }
 
 export interface AppointmentQuickActionsMenuProps {

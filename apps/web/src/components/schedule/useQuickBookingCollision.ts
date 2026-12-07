@@ -10,6 +10,11 @@ import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { SEED_LAB_ORDERS } from "../lab/dentalLabCatalogData";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+
+function isMinimalLabOrder(value: unknown): value is MinimalLabOrderForSchedule {
+  return isPlainRecord(value);
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -79,14 +84,11 @@ export function useQuickBookingCollision({
       })
       .then((rawJson: unknown) => {
         if (!active || !rawJson) return;
-        const payload =
-          typeof rawJson === "object" && "data" in rawJson
-            ? ((rawJson as { data?: unknown }).data ?? rawJson)
-            : rawJson;
+        const payload = unwrapApiEnvelope(rawJson);
         if (Array.isArray(payload)) {
-          setFetchedPatientLabOrders(payload as MinimalLabOrderForSchedule[]);
-        } else if (payload && typeof payload === "object" && Array.isArray((payload as { items?: unknown }).items)) {
-          setFetchedPatientLabOrders((payload as { items: MinimalLabOrderForSchedule[] }).items);
+          setFetchedPatientLabOrders(payload.filter(isMinimalLabOrder));
+        } else if (isPlainRecord(payload) && Array.isArray(payload.items)) {
+          setFetchedPatientLabOrders(payload.items.filter(isMinimalLabOrder));
         }
       })
       .catch((err) => {
@@ -100,6 +102,7 @@ export function useQuickBookingCollision({
   }, [patientId]);
 
   const collision = useMemo(() => {
+    const emptyLabCollision: QuickBookingLabCollisionInfo | null = null;
     if (!startsAtLocal) {
       return {
         hasCollision: false,
@@ -107,7 +110,7 @@ export function useQuickBookingCollision({
         conflictingAppointment: null,
         message: null,
         suggestedSlot: null,
-        labCollision: null as QuickBookingLabCollisionInfo | null,
+        labCollision: emptyLabCollision,
       };
     }
     const startsAtIso = fromLocal(startsAtLocal);
@@ -150,10 +153,10 @@ export function useQuickBookingCollision({
         "id" in rawLabOrder &&
         typeof rawLabOrder.id === "string"
       ) {
-        const embedded = rawLabOrder as MinimalLabOrderForSchedule;
         apptLabOrders.push({
-          ...embedded,
-          patientId: embedded.patientId ?? appt.patientId ?? null,
+          ...rawLabOrder,
+          toothFdi: rawLabOrder.toothFdi != null ? String(rawLabOrder.toothFdi) : null,
+          patientId: rawLabOrder.patientId ?? appt.patientId ?? null,
         });
       }
     }

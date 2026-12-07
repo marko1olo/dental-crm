@@ -1,6 +1,6 @@
 import React from "react";
 import { Armchair, Calendar, Clock, Sun, User } from "lucide-react";
-import type { DentalSpecialty } from "@dental/shared";
+import { dentalSpecialtySchema } from "@dental/shared";
 import { specialtyLabels } from "../../../workspaceUiLabels";
 import type { useDoctorFreeSlotsController } from "./useDoctorFreeSlotsController";
 
@@ -72,11 +72,15 @@ export function DoctorFreeSlotsFilters({ ctrl }: DoctorFreeSlotsFiltersProps) {
               data-testid={`filter-doc-${doc.id}`}
             >
               {doc.fullName}
-              {doc.specialties?.[0] && (
-                <span className={`ml-1 font-normal ${selectedDoctorId === doc.id ? "opacity-85" : "opacity-75"}`}>
-                  ({specialtyLabels[doc.specialties[0] as DentalSpecialty] || doc.specialties[0]})
-                </span>
-              )}
+              {doc.specialties?.[0] && (() => {
+                const parsed = dentalSpecialtySchema.safeParse(doc.specialties[0]);
+                const label = parsed.success ? specialtyLabels[parsed.data] : undefined;
+                return (
+                  <span className={`ml-1 font-normal ${selectedDoctorId === doc.id ? "opacity-85" : "opacity-75"}`}>
+                    ({label || doc.specialties[0]})
+                  </span>
+                );
+              })()}
             </button>
           ))}
         </div>

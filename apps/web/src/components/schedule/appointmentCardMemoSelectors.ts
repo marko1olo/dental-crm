@@ -1,4 +1,9 @@
 import type { AppointmentCardProps } from "./AppointmentCardTypes";
+import { isPlainRecord } from "../../utils/typeGuards";
+
+function readTeethProp(obj: unknown): unknown {
+	return isPlainRecord(obj) ? obj.teeth : undefined;
+}
 
 export function isAppointmentEntityEqual(prev: AppointmentCardProps, next: AppointmentCardProps): boolean {
 	if (prev.appointment === next.appointment) return true;
@@ -18,8 +23,8 @@ export function isAppointmentEntityEqual(prev: AppointmentCardProps, next: Appoi
 	) {
 		return false;
 	}
-	const prevTeeth = (p as { teeth?: unknown })?.teeth;
-	const nextTeeth = (n as { teeth?: unknown })?.teeth;
+	const prevTeeth = readTeethProp(p);
+	const nextTeeth = readTeethProp(n);
 	if (Array.isArray(prevTeeth) || Array.isArray(nextTeeth)) {
 		if (!Array.isArray(prevTeeth) || !Array.isArray(nextTeeth)) return false;
 		if (prevTeeth.length !== nextTeeth.length) return false;

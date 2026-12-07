@@ -1,64 +1,49 @@
 import type { Appointment, Dashboard, Patient } from "@dental/shared";
+import type { AppointmentCardProps } from "../AppointmentCard";
+import {
+	createTestAppointment,
+	createTestDashboard,
+	createTestPatient,
+} from "./scheduleTestFixtures";
 
-export const debtorPatient: Patient = {
+export const debtorPatient: Patient = createTestPatient({
 	id: "pat-debtor",
 	organizationId: "org-1",
 	fullName: "Кузнецов Петр Сергеевич",
 	phone: "+7 (999) 555-44-33",
-	email: null,
-	notes: null,
 	birthDate: "1988-03-12",
-	status: "active",
 	balanceRub: -4500,
-	gender: null,
-	administrativeProfile: null,
-	createdAt: "2026-01-01T00:00:00.000Z",
-	updatedAt: "2026-01-01T00:00:00.000Z",
-};
+});
 
-export const advancePatient: Patient = {
+export const advancePatient: Patient = createTestPatient({
 	id: "pat-advance",
 	organizationId: "org-1",
 	fullName: "Васильева Мария Ивановна",
 	phone: "+7 (999) 222-33-44",
-	email: null,
-	notes: null,
 	birthDate: "1992-07-24",
-	status: "active",
 	balanceRub: 12000,
-	gender: null,
-	administrativeProfile: null,
-	createdAt: "2026-01-01T00:00:00.000Z",
-	updatedAt: "2026-01-01T00:00:00.000Z",
-};
+});
 
-export const zeroPatient: Patient = {
+export const zeroPatient: Patient = createTestPatient({
 	id: "pat-zero",
 	organizationId: "org-1",
 	fullName: "Сидоров Иван Павлович",
 	phone: "+7 (999) 777-66-55",
-	email: null,
-	notes: null,
 	birthDate: "1995-11-05",
-	status: "active",
 	balanceRub: 0,
-	gender: null,
-	administrativeProfile: null,
-	createdAt: "2026-01-01T00:00:00.000Z",
-	updatedAt: "2026-01-01T00:00:00.000Z",
-};
+});
 
-export const mockDashboard: any = {
+export const mockDashboard: Dashboard = createTestDashboard({
 	patients: [debtorPatient, advancePatient, zeroPatient],
 	appointments: [],
 	clinicSettings: {
 		staff: [{ id: "doc-1", fullName: "Д-р Иванов", role: "doctor", active: true }],
 		chairs: [{ id: "chair-1", name: "Кабинет 1", active: true }],
-		profile: { mode: "standard", timezone: "Europe/Moscow" },
+		profile: { mode: "small_clinic", timezone: "Europe/Moscow" },
 	},
-};
+});
 
-export const baseAppointment: any = {
+export const baseAppointment: Appointment = createTestAppointment({
 	id: "app-1",
 	organizationId: "org-1",
 	patientId: "pat-debtor",
@@ -70,7 +55,7 @@ export const baseAppointment: any = {
 	status: "planned",
 	reason: "Консультация",
 	comment: "Первичный прием",
-};
+});
 
 export const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
@@ -84,15 +69,18 @@ export const mockAppointmentLabels: Record<Appointment["status"], string> = {
 
 export const activeVisitLockedStatuses = new Set<Appointment["status"]>(["in_treatment"]);
 
-export function createCardProps(appt: any, dashboard: any = mockDashboard) {
+export function createCardProps(
+	appt: Appointment,
+	dashboard: Dashboard = mockDashboard,
+): AppointmentCardProps {
 	return {
 		appointment: appt,
-		dashboard: dashboard as Dashboard,
+		dashboard,
 		visibleScheduleSuggestions: [],
 		appointmentReadinessById: new Map(),
 		appointmentLabels: mockAppointmentLabels,
 		appointmentDraft: {},
-		appointmentSaveState: "idle" as const,
+		appointmentSaveState: "idle",
 		appointmentSaveError: null,
 		appointmentDirty: false,
 		appointmentEditing: false,
@@ -108,7 +96,10 @@ export function createCardProps(appt: any, dashboard: any = mockDashboard) {
 		closeAppointmentEditor: () => {},
 		updateAppointmentScheduleDraft: () => {},
 		saveAppointmentSchedule: async () => true,
-		normalizedAppointmentStatus: (v: any) => v,
+		normalizedAppointmentStatus: (v) =>
+			typeof v === "string" && v in mockAppointmentLabels
+				? (v as Appointment["status"])
+				: "planned",
 		toDateTimeLocalValue: (v: string) => v,
 		fromDateTimeLocalValue: (v: string) => v,
 		useManualSelects: false,

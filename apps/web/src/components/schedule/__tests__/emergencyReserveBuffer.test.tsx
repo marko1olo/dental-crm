@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { renderToString } from 'react-dom/server';
 import { ScheduleGrid } from '../ScheduleGrid';
 import type { Dashboard } from '@dental/shared';
+import { createTestDashboard } from './scheduleTestFixtures';
 
 describe('Schedule Emergency Reserve Buffer', () => {
   it('renders emergency reserve buffer slots with CITO styling in multi-chair view', () => {
-    const mockDashboard = {
+    const mockDashboard: Dashboard = createTestDashboard({
       clinicSettings: {
         profile: {
           organizationId: 'c-1',
@@ -39,7 +40,7 @@ describe('Schedule Emergency Reserve Buffer', () => {
             active: true,
             notes: null,
             room: '2',
-            specialization: 'surgery',
+            specialization: 'surgeon',
             hasXraySensor: true,
             hasMicroscope: false,
             hasSurgeryKit: true,
@@ -72,7 +73,7 @@ describe('Schedule Emergency Reserve Buffer', () => {
         },
       ],
       appointments: [],
-    } as unknown as Dashboard;
+    });
 
     const html = renderToString(
       <ScheduleGrid

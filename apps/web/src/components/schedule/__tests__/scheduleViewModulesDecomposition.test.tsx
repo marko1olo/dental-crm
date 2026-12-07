@@ -10,7 +10,8 @@ import {
 	default as DefaultScheduleView,
 } from "../../../ScheduleView.js";
 import { useScheduleFilterSummary } from "../../../components/schedule/scheduleViewModules/useScheduleFilterSummary.js";
-import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext.js";
+import { AppLogicProvider } from "../../../contexts/AppLogicContext.js";
+import { createTestAppContext, createTestDashboard } from "./scheduleTestFixtures.js";
 
 function FilterSummaryHarness(
 	props: Parameters<typeof useScheduleFilterSummary>[0],
@@ -25,14 +26,9 @@ function FilterSummaryHarness(
 
 describe("ScheduleView Monolith Decomposition Suite (Live 6G SUT)", () => {
 	it("1. renders disconnected empty state when dashboard is missing", () => {
-		const ctx = {
+		const ctx = createTestAppContext({
 			dashboard: null,
-			auth: {
-				currentUser: { name: "Администратор" },
-				denteClinicalMutationHeaders: () => ({}),
-				denteClinicalReadHeaders: () => ({}),
-			},
-		} as unknown as AppLogicContextType;
+		});
 
 		const html = renderToStaticMarkup(
 			React.createElement(
@@ -47,19 +43,14 @@ describe("ScheduleView Monolith Decomposition Suite (Live 6G SUT)", () => {
 	});
 
 	it("2. renders canonical ScheduleView with id='schedule' and data-testid='schedule-view'", () => {
-		const ctx = {
-			dashboard: {
+		const ctx = createTestAppContext({
+			dashboard: createTestDashboard({
 				appointments: [],
 				patients: [],
 				staff: [],
 				clinicSettings: { profile: { clinicName: "ДЕНТЕ" }, chairs: [], staff: [] },
-			},
-			auth: {
-				currentUser: { name: "Администратор" },
-				denteClinicalMutationHeaders: () => ({}),
-				denteClinicalReadHeaders: () => ({}),
-			},
-		} as unknown as AppLogicContextType;
+			}),
+		});
 
 		const html = renderToStaticMarkup(
 			React.createElement(
@@ -166,12 +157,12 @@ describe("ScheduleView Monolith Decomposition Suite (Live 6G SUT)", () => {
 					cancelled: "Отменен",
 					no_show: "Не явился",
 				},
-				dashboard: {
+				dashboard: createTestDashboard({
 					clinicSettings: {
 						staff: [{ id: "doc-1", fullName: "Смирнова Е.А." }],
 						chairs: [{ id: "chair-1", name: "Кресло 1" }],
 					},
-				} as never,
+				}),
 				scheduleOverlapCount: 1,
 				shiftWarnings: [],
 				resetScheduleFilters: () => {},

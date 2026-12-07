@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import type { Appointment } from "@dental/shared";
 import {
 	AppointmentQuickActions,
-	type QuickActionStatus,
 } from "./AppointmentQuickActions";
 
 describe("AppointmentQuickActions", () => {
@@ -62,15 +62,14 @@ describe("AppointmentQuickActions", () => {
 	});
 
 	it("locks closed visit statuses when appointment has active open visit", () => {
-		const lockedStatuses = new Set<QuickActionStatus>(["completed", "no_show"]);
+		const lockedStatuses = new Set<Appointment["status"]>(["completed", "no_show"]);
 		const html = renderToString(
 			React.createElement(AppointmentQuickActions, {
 				appointmentId: "appt-lock",
 				currentStatus: "in_treatment",
 				patientName: "Смирнов Павел",
 				appointmentHasOpenVisit: true,
-				// biome-ignore lint/suspicious/noExplicitAny: test set
-				activeVisitLockedAppointmentStatuses: lockedStatuses as any,
+				activeVisitLockedAppointmentStatuses: lockedStatuses,
 				onStatusChange: () => {},
 			}),
 		);

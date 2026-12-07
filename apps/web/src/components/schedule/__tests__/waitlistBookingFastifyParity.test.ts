@@ -10,57 +10,53 @@ import test, { describe, beforeEach, afterEach } from "node:test";
 const it = test;
 
 import type { TargetSlotInfo, WaitlistCandidateItem } from "../waitlist/waitlistTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
+import { createTestJsonResponse, createTestMockFetch } from "./scheduleTestFixtures";
 
 describe("Red Team Inquisition: [SCH-02] Waitlist Booking Real Database Mutation", () => {
-	let fetchCalls: Array<{ url: string; method: string; body: any }> = [];
+	let fetchCalls: Array<{
+		url: string;
+		method: string;
+		body: Record<string, unknown> | null;
+	}> = [];
 	const originalFetch = globalThis.fetch;
 
 	beforeEach(() => {
 		fetchCalls = [];
-		globalThis.fetch = async (url: string | URL | Request, init?: RequestInit) => {
-			const urlStr = String(url);
+		globalThis.fetch = createTestMockFetch(async (urlStr, init) => {
 			const method = init?.method || "GET";
-			let body: any = null;
-			if (init?.body) {
+			let body: Record<string, unknown> | null = null;
+			if (typeof init?.body === "string") {
 				try {
-					body = JSON.parse(String(init.body));
+					const parsed: unknown = JSON.parse(init.body);
+					if (isPlainRecord(parsed)) body = parsed;
 				} catch {
-					body = init.body;
+					body = null;
 				}
 			}
 			fetchCalls.push({ url: urlStr, method, body });
 
 			if (urlStr.includes("/api/appointments") && method === "PATCH") {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
+				return createTestJsonResponse(
+					{
 						appointment: { id: "appt-patched-1", status: "planned" },
-					}),
-				} as any;
+					},
+					200,
+				);
 			}
 			if (urlStr.includes("/api/appointments") && method === "POST") {
-				return {
-					ok: true,
-					status: 201,
-					json: async () => ({
+				return createTestJsonResponse(
+					{
 						appointment: { id: "appt-created-1", status: "planned" },
-					}),
-				} as any;
+					},
+					201,
+				);
 			}
 			if (urlStr.includes("/api/waitlist") && (method === "PATCH" || method === "PUT")) {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({ status: "fulfilled" }),
-				} as any;
+				return createTestJsonResponse({ status: "fulfilled" }, 200);
 			}
-			return {
-				ok: true,
-				status: 200,
-				json: async () => ({}),
-			} as any;
-		};
+			return createTestJsonResponse({}, 200);
+		});
 	});
 
 	afterEach(() => {

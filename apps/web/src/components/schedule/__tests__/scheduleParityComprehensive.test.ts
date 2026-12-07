@@ -15,6 +15,7 @@ import {
 import { ScheduleView } from "../../../ScheduleView";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
 import { ScheduleGrid } from "../ScheduleGrid";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
 describe("Schedule & Chair Roster Comprehensive Parity", () => {
 	describe("1. Dental Chair Duty Doctor Shift Resolution (Parity)", () => {
@@ -203,15 +204,19 @@ describe("Schedule & Chair Roster Comprehensive Parity", () => {
 			assert.equal(DEFAULT_SOLO_CHAIR.id, "default-chair");
 			const gridHtml = renderToString(
 				React.createElement(ScheduleGrid, {
-					dashboard: {
+					dashboard: createTestDashboard({
 						clinicSettings: {
-							clinicMode: "solo_doctor",
-							profile: { name: "Соло Клиника", clinicMode: "solo_doctor" },
+							profile: {
+								clinicName: "Соло Клиника",
+								name: "Соло Клиника",
+								mode: "solo_doctor",
+								clinicMode: "solo_doctor",
+							},
 							chairs: [{ id: DEFAULT_SOLO_CHAIR.id, name: "Кресло 1 (Основное)", active: true }],
 							staff: [{ id: "doc-solo", fullName: "Соло Врач", role: "doctor", active: true }],
 						},
 						patients: [],
-					} as unknown as import("@dental/shared").Dashboard,
+					}),
 					dateKey: "2026-09-08",
 					appointments: [],
 					onSlotClick: () => {},
@@ -347,7 +352,7 @@ describe("Schedule & Chair Roster Comprehensive Parity", () => {
 	});
 
 	describe("4. Canonical Component Exports & Integrity Verification", () => {
-		const minimalDashboard = {
+		const minimalDashboard = createTestDashboard({
 			clinicSettings: {
 				profile: { clinicName: "DENTE Demo Clinic", timezone: "Europe/Moscow" },
 				chairs: [
@@ -358,7 +363,7 @@ describe("Schedule & Chair Roster Comprehensive Parity", () => {
 			},
 			appointments: [],
 			patients: [],
-		} as unknown as import("@dental/shared").Dashboard;
+		});
 
 		const appointmentLabels: Record<import("@dental/shared").Appointment["status"], string> = {
 			planned: "Запланирован",

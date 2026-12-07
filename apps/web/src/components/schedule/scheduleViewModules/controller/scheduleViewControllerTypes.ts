@@ -36,8 +36,8 @@ export interface ScheduleGridNavigationResult {
   scheduleViewMode: ScheduleViewMode;
   setScheduleViewMode: (mode: ScheduleViewMode) => void;
   currentDateKey: string;
-  scheduleDayGroups: ScheduleDayGroup[];
-  visibleDayGroups: ScheduleDayGroup[];
+  scheduleDayGroups: ScheduleDayGroup<Appointment>[];
+  visibleDayGroups: ScheduleDayGroup<Appointment>[];
   scheduleOverlapCount: number;
   shiftQueueCounts: {
     all: number;

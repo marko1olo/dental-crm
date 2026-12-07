@@ -20,6 +20,18 @@ import {
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { buildChairDoctorAssignmentsByDate } from "./scheduleViewShifts";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function isDoctorShift(value: unknown): value is DoctorShift {
+  return (
+    isPlainRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.doctorId === "string" &&
+    typeof value.dateIso === "string" &&
+    typeof value.startTime === "string" &&
+    typeof value.endTime === "string"
+  );
+}
 
 export interface UseScheduleRosterDataParams {
   dashboard: Dashboard | null | undefined;
@@ -68,14 +80,8 @@ export function useScheduleRosterData({
           return;
         }
         const data: unknown = await res.json();
-        if (
-          isMounted &&
-          data &&
-          typeof data === "object" &&
-          "shifts" in data &&
-          Array.isArray((data as { shifts?: unknown }).shifts)
-        ) {
-          const shifts = (data as { shifts: DoctorShift[] }).shifts;
+        if (isMounted && isPlainRecord(data) && Array.isArray(data.shifts)) {
+          const shifts = data.shifts.filter(isDoctorShift);
           if (shifts.length > 0) {
             try {
               safeLocalStorageSetItem(
@@ -192,7 +198,7 @@ export function useScheduleRosterData({
         role = "pediatric";
       } else if (
         s.specialties?.includes("hygienist") ||
-        (s.role as string) === "hygienist"
+        String(s.role) === "hygienist"
       ) {
         role = "hygienist";
       } else {
@@ -218,14 +224,12 @@ export function useScheduleRosterData({
         shortName = `Д-р ${shortName}`;
       }
 
-      const extStaff = s as typeof s & {
-        tabNumber?: string;
-        preferredChairId?: string;
-        defaultAssistantId?: string;
-      };
+      const staffTabNumber = readOptionalStringProp(s, "tabNumber");
+      const preferredChairId = readOptionalStringProp(s, "preferredChairId");
+      const defaultAssistantId = readOptionalStringProp(s, "defaultAssistantId");
 
       const tabNumber =
-        extStaff.tabNumber ||
+        staffTabNumber ||
         String(101 + index).padStart(5, "0");
 
       return {
@@ -236,8 +240,8 @@ export function useScheduleRosterData({
         tabNumber,
         isDoctor,
         isAssistant,
-        preferredChairId: extStaff.preferredChairId,
-        defaultAssistantId: extStaff.defaultAssistantId,
+        preferredChairId,
+        defaultAssistantId,
         weeklyHourLimit: isDoctor ? 33 : 39,
         avatarColor: s.color || (isDoctor ? "#0d9488" : "#64748b"),
       };

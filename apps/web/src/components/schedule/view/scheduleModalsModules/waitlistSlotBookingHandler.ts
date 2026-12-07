@@ -6,6 +6,11 @@ import type { TargetSlotInfo } from "./scheduleModalsTypes";
 import { useScheduleStore } from "../../../../store/scheduleStore";
 import { denteQueryClient } from "../../../../lib/queryClient";
 import { invalidateClinicDomains } from "../../../../lib/query/index";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
+
+function readAuthUser(authObj: unknown): unknown {
+  return isPlainRecord(authObj) ? authObj.user : null;
+}
 
 function readStringField(obj: unknown, key: string): string {
   if (typeof obj !== "object" || obj === null) {
@@ -102,9 +107,9 @@ export async function handleBookWaitlistSlot({
             s.role === "head_doctor" ||
             s.role === "chief_doctor",
         )?.id ||
-        (dashboard?.appointments as Array<{ doctorUserId?: string | null }> | undefined)?.[0]?.doctorUserId ||
+        dashboard?.appointments?.[0]?.doctorUserId ||
         auth?.activeWorkspaceProfile?.id ||
-        (auth as { user?: { id?: string } } | null | undefined)?.user?.id;
+        readOptionalStringProp(readAuthUser(auth), "id");
 
       if (!doctorUserId) {
         throw new Error("Не удалось определить врача для записи. Пожалуйста, укажите врача в расписании.");

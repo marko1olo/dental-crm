@@ -1,5 +1,6 @@
 import type { Chair, StaffMember } from "@dental/shared";
 import type { ChairDoctorShiftAssignment } from "../gridTypes";
+import { readOptionalStringProp } from "../../../../utils/typeGuards";
 
 export function resolveSuggestedDoctorForChair(
 	targetChairId: string,
@@ -8,12 +9,12 @@ export function resolveSuggestedDoctorForChair(
 ): StaffMember | null {
 	if (doctors.length === 0) return null;
 	const targetChair = effectiveChairs.find((c) => c.id === targetChairId);
-	const defaultDocId = (targetChair as { defaultDoctorId?: string })?.defaultDoctorId;
+	const defaultDocId = readOptionalStringProp(targetChair, "defaultDoctorId");
 	if (defaultDocId) {
 		const defaultDoc = doctors.find((d) => d.id === defaultDocId);
 		if (defaultDoc) return defaultDoc;
 	}
-	const chairSpec = (targetChair as { specialization?: string })?.specialization;
+	const chairSpec = readOptionalStringProp(targetChair, "specialization");
 	if (chairSpec) {
 		const matchingDoc = doctors.find(
 			(d) =>

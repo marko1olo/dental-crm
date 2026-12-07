@@ -4,13 +4,10 @@ import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
-interface ExtendedAppointment extends Appointment {
-	priceRub?: number | string | null;
-	amountRub?: number | string | null;
-	totalRub?: number | string | null;
-	serviceTitle?: string | null;
-	comment: string | null;
+function readApptCheckoutProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
 }
 
 export function triggerAppointmentCheckout(
@@ -19,13 +16,15 @@ export function triggerAppointmentCheckout(
 	patientPhone?: string | null,
 	patientId?: string | null,
 ) {
-	const a = appointment as ExtendedAppointment;
-	const resolvedPatientId = patientId || a.patientId;
+	const resolvedPatientId = patientId || appointment.patientId;
 	if (resolvedPatientId) {
 		usePatientStore.getState().setSelectedPatientId(resolvedPatientId);
 	}
 
-	const rawPrice = a.priceRub ?? a.amountRub ?? a.totalRub;
+	const rawPrice =
+		readApptCheckoutProp(appointment, "priceRub") ??
+		readApptCheckoutProp(appointment, "amountRub") ??
+		readApptCheckoutProp(appointment, "totalRub");
 	const resolvedPriceRub =
 		rawPrice !== null &&
 		rawPrice !== undefined &&
@@ -38,10 +37,10 @@ export function triggerAppointmentCheckout(
 		patientId: resolvedPatientId || "",
 		patientName,
 		patientPhone: patientPhone || "",
-		visitId: a.id,
+		visitId: appointment.id,
 		services: [
 			{
-				name: a.serviceTitle || a.comment || "Стоматологический приём",
+				name: readOptionalStringProp(appointment, "serviceTitle") || appointment.comment || "Стоматологический приём",
 				priceRub: resolvedPriceRub,
 				quantity: 1,
 				totalRub: resolvedPriceRub,

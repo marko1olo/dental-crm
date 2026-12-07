@@ -7,9 +7,19 @@ import { QuickAddChairModal } from "../../QuickAddChairModal";
 import { DoctorCalendarSyncModal } from "../../DoctorCalendarSyncModal";
 import { DoctorShiftDrawer } from "../../roster/DoctorShiftDrawer";
 import type { ScheduleViewModalsProps } from "./scheduleModalsTypes";
+import { isPlainRecord } from "../../../../utils/typeGuards";
 
-interface ClinicSettingsWithBranches {
-  branches?: readonly { id: string; name: string }[];
+function readClinicBranches(clinicSettings: unknown): { id: string; name: string }[] | undefined {
+  if (!isPlainRecord(clinicSettings) || !Array.isArray(clinicSettings.branches)) {
+    return undefined;
+  }
+  const branches: { id: string; name: string }[] = [];
+  for (const item of clinicSettings.branches) {
+    if (isPlainRecord(item) && typeof item.id === "string" && typeof item.name === "string") {
+      branches.push({ id: item.id, name: item.name });
+    }
+  }
+  return branches.length > 0 ? branches : undefined;
 }
 
 export function ScheduleRosterAndSyncModals(props: ScheduleViewModalsProps) {
@@ -76,7 +86,7 @@ export function ScheduleRosterAndSyncModals(props: ScheduleViewModalsProps) {
         initialData={editingChairData}
         onUpdateChair={handleAddChairFromSchedule}
         existingChairsCount={dashboard?.clinicSettings?.chairs?.length || 0}
-        branches={(dashboard?.clinicSettings as ClinicSettingsWithBranches | undefined)?.branches}
+        branches={readClinicBranches(dashboard?.clinicSettings)}
         doctors={scheduleDoctors?.map((d) => ({
           id: d.id,
           fullName: d.fullName || d.name || "Врач",

@@ -6,7 +6,7 @@ import {
   UserX,
 } from "lucide-react";
 import React from "react";
-import type { Appointment } from "@dental/shared";
+import { appointmentStatusSchema } from "@dental/shared";
 import type { QuickPresetChipsBarProps } from "./types";
 
 export function QuickStatusSelector({
@@ -102,7 +102,12 @@ export function QuickStatusSelector({
       <div className="pt-1.5">
         <select
           value={status}
-          onChange={(e) => setStatus(e.target.value as Appointment["status"])}
+          onChange={(e) => {
+            const parsed = appointmentStatusSchema.safeParse(e.target.value);
+            if (parsed.success) {
+              setStatus(parsed.data);
+            }
+          }}
           data-testid="select-appointment-status"
           className="w-full px-3 py-2 h-11 min-h-[44px] leading-normal rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--teal)] cursor-pointer"
           aria-label="Выбрать статус записи"

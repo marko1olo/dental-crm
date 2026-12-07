@@ -28,425 +28,23 @@ import {
 	isTechnicalBreakAppointment,
 } from "../scheduleCatalogData";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
+import type { AppointmentScheduleDraft } from "../view/scheduleViewTypes";
+import {
+	clickNode,
+	findAllNodesByTag,
+	findNodeByTestId,
+	setupMockDom,
+} from "./scheduleMockDomHarness";
+import { createTestDashboard } from "./scheduleTestFixtures";
 
-interface MockDomNode {
-	nodeType: number;
-	tagName: string;
-	nodeName: string;
-	style: Record<string, string>;
-	dataset: Record<string, string>;
-	children: MockDomNode[];
-	childNodes: MockDomNode[];
-	attributes: { name: string; value: string }[];
-	ownerDocument: unknown;
-	parentNode: MockDomNode | null;
-	textContent: string;
-	disabled?: boolean;
-	value?: string;
-	className?: string;
-	appendChild: (child: MockDomNode) => MockDomNode;
-	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
-	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
-	setAttribute: (name: string, value: string) => void;
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	removeAttribute: (name: string) => void;
-	dispatchEvent: (ev: { type: string; [key: string]: unknown }) => boolean;
-	getBoundingClientRect: () => {
-		top: number;
-		left: number;
-		right: number;
-		bottom: number;
-		width: number;
-		height: number;
-	};
-	focus: () => void;
-	blur: () => void;
-	contains: (other: MockDomNode) => boolean;
-	click?: () => void;
-	[key: string]: unknown;
-}
-
-function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
-	class FakeHTMLIFrameElement {}
-	class FakeHTMLElement {}
-	class FakeElement {}
-	class FakeNode {}
-
-	// biome-ignore lint/suspicious/noExplicitAny: mock DOM
-	const doc: any = {
-		nodeType: 9,
-		createTextNode: (text: string) => {
-			const tn: any = {
-				nodeType: 3,
-				_val: String(text ?? ""),
-				get textContent(): string {
-					return this._val;
-				},
-				set textContent(v: string) {
-					this._val = String(v ?? "");
-				},
-				get nodeValue(): string {
-					return this._val;
-				},
-				set nodeValue(v: string) {
-					this._val = String(v ?? "");
-				},
-				get data(): string {
-					return this._val;
-				},
-				set data(v: string) {
-					this._val = String(v ?? "");
-				},
-				style: createMockStyle(),
-				parentNode: null,
-				ownerDocument: null,
-			};
-			return tn;
-		},
-		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		activeElement: null,
-	};
-
-	function createMockStyle(): any {
-		const s: any = {
-			setProperty(k: string, v: string) {
-				s[k] = v;
-			},
-			removeProperty(k: string) {
-				delete s[k];
-			},
-			getPropertyValue(k: string) {
-				return s[k] || "";
-			},
-		};
-		return s;
-	}
-
-	function createMockElement(tag = "div"): MockDomNode {
-		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
-		const attrs: Record<string, string> = {};
-
-		const el: MockDomNode = {
-			nodeType: 1,
-			tagName: tag.toUpperCase(),
-			nodeName: tag.toUpperCase(),
-			style: createMockStyle(),
-			dataset: {},
-			children,
-			childNodes: children,
-			attributes: [],
-			ownerDocument: doc,
-			parentNode: null,
-			get textContent(): string {
-				let text = "";
-				for (const child of children) {
-					text += child.textContent || "";
-				}
-				return text;
-			},
-			set textContent(val: string) {
-				children.length = 0;
-				if (val) {
-					children.push(doc.createTextNode(val));
-				}
-			},
-			appendChild: (child: MockDomNode) => {
-				children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			insertBefore: (child: MockDomNode, before: MockDomNode | null) => {
-				const idx = before ? children.indexOf(before) : -1;
-				if (idx >= 0) children.splice(idx, 0, child);
-				else children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			removeChild: (child: MockDomNode) => {
-				const idx = children.indexOf(child);
-				if (idx >= 0) children.splice(idx, 1);
-				child.parentNode = null;
-				return child;
-			},
-			addEventListener: (type: string, fn: EventListener) => {
-				listeners[type] = listeners[type] || [];
-				listeners[type].push(fn);
-			},
-			removeEventListener: (type: string, fn: EventListener) => {
-				if (listeners[type]) {
-					listeners[type] = listeners[type].filter((l) => l !== fn);
-				}
-			},
-			setAttribute: (name: string, value: string) => {
-				attrs[name] = value;
-				if (name.startsWith("data-")) {
-					el.dataset[name.slice(5)] = value;
-				}
-				if (name === "disabled") {
-					el.disabled = true;
-				}
-				if (name === "class" || name === "className") {
-					el.className = value;
-				}
-			},
-			getAttribute: (name: string) => attrs[name] || null,
-			hasAttribute: (name: string) => name in attrs,
-			removeAttribute: (name: string) => {
-				delete attrs[name];
-				if (name === "disabled") {
-					el.disabled = false;
-				}
-			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-				const list = listeners[ev.type] || [];
-				for (const fn of list) {
-					fn(ev as unknown as Event);
-				}
-				return true;
-			},
-			getBoundingClientRect: () => ({
-				top: 0,
-				left: 0,
-				right: 1200,
-				bottom: 900,
-				width: 1200,
-				height: 900,
-			}),
-			focus: () => {},
-			blur: () => {},
-			contains: (other: MockDomNode) => {
-				let curr: MockDomNode | null = other;
-				while (curr) {
-					if (curr === el) return true;
-					curr = curr.parentNode;
-				}
-				return false;
-			},
-		};
-
-		if (tag.toUpperCase() === "SELECT") {
-			(el as any).multiple = false;
-			Object.defineProperty(el, "options", {
-				get() {
-					return children.filter((c) => c.tagName === "OPTION");
-				},
-			});
-			let selValue = "";
-			Object.defineProperty(el, "value", {
-				get() {
-					if ((el as any)._value !== undefined) return (el as any)._value;
-					const opts = (el as any).options as MockDomNode[];
-					const selectedOpts = opts.filter((o) => (o as any).selected);
-					if (selectedOpts.length > 0) return (selectedOpts[selectedOpts.length - 1] as any).value;
-					if (attrs.value !== undefined) return attrs.value;
-					return selValue;
-				},
-				set(v: string) {
-					selValue = v;
-					(el as any)._value = v;
-					attrs.value = v;
-					const opts = (el as any).options as MockDomNode[];
-					for (const opt of opts) {
-						(opt as any).selected = (opt as any).value === v;
-					}
-				},
-			});
-		}
-
-		if (tag.toUpperCase() === "OPTION") {
-			Object.defineProperty(el, "value", {
-				get() {
-					return attrs.value !== undefined ? attrs.value : el.textContent;
-				},
-				set(v: string) {
-					attrs.value = v;
-				},
-			});
-			Object.defineProperty(el, "selected", {
-				get() {
-					return attrs.selected === "true" || (el as any)._selected === true;
-				},
-				set(v: boolean) {
-					(el as any)._selected = v;
-					if (v) {
-						attrs.selected = "true";
-						if (el.parentNode && (el.parentNode as any).tagName === "SELECT") {
-							(el.parentNode as any)._value = (el as any).value;
-						}
-					} else {
-						attrs.selected = "false";
-					}
-				},
-			});
-		}
-
-		if (tag.toUpperCase() === "INPUT" || tag.toUpperCase() === "TEXTAREA") {
-			let inputVal = "";
-			Object.defineProperty(el, "value", {
-				get() {
-					if (attrs.value !== undefined) return attrs.value;
-					return inputVal;
-				},
-				set(v: string) {
-					inputVal = v;
-					attrs.value = v;
-				},
-			});
-		}
-
-		el.ownerDocument = doc;
-		return el;
-	}
-
-	doc.createElement = createMockElement;
-	doc.createElementNS = (_ns: string, tag: string) => createMockElement(tag);
-	doc.documentElement = createMockElement("html");
-	doc.body = createMockElement("body");
-	doc.documentElement.appendChild(doc.body);
-
-	// biome-ignore lint/suspicious/noExplicitAny: mock window
-	const win: any = {
-		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
-			winListeners[type] = winListeners[type] || [];
-			winListeners[type].push(fn);
-		},
-		removeEventListener: (type: string, fn: EventListener) => {
-			if (winListeners[type]) {
-				winListeners[type] = winListeners[type].filter((l) => l !== fn);
-			}
-		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-			const list = winListeners[ev.type] || [];
-			for (const fn of list) {
-				fn(ev as unknown as Event);
-			}
-			return true;
-		},
-		HTMLIFrameElement: FakeHTMLIFrameElement,
-		HTMLElement: FakeHTMLElement,
-		Element: FakeElement,
-		Node: FakeNode,
-		innerWidth: 1200,
-		matchMedia: (query: string) => ({
-			matches: false,
-			media: query,
-			onchange: null,
-			addListener: () => {},
-			removeListener: () => {},
-			addEventListener: () => {},
-			removeEventListener: () => {},
-			dispatchEvent: () => false,
-		}),
-	};
-	doc.defaultView = win;
-
-	// biome-ignore lint/suspicious/noExplicitAny: polyfill test DOM globals
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-	g.IS_REACT_ACT_ENVIRONMENT = true;
-
-	const storage: Record<string, string> = {};
-	const mockLocalStorage = {
-		getItem: (key: string) => storage[key] ?? null,
-		setItem: (key: string, val: string) => {
-			storage[key] = String(val);
-		},
-		removeItem: (key: string) => {
-			delete storage[key];
-		},
-		clear: () => {
-			for (const k of Object.keys(storage)) delete storage[k];
-		},
-	};
-	g.localStorage = mockLocalStorage;
-	win.localStorage = mockLocalStorage;
-
-	// biome-ignore lint/suspicious/noExplicitAny: mock fetch
-	g.fetch = async (_url: string, _opts?: any) => ({
-		ok: true,
-		status: 200,
-		json: async () => ({}),
-		text: async () => "{}",
-	});
-}
-
-function findNodeByTestId(node: MockDomNode | null, testId: string): MockDomNode | null {
-	if (!node) return null;
-	if (node.getAttribute?.("data-testid") === testId) return node;
-	if (node.dataset?.testid === testId) return node;
-	if (node.children) {
-		for (const child of node.children) {
-			const res = findNodeByTestId(child, testId);
-			if (res) return res;
-		}
-	}
-	return null;
-}
-
-function findNodesByTagName(node: MockDomNode | null, tag: string): MockDomNode[] {
-	if (!node) return [];
-	const results: MockDomNode[] = [];
-	if (node.tagName === tag.toUpperCase()) results.push(node);
-	if (node.children) {
-		for (const child of node.children) {
-			results.push(...findNodesByTagName(child, tag));
-		}
-	}
-	return results;
-}
-
-async function clickNode(node: MockDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				const props = (curr as any)[reactPropKey];
-				if (typeof props?.onClick === "function") {
-					const res = props.onClick({
-						preventDefault: () => {},
-						stopPropagation: () => {},
-						target: curr,
-						currentTarget: curr,
-					});
-					if (res && typeof res.then === "function") {
-						await res;
-					}
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		if (typeof node.click === "function") {
-			node.click();
-		}
-	});
-}
-
-const mockDashboard: Dashboard = {
+const mockDashboard: Dashboard = createTestDashboard({
 	patients: [
 		{
 			id: "pat-1",
 			fullName: "Иванов Иван Иванович",
 			phone: "+79991112233",
 			status: "active",
-		} as any,
+		},
 	],
 	appointments: [],
 	clinicSettings: {
@@ -461,8 +59,8 @@ const mockDashboard: Dashboard = {
 		staff: [
 			{ id: "doc-1", fullName: "Д-р Смирнов А.В.", role: "doctor", active: true },
 		],
-	} as any,
-} as any;
+	},
+});
 
 const defaultAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
@@ -534,10 +132,11 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 	});
 
 	it("3. appointmentScheduleMissingFields autonomy: bypasses patient requirement for technical breaks", () => {
-		const regularDraftWithoutPatient = {
+		const regularDraftWithoutPatient: AppointmentScheduleDraft = {
 			patientId: "",
 			doctorUserId: "doc-1",
 			chairId: "chair-1",
+			status: "planned",
 			startsAt: "2026-09-11T12:00:00Z",
 			endsAt: "2026-09-11T13:00:00Z",
 			reason: "Лечение кариеса",
@@ -545,7 +144,7 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 		};
 
 		const regularMissing = appointmentScheduleMissingFields(
-			regularDraftWithoutPatient as any,
+			regularDraftWithoutPatient,
 			"small_clinic",
 			mockDashboard.clinicSettings.staff,
 			{
@@ -559,13 +158,13 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 		);
 
 		// Technical Break: Lunch
-		const lunchDraft = {
+		const lunchDraft: AppointmentScheduleDraft = {
 			...regularDraftWithoutPatient,
 			reason: "Служебный перерыв: Обед",
 			comment: "Служебная бронь: Обед врача / персонала",
 		};
 		const lunchMissing = appointmentScheduleMissingFields(
-			lunchDraft as any,
+			lunchDraft,
 			"small_clinic",
 			mockDashboard.clinicSettings.staff,
 			{
@@ -580,13 +179,13 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 		);
 
 		// Technical Break: Sanitization
-		const saniDraft = {
+		const saniDraft: AppointmentScheduleDraft = {
 			...regularDraftWithoutPatient,
 			reason: "Технический перерыв: Санобработка",
 			comment: "Служебная бронь: Текущая дезинфекция",
 		};
 		const saniMissing = appointmentScheduleMissingFields(
-			saniDraft as any,
+			saniDraft,
 			"small_clinic",
 			mockDashboard.clinicSettings.staff,
 			{
@@ -608,8 +207,8 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 	});
 
 	it("4. AppointmentModal: renders 10 refusal reasons on cancelled status and updates comment", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		const cancelledAppt: Appointment = {
 			id: "appt-cancel-1",
@@ -640,13 +239,13 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 		});
 
 		const refusalBlock = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-refusal-reasons-block",
 		);
 		assert.ok(refusalBlock, "Must render appointment-refusal-reasons-block when status is cancelled");
 
 		// Check buttons inside refusalBlock
-		const buttons = findNodesByTagName(refusalBlock, "BUTTON");
+		const buttons = findAllNodesByTag(refusalBlock, "BUTTON");
 		assert.equal(buttons.length, 10, "Must render exactly 10 1-click refuse reason buttons");
 
 		// Click the first button (no_show_confirmed or patient_cancelled)
@@ -657,7 +256,7 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 		await clickNode(firstBtn);
 
 		// Find textarea for comment
-		const textareas = findNodesByTagName(document.body as unknown as MockDomNode, "TEXTAREA");
+		const textareas = findAllNodesByTag(document.body, "TEXTAREA");
 		assert.ok(textareas.length > 0, "Must find comment textarea");
 		const commentArea = textareas[0]!;
 		assert.ok(
@@ -683,11 +282,11 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 	});
 
 	it("5. AppointmentModal: 1-click technical break presets and patient-free save", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		let savedDraft: any = null;
-		const onSaveMock = async (_id: string, draft: any) => {
+		let savedDraft: Appointment | null = null;
+		const onSaveMock = async (_id: string, draft: Appointment) => {
 			savedDraft = draft;
 			return true;
 		};
@@ -727,13 +326,13 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 
 		// Find quick reasons container
 		const quickReasonsBlock = findNodeByTestId(
-			document.body as unknown as MockDomNode,
+			document.body,
 			"appointment-quick-reasons",
 		);
 		assert.ok(quickReasonsBlock, "Must render appointment-quick-reasons block");
 
 		// Find Lunch button
-		const buttons = findNodesByTagName(quickReasonsBlock, "BUTTON");
+		const buttons = findAllNodesByTag(quickReasonsBlock, "BUTTON");
 		const lunchBtn = buttons.find((b) => b.textContent?.includes("Обед (60 мин)"));
 		assert.ok(lunchBtn, "Must render 'Обед (60 мин)' preset button");
 
@@ -741,8 +340,8 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 
 		// Click save button (QuickBookingDrawer SSOT)
 		const saveBtn =
-			findNodeByTestId(document.body as unknown as MockDomNode, "quick-drawer-save-btn") ||
-			findNodeByTestId(document.body as unknown as MockDomNode, "appointment-modal-save-btn");
+			findNodeByTestId(document.body, "quick-drawer-save-btn") ||
+			findNodeByTestId(document.body, "appointment-modal-save-btn");
 		assert.ok(saveBtn, "Must find save button");
 
 		await clickNode(saveBtn);
@@ -752,8 +351,9 @@ describe("Wave 110: StomX Refusal Reasons & Technical Breaks Autonomy", () => {
 
 		// Assert onSave was called successfully with patientId: null or empty
 		assert.ok(savedDraft, "onSave must be called without error");
-		assert.equal(savedDraft.patientId, null, "patientId must be null for technical break");
-		assert.equal(savedDraft.reason, "Служебный перерыв: Обед");
-		assert.equal(savedDraft.comment, "Служебная бронь: Обед врача / персонала");
+		const verifiedDraft: Appointment = savedDraft;
+		assert.equal(verifiedDraft.patientId, null, "patientId must be null for technical break");
+		assert.equal(verifiedDraft.reason, "Служебный перерыв: Обед");
+		assert.equal(verifiedDraft.comment, "Служебная бронь: Обед врача / персонала");
 	});
 });

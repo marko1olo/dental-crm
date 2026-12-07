@@ -1,6 +1,7 @@
-import type { Appointment, Dashboard } from "@dental/shared";
+import { appointmentStatusSchema, type Appointment, type Dashboard } from "@dental/shared";
 import React, { useMemo } from "react";
 import { formatDayTitle, type ScheduleDayGroup } from "../scheduleDayGrouping";
+import type { ScheduleShiftWarning } from "../ScheduleShiftAnalytics";
 
 export type ScheduleFilterSummaryProps = {
   scheduleDateFilter: string;
@@ -11,12 +12,12 @@ export type ScheduleFilterSummaryProps = {
   scheduleChairFilterId: string | null;
   appointmentLabels?: Record<Appointment["status"], string> | Record<string, string> | undefined;
   dashboard?: Dashboard | null | undefined;
-  visibleDayGroups?: ScheduleDayGroup[] | undefined;
+  visibleDayGroups?: ScheduleDayGroup<Appointment>[] | ScheduleDayGroup[] | undefined;
   scheduleOverlapCount: number;
   shiftWarnings?: Dashboard["shiftIntelligence"]["scheduleWarnings"] | null | undefined;
   resetScheduleFilters: () => void;
   setScheduleDateFilter: (date: string) => void;
-  openScheduleWarning?: ((warning: Dashboard["shiftIntelligence"]["scheduleWarnings"][number]) => void) | undefined;
+  openScheduleWarning?: ((warning: ScheduleShiftWarning) => void) | undefined;
 };
 
 export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
@@ -54,6 +55,11 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
       (member: { id: string }) => member?.id === staffId,
     )?.fullName ?? "неизвестный сотрудник";
 
+  const parsedStatusFilter = appointmentStatusSchema.safeParse(scheduleStatusFilter);
+  const statusFilterLabel = parsedStatusFilter.success
+    ? appointmentLabels?.[parsedStatusFilter.data] ?? scheduleStatusFilter
+    : scheduleStatusFilter;
+
   const activeScheduleFilterLabels = [
     isNonTodayDateFilter
       ? `день: ${formatDayTitle(scheduleDateFilter.trim())}`
@@ -68,7 +74,7 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
       ? `кресло: ${(dashboard?.clinicSettings?.chairs ?? []).find((chair: { id: string }) => chair?.id === scheduleChairFilterId)?.name ?? "неизвестное"}`
       : null,
     scheduleStatusFilter !== "all"
-      ? `только «${appointmentLabels?.[scheduleStatusFilter as Appointment["status"]] ?? scheduleStatusFilter}»`
+      ? `только «${statusFilterLabel}»`
       : null,
   ].filter((value): value is string => Boolean(value));
 

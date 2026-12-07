@@ -17,86 +17,7 @@ import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it, beforeEach } from "node:test";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
-
-type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mock: { calls: any[][] };
-	mockReturnValue: (val: any) => MockFn;
-};
-
-function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
-		calls.push(args);
-		return impl ? impl(...args) : undefined;
-	}) as MockFn;
-	fn.calls = calls;
-	fn.mock = { calls };
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	return fn;
-}
-
-const vi = {
-	fn: (impl?: any) => createMockFn(impl),
-	mock: () => {},
-};
-
-function expect(actual: any) {
-	return {
-		toBe: (expected: any) => assert.strictEqual(actual, expected),
-		toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${actual}`),
-		toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${actual}`),
-		toBeNull: () => assert.strictEqual(actual, null),
-		not: {
-			toBeNull: () => assert.ok(actual !== null && actual !== undefined),
-			toMatch: (regex: RegExp) => assert.ok(!regex.test(String(actual))),
-		},
-		toContain: (expected: string) => {
-			assert.ok(
-				actual?.includes?.(expected),
-				`Expected "${actual}" to contain "${expected}"`,
-			);
-		},
-		toHaveBeenCalled: () => {
-			const count = actual?.mock?.calls?.length ?? actual?.calls?.length ?? 0;
-			assert.ok(count > 0, "Expected function to have been called");
-		},
-		toHaveBeenCalledTimes: (n: number) => {
-			const count = actual?.mock?.calls?.length ?? actual?.calls?.length ?? 0;
-			assert.strictEqual(
-				count,
-				n,
-				`Expected ${n} calls, got ${count}`,
-			);
-		},
-		toHaveBeenCalledWith: (...expectedArgs: any[]) => {
-			const calls = actual?.mock?.calls ?? actual?.calls ?? [];
-			const match = calls.some((callArgs: any[]) =>
-				expectedArgs.every((arg, i) => {
-					if (arg && typeof arg === "object" && arg._isObjectContaining) {
-						return Object.entries(arg.subset).every(
-							([k, v]) => callArgs[i]?.[k] === v,
-						);
-					}
-					return callArgs[i] === arg;
-				}),
-			);
-			assert.ok(
-				match,
-				`Expected call with ${JSON.stringify(expectedArgs)}, but calls were: ${JSON.stringify(calls)}`,
-			);
-		},
-		toBeGreaterThanOrEqual: (expected: number) => {
-			assert.ok(actual >= expected, `Expected ${actual} >= ${expected}`);
-		},
-	};
-}
-
-expect.objectContaining = (subset: Record<string, any>) => ({
-	_isObjectContaining: true,
-	subset,
-});
+import { isPlainRecord } from "../../../utils/typeGuards";
 import type { Appointment, Dashboard } from "@dental/shared";
 import {
 	ScheduleGrid,
@@ -105,418 +26,123 @@ import {
 	formatDoctorShortName,
 	type ChairDoctorShiftAssignment,
 } from "../ScheduleGrid";
-import { QuickBookingDrawer, resolveChairDutyDoctor } from "../QuickBookingDrawer";
+import {
+	QuickBookingDrawer,
+	resolveChairDutyDoctor,
+	type QuickBookingSlotInfo,
+} from "../QuickBookingDrawer";
 import { buildChairDoctorAssignmentsFromShifts } from "../../../ScheduleView";
 import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
+import {
+	changeNode,
+	clickNode,
+	createMockFn,
+	findNodeByTestId,
+	setupMockDom,
+} from "./scheduleMockDomHarness";
+import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
 
-interface MockDomNode {
-	nodeType: number;
-	tagName: string;
-	nodeName: string;
-	style: Record<string, string>;
-	dataset: Record<string, string>;
-	children: MockDomNode[];
-	childNodes: MockDomNode[];
-	attributes: { name: string; value: string }[];
-	ownerDocument: unknown;
-	parentNode: MockDomNode | null;
-	textContent: string;
-	disabled?: boolean;
-	value?: string;
-	className?: string;
-	appendChild: (child: MockDomNode) => MockDomNode;
-	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
-	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
-	setAttribute: (name: string, value: string) => void;
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	removeAttribute: (name: string) => void;
-	dispatchEvent: (ev: { type: string; [key: string]: unknown }) => boolean;
-	getBoundingClientRect: () => {
-		top: number;
-		left: number;
-		right: number;
-		bottom: number;
-		width: number;
-		height: number;
-	};
-	focus: () => void;
-	blur: () => void;
-	contains: (other: MockDomNode) => boolean;
-	[key: string]: unknown;
+const vi = {
+	fn: <TArgs extends unknown[] = unknown[], TResult = unknown>(
+		impl?: (...args: TArgs) => TResult,
+	) => createMockFn<TArgs, TResult>(impl),
+	mock: () => {},
+};
+
+interface ObjectContainingMatcher {
+	readonly _isObjectContaining: true;
+	readonly subset: Record<string, unknown>;
 }
 
-function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
-	class FakeHTMLIFrameElement {}
-	class FakeHTMLElement {}
-	class FakeElement {}
-	class FakeNode {}
+function isObjectContaining(val: unknown): val is ObjectContainingMatcher {
+	return (
+		typeof val === "object" &&
+		val !== null &&
+		"_isObjectContaining" in val &&
+		val._isObjectContaining === true
+	);
+}
 
-	// biome-ignore lint/suspicious/noExplicitAny: mock DOM
-	const doc: any = {
-		nodeType: 9,
-		createTextNode: (text: string) => {
-			const tn: any = {
-				nodeType: 3,
-				_val: String(text ?? ""),
-				get textContent(): string {
-					return this._val;
-				},
-				set textContent(v: string) {
-					this._val = String(v ?? "");
-				},
-				get nodeValue(): string {
-					return this._val;
-				},
-				set nodeValue(v: string) {
-					this._val = String(v ?? "");
-				},
-				get data(): string {
-					return this._val;
-				},
-				set data(v: string) {
-					this._val = String(v ?? "");
-				},
-				style: createMockStyle(),
-				parentNode: null,
-				ownerDocument: null,
-			};
-			return tn;
-		},
-		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		activeElement: null,
-	};
+function hasMockCalls(val: unknown): val is { mock?: { calls?: unknown[][] }; calls?: unknown[][] } {
+	return (
+		(typeof val === "object" || typeof val === "function") &&
+		val !== null &&
+		("mock" in val || "calls" in val)
+	);
+}
 
-	function createMockStyle(): any {
-		const s: any = {
-			setProperty(k: string, v: string) {
-				s[k] = v;
+const expect = Object.assign(
+	function expect(actual: unknown) {
+		return {
+			toBe: (expected: unknown) => assert.strictEqual(actual, expected),
+			toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${String(actual)}`),
+			toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${String(actual)}`),
+			toBeNull: () => assert.strictEqual(actual, null),
+			not: {
+				toBeNull: () => assert.ok(actual !== null && actual !== undefined),
+				toMatch: (regex: RegExp) => assert.ok(!regex.test(String(actual))),
 			},
-			removeProperty(k: string) {
-				delete s[k];
+			toContain: (expected: string) => {
+				assert.ok(
+					(typeof actual === "string" || Array.isArray(actual)) &&
+						actual.includes(expected),
+					`Expected "${String(actual)}" to contain "${expected}"`,
+				);
 			},
-			getPropertyValue(k: string) {
-				return s[k] || "";
+			toHaveBeenCalled: () => {
+				const count = hasMockCalls(actual)
+					? (actual.mock?.calls?.length ?? actual.calls?.length ?? 0)
+					: 0;
+				assert.ok(count > 0, "Expected function to have been called");
 			},
-		};
-		return s;
-	}
-
-	function createMockElement(tag = "div"): MockDomNode {
-		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
-		const attrs: Record<string, string> = {};
-
-		const el: MockDomNode = {
-			nodeType: 1,
-			tagName: tag.toUpperCase(),
-			nodeName: tag.toUpperCase(),
-			style: createMockStyle(),
-			dataset: {},
-			children,
-			childNodes: children,
-			attributes: [],
-			ownerDocument: doc,
-			parentNode: null,
-			get textContent(): string {
-				if (children.length === 0) return (el as any)._textContent ?? "";
-				return children.map((c) => c.textContent ?? "").join("");
+			toHaveBeenCalledTimes: (n: number) => {
+				const count = hasMockCalls(actual)
+					? (actual.mock?.calls?.length ?? actual.calls?.length ?? 0)
+					: 0;
+				assert.strictEqual(
+					count,
+					n,
+					`Expected ${n} calls, got ${count}`,
+				);
 			},
-			set textContent(v: string) {
-				(el as any)._textContent = v;
-			},
-			value: "",
-			className: "",
-			appendChild: (child: MockDomNode) => {
-				children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			insertBefore: (child: MockDomNode, before: MockDomNode | null) => {
-				const idx = before ? children.indexOf(before) : -1;
-				if (idx >= 0) children.splice(idx, 0, child);
-				else children.push(child);
-				child.parentNode = el;
-				return child;
-			},
-			removeChild: (child: MockDomNode) => {
-				const idx = children.indexOf(child);
-				if (idx >= 0) children.splice(idx, 1);
-				child.parentNode = null;
-				return child;
-			},
-			addEventListener: (type: string, fn: EventListener) => {
-				listeners[type] = listeners[type] || [];
-				listeners[type].push(fn);
-			},
-			removeEventListener: (type: string, fn: EventListener) => {
-				if (listeners[type]) {
-					listeners[type] = listeners[type].filter((l) => l !== fn);
-				}
-			},
-			setAttribute: (name: string, value: string) => {
-				attrs[name] = value;
-				if (name.startsWith("data-")) {
-					el.dataset[name.slice(5)] = value;
-				}
-				if (name === "disabled") {
-					el.disabled = true;
-				}
-				if (name === "class" || name === "className") {
-					el.className = value;
-				}
-			},
-			getAttribute: (name: string) => attrs[name] || null,
-			hasAttribute: (name: string) => name in attrs,
-			removeAttribute: (name: string) => {
-				delete attrs[name];
-				if (name === "disabled") {
-					el.disabled = false;
-				}
-			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-				const list = listeners[ev.type] || [];
-				for (const fn of list) {
-					fn(ev as unknown as Event);
-				}
-				return true;
-			},
-			getBoundingClientRect: () => ({
-				top: 0,
-				left: 0,
-				right: 1200,
-				bottom: 900,
-				width: 1200,
-				height: 900,
-			}),
-			focus: () => {},
-			blur: () => {},
-			contains: (other: MockDomNode) => {
-				let curr: MockDomNode | null = other;
-				while (curr) {
-					if (curr === el) return true;
-					curr = curr.parentNode;
-				}
-				return false;
-			},
-		};
-
-		if (tag.toUpperCase() === "SELECT") {
-			(el as any).multiple = false;
-			Object.defineProperty(el, "options", {
-				get() {
-					return children.filter((c) => c.tagName === "OPTION");
-				},
-			});
-			Object.defineProperty(el, "value", {
-				get() {
-					const opts = (el as any).options as MockDomNode[];
-					const selectedOpts = opts.filter((o) => (o as any).selected);
-					if (selectedOpts.length > 0) return (selectedOpts[selectedOpts.length - 1] as any).value;
-					if (attrs.value !== undefined) return attrs.value;
-					if ((el as any)._value !== undefined) return (el as any)._value;
-					return "";
-				},
-				set(v) {
-					(el as any)._value = String(v);
-					attrs.value = String(v);
-					const opts = (el as any).options as MockDomNode[];
-					for (const o of opts) {
-						(o as any).selected = (o as any).value === String(v);
-					}
-				},
-			});
-		}
-		if (tag.toUpperCase() === "OPTION") {
-			Object.defineProperty(el, "value", {
-				get() {
-					return attrs.value !== undefined ? attrs.value : el.textContent;
-				},
-				set(v) {
-					attrs.value = String(v);
-				},
-			});
-			Object.defineProperty(el, "selected", {
-				get() {
-					return Boolean((el as any)._selected) || attrs.selected === "true" || attrs.selected === "";
-				},
-				set(v) {
-					(el as any)._selected = Boolean(v);
-					if (v) {
-						attrs.selected = "true";
-						if (el.parentNode && el.parentNode.tagName === "SELECT" && !(el.parentNode as any).multiple) {
-							for (const sibling of el.parentNode.children || []) {
-								if (sibling !== el && sibling.tagName === "OPTION") {
-									(sibling as any)._selected = false;
-									delete (sibling as any).dataset?.selected;
-									if (sibling.removeAttribute) sibling.removeAttribute("selected");
-								}
-							}
+			toHaveBeenCalledWith: (...expectedArgs: unknown[]) => {
+				const calls = hasMockCalls(actual)
+					? (actual.mock?.calls ?? actual.calls ?? [])
+					: [];
+				const match = calls.some((callArgs: unknown[]) =>
+					expectedArgs.every((arg, i) => {
+						if (isObjectContaining(arg)) {
+							const callVal = callArgs[i];
+							if (!isPlainRecord(callVal)) return false;
+							return Object.entries(arg.subset).every(
+								([k, v]) => callVal[k] === v,
+							);
 						}
-					} else {
-						delete attrs.selected;
-					}
-				},
-			});
-		}
-
-		el.ownerDocument = doc;
-		return el;
-	}
-
-	doc.createElement = createMockElement;
-	doc.createElementNS = (_ns: string, tag: string) => createMockElement(tag);
-	doc.documentElement = createMockElement("html");
-	doc.body = createMockElement("body");
-
-	// biome-ignore lint/suspicious/noExplicitAny: mock window
-	const win: any = {
-		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
-			winListeners[type] = winListeners[type] || [];
-			winListeners[type].push(fn);
-		},
-		removeEventListener: (type: string, fn: EventListener) => {
-			if (winListeners[type]) {
-				winListeners[type] = winListeners[type].filter((l) => l !== fn);
-			}
-		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-			const list = winListeners[ev.type] || [];
-			for (const fn of list) {
-				fn(ev as unknown as Event);
-			}
-			return true;
-		},
-		HTMLIFrameElement: FakeHTMLIFrameElement,
-		HTMLElement: FakeHTMLElement,
-		Element: FakeElement,
-		Node: FakeNode,
-		innerWidth: 1200,
-		matchMedia: (query: string) => ({
-			matches: false,
-			media: query,
-			onchange: null,
-			addListener: () => {},
-			removeListener: () => {},
-			addEventListener: () => {},
-			removeEventListener: () => {},
-			dispatchEvent: () => false,
+						return callArgs[i] === arg;
+					}),
+				);
+				assert.ok(
+					match,
+					`Expected call with ${JSON.stringify(expectedArgs)}, but calls were: ${JSON.stringify(calls)}`,
+				);
+			},
+			toBeGreaterThanOrEqual: (expected: number) => {
+				assert.ok(
+					typeof actual === "number" && actual >= expected,
+					`Expected ${String(actual)} >= ${expected}`,
+				);
+			},
+		};
+	},
+	{
+		objectContaining: (subset: Record<string, unknown>): ObjectContainingMatcher => ({
+			_isObjectContaining: true,
+			subset,
 		}),
-	};
-	doc.defaultView = win;
+	},
+);
 
-	// biome-ignore lint/suspicious/noExplicitAny: polyfill test DOM globals
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-	g.IS_REACT_ACT_ENVIRONMENT = true;
-
-	const storage: Record<string, string> = {};
-	const mockLocalStorage = {
-		getItem: (key: string) => storage[key] ?? null,
-		setItem: (key: string, val: string) => {
-			storage[key] = String(val);
-		},
-		removeItem: (key: string) => {
-			delete storage[key];
-		},
-		clear: () => {
-			for (const k of Object.keys(storage)) delete storage[k];
-		},
-	};
-	g.localStorage = mockLocalStorage;
-	win.localStorage = mockLocalStorage;
-
-	return { doc, win };
-}
-
-function findNodeByTestId(
-	node: MockDomNode | null,
-	testId: string,
-): MockDomNode | null {
-	if (!node) return null;
-	const attr = node.getAttribute?.("data-testid");
-	const legacy = node.getAttribute?.("data-legacy-testid");
-	if (
-		attr === testId ||
-		(attr && attr.split(/\s+/).includes(testId)) ||
-		legacy === testId ||
-		(legacy && legacy.split(/\s+/).includes(testId))
-	) return node;
-	if (node.children) {
-		for (const child of node.children) {
-			const res = findNodeByTestId(child, testId);
-			if (res) return res;
-		}
-	}
-	return null;
-}
-
-async function clickNode(node: MockDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				// biome-ignore lint/suspicious/noExplicitAny: access React internal props
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "click" });
-	});
-}
-
-async function changeNode(node: MockDomNode | null, value: string) {
-	if (!node) return;
-	node.value = value;
-	await act(async () => {
-		let curr: MockDomNode | null = node;
-		while (curr) {
-			const reactPropKey = Object.keys(curr).find((k) =>
-				k.startsWith("__reactProps$"),
-			);
-			if (reactPropKey) {
-				// biome-ignore lint/suspicious/noExplicitAny: access React internal props
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onChange === "function") {
-					await props.onChange({
-						target: { value },
-						currentTarget: { value },
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-		node.dispatchEvent({ type: "change", target: { value } });
-	});
-}
-
-const mockAppointmentLabels = {
+const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	planned: "Запланирован",
 	confirmed: "Подтвержден",
 	arrived: "Пришел",
@@ -526,13 +152,13 @@ const mockAppointmentLabels = {
 	no_show: "Не явился",
 };
 
-const multiChairDashboard = {
+const multiChairDashboard: Dashboard = createTestDashboard({
 	clinicSettings: {
 		profile: {
 			organizationId: "clinic-test",
 			clinicName: "Стоматология DENTE",
 			timezone: "Europe/Moscow",
-			mode: "standard",
+			mode: "small_clinic",
 		},
 		chairs: [
 			{
@@ -548,7 +174,7 @@ const multiChairDashboard = {
 				organizationId: "clinic-test",
 				name: "Кабинет 2 (Хирургия)",
 				active: true,
-				specialization: "surgery",
+				specialization: "surgeon",
 				room: "2",
 			},
 		],
@@ -566,7 +192,7 @@ const multiChairDashboard = {
 				organizationId: "clinic-test",
 				fullName: "Петров Петр Сергеевич",
 				role: "doctor",
-				specialties: ["surgery"],
+				specialties: ["surgeon"],
 				active: true,
 			},
 		],
@@ -580,9 +206,9 @@ const multiChairDashboard = {
 		},
 	],
 	appointments: [],
-} as unknown as Dashboard;
+});
 
-const soloDoctorDashboard = {
+const soloDoctorDashboard: Dashboard = createTestDashboard({
 	clinicSettings: {
 		profile: {
 			organizationId: "clinic-solo",
@@ -605,7 +231,7 @@ const soloDoctorDashboard = {
 				organizationId: "clinic-solo",
 				fullName: "Соловьев Андрей Васильевич",
 				role: "doctor",
-				specialties: ["general"],
+				specialties: ["universal"],
 				active: true,
 			},
 		],
@@ -619,15 +245,13 @@ const soloDoctorDashboard = {
 		},
 	],
 	appointments: [],
-} as unknown as Dashboard;
+});
 
 describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e, 8k, 8n)", () => {
-	setupMockDom();
+	const mockDom = setupMockDom();
 
 	beforeEach(() => {
-		if (typeof document !== "undefined" && document.body) {
-			(document.body as unknown as MockDomNode).children.length = 0;
-		}
+		mockDom.mockDoc.body.children.length = 0;
 		if (typeof localStorage !== "undefined" && typeof localStorage.clear === "function") {
 			localStorage.clear();
 		}
@@ -707,10 +331,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("2. Assigning a doctor to a chair via interactive modal updates the header badge and fires callback", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const onAssignChairDoctor = vi.fn();
+		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
 
 		await act(async () => {
 			root.render(
@@ -760,7 +384,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		expect(onAssignChairDoctor).toHaveBeenCalledTimes(1);
 		expect(onAssignChairDoctor).toHaveBeenCalledWith(
 			"chair-1",
-			(expect as any).objectContaining({
+			expect.objectContaining({
 				chairId: "chair-1",
 				doctorId: "doc-2",
 				shiftPreset: "morning",
@@ -774,10 +398,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("3. Clicking an empty slot on a chair with an assigned doctor passes doctorUserId to onSlotClick", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const onSlotClick = vi.fn();
+		const onSlotClick = vi.fn<[QuickBookingSlotInfo], void>();
 		const assignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
 				chairId: "chair-1",
@@ -816,7 +440,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		// onSlotClick must carry doctorUserId: "doc-1" and doctorName
 		expect(onSlotClick).toHaveBeenCalledTimes(1);
 		expect(onSlotClick).toHaveBeenCalledWith(
-			(expect as any).objectContaining({
+			expect.objectContaining({
 				dateKey: "2026-09-07",
 				startTime: "10:00",
 				chairId: "chair-1",
@@ -833,7 +457,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 
 		expect(onSlotClick).toHaveBeenCalledTimes(2);
 		expect(onSlotClick).toHaveBeenCalledWith(
-			(expect as any).objectContaining({
+			expect.objectContaining({
 				dateKey: "2026-09-07",
 				startTime: "10:00",
 				chairId: "chair-2",
@@ -843,8 +467,8 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("4. QuickBookingDrawer pre-selects the doctor passed in initialSlot", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -863,7 +487,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		});
 
 		// The select element for doctor should have option doc-2 selected
-		const docSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-doctor");
+		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
 		expect(docSelect).not.toBeNull();
 		expect(docSelect?.value).toBe("doc-2");
 	});
@@ -890,8 +514,8 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		expect(html).toContain("08:00–20:00");
 
 		// In QuickBookingDrawer with solo doctor:
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -909,19 +533,19 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		});
 
 		// Solo doctor is automatically selected
-		const docSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-doctor");
+		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
 		expect(docSelect).not.toBeNull();
 		expect(docSelect?.value).toBe("doc-solo");
 
 		// Assistant selector is hidden in solo doctor mode (Mandate 8e/8n zero friction)
-		const assistantSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-assistant");
+		const assistantSelect = findNodeByTestId(document.body, "select-booking-assistant");
 		expect(assistantSelect).toBeNull();
 	});
 
 	it("6. ScheduleGrid renders inline '+ Кресло' header button with >= 44px touch target (Comprehensive Parity) and triggers onOpenAddChair", async () => {
 		const onOpenAddChair = vi.fn();
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -969,10 +593,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("7. Doctor assignment modal provides 1-tap quick-switch doctor pills and non-blocking 'Снять назначение' button", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const onAssignChairDoctor = vi.fn();
+		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
 		const initialAssignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
 				chairId: "chair-1",
@@ -1033,9 +657,9 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("8. QuickBookingDrawer displays duty doctor badge and non-blocking override note when doctor is changed (Mandates 8e, 8k)", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		document.body.appendChild(container as unknown as HTMLElement);
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		document.body.appendChild(container);
+		const root: Root = createRoot(container);
 
 		try {
 			await act(async () => {
@@ -1055,27 +679,27 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			});
 
 			// Duty doctor badge is displayed
-			const dutyBadge = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-badge");
+			const dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
 			expect(dutyBadge).not.toBeNull();
 			expect(dutyBadge?.textContent).toContain("Дежурный врач: Иванов И.И.");
 
 			// Initially doc-1 is selected, so no override note
-			let overrideNote = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-override-note");
+			let overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
 			expect(overrideNote).toBeNull();
 
 			// Change doctor to doc-2 (Petrov)
-			const docSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-doctor");
+			const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
 			expect(docSelect).not.toBeNull();
 			await changeNode(docSelect, "doc-2");
 
 			// Override note must now be visible with informative non-blocking text
-			overrideNote = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-override-note");
+			overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
 			expect(overrideNote).not.toBeNull();
 			expect(overrideNote?.textContent).toContain("На кресле «Кабинет 1 (Терапия)» дежурит Иванов И.И.");
 			expect(overrideNote?.textContent).toContain("Запись создается к выбранному врачу");
 		} finally {
 			try {
-				document.body.removeChild(container as unknown as HTMLElement);
+				document.body.removeChild(container);
 			} catch {}
 		}
 	});
@@ -1105,10 +729,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("10. 2-shift chair doctor allocation supports morning + evening doctors with 1-tap quick pills (Schedule & Chair Grid Parity)", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const onAssignChairDoctor = vi.fn();
+		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
 
 		await act(async () => {
 			root.render(
@@ -1156,13 +780,14 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 
 		// Verify onAssignChairDoctor was called with custom 2-shift assignment containing subShifts
 		expect(onAssignChairDoctor).toHaveBeenCalledTimes(1);
-		const callArg = (onAssignChairDoctor as any).mock.calls[0][1] as any;
+		const callArg = onAssignChairDoctor.mock.calls[0]?.[1];
+		assert.ok(callArg, "Must pass ChairDoctorShiftAssignment payload");
 		expect(callArg.chairId).toBe("chair-1");
-		expect(callArg.subShifts.length).toBe(2);
-		expect(callArg.subShifts[0].doctorId).toBe("doc-1");
-		expect(callArg.subShifts[0].shiftHours).toBe("08:00–14:00");
-		expect(callArg.subShifts[1].doctorId).toBe("doc-2");
-		expect(callArg.subShifts[1].shiftHours).toBe("14:00–20:00");
+		expect(callArg.subShifts?.length).toBe(2);
+		expect(callArg.subShifts?.[0]?.doctorId).toBe("doc-1");
+		expect(callArg.subShifts?.[0]?.shiftHours).toBe("08:00–14:00");
+		expect(callArg.subShifts?.[1]?.doctorId).toBe("doc-2");
+		expect(callArg.subShifts?.[1]?.shiftHours).toBe("14:00–20:00");
 	});
 
 	it("11. Time column features sticky left-0 positioning across header and hourly rows for seamless 10+ chair horizontal scrolling", () => {
@@ -1242,9 +867,9 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("13. ScheduleGrid: clicking empty slot outside morning shift hours (e.g. 17:00) does not return morning doctor", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
-		const onSlotClick = vi.fn();
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
+		const onSlotClick = vi.fn<[QuickBookingSlotInfo], void>();
 
 		const assignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
@@ -1283,14 +908,15 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		await clickNode(slot1700);
 
 		expect(onSlotClick).toHaveBeenCalledTimes(1);
-		const clickedSlot = (onSlotClick as any).mock.calls[0][0];
+		const clickedSlot = onSlotClick.mock.calls[0]?.[0];
+		assert.ok(clickedSlot, "Must pass clicked slot payload");
 		expect(clickedSlot.startTime).toBe("17:00");
 		expect(clickedSlot.doctorUserId).toBeNull();
 	});
 
 	it("14. QuickBookingDrawer: switching chair in select-booking-chair dynamically auto-selects that chair's duty doctor and updates badge without false warnings", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		const assignments: Record<string, ChairDoctorShiftAssignment> = {
 			"chair-1": {
@@ -1333,15 +959,15 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		});
 
 		// Initially chair-1 and doc-1
-		const chairSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-chair");
-		const docSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-doctor");
+		const chairSelect = findNodeByTestId(document.body, "select-booking-chair");
+		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
 		expect(chairSelect?.value).toBe("chair-1");
 		expect(docSelect?.value).toBe("doc-1");
 
-		let dutyBadge = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-badge");
+		let dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
 		expect(dutyBadge?.textContent).toContain("Иванов И.И.");
 
-		let overrideNote = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-override-note");
+		let overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
 		expect(overrideNote).toBeNull();
 
 		// Now switch chair to chair-2
@@ -1355,7 +981,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 
 			// Doctor must automatically switch to doc-2 (Petrov on duty on chair-2)
 			expect(docSelect?.value).toBe("doc-2");
-			dutyBadge = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-badge");
+			dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
 			expect(dutyBadge?.textContent).toContain("Петров П.С.");
 
 			// Soft toast must be triggered with duty doctor info
@@ -1368,7 +994,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		}
 
 		// No false override note because doc-2 is on duty on chair-2
-		overrideNote = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-override-note");
+		overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
 		expect(overrideNote).toBeNull();
 	});
 
@@ -1488,8 +1114,8 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			},
 		};
 
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -1541,8 +1167,8 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			},
 		};
 
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -1562,10 +1188,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			);
 		});
 
-		const docSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-doctor");
+		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
 		expect(docSelect?.value).toBe("doc-2");
 
-		const dutyBadge = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-badge");
+		const dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
 		expect(dutyBadge?.textContent).toContain("Петров П.С.");
 	});
 
@@ -1593,10 +1219,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			},
 		};
 
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const unassignedAppt = {
+		const unassignedAppt: Appointment = createTestAppointment({
 			id: "appt-999",
 			organizationId: "org-1",
 			patientId: "pat-1",
@@ -1605,16 +1231,16 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			chairId: "chair-2",
 			startsAt: "2026-09-07T15:00:00.000Z",
 			endsAt: "2026-09-07T16:00:00.000Z",
-			status: "confirmed" as const,
+			status: "confirmed",
 			reason: null,
 			comment: null,
-		};
+		});
 
 		await act(async () => {
 			root.render(
 				React.createElement(QuickBookingDrawer, {
 					isOpen: true,
-					editingAppointment: unassignedAppt as any,
+					editingAppointment: unassignedAppt,
 					dashboard: multiChairDashboard,
 					chairDoctorAssignments: assignments,
 					onClose: vi.fn(),
@@ -1626,7 +1252,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		});
 
 		// 1. On mount with chairId="chair-2", duty doctor doc-2 should be auto-populated
-		const chairSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-appointment-chair");
+		const chairSelect = findNodeByTestId(document.body, "select-appointment-chair");
 		expect(chairSelect?.value).toBe("chair-2");
 
 		// 2. Simulate switching chair to chair-1
@@ -1690,8 +1316,8 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 	});
 
 	it("21. QuickBookingDrawer resolves doctor by initialSlot.doctorName when doctorUserId is omitted", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
 		await act(async () => {
 			root.render(
@@ -1711,7 +1337,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			);
 		});
 
-		const docSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-booking-doctor");
+		const docSelect = findNodeByTestId(document.body, "select-booking-doctor");
 		// doc-2 corresponds to "Петров Петр Сергеевич"
 		expect(docSelect?.value).toBe("doc-2");
 	});
@@ -1730,10 +1356,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			},
 		};
 
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const appt = {
+		const appt: Appointment = createTestAppointment({
 			id: "appt-100",
 			organizationId: "org-1",
 			patientId: "pat-1",
@@ -1742,16 +1368,16 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 			chairId: "chair-1",
 			startsAt: "2026-09-07T10:00:00.000Z",
 			endsAt: "2026-09-07T10:30:00.000Z",
-			status: "confirmed" as const,
+			status: "confirmed",
 			reason: "Осмотр",
 			comment: null,
-		};
+		});
 
 		await act(async () => {
 			root.render(
 				React.createElement(QuickBookingDrawer, {
 					isOpen: true,
-					editingAppointment: appt as any,
+					editingAppointment: appt,
 					dashboard: multiChairDashboard,
 					chairDoctorAssignments: assignments,
 					onClose: vi.fn(),
@@ -1763,26 +1389,26 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		});
 
 		// Verify duty doctor badge exists
-		const dutyBadge = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-badge");
+		const dutyBadge = findNodeByTestId(document.body, "duty-doctor-badge");
 		expect(dutyBadge).not.toBeNull();
 		expect(dutyBadge?.textContent).toContain("Иванов И.И.");
 
 		// Switch doctor to doc-2 (override duty doctor)
-		const docSelect = findNodeByTestId(document.body as unknown as MockDomNode, "select-appointment-doctor");
+		const docSelect = findNodeByTestId(document.body, "select-appointment-doctor");
 		expect(docSelect).not.toBeNull();
 		await changeNode(docSelect, "doc-2");
 
 		// Override note should be displayed without blocking
-		const overrideNote = findNodeByTestId(document.body as unknown as MockDomNode, "duty-doctor-override-note");
+		const overrideNote = findNodeByTestId(document.body, "duty-doctor-override-note");
 		expect(overrideNote).not.toBeNull();
 		expect(overrideNote?.textContent).toContain("не блокируется");
 	});
 
 	it("23. Chair header doctor popover renders all 4 shift presets with >= 44px touch targets and supports 1-click week binding (Comprehensive Parity)", async () => {
-		const container = document.createElement("div") as unknown as MockDomNode;
-		const root: Root = createRoot(container as unknown as HTMLElement);
+		const container = document.createElement("div");
+		const root: Root = createRoot(container);
 
-		const onAssignChairDoctor = vi.fn();
+		const onAssignChairDoctor = vi.fn<[string, ChairDoctorShiftAssignment | null], void>();
 
 		await act(async () => {
 			root.render(
@@ -1844,7 +1470,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		expect(onAssignChairDoctor).toHaveBeenCalledTimes(1);
 		expect(onAssignChairDoctor).toHaveBeenCalledWith(
 			"chair-1",
-			(expect as any).objectContaining({
+			expect.objectContaining({
 				chairId: "chair-1",
 				shiftPreset: "full",
 				shiftHours: "08:00–20:00",

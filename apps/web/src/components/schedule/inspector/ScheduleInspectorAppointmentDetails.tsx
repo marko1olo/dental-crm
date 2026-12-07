@@ -13,6 +13,7 @@ import { ScheduleInspectorPatientCard } from "./ScheduleInspectorPatientCard";
 import { ScheduleInspectorProcedureCard } from "./ScheduleInspectorProcedureCard";
 import { ScheduleInspectorActionsAndFooter } from "./ScheduleInspectorActionsAndFooter";
 import { useScheduleInspectorState } from "./useScheduleInspectorState";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export interface ScheduleInspectorAppointmentDetailsProps {
   appointment: Appointment;
@@ -64,8 +65,7 @@ export const ScheduleInspectorAppointmentDetails: React.FC<ScheduleInspectorAppo
     handleWhatsApp,
   } = useScheduleInspectorState(a, patientLookupMap, staffLookupMap, dashboard, timezone, toDateTimeLocalValue, onOpenVisit);
 
-  const extendedA = a as ExtendedInspectorAppointment;
-  const procedureLabel = sanitizeScheduleCardText(a.reason || extendedA.serviceTitle || "Приём") || "Консультация и осмотр";
+  const procedureLabel = sanitizeScheduleCardText(a.reason || readOptionalStringProp(a, "serviceTitle") || "Приём") || "Консультация и осмотр";
   const cleanComment = sanitizeScheduleCardText(a.comment);
 
   return (
@@ -87,7 +87,7 @@ export const ScheduleInspectorAppointmentDetails: React.FC<ScheduleInspectorAppo
       <ScheduleInspectorActionsAndFooter
         appointmentId={a.id}
         status={a.status}
-        createdAt={extendedA.createdAt || a.startsAt}
+        createdAt={readOptionalStringProp(a, "createdAt") || a.startsAt}
         normalizedStatus={getNormalizedAppointmentStatusLabel(a.status, appointmentLabels)}
         onQuickStatusChange={onQuickStatusChange}
         onOpenVisitClick={handleOpenVisitClick}

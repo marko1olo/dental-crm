@@ -11,6 +11,7 @@ import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { fromDateTimeLocalValue as canonicalFromDateTimeLocalValue } from "../../../../utils/dateTimeUtils";
 import type { ScheduleViewModalsProps } from "./scheduleModalsTypes";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
 
 export function ScheduleActionModals(props: ScheduleViewModalsProps) {
   const {
@@ -65,7 +66,11 @@ export function ScheduleActionModals(props: ScheduleViewModalsProps) {
               .transitionModalToDrawer("doctor_free_slots", "quick_booking");
             if (waitlistOpen) setWaitlistOpen(false);
             if (waitlistQuickFillSlot) setWaitlistQuickFillSlot(null);
-            const clinicTz = (dashboard as { clinicSettings?: { profile?: { timezone?: string } } } | null | undefined)?.clinicSettings?.profile?.timezone;
+            const clinicSettings = dashboard?.clinicSettings;
+            const clinicProfile = isPlainRecord(clinicSettings) && isPlainRecord(clinicSettings.profile)
+              ? clinicSettings.profile
+              : null;
+            const clinicTz = readOptionalStringProp(clinicProfile, "timezone");
             const parseDateTime: (val: string, timeZone?: string | null) => string =
               props.fromDateTimeLocalValue ?? canonicalFromDateTimeLocalValue;
             setQuickBookingSlot({

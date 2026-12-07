@@ -12,7 +12,6 @@ import assert from "node:assert/strict";
 import { describe, it, beforeEach } from "node:test";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { Dashboard } from "@dental/shared";
 
 import {
 	QuickAddChairModal,
@@ -26,19 +25,17 @@ import {
 	clickNode,
 	collectAllText,
 	hasCartoonEmojis,
-	getMockDashboard,
-	type MockDomNode,
 } from "./chairDoctorRosterTestHelpers";
 
 describe("Schedule Parity: QuickAddChairModal & Solo Doctor Sovereignty", () => {
-	let container: MockDomNode;
+	let container: HTMLElement;
 	let root: Root;
 
 	beforeEach(() => {
-		const { doc } = setupMockDom();
-		container = doc.createElement("div");
-		doc.body.appendChild(container);
-		root = createRoot(container as unknown as HTMLElement);
+		setupMockDom();
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
 	});
 
 	describe("1. QuickAddChairModal: Name Suggestions & 14 Authentic Color Presets", () => {

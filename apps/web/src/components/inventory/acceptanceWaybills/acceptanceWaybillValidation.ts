@@ -37,8 +37,7 @@ export function validateWaybillDraft(waybill: {
 		errors.push("Накладная не содержит позиций для оприходования");
 	}
 
-	for (let i = 0; i < waybill.items.length; i++) {
-		const item = waybill.items[i]!;
+	for (const [i, item] of waybill.items.entries()) {
 		const rowNum = i + 1;
 
 		if (!item.name.trim()) {

@@ -9,9 +9,15 @@ import {
 	hasConsecutiveNoShows,
 	isAppointmentFinalizedOrPast,
 } from "../patientReliabilityScore";
+import {
+	createTestAppointment,
+	createTestPatient,
+	type TestAppointmentOverrides,
+	type TestPatientOverrides,
+} from "./scheduleTestFixtures";
 
-function createMockPatient(overrides?: Partial<Patient>): Patient {
-	return {
+function createMockPatient(overrides?: TestPatientOverrides): Patient {
+	return createTestPatient({
 		id: "pat-test-1",
 		organizationId: "org-1",
 		fullName: "Тестов Тест Тестович",
@@ -26,11 +32,11 @@ function createMockPatient(overrides?: Partial<Patient>): Patient {
 		updatedAt: "2026-01-01T00:00:00.000Z",
 		...overrides,
 		gender: overrides?.gender ?? null,
-	};
+	});
 }
 
-function createMockAppointment(overrides?: Partial<Appointment>): Appointment {
-	return {
+function createMockAppointment(overrides?: TestAppointmentOverrides): Appointment {
+	return createTestAppointment({
 		id: `appt-${Math.random().toString(36).slice(2, 9)}`,
 		organizationId: "org-1",
 		patientId: "pat-test-1",
@@ -43,7 +49,7 @@ function createMockAppointment(overrides?: Partial<Appointment>): Appointment {
 		reason: "Осмотр",
 		comment: null,
 		...overrides,
-	};
+	});
 }
 
 describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis & Mandate 8d/8n Suite", () => {
@@ -138,19 +144,19 @@ describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis 
 	it("6. calculateAppointmentLatenessMinutes calculates lateness strictly from structured timestamps", () => {
 		const lateAppt = createMockAppointment({
 			startsAt: "2026-08-01T10:00:00.000Z",
-			...({ actualStartTime: "2026-08-01T10:20:00.000Z" } as any),
+			actualStartTime: "2026-08-01T10:20:00.000Z",
 		});
 		assert.equal(calculateAppointmentLatenessMinutes(lateAppt), 20);
 
 		const onTimeAppt = createMockAppointment({
 			startsAt: "2026-08-01T10:00:00.000Z",
-			...({ actualStartTime: "2026-08-01T10:00:00.000Z" } as any),
+			actualStartTime: "2026-08-01T10:00:00.000Z",
 		});
 		assert.equal(calculateAppointmentLatenessMinutes(onTimeAppt), 0);
 
 		const earlyAppt = createMockAppointment({
 			startsAt: "2026-08-01T10:00:00.000Z",
-			...({ actualStartTime: "2026-08-01T09:50:00.000Z" } as any),
+			actualStartTime: "2026-08-01T09:50:00.000Z",
 		});
 		assert.equal(calculateAppointmentLatenessMinutes(earlyAppt), 0);
 
@@ -197,13 +203,13 @@ describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis 
 			createMockAppointment({
 				patientId: "pat-late",
 				startsAt: "2026-08-01T10:00:00Z",
-				...({ actualStartTime: "2026-08-01T10:20:00Z" } as any),
+				actualStartTime: "2026-08-01T10:20:00Z",
 				status: "completed",
 			}),
 			createMockAppointment({
 				patientId: "pat-late",
 				startsAt: "2026-08-05T10:00:00Z",
-				...({ actualStartTime: "2026-08-05T10:25:00Z" } as any),
+				actualStartTime: "2026-08-05T10:25:00Z",
 				status: "completed",
 			}),
 			createMockAppointment({

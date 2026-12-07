@@ -2,6 +2,21 @@ import React from "react";
 import type { WaitlistUrgency } from "../waitlistTypes";
 import { TREATMENT_CATEGORIES } from "../waitlistTypes";
 
+function toWaitlistUrgency(value: string): WaitlistUrgency {
+	switch (value) {
+		case "urgent":
+		case "acute_pain":
+		case "treatment_plan":
+		case "ortho_endo":
+		case "vip":
+		case "hygiene":
+		case "routine":
+			return value;
+		default:
+			return "routine";
+	}
+}
+
 export interface WaitlistAddPatientFormProps {
 	onSubmit: (e: React.FormEvent) => void;
 	isSubmitting: boolean;
@@ -125,7 +140,7 @@ export function WaitlistAddPatientForm({
 					</label>
 					<select
 						value={newUrgency}
-						onChange={(e) => onUrgencyChange(e.target.value as WaitlistUrgency)}
+						onChange={(e) => onUrgencyChange(toWaitlistUrgency(e.target.value))}
 						className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)]"
 					>
 						<option value="routine">Плановый осмотр</option>

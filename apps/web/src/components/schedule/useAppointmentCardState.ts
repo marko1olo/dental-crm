@@ -15,6 +15,11 @@ import type { AppointmentCardProps } from "./AppointmentCardTypes";
 import { extractTeethList } from "./appointmentCardModules/AppointmentCardTeethList";
 import { useAppointmentCardActions } from "./useAppointmentCardActions";
 import { useAppointmentCardDrag } from "./useAppointmentCardDrag";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
+
+function readStateProp(obj: unknown, key: string): unknown {
+	return isPlainRecord(obj) ? obj[key] : undefined;
+}
 
 export * from "./useAppointmentCardActions";
 export * from "./useAppointmentCardDrag";
@@ -58,8 +63,7 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 	const appointmentPatient = (dashboard?.patients ?? []).find((p) => p?.id === appointment?.patientId);
 
 	const patientBalance = useMemo(() => {
-		const extPatient = appointmentPatient as (Patient & PatientClinicalAnamnesis) | undefined;
-		const raw = appointmentPatient?.balanceRub ?? extPatient?.balance;
+		const raw = appointmentPatient?.balanceRub ?? readStateProp(appointmentPatient, "balance");
 		if (raw === undefined || raw === null || raw === "") return null;
 		const num = Number(raw);
 		return Number.isFinite(num) ? num : null;
@@ -70,8 +74,9 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 		: (typeof patientName === "function" ? patientName(dashboard?.patients ?? [], appointment?.patientId ?? null) : "") || "Пациент";
 
 	const durationMinutes = useMemo(() => {
-		const extAppt = appointment as (Appointment & AppointmentScheduleMeta) | undefined;
-		return getAppointmentDurationMinutes(appointment?.startsAt, appointment?.endsAt, extAppt?.durationMinutes || 30);
+		const rawDuration = readStateProp(appointment, "durationMinutes");
+		const fallbackDuration = typeof rawDuration === "number" && Number.isFinite(rawDuration) ? rawDuration : 30;
+		return getAppointmentDurationMinutes(appointment?.startsAt, appointment?.endsAt, fallbackDuration);
 	}, [appointment]);
 	const isMultiHour = durationMinutes >= 60;
 	const slotSpan = calculateAppointmentSpan(durationMinutes);
@@ -158,17 +163,21 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 	const cardTeeth = useMemo(() => extractTeethList(appointment), [appointment]);
 
 	const somaticAlert = useMemo(() => {
-		const extPatient = appointmentPatient as (Patient & PatientClinicalAnamnesis) | undefined;
-		const chronic = extPatient?.anamnesis?.chronicDiseases || extPatient?.chronicDiseases;
-		if (chronic && typeof chronic === "string" && chronic.trim()) return `Соматика: ${chronic.trim()}`;
+		const anamnesis = readStateProp(appointmentPatient, "anamnesis");
+		const chronic =
+			readOptionalStringProp(anamnesis, "chronicDiseases") ||
+			readOptionalStringProp(appointmentPatient, "chronicDiseases");
+		if (chronic && chronic.trim()) return `Соматика: ${chronic.trim()}`;
 		const match = (appointmentPatient?.notes || "").match(/(диабет|гипертони[яеи]|астм[аеы]|онколог|кардио|сердечн|гепатит|эпилепси)[^.;\n]*/i);
 		return match ? `Соматика: ${match[0].trim()}` : null;
 	}, [appointmentPatient]);
 
 	const allergyAlert = useMemo(() => {
-		const extPatient = appointmentPatient as (Patient & PatientClinicalAnamnesis) | undefined;
-		const raw = extPatient?.allergies || extPatient?.anamnesis?.allergies;
-		if (raw && typeof raw === "string" && raw.trim() && !isNegativeAllergyStatement(raw)) return `Внимание: ${raw.trim()}`;
+		const anamnesis = readStateProp(appointmentPatient, "anamnesis");
+		const raw =
+			readOptionalStringProp(appointmentPatient, "allergies") ||
+			readOptionalStringProp(anamnesis, "allergies");
+		if (raw && raw.trim() && !isNegativeAllergyStatement(raw)) return `Внимание: ${raw.trim()}`;
 		const match = (appointmentPatient?.notes || "").match(/аллерги[яеи][^.;\n]*/i);
 		if (match && !isNegativeAllergyStatement(match[0])) return `Внимание: ${match[0].trim()}`;
 		const r = appointment?.reason || "";
@@ -177,9 +186,8 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 	}, [appointmentPatient, appointment?.reason]);
 
 	const labOrdersLookup = useMemo(() => {
-		const extDashboard = dashboard as (Dashboard & { readonly labOrders?: readonly unknown[] }) | undefined;
-		return buildLabOrderLookupMaps(extDashboard?.labOrders);
-	}, [dashboard]);
+		return buildLabOrderLookupMaps(dashboard?.labOrders);
+	}, [dashboard?.labOrders]);
 
 	const labReadinessAlert = useMemo(() => {
 		const matchedLabOrder = findLabOrderO1(labOrdersLookup, appointment?.id, undefined, appointment?.patientId);

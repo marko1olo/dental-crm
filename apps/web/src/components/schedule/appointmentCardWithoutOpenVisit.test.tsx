@@ -4,6 +4,7 @@ import type { Appointment, Dashboard, Visit } from "@dental/shared";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppointmentCard, type AppointmentCardProps } from "./AppointmentCard";
+import { createTestDashboard } from "./__tests__/scheduleTestFixtures";
 
 /**
  * СТОРОЖ: КАРТОЧКА РАСПИСАНИЯ ОБЯЗАНА РИСОВАТЬСЯ, КОГДА ОТКРЫТОГО ПРИЁМА НЕТ.
@@ -67,7 +68,7 @@ const appointment: Appointment = {
 type ActiveVisitProp = Visit | null;
 
 function dashboardWith(activeVisit: ActiveVisitProp): Dashboard {
-	return {
+	return createTestDashboard({
 		clinicSettings: {
 			profile: { timezone: "Europe/Samara", mode: "solo_doctor" },
 			staff: [],
@@ -77,7 +78,7 @@ function dashboardWith(activeVisit: ActiveVisitProp): Dashboard {
 			{ id: PATIENT_ID, fullName: "Плашкина Мария Ивановна", status: "active" },
 		],
 		activeVisit,
-	} as unknown as Dashboard;
+	});
 }
 
 const openVisitOnThisAppointment: Visit = {

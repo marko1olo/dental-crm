@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { auth } from "../../../AppConstants";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { CalendarFeedData } from "./DoctorCalendarSyncLinks";
+
+function isCalendarFeedData(value: unknown): value is CalendarFeedData {
+	return (
+		isPlainRecord(value) &&
+		typeof value.doctorId === "string" &&
+		typeof value.doctorName === "string" &&
+		typeof value.feedUrl === "string" &&
+		typeof value.webcalUrl === "string" &&
+		typeof value.tokenVersion === "number"
+	);
+}
 
 export function useDoctorCalendarSync(
 	isOpen: boolean,
@@ -51,7 +62,11 @@ export function useDoctorCalendarSync(
 				}
 				throw new Error(errMessage || `Ошибка сервера (${res.status})`);
 			}
-			const data = (await res.json()) as CalendarFeedData;
+			const rawData: unknown = await res.json();
+			const data = unwrapApiEnvelope(rawData);
+			if (!isCalendarFeedData(data)) {
+				throw new Error("Некорректный формат ссылки расписания");
+			}
 			setFeedData(data);
 		} catch (err: unknown) {
 			setErrorMessage(
@@ -115,7 +130,11 @@ export function useDoctorCalendarSync(
 				}
 				throw new Error(errMessage || "Не удалось отозвать токен");
 			}
-			const data = (await res.json()) as CalendarFeedData;
+			const rawData: unknown = await res.json();
+			const data = unwrapApiEnvelope(rawData);
+			if (!isCalendarFeedData(data)) {
+				throw new Error("Некорректный формат ответа после обновления токена");
+			}
 			setFeedData(data);
 			showToast(
 				"Токен обновлен. Новая ссылка готова к подключению.",

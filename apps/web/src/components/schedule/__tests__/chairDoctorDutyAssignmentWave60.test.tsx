@@ -7,11 +7,17 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import type { Appointment, Dashboard } from "@dental/shared";
+import type { Appointment, Chair, Dashboard, Patient, StaffMember } from "@dental/shared";
 import { resolveChairDutyDoctor, QuickBookingDrawer } from "../QuickBookingDrawer";
 import { DEFAULT_SOLO_CHAIR, type ChairDoctorShiftAssignment, ScheduleGrid } from "../ScheduleGrid";
 import { buildChairDoctorAssignmentsFromShifts } from "../view/scheduleViewShifts";
 import { applyCellShiftPreset } from "../chairRosterMath";
+import {
+	createTestAppointment,
+	createTestChair,
+	createTestDashboard,
+	createTestStaffMember,
+} from "./scheduleTestFixtures";
 
 // Setup storage mock for Node environment
 const storage: Record<string, string> = {};
@@ -27,19 +33,20 @@ const mockLocalStorage = {
 		for (const k of Object.keys(storage)) delete storage[k];
 	},
 };
-(globalThis as any).localStorage = mockLocalStorage;
-if (typeof (globalThis as any).window === "undefined") {
-	(globalThis as any).window = { localStorage: mockLocalStorage };
-} else {
-	(globalThis as any).window.localStorage = mockLocalStorage;
+Reflect.set(globalThis, "localStorage", mockLocalStorage);
+const existingWin = Reflect.get(globalThis, "window");
+if (typeof existingWin === "undefined") {
+	Reflect.set(globalThis, "window", { localStorage: mockLocalStorage });
+} else if (typeof existingWin === "object" && existingWin !== null) {
+	Reflect.set(existingWin, "localStorage", mockLocalStorage);
 }
 
-function expect(actual: any) {
+function expect(actual: unknown) {
 	return {
-		toBe: (expected: any) => {
+		toBe: (expected: unknown) => {
 			assert.strictEqual(actual, expected);
 		},
-		toEqual: (expected: any) => {
+		toEqual: (expected: unknown) => {
 			assert.deepStrictEqual(actual, expected);
 		},
 		toBeNull: () => {
@@ -54,11 +61,14 @@ function expect(actual: any) {
 		toContain: (expected: string) => {
 			assert.ok(
 				typeof actual === "string" && actual.includes(expected),
-				`Expected string to contain "${expected}", but got: "${actual}"`,
+				`Expected string to contain "${expected}", but got: "${String(actual)}"`,
 			);
 		},
 		toBeGreaterThanOrEqual: (expected: number) => {
-			assert.ok(actual >= expected, `Expected ${actual} >= ${expected}`);
+			assert.ok(
+				typeof actual === "number" && actual >= expected,
+				`Expected ${String(actual)} >= ${expected}`,
+			);
 		},
 	};
 }
@@ -73,41 +83,41 @@ const mockAppointmentLabels: Record<Appointment["status"], string> = {
 	arrived: "Прибыл",
 };
 
-const mockDoctors = [
-	{
+const mockDoctors: StaffMember[] = [
+	createTestStaffMember({
 		id: "doc-1",
 		fullName: "Иванов Иван Иванович",
-		role: "doctor" as const,
+		role: "doctor",
 		active: true,
-		specialties: ["therapy"],
-	},
-	{
+		specialties: ["therapist"],
+	}),
+	createTestStaffMember({
 		id: "doc-2",
 		fullName: "Петров Петр Петрович",
-		role: "doctor" as const,
+		role: "doctor",
 		active: true,
-		specialties: ["surgery"],
-	},
+		specialties: ["surgeon"],
+	}),
 ];
 
-const mockChairs = [
-	{
+const mockChairs: Chair[] = [
+	createTestChair({
 		id: "chair-1",
 		name: "Кабинет 1 (Терапия)",
 		active: true,
-		specialization: "therapy",
+		specialization: "therapist",
 		defaultDoctorId: "doc-1",
-	},
-	{
+	}),
+	createTestChair({
 		id: "chair-2",
 		name: "Кабинет 2 (Хирургия)",
 		active: true,
-		specialization: "surgery",
+		specialization: "surgeon",
 		defaultDoctorId: "doc-2",
-	},
+	}),
 ];
 
-const mockDashboard = {
+const mockDashboard: Dashboard = createTestDashboard({
 	appointments: [],
 	todayAppointments: [],
 	invoices: [],
@@ -120,14 +130,13 @@ const mockDashboard = {
 		todayAppointmentsCount: 0,
 	},
 	clinicSettings: {
-		chairs: mockChairs as any,
-		staff: mockDoctors as any,
+		chairs: mockChairs,
+		staff: mockDoctors,
 		profile: {
-			mode: "multi_chair",
-			activeChairsCount: 2,
-		} as any,
+			mode: "small_clinic",
+		},
 	},
-} as unknown as Dashboard;
+});
 
 describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", () => {
 	beforeEach(() => {
@@ -300,12 +309,12 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 					dashboard: mockDashboard,
 					toDateTimeLocalValue: (iso: string) => iso?.slice(0, 16) || "",
 					fromDateTimeLocalValue: (val: string) => (val ? `${val}:00.000Z` : ""),
-					editingAppointment: {
+					editingAppointment: createTestAppointment({
 						chairId: "chair-2",
 						startsAt: "2026-09-10T14:00:00.000Z",
 						endsAt: "2026-09-10T14:30:00.000Z",
 						status: "planned",
-					} as unknown as Appointment,
+					}),
 					chairDoctorAssignments: {},
 				}),
 			);
@@ -322,13 +331,13 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 					dashboard: mockDashboard,
 					toDateTimeLocalValue: (iso: string) => iso?.slice(0, 16) || "",
 					fromDateTimeLocalValue: (val: string) => (val ? `${val}:00.000Z` : ""),
-					editingAppointment: {
+					editingAppointment: createTestAppointment({
 						chairId: "chair-1",
 						doctorUserId: "doc-2",
 						startsAt: "2026-09-10T10:00:00.000Z",
 						endsAt: "2026-09-10T10:30:00.000Z",
 						status: "planned",
-					} as unknown as Appointment,
+					}),
 					chairDoctorAssignments: {},
 				}),
 			);
@@ -341,18 +350,16 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 
 	describe("4. Scale Sovereignty: Solo Doctor Mode (Mandate 8n)", () => {
 		it("4.1. Works seamlessly with 1 doctor and 0 configured chairs", () => {
-			const soloDashboard = {
+			const soloDashboard: Dashboard = createTestDashboard({
 				...mockDashboard,
 				clinicSettings: {
-					...mockDashboard.clinicSettings!,
 					chairs: [],
 					staff: [mockDoctors[0]!],
 					profile: {
 						mode: "solo_doctor",
-						activeChairsCount: 1,
 					},
 				},
-			} as unknown as Dashboard;
+			});
 
 			const html = renderToString(
 				React.createElement(QuickBookingDrawer, {
@@ -403,7 +410,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 				chairId: "chair-1",
 				presetType: "full_9_21",
 				doctorId: "doc-1",
-				staffList: mockDoctors as any,
+				staffList: mockDoctors,
 			});
 			const assignments = buildChairDoctorAssignmentsFromShifts(shifts, "2026-09-10");
 			const res = assignments["chair-1"]!;
@@ -420,7 +427,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 				chairId: "chair-1",
 				presetType: "full_9_21",
 				doctorId: "doc-1",
-				staffList: mockDoctors as any,
+				staffList: mockDoctors,
 			});
 			expect(shifts.length).toBe(1);
 			expect(shifts[0]!.startTime).toBe("09:00");
@@ -435,7 +442,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 				chairId: "chair-1",
 				presetType: "morning",
 				doctorId: "doc-1",
-				staffList: mockDoctors as any,
+				staffList: mockDoctors,
 			});
 			const mornAssignment = buildChairDoctorAssignmentsFromShifts(mornShifts, "2026-09-10")["chair-1"]!;
 			expect(mornAssignment.shiftHours).toBe("08:00–14:00");
@@ -449,7 +456,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 				chairId: "chair-1",
 				presetType: "evening",
 				doctorId: "doc-1",
-				staffList: mockDoctors as any,
+				staffList: mockDoctors,
 			});
 			const eveAssignment = buildChairDoctorAssignmentsFromShifts(eveShifts, "2026-09-10")["chair-1"]!;
 			expect(eveAssignment.shiftHours).toBe("14:00–20:00");
@@ -463,7 +470,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 				chairId: "chair-1",
 				presetType: "evening",
 				doctorId: "doc-2",
-				staffList: mockDoctors as any,
+				staffList: mockDoctors,
 			});
 			const twoShifts = [...mornShifts, ...eveDoctorShifts];
 			const dualAssignment = buildChairDoctorAssignmentsFromShifts(twoShifts, "2026-09-10")["chair-1"]!;
@@ -482,7 +489,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 					appointments: [],
 					onSlotClick: () => {},
 					onAppointmentClick: () => {},
-					patientName: (_p: any, id: string | null) => (id ? "Пациент" : "—"),
+					patientName: (_p: Patient | null | undefined, id: string | null | undefined) => (id ? "Пациент" : "—"),
 					formatTime: (iso: string) => iso.slice(11, 16),
 					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
 					appointmentLabels: mockAppointmentLabels,
@@ -527,7 +534,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 		});
 
 		it("7.3. 1-Click Duty Badge in Chair Header and 1-Click Status Badge on Appointment Card (Schedule & Chair)", () => {
-			const mockAppt: Appointment = {
+			const mockAppt: Appointment = createTestAppointment({
 				id: "appt-test-1",
 				chairId: "chair-1",
 				doctorUserId: "doc-1",
@@ -536,7 +543,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 				endsAt: "2026-09-10T11:00:00.000Z",
 				status: "planned",
 				reason: "Лечение кариеса",
-			} as unknown as Appointment;
+			});
 
 			const html = renderToString(
 				React.createElement(ScheduleGrid, {
@@ -546,7 +553,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 					onSlotClick: () => {},
 					onAppointmentClick: () => {},
 					onQuickStatusChange: () => {},
-					patientName: (_p: any, id: string | null) => (id ? "Сидоров С.С." : "—"),
+					patientName: (_p: Patient | null | undefined, id: string | null | undefined) => (id ? "Сидоров С.С." : "—"),
 					formatTime: (iso: string) => iso.slice(11, 16),
 					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
 					appointmentLabels: mockAppointmentLabels,

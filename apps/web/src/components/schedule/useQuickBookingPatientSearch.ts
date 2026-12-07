@@ -1,5 +1,6 @@
 import { generateUuidV7, type Dashboard, type Patient } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { logger } from "../../utils/logger";
@@ -17,6 +18,36 @@ import {
 } from "./patientReliabilityScore";
 import type { QuickBookingSlotInfo } from "./QuickBookingDrawerTypes";
 import type { Appointment } from "@dental/shared";
+
+export function isPatientPayload(value: unknown): value is Patient {
+  return isPlainRecord(value) && typeof value.id === "string" && typeof value.fullName === "string";
+}
+
+export function buildMinimalSchedulePatient(params: {
+  id: string;
+  fullName: string;
+  phone?: string | null | undefined;
+  birthDate?: string | null | undefined;
+  organizationId?: string | undefined;
+}): Patient {
+  const now = new Date().toISOString();
+  return {
+    id: params.id,
+    organizationId: params.organizationId ?? "",
+    status: "active",
+    fullName: params.fullName,
+    birthDate: params.birthDate ?? null,
+    gender: null,
+    phone: params.phone ?? null,
+    email: null,
+    notes: null,
+    administrativeProfile: null,
+    balanceRub: 0,
+    balanceKopecks: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
 
 export interface UseQuickBookingPatientSearchOptions {
   dashboard?: Dashboard | null | undefined;
@@ -87,13 +118,12 @@ export function useQuickBookingPatientSearch({
         setPatientId(effPatientId);
         const fallbackName = initialSlot?.patientName?.trim() || "";
         if (fallbackName) {
-          setSelectedPatient({
-            id: effPatientId,
-            fullName: fallbackName,
-            status: "active",
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          } as Patient);
+          setSelectedPatient(
+            buildMinimalSchedulePatient({
+              id: effPatientId,
+              fullName: fallbackName,
+            }),
+          );
           setSearchQuery(fallbackName);
         } else {
           setSelectedPatient(null);
@@ -214,14 +244,11 @@ export function useQuickBookingPatientSearch({
             phone: newPatientPhone.trim() || cleanPhone || null,
           });
           if (customCreated && customCreated.id) {
-            createdPatient = {
+            createdPatient = buildMinimalSchedulePatient({
               id: customCreated.id,
               fullName: customCreated.fullName || nameCandidate,
               phone: customCreated.phone || cleanPhone || newPatientPhone.trim() || null,
-              status: "active",
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            } as Patient;
+            });
           }
         } catch (e) {
           logger.error("[QuickBookingPatientSearch] onQuickCreatePatient custom handler error:", e);
@@ -244,31 +271,41 @@ export function useQuickBookingPatientSearch({
             }),
           });
           if (resp.ok) {
-            const body = await resp.json();
-            createdPatient = body.patient || body;
+            const rawBody: unknown = await resp.json();
+            const body = unwrapApiEnvelope(rawBody);
+            const candidate = isPlainRecord(body) && "patient" in body ? body.patient : body;
+            if (isPatientPayload(candidate)) {
+              createdPatient = candidate;
+            }
           } else if (resp.status === 409) {
-            let errBody: { existingPatient?: Patient; existingPatientId?: string } | null = null;
+            let existingPatient: Patient | null = null;
+            let existingPatientId: string | undefined;
             try {
               const parsed: unknown = await resp.json();
-              if (parsed && typeof parsed === "object") {
-                errBody = parsed as { existingPatient?: Patient; existingPatientId?: string };
+              const payload = unwrapApiEnvelope(parsed);
+              if (isPlainRecord(payload)) {
+                if (isPatientPayload(payload.existingPatient)) {
+                  existingPatient = payload.existingPatient;
+                }
+                if (typeof payload.existingPatientId === "string") {
+                  existingPatientId = payload.existingPatientId;
+                }
               }
             } catch (parseErr) {
               clientLogger.warn("[useQuickBookingPatientSearch] Failed to parse 409 JSON", parseErr);
             }
             const existing =
-              errBody?.existingPatient ||
-              (errBody?.existingPatientId
-                ? {
-                    id: errBody.existingPatientId,
+              existingPatient ??
+              (existingPatientId
+                ? buildMinimalSchedulePatient({
+                    id: existingPatientId,
                     fullName: nameCandidate,
                     phone: cleanPhone || newPatientPhone.trim() || null,
                     birthDate: newPatientBirthDate.trim() || null,
-                    status: "active",
-                  }
+                  })
                 : null);
             if (existing?.id) {
-              createdPatient = existing as Patient;
+              createdPatient = existing;
             }
           } else {
             showToast(`Не удалось создать пациента (HTTP ${resp.status})`, "error");
