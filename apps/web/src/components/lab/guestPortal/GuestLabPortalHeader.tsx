@@ -10,6 +10,9 @@ export interface GuestLabPortalHeaderProps {
 export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): React.JSX.Element {
 	const statusLabel = getLabPortalStatusLabel(order.status);
 	const orderShortId = (order.id ?? "").substring(0, 8).toUpperCase();
+	const orderHeading = order.orderNumber ? `Наряд ${order.orderNumber}` : `Заказ № ${orderShortId}`;
+	const anonymizedPatientLabel =
+		order.patientInitials || order.patientFullName || `Пациент № ${orderShortId}`;
 
 	return (
 		<>
@@ -24,10 +27,10 @@ export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): Reac
 				<Beaker size={32} />
 			</div>
 			<h1 className="guest-portal-title">
-				Портал Зуботехнической Лаборатории
+				Портал зуботехнической лаборатории
 			</h1>
 			<p className="guest-portal-subtitle">
-				Безопасный доступ к деталям заказа
+				Защищённый обмен данными наряда с клиникой
 			</p>
 
 			<div
@@ -35,22 +38,49 @@ export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): Reac
 					display: "flex",
 					justifyContent: "space-between",
 					alignItems: "center",
+					flexWrap: "wrap",
+					gap: "12px",
 					marginBottom: "20px",
 					borderBottom: "1px solid var(--line)",
 					paddingBottom: "16px",
 				}}
 			>
 				<div style={{ textAlign: "left" }}>
-					<p
+					<div
 						style={{
-							fontSize: "12px",
-							color: "var(--text-secondary)",
-							marginBottom: "4px",
+							display: "flex",
+							alignItems: "center",
+							gap: "8px",
+							flexWrap: "wrap",
+							marginBottom: "6px",
 						}}
 					>
-						Заказ № {orderShortId}
-					</p>
+						<span
+							style={{
+								fontSize: "12px",
+								fontWeight: 600,
+								color: "var(--ink-muted)",
+							}}
+						>
+							{orderHeading}
+						</span>
+						<span
+							data-testid="guest-portal-anonymized-badge"
+							style={{
+								fontSize: "11px",
+								fontWeight: 600,
+								padding: "2px 8px",
+								borderRadius: "9999px",
+								background: "var(--success-soft, rgba(16, 185, 129, 0.12))",
+								color: "var(--success-ink, var(--primary))",
+								border: "1px solid var(--line)",
+							}}
+						>
+							Данные пациента обезличены
+						</span>
+					</div>
 					<h2
+						data-testid="guest-portal-patient-label"
 						style={{
 							fontSize: "20px",
 							fontWeight: "600",
@@ -61,7 +91,7 @@ export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): Reac
 						}}
 					>
 						<User size={20} />
-						{order.patientInitials || order.patientFullName || "Пациент не указан"}
+						{anonymizedPatientLabel}
 					</h2>
 				</div>
 				<div className={`guest-portal-status-badge ${order.status}`}>

@@ -1,20 +1,23 @@
 /**
  * apps/web/src/components/lab/DentalLabCreateOrderSection.tsx
  *
- * DENTE Dental CRM — Левая колонка экспресс-наряда за 10 секунд (Мандаты 8b, 8e, 8am).
+ * DENTE Dental CRM — Компактный экспресс-наряд у кресла с закреплённой кнопкой создания.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Printer, Truck } from "lucide-react";
 import { DenteButton } from "../ui/index.js";
 import {
 	CANONICAL_LAB_MATERIALS,
-	VITA_SHADES_SSOT,
-	UPPER_JAW_TEETH,
 	LOWER_JAW_TEETH,
+	UPPER_JAW_TEETH,
+	VITA_SHADES_SSOT,
 	formatKopecksToRubles,
+	formatRuDate,
 } from "./dentalLabCatalogData.js";
-import { DentalLabShadePicker } from "./DentalLabShadePicker";
-import type { ShadeSystemKey } from "./shades/dentalLabShadePickerTypes";
+import { VitaShadePicker } from "./VitaShadePicker";
+
+const QUICK_SHADE_CODES = ["A1", "A2", "A3", "B1", "BL2"] as const;
 
 export interface DentalLabCreateOrderSectionProps {
 	readonly activeMainTab: string;
@@ -87,257 +90,505 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 }) => {
 	const [customLabInput, setCustomLabInput] = useState("");
 	const [isAddingCustomLab, setIsAddingCustomLab] = useState(false);
+	const [showTeethGrid, setShowTeethGrid] = useState(false);
 	const [showFullPalette, setShowFullPalette] = useState(false);
-	const [activeShadeSystem, setActiveShadeSystem] = useState<ShadeSystemKey>("classical");
+	const [showExtras, setShowExtras] = useState(false);
+	const extendedPaletteRef = useRef<HTMLDivElement | null>(null);
+
+	useEffect(() => {
+		if (!showFullPalette) return;
+		const el = extendedPaletteRef.current;
+		if (el && typeof el.scrollIntoView === "function") {
+			el.scrollIntoView({ behavior: "smooth", block: "start" });
+		}
+	}, [showFullPalette]);
+
+	const quickShades = useMemo(() => {
+		const baseList = QUICK_SHADE_CODES.map(
+			(code) => VITA_SHADES_SSOT.find((v) => v.code === code),
+		).filter((item): item is (typeof VITA_SHADES_SSOT)[number] => Boolean(item));
+		const hasSelectedInQuick = baseList.some((s) => s.code === selectedShade);
+		if (!hasSelectedInQuick && selectedShade) {
+			const customSelected = VITA_SHADES_SSOT.find((v) => v.code === selectedShade);
+			if (customSelected) {
+				return [...baseList, customSelected];
+			}
+		}
+		return baseList;
+	}, [selectedShade]);
+
+	const teethSummary = selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "16";
+	const extrasSummaryParts = [
+		formatRuDate(effectiveDueDate),
+		isUrgent ? "Срочно" : null,
+		isWarrantyRework ? "Гарантия" : null,
+		formatKopecksToRubles(totalLabCostKopecks),
+	].filter(Boolean);
 
 	return (
-		<aside className={`dental-lab-left-column ${activeMainTab === "new_order" ? "mobile-visible" : "mobile-hidden"}`} data-testid="lab-order-create-panel">
-			<div className="flex items-center justify-between">
-				<h3 className="text-xs font-bold tracking-tight text-[var(--ink-muted)]">Экспресс-наряд у кресла</h3>
-			</div>
-			{/* Пациент (автокомплит из базы клиники или свободный ввод ФИО) */}
-			<div className="space-y-1">
-				<label htmlFor="lab-patient-input" className="text-xs font-semibold text-[var(--ink)] block">
-					Пациент
-				</label>
-				<input
-					id="lab-patient-input"
-					data-testid="lab-patient-input"
-					list="lab-patients-datalist"
-					value={patientInput}
-					onChange={(e) => setPatientInput(e.target.value)}
-					placeholder="ФИО пациента (поиск или свободный ввод)..."
-					className="w-full text-xs p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
-				/>
-				<datalist id="lab-patients-datalist">
-					{availablePatients.map((p) => (
-						<option key={p.id} value={p.fullName} />
-					))}
-				</datalist>
-			</div>
-			{/* Быстрые шаблоны ортопедии (готовые пресеты) */}
-			<div className="space-y-1">
-				<div className="text-[10px] text-[var(--ink-muted)] font-semibold">Быстрые шаблоны ортопедии:</div>
-				<div className="flex flex-wrap gap-1">
-					{[
-						{ id: "zirconia_crown_express", label: "Цирконий ZrO2", mat: "zirconia_multilayer", shade: "A2" },
-						{ id: "emax_crown_express", label: "E.max Press", mat: "emax_press", shade: "A2" },
-						{ id: "pfm_duceram_express", label: "Металлокерамика", mat: "metal_ceramic_cocr", shade: "A3" },
-						{ id: "pmma_temporary_express", label: "PMMA временная", mat: "pmma_temp", shade: "A2" },
-					].map((p) => (
-						<DenteButton
-							key={p.id}
-							type="button"
-							variant="secondary"
-							size="sm"
-							data-testid={`lab-preset-btn-${p.id}`}
-							onClick={() => { setSelectedMaterialId(p.mat); setSelectedShade(p.shade); }}
-							className={`dente-btn-pill rounded-full text-[11px] font-semibold ${selectedMaterialId === p.mat ? "is-active bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]" : ""}`}
-						>
-							{p.label}
-						</DenteButton>
-					))}
-				</div>
-			</div>
-			{/* Зубы по FDI 11-48 */}
-			<div className="space-y-1">
-				<div className="flex items-center justify-between text-xs font-semibold">
-					<span className="text-[var(--ink)]">Зубы FDI: {selectedTeeth.join(", ")}</span>
-					<DenteButton type="button" variant="ghost" size="sm" onClick={() => setSelectedTeeth([16])} className="text-[11px] text-[var(--primary)] hover:underline h-auto px-1">Сбросить</DenteButton>
-				</div>
-				<div className="text-[10px] text-[var(--ink-muted)]">Верхняя челюсть</div>
-				<div className="dental-lab-teeth-grid">{UPPER_JAW_TEETH.map((tooth) => (<DenteButton key={tooth} type="button" variant="ghost" size="sm" data-testid={`tooth-chip-${tooth}`} onClick={() => toggleTooth(tooth)} className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}>{tooth}</DenteButton>))}</div>
-				<div className="text-[10px] text-[var(--ink-muted)] pt-1">Нижняя челюсть</div>
-				<div className="dental-lab-teeth-grid">{LOWER_JAW_TEETH.map((tooth) => (<DenteButton key={tooth} type="button" variant="ghost" size="sm" data-testid={`tooth-chip-${tooth}`} onClick={() => toggleTooth(tooth)} className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}>{tooth}</DenteButton>))}</div>
-			</div>
-			{/* Конструкция, Оттенок VITA, Лаборатория */}
-			<div className="space-y-0.5">
-				<label htmlFor="lab-material-select" className="text-xs font-semibold text-[var(--ink)] block">Вид конструкции</label>
-				<select id="lab-material-select" data-testid="lab-material-select" value={selectedMaterialId} onChange={(e) => setSelectedMaterialId(e.target.value)} className="w-full text-xs font-semibold p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]">
-					{CANONICAL_LAB_MATERIALS.map((mat) => (<option key={mat.id} value={mat.id} data-testid={`quick-construction-${mat.id}`}>{mat.titleRu.split(" (")[0]} ({mat.defaultDurationDays} раб. дн.)</option>))}
-				</select>
-			</div>
-			<div className="space-y-1">
-				<div className="flex items-center justify-between text-xs font-semibold">
-					<span className="text-[var(--ink)]">
-						Оттенок VITA и Chromascop: <strong className="text-[var(--primary)]">{selectedShade}</strong>
-					</span>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						data-testid="toggle-full-shade-palette-btn"
-						onClick={() => setShowFullPalette((prev) => !prev)}
-						className="text-[11px] text-[var(--primary)] hover:underline font-medium h-auto px-1"
-					>
-						{showFullPalette ? "Свернуть шкалу" : "Все шкалы (VITA, Chromascop)..."}
-					</DenteButton>
-				</div>
-				{showFullPalette ? (
-					<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]" data-testid="extended-shade-picker-wrapper">
-						<DentalLabShadePicker
-							shadeSystem={activeShadeSystem}
-							onShadeSystemChange={setActiveShadeSystem}
-							selectedShade={selectedShade}
-							onSelectShade={(s) => setSelectedShade(s)}
-							showStumpSelector={false}
-							showBleachTab={true}
-						/>
-					</div>
-				) : (
-					<div className="dental-lab-shades-scroll">
-						{VITA_SHADES_SSOT.map((v) => (
-							<DenteButton
-								key={v.code}
-								type="button"
-								variant="ghost"
-								size="sm"
-								data-testid={`shade-chip-${v.code}`}
-								onClick={() => setSelectedShade(v.code)}
-								className={`dental-lab-shade-chip ${selectedShade === v.code ? "selected" : ""}`}
-								title={v.label}
-							>
-								<span className="dental-lab-shade-color-dot" style={{ backgroundColor: v.approxHex }} />
-								<span>{v.code}</span>
-							</DenteButton>
-						))}
-					</div>
-				)}
-			</div>
-			<div className="space-y-1">
+		<aside
+			className={`dental-lab-left-column ${activeMainTab === "new_order" ? "mobile-visible" : "mobile-hidden"}`}
+			data-testid="lab-order-create-panel"
+		>
+			<div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-10 space-y-3">
 				<div className="flex items-center justify-between">
-					<label htmlFor="lab-partner-select" className="text-xs font-semibold text-[var(--ink)] block">Лаборатория и зубной техник</label>
-					{!isAddingCustomLab && (
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsAddingCustomLab(true)} className="text-[10px] text-[var(--primary)] hover:underline h-auto px-1">
-							+ Своя лаборатория или техник
-						</DenteButton>
-					)}
+					<h3 className="text-xs font-semibold text-[var(--ink-muted)]">
+						Экспресс-наряд у кресла
+					</h3>
 				</div>
-				{isAddingCustomLab ? (
-					<div className="flex gap-1.5 items-center">
-						<input
-							type="text"
-							data-testid="lab-custom-name-input"
-							value={customLabInput}
-							onChange={(e) => setCustomLabInput(e.target.value)}
-							placeholder="Название лаборатории или ФИО техника..."
-							className="flex-1 text-xs font-semibold p-1.5 rounded-xl border border-[var(--primary)] bg-[var(--paper-strong)] text-[var(--ink)]"
-						/>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={() => {
-								const trimmed = customLabInput.trim();
-								if (trimmed) {
-									if (!customLabs.includes(trimmed)) {
-										const updated = [...customLabs, trimmed];
-										setCustomLabs(updated);
-									}
-									setSelectedLab(trimmed);
-									setCustomLabInput("");
-									setIsAddingCustomLab(false);
-								}
-							}}
-						>
-							ОК
-						</DenteButton>
+
+				{/* Пациент */}
+				<div className="space-y-1">
+					<label htmlFor="lab-patient-input" className="text-xs font-semibold text-[var(--ink)] block">
+						Пациент
+					</label>
+					<input
+						id="lab-patient-input"
+						data-testid="lab-patient-input"
+						list="lab-patients-datalist"
+						value={patientInput}
+						onChange={(e) => setPatientInput(e.target.value)}
+						placeholder="ФИО пациента..."
+						className="w-full h-9 text-sm px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
+					/>
+					<datalist id="lab-patients-datalist">
+						{availablePatients.map((p) => (
+							<option key={p.id} value={p.fullName} />
+						))}
+					</datalist>
+				</div>
+
+				{/* Компактный выбор зубов (сетка 11–48 раскрывается только при клике "Изменить") */}
+				<div className="space-y-2">
+					<div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)]">
+						<span className="text-xs font-medium text-[var(--ink)]" data-testid="lab-teeth-summary-chip">
+							Зубы:{" "}
+							<strong className="font-semibold text-[var(--primary)]">{teethSummary}</strong>
+						</span>
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
-							onClick={() => setIsAddingCustomLab(false)}
+							data-testid="toggle-teeth-grid-btn"
+							onClick={() => setShowTeethGrid((prev) => !prev)}
+							className="h-7 max-md:min-h-[44px] px-2 text-xs text-[var(--primary)]"
+							rightIcon={
+								showTeethGrid ? (
+									<ChevronUp className="w-3.5 h-3.5" />
+								) : (
+									<ChevronDown className="w-3.5 h-3.5" />
+								)
+							}
 						>
-							Отмена
+							Изменить
 						</DenteButton>
 					</div>
-				) : (
-					<select
-						id="lab-partner-select"
-						data-testid="lab-partner-select"
-						value={selectedLab}
-						onChange={(e) => {
-							if (e.target.value === "__custom__") {
-								setIsAddingCustomLab(true);
-							} else {
-								setSelectedLab(e.target.value);
-							}
-						}}
-						className="w-full text-xs font-semibold p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
-					>
-						{allLaboratories.map((lab) => (
-							<option key={lab} value={lab}>{lab}</option>
-						))}
-						<option value="__custom__">+ Добавить свою лабораторию...</option>
-					</select>
-				)}
-			</div>
-			<div className="grid grid-cols-2 gap-2">
-				<div>
-					<label htmlFor="lab-due-date-input" className="text-[11px] font-semibold text-[var(--ink-muted)] block">Срок сдачи</label>
-					<input id="lab-due-date-input" type="date" value={effectiveDueDate} onChange={(e) => setCustomDueDate(e.target.value)} className="w-full text-xs p-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]" />
+
+					{showTeethGrid && (
+						<div
+							className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5"
+							data-testid="lab-teeth-grid-expanded"
+						>
+							<div className="flex items-center justify-between">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">Верхняя челюсть</span>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setSelectedTeeth([16])}
+									className="h-6 px-1.5 text-xs text-[var(--primary)]"
+								>
+									Сбросить
+								</DenteButton>
+							</div>
+							<div className="dental-lab-teeth-grid">
+								{UPPER_JAW_TEETH.map((tooth) => (
+									<DenteButton
+										key={tooth}
+										type="button"
+										variant="ghost"
+										size="sm"
+										data-testid={`tooth-chip-${tooth}`}
+										onClick={() => toggleTooth(tooth)}
+										className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
+									>
+										{tooth}
+									</DenteButton>
+								))}
+							</div>
+							<div className="text-xs font-medium text-[var(--ink-muted)] pt-0.5">Нижняя челюсть</div>
+							<div className="dental-lab-teeth-grid">
+								{LOWER_JAW_TEETH.map((tooth) => (
+									<DenteButton
+										key={tooth}
+										type="button"
+										variant="ghost"
+										size="sm"
+										data-testid={`tooth-chip-${tooth}`}
+										onClick={() => toggleTooth(tooth)}
+										className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}
+									>
+										{tooth}
+									</DenteButton>
+								))}
+							</div>
+						</div>
+					)}
 				</div>
-				<div className="flex flex-col justify-center space-y-1 pt-3">
-					<label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer">
-						<input type="checkbox" checked={isUrgent} onChange={(e) => setIsUrgent(e.target.checked)} className="rounded text-[var(--primary)]" />
-						<span>Срочный наряд</span>
+
+				{/* Быстрые пресеты ортопедии */}
+				<div className="space-y-1.5">
+					<div className="text-xs font-medium text-[var(--ink-muted)]">
+						Быстрые шаблоны ортопедии:
+					</div>
+					<div className="flex flex-wrap gap-1.5">
+						{[
+							{ id: "zirconia_crown_express", label: "Цирконий ZrO2", mat: "zirconia_multilayer", shade: "A2" },
+							{ id: "emax_crown_express", label: "E.max Press", mat: "emax_press", shade: "A2" },
+							{ id: "pfm_duceram_express", label: "Металлокерамика", mat: "metal_ceramic_cocr", shade: "A3" },
+							{ id: "pmma_temporary_express", label: "PMMA временная", mat: "pmma_temp", shade: "A2" },
+						].map((p) => (
+							<DenteButton
+								key={p.id}
+								type="button"
+								variant="secondary"
+								size="sm"
+								data-testid={`lab-preset-btn-${p.id}`}
+								onClick={() => {
+									setSelectedMaterialId(p.mat);
+									setSelectedShade(p.shade);
+								}}
+								className={`dente-btn-pill rounded-full h-8 max-md:min-h-[44px] px-2.5 text-xs font-medium ${
+									selectedMaterialId === p.mat
+										? "is-active bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]"
+										: ""
+								}`}
+							>
+								{p.label}
+							</DenteButton>
+						))}
+					</div>
+				</div>
+
+				{/* Конструкция */}
+				<div className="space-y-1">
+					<label htmlFor="lab-material-select" className="text-xs font-semibold text-[var(--ink)] block">
+						Вид конструкции
 					</label>
-					{setIsWarrantyRework && (
-						<label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer">
-							<input
-								type="checkbox"
-								data-testid="lab-warranty-rework-checkbox"
-								checked={isWarrantyRework}
-								onChange={(e) => setIsWarrantyRework(e.target.checked)}
-								className="rounded text-[var(--primary)]"
+					<select
+						id="lab-material-select"
+						data-testid="lab-material-select"
+						value={selectedMaterialId}
+						onChange={(e) => setSelectedMaterialId(e.target.value)}
+						className="w-full h-9 text-xs font-medium px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
+					>
+						{CANONICAL_LAB_MATERIALS.map((mat) => (
+							<option key={mat.id} value={mat.id} data-testid={`quick-construction-${mat.id}`}>
+								{mat.titleRu.split(" (")[0]} ({mat.defaultDurationDays} раб. дн.)
+							</option>
+						))}
+					</select>
+				</div>
+
+				{/* Оттенок VITA: 5 ходовых оттенков в 1 строку + раскрытие только VitaShadePicker */}
+				<div className="space-y-1.5">
+					<div className="flex items-center justify-between gap-2">
+						<span className="text-xs font-semibold text-[var(--ink)]">
+							Оттенок: <strong className="text-[var(--primary)]">{selectedShade}</strong>
+						</span>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							data-testid="toggle-full-shade-palette-btn"
+							onClick={() => setShowFullPalette((prev) => !prev)}
+							className="h-7 max-md:min-h-[44px] px-2 text-xs text-[var(--primary)]"
+							rightIcon={
+								showFullPalette ? (
+									<ChevronUp className="w-3.5 h-3.5" />
+								) : (
+									<ChevronDown className="w-3.5 h-3.5" />
+								)
+							}
+						>
+							{showFullPalette ? "Свернуть оттенки" : "По зонам / другие оттенки"}
+						</DenteButton>
+					</div>
+
+					{showFullPalette ? (
+						<div ref={extendedPaletteRef} data-testid="extended-shade-picker-wrapper" className="pb-2">
+							<VitaShadePicker
+								selectedShade={selectedShade}
+								onSelectShade={(s) => setSelectedShade(s)}
+								showZones={true}
 							/>
-							<span className="text-[var(--warning-ink,#b45309)]">Гарантия (0 ₽)</span>
+						</div>
+					) : (
+						<div className="flex flex-wrap gap-1.5" data-testid="quick-shades-row">
+							{quickShades.map((v) => {
+								const isSelected = selectedShade === v.code;
+								return (
+									<DenteButton
+										key={v.code}
+										type="button"
+										variant="secondary"
+										size="sm"
+										data-testid={`shade-chip-${v.code}`}
+										onClick={() => setSelectedShade(v.code)}
+										title={v.label}
+										className={`h-8 max-md:min-h-[44px] px-2.5 gap-1.5 ${
+											isSelected
+												? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold text-[var(--primary)]"
+												: "bg-[var(--paper-strong)]"
+										}`}
+										leftIcon={
+											<span
+												className="inline-block w-3 h-3 rounded-full border border-[var(--line-strong)] shrink-0"
+												style={{ backgroundColor: v.approxHex }}
+											/>
+										}
+									>
+										{v.code}
+									</DenteButton>
+								);
+							})}
+						</div>
+					)}
+				</div>
+
+				{/* Лаборатория и техник */}
+				<div className="space-y-1">
+					<div className="flex items-center justify-between">
+						<label htmlFor="lab-partner-select" className="text-xs font-semibold text-[var(--ink)] block">
+							Лаборатория
 						</label>
+						{!isAddingCustomLab && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setIsAddingCustomLab(true)}
+								className="h-6 px-1.5 text-xs text-[var(--primary)]"
+							>
+								+ Своя
+							</DenteButton>
+						)}
+					</div>
+					{isAddingCustomLab ? (
+						<div className="flex gap-1.5 items-center">
+							<input
+								type="text"
+								data-testid="lab-custom-name-input"
+								value={customLabInput}
+								onChange={(e) => setCustomLabInput(e.target.value)}
+								placeholder="Название лаборатории или техника..."
+								className="flex-1 h-9 text-xs font-medium px-2.5 rounded-lg border border-[var(--primary)] bg-[var(--paper-strong)] text-[var(--ink)]"
+							/>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => {
+									const trimmed = customLabInput.trim();
+									if (trimmed) {
+										if (!customLabs.includes(trimmed)) {
+											setCustomLabs([...customLabs, trimmed]);
+										}
+										setSelectedLab(trimmed);
+										setCustomLabInput("");
+										setIsAddingCustomLab(false);
+									}
+								}}
+							>
+								ОК
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setIsAddingCustomLab(false)}
+							>
+								Отмена
+							</DenteButton>
+						</div>
+					) : (
+						<select
+							id="lab-partner-select"
+							data-testid="lab-partner-select"
+							value={selectedLab}
+							onChange={(e) => {
+								if (e.target.value === "__custom__") {
+									setIsAddingCustomLab(true);
+								} else {
+									setSelectedLab(e.target.value);
+								}
+							}}
+							className="w-full h-9 text-xs font-medium px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
+						>
+							{allLaboratories.map((lab) => (
+								<option key={lab} value={lab}>
+									{lab}
+								</option>
+							))}
+							<option value="__custom__">+ Добавить свою лабораторию...</option>
+						</select>
+					)}
+				</div>
+
+				{/* Спойлер дополнительных параметров (свёрнут по умолчанию для работы без прокрутки) */}
+				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] overflow-hidden">
+					<button
+						type="button"
+						data-testid="toggle-lab-order-extras-btn"
+						onClick={() => setShowExtras((prev) => !prev)}
+						className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[var(--paper-soft)] transition-colors"
+					>
+						<div className="min-w-0">
+							<div className="text-xs font-semibold text-[var(--ink)]">
+								Дополнительно (срок, скан, заметка)
+							</div>
+							<div className="text-xs text-[var(--ink-muted)] truncate">
+								{extrasSummaryParts.join(" · ")}
+							</div>
+						</div>
+						{showExtras ? (
+							<ChevronUp className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+						) : (
+							<ChevronDown className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+						)}
+					</button>
+
+					{showExtras && (
+						<div
+							className="p-3 pt-2 border-t border-[var(--line)] space-y-2.5"
+							data-testid="lab-order-extras-content"
+						>
+							<div className="grid grid-cols-2 gap-2 items-end">
+								<div>
+									<label htmlFor="lab-due-date-input" className="text-xs font-medium text-[var(--ink-muted)] block mb-1">
+										Срок сдачи
+									</label>
+									<input
+										id="lab-due-date-input"
+										type="date"
+										value={effectiveDueDate}
+										onChange={(e) => setCustomDueDate(e.target.value)}
+										className="w-full h-9 text-xs px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+									/>
+								</div>
+								<div className="flex flex-col justify-center gap-1.5">
+									<label className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)] cursor-pointer">
+										<input
+											type="checkbox"
+											checked={isUrgent}
+											onChange={(e) => setIsUrgent(e.target.checked)}
+											className="rounded text-[var(--primary)]"
+										/>
+										<span>Срочный наряд</span>
+									</label>
+									{setIsWarrantyRework && (
+										<label className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)] cursor-pointer">
+											<input
+												type="checkbox"
+												data-testid="lab-warranty-rework-checkbox"
+												checked={isWarrantyRework}
+												onChange={(e) => setIsWarrantyRework(e.target.checked)}
+												className="rounded text-[var(--primary)]"
+											/>
+											<span className="text-[var(--warning-ink,#b45309)]">Гарантия (0 ₽)</span>
+										</label>
+									)}
+								</div>
+							</div>
+
+							{onOpen3DScan && (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									fullWidth
+									data-testid="btn-open-order-3d-scan"
+									onClick={onOpen3DScan}
+								>
+									3D интраоральный скан (STL, PLY)
+								</DenteButton>
+							)}
+
+							<div className="space-y-1">
+								<label htmlFor="lab-notes-input" className="text-xs font-medium text-[var(--ink-muted)] block">
+									Указания технику
+								</label>
+								<textarea
+									id="lab-notes-input"
+									rows={2}
+									value={notes}
+									onChange={(e) => setNotes(e.target.value)}
+									placeholder="Уступ круговой 0.8 мм, плотные контакты..."
+									className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] resize-none"
+								/>
+							</div>
+
+							<div className="bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg p-2.5 space-y-1 text-xs">
+								<div className="flex justify-between text-[var(--ink-muted)]">
+									<span>Себестоимость ({teethCount} ед.):</span>
+									<strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(totalLabCostKopecks)}</strong>
+								</div>
+								<div className="flex justify-between text-[var(--ink-muted)]">
+									<span>Прайс пациенту:</span>
+									<strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(totalPatientPriceKopecks)}</strong>
+								</div>
+								<div className="flex justify-between border-t border-[var(--line)] pt-1 text-[var(--primary)] font-semibold">
+									<span>Маржа клиники:</span>
+									<span className="dente-money">+{formatKopecksToRubles(netClinicRevenueKopecks)}</span>
+								</div>
+							</div>
+						</div>
 					)}
 				</div>
 			</div>
-			{onOpen3DScan && (
-				<div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						fullWidth
-						data-testid="btn-open-order-3d-scan"
-						onClick={onOpen3DScan}
-						className="bg-[var(--primary-soft)] text-[var(--primary)]"
-					>
-						3D интраоральный скан (STL, PLY)
-					</DenteButton>
-				</div>
-			)}
-			<div className="space-y-1">
-				<label htmlFor="lab-notes-input" className="text-[11px] font-semibold text-[var(--ink-muted)] block">Указания технику</label>
-				<textarea id="lab-notes-input" rows={1} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Уступ круговой 0.8мм, под десну 0.3мм, плотные контакты..." className="w-full text-xs p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] resize-none" />
-			</div>
-			<div className="bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl p-2 space-y-0.5 text-xs">
-				<div className="flex justify-between text-[var(--ink-muted)]"><span>Себестоимость лаборатории ({teethCount} ед.):</span><strong className="text-[var(--ink)]">{formatKopecksToRubles(totalLabCostKopecks)}</strong></div>
-				<div className="flex justify-between text-[var(--ink-muted)]"><span>Прайс для пациента:</span><strong className="text-[var(--ink)]">{formatKopecksToRubles(totalPatientPriceKopecks)}</strong></div>
-				<div className="flex justify-between border-t border-[var(--line)] pt-0.5 text-[var(--primary)] font-bold"><span>Маржа клиники:</span><span>+{formatKopecksToRubles(netClinicRevenueKopecks)}</span></div>
-			</div>
-			{/* Ровно ОДНА Primary CTA кнопка (Мандат 8am & 8e: НИКОГДА НЕ DISABLED) */}
-			<div className="pt-2 space-y-1.5 pb-2">
+
+			{/* Закреплённый (sticky) футер — главная кнопка всегда на экране без прокрутки */}
+			<div
+				className="shrink-0 sticky bottom-0 z-10 px-4 py-3 border-t border-[var(--line)] bg-[var(--paper-strong)] flex items-center gap-2"
+				data-testid="lab-create-order-sticky-footer"
+			>
 				<DenteButton
 					type="button"
 					variant="primary"
 					size="md"
-					fullWidth
 					data-testid="submit-lab-order-button"
 					id="submit-lab-order-button"
 					onClick={handleCreateOrder}
-					className="dental-lab-primary-cta submit-lab-order-btn"
+					className="flex-1 h-10 max-md:min-h-[44px] dental-lab-primary-cta submit-lab-order-btn"
 				>
-					✓ Создать заказ-наряд
+					Создать заказ-наряд
 				</DenteButton>
-				<div className="grid grid-cols-2 gap-2">
-					<DenteButton type="button" variant="secondary" size="md" data-testid="print-lab-order-a5-btn" onClick={handlePrintA5Blank}>Печать наряда А5</DenteButton>
-					<DenteButton type="button" variant="secondary" size="md" data-testid="courier-blank-btn" onClick={handleCourierBlank}>Бланк курьеру</DenteButton>
-				</div>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					data-testid="print-lab-order-a5-btn"
+					aria-label="Печать наряда А5"
+					title="Печать наряда А5"
+					onClick={handlePrintA5Blank}
+					leftIcon={<Printer className="w-4 h-4" />}
+					className="h-9 max-md:min-h-[44px] px-2.5 shrink-0 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				>
+					А5
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					data-testid="courier-blank-btn"
+					aria-label="Бланк курьеру"
+					title="Бланк курьеру"
+					onClick={handleCourierBlank}
+					leftIcon={<Truck className="w-4 h-4" />}
+					className="h-9 max-md:min-h-[44px] px-2.5 shrink-0 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				>
+					Курьеру
+				</DenteButton>
 			</div>
 		</aside>
 	);

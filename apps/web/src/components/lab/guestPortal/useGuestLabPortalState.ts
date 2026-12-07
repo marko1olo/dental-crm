@@ -15,15 +15,35 @@ function readNullableString(rec: Record<string, unknown>, key: string): string |
 	return typeof value === "string" ? value : null;
 }
 
+export function maskFioForTechnician152Fz(rawName: string | null): string | null {
+	if (!rawName || !rawName.trim()) return null;
+	const trimmed = rawName.trim();
+	const parts = trimmed.split(/\s+/);
+	if (parts.length <= 1) return trimmed;
+	const alreadyMasked = parts.slice(1).every((part) => /^[А-ЯЁA-Z]\.?$/u.test(part));
+	if (alreadyMasked) return trimmed;
+	const lastName = parts[0] ?? "";
+	const initials = parts
+		.slice(1)
+		.map((part) => `${part.charAt(0).toUpperCase()}.`)
+		.join(" ");
+	return `${lastName} ${initials}`.trim();
+}
+
 function toLabOrderData(raw: unknown): LabOrderData | null {
 	const unwrapped = unwrapApiEnvelope(raw);
 	const rec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 	if (!rec) return null;
 	const id = readOptionalStringProp(rec, "id");
 	if (!id) return null;
+	const rawInitials = readNullableString(rec, "patientInitials");
+	const rawFullName = readNullableString(rec, "patientFullName");
+	const safeInitials = maskFioForTechnician152Fz(rawInitials ?? rawFullName);
 	return {
 		id,
-		patientFullName: readNullableString(rec, "patientFullName"),
+		orderNumber: readNullableString(rec, "orderNumber"),
+		patientInitials: safeInitials,
+		patientFullName: safeInitials,
 		toothFdi: readNullableString(rec, "toothFdi"),
 		material: readNullableString(rec, "material"),
 		colorVita: readNullableString(rec, "colorVita"),

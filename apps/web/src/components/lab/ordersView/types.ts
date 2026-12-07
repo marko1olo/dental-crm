@@ -8,7 +8,7 @@ import type { LabPromptDialogState } from "../LabActionPromptModal";
 
 export type { DentalLabWorkflowOrder, DentalLabOrderEntry, LabWorkflowStatus };
 
-export type LabOrdersViewMode = "table" | "cards" | "kanban";
+export type LabOrdersViewMode = "table" | "cards" | "kanban" | "settlements" | "partners";
 
 export interface DentalLabOrdersViewProps {
 	readonly initialOrders?: readonly DentalLabOrderData[];

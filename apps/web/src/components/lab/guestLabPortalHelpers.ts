@@ -57,22 +57,10 @@ export function getAttachmentFileSize(url: string): string {
 	return "Вложение";
 }
 
-export interface LabOrderData {
-	id: string;
-	patientFullName: string | null;
-	toothFdi: string | null;
-	material: string | null;
-	colorVita: string | null;
-	status: string;
-	clinicalNotes: string | null;
-	attachedImageUrl: string | null;
-	dueDate?: string | null;
-	createdAt: string;
-}
-
-export interface GuestLabPortalProps {
-	token: string;
-}
+export type {
+	GuestLabPortalProps,
+	LabOrderData,
+} from "./guestPortal/guestPortalTypes.js";
 
 export function labOrderLoadFailureText(status: number): string {
 	if (status === 404) {

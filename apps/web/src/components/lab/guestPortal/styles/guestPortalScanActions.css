@@ -58,10 +58,3 @@
 	border: 1px solid var(--line);
 	display: inline-block;
 }
-
-@media print {
-	.guest-portal-scan-card {
-		break-inside: avoid !important;
-		page-break-inside: avoid !important;
-	}
-}

@@ -36,7 +36,7 @@
 .dental-lab-modal-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 9999;
+	z-index: 100;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -52,7 +52,8 @@
 	position: relative;
 	width: 100%;
 	max-width: 1280px;
-	max-height: 96vh;
+	height: min(88vh, 760px);
+	max-height: 92vh;
 	display: flex;
 	flex-direction: column;
 	background: var(--paper-strong, #ffffff);
@@ -65,12 +66,13 @@
 /* 3. Шапка и тулбар */
 .dental-lab-header {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	justify-content: space-between;
-	padding: 14px 18px;
+	padding: 12px 18px;
 	background: var(--paper, #f8fafc);
 	border-bottom: 1px solid var(--line, #e2e8f0);
-	gap: 10px;
+	gap: 12px;
+	position: relative;
 }
 
 .dental-lab-header-title {
@@ -104,7 +106,7 @@
 /* 4. Двухколоночный макет */
 .dental-lab-body-grid {
 	display: grid;
-	grid-template-columns: 424px 1fr;
+	grid-template-columns: 440px 1fr;
 	gap: 0;
 	flex: 1 1 auto;
 	min-height: 0;
@@ -114,11 +116,11 @@
 .dental-lab-left-column {
 	border-right: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #f8fafc);
-	padding: 8px 12px 12px 12px;
-	overflow-y: auto;
+	padding: 0;
+	min-height: 0;
+	overflow: hidden;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
 }
 
 .dental-lab-right-column {
@@ -323,9 +325,7 @@
 		min-width: 0 !important;
 		box-sizing: border-box !important;
 		height: auto !important;
-		overflow-x: clip !important;
-		overflow-y: auto !important;
-		-webkit-overflow-scrolling: touch !important;
+		overflow: hidden !important;
 	}
 
 	.dental-lab-left-column {
@@ -334,6 +334,8 @@
 		min-width: 0 !important;
 		box-sizing: border-box !important;
 		border-right: none !important;
+		padding: 0 !important;
+		overflow: hidden !important;
 	}
 
 	.dental-lab-teeth-grid,

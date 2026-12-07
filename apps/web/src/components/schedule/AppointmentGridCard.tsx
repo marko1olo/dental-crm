@@ -49,6 +49,7 @@ import { AppointmentProcedureBadge } from "./appointmentCardModules/AppointmentP
 import { AppointmentQuickActionsMenu } from "./appointmentCardModules/AppointmentQuickActionsMenu";
 import { AppointmentCardWaitlistRecovery } from "./appointmentCardModules/AppointmentCardWaitlistRecovery";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { useLabSlaAlertsQuery } from "../lab/exchange/useLabExchangeApi";
 
 export * from "./appointmentCardHelpers";
 export * from "./appointmentCardModules/appointmentCardTypes";
@@ -128,6 +129,18 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		? findLabOrderO1(effectiveLabMap, a.id, extAppt.labOrderId, a.patientId)
 		: undefined;
 	const labStatusInfo = resolveAppointmentLabStatus(a, matchedLabOrder);
+	const slaAlertsQuery = useLabSlaAlertsQuery(24, Boolean(a.patientId));
+	const matchedSlaAlert = useMemo(() => {
+		const alerts = slaAlertsQuery.data?.alerts;
+		if (!alerts || alerts.length === 0) return null;
+		return (
+			alerts.find(
+				(alert) =>
+					alert.appointmentId === a.id ||
+					(matchedLabOrder?.id && alert.labOrderId === matchedLabOrder.id),
+			) ?? null
+		);
+	}, [a.id, matchedLabOrder?.id, slaAlertsQuery.data?.alerts]);
 
 	const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
 	const durationMin = (Number.isFinite(diffMs) && diffMs > 0 ? Math.round(diffMs / 60000) : 0) || extAppt.durationMinutes || 30;
@@ -445,6 +458,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 									docTheme={docTheme}
 									durationMin={durationMin}
 									labStatusInfo={labStatusInfo}
+									labSlaAlert={matchedSlaAlert}
 								/>
 							)}
 

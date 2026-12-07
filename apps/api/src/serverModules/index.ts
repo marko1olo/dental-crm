@@ -47,6 +47,8 @@ applyHddPerformanceDefaults();
 startPoolWatchdog();
 assertSecurityConfiguration();
 
+export const DENTE_FASTIFY_MAX_PARAM_LENGTH = 1024;
+
 /**
  * Фабрика Fastify приложения Dente API с полной регистрацией безопасности, плагинов, хуков и маршрутов.
  */
@@ -62,6 +64,11 @@ export async function createDenteApiApp(
 		trustProxy: process.env.TRUST_PROXY === "1",
 		// Защита V8 Heap от OOM: глобальный лимит JSON/raw тела 2 MiB; тяжёлые маршруты (DICOM/импорт/сканы) задают свой route-level bodyLimit.
 		bodyLimit: Number(process.env.API_BODY_LIMIT_BYTES ?? 2 * 1024 * 1024),
+		// Дефолт Fastify = 100 символов; подписанные HMAC-токены (например, гостевой портал ЗТЛ = 236+ симв.)
+		// иначе срезаются роутером ещё до обработчика с 404.
+		routerOptions: {
+			maxParamLength: DENTE_FASTIFY_MAX_PARAM_LENGTH,
+		},
 	});
 
 	bindServerLogger(app.log);

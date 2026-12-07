@@ -13,6 +13,9 @@ export function GuestLabPortalStatusActions({
 	isUpdating,
 	onUpdateStatus,
 }: GuestLabPortalStatusActionsProps): React.JSX.Element {
+	const isInitialActionPrimary = currentStatus === "sent" || currentStatus === "draft";
+	const isReadyActionPrimary = currentStatus === "in_progress" || currentStatus === "refitting";
+
 	return (
 		<div className="guest-portal-actions">
 			<h3 className="text-sm font-semibold text-[var(--ink-muted)] mb-2 text-left">
@@ -22,13 +25,13 @@ export function GuestLabPortalStatusActions({
 			<div className="flex gap-2.5 flex-wrap mb-4">
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant={isInitialActionPrimary ? "primary" : "secondary"}
 					size="md"
 					data-testid="btn-status-in-progress"
 					onClick={() => { if (!isUpdating) onUpdateStatus("in_progress"); }}
 					aria-busy={isUpdating}
 					aria-pressed={currentStatus === "in_progress"}
-					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "in_progress" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
+					className={`flex-1 min-w-[140px] min-h-[44px] ${!isInitialActionPrimary && currentStatus === "in_progress" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
 					leftIcon={<Clock className="w-4 h-4" />}
 				>
 					Взять в работу
@@ -36,7 +39,7 @@ export function GuestLabPortalStatusActions({
 
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant={isReadyActionPrimary ? "primary" : "secondary"}
 					size="md"
 					data-testid="btn-status-ready"
 					onClick={() => { if (!isUpdating) onUpdateStatus("shipped", "Работа готова"); }}

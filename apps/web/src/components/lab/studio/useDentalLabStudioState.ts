@@ -642,15 +642,16 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	}, [selectedTeeth, targetOrder, orders.length, currentPatientName, effectiveDoctorName, currentPatientId, effectiveDoctorId, selectedMaterialId,
 		selectedShade, totalLabCostKopecks, totalPatientPriceKopecks, selectedLab, effectiveDueDate, notes, isUrgent, isWarrantyRework, activePatient, customLabs, onOrderCreated, onOrderSaved, onSaveOrder, showTimedFeedback]);
 
-	const handleAdvanceStage = useCallback(async (orderId: string) => {
+	const handleAdvanceStage = useCallback(async (orderId: string, explicitNextStage?: DentalLabStage) => {
 		const previousOrders = orders;
 		const foundOrder = orders.find((ord) => ord.id === orderId);
 		if (!foundOrder) return;
 		const curIdx = CANONICAL_LAB_STAGES.findIndex((s) => s.id === foundOrder.stage);
 		const nextIdx = Math.min(CANONICAL_LAB_STAGES.length - 1, (curIdx >= 0 ? curIdx : 0) + 1);
-		const nextStage = CANONICAL_LAB_STAGES[nextIdx]?.id ?? "seated";
+		const nextStage = explicitNextStage ?? (CANONICAL_LAB_STAGES[nextIdx]?.id ?? "seated");
+		const targetMeta = CANONICAL_LAB_STAGES.find((s) => s.id === nextStage);
 		setOrders((prev) => prev.map((ord) => (ord.id === orderId ? { ...ord, stage: nextStage } : ord)));
-		showTimedFeedback(`Статус обновлен: ${CANONICAL_LAB_STAGES[nextIdx]?.labelRu ?? "Зафиксировано"}`, 2500);
+		showTimedFeedback(`Статус обновлён: ${targetMeta?.labelRu ?? "Зафиксировано"}`, 2500);
 		if (typeof window !== "undefined") emitClinicEvent("lab:order-status-changed", { orderId, stage: nextStage, status: STAGE_TO_DB_STATUS[nextStage] || "in_progress" });
 		try {
 			const res = await fetch(`${getLabApiBaseUrl()}/api/lab/orders/${orderId}/status`, {
@@ -672,19 +673,9 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 
 	const handleMarkInClinic = useCallback(async (orderId: string) => {
 		const previousOrders = orders;
-		const foundOrder = orders.find((ord) => ord.id === orderId);
 		setOrders((prev) => prev.map((ord) => (ord.id === orderId ? { ...ord, stage: "in_clinic" } : ord)));
-		showTimedFeedback("Заказ отмечен: готов в клинике", 2500);
+		showTimedFeedback("Работа отмечена: в клинике", 2500);
 		if (typeof window !== "undefined") emitClinicEvent("lab:order-status-changed", { orderId, stage: "in_clinic", status: "received" });
-		if (foundOrder) {
-			setReadyInClinicOrder({
-				id: foundOrder.id, orderNumber: String(foundOrder.orderNumber ?? ""), patientName: foundOrder.patientName,
-				patientPhone: foundOrder.patientPhone, doctorName: foundOrder.doctorName, doctorId: foundOrder.doctorId,
-				toothFdi: Array.isArray(foundOrder.teeth) ? foundOrder.teeth.join(", ") : "", material: getMaterialMeta(foundOrder.materialId).titleRu,
-				colorVita: foundOrder.shadeCode, patientPriceKopecks: foundOrder.patientPriceKopecks, priceRub: kopecksToRubles(foundOrder.patientPriceKopecks), isWarrantyRework: Boolean(foundOrder.isWarrantyRework || foundOrder.isWarranty),
-			});
-			setIsReadyInClinicOpen(true);
-		}
 		try {
 			const res = await fetch(`${getLabApiBaseUrl()}/api/lab/orders/${orderId}/status`, {
 				method: "PATCH",

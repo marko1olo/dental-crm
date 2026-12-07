@@ -146,9 +146,9 @@ describe("DENTE Dental Laboratory SSOT & Studio Runtime Suite", () => {
 		assert.ok(registryHtml.includes('data-testid="filter-tab-all"'));
 		assert.ok(registryHtml.includes('data-testid="lab-orders-search-input"'));
 		assert.ok(formHtml.includes('data-testid="submit-lab-order-button"'));
-		assert.ok(formHtml.includes("✓ Создать заказ-наряд"));
+		assert.ok(formHtml.includes("Создать заказ-наряд"));
 		assert.ok(formHtml.includes("Экспресс-наряд у кресла"));
-		assert.ok(formHtml.includes('data-testid="tooth-chip-16"'));
+		assert.ok(formHtml.includes('data-testid="lab-teeth-summary-chip"'));
 		assert.ok(formHtml.includes('data-testid="shade-chip-A2"'));
 		assert.ok(formHtml.includes('data-testid="lab-material-select"'));
 

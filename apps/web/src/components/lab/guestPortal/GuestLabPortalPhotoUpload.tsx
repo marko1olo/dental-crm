@@ -21,8 +21,8 @@ export function GuestLabPortalPhotoUpload({
 	return (
 		<div
 			style={{
-				marginTop: "14px",
-				marginBottom: "32px",
+				marginTop: "12px",
+				marginBottom: "16px",
 				padding: "12px 16px",
 				background: "var(--paper)",
 				border: "1px solid var(--line)",
@@ -48,19 +48,19 @@ export function GuestLabPortalPhotoUpload({
 			</div>
 
 			<label
-				className="secondary-button"
+				className="dente-ui-btn secondary-button"
 				style={{
 					minHeight: "44px",
 					padding: "8px 16px",
 					display: "inline-flex",
 					alignItems: "center",
 					gap: "8px",
-					fontWeight: 700,
-					fontSize: "12px",
+					fontWeight: 600,
+					fontSize: "13px",
 					cursor: isUploading ? "wait" : "pointer",
-					background: "var(--primary-soft)",
-					color: "var(--primary)",
-					borderColor: "var(--primary)",
+					background: "var(--paper-soft)",
+					color: "var(--ink)",
+					border: "1px solid var(--line)",
 					borderRadius: "8px",
 				}}
 				data-testid="guest-portal-upload-photo-label"

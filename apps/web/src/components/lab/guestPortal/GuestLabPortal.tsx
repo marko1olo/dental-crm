@@ -49,7 +49,15 @@ export function GuestLabPortal({ token }: GuestLabPortalProps): React.JSX.Elemen
 			<AuthArtBackground overlayAlpha={0.4} />
 			<div className="guest-portal-card">
 				<GuestLabPortalHeader order={order} />
-				<div style={{ background: "var(--bg-default)", borderRadius: "12px", padding: "20px", marginBottom: "24px" }}>
+				<div
+					style={{
+						background: "var(--paper-soft)",
+						border: "1px solid var(--line)",
+						borderRadius: "12px",
+						padding: "16px",
+						marginBottom: "8px",
+					}}
+				>
 					<div className="guest-portal-grid">
 						<GuestLabPortalTechnicalDetails order={order} />
 						<GuestLabPortalClinicalNotes notes={order.clinicalNotes} />

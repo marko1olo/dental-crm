@@ -38,7 +38,7 @@ describe("Red Team — Dental Lab Buttons, Presets & Action Bar Invariants", () 
 		assert.equal(html.includes("submit-lab-order-btn"), true);
 		assert.equal(html.includes("Создать заказ-наряд"), true);
 		assert.equal(html.includes("bg-[var(--primary)]"), true);
-		// Secondary buttons are neutral
+		// Secondary compact controls are present with accessible labels
 		assert.equal(html.includes("print-lab-order-a5-btn"), true);
 		assert.equal(html.includes("Печать наряда А5"), true);
 		assert.equal(html.includes("courier-blank-btn"), true);

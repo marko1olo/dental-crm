@@ -209,23 +209,30 @@ html.dark .topbar .eyebrow,
 	}
 	.topbar-context {
 		gap: 6px !important;
+		min-width: 0 !important;
+		flex: 1 1 0% !important;
+		flex-shrink: 1 !important;
 	}
 	.topbar-clinic {
-		display: none !important;
+		min-width: 0 !important;
+		max-width: 140px !important;
+		flex-shrink: 1 !important;
 	}
 	.topbar-command-hub {
 		max-width: 150px !important;
 		margin: 0 !important;
 	}
 	.top-actions {
-		gap: 4px !important;
+		gap: 6px !important;
+	}
+	.workspace.view-schedule .top-actions {
+		display: flex !important;
 	}
 	.top-actions button,
 	.top-actions .secondary-button,
 	.top-actions .primary-button {
-		min-height: 44px !important;
-		min-width: 44px !important;
-		padding: 6px 8px !important;
+		min-height: 44px;
+		min-width: 44px;
 	}
 	.shift-hero,
 	.dnt-hero,

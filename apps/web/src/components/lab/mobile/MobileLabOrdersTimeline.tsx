@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { FlaskConical, Plus, RefreshCw } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteSegmented } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../labMath";
+import { LabSettlementActsPanel } from "../LabSettlementActsPanel";
+import { LabPartnersAndTokensPanel } from "../LabPartnersAndTokensPanel";
 import { MobileLabOrderStatusSheet } from "./MobileLabOrderStatusSheet";
 import { MobileLabTimelineHeader } from "./MobileLabTimelineHeader";
 import { MobileLabOrderCard } from "./MobileLabOrderCard";
@@ -31,6 +33,7 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 	}) {
 		const [searchQuery, setSearchQuery] = useState("");
 		const [statusFilter, setStatusFilter] = useState<string>("all");
+		const [mobileSection, setMobileSection] = useState<"orders" | "settlements" | "partners">("orders");
 		const [selectedOrderForSheet, setSelectedOrderForSheet] = useState<DentalLabOrderData | null>(null);
 
 		const filterTabs = useMemo(() => [
@@ -68,10 +71,33 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 					statusFilter={statusFilter} setStatusFilter={setStatusFilter}
 					filterTabs={filterTabs} isLoading={isLoading} onRefresh={onRefresh}
 					onOpenTrackerModal={onOpenTrackerModal}
+					showOrdersControls={mobileSection === "orders"}
 				/>
 
+				<div className="px-3 pt-2">
+					<DenteSegmented
+						size="sm"
+						ariaLabel="Раздел лаборатории"
+						value={mobileSection}
+						onChange={setMobileSection}
+						options={[
+							{ value: "orders", label: "Наряды", testId: "mobile-lab-tab-orders" },
+							{ value: "settlements", label: "Сверка ЗТЛ", testId: "mobile-lab-tab-settlements" },
+							{ value: "partners", label: "Партнёры", testId: "mobile-lab-tab-partners" },
+						]}
+					/>
+				</div>
+
 				<div className="mobile-lab-timeline">
-					{isLoading && orders.length === 0 ? (
+					{mobileSection === "settlements" ? (
+						<div className="pt-2 pb-4">
+							<LabSettlementActsPanel />
+						</div>
+					) : mobileSection === "partners" ? (
+						<div className="pt-2 pb-4">
+							<LabPartnersAndTokensPanel />
+						</div>
+					) : isLoading && orders.length === 0 ? (
 						<div className="p-12 text-center text-[var(--muted)] flex items-center justify-center gap-2">
 							<RefreshCw size={18} className="animate-spin text-teal-600" />
 							<span>Загрузка нарядов...</span>
@@ -91,20 +117,22 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 					)}
 				</div>
 
-				<div className="mobile-lab-thumb-bar">
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="lg"
-						fullWidth
-						onClick={onOpenNewOrder}
-						className="mobile-lab-primary-cta"
-						data-testid="mobile-lab-add-order-btn"
-						leftIcon={<Plus className="w-4 h-4" />}
-					>
-						Новый наряд
-					</DenteButton>
-				</div>
+				{mobileSection === "orders" && (
+					<div className="mobile-lab-thumb-bar">
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="lg"
+							fullWidth
+							onClick={onOpenNewOrder}
+							className="mobile-lab-primary-cta"
+							data-testid="mobile-lab-add-order-btn"
+							leftIcon={<Plus className="w-4 h-4" />}
+						>
+							Новый наряд
+						</DenteButton>
+					</div>
+				)}
 
 				<MobileLabOrderStatusSheet
 					isOpen={Boolean(selectedOrderForSheet)}

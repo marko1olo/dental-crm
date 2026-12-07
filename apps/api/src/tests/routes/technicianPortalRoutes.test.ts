@@ -10,7 +10,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import Fastify from "fastify";
+import { generateLabGuestPortalToken } from "../../routes/lab/portalModules/labPortalTokenSecurity.js";
 import { registerTechnicianPortalRoutes } from "../../routes/lab/technicianPortalRoutes.js";
+import { DENTE_FASTIFY_MAX_PARAM_LENGTH } from "../../serverModules/index.js";
 
 describe("Technician Portal Routes & 152-FZ Anonymization", () => {
 	it("rejects missing or empty token with 400 or 404", async () => {
@@ -64,6 +66,44 @@ describe("Technician Portal Routes & 152-FZ Anonymization", () => {
 			payload: {},
 		});
 		assert.equal(res.statusCode, 400);
+		await app.close();
+	});
+
+	it("accepts long (>200 chars) HMAC guest portal secureToken route params under DENTE_FASTIFY_MAX_PARAM_LENGTH", async () => {
+		const token = generateLabGuestPortalToken(
+			"11111111-1111-4111-8111-111111111111",
+			"22222222-2222-4222-8222-222222222222",
+		);
+		assert.ok(
+			token.length > 100,
+			`Expected signed guest token >100 chars (got ${token.length})`,
+		);
+
+		const defaultApp = Fastify({ logger: false });
+		await registerTechnicianPortalRoutes(defaultApp);
+		const defaultRes = await defaultApp.inject({
+			method: "GET",
+			url: `/api/portal/lab-order/${token}`,
+		});
+		assert.equal(defaultRes.statusCode, 404);
+		assert.notEqual(
+			JSON.parse(defaultRes.body).error,
+			"OrderNotFound",
+			"Default Fastify maxParamLength=100 drops long tokens at router before handler",
+		);
+		await defaultApp.close();
+
+		const app = Fastify({
+			logger: false,
+			routerOptions: { maxParamLength: DENTE_FASTIFY_MAX_PARAM_LENGTH },
+		});
+		await registerTechnicianPortalRoutes(app);
+		const res = await app.inject({
+			method: "GET",
+			url: `/api/portal/lab-order/${token}`,
+		});
+		assert.equal(res.statusCode, 404);
+		assert.equal(JSON.parse(res.body).error, "OrderNotFound");
 		await app.close();
 	});
 });

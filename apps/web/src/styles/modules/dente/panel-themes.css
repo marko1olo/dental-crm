@@ -130,6 +130,18 @@ details.schedule-secret-collapsible summary:hover {
 	overflow: visible;
 }
 
+@media (max-width: 840px) {
+	.topbar-context {
+		min-width: 0 !important;
+		flex: 1 1 0% !important;
+		flex-shrink: 1 !important;
+	}
+	.topbar-clinic {
+		min-width: 0 !important;
+		flex-shrink: 1 !important;
+	}
+}
+
 .topbar-clinic h1 {
 	margin: 0;
 	font-size: 17px;

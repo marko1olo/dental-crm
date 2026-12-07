@@ -6,6 +6,8 @@ import { LabOrderCardsGrid } from "./LabOrderCardsGrid";
 import { getStatusBadge } from "./constants";
 import type { useDentalLabOrders } from "./useDentalLabOrders";
 import { DentalLabOrdersKanbanView } from "./DentalLabOrdersKanbanView";
+import { LabSettlementActsPanel } from "../LabSettlementActsPanel";
+import { LabPartnersAndTokensPanel } from "../LabPartnersAndTokensPanel";
 
 export interface DentalLabOrdersViewSwitchProps {
 	readonly logic: ReturnType<typeof useDentalLabOrders>;
@@ -20,6 +22,14 @@ export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchPr
 		handleOpenReadyInClinicPrompt, handleOpenTracking, handleView3DScan, handlePayFromCashbox,
 		handleMarkInstalled, handleAttach3DScan, copyPortalLink,
 	} = logic;
+
+	if (viewMode === "settlements") {
+		return <LabSettlementActsPanel />;
+	}
+
+	if (viewMode === "partners") {
+		return <LabPartnersAndTokensPanel />;
+	}
 
 	if (isLoading) {
 		return (
@@ -51,7 +61,7 @@ export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchPr
 			<DenteEmptyState
 				icon={<FlaskConical className="w-10 h-10 text-[var(--primary)]" />}
 				title="Нет активных заказов в лабораторию"
-				description="Оформите новый заказ-наряд на коронки, элайнеры, бюгели или виниры с расцветкой VITA и расчетом удержания с врача."
+				description="Оформите новый заказ-наряд на коронки, элайнеры, бюгели или виниры с расцветкой VITA и расчётом удержания с врача."
 			>
 				<DenteButton
 					type="button"

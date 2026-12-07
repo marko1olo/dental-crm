@@ -35,48 +35,59 @@ const labOrderStageKeySchema = z.enum([
 	"patient_fixation",
 ]);
 
+const numericOrStringRubSchema = z
+	.union([z.number(), z.string().transform((v) => Number(v))])
+	.refine((n) => Number.isFinite(n))
+	.nullable()
+	.optional();
+
+const optStr = () => z.string().nullish().transform((v) => v ?? undefined);
+const optBool = () => z.boolean().nullish().transform((v) => v ?? undefined);
+const optNum = () => z.number().nullish().transform((v) => v ?? undefined);
+
 const partialLabOrderSchema = z.object({
 	id: z.string().optional(),
-	orderNumber: z.union([z.string(), z.number()]).optional(),
-	patientId: z.string().optional(),
-	patientName: z.string().optional(),
+	orderNumber: z.union([z.string(), z.number()]).nullish().transform((v) => v ?? undefined),
+	patientId: optStr(),
+	patientName: optStr(),
 	doctorId: z.string().nullable().optional(),
 	doctorName: z.string().nullable().optional(),
+	laboratoryName: z.string().nullable().optional(),
 	labName: z.string().nullable().optional(),
 	technicianName: z.string().nullable().optional(),
 	labPhone: z.string().nullable().optional(),
 	technicianPhone: z.string().nullable().optional(),
-	secureToken: z.string().optional(),
+	secureToken: optStr(),
 	portalToken: z.string().nullable().optional(),
 	toothFdi: z.union([z.string(), z.number().transform((n) => String(n))]).nullable().optional(),
 	selectedTeeth: z.array(z.number()).optional(),
 	teeth: z.array(z.number()).optional(),
 	jawScope: z.enum(["upper", "lower", "both"]).nullable().optional(),
-	constructionType: z.string().optional(),
+	constructionType: optStr(),
 	workType: z.string().nullable().optional(),
 	materialId: z.string().nullable().optional(),
 	material: z.string().nullable().optional(),
 	impressionType: z.string().nullable().optional(),
 	colorVita: z.string().nullable().optional(),
-	shadeSystem: z.enum(["classical", "3d_master", "bleach"]).optional(),
-	shadeCervical: z.string().optional(),
-	shadeBody: z.string().optional(),
-	shadeIncisal: z.string().optional(),
+	shadeSystem: z.enum(["classical", "3d_master", "bleach"]).nullish().transform((v) => v ?? undefined),
+	shadeCervical: optStr(),
+	shadeBody: optStr(),
+	shadeIncisal: optStr(),
 	shadeStump: z.string().nullable().optional(),
-	translucency: z.string().optional(),
-	mamelons: z.boolean().optional(),
-	opalescence: z.boolean().optional(),
-	calcifications: z.boolean().optional(),
-	occlusalScheme: z.string().optional(),
-	contactTightness: z.string().optional(),
-	surfaceTexture: z.string().optional(),
-	cementGapMicrons: z.number().optional(),
-	status: z.string().optional(),
+	translucency: optStr(),
+	mamelons: optBool(),
+	opalescence: optBool(),
+	calcifications: optBool(),
+	occlusalScheme: optStr(),
+	contactTightness: optStr(),
+	surfaceTexture: optStr(),
+	cementGapMicrons: optNum(),
+	status: optStr(),
 	stage: z.string().nullable().optional(),
 	scheduledVisitDate: z.string().nullable().optional(),
 	fittingDate: z.string().nullable().optional(),
-	fittingCollisionWarning: z.string().optional(),
-	currentStage: labOrderStageKeySchema.optional(),
+	fittingCollisionWarning: optStr(),
+	currentStage: labOrderStageKeySchema.nullish().transform((v) => v ?? undefined),
 	stageHistory: z.array(z.object({
 		stage: labOrderStageKeySchema,
 		timestamp: z.string(),
@@ -90,32 +101,32 @@ const partialLabOrderSchema = z.object({
 	stageId: z.string().nullable().optional(),
 	stageNumber: z.number().nullable().optional(),
 	stageTitle: z.string().nullable().optional(),
-	includeImpressionBilling: z.boolean().optional(),
+	includeImpressionBilling: optBool(),
 	clinicalNotes: z.string().nullable().optional(),
 	labComments: z.string().nullable().optional(),
 	attachedImageUrl: z.string().nullable().optional(),
-	priceRub: z.number().nullable().optional(),
-	labCostRub: z.number().nullable().optional(),
-	costRub: z.number().nullable().optional(),
+	priceRub: numericOrStringRubSchema,
+	labCostRub: numericOrStringRubSchema,
+	costRub: numericOrStringRubSchema,
 	costKopecks: z.number().nullable().optional(),
 	labCostKopecks: z.number().nullable().optional(),
-	clinicSharePct: z.number().optional(),
-	doctorSharePct: z.number().optional(),
+	clinicSharePct: optNum(),
+	doctorSharePct: optNum(),
 	doctorDeductionRub: z.number().nullable().optional(),
 	paidFromCashOperationId: z.string().nullable().optional(),
-	isUrgent: z.boolean().optional(),
-	urgent: z.boolean().optional(),
-	isLockedInstalled: z.boolean().optional(),
-	isPartialDelivery: z.boolean().optional(),
-	isWarranty: z.boolean().optional(),
-	isWarrantyRemake: z.boolean().optional(),
-	isWarrantyRework: z.boolean().optional(),
+	isUrgent: optBool(),
+	urgent: optBool(),
+	isLockedInstalled: optBool(),
+	isPartialDelivery: optBool(),
+	isWarranty: optBool(),
+	isWarrantyRemake: optBool(),
+	isWarrantyRework: optBool(),
 	warrantyLiabilityType: z.string().nullable().optional(),
-	reworkReason: z.string().optional(),
-	originalOrderId: z.string().optional(),
-	originalOrderNumber: z.string().optional(),
-	createdAt: z.string().optional(),
-	updatedAt: z.string().optional(),
+	reworkReason: optStr(),
+	originalOrderId: optStr(),
+	originalOrderNumber: optStr(),
+	createdAt: optStr(),
+	updatedAt: optStr(),
 	order_number: z.string().nullable().optional(),
 	patient_id: z.string().nullable().optional(),
 	patient_name: z.string().nullable().optional(),
@@ -128,7 +139,7 @@ const partialLabOrderSchema = z.object({
 	materialName: z.string().nullable().optional(),
 	shadeCode: z.string().nullable().optional(),
 	stumpShadeCode: z.string().nullable().optional(),
-	patientPriceRub: z.number().nullable().optional(),
+	patientPriceRub: numericOrStringRubSchema,
 	patientPriceKopecks: z.number().nullable().optional(),
 	priceKopecks: z.number().nullable().optional(),
 	orderDateIso: z.string().nullable().optional(),
@@ -142,21 +153,38 @@ function toPartialLabOrderData(raw: unknown): (Partial<DentalLabOrderData> & { i
 	if (!isPlainRecord(raw)) return null;
 	const parsed = partialLabOrderSchema.safeParse(raw);
 	if (!parsed.success || typeof parsed.data.id !== "string") return null;
-	const { patientId: maybePatientId, ...rest } = parsed.data;
+	const { patientId: maybePatientId, laboratoryName, ...rest } = parsed.data;
 	return {
 		...rest,
+		...(rest.labName !== undefined
+			? { labName: rest.labName }
+			: laboratoryName !== undefined
+				? { labName: laboratoryName }
+				: {}),
 		...(maybePatientId !== undefined ? { patientId: maybePatientId } : {}),
 		id: parsed.data.id,
 	};
 }
 
-function toDentalLabOrderData(raw: unknown, requirePatientId = false): DentalLabOrderData | null {
+export function toDentalLabOrderData(raw: unknown, requirePatientId = false): DentalLabOrderData | null {
 	if (!isPlainRecord(raw)) return null;
 	const parsed = partialLabOrderSchema.safeParse(raw);
-	if (!parsed.success) return null;
+	if (!parsed.success) {
+		clientLogger.warn("[useLabOrdersData] Skipped malformed lab order payload", parsed.error.issues, { module: "DentalLab" });
+		return null;
+	}
 	const resolvedPatientId = parsed.data.patientId ?? parsed.data.patient_id ?? "";
 	if (requirePatientId && !parsed.data.patientId && !parsed.data.patient_id) return null;
-	return { ...parsed.data, patientId: resolvedPatientId };
+	const { laboratoryName, ...rest } = parsed.data;
+	return {
+		...rest,
+		...(rest.labName !== undefined
+			? { labName: rest.labName }
+			: laboratoryName !== undefined
+				? { labName: laboratoryName }
+				: {}),
+		patientId: resolvedPatientId,
+	};
 }
 
 export interface UseLabOrdersDataParams {
@@ -182,7 +210,7 @@ export function useLabOrdersData({ initialOrders, onOrdersChanged, onOpenOrderFr
 			});
 			setError(null);
 			const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-			const timeoutId = controller ? setTimeout(() => controller.abort(), 2500) : null;
+			const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
 			let res: Response;
 			try {
 				res = await fetch("/api/lab/orders", {

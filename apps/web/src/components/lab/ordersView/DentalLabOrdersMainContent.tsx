@@ -22,26 +22,31 @@ export function DentalLabOrdersMainContent({
 		setIsPriceMatrixModalOpen, handleOpenNewOrder, handleStatusChange,
 	} = logic;
 
+	const isOrdersCollectionMode =
+		viewMode === "table" || viewMode === "cards" || viewMode === "kanban";
+
 	return (
 		<main
 			className="w-full max-w-full space-y-2.5 overflow-x-clip"
 			data-testid="dental-lab-orders-view"
 		>
-			<LabOrdersFilterBar
-				metrics={metrics}
-				searchQuery={searchQuery}
-				onSearchChange={setSearchQuery}
-				doctorFilter={doctorFilter}
-				onDoctorFilterChange={setDoctorFilter}
-				doctorsList={doctorsList}
-				onOpenPriceMatrix={() => setIsPriceMatrixModalOpen(true)}
-				onOpenHubModal={() => logic.setIsHubModalOpen(true)}
-				onRefresh={() => void fetchOrders()}
-				isLoading={isLoading}
-				onOpenNewOrder={handleOpenNewOrder}
-			/>
+			{isOrdersCollectionMode && (
+				<LabOrdersFilterBar
+					metrics={metrics}
+					searchQuery={searchQuery}
+					onSearchChange={setSearchQuery}
+					doctorFilter={doctorFilter}
+					onDoctorFilterChange={setDoctorFilter}
+					doctorsList={doctorsList}
+					onOpenPriceMatrix={() => setIsPriceMatrixModalOpen(true)}
+					onOpenHubModal={() => logic.setIsHubModalOpen(true)}
+					onRefresh={() => void fetchOrders()}
+					isLoading={isLoading}
+					onOpenNewOrder={handleOpenNewOrder}
+				/>
+			)}
 
-			{selectedTimelineOrder && (
+			{isOrdersCollectionMode && selectedTimelineOrder && (
 				<div className="relative">
 					<DentalLabStageTrackingTimeline
 						order={selectedTimelineOrder}

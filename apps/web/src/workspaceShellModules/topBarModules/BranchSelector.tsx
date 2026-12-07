@@ -1,139 +1,204 @@
 /**
- * BranchSelector.tsx — Селектор активного филиала клиники в шапке CRM.
- * 
- * Домен 30: Сеть клиник, Франшиза, Филиалы, Межфилиальный трансфер.
- * Мандаты 8e, 8n, 8d/8am (Apple HIG, 0px шума, дизайн-токены var(--paper), var(--line), var(--ink)).
+ * BranchSelector.tsx — Контекстный переключатель активного филиала сети клиник в шапке CRM.
+ *
+ * Инварианты:
+ * - В режиме одиночного кабинета или при одном филиале не отображается (0px).
+ * - Кнопка h-8, выпадающий список через портал DentePopover, без клиппинга.
+ * - Поддержка режима "Все филиалы (HQ)" для руководящих ролей и гранулярная инвалидация кэша.
  */
 
-import React, { useEffect, useState } from "react";
-import { Building2, Check, ChevronDown } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Building2, Check, ChevronDown, Globe2 } from "lucide-react";
 import { DenteButton, DentePopover } from "../../components/ui/index.js";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
-import { clientLogger } from "../../services/logging/clientLogger";
-import { emitClinicEvent } from "../../lib/clinicEventBus";
+import {
+	NETWORK_EXECUTIVE_ROLE_SET,
+	useActiveBranchContext,
+} from "../../features/network-hq/useNetworkHqApi.js";
+import type { NetworkBranchItem } from "../../features/network-hq/networkHqSchemas.js";
+import type { ClinicMode } from "../../lib/clinicCapabilities.js";
 
-export interface BranchItem {
-	id: string;
-	name: string;
-	address?: string | null | undefined;
-	phone?: string | null | undefined;
-	timezone?: string | undefined;
-	chairCount?: number | undefined;
+export type BranchItem = NetworkBranchItem;
+
+export interface BranchContextSwitcherProps {
+	readonly defaultClinicName?: string | undefined;
+	readonly className?: string | undefined;
+	readonly branchesOverride?: readonly BranchItem[] | undefined;
+	readonly clinicModeOverride?: ClinicMode | null | undefined;
+	readonly roleOverride?: string | undefined;
+	readonly activeClinicIdOverride?: string | null | undefined;
+	readonly onSelectOverride?: ((clinicId: string | null) => void) | undefined;
 }
 
-const STORAGE_KEY = "dente_active_branch_id";
-
-export function BranchSelector({
+export function BranchContextSwitcher({
 	defaultClinicName,
 	className = "",
-}: {
-	defaultClinicName?: string | undefined;
-	className?: string | undefined;
-}) {
-	const [branches, setBranches] = useState<BranchItem[]>([]);
-	const [activeBranchId, setActiveBranchId] = useState<string>(() => {
-		if (typeof window !== "undefined") {
-			return localStorage.getItem(STORAGE_KEY) || "";
-		}
-		return "";
-	});
+	branchesOverride,
+	clinicModeOverride,
+	roleOverride,
+	activeClinicIdOverride,
+	onSelectOverride,
+}: BranchContextSwitcherProps) {
 	const [isOpen, setIsOpen] = useState(false);
+	const branchContext = useActiveBranchContext();
 
-	// Загрузка филиалов с бэкенда
+	const effectiveIsSolo =
+		clinicModeOverride !== undefined
+			? clinicModeOverride === "solo_doctor"
+			: branchContext.isSoloDoctor;
+
+	const effectiveBranches = useMemo(() => {
+		if (effectiveIsSolo) return [];
+		return branchesOverride ?? branchContext.branches;
+	}, [branchesOverride, branchContext.branches, effectiveIsSolo]);
+
+	const canViewHqAll =
+		roleOverride !== undefined
+			? NETWORK_EXECUTIVE_ROLE_SET.has(roleOverride)
+			: branchContext.canViewExecutiveHq;
+
+	const effectiveActiveClinicId =
+		activeClinicIdOverride !== undefined
+			? activeClinicIdOverride
+			: branchContext.activeClinicId;
+
+	// Если выбранный филиал исчез или роль не имеет права на HQ ("all"), аккуратно переключаем на 1-й доступный
 	useEffect(() => {
-		let isMounted = true;
-		async function fetchBranches() {
-			try {
-				const res = await fetch("/api/branches", {
-					headers: getDenteAuthHeaders(),
-				});
-				if (!res.ok) return;
-				const json = await res.json();
-				const items: BranchItem[] = json?.data ?? (Array.isArray(json) ? json : []);
-				if (!isMounted) return;
-				if (Array.isArray(items) && items.length > 0) {
-					setBranches(items);
-					// Если активный филиал не установлен или не найден среди существующих, выбираем первый
-					setActiveBranchId((prev) => {
-						const exists = items.some((b) => b.id === prev);
-						if (exists) return prev;
-						const firstItem = items[0];
-						if (!firstItem) return prev;
-						const nextId = firstItem.id;
-						if (typeof window !== "undefined") {
-							localStorage.setItem(STORAGE_KEY, nextId);
-						}
-						return nextId;
-					});
+		if (effectiveBranches.length <= 1) return;
+		const exists = effectiveActiveClinicId
+			? effectiveBranches.some((b) => b.id === effectiveActiveClinicId)
+			: false;
+		if (!exists && !canViewHqAll) {
+			const first = effectiveBranches[0];
+			if (first) {
+				if (onSelectOverride) {
+					onSelectOverride(first.id);
+				} else {
+					branchContext.selectActiveClinic(first.id);
 				}
-			} catch (fetchErr: unknown) {
-				clientLogger.warn("[BranchSelector] Failed to load branches:", fetchErr);
 			}
 		}
+	}, [
+		branchContext,
+		canViewHqAll,
+		effectiveActiveClinicId,
+		effectiveBranches,
+		onSelectOverride,
+	]);
 
-		void fetchBranches();
-		return () => {
-			isMounted = false;
-		};
-	}, []);
-
-	const currentBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
-	const displayName = currentBranch?.name || defaultClinicName || "Основное отделение";
-
-	// Если филиалов нет или ровно 1 — на десктопе не дублируем название клиники из topbar-clinic (Мандат 8n)
-	if (branches.length <= 1) {
-		return (
-			<div
-				className={`inline-flex sm:hidden items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] max-w-[calc(100vw-88px)] shrink-0 ${className}`}
-				title={displayName}
-				data-testid="branch-single-badge"
-			>
-				<Building2 size={12} className="text-[var(--primary)] opacity-70 shrink-0" />
-				<span className="max-w-[220px] sm:max-w-[260px] truncate">{displayName}</span>
-			</div>
-		);
+	// Скрыто в режиме одиночного врача и при одном филиале
+	if (effectiveIsSolo || effectiveBranches.length <= 1) {
+		return null;
 	}
 
-	// Сеть из 2+ филиалов: полнофункциональный переключатель Apple HIG
+	const isAllSelected =
+		canViewHqAll && (!effectiveActiveClinicId || effectiveActiveClinicId === "all");
+	const currentBranch = effectiveBranches.find((b) => b.id === effectiveActiveClinicId);
+	const displayName = isAllSelected
+		? "Все филиалы (HQ)"
+		: currentBranch?.name ||
+			effectiveBranches[0]?.name ||
+			defaultClinicName ||
+			"Филиал";
+
+	const handleSelect = (nextClinicId: string | null) => {
+		if (onSelectOverride) {
+			onSelectOverride(nextClinicId);
+		} else {
+			branchContext.selectActiveClinic(nextClinicId);
+		}
+		setIsOpen(false);
+	};
+
 	return (
-		<div className={`relative inline-block text-left shrink-0 ${className}`}>
+		<div className={`relative inline-flex items-center shrink-0 ${className}`}>
 			<DentePopover
 				open={isOpen}
 				onOpenChange={setIsOpen}
 				align="start"
-				widthPx={260}
-				ariaLabel="Отделения сети"
+				widthPx={280}
+				ariaLabel="Переключатель филиала сети"
 				trigger={
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
 						onClick={() => setIsOpen((prev) => !prev)}
-						className="px-2 sm:px-2.5 text-xs"
+						className="h-8 px-2 sm:px-2.5 gap-1 sm:gap-2 text-xs max-w-full shrink-0 max-md:min-h-[44px]"
 						aria-expanded={isOpen}
 						aria-haspopup="true"
 						data-testid="branch-selector-button"
-						title="Переключить филиал клиники"
-						leftIcon={<Building2 size={13} className="text-[var(--primary)] shrink-0" />}
+						title="Выбрать активный филиал сети"
+						leftIcon={
+							isAllSelected ? (
+								<Globe2 size={14} className="text-[var(--primary)] shrink-0" />
+							) : (
+								<Building2 size={14} className="text-[var(--primary)] shrink-0" />
+							)
+						}
 						rightIcon={
 							<ChevronDown
-								size={12}
+								size={13}
 								className={`text-[var(--ink-muted)] shrink-0 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
 							/>
 						}
 					>
-						<span className="max-w-[220px] sm:max-w-[260px] font-semibold truncate">{displayName}</span>
+						{isAllSelected ? (
+							<>
+								<span className="hidden sm:inline max-w-[240px] font-medium truncate">
+									Все филиалы (HQ)
+								</span>
+								<span className="sm:hidden font-medium whitespace-nowrap">
+									HQ
+								</span>
+							</>
+						) : (
+							<span className="max-w-[84px] sm:max-w-[240px] font-medium truncate">
+								{displayName}
+							</span>
+						)}
 					</DenteButton>
 				}
 			>
 				<div data-testid="menu-branch-selector-dropdown" role="menu">
-					<div className="px-2 py-1 text-xs font-semibold tracking-wider text-[var(--ink-muted)]">
-						Отделения сети ({branches.length})
+					<div className="px-2.5 py-1 text-xs font-medium text-[var(--ink-muted)]">
+						Филиалы сети ({effectiveBranches.length})
 					</div>
 
-					<div className="space-y-0.5 my-1 max-h-60 overflow-y-auto">
-						{branches.map((branch) => {
-							const isSelected = branch.id === currentBranch?.id;
+					<div className="space-y-0.5 my-1 max-h-64 overflow-y-auto">
+						{canViewHqAll && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								fullWidth
+								onClick={() => handleSelect(null)}
+								className={`h-auto min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
+									isAllSelected
+										? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
+										: "text-[var(--ink)]"
+								}`}
+								role="menuitem"
+								data-testid="branch-item-all"
+							>
+								<div className="flex items-center justify-between gap-2 w-full min-w-0">
+									<div className="flex items-center gap-2 min-w-0">
+										<Globe2 size={14} className="text-[var(--primary)] shrink-0" />
+										<div className="min-w-0">
+											<div className="truncate text-xs">Все филиалы (HQ)</div>
+											<div className="text-xs text-[var(--ink-muted)] truncate">
+												Консолидированный срез сети
+											</div>
+										</div>
+									</div>
+									{isAllSelected && (
+										<Check size={14} className="text-[var(--primary)] shrink-0" />
+									)}
+								</div>
+							</DenteButton>
+						)}
+
+						{effectiveBranches.map((branch) => {
+							const isSelected = !isAllSelected && branch.id === currentBranch?.id;
 							return (
 								<DenteButton
 									key={branch.id}
@@ -141,15 +206,8 @@ export function BranchSelector({
 									variant="ghost"
 									size="sm"
 									fullWidth
-									onClick={() => {
-										setActiveBranchId(branch.id);
-										if (typeof window !== "undefined") {
-											localStorage.setItem(STORAGE_KEY, branch.id);
-											emitClinicEvent("branch:changed", branch);
-										}
-										setIsOpen(false);
-									}}
-									className={`h-auto min-h-[36px] px-2.5 py-1.5 justify-between text-left text-xs ${
+									onClick={() => handleSelect(branch.id)}
+									className={`h-auto min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
 										isSelected
 											? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
 											: "text-[var(--ink)]"
@@ -168,11 +226,13 @@ export function BranchSelector({
 										</div>
 										<div className="flex items-center gap-1.5 shrink-0">
 											{typeof branch.chairCount === "number" && branch.chairCount > 0 && (
-												<span className="text-xs px-1.5 py-0.2 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]">
+												<span className="text-xs px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]">
 													{branch.chairCount} кр.
 												</span>
 											)}
-											{isSelected && <Check size={13} className="text-[var(--primary)] shrink-0" />}
+											{isSelected && (
+												<Check size={14} className="text-[var(--primary)] shrink-0" />
+											)}
 										</div>
 									</div>
 								</DenteButton>
@@ -184,3 +244,5 @@ export function BranchSelector({
 		</div>
 	);
 }
+
+export const BranchSelector = BranchContextSwitcher;

@@ -2,6 +2,7 @@ import type { Appointment, Dashboard, Patient } from "@dental/shared";
 import {
 	AlertTriangle,
 	Armchair,
+	Check,
 	ChevronRight as ChevronRightIcon,
 	Clock,
 	CreditCard,
@@ -14,8 +15,12 @@ import React from "react";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
-import { formatDoctorShortName } from "../appointmentCardHelpers";
-import { formatPatientDisplayFio } from "../appointmentCardHelpers";
+import { formatDoctorShortName, formatPatientDisplayFio } from "../appointmentCardHelpers";
+import { buildLabOrderLookupMaps, findLabOrderO1 } from "../appointmentCard/labOrderLookup";
+import { resolveScheduleLabBadgeDisplay } from "../appointmentCardModules/AppointmentProcedureBadge";
+import { resolveAppointmentLabStatus } from "../clinicalBadges/labStatusResolver";
+import { useLabSlaAlertsQuery } from "../../lab/exchange/useLabExchangeApi";
+import { useAppStore } from "../../../store/appStore";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import {
 	extractToothBadge,
@@ -31,7 +36,15 @@ export interface ScheduleMobileTimelineRowProps {
 	effectiveDateKey: string;
 	selectedDoctorId: string | null;
 	selectedChairId: string | null;
-	dashboard: Dashboard;
+	dashboard: Pick<Dashboard, "patients"> & {
+		readonly clinicSettings?:
+			| {
+					readonly staff?: Dashboard["clinicSettings"]["staff"] | undefined;
+					readonly chairs?: Dashboard["clinicSettings"]["chairs"] | undefined;
+			  }
+			| undefined;
+		readonly labOrders?: Dashboard["labOrders"] | undefined;
+	};
 	patientName: (patients: Patient[], id: string | null) => string;
 	appointmentLabels: Record<Appointment["status"], string>;
 	onSlotClick?: ((slot: QuickBookingSlotInfo) => void) | undefined;
@@ -114,16 +127,41 @@ export const ScheduleMobileTimelineRow: React.FC<
 	);
 	const toothBadge = extractToothBadge(appt);
 	const allergyText = resolveMobileAllergyBadge(appt, pat);
+	const labOrdersRaw =
+		"labOrders" in dashboard && Array.isArray(dashboard.labOrders)
+			? dashboard.labOrders
+			: undefined;
+	const labLookup = React.useMemo(
+		() => buildLabOrderLookupMaps(labOrdersRaw),
+		[labOrdersRaw],
+	);
+	const matchedLabOrder = findLabOrderO1(labLookup, appt.id, undefined, appt.patientId);
+	const labStatusInfo = resolveAppointmentLabStatus(appt, matchedLabOrder);
+	const slaAlertsQuery = useLabSlaAlertsQuery(24, Boolean(appt.patientId));
+	const matchedSlaAlert = React.useMemo(() => {
+		const alerts = slaAlertsQuery.data?.alerts;
+		if (!alerts || alerts.length === 0) return null;
+		return (
+			alerts.find(
+				(alert) =>
+					alert.appointmentId === appt.id ||
+					(matchedLabOrder?.id && alert.labOrderId === matchedLabOrder.id),
+			) ?? null
+		);
+	}, [appt.id, matchedLabOrder?.id, slaAlertsQuery.data?.alerts]);
+	const labBadge = resolveScheduleLabBadgeDisplay(labStatusInfo, matchedSlaAlert);
 	const rawBal = pat?.balanceRub;
 	const balance =
 		typeof rawBal === "number" && Number.isFinite(rawBal)
 			? rawBal
 			: null;
-	const patientPhone =
-		pat?.phone ??
-		("patientPhone" in appt && typeof (appt as { patientPhone?: unknown }).patientPhone === "string"
-			? (appt as { patientPhone: string }).patientPhone
-			: null);
+	let patientPhone: string | null = pat?.phone ?? null;
+	if (!patientPhone && "patientPhone" in appt) {
+		const candidatePhone = Reflect.get(appt, "patientPhone");
+		if (typeof candidatePhone === "string") {
+			patientPhone = candidatePhone;
+		}
+	}
 
 	const handleStartTreatment = async (e: React.MouseEvent) => {
 		e.stopPropagation();
@@ -244,6 +282,27 @@ export const ScheduleMobileTimelineRow: React.FC<
 						{allergyText && (
 							<span className="flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-bold text-[10px] shrink-0">
 								<AlertTriangle size={10} /> {allergyText}
+							</span>
+						)}
+						{labBadge && (
+							<span
+								className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border max-w-full min-w-0 cursor-pointer ${labBadge.badgeClass}`}
+								title={labBadge.title}
+								onClick={(e) => {
+									e.stopPropagation();
+									useAppStore.getState().setCurrentView("lab");
+									if (typeof window !== "undefined") window.location.hash = "#lab";
+								}}
+								data-testid={`mobile-appointment-lab-badge-${appt.id}`}
+							>
+								{labBadge.icon === "alert" ? (
+									<AlertTriangle size={10} className="shrink-0" />
+								) : labBadge.icon === "check" ? (
+									<Check size={10} className="shrink-0 stroke-[3]" />
+								) : (
+									<Clock size={10} className="shrink-0" />
+								)}
+								<span className="truncate">{labBadge.label}</span>
 							</span>
 						)}
 					</div>

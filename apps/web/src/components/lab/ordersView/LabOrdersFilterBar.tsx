@@ -1,10 +1,10 @@
 import React from "react";
 import {
-	DollarSign,
 	FlaskConical,
 	Layers,
 	Plus,
 	RefreshCw,
+	RussianRuble,
 	Search,
 } from "lucide-react";
 import { DenteButton, DenteSelect } from "../../ui/index.js";
@@ -92,7 +92,7 @@ export function LabOrdersFilterBar({
 					onClick={onOpenPriceMatrix}
 					data-testid="btn-open-price-matrix"
 					title="Прейскурант и себестоимость лаборатории"
-					leftIcon={<DollarSign className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
+					leftIcon={<RussianRuble className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 				>
 					<span className="hidden sm:inline">Прейскурант</span>
 				</DenteButton>

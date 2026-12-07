@@ -146,10 +146,11 @@ describe("DENTE Dental Laboratory & Orthopedic Orders Canonical SSOT Suite", () 
 		assert.ok(modalHtml.includes("Зуботехническая лаборатория и заказ-наряды"));
 		assert.ok(modalHtml.includes("w-9 h-1 rounded-full"));
 		assert.ok(formHtml.includes('data-testid="submit-lab-order-button"'));
-		assert.ok(formHtml.includes("✓ Создать заказ-наряд"));
+		assert.ok(formHtml.includes("Создать заказ-наряд"));
 		assert.ok(formHtml.includes("var(--primary)") || formHtml.includes("var(--teal"));
 		assert.ok(formHtml.includes("Экспресс-наряд у кресла"));
-		assert.ok(formHtml.includes('data-testid="tooth-chip-16"'));
+		assert.ok(formHtml.includes('data-testid="lab-teeth-summary-chip"'));
+		assert.ok(formHtml.includes('data-testid="toggle-teeth-grid-btn"'));
 		assert.ok(formHtml.includes('data-testid="shade-chip-A2"'));
 		assert.ok(formHtml.includes('data-testid="lab-material-select"'));
 		assert.ok(formHtml.includes('data-testid="lab-partner-select"'));
@@ -161,7 +162,7 @@ describe("DENTE Dental Laboratory & Orthopedic Orders Canonical SSOT Suite", () 
 		assert.equal(emojiRegex.test(formHtml.replace(/[✓✕•→]/g, "")), false);
 	});
 
-	it("2.2. Renders DentalLabRegistryOrderCard with chairside quick actions", () => {
+	it("2.2. Renders DentalLabRegistryOrderCard with 1 contextual next-stage button and compact menu", () => {
 		const order = SEED_LAB_ORDERS[0];
 		assert.ok(order);
 		const cardHtml = renderToString(
@@ -173,10 +174,9 @@ describe("DENTE Dental Laboratory & Orthopedic Orders Canonical SSOT Suite", () 
 				onAdvanceStage={() => {}}
 			/>,
 		);
-		assert.ok(cardHtml.includes(`mark-ready-btn-${order.id}`));
-		assert.ok(cardHtml.includes(`call-patient-btn-${order.id}`));
-		assert.ok(cardHtml.includes(`print-order-btn-${order.id}`));
-		assert.ok(cardHtml.includes(`advance-stage-btn-${order.id}`));
+		assert.ok(cardHtml.includes(`order-next-action-btn-${order.id}`));
+		assert.ok(cardHtml.includes(`order-more-menu-btn-${order.id}`));
+		assert.ok(cardHtml.includes("Пришло в клинику"));
 	});
 
 	it("3.1. resolveClinicRoute detects lab deep-link signatures & WorkspaceStudioOverlayHost mounts", () => {

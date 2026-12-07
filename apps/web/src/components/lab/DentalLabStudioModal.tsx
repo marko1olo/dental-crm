@@ -24,6 +24,7 @@ import {
 } from "./studio/useDentalLabStudioState";
 import { DentalLabStudioHeader } from "./studio/DentalLabStudioHeader";
 import { DentalLabRegistryPanel } from "./studio/DentalLabRegistryPanel";
+import { LabExchangeCadRevisionsPanel } from "./LabExchangeCadRevisionsPanel";
 
 export type { LabFilterTab, LabStudioMainTab };
 export { buildLabOrderMessengerSummary, type LabOrderMessengerParams } from "./dentalLabDefinitions";
@@ -48,14 +49,44 @@ export interface DentalLabStudioModalProps {
 	readonly currentToothNumber?: string | number | undefined;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props) => {
 	const { isOpen, onClose, initialToothFdi = "16", currentToothNumber } = props;
 	const state = useDentalLabStudioState({ ...props, initialToothFdi });
+	const [cadStreamPreviewUrl, setCadStreamPreviewUrl] = React.useState<string | null>(null);
+	const [cadStreamPreviewTitle, setCadStreamPreviewTitle] = React.useState<string | null>(null);
+
+	const activeRevisionOrder = React.useMemo(() => {
+		if (state.targetOrder?.id && UUID_PATTERN.test(state.targetOrder.id)) {
+			return state.targetOrder;
+		}
+		const activeUuidOrder = state.filteredOrders.find(
+			(ord) => UUID_PATTERN.test(ord.id) && ord.stage !== "seated" && ord.stage !== "cancelled",
+		);
+		return activeUuidOrder ?? state.filteredOrders.find((ord) => UUID_PATTERN.test(ord.id)) ?? null;
+	}, [state.targetOrder, state.filteredOrders]);
 
 	if (!isOpen || (!state.hasDentalLab && !isDemoShowcaseMode())) return null;
 
 	if (state.isReadyInClinicOpen && state.readyInClinicOrder) {
 		return <DentalLabReadyInClinicModal isOpen={true} onClose={() => state.setIsReadyInClinicOpen(false)} order={state.readyInClinicOrder} />;
+	}
+	if (cadStreamPreviewUrl) {
+		return (
+			<IntraoralScan3DViewerModal
+				isOpen={true}
+				onClose={() => {
+					setCadStreamPreviewUrl(null);
+					setCadStreamPreviewTitle(null);
+				}}
+				modelUrl={cadStreamPreviewUrl}
+				patientName={state.targetOrder?.patientName || state.currentPatientName}
+				toothCode={state.targetOrder?.teeth?.[0] || state.selectedTeeth[0]}
+				orderId={state.targetOrder?.id}
+				scanTitle={cadStreamPreviewTitle || "3D-модель наряда ЗТЛ"}
+			/>
+		);
 	}
 	if (state.is3DViewerOpen) {
 		return (
@@ -108,7 +139,13 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 			className="dental-lab-modal-backdrop"
 			onClick={(e) => { if (e.target === e.currentTarget) state.handleCloseModal(); }}
 		>
-			<div className="dental-lab-modal-container max-sm:rounded-t-[24px]" data-testid="dental-lab-order-drawer">
+			<div
+				className="dental-lab-modal-container max-sm:rounded-t-[24px]"
+				data-testid="dental-lab-order-drawer"
+				data-dente-modal-surface="true"
+				role="dialog"
+				aria-modal="true"
+			>
 				<DentalLabStudioHeader
 					currentPatientName={state.currentPatientName} effectiveDoctorName={state.effectiveDoctorName}
 					isInstalled={state.isInstalled} targetOrder={state.targetOrder}
@@ -124,7 +161,23 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 						onBackToRegistry={() => state.setActiveMainTab("registry")}
 					/>
 				) : state.activeMainTab === "registry" ? (
-					<div className="w-full p-4 overflow-y-auto max-h-[78vh]">
+					<div className="w-full p-4 overflow-y-auto flex-1 min-h-0 space-y-4">
+						{activeRevisionOrder?.id && (
+							<LabExchangeCadRevisionsPanel
+								orderId={activeRevisionOrder.id}
+								orderNumber={
+									activeRevisionOrder.orderNumber !== undefined
+										? String(activeRevisionOrder.orderNumber)
+										: undefined
+								}
+								onPreviewCadObjectUrl={(url, fileName) => {
+									setCadStreamPreviewUrl(url);
+									setCadStreamPreviewTitle(
+										fileName ? `3D-модель: ${fileName}` : "3D-модель наряда ЗТЛ",
+									);
+								}}
+							/>
+						)}
 						{renderRegistry("dental-lab-right-column w-full border-0 p-0", "space-y-3")}
 					</div>
 				) : (
@@ -143,7 +196,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 							netClinicRevenueKopecks={state.netClinicRevenueKopecks} handleCreateOrder={state.handleCreateOrder}
 							handlePrintA5Blank={state.handlePrintA5Blank} handleCourierBlank={state.handleCourierBlank}
 						/>
-						{renderRegistry("dental-lab-right-column mobile-hidden", "space-y-3 overflow-y-auto max-h-[64vh] pr-1")}
+						{renderRegistry("dental-lab-right-column mobile-hidden flex-1 min-h-0", "space-y-3 overflow-y-auto flex-1 min-h-0 pr-1")}
 					</div>
 				)}
 			</div>
