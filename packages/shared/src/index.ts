@@ -346,4 +346,15 @@ export * from "./r4r5/index.js";
 export * from "./medlegal/index.js";
 export * from "./speech/index.js";
 export * from "./whitelabel/index.js";
+export * from "./dental/index.js";
+export * from "./intl/countryCompliancePacks.js";
+export * from "./intl/dateAndLocaleFormatters.js";
+export * from "./intl/icuMessageEngine.js";
+export {
+	normalizeInternationalPhoneToE164,
+	formatPhoneForLocale,
+	formatPersonFullName,
+	formatPersonShortName,
+	type PersonNameParts,
+} from "./intl/personAndPhoneFormatters.js";
 

@@ -265,7 +265,7 @@ export function kopecksToWholeRubles(kopecks: Kopecks | bigint): number {
 	const num = typeof kopecks === "bigint" ? Number(kopecks) : kopecks;
 	if (num % KOPECKS_IN_RUBLE !== 0) {
 		throw new Error(
-			`Сумма ${kopecksToNumericString(num as Kopecks)} руб. содержит копейки и не может быть выражена целыми рублями`,
+			`Сумма ${kopecksToNumericString(toExactKopecks(num))} руб. содержит копейки и не может быть выражена целыми рублями`,
 		);
 	}
 	return num / KOPECKS_IN_RUBLE;
@@ -491,19 +491,24 @@ export function formatCurrency(
 	fallback = "0 ₽",
 ): string {
 	if (value === null || value === undefined || value === "") return fallback;
-	try {
-		const kopecks = parseKopecks(value);
-		if (kopecks === 0) return `0${RU_MONEY_NBSP}₽`;
-		if (kopecks % KOPECKS_IN_RUBLE === 0) {
-			const whole = Math.trunc(Math.abs(kopecks) / KOPECKS_IN_RUBLE);
-			const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, RU_MONEY_NBSP);
-			const sign = kopecks < 0 ? RU_MONEY_MINUS : "";
-			return `${sign}${grouped}${RU_MONEY_NBSP}₽`;
-		}
-		return formatKopecksRu(kopecks);
-	} catch {
+	if (
+		typeof value === "number" &&
+		(!Number.isFinite(value) ||
+			Number.isNaN(value) ||
+			Math.abs(value * KOPECKS_IN_RUBLE) > Number.MAX_SAFE_INTEGER)
+	) {
 		return fallback;
 	}
+	const kopecks = safeParseKopecks(value);
+	if (kopecks === null) return fallback;
+	if (kopecks === 0) return `0${RU_MONEY_NBSP}₽`;
+	if (kopecks % KOPECKS_IN_RUBLE === 0) {
+		const whole = Math.trunc(Math.abs(kopecks) / KOPECKS_IN_RUBLE);
+		const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, RU_MONEY_NBSP);
+		const sign = kopecks < 0 ? RU_MONEY_MINUS : "";
+		return `${sign}${grouped}${RU_MONEY_NBSP}₽`;
+	}
+	return formatKopecksRu(kopecks);
 }
 
 export const formatRubles = formatCurrency;
@@ -805,4 +810,23 @@ export function convertMinorUnitsByRateMicros(
 	const converted = (absAmt * rate + 500_000n) / 1_000_000n;
 	return isNegative ? -converted : converted;
 }
+
+// --- Global Multi-Currency Engine (Phase I1, backwards-compatible extension) ---
+export {
+	WORLD_CURRENCY_CODES,
+	worldCurrencyCodeSchema,
+	minorUnitDigitsSchema,
+	CURRENCY_SPECS,
+	isSupportedCurrencyCode,
+	findCurrencySpec,
+	getCurrencySpec,
+	parseMajorInputToMinorUnits,
+	majorToMinorUnits,
+	minorToMajorNumber,
+	formatMinorMoney,
+	type WorldCurrencyCode,
+	type MinorUnitDigits,
+	type CurrencySpec,
+	type FormatMinorMoneyOptions,
+} from "./intl/currencySpecs.js";
 

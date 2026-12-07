@@ -6,6 +6,7 @@ import { dataBackupSecuritySettings } from "./domains/dataBackupSecurity.js";
 import { financeCashboxSettings } from "./domains/financeCashbox.js";
 import { hardwareLanSettings } from "./domains/hardwareLan.js";
 import { integrationsChannelsSettings } from "./domains/integrationsChannels.js";
+import { localizationAndJurisdictionSettings } from "./domains/localizationAndJurisdiction.js";
 import { profileSettings } from "./domains/profile.js";
 import { scheduleChairsSettings } from "./domains/scheduleChairs.js";
 import type {
@@ -25,6 +26,7 @@ export const SETTINGS_REGISTRY: readonly SettingDefinition[] = [
 	...autopilotRevenueSettings,
 	...aiVoiceSettings,
 	...dataBackupSecuritySettings,
+	...localizationAndJurisdictionSettings,
 ];
 
 const settingsIndex = new Map<string, SettingDefinition>();

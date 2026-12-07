@@ -197,6 +197,16 @@
 			"import": "./dist/settings/index.js",
 			"default": "./dist/settings/index.js"
 		},
+		"./intl": {
+			"types": "./dist/intl/index.d.ts",
+			"import": "./dist/intl/index.js",
+			"default": "./dist/intl/index.js"
+		},
+		"./dental": {
+			"types": "./dist/dental/index.d.ts",
+			"import": "./dist/dental/index.js",
+			"default": "./dist/dental/index.js"
+		},
 		"./api-client": {
 			"types": "./dist/apiClient/index.d.ts",
 			"import": "./dist/apiClient/index.js",

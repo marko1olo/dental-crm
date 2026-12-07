@@ -10,6 +10,13 @@ export { hardwareLanSettings } from "./domains/hardwareLan.js";
 export { integrationsChannelsSettings } from "./domains/integrationsChannels.js";
 export { aiVoiceSettings } from "./domains/aiVoice.js";
 export { dataBackupSecuritySettings } from "./domains/dataBackupSecurity.js";
+export {
+	bcp47LocaleSchema,
+	localizationAndJurisdictionSettings,
+	resolveClinicLocalizationContext,
+	type ClinicLocalizationContextInput,
+	type ResolvedClinicLocalizationContext,
+} from "./domains/localizationAndJurisdiction.js";
 export * from "./onboardingContracts.js";
 export * from "./bootstrapContracts.js";
 export * from "./configAuditSnapshot.js";
