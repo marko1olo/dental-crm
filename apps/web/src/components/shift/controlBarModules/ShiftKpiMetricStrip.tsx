@@ -12,6 +12,7 @@ export interface ShiftKpiMetricStripProps {
 	readonly chairRentalRentExpenseRub: number;
 	readonly onOpenPayrollModal: () => void;
 	readonly onOpenChairRentalAct?: (() => void) | undefined;
+	readonly hidePayrollControls?: boolean | undefined;
 }
 
 export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.memo(({
@@ -21,6 +22,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 	chairRentalRentExpenseRub,
 	onOpenPayrollModal,
 	onOpenChairRentalAct,
+	hidePayrollControls = false,
 }) => (
 	<div
 		style={{
@@ -41,7 +43,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 			</div>
 		</ShiftKpiItem>
 
-		<ShiftKpiItem label={isChairRental ? "Выручка за смену" : "Оказано услуг (касса)"}>
+		<ShiftKpiItem label={isChairRental ? "Выручка за смену" : "Оказано услуг"}>
 			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 				<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
 					{money(shiftStats.totalRevenueRub)}
@@ -54,25 +56,38 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 			</div>
 		</ShiftKpiItem>
 
-		<ShiftKpiItem label={isChairRental ? "Чистый доход (субаренда)" : `Гонорар врача (${shiftStats.doctorCommissionPct}%)`} isHighlight>
+		<ShiftKpiItem
+			label={
+				isChairRental
+					? "Чистый доход (субаренда)"
+					: hidePayrollControls
+						? "Личный доход за смену"
+						: shiftStats.doctorCommissionPct !== null && shiftStats.doctorCommissionPct > 0
+							? `Гонорар врача (${shiftStats.doctorCommissionPct}%)`
+							: "Начислено врачу"
+			}
+			isHighlight
+		>
 			<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
 				<strong
 					style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text, var(--accent-text, #0f766e))", fontVariantNumeric: "tabular-nums" }}
 					data-testid="topbar-doctor-net-income"
 				>
-					{money(isChairRental ? chairRentalNetIncomeRub : shiftStats.estimatedDoctorPayoutRub)}
+					{money(isChairRental ? chairRentalNetIncomeRub : hidePayrollControls ? shiftStats.totalRevenueRub : shiftStats.estimatedDoctorPayoutRub)}
 				</strong>
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="sm"
-					onClick={isChairRental ? onOpenChairRentalAct : onOpenPayrollModal}
-					className="!w-8 !h-8 !min-w-[32px] !min-h-[32px] !p-0 text-[var(--primary-text,var(--accent-text))]"
-					title={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
-					aria-label={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
-				>
-					<ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+				{(isChairRental || !hidePayrollControls) && (
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={isChairRental ? onOpenChairRentalAct : onOpenPayrollModal}
+						className="!w-8 !h-8 !min-w-[32px] !min-h-[32px] !p-0 text-[var(--primary-text,var(--accent-text))]"
+						title={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
+						aria-label={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
+					>
+						<ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+					</DenteButton>
+				)}
 			</div>
 		</ShiftKpiItem>
 	</div>

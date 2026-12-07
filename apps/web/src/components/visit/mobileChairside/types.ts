@@ -236,7 +236,7 @@ export const TOOTH_STATUS_OPTIONS: readonly ToothStatusOptionItem[] = [
 ] as const;
 
 export const PAYMENT_METHOD_OPTIONS = [
-  { id: "sbp", label: "СБП (QR-код)", desc: "Комиссия 0.4%, мгновенный чек" },
+  { id: "sbp", label: "СБП (QR-код)", desc: "Оплата по QR-коду, мгновенный чек" },
   { id: "card", label: "Банковская карта (POS)", desc: "Эквайринг у кресла" },
   { id: "cash", label: "Наличные в кассу", desc: "Без сдачи" },
 ] as const;

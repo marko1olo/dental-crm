@@ -7,6 +7,7 @@ export interface DoctorShiftPrimaryButtonsProps {
 	readonly onToggleShift: () => void;
 	readonly isChairRental: boolean;
 	readonly onOpenPayrollModal: () => void;
+	readonly hidePayrollControls?: boolean | undefined;
 }
 
 export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps> = React.memo(({
@@ -14,6 +15,7 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 	onToggleShift,
 	isChairRental,
 	onOpenPayrollModal,
+	hidePayrollControls = false,
 }) => {
 	return (
 		<>
@@ -47,7 +49,7 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 				>
 					<span>Условия аренды</span>
 				</DenteButton>
-			) : (
+			) : !hidePayrollControls ? (
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -59,7 +61,7 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 				>
 					<span>Расчёт зарплаты</span>
 				</DenteButton>
-			)}
+			) : null}
 		</>
 	);
 });

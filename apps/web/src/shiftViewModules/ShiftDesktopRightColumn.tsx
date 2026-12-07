@@ -53,7 +53,7 @@ export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = (
 					: undefined
 			}
 			totalRevenueRub={shiftStats?.totalRevenueRub ?? 0}
-			doctorCommissionPct={shiftStats?.doctorCommissionPct ?? 30}
+			doctorCommissionPct={shiftStats?.doctorCommissionPct ?? null}
 			estimatedDoctorPayoutRub={shiftStats?.estimatedDoctorPayoutRub ?? 0}
 			doctorId={doctorId}
 			doctorFullName={activeDoctorFullName}

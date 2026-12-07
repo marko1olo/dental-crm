@@ -18,7 +18,7 @@ export const DoctorShiftCashChannelsGrid: React.FC<DoctorShiftCashChannelsGridPr
 	const channels = [
 		{ label: "Наличные в кассе", amount: cashRub, hint: "Денежный ящик", icon: Banknote },
 		{ label: "Банковские карты", amount: cardRub, hint: "POS-эквайринг", icon: CreditCard },
-		{ label: "СБП по QR-коду", amount: sbpRub, hint: "Комиссия 0.4%", icon: QrCode },
+		{ label: "СБП по QR-коду", amount: sbpRub, hint: "Быстрый перевод по QR", icon: QrCode },
 		{ label: "Списание депозитов", amount: depositRub, hint: "Авансы пациентов", icon: Coins },
 	];
 

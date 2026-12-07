@@ -67,15 +67,27 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 				</span>
 
 				{isDone ? (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						onClick={() => patient && onOpenCashier?.(patient.id)}
-						title="Перейти к оплате на кассе"
-						leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
-					>
-						<span>На кассу</span>
-					</DenteButton>
+					onOpenCashier ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={() => patient && onOpenCashier(patient.id)}
+							title="Перейти к оплате на кассе"
+							leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>На кассу</span>
+						</DenteButton>
+					) : (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
+							title="Открыть завершённый приём в медкарте"
+							leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>Медкарта</span>
+						</DenteButton>
+					)
 				) : isInChair ? (
 					<DenteButton
 						type="button"

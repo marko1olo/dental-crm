@@ -36,6 +36,9 @@ export const GRANULAR_STAFF_ROLES = [
 	"registrar",
 	"accountant",
 	"curator",
+	"call_center_operator",
+	"marketer",
+	"dental_technician",
 ] as const;
 
 export type GranularStaffRole = (typeof GRANULAR_STAFF_ROLES)[number];
@@ -47,7 +50,7 @@ export interface RoleMetadata {
 	readonly title: string;
 	readonly shortTitle: string;
 	readonly description: string;
-	readonly category: "management" | "clinical" | "nursing" | "front_desk" | "finance";
+	readonly category: "management" | "clinical" | "nursing" | "front_desk" | "finance" | "marketing" | "lab";
 	readonly colorTheme: "purple" | "blue" | "teal" | "emerald" | "amber" | "rose" | "slate" | "indigo";
 }
 
@@ -123,6 +126,30 @@ export const ROLE_METADATA_REGISTRY: Record<GranularStaffRole, RoleMetadata> = {
 		description: "Сопровождение пациентов, координация комплексных планов лечения, контроль записей и коммуникация. Без доступа к кассе.",
 		category: "front_desk",
 		colorTheme: "teal",
+	},
+	call_center_operator: {
+		role: "call_center_operator",
+		title: "Оператор колл-центра",
+		shortTitle: "Колл-центр",
+		description: "Входящие лиды, запись на приём, обзвон и переписка с пациентами. Медкарты, касса и финансы закрыты.",
+		category: "front_desk",
+		colorTheme: "indigo",
+	},
+	marketer: {
+		role: "marketer",
+		title: "Маркетолог",
+		shortTitle: "Маркетолог",
+		description: "Маркетинговые кампании, источники лидов, акции, отзывы и аналитика привлечения (без медкарт, кассы и зарплат).",
+		category: "marketing",
+		colorTheme: "amber",
+	},
+	dental_technician: {
+		role: "dental_technician",
+		title: "Зубной техник",
+		shortTitle: "Зубной техник",
+		description: "Зуботехнические наряды, этапы изготовления коронок и протезов, сроки и сверка заказов без доступа к кассе и ПДн.",
+		category: "lab",
+		colorTheme: "slate",
 	},
 };
 
@@ -522,6 +549,78 @@ export const GRANULAR_ROLE_MATRIX: Record<
 		"egisz.send_records": "none",
 		"communications.send_messages": "full",
 	},
+	call_center_operator: {
+		"clinical.records.view": "none",
+		"clinical.records.write": "none",
+		"clinical.treatment_plans.manage": "none",
+		"schedule.view": "full",
+		"schedule.manage": "full",
+		"patients.view_basic": "full",
+		"patients.pii_full": "read",
+		"patients.manage": "read",
+		"finance.cashier_operations": "none",
+		"finance.refunds": "none",
+		"finance.reports_pnl": "none",
+		"finance.tariffs_manage": "read",
+		"payroll.view_own": "own",
+		"payroll.view_all_staff": "none",
+		"payroll.manage_rates": "none",
+		"inventory.materials_writeoff": "none",
+		"inventory.warehouse_manage": "none",
+		"inventory.sanpin_journals": "none",
+		"settings.clinic_manage": "none",
+		"settings.staff_authority": "none",
+		"egisz.send_records": "none",
+		"communications.send_messages": "full",
+	},
+	marketer: {
+		"clinical.records.view": "none",
+		"clinical.records.write": "none",
+		"clinical.treatment_plans.manage": "none",
+		"schedule.view": "none",
+		"schedule.manage": "none",
+		"patients.view_basic": "none",
+		"patients.pii_full": "none",
+		"patients.manage": "none",
+		"finance.cashier_operations": "none",
+		"finance.refunds": "none",
+		"finance.reports_pnl": "none",
+		"finance.tariffs_manage": "read",
+		"payroll.view_own": "own",
+		"payroll.view_all_staff": "none",
+		"payroll.manage_rates": "none",
+		"inventory.materials_writeoff": "none",
+		"inventory.warehouse_manage": "none",
+		"inventory.sanpin_journals": "none",
+		"settings.clinic_manage": "none",
+		"settings.staff_authority": "none",
+		"egisz.send_records": "none",
+		"communications.send_messages": "read",
+	},
+	dental_technician: {
+		"clinical.records.view": "none",
+		"clinical.records.write": "none",
+		"clinical.treatment_plans.manage": "none",
+		"schedule.view": "none",
+		"schedule.manage": "none",
+		"patients.view_basic": "none",
+		"patients.pii_full": "none",
+		"patients.manage": "none",
+		"finance.cashier_operations": "none",
+		"finance.refunds": "none",
+		"finance.reports_pnl": "none",
+		"finance.tariffs_manage": "none",
+		"payroll.view_own": "own",
+		"payroll.view_all_staff": "none",
+		"payroll.manage_rates": "none",
+		"inventory.materials_writeoff": "read",
+		"inventory.warehouse_manage": "none",
+		"inventory.sanpin_journals": "none",
+		"settings.clinic_manage": "none",
+		"settings.staff_authority": "none",
+		"egisz.send_records": "none",
+		"communications.send_messages": "none",
+	},
 };
 
 /**
@@ -572,6 +671,21 @@ export function normalizeStaffRole(rawRole: string | null | undefined): Granular
 		case "treatment_coordinator":
 		case "coordinator":
 			return "curator";
+		case "call_center_operator":
+		case "call_center":
+		case "network_callcenter":
+		case "callcenter":
+		case "operator":
+			return "call_center_operator";
+		case "marketer":
+		case "marketing":
+		case "smm":
+			return "marketer";
+		case "dental_technician":
+		case "lab_technician":
+		case "technician":
+		case "ztl":
+			return "dental_technician";
 		default:
 			return "registrar";
 	}
@@ -741,21 +855,29 @@ export function normalizeStaffRoleToCanonical(
 		case "registrar":
 		case "receptionist":
 		case "admin_reception":
+		case "call_center_operator":
+		case "call_center":
+		case "network_callcenter":
 			return "administrator";
 
 		case "assistant":
 		case "senior_nurse":
 		case "nurse":
 		case "sanitary":
+		case "dental_technician":
+		case "lab_technician":
 			return "assistant";
 
 		case "manager":
 		case "accountant":
 		case "finance":
 		case "bookkeeper":
+		case "marketer":
 			return "manager";
 
 		case "curator":
+		case "treatment_coordinator":
+		case "coordinator":
 			return "curator";
 
 		default:

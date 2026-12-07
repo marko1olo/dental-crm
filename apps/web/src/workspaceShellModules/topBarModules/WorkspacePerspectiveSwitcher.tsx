@@ -7,6 +7,10 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
 import { DenteButton } from "../../components/ui/index.js";
+import { resolveClinicMode } from "../../lib/clinicCapabilities";
+import { useAppStore } from "../../store/appStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { getFilteredAppViews } from "../../utils/routeUtils";
 import {
 	perspectiveDescriptions,
 	perspectiveLabels,
@@ -18,8 +22,19 @@ import {
 export function PerspectiveSwitcher() {
 	const perspective = usePerspectiveStore((state) => state.perspective);
 	const setPerspective = usePerspectiveStore((state) => state.setPerspective);
+	const selectedWorkspaceRole = useAppStore((state) => state.selectedWorkspaceRole);
+	const dashboard = useAppStore((state) => state.dashboard);
+	const clinicMode = useSettingsStore((state) => state.clinicMode);
+	const effectiveClinicMode =
+		resolveClinicMode(dashboard?.clinicSettings?.profile?.mode) ?? clinicMode;
+	const allowedViews = getFilteredAppViews(selectedWorkspaceRole, {
+		clinicMode: effectiveClinicMode,
+	});
+	const canVisit = allowedViews.includes("visit");
+	const canSchedule = allowedViews.includes("schedule");
+	const canPipeline = allowedViews.includes("pipeline");
 
-	const options: WorkspacePerspective[] = [
+	const allPerspectives: readonly WorkspacePerspective[] = [
 		"standard",
 		"chairsider",
 		"frontdesk",
@@ -27,6 +42,16 @@ export function PerspectiveSwitcher() {
 		"presentation",
 		"orthodontic",
 	];
+	const options: WorkspacePerspective[] = allPerspectives.filter((mode) => {
+		if (mode === "standard") return true;
+		if (mode === "frontdesk") return canSchedule;
+		if (mode === "presentation") return canVisit || canPipeline;
+		return canVisit;
+	});
+
+	if (options.length <= 1) {
+		return null;
+	}
 
 	return (
 		<details
@@ -64,10 +89,11 @@ export function PerspectiveSwitcher() {
 							if (
 								mode === "chairsider" ||
 								mode === "pediatric" ||
-								mode === "orthodontic" ||
-								mode === "presentation"
+								mode === "orthodontic"
 							) {
 								window.location.hash = "visit";
+							} else if (mode === "presentation") {
+								window.location.hash = canVisit ? "visit" : "pipeline";
 							} else if (mode === "frontdesk") {
 								window.location.hash = "schedule";
 							}

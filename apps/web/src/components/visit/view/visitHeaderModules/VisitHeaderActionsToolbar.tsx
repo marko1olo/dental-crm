@@ -25,7 +25,7 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 
 	return (
 		<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-			<div className="sr-only" aria-hidden="true">
+			<div className="hidden" aria-hidden="true">
 				<SomaticSafetyAlertWidget
 					patient={
 						activePatient

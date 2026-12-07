@@ -26,6 +26,7 @@ import type { SettingsViewFeatureFlags } from "../../../views/settingsView/types
 export interface SettingsSubTabDefinition {
 	readonly id: string;
 	readonly label: string;
+	readonly shortLabel?: string | undefined;
 	readonly legacyTabId: string;
 	readonly requiredFlag?: keyof SettingsViewFeatureFlags | undefined;
 	readonly hiddenInSoloDoctor?: boolean | undefined;
@@ -142,10 +143,10 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 		{ id: "parameters", label: "Приватность и ключи", legacyTabId: "ai" },
 	],
 	data: [
-		{ id: "imports", label: "Перенос базы", legacyTabId: "imports" },
-		{ id: "backup", label: "Резервные копии", legacyTabId: "backup" },
-		{ id: "audit", label: "Журнал действий", legacyTabId: "audit" },
-		{ id: "history", label: "История настроек", legacyTabId: "audit" },
+		{ id: "imports", label: "Перенос базы", shortLabel: "Перенос", legacyTabId: "imports" },
+		{ id: "backup", label: "Резервные копии", shortLabel: "Бэкапы", legacyTabId: "backup" },
+		{ id: "audit", label: "Журнал действий", shortLabel: "Аудит", legacyTabId: "audit" },
+		{ id: "history", label: "История настроек", shortLabel: "История", legacyTabId: "audit" },
 	],
 	it_admin: [{ id: "console", label: "Инженерные параметры", legacyTabId: "audit" }],
 };
@@ -209,7 +210,9 @@ const ROLE_VISIBLE_SECTIONS: Readonly<Record<SettingsStaffRole, readonly Setting
 	senior_nurse: ["profile", "clinical", "integrations"],
 	assistant: ["profile"],
 	curator: ["profile", "integrations"],
+	call_center_operator: ["profile"],
 	marketer: ["profile", "integrations"],
+	dental_technician: ["profile"],
 	lab_technician: ["profile"],
 	system_admin: ["profile", "clinic", "team", "hardware", "integrations", "ai", "data"],
 };

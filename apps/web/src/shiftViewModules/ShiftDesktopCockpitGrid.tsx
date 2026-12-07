@@ -49,7 +49,18 @@ export interface ShiftDesktopCockpitGridProps {
 	userRole?: string | undefined;
 }
 
-export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (p) => (
+export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (p) => {
+	const isSoloMode = p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor";
+	const canOpenCashier =
+		isSoloMode ||
+		p.userRole === "solo_doctor" ||
+		p.userRole === "administrator" ||
+		p.userRole === "senior_admin" ||
+		p.userRole === "registrar" ||
+		p.userRole === "cashier" ||
+		p.userRole === "accountant";
+
+	return (
 	<div className="shift-cockpit-split-grid grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 mt-3" style={{ alignItems: "start" }}>
 		<div className="space-y-4 min-w-0" data-testid="shift-left-column">
 			<ShiftViewChairStatusCard
@@ -84,6 +95,7 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 				onOpenCashier={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = "finance"; }}
 				onOpenQueueBoardModal={() => p.setIsQueueBoardModalOpen(true)}
 				onOpenSchedule={() => { window.location.hash = "schedule"; }}
+				canOpenCashier={canOpenCashier}
 			/>
 		</div>
 
@@ -104,4 +116,5 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 			userRole={p.userRole}
 		/>
 	</div>
-);
+	);
+};

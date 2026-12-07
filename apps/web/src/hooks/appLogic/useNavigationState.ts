@@ -93,38 +93,51 @@ export function useNavigationState(props?: UseNavigationStateProps): NavigationS
 	}, [dashboard?.clinicSettings?.staff]);
 
 	const roleRecommendedActions = useMemo(() => {
-		return (dashboard?.recommendedActions ?? []).filter(
-			(action) =>
-				action.role === selectedWorkspaceRole ||
-				(selectedWorkspaceRole === "owner" &&
-					(action.role === "manager" ||
-						uncoveredStaffRoles.includes(action.role))),
-		);
+		const isOwnerOrSysAdmin =
+			selectedWorkspaceRole === "owner" || selectedWorkspaceRole === "admin";
+		const roleMatches = (actionRole: string): boolean => {
+			if (actionRole === selectedWorkspaceRole) return true;
+			if (selectedWorkspaceRole === "head_doctor" && actionRole === "doctor") return true;
+			if (
+				(selectedWorkspaceRole === "senior_admin" || selectedWorkspaceRole === "registrar") &&
+				actionRole === "administrator"
+			) {
+				return true;
+			}
+			if (selectedWorkspaceRole === "senior_nurse" && actionRole === "assistant") return true;
+			if (
+				isOwnerOrSysAdmin &&
+				(actionRole === "manager" || uncoveredStaffRoles.includes(actionRole))
+			) {
+				return true;
+			}
+			return false;
+		};
+		return (dashboard?.recommendedActions ?? []).filter((action) => {
+			if (!roleMatches(action.role)) return false;
+			if (action.section === "settings" && !isOwnerOrSysAdmin) return false;
+			return true;
+		});
 	}, [dashboard?.recommendedActions, selectedWorkspaceRole, uncoveredStaffRoles]);
 
 	const visibleRecommendedActions = useMemo(() => {
-		return (
-			roleRecommendedActions.length
-				? roleRecommendedActions
-				: (dashboard?.recommendedActions ?? [])
-		).slice(0, 4);
-	}, [roleRecommendedActions, dashboard?.recommendedActions]);
+		return roleRecommendedActions.slice(0, 4);
+	}, [roleRecommendedActions]);
 
 	const roleScheduleSuggestions = useMemo(() => {
 		return (dashboard?.scheduleSuggestions ?? []).filter(
 			(suggestion) =>
 				suggestion.ownerRole === selectedWorkspaceRole ||
-				(selectedWorkspaceRole === "owner" && suggestion.ownerRole === "manager"),
+				(selectedWorkspaceRole === "owner" && suggestion.ownerRole === "manager") ||
+				(selectedWorkspaceRole === "head_doctor" && suggestion.ownerRole === "doctor") ||
+				((selectedWorkspaceRole === "senior_admin" || selectedWorkspaceRole === "registrar") &&
+					suggestion.ownerRole === "administrator"),
 		);
 	}, [dashboard?.scheduleSuggestions, selectedWorkspaceRole]);
 
 	const visibleScheduleSuggestions = useMemo(() => {
-		return (
-			roleScheduleSuggestions.length
-				? roleScheduleSuggestions
-				: (dashboard?.scheduleSuggestions ?? [])
-		).slice(0, 3);
-	}, [roleScheduleSuggestions, dashboard?.scheduleSuggestions]);
+		return roleScheduleSuggestions.slice(0, 3);
+	}, [roleScheduleSuggestions]);
 
 	const showAdministrationTopActions =
 		currentView === "settings" ||

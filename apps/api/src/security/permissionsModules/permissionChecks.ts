@@ -162,7 +162,9 @@ const ROLE_LABELS: Record<string, string> = {
 	curator: "куратор лечения",
 	marketer: "маркетолог",
 	lab_technician: "зубной техник",
+	dental_technician: "зубной техник",
 	system_admin: "системный администратор",
+	call_center_operator: "оператор колл-центра",
 	network_callcenter: "оператор единого колл-центра",
 };
 

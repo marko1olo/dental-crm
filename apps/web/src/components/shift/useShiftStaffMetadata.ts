@@ -5,6 +5,7 @@ export type ShiftStaffMember = StaffMember & {
 	readonly name?: string | undefined;
 	readonly specialty?: string | undefined;
 	readonly specialtyId?: string | undefined;
+	readonly commissionPct?: number | null | undefined;
 };
 
 export interface ShiftDoctorInfo {
@@ -61,11 +62,21 @@ export function useShiftStaffMetadata({ dashboard, inChairAppointment }: UseShif
 		return undefined;
 	}, [inChairAppointment?.doctorUserId, inChairAppointment?.doctorId, shiftDoctorsList]);
 
+	const shiftActiveDoctorCommissionPct = useMemo<number | null>(() => {
+		if (!shiftActiveDoctorId) return null;
+		const doc = staffById.get(shiftActiveDoctorId);
+		if (!doc || typeof doc.commissionPct !== "number" || !Number.isFinite(doc.commissionPct) || doc.commissionPct <= 0) {
+			return null;
+		}
+		return doc.commissionPct;
+	}, [shiftActiveDoctorId, staffById]);
+
 	return {
 		staffById,
 		manyDoctors,
 		rolesWorthShowing,
 		shiftDoctorsList,
 		shiftActiveDoctorId,
+		shiftActiveDoctorCommissionPct,
 	};
 }

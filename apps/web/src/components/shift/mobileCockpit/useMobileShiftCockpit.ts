@@ -9,7 +9,7 @@ export function useMobileShiftCockpit(props: MobileShiftCockpitProps) {
 		shiftOpenedAtIso,
 		appointments = [],
 		shiftNumber = 1,
-		cashInDrawerRub = 15000,
+		cashInDrawerRub = 0,
 	} = props;
 
 	const [elapsedTimeDisplay, setElapsedTimeDisplay] = useState<string>("05ч 42м");

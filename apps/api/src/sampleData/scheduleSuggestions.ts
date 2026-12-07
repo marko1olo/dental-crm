@@ -466,7 +466,7 @@ function buildRecommendedActions(
 	if (incompleteImport) {
 		add({
 			id: "action-import-review",
-			role: "manager",
+			role: "owner",
 			priority: "important",
 			section: "settings",
 			patientId: null,
@@ -476,22 +476,9 @@ function buildRecommendedActions(
 			actionLabel: "Открыть импорт",
 			source: "import.batch",
 		});
-	} else {
-		add({
-			id: "action-manager-audit",
-			role: "manager",
-			priority: "routine",
-			section: "settings",
-			patientId: null,
-			title: "Проверить аудит и качество данных",
-			detail: `Импортов: ${importBatches.length}. Последних событий аудита: ${auditEvents.length}.`,
-			metricLabel: "аудит",
-			actionLabel: "Открыть аудит",
-			source: "audit.summary",
-		});
 	}
 
-	if (modeFit.blockers.length > 0) {
+	if (modeFit.blockers.length > 0 && staffMembers.length > 0 && (appointments.length > 0 || importBatches.length > 0)) {
 		add({
 			id: "action-mode-fit",
 			role: "owner",
@@ -502,19 +489,6 @@ function buildRecommendedActions(
 			detail: modeFit.blockers[0] ?? modeFit.lowFrictionNextStep,
 			metricLabel: `${modeFit.fitScore}%`,
 			actionLabel: "Открыть настройки",
-			source: "clinic.modeFit",
-		});
-	} else {
-		add({
-			id: "action-owner-mode-health",
-			role: "owner",
-			priority: "routine",
-			section: "settings",
-			patientId: null,
-			title: "Проверить готовность режима",
-			detail: modeFit.lowFrictionNextStep,
-			metricLabel: `${modeFit.fitScore}%`,
-			actionLabel: "Открыть доступы",
 			source: "clinic.modeFit",
 		});
 	}

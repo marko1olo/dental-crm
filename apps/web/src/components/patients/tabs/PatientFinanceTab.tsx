@@ -3,8 +3,11 @@
  * Декомпозирован по Мандату 8b (Layer 5: Тонкий фасад <= 120 строк).
  */
 
-import { kopecksToRubles } from "@dental/shared";
+import { hasPermission, kopecksToRubles } from "@dental/shared";
 import React, { useMemo } from "react";
+import { resolveClinicMode } from "../../../lib/clinicCapabilities";
+import { useAppStore } from "../../../store/appStore";
+import { useSettingsStore } from "../../../store/settingsStore";
 import type { PatientFinanceTabProps } from "./finance/types";
 import {
 	DepositOperationsHistoryPanel,
@@ -26,6 +29,17 @@ export const PatientFinanceTab: React.FC<PatientFinanceTabProps> = React.memo(
 		onOpenFamilyTaxCertificate,
 		disabled = false,
 	}) {
+		const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+		const dashboardMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+		const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+		const effectiveClinicMode = resolveClinicMode(dashboardMode) ?? storeClinicMode;
+		const canCashierOperate = hasPermission(
+			selectedWorkspaceRole,
+			"finance.cashier_operations",
+			"full",
+			{ isSoloDoctor: effectiveClinicMode === "solo_doctor" },
+		);
+
 		const initialPersonalBalance = useMemo(() => {
 			if (typeof patient?.balanceKopecks === "number") {
 				return kopecksToRubles(patient.balanceKopecks);
@@ -87,12 +101,14 @@ export const PatientFinanceTab: React.FC<PatientFinanceTabProps> = React.memo(
 				</div>
 
 				{/* 2. ПАНЕЛЬ БЫСТРЫХ ОПЕРАЦИЙ (Пополнение, списание, пресеты, СБП QR) */}
-				<QuickDepositOperationsPanel
-					personalBalance={personalBalance}
-					disabled={disabled}
-					isSubmitting={isSubmitting}
-					onExecute={executeOperation}
-				/>
+				{canCashierOperate ? (
+					<QuickDepositOperationsPanel
+						personalBalance={personalBalance}
+						disabled={disabled}
+						isSubmitting={isSubmitting}
+						onExecute={executeOperation}
+					/>
+				) : null}
 
 				{/* 3. ЖУРНАЛ ОПЕРАЦИЙ ПО ДЕПОЗИТУ (Хронология, справка для вычета 13%, визит) */}
 				<DepositOperationsHistoryPanel

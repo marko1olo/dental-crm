@@ -36,7 +36,7 @@ export interface MobileShiftCockpitProps {
 	readonly cardSumRub?: number | undefined;
 	readonly sbpSumRub?: number | undefined;
 	readonly depositSumRub?: number | undefined;
-	readonly doctorCommissionPct?: number | undefined;
+	readonly doctorCommissionPct?: number | null | undefined;
 	readonly estimatedDoctorPayoutRub?: number | undefined;
 	readonly appointments?: readonly MobileShiftAppointmentSummary[] | undefined;
 	readonly onSelectAppointment?: ((appointmentId: string) => void) | undefined;

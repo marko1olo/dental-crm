@@ -7,24 +7,26 @@ export interface ShiftMetricsHeaderProps extends MobileShiftCockpitProps {
 	elapsedTimeDisplay: string;
 	topbarOnly?: boolean;
 	heroOnly?: boolean;
+	hideRevenueSummary?: boolean | undefined;
 }
 
 export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 	isShiftOpen,
 	doctorName = "Д-р Смирнова Е.В.",
-	doctorSpecialty = "Врач-стоматолог терапевт-ортопед",
-	cabinetName = "Кабинет 1 (Основной)",
-	totalRevenueRub = 42500,
-	cashInDrawerRub = 15000,
-	cardSumRub = 22500,
-	sbpSumRub = 5000,
+	doctorSpecialty = "Врач-стоматолог",
+	cabinetName = "Кабинет №1",
+	totalRevenueRub = 0,
+	cashInDrawerRub = 0,
+	cardSumRub = 0,
+	sbpSumRub = 0,
 	depositSumRub = 0,
-	doctorCommissionPct = 30,
-	estimatedDoctorPayoutRub = 12750,
+	doctorCommissionPct = null,
+	estimatedDoctorPayoutRub = 0,
 	elapsedTimeDisplay,
 	topbarOnly,
 	heroOnly,
 	userRole,
+	hideRevenueSummary = false,
 }) => {
 	const renderTopbar = () => (
 		<div className="mobile-shift-topbar" role="region" aria-label="Статус смены врача">
@@ -62,6 +64,7 @@ export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 			doctorCommissionPct={doctorCommissionPct}
 			estimatedDoctorPayoutRub={estimatedDoctorPayoutRub}
 			userRole={userRole}
+			hideRevenueSummary={hideRevenueSummary}
 		/>
 	);
 

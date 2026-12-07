@@ -41,6 +41,7 @@ export interface DoctorShiftVisitsKpiSectionProps {
 	readonly onOpenCashier?: ((patientId: string) => void) | undefined;
 	readonly onOpenQueueBoardModal?: (() => void) | undefined;
 	readonly onOpenSchedule?: (() => void) | undefined;
+	readonly canOpenCashier?: boolean | undefined;
 	readonly className?: string | undefined;
 }
 

@@ -18,6 +18,7 @@ export interface FinanceTransactionsTableProps {
 	serviceCatalog: ServiceCatalogItem[];
 	treatmentItems: TreatmentPlanItem[];
 	treatmentStatusLabels: Record<TreatmentPlanItem["status"], string>;
+	canGoToVisit?: boolean | undefined;
 }
 
 export function FinanceTransactionsTable({
@@ -34,6 +35,7 @@ export function FinanceTransactionsTable({
 	serviceCatalog,
 	treatmentItems,
 	treatmentStatusLabels,
+	canGoToVisit = true,
 }: FinanceTransactionsTableProps) {
 	const createDocumentProp = onCreateDocument ? { onCreateDocument } : {};
 
@@ -46,6 +48,7 @@ export function FinanceTransactionsTable({
 			money={money}
 			onFocusPaymentCapture={onFocusPaymentCapture}
 			onGoToVisit={onGoToVisit}
+			canGoToVisit={canGoToVisit}
 			paymentFiscalReceiptLabel={paymentFiscalReceiptLabel}
 			paymentMethodLabels={paymentMethodLabels}
 			payments={payments}

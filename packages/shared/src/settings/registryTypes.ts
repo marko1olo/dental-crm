@@ -40,7 +40,6 @@ export type SettingsSaveMode = z.infer<typeof settingsSaveModeSchema>;
 
 export const settingsStaffRoleSchema = z.enum([
 	...staffRoleSchema.options,
-	"marketer",
 	"lab_technician",
 	"system_admin",
 ]);

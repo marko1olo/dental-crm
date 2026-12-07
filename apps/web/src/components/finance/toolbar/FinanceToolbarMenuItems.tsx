@@ -78,6 +78,7 @@ export function FinanceToolbarMenuItems(
 	const effectiveRole = p.userRole ?? selectedWorkspaceRole;
 	const canViewPnl = PNL_ALLOWED_ROLES.has(effectiveRole);
 	const canManageAccounting = ACCOUNTING_ALLOWED_ROLES.has(effectiveRole);
+	const canManageCashboxExpenses = canManageAccounting || effectiveRole === "senior_admin" || effectiveRole === "admin";
 	const canViewTimesheet =
 		TIMESHEET_ALLOWED_ROLES.has(effectiveRole) && !isSoloMode && featureFlags.hasPayrollModule !== false;
 
@@ -86,7 +87,7 @@ export function FinanceToolbarMenuItems(
 			{p.onOpenInvoices && (
 				<MenuItemBtn onClick={wrap(p.onOpenInvoices)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Счета и акты" testId="menuitem-finance-invoices" />
 			)}
-			{p.onOpenQuickExpense && (
+			{canManageCashboxExpenses && p.onOpenQuickExpense && (
 				<MenuItemBtn
 					onClick={wrap(p.onOpenQuickExpense)}
 					icon={<PlusCircle className="w-4 h-4 shrink-0 text-current" />}

@@ -34,7 +34,7 @@ import {
 
 describe("Enterprise RBAC & Granular Access Matrix", () => {
 	it("contains all canonical clinical and administrative roles", () => {
-		assert.strictEqual(GRANULAR_STAFF_ROLES.length, 9);
+		assert.strictEqual(GRANULAR_STAFF_ROLES.length, 12);
 		const expectedRoles: GranularStaffRole[] = [
 			"owner",
 			"head_doctor",
@@ -45,6 +45,9 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 			"registrar",
 			"accountant",
 			"curator",
+			"call_center_operator",
+			"marketer",
+			"dental_technician",
 		];
 		for (const r of expectedRoles) {
 			assert.ok(GRANULAR_STAFF_ROLES.includes(r), `Role ${r} must be in GRANULAR_STAFF_ROLES`);
@@ -72,6 +75,11 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 		assert.strictEqual(normalizeStaffRole("financier"), "accountant");
 		assert.strictEqual(normalizeStaffRole("curator"), "curator");
 		assert.strictEqual(normalizeStaffRole("treatment_coordinator"), "curator");
+		assert.strictEqual(normalizeStaffRole("call_center_operator"), "call_center_operator");
+		assert.strictEqual(normalizeStaffRole("network_callcenter"), "call_center_operator");
+		assert.strictEqual(normalizeStaffRole("marketer"), "marketer");
+		assert.strictEqual(normalizeStaffRole("dental_technician"), "dental_technician");
+		assert.strictEqual(normalizeStaffRole("lab_technician"), "dental_technician");
 		assert.strictEqual(normalizeStaffRole("unknown_role"), "registrar"); // Fail-closed default
 	});
 
@@ -81,13 +89,27 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 		assert.strictEqual(canViewFinancialReports("head_doctor"), true);
 		assert.strictEqual(canViewFinancialReports("accountant"), true);
 
-		// Doctor, Assistant, Nurse, Registrar, Senior Admin, Curator CANNOT view P&L/margins
+		// Doctor, Assistant, Nurse, Registrar, Senior Admin, Curator, Call Center, Marketer, Lab Tech CANNOT view P&L/margins
 		assert.strictEqual(canViewFinancialReports("doctor"), false);
 		assert.strictEqual(canViewFinancialReports("assistant"), false);
 		assert.strictEqual(canViewFinancialReports("senior_nurse"), false);
 		assert.strictEqual(canViewFinancialReports("senior_admin"), false);
 		assert.strictEqual(canViewFinancialReports("registrar"), false);
 		assert.strictEqual(canViewFinancialReports("curator"), false);
+		assert.strictEqual(canViewFinancialReports("call_center_operator"), false);
+		assert.strictEqual(canViewFinancialReports("marketer"), false);
+		assert.strictEqual(canViewFinancialReports("dental_technician"), false);
+	});
+
+	it("grants solo doctor financial/cashier autonomy only in isSoloDoctor mode", () => {
+		assert.strictEqual(hasPermission("doctor", "finance.cashier_operations", "full"), false);
+		assert.strictEqual(hasPermission("doctor", "settings.clinic_manage", "read"), false);
+		assert.strictEqual(hasPermission("doctor", "finance.cashier_operations", "full", { isSoloDoctor: true }), true);
+		assert.strictEqual(hasPermission("doctor", "settings.clinic_manage", "read", { isSoloDoctor: true }), true);
+		assert.strictEqual(hasPermission("call_center_operator", "clinical.records.view", "read"), false);
+		assert.strictEqual(hasPermission("call_center_operator", "schedule.manage", "full"), true);
+		assert.strictEqual(hasPermission("marketer", "finance.cashier_operations", "read"), false);
+		assert.strictEqual(hasPermission("dental_technician", "patients.pii_full", "read"), false);
 	});
 
 	it("strictly isolates global salary ledgers to Owner and Accountant", () => {

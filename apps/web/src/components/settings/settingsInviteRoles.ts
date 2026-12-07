@@ -65,8 +65,16 @@ export const INVITABLE_STAFF_ROLES: readonly StaffRole[] = [
 	"doctor",
 	"administrator",
 	"assistant",
-	"manager",
 	"curator",
+	"senior_admin",
+	"registrar",
+	"senior_nurse",
+	"head_doctor",
+	"accountant",
+	"manager",
+	"call_center_operator",
+	"marketer",
+	"dental_technician",
 	"owner",
 ];
 

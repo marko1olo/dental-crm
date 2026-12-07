@@ -12,7 +12,7 @@ import {
 export interface DoctorShiftCashSectionProps {
 	readonly cashSummary?: DoctorShiftCashSummary | undefined;
 	readonly totalRevenueRub: number;
-	readonly doctorCommissionPct: number;
+	readonly doctorCommissionPct?: number | null | undefined;
 	readonly estimatedDoctorPayoutRub: number;
 	readonly doctorId?: string | undefined;
 	readonly doctorFullName?: string | undefined;
@@ -27,7 +27,7 @@ export interface DoctorShiftCashSectionProps {
 export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	cashSummary,
 	totalRevenueRub,
-	doctorCommissionPct,
+	doctorCommissionPct = null,
 	estimatedDoctorPayoutRub,
 	doctorId,
 	doctorFullName = "Лечащий врач",
@@ -38,16 +38,15 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	completedPatientsCount = 0,
 	totalAppointmentsCount = 0,
 }) => {
-	const isStaffManager =
+	// Strict role separation (F13 / Mandate 8n):
+	// Clinic cash register & safe encashment belong ONLY to cashier / front-desk shift operators,
+	// NEVER on the Doctor Shift board (even when viewed by owner/manager).
+	const isCashShiftOperator =
 		userRole === "administrator" ||
 		userRole === "cashier" ||
-		userRole === "owner" ||
-		userRole === "manager";
+		userRole === "senior_admin";
 
-	// Clinical Doctor Perspective: strictly personal earnings and work output.
-	// ZERO safe encashments, ZERO cash drawer change floats (Role Separation Principle).
-	// Irrelevant roles (registrar, assistant, nurse, curator, etc.) render 0px (Mandate 8n).
-	if (!isStaffManager) {
+	if (!isCashShiftOperator) {
 		if (!isDoctorEarningsRoleVisible(userRole)) {
 			return null;
 		}
@@ -93,7 +92,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 			cardRub,
 			sbpRub,
 			depositRub,
-			doctorCommissionPct,
+			doctorCommissionPct: doctorCommissionPct ?? 0,
 			estimatedDoctorPayoutRub,
 		});
 	};

@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { staffRoleSchema, type StaffRole } from "@dental/shared";
 import {
 	appViews,
@@ -19,13 +20,13 @@ import { DoctorPayrollStudioModal } from "../components/payroll/DoctorPayrollStu
 import { Billing1CExportModal } from "../components/finance/Billing1CExportModal";
 import { StudioCuratorAssignmentTab } from "../components/treatment-plans/studioTabs/StudioCuratorAssignmentTab";
 
-const ALL_12_ROLES: readonly StaffRole[] = staffRoleSchema.options;
+const ALL_STAFF_ROLES: readonly StaffRole[] = staffRoleSchema.options;
 
-describe("12 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
-	it("covers all 12 StaffRole values in routeUtils, roleFocusOrder, clinicCapabilities, and DemoTourSelector", () => {
-		assert.equal(ALL_12_ROLES.length, 12);
+describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
+	it("covers all 15 StaffRole values in routeUtils, roleFocusOrder, clinicCapabilities, and DemoTourSelector", () => {
+		assert.equal(ALL_STAFF_ROLES.length, 15);
 
-		for (const role of ALL_12_ROLES) {
+		for (const role of ALL_STAFF_ROLES) {
 			const views = getFilteredAppViews(role);
 			assert.ok(views.length > 0, `Role ${role} must have allowed views`);
 			for (const view of views) {
@@ -46,28 +47,40 @@ describe("12 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 		assert.ok(nurseViews.includes("scanner"));
 		assert.ok(nurseViews.includes("lab"));
 
-		// Curator -> includes leads & schedule, NO P&L analytics by default (Mandate 8n)
+		// Curator -> includes leads & schedule, NO P&L analytics or finance by default (Mandate 8n)
 		const curatorViews = getFilteredAppViews("curator");
 		assert.ok(curatorViews.includes("leads"));
 		assert.ok(!curatorViews.includes("analytics"), "curator must not have P&L analytics by default");
+		assert.ok(!curatorViews.includes("finance"), "curator must not have clinic cashbox");
 		assert.ok(curatorViews.includes("schedule"));
 
-		// Doctor in standard clinic has NO analytics; in solo_doctor has BOTH finance and analytics
+		// Doctor in standard clinic has NO analytics/finance/inventory/settings; in solo_doctor has BOTH finance and analytics + settings
 		const standardDocViews = getFilteredAppViews("doctor", { clinicMode: "small_clinic" });
 		assert.ok(!standardDocViews.includes("analytics"), "standard doctor must not hit 403 analytics tab");
+		assert.ok(!standardDocViews.includes("finance"), "standard doctor must not see clinic cashbox");
+		assert.ok(!standardDocViews.includes("inventory"), "standard doctor must not manage warehouse");
+		assert.ok(!standardDocViews.includes("settings"), "standard doctor must not manage clinic settings");
 		const soloDocViews = getFilteredAppViews("doctor", { clinicMode: "solo_doctor" });
 		assert.ok(soloDocViews.includes("finance"), "solo_doctor must have finance (cashbox)");
 		assert.ok(soloDocViews.includes("analytics"), "solo_doctor must have analytics");
+		assert.ok(soloDocViews.includes("settings"), "solo_doctor must keep clinic settings");
 
-		// Reception & admin roles must NOT have P&L analytics view by default, MUST have scanner
+		// Senior Admin / Admin / Administrator have shift & scanner without P&L analytics; Registrar has shift without scanner
 		for (const receptionRole of ["admin", "administrator", "senior_admin", "registrar"] as const) {
 			const rViews = getFilteredAppViews(receptionRole);
 			assert.ok(!rViews.includes("analytics"), `${receptionRole} must not have analytics view`);
-			assert.ok(rViews.includes("scanner"), `${receptionRole} must have scanner view`);
+			assert.ok(rViews.includes("shift"), `${receptionRole} must have shift view`);
 		}
+		assert.ok(!getFilteredAppViews("registrar").includes("scanner"), "registrar must NOT see sterilization scanner");
+		assert.ok(getFilteredAppViews("senior_admin").includes("scanner"), "senior_admin keeps sterilization oversight");
 
-		// Network clinic exposes all 12 roles, solo_doctor remains restricted
-		assert.equal(visibleStaffRoles(roleFocusOrder, "network_clinic").length, 12);
+		// Future/specialized roles: call_center_operator, marketer, dental_technician
+		assert.deepEqual(getFilteredAppViews("call_center_operator"), ["shift", "leads", "schedule", "communications", "patients"]);
+		assert.deepEqual(getFilteredAppViews("marketer"), ["marketing", "leads", "analytics"]);
+		assert.deepEqual(getFilteredAppViews("dental_technician"), ["lab"]);
+
+		// Network clinic exposes all 15 roles, solo_doctor remains restricted
+		assert.equal(visibleStaffRoles(roleFocusOrder, "network_clinic").length, 15);
 		assert.deepEqual(visibleStaffRoles(roleFocusOrder, "solo_doctor"), ["doctor", "owner"]);
 
 		// DemoTourSelector includes accountant, senior_nurse, curator
@@ -78,39 +91,48 @@ describe("12 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 	});
 
 	it("ViewRouterContainer blocks unauthorized view for administrator and permits finance/analytics for accountant", () => {
+		const queryClient = new QueryClient();
 		const blockedHtml = renderToString(
-			React.createElement(ViewRouterContainer, {
-				currentView: "analytics",
-				dashboard: null,
-				activeStaffUser: { id: "u-admin", name: "Смирнова А. П.", fullName: "Смирнова А. П.", role: "administrator" },
-				activeVisitPatient: null,
-				activePatient: null,
-				activePatientInsight: null,
-				activeCommunicationTasks: null,
-				activeImagingStudies: null,
-				activeUsableDocuments: null,
-				patientId: null,
-				clinicProfileDraft: null,
-				appLogicValue: null,
-			}),
+			React.createElement(
+				QueryClientProvider,
+				{ client: queryClient },
+				React.createElement(ViewRouterContainer, {
+					currentView: "analytics",
+					dashboard: null,
+					activeStaffUser: { id: "u-admin", name: "Смирнова А. П.", fullName: "Смирнова А. П.", role: "administrator" },
+					activeVisitPatient: null,
+					activePatient: null,
+					activePatientInsight: null,
+					activeCommunicationTasks: null,
+					activeImagingStudies: null,
+					activeUsableDocuments: null,
+					patientId: null,
+					clinicProfileDraft: null,
+					appLogicValue: null,
+				}),
+			),
 		);
 		assert.ok(blockedHtml.includes("Раздел недоступен для выбранной роли"));
 
 		const allowedHtml = renderToString(
-			React.createElement(ViewRouterContainer, {
-				currentView: "analytics",
-				dashboard: null,
-				activeStaffUser: { id: "u-acc", name: "Волкова Н. И.", fullName: "Волкова Н. И.", role: "accountant" },
-				activeVisitPatient: null,
-				activePatient: null,
-				activePatientInsight: null,
-				activeCommunicationTasks: null,
-				activeImagingStudies: null,
-				activeUsableDocuments: null,
-				patientId: null,
-				clinicProfileDraft: null,
-				appLogicValue: null,
-			}),
+			React.createElement(
+				QueryClientProvider,
+				{ client: queryClient },
+				React.createElement(ViewRouterContainer, {
+					currentView: "analytics",
+					dashboard: null,
+					activeStaffUser: { id: "u-acc", name: "Волкова Н. И.", fullName: "Волкова Н. И.", role: "accountant" },
+					activeVisitPatient: null,
+					activePatient: null,
+					activePatientInsight: null,
+					activeCommunicationTasks: null,
+					activeImagingStudies: null,
+					activeUsableDocuments: null,
+					patientId: null,
+					clinicProfileDraft: null,
+					appLogicValue: null,
+				}),
+			),
 		);
 		assert.ok(!allowedHtml.includes("Раздел недоступен для выбранной роли"));
 	});

@@ -208,8 +208,12 @@ export function useUnifiedDictation(
 			},
 			onModeChange: (newMode, _prevMode, reason) => {
 				setModeState(newMode);
-				if (reason) {
-					showToast(`Режим диктовки: ${DICTATION_MODE_LABELS[newMode] ?? newMode} (${reason})`, "info");
+				if (
+					reason &&
+					reason !== "Пользовательское переключение режима" &&
+					client.getState() !== "idle"
+				) {
+					showToast(`Диктовка: ${DICTATION_MODE_LABELS[newMode] ?? newMode}`, "info");
 				}
 			},
 			onInterimText: (text) => {

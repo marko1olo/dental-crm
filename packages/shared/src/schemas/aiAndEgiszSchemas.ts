@@ -101,6 +101,9 @@ export const staffRoleSchema = z.enum([
 	"senior_nurse",
 	"assistant",
 	"curator",
+	"call_center_operator",
+	"marketer",
+	"dental_technician",
 ]);
 
 export type StaffRole = z.infer<typeof staffRoleSchema>;

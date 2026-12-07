@@ -3,33 +3,39 @@ import { Banknote, CreditCard, QrCode, Wallet, Zap } from "lucide-react";
 import { money } from "../../../AppHelpers";
 
 export interface MobileShiftHeroCardProps {
-	readonly doctorName?: string;
-	readonly doctorSpecialty?: string;
-	readonly cabinetName?: string;
-	readonly totalRevenueRub?: number;
-	readonly cashInDrawerRub?: number;
-	readonly cardSumRub?: number;
-	readonly sbpSumRub?: number;
-	readonly depositSumRub?: number;
-	readonly doctorCommissionPct?: number;
-	readonly estimatedDoctorPayoutRub?: number;
+	readonly doctorName?: string | undefined;
+	readonly doctorSpecialty?: string | undefined;
+	readonly cabinetName?: string | undefined;
+	readonly totalRevenueRub?: number | undefined;
+	readonly cashInDrawerRub?: number | undefined;
+	readonly cardSumRub?: number | undefined;
+	readonly sbpSumRub?: number | undefined;
+	readonly depositSumRub?: number | undefined;
+	readonly doctorCommissionPct?: number | null | undefined;
+	readonly estimatedDoctorPayoutRub?: number | undefined;
 	readonly userRole?: string | undefined;
+	readonly hideRevenueSummary?: boolean | undefined;
 }
 
 export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 	doctorName = "Д-р Смирнова Е.В.",
-	doctorSpecialty = "Врач-стоматолог терапевт-ортопед",
-	cabinetName = "Кабинет 1 (Основной)",
-	totalRevenueRub = 42500,
-	cashInDrawerRub = 15000,
-	cardSumRub = 22500,
-	sbpSumRub = 5000,
+	doctorSpecialty = "Врач-стоматолог",
+	cabinetName = "Кабинет №1",
+	totalRevenueRub = 0,
+	cashInDrawerRub = 0,
+	cardSumRub = 0,
+	sbpSumRub = 0,
 	depositSumRub = 0,
-	doctorCommissionPct = 30,
-	estimatedDoctorPayoutRub = 12750,
+	doctorCommissionPct = null,
+	estimatedDoctorPayoutRub = 0,
 	userRole,
+	hideRevenueSummary = false,
 }) => {
-	const isDoctor = userRole === "doctor";
+	const isCashShiftOperator =
+		userRole === "administrator" ||
+		userRole === "cashier" ||
+		userRole === "senior_admin" ||
+		userRole === "admin";
 
 	return (
 	<section
@@ -50,7 +56,8 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 			<span className="mobile-shift-cabinet-chip">{cabinetName}</span>
 		</div>
 
-		<div className="mobile-shift-revenue-block" data-testid="mobile-shift-revenue-block">
+		{!hideRevenueSummary && (
+			<div className="mobile-shift-revenue-block" data-testid="mobile-shift-revenue-block">
 			<div className="mobile-shift-revenue-header">
 				<span className="mobile-shift-revenue-label">Выручка за день</span>
 				<span className="mobile-shift-revenue-total" data-testid="mobile-shift-total-revenue">
@@ -58,7 +65,7 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 				</span>
 			</div>
 
-			{!isDoctor && (
+			{isCashShiftOperator && (
 				<div className="mobile-shift-channels-grid">
 					<div className="mobile-shift-channel-item">
 						<span className="mobile-shift-channel-title">
@@ -94,11 +101,14 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 			<div className="mobile-shift-payout-strip">
 				<span className="mobile-shift-payout-label">
 					<Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-					Начислено врачу ({doctorCommissionPct}%):
+					{doctorCommissionPct !== null && doctorCommissionPct > 0
+						? `Начислено врачу (${doctorCommissionPct}%):`
+						: "Начислено врачу:"}
 				</span>
 				<span className="mobile-shift-payout-amount">{money(estimatedDoctorPayoutRub)}</span>
 			</div>
 		</div>
+		)}
 	</section>
 	);
 };

@@ -20,6 +20,9 @@ import { TreatmentPlanStudioModal } from "../../components/treatment-plans/Treat
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { useAppStore } from "../../store/appStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { resolveClinicMode } from "../../lib/clinicCapabilities";
+import { getFilteredAppViews } from "../../utils/routeUtils";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { useShallow } from "zustand/react/shallow";
 
@@ -59,11 +62,17 @@ export type { PipelineStage, PipelineCard, PipelineResponse, PipelineStageFilter
 export const TreatmentPipeline: React.FC = () => {
 	const branding = useDocumentBrandingStore(useShallow((s) => s));
 	const appLogic = useOptionalAppLogicContext();
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const state = useTreatmentPipelineState();
 
 	const [presenterDoctorOverride, setPresenterDoctorOverride] = useState<string>("");
 
 	const clinicSettingsProfile = appLogic?.dashboard?.clinicSettings?.profile;
+	const effectiveClinicMode = resolveClinicMode(clinicSettingsProfile?.mode) ?? storeClinicMode;
+	const canEditClinicSettings = getFilteredAppViews(selectedWorkspaceRole, {
+		clinicMode: effectiveClinicMode,
+	}).includes("settings");
 	const clinicName = branding.clinicName || clinicSettingsProfile?.clinicName || "";
 	const clinicLegalName = branding.clinicLegalName || clinicSettingsProfile?.legalName || clinicName;
 	const clinicInn = branding.clinicInn || clinicSettingsProfile?.inn || "";
@@ -93,7 +102,7 @@ export const TreatmentPipeline: React.FC = () => {
 				onRefresh={state.fetchPipeline}
 			/>
 
-			{areRequisitesMissing && (
+			{areRequisitesMissing && canEditClinicSettings && (
 				<div
 					className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--warning-soft,rgba(245,158,11,0.1))] border border-[var(--warning-line,rgba(245,158,11,0.35))] text-xs text-[var(--ink)]"
 					data-testid="pipeline-requisites-inline-notice"

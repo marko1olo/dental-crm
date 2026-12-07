@@ -422,6 +422,9 @@ export const staffRoleLabels: Record<StaffRole, string> = {
 	senior_nurse: "Старшая медсестра",
 	assistant: "Ассистент",
 	curator: "Куратор",
+	call_center_operator: "Оператор колл-центра",
+	marketer: "Маркетолог",
+	dental_technician: "Зубной техник",
 };
 
 /**

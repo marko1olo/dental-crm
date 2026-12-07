@@ -10,7 +10,10 @@ import type { MobileShiftCockpitProps } from "./types";
 export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => {
 	const state = useMobileShiftCockpit(props);
 	const showDoctorEarningsCard =
-		props.userRole === "doctor" || props.userRole === "solo_doctor";
+		props.userRole === "doctor" ||
+		props.userRole === "solo_doctor" ||
+		props.userRole === "head_doctor" ||
+		props.userRole === "owner";
 
 	return (
 		<main
@@ -20,11 +23,11 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 		>
 			<div className="mobile-shift-body">
 				<ShiftMetricsHeader {...props} {...state} topbarOnly />
-				<ShiftMetricsHeader {...props} {...state} heroOnly />
+				<ShiftMetricsHeader {...props} {...state} heroOnly hideRevenueSummary={showDoctorEarningsCard} />
 				{showDoctorEarningsCard ? (
 					<DoctorShiftEarningsCard
 						totalRevenueRub={props.totalRevenueRub ?? 0}
-						doctorCommissionPct={props.doctorCommissionPct ?? 30}
+						doctorCommissionPct={props.doctorCommissionPct ?? null}
 						estimatedDoctorPayoutRub={props.estimatedDoctorPayoutRub ?? 0}
 						doctorId={props.doctorId}
 						userRole={props.userRole}

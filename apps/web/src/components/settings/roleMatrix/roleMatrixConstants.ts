@@ -24,8 +24,9 @@ export const ALL_TWELVE_ROLES: readonly MatrixRoleId[] = [
 	"registrar",
 	"accountant",
 	"curator",
+	"call_center_operator",
 	"marketer",
-	"lab_technician",
+	"dental_technician",
 	"system_admin",
 ];
 
@@ -39,7 +40,9 @@ export const ROLE_DISPLAY_NAMES: Record<MatrixRoleId, string> = {
 	registrar: "Администратор / Ресепшен",
 	accountant: "Бухгалтер",
 	curator: "Куратор лечения",
+	call_center_operator: "Оператор колл-центра",
 	marketer: "Маркетолог",
+	dental_technician: "Зубной техник (ЗТЛ)",
 	lab_technician: "Зубной техник (ЗТЛ)",
 	system_admin: "Системный администратор",
 };
@@ -49,7 +52,7 @@ export const CLINICAL_ROLES: readonly MatrixRoleId[] = [
 	"assistant",
 	"head_doctor",
 	"senior_nurse",
-	"lab_technician",
+	"dental_technician",
 ];
 
 export const ADMINISTRATIVE_ROLES: readonly MatrixRoleId[] = [
@@ -58,6 +61,7 @@ export const ADMINISTRATIVE_ROLES: readonly MatrixRoleId[] = [
 	"registrar",
 	"accountant",
 	"curator",
+	"call_center_operator",
 	"marketer",
 	"system_admin",
 ];
@@ -267,7 +271,9 @@ export function buildAllTwelveRolesDefaultMatrix(): Record<MatrixRoleId, RolePer
 		registrar: getDefaultRolePermissions("registrar"),
 		accountant: getDefaultRolePermissions("accountant"),
 		curator: getDefaultRolePermissions("curator"),
+		call_center_operator: getDefaultRolePermissions("call_center_operator"),
 		marketer: getDefaultRolePermissions("marketer"),
+		dental_technician: getDefaultRolePermissions("dental_technician"),
 		lab_technician: getDefaultRolePermissions("lab_technician"),
 		system_admin: getDefaultRolePermissions("system_admin"),
 	};

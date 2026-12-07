@@ -100,7 +100,16 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 	const staffMeta = useShiftStaffMetadata({ dashboard, inChairAppointment });
 	const queues = useShiftAppointmentQueues({ todayAppointments, inChairAppointment, patientsById });
 	const telemetry = useShiftRealtimeTelemetry({ todayAppointments, inChairAppointments: queues.inChairAppointments, patientsById, currentPatient: activePatient.currentPatient, todayIso });
-	const financial = useShiftFinancialSummary({ todayAppointments, payments: effectivePayments, staffById: staffMeta.staffById, patientsById, currentPatient: activePatient.currentPatient, shiftActiveDoctorId: staffMeta.shiftActiveDoctorId, todayIso });
+	const financial = useShiftFinancialSummary({
+		todayAppointments,
+		payments: effectivePayments,
+		staffById: staffMeta.staffById,
+		patientsById,
+		currentPatient: activePatient.currentPatient,
+		shiftActiveDoctorId: staffMeta.shiftActiveDoctorId,
+		todayIso,
+		doctorCommissionPct: staffMeta.shiftActiveDoctorCommissionPct,
+	});
 
 	const shiftStats = useMemo(() => ({
 		totalAppointments: telemetry.totalAppointments,

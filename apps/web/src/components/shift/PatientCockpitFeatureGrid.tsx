@@ -1,8 +1,12 @@
 import React from "react";
 import { CreditCard, FileText, History, Image as ImageIcon, MessageSquare } from "lucide-react";
-import type { Dashboard } from "@dental/shared";
+import type { ClinicMode, Dashboard, StaffRole } from "@dental/shared";
 import { money } from "../../AppHelpers";
+import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { countLabel } from "../../lib/russianPlural";
+import { useAppStore } from "../../store/appStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { getFilteredAppViews, type AppView } from "../../utils/routeUtils";
 import { DenteButton } from "../ui";
 
 export interface PatientCockpitFeatureGridProps {
@@ -10,6 +14,8 @@ export interface PatientCockpitFeatureGridProps {
 	readonly dashboard?: Dashboard | null | undefined;
 	readonly activeCommunicationTasks: readonly unknown[];
 	readonly activeImagingStudies: readonly unknown[];
+	readonly userRole?: StaffRole | undefined;
+	readonly clinicMode?: ClinicMode | string | null | undefined;
 }
 
 interface TileItem {
@@ -26,7 +32,18 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 	dashboard,
 	activeCommunicationTasks,
 	activeImagingStudies,
+	userRole,
+	clinicMode,
 }) => {
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveRole = userRole ?? selectedWorkspaceRole;
+	const effectiveClinicMode =
+		resolveClinicMode(clinicMode ?? dashboard?.clinicSettings?.profile?.mode) ?? storeClinicMode;
+	const allowedViewSet = new Set<AppView>(
+		getFilteredAppViews(effectiveRole, { clinicMode: effectiveClinicMode }),
+	);
+
 	const handleNavigate = (hash: string) => {
 		window.location.hash = hash;
 	};
@@ -78,7 +95,7 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 				: "снимков нет",
 			icon: <ImageIcon aria-hidden="true" size={24} className="shrink-0" />,
 		},
-	];
+	].filter((tile) => allowedViewSet.has(tile.hash as AppView));
 
 	return (
 		<div className="patient-feature-grid" data-testid="patient-feature-grid">

@@ -24,6 +24,7 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 	onOpenCashier,
 	onOpenQueueBoardModal,
 	onOpenSchedule,
+	canOpenCashier = false,
 	className = "",
 }) => {
 	const [queueFilter, setQueueFilter] = useState<QueueFilterId>("all");
@@ -31,9 +32,9 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 	const displayedAppointments = useMemo(() => {
 		if (queueFilter === "in_chair") return inChairAppointments;
 		if (queueFilter === "waiting") return waitingAppointments;
-		if (queueFilter === "payment") return awaitingPaymentAppointments;
+		if (queueFilter === "payment" && canOpenCashier) return awaitingPaymentAppointments;
 		return todayAppointments;
-	}, [queueFilter, todayAppointments, inChairAppointments, waitingAppointments, awaitingPaymentAppointments]);
+	}, [queueFilter, todayAppointments, inChairAppointments, waitingAppointments, awaitingPaymentAppointments, canOpenCashier]);
 
 	return (
 		<div
@@ -42,51 +43,60 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 		>
 			<DoctorShiftVisitsHeader
 				count={todayAppointments.length}
-				onOpenQueueBoardModal={onOpenQueueBoardModal}
+				onOpenQueueBoardModal={todayAppointments.length > 0 ? onOpenQueueBoardModal : undefined}
 				onOpenSchedule={todayAppointments.length > 0 ? onOpenSchedule : undefined}
 			/>
 
-			<DoctorShiftQueueFilterTabs
-				queueFilter={queueFilter}
-				onSelectFilter={setQueueFilter}
-				allCount={todayAppointments.length}
-				inChairCount={inChairAppointments.length}
-				waitingCount={waitingAppointments.length}
-				paymentCount={awaitingPaymentAppointments.length}
-			/>
-
-			{displayedAppointments.length > 0 ? (
-				<div className="today-schedule-list">
-					{displayedAppointments.map((app: ShiftVisitAppointment) => {
-						const patient = app.patientId ? patientsById.get(app.patientId) : undefined;
-						const isCurrent = Boolean(
-							currentPatient &&
-								(currentPatient.id === app.patientId ||
-									(inChairAppointment && inChairAppointment.id === app.id)),
-						);
-						const doctor = staffById.get(app.doctorUserId ?? app.doctorId ?? "");
-
-						return (
-							<DoctorShiftVisitItem
-								key={app.id}
-								app={app}
-								patient={patient}
-								doctor={doctor}
-								isCurrent={isCurrent}
-								manyDoctors={manyDoctors}
-								onOpenAppointmentEmk={onOpenAppointmentEmk}
-								onOpenCashier={onOpenCashier}
-							/>
-						);
-					})}
-				</div>
+			{todayAppointments.length === 0 ? (
+				<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+					Очередь на сегодня пуста — новые записи появятся здесь автоматически после оформления в расписании.
+				</p>
 			) : (
-				<DoctorShiftVisitsEmptyState
-					hasAnyAppointments={todayAppointments.length > 0}
-					totalCount={todayAppointments.length}
-					onResetFilter={() => setQueueFilter("all")}
-					onOpenSchedule={onOpenSchedule}
-				/>
+				<>
+					<DoctorShiftQueueFilterTabs
+						queueFilter={queueFilter}
+						onSelectFilter={setQueueFilter}
+						allCount={todayAppointments.length}
+						inChairCount={inChairAppointments.length}
+						waitingCount={waitingAppointments.length}
+						paymentCount={awaitingPaymentAppointments.length}
+						showPaymentTab={canOpenCashier}
+					/>
+
+					{displayedAppointments.length > 0 ? (
+						<div className="today-schedule-list">
+							{displayedAppointments.map((app: ShiftVisitAppointment) => {
+								const patient = app.patientId ? patientsById.get(app.patientId) : undefined;
+								const isCurrent = Boolean(
+									currentPatient &&
+										(currentPatient.id === app.patientId ||
+											(inChairAppointment && inChairAppointment.id === app.id)),
+								);
+								const doctor = staffById.get(app.doctorUserId ?? app.doctorId ?? "");
+
+								return (
+									<DoctorShiftVisitItem
+										key={app.id}
+										app={app}
+										patient={patient}
+										doctor={doctor}
+										isCurrent={isCurrent}
+										manyDoctors={manyDoctors}
+										onOpenAppointmentEmk={onOpenAppointmentEmk}
+										onOpenCashier={canOpenCashier ? onOpenCashier : undefined}
+									/>
+								);
+							})}
+						</div>
+					) : (
+						<DoctorShiftVisitsEmptyState
+							hasAnyAppointments={todayAppointments.length > 0}
+							totalCount={todayAppointments.length}
+							onResetFilter={() => setQueueFilter("all")}
+							onOpenSchedule={onOpenSchedule}
+						/>
+					)}
+				</>
 			)}
 		</div>
 	);

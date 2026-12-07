@@ -37,9 +37,9 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 	userRole,
 }) => {
 	const cashBreakdown = shiftStats?.cashBreakdown || {
-		cashRub: Math.round((shiftStats?.totalRevenueRub || 0) * 0.45),
-		cardRub: Math.round((shiftStats?.totalRevenueRub || 0) * 0.35),
-		sbpRub: Math.round((shiftStats?.totalRevenueRub || 0) * 0.2),
+		cashRub: 0,
+		cardRub: 0,
+		sbpRub: 0,
 		depositRub: 0,
 	};
 

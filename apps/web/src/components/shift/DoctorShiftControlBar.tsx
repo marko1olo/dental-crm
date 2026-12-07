@@ -38,6 +38,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 	onChangeChairStatus,
 	onPrintPreliminaryReport,
 	onCallAssistant,
+	hidePayrollControls = false,
 	className = "",
 }) => {
 	const cleanDocName = doctorName
@@ -80,6 +81,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 						onToggleShift={onToggleShift}
 						isChairRental={isChairRental}
 						onOpenPayrollModal={onOpenPayrollModal}
+						hidePayrollControls={hidePayrollControls}
 					/>
 					<DoctorShiftActionsMenu
 						onPrintPreliminaryReport={onPrintPreliminaryReport}
@@ -96,6 +98,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 				chairRentalRentExpenseRub={chairRentalRentExpenseRub}
 				onOpenPayrollModal={onOpenPayrollModal}
 				onOpenChairRentalAct={onOpenChairRentalAct}
+				hidePayrollControls={hidePayrollControls}
 			/>
 		</section>
 	);

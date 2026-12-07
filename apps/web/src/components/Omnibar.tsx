@@ -184,7 +184,7 @@ export function Omnibar() {
 		const allowMarketingSection = hasCapability(effectiveClinicMode, "marketingSection");
 		const isSoloMode = effectiveClinicMode === "solo_doctor";
 		const isOneChairOrSolo = isSoloMode || effectiveClinicMode === "one_chair";
-		const showPayroll = (featureFlags.hasPayrollModule || isDemo) && !isSoloMode && allowedViewSet.has("finance");
+		const showShift = allowedViewSet.has("shift");
 		const showLeads = allowedViewSet.has("leads") && allowMarketingSection && (featureFlags.hasLeadsKanban || isDemo);
 		const showMarketing = allowedViewSet.has("marketing") && allowMarketingSection && (featureFlags.hasMarketingModule || isDemo);
 		const showLab = allowedViewSet.has("lab") && (featureFlags.hasDentalLab || isDemo);
@@ -193,6 +193,8 @@ export function Omnibar() {
 			allowedViewSet.has("analytics") &&
 			(featureFlags.hasAnalyticsModule || isDemo || isOneChairOrSolo);
 		const showScanner = allowedViewSet.has("scanner") && (featureFlags.hasCsoScanner || isDemo);
+		const showClinicalTools = allowedViewSet.has("visit") || allowedViewSet.has("shift");
+		const showImagingTools = allowedViewSet.has("imaging");
 
 		const list = [
 			...(allowedViewSet.has("shift") ? [{
@@ -361,11 +363,11 @@ export function Omnibar() {
 					},
 				},
 			] : []),
-			...(showPayroll
+			...(showShift
 				? [
 						{
 							id: "action-start-shift",
-							title: "Начать смену (Владелец)",
+							title: "Открыть смену",
 							icon: <CheckCircle2 />,
 							category: "Быстрые действия",
 							action: () => {
@@ -376,7 +378,7 @@ export function Omnibar() {
 				: []),
 			{
 				id: "action-copilot",
-				title: "Клинический Copilot (ИИ-ассистент)",
+				title: "Клинический ассистент",
 				icon: <Sparkles className="text-[var(--teal)]" />,
 				category: "Быстрые действия",
 				action: () => {
@@ -389,9 +391,9 @@ export function Omnibar() {
 					}
 				},
 			},
-			{
+			...(showClinicalTools ? [{
 				id: "action-chairside-hud",
-				title: "Кресельный HUD ИИ-копилота (В кресле)",
+				title: "Подсказки ассистента у кресла",
 				icon: <Sparkles className="text-[var(--teal)]" />,
 				category: "Быстрые действия",
 				action: () => {
@@ -399,8 +401,8 @@ export function Omnibar() {
 						emitClinicEvent("copilot:toggle-chairside-hud");
 					}
 				},
-			},
-			{
+			}] : []),
+			...(showImagingTools ? [{
 				id: "action-cbct-tuner",
 				title: "Тюнер контраста и срезов КЛКТ (Ползунки W/L, Gamma, ОПТГ)",
 				icon: <Sliders className="text-[var(--teal)]" />,
@@ -410,10 +412,10 @@ export function Omnibar() {
 						useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
 					}
 				},
-			},
+			}] : []),
 			{
 				id: "action-shortcuts-overlay",
-				title: "Горячие клавиши врача (Шпаргалка ? / F1)",
+				title: "Горячие клавиши (Шпаргалка ? / F1)",
 				icon: <Keyboard className="text-[var(--teal)]" />,
 				category: "Справка и обучение",
 				action: () => {
@@ -422,7 +424,7 @@ export function Omnibar() {
 					}
 				},
 			},
-			{
+			...(showClinicalTools ? [{
 				id: "action-clinical-help-drawer",
 				title: "Клинические руководства (Шторка быстрых правил)",
 				icon: <BookOpen className="text-[var(--teal)]" />,
@@ -432,7 +434,7 @@ export function Omnibar() {
 						emitClinicEvent("ui:open-help");
 					}
 				},
-			},
+			}] : []),
 			{
 				id: "settings-quick-theme-dark",
 				title: "Переключить тему на тёмную",
@@ -505,6 +507,8 @@ export function Omnibar() {
 	]);
 
 	const patientResults = useMemo(() => {
+		const allowedByRole = getVisibleRailViews(selectedWorkspaceRole, effectiveClinicMode);
+		if (!allowedByRole.includes("patients")) return [];
 		const q = query.trim();
 		if (q.length < 2 || mergedPatients.length === 0) {
 			return [];
@@ -531,9 +535,11 @@ export function Omnibar() {
 				},
 			};
 		});
-	}, [query, mergedPatients, setActivePatientId, setCurrentView]);
+	}, [query, mergedPatients, selectedWorkspaceRole, effectiveClinicMode, setActivePatientId, setCurrentView]);
 
 	const settingsResults = useMemo(() => {
+		const allowedByRole = getVisibleRailViews(selectedWorkspaceRole, effectiveClinicMode);
+		if (!allowedByRole.includes("settings")) return [];
 		const q = query.trim();
 		if (q.length < 2) {
 			return [];

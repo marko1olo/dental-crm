@@ -14,6 +14,7 @@
 import React, { lazy, Suspense, useCallback, useState } from "react";
 import {
 	Armchair,
+	Building2,
 	Calculator,
 	CreditCard,
 	Download,
@@ -22,6 +23,7 @@ import {
 	Users,
 	Wallet,
 } from "lucide-react";
+import { canViewAllDoctorPayrolls, canViewFinancialReports } from "@dental/shared";
 import { z } from "zod";
 import { ChairOccupancyReport } from "./ChairOccupancyReport";
 import { DoctorPayrollReport } from "./DoctorPayrollReport";
@@ -35,6 +37,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { showToast } from "../GlobalToast";
+import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
 import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../ui";
 import {
 	generateManagerReportsCsv,
@@ -53,10 +56,22 @@ const ManagerialPnlDashboardModal = lazy(() =>
 	})),
 );
 
+const NetworkHqDashboardTab = lazy(() =>
+	import("../../features/network-hq/NetworkHqDashboardTab").then((m) => ({
+		default: m.NetworkHqDashboardTab,
+	})),
+);
+
 export { CANONICAL_PERIOD_OPTIONS };
 export type { ExecutiveDashboardProps, MobileAnalyticsPeriod };
 
-export type ExecutiveActiveTab = "financial" | "payroll" | "chairs" | "rebooking" | "receivables";
+export type ExecutiveActiveTab =
+	| "financial"
+	| "payroll"
+	| "chairs"
+	| "rebooking"
+	| "receivables"
+	| "network_hq";
 
 export function resolveExecutiveDashboardVisibility(params: {
 	readonly clinicMode: ReturnType<typeof useSettingsStore.getState>["clinicMode"] | string;
@@ -68,10 +83,10 @@ export function resolveExecutiveDashboardVisibility(params: {
 	const showPayrollTab =
 		params.hasPayrollModule &&
 		!isSoloDoctor &&
-		!["administrator", "senior_admin", "registrar", "curator"].includes(params.selectedWorkspaceRole);
+		canViewAllDoctorPayrolls(params.selectedWorkspaceRole);
 	const showChairsTab = !isSoloDoctor || params.hasMultipleChairs;
 	const showPnlButton =
-		["owner", "manager", "accountant", "head_doctor"].includes(params.selectedWorkspaceRole) ||
+		canViewFinancialReports(params.selectedWorkspaceRole) ||
 		(params.selectedWorkspaceRole === "doctor" && (isSoloDoctor || params.clinicMode === "one_chair"));
 	return { isSoloDoctor, showPayrollTab, showChairsTab, showPnlButton };
 }
@@ -96,6 +111,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	const { hasPayrollModule, hasMultipleChairs } = useWorkspaceProfile();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const { isSoloDoctor, isMultiBranch, canViewExecutiveHq } = useActiveBranchContext();
+	const showNetworkHqTab = !isSoloDoctor && isMultiBranch && canViewExecutiveHq;
 	const { showPayrollTab, showChairsTab, showPnlButton } = resolveExecutiveDashboardVisibility({
 		clinicMode,
 		selectedWorkspaceRole,
@@ -112,6 +129,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			if (
 				(savedTab === "payroll" && showPayrollTab) ||
 				(savedTab === "chairs" && showChairsTab) ||
+				(savedTab === "network_hq" && showNetworkHqTab) ||
 				savedTab === "financial" ||
 				savedTab === "rebooking" ||
 				savedTab === "receivables"
@@ -120,6 +138,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			}
 			const h = window.location.hash.toLowerCase();
 			const s = window.location.search.toLowerCase();
+			if (h.includes("network_hq") || s.includes("network_hq")) {
+				return "network_hq";
+			}
 			if (
 				showPayrollTab &&
 				(h.includes("payroll") ||
@@ -260,6 +281,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			icon: <Wallet className="w-4 h-4" />,
 			testId: "executive-tab-receivables",
 		},
+		...(showNetworkHqTab
+			? [
+					{
+						value: "network_hq" as const,
+						label: "Сеть филиалов (HQ)",
+						shortLabel: "Сеть HQ",
+						icon: <Building2 className="w-4 h-4" />,
+						testId: "executive-tab-network-hq",
+					},
+				]
+			: []),
 	];
 
 	return (
@@ -353,6 +385,12 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 
 				{activeTab === "receivables" && (
 					<ExecutiveReceivablesPanel period={currentPeriod} />
+				)}
+
+				{activeTab === "network_hq" && showNetworkHqTab && (
+					<Suspense fallback={null}>
+						<NetworkHqDashboardTab />
+					</Suspense>
 				)}
 			</div>
 

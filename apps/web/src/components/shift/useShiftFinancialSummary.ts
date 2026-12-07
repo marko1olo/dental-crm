@@ -26,13 +26,13 @@ export interface UseShiftFinancialSummaryOptions {
 	readonly currentPatient?: ShiftCompletedPatient | null | undefined;
 	readonly shiftActiveDoctorId?: string | undefined;
 	readonly todayIso: string;
-	readonly doctorCommissionPct?: number | undefined;
+	readonly doctorCommissionPct?: number | null | undefined;
 }
 
 export interface ShiftFinancialSummary {
 	readonly totalRevenueRub: number;
 	readonly plannedRevenueRub: number;
-	readonly doctorCommissionPct: number;
+	readonly doctorCommissionPct: number | null;
 	readonly estimatedDoctorPayoutRub: number;
 	readonly directPaymentsRub: number;
 	readonly appointmentBilledRub: number;
@@ -45,7 +45,7 @@ export interface ShiftFinancialSummary {
 
 export function useShiftFinancialSummary({
 	todayAppointments, payments = [], staffById, patientsById, currentPatient,
-	shiftActiveDoctorId, todayIso, doctorCommissionPct = 30,
+	shiftActiveDoctorId, todayIso, doctorCommissionPct = null,
 }: UseShiftFinancialSummaryOptions): ShiftFinancialSummary {
 	const completed = useMemo(
 		() => todayAppointments.filter((app: ShiftCompletedAppointment) => ["completed", "done"].includes(String(app.status || "").toLowerCase())),
@@ -83,6 +83,9 @@ export function useShiftFinancialSummary({
 	);
 	const totalRevenueRub = useMemo(() => Math.max(0, directPaymentsRub > 0 ? directPaymentsRub : appointmentBilledRub), [directPaymentsRub, appointmentBilledRub]);
 	const estimatedDoctorPayoutRub = useMemo(() => {
+		if (doctorCommissionPct === null || doctorCommissionPct === undefined || doctorCommissionPct <= 0) {
+			return 0;
+		}
 		const totalKop = rublesToKopecks(totalRevenueRub);
 		const basisPoints = basisPointsFromPercent(doctorCommissionPct);
 		return kopecksToRubles(percentageOfKopecks(totalKop, basisPoints));

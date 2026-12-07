@@ -1,13 +1,17 @@
 import { useState } from "react";
+import { canViewAllDoctorPayrolls } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
+import { useAppStore } from "../../store/appStore";
 import { FinanceOperationsToolbar } from "./FinanceOperationsToolbar";
 import { FinanceSummaryCards } from "./FinanceSummaryCards";
 import { FinanceCashboxSection } from "./FinanceCashboxSection";
 import { FinanceTransactionsSection } from "./FinanceTransactionsSection";
 import { FinanceModalsHost } from "./modalModules/FinanceModalsHost";
 import { DoctorPayrollTab } from "./DoctorPayrollTab";
-import { FinanceTabsNavBar } from "./FinanceTabsNavBar";
+import { FinanceTabsNavBar, type FinanceActiveTab } from "./FinanceTabsNavBar";
+import { InterBranchClearingPanel } from "../../features/network-hq/InterBranchClearingPanel";
+import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
 import { FinanceToolbarMenu } from "../../components/finance/toolbar/FinanceToolbarMenu";
 import { CashShiftJournalView } from "../../components/shift/CashShiftJournalView";
 import type { FinanceViewComponentProps } from "./types";
@@ -16,10 +20,19 @@ import { useFinanceView } from "./useFinanceView";
 export function FinanceView(rawProps?: FinanceViewComponentProps) {
 	const s = useFinanceView(rawProps);
 	const { hasPayrollModule } = useWorkspaceProfile();
-	const canShowPayroll = hasPayrollModule || isDemoShowcaseMode();
-	const [activeTab, setActiveTab] = useState<"cashbox" | "doctor_payroll" | "shift_journal">("cashbox");
+	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const canShowPayroll =
+		(hasPayrollModule || isDemoShowcaseMode()) &&
+		canViewAllDoctorPayrolls(selectedWorkspaceRole);
+	const canShowClearing = !isSoloDoctor && isMultiBranch;
+	const [activeTab, setActiveTab] = useState<FinanceActiveTab>("cashbox");
 	const [isDoctorPayrollOpen, setIsDoctorPayrollOpen] = useState(false);
-	const effectiveActiveTab = activeTab === "doctor_payroll" && !canShowPayroll ? "cashbox" : activeTab;
+	const effectiveActiveTab: FinanceActiveTab =
+		(activeTab === "doctor_payroll" && !canShowPayroll) ||
+		(activeTab === "clearing" && !canShowClearing)
+			? "cashbox"
+			: activeTab;
 
 	return (
 		<div className="finance-panel border-0 bg-transparent p-0 shadow-none pb-32 max-sm:pb-48 max-w-full min-w-0 overflow-x-hidden" id="finance">
@@ -97,6 +110,8 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 
 			{effectiveActiveTab === "doctor_payroll" ? (
 				<DoctorPayrollTab clinicName={s.dashboard?.clinicSettings?.profile?.clinicName ?? s.dashboard?.clinicName} />
+			) : effectiveActiveTab === "clearing" ? (
+				<InterBranchClearingPanel defaultPatientId={s.effectivePatient?.id} />
 			) : effectiveActiveTab === "shift_journal" ? (
 				<div className="pt-2">
 					<CashShiftJournalView

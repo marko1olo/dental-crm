@@ -5,8 +5,12 @@
  */
 
 import React from "react";
+import { hasPermission, type ClinicMode, type StaffRole } from "@dental/shared";
 import { Check, Printer, ShieldCheck, CreditCard } from "lucide-react";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile.js";
+import { resolveClinicMode } from "../../../lib/clinicCapabilities.js";
+import { useAppStore } from "../../../store/appStore.js";
+import { useSettingsStore } from "../../../store/settingsStore.js";
 import type { VisitBillingTotals } from "../visitBillingTypes.js";
 import { DenteButton } from "../../ui";
 
@@ -21,6 +25,8 @@ export interface VisitBillingActionsFooterProps {
 	onPrintEstimate: () => void;
 	onOpenDmsModal: () => void;
 	onOpenPaymentModal: () => void;
+	userRole?: StaffRole | string | undefined;
+	clinicMode?: ClinicMode | string | null | undefined;
 }
 
 export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps> = ({
@@ -34,8 +40,20 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 	onPrintEstimate,
 	onOpenDmsModal,
 	onOpenPaymentModal,
+	userRole,
+	clinicMode,
 }) => {
 	const flags = useWorkspaceProfile();
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const clinicModeFromDashboard = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveRole = userRole ?? selectedWorkspaceRole;
+	const effectiveClinicMode =
+		resolveClinicMode(clinicMode ?? clinicModeFromDashboard) ?? storeClinicMode;
+	const isSoloDoctor = effectiveClinicMode === "solo_doctor";
+	const canAcceptPayment =
+		isSoloDoctor ||
+		hasPermission(effectiveRole, "finance.cashier_operations", "full", { isSoloDoctor });
 	const showDmsAttach = !readOnly && (Boolean(flags?.hasInsuranceCoPay) || effectiveDmsCoverage > 0);
 
 	return (
@@ -101,16 +119,24 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 					type="button"
 					variant="primary"
 					size="md"
-					onClick={onOpenPaymentModal}
-					title={totals.isWarranty100 ? "Закрыть визит по 100% гарантии (0 ₽)" : `Перейти к оплате ${totals.totalDueRub.toLocaleString("ru-RU")} ₽ в кассу`}
+					onClick={canAcceptPayment ? onOpenPaymentModal : onSave}
+					title={
+						totals.isWarranty100
+							? "Закрыть визит по 100% гарантии (0 ₽)"
+							: canAcceptPayment
+								? `Перейти к оплате ${totals.totalDueRub.toLocaleString("ru-RU")} ₽ в кассу`
+								: `Сохранить расчёт (${totals.totalDueRub.toLocaleString("ru-RU")} ₽) и передать счёт администратору в кассу`
+					}
 					className={`px-5 rounded-xl font-bold shadow-sm ${totals.isWarranty100 ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
 					data-testid="btn-open-payment-modal"
 					data-tour="cashier-pay"
 				>
 					{totals.isWarranty100 ? (
 						<><ShieldCheck className="w-4 h-4 shrink-0" /><span>Закрыть по гарантии (0 ₽)</span></>
-					) : (
+					) : canAcceptPayment ? (
 						<><CreditCard className="w-4 h-4 shrink-0" /><span>Оплатить в кассу ({totals.totalDueRub.toLocaleString("ru-RU")} ₽)</span></>
+					) : (
+						<><CreditCard className="w-4 h-4 shrink-0" /><span>Передать в кассу ({totals.totalDueRub.toLocaleString("ru-RU")} ₽)</span></>
 					)}
 				</DenteButton>
 			</div>

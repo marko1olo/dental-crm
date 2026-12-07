@@ -26,6 +26,9 @@ export const staffRoleEnumValues = [
 	"senior_nurse",
 	"assistant",
 	"curator",
+	"call_center_operator",
+	"marketer",
+	"dental_technician",
 ] as const;
 export const staffRoleSchema = z.enum(staffRoleEnumValues);
 

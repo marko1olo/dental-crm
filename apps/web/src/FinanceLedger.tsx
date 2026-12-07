@@ -24,6 +24,7 @@ type FinanceLedgerProps = {
 	treatmentItems: TreatmentPlanItem[];
 	treatmentStatusLabels: Record<TreatmentPlanItem["status"], string>;
 	onCreateDocument?: (kind: string) => void;
+	canGoToVisit?: boolean | undefined;
 };
 
 export function FinanceLedger({
@@ -40,6 +41,7 @@ export function FinanceLedger({
 	treatmentItems = [],
 	treatmentStatusLabels,
 	onCreateDocument,
+	canGoToVisit = true,
 }: FinanceLedgerProps) {
 	const safeTreatmentItems = treatmentItems || [];
 	const safePayments = payments || [];
@@ -102,13 +104,15 @@ export function FinanceLedger({
 					<article className="finance-empty-state">
 						<ClipboardList aria-hidden="true" />
 						<p>
-							План лечения для текущего пациента пуст. Добавьте услугу из приёма
-							или прайса, чтобы сумма, документы и оплата считались без ручного
-							пересчёта.
+							{canGoToVisit
+								? "План лечения для текущего пациента пуст. Добавьте услугу из приёма или прайса, чтобы сумма, документы и оплата считались без ручного пересчёта."
+								: "План лечения для текущего пациента пока не сформирован. Позиции появятся после назначения услуг врачом."}
 						</p>
-						<DenteButton variant="secondary" size="md" type="button" onClick={onGoToVisit}>
-							Открыть приём
-						</DenteButton>
+						{canGoToVisit && (
+							<DenteButton variant="secondary" size="md" type="button" onClick={onGoToVisit}>
+								Открыть приём
+							</DenteButton>
+						)}
 					</article>
 				)}
 			</section>

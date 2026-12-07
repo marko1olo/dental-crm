@@ -59,6 +59,7 @@ type ServiceCatalogStripProps = {
 	money: MoneyFormatter;
 	onGoToPrices: () => void;
 	services: ServiceCatalogItem[];
+	canManagePrices?: boolean | undefined;
 };
 
 export function FinancePlanningOverview({
@@ -272,6 +273,7 @@ export function ServiceCatalogStrip({
 	money,
 	onGoToPrices,
 	services,
+	canManagePrices = true,
 }: ServiceCatalogStripProps) {
 	const visibleServices = (services ?? []).slice(0, 6);
 
@@ -292,12 +294,15 @@ export function ServiceCatalogStrip({
 				<article className="finance-empty-state col-span-full">
 					<ClipboardList aria-hidden="true" />
 					<p>
-						Каталог услуг пуст. Заполните прайс в настройках, чтобы план лечения
-						и оплаты не требовали ручных сумм.
+						{canManagePrices
+							? "Каталог услуг пуст. Заполните прайс в настройках, чтобы план лечения и оплаты не требовали ручных сумм."
+							: "Каталог услуг пока не заполнен. Настроить прейскурант может руководитель клиники в разделе «Настройки»."}
 					</p>
-					<button className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg" type="button" onClick={onGoToPrices}>
-						Открыть прайс
-					</button>
+					{canManagePrices && (
+						<button className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg" type="button" onClick={onGoToPrices}>
+							Открыть прайс
+						</button>
+					)}
 				</article>
 			)}
 		</section>

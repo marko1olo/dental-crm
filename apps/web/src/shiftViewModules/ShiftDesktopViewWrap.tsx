@@ -52,6 +52,7 @@ export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => 
 			chairRentalNetIncomeRub={p.chairRentalNetIncomeRub}
 			chairRentalRentExpenseRub={p.chairRentalRentExpenseRub}
 			onOpenChairRentalAct={() => p.setChairRentalActTrigger((n) => n + 1)}
+			hidePayrollControls={p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor"}
 		/>
 
 		<ShiftDesktopCockpitGrid

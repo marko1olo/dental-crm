@@ -1,6 +1,8 @@
 import React from "react";
 import { FamilyWalletModal } from "../../components/patients/family/FamilyWalletModal";
 import { ServiceCatalogStrip } from "../../FinancePlanning";
+import { useAppStore } from "../../store/appStore";
+import { getFilteredAppViews } from "../../utils/routeUtils";
 import { FinanceTransactionsTable } from "./FinanceTransactionsTable";
 import type { FinanceViewState } from "./useFinanceView";
 
@@ -9,6 +11,15 @@ export interface FinanceTransactionsSectionProps {
 }
 
 export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProps): React.JSX.Element {
+	const selectedWorkspaceRole = useAppStore((state) => state.selectedWorkspaceRole);
+	const clinicMode = s.dashboard?.clinicSettings?.profile?.mode;
+	const allowedViews = getFilteredAppViews(selectedWorkspaceRole, {
+		clinicMode: clinicMode ?? undefined,
+		isSoloDoctor: clinicMode === "solo_doctor",
+	});
+	const canGoToVisit = allowedViews.includes("visit");
+	const canManagePrices = allowedViews.includes("settings");
+
 	return (
 		<>
 			<FinanceTransactionsTable
@@ -19,6 +30,7 @@ export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProp
 				money={s.money}
 				onFocusPaymentCapture={s.focusPaymentCapture}
 				onGoToVisit={s.onGoToVisit}
+				canGoToVisit={canGoToVisit}
 				paymentFiscalReceiptLabel={s.paymentFiscalReceiptLabel}
 				paymentMethodLabels={s.paymentMethodLabels}
 				payments={s.activePayments ?? []}
@@ -33,6 +45,7 @@ export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProp
 					money={s.money}
 					onGoToPrices={s.onGoToPrices}
 					services={s.dashboard?.serviceCatalog ?? []}
+					canManagePrices={canManagePrices}
 				/>
 
 				{(s.effectivePatient?.id || s.documentPatient?.id) && (

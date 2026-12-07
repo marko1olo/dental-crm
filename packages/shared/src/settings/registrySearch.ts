@@ -95,8 +95,13 @@ const ROLE_SETTINGS_PERMISSIONS: Record<SettingsStaffRole, ReadonlySet<string>> 
 		"clinical.read", "finance.read", "analytics.read",
 		"communications.read", "communications.write",
 	),
+	call_center_operator: perms(
+		"schedule.read", "schedule.write", "patients.read", "patients.write",
+		"communications.read", "communications.write",
+	),
 	marketer: perms("analytics.read", "communications.read", "communications.write", "settings.read"),
-	lab_technician: perms(),
+	dental_technician: perms("inventory.read", "payroll.read.own"),
+	lab_technician: perms("inventory.read", "payroll.read.own"),
 };
 
 const CYRILLIC_TO_LATIN: Readonly<Record<string, string>> = {

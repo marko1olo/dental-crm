@@ -17,6 +17,7 @@ export const ShiftViewVisitsQueue: React.FC<ShiftVisitsQueueProps> = ({
 	onOpenCashier,
 	onOpenQueueBoardModal,
 	onOpenSchedule,
+	canOpenCashier,
 }) => {
 	return (
 		<div className="shift-view-visits-queue-wrap" data-testid="shift-visits-queue">
@@ -35,6 +36,7 @@ export const ShiftViewVisitsQueue: React.FC<ShiftVisitsQueueProps> = ({
 				onOpenCashier={onOpenCashier}
 				onOpenQueueBoardModal={onOpenQueueBoardModal}
 				onOpenSchedule={onOpenSchedule}
+				canOpenCashier={canOpenCashier}
 			/>
 		</div>
 	);

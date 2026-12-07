@@ -23,7 +23,7 @@ export interface ShiftViewStats {
 		readonly sbpRub?: number | undefined;
 		readonly depositRub?: number | undefined;
 	} | undefined;
-	readonly doctorCommissionPct: number;
+	readonly doctorCommissionPct: number | null;
 	readonly estimatedDoctorPayoutRub: number;
 	readonly hasActiveOvertime: boolean;
 	readonly chairOccupancyPct?: number | undefined;
@@ -150,6 +150,7 @@ export interface ShiftMetricsHeaderProps {
 	chairRentalNetIncomeRub: number;
 	chairRentalRentExpenseRub: number;
 	onOpenChairRentalAct: () => void;
+	hidePayrollControls?: boolean | undefined;
 }
 
 export interface ShiftVisitsQueueProps {
@@ -167,6 +168,7 @@ export interface ShiftVisitsQueueProps {
 	onOpenCashier: (patientId: string) => void;
 	onOpenQueueBoardModal: () => void;
 	onOpenSchedule: () => void;
+	canOpenCashier?: boolean | undefined;
 }
 
 export interface ShiftChairStatusCardProps {

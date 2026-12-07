@@ -25,21 +25,36 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 	const detectedMobile = useIsMobile(768);
 	const isMobile = forceMobile ?? detectedMobile;
 	const userRole = props.selectedWorkspaceRole || "doctor";
-	const filteredRecommendedActions =
-		userRole === "doctor" && Array.isArray(visibleRecommendedActions)
-			? visibleRecommendedActions.filter((action) => {
-					const haystack = `${action.id} ${action.title} ${action.detail} ${action.section} ${action.source} ${action.actionLabel}`.toLowerCase();
-					return !(
-						action.section === "settings" ||
-						haystack.includes("аудит") ||
-						haystack.includes("импорт") ||
-						haystack.includes("качество данных") ||
-						haystack.includes("настроить режим") ||
-						haystack.includes("audit") ||
-						haystack.includes("migration")
-					);
-				})
-			: visibleRecommendedActions;
+	const userRoleStr: string = String(userRole);
+	const clinicMode = dashboard?.clinicSettings?.profile?.mode;
+	const isSoloMode = clinicMode === "solo_doctor";
+	const canUseCashier =
+		isSoloMode ||
+		userRoleStr === "solo_doctor" ||
+		userRoleStr === "administrator" ||
+		userRoleStr === "senior_admin" ||
+		userRoleStr === "registrar" ||
+		userRoleStr === "cashier" ||
+		userRoleStr === "accountant";
+	const filteredRecommendedActions = Array.isArray(visibleRecommendedActions)
+		? visibleRecommendedActions.filter((action) => {
+				const haystack = `${action.id} ${action.title} ${action.detail} ${action.section} ${action.source} ${action.actionLabel}`.toLowerCase();
+				const isAuditOrModeNoise =
+					action.section === "settings" ||
+					haystack.includes("аудит") ||
+					haystack.includes("импорт") ||
+					haystack.includes("качество данных") ||
+					haystack.includes("настроить режим") ||
+					haystack.includes("готовность режима") ||
+					haystack.includes("audit") ||
+					haystack.includes("migration") ||
+					action.id === "action-mode-fit";
+				if (isAuditOrModeNoise) {
+					return false;
+				}
+				return true;
+			})
+		: visibleRecommendedActions;
 
 	const shiftData = useDoctorShiftData({ dashboard });
 
@@ -102,7 +117,10 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 				mobileAppointments={[...shiftData.mobileAppointments]}
 				onSelectAppointment={(appId) => { props.onSelectAppointment?.(appId); }}
 				onOpenPatientEmk={(patientId) => { setSelectedPatientId?.(patientId); window.location.hash = "emk"; }}
-				onOpenCashCheckout={(patientId) => { setSelectedPatientId?.(patientId); window.location.hash = "invoices"; }}
+				onOpenCashCheckout={(patientId) => {
+					setSelectedPatientId?.(patientId);
+					window.location.hash = canUseCashier ? "invoices" : "visit";
+				}}
 				modalsNode={modalsNode}
 				userRole={userRole}
 			/>

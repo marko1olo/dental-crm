@@ -41,7 +41,7 @@ export const viewLabels: Record<AppView, string> = {
 	patients: "Пациенты",
 	pipeline: "Планы лечения",
 	imaging: "Снимки",
-	visit: "Прием",
+	visit: "Приём",
 	documents: "Документы",
 	finance: "Оплаты",
 	analytics: "Аналитика",
@@ -82,14 +82,15 @@ export function getFilteredAppViews(
 	role: StaffRole,
 	options?: FilteredAppViewsOptions,
 ): AppView[] {
+	const isSoloDoctor = Boolean(
+		options?.isSoloDoctor || options?.clinicMode === "solo_doctor",
+	);
 	const isSoloOrOneChair = Boolean(
-		options?.isSoloDoctor ||
-			options?.clinicMode === "solo_doctor" ||
-			options?.clinicMode === "one_chair",
+		isSoloDoctor || options?.clinicMode === "one_chair",
 	);
 
 	if (role === "doctor") {
-		const baseViews: AppView[] = [
+		return [
 			"shift",
 			"schedule",
 			"patients",
@@ -99,12 +100,9 @@ export function getFilteredAppViews(
 			"documents",
 			...(isSoloOrOneChair ? (["finance", "analytics"] as AppView[]) : []),
 			"communications",
-			"inventory",
 			"lab",
-			"scanner",
-			"settings",
+			...(isSoloDoctor ? (["inventory", "scanner", "settings"] as AppView[]) : []),
 		];
-		return baseViews;
 	}
 	if (role === "head_doctor") {
 		return [
@@ -129,8 +127,6 @@ export function getFilteredAppViews(
 			"schedule",
 			"patients",
 			"imaging",
-			"documents",
-			"communications",
 			"inventory",
 			"lab",
 			"scanner",
@@ -154,9 +150,26 @@ export function getFilteredAppViews(
 			"shift",
 		];
 	}
-	if (role === "administrator" || role === "senior_admin") {
+	if (role === "senior_admin") {
+		return [
+			"shift",
+			"schedule",
+			"patients",
+			"pipeline",
+			"documents",
+			"finance",
+			"communications",
+			"inventory",
+			"lab",
+			"scanner",
+			"leads",
+			"settings",
+		];
+	}
+	if (role === "administrator") {
 		return [
 			"schedule",
+			"shift",
 			"patients",
 			"pipeline",
 			"documents",
@@ -171,18 +184,19 @@ export function getFilteredAppViews(
 	}
 	if (role === "registrar") {
 		return [
+			"shift",
 			"schedule",
 			"patients",
 			"documents",
 			"finance",
 			"communications",
 			"leads",
-			"scanner",
 		];
 	}
 	if (role === "manager") {
 		return [
 			"schedule",
+			"shift",
 			"patients",
 			"pipeline",
 			"finance",
@@ -196,15 +210,34 @@ export function getFilteredAppViews(
 	}
 	if (role === "curator") {
 		return [
+			"shift",
 			"schedule",
 			"patients",
-			"leads",
-			"communications",
-			"documents",
-			"shift",
 			"pipeline",
+			"communications",
+			"leads",
+			"documents",
 			"imaging",
 		];
+	}
+	if (role === "call_center_operator") {
+		return [
+			"shift",
+			"leads",
+			"schedule",
+			"communications",
+			"patients",
+		];
+	}
+	if (role === "marketer") {
+		return [
+			"marketing",
+			"leads",
+			"analytics",
+		];
+	}
+	if (role === "dental_technician") {
+		return ["lab"];
 	}
 	if (role === "admin") {
 		return Array.from(appViews).filter((v) => v !== "analytics");

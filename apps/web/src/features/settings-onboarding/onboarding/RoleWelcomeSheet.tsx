@@ -202,6 +202,30 @@ const ROLE_WELCOME_PROFILES: Readonly<Record<string, RoleWelcomeProfile>> = {
 		supportsSandbox: false,
 		trackId: "lab_technician",
 	},
+	dental_technician: {
+		roleId: "dental_technician",
+		title: "Зубной техник",
+		homeLabel: "Наряды зуботехнической лаборатории",
+		actions: [
+			"Принимать входящие наряды-заказы с расцветкой и примерочными фото",
+			"Отмечать этапы изготовления и прикреплять файлы",
+			"Передавать готовые работы в клинику",
+		],
+		supportsSandbox: false,
+		trackId: "lab_technician",
+	},
+	call_center_operator: {
+		roleId: "call_center_operator",
+		title: "Оператор колл-центра",
+		homeLabel: "Обращения и запись на приём",
+		actions: [
+			"Принимать входящие обращения и записывать пациентов в расписание",
+			"Подтверждать предстоящие визиты и вести переписку",
+			"Передавать сложные клинические вопросы куратору без доступа к медкартам",
+		],
+		supportsSandbox: false,
+		trackId: "reception_admin",
+	},
 	system_admin: {
 		roleId: "system_admin",
 		title: "Системный администратор",

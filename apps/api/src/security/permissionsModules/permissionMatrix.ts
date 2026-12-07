@@ -276,6 +276,12 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"inventory.read",
 		"payroll.read.own",
 	],
+	dental_technician: [
+		"patients.read",
+		"clinical.read",
+		"inventory.read",
+		"payroll.read.own",
+	],
 
 	// Системный администратор / ИТ-инженер: настройка оборудования, станций, интеграций и крипто-сейфа
 	system_admin: [
@@ -292,7 +298,15 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"system.secrets.write",
 	],
 
-	// Оператор единого колл-центра сети: расписание филиалов и запись без доступа к врачебной тайне и финансам
+	// Оператор колл-центра (в т.ч. сетевого): расписание и запись без доступа к врачебной тайне и финансам
+	call_center_operator: [
+		"schedule.read",
+		"schedule.write",
+		"patients.read",
+		"patients.write",
+		"communications.read",
+		"communications.write",
+	],
 	network_callcenter: [
 		"schedule.read",
 		"schedule.write",

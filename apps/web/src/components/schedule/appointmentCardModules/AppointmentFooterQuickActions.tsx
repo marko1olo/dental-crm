@@ -1,7 +1,10 @@
 import { CreditCard, FileText, UserCheck } from "lucide-react";
 import React from "react";
+import { resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { useSettingsStore } from "../../../store/settingsStore";
+import { getFilteredAppViews } from "../../../utils/routeUtils";
 import { showToast } from "../../GlobalToast";
 import { formatDoctorShortName } from "../appointmentCardHelpers";
 import type { AppointmentQuickActionsMenuProps } from "./appointmentCardTypes";
@@ -11,6 +14,13 @@ export const AppointmentFooterQuickActions: React.FC<
 	AppointmentQuickActionsMenuProps
 > = (props) => {
 	const { appointment: a, pName, patObj, docObj, onQuickStatusChange } = props;
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const dashboardMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveClinicMode = resolveClinicMode(dashboardMode) ?? storeClinicMode;
+	const canOpenFinance = getFilteredAppViews(selectedWorkspaceRole, {
+		clinicMode: effectiveClinicMode,
+	}).includes("finance");
 
 	const handleCheckoutClick = (e: React.MouseEvent) => {
 		e.stopPropagation();
@@ -51,7 +61,7 @@ export const AppointmentFooterQuickActions: React.FC<
 				)}
 			</div>
 
-			{a.status === "completed" ? (
+			{a.status === "completed" && canOpenFinance ? (
 				<button
 					type="button"
 					onClick={handleCheckoutClick}

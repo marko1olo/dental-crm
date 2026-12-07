@@ -28,7 +28,7 @@ export function isDoctorEarningsRoleVisible(userRole?: string | undefined): bool
 
 export interface DoctorShiftEarningsCardProps {
 	readonly totalRevenueRub: number;
-	readonly doctorCommissionPct: number;
+	readonly doctorCommissionPct?: number | null | undefined;
 	readonly estimatedDoctorPayoutRub: number;
 	readonly totalRevenueKopecks?: number | bigint | undefined;
 	readonly estimatedDoctorPayoutKopecks?: number | bigint | undefined;
@@ -102,20 +102,22 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						</div>
 					</div>
 
-					<div className="flex items-center gap-2 shrink-0">
-						<DenteBadge
-							tone="accent"
-							icon={<Award className="w-3 h-3 shrink-0" aria-hidden="true" />}
-						>
-							{doctorCommissionPct}% гонорар
-						</DenteBadge>
-					</div>
+					{doctorCommissionPct !== null && doctorCommissionPct !== undefined && doctorCommissionPct > 0 ? (
+						<div className="flex items-center gap-2 shrink-0">
+							<DenteBadge
+								tone="accent"
+								icon={<Award className="w-3 h-3 shrink-0" aria-hidden="true" />}
+							>
+								{doctorCommissionPct}% гонорар
+							</DenteBadge>
+						</div>
+					) : null}
 				</div>
 
 				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 					<div className="col-span-2 sm:col-span-1 p-2.5 sm:p-3 rounded-xl bg-[var(--primary-soft)]/70 border border-[var(--primary)]/25 flex flex-col gap-0.5 sm:gap-1 min-w-0">
 						<span className="text-[11px] font-semibold text-[var(--primary-text,var(--primary))]">
-							Начислено к выплате
+							{isSoloDoctor ? "Личный доход" : "Начислено к выплате"}
 						</span>
 						<DenteMoney
 							kopecks={payoutKopecks}
@@ -124,7 +126,9 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 							className="!text-xl !font-extrabold !text-[var(--primary-text,var(--primary))]"
 						/>
 						<span className="text-[11px] text-[var(--ink-muted)]">
-							Ставка гонорара: {doctorCommissionPct}%
+							{doctorCommissionPct !== null && doctorCommissionPct !== undefined && doctorCommissionPct > 0
+								? `Ставка гонорара: ${doctorCommissionPct}%`
+								: "По нарядам смены"}
 						</span>
 					</div>
 

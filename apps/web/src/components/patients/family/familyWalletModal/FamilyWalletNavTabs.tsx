@@ -31,7 +31,7 @@ export const FamilyWalletNavTabs: React.FC<FamilyWalletNavTabsProps> =
 		const isInfoActive = activeTab === "info" || activeTab === "overview";
 
 		return (
-			<div className="flex items-center px-4 py-2.5 border-b border-[var(--glass-border)] bg-[var(--paper)] gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+			<div className="flex flex-wrap items-center px-4 py-2.5 border-b border-[var(--glass-border)] bg-[var(--paper)] gap-1.5 shrink-0">
 				<button
 					type="button"
 					data-testid="tab-family-wallet-overview"

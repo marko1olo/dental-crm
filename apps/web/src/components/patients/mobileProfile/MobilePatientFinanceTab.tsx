@@ -8,8 +8,11 @@
 import { kopecksToRubles, type Patient } from "@dental/shared";
 import { Receipt } from "lucide-react";
 import React, { useMemo } from "react";
+import { resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { useSettingsStore } from "../../../store/settingsStore";
+import { getFilteredAppViews } from "../../../utils/routeUtils";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import { FamilyBalanceCard } from "../tabs/finance/FamilyBalanceCard";
@@ -51,6 +54,13 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 	onOpenFamilyTaxCertificate,
 }) => {
 	const fullName = patient.fullName || "Пациент";
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const dashboardMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveClinicMode = resolveClinicMode(dashboardMode) ?? storeClinicMode;
+	const canOpenFinance = getFilteredAppViews(selectedWorkspaceRole, {
+		clinicMode: effectiveClinicMode,
+	}).includes("finance");
 
 	const familyBalance = useMemo(() => {
 		const p: Partial<MobilePatientFinancePatient> = patient;
@@ -108,18 +118,20 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 					</span>
 				</div>
 
-				<div className="pt-2 flex gap-2">
-					<DenteButton
-						type="button"
-						variant="primary"
-						onClick={handleOpenCashier}
-						className="flex-1 min-h-[44px] h-11 px-4 rounded-xl font-medium text-sm gap-2 shadow-xs"
-						data-testid="mobile-btn-open-cashier"
-						leftIcon={<Receipt size={16} className="shrink-0" />}
-					>
-						<span>Касса и оплата</span>
-					</DenteButton>
-				</div>
+				{canOpenFinance && (
+					<div className="pt-2 flex gap-2">
+						<DenteButton
+							type="button"
+							variant="primary"
+							onClick={handleOpenCashier}
+							className="flex-1 min-h-[44px] h-11 px-4 rounded-xl font-medium text-sm gap-2 shadow-xs"
+							data-testid="mobile-btn-open-cashier"
+							leftIcon={<Receipt size={16} className="shrink-0" />}
+						>
+							<span>Касса и оплата</span>
+						</DenteButton>
+					</div>
+				)}
 			</div>
 
 			{/* Family Balance Card (Мандат 8aw, 8al — Симметрия Десктопа и Мобильных) */}

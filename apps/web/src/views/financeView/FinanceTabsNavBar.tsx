@@ -1,23 +1,36 @@
 import React from "react";
+import { canViewAllDoctorPayrolls, type StaffRole } from "@dental/shared";
 import { DenteSegmented } from "../../components/ui";
+import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useAppStore } from "../../store/appStore";
+
+export type FinanceActiveTab = "cashbox" | "doctor_payroll" | "shift_journal" | "clearing";
 
 export interface FinanceTabsNavBarProps {
-	readonly activeTab: "cashbox" | "doctor_payroll" | "shift_journal";
-	readonly onSelectTab: (tab: "cashbox" | "doctor_payroll" | "shift_journal") => void;
+	readonly activeTab: FinanceActiveTab;
+	readonly onSelectTab: (tab: FinanceActiveTab) => void;
 	readonly mobileActionsSlot?: React.ReactNode | undefined;
+	readonly userRole?: StaffRole | string | undefined;
 }
 
 export function FinanceTabsNavBar({
 	activeTab,
 	onSelectTab,
 	mobileActionsSlot,
+	userRole,
 }: FinanceTabsNavBarProps): React.JSX.Element {
 	const { hasPayrollModule } = useWorkspaceProfile();
+	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const effectiveRole = userRole ?? selectedWorkspaceRole;
 	const isCompactScreen = useIsMobile(640);
-	const showPayrollTab = hasPayrollModule || isDemoShowcaseMode();
+	const showPayrollTab =
+		(hasPayrollModule || isDemoShowcaseMode()) &&
+		canViewAllDoctorPayrolls(effectiveRole);
+	const showClearingTab = !isSoloDoctor && isMultiBranch;
 
 	const options = [
 		{
@@ -38,6 +51,15 @@ export function FinanceTabsNavBar({
 			label: isCompactScreen ? "Смены" : "Журнал смен",
 			testId: "tab-shift-journal",
 		},
+		...(showClearingTab
+			? [
+					{
+						value: "clearing" as const,
+						label: isCompactScreen ? "Клиринг" : "Клиринг филиалов",
+						testId: "tab-network-clearing",
+					},
+				]
+			: []),
 	];
 
 	return (

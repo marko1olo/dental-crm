@@ -26,7 +26,16 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 	onOpenPatientEmk,
 	onOpenCashCheckout,
 	embeddedInCockpit = false,
+	userRole,
 }) => {
+	const showPaymentTab =
+		userRole === "solo_doctor" ||
+		userRole === "administrator" ||
+		userRole === "senior_admin" ||
+		userRole === "registrar" ||
+		userRole === "cashier" ||
+		userRole === "accountant";
+
 	return (
 		<div
 			className="mobile-shift-ui-container"
@@ -48,7 +57,8 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 				filteredAppointments={filteredAppointments}
 				onSelectAppointment={onSelectAppointment}
 				onOpenPatientEmk={onOpenPatientEmk}
-				onOpenCashCheckout={onOpenCashCheckout}
+				onOpenCashCheckout={showPaymentTab ? onOpenCashCheckout : undefined}
+				showPaymentTab={showPaymentTab}
 			/>
 		</div>
 	);

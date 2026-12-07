@@ -16,7 +16,7 @@ export interface DoctorShiftStats {
 	readonly completedCount: number;
 	readonly inProgressCount: number;
 	readonly totalRevenueRub: number;
-	readonly doctorCommissionPct: number;
+	readonly doctorCommissionPct: number | null;
 	readonly estimatedDoctorPayoutRub: number;
 	readonly hasActiveOvertime: boolean;
 	readonly chairOccupancyPct?: number | undefined;
@@ -45,5 +45,6 @@ export interface DoctorShiftControlBarProps {
 	readonly onChangeOperationalState?: ((state: ShiftOperationalState) => void) | undefined;
 	readonly onPrintPreliminaryReport?: (() => void) | undefined;
 	readonly onCallAssistant?: (() => void) | undefined;
+	readonly hidePayrollControls?: boolean | undefined;
 	readonly className?: string | undefined;
 }

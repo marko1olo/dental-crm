@@ -92,12 +92,20 @@ describe("роли, которые можно завести карточкой 
 		assert.ok((INVITABLE_STAFF_ROLES as readonly string[]).includes("owner"));
 	});
 
-	test("остальные роли на месте: врач, ассистент, администратор, управляющий", () => {
+	test("остальные роли на месте: все приглашаемые роли кроме владельца и куратора", () => {
 		assert.deepEqual([...CREATABLE_STAFF_ROLES].sort(), [
+			"accountant",
 			"administrator",
 			"assistant",
+			"call_center_operator",
+			"dental_technician",
 			"doctor",
+			"head_doctor",
 			"manager",
+			"marketer",
+			"registrar",
+			"senior_admin",
+			"senior_nurse",
 		]);
 	});
 });
