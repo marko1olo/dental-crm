@@ -6,9 +6,11 @@ import {
 	filterAndSortCuratorQueue,
 } from "@dental/shared";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { useSettingsStore } from "../../store/settingsStore";
 import { CuratorConversionFunnel } from "./CuratorConversionFunnel";
 import { CuratorQueueCard } from "./CuratorQueueCard";
 import { TreatmentPlanStudioModal } from "../treatment-plans/TreatmentPlanStudioModal";
+import { CuratorBriefModal } from "./curatorModules/CuratorBriefModal";
 import { CuratorHeader } from "./curatorModules/CuratorHeader";
 import { CuratorKpiCardsGrid } from "./curatorModules/CuratorKpiCardsGrid";
 import { CuratorQueueFiltersBar } from "./curatorModules/CuratorQueueFiltersBar";
@@ -41,6 +43,8 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 	className = "",
 }) => {
 	const { dashboard } = useAppLogicContext();
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const isSoloDoctor = clinicMode === "solo_doctor";
 	const [selectedCuratorId, setSelectedCuratorId] = useState<string>("all");
 	const [selectedStage, setSelectedStage] = useState<CuratorFunnelStage | "all">("all");
 	const [selectedPriceRange, setSelectedPriceRange] = useState<"all" | "low" | "medium" | "high">("all");
@@ -48,6 +52,7 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 	const [onlyAttentionFlags, setOnlyAttentionFlags] = useState<boolean>(false);
 	const [sortBy, setSortBy] = useState<"priority" | "sum_desc" | "days_in_stage_desc" | "assigned_at_desc">("priority");
 	const [assignmentTarget, setAssignmentTarget] = useState<CuratorAssignmentTarget | null>(null);
+	const [briefTarget, setBriefTarget] = useState<CuratorPatientQueueItem | null>(null);
 	const [openMenuPlanId, setOpenMenuPlanId] = useState<string | null>(null);
 	const [visibleQueueCount, setVisibleQueueCount] = useState<number>(35);
 
@@ -76,7 +81,12 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 
 	return (
 		<div className={`curator-dashboard-container ${className}`}>
-			<CuratorHeader staffCurators={staffCurators} selectedCuratorId={selectedCuratorId} onSelectCuratorId={(id) => { setSelectedCuratorId(id); setVisibleQueueCount(35); }} />
+			<CuratorHeader
+				staffCurators={staffCurators}
+				selectedCuratorId={selectedCuratorId}
+				onSelectCuratorId={(id) => { setSelectedCuratorId(id); setVisibleQueueCount(35); }}
+				isSoloDoctor={isSoloDoctor}
+			/>
 			<CuratorKpiCardsGrid metrics={metrics} />
 			<CuratorConversionFunnel metrics={metrics} selectedStage={selectedStage} onSelectStage={(stage) => { setSelectedStage(stage); setVisibleQueueCount(35); }} />
 
@@ -110,6 +120,8 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 									onCloseMenu={() => setOpenMenuPlanId(null)}
 									onOpenPatientCard={onOpenPatientCard}
 									onOpenPatientPlan={onOpenPatientPlan}
+									onOpenBrief={setBriefTarget}
+									isSoloDoctor={isSoloDoctor}
 									onAdvanceStage={(it) => {
 										const next = (it.funnelStage === "consultation" ? "plan_negotiation" : it.funnelStage === "plan_negotiation" ? "prepayment" : it.funnelStage === "prepayment" ? "treatment_start" : "completed") as CuratorFunnelStage;
 										advanceStage(it.patientId, it.treatmentPlanId, next);
@@ -145,6 +157,15 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 					initialActiveTab="curator"
 				/>
 			)}
+
+			<CuratorBriefModal
+				key={briefTarget?.treatmentPlanId ?? "closed"}
+				open={Boolean(briefTarget)}
+				planId={briefTarget?.treatmentPlanId ?? null}
+				patientName={briefTarget?.patientFullName ?? ""}
+				planTitle={briefTarget?.treatmentPlanTitle ?? ""}
+				onClose={() => setBriefTarget(null)}
+			/>
 		</div>
 	);
 };

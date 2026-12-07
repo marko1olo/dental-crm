@@ -12,12 +12,14 @@ export interface CuratorHeaderProps {
 	readonly staffCurators: readonly CuratorOption[];
 	readonly selectedCuratorId: string;
 	readonly onSelectCuratorId: (id: string) => void;
+	readonly isSoloDoctor?: boolean | undefined;
 }
 
 export const CuratorHeader: React.FC<CuratorHeaderProps> = ({
 	staffCurators,
 	selectedCuratorId,
 	onSelectCuratorId,
+	isSoloDoctor = false,
 }) => {
 	const options = [
 		{ value: "all", label: "Все кураторы клиники" },
@@ -34,23 +36,27 @@ export const CuratorHeader: React.FC<CuratorHeaderProps> = ({
 					<UserCheck className="w-6 h-6" />
 				</div>
 				<div>
-					<h2 className="curator-header-title">Куратор планов лечения</h2>
+					<h2 className="curator-header-title">
+						{isSoloDoctor ? "Планы лечения и согласования" : "Куратор планов лечения"}
+					</h2>
 					<p className="curator-header-subtitle">
-						Сквозное ведение пациентов от консультации до 100% оплаты
+						Сквозное ведение пациентов от консультации до полной оплаты
 					</p>
 				</div>
 			</div>
 
-			<div className="curator-header-controls">
-				<span className="text-[13px] font-semibold text-[var(--ink-muted)]">Куратор:</span>
-				<DenteSelect
-					value={selectedCuratorId}
-					onChange={onSelectCuratorId}
-					options={options}
-					ariaLabel="Фильтр по куратору"
-					className="min-w-[200px]"
-				/>
-			</div>
+			{!isSoloDoctor ? (
+				<div className="curator-header-controls">
+					<span className="text-[13px] font-semibold text-[var(--ink-muted)]">Куратор:</span>
+					<DenteSelect
+						value={selectedCuratorId}
+						onChange={onSelectCuratorId}
+						options={options}
+						ariaLabel="Фильтр по куратору"
+						className="min-w-[200px]"
+					/>
+				</div>
+			) : null}
 		</div>
 	);
 };

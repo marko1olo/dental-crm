@@ -2,12 +2,12 @@ import {
 	CURATOR_STAGE_DEFINITIONS,
 	type CuratorPatientQueueItem,
 } from "@dental/shared";
-import { CheckCircle2, Clock, Layers, Phone } from "lucide-react";
+import { CheckCircle2, Clock, FileText, Layers, Phone, Sparkles } from "lucide-react";
 import React from "react";
 import { CuratorCardActionsMenu } from "./curatorModules/CuratorCardActionsMenu";
 import { CuratorCardAttentionBadges } from "./curatorModules/CuratorCardAttentionBadges";
 import { CuratorCardFinancials } from "./curatorModules/CuratorCardFinancials";
-import { DenteButton } from "../ui";
+import { DenteBadge, DenteButton } from "../ui";
 
 export interface CuratorQueueCardProps {
 	readonly item: CuratorPatientQueueItem;
@@ -16,6 +16,8 @@ export interface CuratorQueueCardProps {
 	readonly onCloseMenu: () => void;
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
 	readonly onOpenPatientPlan?: ((patientId: string, planId: string) => void) | undefined;
+	readonly onOpenBrief?: ((item: CuratorPatientQueueItem) => void) | undefined;
+	readonly isSoloDoctor?: boolean | undefined;
 	readonly onAdvanceStage: (item: CuratorPatientQueueItem) => void;
 	readonly onAssignCurator: (target: {
 		patientId: string;
@@ -33,14 +35,20 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 	onCloseMenu,
 	onOpenPatientCard,
 	onOpenPatientPlan,
+	onOpenBrief,
+	isSoloDoctor = false,
 	onAdvanceStage,
 	onAssignCurator,
 }) => {
 	const stageDef = CURATOR_STAGE_DEFINITIONS.find((d) => d.stage === item.funnelStage);
 	const initials = item.patientFullName.split(" ").map((n) => n[0]).slice(0, 2).join("");
+	const hasPortalActivity = Boolean(
+		item.notes?.toLowerCase().includes("портал") ||
+			item.notes?.toLowerCase().includes("смет"),
+	);
 
 	return (
-		<div className="curator-patient-card">
+		<div className="curator-patient-card" data-testid={`curator-queue-card-${item.treatmentPlanId}`}>
 			<div className="curator-patient-card-header">
 				<div className="curator-patient-info">
 					<div className="curator-patient-avatar">{initials}</div>
@@ -56,6 +64,11 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 				</div>
 
 				<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+					{hasPortalActivity ? (
+						<DenteBadge tone="info" icon={<FileText className="w-3 h-3" />}>
+							Смета открыта
+						</DenteBadge>
+					) : null}
 					<span className={`curator-kpi-badge curator-badge-${stageDef?.colorTheme || "blue"}`} style={{ fontSize: "12px", padding: "4px 10px" }}>
 						Этап {stageDef?.stepNumber}: {stageDef?.title}
 					</span>
@@ -67,7 +80,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 			</div>
 
 			<CuratorCardAttentionBadges flags={item.attentionFlags} />
-			<CuratorCardFinancials item={item} />
+			<CuratorCardFinancials item={item} isSoloDoctor={isSoloDoctor} />
 
 			<div className="curator-patient-actions">
 				{stageDef?.nextStage ? (
@@ -114,9 +127,23 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 					</>
 				)}
 
+				{onOpenBrief ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => onOpenBrief(item)}
+						clinicalAutonomy
+						data-testid={`curator-brief-btn-${item.treatmentPlanId}`}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					>
+						Шпаргалка перед звонком
+					</DenteButton>
+				) : null}
+
 				<CuratorCardActionsMenu
 					item={item}
 					isOpenMenu={isOpenMenu}
+					isSoloDoctor={isSoloDoctor}
 					onToggleMenu={onToggleMenu}
 					onCloseMenu={onCloseMenu}
 					onOpenPatientCard={onOpenPatientCard}

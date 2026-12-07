@@ -119,6 +119,9 @@ const ENUM_LABELS_RU: Readonly<Record<string, string>> = {
 	daily: "Ежедневно",
 	yandex_disk: "Яндекс Диск",
 	s3_ru: "Облачное хранилище S3",
+	shadow: "Теневой",
+	semi_auto: "С подтверждением",
+	full_auto: "Полный автопилот",
 };
 
 const WEEKDAY_PILLS: readonly { readonly day: number; readonly label: string }[] = [

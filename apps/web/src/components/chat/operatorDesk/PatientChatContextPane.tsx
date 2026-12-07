@@ -3,13 +3,31 @@
  * Показывает баланс (в копейках через DenteMoney), ближайший визит, активный план лечения и историю звонков.
  */
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { rublesToKopecks } from "@dental/shared";
-import { Calendar, FileText, PhoneIncoming, PhoneOutgoing, RefreshCw, UserPlus, Wallet } from "lucide-react";
+import {
+	Calendar,
+	FileText,
+	PauseCircle,
+	PhoneIncoming,
+	PhoneOutgoing,
+	RefreshCw,
+	ShieldCheck,
+	Sparkles,
+	UserPlus,
+	Wallet,
+} from "lucide-react";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { parseJsonResponse } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { formatPhoneDisplay } from "../../../store/telephonyStore";
+import {
+	fetchPatientAutopilotContext,
+	formatSequenceKindRu,
+	stopAutopilotSequenceRequest,
+	type PatientAutopilotContextDto,
+} from "../../../features/revenue-autopilot";
+import { showToast } from "../../GlobalToast";
 import { DenteBadge } from "../../ui/DenteBadge";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteEmptyState } from "../../ui/DenteEmptyState";
@@ -52,6 +70,7 @@ export interface PatientChatContextPaneProps {
 	readonly onOpenQuickBooking: () => void;
 	readonly onOpenLinkPatient: () => void;
 	readonly onInsertTextToComposer: (text: string) => void;
+	readonly externalRefreshKey?: number | undefined;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -200,11 +219,16 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 	onOpenQuickBooking,
 	onOpenLinkPatient,
 	onInsertTextToComposer,
+	externalRefreshKey = 0,
 }) => {
 	const [snapshot, setSnapshot] = useState<PatientContextSnapshot | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [reloadToken, setReloadToken] = useState(0);
+	const [autopilotContext, setAutopilotContext] = useState<PatientAutopilotContextDto | null>(null);
+	const [autopilotLoading, setAutopilotLoading] = useState(false);
+	const [autopilotError, setAutopilotError] = useState<string | null>(null);
+	const [isStoppingSequence, setIsStoppingSequence] = useState(false);
 
 	const patientId = activeConv?.patientId ?? null;
 
@@ -260,6 +284,75 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 
 		return () => controller.abort();
 	}, [patientId, reloadToken]);
+
+	useEffect(() => {
+		if (!patientId) {
+			setAutopilotContext(null);
+			setAutopilotError(null);
+			setAutopilotLoading(false);
+			return;
+		}
+		const controller = new AbortController();
+		setAutopilotLoading(true);
+		setAutopilotError(null);
+		fetchPatientAutopilotContext(patientId, controller.signal)
+			.then((ctx) => {
+				if (!controller.signal.aborted) {
+					setAutopilotContext(ctx);
+				}
+			})
+			.catch((err) => {
+				if (controller.signal.aborted) return;
+				const message =
+					err instanceof Error ? err.message : "Не удалось загрузить статус автопилота";
+				clientLogger.warn("PatientChatContextPane autopilot context failed", {
+					patientId,
+					message,
+				});
+				setAutopilotError(message);
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setAutopilotLoading(false);
+			});
+
+		return () => controller.abort();
+	}, [patientId, reloadToken, externalRefreshKey]);
+
+	const handleStopSequence = useCallback(async () => {
+		const seq = autopilotContext?.activeSequence;
+		if (!seq || isStoppingSequence) return;
+		setIsStoppingSequence(true);
+		try {
+			await stopAutopilotSequenceRequest(seq.id, "Оператор взял диалог в работу");
+			setAutopilotContext((prev) =>
+				prev ? { ...prev, activeSequence: null } : prev,
+			);
+			setReloadToken((n) => n + 1);
+			showToast("Автоцепочка по пациенту остановлена", "success");
+		} catch (err) {
+			const message =
+				err instanceof Error ? err.message : "Не удалось остановить автоцепочку";
+			showToast(message, "error");
+		} finally {
+			setIsStoppingSequence(false);
+		}
+	}, [autopilotContext?.activeSequence, isStoppingSequence]);
+
+	const replyHintText = useMemo(() => {
+		if (snapshot?.activePlan) {
+			return `Здравствуйте! Подскажите, пожалуйста, остались ли вопросы по плану лечения «${snapshot.activePlan.title}»? Подберём удобное время для начала приёма.`;
+		}
+		if (snapshot?.nextVisit) {
+			return `Напоминаем о вашем визите ${formatDateRu(snapshot.nextVisit.startsAt)} к врачу ${snapshot.nextVisit.doctorName}. Подтвердите, пожалуйста, удобно ли это время?`;
+		}
+		if (
+			autopilotContext?.activeSequence?.sequenceKind === "plan_stage_gap" ||
+			autopilotContext?.activeSequence?.sequenceKind === "plan_proposal"
+		) {
+			return "Здравствуйте! Подскажите, пожалуйста, готовы ли вы обсудить этапы предложенного плана лечения? Подберём удобное окно на приём.";
+		}
+		return "Здравствуйте! Подскажите, какое время визита на ближайшие дни было бы вам удобнее? Подберём подходящее окно у врача.";
+	}, [autopilotContext?.activeSequence?.sequenceKind, snapshot?.activePlan, snapshot?.nextVisit]);
 
 	if (!activeConv) {
 		return (
@@ -438,6 +531,96 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					) : (
 						<p className="text-xs text-[var(--ink-muted)]">Активных смет пока нет</p>
 					)}
+				</div>
+
+				<div
+					className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2"
+					data-testid="chat-context-autopilot-card"
+				>
+					<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+						<span className="inline-flex items-center gap-1.5 font-medium">
+							<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
+							Автопилот и согласия
+						</span>
+					</div>
+
+					<div className="flex flex-wrap gap-1.5">
+						<DenteBadge
+							tone={autopilotContext?.serviceConsentGranted === false ? "warning" : "success"}
+						>
+							Сервис: {autopilotContext?.serviceConsentGranted === false ? "Отозвано" : "Разрешён"}
+						</DenteBadge>
+						<DenteBadge
+							tone={autopilotContext?.marketingConsentGranted ? "success" : "neutral"}
+						>
+							Акции: {autopilotContext?.marketingConsentGranted ? "Согласие есть" : "Нет согласия"}
+						</DenteBadge>
+					</div>
+
+					{autopilotLoading ? (
+						<p className="text-xs text-[var(--ink-muted)]">Проверяем активные цепочки…</p>
+					) : autopilotError ? (
+						<div className="flex items-center justify-between gap-2 text-xs text-[var(--bad-fg)]">
+							<span className="truncate">{autopilotError}</span>
+							<DenteButton variant="ghost" size="sm" type="button" onClick={refreshContext}>
+								Повтор
+							</DenteButton>
+						</div>
+					) : autopilotContext?.activeSequence ? (
+						<div className="space-y-2 pt-1 border-t border-[var(--line)]">
+							<div className="flex items-center justify-between gap-2 text-xs">
+								<span className="font-medium text-[var(--ink)] truncate">
+									{formatSequenceKindRu(autopilotContext.activeSequence.sequenceKind)}
+								</span>
+								<span className="text-[var(--ink-muted)] shrink-0">
+									Шаг {autopilotContext.activeSequence.currentStep}
+								</span>
+							</div>
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								type="button"
+								fullWidth
+								loading={isStoppingSequence}
+								onClick={() => {
+									void handleStopSequence();
+								}}
+								data-testid="btn-stop-patient-autopilot"
+							>
+								<PauseCircle className="w-3.5 h-3.5" />
+								Остановить автоцепочку
+							</DenteButton>
+						</div>
+					) : (
+						<p className="text-xs text-[var(--ink-muted)]">
+							Активных автоцепочек по пациенту нет
+						</p>
+					)}
+				</div>
+
+				<div
+					className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2"
+					data-testid="chat-context-reply-hint-card"
+				>
+					<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+						<span className="inline-flex items-center gap-1.5 font-medium">
+							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+							Подсказка ответа
+						</span>
+					</div>
+					<p className="text-xs text-[var(--ink)] leading-relaxed">
+						{replyHintText}
+					</p>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						fullWidth
+						onClick={() => onInsertTextToComposer(replyHintText)}
+						data-testid="btn-insert-reply-hint"
+					>
+						Вставить в ответ
+					</DenteButton>
 				</div>
 
 				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2">

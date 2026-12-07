@@ -77,9 +77,20 @@ export function OmnichannelOperatorDeskView({
 		handleLinkPatientSubmit,
 	} = desk;
 	const [isContextDrawerOpen, setIsContextDrawerOpen] = useState(false);
+	const [contextRefreshKey, setContextRefreshKey] = useState(0);
 
 	const handleInsertText = (snippet: string) => {
 		setInputText(inputText.trim().length > 0 ? `${inputText.trimEnd()}\n${snippet}` : snippet);
+	};
+
+	const handleOperatorSend = async (customText?: string) => {
+		await handleSendMessage(customText);
+		setContextRefreshKey((n) => n + 1);
+	};
+
+	const handleOperatorTakeover = async () => {
+		await handleTakeover();
+		setContextRefreshKey((n) => n + 1);
 	};
 
 	return (
@@ -126,7 +137,7 @@ export function OmnichannelOperatorDeskView({
 							onOpenQuickBooking={handleOpenQuickBooking}
 							onOpenLinkPatient={handleOpenLinkPatient}
 							onOpenContextDrawer={() => setIsContextDrawerOpen(true)}
-							onTakeover={handleTakeover}
+							onTakeover={handleOperatorTakeover}
 							onRelease={handleRelease}
 						/>
 
@@ -138,7 +149,7 @@ export function OmnichannelOperatorDeskView({
 						/>
 
 						{/* Quick Response Clinical Templates */}
-						<QuickRepliesDrawer onSelectReply={handleSendMessage} />
+						<QuickRepliesDrawer onSelectReply={handleOperatorSend} />
 
 						{/* Bottom Send Bar */}
 						<OperatorInputBar
@@ -147,7 +158,9 @@ export function OmnichannelOperatorDeskView({
 							operatorName={operatorName}
 							onInputChange={setInputText}
 							onOperatorNameChange={setOperatorName}
-							onSendMessage={() => handleSendMessage()}
+							onSendMessage={() => {
+								void handleOperatorSend();
+							}}
 						/>
 					</>
 				) : (
@@ -170,6 +183,7 @@ export function OmnichannelOperatorDeskView({
 					onOpenQuickBooking={handleOpenQuickBooking}
 					onOpenLinkPatient={handleOpenLinkPatient}
 					onInsertTextToComposer={handleInsertText}
+					externalRefreshKey={contextRefreshKey}
 				/>
 			</div>
 
@@ -195,6 +209,7 @@ export function OmnichannelOperatorDeskView({
 						handleInsertText(text);
 						setIsContextDrawerOpen(false);
 					}}
+					externalRefreshKey={contextRefreshKey}
 				/>
 			</DenteDrawer>
 

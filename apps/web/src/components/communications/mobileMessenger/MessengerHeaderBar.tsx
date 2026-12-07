@@ -1,6 +1,6 @@
 import React from "react";
 import { Calendar, Search } from "lucide-react";
-import { DenteButton, DenteSegmented } from "../../ui";
+import { DenteBadge, DenteButton, DenteSegmented } from "../../ui";
 import type { ActiveSection } from "./types";
 
 export interface MessengerHeaderBarProps {
@@ -29,13 +29,11 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 			<div className="mobile-messenger-header-top">
 				<div className="mobile-messenger-title-group">
 					<h1 className="mobile-messenger-title">Связь с пациентами</h1>
-					<div
-						className="mobile-messenger-telemetry-badge"
-						title="Шлюзы WhatsApp / Telegram / SMS активны"
-					>
-						<span className="mobile-messenger-telemetry-dot" />
-						<span>На связи</span>
-					</div>
+					<span title="Шлюзы WhatsApp, Telegram и SMS активны">
+						<DenteBadge tone="success" dot>
+							На связи
+						</DenteBadge>
+					</span>
 				</div>
 
 				<div className="mobile-messenger-header-actions">
@@ -100,6 +98,12 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 						value: "bots",
 						label: "Боты",
 						testId: "tab-mobile-bots",
+					},
+					{
+						value: "autopilot",
+						label: "Автопилот",
+						shortLabel: "Авто",
+						testId: "tab-mobile-autopilot",
 					},
 				]}
 			/>

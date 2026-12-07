@@ -1,11 +1,16 @@
 import "./integrationsSection.css";
 import React, { useState } from "react";
+import type { SettingDefinition } from "@dental/shared/settings";
 import { MedflexSettingsTab } from "../../../../components/settings/integrations/MedflexSettingsTab";
 import { PublicBookingLinkPanel } from "../../../../components/settings/PublicBookingLinkPanel";
 import { SettingsMarketingTab } from "../../../../components/settings/SettingsMarketingTab";
 import { SettingsBpmnTab } from "../../../../components/settings/SettingsBpmnTab";
 import { DenteSegmented } from "../../../../components/ui";
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
+import {
+	AutopilotSettingsPanel,
+	isAutopilotIntegrationSetting,
+} from "./AutopilotSettingsPanel";
 import { IntegrationsOverviewGrid } from "./IntegrationsOverviewGrid";
 import { MaxChannelPanel } from "./MaxChannelPanel";
 import { MessageTemplatesPanel } from "./MessageTemplatesPanel";
@@ -16,7 +21,12 @@ import { VkChannelPanel } from "./VkChannelPanel";
 import { WhatsappChannelPanel } from "./WhatsappChannelPanel";
 import type { ChannelId } from "./integrationsApi";
 
-type ChannelWorkspaceTab = ChannelId | "telephony" | "cadence" | "templates";
+type ChannelWorkspaceTab =
+	| ChannelId
+	| "telephony"
+	| "cadence"
+	| "templates"
+	| "autopilot";
 
 export interface IntegrationsSectionProps {
 	readonly resolvedSubTab: string;
@@ -24,7 +34,9 @@ export interface IntegrationsSectionProps {
 	readonly clinicName?: string | undefined;
 	readonly getEffectiveSettingValue?: ((key: string) => unknown) | undefined;
 	readonly onChangeRegistryValue?: ((key: string, value: unknown) => void) | undefined;
-	readonly renderRegistryList: () => React.ReactNode;
+	readonly renderRegistryList: (
+		keysFilter?: (def: SettingDefinition) => boolean,
+	) => React.ReactNode;
 }
 
 /**
@@ -41,7 +53,8 @@ function parseChannelWorkspaceTab(val: string): ChannelWorkspaceTab {
 		val === "sms" ||
 		val === "telephony" ||
 		val === "cadence" ||
-		val === "templates"
+		val === "templates" ||
+		val === "autopilot"
 	) {
 		return val;
 	}
@@ -109,7 +122,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 	}
 
 	const activeOverviewChannel: ChannelId | "cadence" | "templates" =
-		channelTab === "telephony" ? "sms" : channelTab;
+		channelTab === "telephony" || channelTab === "autopilot" ? "sms" : channelTab;
 
 	return (
 		<div
@@ -135,6 +148,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 						{ value: "telephony", label: "Телефония и DaData", testId: "integrations-tab-telephony" },
 						{ value: "cadence", label: "Авторассылки", testId: "integrations-tab-cadence" },
 						{ value: "templates", label: "Шаблоны", testId: "integrations-tab-templates" },
+						{ value: "autopilot", label: "Автопилот", testId: "integrations-tab-autopilot" },
 					]}
 				/>
 			</div>
@@ -158,11 +172,14 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				/>
 			) : channelTab === "cadence" ? (
 				<ReminderCadencePanel onChangeRegistryValue={onChangeRegistryValue} />
+			) : channelTab === "autopilot" ? (
+				<AutopilotSettingsPanel renderRegistryList={renderRegistryList} />
 			) : (
 				<MessageTemplatesPanel />
 			)}
 
-			{renderRegistryList()}
+			{channelTab !== "autopilot" &&
+				renderRegistryList((def) => !isAutopilotIntegrationSetting(def))}
 		</div>
 	);
 };

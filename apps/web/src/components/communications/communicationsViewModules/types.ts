@@ -14,6 +14,7 @@ export type CommunicationEvent = Dashboard["communicationEvents"][number];
 export type CommunicationActiveSection =
 	| "tasks"
 	| "omnichannel"
+	| "autopilot"
 	| "chat"
 	| "notifications"
 	| "staff_chat"

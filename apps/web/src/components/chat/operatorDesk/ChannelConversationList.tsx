@@ -49,23 +49,23 @@ export function ChannelConversationList({
 }: ChannelConversationListProps) {
 	return (
 		<div
-			className={`w-full md:w-[252px] 2xl:w-[280px] shrink-0 border-r border-[var(--line,#e2e8f0)] flex flex-col bg-[var(--paper-soft,#f8fafc)] ${
+			className={`w-full md:w-[292px] 2xl:w-[312px] shrink-0 border-r border-[var(--line,#e2e8f0)] flex flex-col bg-[var(--paper-soft,#f8fafc)] ${
 				isMobileThreadOpen ? "hidden md:flex" : "flex"
 			}`}
 		>
 			{/* Top Header & Search */}
 			<div className="p-3 border-b border-[var(--line,#e2e8f0)] flex flex-col gap-2.5">
-				<div className="flex items-center justify-between">
-					<div className="flex items-center gap-2">
-						<div className="w-8 h-8 rounded-lg bg-teal-500/10 text-teal-600 flex items-center justify-center font-bold">
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex items-center gap-2 min-w-0">
+						<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
 							<MessageSquare size={16} />
 						</div>
-						<div>
-							<h3 className="font-bold text-sm leading-tight">Пульт оператора ботов</h3>
-							<p className="text-[11px] text-[var(--muted,#64748b)]">TG, VK, WA, MAX в одном окне</p>
+						<div className="min-w-0">
+							<h3 className="font-bold text-sm leading-tight truncate">Пульт оператора</h3>
+							<p className="text-[11px] text-[var(--ink-muted)] truncate">TG, VK, WA, MAX в одном окне</p>
 						</div>
 					</div>
-					<div className="flex items-center gap-1">
+					<div className="flex items-center gap-1 shrink-0">
 						<DenteButton
 							variant="ghost"
 							size="sm"
@@ -85,7 +85,7 @@ export function ChannelConversationList({
 					<Search size={14} className="dente-search-icon" />
 					<input
 						type="text"
-						placeholder="Поиск по пациенту, телефону..."
+						placeholder="Пациент или телефон"
 						value={searchQuery}
 						onChange={(e) => onSetSearchQuery(e.target.value)}
 						className="dente-search-input"
@@ -121,15 +121,13 @@ export function ChannelConversationList({
 				/>
 
 				{/* Status Sub-filter: All / Intercepted / Bot */}
-				<div className="dente-filter-chips flex items-center flex-nowrap gap-1.5 overflow-x-auto scrollbar-none pb-0">
+				<div className="flex items-center flex-nowrap gap-1 overflow-x-auto pb-0">
 					<DenteButton
 						variant={statusFilter === "all" ? "secondary" : "ghost"}
 						size="sm"
 						type="button"
 						onClick={() => onSetStatusFilter("all")}
-						className={`dente-filter-chip h-7 min-h-0 px-2.5 gap-1.5 text-xs shrink-0 ${
-							statusFilter === "all" ? "active" : ""
-						}`}
+						className="h-7 min-h-0 px-2 gap-1 text-xs shrink-0"
 						data-active={statusFilter === "all"}
 					>
 						<span>Все ({conversations.length})</span>
@@ -140,9 +138,7 @@ export function ChannelConversationList({
 						type="button"
 						onClick={() => onSetStatusFilter("intercepted")}
 						leftIcon={<UserCheck size={13} className="shrink-0" />}
-						className={`dente-filter-chip h-7 min-h-0 px-2.5 gap-1.5 text-xs shrink-0 ${
-							statusFilter === "intercepted" ? "active" : ""
-						}`}
+						className="h-7 min-h-0 px-2 gap-1 text-xs shrink-0"
 						data-active={statusFilter === "intercepted"}
 					>
 						<span>Перехвачен</span>
@@ -154,9 +150,7 @@ export function ChannelConversationList({
 						onClick={() => onSetStatusFilter("bot")}
 						title="Отвечает бот"
 						leftIcon={<Bot size={13} className="shrink-0" />}
-						className={`dente-filter-chip h-7 min-h-0 px-2.5 gap-1.5 text-xs shrink-0 ${
-							statusFilter === "bot" ? "active" : ""
-						}`}
+						className="h-7 min-h-0 px-2 gap-1 text-xs shrink-0"
 						data-active={statusFilter === "bot"}
 					>
 						<span>Бот</span>

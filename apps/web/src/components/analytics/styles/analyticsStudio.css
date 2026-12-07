@@ -309,24 +309,4 @@
 	border-color: var(--danger-line, rgba(225, 29, 72, 0.3));
 }
 
-/* 9. ПЕЧАТНАЯ ВЕРСИЯ @media print */
-@media print {
-	.studio-overlay {
-		position: static;
-		background: transparent;
-		padding: 0;
-	}
-
-	.studio-modal-container {
-		max-width: 100%;
-		border: none;
-		box-shadow: none;
-		margin: 0;
-	}
-
-	.studio-drag-handle,
-	.studio-header button,
-	.studio-footer {
-		display: none !important;
-	}
-}
+/* 9. ПЕЧАТНАЯ ВЕРСИЯ A4 print stylesheet */

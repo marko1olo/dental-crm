@@ -10,6 +10,7 @@ export type CommunicationsActiveChatPaneProps = {
 const OmnichannelOperatorDesk = lazy(() => import("../../chat/OmnichannelOperatorDesk").then((m) => ({ default: m.OmnichannelOperatorDesk })));
 const StaffMessengerPanel = lazy(() => import("../StaffMessengerPanel").then((m) => ({ default: m.StaffMessengerPanel })));
 const PatientNotificationCenter = lazy(() => import("../../notifications/PatientNotificationCenter").then((m) => ({ default: m.PatientNotificationCenter })));
+const RevenueAutopilotView = lazy(() => import("../../../features/revenue-autopilot/RevenueAutopilotView").then((m) => ({ default: m.RevenueAutopilotView })));
 
 export function CommunicationsActiveChatPane({ ctrl }: CommunicationsActiveChatPaneProps) {
 	return (
@@ -17,6 +18,11 @@ export function CommunicationsActiveChatPane({ ctrl }: CommunicationsActiveChatP
 			{(ctrl.activeSection === "omnichannel" || ctrl.activeSection === "bot_inbox") && (
 				<div className="flex-1 min-h-0 h-full overflow-hidden flex flex-col w-full">
 					<Suspense fallback={null}><OmnichannelOperatorDesk className="flex-1 min-h-0" /></Suspense>
+				</div>
+			)}
+			{ctrl.activeSection === "autopilot" && (
+				<div className="flex-1 min-h-0 overflow-y-auto mb-5 w-full max-w-full" data-testid="communications-autopilot-pane">
+					<Suspense fallback={null}><RevenueAutopilotView /></Suspense>
 				</div>
 			)}
 			{ctrl.activeSection === "staff_chat" && (

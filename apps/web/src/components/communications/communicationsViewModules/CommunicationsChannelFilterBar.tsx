@@ -1,4 +1,4 @@
-import { Bell, MessageSquare, MoreHorizontal, Radio } from "lucide-react";
+import { Bell, MessageSquare, MoreHorizontal, Radio, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { DenteButton, DenteSegmented } from "../../ui";
 import { CommunicationsMoreMenu } from "./CommunicationsMoreMenu";
@@ -7,8 +7,9 @@ import type { CommunicationActiveSection, CommunicationsChannelFilterBarProps } 
 const SECTIONS: { id: CommunicationActiveSection; label: string; icon: LucideIcon; testId?: string; title?: string }[] = [
 	{ id: "tasks", label: "Очередь и рассылки", icon: MessageSquare },
 	{ id: "omnichannel", label: "Чаты и мессенджеры", icon: MessageSquare, testId: "communications-tab-omnichannel", title: "Чаты и мессенджеры" },
+	{ id: "autopilot", label: "Автопилот", icon: Zap, testId: "communications-tab-autopilot", title: "Автопилот выручки и возврата пациентов" },
 	{ id: "notifications", label: "Уведомления", icon: Bell },
-	{ id: "staff_chat", label: "Интерком", icon: Radio, testId: "communications-tab-staff-chat", title: "Внутренний чат клиники / Интерком" },
+	{ id: "staff_chat", label: "Интерком", icon: Radio, testId: "communications-tab-staff-chat", title: "Внутренний чат клиники и интерком" },
 ];
 
 export function CommunicationsChannelFilterBar({

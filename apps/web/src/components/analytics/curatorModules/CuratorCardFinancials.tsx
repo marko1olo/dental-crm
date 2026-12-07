@@ -1,11 +1,16 @@
 import React from "react";
 import type { CuratorPatientQueueItem } from "@dental/shared";
+import { DenteMoney } from "../../ui";
 
 export interface CuratorCardFinancialsProps {
 	readonly item: CuratorPatientQueueItem;
+	readonly isSoloDoctor?: boolean | undefined;
 }
 
-export const CuratorCardFinancials: React.FC<CuratorCardFinancialsProps> = ({ item }) => {
+export const CuratorCardFinancials: React.FC<CuratorCardFinancialsProps> = ({
+	item,
+	isSoloDoctor = false,
+}) => {
 	return (
 		<div className="curator-patient-financials">
 			<div className="curator-fin-item col-span-2 sm:flex-1 min-w-0">
@@ -16,34 +21,34 @@ export const CuratorCardFinancials: React.FC<CuratorCardFinancialsProps> = ({ it
 			</div>
 			<div className="curator-fin-item">
 				<span className="curator-fin-label">Итого по смете</span>
-				<span className="curator-fin-value">
-					{item.planTotalPriceRub.toLocaleString("ru-RU")} ₽
-				</span>
+				<DenteMoney kopecks={item.planTotalPriceKopecks} size="sm" align="left" />
 			</div>
 			<div className="curator-fin-item">
 				<span className="curator-fin-label">Внесено</span>
-				<span className="curator-fin-value text-[var(--primary)]">
-					{item.paidAmountRub.toLocaleString("ru-RU")} ₽
-				</span>
+				<DenteMoney
+					kopecks={item.paidAmountKopecks}
+					size="sm"
+					align="left"
+					emphasize="positive"
+				/>
 			</div>
 			<div className="curator-fin-item">
 				<span className="curator-fin-label">Остаток</span>
-				<span
-					className={`curator-fin-value ${
-						item.remainingAmountRub > 0
-							? "text-[var(--primary)]"
-							: "text-[var(--ink-muted)]"
-					}`}
-				>
-					{item.remainingAmountRub.toLocaleString("ru-RU")} ₽
-				</span>
+				<DenteMoney
+					kopecks={item.remainingAmountKopecks}
+					size="sm"
+					align="left"
+					emphasize={item.remainingAmountKopecks > 0 ? "default" : "muted"}
+				/>
 			</div>
-			<div className="curator-fin-item">
-				<span className="curator-fin-label">Куратор</span>
-				<span className="curator-fin-value text-[13px]">
-					{item.curatorFullName}
-				</span>
-			</div>
+			{!isSoloDoctor ? (
+				<div className="curator-fin-item">
+					<span className="curator-fin-label">Куратор</span>
+					<span className="curator-fin-value text-[13px]">
+						{item.curatorFullName}
+					</span>
+				</div>
+			) : null}
 		</div>
 	);
 };

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { OmnichannelOperatorDesk } from "../../chat/OmnichannelOperatorDesk";
 import { DialogsFeedView } from "./DialogsFeedView";
 import { FullscreenChatView } from "./FullscreenChatView";
@@ -7,6 +7,12 @@ import { MobileJournalSection } from "./MobileJournalSection";
 import { MobileTasksSection } from "./MobileTasksSection";
 import type { MobileCommunicationsMessengerProps } from "./types";
 import type { useMobileMessengerLogic } from "./useMobileMessengerLogic";
+
+const RevenueAutopilotView = lazy(() =>
+	import("../../../features/revenue-autopilot/RevenueAutopilotView").then((m) => ({
+		default: m.RevenueAutopilotView,
+	})),
+);
 
 export interface MobileMessengerViewProps {
 	props: MobileCommunicationsMessengerProps;
@@ -45,6 +51,14 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 			{logic.activeSection === "bots" && (
 				<main className="p-2 pb-24" data-testid="mobile-bots-operator-section">
 					<OmnichannelOperatorDesk />
+				</main>
+			)}
+
+			{logic.activeSection === "autopilot" && (
+				<main className="p-2 pb-24" data-testid="mobile-autopilot-section">
+					<Suspense fallback={null}>
+						<RevenueAutopilotView />
+					</Suspense>
 				</main>
 			)}
 

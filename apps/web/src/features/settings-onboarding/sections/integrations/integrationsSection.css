@@ -79,12 +79,12 @@
 			min-height: 44px;
 		}
 
-		#settings.settings-zone {
+		.settings-zone {
 			border: 0;
 			border-radius: 0;
 			box-shadow: none;
 			background: transparent;
-			padding-inline: 0;
+			padding: 0;
 		}
 	}
 }
@@ -117,7 +117,7 @@
 			font-size: 12px;
 		}
 
-		.dente-settings-subtabs-grid2x2 .dente-segmented-bar {
+		.dente-settings-subtabs-wrap.dente-settings-subtabs-grid2x2 .dente-segmented-bar {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			width: 100%;

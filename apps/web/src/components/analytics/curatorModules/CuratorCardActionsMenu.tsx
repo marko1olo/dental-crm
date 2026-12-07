@@ -6,6 +6,7 @@ import { DenteButton, DentePopover } from "../../ui";
 export interface CuratorCardActionsMenuProps {
 	readonly item: CuratorPatientQueueItem;
 	readonly isOpenMenu: boolean;
+	readonly isSoloDoctor?: boolean | undefined;
 	readonly onToggleMenu: () => void;
 	readonly onCloseMenu: () => void;
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
@@ -21,6 +22,7 @@ export interface CuratorCardActionsMenuProps {
 export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 	item,
 	isOpenMenu,
+	isSoloDoctor = false,
 	onToggleMenu,
 	onCloseMenu,
 	onOpenPatientCard,
@@ -66,26 +68,28 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 							<span>Позвонить</span>
 						</a>
 					)}
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={() => {
-							close();
-							onCloseMenu();
-							onAssignCurator({
-								patientId: item.patientId,
-								patientName: item.patientFullName,
-								planId: item.treatmentPlanId,
-								planTitle: item.treatmentPlanTitle,
-								currentCuratorId: item.curatorId,
-							});
-						}}
-						clinicalAutonomy
-						className="w-full justify-start min-h-[44px]"
-						leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary)]" />}
-					>
-						Сменить куратора
-					</DenteButton>
+					{!isSoloDoctor ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								close();
+								onCloseMenu();
+								onAssignCurator({
+									patientId: item.patientId,
+									patientName: item.patientFullName,
+									planId: item.treatmentPlanId,
+									planTitle: item.treatmentPlanTitle,
+									currentCuratorId: item.curatorId,
+								});
+							}}
+							clinicalAutonomy
+							className="w-full justify-start min-h-[44px]"
+							leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary)]" />}
+						>
+							Сменить куратора
+						</DenteButton>
+					) : null}
 					{onOpenPatientCard && (
 						<DenteButton
 							variant="ghost"

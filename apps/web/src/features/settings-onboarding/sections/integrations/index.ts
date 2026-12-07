@@ -42,4 +42,9 @@ export {
 } from "./ReminderCadencePanel";
 export { MessageTemplatesPanel } from "./MessageTemplatesPanel";
 export { TelephonyAndDadataPanel } from "./TelephonyAndDadataPanel";
+export {
+	AutopilotSettingsPanel,
+	isAutopilotIntegrationSetting,
+	type AutopilotSettingsPanelProps,
+} from "./AutopilotSettingsPanel";
 export * from "./integrationsApi";
