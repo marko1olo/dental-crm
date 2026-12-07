@@ -133,6 +133,7 @@ import { registerV3B6Routes } from "../routes/v3b6/index.js";
 import { registerSec6Routes } from "../routes/sec6/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
 import { registerPublicAtmosphereRoutes } from "../routes/publicAtmosphereRoutes.js";
+import { registerAmbientMusicRoutes } from "../routes/ambientMusicRoutes.js";
 import { registerMedLegalRoutes } from "../routes/medlegal/index.js";
 import { registerWhiteLabelRoutes } from "../routes/whitelabel/whitelabelRoutes.js";
 
@@ -334,6 +335,9 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// On-demand галерея фонов VisualAtmosphereEngine v2 вне Android APK (Волна V3-F9)
 	await registerPublicAtmosphereRoutes(app);
+
+	// Потоковая фоновая музыка клиники и каталог треков без раздувания APK (Волна MA-1/MA-2 Core)
+	await registerAmbientMusicRoutes(app);
 
 	// Multi-Branch Network & Franchise HQ (Волна V3-B1)
 	await registerNetworkRoutes(app);

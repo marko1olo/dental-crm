@@ -1,9 +1,10 @@
 /**
  * loungeChimeAudio.ts — Звуковой сигнализатор вызова (Web Audio API)
  * Воспроизводит мягкий двухтональный сигнал вызова (D5 -> A5)
- * с автоматическим освобождением AudioContext во избежание утечек памяти.
+ * с автоматическим приглушением фоновой музыки и освобождением AudioContext.
  */
 
+import { beginDucking } from "../../services/audio/ambientAudioDuckingBus";
 import { logger } from "../../utils/logger";
 
 declare global {
@@ -15,10 +16,12 @@ declare global {
 export function playCallingChime(): void {
 	if (typeof window === "undefined") return;
 
+	let releaseDucking: (() => void) | null = null;
 	try {
 		const AudioCtx = window.AudioContext || window.webkitAudioContext;
 		if (!AudioCtx) return;
 
+		releaseDucking = beginDucking("chime", 0.2, 2500);
 		const ctx = new AudioCtx();
 		const now = ctx.currentTime;
 
@@ -46,7 +49,7 @@ export function playCallingChime(): void {
 		osc2.start(now + 0.22);
 		osc2.stop(now + 0.8);
 
-		// Автоматически закрываем AudioContext после звучания
+		// Автоматически закрываем AudioContext и снимаем дакинг после звучания
 		setTimeout(() => {
 			try {
 				if (ctx.state !== "closed") {
@@ -54,9 +57,12 @@ export function playCallingChime(): void {
 				}
 			} catch (closeErr: unknown) {
 				logger.debug("[loungeChimeAudio] AudioContext already closed:", closeErr);
+			} finally {
+				releaseDucking?.();
 			}
 		}, 1200);
 	} catch (err: unknown) {
+		releaseDucking?.();
 		// AudioContext заблокирован браузером до первого жеста пользователя
 		logger.warn("[loungeChimeAudio] playCallingChime failed:", err);
 	}
