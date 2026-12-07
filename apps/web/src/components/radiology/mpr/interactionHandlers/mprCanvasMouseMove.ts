@@ -124,6 +124,8 @@ export function handleMprCanvasMouseMove(
 			pendingArchAnchorMmRef,
 			rafArchAnchorIdRef,
 			setArchCurve,
+			ctx.archControlMode,
+			e.altKey,
 		);
 		return;
 	}
@@ -259,6 +261,7 @@ export function handleMprCanvasMouseMove(
 			crosshairMm.z,
 			hoveredArchAnchorIdx,
 			setHoveredArchAnchorIdx,
+			ctx.archControlMode,
 		);
 	}
 }

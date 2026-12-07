@@ -48,7 +48,7 @@ export function measureCrossSectionRidgeWidths2_4_6(
 
 	const getHu = (x: number, y: number): number => {
 		if (x < 0 || x >= widthPx || y < 0 || y >= heightPx) return -1000;
-		if (hasRawHu) return rawHuData![y * widthPx + x] ?? -1000;
+		if (hasRawHu && rawHuData) return rawHuData[y * widthPx + x] ?? -1000;
 		const gray = getVal(x, y);
 		if (gray < 20) return -1000 + gray * 20;
 		return (gray - 50) * 8;
@@ -64,7 +64,8 @@ export function measureCrossSectionRidgeWidths2_4_6(
 		return getVal(x, y) >= 48;
 	};
 
-	// 1. Find crest apex: scan across horizontal area avoiding reconstruction margin noise
+	// 1. Find crest apex: skip opposing arch when dual-jaw cross-section is centered near occlusal plane,
+	// then pick the strongest contiguous alveolar bone column instead of leftmost margin noise.
 	const xMin = Math.max(2, Math.floor(widthPx * 0.12));
 	const xMax = Math.min(widthPx - 3, Math.ceil(widthPx * 0.88));
 
@@ -73,36 +74,184 @@ export function measureCrossSectionRidgeWidths2_4_6(
 	let foundApex = false;
 
 	const boneDirY = jawType === "mandible" ? 1 : -1;
+	const colProbeDepthPx = Math.max(4, Math.round(6.0 / validSpacing));
+
+	const cxMin = Math.max(2, Math.floor(widthPx * 0.22));
+	const cxMax = Math.min(widthPx - 3, Math.ceil(widthPx * 0.78));
+	const cxSpan = Math.max(1, cxMax - cxMin + 1);
+	const rowEnergy = new Float32Array(heightPx);
+	for (let y = 0; y < heightPx; y++) {
+		let sum = 0;
+		for (let x = cxMin; x <= cxMax; x++) {
+			if (hasRawHu) {
+				sum += Math.max(0, Math.min(2200, getHu(x, y)));
+			} else {
+				sum += Math.max(0, getVal(x, y) - 50);
+			}
+		}
+		rowEnergy[y] = sum / cxSpan;
+	}
+
+	const smoothEnergy = new Float32Array(heightPx);
+	for (let y = 0; y < heightPx; y++) {
+		const a = rowEnergy[Math.max(0, y - 1)] ?? 0;
+		const b = rowEnergy[y] ?? 0;
+		const c = rowEnergy[Math.min(heightPx - 1, y + 1)] ?? 0;
+		smoothEnergy[y] = (a + b + c) / 3;
+	}
+
+	const prefixPeak = new Float32Array(heightPx);
+	let runPrefix = 0;
+	for (let y = 0; y < heightPx; y++) {
+		const v = smoothEnergy[y] ?? 0;
+		if (v > runPrefix) runPrefix = v;
+		prefixPeak[y] = runPrefix;
+	}
+	const suffixPeak = new Float32Array(heightPx);
+	let runSuffix = 0;
+	for (let y = heightPx - 1; y >= 0; y--) {
+		const v = smoothEnergy[y] ?? 0;
+		if (v > runSuffix) runSuffix = v;
+		suffixPeak[y] = runSuffix;
+	}
+	const minJawEnergy = hasRawHu ? 220 : 12;
+
+	const columnBoneScore = (x: number, yStart: number, dirY: number): number => {
+		let depthScore = 0;
+		for (let dy = 0; dy <= colProbeDepthPx; dy++) {
+			const yy = yStart + dy * dirY;
+			if (yy < 1 || yy >= heightPx - 1) break;
+			if (isBoneTissue(x, yy)) depthScore += 2;
+			else if (dy >= 2) break;
+		}
+		const centerBias = Math.abs(x - midX) * 0.12;
+		return depthScore - centerBias;
+	};
 
 	if (jawType === "mandible") {
-		// Scan top to bottom for the highest coronal bone point (lowest Y)
-		for (let y = 2; y < Math.floor(heightPx * 0.75); y++) {
+		let yScanStart = 2;
+		// Restrict dual-jaw occlusal valley search away from top edge noise while catching occlusal plane (20%..62%)
+		const seamStart = Math.max(2, Math.floor(heightPx * 0.20));
+		const seamEnd = Math.min(heightPx - 3, Math.floor(heightPx * 0.62));
+		let bestGapY = -1;
+		let bestGapScore = -Infinity;
+		let bestGapSeamCap = 0;
+		for (let y = seamStart; y <= seamEnd; y++) {
+			const abovePeak = prefixPeak[y - 1] ?? 0;
+			const belowPeak = suffixPeak[y + 1] ?? 0;
+			const minPeak = Math.min(abovePeak, belowPeak);
+			if (minPeak >= minJawEnergy) {
+				const e = smoothEnergy[y] ?? 0;
+				const seamThreshold = minPeak * 0.78;
+				if (e <= seamThreshold) {
+					const valleyScore = minPeak - e * 1.4;
+					if (valleyScore > bestGapScore) {
+						bestGapScore = valleyScore;
+						bestGapY = y;
+						bestGapSeamCap = seamThreshold;
+					}
+				}
+			}
+		}
+		if (bestGapY > 0) {
+			let seamLowY = bestGapY;
+			while (seamLowY + 1 <= seamEnd && (smoothEnergy[seamLowY + 1] ?? 0) <= bestGapSeamCap) {
+				seamLowY++;
+			}
+			yScanStart = seamLowY + 1;
+		}
+
+		// Scan top to bottom for the highest mandibular coronal bone crest (lowest Y below occlusal gap)
+		const yScanEnd = Math.floor(heightPx * 0.78);
+		let firstBoneY = -1;
+		for (let y = yScanStart; y < yScanEnd; y++) {
 			for (let x = xMin; x <= xMax; x++) {
-				if (isCorticalBone(x, y)) {
-					if (isBoneTissue(x, y + 1) && isBoneTissue(x, y + 2) && isBoneTissue(x, y + 3)) {
-						bestApexY = y;
-						bestApexX = x;
-						foundApex = true;
+				if (isCorticalBone(x, y) && isBoneTissue(x, y + 1) && isBoneTissue(x, y + 2) && isBoneTissue(x, y + 3)) {
+					firstBoneY = y;
+					break;
+				}
+			}
+			if (firstBoneY >= 0) break;
+		}
+		if (firstBoneY >= 0) {
+			const windowEnd = Math.min(yScanEnd, firstBoneY + Math.max(4, Math.round(3.0 / validSpacing)));
+			let bestScore = -Infinity;
+			for (let x = xMin; x <= xMax; x++) {
+				for (let y = firstBoneY; y <= windowEnd; y++) {
+					if (isCorticalBone(x, y) && isBoneTissue(x, y + 1) && isBoneTissue(x, y + 2) && isBoneTissue(x, y + 3)) {
+						const sc = columnBoneScore(x, y, 1);
+						if (sc > bestScore) {
+							bestScore = sc;
+							bestApexX = x;
+							bestApexY = y;
+							foundApex = true;
+						}
 						break;
 					}
 				}
 			}
-			if (foundApex) break;
 		}
 	} else {
-		// Maxilla: scan bottom to top for lowest coronal bone point (highest Y)
-		for (let y = heightPx - 3; y >= Math.floor(heightPx * 0.25); y--) {
+		let yScanStart = heightPx - 3;
+		const seamStart = Math.min(heightPx - 3, Math.floor(heightPx * 0.78));
+		const seamEnd = Math.max(2, Math.floor(heightPx * 0.35));
+		let bestGapY = -1;
+		let bestGapScore = -Infinity;
+		let bestGapSeamCap = 0;
+		for (let y = seamStart; y >= seamEnd; y--) {
+			const abovePeak = prefixPeak[y - 1] ?? 0;
+			const belowPeak = suffixPeak[y + 1] ?? 0;
+			const minPeak = Math.min(abovePeak, belowPeak);
+			if (minPeak >= minJawEnergy) {
+				const e = smoothEnergy[y] ?? 0;
+				const seamThreshold = minPeak * 0.78;
+				if (e <= seamThreshold) {
+					const valleyScore = minPeak - e * 1.4;
+					if (valleyScore > bestGapScore) {
+						bestGapScore = valleyScore;
+						bestGapY = y;
+						bestGapSeamCap = seamThreshold;
+					}
+				}
+			}
+		}
+		if (bestGapY > 0) {
+			let seamHighY = bestGapY;
+			while (seamHighY - 1 >= seamEnd && (smoothEnergy[seamHighY - 1] ?? 0) <= bestGapSeamCap) {
+				seamHighY--;
+			}
+			yScanStart = seamHighY - 1;
+		}
+
+		// Maxilla: scan bottom to top for lowest coronal bone point (highest Y above occlusal gap)
+		const yScanEnd = Math.floor(heightPx * 0.22);
+		let firstBoneY = -1;
+		for (let y = yScanStart; y >= yScanEnd; y--) {
 			for (let x = xMin; x <= xMax; x++) {
-				if (isCorticalBone(x, y)) {
-					if (isBoneTissue(x, y - 1) && isBoneTissue(x, y - 2) && isBoneTissue(x, y - 3)) {
-						bestApexY = y;
-						bestApexX = x;
-						foundApex = true;
+				if (isCorticalBone(x, y) && isBoneTissue(x, y - 1) && isBoneTissue(x, y - 2) && isBoneTissue(x, y - 3)) {
+					firstBoneY = y;
+					break;
+				}
+			}
+			if (firstBoneY >= 0) break;
+		}
+		if (firstBoneY >= 0) {
+			const windowEnd = Math.max(yScanEnd, firstBoneY - Math.max(4, Math.round(3.0 / validSpacing)));
+			let bestScore = -Infinity;
+			for (let x = xMin; x <= xMax; x++) {
+				for (let y = firstBoneY; y >= windowEnd; y--) {
+					if (isCorticalBone(x, y) && isBoneTissue(x, y - 1) && isBoneTissue(x, y - 2) && isBoneTissue(x, y - 3)) {
+						const sc = columnBoneScore(x, y, -1);
+						if (sc > bestScore) {
+							bestScore = sc;
+							bestApexX = x;
+							bestApexY = y;
+							foundApex = true;
+						}
 						break;
 					}
 				}
 			}
-			if (foundApex) break;
 		}
 	}
 
@@ -139,15 +288,14 @@ export function measureCrossSectionRidgeWidths2_4_6(
 		crestX = Math.round((minCrestX + maxCrestX) / 2);
 	}
 
-	const maxHalfSpanPx = Math.floor(5.75 / validSpacing);
-
-	const measureAtDepth = (depthMm: number): {
+	const measureAtDepth = (depthMm: number, maxAllowedWidthMm = 11.5): {
 		widthMm: number;
 		ptB: Point2D;
 		ptL: Point2D;
 		isValid: boolean;
 	} => {
 		const targetY = Math.round(crestY + (depthMm / validSpacing) * boneDirY);
+		const localMaxHalfSpanPx = Math.floor((maxAllowedWidthMm * 0.62) / validSpacing);
 		if (targetY < 2 || targetY >= heightPx - 2) {
 			return {
 				widthMm: 0,
@@ -176,7 +324,7 @@ export function measureCrossSectionRidgeWidths2_4_6(
 
 		let leftX = centerX;
 		let leftExitedBone = false;
-		const minLeftX = Math.max(1, centerX - maxHalfSpanPx);
+		const minLeftX = Math.max(1, centerX - localMaxHalfSpanPx);
 		while (leftX > minLeftX) {
 			if (!isBoneTissue(leftX - 1, targetY)) {
 				leftExitedBone = true;
@@ -187,7 +335,7 @@ export function measureCrossSectionRidgeWidths2_4_6(
 
 		let rightX = centerX;
 		let rightExitedBone = false;
-		const maxRightX = Math.min(widthPx - 2, centerX + maxHalfSpanPx);
+		const maxRightX = Math.min(widthPx - 2, centerX + localMaxHalfSpanPx);
 		while (rightX < maxRightX) {
 			if (!isBoneTissue(rightX + 1, targetY)) {
 				rightExitedBone = true;
@@ -199,7 +347,7 @@ export function measureCrossSectionRidgeWidths2_4_6(
 		const measuredWidthCount = Math.max(0, rightX - leftX);
 		const measuredWidthMm = Number((measuredWidthCount * validSpacing).toFixed(1));
 
-		const isValid = measuredWidthMm >= 2.8 && measuredWidthMm <= 11.5 && (leftExitedBone || rightExitedBone);
+		const isValid = measuredWidthMm >= 2.8 && measuredWidthMm <= maxAllowedWidthMm && (leftExitedBone || rightExitedBone);
 
 		return {
 			widthMm: isValid ? measuredWidthMm : 0,
@@ -209,9 +357,9 @@ export function measureCrossSectionRidgeWidths2_4_6(
 		};
 	};
 
-	const w2 = measureAtDepth(2.0);
-	const w4 = measureAtDepth(4.0);
-	const w6 = measureAtDepth(6.0);
+	const w2 = measureAtDepth(2.0, 11.5);
+	const w4 = measureAtDepth(4.0, 12.0);
+	const w6 = measureAtDepth(6.0, 13.0);
 
 	let limitY = crestY + Math.round((14.0 / validSpacing) * boneDirY);
 	const maxStepPx = Math.floor(22.0 / validSpacing);

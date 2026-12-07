@@ -82,6 +82,7 @@ export function drawCrossSectionWorldPass(
 			ctx, currentImplantPose, currentImplantSpec, nerveAuditResult,
 			selectedMeasurement, hoveredImplantPart, dragImplantPart,
 			centerX, topY, pxSpacing, canalCenterX, canalCenterY, currentCanal,
+			params.prosthetic, params.ghostCorrection,
 		);
 		crossSectionStatusStroke = res.statusStroke;
 		crossSectionClearanceMidPoint = res.clearanceMidPoint;

@@ -70,17 +70,17 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 
 	return (
 		<div
-			className={`flex items-center justify-between gap-1.5 px-2 py-1 bg-zinc-950/95 border-b border-purple-500/40 backdrop-blur-md select-none z-20 text-xs shadow-md ${className}`}
+			className={`flex items-center justify-between gap-1.5 px-2 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] select-none z-20 text-xs ${className}`}
 			data-testid="cbct-panoramic-fdi-ribbon"
 			role="toolbar"
 			aria-label="Навигационная лента зубов FDI"
 		>
 			{/* Left: Jaw Selector Tabs [Н/Ч | В/Ч] */}
 			<div className="flex items-center gap-1 shrink-0">
-				<span className="text-[10px] font-bold text-zinc-400 mr-1 hidden sm:inline-block">
+				<span className="text-[10px] font-bold text-[var(--text-muted)] mr-1 hidden sm:inline-block">
 					FDI:
 				</span>
-				<div className="inline-flex rounded-md p-0.5 bg-zinc-900 border border-zinc-800">
+				<div className="inline-flex rounded-md p-0.5 bg-[var(--paper-soft)] border border-[var(--line)]">
 					<DenteButton
 						type="button"
 						variant="ghost"
@@ -89,10 +89,11 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 							setActiveJaw("mandible");
 							onSwitchJaw?.("mandible");
 						}}
-						className={`h-auto px-2 py-0.5 rounded text-[10px] font-bold ${
+						style={{ paddingInline: 6 }}
+						className={`h-6 min-h-0 max-md:min-h-[44px] py-0.5 rounded text-[10px] font-bold border ${
 							effectiveJaw === "mandible"
-								? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs hover:bg-purple-950/80"
-								: "text-zinc-400 hover:text-zinc-200"
+								? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
+								: "bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
 						}`}
 						data-testid="cbct-fdi-tab-mandible"
 						title="Нижняя челюсть (48..38)"
@@ -107,10 +108,11 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 							setActiveJaw("maxilla");
 							onSwitchJaw?.("maxilla");
 						}}
-						className={`h-auto px-2 py-0.5 rounded text-[10px] font-bold ${
+						style={{ paddingInline: 6 }}
+						className={`h-6 min-h-0 max-md:min-h-[44px] py-0.5 rounded text-[10px] font-bold border ${
 							effectiveJaw === "maxilla"
-								? "bg-purple-950/70 text-purple-200 border border-purple-500/50 shadow-xs hover:bg-purple-950/80"
-								: "text-zinc-400 hover:text-zinc-200"
+								? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
+								: "bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
 						}`}
 						data-testid="cbct-fdi-tab-maxilla"
 						title="Верхняя челюсть (18..28)"
@@ -120,8 +122,16 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 				</div>
 			</div>
 
-			{/* Center: Anatomical FDI Teeth Buttons Ribbon (Scrollable on small screens) */}
-			<div className="flex-1 flex items-center justify-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+			{/* Center: Anatomical FDI Teeth Buttons Ribbon */}
+			<div
+				className="flex-1 min-w-0 flex items-center md:justify-center gap-1 overflow-x-auto no-scrollbar py-0.5 pr-2"
+				style={{
+					WebkitMaskImage:
+						"linear-gradient(to right, #000 0%, #000 calc(100% - 10px), transparent 100%)",
+					maskImage:
+						"linear-gradient(to right, #000 0%, #000 calc(100% - 10px), transparent 100%)",
+				}}
+			>
 				{/* Right Quadrant (Patient's Right / Image Left): 48..41 or 18..11 */}
 				<div className="flex items-center gap-0.5 shrink-0">
 					{rightTeeth.map((tooth) => {
@@ -136,10 +146,11 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 									e.stopPropagation();
 									handleToothClick(tooth);
 								}}
-								className={`min-w-[26px] h-7 min-h-[28px] px-1 rounded text-[11px] font-mono font-bold relative shadow-none ${
+								style={{ paddingInline: 2 }}
+								className={`min-w-[31px] sm:min-w-[28px] h-7 min-h-[28px] max-md:min-h-[44px] rounded text-[11px] font-mono font-bold relative shadow-none border ${
 									isSelected
-										? "bg-purple-950/90 text-purple-200 border-purple-500/80 shadow-md ring-1 ring-purple-400/50 scale-105 z-10 hover:bg-purple-950/95"
-										: "bg-zinc-900/90 text-zinc-300 hover:text-zinc-200 hover:bg-zinc-800 border-zinc-700/80 hover:border-purple-400/60"
+										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] shadow-xs z-10"
+										: "bg-[var(--paper)] text-[var(--text)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)]/50"
 								}`}
 								title={`Сфокусировать срез и 3D-прицел на зубе #${tooth}`}
 								aria-label={`Зуб FDI ${tooth}`}
@@ -153,7 +164,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 				</div>
 
 				{/* Anatomical Midline Separator */}
-				<div className="w-px h-5 bg-purple-400/60 mx-1 shrink-0" role="separator" title="Медиальная линия" />
+				<div className="w-px h-5 bg-[var(--line)] mx-1 shrink-0" role="separator" title="Медиальная линия" />
 
 				{/* Left Quadrant (Patient's Left / Image Right): 31..38 or 21..28 */}
 				<div className="flex items-center gap-0.5 shrink-0">
@@ -169,10 +180,11 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 									e.stopPropagation();
 									handleToothClick(tooth);
 								}}
-								className={`min-w-[26px] h-7 min-h-[28px] px-1 rounded text-[11px] font-mono font-bold relative shadow-none ${
+								style={{ paddingInline: 2 }}
+								className={`min-w-[31px] sm:min-w-[28px] h-7 min-h-[28px] max-md:min-h-[44px] rounded text-[11px] font-mono font-bold relative shadow-none border ${
 									isSelected
-										? "bg-purple-950/90 text-purple-200 border-purple-500/80 shadow-md ring-1 ring-purple-400/50 scale-105 z-10 hover:bg-purple-950/95"
-										: "bg-zinc-900/90 text-zinc-300 hover:text-zinc-200 hover:bg-zinc-800 border-zinc-700/80 hover:border-purple-400/60"
+										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] shadow-xs z-10"
+										: "bg-[var(--paper)] text-[var(--text)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)]/50"
 								}`}
 								title={`Сфокусировать срез и 3D-прицел на зубе #${tooth}`}
 								aria-label={`Зуб FDI ${tooth}`}
@@ -186,11 +198,11 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 				</div>
 			</div>
 
-			{/* Right: Active Tooth Badge & 1-Click Close Button */}
-			<div className="flex items-center gap-1.5 shrink-0">
+			{/* Right: Active Tooth Badge & Close Button */}
+			<div className="hidden sm:flex items-center gap-1.5 shrink-0 pl-1.5 border-l border-[var(--line)]">
 				{activeFdiStr && (
 					<span
-						className="px-1.5 py-0.5 rounded bg-purple-950/80 border border-purple-600/70 text-purple-200 font-mono text-[10px] font-bold"
+						className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 border border-[var(--primary)]/40 text-[var(--primary)] font-mono text-[10px] font-bold"
 						data-testid="cbct-fdi-active-badge"
 					>
 						#{activeFdiStr}
@@ -205,7 +217,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 							e.stopPropagation();
 							onClose();
 						}}
-						className="w-6 h-6 min-w-[24px] min-h-[24px] px-0 rounded text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+						className="w-6 h-6 min-w-[24px] min-h-[24px] px-0 rounded text-[var(--text-muted)] hover:text-[var(--text)]"
 						title="Скрыть зубную формулу FDI"
 						aria-label="Закрыть ленту зубов"
 						data-testid="cbct-fdi-close-btn"

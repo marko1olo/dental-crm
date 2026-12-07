@@ -109,6 +109,21 @@ export class WorkerPoolManager {
 		return this._isWorkerActive;
 	}
 
+	public markFallbackMode(): void {
+		this.forceFallback = true;
+		this._isWorkerActive = false;
+		for (const w of this.workers) {
+			try {
+				w.terminate();
+			} catch (err) {
+				clientLogger.debug("[CbctWorkerBridge] worker terminate skipped during fallback", err, {
+					module: "CbctWorkerBridge",
+				});
+			}
+		}
+		this.workers = [];
+	}
+
 	public getWorkers(): Worker[] {
 		return this.workers;
 	}

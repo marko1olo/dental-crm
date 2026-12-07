@@ -62,7 +62,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 
 			<div className="flex items-center gap-2">
 				<span className="hidden md:inline text-zinc-400 text-[8.5px]">
-					Yaw: {Math.round(yaw)}° • Pitch: {Math.round(pitch)}°
+					Ракурс {Math.round(yaw)}° / {Math.round(pitch)}°
 				</span>
 				{hasActiveClipping && (
 					<span
@@ -78,25 +78,23 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 					<span
 						className="font-mono text-blue-300 flex items-center gap-0.5 text-[8.5px]"
 						data-testid="cbct-hud-hibernation-status"
-						title="Вкладка свёрнута: рендерер находится в спящем режиме гибернации"
+						title="Вкладка свёрнута: рендерер находится в спящем режиме"
 					>
 						<span className="w-1 h-1 rounded-full bg-blue-400 animate-pulse" />
-						<span>Сон</span>
+						<span>Пауза</span>
 					</span>
 				)}
 				<span
 					className="font-mono text-emerald-400/90 text-[8.5px]"
 					data-testid="cbct-hud-gpu-status"
 				>
-					{isGpuActive
-						? `GPU (${lastRenderTimeMs.toFixed(1)} мс)`
-						: "CPU"}
+					{isGpuActive ? "3D-режим" : "2D-превью"}
 				</span>
 				<span
 					className="font-mono text-cyan-400/90 text-[8.5px]"
 					data-testid="cbct-hud-mar-status"
 				>
-					{isMarActive ? "MAR: ON" : "MAR: OFF"}
+					{isMarActive ? "Фильтр металла" : "Без фильтра"}
 				</span>
 				<span className="text-zinc-400 font-mono text-[8.5px]">
 					HU {activePresetSpec.huMin}..{activePresetSpec.huMax}

@@ -11,6 +11,7 @@ import { isDemoShowcaseMode, isDemoPatientId } from "../../../utils/demoModeEngi
 import { cacheActiveCbctVolume } from "../mpr/cbctStudioSyncChannel";
 import { routeOpenCbctPopout } from "../../../utils/runtimeRouter";
 import { showToast } from "../../GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { useCbctStudioModalState } from "./useCbctStudioModalState";
 import type { RadiologyStudy } from "../types";
 import { autoDetectDentalArch, findOcclusalZPlane } from "../dentalCurveEngine";
@@ -72,33 +73,40 @@ export function useCbctStudioLifecycle({
 		onClose();
 	}, [state, onClose, initialVolume, modalContainerRef]);
 
+	const latestVolumeRef = useRef<CbctVoxelVolume | null>(state.volume);
+	latestVolumeRef.current = state.volume;
+	const setVolumeRef = useRef(state.setVolume);
+	setVolumeRef.current = state.setVolume;
+
 	useEffect(() => {
 		if (!isOpen) {
 			if (modalContainerRef.current) teardownViewportCanvases(modalContainerRef.current);
 			disposeSharedCbctGlContext();
-			if (state.volume) {
-				if (!initialVolume || state.volume !== initialVolume) disposeCbctVolume(state.volume);
+			const vol = latestVolumeRef.current;
+			if (vol) {
+				if (!initialVolume || vol !== initialVolume) disposeCbctVolume(vol);
 				if (typeof window !== "undefined") {
 					const win = window as typeof window & CbctWindowVolumeExtensions;
-					if (win.__cbctActiveVolume === state.volume) win.__cbctActiveVolume = undefined;
-					if (win.__cbctSharedVolume === state.volume) win.__cbctSharedVolume = undefined;
+					if (win.__cbctActiveVolume === vol) win.__cbctActiveVolume = undefined;
+					if (win.__cbctSharedVolume === vol) win.__cbctSharedVolume = undefined;
 				}
-				state.setVolume(null);
+				setVolumeRef.current(null);
 			}
 		}
 		return () => {
 			if (modalContainerRef.current) teardownViewportCanvases(modalContainerRef.current);
 			disposeSharedCbctGlContext();
-			if (state.volume && (!initialVolume || state.volume !== initialVolume)) {
-				disposeCbctVolume(state.volume);
+			const vol = latestVolumeRef.current;
+			if (vol && (!initialVolume || vol !== initialVolume)) {
+				disposeCbctVolume(vol);
 				if (typeof window !== "undefined") {
 					const win = window as typeof window & CbctWindowVolumeExtensions;
-					if (win.__cbctActiveVolume === state.volume) win.__cbctActiveVolume = undefined;
-					if (win.__cbctSharedVolume === state.volume) win.__cbctSharedVolume = undefined;
+					if (win.__cbctActiveVolume === vol) win.__cbctActiveVolume = undefined;
+					if (win.__cbctSharedVolume === vol) win.__cbctSharedVolume = undefined;
 				}
 			}
 		};
-	}, [isOpen, state.volume, initialVolume, modalContainerRef]);
+	}, [isOpen, initialVolume, modalContainerRef]);
 
 	useEffect(() => {
 		const isDemo = isDemoShowcaseMode() || isDemoPatientId(patientId);
@@ -129,8 +137,10 @@ export function useCbctStudioLifecycle({
 					archCenterY = detected.splinePointsMm[midIdx]?.y ?? 0;
 				}
 				state.setCrosshairMm({ x: archCenterX, y: archCenterY, z: occlusalZMm });
-			} catch {
-				// keep defaults
+			} catch (err: unknown) {
+				clientLogger.warn("[useCbctStudioLifecycle] Initial arch auto-detect failed, keeping default curve", err, {
+					module: "useCbctStudioLifecycle",
+				});
 			}
 		};
 

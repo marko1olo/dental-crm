@@ -5,7 +5,45 @@
 
 import type { Point2D } from "../cbctCaliperNerveMath";
 import type { CbctVoxelVolume } from "../cbctMprMath";
-import type { AxialMIPSlab } from "../cbctAutoArchTypes";
+import type { AxialMIPSlab, CbctHuCalibrationResult } from "../cbctAutoArchTypes";
+import {
+	evaluatePointZOnTiltedPlane,
+	type CbctOcclusalPlaneTilt,
+} from "@dental/shared/radiology";
+
+export interface ExtractAxialMipOptions {
+	suppressMetalArtifacts?: boolean;
+	metalThresholdHu?: number;
+	calibration?: CbctHuCalibrationResult;
+	tiltedPlane?: CbctOcclusalPlaneTilt;
+}
+
+function median3x3NonMetal(
+	data: ArrayLike<number>,
+	width: number,
+	height: number,
+	zOffset: number,
+	x: number,
+	y: number,
+	shiftOffsetHu: number,
+	metalThresholdHu: number,
+): number {
+	const vals: number[] = [];
+	const xMin = Math.max(0, x - 1);
+	const xMax = Math.min(width - 1, x + 1);
+	const yMin = Math.max(0, y - 1);
+	const yMax = Math.min(height - 1, y + 1);
+	for (let ny = yMin; ny <= yMax; ny++) {
+		const row = zOffset + ny * width;
+		for (let nx = xMin; nx <= xMax; nx++) {
+			const hu = (data[row + nx] ?? -1000) + shiftOffsetHu;
+			if (hu <= metalThresholdHu) vals.push(hu);
+		}
+	}
+	if (vals.length === 0) return Math.min(2400, metalThresholdHu);
+	vals.sort((a, b) => a - b);
+	return vals[Math.floor(vals.length / 2)] ?? Math.min(2400, metalThresholdHu);
+}
 
 /** Bilinearly samples HU density from 2D Axial MIP slab given world coordinates in physical mm. */
 export function sampleMipHUContinuous(
@@ -36,12 +74,16 @@ export function sampleMipHUContinuous(
 	return top + dy * (bottom - top);
 }
 
-/** Extracts a 2D Axial MIP slab centered around `centerZMm` with specified physical thickness. */
+/**
+ * Extracts a 2D Axial MIP slab centered around `centerZMm` (or `options.tiltedPlane`)
+ * with optional pre-MIP >2800 HU metal suppression + 3x3 median filter.
+ */
 export function extractAxialMIPSlab(
 	volume: CbctVoxelVolume,
 	centerZMm: number,
 	thicknessMm = 1.0,
 	mode: "mip" | "average" | "single" = thicknessMm <= 2.0 ? "average" : "mip",
+	options?: ExtractAxialMipOptions,
 ): AxialMIPSlab {
 	const width = volume.dimensions?.width ?? 64;
 	const height = volume.dimensions?.height ?? 64;
@@ -54,42 +96,91 @@ export function extractAxialMIPSlab(
 		return { data: mipBuffer, width, height, originMm, spacingMm, centerZMm, thicknessMm, mode };
 	}
 
+	const shiftOffsetHu = options?.calibration?.shiftOffsetHu ?? 0;
+	const suppressMetal = options?.suppressMetalArtifacts === true;
+	const metalThresholdHu =
+		options?.metalThresholdHu ?? options?.calibration?.metalArtifactThresholdHu ?? 2800;
+	const maxClipHu = suppressMetal ? metalThresholdHu : 3500;
+
 	const originZ = volume.originMm.z;
 	const spacingZ = volume.spacingMm.z || 0.25;
-	const minZMm = centerZMm - thicknessMm / 2.0;
-	const maxZMm = centerZMm + thicknessMm / 2.0;
-	const zStart = Math.max(0, Math.min(depth - 1, Math.floor((minZMm - originZ) / spacingZ)));
-	const zEnd = Math.max(0, Math.min(depth - 1, Math.ceil((maxZMm - originZ) / spacingZ)));
-	const zMinIdx = Math.min(zStart, zEnd);
-	const zMaxIdx = Math.max(zStart, zEnd);
-
 	const totalSliceVoxels = width * height;
 	const data = volume.data;
-	const zClosest = Math.max(0, Math.min(depth - 1, Math.round((centerZMm - originZ) / spacingZ)));
+	const halfThick = thicknessMm / 2.0;
+	const tilted = options?.tiltedPlane;
+
+	const flatZMin = Math.floor((centerZMm - halfThick - originZ) / spacingZ);
+	const flatZMax = Math.ceil((centerZMm + halfThick - originZ) / spacingZ);
+	const zMinConst = Math.max(0, Math.min(depth - 1, Math.min(flatZMin, flatZMax)));
+	const zMaxConst = Math.max(0, Math.min(depth - 1, Math.max(flatZMin, flatZMax)));
+	const zClosestConst = Math.max(0, Math.min(depth - 1, Math.round((centerZMm - originZ) / spacingZ)));
 
 	for (let y = 0; y < height; y++) {
 		const rowOffset = y * width;
+		const yMm = originMm.y + y * spacingMm.y;
 		for (let x = 0; x < width; x++) {
+			let zMinIdx = zMinConst;
+			let zMaxIdx = zMaxConst;
+			let zClosest = zClosestConst;
+
+			if (tilted && tilted.isCorrected) {
+				const localZ = evaluatePointZOnTiltedPlane(tilted, originMm.x + x * spacingMm.x, yMm);
+				const zA = Math.floor((localZ - halfThick - originZ) / spacingZ);
+				const zB = Math.ceil((localZ + halfThick - originZ) / spacingZ);
+				zMinIdx = Math.max(0, Math.min(depth - 1, Math.min(zA, zB)));
+				zMaxIdx = Math.max(0, Math.min(depth - 1, Math.max(zA, zB)));
+				zClosest = Math.max(0, Math.min(depth - 1, Math.round((localZ - originZ) / spacingZ)));
+			}
+
+			const readVoxel = (zIdx: number): number => {
+				const zOffset = zIdx * totalSliceVoxels;
+				const raw = (data[zOffset + rowOffset + x] ?? -1000) + shiftOffsetHu;
+				if (suppressMetal && raw > metalThresholdHu) {
+					return median3x3NonMetal(data, width, height, zOffset, x, y, shiftOffsetHu, metalThresholdHu);
+				}
+				return raw;
+			};
+
 			let valHU = -32768;
 			if (mode === "single") {
-				valHU = data[zClosest * totalSliceVoxels + rowOffset + x] ?? -1000;
+				valHU = readVoxel(zClosest);
 			} else if (mode === "average") {
 				let sumHU = 0, count = 0;
 				for (let z = zMinIdx; z <= zMaxIdx; z++) {
-					sumHU += data[z * totalSliceVoxels + rowOffset + x] ?? -1000;
+					sumHU += readVoxel(z);
 					count++;
 				}
 				valHU = count > 0 ? sumHU / count : -1000;
 			} else {
 				let maxHU = -32768;
 				for (let z = zMinIdx; z <= zMaxIdx; z++) {
-					const hu = data[z * totalSliceVoxels + rowOffset + x] ?? -1000;
+					const hu = readVoxel(z);
 					if (hu > maxHU) maxHU = hu;
 				}
 				valHU = maxHU;
 			}
-			const finalHU = valHU > 3500 ? 3500 : valHU < -1000 ? -1000 : valHU;
+
+			const finalHU = valHU > maxClipHu ? maxClipHu : valHU < -1000 ? -1000 : valHU;
 			mipBuffer[rowOffset + x] = finalHU;
+		}
+	}
+
+	// Extra 3x3 median pass on any residual high-intensity streak pixels when metal suppression is enabled
+	if (suppressMetal) {
+		const copy = new Float32Array(mipBuffer);
+		for (let y = 1; y < height - 1; y++) {
+			const row = y * width;
+			for (let x = 1; x < width - 1; x++) {
+				const c = copy[row + x] ?? -1000;
+				if (c >= metalThresholdHu * 0.9) {
+					const neighbors = [
+						copy[(y - 1) * width + (x - 1)] ?? c, copy[(y - 1) * width + x] ?? c, copy[(y - 1) * width + (x + 1)] ?? c,
+						copy[row + (x - 1)] ?? c, c, copy[row + (x + 1)] ?? c,
+						copy[(y + 1) * width + (x - 1)] ?? c, copy[(y + 1) * width + x] ?? c, copy[(y + 1) * width + (x + 1)] ?? c,
+					].sort((a, b) => a - b);
+					mipBuffer[row + x] = Math.min(neighbors[4] ?? c, maxClipHu);
+				}
+			}
 		}
 	}
 

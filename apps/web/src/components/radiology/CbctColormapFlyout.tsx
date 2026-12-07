@@ -280,5 +280,5 @@ export const getToolBtnClass = (
 	`w-8 h-8 min-w-[32px] min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex items-center justify-center transition-all duration-150 ${
 		isActive
 			? activeStyle
-			: "bg-zinc-900 text-[var(--muted,#a1a1aa)] hover:text-[var(--ink,#f4f4f5)] hover:bg-zinc-800 border border-[var(--line,#27272a)] hover:border-cyan-500/40"
+			: "bg-[var(--paper-soft)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)]/50"
 	}`;

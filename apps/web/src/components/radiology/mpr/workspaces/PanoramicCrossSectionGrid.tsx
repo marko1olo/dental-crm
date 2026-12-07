@@ -28,13 +28,14 @@ export interface PanoramicCrossSectionGridProps {
 	readonly windowWidth?: number | undefined;
 	readonly windowLevel?: number | undefined;
 	readonly jawType?: "mandible" | "maxilla" | undefined;
+	readonly stripLayout?: "two_row" | "single_row_desktop" | undefined;
 	readonly className?: string | undefined;
 }
 
 export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps> = ({
 	volume, archCurve, activeCrossSection, activeCrossSectionIdx = 0, crossSections = [],
 	onChangeCrossSectionIdx, crossSectionStepMm = 1.0, onChangeCrossSectionStepMm,
-	windowWidth = 4025, windowLevel = 525, className = "",
+	windowWidth = 4025, windowLevel = 525, stripLayout = "two_row", className = "",
 }) => {
 	const [sliceCount, setSliceCount] = useState<6 | 8 | 10>(8);
 	const [localStepMm, setLocalStepMm] = useState<number>(crossSectionStepMm || 1.0);
@@ -52,7 +53,7 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 	}, [activeCrossSection, crossSections, activeCrossSectionIdx, archCurve]);
 
 	const multiSliceItems: MultiCrossSectionItem[] = useMemo(() => {
-		if (volume && archCurve && archCurve.splinePointsMm?.length > 1 && !volume.isDisposed) {
+		if (volume && !volume.isProgressivePreview && archCurve && archCurve.splinePointsMm?.length > 1 && !volume.isDisposed) {
 			const resliced = extractMultiCrossSectionsAroundCenter(volume, archCurve, centerDistanceMm, {
 				count: sliceCount, stepMm: activeStep,
 				sliceCenterZMm: activeCrossSection?.centerPointMm?.z ?? archCurve.planeZMm ?? -10.0,
@@ -73,7 +74,7 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 					if (diff < minDiff) { minDiff = diff; bestSlice = s; }
 				}
 				const isCenter = offsetStep === 0;
-				const labelMm = isCenter ? "0.0 мм (центр)" : `${deltaOffsetMm > 0 ? "+" : ""}${deltaOffsetMm.toFixed(1)} мм`;
+				const labelMm = isCenter ? "Центр 0.0" : `${deltaOffsetMm > 0 ? "+" : ""}${deltaOffsetMm.toFixed(1)} мм`;
 				return { slice: bestSlice, deltaOffsetMm, isCenter, labelMm };
 			});
 		}
@@ -96,12 +97,23 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 		onChangeCrossSectionIdx(chosenIdx);
 	}, [onChangeCrossSectionIdx, totalSectionsCount, crossSections, activeCrossSectionIdx]);
 
-	const gridColsClass = sliceCount === 6 ? "grid-cols-3 grid-rows-2" : sliceCount === 10 ? "grid-cols-5 grid-rows-2" : "grid-cols-4 grid-rows-2";
+	const gridColsClass =
+		stripLayout === "single_row_desktop"
+			? sliceCount === 6
+				? "grid-cols-3 grid-rows-2 lg:grid-cols-6 lg:grid-rows-1"
+				: sliceCount === 10
+					? "grid-cols-5 grid-rows-2 lg:grid-cols-10 lg:grid-rows-1"
+					: "grid-cols-4 grid-rows-2 lg:grid-cols-8 lg:grid-rows-1"
+			: sliceCount === 6
+				? "grid-cols-3 grid-rows-2"
+				: sliceCount === 10
+					? "grid-cols-5 grid-rows-2"
+					: "grid-cols-4 grid-rows-2";
 
 	return (
-		<div className={`flex flex-col min-h-0 min-w-0 w-full h-full bg-black text-zinc-100 rounded-md overflow-hidden select-none ${className}`} data-testid="cbct-panoramic-cross-section-grid">
+		<div className={`flex flex-col min-h-0 min-w-0 w-full h-full bg-[var(--paper)] text-[var(--ink)] rounded-md overflow-hidden select-none ${className}`} data-testid="cbct-panoramic-cross-section-grid">
 			<PanoramicCrossSectionToolbar activeStep={activeStep} onStepChange={handleStepChange} sliceCount={sliceCount} onSliceCountChange={setSliceCount} onNavigateCenter={handleNavigateCenter} activeCrossSectionIdx={activeCrossSectionIdx} totalSectionsCount={totalSectionsCount} />
-			<div className={`flex-1 min-h-0 min-w-0 w-full h-full p-1 grid gap-1 overflow-hidden ${gridColsClass}`} data-testid="cbct-panoramic-2row-grid-container">
+			<div className={`flex-1 min-h-0 min-w-0 w-full h-full p-1 grid gap-1 overflow-hidden bg-[var(--paper-soft)] ${gridColsClass}`} data-testid="cbct-panoramic-2row-grid-container">
 				{multiSliceItems.map((item, idx) => (
 					<MultiCrossSectionCard key={`cs-multi-${idx}-${item.deltaOffsetMm.toFixed(1)}`} item={item} indexInGrid={idx} onClick={() => handleCardClick(item)} />
 				))}

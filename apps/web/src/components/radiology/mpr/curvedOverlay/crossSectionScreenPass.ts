@@ -57,4 +57,18 @@ export function drawCrossSectionScreenPass(
 		hoveredMeasurementHandle,
 		draggingMeasurementHandle,
 	);
+
+	ctx.save();
+	ctx.font = "bold 10px monospace";
+	ctx.textBaseline = "bottom";
+	const labelY = Math.max(14, canvas.height - 6);
+	ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+	ctx.fillRect(5, labelY - 12, 14, 13);
+	ctx.fillRect(Math.max(22, canvas.width - 19), labelY - 12, 14, 13);
+	ctx.fillStyle = "#ffffff";
+	ctx.textAlign = "left";
+	ctx.fillText("B", 8, labelY);
+	ctx.textAlign = "right";
+	ctx.fillText("L", Math.max(33, canvas.width - 8), labelY);
+	ctx.restore();
 }

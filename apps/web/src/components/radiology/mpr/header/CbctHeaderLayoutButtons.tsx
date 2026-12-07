@@ -24,37 +24,37 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 }) => {
 	return (
 		<div className="flex items-center gap-1 flex-shrink-0">
-			<div className="hidden md:flex items-center gap-0.5 bg-[var(--paper)] p-0.5 rounded-lg border border-[var(--line)]">
+			<div className="max-md:hidden flex items-center gap-0.5 bg-[var(--paper-soft)] p-0.5 rounded-lg border border-[var(--line)]">
 				<DenteButton
 					type="button"
-					variant={viewLayout === "quad_view" ? "primary" : "ghost"}
+					variant="ghost"
 					size="sm"
 					onClick={() => setViewLayout("quad_view")}
-					className={`h-auto p-1.5 rounded ${viewLayout === "quad_view" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+					style={{ paddingInline: 6 }}
+					className={`h-7 min-h-0 rounded ${viewLayout === "quad_view" ? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
 					title="Сетка 2×2 (Аксиальный, Сагиттальный, Коронарный, 3D)"
-				>
-					<Grid2X2 className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<Grid2X2 className="w-3.5 h-3.5" />}
+				/>
 				<DenteButton
 					type="button"
-					variant={viewLayout === "axial_primary" ? "primary" : "ghost"}
+					variant="ghost"
 					size="sm"
 					onClick={() => setViewLayout("axial_primary")}
-					className={`h-auto p-1.5 rounded ${viewLayout === "axial_primary" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+					style={{ paddingInline: 6 }}
+					className={`h-7 min-h-0 rounded ${viewLayout === "axial_primary" ? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
 					title="Крупный аксиальный срез"
-				>
-					<Columns2 className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<Columns2 className="w-3.5 h-3.5" />}
+				/>
 				<DenteButton
 					type="button"
-					variant={viewLayout === "pano_cross" ? "primary" : "ghost"}
+					variant="ghost"
 					size="sm"
 					onClick={() => setViewLayout("pano_cross")}
-					className={`h-auto p-1.5 rounded ${viewLayout === "pano_cross" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+					style={{ paddingInline: 6 }}
+					className={`h-7 min-h-0 rounded ${viewLayout === "pano_cross" ? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
 					title="Панорама и Кросс-секция"
-				>
-					<Columns3 className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<Columns3 className="w-3.5 h-3.5" />}
+				/>
 			</div>
 
 			<DenteButton

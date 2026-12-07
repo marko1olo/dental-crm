@@ -14,6 +14,41 @@ import type {
 import { mapPanoPointerToCrosshairAndSlice } from "../../../dentalCurveEngine";
 import type { PendingPanoSync } from "../types";
 
+export interface AnatomicalCtFocusFrame {
+	readonly distanceAlongArchMm: number;
+	readonly tangent2D: { readonly x: number; readonly y: number };
+	readonly normal2D: { readonly x: number; readonly y: number };
+	readonly centerZMm: number;
+	readonly worldMm: Point3D;
+	readonly crossSectionIdx: number;
+	readonly nearestToothFdi: string;
+	readonly preserveViewportTransform: true;
+}
+
+/**
+ * Computes an instant (<16 ms) anatomical CT focus frame (s, tangent2D, normal2D, centerZMm)
+ * for synchronized Axial, Cross-Section, Tangential, and 3D VOI alignment while strictly
+ * preserving user viewport pan/zoom transforms.
+ */
+export function computeAnatomicalCtFocusFrame(
+	crossSections: readonly CrossSectionSliceData[],
+	crossSectionIdx: number,
+	worldMm: Point3D,
+): AnatomicalCtFocusFrame | null {
+	const slice = crossSections[crossSectionIdx] ?? crossSections[0];
+	if (!slice) return null;
+	return {
+		distanceAlongArchMm: slice.distanceAlongArchMm,
+		tangent2D: slice.tangentVector2D,
+		normal2D: slice.normalVector2D,
+		centerZMm: worldMm.z,
+		worldMm,
+		crossSectionIdx,
+		nearestToothFdi: slice.nearestToothFdi,
+		preserveViewportTransform: true,
+	};
+}
+
 export interface PanoramicCrosshairSyncProps {
 	readonly archCurve: DentalArchCurve;
 	readonly crossSections: readonly CrossSectionSliceData[];
@@ -27,6 +62,7 @@ export interface PanoramicCrosshairSyncProps {
 	readonly setIsDraggingPano: (isDragging: boolean) => void;
 	readonly pendingPanoSyncRef: React.MutableRefObject<PendingPanoSync | null>;
 	readonly rafPanoIdRef: React.MutableRefObject<number | null>;
+	readonly onAnatomicalFocus?: ((frame: AnatomicalCtFocusFrame) => void) | undefined;
 }
 
 /**
@@ -64,6 +100,8 @@ export function handlePanoramicCrosshairMouseDown(
 
 	setActiveCrossSectionIdx(syncRes.crossSectionIdx);
 	setCrosshairMm(syncRes.worldMm);
+	const focusFrame = computeAnatomicalCtFocusFrame(crossSections, syncRes.crossSectionIdx, syncRes.worldMm);
+	if (focusFrame) props.onAnatomicalFocus?.(focusFrame);
 }
 
 /**

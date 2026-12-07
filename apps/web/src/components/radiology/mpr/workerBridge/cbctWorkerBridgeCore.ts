@@ -58,6 +58,7 @@ export class CbctWorkerBridge {
 				this.handleWorkerMessage(msg);
 			},
 			(err: ErrorEvent) => {
+				this.poolManager.markFallbackMode();
 				this.dispatchEngine.failAllPending(
 					`Worker execution error: ${err.message}`,
 				);

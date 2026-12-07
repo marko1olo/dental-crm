@@ -11,9 +11,15 @@ import {
 	buildVolumeFromDicomweb,
 	parseDicomSliceHeader,
 	decodeSliceVoxels,
+	isLocalizerOrScoutSlice,
 } from "../realDicomVolumeLoader";
-import { getSharedCbctWorkerBridge } from "./cbctWorkerBridge";
-import type { DecodeDicomSliceTask } from "./cbctWorkerBridge";
+import { computeSliceNormalDistance } from "../dicomSliceHeaderParser";
+import {
+	getSharedCbctWorkerBridge,
+	syncDecodeDicomSlices,
+	type DecodeDicomSliceTask,
+} from "./cbctWorkerBridge";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 
@@ -257,8 +263,10 @@ interface DemoCbctManifest {
 						manifest = data as DemoCbctManifest;
 					}
 				}
-			} catch {
-				// manifest fetch failed, will fallback to single slice
+			} catch (err: unknown) {
+				clientLogger.debug("[useCbctDicomLoader] demo manifest fetch failed, falling back to single slice", err, {
+					module: "useCbctDicomLoader",
+				});
 			}
 
 			// If manifest is available with slices
@@ -289,7 +297,9 @@ interface DemoCbctManifest {
 				const height = centerHeader.rows;
 				const sliceVoxelCount = width * height;
 				const totalVoxels = width * height * totalSlices;
-				const voxelData = new Int16Array(totalVoxels);
+				const voxelData = new Int16Array(totalVoxels).fill(-1000);
+				const sliceNormalZ = new Float64Array(totalSlices).fill(Number.NaN);
+				const sliceValidFlags = new Uint8Array(totalSlices);
 
 				const isSigned = centerHeader.pixelRepresentation === 1;
 				const bitsStored = centerHeader.bitsStored > 0 && centerHeader.bitsStored <= 16 ? centerHeader.bitsStored : 16;
@@ -332,6 +342,12 @@ interface DemoCbctManifest {
 					flipX: false,
 					flipY: false,
 				});
+				sliceNormalZ[midIdx] = computeSliceNormalDistance(
+					centerHeader.imagePositionPatient,
+					centerHeader.imageOrientationPatient,
+					centerHeader.sliceLocationZ,
+				);
+				sliceValidFlags[midIdx] = 1;
 
 				const spacingZ = manifest.voxelSpacing?.[2] ?? (centerHeader.sliceThickness > 0.01 ? centerHeader.sliceThickness : 0.25);
 				const spacingX = manifest.voxelSpacing?.[0] ?? centerHeader.pixelSpacing.x;
@@ -414,7 +430,13 @@ interface DemoCbctManifest {
 
 					if (currentLoadId !== activeLoadIdRef.current) return;
 
-					const tasks: DecodeDicomSliceTask[] = chunkBufs.map((item) => ({
+					const validChunkBufs = chunkBufs.filter(
+						(item) =>
+							item.header.cols === width &&
+							item.header.rows === height &&
+							!isLocalizerOrScoutSlice(item.header),
+					);
+					const tasks: DecodeDicomSliceTask[] = validChunkBufs.map((item) => ({
 						sliceIndex: item.idx,
 						buffer: item.ab,
 						pixelDataByteOffset: item.header.pixelDataByteOffset,
@@ -428,10 +450,31 @@ interface DemoCbctManifest {
 						flipY: false,
 					}));
 
-					// Decode slices in worker with Transferable buffers (zero-copy ArrayBuffers)
-					const decodedBatch = await workerBridge.decodeDicomSlices(tasks, true);
+					// Decode slices in worker (with clean CPU fallback if a browser worker terminates)
+					let decodedBatch;
+					try {
+						decodedBatch = await workerBridge.decodeDicomSlices(tasks, false);
+					} catch (workerErr: unknown) {
+						clientLogger.warn("[useCbctDicomLoader] Worker slice decode failed, using CPU fallback", workerErr, {
+							module: "useCbctDicomLoader",
+						});
+						decodedBatch = syncDecodeDicomSlices(tasks);
+					}
+					const headerByIdx = new Map<number, ReturnType<typeof parseDicomSliceHeader>>();
+					for (const item of validChunkBufs) {
+						headerByIdx.set(item.idx, item.header);
+					}
 					for (const res of decodedBatch) {
 						voxelData.set(res.data, res.sliceIndex * sliceVoxelCount);
+						const hdr = headerByIdx.get(res.sliceIndex);
+						if (hdr) {
+							sliceNormalZ[res.sliceIndex] = computeSliceNormalDistance(
+								hdr.imagePositionPatient,
+								hdr.imageOrientationPatient,
+								hdr.sliceLocationZ,
+							);
+							sliceValidFlags[res.sliceIndex] = 1;
+						}
 						if (res.minHU < globalMinHU) globalMinHU = res.minHU;
 						if (res.maxHU > globalMaxHU) globalMaxHU = res.maxHU;
 					}
@@ -448,17 +491,75 @@ interface DemoCbctManifest {
 
 				if (currentLoadId !== activeLoadIdRef.current) return;
 
-				// 4. FINAL VOLUME STABILIZATION
+				// 4. FINAL VOLUME STABILIZATION: Sort slices Caudal->Cranial (inferior->superior)
+				// strictly matching realDicomSliceOrganizer so Coronal/Sagittal/3D Skull never invert Z.
+				const validIndices: number[] = [];
+				for (let i = 0; i < totalSlices; i++) {
+					if (sliceValidFlags[i] === 1) validIndices.push(i);
+				}
+				const sortedIndices = validIndices.length > 0 ? [...validIndices] : Array.from({ length: totalSlices }, (_, i) => i);
+				sortedIndices.sort((a, b) => {
+					const da = sliceNormalZ[a];
+					const db = sliceNormalZ[b];
+					const validA = typeof da === "number" && Number.isFinite(da);
+					const validB = typeof db === "number" && Number.isFinite(db);
+					if (validA && validB && Math.abs(da - db) > 0.0001) return da - db;
+					return a - b;
+				});
+				const effectiveDepth = sortedIndices.length;
+				const needsReorder =
+					effectiveDepth !== totalSlices ||
+					sortedIndices.some((srcIdx, dstIdx) => srcIdx !== dstIdx);
+				if (needsReorder && effectiveDepth > 0) {
+					// Append dropped scout indices so permutation is always a bijection over 0..totalSlices-1,
+					// enabling 100% in-place cycle swap using only 1 slice (~600 KB) of scratch RAM.
+					const validSet = new Set(sortedIndices);
+					const fullPerm = [...sortedIndices];
+					for (let i = 0; i < totalSlices; i++) {
+						if (!validSet.has(i)) fullPerm.push(i);
+					}
+					const scratchSlice = new Int16Array(sliceVoxelCount);
+					const visited = new Uint8Array(totalSlices);
+					for (let i = 0; i < totalSlices; i++) {
+						if (visited[i] === 1 || fullPerm[i] === i) {
+							visited[i] = 1;
+							continue;
+						}
+						let cur = i;
+						scratchSlice.set(voxelData.subarray(cur * sliceVoxelCount, (cur + 1) * sliceVoxelCount));
+						while (true) {
+							visited[cur] = 1;
+							const nextSrc = fullPerm[cur] ?? cur;
+							if (nextSrc === i) {
+								voxelData.set(scratchSlice, cur * sliceVoxelCount);
+								break;
+							}
+							voxelData.set(
+								voxelData.subarray(nextSrc * sliceVoxelCount, (nextSrc + 1) * sliceVoxelCount),
+								cur * sliceVoxelCount,
+							);
+							cur = nextSrc;
+						}
+					}
+				}
+
+				const finalDepthMm = effectiveDepth * spacingZ;
+				const finalData = effectiveDepth < totalSlices ? voxelData.subarray(0, effectiveDepth * sliceVoxelCount) : voxelData;
+
 				const finalVol: CbctVoxelVolume = {
 					...previewVol,
 					id: `cbct-demo-${currentLoadId}`,
+					dimensions: { width, height, depth: effectiveDepth },
+					originMm: { x: -physicalWidthMm * 0.5, y: -physicalHeightMm * 0.5, z: -finalDepthMm * 0.5 },
+					physicalSizeMm: { x: physicalWidthMm, y: physicalHeightMm, z: finalDepthMm },
+					data: finalData,
 					minHU: globalMinHU,
 					maxHU: globalMaxHU,
 					isProgressivePreview: false,
 				};
 
 				setVolume(finalVol);
-				setLoadedSliceCount(totalSlices);
+				setLoadedSliceCount(effectiveDepth);
 				if (typeof window !== "undefined") {
 					(window as typeof window & { __cbctDemoVolume?: CbctVoxelVolume }).__cbctDemoVolume = finalVol;
 				}

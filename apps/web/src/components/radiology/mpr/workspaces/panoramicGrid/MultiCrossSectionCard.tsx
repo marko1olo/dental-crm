@@ -35,10 +35,10 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 	return (
 		<div
 			onClick={onClick}
-			className={`flex flex-col min-h-0 min-w-0 rounded overflow-hidden border transition-all cursor-pointer relative bg-black select-none ${
+			className={`flex flex-col min-h-0 min-w-0 rounded overflow-hidden border transition-all cursor-pointer relative bg-[var(--paper)] select-none ${
 				isCenter
-					? "border-amber-500/90 shadow-[0_0_8px_rgba(245,158,11,0.3)] ring-1 ring-amber-500/70"
-					: "border-zinc-850 hover:border-zinc-700 hover:bg-zinc-950/60"
+					? "border-[var(--primary)] shadow-xs ring-1 ring-[var(--primary)]/50"
+					: "border-[var(--line)] hover:border-[var(--primary)]/50"
 			}`}
 			data-testid={`cbct-multi-cross-card-${indexInGrid}`}
 			role="button"
@@ -52,19 +52,19 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 					className="w-full h-full object-contain pointer-events-none"
 					data-testid={`cbct-multi-cross-canvas-${indexInGrid}`}
 				/>
-				<span className="absolute bottom-0.5 left-1 text-[8px] font-mono font-bold text-zinc-600 uppercase pointer-events-none select-none">
+				<span className="absolute bottom-1 left-1 text-[9px] font-mono font-bold text-white bg-black/65 px-1 py-0.5 rounded leading-none pointer-events-none select-none">
 					B
 				</span>
-				<span className="absolute bottom-0.5 right-1 text-[8px] font-mono font-bold text-zinc-600 uppercase pointer-events-none select-none">
+				<span className="absolute bottom-1 right-1 text-[9px] font-mono font-bold text-white bg-black/65 px-1 py-0.5 rounded leading-none pointer-events-none select-none">
 					L
 				</span>
 			</div>
 
 			<div
-				className={`h-4.5 px-1 flex items-center justify-between text-[10px] font-mono shrink-0 border-t ${
+				className={`h-5 px-1.5 flex items-center justify-between text-[10px] font-mono shrink-0 border-t ${
 					isCenter
-						? "bg-amber-950/40 border-amber-600/40 text-amber-300 font-bold"
-						: "bg-zinc-950/90 border-zinc-900 text-zinc-500"
+						? "bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-bold"
+						: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)]"
 				}`}
 			>
 				<span className="truncate">{labelMm}</span>

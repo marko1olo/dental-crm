@@ -217,4 +217,52 @@ describe("Mandate 8l — Implant Catalog, Cross-Section Geometry & Caliper Tests
 		assert.ok(result.widthW4Mm >= 5.0 && result.widthW4Mm <= 7.0, `Expected W4 ~ 6.0mm, got ${result.widthW4Mm}mm`);
 		assert.ok(result.widthW6Mm >= 5.5 && result.widthW6Mm <= 7.5, `Expected W6 ~ 6.5mm, got ${result.widthW6Mm}mm`);
 	});
+
+	it("picks mandibular crest below occlusal gap instead of maxillary sinus pocket on dual-jaw CBCT slice", () => {
+		const width = 80;
+		const height = 120; // 30 mm tall at 0.25 mm/px
+		const spacing = 0.25;
+		const rgba = new Uint8ClampedArray(width * height * 4);
+		const rawHu = new Int16Array(width * height);
+		rawHu.fill(-900);
+
+		const midX = 40;
+		for (let y = 0; y < height; y++) {
+			for (let x = 0; x < width; x++) {
+				const dx = Math.abs(x - midX);
+				const idx = y * width + x;
+				// Maxillary sinus cortical roof/walls near y = 6..18 (sinus cavity air inside dx <= 10 at y=10..16)
+				if (y >= 4 && y <= 20 && dx <= 16 && !(y >= 9 && y <= 16 && dx <= 9)) {
+					rawHu[idx] = 700;
+				}
+				// Maxillary alveolar bone + bright tooth crowns at y = 21..46 (enamel 1800 HU)
+				else if (y >= 21 && y <= 46 && dx <= 14) {
+					rawHu[idx] = y >= 34 ? 1850 : 650;
+				}
+				// Occlusal gap: y = 47..56 -> air (-900 HU)
+				// Mandibular edentulous ridge crest starting at y = 60 (15.0 mm) down to y = 108 (27.0 mm)
+				else if (y >= 60 && y <= 108) {
+					const halfW = 11 + Math.min(8, (y - 60) * 0.18);
+					if (dx <= halfW) {
+						rawHu[idx] = dx >= halfW - 2 ? 750 : 420;
+					}
+				}
+				const hu = rawHu[idx] ?? -900;
+				const v = hu >= 300 ? Math.min(255, Math.round(120 + (hu - 300) / 12)) : 12;
+				rgba[idx * 4] = v;
+				rgba[idx * 4 + 1] = v;
+				rgba[idx * 4 + 2] = v;
+				rgba[idx * 4 + 3] = 255;
+			}
+		}
+
+		const result = measureCrossSectionRidgeWidths2_4_6(rgba, width, height, spacing, "mandible", rawHu);
+		assert.strictEqual(result.isDetected, true, "Mandibular ridge must be detected on dual-jaw slice");
+		assert.ok(
+			result.crestApexMm.y >= 13.5,
+			`Mandibular crestApexMm.y must sit below the occlusal gap (>= 13.5mm), got ${result.crestApexMm.y}mm`,
+		);
+		assert.ok(result.widthW2Mm >= 4.0 && result.widthW2Mm <= 7.5, `Expected W2 ~ 5.5mm, got ${result.widthW2Mm}mm`);
+		assert.ok(result.availableHeightMm >= 8.0, `Expected mandible height >= 8mm, got ${result.availableHeightMm}mm`);
+	});
 });

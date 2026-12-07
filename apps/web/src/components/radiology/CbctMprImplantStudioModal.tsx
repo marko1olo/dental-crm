@@ -69,15 +69,29 @@ export const CbctMprImplantStudioModal: React.FC<
 
 	if (!isOpen) return null;
 
+	if (ctrl.isLabOrderModalOpen && ctrl.labOrderDraft) {
+		const standaloneLab = (
+			<DentalLabStudioModal
+				isOpen={true}
+				onClose={() => ctrl.setIsLabOrderModalOpen(false)}
+				initialOrder={ctrl.labOrderDraft}
+				patientId={patientId ?? undefined}
+				patientName={state.patientDisplayName}
+				doctorId={studyDoctorId}
+				doctorName={studyDoctorName}
+				initialToothFdi={ctrl.labOrderDraft.toothFdi ?? undefined}
+				onOrderSaved={() => ctrl.setIsLabOrderModalOpen(false)}
+			/>
+		);
+		return typeof document !== "undefined" && document.body ? createPortal(standaloneLab, document.body) : standaloneLab;
+	}
+
 	const modalContent = (
 		<div
 			id={`cbct-modal-${modalId}`}
 			data-testid="cbct-studio-modal"
-			data-cbct-cockpit="true"
-			data-theme="dark"
-			style={{ colorScheme: "dark" }}
-			className={`fixed inset-0 z-50 flex flex-col bg-[var(--paper)] text-[var(--ink)] font-sans select-none overflow-hidden cbct-dark-cockpit ${
-				state.isFullscreen ? "p-0" : "p-1 sm:p-2 bg-[var(--paper-soft)]/80 backdrop-blur-sm"
+			className={`fixed inset-0 z-50 flex flex-col bg-[var(--paper)] text-[var(--ink)] font-sans select-none overflow-hidden ${
+				state.isFullscreen ? "p-0" : "p-0 sm:p-2 bg-[var(--paper-soft)]/80 backdrop-blur-sm"
 			}`}
 		>
 			<div
@@ -113,6 +127,9 @@ export const CbctMprImplantStudioModal: React.FC<
 					setShowDentalArch={state.setShowDentalArch}
 					showEdgeRulers={state.showEdgeRulers}
 					setShowEdgeRulers={state.setShowEdgeRulers}
+					archControlMode={state.archControlMode}
+					onToggleArchControlMode={() => state.setArchControlMode((m) => (m === "magnetic_5" ? "full_16" : "magnetic_5"))}
+					handleAlignOcclusalHorizon={ctrl.handleAlignOcclusalHorizon}
 					handleExportPdfReport={ctrl.handleExportPdfReport}
 					maximizedViewport={state.maximizedViewport}
 					setMaximizedViewport={state.setMaximizedViewport}
@@ -175,7 +192,17 @@ export const CbctMprImplantStudioModal: React.FC<
 						mobileActiveTab={state.mobileActiveTab}
 						patientDisplayName={state.patientDisplayName}
 						patientId={patientId ?? undefined}
-						onSelectMobileTab={state.setMobileActiveTab}
+						onSelectMobileTab={(tab) => {
+							state.setMobileActiveTab(tab);
+							if (tab === "planner" && studioMode !== "implant") {
+								handleSelectStudioMode("implant");
+							} else if (tab === "panoramic" && studioMode !== "panoramic") {
+								handleSelectStudioMode("panoramic");
+							} else if ((tab === "coronal" || tab === "sagittal") && studioMode === "panoramic") {
+								handleSelectStudioMode("diagnostic");
+								state.setMobileActiveTab(tab);
+							}
+						}}
 						volume={state.volume}
 						dicomLoadingStatus={ctrl.dicomLoader.dicomLoadingStatus}
 						dicomProgress={ctrl.dicomLoader.dicomProgress}
@@ -285,6 +312,36 @@ export const CbctMprImplantStudioModal: React.FC<
 						onChangeImplantEntryDepthMm={state.setImplantEntryDepthMm}
 						implantAngulationDeg={state.implantAngulationDeg}
 						onChangeImplantAngulationDeg={state.setImplantAngulationDeg}
+						archControlMode={state.archControlMode}
+						onToggleArchControlMode={() => state.setArchControlMode((m) => (m === "magnetic_5" ? "full_16" : "magnetic_5"))}
+						onAlignOcclusalHorizon={ctrl.handleAlignOcclusalHorizon}
+						panoTroughPreset={state.panoTroughPreset}
+						onSelectPanoTroughPreset={state.selectPanoTroughPreset}
+						implantAxisProControls={{
+							mesioDistalDeg: state.implantMesioDistalDeg,
+							onChangeMesioDistalDeg: state.setImplantMesioDistalDeg,
+							abutmentAngleDeg: state.abutmentAngleDeg,
+							onChangeAbutmentAngleDeg: state.setAbutmentAngleDeg,
+							showVirtualCrown: state.showVirtualCrown,
+							onToggleVirtualCrown: () => state.setShowVirtualCrown((v) => !v),
+							implantViewFocusMode: state.implantViewFocusMode,
+							onToggleImplantCentricLock: state.toggleImplantCentricLock,
+							radialSpinDeg: state.radialSpinDeg,
+							onChangeRadialSpinDeg: state.updateRadialSpinDeg,
+							plannedImplants: state.plannedImplants,
+							activeImplantId: state.activeImplantId,
+							onAddPlannedImplant: () => { state.addPlannedImplantAtSite(); },
+							onSelectPlannedImplant: state.selectPlannedImplant,
+							onAlignImplantsParallel: () => { state.alignPlannedImplantsParallel(); },
+							canUndo: state.canUndoImplant,
+							canRedo: state.canRedoImplant,
+							onUndo: () => { state.undoImplantAction(); },
+							onRedo: () => { state.redoImplantAction(); },
+							safetyHalo: state.safetyHaloResult,
+							positionCriticReport: state.positionCriticReport,
+							onRunPositionCritic: () => { state.runImplantPositionCritic(); },
+							onApplyGhostCorrection: () => { state.applyGhostPositionCorrection(); },
+						}}
 					/>
 
 					<CbctRightSidebar
@@ -359,7 +416,7 @@ export const CbctMprImplantStudioModal: React.FC<
 				/>
 
 				{state.isComparisonSplitOpen && (
-					<div style={{ position: "fixed", inset: 0, zIndex: 999999 }} data-testid="cbct-comparison-split-overlay">
+					<div className="fixed inset-0 z-[100]" data-testid="cbct-comparison-split-overlay">
 						<RadiologyConsultationSplit
 							patientName={patientName || state.patientDisplayName}
 							initialLeftStudy={consultationStudy}
@@ -368,20 +425,6 @@ export const CbctMprImplantStudioModal: React.FC<
 							onInsertProtocol={(note) => { effectiveApplyToDiary?.(note); }}
 						/>
 					</div>
-				)}
-
-				{ctrl.isLabOrderModalOpen && ctrl.labOrderDraft && (
-					<DentalLabStudioModal
-						isOpen={ctrl.isLabOrderModalOpen}
-						onClose={() => ctrl.setIsLabOrderModalOpen(false)}
-						initialOrder={ctrl.labOrderDraft}
-						patientId={patientId ?? undefined}
-						patientName={state.patientDisplayName}
-						doctorId={studyDoctorId}
-						doctorName={studyDoctorName}
-						initialToothFdi={ctrl.labOrderDraft.toothFdi ?? undefined}
-						onOrderSaved={() => ctrl.setIsLabOrderModalOpen(false)}
-					/>
 				)}
 			</div>
 		</div>

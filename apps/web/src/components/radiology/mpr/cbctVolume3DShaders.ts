@@ -43,6 +43,8 @@ export interface WebGlVolume3DState {
 	vao: WebGLVertexArrayObject;
 	volumeTexture: WebGLTexture | null;
 	volumeDataRef: Int16Array | null;
+	volumeIdRef?: string | null | undefined;
+	volumeWasPreviewRef?: boolean | undefined;
 	uploadDim: { width: number; height: number; depth: number } | null;
 	targetLimitRef?: number | undefined;
 	lastRenderTimeMs?: number | undefined;
@@ -195,8 +197,15 @@ export function renderWebGl2VolumeRaymarching(
 	const max3D = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) || 512;
 	const targetLimit = Math.min(max3D, options?.max3DLimit ?? 512);
 
-	// Upload or update 3D texture if volume changed or target limit changed
-	if (!state.volumeTexture || state.volumeDataRef !== data || state.targetLimitRef !== targetLimit) {
+	// Upload or update 3D texture if volume changed, upgraded from progressive preview, or target limit changed
+	const isPreview = Boolean(volume.isProgressivePreview);
+	if (
+		!state.volumeTexture ||
+		state.volumeDataRef !== data ||
+		state.volumeIdRef !== volume.id ||
+		state.volumeWasPreviewRef !== isPreview ||
+		state.targetLimitRef !== targetLimit
+	) {
 		if (state.volumeTexture) {
 			gl.deleteTexture(state.volumeTexture);
 		}
@@ -226,6 +235,7 @@ export function renderWebGl2VolumeRaymarching(
 			}
 
 			try {
+				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
 				gl.texImage3D(
 					gl.TEXTURE_3D,
 					0,
@@ -240,6 +250,8 @@ export function renderWebGl2VolumeRaymarching(
 				);
 				state.volumeTexture = tex;
 				state.volumeDataRef = data;
+				state.volumeIdRef = volume.id;
+				state.volumeWasPreviewRef = isPreview;
 				state.uploadDim = { width: uploadW, height: uploadH, depth: uploadD };
 				state.targetLimitRef = targetLimit;
 			} catch (err) {
@@ -247,6 +259,8 @@ export function renderWebGl2VolumeRaymarching(
 				gl.deleteTexture(tex);
 				state.volumeTexture = null;
 				state.volumeDataRef = null;
+				state.volumeIdRef = null;
+				state.volumeWasPreviewRef = undefined;
 				state.uploadDim = null;
 				state.targetLimitRef = undefined;
 			}
@@ -449,6 +463,8 @@ export function disposeWebGl2VolumeRaymarching(state: WebGlVolume3DState | null)
 	}
 	state.volumeTexture = null;
 	state.volumeDataRef = null;
+	state.volumeIdRef = null;
+	state.volumeWasPreviewRef = undefined;
 	state.uploadDim = null;
 	state.targetLimitRef = undefined;
 }

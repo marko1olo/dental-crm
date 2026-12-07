@@ -50,9 +50,9 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 	return (
 		<>
-			{/* Bottom compact status bar: strictly 1 line (28px / h-7) */}
+			{/* Bottom compact status bar: desktop only (no desktop hotkeys on mobile) */}
 			<footer
-				className="h-7 px-2.5 bg-[var(--paper-deep,#070a12)] border-t border-[var(--line,#27272a)] flex items-center justify-between shrink-0 gap-2 overflow-hidden text-[10px] text-[var(--ink-muted,#94a3b8)] select-none w-full min-w-0 max-w-full leading-none"
+				className="hidden md:flex h-7 px-2.5 bg-[var(--paper-deep,#070a12)] border-t border-[var(--line,#27272a)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[10px] text-[var(--ink-muted,#94a3b8)] select-none w-full min-w-0 max-w-full leading-none"
 				data-testid="cbct-hotkeys-status-bar"
 			>
 				{/* Left: Active Viewport Indicator Chip */}
@@ -65,7 +65,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							className="w-1.5 h-1.5 rounded-full shrink-0"
 							style={{ backgroundColor: activeMeta.planeColor }}
 						/>
-						<span className="font-bold">{activeMeta.planeNameEn}</span>
+						<span className="font-bold">{activeMeta.planeNameRu}</span>
 						<span className="text-[var(--ink-muted,#94a3b8)] text-[9px]">(Tab ↹)</span>
 					</div>
 				</div>
@@ -157,13 +157,16 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={onToggleMaximize}
-							className="hidden sm:inline-flex h-auto px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] gap-1 whitespace-nowrap shrink-0"
+							style={{ paddingInline: 6 }}
+							className="h-5 min-h-0 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] whitespace-nowrap shrink-0"
 							title="Развернуть активное окно на весь экран / свернуть в сетку (Space / F)"
 							data-testid="cbct-status-bar-maximize-btn"
 						>
-							<strong className="text-[var(--primary,#06b6d4)] font-semibold">Space</strong>
-							<Maximize2 className="w-2.5 h-2.5 text-[var(--ink-muted,#94a3b8)]" />
-							<span>{isMaximized ? "2x2" : "100%"}</span>
+							<span className="inline-flex items-center gap-1 whitespace-nowrap">
+								<strong className="text-[var(--primary,#06b6d4)] font-semibold">Space</strong>
+								<Maximize2 className="w-2.5 h-2.5 text-[var(--ink-muted,#94a3b8)] shrink-0" />
+								<span>{isMaximized ? "2×2" : "100%"}</span>
+							</span>
 						</DenteButton>
 					)}
 
@@ -172,7 +175,8 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={onToggleClearView}
-							className={`hidden lg:inline-flex h-auto px-1.5 py-0.5 rounded border font-mono text-[10px] gap-1 whitespace-nowrap shrink-0 ${
+							style={{ paddingInline: 6 }}
+							className={`hidden lg:inline-flex h-5 min-h-0 rounded border font-mono text-[10px] whitespace-nowrap shrink-0 ${
 								isClearView
 									? "bg-[var(--warning-soft,rgba(245,158,11,0.15))] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/60"
 									: "bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] border-[var(--line,#27272a)]"
@@ -180,8 +184,10 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							title="Временное скрытие всех оверлеев и сеток для осмотра тонких трещин кости (KeyH)"
 							data-testid="cbct-status-bar-clearview-btn"
 						>
-							<strong className={isClearView ? "text-[var(--warning,#f59e0b)] font-semibold" : "text-[var(--primary,#06b6d4)] font-semibold"}>H</strong>
-							<span>{isClearView ? "Clear (ВКЛ)" : "Clear"}</span>
+							<span className="inline-flex items-center gap-1 whitespace-nowrap">
+								<strong className={isClearView ? "text-[var(--warning,#f59e0b)] font-semibold" : "text-[var(--primary,#06b6d4)] font-semibold"}>H</strong>
+								<span>{isClearView ? "Без разметки" : "Чистый снимок"}</span>
+							</span>
 						</DenteButton>
 					)}
 
@@ -190,12 +196,15 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={onTogglePanel}
-							className="hidden xl:inline-flex h-auto px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] gap-1 whitespace-nowrap shrink-0"
+							style={{ paddingInline: 6 }}
+							className="hidden xl:inline-flex h-5 min-h-0 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] whitespace-nowrap shrink-0"
 							title="Скрыть или показать правую панель планирования (KeyP)"
 							data-testid="cbct-status-bar-panel-btn"
 						>
-							<strong className="text-[var(--primary,#06b6d4)] font-semibold">P</strong>
-							<span>{isPanelOpen ? "Скрыть" : "Панель"}</span>
+							<span className="inline-flex items-center gap-1 whitespace-nowrap">
+								<strong className="text-[var(--primary,#06b6d4)] font-semibold">P</strong>
+								<span>{isPanelOpen ? "Скрыть" : "Панель"}</span>
+							</span>
 						</DenteButton>
 					)}
 
@@ -203,12 +212,13 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onToggleHelp}
-						className="h-auto px-2 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--primary)] border border-[var(--primary)]/60 font-mono text-[10px] font-bold gap-1 whitespace-nowrap shrink-0"
+						style={{ paddingInline: 8 }}
+						className="h-5 min-h-0 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--primary)] border border-[var(--primary)]/50 font-mono text-[10px] font-bold gap-1 whitespace-nowrap shrink-0"
 						title="Показать полную справку горячих клавиш (? / F1)"
 						data-testid="cbct-status-bar-help-btn"
-						leftIcon={<HelpCircle className="w-3 h-3" />}
+						leftIcon={<HelpCircle className="w-3 h-3 shrink-0" />}
 					>
-						<span>? Справка</span>
+						<span>Справка</span>
 					</DenteButton>
 				</div>
 			</footer>

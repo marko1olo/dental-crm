@@ -77,6 +77,8 @@ export class WebGl2PanoramicEngine {
 	private vao: WebGLVertexArrayObject | null = null;
 	private volumeTexture: WebGLTexture | null = null;
 	private volumeDataRef: Int16Array | null = null;
+	private volumeIdRef: string | null = null;
+	private volumeWasPreviewRef: boolean | null = null;
 	private splineTexture: WebGLTexture | null = null;
 	private splineWidth: number = 0;
 	private splineBuffer: Float32Array | null = null;
@@ -255,7 +257,12 @@ export class WebGl2PanoramicEngine {
 		// Upload or reuse 3D volume texture with gl.MAX_3D_TEXTURE_SIZE protection
 		const dim = volume.dimensions;
 		if (!volume.data) return null;
-		if (!this.volumeTexture || this.volumeDataRef !== volume.data) {
+		if (
+			!this.volumeTexture ||
+			this.volumeDataRef !== volume.data ||
+			this.volumeIdRef !== volume.id ||
+			this.volumeWasPreviewRef !== Boolean(volume.isProgressivePreview)
+		) {
 			if (this.volumeTexture) {
 				gl.deleteTexture(this.volumeTexture);
 			}
@@ -307,6 +314,8 @@ export class WebGl2PanoramicEngine {
 				);
 				this.volumeTexture = tex;
 				this.volumeDataRef = volume.data;
+				this.volumeIdRef = volume.id;
+				this.volumeWasPreviewRef = Boolean(volume.isProgressivePreview);
 				this.uploadDim = { width: uploadW, height: uploadH, depth: uploadD, factor };
 			} catch (err) {
 				clientLogger.warn("[cbctPanoramicWebGlEngine] texImage3D failed, releasing texture", err, {
@@ -315,6 +324,8 @@ export class WebGl2PanoramicEngine {
 				gl.deleteTexture(tex);
 				this.volumeTexture = null;
 				this.volumeDataRef = null;
+				this.volumeIdRef = null;
+				this.volumeWasPreviewRef = null;
 				this.uploadDim = null;
 				return null;
 			}
@@ -507,6 +518,8 @@ export class WebGl2PanoramicEngine {
 		this.program = null;
 		this.vao = null;
 		this.volumeDataRef = null;
+		this.volumeIdRef = null;
+		this.volumeWasPreviewRef = null;
 		this.splineBuffer = null;
 	}
 }

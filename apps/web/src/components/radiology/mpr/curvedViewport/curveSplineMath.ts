@@ -121,8 +121,10 @@ export function calculateCrossSectionNerveWorldPoint(
 export function calculateImplantAngulationDeg(
 	relX: number,
 	relY: number,
+	finePrecision = false,
 ): number {
-	const angleDeg = Math.round((Math.atan2(relX, relY) * 180) / Math.PI);
+	const rawDeg = (Math.atan2(relX, relY) * 180) / Math.PI;
+	const angleDeg = finePrecision ? Math.round(rawDeg * 4) / 4 : Math.round(rawDeg);
 	return Math.max(
 		IMPLANT_MIN_ANGULATION_DEG,
 		Math.min(IMPLANT_MAX_ANGULATION_DEG, angleDeg),
@@ -202,27 +204,27 @@ export function calculateImplantDragDelta(
 	activeCrossSection: CrossSectionSliceData,
 	currentImplantSpec: VirtualImplantSpec,
 	pointerPx: { readonly x: number; readonly y: number },
+	finePrecision = false,
 ): {
 	newXOffset?: number;
 	newDepth?: number;
 	newAngulation?: number;
 } {
+	const linearStepMm = finePrecision ? 0.1 : 0.5;
+	const quantizeMm = (val: number) => Math.round(val / linearStepMm) * linearStepMm;
+
 	if (dragImplantPart === "entry" || dragImplantPart === "body") {
 		const dxPx = clientX - crossSectionDragStart.clientX;
 		const dyPx = clientY - crossSectionDragStart.clientY;
+		const rawX = crossSectionDragStart.startX + dxPx * pxSpacing;
+		const rawY = crossSectionDragStart.startY + dyPx * pxSpacing;
 		const newX = Math.max(
 			IMPLANT_MIN_ENTRY_X_OFFSET_MM,
-			Math.min(
-				IMPLANT_MAX_ENTRY_X_OFFSET_MM,
-				crossSectionDragStart.startX + dxPx * pxSpacing,
-			),
+			Math.min(IMPLANT_MAX_ENTRY_X_OFFSET_MM, quantizeMm(rawX)),
 		);
 		const newY = Math.max(
 			IMPLANT_MIN_ENTRY_DEPTH_MM,
-			Math.min(
-				IMPLANT_MAX_ENTRY_DEPTH_MM,
-				crossSectionDragStart.startY + dyPx * pxSpacing,
-			),
+			Math.min(IMPLANT_MAX_ENTRY_DEPTH_MM, quantizeMm(rawY)),
 		);
 		return {
 			newXOffset: Number(newX.toFixed(1)),
@@ -242,7 +244,7 @@ export function calculateImplantDragDelta(
 		const relX = pointerPx.x - entryPxX;
 		const relY = pointerPx.y - entryPxY;
 		if (Math.hypot(relX, relY) > IMPLANT_MIN_ROTATION_DRAG_HYPOT_PX) {
-			const angleDeg = calculateImplantAngulationDeg(relX, relY);
+			const angleDeg = calculateImplantAngulationDeg(relX, relY, finePrecision);
 			return { newAngulation: angleDeg };
 		}
 	}

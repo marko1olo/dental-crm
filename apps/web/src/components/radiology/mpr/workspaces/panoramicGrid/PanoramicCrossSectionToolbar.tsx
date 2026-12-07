@@ -25,15 +25,15 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 	onNavigateCenter, activeCrossSectionIdx, totalSectionsCount,
 }) => {
 	return (
-		<div className="h-7 px-2 bg-zinc-950 border-b border-zinc-850 flex items-center justify-between gap-1.5 text-xs shrink-0">
-			<div className="flex items-center gap-1.5 min-w-0">
-				<Grid2X2 className="w-3.5 h-3.5 text-amber-500/70 shrink-0" />
-				<span className="font-medium text-zinc-400 text-[11px] truncate">Срезы гребня (2 ряда)</span>
+		<div className="min-h-8 py-1 px-1.5 sm:px-2 bg-[var(--paper-strong)] border-b border-[var(--line)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-1 sm:gap-1.5 text-xs shrink-0">
+			<div className="hidden sm:flex items-center gap-1.5 min-w-0 shrink-0">
+				<Grid2X2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+				<span className="font-medium text-[var(--ink)] text-[11px] truncate">Срезы гребня</span>
 			</div>
 
-			<div className="flex items-center gap-2">
-				<div className="flex items-center bg-zinc-900/90 rounded border border-zinc-800 p-0.5 text-[10px]" role="group" aria-label="Шаг срезов">
-					<span className="text-zinc-500 px-1 font-semibold hidden sm:inline">Шаг:</span>
+			<div className="flex flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-1.5 min-w-0">
+				<div className="flex items-center shrink-0 bg-[var(--paper-soft)] rounded border border-[var(--line)] p-0.5 text-[10px]" role="group" aria-label="Шаг срезов">
+					<span className="text-[var(--ink-muted)] px-1 font-semibold hidden sm:inline">Шаг:</span>
 					{STEP_OPTIONS.map((opt) => {
 						const isCur = Math.abs(activeStep - opt.step) < 0.2;
 						return (
@@ -42,8 +42,8 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 								variant="ghost"
 								size="sm"
 								onClick={() => onStepChange(opt.step)}
-								className={`h-5 min-h-0 px-1.5 py-0.2 rounded font-mono font-medium text-[10px] ${
-									isCur ? "bg-amber-950/70 text-amber-200 border border-amber-500/50 font-semibold shadow-xs hover:bg-amber-950/80" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+								className={`md:h-6 md:min-h-[24px] md:px-1.5 md:text-[10px] max-md:min-h-[44px] max-md:h-11 max-md:px-2 max-md:text-xs rounded font-mono font-medium ${
+									isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
 								title={`Шаг нарезки ${opt.label}`}
 								data-testid={`cbct-grid-step-${opt.step}`}
@@ -54,8 +54,8 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 					})}
 				</div>
 
-				<div className="flex items-center bg-zinc-900/90 rounded border border-zinc-800 p-0.5 text-[10px]" role="group" aria-label="Количество срезов">
-					<span className="text-zinc-500 px-1 font-semibold hidden md:inline">Срезов:</span>
+				<div className="flex items-center shrink-0 bg-[var(--paper-soft)] rounded border border-[var(--line)] p-0.5 text-[10px]" role="group" aria-label="Количество срезов">
+					<span className="text-[var(--ink-muted)] px-1 font-semibold hidden md:inline">Срезов:</span>
 					{COUNT_OPTIONS.map((cnt) => {
 						const isCur = sliceCount === cnt;
 						return (
@@ -64,10 +64,10 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 								variant="ghost"
 								size="sm"
 								onClick={() => onSliceCountChange(cnt)}
-								className={`w-5 h-4.5 min-h-0 px-0 rounded font-mono font-medium text-[10px] ${
-									isCur ? "bg-purple-950/70 text-purple-200 border border-purple-500/50 font-semibold shadow-xs hover:bg-purple-950/80" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+								className={`md:h-6 md:min-h-[24px] md:px-1.5 md:text-[10px] max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs rounded font-mono font-medium ${
+									isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
-								title={`${cnt} срезов в 2 ряда`}
+								title={`${cnt} срезов`}
 								data-testid={`cbct-grid-count-${cnt}`}
 							>
 								{cnt}
@@ -77,31 +77,29 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 				</div>
 			</div>
 
-			<div className="flex items-center gap-0.5 shrink-0">
+			<div className="flex items-center gap-1 shrink-0 ml-auto">
 				<DenteButton
-					variant="ghost"
+					variant="secondary"
 					size="sm"
 					onClick={() => onNavigateCenter(-1)}
 					disabled={activeCrossSectionIdx <= 0}
-					className="h-6 min-h-0 w-6 px-0 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300"
+					className="p-0 md:px-0 max-md:px-0 md:min-h-[28px] md:h-7 md:w-7 md:min-w-[28px] max-md:min-h-[44px] max-md:h-11 max-md:w-11 max-md:min-w-[44px] rounded shadow-none"
 					title="Сдвиг центра назад"
 					aria-label="Сдвиг центра назад"
 					data-testid="cbct-grid-nav-prev"
-				>
-					<ChevronLeft className="w-3.5 h-3.5 shrink-0" />
-				</DenteButton>
+					leftIcon={<ChevronLeft className="w-3.5 h-3.5 shrink-0" />}
+				/>
 				<DenteButton
-					variant="ghost"
+					variant="secondary"
 					size="sm"
 					onClick={() => onNavigateCenter(1)}
 					disabled={totalSectionsCount === 0 || activeCrossSectionIdx >= totalSectionsCount - 1}
-					className="h-6 min-h-0 w-6 px-0 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300"
+					className="p-0 md:px-0 max-md:px-0 md:min-h-[28px] md:h-7 md:w-7 md:min-w-[28px] max-md:min-h-[44px] max-md:h-11 max-md:w-11 max-md:min-w-[44px] rounded shadow-none"
 					title="Сдвиг центра вперед"
 					aria-label="Сдвиг центра вперед"
 					data-testid="cbct-grid-nav-next"
-				>
-					<ChevronRight className="w-3.5 h-3.5 shrink-0" />
-				</DenteButton>
+					leftIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
+				/>
 			</div>
 		</div>
 	);

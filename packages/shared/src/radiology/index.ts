@@ -439,6 +439,11 @@ export * from "./toothCrownWatershedEngine.js";
 export * from "./toothFdiAlignmentEngine.js";
 export * from "./toothOrientedBoundingBox.js";
 
+// ── V3-F7: CBCT Auto-Arch v2 & Implant Axis Studio Pro Contracts ─
+export * from "./cbctAutoArchV2Contracts.js";
+export * from "./implantAxisContracts.js";
+
+
 
 
 

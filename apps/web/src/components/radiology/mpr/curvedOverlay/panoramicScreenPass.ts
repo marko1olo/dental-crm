@@ -30,22 +30,24 @@ export function drawPanoramicScreenPass(
 			transform,
 		);
 		const badgeY = Math.max(2, pEntryScreen.y - 18);
+		const badgeCenterX = Math.max(15, Math.min(ctx.canvas.width - 15, pEntryScreen.x));
+		const tipX = Math.max(badgeCenterX - 8, Math.min(badgeCenterX + 8, pEntryScreen.x));
 		ctx.save();
 		ctx.fillStyle = "rgba(9, 9, 11, 0.9)";
 		ctx.strokeStyle = worldResult.panoImplantStatusColor;
 		ctx.lineWidth = 1;
 		ctx.beginPath();
 		if (typeof ctx.roundRect === "function") {
-			ctx.roundRect(pEntryScreen.x - 13, badgeY, 26, 12, 3);
+			ctx.roundRect(badgeCenterX - 13, badgeY, 26, 12, 3);
 		} else {
-			ctx.rect(pEntryScreen.x - 13, badgeY, 26, 12);
+			ctx.rect(badgeCenterX - 13, badgeY, 26, 12);
 		}
 		ctx.fill();
 		ctx.stroke();
 		ctx.beginPath();
-		ctx.moveTo(pEntryScreen.x - 3, badgeY + 12);
-		ctx.lineTo(pEntryScreen.x, badgeY + 15);
-		ctx.lineTo(pEntryScreen.x + 3, badgeY + 12);
+		ctx.moveTo(tipX - 3, badgeY + 12);
+		ctx.lineTo(tipX, badgeY + 15);
+		ctx.lineTo(tipX + 3, badgeY + 12);
 		ctx.closePath();
 		ctx.fillStyle = worldResult.panoImplantStatusColor;
 		ctx.fill();
@@ -53,7 +55,7 @@ export function drawPanoramicScreenPass(
 		ctx.font = "bold 8.5px monospace";
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.fillText(`#${implant3DWorld.targetToothFdi}`, pEntryScreen.x, badgeY + 6);
+		ctx.fillText(`#${implant3DWorld.targetToothFdi}`, badgeCenterX, badgeY + 6);
 		ctx.restore();
 	}
 

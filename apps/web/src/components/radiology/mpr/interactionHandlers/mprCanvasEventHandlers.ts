@@ -10,7 +10,7 @@ import {
 	resetPlaneObliqueAngle,
 	worldMmToSlicePx,
 } from "../../cbctMprMath";
-import { updateDentalArchAnchorPosition } from "../../dentalCurveEngine";
+import { updateDentalArchAnchorPosition, updateMagneticArchControlPoint } from "../../dentalCurveEngine";
 import { notifyCbctSliceInteraction } from "../cbctAdaptiveSlicePipeline";
 import { CROSSHAIR_CENTER_HIT_RADIUS } from "./constants";
 import { resolveCanvasCursor } from "./crosshairRotationHandlers";
@@ -104,11 +104,14 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 		if (pendingArchAnchorMmRef.current) {
 			const { index, positionMm } = pendingArchAnchorMmRef.current;
 			setArchCurve((prev) =>
-				updateDentalArchAnchorPosition(prev, index, positionMm),
+				ctx.archControlMode === "magnetic_5"
+					? updateMagneticArchControlPoint(prev, index, positionMm)
+					: updateDentalArchAnchorPosition(prev, index, positionMm),
 			);
 			pendingArchAnchorMmRef.current = null;
 		}
 		setIsDraggingArchAnchor(null);
+		ctx.setIsDraggingArchCurve?.(false);
 
 		handleActiveRulerMouseUp(
 			activeRuler,

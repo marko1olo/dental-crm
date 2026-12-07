@@ -9,6 +9,12 @@ import {
 } from "../workspaces";
 import { CbctVolume3DViewport } from "../CbctVolume3DViewport";
 import type { CbctViewportType, MprPlane } from "../../cbctMprMath";
+import type { WorkspaceCommonProps } from "../workspaces/workspaceTypes";
+
+function resolveNerveSafetyStatus(status: string | undefined): "safe" | "warning" | "danger" | "unmeasured" {
+	if (status === "danger" || status === "warning" || status === "safe") return status;
+	return "unmeasured";
+}
 
 export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> = (props) => {
 	const {
@@ -145,7 +151,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 		),
 	};
 
-	const commonProps = {
+	const commonProps: WorkspaceCommonProps = {
 		volume,
 		archCurve,
 		renderers,
@@ -167,14 +173,53 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 		onSelectLengthMm,
 		windowWidth,
 		windowLevel,
-		viewLayout,
 		activeViewport: props.activeViewport || "axial",
 		setActiveViewport: props.setActiveViewport || (() => {}),
 		handleToggleMaximize: props.handleToggleMaximize || (() => {}),
+		jawType: props.jawType,
+		onSwitchJaw: props.onSwitchJaw,
+		crossSectionStepMm: props.crossSectionStepMm,
+		onChangeCrossSectionStepMm: props.onChangeCrossSectionStepMm,
+		isUnsharpActive: props.isUnsharpActive,
+		onToggleUnsharp: props.onToggleUnsharp,
+		displayBoneClass: props.displayBoneClass,
+		displayMeanHU: props.displayMeanHU,
+		displayTorque: props.displayTorque,
+		displayNerveClearanceMm: props.displayNerveClearanceMm,
+		displayDrillingProtocol: props.displayDrillingProtocol,
+		nerveSafetyStatus: resolveNerveSafetyStatus(props.nerveSafetyStatus),
+		handleExportToEmr: props.handleExportToEmr,
+		handleExportToPlan: props.handleExportToPlan,
+		implantEntryXOffsetMm: props.implantEntryXOffsetMm,
+		onChangeImplantEntryXOffsetMm: props.onChangeImplantEntryXOffsetMm,
+		implantEntryDepthMm: props.implantEntryDepthMm,
+		onChangeImplantEntryDepthMm: props.onChangeImplantEntryDepthMm,
+		implantAngulationDeg: props.implantAngulationDeg,
+		onChangeImplantAngulationDeg: props.onChangeImplantAngulationDeg,
+		implantAxisProControls: props.implantAxisProControls,
 	};
 
-	if (studioMode === "panoramic") return <PanoramicWorkspace {...commonProps} />;
+	if (studioMode === "panoramic") {
+		return (
+			<PanoramicWorkspace
+				{...commonProps}
+				onChangeWindowWidth={props.onChangeWindowWidth}
+				onChangeWindowLevel={props.onChangeWindowLevel}
+				panoThicknessMm={props.panoThicknessMm}
+				onChangePanoThicknessMm={props.onChangePanoThicknessMm}
+				panoProjectionMode={props.panoProjectionMode}
+				onChangePanoProjectionMode={props.onChangePanoProjectionMode}
+				onSelectClinicalPreset={props.onSelectClinicalPreset}
+				activePresetId={props.activePresetId}
+				archControlMode={props.archControlMode}
+				onToggleArchControlMode={props.onToggleArchControlMode}
+				onAlignOcclusalHorizon={props.onAlignOcclusalHorizon}
+				panoTroughPreset={props.panoTroughPreset}
+				onSelectPanoTroughPreset={props.onSelectPanoTroughPreset}
+			/>
+		);
+	}
 	if (studioMode === "endo") return <EndoWorkspace {...commonProps} />;
 	if (studioMode === "implant") return <ImplantWorkspace {...commonProps} />;
-	return <MprQuadWorkspace {...commonProps} />;
+	return <MprQuadWorkspace {...commonProps} viewLayout={viewLayout} />;
 };

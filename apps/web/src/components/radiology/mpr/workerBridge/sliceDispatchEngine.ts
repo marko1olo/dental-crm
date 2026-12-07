@@ -213,12 +213,29 @@ export class SliceDispatchEngine {
 		params: WorkerRenderSliceParams,
 		worker: Worker,
 		onAbortTrigger: (reqId: number, plane: MprPlane) => void,
+	): Promise<MprSliceExtractionResult>;
+	public dispatchSingleSlice(
+		reqId: number,
+		params: WorkerRenderSliceParams,
+		worker: Worker,
+		onAbortTrigger: (reqId: number, plane: MprPlane) => void,
+		existingPromise: {
+			resolve: (val: MprSliceExtractionResult) => void;
+			reject: (err: Error) => void;
+			onAbortCleanup?: () => void;
+		},
+	): void;
+	public dispatchSingleSlice(
+		reqId: number,
+		params: WorkerRenderSliceParams,
+		worker: Worker,
+		onAbortTrigger: (reqId: number, plane: MprPlane) => void,
 		existingPromise?: {
 			resolve: (val: MprSliceExtractionResult) => void;
 			reject: (err: Error) => void;
 			onAbortCleanup?: () => void;
 		},
-	): Promise<MprSliceExtractionResult> {
+	): Promise<MprSliceExtractionResult> | void {
 		this.inFlightSingleByPlane.set(params.plane, {
 			requestId: reqId,
 			worker,
@@ -278,18 +295,8 @@ export class SliceDispatchEngine {
 		};
 
 		if (existingPromise) {
-			return new Promise<MprSliceExtractionResult>((resolve, reject) => {
-				setupPendingAndPost(
-					(val) => {
-						existingPromise.resolve(val);
-						resolve(val);
-					},
-					(err) => {
-						existingPromise.reject(err);
-						reject(err);
-					},
-				);
-			});
+			setupPendingAndPost(existingPromise.resolve, existingPromise.reject);
+			return;
 		}
 
 		return new Promise<MprSliceExtractionResult>((resolve, reject) => {
@@ -335,12 +342,29 @@ export class SliceDispatchEngine {
 		params: WorkerRenderAllPlanesParams,
 		worker: Worker,
 		onAbortTrigger: (reqId: number) => void,
+	): Promise<Record<MprPlane, MprSliceExtractionResult>>;
+	public dispatchMultiPlanes(
+		reqId: number,
+		params: WorkerRenderAllPlanesParams,
+		worker: Worker,
+		onAbortTrigger: (reqId: number) => void,
+		existingPromise: {
+			resolve: (val: Record<MprPlane, MprSliceExtractionResult>) => void;
+			reject: (err: Error) => void;
+			onAbortCleanup?: () => void;
+		},
+	): void;
+	public dispatchMultiPlanes(
+		reqId: number,
+		params: WorkerRenderAllPlanesParams,
+		worker: Worker,
+		onAbortTrigger: (reqId: number) => void,
 		existingPromise?: {
 			resolve: (val: Record<MprPlane, MprSliceExtractionResult>) => void;
 			reject: (err: Error) => void;
 			onAbortCleanup?: () => void;
 		},
-	): Promise<Record<MprPlane, MprSliceExtractionResult>> {
+	): Promise<Record<MprPlane, MprSliceExtractionResult>> | void {
 		this.inFlightMulti = { requestId: reqId, worker, abortNotified: false };
 
 		const setupPendingAndPost = (
@@ -394,20 +418,8 @@ export class SliceDispatchEngine {
 		};
 
 		if (existingPromise) {
-			return new Promise<Record<MprPlane, MprSliceExtractionResult>>(
-				(resolve, reject) => {
-					setupPendingAndPost(
-						(val) => {
-							existingPromise.resolve(val);
-							resolve(val);
-						},
-						(err) => {
-							existingPromise.reject(err);
-							reject(err);
-						},
-					);
-				},
-			);
+			setupPendingAndPost(existingPromise.resolve, existingPromise.reject);
+			return;
 		}
 
 		return new Promise<Record<MprPlane, MprSliceExtractionResult>>(

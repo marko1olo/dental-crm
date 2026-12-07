@@ -14,10 +14,10 @@
  *    convention: (point - origin) · normal >= 0) for VOI bounding boxes.
  * 3. meshSlice.ts: AABB-tree BVH construction with median centroid splits and
  *    fast plane slicing with subtree bounding-box pruning (O(crossings)).
- * 4. Regulatory Form 043/u A4 clinical protocol generator with strict 0 emojis.
+ * 4. A4 clinical reconstruction protocol generator with strict 0 emojis.
  *
  * 100% pure TypeScript, zero DOM/Cornerstone dependencies, 100% unit-testable.
- * Standards: DICOM Part 3, Russian Form 043/u, Mandates 8d #7, 8e, 8n.
+ * Standards: DICOM Part 3, Clinical Dental Protocol, Mandates 8d #7, 8e, 8n.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -384,9 +384,8 @@ export function formatArchDetectAndSlicingA4Report(
 
 	const lines: string[] = [
 		"================================================================================",
-		"              МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ                ",
-		"               МЕДИЦИНСКАЯ ДОКУМЕНТАЦИЯ: МЕДИЦИНСКАЯ КАРТА                     ",
-		"               СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА (ФОРМА 043/У)                       ",
+		"               КЛИНИЧЕСКИЙ ПРОТОКОЛ РЕКОНСТРУКЦИИ КЛКТ                        ",
+		"             МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА                     ",
 		"================================================================================",
 		`Медицинская организация: ${clinic}`,
 		"ПРОТОКОЛ АВТОМАТИЧЕСКОЙ ДЕТЕКЦИИ ЗУБНОЙ ДУГИ И BVH-СЛАЙСИНГА СЕТОК КЛКТ",
@@ -475,8 +474,7 @@ export function formatArchDetectAndSlicingA4Report(
 		"--------------------------------------------------------------------------------",
 		conclusion,
 		"",
-		"Протокол сформирован в соответствии с требованиями Приказа Минздрава РФ № 804н",
-		"и стандартами заполнения медицинской карты стоматологического больного (043/у).",
+		"Протокол сформирован автоматически для клинической карты стоматологического приёма.",
 		"",
 		`Врач: ____________________ / ${params.doctorFullName} /`,
 		`Дата: ${params.studyDate}`,

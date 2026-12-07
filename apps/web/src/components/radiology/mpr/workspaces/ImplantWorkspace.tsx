@@ -61,6 +61,7 @@ export const ImplantWorkspace: React.FC<ImplantWorkspaceProps> = (props) => {
 					activeCrossSection, isEditing043: state.isEditing043, setIsEditing043: state.setIsEditing043,
 					edited043Text: state.edited043Text, setEdited043Text: state.setEdited043Text, edentulousData: state.edentulousData,
 					resolvedPatient: state.resolvedPatient,
+					axisProControls: props.implantAxisProControls,
 				}}
 			/>
 		</div>

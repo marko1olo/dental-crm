@@ -27,7 +27,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	const [openMenu, setOpenMenu] = useState<"none" | "slab" | "colormap">("none");
 
 	return (
-		<aside className={`w-12 bg-[var(--paper-strong)] border-r border-[var(--line)] flex flex-col items-center py-2 gap-3 select-none flex-shrink-0 z-20 relative ${className}`}>
+		<aside className={`hidden md:flex w-12 bg-[var(--paper-strong)] border-r border-[var(--line)] flex-col items-center py-2 gap-3 select-none flex-shrink-0 z-20 relative ${className}`}>
 			<CbctLeftDockNavGroup activeTool={activeTool} onSelectTool={onSelectTool} />
 			<div className="w-6 h-px bg-[var(--line)]" />
 			<CbctLeftDockMeasureGroup activeTool={activeTool} onSelectTool={onSelectTool} />

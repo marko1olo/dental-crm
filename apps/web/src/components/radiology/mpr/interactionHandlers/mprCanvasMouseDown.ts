@@ -157,6 +157,8 @@ export function handleMprCanvasMouseDown(
 			axialTransform: transforms.axial,
 			crosshairZ: crosshairMm.z,
 			setIsDraggingArchAnchor,
+			archControlMode: ctx.archControlMode,
+			setIsDraggingArchCurve: ctx.setIsDraggingArchCurve,
 		})
 	) {
 		return;

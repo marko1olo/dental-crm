@@ -86,6 +86,19 @@ export interface UseCbctSliceRendererParams {
 	hoveredImplantPart: string | null;
 	dragImplantPart: string | null;
 	hoveredViewport?: CbctViewportType | null;
+	archControlMode?: "magnetic_5" | "full_16";
+	prosthetic?: {
+		readonly showVirtualCrown: boolean;
+		readonly crownHeightMm: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+		readonly mesioDistalDeg: number;
+	};
+	ghostCorrection?: {
+		readonly buccoLingualDeg: number;
+		readonly mesioDistalDeg: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+		readonly dzMm?: number;
+	} | null;
 	// Canvas refs
 	axialBaseCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	axialOverlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;

@@ -29,6 +29,9 @@ export interface CbctHeaderBarProps {
 	readonly setShowDentalArch: React.Dispatch<React.SetStateAction<boolean>>;
 	readonly showEdgeRulers?: boolean | undefined;
 	readonly setShowEdgeRulers?: React.Dispatch<React.SetStateAction<boolean>> | undefined;
+	readonly archControlMode?: "magnetic_5" | "full_16" | undefined;
+	readonly onToggleArchControlMode?: (() => void) | undefined;
+	readonly handleAlignOcclusalHorizon?: (() => void) | undefined;
 	readonly handleExportPdfReport: () => void;
 	readonly maximizedViewport: CbctViewportType | null;
 	readonly setMaximizedViewport: (viewport: CbctViewportType | null) => void;

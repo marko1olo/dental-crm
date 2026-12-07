@@ -181,7 +181,8 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 				projectionMode: "mip",
 			});
 
-			assert.equal(panoMIP.centerZMm, occlusalZ, "Must align with detected occlusal plane");
+			assert.equal(panoMIP.centerZMm, arch.planeZMm ?? occlusalZ, "Must align with arch occlusal plane Z");
+			assert.ok(Math.abs(panoMIP.centerZMm - occlusalZ) <= 0.5, `Tilted occlusal plane (${panoMIP.centerZMm}mm) must stay within 0.5mm of coarse Z (${occlusalZ}mm)`);
 
 			// Audit Quadrant 4 (Right side of arch: col 0 to outW / 2)
 			const halfW = Math.floor(panoMIP.widthPx / 2);

@@ -59,6 +59,28 @@ export function createEmptyCbctVolume(
 }
 
 /**
+ * Marks large TypedArray properties non-enumerable on React state objects so React 19
+ * dev-mode profiling (`for..in` property diffing) never enumerates 100M+ voxel indices.
+ */
+export function sealReactTypedArrayProps<T extends object>(
+	target: T,
+	keys: ReadonlyArray<keyof T>,
+): T {
+	for (const key of keys) {
+		const desc = Object.getOwnPropertyDescriptor(target, key);
+		if (desc && desc.enumerable && desc.configurable) {
+			Object.defineProperty(target, key, {
+				value: target[key],
+				enumerable: false,
+				writable: true,
+				configurable: true,
+			});
+		}
+	}
+	return target;
+}
+
+/**
  * Explicitly releases TypedArray buffers to prevent GPU/RAM memory leaks.
  */
 export function disposeCbctVolume(volume: CbctVoxelVolume): void {

@@ -16,6 +16,9 @@ export interface CbctHeaderStudioMenuProps {
 	readonly setShowDentalArch: React.Dispatch<React.SetStateAction<boolean>>;
 	readonly showEdgeRulers?: boolean | undefined;
 	readonly setShowEdgeRulers?: React.Dispatch<React.SetStateAction<boolean>> | undefined;
+	readonly archControlMode?: "magnetic_5" | "full_16" | undefined;
+	readonly onToggleArchControlMode?: (() => void) | undefined;
+	readonly handleAlignOcclusalHorizon?: (() => void) | undefined;
 }
 
 export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
@@ -28,6 +31,9 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 	setShowDentalArch,
 	showEdgeRulers,
 	setShowEdgeRulers,
+	archControlMode,
+	onToggleArchControlMode,
+	handleAlignOcclusalHorizon,
 }) => {
 	return (
 		<div className="relative" ref={studioMenuRef}>
@@ -36,11 +42,11 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={() => setIsStudioMenuOpen((prev) => !prev)}
-				className="w-8 h-8 px-0 shadow-none"
+				className="w-8 h-8 shrink-0 shadow-none"
 				title="Дополнительные опции"
-			>
-				<MoreHorizontal className="w-4 h-4" />
-			</DenteButton>
+				aria-label="Дополнительные опции"
+				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
+			/>
 
 			{isStudioMenuOpen && (
 				<div className="absolute right-0 top-10 z-50 w-56 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] p-1.5 shadow-xl text-xs flex flex-col gap-1">
@@ -71,6 +77,40 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 						<span className="w-4 h-4 text-center font-bold text-[var(--primary)]">∩</span>
 						<span>{showDentalArch ? "Скрыть зубную дугу" : "Показать зубную дугу"}</span>
 					</DenteButton>
+
+					{onToggleArchControlMode && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								onToggleArchControlMode();
+								setIsStudioMenuOpen(false);
+							}}
+							className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
+							data-testid="cbct-toggle-16-anchors-btn"
+						>
+							<span className="w-4 h-4 text-center font-bold text-[var(--primary)]">•</span>
+							<span>{archControlMode === "full_16" ? "5 магнитных точек" : "Показать 16 ориентиров"}</span>
+						</DenteButton>
+					)}
+
+					{handleAlignOcclusalHorizon && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								handleAlignOcclusalHorizon();
+								setIsStudioMenuOpen(false);
+							}}
+							className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
+							data-testid="cbct-align-horizon-btn"
+						>
+							<span className="w-4 h-4 text-center font-bold text-[var(--primary)]">═</span>
+							<span>Выровнять горизонт</span>
+						</DenteButton>
+					)}
 
 					{setShowEdgeRulers && (
 						<DenteButton

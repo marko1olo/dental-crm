@@ -71,7 +71,9 @@ export const ImplantCrossSectionGrid: React.FC<ImplantCrossSectionGridProps> = (
 			/>
 
 			<div
-				className="flex-1 min-h-0 p-1.5 grid gap-1.5 overflow-y-auto"
+				className={`flex-1 min-h-0 p-1.5 grid gap-1.5 overflow-y-auto ${
+					gridCount <= 6 ? "grid-rows-2 auto-rows-[minmax(0,1fr)]" : "auto-rows-[minmax(140px,1fr)]"
+				}`}
 				style={{
 					gridTemplateColumns: gridCount <= 4
 						? "repeat(auto-fit, minmax(240px, 1fr))"

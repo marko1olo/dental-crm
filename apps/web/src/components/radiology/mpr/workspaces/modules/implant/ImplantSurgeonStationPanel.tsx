@@ -5,8 +5,9 @@ import type { ClinicalImplantSpec } from "../../implant/implantCatalog";
 import type { ImplantBrandKey } from "../../../../implantSafetyEngine";
 import type { EdentulousToothFdi, AlveolarRidgeMeasurement } from "../../../../alveolarRidgeMorphometry.js";
 import { ImplantBrandSelector } from "./ImplantBrandSelector";
+import { IMPLANT_BRANDS } from "./implantWorkspaceTypes";
 import { ImplantDimensionsSelector } from "./ImplantDimensionsSelector";
-import { ImplantPoseControls } from "./ImplantPoseControls";
+import { ImplantPoseControls, type ImplantPoseControlsProps } from "./ImplantPoseControls";
 import { ImplantActionButtons } from "./ImplantActionButtons";
 import { ImplantNerveAndBoneHud } from "./ImplantNerveAndBoneHud";
 import { ImplantRidgeMorphometryCard } from "./ImplantRidgeMorphometryCard";
@@ -27,6 +28,7 @@ export interface ImplantSurgeonStationPanelProps {
 	readonly handleUpdateDepth: (val: number) => void;
 	readonly handleUpdateAngulation: (val: number) => void;
 	readonly handleResetPose: () => void;
+	readonly axisProControls?: Partial<ImplantPoseControlsProps> | undefined;
 	readonly handleExportToPlan?: (() => void) | undefined;
 	readonly handleExportToEmr?: (() => void) | undefined;
 	readonly displayBoneClass: string;
@@ -59,23 +61,35 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 		setIsEditing043, edited043Text, setEdited043Text, edentulousData, resolvedPatient,
 	} = props;
 
+	const resolvedBrandLabel = IMPLANT_BRANDS.find((b) => b.key === selectedBrand)?.label
+		?? (selectedBrand.charAt(0).toUpperCase() + selectedBrand.slice(1));
+
 	return (
-		<div className="flex flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-y-auto border border-amber-500/50 bg-zinc-950 p-2 gap-1.5 shadow-xl" data-testid="cbct-implant-surgeon-station-panel">
+		<div className="flex flex-col min-h-0 min-w-0 w-full max-lg:h-auto max-lg:shrink-0 lg:h-full relative rounded-md max-lg:overflow-visible lg:overflow-y-auto border border-amber-500/50 bg-zinc-950 p-2 gap-1.5 shadow-xl" data-testid="cbct-implant-surgeon-station-panel">
 			<div className="flex items-center justify-between border-b border-zinc-800 pb-1.5">
 				<div className="flex items-center gap-1.5">
-					<DentalImplant className="w-4 h-4 text-amber-400" />
+					<DentalImplant className="w-4 h-4 text-[var(--primary)]" />
 					<h3 className="text-xs font-bold text-zinc-100">Станция хирурга-имплантолога</h3>
 				</div>
 				<div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-mono">
 					<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: platformColor }} />
-					<span className="text-zinc-200 font-bold">{selectedBrand.toUpperCase()}</span>
-					<span className="text-zinc-400">Ø{selectedDiameterMm.toFixed(1)} × L{selectedLengthMm.toFixed(1)} мм</span>
+					<span className="text-zinc-200 font-bold">{resolvedBrandLabel}</span>
+					<span className="text-zinc-400 whitespace-nowrap">Ø{selectedDiameterMm.toFixed(1)} × L{selectedLengthMm.toFixed(1)} мм</span>
 				</div>
 			</div>
 
 			<ImplantBrandSelector selectedBrand={selectedBrand} onSelectBrand={onSelectBrand} articleNumber={clinicalImplant.articleNumber} />
 			<ImplantDimensionsSelector selectedDiameterMm={selectedDiameterMm} onSelectDiameterMm={onSelectDiameterMm} selectedLengthMm={selectedLengthMm} onSelectLengthMm={onSelectLengthMm} platformColor={platformColor} />
-			<ImplantPoseControls currentXOffsetMm={currentXOffsetMm} currentDepthMm={currentDepthMm} currentAngulationDeg={currentAngulationDeg} handleUpdateXOffset={handleUpdateXOffset} handleUpdateDepth={handleUpdateDepth} handleUpdateAngulation={handleUpdateAngulation} handleResetPose={handleResetPose} />
+			<ImplantPoseControls
+				currentXOffsetMm={currentXOffsetMm}
+				currentDepthMm={currentDepthMm}
+				currentAngulationDeg={currentAngulationDeg}
+				handleUpdateXOffset={handleUpdateXOffset}
+				handleUpdateDepth={handleUpdateDepth}
+				handleUpdateAngulation={handleUpdateAngulation}
+				handleResetPose={handleResetPose}
+				{...(props.axisProControls ?? {})}
+			/>
 			<ImplantActionButtons handleExportToPlan={handleExportToPlan} handleExportToEmr={handleExportToEmr} />
 
 			<details className="group rounded-lg bg-zinc-900/60 border border-zinc-800 text-xs transition-all overflow-hidden mt-1" data-testid="cbct-implant-ai-assistant-accordion">

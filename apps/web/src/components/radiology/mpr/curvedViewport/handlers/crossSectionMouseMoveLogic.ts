@@ -48,6 +48,7 @@ export function executeCrossSectionMouseMove(
 
 	if (studioMode === "implant") {
 		if (dragImplantPart && crossSectionDragStart) {
+			// Compute delta strictly from frozen pointerdown snapshot (zero stale closure drift)
 			const delta = calculateImplantDragDelta(
 				dragImplantPart,
 				crossSectionDragStart,
@@ -58,17 +59,11 @@ export function executeCrossSectionMouseMove(
 				activeCrossSection,
 				currentImplantSpec,
 				pointerPx,
+				e.shiftKey,
 			);
 			if (delta.newXOffset !== undefined) setImplantEntryXOffsetMm(delta.newXOffset);
 			if (delta.newDepth !== undefined) setImplantEntryDepthMm(delta.newDepth);
 			if (delta.newAngulation !== undefined) setImplantAngulationDeg(delta.newAngulation);
-			setCrossSectionDragStart({
-				clientX: e.clientX,
-				clientY: e.clientY,
-				startX: params.implantEntryXOffsetMm,
-				startY: params.implantEntryDepthMm,
-				startAng: params.implantAngulationDeg,
-			});
 		} else {
 			const hovered = hitTestImplantPart(canvas, activeCrossSection, currentImplantSpec, params.implantEntryXOffsetMm, params.implantEntryDepthMm, params.implantAngulationDeg, pointerPx);
 			setHoveredImplantPart(hovered);

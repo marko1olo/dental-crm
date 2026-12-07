@@ -4,96 +4,371 @@
  */
 
 import type { Point2D } from "../cbctCaliperNerveMath";
-import type { AxialMIPSlab } from "../cbctAutoArchTypes";
+import type { AxialMIPSlab, CbctHuCalibrationResult } from "../cbctAutoArchTypes";
 import { sampleMipHUContinuous } from "./axialMipExtractor";
 
-export type MipSlabRef = AxialMIPSlab | { data: Float32Array; width: number; height: number; originMm: Point2D; spacingMm: Point2D };
+export type MipSlabRef =
+	| AxialMIPSlab
+	| { data: Float32Array; width: number; height: number; originMm: Point2D; spacingMm: Point2D };
 
-/** Computes the weighted anatomical jaw center from Axial MIP slab. */
-export function computeJawCenter(mip: MipSlabRef): { centerX: number; centerY: number; hasSignal: boolean } {
+export interface JawCenterEstimate {
+	centerX: number;
+	centerY: number;
+	anteriorSignY: -1 | 1;
+	hasSignal: boolean;
+	fovMinX: number;
+	fovMaxX: number;
+	fovMinY: number;
+	fovMaxY: number;
+	signalMinX: number;
+	signalMaxX: number;
+	signalMinY: number;
+	signalMaxY: number;
+	archSpanXMm: number;
+	archDepthYMm: number;
+	isHemiJaw: boolean;
+}
+
+export interface PolarRaySampleResult {
+	radius: number;
+	hasBoneSignal: boolean;
+	inFov: boolean;
+	peakHU: number;
+}
+
+function clampVal(v: number, min: number, max: number): number {
+	return v < min ? min : v > max ? max : v;
+}
+
+/**
+ * Computes the weighted anatomical jaw center from Axial MIP slab without hardcoded [-45,45] / +25 limits.
+ * Handles full arches, edentulous jaws, pediatric narrow arches, hemi-jaws, and small 5x5/8x8 FOVs.
+ */
+export function computeJawCenter(
+	mip: MipSlabRef,
+	calibration?: CbctHuCalibrationResult,
+): JawCenterEstimate {
+	const sx = mip.spacingMm.x || 0.25;
+	const sy = mip.spacingMm.y || 0.25;
+	const fovMinX = mip.originMm.x;
+	const fovMaxX = mip.originMm.x + Math.max(0, mip.width - 1) * sx;
+	const fovMinY = mip.originMm.y;
+	const fovMaxY = mip.originMm.y + Math.max(0, mip.height - 1) * sy;
+	const fovSpanX = fovMaxX - fovMinX;
+	const fovSpanY = fovMaxY - fovMinY;
+	const fovMidX = (fovMinX + fovMaxX) * 0.5;
+	const fovMidY = (fovMinY + fovMaxY) * 0.5;
+
+	const cancellousThresh = Math.max(220, calibration?.cancellousBoneThresholdHu ?? 350);
+	const corticalThresh = Math.max(450, calibration?.corticalBoneThresholdHu ?? 650);
+	const enamelThresh = Math.max(1200, calibration?.enamelThresholdHu ?? 1650);
+	const metalCap = Math.min(3500, Math.max(2800, calibration?.metalArtifactThresholdHu ?? 2800));
+
 	let maxHU = -1000;
 	for (let i = 0; i < mip.data.length; i++) {
-		const hu = mip.data[i] ?? -1000;
+		const hu = Math.min(mip.data[i] ?? -1000, metalCap);
 		if (hu > maxHU) maxHU = hu;
 	}
 
-	let threshold = 800, baseline = 700, weightPow = 1.5;
-	if (maxHU >= 1800) { threshold = 800; baseline = 700; weightPow = 1.5; }
-	else if (maxHU >= 750) { threshold = 550; baseline = 450; weightPow = 1.2; }
-	else if (maxHU >= 350) { threshold = 350; baseline = 250; weightPow = 1.0; }
+	let threshold = cancellousThresh;
+	let baseline = Math.max(150, cancellousThresh - 100);
+	let weightPow = 1.0;
+	if (maxHU >= enamelThresh) {
+		threshold = Math.max(600, corticalThresh);
+		baseline = Math.max(400, corticalThresh - 120);
+		weightPow = 1.35;
+	} else if (maxHU >= corticalThresh) {
+		threshold = Math.max(420, corticalThresh - 150);
+		baseline = Math.max(280, cancellousThresh);
+		weightPow = 1.15;
+	}
+
+	// Ignore extreme posterior cervical spine zone only on large full-head FOVs
+	const posteriorCutoffY = fovSpanY > 95 ? fovMinY + fovSpanY * 0.82 : fovMaxY + 1;
 
 	let totalW = 0, sumX = 0, sumY = 0;
+	let sigMinX = Number.POSITIVE_INFINITY, sigMaxX = Number.NEGATIVE_INFINITY;
+	let sigMinY = Number.POSITIVE_INFINITY, sigMaxY = Number.NEGATIVE_INFINITY;
+	let leftW = 0, rightW = 0;
+	const samplesXY: Array<{ x: number; y: number; w: number }> = [];
+
 	for (let y = 0; y < mip.height; y++) {
-		const worldY = mip.originMm.y + y * mip.spacingMm.y;
+		const worldY = fovMinY + y * sy;
+		if (worldY > posteriorCutoffY) continue;
 		const rowOffset = y * mip.width;
 		for (let x = 0; x < mip.width; x++) {
-			const hu = Math.min(mip.data[rowOffset + x] ?? -1000, 3500);
+			const hu = Math.min(mip.data[rowOffset + x] ?? -1000, metalCap);
 			if (hu >= threshold) {
+				const worldX = fovMinX + x * sx;
 				const w = Math.pow(hu - baseline, weightPow);
 				totalW += w;
-				sumX += w * (mip.originMm.x + x * mip.spacingMm.x);
+				sumX += w * worldX;
 				sumY += w * worldY;
+				if (worldX < sigMinX) sigMinX = worldX;
+				if (worldX > sigMaxX) sigMaxX = worldX;
+				if (worldY < sigMinY) sigMinY = worldY;
+				if (worldY > sigMaxY) sigMaxY = worldY;
+				if (worldX < fovMidX - 3) rightW += w;
+				else if (worldX > fovMidX + 3) leftW += w;
+				if ((x & 1) === 0 && (y & 1) === 0) samplesXY.push({ x: worldX, y: worldY, w });
 			}
 		}
 	}
 
-	if (totalW > 100) {
+	if (totalW > 50 && Number.isFinite(sigMinX)) {
 		const teethX = sumX / totalW;
 		const teethY = sumY / totalW;
+		const archSpanXMm = Math.max(0, sigMaxX - sigMinX);
+		const archDepthYMm = Math.max(8, sigMaxY - sigMinY);
+
+		const isUnilateral =
+			(leftW + rightW > 0 && Math.max(leftW, rightW) / (leftW + rightW) > 0.85 && archSpanXMm < 36) ||
+			fovSpanX <= 65;
+
+		// Determine Anterior-Posterior arch orientation purely from U-arch geometry:
+		// The anterior incisal apex sits narrower around midline (|X - teethX| <= 16mm)
+		// whereas the posterior open arms (molars/rami) spread wider bilaterally with an empty midline.
+		let anteriorSignY: -1 | 1 = -1;
+		if (samplesXY.length >= 12 && archDepthYMm > 12) {
+			const midY = (sigMinY + sigMaxY) * 0.5;
+			let topW = 0, topMidW = 0, topX2 = 0;
+			let botW = 0, botMidW = 0, botX2 = 0;
+			for (const pt of samplesXY) {
+				const dx = Math.abs(pt.x - teethX);
+				if (pt.y <= midY) {
+					topW += pt.w;
+					topX2 += pt.w * dx * dx;
+					if (dx <= 16) topMidW += pt.w;
+				} else {
+					botW += pt.w;
+					botX2 += pt.w * dx * dx;
+					if (dx <= 16) botMidW += pt.w;
+				}
+			}
+			const topSpread = topW > 0 ? Math.sqrt(topX2 / topW) : 30;
+			const botSpread = botW > 0 ? Math.sqrt(botX2 / botW) : 30;
+			const topMidRatio = topW > 0 ? topMidW / topW : 0;
+			const botMidRatio = botW > 0 ? botMidW / botW : 0;
+			const topAnteriorScore = topMidRatio * 2.0 - topSpread * 0.03;
+			const botAnteriorScore = botMidRatio * 2.0 - botSpread * 0.03;
+			if (botAnteriorScore > topAnteriorScore + 0.08) {
+				anteriorSignY = 1;
+			}
+		}
+
+		// Anchor polar center directly from the anterior dental midline crest (anteriorApexY),
+		// immune to posterior cervical spine / ramus artifacts at the back of the FOV!
+		let centerX = teethX;
+		if (isUnilateral && archSpanXMm < 34) {
+			centerX = teethX < fovMidX ? teethX + 20.0 : teethX - 20.0;
+		}
+		const midlineYVals: number[] = [];
+		for (const pt of samplesXY) {
+			if (Math.abs(pt.x - centerX) <= 14.0) {
+				midlineYVals.push(pt.y);
+			}
+		}
+		midlineYVals.sort((a, b) => a - b);
+		let anteriorApexY = anteriorSignY < 0 ? sigMinY : sigMaxY;
+		if (midlineYVals.length >= 4) {
+			// Pick 12th percentile (if anterior is -Y) or 88th percentile (if anterior is +Y) to skip isolated noise
+			const qIdx =
+				anteriorSignY < 0
+					? Math.floor(midlineYVals.length * 0.12)
+					: Math.floor(midlineYVals.length * 0.88);
+			anteriorApexY = midlineYVals[clampVal(qIdx, 0, midlineYVals.length - 1)] ?? anteriorApexY;
+		}
+		// Anatomical incisor-to-molar pole depth scales with jaw width (~22mm pediatric, ~32mm adult)
+		const poleDepthFromApex = clampVal(
+			archSpanXMm > 20 ? archSpanXMm * 0.56 : 30.0,
+			22.0,
+			34.0,
+		);
+		const centerY = isUnilateral
+			? teethY - anteriorSignY * clampVal(archDepthYMm * 0.4, 11.0, 22.0)
+			: anteriorApexY - anteriorSignY * poleDepthFromApex;
+
 		return {
-			centerX: Math.max(-45.0, Math.min(45.0, teethX)),
-			centerY: teethY + 25.0,
+			centerX,
+			centerY,
+			anteriorSignY,
 			hasSignal: true,
+			fovMinX,
+			fovMaxX,
+			fovMinY,
+			fovMaxY,
+			signalMinX: sigMinX,
+			signalMaxX: sigMaxX,
+			signalMinY: sigMinY,
+			signalMaxY: sigMaxY,
+			archSpanXMm,
+			archDepthYMm,
+			isHemiJaw: isUnilateral && archSpanXMm < 36,
 		};
 	}
-	return { centerX: 0.0, centerY: 0.0, hasSignal: false };
+
+	return {
+		centerX: fovMidX,
+		centerY: fovMidY + Math.min(20.0, fovSpanY * 0.2),
+		anteriorSignY: -1,
+		hasSignal: false,
+		fovMinX,
+		fovMaxX,
+		fovMinY,
+		fovMaxY,
+		signalMinX: fovMidX - 25,
+		signalMaxX: fovMidX + 25,
+		signalMinY: fovMidY - 25,
+		signalMaxY: fovMidY + 10,
+		archSpanXMm: 50,
+		archDepthYMm: 35,
+		isHemiJaw: false,
+	};
 }
 
-/** Samples ridge radius along polar angle theta using peak centroid detection. */
-export function rayTraceRidgeRadius(
+/** Samples ridge radius along polar angle theta with explicit FOV bounds checking and anatomical maxR. */
+export function rayTraceRidgeRadiusDetailed(
 	mip: MipSlabRef,
 	theta: number,
 	defaultR: number,
-	jawCenter: { centerX: number; centerY: number; hasSignal: boolean },
-): number {
+	jawCenter: JawCenterEstimate | { centerX: number; centerY: number; hasSignal: boolean; anteriorSignY?: -1 | 1 },
+	calibration?: CbctHuCalibrationResult,
+): PolarRaySampleResult {
+	const anteriorSign = jawCenter.anteriorSignY ?? -1;
 	const dirX = -Math.cos(theta);
-	const dirY = -Math.sin(theta);
-	const minR = jawCenter.hasSignal ? 5.0 : Math.max(12.0, defaultR - 16.0);
-	const maxR = jawCenter.hasSignal ? 68.0 : Math.min(80.0, defaultR + 16.0);
+	const dirY = anteriorSign * Math.sin(theta);
+
+	const fullCenter: JawCenterEstimate =
+		"fovMinX" in jawCenter
+			? jawCenter
+			: {
+					...jawCenter,
+					anteriorSignY: anteriorSign,
+					fovMinX: mip.originMm.x,
+					fovMaxX: mip.originMm.x + Math.max(0, mip.width - 1) * (mip.spacingMm.x || 0.25),
+					fovMinY: mip.originMm.y,
+					fovMaxY: mip.originMm.y + Math.max(0, mip.height - 1) * (mip.spacingMm.y || 0.25),
+					signalMinX: -40,
+					signalMaxX: 40,
+					signalMinY: -60,
+					signalMaxY: 10,
+					archSpanXMm: 60,
+					archDepthYMm: 45,
+					isHemiJaw: false,
+				};
+
+	// For adult bilateral arches (archSpanXMm >= 68), skip inner floor-of-mouth/torus noise (< ~20mm from tongue pole);
+	// keep tight minR = 8mm for hemi-jaws, pediatric, and small FOVs.
+	const minR = !fullCenter.hasSignal
+		? Math.max(10.0, defaultR - 16.0)
+		: !fullCenter.isHemiJaw && fullCenter.archSpanXMm >= 68
+			? Math.min(21.5, Math.max(14.0, fullCenter.archSpanXMm * 0.21))
+			: 8.0;
+	// Anatomically bound maxR so rays stay on the dental arch and do not shoot out to zygoma/condyle/spine
+	const maxAnatomicalR = Math.min(54.0, Math.max(38.0, fullCenter.archSpanXMm * 0.72));
+	const maxR = fullCenter.hasSignal ? maxAnatomicalR : Math.min(56.0, defaultR + 14.0);
+	const metalCap = Math.min(3500, Math.max(2800, calibration?.metalArtifactThresholdHu ?? 2800));
+	const ridgeFloorHu = Math.max(240, calibration?.cancellousBoneThresholdHu ?? 320);
 
 	const samples: Array<{ r: number; hu: number }> = [];
-	let maxHU = -1000, peakR = defaultR;
+	let maxHU = -1000;
+	let peakR = defaultR;
+	let inFovSamples = 0;
 
 	for (let r = minR; r <= maxR; r += 0.5) {
-		const sx = jawCenter.centerX + r * dirX;
-		const sy = jawCenter.centerY + r * dirY;
-		const hu = Math.min(sampleMipHUContinuous(mip, sx, sy), 3500);
+		const sx = fullCenter.centerX + r * dirX;
+		const sy = fullCenter.centerY + r * dirY;
+		if (
+			sx < fullCenter.fovMinX ||
+			sx > fullCenter.fovMaxX ||
+			sy < fullCenter.fovMinY ||
+			sy > fullCenter.fovMaxY
+		) {
+			continue;
+		}
+		inFovSamples++;
+		const hu = Math.min(sampleMipHUContinuous(mip, sx, sy), metalCap);
 		samples.push({ r, hu });
-		if (hu > maxHU) { maxHU = hu; peakR = r; }
-	}
-
-	let rayThresh = 1000, rayBase = 700, rayPow = 1.5;
-	if (maxHU >= 1800) { rayThresh = 1000; rayBase = 700; rayPow = 1.5; }
-	else if (maxHU >= 750) { rayThresh = 550; rayBase = 400; rayPow = 1.2; }
-	else if (maxHU >= 350) { rayThresh = 320; rayBase = 200; rayPow = 1.0; }
-	else return defaultR;
-
-	let rPal = -1, rVest = -1;
-	for (const s of samples) {
-		if (s.r >= peakR - 10.0 && s.r <= peakR + 10.0) {
-			if (s.hu >= rayThresh && rPal < 0) rPal = s.r;
-			if (rPal > 0 && s.hu < rayBase && rVest < 0 && s.r > rPal + 2.0) rVest = s.r;
+		if (hu > maxHU) {
+			maxHU = hu;
+			peakR = r;
 		}
 	}
-	if (rPal > 0 && rVest > rPal) return (rPal + rVest) / 2.0;
+
+	if (inFovSamples < 4 || maxHU < ridgeFloorHu) {
+		return {
+			radius: Math.min(maxR, defaultR),
+			hasBoneSignal: false,
+			inFov: inFovSamples >= 4,
+			peakHU: maxHU,
+		};
+	}
+
+	// Use adaptive cortical/trabecular threshold anchored around 55% of ray peak
+	const rayThresh = Math.max(ridgeFloorHu, Math.min(950, maxHU * 0.55));
+	const rayBase = Math.max(150, rayThresh * 0.65);
+
+	// Bracket the contiguous bone/tooth ridge containing peakR (walk inward & outward from peakIdx)
+	let peakIdx = 0;
+	let bestDiff = Number.POSITIVE_INFINITY;
+	for (let i = 0; i < samples.length; i++) {
+		const s = samples[i];
+		if (!s) continue;
+		const diff = Math.abs(s.r - peakR);
+		if (diff < bestDiff) {
+			bestDiff = diff;
+			peakIdx = i;
+		}
+	}
+
+	let rPal = samples[peakIdx]?.r ?? peakR;
+	let rVest = rPal;
+	for (let i = peakIdx - 1; i >= 0; i--) {
+		const s = samples[i];
+		if (!s) continue;
+		if (peakR - s.r > 10.0) break;
+		if (s.hu < rayBase && peakR - s.r >= 1.0) break;
+		if (s.hu >= rayThresh) rPal = s.r;
+	}
+	for (let i = peakIdx + 1; i < samples.length; i++) {
+		const s = samples[i];
+		if (!s) continue;
+		if (s.r - peakR > 10.0) break;
+		if (s.hu < rayBase && s.r - peakR >= 1.0) break;
+		if (s.hu >= rayThresh) rVest = s.r;
+	}
+	if (rVest > rPal + 0.5) {
+		return {
+			radius: (rPal + rVest) / 2.0,
+			hasBoneSignal: true,
+			inFov: true,
+			peakHU: maxHU,
+		};
+	}
 
 	let sumW = 0, sumWR = 0;
 	for (const s of samples) {
 		if (Math.abs(s.r - peakR) <= 6.0 && s.hu >= rayThresh) {
-			const w = Math.pow(s.hu - rayBase, rayPow);
+			const w = Math.pow(s.hu - rayBase, 1.2);
 			sumW += w;
 			sumWR += w * s.r;
 		}
 	}
-	return sumW > 0 ? sumWR / sumW : peakR;
+	return {
+		radius: sumW > 0 ? sumWR / sumW : peakR,
+		hasBoneSignal: true,
+		inFov: true,
+		peakHU: maxHU,
+	};
+}
+
+/** Backwards-compatible scalar radius wrapper for polar ridge ray tracing. */
+export function rayTraceRidgeRadius(
+	mip: MipSlabRef,
+	theta: number,
+	defaultR: number,
+	jawCenter: JawCenterEstimate | { centerX: number; centerY: number; hasSignal: boolean },
+	calibration?: CbctHuCalibrationResult,
+): number {
+	return rayTraceRidgeRadiusDetailed(mip, theta, defaultR, jawCenter, calibration).radius;
 }

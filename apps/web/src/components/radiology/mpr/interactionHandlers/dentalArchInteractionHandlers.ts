@@ -15,12 +15,18 @@ import type { DentalArchCurve } from "../../dentalCurveEngine";
 import {
 	hitTestDentalArchControlPoint,
 	updateDentalArchAnchorPosition,
+	updateMagneticArchControlPoint,
+	type ArchControlDisplayMode,
 } from "../../dentalCurveEngine";
+import {
+	extractAxialMIPSlab,
+	snapWorldPointToAlveolarRidge,
+} from "../../cbctAutoArchEngine";
 import type { StudioMode } from "../cbctStudioTypes";
 import { DENTAL_ARCH_ANCHOR_HIT_RADIUS } from "./constants";
 
 /**
- * Layer 2: Dental Arch Spline Anchor Interaction Handlers.
+ * Layer 2: Dental Arch Spline Anchor Interaction Handlers (5-point Magnetic + 16-point modes).
  */
 
 export interface DentalArchInteractionContext {
@@ -33,6 +39,8 @@ export interface DentalArchInteractionContext {
 	axialTransform: ViewportTransform;
 	crosshairZ: number;
 	setIsDraggingArchAnchor: React.Dispatch<React.SetStateAction<number | null>>;
+	archControlMode?: ArchControlDisplayMode | undefined;
+	setIsDraggingArchCurve?: ((dragging: boolean) => void) | undefined;
 }
 
 /**
@@ -52,6 +60,8 @@ export function handleDentalArchMouseDownHit(
 		axialTransform,
 		crosshairZ,
 		setIsDraggingArchAnchor,
+		archControlMode = "full_16",
+		setIsDraggingArchCurve,
 	} = ctx;
 
 	if (
@@ -67,9 +77,11 @@ export function handleDentalArchMouseDownHit(
 			axialTransform,
 			DENTAL_ARCH_ANCHOR_HIT_RADIUS,
 			crosshairZ,
+			archControlMode,
 		);
 		if (archHit) {
 			setIsDraggingArchAnchor(archHit.index);
+			setIsDraggingArchCurve?.(true);
 			return true;
 		}
 	}
@@ -77,7 +89,8 @@ export function handleDentalArchMouseDownHit(
 }
 
 /**
- * Updates pending anchor drag position and schedules rAF update.
+ * Updates pending anchor drag position (with 3mm magnetic ridge snap unless Alt held)
+ * and schedules rAF update for 60 FPS coarsePreview dragging.
  */
 export function handleDentalArchDragMouseMove(
 	isDraggingArchAnchor: number,
@@ -93,9 +106,11 @@ export function handleDentalArchDragMouseMove(
 	} | null>,
 	rafArchAnchorIdRef: React.MutableRefObject<number | null>,
 	setArchCurve: React.Dispatch<React.SetStateAction<DentalArchCurve>>,
+	archControlMode: ArchControlDisplayMode = "full_16",
+	altKey = false,
 ): void {
 	const currentTransform = axialTransform ?? DEFAULT_VIEWPORT_TRANSFORM;
-	const pointMm = mapCanvasPointerToWorldMmWithTransform(
+	const rawPointMm = mapCanvasPointerToWorldMmWithTransform(
 		pointerPx,
 		{ width: canvas.width, height: canvas.height },
 		"axial",
@@ -104,16 +119,23 @@ export function handleDentalArchDragMouseMove(
 		currentTransform,
 		volume,
 	);
+	let targetPoint: Point2D = { x: rawPointMm.x, y: rawPointMm.y };
+	if (archControlMode === "magnetic_5" && !altKey && volume?.data) {
+		const mip = extractAxialMIPSlab(volume, crosshairMm.z, 6.0, "mip", { suppressMetalArtifacts: true });
+		targetPoint = snapWorldPointToAlveolarRidge(mip, targetPoint, 3.0);
+	}
 	pendingArchAnchorMmRef.current = {
 		index: isDraggingArchAnchor,
-		positionMm: { x: pointMm.x, y: pointMm.y },
+		positionMm: targetPoint,
 	};
 	if (rafArchAnchorIdRef.current === null) {
 		rafArchAnchorIdRef.current = requestAnimationFrame(() => {
 			if (pendingArchAnchorMmRef.current) {
 				const { index, positionMm } = pendingArchAnchorMmRef.current;
 				setArchCurve((prev) =>
-					updateDentalArchAnchorPosition(prev, index, positionMm),
+					archControlMode === "magnetic_5"
+						? updateMagneticArchControlPoint(prev, index, positionMm)
+						: updateDentalArchAnchorPosition(prev, index, positionMm),
 				);
 			}
 			rafArchAnchorIdRef.current = null;
@@ -135,6 +157,7 @@ export function handleDentalArchHoverMouseMove(
 	crosshairZ: number,
 	hoveredArchAnchorIdx: number | null,
 	setHoveredArchAnchorIdx: React.Dispatch<React.SetStateAction<number | null>>,
+	archControlMode: ArchControlDisplayMode = "full_16",
 ): void {
 	if (
 		plane === "axial" &&
@@ -149,6 +172,7 @@ export function handleDentalArchHoverMouseMove(
 			axialTransform,
 			DENTAL_ARCH_ANCHOR_HIT_RADIUS,
 			crosshairZ,
+			archControlMode,
 		);
 		if (archHit) {
 			if (hoveredArchAnchorIdx !== archHit.index)

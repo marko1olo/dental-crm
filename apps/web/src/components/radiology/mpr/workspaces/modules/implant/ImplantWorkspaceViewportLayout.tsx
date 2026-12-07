@@ -2,6 +2,7 @@ import React from "react";
 import type { WorkspaceCommonProps } from "../../workspaceTypes";
 import type { ClinicalImplantSpec, ClinicalImplantPose } from "../../implant/implantCatalog";
 import { ImplantCrossSectionGrid } from "../../implant/ImplantCrossSectionGrid";
+import { CrossSectionCard } from "../../implant/grid/CrossSectionCard";
 import { ImplantSurgeonStationPanel, type ImplantSurgeonStationPanelProps } from "./ImplantSurgeonStationPanel";
 
 export interface ImplantWorkspaceViewportLayoutProps {
@@ -34,12 +35,12 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 	return (
 		<div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-1 min-h-0" data-testid="cbct-mpr-quad-grid">
 			{/* Top-Left Quadrant */}
-			<div className={`flex flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-zinc-800 bg-black ${mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-left-viewport">
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-zinc-800 bg-black ${mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-left-viewport">
 				{viewMode === "mpr_mode" ? renderers.renderAxial("flex-1 flex flex-col w-full h-full") : renderers.renderPanoramic("flex-1 flex flex-col w-full h-full")}
 			</div>
 
 			{/* Top-Right Quadrant: CrossSectionGrid vs Single Cross vs Coronal */}
-			<div className={`flex flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-zinc-800 bg-black ${mobileActiveTab === "axial" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-right-viewport">
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-zinc-800 bg-black ${mobileActiveTab === "axial" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-right-viewport">
 				{viewMode === "pano_grid_mode" ? (
 					<div className="flex-1 flex flex-col min-h-0 w-full h-full" data-testid="cbct-implant-cross-section-grid-container">
 						<ImplantCrossSectionGrid
@@ -58,12 +59,35 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 			</div>
 
 			{/* Bottom-Left Quadrant */}
-			<div className={`flex flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-zinc-800 bg-black ${mobileActiveTab === "coronal" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-bottom-left-viewport">
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-zinc-800 bg-black ${mobileActiveTab === "coronal" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-bottom-left-viewport">
 				{viewMode === "mpr_mode" ? renderers.renderSagittal("flex-1 flex flex-col w-full h-full") : renderers.renderAxial("flex-1 flex flex-col w-full h-full")}
 			</div>
 
-			{/* Bottom-Right Quadrant: Surgeon Planning Station */}
-			<ImplantSurgeonStationPanel {...surgeonStationProps} />
+			{/* Bottom-Right Quadrant: Surgeon Planning Station + Mobile Live Cross-Section Preview */}
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full max-lg:overflow-y-auto max-lg:gap-1.5 ${mobileActiveTab === "planner" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-planner-column">
+				{(() => {
+					const activeCrossSlice = crossSections[activeCrossSectionIdx];
+					if (!activeCrossSlice) return null;
+					return (
+						<div className="lg:hidden shrink-0">
+							<CrossSectionCard
+								slice={activeCrossSlice}
+								sliceIdx={activeCrossSectionIdx}
+								isActive={true}
+								onClick={() => {}}
+								selectedImplant={clinicalImplant}
+								implantPose={clinicalPose}
+								jawType={jawType}
+								showMorphometry={true}
+								showGrid={true}
+								windowWidth={windowWidth}
+								windowLevel={windowLevel}
+							/>
+						</div>
+					);
+				})()}
+				<ImplantSurgeonStationPanel {...surgeonStationProps} />
+			</div>
 		</div>
 	);
 };

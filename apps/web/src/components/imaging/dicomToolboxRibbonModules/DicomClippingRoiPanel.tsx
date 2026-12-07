@@ -1,12 +1,21 @@
 /**
- * DicomClippingRoiPanel.tsx — Панель обрезки ROI и клиппинг-бокса КЛКТ
- * Mandate 8b: строго <= 120 строк.
+ * DicomClippingRoiPanel.tsx — Портальная панель обрезки области интереса 3D-объёма КЛКТ.
+ * Mandate 8d/8am: createPortal, токены var(--paper-*), без #0b1120/#1e293b/#334155,
+ * без ALL CAPS и zIndex: 10002, 1 Primary CTA, быстрые клинические пресеты.
  */
 
 import React from "react";
+import { createPortal } from "react-dom";
 import { Check, Scissors, X } from "lucide-react";
-import type { DicomClippingRoiPanelProps } from "./types.js";
+import { DenteButton } from "../../ui";
+import type { ClippingPresetKey, DicomClippingRoiPanelProps } from "./types.js";
 import { DicomClippingControls } from "./DicomClippingControls.js";
+
+const CLIPPING_PRESETS: ReadonlyArray<{ readonly key: ClippingPresetKey; readonly label: string }> = [
+	{ key: "full_jaw", label: "Вся челюсть" },
+	{ key: "tooth_segment", label: "Сегмент зуба" },
+	{ key: "remove_antagonist", label: "Убрать противоположную челюсть" },
+];
 
 export const DicomClippingRoiPanel: React.FC<DicomClippingRoiPanelProps> = ({
 	panelRef,
@@ -19,47 +28,59 @@ export const DicomClippingRoiPanel: React.FC<DicomClippingRoiPanelProps> = ({
 	isClippingApplied,
 	onToggleClipping,
 	onClose,
+	activePreset,
+	onApplyPreset,
 }) => {
-	return (
+	const panelNode = (
 		<div
 			ref={panelRef}
 			id="dicom-clipping-dock"
-			style={{
-				position: "absolute",
-				top: "42px",
-				left: "140px",
-				width: "250px",
-				backgroundColor: "#0b1120",
-				border: "1px solid #334155",
-				borderRadius: "8px",
-				boxShadow: "0 15px 35px rgba(0,0,0,0.75)",
-				zIndex: 10002,
-				padding: "10px",
-				color: "#f8fafc",
-				fontSize: "12px",
-			}}
+			data-testid="dicom-clipping-roi-panel"
+			role="dialog"
+			aria-label="Обрезка области интереса"
+			className="fixed top-14 left-6 sm:left-36 z-40 w-[290px] max-w-[calc(100vw-24px)] rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] shadow-xl p-3 text-xs text-[var(--ink)] space-y-3"
 		>
-			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "space-between",
-					borderBottom: "1px solid #1e293b",
-					paddingBottom: "6px",
-					marginBottom: "8px",
-				}}
-			>
-				<span style={{ fontWeight: 800, letterSpacing: "0.5px", color: "#e2e8f0" }}>
-					ОБРЕЗКА ROI
+			<div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
+				<span className="font-semibold text-sm text-[var(--ink)]">
+					Обрезка области интереса
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer" }}
+					aria-label="Закрыть панель обрезки"
+					className="w-7 h-7 px-0"
 				>
-					<X size={13} />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
+
+			{onApplyPreset && (
+				<div className="space-y-1.5">
+					<span className="block text-[11px] font-medium text-[var(--ink-muted)]">
+						Клинические пресеты
+					</span>
+					<div className="flex flex-wrap gap-1.5">
+						{CLIPPING_PRESETS.map((preset) => (
+							<DenteButton
+								key={preset.key}
+								type="button"
+								variant={activePreset === preset.key ? "secondary" : "ghost"}
+								size="sm"
+								onClick={() => onApplyPreset(preset.key)}
+								className={
+									activePreset === preset.key
+										? "border-[var(--primary)] text-[var(--primary)]"
+										: ""
+								}
+							>
+								{preset.label}
+							</DenteButton>
+						))}
+					</div>
+				</div>
+			)}
 
 			<DicomClippingControls
 				clippingPlane={clippingPlane}
@@ -70,27 +91,27 @@ export const DicomClippingRoiPanel: React.FC<DicomClippingRoiPanelProps> = ({
 				onChangeClippingDir={onChangeClippingDir}
 			/>
 
-			<button
+			<DenteButton
 				type="button"
+				variant={isClippingApplied ? "secondary" : "primary"}
+				size="sm"
 				onClick={onToggleClipping}
-				style={{
-					width: "100%",
-					height: "28px",
-					borderRadius: "5px",
-					border: "none",
-					backgroundColor: isClippingApplied ? "#065f46" : "#0d9488",
-					color: "#ffffff",
-					fontWeight: 700,
-					cursor: "pointer",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "6px",
-				}}
+				className="w-full"
+				leftIcon={
+					isClippingApplied ? (
+						<Check className="w-4 h-4 shrink-0" />
+					) : (
+						<Scissors className="w-4 h-4 shrink-0" />
+					)
+				}
 			>
-				{isClippingApplied ? <Check size={14} /> : <Scissors size={14} />}
-				<span>{isClippingApplied ? "Сбросить обрезку" : "Применить обрезку"}</span>
-			</button>
+				{isClippingApplied ? "Сбросить обрезку" : "Применить обрезку"}
+			</DenteButton>
 		</div>
 	);
+
+	if (typeof document !== "undefined" && document.body) {
+		return createPortal(panelNode, document.body);
+	}
+	return panelNode;
 };

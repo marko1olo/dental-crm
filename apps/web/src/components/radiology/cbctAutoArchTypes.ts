@@ -5,6 +5,29 @@
 
 import type { Point2D } from "./cbctCaliperNerveMath";
 import type { CbctVoxelVolume } from "./cbctMprMath";
+import {
+	calibrateCbctVolumeHistogram,
+	type CbctHuCalibrationResult,
+} from "@dental/shared/radiology";
+
+export type { CbctHuCalibrationResult };
+
+/** Samples representative voxels across the 3D volume to calibrate HU peaks without ML. */
+export function calibrateVolumeFromCbct(volume: CbctVoxelVolume): CbctHuCalibrationResult {
+	if (!volume?.data || volume.isDisposed || volume.data.length === 0) {
+		return calibrateCbctVolumeHistogram([]);
+	}
+	const data = volume.data;
+	const targetSamples = 12000;
+	const step = Math.max(1, Math.floor(data.length / targetSamples));
+	const sampleLen = Math.ceil(data.length / step);
+	const samples = new Float32Array(sampleLen);
+	let outIdx = 0;
+	for (let i = 0; i < data.length && outIdx < sampleLen; i += step) {
+		samples[outIdx++] = data[i] ?? -1000;
+	}
+	return calibrateCbctVolumeHistogram(samples.subarray(0, outIdx));
+}
 
 export interface AxialMIPSlab {
 	readonly data: Float32Array;
@@ -85,10 +108,18 @@ export function computeOcclusalDensityProfile(
 	volume: CbctVoxelVolume,
 	sampleStepX = 4,
 	sampleStepY = 4,
+	calibration?: CbctHuCalibrationResult,
 ): OcclusalDensitySliceProfile[] {
 	if (!volume || !volume.data || volume.isDisposed || volume.dimensions.depth <= 0) {
 		return [];
 	}
+
+	const cal = calibration ?? calibrateVolumeFromCbct(volume);
+	const shift = cal.shiftOffsetHu;
+	const enamelThresh = Math.max(1500, cal.enamelThresholdHu);
+	const boneThresh = Math.max(550, cal.corticalBoneThresholdHu);
+	const cancellousThresh = Math.max(250, cal.cancellousBoneThresholdHu);
+	const metalClip = Math.min(3500, Math.max(2800, cal.metalArtifactThresholdHu));
 
 	const { width, height, depth } = volume.dimensions;
 	const { z: spacingZ } = volume.spacingMm;
@@ -114,22 +145,18 @@ export function computeOcclusalDensityProfile(
 		for (let y = 0; y < height; y += sampleStepY) {
 			const yOffset = zOffset + y * width;
 			for (let x = 0; x < width; x += sampleStepX) {
-				const rawHu = data[yOffset + x] ?? -1000;
-				// Metal artifact clipping to 3500 HU
-				const hu = Math.min(rawHu, 3500);
+				const rawHu = (data[yOffset + x] ?? -1000) + shift;
+				const hu = Math.min(rawHu, metalClip);
 
-				if (hu >= 2000) {
-					// Enamel threshold (dentate crowns)
-					enamelSum += hu - 2000;
-					boneSum += hu - 800;
-					cancellousSum += hu - 350;
-				} else if (hu >= 800) {
-					// Cortical bone threshold (alveolar ridge)
-					boneSum += hu - 800;
-					cancellousSum += hu - 350;
-				} else if (hu >= 350) {
-					// Cancellous bone / edentulous ridge threshold
-					cancellousSum += hu - 350;
+				if (hu >= enamelThresh) {
+					enamelSum += hu - enamelThresh;
+					boneSum += hu - boneThresh;
+					cancellousSum += hu - cancellousThresh;
+				} else if (hu >= boneThresh) {
+					boneSum += hu - boneThresh;
+					cancellousSum += hu - cancellousThresh;
+				} else if (hu >= cancellousThresh) {
+					cancellousSum += hu - cancellousThresh;
 				}
 			}
 		}

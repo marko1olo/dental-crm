@@ -49,12 +49,12 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 
 	return (
 		<div
-			className="absolute right-0 top-full mt-1.5 w-[calc(100vw-24px)] sm:w-80 max-w-[340px] max-h-[calc(100vh-60px)] overflow-y-auto bg-zinc-900/98 border border-zinc-700/90 rounded-lg shadow-2xl p-2.5 z-50 flex flex-col gap-2.5 backdrop-blur-md text-zinc-300"
+			className="absolute right-0 top-full mt-1.5 w-[calc(100vw-24px)] sm:w-80 max-w-[340px] max-h-[calc(100vh-80px)] overflow-y-auto bg-[var(--paper-strong)] border border-[var(--line)] rounded-lg shadow-2xl p-2.5 z-50 flex flex-col gap-2.5 text-[var(--text)]"
 			data-testid="cbct-contrast-controls-popover"
 		>
-			<div className="flex items-center justify-between text-xs font-bold text-cyan-300 border-b border-zinc-800 pb-1.5">
+			<div className="flex items-center justify-between text-xs font-bold text-[var(--primary)] border-b border-[var(--line)] pb-1.5">
 				<span className="flex items-center gap-1.5">
-					<Sliders className="w-3.5 h-3.5 text-cyan-400" />
+					<Sliders className="w-3.5 h-3.5 text-[var(--primary)]" />
 					Настройка КЛКТ (W/L)
 				</span>
 				<div className="flex items-center gap-2">
@@ -68,8 +68,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							window.history.pushState({}, "", url.toString());
 							useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
 						}}
-						className="h-auto px-1 py-0 text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold underline"
-						title="Открыть интерактивный тюнер КЛКТ (?cbct=tuner)"
+						className="h-auto px-1.5 py-0.5 text-[10px] text-[var(--primary)] font-semibold underline"
+						title="Открыть интерактивный тюнер КЛКТ"
 						data-testid="cbct-header-tuner-btn"
 					>
 						Тюнер
@@ -86,25 +86,26 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							onChangeSlabMode?.("single");
 							onChangePanoThicknessMm?.(1.0);
 						}}
-						className="h-auto px-1 py-0 text-[10px] text-zinc-400 hover:text-cyan-300 underline"
-						title="Сбросить на базовый дефолт (W:4025, L:525, 1.0 мм)"
+						className="h-auto px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] hover:text-[var(--primary)] underline"
+						title="Сбросить на базовые значения (W:4025, L:525, 1.0 мм)"
 					>
-						Дефолт (4025/525)
+						Сброс (4025/525)
 					</DenteButton>
 				</div>
 			</div>
 
 			{/* Клинические базовые пресеты */}
 			<div className="flex flex-col gap-1">
-				<span className="text-[10px] font-semibold text-zinc-400">
+				<span className="text-[10px] font-semibold text-[var(--text-muted)]">
 					Клинические пресеты
 				</span>
-				<div className="grid grid-cols-2 gap-1">
+				<div className="grid grid-cols-2 gap-1.5">
 					{CLINICAL_RADIOLOGY_PRESETS.map((pr) => {
 						const isSelected =
 							activePresetId === pr.id ||
 							(Math.abs(windowWidth - pr.windowWidth) <= 50 &&
 								Math.abs(windowLevel - pr.windowLevel) <= 30);
+						const modeRu = pr.slabMode === "single" ? "Тонкий" : pr.slabMode === "average" ? "Мягкий" : "MIP";
 						return (
 							<DenteButton
 								key={pr.id}
@@ -119,17 +120,17 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 									onChangeSlabMode?.(pr.slabMode);
 									onChangePanoThicknessMm?.(pr.panoThicknessMm);
 								}}
-								className={`h-auto px-2 py-1 rounded text-xs font-medium justify-start text-left border ${
+								className={`h-auto px-2 py-1.5 rounded text-xs font-medium flex-col items-start text-left border whitespace-normal ${
 									isSelected
-										? "bg-cyan-950/70 text-cyan-200 border-cyan-500/60 shadow-xs font-semibold hover:bg-cyan-950/80"
-										: "bg-zinc-850/80 text-zinc-400 border-zinc-750 hover:bg-zinc-800 hover:text-zinc-200"
+										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 shadow-xs font-semibold"
+										: "bg-[var(--paper-soft)] text-[var(--text)] border-[var(--line)] hover:bg-[var(--paper)]"
 								}`}
 								title={pr.descriptionRu}
 								data-testid={pr.testId}
 							>
-								<div className="truncate">{pr.label}</div>
-								<div className="text-[9px] font-mono opacity-70">
-									{pr.slabThicknessMm} мм • {pr.slabMode}
+								<div className="leading-tight">{pr.label}</div>
+								<div className="text-[10px] font-mono text-[var(--text-muted)]">
+									{pr.slabThicknessMm} мм • {modeRu}
 								</div>
 							</DenteButton>
 						);
@@ -140,13 +141,13 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			{/* Толщина среза (MPR / Slab) */}
 			{onChangeSlabThicknessMm && (
 				<div className="flex flex-col gap-1">
-					<div className="flex justify-between items-center text-[10px] font-semibold text-zinc-400">
+					<div className="flex justify-between items-center text-[10px] font-semibold text-[var(--text-muted)]">
 						<span>Толщина среза (MPR / Slab)</span>
-						<span className="font-mono text-cyan-300">
+						<span className="font-mono text-[var(--primary)]">
 							{slabThicknessMm} мм
 						</span>
 					</div>
-					<div className="grid grid-cols-5 gap-1">
+					<div className="flex flex-wrap gap-1">
 						{[1.0, 2.0, 3.0, 5.0, 10.0].map((th) => {
 							const isCur = Math.abs(slabThicknessMm - th) < 0.1;
 							return (
@@ -156,10 +157,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 									variant="ghost"
 									size="sm"
 									onClick={() => onChangeSlabThicknessMm(th)}
-									className={`h-auto py-1 px-1 rounded text-center text-xs font-medium font-mono border ${
+									className={`h-7 min-h-0 py-0.5 px-2 rounded text-center text-xs font-medium font-mono border shrink-0 ${
 										isCur
-											? "bg-amber-950/70 text-amber-200 border-amber-500/60 shadow-xs font-semibold hover:bg-amber-950/80"
-											: "bg-zinc-850/80 text-zinc-400 border-zinc-750 hover:bg-zinc-800 hover:text-zinc-200"
+											? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 shadow-xs font-semibold"
+											: "bg-[var(--paper-soft)] text-[var(--text-muted)] border-[var(--line)] hover:text-[var(--text)]"
 									}`}
 									data-testid={`cbct-header-slab-thickness-${th}`}
 									title={`Толщина среза ${th} мм`}
@@ -175,9 +176,9 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			{/* Слой ОПТГ панорамы */}
 			{onChangePanoThicknessMm && (
 				<div className="flex flex-col gap-1">
-					<div className="flex justify-between items-center text-[10px] font-semibold text-zinc-400">
+					<div className="flex justify-between items-center text-[10px] font-semibold text-[var(--text-muted)]">
 						<span>Слой ОПТГ (Focal Trough)</span>
-						<span className="font-mono text-purple-300">
+						<span className="font-mono text-[var(--primary)]">
 							{(panoThicknessMm ?? 1.0).toFixed(1)} мм
 						</span>
 					</div>
@@ -189,10 +190,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						step={0.5}
 						value={panoThicknessMm ?? 1.0}
 						onChange={(e) => onChangePanoThicknessMm(Number(e.target.value))}
-						className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-purple-400"
+						className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
 						data-testid="cbct-header-slider-pano-thickness"
 					/>
-					<div className="flex justify-between text-[9px] text-zinc-500 font-mono">
+					<div className="flex justify-between text-[9px] text-[var(--text-muted)] font-mono">
 						<span>1.0 мм (тонкий)</span>
 						<span>8.0 мм</span>
 						<span>16.0 мм (широкий)</span>
@@ -203,19 +204,19 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			{/* Режим рендеринга среза */}
 			{onChangeSlabMode && (
 				<div className="flex flex-col gap-1">
-					<span className="text-[10px] font-semibold text-zinc-400">
+					<span className="text-[10px] font-semibold text-[var(--text-muted)]">
 						Режим рендеринга среза
 					</span>
-					<div className="grid grid-cols-3 gap-1">
+					<div className="flex flex-wrap gap-1.5">
 						{[
 							{
 								id: "single",
-								label: "Тонкий срез",
+								label: "Тонкий",
 								title: "Одиночный тонкий чистый срез без наслоений",
 							},
 							{
 								id: "average",
-								label: "Ray-Sum / Интеграл",
+								label: "Интеграл",
 								title: "Рентгеновский интеграл плотностей (Average IP)",
 							},
 							{
@@ -233,10 +234,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 									variant="ghost"
 									size="sm"
 									onClick={() => onChangeSlabMode(m.id as SlabProjectionMode)}
-									className={`h-auto py-1 px-1.5 rounded text-center text-xs font-medium border ${
+									className={`flex-1 h-7 min-h-0 py-1 px-2 rounded text-center text-xs font-medium border shrink-0 ${
 										isCur
-											? "bg-purple-950/70 text-purple-200 border-purple-500/60 shadow-xs font-semibold hover:bg-purple-950/80"
-											: "bg-zinc-850/80 text-zinc-400 border-zinc-750 hover:bg-zinc-800 hover:text-zinc-200"
+											? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 shadow-xs font-semibold"
+											: "bg-[var(--paper-soft)] text-[var(--text-muted)] border-[var(--line)] hover:text-[var(--text)]"
 									}`}
 									title={m.title}
 									data-testid={`cbct-header-slab-mode-${m.id}`}

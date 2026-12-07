@@ -1,7 +1,7 @@
 import React from "react";
 import { Grid2X2, Layers } from "lucide-react";
 import { DentalImplant } from "../../../../../icons/DentalIcons";
-import { DenteButton } from "../../../../../ui";
+import { DenteSegmented } from "../../../../../ui";
 
 export interface ImplantWorkspaceTopBarProps {
 	readonly selectedBrand: string;
@@ -18,63 +18,44 @@ export const ImplantWorkspaceTopBar: React.FC<ImplantWorkspaceTopBarProps> = ({
 	viewMode, setViewMode, crossSectionStepMm,
 }) => {
 	return (
-		<div className="flex items-center justify-between px-3 py-1.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg shrink-0 gap-2">
-			<div className="flex items-center gap-2 min-w-0">
+		<div className="flex flex-wrap items-center justify-between px-2 sm:px-3 py-1.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg shrink-0 gap-1.5 sm:gap-2">
+			<div className="max-md:hidden flex items-center gap-2 min-w-0">
 				<DentalImplant className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				<span className="text-xs font-bold text-[var(--ink)] truncate">Хирургическое планирование имплантации</span>
 				<div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] font-mono text-xs shrink-0">
 					<span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: platformColor }} />
-					<span className="font-bold text-[var(--ink)]">{selectedBrand}</span>
+					<span className="font-bold text-[var(--ink)]">{selectedBrand.charAt(0).toUpperCase() + selectedBrand.slice(1)}</span>
 					<span className="text-[var(--ink-muted)]">Ø{selectedDiameterMm.toFixed(1)} × L{selectedLengthMm.toFixed(1)} мм</span>
 				</div>
 			</div>
 
-			<div className="flex items-center gap-1 bg-[var(--paper)] p-0.5 rounded-lg border border-[var(--line)] shrink-0">
-				<DenteButton
-					variant={viewMode === "pano_grid_mode" ? "primary" : "ghost"}
-					size="sm"
-					onClick={() => setViewMode("pano_grid_mode")}
-					className={`gap-1.5 ${
-						viewMode === "pano_grid_mode"
-							? "shadow-xs font-semibold"
-							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					}`}
-					data-testid="cbct-implant-submode-grid-btn"
-					title="Плитка поперечных сечений вдоль зубной дуги с шагом 1/2/3 мм"
-					leftIcon={<Grid2X2 className="w-3.5 h-3.5 shrink-0" />}
-				>
-					<span>Плитка срезов ({crossSectionStepMm} мм)</span>
-				</DenteButton>
-				<DenteButton
-					variant={viewMode === "pano_cross_mode" ? "primary" : "ghost"}
-					size="sm"
-					onClick={() => setViewMode("pano_cross_mode")}
-					className={`gap-1.5 ${
-						viewMode === "pano_cross_mode"
-							? "shadow-xs font-semibold"
-							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					}`}
-					data-testid="cbct-implant-submode-panocross-btn"
-					title="Панорама ОПТГ + Активный поперечный срез гребня"
-					leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}
-				>
-					<span>ОПТГ + Срез</span>
-				</DenteButton>
-				<DenteButton
-					variant={viewMode === "mpr_mode" ? "primary" : "ghost"}
-					size="sm"
-					onClick={() => setViewMode("mpr_mode")}
-					className={
-						viewMode === "mpr_mode"
-							? "shadow-xs font-semibold"
-							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					}
-					data-testid="cbct-implant-submode-mpr-btn"
-					title="Ортогональная MPR 3D сетка (Аксиальный + Фронтальный + Сагиттальный)"
-				>
-					MPR 3D Сетка + План
-				</DenteButton>
-			</div>
+			<DenteSegmented<"pano_grid_mode" | "pano_cross_mode" | "mpr_mode">
+				size="sm"
+				value={viewMode}
+				onChange={setViewMode}
+				ariaLabel="Режим отображения имплантологии"
+				className="max-md:w-full shrink-0"
+				options={[
+					{
+						value: "pano_grid_mode",
+						label: `Плитка (${crossSectionStepMm} мм)`,
+						shortLabel: "Плитка",
+						icon: <Grid2X2 className="w-3.5 h-3.5 shrink-0" />,
+						testId: "cbct-implant-submode-grid-btn",
+					},
+					{
+						value: "pano_cross_mode",
+						label: "ОПТГ + Срез",
+						icon: <Layers className="w-3.5 h-3.5 shrink-0" />,
+						testId: "cbct-implant-submode-panocross-btn",
+					},
+					{
+						value: "mpr_mode",
+						label: "MPR 3D + План",
+						testId: "cbct-implant-submode-mpr-btn",
+					},
+				]}
+			/>
 		</div>
 	);
 };

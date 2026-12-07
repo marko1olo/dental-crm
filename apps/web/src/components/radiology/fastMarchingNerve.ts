@@ -15,11 +15,16 @@
 import { voxelToWorldMm, worldMmToVoxel } from "./cbctCoordinateMath.js";
 import type { CbctVoxelVolume, Point3D } from "./cbctMprMath.js";
 
-// ── Clinical Constants (Ez3D / Vatech MNCSeg.ini) ─────────────────────────
-export const VATECH_CANAL_BASE_DIAMETER_MM = 2.0;
-export const VATECH_CANAL_SAFETY_ZONE_MM = 2.0;
-export const VATECH_MINIMAL_APICAL_DISTANCE_MM = 3.0;
-export const VATECH_COLLISION_DANGER_MM = 1.5;
+// ── Clinical Constants (IAN Safety Thresholds) ────────────────────────────
+export const CLINICAL_CANAL_BASE_DIAMETER_MM = 2.0;
+export const CLINICAL_CANAL_SAFETY_ZONE_MM = 2.0;
+export const CLINICAL_MINIMAL_APICAL_DISTANCE_MM = 3.0;
+export const CLINICAL_COLLISION_DANGER_MM = 1.5;
+
+export const VATECH_CANAL_BASE_DIAMETER_MM = CLINICAL_CANAL_BASE_DIAMETER_MM;
+export const VATECH_CANAL_SAFETY_ZONE_MM = CLINICAL_CANAL_SAFETY_ZONE_MM;
+export const VATECH_MINIMAL_APICAL_DISTANCE_MM = CLINICAL_MINIMAL_APICAL_DISTANCE_MM;
+export const VATECH_COLLISION_DANGER_MM = CLINICAL_COLLISION_DANGER_MM;
 
 // ── Types & Contracts ─────────────────────────────────────────────────────
 export interface VoxelPoint3D {
@@ -214,7 +219,7 @@ export function calculateVoxelHuPenalty(
 }
 
 // ── 3D Catmull-Rom Spline & Clearance Audit ───────────────────────────────
-export function evaluateVatechImplantNerveClearance(
+export function evaluateClinicalImplantNerveClearance(
 	apicalClearanceMm: number,
 	bodyClearanceMm?: number,
 	thresholds?: {
@@ -223,9 +228,9 @@ export function evaluateVatechImplantNerveClearance(
 		readonly safetyMarginMm?: number;
 	},
 ): VatechClearanceAuditResult {
-	const warnApical = thresholds?.warningApicalMm ?? VATECH_MINIMAL_APICAL_DISTANCE_MM;
-	const dangerColl = thresholds?.dangerCollisionMm ?? VATECH_COLLISION_DANGER_MM;
-	const safetyMargin = thresholds?.safetyMarginMm ?? VATECH_CANAL_SAFETY_ZONE_MM;
+	const warnApical = thresholds?.warningApicalMm ?? CLINICAL_MINIMAL_APICAL_DISTANCE_MM;
+	const dangerColl = thresholds?.dangerCollisionMm ?? CLINICAL_COLLISION_DANGER_MM;
+	const safetyMargin = thresholds?.safetyMarginMm ?? CLINICAL_CANAL_SAFETY_ZONE_MM;
 
 	const effectiveBody = bodyClearanceMm ?? apicalClearanceMm;
 	const worstClearance = Math.min(apicalClearanceMm, effectiveBody);
@@ -235,12 +240,12 @@ export function evaluateVatechImplantNerveClearance(
 	const status: "safe" | "warning" | "danger" = isDanger ? "danger" : isWarning ? "warning" : "safe";
 
 	const message = isDanger
-		? `КРИТИЧЕСКАЯ КОЛЛИЗИЯ VATECH: зазор ${worstClearance.toFixed(1)} мм (< ${dangerColl.toFixed(1)} мм)! Высокий риск травмы n. alveolaris inferior!`
+		? `КРИТИЧЕСКАЯ КОЛЛИЗИЯ С КАНАЛОМ: зазор ${worstClearance.toFixed(1)} мм (< ${dangerColl.toFixed(1)} мм). Высокий риск травмы нижнечелюстного нерва.`
 		: isWarning
 			? (apicalClearanceMm < warnApical
-				? `ПРЕДУПРЕЖДЕНИЕ VATECH: отступ апекса ${apicalClearanceMm.toFixed(1)} мм (< ${warnApical.toFixed(1)} мм). Рекомендуется имплантат меньшей длины.`
-				: `ПРЕДУПРЕЖДЕНИЕ VATECH: зазор тела ${effectiveBody.toFixed(1)} мм (< ${safetyMargin.toFixed(1)} мм буфера).`)
-			: `Безопасный коридор Vatech соблюден: зазор апекса ${apicalClearanceMm.toFixed(1)} мм (норма >= ${warnApical.toFixed(1)} мм), зазор тела ${effectiveBody.toFixed(1)} мм.`;
+				? `ПРЕДУПРЕЖДЕНИЕ О БЛИЗОСТИ: отступ апекса ${apicalClearanceMm.toFixed(1)} мм (< ${warnApical.toFixed(1)} мм). Рекомендуется имплантат меньшей длины.`
+				: `ПРЕДУПРЕЖДЕНИЕ О БЛИЗОСТИ: зазор тела ${effectiveBody.toFixed(1)} мм (< ${safetyMargin.toFixed(1)} мм буфера).`)
+			: `Безопасный коридор соблюдён: зазор апекса ${apicalClearanceMm.toFixed(1)} мм (норма ≥ ${warnApical.toFixed(1)} мм), зазор тела ${effectiveBody.toFixed(1)} мм.`;
 
 	return {
 		apicalClearanceMm: Number(apicalClearanceMm.toFixed(2)),
@@ -256,6 +261,8 @@ export function evaluateVatechImplantNerveClearance(
 		messageRu: message,
 	};
 }
+
+export const evaluateVatechImplantNerveClearance = evaluateClinicalImplantNerveClearance;
 
 export function smoothCatmullRom3D(pts: readonly Point3D[], subdivisions = 6): Point3D[] {
 	if (pts.length < 2) return [...pts];

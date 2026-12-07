@@ -48,6 +48,18 @@ export interface PanoramicOverlayParams {
 	selectedMeasurement?: { id?: string; type?: string } | null;
 	hoveredMeasurementHandle?: { id: string; handleIndex: number } | null;
 	draggingMeasurementHandle?: { id: string; handleIndex: number } | null;
+	prosthetic?: {
+		readonly showVirtualCrown: boolean;
+		readonly crownHeightMm: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+		readonly mesioDistalDeg: number;
+	} | undefined;
+	ghostCorrection?: {
+		readonly buccoLingualDeg: number;
+		readonly mesioDistalDeg: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+		readonly dzMm?: number | undefined;
+	} | null | undefined;
 }
 
 export interface CrossSectionOverlayParams {
@@ -73,4 +85,14 @@ export interface CrossSectionOverlayParams {
 	activeAngle?: (CbctAngleMeasurement & { currentMm: Point3D }) | null;
 	hoveredMeasurementHandle?: { id: string; handleIndex: number } | null;
 	draggingMeasurementHandle?: { id: string; handleIndex: number } | null;
+	prosthetic?: {
+		readonly showVirtualCrown: boolean;
+		readonly crownHeightMm: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+	} | undefined;
+	ghostCorrection?: {
+		readonly buccoLingualDeg: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+		readonly dzMm?: number | undefined;
+	} | null | undefined;
 }

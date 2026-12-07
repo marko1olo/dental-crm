@@ -52,7 +52,7 @@ export function extractMultiCrossSectionsAroundCenter(
 		const nearestAnchor = findNearestToothAnchorToDistance(targetDistanceMm, archCurve);
 
 		const isCenter = offsetIdx === 0;
-		const labelMm = isCenter ? "0.0 мм (центр)" : `${deltaOffsetMm > 0 ? "+" : ""}${deltaOffsetMm.toFixed(1)} мм`;
+		const labelMm = isCenter ? "Центр 0.0" : `${deltaOffsetMm > 0 ? "+" : ""}${deltaOffsetMm.toFixed(1)} мм`;
 
 		const slice = extractSingleCrossSectionSlice(
 			volume,

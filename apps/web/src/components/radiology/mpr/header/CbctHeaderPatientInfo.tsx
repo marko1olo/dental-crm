@@ -33,7 +33,7 @@ export const CbctHeaderPatientInfo: React.FC<CbctHeaderPatientInfoProps> = ({
 					<h2 className="text-sm font-semibold text-[var(--text)] truncate max-w-[200px] sm:max-w-[280px]">
 						{resolvedPatientName}
 					</h2>
-					<span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 whitespace-nowrap">
+					<span className="max-sm:hidden text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 whitespace-nowrap">
 						3D КЛКТ
 					</span>
 				</div>

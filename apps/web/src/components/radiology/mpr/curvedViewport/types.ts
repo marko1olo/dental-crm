@@ -121,6 +121,7 @@ export interface UseCbctCurvedViewportHandlersParams {
 	setCrossSectionDragStart: React.Dispatch<
 		React.SetStateAction<ImplantDragState | null>
 	>;
+	onCommitImplantPoseSnapshot?: (() => void) | undefined;
 	setSelectedMeasurement: React.Dispatch<
 		React.SetStateAction<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null>
 	>;

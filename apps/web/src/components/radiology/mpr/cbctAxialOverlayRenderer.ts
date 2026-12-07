@@ -486,6 +486,7 @@ export function drawAxialMprOverlay(
 			draggingAnchorIdx: isDraggingArchAnchor ?? null,
 			activeToothFdi: activeCrossSection?.nearestToothFdi ?? null,
 			invertColors,
+			controlMode: params.archControlMode ?? "full_16",
 		});
 	}
 }

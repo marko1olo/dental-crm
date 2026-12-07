@@ -83,8 +83,44 @@ export function useCbctStudioHotkeys({
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.target && (e.target as HTMLElement).tagName && ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) return;
 			if ((e.target as HTMLElement)?.isContentEditable) return;
+
+			// 50-Step Undo / Redo for Implant Axis Pro
+			if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+				if ((e.key === "z" || e.key === "Z" || e.key === "я" || e.key === "Я") && !e.shiftKey) {
+					if (state.undoImplantAction()) {
+						e.preventDefault();
+						showToast("Откат позиции имплантата (Ctrl+Z)", "info");
+					}
+					return;
+				}
+				if (
+					((e.key === "z" || e.key === "Z" || e.key === "я" || e.key === "Я") && e.shiftKey) ||
+					e.key === "y" ||
+					e.key === "Y" ||
+					e.key === "н" ||
+					e.key === "Н"
+				) {
+					if (state.redoImplantAction()) {
+						e.preventDefault();
+						showToast("Возврат позиции имплантата (Ctrl+Y)", "info");
+					}
+					return;
+				}
+			}
+
 			if (e.ctrlKey || e.metaKey || e.altKey) return;
-			if (e.key === "m" || e.key === "M" || e.key === "ь" || e.key === "Ь") {
+			if (e.key === "l" || e.key === "L" || e.key === "д" || e.key === "Д") {
+				if (state.studioMode === "implant") {
+					e.preventDefault();
+					state.toggleImplantCentricLock();
+					showToast(
+						state.implantViewFocusMode === "arch_normal"
+							? "Фиксация 360° вокруг оси имплантата"
+							: "Режим нормали к зубной дуге",
+						"info",
+					);
+				}
+			} else if (e.key === "m" || e.key === "M" || e.key === "ь" || e.key === "Ь") {
 				e.preventDefault();
 				state.setActiveTool((prev) => (prev === "ruler" ? "crosshair" : "ruler"));
 			} else if (e.key === "a" || e.key === "A" || e.key === "ф" || e.key === "Ф") {

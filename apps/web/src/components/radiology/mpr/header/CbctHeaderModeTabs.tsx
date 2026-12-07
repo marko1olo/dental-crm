@@ -16,7 +16,7 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 	onSelectStudioMode,
 }) => {
 	return (
-		<div className="hidden lg:flex items-center gap-1 bg-[var(--paper)] p-1 rounded-lg border border-[var(--line)]">
+		<div className="hidden md:flex items-center gap-1 bg-[var(--paper)] p-1 rounded-lg border border-[var(--line)]">
 			{CBCT_WORKSPACE_TABS.map((tab) => {
 				const isActive = studioMode === tab.studioMode;
 				return (
@@ -28,9 +28,10 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 						onClick={() => onSelectStudioMode(tab.studioMode)}
 						className={`px-2 sm:px-2.5 py-1 rounded text-[11px] font-medium h-7 min-h-0 gap-1.5 border ${
 							isActive
-								? "bg-zinc-800/90 text-zinc-200 border-zinc-700/80 shadow-xs hover:bg-zinc-800/90"
-								: "bg-transparent border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+								? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs hover:bg-[var(--primary)]/20"
+								: "bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--paper-soft)]"
 						}`}
+						data-testid={tab.modeTestId}
 						title={tab.description}
 					>
 						<span>{tab.label}</span>

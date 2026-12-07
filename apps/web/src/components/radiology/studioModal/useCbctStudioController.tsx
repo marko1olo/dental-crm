@@ -11,6 +11,7 @@ import {
 	DEFAULT_VIEWPORT_TRANSFORM,
 } from "../cbctMprMath";
 import { showToast } from "../../GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { exportEndoToDiary, exportEndoToTreatmentPlan } from "../endoClinicalIntegrationBridge";
 import { getEndoClinicalDataForTooth } from "../mpr/workspaces/endoCanalPipeline";
 import { useCbctStudioExports } from "../mpr/useCbctStudioExports";
@@ -76,11 +77,25 @@ export function useCbctStudioController({
 
 	const handleSelectStudioMode = useCallback((mode: StudioMode) => {
 		state.setStudioMode(mode);
-		if (mode === "panoramic") state.setShowDentalArch(true);
-		else if (mode === "diagnostic") state.setShowDentalArch(false);
+		if (mode === "panoramic") {
+			state.setShowDentalArch(true);
+			state.setMobileActiveTab("panoramic");
+		} else if (mode === "implant") {
+			state.setMobileActiveTab("planner");
+		} else if (mode === "endo") {
+			state.setMobileActiveTab("coronal");
+		} else if (mode === "diagnostic") {
+			state.setShowDentalArch(false);
+			state.setMobileActiveTab("axial");
+		}
 	}, [state]);
 
-	const { handleAutoDetectArch, handleSwitchJaw } = useCbctStudioArchReconstruction({
+	const {
+		handleAutoDetectArch,
+		handleSwitchJaw,
+		handleAlignOcclusalHorizon,
+		handleGenerateShiftedPanoramicLayers,
+	} = useCbctStudioArchReconstruction({
 		isOpen,
 		state,
 		onSelectStudioMode: handleSelectStudioMode,
@@ -246,6 +261,9 @@ export function useCbctStudioController({
 		sagittalCanvasRef: state.sagittalBaseCanvasRef,
 		jawType: state.jawType,
 		onSwitchJaw: handleSwitchJaw,
+		archControlMode: state.archControlMode,
+		setIsDraggingArchCurve: state.setIsDraggingArchCurve,
+		onCommitImplantPoseSnapshot: () => state.commitHistorySnapshot(),
 	});
 
 	useCbctSliceRenderer({
@@ -297,6 +315,21 @@ export function useCbctStudioController({
 		currentCanal: state.currentCanal,
 		hoveredImplantPart: state.hoveredImplantPart,
 		dragImplantPart: state.dragImplantPart,
+		archControlMode: state.archControlMode,
+		prosthetic: {
+			showVirtualCrown: state.showVirtualCrown,
+			crownHeightMm: 8.5,
+			abutmentAngleDeg: state.abutmentAngleDeg,
+			mesioDistalDeg: state.implantMesioDistalDeg,
+		},
+		ghostCorrection: state.positionCriticReport?.ghostCorrection
+			? {
+					buccoLingualDeg: state.positionCriticReport.ghostCorrection.suggestedBuccoLingualDeg,
+					mesioDistalDeg: state.positionCriticReport.ghostCorrection.suggestedMesioDistalDeg,
+					abutmentAngleDeg: state.positionCriticReport.ghostCorrection.suggestedAbutmentAngleDeg,
+					dzMm: state.positionCriticReport.ghostCorrection.suggestedPlatformWorldMm[2] - state.activePlannedImplant.platformWorldMm[2],
+			  }
+			: null,
 		axialBaseCanvasRef: state.axialBaseCanvasRef,
 		axialOverlayCanvasRef: state.axialOverlayCanvasRef,
 		coronalBaseCanvasRef: state.coronalBaseCanvasRef,
@@ -380,8 +413,10 @@ export function useCbctStudioController({
 				if (state.crossSectionBaseCanvasRef?.current) {
 					sliceDataUrl = state.crossSectionBaseCanvasRef.current.toDataURL("image/png");
 				}
-			} catch {
-				// Canvas tainted or unavailable
+			} catch (err: unknown) {
+				clientLogger.debug("[useCbctStudioController] Endo snapshot export skipped (canvas unavailable)", err, {
+					module: "useCbctStudioController",
+				});
 			}
 
 			const exported = exportEndoToDiary({
@@ -417,8 +452,10 @@ export function useCbctStudioController({
 				if (state.crossSectionBaseCanvasRef?.current) {
 					sliceDataUrl = state.crossSectionBaseCanvasRef.current.toDataURL("image/png");
 				}
-			} catch {
-				// Canvas tainted or unavailable
+			} catch (err: unknown) {
+				clientLogger.debug("[useCbctStudioController] Endo snapshot export skipped (canvas unavailable)", err, {
+					module: "useCbctStudioController",
+				});
 			}
 
 			const exportedItems = exportEndoToTreatmentPlan({
@@ -477,6 +514,8 @@ export function useCbctStudioController({
 		clipboardSnapshot,
 		handleAutoDetectArch,
 		handleSwitchJaw,
+		handleAlignOcclusalHorizon,
+		handleGenerateShiftedPanoramicLayers,
 		handleResetAll,
 		handleFullResetViewport,
 		handleClearRulers,

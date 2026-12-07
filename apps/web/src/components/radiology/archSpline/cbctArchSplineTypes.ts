@@ -1,4 +1,10 @@
 import type { Point2D } from "../cbctCaliperNerveMath";
+import type {
+	CbctHuCalibrationResult,
+	CbctJawGeometryClass,
+	CbctOcclusalPlaneTilt,
+	MagneticArchControlPoint,
+} from "@dental/shared/radiology";
 
 export interface DentalArchAnchor {
 	readonly id: string;
@@ -15,9 +21,16 @@ export interface DentalArchCurve {
 	readonly anchors: readonly DentalArchAnchor[];
 	readonly splinePointsMm: readonly Point2D[];
 	readonly totalArcLengthMm: number;
-	readonly focalTroughThicknessMm: number; // 5..20 mm (default 12 mm)
-	readonly planeZMm?: number;
-	readonly centerZMm?: number;
+	readonly focalTroughThicknessMm: number; // 5..26 mm (default 12 mm)
+	readonly planeZMm?: number | undefined;
+	readonly centerZMm?: number | undefined;
+	readonly jawGeometryClass?: CbctJawGeometryClass | undefined;
+	readonly isSmallFov?: boolean | undefined;
+	readonly isPediatricSuspected?: boolean | undefined;
+	readonly occlusalPlaneTilt?: CbctOcclusalPlaneTilt | undefined;
+	readonly huCalibration?: CbctHuCalibrationResult | undefined;
+	readonly magneticControlPoints?: readonly MagneticArchControlPoint[] | undefined;
+	readonly optimalTroughThicknessMm?: number | undefined;
 }
 
 // ─── DEFAULT ANATOMICAL DENTAL ARCH ANCHORS (ADULT DENTITION) ───────────────

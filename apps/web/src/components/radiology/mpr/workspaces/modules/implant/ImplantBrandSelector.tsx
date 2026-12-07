@@ -10,31 +10,43 @@ export interface ImplantBrandSelectorProps {
 }
 
 export const ImplantBrandSelector: React.FC<ImplantBrandSelectorProps> = ({
-	selectedBrand, onSelectBrand, articleNumber,
+	selectedBrand, onSelectBrand,
 }) => {
 	return (
 		<div className="flex flex-col gap-1.5" data-testid="cbct-selected-implant-card">
 			<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)]">
-				<span>Производитель имплантата:</span>
-				<span className="text-[var(--ink-muted)] font-mono text-xs">{articleNumber}</span>
+				<span>Система имплантатов:</span>
 			</div>
-			<div className="grid grid-cols-5 gap-1.5">
-				{IMPLANT_BRANDS.map((b) => (
-					<DenteButton
-						key={b.key}
-						variant={selectedBrand === b.key ? "primary" : "secondary"}
-						size="sm"
-						onClick={() => onSelectBrand?.(b.key)}
-						className={`min-h-[44px] sm:min-h-0 py-1.5 px-2 text-xs font-semibold ${
-							selectedBrand === b.key
-								? "font-bold shadow-xs"
-								: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
-						}`}
-						data-testid={`cbct-implant-brand-${b.key}`}
-					>
-						{b.label}
-					</DenteButton>
-				))}
+			<div className="flex flex-wrap sm:grid sm:grid-cols-5 gap-1.5">
+				{IMPLANT_BRANDS.map((b) => {
+					const isActive = selectedBrand === b.key;
+					return (
+						<DenteButton
+							key={b.key}
+							variant="secondary"
+							size="sm"
+							onClick={() => onSelectBrand?.(b.key)}
+							style={
+								isActive
+									? {
+										paddingInline: 10,
+										backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)",
+										color: "var(--primary)",
+										borderColor: "var(--primary)",
+									}
+									: { paddingInline: 10 }
+							}
+							className={`min-h-[44px] sm:min-h-0 flex-auto sm:flex-none text-xs font-semibold ${
+								isActive
+									? "font-bold shadow-xs"
+									: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
+							}`}
+							data-testid={`cbct-implant-brand-${b.key}`}
+						>
+							{b.label}
+						</DenteButton>
+					);
+				})}
 			</div>
 		</div>
 	);

@@ -5,9 +5,11 @@
 import { useCallback, useEffect } from "react";
 import {
 	autoDetectDentalArch,
+	estimateVolumeOcclusalPlaneTilt,
 	findOcclusalZPlane,
 	generateCrossSectionSlices,
 	reconstructPanoramicView,
+	type PanoramicReconstructionResult,
 } from "../dentalCurveEngine";
 import { getSharedCbctWorkerBridge } from "../mpr/cbctWorkerBridge";
 import { showToast } from "../../GlobalToast";
@@ -71,10 +73,53 @@ export function useCbctStudioArchReconstruction({
 		}
 	}, [state]);
 
+	const handleAlignOcclusalHorizon = useCallback(() => {
+		if (!state.volume) {
+			showToast("Для выравнивания горизонта загрузите 3D объём КТ", "error");
+			return;
+		}
+		const baseZ = state.archCurve.planeZMm ?? findOcclusalZPlane(state.volume, state.jawType);
+		const tilt =
+			state.archCurve.occlusalPlaneTilt ??
+			estimateVolumeOcclusalPlaneTilt(state.volume, baseZ, state.jawType);
+		state.setObliqueAngles({
+			axialAngleDeg: 0,
+			coronalTiltDeg: Number((-tilt.rollDeg).toFixed(2)),
+			sagittalTiltDeg: Number((-tilt.pitchDeg).toFixed(2)),
+		});
+		state.setCrosshairMm((prev) => ({ ...prev, z: tilt.centerZMm }));
+		showToast(
+			`Горизонт выровнен (тангаж ${tilt.pitchDeg.toFixed(1)}°, крен ${tilt.rollDeg.toFixed(1)}°)`,
+			"success",
+		);
+	}, [state]);
+
+	const handleGenerateShiftedPanoramicLayers = useCallback(
+		(offsetsMm: readonly number[] = [-4, -2, 0, 2, 4]): PanoramicReconstructionResult[] => {
+			if (!state.volume) return [];
+			const vol = state.volume;
+			const baseZ = state.archCurve.planeZMm ?? state.crosshairMm.z;
+			return offsetsMm.map((offset) =>
+				reconstructPanoramicView(vol, state.archCurve, {
+					windowWidth: state.windowWidth,
+					windowLevel: state.windowLevel,
+					invert: state.invertColors,
+					centerZMm: baseZ + offset,
+					heightMm: vol.physicalSizeMm?.z ? Math.min(78.0, vol.physicalSizeMm.z * 0.98) : 74.0,
+					pixelSpacingMm: 0.35,
+					focalTroughThicknessMm: Math.max(4.0, state.panoThicknessMm * 0.5),
+					projectionMode: state.panoProjectionMode,
+				}),
+			);
+		},
+		[state.volume, state.archCurve, state.crosshairMm.z, state.windowWidth, state.windowLevel, state.invertColors, state.panoThicknessMm, state.panoProjectionMode],
+	);
+
 	useEffect(() => {
 		if (!state.volume || !isOpen || state.volume.isProgressivePreview) return;
 		let isCancelled = false;
 
+		// 2-Phase 60 FPS reslice: coarsePreview=true while dragging arch handles, full-res on pointerup!
 		const panoRes = reconstructPanoramicView(state.volume, state.archCurve, {
 			windowWidth: state.windowWidth,
 			windowLevel: state.windowLevel,
@@ -82,6 +127,8 @@ export function useCbctStudioArchReconstruction({
 			heightMm: state.volume.physicalSizeMm?.z ? Math.min(78.0, state.volume.physicalSizeMm.z * 0.98) : 74.0,
 			pixelSpacingMm: 0.25,
 			focalTroughThicknessMm: state.panoThicknessMm,
+			enableVariableTrough: state.panoTroughPreset === "variable",
+			coarsePreview: state.isDraggingArchCurve,
 			projectionMode: state.panoProjectionMode,
 			sharpenAmount: state.isUnsharpActive ? 0.18 : 0.0,
 			gamma: 1.50,
@@ -138,10 +185,13 @@ export function useCbctStudioArchReconstruction({
 		state.volume, isOpen, state.archCurve, state.crossSectionStepMm, state.windowWidth,
 		state.windowLevel, state.invertColors, state.crosshairMm.z, state.isUnsharpActive,
 		state.panoThicknessMm, state.panoProjectionMode, state.slabThicknessMm,
+		state.isDraggingArchCurve, state.panoTroughPreset,
 	]);
 
 	return {
 		handleAutoDetectArch,
 		handleSwitchJaw,
+		handleAlignOcclusalHorizon,
+		handleGenerateShiftedPanoramicLayers,
 	};
 }

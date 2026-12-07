@@ -17,6 +17,7 @@ import {
 	DEFAULT_OBLIQUE_ROTATION,
 	DEFAULT_VIEWPORT_TRANSFORM,
 	sampleVoxelHU,
+	sealReactTypedArrayProps,
 	worldMmToVoxel,
 } from "../cbctMprMath";
 import {
@@ -47,6 +48,7 @@ import {
 	project3DNerveToCrossSection,
 	type AlveolarRidgeCaliperMeasurement,
 } from "../cbctCaliperNerveMath";
+import { measureCrossSectionRidgeWidths2_4_6 } from "../cbctRidgeCaliperMath";
 import {
 	type HUZoneSampling,
 	type MischClassificationResult,
@@ -62,6 +64,10 @@ import {
 } from "../mpr/cbctStudioTypes";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../utils/demoModeEngine.js";
 import { loadDoctorCbctSettings } from "../cbctLutMath";
+import type { ArchControlDisplayMode } from "../archSpline/cbctArchManipulatorRenderer";
+import { useImplantAxisProState } from "./useImplantAxisProState";
+
+export type PanoTroughPreset = "1mm" | "12mm" | "variable" | "25mm";
 
 export interface UseCbctStudioModalStateProps {
 	readonly initialStudioMode?: StudioMode | undefined;
@@ -97,14 +103,20 @@ export function useCbctStudioModalState({
 	const [isUnsharpActive, setIsUnsharpActive] = useState<boolean>(false);
 	const [isComparisonSplitOpen, setIsComparisonSplitOpen] = useState<boolean>(false);
 
-	const [volume, setVolume] = useState<CbctVoxelVolume | null>(() => {
-		if (initialVolume) return initialVolume;
+	const [volume, setVolumeRaw] = useState<CbctVoxelVolume | null>(() => {
+		if (initialVolume) return sealReactTypedArrayProps(initialVolume, ["data"]);
 		if ((isDemoShowcaseMode() || isDemoPatientId(patientId)) && typeof window !== "undefined") {
 			const win = window as typeof window & { __cbctDemoVolume?: CbctVoxelVolume };
-			if (win.__cbctDemoVolume) return win.__cbctDemoVolume;
+			if (win.__cbctDemoVolume) return sealReactTypedArrayProps(win.__cbctDemoVolume, ["data"]);
 		}
 		return null;
 	});
+	const setVolume: React.Dispatch<React.SetStateAction<CbctVoxelVolume | null>> = useCallback((next) => {
+		setVolumeRaw((prev) => {
+			const resolved = typeof next === "function" ? next(prev) : next;
+			return resolved ? sealReactTypedArrayProps(resolved, ["data"]) : null;
+		});
+	}, []);
 	const [doctorDefaults] = useState(() => loadDoctorCbctSettings());
 	const [activePreset, setActivePreset] = useState<string>("standard");
 	const [windowWidth, setWindowWidth] = useState<number>(() => doctorDefaults.windowWidth);
@@ -119,17 +131,40 @@ export function useCbctStudioModalState({
 
 	const [crosshairMm, setCrosshairMm] = useState<Point3D>({ x: 0, y: 0, z: 0 });
 	const [obliqueAngles, setObliqueAngles] = useState<ObliqueRotationAngles>(DEFAULT_OBLIQUE_ROTATION);
-	const [mobileActiveTab, setMobileActiveTab] = useState<"axial" | "coronal" | "sagittal" | "panoramic" | "planner">("axial");
+	const [mobileActiveTab, setMobileActiveTab] = useState<"axial" | "coronal" | "sagittal" | "panoramic" | "planner">(() => {
+		if (initialStudioMode === "panoramic") return "panoramic";
+		if (initialStudioMode === "implant") return "planner";
+		if (initialStudioMode === "endo") return "coronal";
+		return "axial";
+	});
 
 	const [jawType, setJawType] = useState<"mandible" | "maxilla">("mandible");
 	const [showDentalArch, setShowDentalArch] = useState<boolean>(initialStudioMode === "panoramic");
+	const [archControlMode, setArchControlMode] = useState<ArchControlDisplayMode>("magnetic_5");
+	const [isDraggingArchCurve, setIsDraggingArchCurve] = useState<boolean>(false);
+	const [panoTroughPreset, setPanoTroughPreset] = useState<PanoTroughPreset>("12mm");
 	const [showEdgeRulers, setShowEdgeRulers] = useState<boolean>(false);
 	const [hoveredViewport, setHoveredViewport] = useState<CbctViewportType | null>(null);
 	const [archCurve, setArchCurve] = useState<DentalArchCurve>(() =>
 		buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible"),
 	);
-	const [panoramicData, setPanoramicData] = useState<PanoramicReconstructionResult | null>(null);
-	const [crossSections, setCrossSections] = useState<CrossSectionSliceData[]>([]);
+	const [panoramicData, setPanoramicDataRaw] = useState<PanoramicReconstructionResult | null>(null);
+	const setPanoramicData: React.Dispatch<React.SetStateAction<PanoramicReconstructionResult | null>> = useCallback((next) => {
+		setPanoramicDataRaw((prev) => {
+			const resolved = typeof next === "function" ? next(prev) : next;
+			return resolved ? sealReactTypedArrayProps(resolved, ["pixelData"]) : null;
+		});
+	}, []);
+	const [crossSections, setCrossSectionsRaw] = useState<CrossSectionSliceData[]>([]);
+	const setCrossSections: React.Dispatch<React.SetStateAction<CrossSectionSliceData[]>> = useCallback((next) => {
+		setCrossSectionsRaw((prev) => {
+			const resolved = typeof next === "function" ? next(prev) : next;
+			for (const slice of resolved) {
+				sealReactTypedArrayProps(slice, ["pixelData", "rawHuData"]);
+			}
+			return resolved;
+		});
+	}, []);
 	const [activeCrossSectionIdx, setActiveCrossSectionIdx] = useState<number>(0);
 	const [crossSectionStepMm, setCrossSectionStepMm] = useState<number>(1.5);
 
@@ -189,7 +224,11 @@ export function useCbctStudioModalState({
 		const match = STANDARD_IMPLANT_CATALOG.find(
 			(i) => i.brand === selectedBrand && Math.abs(i.diameterMm - selectedDiameterMm) <= 0.25 && Math.abs(i.lengthMm - selectedLengthMm) <= 0.5,
 		);
-		return match ?? STANDARD_IMPLANT_CATALOG[0]!;
+		const fallback = STANDARD_IMPLANT_CATALOG[0];
+		if (!fallback) {
+			throw new Error("STANDARD_IMPLANT_CATALOG cannot be empty");
+		}
+		return match ?? fallback;
 	}, [selectedBrand, selectedDiameterMm, selectedLengthMm]);
 
 	const activeCrossSection: CrossSectionSliceData | null = useMemo(() => {
@@ -197,6 +236,18 @@ export function useCbctStudioModalState({
 		const idx = Math.max(0, Math.min(crossSections.length - 1, activeCrossSectionIdx));
 		return crossSections[idx] ?? null;
 	}, [crossSections, activeCrossSectionIdx]);
+
+	const activeRidgeMorphometry = useMemo(() => {
+		if (!activeCrossSection || !activeCrossSection.pixelData || activeCrossSection.pixelData.length === 0) return null;
+		return measureCrossSectionRidgeWidths2_4_6(
+			activeCrossSection.pixelData,
+			activeCrossSection.widthPx,
+			activeCrossSection.heightPx,
+			activeCrossSection.pixelSpacingMm || 0.25,
+			jawType,
+			activeCrossSection.rawHuData,
+		);
+	}, [activeCrossSection, jawType]);
 
 	const currentImplantPose: CrossSectionImplantPose = useMemo(() => {
 		const entry = { x: implantEntryXOffsetMm, y: implantEntryDepthMm };
@@ -212,8 +263,11 @@ export function useCbctStudioModalState({
 
 	const implant3DWorld: Implant3DWorldProjection | null = useMemo(() => {
 		if (!activeCrossSection) return null;
-		return calculateImplant3DWorldPose(currentImplantPose, activeCrossSection.centerPointMm, activeCrossSection.normalVector2D, activeCrossSection.heightMm, 4.0);
-	}, [currentImplantPose, activeCrossSection]);
+		const topCrestMarginMm = activeRidgeMorphometry?.isDetected
+			? activeRidgeMorphometry.crestApexMm.y
+			: Math.max(4.0, activeCrossSection.heightMm * 0.35);
+		return calculateImplant3DWorldPose(currentImplantPose, activeCrossSection.centerPointMm, activeCrossSection.normalVector2D, activeCrossSection.heightMm, topCrestMarginMm);
+	}, [currentImplantPose, activeCrossSection, activeRidgeMorphometry]);
 
 	const currentCanal: MandibularCanalCrossSection = useMemo(() => {
 		if (activeCrossSection && interpolatedNerve3D.length >= 2) {
@@ -247,6 +301,30 @@ export function useCbctStudioModalState({
 	const displayNerveClearanceMm = liveImplantTelemetry?.nerveClearanceMm ?? (nerveAuditResult.safetyStatus !== "unmeasured" ? nerveAuditResult.netClearanceToCanalWallMm : null);
 	const displayDrillingProtocol = liveImplantTelemetry?.drillingProtocol ?? mischClassification.recommendedDrillingRpm;
 
+	// Switching focal trough thickness preserves pan & zoom (preserveViewportTransform: true)
+	const selectPanoTroughPreset = useCallback((preset: PanoTroughPreset) => {
+		setPanoTroughPreset(preset);
+		if (preset === "1mm") setPanoThicknessMm(1.0);
+		else if (preset === "12mm") setPanoThicknessMm(12.0);
+		else if (preset === "25mm") setPanoThicknessMm(25.0);
+		else setPanoThicknessMm(archCurve.optimalTroughThicknessMm ?? 14.0);
+	}, [archCurve.optimalTroughThicknessMm]);
+
+	const implantAxisPro = useImplantAxisProState({
+		activeCrossSection,
+		currentImplantSpec,
+		jawType,
+		implantEntryXOffsetMm,
+		setImplantEntryXOffsetMm,
+		implantEntryDepthMm,
+		setImplantEntryDepthMm,
+		implantAngulationDeg,
+		setImplantAngulationDeg,
+		interpolatedNerve3D,
+		displayMeanHU,
+		setObliqueAngles,
+	});
+
 	return {
 		studioMode, setStudioMode,
 		isSidebarOpen, setIsSidebarOpen,
@@ -274,6 +352,9 @@ export function useCbctStudioModalState({
 		mobileActiveTab, setMobileActiveTab,
 		jawType, setJawType,
 		showDentalArch, setShowDentalArch,
+		archControlMode, setArchControlMode,
+		isDraggingArchCurve, setIsDraggingArchCurve,
+		panoTroughPreset, setPanoTroughPreset, selectPanoTroughPreset,
 		showEdgeRulers, setShowEdgeRulers,
 		hoveredViewport, setHoveredViewport,
 		archCurve, setArchCurve,
@@ -321,5 +402,6 @@ export function useCbctStudioModalState({
 		liveImplantTelemetry, displayBoneClass,
 		displayMeanHU, displayTorque,
 		displayNerveClearanceMm, displayDrillingProtocol,
+		...implantAxisPro,
 	};
 }

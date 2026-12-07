@@ -251,17 +251,19 @@ describe("Vatech Ez3D Fast Marching Nerve Segmentation Engine", () => {
 			assert.equal(audit.isDanger, true);
 			assert.equal(audit.isWarning, false);
 			assert.equal(audit.isSafe, false);
-			assert.ok(audit.messageRu.includes("КРИТИЧЕСКАЯ КОЛЛИЗИЯ VATECH"));
+			assert.ok(audit.messageRu.includes("КРИТИЧЕСКАЯ КОЛЛИЗИЯ С КАНАЛОМ"));
+			assert.equal(audit.messageRu.toLowerCase().includes("vatech"), false);
 		});
 
-		it("flags warning when apical distance is below Vatech Minimal Apical Distance (3.0 mm)", () => {
+		it("flags warning when apical distance is below Minimal Apical Distance (3.0 mm)", () => {
 			// Apical clearance 2.4 mm (< 3.0 mm warning, >= 1.5 mm danger)
 			const audit = evaluateVatechImplantNerveClearance(2.4, 2.5);
 			assert.equal(audit.safetyStatus, "warning");
 			assert.equal(audit.isDanger, false);
 			assert.equal(audit.isWarning, true);
 			assert.equal(audit.isSafe, false);
-			assert.ok(audit.messageRu.includes("ПРЕДУПРЕЖДЕНИЕ VATECH: отступ апекса 2.4 мм (< 3.0 мм)"));
+			assert.ok(audit.messageRu.includes("ПРЕДУПРЕЖДЕНИЕ О БЛИЗОСТИ: отступ апекса 2.4 мм (< 3.0 мм)"));
+			assert.equal(audit.messageRu.toLowerCase().includes("vatech"), false);
 		});
 
 		it("flags warning when body clearance is below 2.0 mm safety zone", () => {
@@ -270,6 +272,7 @@ describe("Vatech Ez3D Fast Marching Nerve Segmentation Engine", () => {
 			assert.equal(audit.safetyStatus, "warning");
 			assert.equal(audit.isWarning, true);
 			assert.ok(audit.messageRu.includes("зазор тела 1.8 мм (< 2.0 мм буфера)"));
+			assert.equal(audit.messageRu.toLowerCase().includes("vatech"), false);
 		});
 
 		it("flags safe when both apex >= 3.0 mm and body >= 2.0 mm", () => {
@@ -278,7 +281,8 @@ describe("Vatech Ez3D Fast Marching Nerve Segmentation Engine", () => {
 			assert.equal(audit.isDanger, false);
 			assert.equal(audit.isWarning, false);
 			assert.equal(audit.isSafe, true);
-			assert.ok(audit.messageRu.includes("Безопасный коридор Vatech соблюден"));
+			assert.ok(audit.messageRu.includes("Безопасный коридор соблюдён"));
+			assert.equal(audit.messageRu.toLowerCase().includes("vatech"), false);
 		});
 	});
 

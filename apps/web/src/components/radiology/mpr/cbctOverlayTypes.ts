@@ -57,4 +57,5 @@ export interface MprOverlayParams {
 	selectedArchAnchorIdx?: number | null;
 	hoveredArchAnchorIdx?: number | null;
 	isDraggingArchAnchor?: number | null;
+	archControlMode?: "magnetic_5" | "full_16" | undefined;
 }

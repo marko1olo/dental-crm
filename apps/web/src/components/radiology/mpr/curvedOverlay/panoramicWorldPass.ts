@@ -59,7 +59,10 @@ export function drawPanoramicWorldPass(
 	let panoImplantStatusColor = "#10b981";
 
 	if (studioMode === "implant" && activeCrossSection && implant3DWorld) {
-		const res = renderImplantProjection(ctx, activeCrossSection, implant3DWorld, activePano, archCurve, nerveAuditResult);
+		const res = renderImplantProjection(
+			ctx, activeCrossSection, implant3DWorld, activePano, archCurve, nerveAuditResult,
+			params.prosthetic, params.ghostCorrection,
+		);
 		panoImplantX = res.panoX;
 		panoImplantYEntry = res.yEntryPx;
 		panoImplantStatusColor = res.statusColor;

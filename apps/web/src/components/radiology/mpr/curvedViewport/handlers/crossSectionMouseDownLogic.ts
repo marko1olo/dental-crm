@@ -85,6 +85,7 @@ export function executeCrossSectionMouseDown(
 
 	if (studioMode === "implant") {
 		if (isImplantResetButtonHit(pointerPx.x, pointerPx.y, canvas.width)) {
+			params.onCommitImplantPoseSnapshot?.();
 			setImplantEntryXOffsetMm(0.0);
 			setImplantEntryDepthMm(0.5);
 			setImplantAngulationDeg(0.0);
@@ -92,6 +93,7 @@ export function executeCrossSectionMouseDown(
 		}
 		const part = hitTestImplantPart(canvas, activeCrossSection, currentImplantSpec, params.implantEntryXOffsetMm, params.implantEntryDepthMm, params.implantAngulationDeg, pointerPx);
 		if (part) {
+			params.onCommitImplantPoseSnapshot?.();
 			setDragImplantPart(part);
 			setCrossSectionDragStart({
 				clientX: e.clientX,

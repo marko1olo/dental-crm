@@ -75,4 +75,5 @@ export interface WorkspaceCommonProps {
 	readonly onSelectTool?: ((tool: "ruler" | "crosshair" | "angle" | string) => void) | undefined;
 	readonly rulers?: readonly CbctMeasurementRuler[] | undefined;
 	readonly onClearRulers?: ((plane?: CbctViewportType) => void) | undefined;
+	readonly implantAxisProControls?: Partial<import("./modules/implant/ImplantPoseControls.js").ImplantPoseControlsProps> | undefined;
 }

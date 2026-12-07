@@ -421,10 +421,12 @@ describe("Wave 136: CBCT Auto Arch Detection & BVH Mesh Slicing Engine", () => {
 				"Анатомическая кривизна альвеолярного гребня нижней челюсти в области отсутствующих зубов 46, 47 полностью соответствует критериям навигационной имплантации.",
 		};
 
-		it("formats comprehensive Form 043/u A4 report with all clinical sections", () => {
+		it("formats comprehensive A4 reconstruction report with all clinical sections (zero 043/u or 804n jargon)", () => {
 			const report = formatArchDetectAndSlicingA4Report(sampleReportData);
-			assert.ok(report.includes("МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ"));
-			assert.ok(report.includes("ФОРМА 043/У"));
+			assert.ok(report.includes("КЛИНИЧЕСКИЙ ПРОТОКОЛ РЕКОНСТРУКЦИИ КЛКТ"));
+			assert.ok(report.includes("МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА"));
+			assert.equal(report.includes("043/"), false);
+			assert.equal(report.includes("804н"), false);
 			assert.ok(report.includes("Соколова Анна Михайловна"));
 			assert.ok(report.includes("43-8912/2026"));
 			assert.ok(report.includes("Кузнецов Д.В."));

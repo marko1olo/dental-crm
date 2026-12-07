@@ -87,6 +87,19 @@ export interface RenderAllSliceOverlaysParams {
 	readonly panoramicData: PanoramicReconstructionResult | null;
 	readonly hoveredImplantPart: string | null;
 	readonly dragImplantPart: string | null;
+	readonly archControlMode?: "magnetic_5" | "full_16" | undefined;
+	readonly prosthetic?: {
+		readonly showVirtualCrown: boolean;
+		readonly crownHeightMm: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+		readonly mesioDistalDeg: number;
+	} | undefined;
+	readonly ghostCorrection?: {
+		readonly buccoLingualDeg: number;
+		readonly mesioDistalDeg: number;
+		readonly abutmentAngleDeg: 0 | 17 | 30 | 45;
+		readonly dzMm?: number | undefined;
+	} | null | undefined;
 	// Canvas refs
 	readonly axialOverlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	readonly coronalOverlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -181,10 +194,11 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 		activeCrossSection,
 		crossSections,
 		activeCrossSectionIdx,
-		selectedArchAnchorIdx,
-		hoveredArchAnchorIdx,
-		isDraggingArchAnchor,
-	};
+				selectedArchAnchorIdx,
+				hoveredArchAnchorIdx,
+				isDraggingArchAnchor,
+				archControlMode: params.archControlMode,
+			};
 
 	// 1. Axial Overlay
 	if (axialOverlayCanvasRef.current) {
@@ -286,6 +300,8 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 				selectedMeasurement,
 				hoveredMeasurementHandle,
 				draggingMeasurementHandle,
+				prosthetic: params.prosthetic,
+				ghostCorrection: params.ghostCorrection,
 			});
 		}
 	}
@@ -320,6 +336,8 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 				activeAngle,
 				hoveredMeasurementHandle,
 				draggingMeasurementHandle,
+				prosthetic: params.prosthetic,
+				ghostCorrection: params.ghostCorrection,
 			});
 		}
 	}

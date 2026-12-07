@@ -13,6 +13,7 @@ export class GlVolumeUploadState {
 	public targetMaxDim: number | null = null;
 	public uploadedTier: CbctRenderingTier | null = null;
 	public uploadedTargetMaxDim: number | null = null;
+	public uploadedWasPreview: boolean | null = null;
 
 	public upload(
 		gl: WebGL2RenderingContext,
@@ -22,10 +23,12 @@ export class GlVolumeUploadState {
 	): boolean {
 		const tier = options?.tier ?? this.activeTier ?? undefined;
 		const targetMaxDim = options?.targetMaxDim ?? this.targetMaxDim ?? undefined;
+		const isPreview = Boolean(volume.isProgressivePreview);
 
 		if (
 			!options?.forceReupload &&
 			this.activeVolumeId === volume.id &&
+			this.uploadedWasPreview === isPreview &&
 			this.volumeTexture &&
 			this.uploadedTier === (tier ?? null) &&
 			this.uploadedTargetMaxDim === (targetMaxDim ?? null)
@@ -68,6 +71,7 @@ export class GlVolumeUploadState {
 		this.uploadDim = result.uploadDim;
 		this.uploadedTier = tier ?? null;
 		this.uploadedTargetMaxDim = targetMaxDim ?? null;
+		this.uploadedWasPreview = isPreview;
 		return true;
 	}
 
@@ -79,6 +83,7 @@ export class GlVolumeUploadState {
 		this.downsampleStep = 1;
 		this.uploadedTier = null;
 		this.uploadedTargetMaxDim = null;
+		this.uploadedWasPreview = null;
 	}
 
 	public resetTextureOnly(): void {
@@ -88,5 +93,6 @@ export class GlVolumeUploadState {
 		this.downsampleStep = 1;
 		this.uploadedTier = null;
 		this.uploadedTargetMaxDim = null;
+		this.uploadedWasPreview = null;
 	}
 }

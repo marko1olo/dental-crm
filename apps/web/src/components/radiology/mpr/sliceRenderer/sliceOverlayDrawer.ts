@@ -122,6 +122,7 @@ export function renderSliceOverlays(params: UseCbctSliceRendererParams): void {
 		selectedArchAnchorIdx,
 		hoveredArchAnchorIdx,
 		isDraggingArchAnchor,
+		archControlMode: params.archControlMode,
 	};
 
 	// 1. Axial Overlay
@@ -224,6 +225,8 @@ export function renderSliceOverlays(params: UseCbctSliceRendererParams): void {
 				selectedMeasurement,
 				hoveredMeasurementHandle,
 				draggingMeasurementHandle,
+				prosthetic: params.prosthetic,
+				ghostCorrection: params.ghostCorrection,
 			});
 		}
 	}
@@ -258,6 +261,8 @@ export function renderSliceOverlays(params: UseCbctSliceRendererParams): void {
 				activeAngle,
 				hoveredMeasurementHandle,
 				draggingMeasurementHandle,
+				prosthetic: params.prosthetic,
+				ghostCorrection: params.ghostCorrection,
 			});
 		}
 	}

@@ -2,7 +2,8 @@
  * CbctHeaderBar.tsx — Верхняя панель управления просмотрщика КЛКТ (Мандаты 8e, 8b <= 120 строк).
  */
 
-import React from "react";
+import React, { useState } from "react";
+import { Sliders } from "lucide-react";
 import type { CbctHeaderBarProps } from "./header/CbctHeaderTypes";
 import { CbctHeaderPatientInfo } from "./header/CbctHeaderPatientInfo";
 import { CbctHeaderModeTabs } from "./header/CbctHeaderModeTabs";
@@ -10,10 +11,12 @@ import { CbctHeaderExportActions } from "./header/CbctHeaderExportActions";
 import { CbctHeaderLayoutButtons } from "./header/CbctHeaderLayoutButtons";
 import { CbctHeaderStudioMenu } from "./header/CbctHeaderStudioMenu";
 import { CbctContrastPopover } from "./CbctContrastPopover";
+import { DenteButton } from "../../ui";
 
 export * from "./header/CbctHeaderTypes";
 
 export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
+	const [isContrastOpen, setIsContrastOpen] = useState(false);
 	const {
 		resolvedPatientName, loadedSliceCount, volume, studioMode, handleSelectStudioMode,
 		handleExportToEmr, handleExportCbctToFinance, handleExportPdfReport, onCopySnapshotToClipboard,
@@ -26,28 +29,44 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	} = props;
 
 	return (
-		<header className="h-12 px-3 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center justify-between gap-3 select-none flex-shrink-0 z-30">
+		<header className="min-h-12 px-3 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center justify-between gap-2 sm:gap-3 select-none flex-shrink-0 z-30 relative">
 			<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
 			<CbctHeaderModeTabs studioMode={studioMode} onSelectStudioMode={handleSelectStudioMode} />
 
-			<div className="flex items-center gap-2">
+			<div className="flex items-center gap-1.5 sm:gap-2">
 				{onChangeWindowWidth && onChangeWindowLevel && (
-					<CbctContrastPopover
-						windowWidth={windowWidth ?? 1500}
-						windowLevel={windowLevel ?? 300}
-						onChangeWindowWidth={onChangeWindowWidth}
-						onChangeWindowLevel={onChangeWindowLevel}
-						slabThicknessMm={slabThicknessMm ?? 1.0}
-						onChangeSlabThicknessMm={onChangeSlabThicknessMm}
-						slabMode={slabMode ?? "single"}
-						onChangeSlabMode={onChangeSlabMode}
-						isUnsharpActive={isUnsharpActive}
-						onToggleUnsharp={onToggleUnsharp}
-						onSelectPreset={onSelectPreset}
-					/>
+					<div className="relative">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => setIsContrastOpen((prev) => !prev)}
+							className="h-8 px-2 text-xs gap-1 shadow-none text-[var(--ink)]"
+							title="Настройка контраста и яркости (W/L)"
+							data-testid="cbct-header-wl-toggle-btn"
+							leftIcon={<Sliders className="w-3.5 h-3.5 text-[var(--ink)]" />}
+						>
+							<span className="hidden lg:inline">W/L</span>
+						</DenteButton>
+						<CbctContrastPopover
+							isOpen={isContrastOpen}
+							windowWidth={windowWidth ?? 1500}
+							windowLevel={windowLevel ?? 300}
+							onChangeWindowWidth={onChangeWindowWidth}
+							onChangeWindowLevel={onChangeWindowLevel}
+							slabThicknessMm={slabThicknessMm ?? 1.0}
+							onChangeSlabThicknessMm={onChangeSlabThicknessMm}
+							slabMode={slabMode ?? "single"}
+							onChangeSlabMode={onChangeSlabMode}
+							isUnsharpActive={isUnsharpActive}
+							onToggleUnsharp={onToggleUnsharp}
+							onSelectPreset={onSelectPreset}
+						/>
+					</div>
 				)}
 
 				<CbctHeaderExportActions
+					studioMode={studioMode}
 					handleExportToEmr={handleExportToEmr} handleExportCbctToFinance={handleExportCbctToFinance}
 					handleExportPdfReport={handleExportPdfReport} onCopySnapshotToClipboard={onCopySnapshotToClipboard}
 				/>
@@ -62,6 +81,9 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					setShowDentalArch={setShowDentalArch}
 					showEdgeRulers={showEdgeRulers}
 					setShowEdgeRulers={setShowEdgeRulers}
+					archControlMode={props.archControlMode}
+					onToggleArchControlMode={props.onToggleArchControlMode}
+					handleAlignOcclusalHorizon={props.handleAlignOcclusalHorizon}
 				/>
 
 				<CbctHeaderLayoutButtons

@@ -116,8 +116,11 @@ export interface UseCbctInteractionHandlersParams {
 		} | null>
 	>;
 	handleToggleMaximize: (viewport: CbctViewportType) => void;
-	jawType?: "mandible" | "maxilla";
-	onSwitchJaw?: (newJaw: "mandible" | "maxilla") => void;
+	jawType?: "mandible" | "maxilla" | undefined;
+	onSwitchJaw?: ((newJaw: "mandible" | "maxilla") => void) | undefined;
+	archControlMode?: "magnetic_5" | "full_16" | undefined;
+	setIsDraggingArchCurve?: ((dragging: boolean) => void) | undefined;
+	onCommitImplantPoseSnapshot?: (() => void) | undefined;
 	panoCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	crossSectionCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	axialCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -257,6 +260,8 @@ export interface MprCanvasEventContext {
 	selectedNerveNodeIdx: number | null;
 	setSelectedNerveNodeIdx: React.Dispatch<React.SetStateAction<number | null>>;
 	showDentalArch: boolean;
+	archControlMode?: "magnetic_5" | "full_16" | undefined;
+	setIsDraggingArchCurve?: ((dragging: boolean) => void) | undefined;
 	archCurve: DentalArchCurve;
 	setArchCurve: React.Dispatch<React.SetStateAction<DentalArchCurve>>;
 	crossSections: CrossSectionSliceData[];

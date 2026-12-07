@@ -450,6 +450,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		hoveredArchAnchorIdx, isDraggingArchAnchor, panoramicData, crossSections,
 		activeCrossSectionIdx, currentCanal, hoveredImplantPart, dragImplantPart,
 		transforms, maximizedViewport, viewLayout, layoutBurstCount,
+		params.archControlMode, params.prosthetic, params.ghostCorrection,
 		axialOverlayCanvasRef, coronalOverlayCanvasRef, sagittalOverlayCanvasRef,
 		panoOverlayCanvasRef, crossSectionOverlayCanvasRef,
 	]);

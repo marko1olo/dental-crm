@@ -15,6 +15,8 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { UploadCloud, FileBox, AlertCircle, Loader2, Box } from "lucide-react";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { isLowSpecDevice } from "../../lib/hardwareCapabilities/domAdapter.js";
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import type {
 	DentalArchLayer,
 	DentalMaterialMode,
@@ -157,33 +159,47 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					try {
 						setLoadingMessage("Загрузка сессии интраорального сканирования...");
 						const res = await fetch(`/api/v1/scans/sessions/${encodeURIComponent(sessionId)}`, {
+							headers: denteClinicalReadHeaders(),
 							signal: abortController.signal,
 						});
-						if (res.ok && !abortController.signal.aborted) {
-							const session = await res.json();
-							if (session.occlusionMatrix && Array.isArray(session.occlusionMatrix)) {
-								engine.setOcclusionMatrix(session.occlusionMatrix);
-							}
-							if (session.files && Array.isArray(session.files)) {
-								for (const f of session.files) {
-									const fileUrl = f.url || `/api/v1/scans/files/${sessionId}/${encodeURIComponent(f.fileName)}`;
-									const ext = inferMeshFormat(String(f.fileName || ""), "ply");
-									const role = String(f.role || "").toLowerCase();
-									if (role.includes("upper")) {
-										await engine.loadFromUrl(fileUrl, ext, "upper");
-										loadedAny = true;
-									} else if (role.includes("lower") || role.includes("mandible")) {
-										await engine.loadFromUrl(fileUrl, ext, "lower");
-										loadedAny = true;
-									} else if (role.includes("bite")) {
-										await engine.loadFromUrl(fileUrl, ext, "bite");
-										loadedAny = true;
-									} else if (role.includes("prep")) {
-										await engine.loadFromUrl(fileUrl, ext, "prep");
-										loadedAny = true;
-									} else if (role.includes("scanbody")) {
-										await engine.loadFromUrl(fileUrl, ext, "scanbody");
-										loadedAny = true;
+						if (!res.ok) {
+							console.warn(`[DentalUniversal3DViewer] Study manifest HTTP ${res.status}`);
+						} else if (!abortController.signal.aborted) {
+							const rawPayload: unknown = await res.json();
+							const session = unwrapApiEnvelope(rawPayload);
+							if (isPlainRecord(session)) {
+								const rawMatrix = session["occlusionMatrix"];
+								if (Array.isArray(rawMatrix)) {
+									const numericMatrix = rawMatrix.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+									if (numericMatrix.length === 16) {
+										engine.setOcclusionMatrix(numericMatrix);
+									}
+								}
+								const rawFiles = session["files"];
+								if (Array.isArray(rawFiles)) {
+									for (const f of rawFiles) {
+										if (!isPlainRecord(f)) continue;
+										const fileNameStr = typeof f["fileName"] === "string" ? f["fileName"] : "";
+										const urlStr = typeof f["url"] === "string" ? f["url"] : "";
+										const fileUrl = urlStr || `/api/v1/scans/files/${sessionId}/${encodeURIComponent(fileNameStr)}`;
+										const ext = inferMeshFormat(fileNameStr, "ply");
+										const role = (typeof f["role"] === "string" ? f["role"] : "").toLowerCase();
+										if (role.includes("upper")) {
+											await engine.loadFromUrl(fileUrl, ext, "upper");
+											loadedAny = true;
+										} else if (role.includes("lower") || role.includes("mandible")) {
+											await engine.loadFromUrl(fileUrl, ext, "lower");
+											loadedAny = true;
+										} else if (role.includes("bite")) {
+											await engine.loadFromUrl(fileUrl, ext, "bite");
+											loadedAny = true;
+										} else if (role.includes("prep")) {
+											await engine.loadFromUrl(fileUrl, ext, "prep");
+											loadedAny = true;
+										} else if (role.includes("scanbody")) {
+											await engine.loadFromUrl(fileUrl, ext, "scanbody");
+											loadedAny = true;
+										}
 									}
 								}
 							}

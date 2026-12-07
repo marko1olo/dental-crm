@@ -107,4 +107,10 @@ export interface CbctMprViewportsGridProps {
 	readonly implantEntryXOffsetMm?: number | undefined; readonly onChangeImplantEntryXOffsetMm?: ((o: number) => void) | undefined;
 	readonly implantEntryDepthMm?: number | undefined; readonly onChangeImplantEntryDepthMm?: ((d: number) => void) | undefined;
 	readonly implantAngulationDeg?: number | undefined; readonly onChangeImplantAngulationDeg?: ((a: number) => void) | undefined;
+	readonly archControlMode?: "magnetic_5" | "full_16" | undefined;
+	readonly onToggleArchControlMode?: (() => void) | undefined;
+	readonly onAlignOcclusalHorizon?: (() => void) | undefined;
+	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
+	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
+	readonly implantAxisProControls?: Partial<import("../workspaces/modules/implant/ImplantPoseControls.js").ImplantPoseControlsProps> | undefined;
 }

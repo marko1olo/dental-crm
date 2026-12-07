@@ -46,19 +46,19 @@ export function useImplantWorkspaceState(props: ImplantWorkspaceProps) {
 	const currentAngulationDeg = implantAngulationDeg !== undefined ? implantAngulationDeg : localAngulationDeg;
 
 	const handleUpdateXOffset = (val: number) => {
-		const clamped = Math.max(-4.0, Math.min(4.0, Number(val.toFixed(1))));
+		const clamped = Math.max(-6.0, Math.min(6.0, Number(val.toFixed(1))));
 		if (onChangeImplantEntryXOffsetMm) onChangeImplantEntryXOffsetMm(clamped);
 		else setLocalXOffsetMm(clamped);
 	};
 
 	const handleUpdateDepth = (val: number) => {
-		const clamped = Math.max(-2.0, Math.min(6.0, Number(val.toFixed(1))));
+		const clamped = Math.max(-2.0, Math.min(8.0, Number(val.toFixed(1))));
 		if (onChangeImplantEntryDepthMm) onChangeImplantEntryDepthMm(clamped);
 		else setLocalDepthMm(clamped);
 	};
 
 	const handleUpdateAngulation = (val: number) => {
-		const clamped = Math.max(-25.0, Math.min(25.0, Math.round(val)));
+		const clamped = Math.max(-45.0, Math.min(45.0, Math.round(val * 4) / 4));
 		if (onChangeImplantAngulationDeg) onChangeImplantAngulationDeg(clamped);
 		else setLocalAngulationDeg(clamped);
 	};

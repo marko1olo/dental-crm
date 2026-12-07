@@ -6,72 +6,46 @@
    44px прямоугольников в WebKit / Blink / Gecko.
    ============================================================ */
 
-/* ── 1. DARK COCKPIT ROOT CONTAINER ISOLATION ────────────── */
+/* ── 1. DARK COCKPIT ROOT CONTAINER ISOLATION (Tuner & Explicit Dark Cockpit Only) ── */
 .cbct-dark-cockpit,
 [data-cbct-cockpit="true"],
 #cbct-tuner-playground,
-[data-testid="cbct-tuner-playground"],
-[data-testid="cbct-studio-modal"] {
-	color-scheme: dark !important;
-	background-color: #000000 !important;
-	color: #d4d4d8 !important; /* Noble muted medical grey instead of blinding white */
+[data-testid="cbct-tuner-playground"] {
+	color-scheme: dark;
+	background-color: #000000;
+	color: #d4d4d8;
 }
 
-/* Принудительная изоляция от каскада светлой темы (data-theme="light") */
 :is([data-theme="light"], html:not([data-theme="dark"])) .cbct-dark-cockpit,
 :is([data-theme="light"], html:not([data-theme="dark"])) [data-cbct-cockpit="true"],
-:is([data-theme="light"], html:not([data-theme="dark"])) [data-testid="cbct-tuner-playground"],
-:is([data-theme="light"], html:not([data-theme="dark"])) [data-testid="cbct-studio-modal"] {
-	background-color: #000000 !important;
-	color: #d4d4d8 !important;
-	color-scheme: dark !important;
+:is([data-theme="light"], html:not([data-theme="dark"])) [data-testid="cbct-tuner-playground"] {
+	background-color: #000000;
+	color: #d4d4d8;
+	color-scheme: dark;
 }
 
-/* ── 1b. ANTI-GLARE GREYED-OUT TEXT ON ALL CBCT BUTTONS ───── */
-/* ВЕСЬ белый текст на кнопках во всем КТ засерен, чтобы не резал глаза врачу */
-.cbct-dark-cockpit button,
-[data-cbct-cockpit="true"] button,
-[data-testid="cbct-studio-modal"] button,
-[data-testid="cbct-header-bar"] button,
-[data-testid="cbct-header-bar"] nav button {
-	color: #a1a1aa; /* zinc-400 приглушенный серый медицинский тон */
+@layer base {
+	.cbct-dark-cockpit button:not(.dente-ui-btn),
+	[data-cbct-cockpit="true"] button:not(.dente-ui-btn) {
+		color: #a1a1aa;
+	}
+
+	.cbct-dark-cockpit button:not(.dente-ui-btn):hover,
+	[data-cbct-cockpit="true"] button:not(.dente-ui-btn):hover {
+		color: #d4d4d8;
+	}
+
+	.cbct-dark-cockpit button:not(.dente-ui-btn):active,
+	[data-cbct-cockpit="true"] button:not(.dente-ui-btn):active,
+	.cbct-dark-cockpit button:not(.dente-ui-btn)[aria-selected="true"],
+	[data-cbct-cockpit="true"] button:not(.dente-ui-btn)[aria-selected="true"] {
+		color: #e4e4e7;
+	}
 }
 
-.cbct-dark-cockpit button:hover,
-[data-cbct-cockpit="true"] button:hover,
-[data-testid="cbct-studio-modal"] button:hover,
-[data-testid="cbct-header-bar"] button:hover,
-[data-testid="cbct-header-bar"] nav button:hover {
-	color: #d4d4d8; /* zinc-300 мягкий тон при наведении, но ноль ослепляющего белого */
-}
-
-.cbct-dark-cockpit button:active,
-[data-cbct-cockpit="true"] button:active,
-[data-testid="cbct-studio-modal"] button:active,
-[data-testid="cbct-header-bar"] button:active,
-.cbct-dark-cockpit button[aria-selected="true"],
-[data-cbct-cockpit="true"] button[aria-selected="true"],
-[data-testid="cbct-header-bar"] button[aria-selected="true"] {
-	color: #e4e4e7; /* zinc-200 благородный мягкий светлый тон без белой вспышки */
-}
-
-/* Принудительное гашение классов text-white и text-zinc-100 внутри КТ-кокпита */
-.cbct-dark-cockpit button.text-white,
-[data-cbct-cockpit="true"] button.text-white,
-[data-testid="cbct-studio-modal"] button.text-white,
-.cbct-dark-cockpit .text-white,
-[data-cbct-cockpit="true"] .text-white,
-[data-testid="cbct-studio-modal"] .text-white {
-	color: #d4d4d8 !important; /* zinc-300 благородный серый вместо #ffffff */
-}
-
-.cbct-dark-cockpit button.text-zinc-100,
-[data-cbct-cockpit="true"] button.text-zinc-100,
-[data-testid="cbct-studio-modal"] button.text-zinc-100,
-.cbct-dark-cockpit .text-zinc-100,
-[data-cbct-cockpit="true"] .text-zinc-100,
-[data-testid="cbct-studio-modal"] .text-zinc-100 {
-	color: #d4d4d8 !important;
+#cbct-tuner-playground .text-white,
+[data-testid="cbct-tuner-playground"] .text-white {
+	color: #d4d4d8;
 }
 
 /* ── 2. SELECT & OPTION CONTROLS IMMUNITY ─────────────────── */
@@ -103,8 +77,7 @@
 .cbct-mpr-range-slider,
 .cbct-dark-cockpit input[type="range"],
 [data-cbct-cockpit="true"] input[type="range"],
-[data-testid="cbct-tuner-playground"] input[type="range"],
-[data-testid="cbct-studio-modal"] input[type="range"] {
+[data-testid="cbct-tuner-playground"] input[type="range"] {
 	-webkit-appearance: none !important;
 	appearance: none !important;
 	width: 100% !important;
@@ -125,8 +98,7 @@
 .cbct-mpr-range-slider::-webkit-slider-runnable-track,
 .cbct-dark-cockpit input[type="range"]::-webkit-slider-runnable-track,
 [data-cbct-cockpit="true"] input[type="range"]::-webkit-slider-runnable-track,
-[data-testid="cbct-tuner-playground"] input[type="range"]::-webkit-slider-runnable-track,
-[data-testid="cbct-studio-modal"] input[type="range"]::-webkit-slider-runnable-track {
+[data-testid="cbct-tuner-playground"] input[type="range"]::-webkit-slider-runnable-track {
 	width: 100% !important;
 	height: 6px !important;
 	background: #18181b !important;
@@ -142,8 +114,7 @@
 .cbct-mpr-range-slider::-moz-range-track,
 .cbct-dark-cockpit input[type="range"]::-moz-range-track,
 [data-cbct-cockpit="true"] input[type="range"]::-moz-range-track,
-[data-testid="cbct-tuner-playground"] input[type="range"]::-moz-range-track,
-[data-testid="cbct-studio-modal"] input[type="range"]::-moz-range-track {
+[data-testid="cbct-tuner-playground"] input[type="range"]::-moz-range-track {
 	width: 100% !important;
 	height: 6px !important;
 	background: #18181b !important;
@@ -159,8 +130,7 @@
 .cbct-mpr-range-slider::-webkit-slider-thumb,
 .cbct-dark-cockpit input[type="range"]::-webkit-slider-thumb,
 [data-cbct-cockpit="true"] input[type="range"]::-webkit-slider-thumb,
-[data-testid="cbct-tuner-playground"] input[type="range"]::-webkit-slider-thumb,
-[data-testid="cbct-studio-modal"] input[type="range"]::-webkit-slider-thumb {
+[data-testid="cbct-tuner-playground"] input[type="range"]::-webkit-slider-thumb {
 	-webkit-appearance: none !important;
 	appearance: none !important;
 	height: 18px !important;

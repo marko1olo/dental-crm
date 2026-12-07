@@ -5,18 +5,28 @@
  */
 
 import type { CbctVoxelVolume } from "./cbctMprMath";
+import type { Point2D } from "./cbctCaliperNerveMath";
 import { type DentalArchCurve, buildDentalArchCurve } from "./dentalCurveEngine";
-import type { AxialMIPSlab, OcclusalDensitySliceProfile, PolarRidgeRayResult } from "./cbctAutoArchTypes";
-import { computeOcclusalDensityProfile } from "./cbctAutoArchTypes";
+import type { AxialMIPSlab, CbctHuCalibrationResult, OcclusalDensitySliceProfile, PolarRidgeRayResult } from "./cbctAutoArchTypes";
+import { calibrateVolumeFromCbct, computeOcclusalDensityProfile } from "./cbctAutoArchTypes";
 import { extractAxialMIPSlab, sampleMipHUContinuous } from "./autoArch/axialMipExtractor";
-import { findOcclusalZPlane } from "./autoArch/occlusalZPlaneDetector";
+import { estimateVolumeOcclusalPlaneTilt, findOcclusalZPlane } from "./autoArch/occlusalZPlaneDetector";
+import { findDensityPeaks } from "./autoArch/occlusalPeakUtils";
+import { computeJawCenter } from "./autoArch/polarRayTracer";
 import { detectDentalArchCentroids } from "./autoArch/fdiAnchorHarmonizer";
 import { traceAdaptiveBoneRidgeTails } from "./autoArch/adaptiveBoneTails";
+import {
+	classifyCbctJawGeometry,
+	collapseToMagneticControlPoints,
+	computeOptimalTroughThicknessMm,
+} from "@dental/shared/radiology";
 
-export type { AxialMIPSlab, OcclusalDensitySliceProfile, PolarRidgeRayResult };
+export type { AxialMIPSlab, CbctHuCalibrationResult, OcclusalDensitySliceProfile, PolarRidgeRayResult };
 export {
+	calibrateVolumeFromCbct,
 	computeOcclusalDensityProfile,
 	findOcclusalZPlane,
+	estimateVolumeOcclusalPlaneTilt,
 	extractAxialMIPSlab,
 	sampleMipHUContinuous,
 	detectDentalArchCentroids,
@@ -24,9 +34,56 @@ export {
 };
 
 /**
- * Fully automated end-to-end analytical dental arch curve detection pipeline.
- * Computes optimal Z occlusal plane, extracts 2D Axial MIP slab, traces polar dental ridge centroids,
- * and builds a calibrated DentalArchCurve with Catmull-Rom spline, normal/tangent vectors, and arc length.
+ * Magnetically snaps a manually dragged control point toward the local cortical bone crest
+ * within maxRadiusMm (bypassed when user holds Alt).
+ */
+export function snapWorldPointToAlveolarRidge(
+	mip: AxialMIPSlab,
+	targetMm: Point2D,
+	maxRadiusMm = 3.0,
+	calibration?: CbctHuCalibrationResult,
+): Point2D {
+	const boneFloor = Math.max(280, calibration?.cancellousBoneThresholdHu ?? 350);
+	const metalCap = Math.min(3500, Math.max(2800, calibration?.metalArtifactThresholdHu ?? 2800));
+	const step = 0.5;
+	let sumW = 0;
+	let sumX = 0;
+	let sumY = 0;
+
+	for (let dy = -maxRadiusMm; dy <= maxRadiusMm; dy += step) {
+		for (let dx = -maxRadiusMm; dx <= maxRadiusMm; dx += step) {
+			const dist = Math.hypot(dx, dy);
+			if (dist > maxRadiusMm) continue;
+			const px = targetMm.x + dx;
+			const py = targetMm.y + dy;
+			const hu = Math.min(sampleMipHUContinuous(mip, px, py), metalCap);
+			if (hu >= boneFloor) {
+				const w = (hu - boneFloor + 40) * (1 - dist / (maxRadiusMm + 0.5));
+				sumW += w;
+				sumX += w * px;
+				sumY += w * py;
+			}
+		}
+	}
+
+	if (sumW > 0) {
+		return {
+			x: Number((sumX / sumW).toFixed(2)),
+			y: Number((sumY / sumW).toFixed(2)),
+		};
+	}
+	return { x: Number(targetMm.x.toFixed(2)), y: Number(targetMm.y.toFixed(2)) };
+}
+
+/**
+ * Fully automated end-to-end 0-ML Auto-Arch v2 pipeline:
+ * 1. Intra-volume HU calibration (supports unsigned/shifted scales)
+ * 2. Canonical Z plane detection (dentate, closed bite, edentulous, small FOV)
+ * 3. Tilted occlusal plane RANSAC/IRLS (Pitch ±20° / Roll ±15°)
+ * 4. Pre-MIP >2800 HU metal suppression + 3x3 median
+ * 5. 4-geometry jaw classification (full / hemi / maxilla / mandible + pediatric)
+ * 6. Geometry-aware polar ridge ray tracing (no forced symmetry on hemi/asymmetric/small FOV)
+ * 7. Optimal T_opt focal trough & 5 large magnetic control points
  */
 export function autoDetectDentalArch(
 	volume: CbctVoxelVolume,
@@ -34,18 +91,81 @@ export function autoDetectDentalArch(
 	focalTroughThicknessMm = 12.0,
 	extendRetromolarMm = 0,
 ): DentalArchCurve {
-	const centerZMm = findOcclusalZPlane(volume, jawType);
-	const mipSlab = extractAxialMIPSlab(volume, centerZMm, 6.0);
-	const anchors = detectDentalArchCentroids(mipSlab, jawType);
+	const calibration = calibrateVolumeFromCbct(volume);
+	const centerZMm = findOcclusalZPlane(volume, jawType, calibration);
+	const occlusalPlaneTilt = estimateVolumeOcclusalPlaneTilt(volume, centerZMm, jawType, calibration);
+	const mipSlab = extractAxialMIPSlab(volume, occlusalPlaneTilt.centerZMm, 8.0, "mip", {
+		suppressMetalArtifacts: true,
+		calibration,
+		tiltedPlane: occlusalPlaneTilt,
+	});
+	const jawCenter = computeJawCenter(mipSlab, calibration);
+	const fovWidthMm = volume.dimensions.width * (volume.spacingMm.x || 0.25);
+	const fovHeightMm = volume.dimensions.height * (volume.spacingMm.y || 0.25);
+	const fovDepthMm = volume.dimensions.depth * Math.abs(volume.spacingMm.z || 0.25);
+
+	// Detect whether volume contains one jaw or both jaws via Z-profile peaks
+	const zProfile = computeOcclusalDensityProfile(volume, 6, 6, calibration);
+	const enamelPeaks = findDensityPeaks(zProfile, (p) => p.smoothedEnamel, 0.3);
+	const bonePeaks = enamelPeaks.length > 0 ? enamelPeaks : findDensityPeaks(zProfile, (p) => p.smoothedBone, 0.3);
+	const firstPeak = bonePeaks[0];
+	const lastPeak = bonePeaks[bonePeaks.length - 1];
+	const zPeakSpanMm =
+		bonePeaks.length >= 2 && firstPeak && lastPeak
+			? Math.abs(lastPeak.zMm - firstPeak.zMm)
+			: 0;
+	const hasBothJawsInVolume = zPeakSpanMm >= 8.0;
+
+	const geomClass = classifyCbctJawGeometry({
+		fovWidthMm,
+		fovHeightMm,
+		fovDepthMm,
+		centroidXMm: jawCenter.centerX,
+		requestedJawType: jawType,
+		...(jawCenter.hasSignal ? { detectedArchWidthMm: jawCenter.archSpanXMm } : {}),
+		hasUpperJawSignal: hasBothJawsInVolume || jawType === "maxilla",
+		hasLowerJawSignal: hasBothJawsInVolume || jawType === "mandible",
+	});
+
+	const effectiveJawClass = jawCenter.isHemiJaw
+		? jawCenter.centerX < 0
+			? "hemi_jaw_right"
+			: "hemi_jaw_left"
+		: geomClass.jawClass;
+
+	const anchors = detectDentalArchCentroids(mipSlab, jawType, {
+		calibration,
+		jawClass: effectiveJawClass,
+		isSmallFov: geomClass.isSmallFov,
+	});
+
 	const extraControlPoints =
 		extendRetromolarMm > 0 ? traceAdaptiveBoneRidgeTails(mipSlab, anchors, extendRetromolarMm) : undefined;
+
+	const optimalTroughThicknessMm = computeOptimalTroughThicknessMm({
+		isEdentulous: calibration.enamelThresholdHu > 1900 || jawCenter.hasSignal === false,
+		isPediatric: geomClass.isPediatricSuspected,
+	});
+	const magneticControlPoints = collapseToMagneticControlPoints(
+		anchors.map((a) => ({ xMm: a.positionMm.x, yMm: a.positionMm.y })),
+	);
 
 	return buildDentalArchCurve(
 		anchors,
 		jawType,
 		focalTroughThicknessMm,
-		centerZMm,
+		occlusalPlaneTilt.centerZMm,
 		extendRetromolarMm,
 		extraControlPoints,
+		undefined,
+		{
+			jawGeometryClass: effectiveJawClass,
+			isSmallFov: geomClass.isSmallFov,
+			isPediatricSuspected: geomClass.isPediatricSuspected,
+			occlusalPlaneTilt,
+			huCalibration: calibration,
+			magneticControlPoints,
+			optimalTroughThicknessMm,
+		},
 	);
 }
