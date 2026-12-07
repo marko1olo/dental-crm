@@ -10,8 +10,9 @@ import {
 	kopecksToRubles,
 	normalizePaymentMethod,
 } from "@dental/shared";
-import { fiscalReceiptQueue } from "../../../db/schema.js";
-import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { fiscalReceiptQueue, paymentFiscalLineAllocations } from "../../../db/schema.js";
+import { and, eq } from "drizzle-orm";
+import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
 import type { CashboxPaymentOutcome, PaymentProcessingContext, TenantTransaction } from "./types.js";
 
 export async function processFiscalQueueStage(
@@ -67,34 +68,30 @@ export async function processFiscalQueueStage(
 	if (effectiveTotalKopecks > 0n) {
 		const totalAdvanceOffsetKop = requiredDepositKopecks + requiredCertificateKopecks;
 		const totalKopNum = Number(effectiveTotalKopecks);
-		const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
+		const mixedFiscal = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
+			organizationId: orgId,
+			clinicId: newPayment.clinicId,
+			paymentId: newPayment.id,
+			invoiceId: body.invoiceId || newPayment.invoiceId || null,
+			visitId: effectiveVisitId,
 			patientId: resolvedPatientId,
-			operationType: "income",
-			taxationSystem: "usn_income",
+			clientMutationId: effectiveMutationId,
 			cashierFullName: body.cashierFullName || "Кассир",
 			customerContact: body.customerContact || "",
+			customerName: patientRow?.fullName || patientName,
 			totalKopecks: totalKopNum,
 			cashKopecks: resolvedCashKop,
-			electronicCardKopecks: resolvedCardKop,
+			cardKopecks: resolvedCardKop,
 			sbpKopecks: resolvedSbpKop,
-			prepaidKopecks: Number(totalAdvanceOffsetKop),
-			items: [
-				{
-					name:
-						body.note?.trim() ||
-						(body.isAdvanceDeposit
-							? "Авансовый платёж (пополнение депозита)"
-							: "Стоматологические услуги"),
-					priceKopecks: totalKopNum,
-					quantity: 1,
-					amountKopecks: totalKopNum,
-					subject: body.isAdvanceDeposit ? "payment" : "service",
-					method: body.isAdvanceDeposit ? "advance" : "full_payment",
-					vatRate: "vat_none",
-					measure: "piece",
-				},
-			],
+			advanceKopecks: Number(totalAdvanceOffsetKop),
+			isAdvanceDeposit: body.isAdvanceDeposit ?? false,
+			fallbackItemName:
+				body.note?.trim() ||
+				(body.isAdvanceDeposit
+					? "Авансовый платёж (пополнение депозита)"
+					: "Стоматологические услуги"),
 		});
+		const ffdPayload = mixedFiscal.ffdPayload;
 
 		const [enqueued] = await tx
 			.insert(fiscalReceiptQueue)
@@ -155,6 +152,15 @@ export async function processFiscalQueueStage(
 
 		if (enqueued) {
 			enqueuedReceiptId = enqueued.id;
+			await tx
+				.update(paymentFiscalLineAllocations)
+				.set({ fiscalReceiptQueueId: enqueued.id })
+				.where(
+					and(
+						eq(paymentFiscalLineAllocations.organizationId, orgId),
+						eq(paymentFiscalLineAllocations.paymentId, newPayment.id),
+					),
+				);
 		}
 	}
 

@@ -21,3 +21,6 @@ export * from "./idempotency.js";
 export * from "./sberPosTypes.js";
 export * from "./mixedFiscalReceipt.js";
 export * from "./fiscalBridgeV2Contracts.js";
+export * from "./mixedVatContracts.js";
+export * from "./hamiltonAllocator.js";
+export * from "./resourceGovernorContracts.js";

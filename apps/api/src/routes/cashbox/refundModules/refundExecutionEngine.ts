@@ -33,6 +33,7 @@ import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db
 import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger } from "../../../observability/logger.js";
+import { buildAndPersistMixedRefundFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
 import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { onPaymentRefundedForTaxInTx } from "../../../services/medlegal/taxDeductionBatchService.js";
 import { syncRefundToAttributionInTx } from "../../../services/revenue/attribution/revenueAttributionEngine.js";
@@ -541,32 +542,24 @@ export async function executeCashRefundTransaction(
 						typeof rawTaxationSystem === "string" ? rawTaxationSystem : undefined,
 					);
 
-					const refundFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
+					const mixedRefund = await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
+						organizationId: orgId,
+						clinicId: effectivePayment?.clinicId ?? linkedInvoice?.clinicId ?? null,
+						refundPaymentId: insertedPayment.id,
+						originalPaymentId: effectivePayment?.id ?? linkedPayment?.id ?? null,
+						refundedItemIds: refundedItemIds ?? undefined,
 						patientId: effectivePatientId,
-						operationType: "income_return",
-						taxationSystem,
+						patientName,
 						cashierFullName: resolvedCashierName,
-						customerContact: "",
-						customerName: patientName,
-						totalKopecks: refundKop,
+						totalRefundKopecks: refundKop,
 						cashKopecks: !isCashlessOfd ? refundKop : 0,
-						electronicCardKopecks:
+						cardKopecks:
 							isCashlessOfd && refundMethod !== "online" ? refundKop : 0,
 						sbpKopecks: isCashlessOfd && refundMethod === "online" ? refundKop : 0,
-						prepaidKopecks: 0,
-						items: [
-							{
-								name: reasonText || "Возврат денежных средств покупателю",
-								priceKopecks: refundKop,
-								quantity: 1,
-								amountKopecks: refundKop,
-								subject: "service",
-								method: "full_payment",
-								vatRate: "vat_none",
-								measure: "piece",
-							},
-						],
+						reasonText: reasonText || "Возврат денежных средств покупателю",
+						fallbackTaxationSystem: taxationSystem,
 					});
+					const refundFfdPayload = mixedRefund.ffdPayload;
 
 					const [queuedReceipt] = await tx
 						.insert(fiscalReceiptQueue)

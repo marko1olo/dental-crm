@@ -142,11 +142,13 @@ export function isRetailOrNonMedicalPayment(payment: Payment): boolean {
 		);
 		if (
 			itemRecords.length > 0 &&
-			itemRecords.every((it) =>
-				isNonMedicalGood(
-					typeof it.name === "string" ? it.name : undefined,
-					typeof it.category === "string" ? it.category : undefined,
-				),
+			itemRecords.every(
+				(it) =>
+					Reflect.get(it, "isMedicalTaxDeductible") === false ||
+					isNonMedicalGood(
+						typeof it.name === "string" ? it.name : undefined,
+						typeof it.category === "string" ? it.category : undefined,
+					),
 			)
 		) {
 			return true;
@@ -196,7 +198,41 @@ function baseTaxPaymentsForDocument(
 
 	const netPayments: Payment[] = [];
 	for (const payment of scoped) {
-		const grossKop = paymentAmountKopecks(payment);
+		let grossKop = paymentAmountKopecks(payment);
+		const rawItems = payment.fiscalReceipt
+			? Reflect.get(payment.fiscalReceipt, "items")
+			: undefined;
+		if (Array.isArray(rawItems) && rawItems.length > 0) {
+			let medSumKop = 0;
+			let nonMedCount = 0;
+			let totalItemKop = 0;
+			for (const item of rawItems) {
+				if (!item || typeof item !== "object") continue;
+				const amtKop = Reflect.get(item, "amountKopecks");
+				if (typeof amtKop !== "number" || amtKop <= 0) continue;
+				totalItemKop += amtKop;
+				const explicitMed = Reflect.get(item, "isMedicalTaxDeductible");
+				const subj = Reflect.get(item, "subject");
+				const name = Reflect.get(item, "name");
+				const cat = Reflect.get(item, "category");
+				const isNonMed =
+					explicitMed === false ||
+					(typeof subj === "string" && NON_MEDICAL_CALCULATION_SUBJECTS.has(subj)) ||
+					isNonMedicalGood(
+						typeof name === "string" ? name : undefined,
+						typeof cat === "string" ? cat : undefined,
+					);
+				if (isNonMed) {
+					nonMedCount += 1;
+				} else {
+					medSumKop += amtKop;
+				}
+			}
+			if (nonMedCount > 0 && totalItemKop > 0) {
+				if (medSumKop <= 0) continue;
+				grossKop = Math.min(grossKop, medSumKop);
+			}
+		}
 		const refundedKop = documents.length
 			? alreadyRefundedKopecksForPayment(payment.id, documents)
 			: 0;
@@ -204,7 +240,7 @@ function baseTaxPaymentsForDocument(
 		if (netKop <= 0) continue;
 		const hasExplicitKopecks =
 			(payment as PaymentWithOptionalKopecks).amountKopecks != null;
-		if (refundedKop > 0 || hasExplicitKopecks) {
+		if (refundedKop > 0 || hasExplicitKopecks || grossKop !== paymentAmountKopecks(payment)) {
 			const cloned = clonePayment(payment) as PaymentWithOptionalKopecks;
 			cloned.amountKopecks = netKop;
 			cloned.amountRub = Number(kopecksToNumericString(netKop));

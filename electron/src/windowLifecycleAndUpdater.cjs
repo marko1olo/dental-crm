@@ -7,6 +7,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { createPreUpdateBackupSnapshot } = require("./autoBackupVaultRunner.cjs");
+const { writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
 const {
 	ensureEmbeddedBackendStarted,
 	probeApiHealth,
@@ -21,10 +22,7 @@ const UPDATE_RECOVERY_REPORT_FILE_NAME = "update-recovery-report.json";
 const POST_UPDATE_HEALTH_TIMEOUT_MS = 60_000;
 
 function writeJsonAtomically(filePath, data) {
-	fs.mkdirSync(path.dirname(filePath), { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
-	fs.writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-	fs.renameSync(tmpPath, filePath);
+	writeJsonDurableSync(filePath, data);
 }
 
 function readJsonSafely(filePath) {

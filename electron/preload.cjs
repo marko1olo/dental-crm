@@ -146,6 +146,12 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:get-stt-storage-info"),
 	triggerAiManifestSync: async (params) =>
 		await ipcRenderer.invoke("dente:trigger-ai-manifest-sync", params),
+	getBootSlotState: async () =>
+		await ipcRenderer.invoke("dente:get-boot-slot-state"),
+	evaluateUpgradeSafetyGate: async (params) =>
+		await ipcRenderer.invoke("dente:evaluate-upgrade-safety-gate", params),
+	acquireResourceLease: async (params) =>
+		await ipcRenderer.invoke("dente:acquire-resource-lease", params),
 	onNetworkOnlineRecovered: (callback) =>
 		subscribeChannel("dente:network-online-recovered", callback),
 });

@@ -209,6 +209,13 @@ export const invoiceItems = pgTable(
 			.default(sql`0`),
 		serviceCode: text("service_code"),
 		toothCode: text("tooth_code"),
+		fiscalCategory: text("fiscal_category").notNull().default("medical_service"),
+		allowCheckDiscount: boolean("allow_check_discount").notNull().default(true),
+		isMedicalTaxDeductible: boolean("is_medical_tax_deductible")
+			.notNull()
+			.default(true),
+		taxDeductionCode: text("tax_deduction_code"),
+		markingCode: text("marking_code"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

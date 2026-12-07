@@ -300,3 +300,38 @@ export async function checkKktDeviceStatus(
 		error: "Требуется подтверждение статуса через обмен командами с ККТ",
 	};
 }
+
+/**
+ * Probes FN archive last fiscal document via Shtrikh-M extended command 0xFF 0x0A
+ * without initiating any new receipt.
+ */
+export async function probeShtrikhFnLastDocument(cfg: KktLanConfig): Promise<{
+	readonly ok: boolean;
+	readonly lastFdNumber: number | null;
+	readonly fiscalSign: string | null;
+	readonly totalKopecks: number | null;
+	readonly error?: string | undefined;
+}> {
+	const packet = formatShtrikhExtendedPacket(0x0a, Buffer.alloc(0), 30);
+	const res = await sendShtrikhCommand(cfg.host, cfg.port, packet, cfg.timeoutMs);
+	if (!res.success || !res.data || res.data.length < 10) {
+		return {
+			ok: false,
+			lastFdNumber: null,
+			fiscalSign: null,
+			totalKopecks: null,
+			error: res.errorMessage ?? "FN 0xFF0A probe returned no frame",
+		};
+	}
+	const lastFdNumber = res.data.readUInt32LE(4);
+	const totalKopecks =
+		res.data.length >= 15 ? res.data.readUIntLE(8, 5) : null;
+	const fiscalSign =
+		res.data.length >= 19 ? String(res.data.readUInt32LE(13)) : null;
+	return {
+		ok: true,
+		lastFdNumber,
+		fiscalSign,
+		totalKopecks,
+	};
+}

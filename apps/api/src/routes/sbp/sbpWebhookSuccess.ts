@@ -10,7 +10,7 @@ import {
 	sberbankTransactions,
 	visits,
 } from "../../db/schema.js";
-import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
+import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../services/fiscal/invoiceMixedFiscalBuilder.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../payments/sberWebhook/paymentStateTransition.js";
@@ -225,29 +225,27 @@ export async function handleSbpWebhookSuccess(params: {
 			sourceTag: mutationId,
 		});
 
-		const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
+		const serviceTitle =
+			typeof payload.serviceTitle === "string" && payload.serviceTitle.trim().length > 0
+				? payload.serviceTitle.trim()
+				: "Оплата стоматологических услуг по СБП";
+		const mixedFiscal = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
+			organizationId: orgId,
+			clinicId: settledPayment.clinicId,
+			paymentId: settledPayment.id,
+			invoiceId: targetInvoiceId || null,
+			visitId: targetVisitId || null,
 			patientId: effectivePatientId,
-			invoiceId: targetInvoiceId || undefined,
-			visitId: targetVisitId || undefined,
 			clientMutationId: mutationId,
-			operationType: "income",
-			taxationSystem: "usn_income",
 			cashierFullName: "Система быстрых платежей (СБП)",
-			sbpKopecks: targetAmountKopecks,
 			totalKopecks: targetAmountKopecks,
-			items: [
-				{
-					name: (payload.serviceTitle as string) || "Оплата стоматологических услуг по СБП",
-					priceKopecks: targetAmountKopecks,
-					quantity: 1,
-					amountKopecks: targetAmountKopecks,
-					subject: "service",
-					method: "full_payment",
-					vatRate: "vat_none",
-					measure: "piece",
-				},
-			],
+			cashKopecks: 0,
+			cardKopecks: 0,
+			sbpKopecks: targetAmountKopecks,
+			advanceKopecks: 0,
+			fallbackItemName: serviceTitle,
 		});
+		const ffdPayload = mixedFiscal.ffdPayload;
 
 		await tx
 			.insert(fiscalReceiptQueue)

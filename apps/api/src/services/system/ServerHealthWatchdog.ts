@@ -325,6 +325,61 @@ export class ServerHealthWatchdog {
 		};
 	}
 
+	public static async collectReadinessSnapshot(): Promise<{
+		readonly ok: boolean;
+		readonly dbReady: boolean;
+		readonly migrationsOk: boolean;
+		readonly appliedMigrationsCount: number;
+		readonly latestMigration: string | null;
+		readonly rlsGuardActive: boolean;
+		readonly error: string | null;
+	}> {
+		if (!pool) {
+			return {
+				ok: false,
+				dbReady: false,
+				migrationsOk: false,
+				appliedMigrationsCount: 0,
+				latestMigration: null,
+				rlsGuardActive: false,
+				error: "PostgreSQL pool is not initialized",
+			};
+		}
+		try {
+			await pool.query("SELECT 1 AS ready_ping;");
+			const migRes = await pool.query<{
+				applied_count: number;
+				latest_name: string | null;
+			}>(
+				`SELECT COUNT(*)::int AS applied_count, MAX(name) AS latest_name FROM _dente_migrations`,
+			);
+			const row = migRes.rows[0];
+			const appliedCount = row?.applied_count ?? 0;
+			const latestMigration = row?.latest_name ?? null;
+			const migrationsOk = appliedCount > 0;
+			const rlsGuardActive = process.env.DENTE_STRICT_TENANT_DB_TRAP !== "0";
+			return {
+				ok: migrationsOk,
+				dbReady: true,
+				migrationsOk,
+				appliedMigrationsCount: appliedCount,
+				latestMigration,
+				rlsGuardActive,
+				error: null,
+			};
+		} catch (err: unknown) {
+			return {
+				ok: false,
+				dbReady: false,
+				migrationsOk: false,
+				appliedMigrationsCount: 0,
+				latestMigration: null,
+				rlsGuardActive: false,
+				error: err instanceof Error ? err.message : String(err),
+			};
+		}
+	}
+
 	public static async collectDiskMetrics(options?: {
 		targetPath?: string | undefined;
 		customStatfs?:

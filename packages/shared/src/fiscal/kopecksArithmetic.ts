@@ -242,19 +242,28 @@ export const calculateHamiltonProportionalSplit = distributeDiscountProportional
  * Calculates statutory VAT amount in kopecks for included VAT.
  */
 export function calculateVatKopecks(amountKopecks: number, vatRate: Ffd12VatRate): Kopecks {
+	const amount = BigInt(Math.trunc(amountKopecks));
+	const roundHalfUp = (num: bigint, den: bigint): Kopecks => {
+		const sign = num < 0n ? -1n : 1n;
+		const absNum = num < 0n ? -num : num;
+		return toExactKopecks(Number(sign * ((absNum + den / 2n) / den)));
+	};
 	switch (vatRate) {
+		case "vat_22":
+		case "vat_22_122":
+			return roundHalfUp(amount * 22n, 122n);
 		case "vat_20":
 		case "vat_20_120":
-			return toExactKopecks(Math.round((amountKopecks * 20) / 120));
+			return roundHalfUp(amount * 20n, 120n);
 		case "vat_10":
 		case "vat_10_110":
-			return toExactKopecks(Math.round((amountKopecks * 10) / 110));
+			return roundHalfUp(amount * 10n, 110n);
 		case "vat_7":
 		case "vat_7_107":
-			return toExactKopecks(Math.round((amountKopecks * 7) / 107));
+			return roundHalfUp(amount * 7n, 107n);
 		case "vat_5":
 		case "vat_5_105":
-			return toExactKopecks(Math.round((amountKopecks * 5) / 105));
+			return roundHalfUp(amount * 5n, 105n);
 		case "vat_0":
 		case "vat_none":
 		default:

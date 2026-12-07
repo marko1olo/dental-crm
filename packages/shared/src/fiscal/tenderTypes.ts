@@ -194,10 +194,12 @@ export const VAT_RATE_LABELS_RU: Record<Ffd12VatRate, string> = {
 	vat_7: "НДС 7% (УСН)",
 	vat_10: "НДС 10%",
 	vat_20: "НДС 20%",
+	vat_22: "НДС 22%",
 	vat_5_105: "НДС расч. 5/105 (УСН)",
 	vat_7_107: "НДС расч. 7/107 (УСН)",
 	vat_10_110: "НДС расч. 10/110",
 	vat_20_120: "НДС расч. 20/120",
+	vat_22_122: "НДС расч. 22/122",
 };
 
 /**
@@ -213,6 +215,8 @@ export function normalizeVatRate(rawRate: unknown): Ffd12VatRate {
 		if (clean === "vat_none" || clean === "none" || clean === "без ндс" || clean === "без_ндс" || clean === "exempt") {
 			return "vat_none";
 		}
+		if (clean === "vat_22" || clean === "22" || clean === "22%") return "vat_22";
+		if (clean === "vat_22_122" || clean === "22/122") return "vat_22_122";
 		if (clean === "vat_20" || clean === "20" || clean === "20%" || clean === "20/120") return "vat_20";
 		if (clean === "vat_10" || clean === "10" || clean === "10%" || clean === "10/110") return "vat_10";
 		if (clean === "vat_7" || clean === "7" || clean === "7%") return "vat_7";
@@ -224,6 +228,7 @@ export function normalizeVatRate(rawRate: unknown): Ffd12VatRate {
 		if (clean === "vat_10_110") return "vat_10_110";
 	}
 	if (typeof rawRate === "number") {
+		if (rawRate === 22) return "vat_22";
 		if (rawRate === 20) return "vat_20";
 		if (rawRate === 10) return "vat_10";
 		if (rawRate === 7) return "vat_7";
@@ -239,6 +244,9 @@ export function normalizeVatRate(rawRate: unknown): Ffd12VatRate {
 export function calculateVatKopecksFromTotal(amountKopecks: number, vatRate: Ffd12VatRate): number {
 	if (amountKopecks <= 0) return 0;
 	switch (vatRate) {
+		case "vat_22":
+		case "vat_22_122":
+			return Math.round((amountKopecks * 22) / 122);
 		case "vat_20":
 		case "vat_20_120":
 			return Math.round((amountKopecks * 20) / 120);
@@ -276,10 +284,10 @@ export const FFD12_SUBJECT_LABELS_RU: Record<Ffd12PaymentSubject, string> = {
 	agency_fee: "Агентское вознаграждение (Тег 1212 = 11)",
 	composite: "Составной предмет расчета (Тег 1212 = 13)",
 	other: "Иной предмет расчета (Тег 1212 = 14)",
-	excisable_goods_with_marking: "Подакцизный товар с маркировкой (Тег 1212 = 30)",
-	excisable_goods_without_marking: "Подакцизный товар без маркировки (Тег 1212 = 31)",
-	goods_with_marking: "Маркированный товар Честный ЗНАК / МДЛП (Тег 1212 = 32)",
-	goods_without_marking: "Товар с обязательной маркировкой без кода (Тег 1212 = 33)",
+	excisable_goods_without_marking: "Подакцизный товар без маркировки (Тег 1212 = 30)",
+	excisable_goods_with_marking: "Подакцизный товар с маркировкой (Тег 1212 = 31)",
+	goods_without_marking: "Товар с обязательной маркировкой без кода (Тег 1212 = 32)",
+	goods_with_marking: "Маркированный товар Честный ЗНАК / МДЛП (Тег 1212 = 33)",
 };
 
 export function normalizeCalculationMethod(alias: string | null | undefined): Ffd12PaymentMethod {

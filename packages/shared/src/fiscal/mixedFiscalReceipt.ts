@@ -11,13 +11,15 @@
  */
 
 import { z } from "zod";
-import type {
-	Ffd12OperationType,
-	Ffd12PaymentMethod,
-	Ffd12PaymentSubject,
-	Ffd12QuantityMeasure,
-	Ffd12TaxationSystem,
-	Ffd12VatRate,
+import {
+	FFD12_TAG_1199_VAT_CODES,
+	FFD12_TAG_1212_SUBJECT_CODES,
+	type Ffd12OperationType,
+	type Ffd12PaymentMethod,
+	type Ffd12PaymentSubject,
+	type Ffd12QuantityMeasure,
+	type Ffd12TaxationSystem,
+	type Ffd12VatRate,
 } from "./ffd12Types.js";
 import {
 	calculateVatKopecks,
@@ -517,20 +519,13 @@ export function calculateMixedFiscalReceipt(params: {
 		let tag1212: number;
 		if (rawItem.paymentSubject) {
 			paymentSubject = rawItem.paymentSubject;
-			tag1212 =
-				paymentSubject === "commodity"
-					? 1
-					: paymentSubject === "payment"
-						? 10
-						: paymentSubject === "goods_with_marking"
-							? 32
-							: 4;
+			tag1212 = FFD12_TAG_1212_SUBJECT_CODES[paymentSubject] ?? 4;
 		} else if (isCertificate) {
 			paymentSubject = "payment";
 			tag1212 = 10; // Тег 1212 = 10 (Платеж / Аванс)
 		} else if (isRetail) {
 			paymentSubject = rawItem.markingCode ? "goods_with_marking" : "commodity";
-			tag1212 = rawItem.markingCode ? 32 : 1; // Тег 1212 = 1 (Товар)
+			tag1212 = rawItem.markingCode ? 33 : 1; // Тег 1212 = 33 (маркированный товар) или 1 (товар)
 		} else {
 			paymentSubject = "service";
 			tag1212 = 4; // Тег 1212 = 4 (Услуга)
@@ -541,7 +536,7 @@ export function calculateMixedFiscalReceipt(params: {
 		let tag1199: number;
 		if (rawItem.vatRate) {
 			vatRate = rawItem.vatRate;
-			tag1199 = vatRate === "vat_20" ? 1 : 6;
+			tag1199 = FFD12_TAG_1199_VAT_CODES[vatRate] ?? 6;
 		} else if (isRetail && !isCertificate) {
 			vatRate = "vat_20";
 			tag1199 = 1; // Тег 1199 = 1 (20% НДС)

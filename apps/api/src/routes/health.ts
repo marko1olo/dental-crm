@@ -31,6 +31,23 @@ export async function registerHealthRoutes(app: FastifyInstance): Promise<void> 
 	});
 
 	/**
+	 * Zero-Brick Fleet Upgrade readiness probe (DB + migrations + RLS guard).
+	 */
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/health/ready",
+		handler: async ({ reply }) => {
+			const readiness = await ServerHealthWatchdog.collectReadinessSnapshot();
+			const statusCode = readiness.ok ? 200 : 503;
+			return reply.status(statusCode).send({
+				...readiness,
+				service: "dental-crm-api",
+				time: new Date().toISOString(),
+			});
+		},
+	});
+
+	/**
 	 * LAN Server Discovery & mDNS Beacon.
 	 * Returns minimal public LAN server summary without leaking MAC addresses or interface topology.
 	 */

@@ -43,6 +43,8 @@ export interface Ffd12ItemPayload {
 	tag1222_agentSign?: number | null | undefined;
 	medicalServiceCodeMzk?: string | null | undefined;
 	markingCode?: string | null | undefined;
+	isMedicalTaxDeductible?: boolean | undefined;
+	taxDeductionCode?: string | null | undefined;
 	tag2000_markingPayload?: {
 		readonly tag1163_markingCode: string;
 		readonly tag2106_checkResult: number;
@@ -73,9 +75,12 @@ export interface Ffd12ReceiptPayload {
 		sbpKopecks: number;
 		tag1215_prepaidAdvanceOffsetRub: string;
 		prepaidKopecks: number;
+		tag1216_creditRub?: string | undefined;
+		creditKopecks?: number | undefined;
 	};
 	items: Ffd12ItemPayload[];
 	taxDeductionCategory: "1" | "2";
+	tag1192_additionalAttribute?: string | undefined;
 	isCorrection?: boolean | undefined;
 	correctionDetails?: {
 		readonly correctionType: "self_initiated" | "by_instruction";
@@ -200,6 +205,10 @@ export class FiscalReceiptFactory {
 				return 9;
 			case "vat_7_107":
 				return 10;
+			case "vat_22":
+				return 11;
+			case "vat_22_122":
+				return 12;
 			case "vat_none":
 			default:
 				return 6; // Без НДС для медицинских услуг
@@ -263,7 +272,10 @@ export class FiscalReceiptFactory {
 	 * Constructs structured FFD 1.2 compliant receipt payload.
 	 */
 	public static buildFfd12Receipt(
-		input: CreateFiscalReceiptPayloadOutput | CreateFiscalReceiptPayloadInput,
+		input: (CreateFiscalReceiptPayloadOutput | CreateFiscalReceiptPayloadInput) & {
+			readonly additionalAttribute1192?: string | undefined;
+			readonly creditKopecks?: number | undefined;
+		},
 	): Ffd12ReceiptPayload {
 		const items: Ffd12ItemPayload[] = input.items.map((item) => {
 			const tag1212 = this.resolveTag1212(item.subject);
@@ -287,6 +299,16 @@ export class FiscalReceiptFactory {
 				}
 			}
 
+			const isMedicalTaxDeductible =
+				"isMedicalTaxDeductible" in item &&
+				typeof item.isMedicalTaxDeductible === "boolean"
+					? item.isMedicalTaxDeductible
+					: undefined;
+			const taxDeductionCode =
+				"taxDeductionCode" in item && typeof item.taxDeductionCode === "string"
+					? item.taxDeductionCode
+					: null;
+
 			return {
 				name: item.name,
 				priceKopecks: item.priceKopecks,
@@ -303,6 +325,10 @@ export class FiscalReceiptFactory {
 				tag1222_agentSign: tag1222,
 				medicalServiceCodeMzk: item.medicalServiceCode804n ?? null,
 				markingCode: item.markingCode ?? null,
+				...(isMedicalTaxDeductible !== undefined
+					? { isMedicalTaxDeductible }
+					: {}),
+				...(taxDeductionCode ? { taxDeductionCode } : {}),
 				tag2000_markingPayload: markingPayload,
 			};
 		});
@@ -311,6 +337,7 @@ export class FiscalReceiptFactory {
 		const electronicCardKopecks = input.electronicCardKopecks ?? 0;
 		const sbpKopecks = input.sbpKopecks ?? 0;
 		const prepaidKopecks = input.prepaidKopecks ?? 0;
+		const creditKopecks = input.creditKopecks ?? 0;
 		const totalElectronicKopecks = electronicCardKopecks + sbpKopecks;
 
 		const isCorrection = input.isCorrection === true;
@@ -352,9 +379,15 @@ export class FiscalReceiptFactory {
 				sbpKopecks,
 				tag1215_prepaidAdvanceOffsetRub: kopecksToNumericString(prepaidKopecks),
 				prepaidKopecks,
+				tag1216_creditRub: kopecksToNumericString(creditKopecks),
+				creditKopecks,
 			},
 			items,
 			taxDeductionCategory: input.taxDeductionSummaryCode === "code_2_expensive_treatment" ? "2" : "1",
+			...(typeof input.additionalAttribute1192 === "string" &&
+			input.additionalAttribute1192.trim().length > 0
+				? { tag1192_additionalAttribute: input.additionalAttribute1192.trim() }
+				: {}),
 			...(isCorrection
 				? {
 						isCorrection: true,

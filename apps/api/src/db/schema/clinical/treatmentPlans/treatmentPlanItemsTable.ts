@@ -73,6 +73,12 @@ export const serviceCatalogItems = pgTable(
 			.default(0),
 		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "number" }),
 		tierPrices: jsonb("tier_prices").default(sql`'{}'::jsonb`),
+		fiscalCategory: text("fiscal_category").notNull().default("medical_service"),
+		vatRateOverride: text("vat_rate_override"),
+		allowCheckDiscount: boolean("allow_check_discount").notNull().default(true),
+		isMedicalTaxDeductible: boolean("is_medical_tax_deductible")
+			.notNull()
+			.default(true),
 		isActive: boolean("is_active").notNull().default(true),
 	},
 	(t) => ({

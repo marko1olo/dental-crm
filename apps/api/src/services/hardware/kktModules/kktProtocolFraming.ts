@@ -213,7 +213,7 @@ const ATOL_PAYMENT_OBJECT_BY_TAG_1212: Record<number, string> = {
 	14: "another",
 	30: "excise",
 	31: "excise",
-	32: "marked",
+	32: "commodityNonExcise",
 	33: "marked",
 };
 
@@ -266,6 +266,9 @@ export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string,
 	return {
 		type: atolType,
 		...correctionMeta,
+		...(receipt.tag1192_additionalAttribute
+			? { additionalAttribute: receipt.tag1192_additionalAttribute }
+			: {}),
 		taxationType: ATOL_TAXATION_BY_TAG_1055[receipt.tag1055_taxationSystem] ?? "usnIncome",
 		operator: {
 			name: receipt.tag1021_cashierName,
@@ -290,6 +293,9 @@ export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string,
 				: []),
 			...(receipt.payments.prepaidKopecks > 0
 				? [{ type: "prepaid", sum: kopecksToRubles(receipt.payments.prepaidKopecks) }]
+				: []),
+			...(receipt.payments.creditKopecks && receipt.payments.creditKopecks > 0
+				? [{ type: "credit", sum: kopecksToRubles(receipt.payments.creditKopecks) }]
 				: []),
 		],
 		items: receipt.items.map((item) => ({
@@ -385,6 +391,44 @@ function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
 export interface DispatchAtolSyncOptions {
 	readonly externalRequestId?: string | undefined;
 	readonly checkExistingBeforePost?: boolean | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export async function probeAtolRequestUuid(
+	cfg: KktLanConfig,
+	externalRequestId: string,
+	signal?: AbortSignal | undefined,
+): Promise<{
+	readonly status: "confirmed" | "not_found_404" | "pending" | "error";
+	readonly firstResult?: Record<string, unknown> | undefined;
+	readonly rawData?: Record<string, unknown> | undefined;
+}> {
+	const baseUrl = `http://${cfg.host}:${cfg.port}`;
+	const resp = await fetch(
+		`${baseUrl}/api/v2/requests/${encodeURIComponent(externalRequestId)}`,
+		{
+			method: "GET",
+			headers: { Accept: "application/json" },
+			...(signal ? { signal } : {}),
+		},
+	);
+	if (resp.status === 404) {
+		return { status: "not_found_404" };
+	}
+	if (!resp.ok) {
+		return { status: "error" };
+	}
+	const raw: unknown = await resp.json();
+	const data = isPlainRecord(raw) ? raw : {};
+	const first = extractAtolFirstResult(data);
+	const st = typeof first.status === "string" ? first.status : "";
+	if (st === "ready") {
+		return { status: "confirmed", firstResult: first, rawData: data };
+	}
+	if (st === "error") {
+		return { status: "error", firstResult: first, rawData: data };
+	}
+	return { status: "pending", firstResult: first, rawData: data };
 }
 
 /**
@@ -403,6 +447,14 @@ export async function dispatchAtolSyncTask(
 	const controller = new AbortController();
 	const timeoutMs = cfg.timeoutMs || defaultTimeoutMs;
 	const timeoutTimer = setTimeout(() => controller.abort(), timeoutMs);
+	const onExternalAbort = () => controller.abort();
+	if (options.signal) {
+		if (options.signal.aborted) {
+			controller.abort();
+		} else {
+			options.signal.addEventListener("abort", onExternalAbort, { once: true });
+		}
+	}
 	const requestUuid =
 		options.externalRequestId?.trim() ||
 		cfg.externalRequestId?.trim() ||
@@ -534,6 +586,9 @@ export async function dispatchAtolSyncTask(
 		return { ok: true, firstResult: resultPayload, rawData };
 	} finally {
 		clearTimeout(timeoutTimer);
+		if (options.signal) {
+			options.signal.removeEventListener("abort", onExternalAbort);
+		}
 	}
 }
 

@@ -23,6 +23,31 @@ import {
 } from "./kktProtocolFraming.js";
 import { checkKktDeviceStatus } from "./kktStatusChecker.js";
 
+function encodeShtrikhTaxGroup(tag1199VatRate: number): Buffer {
+	switch (tag1199VatRate) {
+		case 1:
+		case 3:
+			return Buffer.from([1, 0, 0, 0, 0]); // 20% / 20/120
+		case 2:
+		case 4:
+			return Buffer.from([2, 0, 0, 0, 0]); // 10% / 10/110
+		case 5:
+			return Buffer.from([3, 0, 0, 0, 0]); // 0%
+		case 7:
+		case 9:
+			return Buffer.from([5, 0, 0, 0, 0]); // USN 5% / 5/105
+		case 8:
+		case 10:
+			return Buffer.from([6, 0, 0, 0, 0]); // USN 7% / 7/107
+		case 11:
+		case 12:
+			return Buffer.from([7, 0, 0, 0, 0]); // 22% / 22/122
+		case 6:
+		default:
+			return Buffer.from([4, 0, 0, 0, 0]); // Без НДС (ст. 149 НК РФ)
+	}
+}
+
 function encodeUIntLE40(value: number): Buffer {
 	const buf = Buffer.alloc(5);
 	const bounded = Math.max(0, Math.round(value));
@@ -63,7 +88,7 @@ async function printViaShtrikhMTcp(
 		const itemPayload = Buffer.concat([
 			qtyBuf,
 			priceBuf,
-			Buffer.from([1, 0, 0, 0, 0]),
+			encodeShtrikhTaxGroup(item.tag1199_vatRate),
 			paddedName,
 		]);
 		const itemPacket = useFfd12
@@ -110,6 +135,12 @@ async function printViaShtrikhMTcp(
 			const tlvPacket = formatShtrikhExtendedPacket(0x46, tlv1163, 30);
 			await sendShtrikhCommand(cfg.host, cfg.port, tlvPacket, cfg.timeoutMs);
 		}
+	}
+
+	if (useFfd12 && receipt.tag1192_additionalAttribute) {
+		const tlv1192 = buildShtrikhTlvTag(1192, receipt.tag1192_additionalAttribute);
+		const tlv1192Packet = formatShtrikhExtendedPacket(0x46, tlv1192, 30);
+		await sendShtrikhCommand(cfg.host, cfg.port, tlv1192Packet, cfg.timeoutMs);
 	}
 
 	// 3. Close receipt (0x85 or FFD 1.2 0xFF 0x45) with cash + electronic + advance totals

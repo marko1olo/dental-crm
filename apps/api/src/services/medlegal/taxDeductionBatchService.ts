@@ -3,8 +3,10 @@ import {
 	buildFnsKnd1151156Xml,
 	calculateNdflRefundEstimateKopecks,
 	cleanDigits,
+	computeKnd1151156MedicalBaseFromAllocations,
 	encodeFnsXmlWindows1251,
 	findUnencodableWindows1251Chars,
+	isNonMedicalGood,
 	parseFio,
 	preflightValidatePayload,
 	resolveValidIanaTimeZone,
@@ -31,6 +33,7 @@ import {
 	installmentContracts,
 	patientRelationships,
 	patients,
+	paymentFiscalLineAllocations,
 	payments,
 	serviceCatalogItems,
 	taxDeductionSubmissions,
@@ -115,6 +118,7 @@ function splitPaymentDeductionKopecks(payment: {
 		let code1 = 0;
 		let code2 = 0;
 		let matchedAny = false;
+		let skippedNonMedical = false;
 		for (const item of rawItems) {
 			if (!isPlainRecord(item)) continue;
 			const lineKop =
@@ -122,24 +126,64 @@ function splitPaymentDeductionKopecks(payment: {
 					? Math.max(0, Math.trunc(item.amountKopecks))
 					: 0;
 			if (lineKop <= 0) continue;
+
+			const explicitDeductible =
+				typeof item.isMedicalTaxDeductible === "boolean"
+					? item.isMedicalTaxDeductible
+					: undefined;
+			const subject =
+				typeof item.subject === "string"
+					? item.subject
+					: typeof item.paymentSubject === "string"
+						? item.paymentSubject
+						: undefined;
+			const category =
+				typeof item.fiscalCategory === "string" ? item.fiscalCategory : undefined;
+			const itemName = typeof item.name === "string" ? item.name : undefined;
+			const nonMedical =
+				explicitDeductible === false ||
+				category === "retail_goods" ||
+				category === "marked_goods" ||
+				category === "advance_deposit" ||
+				subject === "commodity" ||
+				subject === "goods_with_marking" ||
+				subject === "goods_without_marking" ||
+				isNonMedicalGood(itemName, category);
+
+			if (nonMedical) {
+				skippedNonMedical = true;
+				continue;
+			}
+
 			const itemCode =
 				typeof item.taxDeductionCode === "string"
 					? item.taxDeductionCode
 					: payment.taxDeductionCode;
-			if (itemCode === "2") {
+			if (
+				itemCode === "2" ||
+				itemCode === "02" ||
+				itemCode === "code_2_expensive_treatment"
+			) {
 				code2 += lineKop;
 				matchedAny = true;
-			} else if (itemCode === "1") {
+			} else if (
+				itemCode === "1" ||
+				itemCode === "01" ||
+				itemCode === "code_1_standard"
+			) {
 				code1 += lineKop;
 				matchedAny = true;
 			}
 		}
-		if (matchedAny && code1 + code2 > 0) {
+		if (matchedAny || skippedNonMedical) {
 			return { code1Kopecks: code1, code2Kopecks: code2 };
 		}
 	}
 
-	if (payment.taxDeductionCode === "2") {
+	if (
+		payment.taxDeductionCode === "2" ||
+		payment.taxDeductionCode === "code_2_expensive_treatment"
+	) {
 		return { code1Kopecks: 0, code2Kopecks: rawAmount };
 	}
 	return { code1Kopecks: rawAmount, code2Kopecks: 0 };
@@ -456,6 +500,26 @@ export async function prepareTaxDeductionBatchInTx(
 			paidYear: number;
 		}> = [];
 
+		const lockedPaymentIds = lockedPayments.map((p) => p.id);
+		const fiscalLineAllocs =
+			lockedPaymentIds.length > 0
+				? await tx
+						.select()
+						.from(paymentFiscalLineAllocations)
+						.where(
+							and(
+								eq(paymentFiscalLineAllocations.organizationId, organizationId),
+								inArray(paymentFiscalLineAllocations.paymentId, lockedPaymentIds),
+							),
+						)
+				: [];
+		const allocsByPaymentId = new Map<string, typeof fiscalLineAllocs>();
+		for (const row of fiscalLineAllocs) {
+			const bucket = allocsByPaymentId.get(row.paymentId) ?? [];
+			bucket.push(row);
+			allocsByPaymentId.set(row.paymentId, bucket);
+		}
+
 		for (const p of lockedPayments) {
 			if (p.status !== "paid" || p.amountKopecks <= 0) {
 				throw new MedLegalDomainError(
@@ -507,7 +571,18 @@ export async function prepareTaxDeductionBatchInTx(
 				);
 			}
 
-			const { code1Kopecks, code2Kopecks } = splitPaymentDeductionKopecks(p);
+			const storedAllocs = allocsByPaymentId.get(p.id);
+			let code1Kopecks = 0;
+			let code2Kopecks = 0;
+			if (storedAllocs && storedAllocs.length > 0) {
+				const kndSplit = computeKnd1151156MedicalBaseFromAllocations(storedAllocs);
+				code1Kopecks = kndSplit.standardCode01Kopecks;
+				code2Kopecks = kndSplit.expensiveCode02Kopecks;
+			} else {
+				const legacySplit = splitPaymentDeductionKopecks(p);
+				code1Kopecks = legacySplit.code1Kopecks;
+				code2Kopecks = legacySplit.code2Kopecks;
+			}
 			code1Total += code1Kopecks;
 			code2Total += code2Kopecks;
 			paymentAllocations.push({
@@ -1107,83 +1182,153 @@ export async function onPaymentRefundedForTaxInTx(
 
 	if (input.refundedItemIds && input.refundedItemIds.length > 0) {
 		const targetItemIds = [...new Set(input.refundedItemIds)];
-		const [origPayment] = await tx
-			.select({
-				fiscalReceipt: payments.fiscalReceipt,
-				taxDeductionCode: payments.taxDeductionCode,
-			})
-			.from(payments)
+		const sellReturnRows = await tx
+			.select()
+			.from(paymentFiscalLineAllocations)
 			.where(
 				and(
-					eq(payments.organizationId, input.organizationId),
-					eq(payments.id, input.originalPaymentId),
-				),
-			)
-			.limit(1);
-
-		let c1 = 0;
-		let c2 = 0;
-		let nonMed = 0;
-
-		const tiRows = await tx
-			.select({
-				id: treatmentItems.id,
-				priceKopecks: treatmentItems.priceKopecks,
-				unitPriceKopecks: treatmentItems.unitPriceKopecks,
-				discountKopecks: treatmentItems.discountKopecks,
-				quantity: treatmentItems.quantity,
-				taxDeductible: serviceCatalogItems.taxDeductible,
-				taxDeductionCode: serviceCatalogItems.taxDeductionCode,
-				isDecree458Expensive: serviceCatalogItems.isDecree458Expensive,
-			})
-			.from(treatmentItems)
-			.leftJoin(
-				serviceCatalogItems,
-				eq(treatmentItems.serviceId, serviceCatalogItems.id),
-			)
-			.where(
-				and(
-					eq(treatmentItems.organizationId, input.organizationId),
-					inArray(treatmentItems.id, targetItemIds),
+					eq(paymentFiscalLineAllocations.organizationId, input.organizationId),
+					eq(paymentFiscalLineAllocations.paymentId, input.refundPaymentId),
+					eq(paymentFiscalLineAllocations.receiptRole, "sell_return"),
 				),
 			);
-		for (const row of tiRows) {
-			const qtyNum = Number(row.quantity ?? 1);
-			const qtySafe = Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1;
-			const lineRaw =
-				row.priceKopecks > 0
-					? row.priceKopecks
-					: Math.max(
-							0,
-							Math.round(row.unitPriceKopecks * qtySafe) - row.discountKopecks,
+
+		const pflaRefundRows =
+			sellReturnRows.length > 0
+				? sellReturnRows
+				: await tx
+						.select()
+						.from(paymentFiscalLineAllocations)
+						.where(
+							and(
+								eq(paymentFiscalLineAllocations.organizationId, input.organizationId),
+								eq(paymentFiscalLineAllocations.paymentId, input.originalPaymentId),
+								inArray(paymentFiscalLineAllocations.invoiceItemId, targetItemIds),
+							),
 						);
-			const lineKop = Math.max(0, Math.trunc(lineRaw));
-			if (lineKop <= 0) continue;
-			if (row.taxDeductible === false) {
-				nonMed += lineKop;
-			} else if (row.taxDeductionCode === "2" || row.isDecree458Expensive) {
-				c2 += lineKop;
-			} else if (
-				row.taxDeductionCode === "1" ||
-				origPayment?.taxDeductionCode !== "2"
-			) {
-				c1 += lineKop;
-			} else {
-				c2 += lineKop;
+
+		if (pflaRefundRows.length > 0) {
+			let c1 = 0;
+			let c2 = 0;
+			let nonMed = 0;
+			for (const row of pflaRefundRows) {
+				const cumulativeRefunded =
+					row.refundedCashKopecks +
+					row.refundedCardKopecks +
+					row.refundedSbpKopecks +
+					row.refundedAdvanceKopecks +
+					row.refundedCreditKopecks;
+				const lineKop =
+					row.receiptRole === "sell_return"
+						? Math.max(0, row.lineNetKopecks)
+						: Math.max(
+								0,
+								cumulativeRefunded > 0 ? cumulativeRefunded : row.lineNetKopecks,
+							);
+				if (
+					!row.isMedicalTaxDeductible ||
+					row.fiscalCategory === "retail_goods" ||
+					row.fiscalCategory === "marked_goods" ||
+					row.fiscalCategory === "advance_deposit"
+				) {
+					nonMed += lineKop;
+				} else if (
+					row.taxDeductionCode === "02" ||
+					row.taxDeductionCode === "2" ||
+					row.taxDeductionCode === "code_2_expensive_treatment"
+				) {
+					c2 += lineKop;
+				} else {
+					c1 += lineKop;
+				}
+			}
+			if (c1 + c2 + nonMed > 0) {
+				hasExplicitItemBreakdown = true;
+				itemCode1RefundKop = c1;
+				itemCode2RefundKop = c2;
 			}
 		}
 
-		if (
-			c1 + c2 + nonMed === 0 &&
-			origPayment?.fiscalReceipt?.calculationSubject === "commodity"
-		) {
-			nonMed = Math.max(0, Math.trunc(input.refundAmountKopecks));
-		}
+		if (!hasExplicitItemBreakdown) {
+			const [origPayment] = await tx
+				.select({
+					fiscalReceipt: payments.fiscalReceipt,
+					taxDeductionCode: payments.taxDeductionCode,
+				})
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, input.organizationId),
+						eq(payments.id, input.originalPaymentId),
+					),
+				)
+				.limit(1);
 
-		if (c1 + c2 + nonMed > 0) {
-			hasExplicitItemBreakdown = true;
-			itemCode1RefundKop = c1;
-			itemCode2RefundKop = c2;
+			let c1 = 0;
+			let c2 = 0;
+			let nonMed = 0;
+
+			const tiRows = await tx
+				.select({
+					id: treatmentItems.id,
+					priceKopecks: treatmentItems.priceKopecks,
+					unitPriceKopecks: treatmentItems.unitPriceKopecks,
+					discountKopecks: treatmentItems.discountKopecks,
+					quantity: treatmentItems.quantity,
+					taxDeductible: serviceCatalogItems.taxDeductible,
+					isMedicalTaxDeductible: serviceCatalogItems.isMedicalTaxDeductible,
+					taxDeductionCode: serviceCatalogItems.taxDeductionCode,
+					isDecree458Expensive: serviceCatalogItems.isDecree458Expensive,
+				})
+				.from(treatmentItems)
+				.leftJoin(
+					serviceCatalogItems,
+					eq(treatmentItems.serviceId, serviceCatalogItems.id),
+				)
+				.where(
+					and(
+						eq(treatmentItems.organizationId, input.organizationId),
+						inArray(treatmentItems.id, targetItemIds),
+					),
+				);
+			for (const row of tiRows) {
+				const qtyNum = Number(row.quantity ?? 1);
+				const qtySafe = Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1;
+				const lineRaw =
+					row.priceKopecks > 0
+						? row.priceKopecks
+						: Math.max(
+								0,
+								Math.round(row.unitPriceKopecks * qtySafe) - row.discountKopecks,
+							);
+				const lineKop = Math.max(0, Math.trunc(lineRaw));
+				if (lineKop <= 0) continue;
+				if (row.taxDeductible === false || row.isMedicalTaxDeductible === false) {
+					nonMed += lineKop;
+				} else if (row.taxDeductionCode === "2" || row.isDecree458Expensive) {
+					c2 += lineKop;
+				} else if (
+					row.taxDeductionCode === "1" ||
+					origPayment?.taxDeductionCode !== "2"
+				) {
+					c1 += lineKop;
+				} else {
+					c2 += lineKop;
+				}
+			}
+
+			if (
+				c1 + c2 + nonMed === 0 &&
+				origPayment?.fiscalReceipt?.calculationSubject === "commodity"
+			) {
+				nonMed = Math.max(0, Math.trunc(input.refundAmountKopecks));
+			}
+
+			if (c1 + c2 + nonMed > 0) {
+				hasExplicitItemBreakdown = true;
+				itemCode1RefundKop = c1;
+				itemCode2RefundKop = c2;
+			}
 		}
 	}
 

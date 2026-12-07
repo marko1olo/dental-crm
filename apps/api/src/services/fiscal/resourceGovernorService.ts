@@ -1,0 +1,194 @@
+import { randomUUID } from "node:crypto";
+import {
+	HARDWARE_TIER_BUDGETS,
+	WORKLOAD_DEFAULT_PRIORITY,
+	type HardwareTierBudgetProfile,
+	type ResourceHardwareTier,
+	type ResourceLeaseDecision,
+	type ResourceLeaseGrant,
+	type ResourceLeaseRequest,
+	type ResourcePriorityLevel,
+	type ResourceWorkloadKind,
+} from "@dental/shared";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { createApiLogger } from "../../observability/logger.js";
+
+const logger = createApiLogger("resourceGovernorService");
+
+interface ActiveLeaseRecord {
+	readonly leaseId: string;
+	readonly workload: ResourceWorkloadKind;
+	readonly holderId: string;
+	readonly priority: ResourcePriorityLevel;
+	readonly grantedRamMb: number;
+	readonly expiresAtMs: number;
+	readonly onEvict?: (() => void) | undefined;
+}
+
+/**
+ * Global Resource & Memory Governor for 4 GB RAM / 5400 RPM HDD workstations.
+ * Priority hierarchy: kkt_fiscal (P0) > stt_on_device / ai_vision (P1) > cbct_slicer / backup_vault (P2).
+ * Evicts lower-priority leases cleanly before admitting P0/P1 workloads.
+ */
+export class ResourceLeaseArbitrator {
+	private readonly tier: ResourceHardwareTier;
+	private readonly budget: HardwareTierBudgetProfile;
+	private readonly activeLeases = new BoundedTtlMap<string, ActiveLeaseRecord>({
+		maxEntries: 500,
+		ttlMs: 300_000,
+		touchOnGet: false,
+	});
+
+	constructor(tier: ResourceHardwareTier = "potato_4gb") {
+		this.tier = tier;
+		this.budget = HARDWARE_TIER_BUDGETS[tier];
+	}
+
+	private purgeExpired(nowMs: number): void {
+		for (const [leaseId, lease] of this.activeLeases.entries()) {
+			if (lease.expiresAtMs <= nowMs) {
+				this.activeLeases.delete(leaseId);
+			}
+		}
+	}
+
+	public getUsedRamMb(nowMs = Date.now()): number {
+		this.purgeExpired(nowMs);
+		let sum = 0;
+		for (const lease of this.activeLeases.values()) {
+			sum += lease.grantedRamMb;
+		}
+		return sum;
+	}
+
+	public acquireLease(
+		request: ResourceLeaseRequest,
+		options?: {
+			readonly nowMs?: number | undefined;
+			readonly onEvict?: (() => void) | undefined;
+		},
+	): ResourceLeaseDecision {
+		const nowMs = options?.nowMs ?? Date.now();
+		this.purgeExpired(nowMs);
+
+		const maxForWorkload = this.budget.maxWorkloadMb[request.workload];
+		if (request.requestedRamMb > maxForWorkload) {
+			return {
+				granted: false,
+				reason: "denied_hard_cap",
+				lease: null,
+				availableRamMb: Math.max(
+					0,
+					this.budget.leasePoolBudgetMb - this.getUsedRamMb(nowMs),
+				),
+				usedRamMb: this.getUsedRamMb(nowMs),
+			};
+		}
+
+		const priority =
+			request.priority ?? WORKLOAD_DEFAULT_PRIORITY[request.workload];
+
+		let usedMb = this.getUsedRamMb(nowMs);
+		const preemptedLeaseIds: string[] = [];
+
+		if (usedMb + request.requestedRamMb > this.budget.leasePoolBudgetMb) {
+			// Collect strictly lower-priority leases (higher numeric priority = lower importance)
+			const evictable = Array.from(this.activeLeases.values())
+				.filter((lease) => lease.priority > priority)
+				.sort((a, b) => {
+					if (a.priority !== b.priority) return b.priority - a.priority;
+					return a.expiresAtMs - b.expiresAtMs;
+				});
+
+			for (const candidate of evictable) {
+				if (usedMb + request.requestedRamMb <= this.budget.leasePoolBudgetMb) {
+					break;
+				}
+				this.activeLeases.delete(candidate.leaseId);
+				preemptedLeaseIds.push(candidate.leaseId);
+				usedMb -= candidate.grantedRamMb;
+				if (candidate.onEvict) {
+					try {
+						candidate.onEvict();
+					} catch (err: unknown) {
+						logger.warn(
+							{ err, leaseId: candidate.leaseId, workload: candidate.workload },
+							"Lease eviction callback threw",
+						);
+					}
+				}
+			}
+		}
+
+		if (usedMb + request.requestedRamMb > this.budget.leasePoolBudgetMb) {
+			return {
+				granted: false,
+				reason: "denied_higher_priority_active",
+				lease: null,
+				availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - usedMb),
+				usedRamMb: usedMb,
+			};
+		}
+
+		const leaseId = `rlease_${randomUUID()}`;
+		const expiresAtMs = nowMs + request.ttlMs;
+		const grant: ResourceLeaseGrant = {
+			leaseId,
+			workload: request.workload,
+			holderId: request.holderId,
+			priority,
+			grantedRamMb: request.requestedRamMb,
+			expiresAtMs,
+			preemptedLeaseIds,
+		};
+
+		this.activeLeases.set(
+			leaseId,
+			{
+				leaseId,
+				workload: request.workload,
+				holderId: request.holderId,
+				priority,
+				grantedRamMb: request.requestedRamMb,
+				expiresAtMs,
+				onEvict: options?.onEvict,
+			},
+			request.ttlMs,
+		);
+
+		const nextUsed = usedMb + request.requestedRamMb;
+		return {
+			granted: true,
+			reason: "granted",
+			lease: grant,
+			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - nextUsed),
+			usedRamMb: nextUsed,
+		};
+	}
+
+	public releaseLease(leaseId: string): boolean {
+		return this.activeLeases.delete(leaseId);
+	}
+
+	public getSnapshot(nowMs = Date.now()) {
+		this.purgeExpired(nowMs);
+		const leases = Array.from(this.activeLeases.values()).map((lease) => ({
+			leaseId: lease.leaseId,
+			workload: lease.workload,
+			holderId: lease.holderId,
+			priority: lease.priority,
+			grantedRamMb: lease.grantedRamMb,
+			expiresAtMs: lease.expiresAtMs,
+		}));
+		const usedRamMb = leases.reduce((acc, item) => acc + item.grantedRamMb, 0);
+		return {
+			tier: this.tier,
+			budget: this.budget,
+			usedRamMb,
+			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - usedRamMb),
+			activeLeases: leases,
+		};
+	}
+}
+
+export const globalResourceArbitrator = new ResourceLeaseArbitrator("potato_4gb");

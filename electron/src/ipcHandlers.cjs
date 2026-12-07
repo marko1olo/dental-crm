@@ -65,7 +65,16 @@ const {
 	getVaultStatus,
 	restoreClinicEncryptionKeyFromRecovery,
 } = require("./desktopSecretVault.cjs");
+const path = require("node:path");
 const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs");
+const {
+	ElectronResourceLeaseArbitrator,
+	checkDiskFreeSpaceGuard,
+	evaluateUpdateSafetyGate,
+	initOrReadBootSlotState,
+} = require("./zeroBrickFleetGuard.cjs");
+
+const desktopResourceArbitrator = new ElectronResourceLeaseArbitrator();
 const {
 	deleteSealedAiProviderKey,
 	getSealedAiProviderKeyStatuses,
@@ -294,6 +303,37 @@ function registerIpcHandlers({
 			loopbackUrl,
 			authToken: params?.authToken,
 			clinicToken: params?.clinicToken,
+		});
+	});
+	ipcMain.handle("dente:get-boot-slot-state", async () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
+		const statePath = path.join(userDataDir, "boot-state.json");
+		return initOrReadBootSlotState(statePath, "1.0.0");
+	});
+	ipcMain.handle("dente:evaluate-upgrade-safety-gate", async (_event, params) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
+		const statePath = path.join(userDataDir, "boot-state.json");
+		const bootState = initOrReadBootSlotState(statePath, "1.0.0");
+		const diskGuard = await checkDiskFreeSpaceGuard({
+			targetDir: params?.targetDir || userDataDir,
+			pgdataSizeBytes: Number(params?.pgdataSizeBytes || 0),
+		});
+		return evaluateUpdateSafetyGate({
+			freeDiskBytes: diskGuard.freeBytes,
+			pgdataSizeBytes: diskGuard.pgdataSizeBytes,
+			activeFiscalSagasCount: Number(params?.activeFiscalSagasCount || 0),
+			activeKktPrintsCount: Number(params?.activeKktPrintsCount || 0),
+			activeOfflineLeasesCount: Number(params?.activeOfflineLeasesCount || 0),
+			targetVersion: String(params?.targetVersion || bootState.activeVersion),
+			quarantinedVersions: bootState.quarantinedVersions || [],
+		});
+	});
+	ipcMain.handle("dente:acquire-resource-lease", async (_event, params) => {
+		return desktopResourceArbitrator.acquire({
+			workload: String(params?.workload || "cbct_slicer"),
+			holderId: String(params?.holderId || "renderer"),
+			requestedRamMb: Number(params?.requestedRamMb || 32),
+			ttlMs: Number(params?.ttlMs || 30_000),
 		});
 	});
 }

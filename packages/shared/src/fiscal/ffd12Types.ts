@@ -80,10 +80,10 @@ export const FFD12_TAG_1212_SUBJECT_CODES = {
 	agency_fee: 11,
 	composite: 13,
 	other: 14,
-	excisable_goods_with_marking: 30,
-	excisable_goods_without_marking: 31,
-	goods_with_marking: 32,
-	goods_without_marking: 33,
+	excisable_goods_without_marking: 30,
+	excisable_goods_with_marking: 31,
+	goods_without_marking: 32,
+	goods_with_marking: 33,
 } as const;
 
 export const ffd12PaymentSubjectSchema = z.enum([
@@ -185,6 +185,8 @@ export const FFD12_TAG_1199_VAT_CODES = {
 	vat_7: 8,
 	vat_5_105: 9,
 	vat_7_107: 10,
+	vat_22: 11,
+	vat_22_122: 12,
 } as const;
 
 export const ffd12VatRateSchema = z.enum([
@@ -198,6 +200,8 @@ export const ffd12VatRateSchema = z.enum([
 	"vat_7",
 	"vat_5_105",
 	"vat_7_107",
+	"vat_22",
+	"vat_22_122",
 ]);
 export type Ffd12VatRate = z.infer<typeof ffd12VatRateSchema>;
 

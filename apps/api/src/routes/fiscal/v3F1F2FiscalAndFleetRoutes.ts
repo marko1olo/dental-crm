@@ -1,0 +1,604 @@
+import { and, desc, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import {
+	branchOfflineLeaseRefreshRequestSchema,
+	branchOfflineLeaseRevokeRequestSchema,
+	branchOfflineLeaseSettleRequestSchema,
+	fleetUpgradeEventInputSchema,
+	issueCorrectionReceiptRequestSchema,
+	mixedReceiptPreviewRequestSchema,
+	probeFnRequestSchema,
+	refundByItemsPreviewRequestSchema,
+	resourceLeaseReleaseSchema,
+	resourceLeaseRequestSchema,
+	upsertClinicTaxProfileSchema,
+} from "@dental/shared";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import {
+	branchDepositEscrowReserves,
+	branchOfflineLeases,
+	clinicTaxProfiles,
+	fiscalSagaAttempts,
+	fleetUpgradeEvents,
+} from "../../db/schema/v3F1F2FiscalAndFleet.js";
+import {
+	HybridBranchLeaseError,
+	refreshBranchOfflineLeaseInTx,
+	revokeBranchOfflineLeaseInTx,
+	settleBranchOfflineLeaseInTx,
+} from "../../services/fiscal/hybridBranchLeaseService.js";
+import {
+	issueCorrectionReceiptForSaga,
+	probeUnknownFiscalSaga,
+	type FiscalSagaTransport,
+} from "../../services/fiscal/paymentFiscalSagaService.js";
+import { globalResourceArbitrator } from "../../services/fiscal/resourceGovernorService.js";
+import {
+	previewMixedReceiptInTx,
+	previewRefundByItemsInTx,
+	upsertClinicTaxProfileInTx,
+} from "../../services/fiscal/taxProfileResolver.js";
+import {
+	dispatchAtolSyncTask,
+	formatAtolJsonTask,
+	getDefaultKktConfig,
+	probeAtolRequestUuid,
+} from "../../services/hardware/kktModules/kktProtocolFraming.js";
+import { probeShtrikhFnLastDocument } from "../../services/hardware/kktModules/kktStatusChecker.js";
+import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
+
+const sagaIdParamsSchema = z.object({
+	sagaId: z.string().uuid(),
+}).strict();
+
+const leaseQuerySchema = z.object({
+	clinicId: z.string().uuid().optional(),
+	deviceId: z.string().min(1).max(128).optional(),
+}).strict();
+
+const fleetEventsQuerySchema = z.object({
+	deviceId: z.string().min(1).max(128).optional(),
+	limit: z.coerce.number().int().min(1).max(100).default(25),
+}).strict();
+
+function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
+	return {
+		async sendReceipt({ externalRequestId, operationType, totalKopecks, payload, signal }) {
+			if (signal.aborted) {
+				return {
+					status: "unknown_timeout",
+					errorCode: "KKT_ABORT_TIMEOUT",
+					errorMessage: "Receipt dispatch aborted before send",
+				};
+			}
+			const cfg = getDefaultKktConfig();
+			if (cfg.model === "emulator" || cfg.model === "shtrikh_m_tcp") {
+				return {
+					status: "rejected_pre_fiscal",
+					errorCode:
+						cfg.model === "emulator"
+							? "NO_LIVE_KKT_CONFIGURED"
+							: "SHTRIKH_DIRECT_CORRECTION_REQUIRES_QUEUE",
+					errorMessage:
+						cfg.model === "emulator"
+							? "Live KKT adapter not configured (KKT_MODEL=emulator); enqueue or configure ATOL LAN"
+							: "Shtrikh-M direct correction receipts must be spooled via fiscalReceiptQueue",
+				};
+			}
+			const isReturn =
+				operationType === "sell_return" ||
+				operationType === "sell_return_correction";
+			const isCorrection =
+				operationType === "sell_correction" ||
+				operationType === "sell_return_correction";
+			const receipt = FiscalReceiptFactory.buildFfd12Receipt({
+				patientId:
+					typeof payload.patientId === "string"
+						? payload.patientId
+						: "00000000-0000-0000-0000-000000000000",
+				operationType: isReturn ? "income_return" : "income",
+				taxationSystem: "usn_income",
+				cashierFullName: "Кассир",
+				totalKopecks,
+				sbpKopecks: totalKopecks,
+				isCorrection,
+				additionalAttribute1192:
+					typeof payload.tag1192_additionalAttribute === "string"
+						? payload.tag1192_additionalAttribute
+						: undefined,
+				items: [
+					{
+						name: "Коррекция расчёта",
+						priceKopecks: totalKopecks,
+						quantity: 1,
+						amountKopecks: totalKopecks,
+						subject: "service",
+						method: "full_payment",
+						vatRate: "vat_none",
+						measure: "piece",
+					},
+				],
+			});
+			const outcome = await dispatchAtolSyncTask(
+				cfg,
+				formatAtolJsonTask(receipt),
+				"fiscal-saga-transport",
+				15_000,
+				{ externalRequestId, checkExistingBeforePost: true, signal },
+			);
+			if (outcome.ok) {
+				const fnNumber =
+					typeof outcome.firstResult.fnNumber === "string"
+						? outcome.firstResult.fnNumber
+						: undefined;
+				const fdNumber =
+					typeof outcome.firstResult.fiscalDocumentNumber === "number"
+						? outcome.firstResult.fiscalDocumentNumber
+						: undefined;
+				const fpd =
+					typeof outcome.firstResult.fiscalDocumentSign === "string"
+						? outcome.firstResult.fiscalDocumentSign
+						: undefined;
+				return {
+					status: "confirmed",
+					fnNumber,
+					fdNumber,
+					fpd,
+					fiscalSign: fpd,
+				};
+			}
+			return {
+				status: "unknown_timeout",
+				errorCode: outcome.errorCode,
+				errorMessage: outcome.errorMessage,
+			};
+		},
+
+		async probeUnknownReceipt({
+			externalRequestId,
+			lastKnownFdBeforeSend,
+			receiptTotalKopecks,
+			signal,
+		}) {
+			const cfg = getDefaultKktConfig();
+			if (cfg.model === "atol_web_server" || cfg.model === "atol_json_tcp") {
+				const probed = await probeAtolRequestUuid(cfg, externalRequestId, signal);
+				if (probed.status === "confirmed" && probed.firstResult) {
+					return {
+						outcome: "confirmed",
+						matchedBy: "atol_uuid_get",
+						fnNumber:
+							typeof probed.firstResult.fnNumber === "string"
+								? probed.firstResult.fnNumber
+								: undefined,
+						fdNumber:
+							typeof probed.firstResult.fiscalDocumentNumber === "number"
+								? probed.firstResult.fiscalDocumentNumber
+								: undefined,
+						fpd:
+							typeof probed.firstResult.fiscalDocumentSign === "string"
+								? probed.firstResult.fiscalDocumentSign
+								: undefined,
+					};
+				}
+				if (probed.status === "not_found_404") {
+					return {
+						outcome: "not_written_safe_to_retry",
+						errorMessage: "ATOL request UUID returned 404",
+					};
+				}
+				return {
+					outcome: "still_pending_ambiguous",
+					errorMessage: `ATOL probe returned status ${probed.status}`,
+				};
+			}
+
+			if (cfg.model === "shtrikh_m_tcp") {
+				const fnProbe = await probeShtrikhFnLastDocument(cfg);
+				if (
+					fnProbe.ok &&
+					fnProbe.lastFdNumber !== null &&
+					(lastKnownFdBeforeSend === null ||
+						fnProbe.lastFdNumber > lastKnownFdBeforeSend) &&
+					fnProbe.totalKopecks === receiptTotalKopecks
+				) {
+					return {
+						outcome: "confirmed",
+						matchedBy: "fn_archive_0xff0a",
+						fdNumber: fnProbe.lastFdNumber,
+						fpd: fnProbe.fiscalSign ?? undefined,
+						fiscalSign: fnProbe.fiscalSign ?? undefined,
+					};
+				}
+				if (
+					fnProbe.ok &&
+					fnProbe.lastFdNumber !== null &&
+					lastKnownFdBeforeSend !== null &&
+					fnProbe.lastFdNumber <= lastKnownFdBeforeSend
+				) {
+					return {
+						outcome: "not_written_safe_to_retry",
+						errorMessage: "FN archive shows no new fiscal document after send",
+					};
+				}
+			}
+
+			return {
+				outcome: "still_pending_ambiguous",
+				errorMessage: "Live KKT probe did not match definitively",
+			};
+		},
+	};
+}
+
+export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
+	const defaultTransport = createDefaultLanFiscalSagaTransport();
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/fiscal/tax-profiles",
+		permission: "finance.read",
+		handler: async ({ tx, organizationId }) => {
+			const profiles = await tx
+				.select()
+				.from(clinicTaxProfiles)
+				.where(eq(clinicTaxProfiles.organizationId, organizationId))
+				.orderBy(desc(clinicTaxProfiles.effectiveFrom), desc(clinicTaxProfiles.createdAt))
+				.limit(50);
+			return { ok: true, profiles };
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/fiscal/tax-profiles",
+		permission: "settings.write",
+		bodySchema: upsertClinicTaxProfileSchema,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof RangeError) {
+				await reply.status(422).send({
+					ok: false,
+					error: "INVALID_TAX_PROFILE_WINDOW",
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, body }) => {
+			const profile = await upsertClinicTaxProfileInTx(tx, organizationId, {
+				clinicId: body.clinicId ?? null,
+				taxSystem: body.taxSystem,
+				usnVatRegime: body.usnVatRegime,
+				medicalVatExempt: body.medicalVatExempt,
+				retailDefaultVatRate: body.retailDefaultVatRate,
+				effectiveFrom: body.effectiveFrom,
+				effectiveTo: body.effectiveTo ?? null,
+			});
+			return { ok: true, profile };
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "POST",
+		path: "/api/cashbox/mixed-receipt/preview",
+		permission: "finance.read",
+		bodySchema: mixedReceiptPreviewRequestSchema,
+		handler: async ({ tx, organizationId, body, reply }) => {
+			try {
+				const preview = await previewMixedReceiptInTx(tx, organizationId, body);
+				return { ok: true, ...preview };
+			} catch (err: unknown) {
+				if (err instanceof RangeError) {
+					return reply.status(422).send({
+						ok: false,
+						error: "MIXED_RECEIPT_ALLOCATION_ERROR",
+						message: err.message,
+					});
+				}
+				throw err;
+			}
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "POST",
+		path: "/api/cashbox/refunds/preview-by-items",
+		permission: "finance.read",
+		bodySchema: refundByItemsPreviewRequestSchema,
+		handler: async ({ tx, organizationId, body, reply }) => {
+			try {
+				const preview = await previewRefundByItemsInTx(tx, organizationId, body);
+				return { ok: true, ...preview };
+			} catch (err: unknown) {
+				if (err instanceof RangeError) {
+					return reply.status(422).send({
+						ok: false,
+						error: "REFUND_ALLOCATION_ERROR",
+						message: err.message,
+					});
+				}
+				throw err;
+			}
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/fiscal/sagas",
+		permission: "finance.read",
+		handler: async ({ tx, organizationId }) => {
+			const sagas = await tx
+				.select()
+				.from(fiscalSagaAttempts)
+				.where(eq(fiscalSagaAttempts.organizationId, organizationId))
+				.orderBy(desc(fiscalSagaAttempts.updatedAt))
+				.limit(50);
+			return { ok: true, sagas };
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/sagas/:sagaId/probe-fn",
+		permission: "finance.write",
+		paramsSchema: sagaIdParamsSchema,
+		bodySchema: probeFnRequestSchema.default({}),
+		handler: async ({ organizationId, params, body, runReadTx, runWriteTx, reply }) => {
+			try {
+				const attempt = await probeUnknownFiscalSaga({
+					organizationId,
+					sagaAttemptId: params.sagaId,
+					runReadTx,
+					runWriteTx,
+					request: body,
+					transport: defaultTransport,
+				});
+				return reply.status(200).send({ ok: true, attempt });
+			} catch (err: unknown) {
+				if (err instanceof RangeError) {
+					return reply.status(404).send({
+						ok: false,
+						error: "FISCAL_SAGA_NOT_FOUND",
+						message: err.message,
+					});
+				}
+				throw err;
+			}
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/fiscal/sagas/:sagaId/issue-correction",
+		permission: "finance.write",
+		paramsSchema: sagaIdParamsSchema,
+		bodySchema: issueCorrectionReceiptRequestSchema.default({
+			correctionBasis: "self_detected",
+		}),
+		handler: async ({ organizationId, params, body, runReadTx, runWriteTx, reply }) => {
+			try {
+				const attempt = await issueCorrectionReceiptForSaga({
+					organizationId,
+					sagaAttemptId: params.sagaId,
+					runReadTx,
+					runWriteTx,
+					request: body,
+					transport: defaultTransport,
+				});
+				return reply.status(200).send({ ok: true, attempt });
+			} catch (err: unknown) {
+				if (err instanceof RangeError) {
+					const isConfirmedConflict = err.message.startsWith(
+						"FISCAL_SAGA_ALREADY_CONFIRMED",
+					);
+					return reply.status(isConfirmedConflict ? 409 : 404).send({
+						ok: false,
+						error: isConfirmedConflict
+							? "FISCAL_SAGA_ALREADY_CONFIRMED"
+							: "FISCAL_SAGA_NOT_FOUND",
+						message: err.message,
+					});
+				}
+				throw err;
+			}
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/sync/branch-lease/active",
+		permission: "finance.read",
+		querySchema: leaseQuerySchema,
+		handler: async ({ tx, organizationId, query }) => {
+			const filters = [
+				eq(branchOfflineLeases.organizationId, organizationId),
+				eq(branchOfflineLeases.status, "active"),
+			];
+			if (query.clinicId) {
+				filters.push(eq(branchOfflineLeases.clinicId, query.clinicId));
+			}
+			if (query.deviceId) {
+				filters.push(eq(branchOfflineLeases.deviceId, query.deviceId));
+			}
+			const leases = await tx
+				.select()
+				.from(branchOfflineLeases)
+				.where(and(...filters))
+				.orderBy(desc(branchOfflineLeases.issuedAt))
+				.limit(20);
+
+			const reserves = await tx
+				.select()
+				.from(branchDepositEscrowReserves)
+				.where(eq(branchDepositEscrowReserves.organizationId, organizationId))
+				.limit(200);
+
+			return { ok: true, leases, reserves };
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/sync/branch-lease/refresh",
+		permission: "finance.write",
+		bodySchema: branchOfflineLeaseRefreshRequestSchema,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof HybridBranchLeaseError) {
+				await reply.status(err.statusCode).send({
+					ok: false,
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, body }) => {
+			const result = await refreshBranchOfflineLeaseInTx(tx, organizationId, body);
+			return { ok: true, ...result };
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/sync/branch-lease/settle",
+		permission: "finance.write",
+		bodySchema: branchOfflineLeaseSettleRequestSchema,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof HybridBranchLeaseError) {
+				await reply.status(err.statusCode).send({
+					ok: false,
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, body }) => {
+			const result = await settleBranchOfflineLeaseInTx(tx, organizationId, body);
+			return { ok: true, ...result };
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/sync/branch-lease/revoke",
+		permission: "finance.write",
+		bodySchema: branchOfflineLeaseRevokeRequestSchema,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof HybridBranchLeaseError) {
+				await reply.status(err.statusCode).send({
+					ok: false,
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, body }) => {
+			const result = await revokeBranchOfflineLeaseInTx(tx, organizationId, body);
+			return { ok: true, ...result };
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/fleet/upgrade-events",
+		permission: "settings.write",
+		bodySchema: fleetUpgradeEventInputSchema,
+		handler: async ({ tx, organizationId, body }) => {
+			const inserted = await tx
+				.insert(fleetUpgradeEvents)
+				.values({
+					organizationId,
+					clinicId: body.clinicId ?? null,
+					nodeId: body.nodeId ?? null,
+					deviceId: body.deviceId,
+					targetVersion: body.targetVersion,
+					previousVersion: body.previousVersion ?? null,
+					targetSlot: body.targetSlot,
+					stage: body.stage,
+					migrationHead: body.migrationHead ?? null,
+					freeDiskBytes: body.freeDiskBytes ?? null,
+					pgdataSizeBytes: body.pgdataSizeBytes ?? null,
+					backupPath: body.backupPath ?? null,
+					rollbackReason: body.rollbackReason ?? null,
+					details: body.details ?? {},
+				})
+				.returning();
+			return { ok: true, event: inserted[0] ?? null };
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/fleet/upgrade-events",
+		permission: "settings.read",
+		querySchema: fleetEventsQuerySchema,
+		handler: async ({ tx, organizationId, query }) => {
+			const filters = [eq(fleetUpgradeEvents.organizationId, organizationId)];
+			if (query.deviceId) {
+				filters.push(eq(fleetUpgradeEvents.deviceId, query.deviceId));
+			}
+			const events = await tx
+				.select()
+				.from(fleetUpgradeEvents)
+				.where(and(...filters))
+				.orderBy(desc(fleetUpgradeEvents.createdAt))
+				.limit(query.limit);
+			return { ok: true, events };
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/system/resource-governor",
+		permission: "settings.read",
+		handler: async () => {
+			return {
+				ok: true,
+				snapshot: globalResourceArbitrator.getSnapshot(),
+			};
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/system/resource-governor/acquire",
+		permission: "settings.write",
+		idempotency: "optional_header",
+		bodySchema: resourceLeaseRequestSchema,
+		handler: async ({ body }) => {
+			const decision = globalResourceArbitrator.acquireLease(body);
+			return {
+				ok: decision.granted,
+				decision,
+				snapshot: globalResourceArbitrator.getSnapshot(),
+			};
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/system/resource-governor/release",
+		permission: "settings.write",
+		idempotency: "optional_header",
+		bodySchema: resourceLeaseReleaseSchema,
+		handler: async ({ body }) => {
+			const released = globalResourceArbitrator.releaseLease(body.leaseId);
+			return {
+				ok: true,
+				released,
+				snapshot: globalResourceArbitrator.getSnapshot(),
+			};
+		},
+	});
+}
