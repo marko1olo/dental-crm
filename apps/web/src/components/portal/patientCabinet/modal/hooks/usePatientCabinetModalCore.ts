@@ -14,13 +14,16 @@ import { useCabinetSbpState } from "./useCabinetSbpState.js";
 import { useCabinetConsentSigning } from "./useCabinetConsentSigning.js";
 import { useCabinetAppointmentsBooking } from "./useCabinetAppointmentsBooking.js";
 import { useCabinetCalculatedViews } from "./useCabinetCalculatedViews.js";
+import { usePortalPwaPush } from "../../pwa/index.js";
 
 export function usePatientCabinetModal({
+	clinicSlug,
 	initialData,
 	initialTab = "overview",
 	initialSigningConsent = null,
 	initialConsentSignMode = "sms_otp",
 	token,
+	onLogout,
 	onInvoicePaid,
 	onConsentSigned,
 	onAppointmentBooked,
@@ -37,6 +40,20 @@ export function usePatientCabinetModal({
 	const [showClinicalPlanDetail, setShowClinicalPlanDetail] = useState(false);
 
 	const hydr = useCabinetDataHydration(initialData, token);
+	const resolvedPortalToken =
+		token ??
+		(typeof window !== "undefined" ? window.localStorage.getItem("dente_portal_token") : null);
+	const pwaPush = usePortalPwaPush({
+		clinicSlug,
+		organizationId: hydr.data.organizationId,
+		clinicName: hydr.data.clinicInfo?.nameRu ?? hydr.data.clinicInfo?.legalName,
+		portalToken: resolvedPortalToken,
+		onShowToast: hydr.handleShowCabinetToast,
+	});
+	const handlePortalLogout = useCallback(async () => {
+		await pwaPush.revokePushOnLogout();
+		onLogout?.();
+	}, [onLogout, pwaPush]);
 	const sbp = useCabinetSbpState(hydr.setData, onInvoicePaid, hydr.data.clinicInfo);
 	const signing = useCabinetConsentSigning(hydr.data, hydr.setData, initialSigningConsent, initialConsentSignMode, onConsentSigned, token);
 	const booking = useCabinetAppointmentsBooking(token, hydr.availableDoctors, hydr.setData, hydr.handleShowCabinetToast, onAppointmentBooked);
@@ -83,6 +100,7 @@ export function usePatientCabinetModal({
 		reschedulingApt, setReschedulingApt, isBookingOpen, setIsBookingOpen, isSelfCheckinOpen, setIsSelfCheckinOpen,
 		isTaxModalOpen, setIsTaxModalOpen, selectedTaxYear, setSelectedTaxYear, showClinicalPlanDetail, setShowClinicalPlanDetail,
 		...sbp, ...signing, ...booking, ...views,
+		pwaPush, handlePortalLogout,
 		handleDownloadReceipt, handleDownloadTaxCertificate, handlePrintCareMemo, handlePayStageSbp, handleSendCareMemoWhatsApp,
 	};
 }

@@ -9,7 +9,7 @@
  */
 
 import React from "react";
-import { RefreshCw, X } from "lucide-react";
+import { LogOut, RefreshCw, X } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -25,6 +25,7 @@ import {
 	RescheduleSheet,
 	BookingSheet,
 } from "../sheets/index.js";
+import { IosInstallGuideSheet, PushOptInBanner } from "../pwa/index.js";
 import { AuthArtBackground } from "../../../auth/AuthArtBackground";
 import { DenteButton } from "../../../ui/DenteButton";
 import "../patientCabinet.css";
@@ -113,6 +114,8 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 		handlePayStageSbp,
 		handleSendCareMemoWhatsApp,
 		handleCancelAppointment,
+		pwaPush,
+		handlePortalLogout,
 	} = usePatientCabinetModal(props);
 
 	if (!isOpen) return null;
@@ -158,7 +161,8 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 					"Онлайн-оплата картой временно недоступна — открыта оплата по СБП",
 			);
 			handleStartSbpPayment(inv);
-		} catch {
+		} catch (networkErr) {
+			clientLogger.warn("[PatientCabinetModal] Card payment gateway error", networkErr);
 			handleShowCabinetToast("Ошибка соединения с платёжным шлюзом — доступна оплата по СБП");
 			handleStartSbpPayment(inv);
 		}
@@ -225,6 +229,22 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 								<span>{formatRubles(data.loyaltyBonusBalance)} бонусов</span>
 							</span>
 						</div>
+
+						{props.onLogout && (
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								className="max-md:min-h-[44px]"
+								leftIcon={<LogOut className="w-4 h-4 shrink-0" />}
+								onClick={() => {
+									void handlePortalLogout();
+								}}
+								aria-label="Выйти из кабинета"
+								data-testid="pc-logout-btn"
+							>
+								Выйти
+							</DenteButton>
+						)}
 
 						<DenteButton
 							variant="ghost"
@@ -295,6 +315,25 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 									onOpenBooking={() => setIsBookingOpen(true)}
 									onOpenReschedule={() =>
 										setReschedulingApt(summary.nextAppointment || data.appointments[0] || null)
+									}
+									pwaSlot={
+										<PushOptInBanner
+											clinicName={pwaPush.clinicName}
+											appInfo={pwaPush.appInfo}
+											env={pwaPush.env}
+											isSubscribed={pwaPush.isSubscribed}
+											isBusy={pwaPush.isBusy}
+											isDismissed={pwaPush.isDismissed}
+											statusError={pwaPush.statusError}
+											onEnablePush={() => {
+												void pwaPush.enablePush();
+											}}
+											onDisablePush={() => {
+												void pwaPush.disablePush();
+											}}
+											onOpenInstallGuide={pwaPush.openGuide}
+											onDismiss={pwaPush.dismissBanner}
+										/>
 									}
 								/>
 							)}
@@ -446,6 +485,19 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 					data={data}
 					doctors={availableDoctors}
 					onSubmit={handleBookingSubmit}
+				/>
+
+				<IosInstallGuideSheet
+					isOpen={pwaPush.isGuideOpen}
+					onClose={pwaPush.closeGuide}
+					clinicName={pwaPush.clinicName}
+					iconUrl={pwaPush.appInfo?.icon180Url}
+					isStandalone={pwaPush.env.isStandalone}
+					steps={pwaPush.appInfo?.iosInstallSteps}
+					onEnableNotifications={() => {
+						void pwaPush.enablePush();
+					}}
+					isBusy={pwaPush.isBusy}
 				/>
 
 				{/* Non-blocking toast notification banner (Mandate 8e) */}

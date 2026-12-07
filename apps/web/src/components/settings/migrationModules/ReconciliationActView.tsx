@@ -27,6 +27,10 @@ import {
 	type DenteVirtualColumn,
 } from "../../ui";
 import { labelForBundleEntity } from "./migrationWizardTypes";
+import { DualSourceMergePanel } from "./DualSourceMergePanel";
+import { MediaBackfillProgressCard } from "./MediaBackfillProgressCard";
+import { TrojanRevenueAuditPanel } from "./TrojanRevenueAuditPanel";
+import { useMigrationM7Controller } from "./useMigrationM7Controller";
 
 export interface ReconciliationActViewProps {
 	readonly bundleDetail: MigrationBundleDetailResponse | null;
@@ -60,6 +64,7 @@ export function ReconciliationActView({
 	onRollback,
 	onReset,
 }: ReconciliationActViewProps): React.ReactElement {
+	const m7 = useMigrationM7Controller(bundleDetail?.bundle.id ?? null);
 	const [confirmRollback, setConfirmRollback] = useState(false);
 	const [showAllChecks, setShowAllChecks] = useState(false);
 
@@ -342,6 +347,49 @@ export function ReconciliationActView({
 							</div>
 						</DenteCard>
 					)}
+				</div>
+			)}
+
+			{bundleDetail?.bundle.id && (
+				<div className="space-y-4" data-testid="m7-reconciliation-modules">
+					<TrojanRevenueAuditPanel
+						report={m7.auditReport}
+						loading={m7.auditLoading}
+						pdfLoading={m7.auditPdfLoading}
+						error={m7.auditError}
+						onRunAudit={() => {
+							void m7.runRevenueAudit();
+						}}
+						onDownloadPdf={() => {
+							void m7.downloadRevenueAuditPdf();
+						}}
+					/>
+
+					<DualSourceMergePanel
+						secondaryBundles={m7.secondaryBundles}
+						summary={m7.mergeSummary}
+						loading={m7.mergeLoading}
+						error={m7.mergeError}
+						onRunMerge={(params) => {
+							void m7.runDualSourceMerge(params);
+						}}
+						onOpenQuarantine={onOpenQuarantine}
+					/>
+
+					<MediaBackfillProgressCard
+						job={m7.mediaJob}
+						loading={m7.mediaLoading}
+						error={m7.mediaError}
+						onStartBackfill={(params) => {
+							void m7.startMediaBackfill(params);
+						}}
+						onTogglePause={() => {
+							void m7.toggleMediaPause();
+						}}
+						onRefresh={() => {
+							void m7.refreshMediaJob();
+						}}
+					/>
 				</div>
 			)}
 

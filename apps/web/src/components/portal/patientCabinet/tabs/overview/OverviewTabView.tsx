@@ -28,6 +28,7 @@ export interface OverviewTabProps {
 	readonly onOpenSelfCheckin: () => void;
 	readonly onOpenBooking?: () => void;
 	readonly onOpenReschedule?: () => void;
+	readonly pwaSlot?: React.ReactNode | undefined;
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
@@ -42,6 +43,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 	onOpenSelfCheckin,
 	onOpenBooking,
 	onOpenReschedule,
+	pwaSlot,
 }) => {
 	const firstUnpaid = data.invoices.find(
 		(i) => i.status === "unpaid" || i.status === "partially_paid",
@@ -50,6 +52,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 	return (
 		<div className="pc-tab-content-container" data-testid="pc-overview-tab">
 			<OverviewStatusHero data={data} />
+			{pwaSlot}
 			<OverviewQuickActions
 				summary={summary}
 				firstUnpaid={firstUnpaid}

@@ -209,7 +209,8 @@ export function useCabinetSbpState(
 				}
 			}
 			setSbpStatusMessage("Платёж через СБП пока не поступил от банка. Ожидается проведение транзакции.");
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[useCabinetSbpState] SBP status poll failed", err);
 			setSbpStatusMessage("Не удалось связаться со шлюзом СБП. Повторите попытку через несколько секунд.");
 		} finally {
 			inFlightSbpCheckRef.current = false;

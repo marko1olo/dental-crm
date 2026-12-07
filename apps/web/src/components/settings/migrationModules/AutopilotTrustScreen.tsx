@@ -15,6 +15,9 @@ import {
 	DenteStatusBanner,
 } from "../../ui";
 import { labelForBundleEntity } from "./migrationWizardTypes";
+import { DualSourceMergePanel } from "./DualSourceMergePanel";
+import { TrojanRevenueAuditPanel } from "./TrojanRevenueAuditPanel";
+import { useMigrationM7Controller } from "./useMigrationM7Controller";
 
 export interface AutopilotTrustScreenProps {
 	readonly probe: BundleProbeResponse;
@@ -35,6 +38,7 @@ export function AutopilotTrustScreen({
 	onOpenQuiz,
 	onChangeFiles,
 }: AutopilotTrustScreenProps): React.ReactElement {
+	const m7 = useMigrationM7Controller(probe.bundle.id);
 	const confidencePct = Math.round(probe.overallConfidence * 100);
 	const pendingQuestions = probe.clarificationSession.pendingQuestions.length;
 	const vendorLabel = probe.detectedVendorName ?? "Выгрузка клиники";
@@ -131,6 +135,29 @@ export function AutopilotTrustScreen({
 					))}
 				</div>
 			</DenteCard>
+
+			<TrojanRevenueAuditPanel
+				report={m7.auditReport}
+				loading={m7.auditLoading}
+				pdfLoading={m7.auditPdfLoading}
+				error={m7.auditError}
+				onRunAudit={() => {
+					void m7.runRevenueAudit();
+				}}
+				onDownloadPdf={() => {
+					void m7.downloadRevenueAuditPdf();
+				}}
+			/>
+
+			<DualSourceMergePanel
+				secondaryBundles={m7.secondaryBundles}
+				summary={m7.mergeSummary}
+				loading={m7.mergeLoading}
+				error={m7.mergeError}
+				onRunMerge={(params) => {
+					void m7.runDualSourceMerge(params);
+				}}
+			/>
 
 			<DenteStatusBanner
 				tone="info"

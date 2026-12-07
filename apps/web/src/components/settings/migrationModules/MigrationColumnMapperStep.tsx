@@ -14,6 +14,10 @@ import {
 	type UploadResponse,
 } from "./migrationWizardTypes";
 
+function isMigrationFieldTarget(value: string): value is MigrationFieldTarget {
+	return MIGRATION_FIELD_TARGETS.some((item) => item.target === value);
+}
+
 export interface MigrationColumnMapperStepProps {
 	upload: UploadResponse | null;
 	mapping: MapResponse | null;
@@ -75,12 +79,11 @@ export function MigrationColumnMapperStep({
 									</span>
 									<select
 										value={currentTarget}
-										onChange={(e) =>
-											onColumnTargetChange(
-												header,
-												e.target.value as MigrationFieldTarget,
-											)
-										}
+										onChange={(e) => {
+											if (isMigrationFieldTarget(e.target.value)) {
+												onColumnTargetChange(header, e.target.value);
+											}
+										}}
 										className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer"
 										data-testid={`column-map-select-${header}`}
 									>

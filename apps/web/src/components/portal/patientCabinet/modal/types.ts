@@ -54,11 +54,13 @@ export function normalizePatientTab(tab?: string): PatientCabinetTab {
 export interface PatientCabinetModalProps {
 	readonly isOpen?: boolean | undefined;
 	readonly onClose?: (() => void) | undefined;
+	readonly clinicSlug?: string | undefined;
 	readonly initialData?: PatientPersonalCabinetData | undefined;
 	readonly initialTab?: PatientCabinetTab | undefined;
 	readonly initialSigningConsent?: PatientStatutoryConsent | null | undefined;
 	readonly initialConsentSignMode?: ("sms_otp" | "cabinet_pep") | undefined;
 	readonly token?: string | undefined;
+	readonly onLogout?: (() => void) | undefined;
 	readonly onInvoicePaid?: ((invoice: PatientInvoiceItem) => void) | undefined;
 	readonly onConsentSigned?: ((consent: PatientStatutoryConsent) => void) | undefined;
 	readonly onAppointmentBooked?: ((appointmentReq: { specialty: string; preferredDate: string; note?: string | undefined }) => void) | undefined;

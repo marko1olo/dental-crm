@@ -11,6 +11,7 @@ export * from "./patientCabinet";
 export type { PatientDiagnosticScan } from "./patientCabinet";
 export * from "./selfCheckin";
 export { PatientCabinetModal as PatientPortalModal } from "./patientCabinet";
+export { IosInstallGuideSheet, PushOptInBanner, usePortalPwaPush } from "./patientCabinet/pwa/index.js";
 export * from "./patientPortalEngine";
 export * from "./patientDualNamingEngine";
 export * from "./patientGuaranteesAndStandards";
