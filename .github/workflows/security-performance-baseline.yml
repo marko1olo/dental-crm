@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   baseline:
     name: Secret scan and repository footprint
@@ -21,6 +25,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           fetch-depth: 2
+          persist-credentials: false
 
       - name: Scan checked-out source for leaked credentials
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
@@ -40,5 +45,7 @@ jobs:
             git ls-files -z | xargs -0 -r du -ch --apparent-size -- | tail -n 1
             echo
             echo "## 20 largest tracked paths"
+            echo '```'
             git ls-files -z | xargs -0 -r du -ah --apparent-size -- | sort -hr | sed -n '1,20p'
-          } | tee repository-footprint.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -29,6 +29,7 @@
   align-items: center;
   gap: 0.75rem;
   text-decoration: none;
+  flex-shrink: 0;
 }
 .brand:hover {
   text-decoration: none;
@@ -44,6 +45,7 @@
   justify-content: center;
   color: #041014;
   box-shadow: 0 2px 8px var(--accent-glow);
+  flex-shrink: 0;
 }
 
 .brand-text {
@@ -57,6 +59,7 @@
   letter-spacing: 0.05em;
   color: var(--text-main);
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .brand-subtitle {
@@ -65,6 +68,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-light);
+  white-space: nowrap;
 }
 
 /* Header Navigation */
@@ -110,6 +114,7 @@
   color: var(--text-main);
   font-size: 0.8rem;
   font-weight: 600;
+  white-space: nowrap;
   transition: all var(--transition-fast);
 }
 .theme-btn:hover {
@@ -202,6 +207,17 @@
   border-radius: 50%;
   background: var(--accent-primary);
   box-shadow: 0 0 8px var(--accent-primary);
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .header-actions {
+    gap: 0.4rem;
+  }
+  .theme-btn {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.75rem;
+  }
 }
 
 .hero-title {

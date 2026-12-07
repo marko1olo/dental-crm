@@ -1,158 +1,112 @@
-# 🛠️ Contributing to marko1olo/dental-crm
+# Contributing to DENTE Dental CRM
 
+Thank you for your interest in improving **DENTE Dental CRM** (`marko1olo/dental-crm`). This guide explains the repository layout, local development setup, architectural invariants, and verification workflow.
 
-> 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
-> **Engineering Mandate, Architectural Invariants & Contribution Standard**  
-> Maintained by the **Жирняк & Адольф Петушков** Engineering Syndicate  
-> Technology Foundation: `Fastify / PostgreSQL 18 / React 19 / TypeScript 5.8 / Drizzle ORM / DICOM MPR`
+> **Documentation Hub:** [README.md](README.md) · [Architecture Index](README_ARCHITECTURE.md) · [Docs Hub](docs/README.md) · [Security Policy](SECURITY.md)
 
 ---
 
-## 📑 Table of Contents
-1. [🏛️ Architectural Overview & Data Flow](#1-architectural-overview--data-flow)
-2. [📐 Strict Domain Invariants](#2-strict-domain-invariants)
-3. [💻 Development Toolchain & Local Environment](#3-development-toolchain--local-environment)
-4. [🧪 Testing Strategy & Verification Pipeline](#4-testing-strategy--verification-pipeline)
-5. [💎 Code Standards & Anti-Patterns](#5-code-standards--anti-patterns)
-6. [🚀 Pull Request Protocol & Review Workflow](#6-pull-request-protocol--review-workflow)
-7. [👥 Syndicate Governance & Attribution](#7-syndicate-governance--attribution)
+## 1. Repository Layout
+
+DENTE is a TypeScript monorepo managed with npm workspaces:
+
+| Path | Workspace / Role | Stack |
+| :--- | :--- | :--- |
+| `apps/web/` | `@dental/web` — Clinical workstation & patient portal SPA | React 19, Vite 6, Tailwind CSS v4, Zustand, TanStack Query |
+| `apps/api/` | `@dental/api` — REST & WebSocket backend + Drizzle migrations | Fastify 5, Drizzle ORM, PostgreSQL 18 (`pg`), Zod |
+| `apps/website/` | `@dental/website` — Public product landing site (SSG) | Vite, React, TypeScript |
+| `apps/cloud-relay/` | `@dental/cloud-relay` — WebSocket tunnel relay for hybrid deployments | Node.js, `ws`, Zod |
+| `packages/shared/` | `@dental/shared` — Shared domain logic, math, schemas, dental charts | TypeScript, Zod |
+| `electron/` | `@dental/desktop` — Windows standalone desktop wrapper | Electron 35 |
+| `android/` | Capacitor Android wrapper | Capacitor 8 |
+| `deploy/` | Production VPS Docker Compose (`Caddy`, `Redis`, `cloud-relay`, `booking-server`) | Docker Compose, Caddy v2 |
+| `installer/` | On-premises service installers for macOS (`launchd`) & Windows (`WinSW` / Inno Setup) | Bash, PowerShell, Node.js |
+| `scripts/` | Verification gates, `dente-cli.mjs`, OpenAPI generator, UI X-Ray | Node.js ESM |
+| `docs/` | Technical docs, architecture specs, and GitHub Pages showcase | Markdown, HTML/CSS/JS |
 
 ---
 
-<a id="1-architectural-overview--data-flow"></a>
-## 🏛️ 1. Architectural Overview & Data Flow
+## 2. Prerequisites & Local Setup
 
-DENTE Dental Practice CRM & Tomography Core is engineered for maximum performance, deterministic state transitions, and zero computational slop. All contributions must respect existing subsystem boundaries and data flows:
+- **Node.js:** `>= 22.0.0` (CI runs Node 24)
+- **npm:** `>= 10.0.0`
+- **PostgreSQL:** `18.x` running on `127.0.0.1:5432` (or via `docker compose up -d postgres`)
 
-```mermaid
-graph TD
-    A[Client UI / React 19] -->|Zod Validated Payload| B[Fastify Gateway]
-    B -->|Tenant Context Middleware| C[Drizzle ORM Engine]
-    C -->|PostgreSQL 18 TCP Pool| D[(Database / Multi-Tenant Shards)]
-    B -->|ArrayBuffer Stream| E[DICOM MPR CT Slice Processor]
-    E -->|WebGL Texture Transfer| A
-```
-
-### 1.1 Core Subsystems
-* **Primary Compute / Domain Engine**: Handles low-latency calculations, domain solvers, and state mutations.
-* **Validation & Boundary Layer**: Enforces strict typing, schema assertions, and input sanitization before payloads enter the internal core.
-* **Presentation & Stream Sinks**: Zero-allocation rendering, audio synthesis, or serialization buffers feeding client viewports.
-
----
-
-<a id="2-strict-domain-invariants"></a>
-## 📐 2. Strict Domain Invariants
-
-Every pull request is automatically audited against these immutable project invariants. If any invariant is violated, the PR will be rejected:
-
-### 1. Tenant Isolation Matrix
-* **Formal Requirement**: Every DB query MUST enforce WHERE organization_id = :org_id with zero bypasses.
-* **Verification Protocol**: Automated unit test assertion + mathematical boundary check.
-* **Failure Mode**: Immediate build rejection; PR cannot be approved without meeting this invariant.
-### 2. Kopeck-Exact Financials
-* **Formal Requirement**: Zero float math on money. All calculations use integer kopecks/cents stored as BIGINT.
-* **Verification Protocol**: Automated unit test assertion + mathematical boundary check.
-* **Failure Mode**: Immediate build rejection; PR cannot be approved without meeting this invariant.
-### 3. DICOM Hounsfield Unit Calibration
-* **Formal Requirement**: CT windowing must strictly compute HU = PixelValue * RescaleSlope + RescaleIntercept.
-* **Verification Protocol**: Automated unit test assertion + mathematical boundary check.
-* **Failure Mode**: Immediate build rejection; PR cannot be approved without meeting this invariant.
-### 4. FDI Tooth Notation Validation
-* **Formal Requirement**: Dental chart mutations must validate ISO 3950 / FDI two-digit numbering bounds (11-48, 51-85).
-* **Verification Protocol**: Automated unit test assertion + mathematical boundary check.
-* **Failure Mode**: Immediate build rejection; PR cannot be approved without meeting this invariant.
-### 5. Immutable Audit Ledger
-* **Formal Requirement**: Clinical mutations generate cryptographic append-only event records in medical_audit_log.
-* **Verification Protocol**: Automated unit test assertion + mathematical boundary check.
-* **Failure Mode**: Immediate build rejection; PR cannot be approved without meeting this invariant.
-
----
-
-<a id="3-development-toolchain--local-environment"></a>
-## 💻 3. Development Toolchain & Local Environment
-
-### 3.1 Environment Prerequisites
-* Primary Runtime: `Fastify / PostgreSQL 18 / React 19 / TypeScript 5.8 / Drizzle ORM / DICOM MPR`
-* Git with configured GPG signing keys
-* Static Analysis & Linters matching project versions
-
-### 3.2 Setup Procedure
 ```bash
-# 1. Clone the repository
+# 1. Clone and install dependencies
 git clone https://github.com/marko1olo/dental-crm.git
 cd dental-crm
+npm install
 
-# 2. Check out target working branch
-git checkout main
+# 2. Configure environment variables
+cp .env.example .env
+# Set DATABASE_URL and local dev secrets inside .env
 
-# 3. Install dependencies & initialize toolchains
-npm install || cargo check || dotnet restore || make preflight
+# 3. Build shared contracts package
+npm run build -w @dental/shared
 
-# 4. Execute the complete test suite
-npm test || pytest || dotnet test || make test
+# 4. Apply database migrations
+npm run db:migrate
+
+# 5. Check environment diagnostics
+npm run dente:doctor
+
+# 6. Start API (127.0.0.1:4100) and Web (127.0.0.1:5173)
+npm run dev
 ```
 
 ---
 
-<a id="4-testing-strategy--verification-pipeline"></a>
-## 🧪 4. Testing Strategy & Verification Pipeline
+## 3. Core Engineering Invariants
 
-Every non-trivial PR must contain empirical verification evidence. We do NOT accept "tested manually and looks fine":
+Every pull request is reviewed against these repository rules:
 
-1. **Unit & Invariant Tests**: Must explicitly verify the mathematical or logical properties of the modified subsystem.
-2. **Boundary & Edge-Case Sweeps**: Test with zero-length inputs, extreme boundary coordinates, or adversarial configurations.
-3. **Zero-Allocation Benchmarking**: For render or audio frame loops, run the memory profiler to verify zero heap allocations per tick.
+1. **Integer Money Only (`BIGINT` Kopecks):**
+   All financial amounts, splits, discounts, deposits, and payroll calculations must use integer minor units (`*Kopecks` / `BIGINT`) and shared helpers in `packages/shared/src/money.ts`. Floating-point currency math (`/ 100`, `* 0.01`, float rubles) is rejected.
+2. **Strict Multi-Tenant Isolation (PostgreSQL `FORCE RLS`):**
+   Tenant-scoped queries must execute inside a tenant transaction context (`withTenantReadCtx` / `withTenantWriteCtx` via `routeFactories`), never bypassing `organizationId` isolation or leaking data across clinics.
+3. **Strict TypeScript Boundaries:**
+   Avoid `any`, `as unknown as`, non-null assertions (`!`), and blind `as T` casts at I/O boundaries (`req.body`, `res.json()`, `JSON.parse()`). Validate inputs and payloads with Zod `safeParse` or explicit type guards.
+4. **Honest Error Handling & Mutation Idempotency:**
+   Do not swallow errors with empty `catch {}` or `.catch(() => null)`. Mutating HTTP requests carry an `Idempotency-Key` (UUIDv7) processed inside the same database transaction.
+5. **UTF-8 Without BOM & Clinical Language Hygiene:**
+   All source and documentation files must be UTF-8 without BOM (`npm run check:encoding`). User-facing UI text uses clear, calm clinical language without internal developer jargon or raw regulatory codes.
+6. **Real Behavior Tests:**
+   Tests must execute real modules (`SUT`) and verify edge cases/failure paths (`401`, `403`, `409`, `422`), rather than matching source strings via regex or testing mocks of the code under test.
 
 ---
 
-<a id="5-code-standards--anti-patterns"></a>
-## 💎 5. Code Standards & Anti-Patterns
+## 4. Verification Commands
 
-### 5.1 Exemplary vs. Forbidden Patterns
+Run these checks locally before opening a Pull Request:
 
-```typescript
-// ✅ CORRECT: Kopeck-Exact Integer Arithmetic
-export function calculateInvoiceTotal(services: ReadonlyArray<{ costKopecks: bigint; discountBps: number }>): bigint {
-    return services.reduce((acc, item) => {
-        const discountAmount = (item.costKopecks * BigInt(item.discountBps)) / 10000n;
-        return acc + (item.costKopecks - discountAmount);
-    }, 0n);
-}
+```bash
+# Build @dental/shared and run 6-stage TypeScript check
+npm run typecheck
 
-// ❌ FORBIDDEN: Floating-point precision loss
-export function calculateBadTotal(services: any[]): number {
-    return services.reduce((acc, item) => acc + item.price * (1 - item.discount / 100), 0); // REGRESSION!
-}
+# Verify UTF-8 encoding (no BOM, no mojibake)
+npm run check:encoding
+
+# Verify dynamic imports and .env.example contract
+npm run check:dynamic-imports
+npm run check:env-contract
+
+# Run package test suites
+npm test -w @dental/shared
+npm test -w @dental/web
+npm test -w @dental/api
+
+# Run quality ratchet and repository safety checks
+npm run check:ratchet -- --no-tighten
 ```
 
-### 5.2 Anti-Patterns Blacklist
-* ❌ **No AI Slop Comments**: Avoid decorative fluff like `// This function handles calculating the result`. Comment *why*, never *what*.
-* ❌ **No Type Bypasses**: Never use `any`, `unknown` casts without runtime assertions, or unchecked pointer arithmetic.
-* ❌ **No Unbounded Memory Growth**: Always provide explicit upper bounds on caches, array allocations, and event queues.
+For UI changes, verify both Desktop (`1440x900`) and Mobile (`390x844`) layouts in Light and Dark themes with zero horizontal overflow and clear contrast.
 
 ---
 
-<a id="6-pull-request-protocol--review-workflow"></a>
-## 🚀 6. Pull Request Protocol & Review Workflow
+## 5. Pull Request Workflow
 
-```mermaid
-graph TD
-    A[Fork Repository] --> B[Create Descriptive Branch /feat or /fix]
-    B --> C[Implement Code & Satisfy Invariants]
-    C --> D[Run Full Test Suite & Linters]
-    D --> E[Submit PR with Benchmark Proof]
-    E --> F[Syndicate Adversarial Code Review]
-    F -->|Approved| G[Rebase & Fast-Forward Merge]
-    F -->|Corrections Needed| C
-```
-
-1. **Branch Naming**: `feat/<subsystem>-<feature>`, `fix/<subsystem>-<bug>`, `perf/<subsystem>-<optimization>`.
-2. **Commit Standard**: Conventional Commits format with lowercase scope (`feat(core): implement SIMD acceleration`).
-3. **PR Description**: Include root-cause analysis, benchmark numbers (before/after), and test commands executed.
-
----
-
-<a id="7-syndicate-governance--attribution"></a>
-## 👥 7. Syndicate Governance & Attribution
-
-This project is authored and curated under the oversight of the **Жирняк & Адольф Петушков** Engineering Syndicate. All contributions merged into this repository will be credited to their authors while maintaining syndicate licensing integrity.
+1. Fork the repository and create a topic branch from `main` (e.g., `fix/schedule-overlap` or `feat/i18n-locale-switcher`).
+2. Keep commits focused using Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`).
+3. Update relevant documentation (`README.md`, package `README.md`, or `docs/`) when changing commands, schemas, or API routes.
+4. Open a PR using the repository template with exact test/check results and screenshots for any UI changes.

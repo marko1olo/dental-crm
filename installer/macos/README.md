@@ -33,7 +33,7 @@
 - Обновляет `postgresql.conf` и файл переменных окружения `dente.env` (`DATABASE_URL=postgres://dental:dental@127.0.0.1:5438/dental_crm`).
 
 ### 4. Автономия врача и защита данных (Мандат 8e / Doctor Autonomy)
-При удалении через `uninstall-macos.sh` система **автоматически создает резервную копию** всех медицинских карт 043/у, счетов и базы данных в архив на Рабочем столе (`~/Desktop/DenteCRM_Backup_<timestamp>.tar.gz`) перед любыми операциями очистки.
+При удалении через `uninstall-macos.sh` система **автоматически создает резервную копию** всех медицинских карт, счетов и базы данных в архив на Рабочем столе (`~/Desktop/DenteCRM_Backup_<timestamp>.tar.gz`) перед любыми операциями очистки.
 
 ---
 
@@ -41,7 +41,7 @@
 
 | Файл | Описание |
 | :--- | :--- |
-| `install-macos.sh` | 1-клик POSIX/bash установщик: аудит Mac, проверка Node.js LTS (>=20) и PostgreSQL (16-18), инициализация БД, регистрация LaunchAgent. |
+| `install-macos.sh` | Автоматический POSIX/bash установщик: аудит Mac, проверка Node.js LTS (>=22) и PostgreSQL, инициализация БД, регистрация LaunchAgent. |
 | `com.dente.crm.plist` | Нативный launchd манифест LaunchAgent для macOS. |
 | `db-preflight.sh` | Предстартовый аудит PostgreSQL: очистка мертвого `postmaster.pid`, переключение 5432 -> 5438 при конфликтах, `initdb` и создание роли/БД. |
 | `service-runner.sh` | Загрузчик службы под launchd: установка путей Homebrew, вызов preflight и запуск Node.js. |
@@ -57,7 +57,7 @@
 Следуя стандартам Apple macOS Filesystem Hierarchy:
 - **Пользовательские данные и база**: `~/Library/Application Support/DenteCRM/`
   - `data/pg18/` — кластер базы данных PostgreSQL
-  - `data/storage/documents/` — сохраненные карты 043/у, согласия ИДС, акты
+  - `data/storage/documents/` — сохраненные медкарты, согласия ИДС, акты
   - `data/storage/attachments/` — рентгеновские снимки, визиограф, фотопротоколы
   - `backups/` — автоматические резервные копии
   - `dente.env` — конфигурация окружения
@@ -72,7 +72,7 @@
 
 ## 🚀 Установка и запуск
 
-### Быстрая установка (1 клик):
+### Быстрая установка:
 ```bash
 bash installer/macos/install-macos.sh
 ```

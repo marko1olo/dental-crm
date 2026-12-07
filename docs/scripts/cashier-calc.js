@@ -1,7 +1,6 @@
 /**
- * DENTE Dental CRM — 54-FZ Cash Desk & Split Payment Interactive Calculator
- * Multi-tender Split (Cash + Card + SBP QR + Deposit) • Mandate 8e Guarantee Act
- * Real-Time 54-FZ Fiscal Receipt Simulator
+ * DENTE Dental CRM — Cashbox & Split Payment Interactive Showcase
+ * Multi-tender Split (Cash + Card + SBP QR + Deposit) • Warranty Act
  */
 
 (function () {
@@ -36,7 +35,7 @@
 
     if (totalPaid === 0 && INVOICE_AMOUNT === 0) {
       if (balanceEl) {
-        balanceEl.textContent = '100% Гарантийное обслуживание (0.00 ₽)';
+        balanceEl.textContent = 'Гарантийное обслуживание (0.00 ₽)';
         balanceEl.className = 'status-badge badge-win';
       }
       if (guaranteeBanner) guaranteeBanner.classList.add('active');
@@ -60,11 +59,10 @@
       if (guaranteeBanner) guaranteeBanner.classList.remove('active');
     }
 
-    // Update Live Fiscal Receipt Ticket Preview
-    updateReceiptTicket(cashVal, cardVal, sbpVal, depositVal, totalPaid);
+    updateReceiptTicket(cashVal, cardVal, sbpVal, depositVal);
   }
 
-  function updateReceiptTicket(cash, card, sbp, deposit, total) {
+  function updateReceiptTicket(cash, card, sbp, deposit) {
     var rTotal = document.getElementById('receiptTotal');
     if (rTotal) rTotal.textContent = formatMoney(INVOICE_AMOUNT);
 
@@ -142,7 +140,6 @@
       });
     }
 
-    // Set initial values
     setTenders(tenders.cash, tenders.card, tenders.sbp, tenders.deposit, INVOICE_AMOUNT);
   }
 

@@ -1,19 +1,32 @@
-name: 💡 Feature Request
-description: Suggest an idea or enhancement for this project
+name: Feature Request
+description: Propose a clinical workflow improvement or technical enhancement
 title: "[FEATURE]: "
 labels: ["enhancement"]
 body:
+  - type: dropdown
+    id: role
+    attributes:
+      label: Primary User Role
+      options:
+        - Solo Practitioner (1-3 chairs)
+        - Dentist / Specialist
+        - Receptionist / Registrar / Cashier
+        - Clinic Owner / Head Doctor
+        - Patient (Portal / Booking)
+        - Developer / DevOps / Integrator
+    validations:
+      required: true
   - type: textarea
     id: feature-description
     attributes:
       label: Proposed Feature
-      description: Describe the feature you would like to see added.
+      description: Describe the workflow or technical capability you want to add.
     validations:
       required: true
   - type: textarea
     id: value
     attributes:
-      label: Value / Motivation
-      description: Why would this feature be useful to users?
+      label: Clinical or Operational Value
+      description: How does this reduce chairside friction, improve safety, or support multi-region localization?
     validations:
       required: true

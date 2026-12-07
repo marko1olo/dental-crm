@@ -2,18 +2,23 @@ changelog:
   exclude:
     labels:
       - ignore
+      - duplicate
     authors:
       - dependabot[bot]
   categories:
-    - title: 🚀 Features & Enhancements
+    - title: Features & Clinical Capabilities
       labels:
         - enhancement
         - feature
-    - title: 🐛 Bug Fixes
+    - title: Bug Fixes & Stability
       labels:
         - bug
         - fix
-    - title: 🧰 Maintenance & CI
+    - title: Security & Performance
+      labels:
+        - security
+        - performance
+    - title: Documentation, CI & Maintenance
       labels:
         - documentation
         - maintenance

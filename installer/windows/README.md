@@ -41,7 +41,7 @@
   - `scripts\` — служебные сценарии управления и восстановления
 - **Медицинские и финансовые данные (Persistent Data)**: `C:\ProgramData\DenteCRM`
   - `data\pg18\` — кластер базы данных PostgreSQL 18
-  - `data\storage\documents\` — сформированные PDF медкарты 043/у, согласия ИДС, акты
+  - `data\storage\documents\` — сформированные PDF медкарты, согласия ИДС, акты
   - `data\storage\attachments\` — рентгеновские снимки визиографа, фотографии, КТ DICOM
   - `data\backups\` — автоматические ежедневные резервные копии БД
   - `logs\` — журналы службы WinSW, сервера Fastify и базы данных

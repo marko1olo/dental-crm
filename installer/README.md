@@ -9,7 +9,7 @@
 ## 1. Архитектурная концепция локального развертывания
 
 DENTE Dental CRM спроектирована для работы непосредственно внутри клиники с обеспечением **100% автономности от внешних облаков**:
-- **Локальный суверенитет данных**: Все медицинские карты (Форма 043/у), рентгеновские снимки (визиограф, ортопантомограммы, КЛКТ DICOM) и финансовые чеки хранятся локально на сервере клиники в соответствии с требованиями 152-ФЗ.
+- **Локальное хранение данных**: Все медицинские карты, рентгеновские снимки (визиограф, ортопантомограммы, КЛКТ DICOM) и финансовые документы хранятся локально на сервере клиники.
 - **Работа при обрыве интернета**: Регистратура, врачи у кресел и касса продолжают функционировать в штатном режиме без задержек при падении внешнего интернет-канала.
 - **Работа в Session 0 / Daemon Mode**: Серверные службы запускаются на системном уровне до входа пользователя в операционную систему и продолжают работать при блокировке экрана или смене сеанса пользователя.
 - **Автоматическое устранение последствий блэкаутов**: Скрипты предварительной проверки (Preflight) автоматически устраняют зависшие lock-файлы `postmaster.pid` после внезапного обесточивания клиники.
@@ -27,7 +27,7 @@ DENTE Dental CRM спроектирована для работы непосре
 | **4100** | TCP | WebSocket Event Broker | LAN / Localhost | Шина мгновенной синхронизации расписания и статусов |
 | **5432** | TCP | PostgreSQL 18 Primary Port | Localhost (127.0.0.1) | Основной порт СУБД для локального ядра |
 | **5438** | TCP | PostgreSQL 18 Fallback Port | Localhost (127.0.0.1) | Резервный порт (D-E-N-T-E) при конфликте со сторонними СУБД |
-| **5353** | UDP | mDNS / Bonjour Discovery | LAN Multicast | Разрешение доменного имени `http://dente-clinic.local:4000` |
+| **5353** | UDP | mDNS / Bonjour Discovery | LAN Multicast | Локальное обнаружение сервера в сети клиники (порт `4000`) |
 | **4101** | UDP | LAN Node Discovery Beacon | LAN Broadcast | Автоматическое обнаружение сервера планшетами ассистентов |
 
 ---
@@ -38,7 +38,7 @@ DENTE Dental CRM спроектирована для работы непосре
 | :--- | :--- | :--- |
 | **Программные бинарники** | Репозиторий проекта / Homebrew | `C:\Program Files\DenteCRM` |
 | **Кластер БД PostgreSQL** | `~/Library/Application Support/DenteCRM/data/pg18` | `C:\ProgramData\DenteCRM\data\pg18` |
-| **PDF Карты 043/у и ИДС** | `~/Library/Application Support/DenteCRM/data/storage/documents` | `C:\ProgramData\DenteCRM\data\storage\documents` |
+| **PDF Медкарты и ИДС** | `~/Library/Application Support/DenteCRM/data/storage/documents` | `C:\ProgramData\DenteCRM\data\storage\documents` |
 | **Снимки КТ / Визиограф** | `~/Library/Application Support/DenteCRM/data/storage/attachments` | `C:\ProgramData\DenteCRM\data\storage\attachments` |
 | **Архивы резервных копий** | `~/Library/Application Support/DenteCRM/backups` | `C:\ProgramData\DenteCRM\data\backups` |
 | **Конфигурация окружения** | `~/Library/Application Support/DenteCRM/dente.env` | `C:\ProgramData\DenteCRM\dente.env` |
@@ -56,9 +56,9 @@ DENTE Dental CRM спроектирована для работы непосре
 - Процессор: Apple Silicon (M1, M2, M3, M4) или Intel x86_64.
 - Операционная система: macOS 12 Monterey, macOS 13 Ventura, macOS 14 Sonoma, macOS 15 Sequoia.
 - Установленный пакетный менеджер Homebrew (`/opt/homebrew` для Apple Silicon, `/usr/local` для Intel).
-- Node.js LTS (версия >= 20) и PostgreSQL (версия 16–18).
+- Node.js LTS (версия >= 22) и PostgreSQL 18 (поддерживается локальный экземпляр на порту 5432 или 5438).
 
-### Шаг 1. Установка в 1 клик
+### Шаг 1. Быстрая установка
 Запустите командный файл установщика:
 ```bash
 bash installer/macos/install-macos.sh
@@ -75,7 +75,7 @@ bash installer/macos/install-macos.sh
 ### Шаг 2. Запуск интерфейса
 - Двойной клик по ярлыку **`Dente CRM.command`** на Рабочем столе.
 - Либо откройте веб-браузер по адресу: **`http://localhost:4000`**.
-- Для планшетов в сети клиники: **`http://dente-clinic.local:4000`**.
+- Для планшетов в сети клиники: **`http://<ip-или-хост-сервера>:4000`**.
 
 ### Шаг 3. Управление службой через терминал
 Для оперативного контроля состояния используется утилита `manage-macos.sh`:

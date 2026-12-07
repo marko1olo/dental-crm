@@ -78,7 +78,7 @@ npm run dente:doctor
   DENTE Dental CRM — Environment Diagnostic Doctor
 ========================================================================
   [OK]    OS Platform             : Windows 10.0.26200 (x64)
-  [OK]    Node.js Engine          : v24.13.0 (Node.js >= 20 verified)
+  [OK]    Node.js Engine          : v24.13.0 (Node.js >= 22 verified)
   [OK]    Port 4000 (API/Web)     : Available (Ready to bind)
   [OK]    Port 4100 (WS Broker)   : Available (Ready to bind)
   [OK]    PostgreSQL Ports        : 5432 (Default PostgreSQL Listening)
@@ -138,7 +138,7 @@ npm run dente:preflight
 ========================================================================
   [OK]    Crash Recovery (PID)    : Clean shutdown state verified (no postmaster.pid lock found)
   [OK]    DB Port Arbitration     : Port 5432 active and responding (PostgreSQL Default)
-  [OK]    Schema Migrations       : 179 migrations verified on disk (latest: 0201_sanpin_sterilizer_equipments.sql)
+  [OK]    Schema Migrations       : 21 active SQL migration files verified on disk (latest: 0334_v3_f2_hybrid_branch_leases_and_zero_brick_fleet.sql)
 ------------------------------------------------------------------------
   [OK] Preflight checks passed. DENTE CRM cluster is ready to boot.
 ========================================================================

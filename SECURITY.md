@@ -1,110 +1,68 @@
-# 🔒 Security Policy — marko1olo/dental-crm
+# Security Policy — DENTE Dental CRM
 
-
-> 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
-> Vulnerability Disclosure, Threat Modeling & Defensive Architecture  
-> Maintained by the Жирняк & Адольф Петушков Engineering Syndicate  
-> Project Scope: `DENTE Dental Practice CRM & Tomography Core`
+> **Documentation:** [README.md](README.md) · [Contributing](CONTRIBUTING.md) · [Docs Hub](docs/README.md)
 
 ---
 
-## 📑 Table of Contents
-1. [🛡️ Supported Versions & Patch Lifecycle](#1-supported-versions--patch-lifecycle)
-2. [🎯 Domain Threat Model & Attack Surfaces](#2-domain-threat-model--attack-surfaces)
-3. [🚨 Vulnerability Reporting & Disclosure Protocol](#3-vulnerability-reporting--disclosure-protocol)
-4. [⏱️ Response SLAs & Remediation Timelines](#4-response-slas--remediation-timelines)
-5. [💎 Defensive Engineering Architecture](#5-defensive-engineering-architecture)
-6. [🔍 Dependency Auditing & Supply Chain Safety](#6-dependency-auditing--supply-chain-safety)
-7. [👥 Syndicate Security Contacts](#7-syndicate-security-contacts)
+## 1. Supported Versions
+
+Security fixes are applied to the active development line:
+
+| Branch / Target | Status | Notes |
+| :--- | :--- | :--- |
+| `main` | Supported | Primary branch; receives security patches directly |
+| Older commits / unmaintained forks | Not supported | Please update to the latest `main` commit |
 
 ---
 
-<a id="1-supported-versions--patch-lifecycle"></a>
-## 🛡️ 1. Supported Versions & Patch Lifecycle
+## 2. Threat Model & Core Safeguards
 
-We actively maintain and provide critical security updates for the following release lines of marko1olo/dental-crm:
+DENTE processes sensitive medical and financial clinic records. Security controls focus on the following boundaries:
 
-| Branch / Release | Supported | Patch Cadence | Notes |
-| :--- | :--- | :--- | :--- |
-| `main` (Head) | ✅ Yes | Immediate Hotfix | Primary development target; fully patched. |
-| Latest Tagged Release | ✅ Yes | Within 48 Hours | Critical vulnerabilities backported. |
-| Historical / Deprecated | ❌ No | None | Please rebase or upgrade to current branch. |
-
----
-
-<a id="2-domain-threat-model--attack-surfaces"></a>
-## 🎯 2. Domain Threat Model & Attack Surfaces
-
-Security engineering in marko1olo/dental-crm is guided by the following domain-specific threat vector analyses:
-
-### 1. Cross-Tenant Data Exfiltration
-* Description: Adversarial parameter manipulation aiming to read clinical charts across organization boundaries.
-* Impact Rating: HIGH / CRITICAL
-* Mitigation Strategy: Strict schema validation, boundary fuzz testing, and automated static security analysis.
-### 2. PHI / PII Cleartext Exposure
-* Description: Patient radiograms, dental scans, or diagnoses logged unencrypted into stdout or debug traces.
-* Impact Rating: HIGH / CRITICAL
-* Mitigation Strategy: Strict schema validation, boundary fuzz testing, and automated static security analysis.
-### 3. Billing Ledger Race Conditions
-* Description: Simultaneous invoice settlements attempting negative balance or double-spend anomalies.
-* Impact Rating: HIGH / CRITICAL
-* Mitigation Strategy: Strict schema validation, boundary fuzz testing, and automated static security analysis.
-### 4. DICOM Injection Vectors
-* Description: Malformed medical image headers containing binary buffer overflow payloads in parsing workers.
-* Impact Rating: HIGH / CRITICAL
-* Mitigation Strategy: Strict schema validation, boundary fuzz testing, and automated static security analysis.
-### 5. Session Hijacking & Token Replay
-* Description: Bearer token exfiltration across untrusted clinic workstation networks.
-* Impact Rating: HIGH / CRITICAL
-* Mitigation Strategy: Strict schema validation, boundary fuzz testing, and automated static security analysis.
+1. **Multi-Tenant Isolation (PostgreSQL `FORCE ROW LEVEL SECURITY`):**
+   Tenant tables enforce `app.current_tenant` session context inside scoped database transactions (`withTenantReadCtx` / `withTenantWriteCtx`), preventing cross-clinic reads or writes even when queries omit explicit filters.
+2. **Authentication, Sessions & Webhooks:**
+   Session tokens are signed using `AUTH_TOKEN_SECRET` (never hardcoded fallbacks outside `development`/`test`). Staff revocation checks validate active sessions, and inbound webhooks (`VK`, `MAX`, `WhatsApp`, `telephony`, SMS delivery receipts) require configured HMAC/secret verification outside local development.
+3. **Financial Integrity & Idempotency:**
+   Monetary calculations run in integer minor units (`BIGINT` kopecks). Mutating endpoints require `Idempotency-Key` protection inside the database transaction to prevent duplicate charges or ledger drift.
+4. **Medical File & DICOM Parsing Boundaries:**
+   DICOM, XML, and archive uploads are size-bounded (`API_BODY_LIMIT_BYTES`), stream-parsed where applicable, and sanitized against path traversal (`..`) and XML/ZIP expansion abuse.
+5. **PII / PHI Hygiene:**
+   Logs use structured Fastify logging (`request.log`) without printing raw patient payloads or credentials. Client-side telemetry and error summaries avoid exposing sensitive medical records.
+6. **Secret & Env Contract Hygiene:**
+   - Never commit `.env`, API keys, bot tokens, or private certificates to Git.
+   - Pre-commit hooks and CI (`security-performance-baseline.yml`) run `gitleaks` secret scanning, and `npm run check:env-contract` verifies all mandatory production variables are declared in `.env.example`.
+   - GitHub Pages workflows deploy **only** the `docs/` directory (`path: 'docs'`), never the repository root.
 
 ---
 
-<a id="3-vulnerability-reporting--disclosure-protocol"></a>
-## 🚨 3. Vulnerability Reporting & Disclosure Protocol
+## 3. Reporting a Vulnerability
 
-If you discover a security flaw or exploit vector in marko1olo/dental-crm, do NOT post it publicly in open issues or discussions.
+**Do not open a public GitHub Issue for security vulnerabilities.**
 
-### 3.1 Submission Workflow
-1. Navigate to the Security tab on GitHub -> Advisories -> Report a vulnerability.
-2. Alternatively, open a cryptographically signed advisory to the syndicate maintainers.
-3. Provide the following details:
-   * Subsystem and affected source files / line numbers.
-   * Step-by-step minimal reproduction script or payload.
-   * Assessment of potential exploit impact (memory corruption, data exfiltration, DoS).
+Please report suspected vulnerabilities privately:
 
----
-
-<a id="4-response-slas--remediation-timelines"></a>
-## ⏱️ 4. Response SLAs & Remediation Timelines
-
-* Initial Triage & Acknowledgment: Within 24–48 hours.
-* Vulnerability Verification & Reproducer: Within 3 business days.
-* Remediation Patch Development: Within 7 business days.
-* Public Coordinated Disclosure: Published simultaneously with the verified patch release.
+1. Open the **Security** tab on `marko1olo/dental-crm` -> **Advisories** -> **Report a vulnerability**.
+2. Include as much detail as possible:
+   - Affected subsystem, endpoint, or file path.
+   - Minimal reproduction steps or proof-of-concept request.
+   - Potential impact (cross-tenant access, auth bypass, secret exposure, data corruption).
 
 ---
 
-<a id="5-defensive-engineering-architecture"></a>
-## 💎 5. Defensive Engineering Architecture
+## 4. Disclosure & Remediation Targets
 
-All code running in this repository must adhere to defensive coding invariants:
-* Memory Bounds Checking: All slice offsets, vector indices, and WebAssembly linear memory allocations are strictly bounded.
-* Input Sanitization: External network payloads, uploaded files, and deserialized states must be validated before ingestion.
-* Cryptographic Rigor: Sensitive tokens, cryptographic keys, and hashes must use standard constant-time comparison algorithms to eliminate timing side-channels.
+- **Initial acknowledgment:** within 48 hours
+- **Triage & reproduction:** within 3 business days
+- **Patch & coordinated disclosure:** prioritized based on severity, published together with remediation notes on `main`.
 
 ---
 
-<a id="6-dependency-auditing--supply-chain-safety"></a>
-## 🔍 6. Dependency Auditing & Supply Chain Safety
+## 5. Production Deployment Hardening Checklist
 
-1. Automated daily vulnerability scans on all dependencies via `npm audit` / `cargo audit` / `pip-audit`.
-2. All lockfiles are committed and pinned to immutable cryptographic hashes.
-3. Third-party vendor updates require manual review of code diffs to prevent supply chain poisoning.
+Before deploying DENTE for a real clinic:
 
----
-
-<a id="7-syndicate-security-contacts"></a>
-## 👥 7. Syndicate Security Contacts
-
-Developed, audited, and maintained under the security direction of Жирняк & Адольф Петушков.
+1. Set `NODE_ENV=production` and define all required secrets listed in `.env.example` (`DATABASE_URL`, `AUTH_TOKEN_SECRET`, `CLINIC_ENCRYPTION_KEY`, `DENTE_CLINICAL_ADMIN_SECRET`, `DENTE_SCHEDULE_ADMIN_SECRET`, `DENTE_SETTINGS_ADMIN_SECRET`, `DENTE_COMMUNICATION_RECEIPT_SECRET`, `DENTE_WEBHOOK_SECRET`).
+2. Ensure all development escape hatches (`DENTE_ALLOW_DEMO_LOGIN`, `DENTE_*_ALLOW_UNGUARDED_*`, `CAPACITOR_DEBUG_WEBVIEW`) are unset or `0`.
+3. Run PostgreSQL under a non-superuser application role (`NOSUPERUSER NOBYPASSRLS`) so `FORCE ROW LEVEL SECURITY` remains enforced.
+4. Terminate TLS in front of the API (e.g., Caddy in `deploy/docker-compose.prod.yml`) and keep database/Redis ports private to localhost or an internal Docker network.

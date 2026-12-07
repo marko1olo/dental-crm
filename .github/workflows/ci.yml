@@ -228,7 +228,7 @@ jobs:
       # ответа на один вопрос. Замер 2026-08-09: этот тест зелёный 2/2, а моя
       # копия выдала 4 ложные находки, не умея читать импорт по умолчанию.
       - name: тест достижимости маршрутов (обе волны 404 в истории)
-        run: npx tsx --test apps/api/src/tests/routeRegistrationCoverage.test.ts
+        run: npx tsx --test --test-force-exit apps/api/src/tests/routeRegistrationCoverage.test.ts
 
       # МЁРТВЫЙ DDL. Таблицу, которую создаёт вторая миграция, к её применению уже
       # создала первая — `CREATE TABLE IF NOT EXISTS` пропускает блок целиком, и
@@ -399,7 +399,7 @@ jobs:
       - name: 'db:migrate:check (сухой прогон)'
         run: npm run db:migrate:check
 
-      - name: 'db:migrate (132 файла)'
+      - name: 'db:migrate'
         run: npm run db:migrate
 
       # Код возврата набора здесь намеренно НЕ решает исход: набор красный, его

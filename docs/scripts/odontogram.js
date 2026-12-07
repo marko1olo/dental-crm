@@ -8,11 +8,11 @@
   'use strict';
 
   var TEETH_STATES = [
-    { key: 'sound', label: 'Здоров', code: 'S', price: 0, icd: null },
-    { key: 'caries', label: 'Кариес', code: 'C', price: 3500, icd: 'K02.1' },
-    { key: 'restoration', label: 'Пломба', code: 'R', price: 4200, icd: 'Z96.5' },
-    { key: 'crown', label: 'Коронка', code: 'K', price: 18000, icd: 'K08.1' },
-    { key: 'implant', label: 'Имплантат', code: 'I', price: 38000, icd: 'K08.4' }
+    { key: 'sound', label: 'Здоров', code: 'S', price: 0, minorUnits: 0, icd: null },
+    { key: 'caries', label: 'Кариес', code: 'C', price: 3500, minorUnits: 350000, icd: 'K02.1' },
+    { key: 'restoration', label: 'Пломба', code: 'R', price: 4200, minorUnits: 420000, icd: 'Z96.5' },
+    { key: 'crown', label: 'Коронка', code: 'K', price: 18000, minorUnits: 1800000, icd: 'K08.1' },
+    { key: 'implant', label: 'Имплантат', code: 'I', price: 38000, minorUnits: 3800000, icd: 'K08.4' }
   ];
 
   var UPPER_RIGHT = [18, 17, 16, 15, 14, 13, 12, 11];
@@ -183,19 +183,19 @@
 
   function exportEstimateJSON() {
     var activeItems = [];
-    var totalCost = 0;
+    var totalMinorUnits = 0;
 
     Object.keys(dentitionState).forEach(function (fdi) {
       var stateKey = dentitionState[fdi];
       if (stateKey !== 'sound') {
         var stateObj = TEETH_STATES.find(function (s) { return s.key === stateKey; });
         if (stateObj) {
-          totalCost += stateObj.price;
+          totalMinorUnits += stateObj.minorUnits;
           activeItems.push({
             toothFdi: parseInt(fdi, 10),
             diagnosis: stateObj.label,
             icd10: stateObj.icd,
-            priceRub: stateObj.price
+            priceMinorUnits: stateObj.minorUnits
           });
         }
       }
@@ -206,8 +206,7 @@
       version: '1.0.0',
       timestamp: new Date().toISOString(),
       doctorAutonomy: true,
-      mandate8eCompliant: true,
-      totalAmountRub: totalCost,
+      totalAmountMinorUnits: totalMinorUnits,
       teethDiagnoses: activeItems
     };
 

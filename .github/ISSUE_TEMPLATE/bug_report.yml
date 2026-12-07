@@ -1,46 +1,64 @@
-name: 🐛 Bug Report
-description: Create a report to help us improve the project
+name: Bug Report
+description: Report a reproducible defect in DENTE Dental CRM
 title: "[BUG]: "
 labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
-      value: Thanks for taking the time to fill out this bug report!
-  - type: textarea
-    id: what-happened
+      value: Thank you for reporting an issue. Please provide exact reproduction steps and logs so maintainers can verify and fix it quickly.
+  - type: dropdown
+    id: area
     attributes:
-      label: What happened?
-      description: Describe what happened clearly and concisely.
-      placeholder: Tell us what went wrong...
+      label: Subsystem / Area
+      options:
+        - Schedule & Quick Booking
+        - Patient Registry & Card
+        - Clinical Visit / Odontogram
+        - 3D CBCT / DICOM & Imaging
+        - Treatment Plans & Estimates
+        - Cashbox, Billing & Payroll
+        - Warehouse & Sterilization
+        - Patient Portal & Public Booking
+        - Desktop (Electron) / Android (Capacitor)
+        - CLI, Installer & Deployment
+        - Documentation / Other
     validations:
       required: true
   - type: dropdown
     id: os
     attributes:
-      label: Operating System
+      label: Platform / Operating System
       options:
-        - Windows 11 / 10
-        - macOS (Apple Silicon)
-        - macOS (Intel)
-        - Linux (Ubuntu / Debian / Arch)
-        - Web Browser / iOS / Android
+        - Windows 11 / 10 (Web)
+        - Windows 11 / 10 (Electron Desktop)
+        - macOS (Apple Silicon / Intel)
+        - Linux (Ubuntu / Debian / Docker)
+        - iOS / Android (Mobile Browser / Capacitor)
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior vs. the expected behavior.
+      placeholder: Expected ... but observed ...
     validations:
       required: true
   - type: textarea
     id: repro
     attributes:
       label: Steps to Reproduce
-      description: How can we reproduce the issue?
+      description: Minimal sequence of steps or command to trigger the issue.
       placeholder: |
-        1. Go to '...'
-        2. Click on '....'
-        3. Scroll down to '....'
-        4. See error
+        1. Run `npm run dev` or open ...
+        2. Navigate to ...
+        3. Perform action ...
+        4. Observe error
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Terminal / Browser Error Logs
-      description: Paste any error stack trace or console logs here.
+      description: Paste relevant console errors, HTTP status codes, or test output (sanitize any real clinic secrets or patient data!).
       render: shell

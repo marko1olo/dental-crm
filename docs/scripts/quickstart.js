@@ -1,7 +1,6 @@
 /**
  * DENTE Dental CRM — Quickstart Engine & Interactive Terminal Tabs
- * macOS / Windows / CLI / Docker Tabs • Copy Snippet Feedback
- * Pure SVG QR Code Generator for Instant Tablet Connect
+ * Local Dev / macOS / Windows / CLI / Docker Tabs • Copy Snippet Feedback
  */
 
 (function () {
@@ -9,45 +8,53 @@
 
   var CLI_OUTPUTS = {
     'doctor': [
-      '<span class="out-ok">[OK]</span> Node.js v22.14.0 (V8 12.4.254.21, x64)',
-      '<span class="out-ok">[OK]</span> PostgreSQL 18.4 running at 127.0.0.1:5432 (Local Unix/TCP Socket)',
-      '<span class="out-ok">[OK]</span> Drizzle ORM Schema verified: 203 tables, 0 missing migrations',
-      '<span class="out-ok">[OK]</span> 54-FZ Fiscal Core: Ready (FFD 1.2 Protocol, Atol/Shtrih drivers)',
-      '<span class="out-ok">[OK]</span> DICOM PACS Engine: Ready (WebWorker 16-bit MPR series)',
-      '<span class="out-cyan">DENTE DOCTOR: System 100% operational. Zero defects detected.</span>'
+      '========================================================================',
+      '  DENTE Dental CRM — Environment Diagnostic Doctor',
+      '========================================================================',
+      '  <span class="out-ok">[OK]</span>    OS Platform             : Linux / macOS / Windows (x64/arm64)',
+      '  <span class="out-ok">[OK]</span>    Node.js Engine          : v24.x (Node.js >= 22 verified)',
+      '  <span class="out-ok">[OK]</span>    Port 4000 (API/Web)     : Available (Ready to bind)',
+      '  <span class="out-ok">[OK]</span>    Port 4100 (WS Broker)   : Available (Ready to bind)',
+      '  <span class="out-ok">[OK]</span>    PostgreSQL Ports        : 5432 (Default PostgreSQL Listening)',
+      '  <span class="out-ok">[OK]</span>    LAN Network IP          : 192.168.1.100 (Tablet access endpoint)',
+      '  <span class="out-ok">[OK]</span>    Disk Space (&gt;2 GB)      : 120.40 GB free (Min: 2.0 GB required)',
+      '  <span class="out-ok">[OK]</span>    Database Connection     : Connected to dental_crm (PostgreSQL 18)',
+      '------------------------------------------------------------------------',
+      '<span class="out-cyan">Diagnostic Summary: 8 passed, 0 warnings, 0 failures.</span>'
     ].join('\n'),
 
     'preflight': [
-      '<span class="out-dim">[AUDIT]</span> Checking stale database locks (.data/pg18/postmaster.pid)...',
-      '<span class="out-ok">[PASS]</span> No orphaned locks detected.',
-      '<span class="out-dim">[AUDIT]</span> Verifying port 5432 availability...',
-      '<span class="out-ok">[PASS]</span> Port 5432 clean and bound to Postgres 18.4.',
-      '<span class="out-dim">[AUDIT]</span> Testing tenant database connectivity...',
-      '<span class="out-ok">[PASS]</span> DB query ping round-trip: 0.8ms.',
-      '<span class="out-cyan">PREFLIGHT COMPLETE: Safe to boot production server.</span>'
+      '========================================================================',
+      '  DENTE Dental CRM — Preflight & Cluster Arbitration Engine',
+      '========================================================================',
+      '  <span class="out-ok">[OK]</span>    Crash Recovery (PID)    : Clean shutdown state verified (no postmaster.pid lock)',
+      '  <span class="out-ok">[OK]</span>    DB Port Arbitration     : Port 5432 active and responding (PostgreSQL Default)',
+      '  <span class="out-ok">[OK]</span>    Schema Migrations       : Drizzle SQL migrations verified on disk (up to 0334)',
+      '------------------------------------------------------------------------',
+      '  <span class="out-cyan">[OK] Preflight checks passed. DENTE CRM cluster is ready to boot.</span>'
     ].join('\n'),
 
     'info': [
-      '<span class="out-cyan">===============================================================</span>',
-      '<span class="out-ok">   DENTE DENTAL CRM — LOCAL CLINIC LAN CONNECT</span>',
-      '<span class="out-cyan">===============================================================</span>',
-      'Local Desktop:   http://localhost:3000',
-      'Clinic Wi-Fi IP: http://192.168.1.100:3000',
-      'Doctor Port:     3000 (React 19 Frontend)',
-      'Backend Port:    3001 (Fastify Outpatient Core)',
-      '<span class="out-dim">Scan terminal QR code with iPad / Android camera to open workspace:</span>',
-      '<span class="out-ok">█████████████████████████████████</span>',
-      '<span class="out-ok">████ ▄▄▄▄▄ ██ ▄█ ▄▀▄█ ▄▄▄▄▄ ████</span>',
-      '<span class="out-ok">████ █   █ █ ▄▀ ▄ ▄▀█ █   █ ████</span>',
-      '<span class="out-ok">████ █▄▄▄█ █  █▄▀▀▄██ █▄▄▄█ ████</span>',
-      '<span class="out-ok">████▄▄▄▄▄▄▄█▄█ █▄█ ██▄▄▄▄▄▄▄████</span>',
-      '<span class="out-ok">████ ▄▀▄▄▄▄█▀▀▄█▄▀█▀█▀▄ ▀ ▄ ████</span>',
-      '<span class="out-ok">████▄██▄▄▄▄█▄█ ▀ ▄ ▀█▄██▄██▄████</span>',
-      '<span class="out-ok">████ ▄▄▄▄▄ █▀▄█ ▄█▀██ █ █ █ ████</span>',
-      '<span class="out-ok">████ █   █ █ ▄▀ ▄ ▄▀█ █▄█▄█ ████</span>',
-      '<span class="out-ok">████ █▄▄▄█ █  █▄▀▀▄██ █ █ █ ████</span>',
-      '<span class="out-ok">████▄▄▄▄▄▄▄█▄▄██▄▄█▄█▄▄▄▄▄▄▄████</span>',
-      '<span class="out-ok">█████████████████████████████████</span>'
+      '========================================================================',
+      '  DENTE Dental CRM — Instant Tablet & Network Access Cockpit',
+      '========================================================================',
+      '  Local Access   : http://localhost:4000',
+      '  Tablet Access  : http://192.168.1.100:4000',
+      '  Dev Frontend   : http://127.0.0.1:5173 (API proxy -> 127.0.0.1:4100)',
+      '------------------------------------------------------------------------',
+      '  Scan the terminal QR code below on an iPad, Android Tablet or Phone:',
+      '<span class="out-ok">█████████████████████████████</span>',
+      '<span class="out-ok">██ ▄▄▄▄▄ █▀▀▀ ▄▀█ ▄█ ▄▄▄▄▄ ██</span>',
+      '<span class="out-ok">██ █   █ ██ ▄▀███▄██ █   █ ██</span>',
+      '<span class="out-ok">██ █▄▄▄█ █▄▀▄▀▄▀█  █ █▄▄▄█ ██</span>',
+      '<span class="out-ok">██▄▄▄▄▄▄▄█▄▀ █▄▀▄▀▄█▄▄▄▄▄▄▄██</span>',
+      '<span class="out-ok">██▄▀▄█▄█▄▀██ █▀  ███▀▀▄██▄▀██</span>',
+      '<span class="out-ok">█████  ▀▄█▄▄▀▀▄  █ ▀   █▄ ▄██</span>',
+      '<span class="out-ok">███▀█▀█▄▄▀ ▀   ▄ ▄▄▀  █ █▄ ██</span>',
+      '<span class="out-ok">██▄▀▀▀ ▄▄▀ █▀▄  ▄▀▄ ▀ ▄▀▄ ▄██</span>',
+      '<span class="out-ok">██▄███▄█▄█ █  ▄  ▄ ▄▄▄  ▀▀▀██</span>',
+      '<span class="out-ok">██ ▄▄▄▄▄ ██ ▀▀▄▀█  █▄█ ▀█▄▄██</span>',
+      '<span class="out-ok">█████████████████████████████</span>'
     ].join('\n')
   };
 
@@ -96,7 +103,7 @@
         cliBtns.forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
 
-        if (termCmd) termCmd.textContent = 'npx dente ' + cmd;
+        if (termCmd) termCmd.textContent = 'npm run dente:' + cmd;
         if (termOutput && CLI_OUTPUTS[cmd]) {
           termOutput.innerHTML = CLI_OUTPUTS[cmd];
         }
@@ -114,7 +121,7 @@
         var text = codeEl.textContent.trim();
         navigator.clipboard.writeText(text).then(function () {
           var original = btn.innerHTML;
-          btn.innerHTML = '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> Скопировано!';
+          btn.innerHTML = '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> Скопировано';
           btn.style.color = '#34d399';
           setTimeout(function () {
             btn.innerHTML = original;

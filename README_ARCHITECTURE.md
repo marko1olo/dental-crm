@@ -1,56 +1,44 @@
-# Clinic MVP (DENTE) — Project Architecture Index
+# DENTE Dental CRM — Project Architecture Index
 
-> 🧭 **Навигация:** [🗺️ Главный Индекс Документации (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
+> **Navigation:** [Root README](README.md) · [Docs Hub](docs/README.md) · [Architecture Manifesto](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
-Welcome to the canonical architecture guide for the DENTE Clinical Dental CRM project.
+Welcome to the architecture index for **DENTE Dental CRM**.
 
-The system is an enterprise-grade full-stack clinical platform built with React 19, Zustand, and Tailwind CSS on the frontend (`@dental/web`), powered by a Fastify 5 API service and native PostgreSQL 18.4 (`.data/pg18`, port 5432) via Drizzle ORM (`@dental/api`). A strictly typed core domain package (`@dental/shared`) enforces medical, financial, and statutory invariants across the stack.
-
----
-
-## 🏛️ Core Architecture Documents (`.agents/`)
-
-To navigate the codebase, consult the canonical authority documents indexed below:
-
-### 1. [Master Documentation Index & Navigation Matrix](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) (`.agents/INDEX.md`)
-Central intertextual navigation hub and task routing matrix for AI agents and human engineers. Indexes the entire documentation hierarchy, cross-linking highways, and critical system invariants.
-
-### 2. [Monorepo & System Architecture](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md) (`.agents/ARCHITECTURE.md`)
-Comprehensive overview of the monorepo layout (`apps/api`, `apps/web`, `packages/shared`), Fastify 5 API gateway, React 19 single-page application, real-time WebSocket broker, and multi-tenant isolation via AsyncLocalStorage (`withTenantCtx`).
-
-### 3. [Database Engine & Schema Registry](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md) (`.agents/DATABASE.md`)
-Drizzle ORM over native PostgreSQL 18.4 connected over TCP on `127.0.0.1:5432` (`.data/pg18`, `pg.Pool`). Details the 216 database tables across 28 schema modules (78 schema files, 276 physical DDL migrations, 3011 columns), Row-Level Security (RLS) isolation, migration procedures, connection pooling, and baseline seeding safety gates.
-
-### 4. [Fastify API Routes Catalog](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md) (`.agents/API_ROUTES_CATALOG.md`)
-Comprehensive catalog of all 771 Fastify API routes across 14 functional domains: query/body Zod validations, role-based access control (RBAC), database transaction boundaries, and HTTP response codes.
-
-### 5. [Frontend Views, Drawers & Modals Map](file:///C:/Clinic_MVP/dental-crm/.agents/FRONTEND_VIEWS_MAP.md) (`.agents/FRONTEND_VIEWS_MAP.md`)
-Complete inventory of client screens (14 views), slide-out context drawers (Drawers), and modal interfaces in `@dental/web`. Covers hash-based routing, view preloading, and dynamic code splitting.
-
-### 6. [UI Standards & Ergonomics (3-Tier & Apple HIG)](file:///C:/Clinic_MVP/dental-crm/.agents/UI_STANDARDS.md) (`.agents/UI_STANDARDS.md`)
-Ergonomic guidelines implementing the Universal 3-Tier Interaction Doctrine (Tier 1 Hot Path, Tier 2 Warm Context, Tier 3 Cold Backoffice), Studio Clinical macOS/iOS HIG, 10 WCAG 2.1 AA design themes, touch targets ($\ge 44\times 44\text{px}$), and God Context constraints (`useAppLogic.tsx`).
-
-### 7. [Clinical Protocols & Statutory EMR Registry](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_PROTOCOLS_REGISTRY.md) (`.agents/CLINICAL_PROTOCOLS_REGISTRY.md`)
-Clinical registry for Form 043/u outpatient records, ICD-10 stomatological coding (K02–K08), Order 804n turnkey service packages, SanPiN 3.3686-21 sterilization Kraft-package tracking, and maximum recommended anesthesia dosage limits.
-
-### 8. [Billing & Financial Operations](file:///C:/Clinic_MVP/dental-crm/.agents/BILLING_AND_FINANCE.md) (`.agents/BILLING_AND_FINANCE.md`)
-Financial domain rules: Federal Law 54-FZ fiscal receipt generation (FFD 1.2), integer-exact arithmetic in kopecks (`BIGINT`), payment idempotency via `clientMutationId` / `Idempotency-Key`, shared family balances, and FNS Form 1151156 tax deduction certificates.
+The platform is a full-stack dental practice and imaging system built with **React 19**, **Zustand 5**, **TanStack Query 5**, and **Tailwind CSS v4** on the frontend (`@dental/web`), backed by a **Fastify 5** REST & WebSocket server and **PostgreSQL 18** via **Drizzle ORM** (`@dental/api`). Shared domain invariants, Zod contracts, integer financial arithmetic, and clinical/radiology engines live in `@dental/shared`.
 
 ---
 
-## 🛠️ Specialized Subsystem Guides (`.agents/`)
+## Monorepo Architecture & Subsystems
 
-For specialized modules and operational procedures, refer to:
-
-- **[Database Setup & Recovery](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE_SETUP.md)** (`.agents/DATABASE_SETUP.md`) — Portable PostgreSQL setup, `uuidv7()` PL/pgSQL polyfill, and schema push bypass.
-- **[Clinical Rules Engine](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_RULES.md)** (`.agents/CLINICAL_RULES.md`) — Prerequisite matching, contraindication checks, and Mandate 8e doctor autonomy enforcement.
-- **[Outpatient Documents & PDF Lifecycle](file:///C:/Clinic_MVP/dental-crm/.agents/DOCUMENTS_LIFECYCLE.md)** (`.agents/DOCUMENTS_LIFECYCLE.md`) — Headless Edge/Chrome PDF export, SHA-256 document integrity signing, and draft watermarks.
-- **[Telephony & Patient Portal](file:///C:/Clinic_MVP/dental-crm/.agents/TELEPHONY_AND_PORTAL.md)** (`.agents/TELEPHONY_AND_PORTAL.md`) — Mango/Zadarma/UIS PBX webhooks, silent doctor mode, and PWA patient self-service portal.
-- **[Warehouse & Supply Management](file:///C:/Clinic_MVP/dental-crm/.agents/WAREHOUSE_AND_SUPPLY.md)** (`.agents/WAREHOUSE_AND_SUPPLY.md`) — Stock tracking, procedure bill-of-materials (BOM), 1-click empty carpule write-offs, and soft overdraft rules.
-- **[Messengers Integration](file:///C:/Clinic_MVP/dental-crm/.agents/MESSENGERS.md)** (`.agents/MESSENGERS.md`) — WhatsApp Cloud API (WABA), VK MAX bot, Telegram webhooks, and event brokers.
-- **[CLI Commands & Test Suite](file:///C:/Clinic_MVP/dental-crm/.agents/COMMANDS_AND_TESTS.md)** (`.agents/COMMANDS_AND_TESTS.md`) — Workspace scripts, 5-stage typecheck, Biome formatting, and smoke tests.
-- **[Documentation Knowledge Hub](file:///C:/Clinic_MVP/dental-crm/docs/README.md)** (`docs/README.md`) — Gateway to architectural specifications and the 63-feature competitive audit suite (`docs/competitive-audit/`).
+| Layer / Directory | Role | Primary Docs |
+| :--- | :--- | :--- |
+| **`packages/shared/`** | Domain math, integer money (`money.ts`), Zod schemas, treatment plans, CBCT math, sanitization | [packages/shared/README.md](packages/shared/README.md) |
+| **`apps/api/`** | Fastify 5 API (`127.0.0.1:4100` dev / `4000` installer), WebSocket broker, `305` `pgTable` definitions across `101` schema files, `21` active SQL migrations up to `0334`, `FORCE ROW LEVEL SECURITY` | [apps/api/README.md](apps/api/README.md) |
+| **`apps/web/`** | React 19 SPA (`127.0.0.1:5173` dev), Wheeler 2.5D odontogram, 3D DICOM/CBCT MPR studio, schedule, cashbox, patient portal PWA | [apps/web/README.md](apps/web/README.md) |
+| **`apps/website/`** | Public product landing & static site generator (`@dental/website`) | [apps/website/README.md](apps/website/README.md) |
+| **`apps/cloud-relay/`** | WebSocket relay tunnel between clinic on-prem servers and cloud booking/portal services | [apps/cloud-relay/README.md](apps/cloud-relay/README.md) |
+| **`electron/`** | Windows Desktop runtime (`@dental/desktop`, Electron 35) | [electron/package.json](electron/package.json) |
+| **`android/`** | Android Capacitor 8 wrapper (`ru.dente.crm`) | [capacitor.config.ts](capacitor.config.ts) |
+| **`deploy/`** | Production VPS Docker Compose (`Caddy`, `Redis`, `booking-server`, `cloud-relay`) | [deploy/README.md](deploy/README.md) |
+| **`installer/`** | On-premises macOS (`launchd`) & Windows (`WinSW` + Inno Setup) deployment scripts | [installer/README.md](installer/README.md) |
 
 ---
 
-*This architecture index is strictly synchronized with the live codebase and canonical documentation of DENTE Dental CRM.*
+## Core Engineering Documents
+
+### Internal Governance & Canonical Specs (`.agents/`)
+- **[`.agents/INDEX.md`](.agents/INDEX.md)** — Internal navigation matrix for architecture specs and domain registries.
+- **[`.agents/ARCHITECTURE.md`](.agents/ARCHITECTURE.md)** — Monorepo layout, Fastify 5 gateway, React 19 SPA, WebSocket broker, and multi-tenant isolation (`withTenantReadCtx` / `withTenantWriteCtx`).
+- **[`.agents/DATABASE.md`](.agents/DATABASE.md)** — PostgreSQL 18 on `127.0.0.1:5432`, Drizzle ORM schema layout, `FORCE ROW LEVEL SECURITY`, migration procedures, and DR backup architecture.
+- **[`.agents/BILLING_AND_FINANCE.md`](.agents/BILLING_AND_FINANCE.md)** — Integer minor-unit (`BIGINT` kopecks) ledger, idempotency keys, split payments, refunds, family balances, and payroll models.
+- **[`.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md`](.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md)** — Wheeler 2.5D anatomical odontogram, permanent (`11–48`) & pediatric (`51–85`) dentition, and surface-level tracking.
+- **[`.agents/WAREHOUSE_AND_SUPPLY.md`](.agents/WAREHOUSE_AND_SUPPLY.md)** — Procedure BOM consumption, soft negative stock, and sterilization batch workflows.
+- **[`.agents/DOCUMENTS_LIFECYCLE.md`](.agents/DOCUMENTS_LIFECYCLE.md)** — Printable clinical documents, PDF export, SHA-256 integrity hashes, and draft/signed states.
+- **[`.agents/MOBILE_DESIGN_APPLE_HIG.md`](.agents/MOBILE_DESIGN_APPLE_HIG.md)** — Mobile/tablet ergonomics (`<= 768px`, `>= 44px` touch targets, bottom sheets, zero horizontal overflow).
+- **[`.agents/AI_ASSISTANT_RULES.md`](.agents/AI_ASSISTANT_RULES.md)** — Solo clinical AI assistant harness, runtime isolation (`web_browser`, `desktop_native`, `android_capacitor`), and voice dictation pipeline.
+
+### Public Technical Guides (`docs/`)
+- **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — System overview, 3-tier UX model, low-spec hardware optimizations, 3D CBCT MPR pipeline, and clinical data model.
+- **[`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md)** — On-premises vs. VPS deployment topologies, LAN QR onboarding, blackout recovery, and encrypted backups.
+- **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** — `scripts/dente-cli.mjs` commands (`doctor`, `preflight`, `info`) and verification scripts.
+- **[`docs/CLINICAL_USER_MANUAL.md`](docs/CLINICAL_USER_MANUAL.md)** — End-user clinical workflows for chairside reception, imaging, treatment planning, and back-office operations.
