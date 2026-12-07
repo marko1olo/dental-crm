@@ -68,7 +68,9 @@ export function generateSanpinCode128Svg(value: string, options: SanpinCode128Sv
 	for (const val of values) {
 		const pattern = CODE128_B_PATTERNS[val] || "111111";
 		for (let p = 0; p < pattern.length; p++) {
-			const width = parseInt(pattern[p]!, 10);
+			const digit = pattern[p];
+			if (!digit) continue;
+			const width = parseInt(digit, 10);
 			const isBar = p % 2 === 0;
 			binarySequence += (isBar ? "1" : "0").repeat(width);
 		}
@@ -125,20 +127,32 @@ export function generateDataMatrixBitGrid(payload: string, dimension = 20): bool
 
 	// 1. Construct Standard DataMatrix Finder Pattern (L-boundary + Alternating Timing Tracks):
 	// Bottom line is solid black (L-finder)
-	for (let col = 0; col < matrixDimension; col++) {
-		grid[matrixDimension - 1]![col] = true;
+	const bottomRow = grid[matrixDimension - 1];
+	if (bottomRow) {
+		for (let col = 0; col < matrixDimension; col++) {
+			bottomRow[col] = true;
+		}
 	}
 	// Left line is solid black (L-finder)
 	for (let row = 0; row < matrixDimension; row++) {
-		grid[row]![0] = true;
+		const rowArr = grid[row];
+		if (rowArr) {
+			rowArr[0] = true;
+		}
 	}
 	// Top line is alternating timing pattern (Black/White)
-	for (let col = 0; col < matrixDimension; col++) {
-		grid[0]![col] = col % 2 === 0;
+	const topRow = grid[0];
+	if (topRow) {
+		for (let col = 0; col < matrixDimension; col++) {
+			topRow[col] = col % 2 === 0;
+		}
 	}
 	// Right line is alternating timing pattern
 	for (let row = 0; row < matrixDimension; row++) {
-		grid[row]![matrixDimension - 1] = row % 2 !== 0;
+		const rowArr = grid[row];
+		if (rowArr) {
+			rowArr[matrixDimension - 1] = row % 2 !== 0;
+		}
 	}
 
 	// 2. Fill interior data cells deterministically using payload string bytes
@@ -155,14 +169,16 @@ export function generateDataMatrixBitGrid(payload: string, dimension = 20): bool
 
 	let byteIndex = 0;
 	for (let row = 1; row < matrixDimension - 1; row++) {
+		const rowArr = grid[row];
+		if (!rowArr) continue;
 		for (let col = 1; col < matrixDimension - 1; col++) {
 			if (byteIndex < payload.length) {
 				const charCode = payload.charCodeAt(byteIndex);
 				const bit = ((charCode >> (col % 8)) & 1) === 1;
-				grid[row]![col] = bit !== nextBit();
+				rowArr[col] = bit !== nextBit();
 				byteIndex = (byteIndex + 1) % payload.length;
 			} else {
-				grid[row]![col] = nextBit();
+				rowArr[col] = nextBit();
 			}
 		}
 	}
@@ -187,8 +203,10 @@ export function generateSanpinDataMatrixSvg(
 	let rects = "";
 
 	for (let r = 0; r < dimension; r++) {
+		const rowArr = grid[r];
+		if (!rowArr) continue;
 		for (let c = 0; c < dimension; c++) {
-			if (grid[r]![c]) {
+			if (rowArr[c]) {
 				const x = (c + 1) * moduleSize;
 				const y = (r + 1) * moduleSize;
 				rects += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${moduleSize.toFixed(2)}" height="${moduleSize.toFixed(2)}" fill="${color}" />`;

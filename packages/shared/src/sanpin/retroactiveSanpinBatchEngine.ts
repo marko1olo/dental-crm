@@ -114,16 +114,20 @@ export function generateRetroactiveSanpinBatch(
 	const equipmentMap = new Map<string, BactericidalEquipmentRecord>();
 	for (const cab of cabinets) {
 		const model =
-			UV_RECIRCULATOR_MODELS.find((m) => m.id === cab.dezarModelId) ||
-			UV_RECIRCULATOR_MODELS[0]!;
+			UV_RECIRCULATOR_MODELS.find((m) => m.id === cab.dezarModelId) ??
+			UV_RECIRCULATOR_MODELS[0];
+		if (!model) {
+			throw new Error("Каталог УФ-рециркуляторов пуст");
+		}
 		let initHours = 0;
+		const customCabHours =
+			typeof options.initialLampHours === "object" && options.initialLampHours !== null
+				? options.initialLampHours[cab.id]
+				: undefined;
 		if (typeof options.initialLampHours === "number") {
 			initHours = options.initialLampHours;
-		} else if (
-			options.initialLampHours &&
-			typeof options.initialLampHours[cab.id] === "number"
-		) {
-			initHours = options.initialLampHours[cab.id]!;
+		} else if (typeof customCabHours === "number") {
+			initHours = customCabHours;
 		} else {
 			initHours = 450 + rng.nextInt(50, 300);
 		}
@@ -171,8 +175,9 @@ export function generateRetroactiveSanpinBatch(
 
 		// 1. Расчет количества пациентов
 		let totalDayPatients = 0;
-		if (options.customDailyPatientCounts && options.customDailyPatientCounts[dateStr] !== undefined) {
-			totalDayPatients = Math.max(0, options.customDailyPatientCounts[dateStr]!);
+		const customDayCount = options.customDailyPatientCounts?.[dateStr];
+		if (customDayCount !== undefined) {
+			totalDayPatients = Math.max(0, customDayCount);
 		} else if (isDuty) {
 			totalDayPatients = rng.nextInt(3, 6);
 		} else if (isWorking) {
@@ -453,9 +458,9 @@ export function generateRetroactiveSanpinBatch(
 			lastGeneralCleaningDate = dateStr;
 
 			for (const cab of cabinets) {
-				const preset: GeneralCleaningPresetDefinition =
-					GENERAL_CLEANING_PRESETS.find((p) => p.roomType === cab.roomType) ||
-					GENERAL_CLEANING_PRESETS[0]!;
+				const preset: GeneralCleaningPresetDefinition | undefined =
+					GENERAL_CLEANING_PRESETS.find((p) => p.roomType === cab.roomType) ??
+					GENERAL_CLEANING_PRESETS[0];
 
 				const cleanRecord: GeneralCleaningJournalRecord = {
 					id: `GC-${cab.id}-${dateStr.replace(/-/g, "")}`,
@@ -468,9 +473,9 @@ export function generateRetroactiveSanpinBatch(
 					activeIngredient: "N,N-бис(3-аминопропил)додециламин (третичный амин 5%) + ПАВ",
 					solutionConcentrationPercent: 2.0,
 					applicationMethodRu: "Двукратное протирание с интервалом 15 мин",
-					exposureTimeMinutes: preset.standardExposureMinutes || 60,
-					uvIrradiationMinutes: preset.standardUvIrradiationMinutes || 90,
-					ventilationMinutes: preset.standardVentilationMinutes || 20,
+					exposureTimeMinutes: preset?.standardExposureMinutes || 60,
+					uvIrradiationMinutes: preset?.standardUvIrradiationMinutes || 90,
+					ventilationMinutes: preset?.standardVentilationMinutes || 20,
 					operatorStaffFullName: nurseFullName,
 					inspectorStaffFullName: headNurseFullName,
 					isInspectorVerified: true,

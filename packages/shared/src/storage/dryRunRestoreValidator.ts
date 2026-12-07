@@ -131,8 +131,12 @@ export function executeDryRunRestoreCheck(
 	// Inspect mutations payload records
 	if (Array.isArray(decryptedPayload.mutations)) {
 		let invalidMutations = 0;
-		for (const m of decryptedPayload.mutations as readonly Record<string, unknown>[]) {
-			if (!m || typeof m !== "object" || (!m["id"] && !m["mutationId"])) {
+		for (const m of decryptedPayload.mutations) {
+			const hasId =
+				m !== null &&
+				typeof m === "object" &&
+				(("id" in m && Boolean(m.id)) || ("mutationId" in m && Boolean(m.mutationId)));
+			if (!hasId) {
 				invalidMutations++;
 			}
 		}

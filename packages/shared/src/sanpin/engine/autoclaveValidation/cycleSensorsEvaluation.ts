@@ -4,14 +4,14 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import { STATUTORY_STERILIZATION_REGIMES } from "../sanpinNorms.js";
+import { findStatutorySterilizationRegime } from "../sanpinNorms.js";
 import type { PhysicalSensorsData, SterilizationCycleCompliance, SterilizationRegimeId } from "../types.js";
 
 export function evaluateCycleParameters(
 	regimeId: SterilizationRegimeId,
 	sensors: PhysicalSensorsData,
 ): SterilizationCycleCompliance {
-	const regime = STATUTORY_STERILIZATION_REGIMES.find((r) => r.id === regimeId) || STATUTORY_STERILIZATION_REGIMES[0]!;
+	const regime = findStatutorySterilizationRegime(regimeId);
 	const failureReasons: string[] = [];
 
 	const isTempCompliant =

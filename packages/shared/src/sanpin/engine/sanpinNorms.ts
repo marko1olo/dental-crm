@@ -7,22 +7,27 @@
 import type {
 	ChamberControlPointDefinition,
 	ClinicLegalInfo,
+	ConsolidatedSanpinJournalData,
+	Form257Record,
 	SterilizationRegimeDefinition,
+	SterilizationRegimeId,
 } from "./types.js";
 
+const DEFAULT_STERILIZATION_REGIME: SterilizationRegimeDefinition = {
+	id: "steam_134_5min",
+	nameRu: "Паровой 134°C / 5 мин (2.0-2.2 атм / бар) — Скоростной B-класс",
+	methodType: "steam_autoclave",
+	targetTemperatureCelsius: 134,
+	targetPressureBar: 2.1,
+	exposureTimeMinutes: 5,
+	tempToleranceCelsius: { min: 134, max: 138 },
+	pressureToleranceBar: { min: 2.0, max: 2.3 },
+	recommendedUsageRu: "Текстиль, металлический инструмент в одинарных крафт-пакетах, турбинные наконечники",
+	sanpinStandardClauseRu: "СанПиН 3.3686-21 п. 3624 (Таблица 3.13) / Режим I",
+};
+
 export const STATUTORY_STERILIZATION_REGIMES: readonly SterilizationRegimeDefinition[] = [
-	{
-		id: "steam_134_5min",
-		nameRu: "Паровой 134°C / 5 мин (2.0-2.2 атм / бар) — Скоростной B-класс",
-		methodType: "steam_autoclave",
-		targetTemperatureCelsius: 134,
-		targetPressureBar: 2.1,
-		exposureTimeMinutes: 5,
-		tempToleranceCelsius: { min: 134, max: 138 },
-		pressureToleranceBar: { min: 2.0, max: 2.3 },
-		recommendedUsageRu: "Текстиль, металлический инструмент в одинарных крафт-пакетах, турбинные наконечники",
-		sanpinStandardClauseRu: "СанПиН 3.3686-21 п. 3624 (Таблица 3.13) / Режим I",
-	},
+	DEFAULT_STERILIZATION_REGIME,
 	{
 		id: "steam_134_20min",
 		nameRu: "Паровой 134°C / 20 мин (2.0-2.2 атм / бар) — Стандартный хирургический",
@@ -162,18 +167,20 @@ export function integerToRussianWords(num: number): string {
 		"девятьсот",
 	];
 
-	if (n < 10) return units[n]!;
-	if (n < 20) return teens[n - 10]!;
+	if (n < 10) return units[n] ?? "";
+	if (n < 20) return teens[n - 10] ?? "";
 	if (n < 100) {
 		const ten = Math.floor(n / 10);
 		const unit = n % 10;
-		return unit === 0 ? tens[ten]! : `${tens[ten]} ${units[unit]}`;
+		const tenWord = tens[ten] ?? "";
+		return unit === 0 ? tenWord : `${tenWord} ${units[unit] ?? ""}`;
 	}
 	if (n < 1000) {
 		const hundred = Math.floor(n / 100);
 		const rest = n % 100;
-		if (rest === 0) return hundreds[hundred]!;
-		return `${hundreds[hundred]} ${integerToRussianWords(rest)}`;
+		const hundredWord = hundreds[hundred] ?? "";
+		if (rest === 0) return hundredWord;
+		return `${hundredWord} ${integerToRussianWords(rest)}`;
 	}
 
 	const thousands = Math.floor(n / 1000);
@@ -217,6 +224,38 @@ export function formatRussianSheetsCount(count: number): {
 		declensionRu,
 		formattedRu: `${n} (${countInWords}) ${declensionRu}`,
 	};
+}
+
+export function findStatutorySterilizationRegime(
+	regimeId: SterilizationRegimeId,
+): SterilizationRegimeDefinition {
+	return (
+		STATUTORY_STERILIZATION_REGIMES.find((r) => r.id === regimeId) ??
+		DEFAULT_STERILIZATION_REGIME
+	);
+}
+
+function isForm257Record(
+	item: Form257Record | Record<string, unknown>,
+): item is Form257Record {
+	return (
+		"id" in item &&
+		typeof item.id === "string" &&
+		"chamberPoints" in item &&
+		Array.isArray(item.chamberPoints)
+	);
+}
+
+export function resolveConsolidatedForm257Records(
+	data: ConsolidatedSanpinJournalData,
+): readonly Form257Record[] {
+	if (data.form257Records) {
+		return data.form257Records;
+	}
+	if (!data.sterilizationCycles) {
+		return [];
+	}
+	return data.sterilizationCycles.filter(isForm257Record);
 }
 
 export function escapeCsvField(val: unknown): string {

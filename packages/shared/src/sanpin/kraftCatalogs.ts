@@ -18,18 +18,20 @@ export interface ChemicalIndicatorDefinition {
 	readonly sanpinNormRefRu: string;
 }
 
+const DEFAULT_CHEMICAL_INDICATOR: ChemicalIndicatorDefinition = {
+	id: "vinar_steritest_4",
+	brandNameRu: "Винар СтериТЕСТ-П (Класс 4)",
+	indicatorClass: "class_4_multivariable",
+	initialColorHex: "#fb7185",
+	passedColorHex: "#3b1a0e",
+	initialColorRu: "Розовый",
+	passedColorRu: "Темно-коричневый",
+	standardTargetParamRu: "134°C / 5 мин / 2.0 бар",
+	sanpinNormRefRu: "СанПиН 3.3686-21 (Многопеременный индикатор Класс 4)",
+};
+
 export const SANPIN_CHEMICAL_INDICATORS: readonly ChemicalIndicatorDefinition[] = [
-	{
-		id: "vinar_steritest_4",
-		brandNameRu: "Винар СтериТЕСТ-П (Класс 4)",
-		indicatorClass: "class_4_multivariable",
-		initialColorHex: "#fb7185",
-		passedColorHex: "#3b1a0e",
-		initialColorRu: "Розовый",
-		passedColorRu: "Темно-коричневый",
-		standardTargetParamRu: "134°C / 5 мин / 2.0 бар",
-		sanpinNormRefRu: "СанПиН 3.3686-21 (Многопеременный индикатор Класс 4)",
-	},
+	DEFAULT_CHEMICAL_INDICATOR,
 	{
 		id: "vinar_intetest_5",
 		brandNameRu: "Винар ИнтеТЕСТ-В-134/5 (Класс 5)",
@@ -73,14 +75,16 @@ export interface DentalToolSetDefinition {
 	readonly typicalItemsRu: readonly string[];
 }
 
+const DEFAULT_DENTAL_TOOL_SET: DentalToolSetDefinition = {
+	id: "set_therapeutic_tray",
+	shortCode: "TER-TRAY",
+	nameRu: "Терапевтический лоток смотровой",
+	defaultPackageSize: "size_100x200",
+	typicalItemsRu: ["Зеркало стоматологическое", "Зонд угловой", "Пинцет анатомический", "Гладилка-штопфер", "Экскаватор"],
+};
+
 export const DENTAL_TOOL_SETS_CATALOG: readonly DentalToolSetDefinition[] = [
-	{
-		id: "set_therapeutic_tray",
-		shortCode: "TER-TRAY",
-		nameRu: "Терапевтический лоток смотровой",
-		defaultPackageSize: "size_100x200",
-		typicalItemsRu: ["Зеркало стоматологическое", "Зонд угловой", "Пинцет анатомический", "Гладилка-штопфер", "Экскаватор"],
-	},
+	DEFAULT_DENTAL_TOOL_SET,
 	{
 		id: "set_endodontic_burs",
 		shortCode: "ENDO-SET",
@@ -112,7 +116,7 @@ export const DENTAL_TOOL_SETS_CATALOG: readonly DentalToolSetDefinition[] = [
 ];
 
 export const getChemicalIndicatorDefinition = (id: string): ChemicalIndicatorDefinition =>
-	SANPIN_CHEMICAL_INDICATORS.find((i) => i.id === id) || SANPIN_CHEMICAL_INDICATORS[0]!;
+	SANPIN_CHEMICAL_INDICATORS.find((i) => i.id === id) ?? DEFAULT_CHEMICAL_INDICATOR;
 
 export const getDentalToolSetDefinition = (id: string): DentalToolSetDefinition =>
-	DENTAL_TOOL_SETS_CATALOG.find((s) => s.id === id || s.shortCode === id) || DENTAL_TOOL_SETS_CATALOG[0]!;
+	DENTAL_TOOL_SETS_CATALOG.find((s) => s.id === id || s.shortCode === id) ?? DEFAULT_DENTAL_TOOL_SET;

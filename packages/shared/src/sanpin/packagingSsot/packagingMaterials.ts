@@ -24,19 +24,21 @@ export interface SanpinPackagingMaterialDefinition {
 	readonly isImmediateUseOnly: boolean;
 }
 
+const DEFAULT_SANPIN_PACKAGING_MATERIAL: SanpinPackagingMaterialDefinition = {
+	id: "kraft_self_seal",
+	nameRu: "Крафт-пакет бумажный самоклеящийся",
+	shortLabelRu: "Крафт-пакет самоклеящийся (50 сут.)",
+	statutoryShelfLifeDays: 50,
+	sealingMethodRu: "Встроенный самоклеящийся клапан с защитным лайнером",
+	sanpinClauseRu: "СанПиН 3.3686-21 п. 3632 (Таблица 3.14)",
+	gostStandardRu: "ГОСТ Р ИСО 11607-1-2018 / ГОСТ 10354",
+	descriptionRu: "Пакет из влагопрочной крафт-бумаги с липким клапаном. Срок 50 суток.",
+	isHeatSealed: false,
+	isImmediateUseOnly: false,
+};
+
 export const SANPIN_PACKAGING_MATERIALS: readonly SanpinPackagingMaterialDefinition[] = [
-	{
-		id: "kraft_self_seal",
-		nameRu: "Крафт-пакет бумажный самоклеящийся",
-		shortLabelRu: "Крафт-пакет самоклеящийся (50 сут.)",
-		statutoryShelfLifeDays: 50,
-		sealingMethodRu: "Встроенный самоклеящийся клапан с защитным лайнером",
-		sanpinClauseRu: "СанПиН 3.3686-21 п. 3632 (Таблица 3.14)",
-		gostStandardRu: "ГОСТ Р ИСО 11607-1-2018 / ГОСТ 10354",
-		descriptionRu: "Пакет из влагопрочной крафт-бумаги с липким клапаном. Срок 50 суток.",
-		isHeatSealed: false,
-		isImmediateUseOnly: false,
-	},
+	DEFAULT_SANPIN_PACKAGING_MATERIAL,
 	{
 		id: "heat_seal_roll",
 		nameRu: "Термосварочный рулон (бумага + пленка)",
@@ -88,5 +90,5 @@ export const SANPIN_PACKAGING_MATERIALS: readonly SanpinPackagingMaterialDefinit
 ];
 
 export function getSanpinPackagingMaterial(id: SanpinPackagingMaterialId): SanpinPackagingMaterialDefinition {
-	return SANPIN_PACKAGING_MATERIALS.find((m) => m.id === id) || SANPIN_PACKAGING_MATERIALS[0]!;
+	return SANPIN_PACKAGING_MATERIALS.find((m) => m.id === id) ?? DEFAULT_SANPIN_PACKAGING_MATERIAL;
 }

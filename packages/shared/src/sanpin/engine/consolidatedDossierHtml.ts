@@ -11,7 +11,11 @@
  * ============================================================================
  */
 
-import { DEFAULT_CLINIC_LEGAL, formatRussianSheetsCount } from "./sanpinNorms.js";
+import {
+	DEFAULT_CLINIC_LEGAL,
+	formatRussianSheetsCount,
+	resolveConsolidatedForm257Records,
+} from "./sanpinNorms.js";
 import type {
 	ClinicLegalInfo,
 	ConsolidatedSanpinJournalData,
@@ -46,7 +50,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 			: `за текущий отчетный период (${new Date().toLocaleDateString("ru-RU")})`;
 
 	const psoRecords = data.psoRecords || [];
-	const form257Records = (data.form257Records || data.sterilizationCycles || []) as readonly Form257Record[];
+	const form257Records = resolveConsolidatedForm257Records(data);
 	const bactericidalSessions = data.bactericidalSessions || [];
 	const generalCleanings = data.generalCleanings || [];
 	const temperatureLogs = data.temperatureLogs || [];

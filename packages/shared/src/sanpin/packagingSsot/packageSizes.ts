@@ -21,6 +21,16 @@ export interface SanpinPackageSizeDefinition {
 	readonly standardCapacityItems: number;
 }
 
+const DEFAULT_SANPIN_PACKAGE_SIZE: SanpinPackageSizeDefinition = {
+	id: "size_100x200",
+	widthMm: 100,
+	heightMm: 200,
+	dimensionsMmRu: "100 × 200 мм",
+	titleRu: "Стандартный (щипцы и элеваторы)",
+	dentalApplicationRu: "Хирургические щипцы, элеваторы, базовый терапевтический лоток",
+	standardCapacityItems: 5,
+};
+
 export const SANPIN_PACKAGE_SIZES: readonly SanpinPackageSizeDefinition[] = [
 	{
 		id: "size_75x150",
@@ -31,15 +41,7 @@ export const SANPIN_PACKAGE_SIZES: readonly SanpinPackageSizeDefinition[] = [
 		dentalApplicationRu: "Смотровой лоток, алмазные и твердосплавные боры, файлы, полиры",
 		standardCapacityItems: 6,
 	},
-	{
-		id: "size_100x200",
-		widthMm: 100,
-		heightMm: 200,
-		dimensionsMmRu: "100 × 200 мм",
-		titleRu: "Стандартный (щипцы и элеваторы)",
-		dentalApplicationRu: "Хирургические щипцы, элеваторы, базовый терапевтический лоток",
-		standardCapacityItems: 5,
-	},
+	DEFAULT_SANPIN_PACKAGE_SIZE,
 	{
 		id: "size_100x250",
 		widthMm: 100,
@@ -70,5 +72,5 @@ export const SANPIN_PACKAGE_SIZES: readonly SanpinPackageSizeDefinition[] = [
 ];
 
 export function getSanpinPackageSize(id: SanpinPackageSizeId): SanpinPackageSizeDefinition {
-	return SANPIN_PACKAGE_SIZES.find((s) => s.id === id) || SANPIN_PACKAGE_SIZES[1]!;
+	return SANPIN_PACKAGE_SIZES.find((s) => s.id === id) ?? DEFAULT_SANPIN_PACKAGE_SIZE;
 }

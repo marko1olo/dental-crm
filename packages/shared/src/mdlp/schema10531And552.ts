@@ -228,13 +228,15 @@ export function safeParseMdlpCanonicalSchemaXml(xml: unknown):
 		return { success: false, errors: ["Пустой XML-документ МДЛП."] };
 	}
 	const actionMatch = /action_id="(10531|531|552)"/.exec(xml);
-	if (!actionMatch) {
+	const rawCode = actionMatch?.[1];
+	const schemaCode: CanonicalMdlpSchemaCode | null =
+		rawCode === "10531" || rawCode === "531" || rawCode === "552" ? rawCode : null;
+	if (!schemaCode) {
 		return {
 			success: false,
 			errors: ["XML не содержит допустимый action_id (10531, 531 или 552)."],
 		};
 	}
-	const schemaCode = actionMatch[1] as CanonicalMdlpSchemaCode;
 	const sgtins: string[] = [];
 	const re = /<sgtin>([^<]+)<\/sgtin>/g;
 	let m: RegExpExecArray | null;

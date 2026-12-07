@@ -28,24 +28,26 @@ export interface SanpinSterilizationRegimeDefinition {
 	readonly dentalApplicationRu: string;
 }
 
+const DEFAULT_SANPIN_STERILIZATION_REGIME: SanpinSterilizationRegimeDefinition = {
+	id: "steam_134_5min",
+	nameRu: "Паровой автоклав: 134°C / 2.1 бар / 5 мин (Стандартный стоматологический)",
+	shortLabelRu: "Автоклав 134°C (5 мин / 2.1 бар)",
+	methodType: "steam_autoclave",
+	targetTemperatureCelsius: 134,
+	minTemperatureCelsius: 134,
+	maxTemperatureCelsius: 138,
+	targetPressureBar: 2.1,
+	minPressureBar: 2.0,
+	maxPressureBar: 2.3,
+	targetExposureMinutes: 5,
+	minExposureMinutes: 5,
+	recommendedIndicatorClass: 5,
+	sanpinNormClauseRu: "СанПиН 3.3686-21 Таблица 3.12 (Паровой метод, режим 1)",
+	dentalApplicationRu: "Металлические инструменты, наконечники, боры, смотровые лотки",
+};
+
 export const SANPIN_STERILIZATION_REGIMES: readonly SanpinSterilizationRegimeDefinition[] = [
-	{
-		id: "steam_134_5min",
-		nameRu: "Паровой автоклав: 134°C / 2.1 бар / 5 мин (Стандартный стоматологический)",
-		shortLabelRu: "Автоклав 134°C (5 мин / 2.1 бар)",
-		methodType: "steam_autoclave",
-		targetTemperatureCelsius: 134,
-		minTemperatureCelsius: 134,
-		maxTemperatureCelsius: 138,
-		targetPressureBar: 2.1,
-		minPressureBar: 2.0,
-		maxPressureBar: 2.3,
-		targetExposureMinutes: 5,
-		minExposureMinutes: 5,
-		recommendedIndicatorClass: 5,
-		sanpinNormClauseRu: "СанПиН 3.3686-21 Таблица 3.12 (Паровой метод, режим 1)",
-		dentalApplicationRu: "Металлические инструменты, наконечники, боры, смотровые лотки",
-	},
+	DEFAULT_SANPIN_STERILIZATION_REGIME,
 	{
 		id: "steam_121_20min",
 		nameRu: "Паровой автоклав: 121°C / 1.1 бар / 20 мин (Деликатный для термолабильных изделий)",
@@ -102,5 +104,5 @@ export const SANPIN_STERILIZATION_REGIMES: readonly SanpinSterilizationRegimeDef
 export const STERILIZATION_REGIMES = SANPIN_STERILIZATION_REGIMES;
 
 export function getSanpinSterilizationRegime(id: SanpinSterilizationRegimeId): SanpinSterilizationRegimeDefinition {
-	return SANPIN_STERILIZATION_REGIMES.find((r) => r.id === id) || SANPIN_STERILIZATION_REGIMES[0]!;
+	return SANPIN_STERILIZATION_REGIMES.find((r) => r.id === id) ?? DEFAULT_SANPIN_STERILIZATION_REGIME;
 }

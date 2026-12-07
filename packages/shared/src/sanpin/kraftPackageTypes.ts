@@ -52,20 +52,22 @@ export interface KraftPackageMaterialDefinition {
 	readonly isTransparentFilm: boolean;
 }
 
+const DEFAULT_KRAFT_PACKAGE_MATERIAL: KraftPackageMaterialDefinition = {
+	id: "paper_self_seal_single",
+	nameRu: "Крафт-пакет бумажный самоклеящийся одинарный",
+	shortLabelRu: "Крафт-пакет одинарный (50 сут.)",
+	statutoryShelfLifeDays: 50,
+	sealingMethodRu: "Встроенная самоклеящаяся лента с защитным лайнером",
+	sanpinClauseRu: "СанПиН 3.3686-21 п. 3632 (Таблица 3.14)",
+	gostStandardRu: "ГОСТ Р ИСО 11607-1-2018 / ГОСТ 10354",
+	descriptionRu: "Однослойный бумажный крафт-пакет с термовлагостойким клеевым слоем. Для базового терапевтического и смотрового инструментария.",
+	recommendedSterilizationMethod: "steam_autoclave_134",
+	isHeatSealed: false,
+	isTransparentFilm: false,
+};
+
 export const KRAFT_PACKAGE_MATERIALS: readonly KraftPackageMaterialDefinition[] = [
-	{
-		id: "paper_self_seal_single",
-		nameRu: "Крафт-пакет бумажный самоклеящийся одинарный",
-		shortLabelRu: "Крафт-пакет одинарный (50 сут.)",
-		statutoryShelfLifeDays: 50,
-		sealingMethodRu: "Встроенная самоклеящаяся лента с защитным лайнером",
-		sanpinClauseRu: "СанПиН 3.3686-21 п. 3632 (Таблица 3.14)",
-		gostStandardRu: "ГОСТ Р ИСО 11607-1-2018 / ГОСТ 10354",
-		descriptionRu: "Однослойный бумажный крафт-пакет с термовлагостойким клеевым слоем. Для базового терапевтического и смотрового инструментария.",
-		recommendedSterilizationMethod: "steam_autoclave_134",
-		isHeatSealed: false,
-		isTransparentFilm: false,
-	},
+	DEFAULT_KRAFT_PACKAGE_MATERIAL,
 	{
 		id: "paper_self_seal_double",
 		nameRu: "Крафт-пакет бумажный двойной (двойная упаковка)",
@@ -130,6 +132,16 @@ export interface KraftPackageSizeDefinition {
 	readonly typicalCapacityItemsCount: number;
 }
 
+const DEFAULT_KRAFT_PACKAGE_SIZE: KraftPackageSizeDefinition = {
+	id: "size_100x200",
+	dimensionsMmRu: "100 × 200 мм",
+	widthMm: 100,
+	heightMm: 200,
+	titleRu: "Стандартный (для смотрового набора и щипцов)",
+	recommendedUsageRu: "Базовый смотровой терапевтический лоток, экстракционные щипцы, элеваторы, пинцеты",
+	typicalCapacityItemsCount: 5,
+};
+
 export const KRAFT_PACKAGE_SIZES: readonly KraftPackageSizeDefinition[] = [
 	{
 		id: "size_75x150",
@@ -140,15 +152,7 @@ export const KRAFT_PACKAGE_SIZES: readonly KraftPackageSizeDefinition[] = [
 		recommendedUsageRu: "Эндодонтические файлы, алмазные и твердосплавные боры, ультразвуковые насадки, полиры",
 		typicalCapacityItemsCount: 6,
 	},
-	{
-		id: "size_100x200",
-		dimensionsMmRu: "100 × 200 мм",
-		widthMm: 100,
-		heightMm: 200,
-		titleRu: "Стандартный (для смотрового набора и щипцов)",
-		recommendedUsageRu: "Базовый смотровой терапевтический лоток, экстракционные щипцы, элеваторы, пинцеты",
-		typicalCapacityItemsCount: 5,
-	},
+	DEFAULT_KRAFT_PACKAGE_SIZE,
 	{
 		id: "size_150x250",
 		dimensionsMmRu: "150 × 250 мм",
@@ -292,12 +296,12 @@ export type ThermalPrintJobDto = z.infer<typeof thermalPrintJobDtoSchema>;
 
 export function getKraftMaterialDefinition(id: KraftPackageMaterialId): KraftPackageMaterialDefinition {
 	const found = KRAFT_PACKAGE_MATERIALS.find((m) => m.id === id);
-	return found || KRAFT_PACKAGE_MATERIALS[0]!;
+	return found ?? DEFAULT_KRAFT_PACKAGE_MATERIAL;
 }
 
 export function getKraftSizeDefinition(id: KraftPackageSizeId): KraftPackageSizeDefinition {
 	const found = KRAFT_PACKAGE_SIZES.find((s) => s.id === id);
-	return found || KRAFT_PACKAGE_SIZES[1]!;
+	return found ?? DEFAULT_KRAFT_PACKAGE_SIZE;
 }
 
 export function calculateSanpinKraftLifespanDays(materialId: KraftPackageMaterialId): number {

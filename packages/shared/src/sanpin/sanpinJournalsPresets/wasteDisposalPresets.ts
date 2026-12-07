@@ -15,6 +15,29 @@ import type {
 // 6. МЕДИЦИНСКИЕ ОТХОДЫ КЛАССОВ А, Б, В, Г (САНПИН 2.1.3684-21)
 // ─────────────────────────────────────────────────────────────────────────────
 
+const DEFAULT_MEDICAL_WASTE_CLASS_B: MedicalWasteDisposalPresetDefinition = {
+	classCode: "class_B",
+	titleRu: "Класс Б — Эпидемиологически опасные (инфицированные) отходы",
+	colorCodeRu: "Желтый",
+	statutoryColorHex: "#FACC15",
+	containerTypeRu:
+		"Желтые герметичные пакеты / одноразовые непрокалываемые контейнеры для острых предметов",
+	defaultTareWeightKg: 0.12,
+	statutoryDensityKgPerLiter: 0.12,
+	maxStorageWithoutColdHours: 24,
+	typicalDentalItemsRu: [
+		"Ватные валики, марлевые турунды и салфетки с кровью/слюной",
+		"Карпульные инъекционные иглы и одноразовые карпулы от анестетика",
+		"Одноразовые скальпели, лезвия 15C, шовный материал и биоптаты",
+		"Слюноотсосы, аспирационные наконечники, использованные маски и перчатки",
+		"Удаленные зубы и фрагменты костных тканей",
+	],
+	mandatoryDisinfectionProtocolRu:
+		"Обязательное химическое обеззараживание в дезрастворе (или автоклавирование) перед герметизацией и передачей лицензированной организации.",
+	sanpinClauseRu:
+		"СанПиН 2.1.3684-21 п. 168 (Инфицированные и потенциально инфицированные материалы)",
+};
+
 export const SANPIN_MEDICAL_WASTE_PRESETS: readonly MedicalWasteDisposalPresetDefinition[] = [
 	{
 		classCode: "class_A",
@@ -36,28 +59,7 @@ export const SANPIN_MEDICAL_WASTE_PRESETS: readonly MedicalWasteDisposalPresetDe
 		sanpinClauseRu:
 			"СанПиН 2.1.3684-21 п. 165 (Отходы, не имевшие контакта с биологическими жидкостями пациентов)",
 	},
-	{
-		classCode: "class_B",
-		titleRu: "Класс Б — Эпидемиологически опасные (инфицированные) отходы",
-		colorCodeRu: "Желтый",
-		statutoryColorHex: "#FACC15",
-		containerTypeRu:
-			"Желтые герметичные пакеты / одноразовые непрокалываемые контейнеры для острых предметов",
-		defaultTareWeightKg: 0.12,
-		statutoryDensityKgPerLiter: 0.12,
-		maxStorageWithoutColdHours: 24,
-		typicalDentalItemsRu: [
-			"Ватные валики, марлевые турунды и салфетки с кровью/слюной",
-			"Карпульные инъекционные иглы и одноразовые карпулы от анестетика",
-			"Одноразовые скальпели, лезвия 15C, шовный материал и биоптаты",
-			"Слюноотсосы, аспирационные наконечники, использованные маски и перчатки",
-			"Удаленные зубы и фрагменты костных тканей",
-		],
-		mandatoryDisinfectionProtocolRu:
-			"Обязательное химическое обеззараживание в дезрастворе (или автоклавирование) перед герметизацией и передачей лицензированной организации.",
-		sanpinClauseRu:
-			"СанПиН 2.1.3684-21 п. 168 (Инфицированные и потенциально инфицированные материалы)",
-	},
+	DEFAULT_MEDICAL_WASTE_CLASS_B,
 	{
 		classCode: "class_V",
 		titleRu: "Класс В — Чрезвычайно эпидемиологически опасные отходы",
@@ -103,5 +105,5 @@ export function getMedicalWastePreset(
 	classCode: MedicalWasteDisposalClassCode,
 ): MedicalWasteDisposalPresetDefinition {
 	const found = SANPIN_MEDICAL_WASTE_PRESETS.find((p) => p.classCode === classCode);
-	return found || SANPIN_MEDICAL_WASTE_PRESETS[1]!; // Default: Class B
+	return found ?? DEFAULT_MEDICAL_WASTE_CLASS_B; // Default: Class B
 }

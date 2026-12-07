@@ -391,19 +391,14 @@ export function generateGeneralCleaningJournalPrintHtml(
 	let clinic: ClinicLegalInfo;
 	let periodLabel: string | undefined;
 
-	if (Array.isArray(recordsOrParams)) {
+	if ("records" in recordsOrParams) {
+		records = recordsOrParams.records || [];
+		clinic = recordsOrParams.clinicInfo || DEFAULT_CLINIC_LEGAL;
+		periodLabel = recordsOrParams.periodLabelRu;
+	} else {
 		records = recordsOrParams;
 		clinic = clinicInfoArg || DEFAULT_CLINIC_LEGAL;
 		periodLabel = periodLabelArg;
-	} else {
-		const config = recordsOrParams as {
-			records: readonly GeneralCleaningJournalRecord[];
-			clinicInfo?: ClinicLegalInfo | undefined;
-			periodLabelRu?: string | undefined;
-		};
-		records = config.records || [];
-		clinic = config.clinicInfo || DEFAULT_CLINIC_LEGAL;
-		periodLabel = config.periodLabelRu;
 	}
 
 	const rowsHtml = records

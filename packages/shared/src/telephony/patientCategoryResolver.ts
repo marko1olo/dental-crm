@@ -29,10 +29,19 @@ export function resolvePatientCategory(
 ): TelephonyPatientCategory {
 	if (!patient) return "Первичный";
 
-	const p = patient as TelephonyVipCheckablePatient;
-	if (p.isVip === true || p.category === "VIP") return "VIP";
-	if (p.administrativeProfile?.loyaltyTier === "vip" || p.loyaltyTier === "vip") return "VIP";
-	if (Array.isArray(p.tags) && p.tags.some((t: unknown) => typeof t === "string" && t.trim().toLowerCase() === "vip")) {
+	if ("isVip" in patient && patient.isVip === true) return "VIP";
+	if ("category" in patient && patient.category === "VIP") return "VIP";
+	const adminLoyaltyTier =
+		patient.administrativeProfile && "loyaltyTier" in patient.administrativeProfile
+			? patient.administrativeProfile.loyaltyTier
+			: undefined;
+	const directLoyaltyTier = "loyaltyTier" in patient ? patient.loyaltyTier : undefined;
+	if (adminLoyaltyTier === "vip" || directLoyaltyTier === "vip") return "VIP";
+	if (
+		"tags" in patient &&
+		Array.isArray(patient.tags) &&
+		patient.tags.some((t: unknown) => typeof t === "string" && t.trim().toLowerCase() === "vip")
+	) {
 		return "VIP";
 	}
 	if (patient.notes && /(^|[^a-zA-Zа-яА-ЯёЁ0-9])(vip|вип)($|[^a-zA-Zа-яА-ЯёЁ0-9])/iu.test(patient.notes)) return "VIP";

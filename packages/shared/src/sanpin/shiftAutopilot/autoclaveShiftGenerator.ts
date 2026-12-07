@@ -28,6 +28,16 @@ export interface CanonicalShiftAutoclaveOptions {
  * Канонический сменный цикл автоклава ЦСО (134°C, 2.15 бар, 5 мин).
  * SSOT пакетного автопилота с автоматическим списанием со склада по Soft Negative Stock.
  */
+function resolvePrimaryAutoclaveModel() {
+	const model =
+		CLINIC_AUTOCLAVE_MODELS.find((a) => a.id === "AUTO-MELAG-01") ??
+		CLINIC_AUTOCLAVE_MODELS[0];
+	if (!model) {
+		throw new Error("Справочник автоклавов клиники пуст");
+	}
+	return model;
+}
+
 export function createCanonicalShiftAutoclaveBatch(
 	options: CanonicalShiftAutoclaveOptions = {},
 ): AutoclaveCycleRecord {
@@ -37,7 +47,7 @@ export function createCanonicalShiftAutoclaveBatch(
 	const operatorFullName = options.operatorFullName || "Медсестра ЦСО";
 	const operatorPosition = options.operatorPosition || "Медицинская сестра ЦСО";
 	const headNurseFullName = options.headNurseFullName || "Главная медсестра";
-	const melagApp = CLINIC_AUTOCLAVE_MODELS.find((a) => a.id === "AUTO-MELAG-01") || CLINIC_AUTOCLAVE_MODELS[0]!;
+	const melagApp = resolvePrimaryAutoclaveModel();
 	const chamberPoints = createDefault5ChamberPoints("steam_134_5min");
 
 	return createAutoclaveRecord({
@@ -71,8 +81,11 @@ export function generateShiftAutoclaveRecords(
 	operatorPosition: string,
 	headNurseFullName: string,
 ): AutoclaveCycleRecord[] {
-	const melagApp = CLINIC_AUTOCLAVE_MODELS.find((a) => a.id === "AUTO-MELAG-01") || CLINIC_AUTOCLAVE_MODELS[0]!;
-	const eurondaApp = CLINIC_AUTOCLAVE_MODELS.find((a) => a.id === "AUTO-EURONDA-02") || CLINIC_AUTOCLAVE_MODELS[1] || melagApp;
+	const melagApp = resolvePrimaryAutoclaveModel();
+	const eurondaApp =
+		CLINIC_AUTOCLAVE_MODELS.find((a) => a.id === "AUTO-EURONDA-02") ??
+		CLINIC_AUTOCLAVE_MODELS[1] ??
+		melagApp;
 
 	const melagChamberPoints = createDefault5ChamberPoints("steam_134_5min");
 	const eurondaChamberPoints = createDefault5ChamberPoints("steam_134_20min");

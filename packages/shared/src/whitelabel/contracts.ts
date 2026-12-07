@@ -5,37 +5,39 @@ export const ANDROID_PACKAGE_ID_REGEX = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,5
 export const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
 export function isSafePublicHttpsUrl(rawUrl: string): boolean {
-	try {
-		const parsed = new URL(rawUrl);
-		if (parsed.protocol !== "https:") return false;
-		const host = parsed.hostname.toLowerCase();
-		if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
-			return false;
-		}
-		if (host.startsWith("[") || host.includes(":")) {
-			// Reject IPv6 literals for WebPush endpoints
-			return false;
-		}
-		const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-		if (ipv4Match) {
-			const a = Number(ipv4Match[1]);
-			const b = Number(ipv4Match[2]);
-			if (
-				a === 0 ||
-				a === 10 ||
-				a === 127 ||
-				(a === 169 && b === 254) ||
-				(a === 172 && b >= 16 && b <= 31) ||
-				(a === 192 && b === 168) ||
-				(a === 100 && b >= 64 && b <= 127)
-			) {
-				return false;
-			}
-		}
-		return true;
-	} catch {
+	if (typeof URL.canParse === "function" && !URL.canParse(rawUrl)) {
 		return false;
 	}
+	if (!/^https:\/\//i.test(rawUrl.trim())) {
+		return false;
+	}
+	const parsed = new URL(rawUrl);
+	if (parsed.protocol !== "https:") return false;
+	const host = parsed.hostname.toLowerCase();
+	if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
+		return false;
+	}
+	if (host.startsWith("[") || host.includes(":")) {
+		// Reject IPv6 literals for WebPush endpoints
+		return false;
+	}
+	const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+	if (ipv4Match) {
+		const a = Number(ipv4Match[1]);
+		const b = Number(ipv4Match[2]);
+		if (
+			a === 0 ||
+			a === 10 ||
+			a === 127 ||
+			(a === 169 && b === 254) ||
+			(a === 172 && b >= 16 && b <= 31) ||
+			(a === 192 && b === 168) ||
+			(a === 100 && b >= 64 && b <= 127)
+		) {
+			return false;
+		}
+	}
+	return true;
 }
 
 export function isSafeRelativePortalUrl(rawUrl: string): boolean {

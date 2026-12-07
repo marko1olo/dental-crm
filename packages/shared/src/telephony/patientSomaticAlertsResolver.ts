@@ -36,7 +36,7 @@ export function resolvePatientSomaticAlerts(
 
 	// 1. Check direct allergies property if present
 	if (patient && typeof patient === "object" && "allergies" in patient) {
-		const rawAllergies = (patient as { allergies?: unknown }).allergies;
+		const rawAllergies: unknown = patient.allergies;
 		if (Array.isArray(rawAllergies)) {
 			for (const a of rawAllergies) {
 				if (typeof a === "string" && a.trim()) {

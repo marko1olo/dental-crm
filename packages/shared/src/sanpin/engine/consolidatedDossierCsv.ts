@@ -11,11 +11,13 @@
  * ============================================================================
  */
 
-import { DEFAULT_CLINIC_LEGAL, escapeCsvField, formatRussianSheetsCount } from "./sanpinNorms.js";
-import type {
-	ConsolidatedSanpinJournalData,
-	Form257Record,
-} from "./types.js";
+import {
+	DEFAULT_CLINIC_LEGAL,
+	escapeCsvField,
+	formatRussianSheetsCount,
+	resolveConsolidatedForm257Records,
+} from "./sanpinNorms.js";
+import type { ConsolidatedSanpinJournalData } from "./types.js";
 
 export function exportSanpinConsolidatedArchiveToCsv(data: ConsolidatedSanpinJournalData): string {
 	const clinic = data.clinicInfo || data.clinicLegalInfo || DEFAULT_CLINIC_LEGAL;
@@ -28,7 +30,7 @@ export function exportSanpinConsolidatedArchiveToCsv(data: ConsolidatedSanpinJou
 			: `за текущий отчетный период (${new Date().toLocaleDateString("ru-RU")})`;
 
 	const psoRecords = data.psoRecords || [];
-	const form257Records = (data.form257Records || data.sterilizationCycles || []) as readonly Form257Record[];
+	const form257Records = resolveConsolidatedForm257Records(data);
 	const bactericidalSessions = data.bactericidalSessions || [];
 	const generalCleanings = data.generalCleanings || [];
 	const temperatureLogs = data.temperatureLogs || [];

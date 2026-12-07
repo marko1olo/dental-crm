@@ -75,6 +75,9 @@ export function resolvePatientUpcomingAppointment(
 			}).format(dateObj)
 		: "—";
 
+	const resolvedStatus: "planned" | "confirmed" =
+		nextAppt.status === "confirmed" ? "confirmed" : "planned";
+
 	return {
 		appointmentId: nextAppt.id,
 		startsAt: rawStartsAt,
@@ -84,7 +87,7 @@ export function resolvePatientUpcomingAppointment(
 		doctorName,
 		chairName: null,
 		reason: nextAppt.reason || nextAppt.comment || null,
-		status: (nextAppt.status as "planned" | "confirmed" | "completed" | "cancelled") || "planned",
+		status: resolvedStatus,
 		isToday,
 		isTomorrow,
 	};

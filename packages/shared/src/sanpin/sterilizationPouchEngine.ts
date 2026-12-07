@@ -125,15 +125,17 @@ export interface ChairsideTrayPreset {
 	readonly shelfLifeDays: number;
 }
 
+const DEFAULT_CHAIRSIDE_TRAY_PRESET: ChairsideTrayPreset = {
+	trayKind: "therapeutic",
+	labelRu: "Терапевтический лоток смотровой (зеркало, зонд, пинцет, гладилка)",
+	shortLabelRu: "Лоток терапевта",
+	defaultSuffix: "01",
+	packageMaterialRu: "Крафт-пакет бумажный самоклеящийся",
+	shelfLifeDays: 50,
+};
+
 export const CHAIRSIDE_TRAY_PRESETS: readonly ChairsideTrayPreset[] = [
-	{
-		trayKind: "therapeutic",
-		labelRu: "Терапевтический лоток смотровой (зеркало, зонд, пинцет, гладилка)",
-		shortLabelRu: "Лоток терапевта",
-		defaultSuffix: "01",
-		packageMaterialRu: "Крафт-пакет бумажный самоклеящийся",
-		shelfLifeDays: 50,
-	},
+	DEFAULT_CHAIRSIDE_TRAY_PRESET,
 	{
 		trayKind: "surgical",
 		labelRu: "Хирургический набор экстракционный (элеваторы, щипцы, кюрета)",
@@ -420,7 +422,9 @@ export function createChairsidePouchRecord(
 	const pouchCode = normalizeChairsidePouchCode(options.customCode || parsed.pouchCode);
 	const trayKind: ChairsideTrayKind = options.trayKind || parsed.detectedKind;
 
-	const trayPreset = CHAIRSIDE_TRAY_PRESETS.find((p) => p.trayKind === trayKind) || CHAIRSIDE_TRAY_PRESETS[0]!;
+	const trayPreset =
+		CHAIRSIDE_TRAY_PRESETS.find((p) => p.trayKind === trayKind) ??
+		DEFAULT_CHAIRSIDE_TRAY_PRESET;
 	const packDateIso = parsed.parsedPackDateIso || refDateIso;
 
 	// Срок годности по СанПиН (50-180 суток в зависимости от упаковки)

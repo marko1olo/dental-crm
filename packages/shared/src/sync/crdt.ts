@@ -306,6 +306,24 @@ export function mergeSomaticSafetyField(
 	};
 }
 
+function isValidMergedEntity<T extends Record<string, unknown>>(
+	candidate: Record<string, unknown>,
+	entityId: string,
+	serverEntity: Record<string, unknown> | null | undefined,
+): candidate is T {
+	if (candidate.id !== entityId) {
+		return false;
+	}
+	if (serverEntity) {
+		for (const key of Object.keys(serverEntity)) {
+			if (!(key in candidate)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 /**
  * Deterministic Field-Level Last-Write-Wins (LWW) CRDT & Three-Way Merging.
  *
@@ -358,8 +376,11 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 		}
 
 		const created: Record<string, unknown> = { ...clientPatch, id: entityId };
+		if (!isValidMergedEntity<T>(created, entityId, null)) {
+			throw new Error("Некорректный идентификатор создаваемой сущности CRDT");
+		}
 		return {
-			mergedEntity: created as T,
+			mergedEntity: created,
 			updatedVector: newVector,
 			changedFields,
 			conflicts: [],
@@ -529,8 +550,12 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 	const hasSomaticConflicts = conflicts.some(
 		(c) => c.strategy === "somatic_safety_union",
 	);
+	const resolvedId = typeof merged.id === "string" ? merged.id : entityId;
+	if (!isValidMergedEntity<T>(merged, resolvedId, serverEntity)) {
+		throw new Error("Нарушение инварианта полей при слиянии CRDT");
+	}
 	return {
-		mergedEntity: merged as T,
+		mergedEntity: merged,
 		updatedVector: mergedVector,
 		changedFields,
 		conflicts,

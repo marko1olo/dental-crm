@@ -20,7 +20,11 @@ import {
 	Save,
 	Wrench,
 } from "lucide-react";
-import { SQL_PRECHECK_ALLOWLIST_KEYS } from "@dental/shared";
+import {
+	SQL_PRECHECK_ALLOWLIST_KEYS,
+	SqlPrecheckKeySchema,
+	type SqlPrecheckKey,
+} from "@dental/shared";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
@@ -30,6 +34,7 @@ import {
 	DenteMoney,
 	DenteSelect,
 	DenteTextarea,
+	DenteVirtualTable,
 } from "../../../../components/ui";
 import {
 	createAgentHook,
@@ -741,7 +746,9 @@ export const ItAdminTasksAndUsageView: React.FC<{
 	const queryClient = useQueryClient();
 	const [title, setTitle] = useState("");
 	const [cron, setCron] = useState("0 9 * * 1-5");
-	const [sqlPreCheckKey, setSqlPreCheckKey] = useState<string>(SQL_PRECHECK_ALLOWLIST_KEYS[0] ?? "none");
+	const [sqlPreCheckKey, setSqlPreCheckKey] = useState<SqlPrecheckKey>(
+		SQL_PRECHECK_ALLOWLIST_KEYS[0],
+	);
 	const [promptTemplate, setPromptTemplate] = useState("");
 
 	const createTaskMutation = useMutation({
@@ -749,7 +756,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 			createScheduledAgentTask({
 				title: title.trim(),
 				cronExpression: cron.trim(),
-				sqlPrecheckKey: sqlPreCheckKey as (typeof SQL_PRECHECK_ALLOWLIST_KEYS)[number],
+				sqlPrecheckKey: sqlPreCheckKey,
 				promptTemplate: promptTemplate.trim(),
 				skillId: null,
 				maxCostKopecksPerRun: 500,
@@ -824,7 +831,12 @@ export const ItAdminTasksAndUsageView: React.FC<{
 					<DenteSelect
 						ariaLabel="Условие предварительной проверки"
 						value={sqlPreCheckKey}
-						onChange={setSqlPreCheckKey}
+						onChange={(val) => {
+							const parsed = SqlPrecheckKeySchema.safeParse(val);
+							if (parsed.success) {
+								setSqlPreCheckKey(parsed.data);
+							}
+						}}
 						options={SQL_PRECHECK_ALLOWLIST_KEYS.map((k) => ({
 							value: k,
 							label: PRECHECK_LABELS_RU[k] ?? k,
@@ -930,34 +942,75 @@ export const ItAdminTasksAndUsageView: React.FC<{
 						За выбранный период списаний по контурам ещё не зафиксировано.
 					</div>
 				) : (
-					<div className="overflow-x-auto">
-						<table className="w-full text-xs border-collapse">
-							<thead>
-								<tr className="border-b border-[var(--line)] text-left text-[var(--ink-muted)]">
-									<th className="py-2 pr-3 font-medium">Контур</th>
-									<th className="py-2 pr-3 font-medium text-right">Запросов</th>
-									<th className="py-2 pr-3 font-medium text-right">Токенов (вход / выход)</th>
-									<th className="py-2 font-medium text-right">Оценка расхода</th>
-								</tr>
-							</thead>
-							<tbody>
-								{usageBuckets.map((b, idx) => (
-									<tr key={`${b.costBucket}:${idx}`} className="border-b border-[var(--line)]/60">
-										<td className="py-2 pr-3 font-medium text-[var(--ink)]">
-											{COST_BUCKET_LABELS_RU[b.costBucket] ?? b.costBucket}
-										</td>
-										<td className="py-2 pr-3 text-right font-mono tabular-nums">{b.requestsCount}</td>
-										<td className="py-2 pr-3 text-right font-mono tabular-nums">
+					<DenteVirtualTable
+						rows={usageBuckets}
+						getRowKey={(b, idx) => `${b.costBucket}:${idx}`}
+						rowHeightPx={44}
+						containerHeightPx={320}
+						ariaLabel="Расход ресурсов по контурам"
+						columns={[
+							{
+								key: "contour",
+								header: "Контур",
+								align: "left",
+								render: (b) => (
+									<span className="font-medium text-[var(--ink)]">
+										{COST_BUCKET_LABELS_RU[b.costBucket] ?? b.costBucket}
+									</span>
+								),
+							},
+							{
+								key: "requests",
+								header: "Запросов",
+								align: "right",
+								render: (b) => (
+									<span className="font-mono tabular-nums">{b.requestsCount}</span>
+								),
+							},
+							{
+								key: "tokens",
+								header: "Токенов (вход / выход)",
+								align: "right",
+								render: (b) => (
+									<span className="font-mono tabular-nums">
+										{b.promptTokens} / {b.completionTokens}
+									</span>
+								),
+							},
+							{
+								key: "cost",
+								header: "Оценка расхода",
+								align: "right",
+								render: (b) => (
+									<DenteMoney kopecks={b.costKopecks} showKopecks={true} size="sm" />
+								),
+							},
+						]}
+						renderMobileCard={(b) => (
+							<div className="space-y-1.5 min-w-0">
+								<div className="flex items-center justify-between gap-2 min-w-0">
+									<span className="text-sm font-semibold text-[var(--ink)] truncate">
+										{COST_BUCKET_LABELS_RU[b.costBucket] ?? b.costBucket}
+									</span>
+									<DenteMoney kopecks={b.costKopecks} showKopecks={true} size="sm" />
+								</div>
+								<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+									<span>
+										Запросов:{" "}
+										<span className="font-mono tabular-nums text-[var(--ink)]">
+											{b.requestsCount}
+										</span>
+									</span>
+									<span>
+										Токенов:{" "}
+										<span className="font-mono tabular-nums text-[var(--ink)]">
 											{b.promptTokens} / {b.completionTokens}
-										</td>
-										<td className="py-2 text-right">
-											<DenteMoney kopecks={b.costKopecks} showKopecks={true} size="sm" />
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
+										</span>
+									</span>
+								</div>
+							</div>
+						)}
+					/>
 				)}
 			</DenteCard>
 		</div>

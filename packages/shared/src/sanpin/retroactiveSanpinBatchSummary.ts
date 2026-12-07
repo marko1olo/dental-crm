@@ -52,8 +52,11 @@ export function exportBatchToSanpinSummary(
 	).sort();
 	let generalCleaningCadenceCompliant = cleaningDates.length > 0;
 	for (let i = 1; i < cleaningDates.length; i++) {
-		const d1 = parseDateUtc(cleaningDates[i - 1]!).getTime();
-		const d2 = parseDateUtc(cleaningDates[i]!).getTime();
+		const prevDate = cleaningDates[i - 1];
+		const currDate = cleaningDates[i];
+		if (!prevDate || !currDate) continue;
+		const d1 = parseDateUtc(prevDate).getTime();
+		const d2 = parseDateUtc(currDate).getTime();
 		const gap = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
 		if (gap > 7) {
 			generalCleaningCadenceCompliant = false;

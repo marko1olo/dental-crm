@@ -23,24 +23,29 @@ export function getAvatarColor(name: string | null | undefined): {
 	text: string;
 	border: string;
 } {
+	const defaultPalette = {
+		bg: "rgba(15, 118, 110, 0.15)",
+		text: "#0f766e",
+		border: "#14b8a6",
+	} as const;
 	const palettes = [
-		{ bg: "rgba(15, 118, 110, 0.15)", text: "#0f766e", border: "#14b8a6" },
+		defaultPalette,
 		{ bg: "rgba(2, 132, 199, 0.15)", text: "#0284c7", border: "#38bdf8" },
 		{ bg: "rgba(99, 102, 241, 0.15)", text: "#6366f1", border: "#818cf8" },
 		{ bg: "rgba(168, 85, 247, 0.15)", text: "#a855f7", border: "#c084fc" },
 		{ bg: "rgba(236, 72, 153, 0.15)", text: "#ec4899", border: "#f472b6" },
 		{ bg: "rgba(245, 158, 11, 0.15)", text: "#d97706", border: "#fbbf24" },
 		{ bg: "rgba(168, 85, 247, 0.15)", text: "#059669", border: "#34d399" },
-	];
+	] as const;
 
-	if (!name) return palettes[0]!;
+	if (!name) return defaultPalette;
 	let hash = 0;
 	for (let i = 0; i < name.length; i++) {
 		hash = (hash << 5) - hash + name.charCodeAt(i);
 		hash |= 0;
 	}
 	const index = Math.abs(hash) % palettes.length;
-	return palettes[index] ?? palettes[0]!;
+	return palettes[index] ?? defaultPalette;
 }
 
 export function formatDurationTimer(totalSeconds: number): string {

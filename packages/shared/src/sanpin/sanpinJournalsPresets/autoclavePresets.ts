@@ -16,43 +16,45 @@ import type {
 // 4. ЭКСПРЕСС-ЧЕК-ЛИСТ «ПОДГОТОВКА КАБИНЕТА И СТОМАТОЛОГИЧЕСКОЙ УСТАНОВКИ»
 // ─────────────────────────────────────────────────────────────────────────────
 
+const DEFAULT_CABINET_READINESS_PRESET: CabinetReadinessPreset = {
+	type: "therapy",
+	titleRu: "Терапевтический приём (кариес, реставрация, некариозные поражения)",
+	shortLabelRu: "Терапия",
+	requiredDisinfectantsRu: ["Бациллол АФ", "Дезискраб", "Экобриз Окси", "Микаспор"],
+	defaultDisinfectantRu: "Бациллол АФ (экспресс-спрей)",
+	minExposureMinutes: 3,
+	requiredHandpiecesRu: [
+		"Турбинный наконечник с оптикой (стерильный крафт-пакет, индикатор 5 кл.)",
+		"Микромоторный угловой наконечник 1:1",
+		"Пистолет вода/воздух с одноразовой насадкой",
+	],
+	requiresCofferdam: true,
+	requiredAspirationRu: [
+		"Слюноотсос одноразовый (подключен к системе)",
+		"Пылесос аспирационный (канюля 11/16 мм)",
+	],
+	requiredSterileTrayRu: [
+		"Зеркало стоматологическое стерильное",
+		"Зонд угловой остроконечный",
+		"Пинцет анатомический",
+		"Гладилка-штопфер двухсторонняя",
+	],
+	specialtyEquipmentRu: [
+		"Фотополимеризационная лампа с одноразовым чехлом",
+		"Набор матриц, клиньев и полировочных дисков",
+		"Адгезивная система и травильный гель",
+	],
+	mandatorySurfacesRu: [
+		"Стоматологическая установка и кресло пациента",
+		"Столик врача и столик ассистента",
+		"Ручки и выключатель бестеневого светильника",
+		"Гидроблок и аспирационная система",
+		"Шланги наконечников и блок управления установкой",
+	],
+};
+
 export const CABINET_READINESS_PRESETS: readonly CabinetReadinessPreset[] = [
-	{
-		type: "therapy",
-		titleRu: "Терапевтический приём (кариес, реставрация, некариозные поражения)",
-		shortLabelRu: "Терапия",
-		requiredDisinfectantsRu: ["Бациллол АФ", "Дезискраб", "Экобриз Окси", "Микаспор"],
-		defaultDisinfectantRu: "Бациллол АФ (экспресс-спрей)",
-		minExposureMinutes: 3,
-		requiredHandpiecesRu: [
-			"Турбинный наконечник с оптикой (стерильный крафт-пакет, индикатор 5 кл.)",
-			"Микромоторный угловой наконечник 1:1",
-			"Пистолет вода/воздух с одноразовой насадкой",
-		],
-		requiresCofferdam: true,
-		requiredAspirationRu: [
-			"Слюноотсос одноразовый (подключен к системе)",
-			"Пылесос аспирационный (канюля 11/16 мм)",
-		],
-		requiredSterileTrayRu: [
-			"Зеркало стоматологическое стерильное",
-			"Зонд угловой остроконечный",
-			"Пинцет анатомический",
-			"Гладилка-штопфер двухсторонняя",
-		],
-		specialtyEquipmentRu: [
-			"Фотополимеризационная лампа с одноразовым чехлом",
-			"Набор матриц, клиньев и полировочных дисков",
-			"Адгезивная система и травильный гель",
-		],
-		mandatorySurfacesRu: [
-			"Стоматологическая установка и кресло пациента",
-			"Столик врача и столик ассистента",
-			"Ручки и выключатель бестеневого светильника",
-			"Гидроблок и аспирационная система",
-			"Шланги наконечников и блок управления установкой",
-		],
-	},
+	DEFAULT_CABINET_READINESS_PRESET,
 	{
 		type: "endodontics",
 		titleRu: "Эндодонтический приём (пульпит, периодонтит, перелечивание каналов)",
@@ -260,28 +262,30 @@ export const CABINET_READINESS_PRESETS: readonly CabinetReadinessPreset[] = [
 
 export function getCabinetReadinessPreset(type: DentalAppointmentType): CabinetReadinessPreset {
 	const found = CABINET_READINESS_PRESETS.find((p) => p.type === type);
-	return found || CABINET_READINESS_PRESETS[0]!;
+	return found ?? DEFAULT_CABINET_READINESS_PRESET;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. МУЛЬТИ-АВТОКЛАВЫ И ОБОРУДОВАНИЕ СТЕРИЛИЗАЦИОННОЙ (MELAG, EURONDA, DGM, КАСПЕР)
 // ─────────────────────────────────────────────────────────────────────────────
 
+const DEFAULT_CLINIC_AUTOCLAVE_MODEL: SterilizerHardwareDefinition = {
+	id: "melag_vacuklav_23b",
+	code: "АК-01 (Melag)",
+	brandModelRu: "Melag Vacuklav 23B+ (Германия)",
+	manufacturerRu: "MELAG Medizintechnik, Германия",
+	deviceClass: "Class_B_autoclave",
+	chamberVolumeLiters: 23,
+	serialNumber: "MEL-2024-8842",
+	supportedRegimeIds: ["steam_134_5min", "steam_134_20min", "steam_121_20min"],
+	defaultIndicatorId: "vinar_intetest_5",
+	maxCyclesPerDay: 8,
+	descriptionRu:
+		"Премиальный автоклав B-класса с фракционированным предварительным вакуумом и глубокой сушкой",
+};
+
 export const CLINIC_AUTOCLAVE_MODELS: readonly SterilizerHardwareDefinition[] = [
-	{
-		id: "melag_vacuklav_23b",
-		code: "АК-01 (Melag)",
-		brandModelRu: "Melag Vacuklav 23B+ (Германия)",
-		manufacturerRu: "MELAG Medizintechnik, Германия",
-		deviceClass: "Class_B_autoclave",
-		chamberVolumeLiters: 23,
-		serialNumber: "MEL-2024-8842",
-		supportedRegimeIds: ["steam_134_5min", "steam_134_20min", "steam_121_20min"],
-		defaultIndicatorId: "vinar_intetest_5",
-		maxCyclesPerDay: 8,
-		descriptionRu:
-			"Премиальный автоклав B-класса с фракционированным предварительным вакуумом и глубокой сушкой",
-	},
+	DEFAULT_CLINIC_AUTOCLAVE_MODEL,
 	{
 		id: "euronda_e9_next",
 		code: "АК-02 (Euronda)",
@@ -344,5 +348,5 @@ export function getSterilizerHardware(idOrCode: string): SterilizerHardwareDefin
 	const found = CLINIC_AUTOCLAVE_MODELS.find(
 		(a) => a.id === idOrCode || a.code.toLowerCase().includes(idOrCode.toLowerCase()),
 	);
-	return found || CLINIC_AUTOCLAVE_MODELS[0]!;
+	return found ?? DEFAULT_CLINIC_AUTOCLAVE_MODEL;
 }

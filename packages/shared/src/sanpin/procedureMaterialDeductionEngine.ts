@@ -594,8 +594,7 @@ export function calculateProcedureAutoDeduction(
 
 	// Дополнительные кастомные материалы (если переданы)
 	if (request.customAdditions && request.customAdditions.length > 0) {
-		for (let i = 0; i < request.customAdditions.length; i++) {
-			const custom = request.customAdditions[i]!;
+		for (const [i, custom] of request.customAdditions.entries()) {
 			const qty = Math.max(0, custom.quantity);
 			const totalCost = multiplyKopecks(custom.unitCostKopecks, qty);
 			items.push({

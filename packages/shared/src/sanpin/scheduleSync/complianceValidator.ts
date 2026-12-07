@@ -40,8 +40,9 @@ export function mapScheduleAppointmentsToSanpinDailyLoad(
 			continue;
 		}
 		const dateStr = extractIsoDateString(app.startsAt);
-		if (appointmentsByDate.has(dateStr)) {
-			appointmentsByDate.get(dateStr)!.push(app);
+		const dateBucket = appointmentsByDate.get(dateStr);
+		if (dateBucket) {
+			dateBucket.push(app);
 		}
 	}
 
@@ -100,10 +101,12 @@ export function mapScheduleAppointmentsToSanpinDailyLoad(
 				kraftPackagesCount: standard.totalKraftPackagesCount,
 			};
 
-			if (!chairBuckets.has(chairId)) {
-				chairBuckets.set(chairId, []);
+			const chairBucket = chairBuckets.get(chairId);
+			if (chairBucket) {
+				chairBucket.push(loadItem);
+			} else {
+				chairBuckets.set(chairId, [loadItem]);
 			}
-			chairBuckets.get(chairId)!.push(loadItem);
 		}
 
 		// Расчет нагрузки по каждому креслу
