@@ -26,6 +26,9 @@ export interface IssuePepSmsOtpParams {
 	smsBody: (otpCode: string) => string;
 	dedupeScopeKey: string;
 	documentId?: string | undefined;
+	targetEntityType?: string | undefined;
+	targetEntityId?: string | undefined;
+	purpose?: string | undefined;
 	clinicId?: string | undefined;
 	enforceCooldown?: boolean | undefined;
 	cooldownMs?: number | undefined;
@@ -59,6 +62,9 @@ export async function issuePepSmsOtpInTx(
 		smsBody,
 		dedupeScopeKey,
 		documentId,
+		targetEntityType,
+		targetEntityId,
+		purpose,
 		clinicId,
 		enforceCooldown = true,
 		cooldownMs = PEP_OTP_COOLDOWN_MS,
@@ -104,18 +110,11 @@ export async function issuePepSmsOtpInTx(
 	const otpCode = randomInt(100000, 1000000).toString();
 	const codeHash = await hashCredential(otpCode);
 	const expiresAt = new Date(now.getTime() + ttlMs);
-	const docBinding = documentId ? `doc:${documentId}` : null;
-
-	await tx.insert(schema.portalOtpCodes).values({
-		organizationId,
-		patientId,
-		phone: cleanPhone,
-		codeHash,
-		channel: "sms",
-		deliveryStatus: "sent",
-		deliveryErrorClass: docBinding,
-		expiresAt,
-	});
+	const resolvedTargetType =
+		targetEntityType ?? (documentId ? "document" : null);
+	const resolvedTargetId = targetEntityId ?? documentId ?? null;
+	const resolvedPurpose =
+		purpose ?? (documentId ? "pep_sign_document" : "pep_sign_consent");
 
 	const dedupeKey = `pep:otp:${dedupeScopeKey}:${now.getTime()}:${crypto.randomUUID().slice(0, 8)}`;
 	const [outboxRow] = await tx
@@ -133,6 +132,20 @@ export async function issuePepSmsOtpInTx(
 			dedupeKey,
 		})
 		.returning({ id: schema.communicationOutbox.id });
+
+	await tx.insert(schema.portalOtpCodes).values({
+		organizationId,
+		patientId,
+		phone: cleanPhone,
+		codeHash,
+		channel: "sms",
+		deliveryStatus: "sent",
+		targetEntityType: resolvedTargetType,
+		targetEntityId: resolvedTargetId,
+		outboxMessageId: outboxRow?.id ?? null,
+		purpose: resolvedPurpose,
+		expiresAt,
+	});
 
 	return {
 		status: "sent",
@@ -152,6 +165,8 @@ export interface VerifyPepOtpParams {
 	enteredCode: string;
 	consume: boolean;
 	documentId?: string | undefined;
+	targetEntityType?: string | undefined;
+	targetEntityId?: string | undefined;
 	now?: Date | undefined;
 }
 
@@ -162,6 +177,7 @@ export type VerifyPepOtpOutcome =
 			phone: string | null;
 			codeHash: string;
 			deliveryStatus: string;
+			outboxId: string | null;
 	  }
 	| {
 			ok: false;
@@ -180,6 +196,8 @@ export async function verifyPepOtpInTx(
 		enteredCode,
 		consume,
 		documentId,
+		targetEntityType,
+		targetEntityId,
 		now = new Date(),
 	} = params;
 
@@ -191,6 +209,10 @@ export async function verifyPepOtpInTx(
 			attemptCount: schema.portalOtpCodes.attemptCount,
 			deliveryStatus: schema.portalOtpCodes.deliveryStatus,
 			deliveryErrorClass: schema.portalOtpCodes.deliveryErrorClass,
+			targetEntityType: schema.portalOtpCodes.targetEntityType,
+			targetEntityId: schema.portalOtpCodes.targetEntityId,
+			outboxMessageId: schema.portalOtpCodes.outboxMessageId,
+			verifiedAt: schema.portalOtpCodes.verifiedAt,
 		})
 		.from(schema.portalOtpCodes)
 		.where(
@@ -216,7 +238,9 @@ export async function verifyPepOtpInTx(
 	}
 
 	const isAlreadyVerified = Boolean(
-		latestOtp.deliveryErrorClass && latestOtp.deliveryErrorClass.startsWith("verified:"),
+		latestOtp.verifiedAt ||
+			(latestOtp.deliveryErrorClass &&
+				latestOtp.deliveryErrorClass.startsWith("verified:")),
 	);
 	if (!consume && isAlreadyVerified) {
 		return {
@@ -227,8 +251,8 @@ export async function verifyPepOtpInTx(
 		};
 	}
 
-	const docBindingRaw = isAlreadyVerified
-		? (latestOtp.deliveryErrorClass ?? "").slice("verified:".length)
+	const legacyBindingRaw = isAlreadyVerified && latestOtp.deliveryErrorClass?.startsWith("verified:")
+		? latestOtp.deliveryErrorClass.slice("verified:".length)
 		: (latestOtp.deliveryErrorClass ?? "");
 
 	if (latestOtp.attemptCount >= PEP_OTP_MAX_ATTEMPTS) {
@@ -249,10 +273,28 @@ export async function verifyPepOtpInTx(
 		};
 	}
 
+	const boundDocId =
+		latestOtp.targetEntityType === "document" && latestOtp.targetEntityId
+			? latestOtp.targetEntityId
+			: legacyBindingRaw.startsWith("doc:")
+				? legacyBindingRaw.slice("doc:".length)
+				: null;
+
+	if (documentId && boundDocId && boundDocId !== documentId) {
+		return {
+			ok: false,
+			reason: "wrong_document",
+			attemptCount: latestOtp.attemptCount,
+			maxAttempts: PEP_OTP_MAX_ATTEMPTS,
+		};
+	}
+
 	if (
-		documentId &&
-		docBindingRaw.startsWith("doc:") &&
-		docBindingRaw !== `doc:${documentId}`
+		targetEntityType &&
+		targetEntityId &&
+		latestOtp.targetEntityType === targetEntityType &&
+		latestOtp.targetEntityId &&
+		latestOtp.targetEntityId !== targetEntityId
 	) {
 		return {
 			ok: false,
@@ -292,7 +334,10 @@ export async function verifyPepOtpInTx(
 	if (consume) {
 		await tx
 			.update(schema.portalOtpCodes)
-			.set({ consumedAt: now })
+			.set({
+				consumedAt: now,
+				...(latestOtp.verifiedAt ? {} : { verifiedAt: now }),
+			})
 			.where(
 				and(
 					eq(schema.portalOtpCodes.id, latestOtp.id),
@@ -302,7 +347,7 @@ export async function verifyPepOtpInTx(
 	} else {
 		await tx
 			.update(schema.portalOtpCodes)
-			.set({ deliveryErrorClass: `verified:${docBindingRaw}` })
+			.set({ verifiedAt: now })
 			.where(
 				and(
 					eq(schema.portalOtpCodes.id, latestOtp.id),
@@ -317,5 +362,6 @@ export async function verifyPepOtpInTx(
 		phone: latestOtp.phone,
 		codeHash: latestOtp.codeHash,
 		deliveryStatus: consume ? "consumed" : "verified",
+		outboxId: latestOtp.outboxMessageId ?? null,
 	};
 }

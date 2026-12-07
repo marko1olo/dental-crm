@@ -90,6 +90,7 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/portal\/kiosk\/checkin$/,
 	/^\/api\/(?:v1\/public\/budgets|portal\/budget)\/[^/]+\/(?:verify(?:-pin)?|view)$/,
 	/^\/api\/public\/consents\/sign$/,
+	/^\/api\/public\/signing-packets\/[^/]+\/(?:send-otp|sign)$/,
 	/^\/api\/p\/[^/]+$/,
 	/^\/(?:api\/)?(?:health|ping)$/,
 	/^\/api\/telephony(?:\/.*)?\/webhook$/,

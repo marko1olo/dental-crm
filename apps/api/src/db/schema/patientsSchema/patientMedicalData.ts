@@ -70,6 +70,8 @@ export const patientRecalls = pgTable(
 		completedAt: timestamp("completed_at", { withTimezone: true }),
 		channel: text("channel"),
 		notes: text("notes"),
+		warrantyCertificateId: uuid("warranty_certificate_id"),
+		warrantyCheckupCycleId: uuid("warranty_checkup_cycle_id"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

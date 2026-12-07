@@ -17511,7 +17511,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/documents/signature.ts:177",
+        "x-dente-source": "apps/api/src/routes/documents/signature.ts:173",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -17568,7 +17568,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/documents/signature.ts:255",
+        "x-dente-source": "apps/api/src/routes/documents/signature.ts:251",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -17972,7 +17972,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/documents/pdf.ts:54",
+        "x-dente-source": "apps/api/src/routes/documents/pdf.ts:62",
         "x-dente-mounted": true
       }
     },
@@ -17991,16 +17991,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
           }
         ],
         "security": [
@@ -18030,12 +18020,9 @@
           },
           "403": {
             "description": "Insufficient RBAC permission or tenant mismatch"
-          },
-          "409": {
-            "description": "Idempotency conflict or closed accounting period"
           }
         },
-        "x-dente-factory": "tenant_mutation",
+        "x-dente-factory": "stream_route",
         "x-dente-source": "apps/api/src/routes/documents/signUkep.ts:120",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(clinical.write|patients.write)"
@@ -18088,7 +18075,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/documents/signature.ts:301",
+        "x-dente-source": "apps/api/src/routes/documents/signature.ts:297",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -18178,7 +18165,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/documents/pdf.ts:204",
+        "x-dente-source": "apps/api/src/routes/documents/pdf.ts:327",
         "x-dente-mounted": true
       }
     },
@@ -37356,6 +37343,1164 @@
         "x-dente-permission": "dynamic"
       }
     },
+    "/api/medlegal/digest/daily": {
+      "get": {
+        "operationId": "get_api_medlegal_digest_daily",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "GET /api/medlegal/digest/daily",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:92",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
+      }
+    },
+    "/api/medlegal/documents/{id}/freeze": {
+      "post": {
+        "operationId": "post_api_medlegal_documents_by_idby_freeze",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/documents/{id}/freeze",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:154",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(clinical.write|patients.write)"
+      }
+    },
+    "/api/medlegal/emk-copy-requests": {
+      "post": {
+        "operationId": "post_api_medlegal_emk_copy_requests",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/emk-copy-requests",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "patientId": {
+                    "type": {}
+                  },
+                  "requesterKind": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "requesterFullName": {
+                    "type": {}
+                  },
+                  "requesterDocumentRef": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "urgency": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "deliveryFormat": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "scopeDescription": {
+                    "type": {}
+                  },
+                  "includeDicom": {
+                    "type": {}
+                  },
+                  "visitIds": {
+                    "type": {},
+                    "items": {
+                      "type": {}
+                    }
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:296",
+        "x-dente-mounted": true,
+        "x-dente-permission": "patients.write"
+      },
+      "get": {
+        "operationId": "get_api_medlegal_emk_copy_requests",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "GET /api/medlegal/emk-copy-requests",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:315",
+        "x-dente-mounted": true,
+        "x-dente-permission": "patients.read"
+      }
+    },
+    "/api/medlegal/emk-copy-requests/{id}/issue": {
+      "post": {
+        "operationId": "post_api_medlegal_emk_copy_requests_by_idby_issue",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/emk-copy-requests/{id}/issue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:330",
+        "x-dente-mounted": true,
+        "x-dente-permission": "patients.write"
+      }
+    },
+    "/api/medlegal/judicial-dossier": {
+      "post": {
+        "operationId": "post_api_medlegal_judicial_dossier",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/judicial-dossier",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:386",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(clinical.read|patients.read)"
+      },
+      "get": {
+        "operationId": "get_api_medlegal_judicial_dossier",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "GET /api/medlegal/judicial-dossier",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:447",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
+      }
+    },
+    "/api/medlegal/judicial-dossier/{id}/download": {
+      "get": {
+        "operationId": "get_api_medlegal_judicial_dossier_by_idby_download",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "GET /api/medlegal/judicial-dossier/{id}/download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:462",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
+      }
+    },
+    "/api/medlegal/orthodontics/handover-acts": {
+      "post": {
+        "operationId": "post_api_medlegal_orthodontics_handover_acts",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/orthodontics/handover-acts",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "courseId": {
+                    "type": {}
+                  },
+                  "reason": {
+                    "type": {}
+                  },
+                  "handoverType": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "newDoctorId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "targetClinicName": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "clinicalSnapshot": {
+                    "type": {},
+                    "properties": {
+                      "angleClass": {
+                        "type": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "stageLabel": {
+                        "type": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "archwireTop": {
+                        "type": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "archwireBottom": {
+                        "type": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "elasticsScheme": {
+                        "type": [
+                          {},
+                          {}
+                        ]
+                      },
+                      "activatedMilestonesCount": {
+                        "type": {}
+                      },
+                      "remainingMilestonesCount": {
+                        "type": {}
+                      },
+                      "notes": {
+                        "type": [
+                          {},
+                          {}
+                        ]
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "totalCoursePriceKopecks": {
+                    "type": {}
+                  },
+                  "totalPaidKopecks": {
+                    "type": {}
+                  },
+                  "incurredActualCostKopecks": {
+                    "type": {}
+                  },
+                  "doctorEarnedKopecks": {
+                    "type": {}
+                  },
+                  "doctorAlreadyPaidKopecks": {
+                    "type": {}
+                  },
+                  "newDoctorPoolKopecks": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {},
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:261",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(clinical.write|finance.write)"
+      },
+      "get": {
+        "operationId": "get_api_medlegal_orthodontics_handover_acts",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "GET /api/medlegal/orthodontics/handover-acts",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:280",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
+      }
+    },
+    "/api/medlegal/pep-agreement": {
+      "post": {
+        "operationId": "post_api_medlegal_pep_agreement",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/pep-agreement",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "patientId": {
+                    "type": {}
+                  },
+                  "representativeId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "signerRole": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "trustedPhoneE164": {
+                    "type": {}
+                  },
+                  "establishedVia": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "agreementVersion": {
+                    "type": {}
+                  },
+                  "clinicDocumentId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "otpCode": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:112",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(patients.write|clinical.write)"
+      }
+    },
+    "/api/medlegal/reclamations/{id}/formal-response": {
+      "post": {
+        "operationId": "post_api_medlegal_reclamations_by_idby_formal_response",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/reclamations/{id}/formal-response",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "decision": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "responseText": {
+                    "type": {}
+                  },
+                  "refundApprovedKopecks": {
+                    "type": {}
+                  },
+                  "reworkOffered": {
+                    "type": {}
+                  },
+                  "sendChannel": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:224",
+        "x-dente-mounted": true,
+        "x-dente-permission": "patients.write"
+      }
+    },
+    "/api/medlegal/reclamations/{id}/vkk-invitation": {
+      "post": {
+        "operationId": "post_api_medlegal_reclamations_by_idby_vkk_invitation",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/reclamations/{id}/vkk-invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "commissionDateIso": {
+                    "type": {}
+                  },
+                  "locationText": {
+                    "type": {}
+                  },
+                  "commissionMembers": {
+                    "type": {},
+                    "items": {
+                      "type": {}
+                    }
+                  },
+                  "agendaNotes": {
+                    "type": {}
+                  },
+                  "sendChannel": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:188",
+        "x-dente-mounted": true,
+        "x-dente-permission": "patients.write"
+      }
+    },
+    "/api/medlegal/signing-packets": {
+      "post": {
+        "operationId": "post_api_medlegal_signing_packets",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "POST /api/medlegal/signing-packets",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "patientId": {
+                    "type": {}
+                  },
+                  "visitId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "channel": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "documentIds": {
+                    "type": {},
+                    "items": {
+                      "type": {}
+                    }
+                  },
+                  "signerRole": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "representativeId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "ttlHours": {
+                    "type": {}
+                  },
+                  "sendSmsLink": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:131",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(clinical.write|patients.write)"
+      }
+    },
+    "/api/medlegal/visits/{visitId}/evidence-score": {
+      "get": {
+        "operationId": "get_api_medlegal_visits_by_visitIdby_evidence_score",
+        "tags": [
+          "medlegal"
+        ],
+        "summary": "GET /api/medlegal/visits/{visitId}/evidence-score",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:71",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
+      }
+    },
     "/api/messengers/overview": {
       "get": {
         "operationId": "get_api_messengers_overview",
@@ -43763,7 +44908,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/patientRecall/inviteRoutes.ts:146",
+        "x-dente-source": "apps/api/src/routes/patientRecall/inviteRoutes.ts:178",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -45949,6 +47094,240 @@
         },
         "x-dente-factory": "tenant_mutation",
         "x-dente-source": "apps/api/src/routes/patients/reclamationRoutes.ts:284",
+        "x-dente-mounted": true,
+        "x-dente-permission": "patients.write"
+      }
+    },
+    "/api/patients/{patientId}/reclamations/{reclamationId}/formal-response": {
+      "post": {
+        "operationId": "post_api_patients_by_patientIdby_reclamations_by_reclamationIdby_formal_response",
+        "tags": [
+          "patients"
+        ],
+        "summary": "POST /api/patients/{patientId}/reclamations/{reclamationId}/formal-response",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "reclamationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "decision": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "responseText": {
+                    "type": {}
+                  },
+                  "refundApprovedKopecks": {
+                    "type": {}
+                  },
+                  "reworkOffered": {
+                    "type": {}
+                  },
+                  "sendChannel": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:242",
+        "x-dente-mounted": true,
+        "x-dente-permission": "patients.write"
+      }
+    },
+    "/api/patients/{patientId}/reclamations/{reclamationId}/vkk-invitation": {
+      "post": {
+        "operationId": "post_api_patients_by_patientIdby_reclamations_by_reclamationIdby_vkk_invitation",
+        "tags": [
+          "patients"
+        ],
+        "summary": "POST /api/patients/{patientId}/reclamations/{reclamationId}/vkk-invitation",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "reclamationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "commissionDateIso": {
+                    "type": {}
+                  },
+                  "locationText": {
+                    "type": {}
+                  },
+                  "commissionMembers": {
+                    "type": {},
+                    "items": {
+                      "type": {}
+                    }
+                  },
+                  "agendaNotes": {
+                    "type": {}
+                  },
+                  "sendChannel": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:206",
         "x-dente-mounted": true,
         "x-dente-permission": "patients.write"
       }
@@ -53121,7 +54500,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/consents/index.ts:416",
+        "x-dente-source": "apps/api/src/routes/consents/index.ts:419",
         "x-dente-mounted": false
       }
     },
@@ -53161,6 +54540,117 @@
         },
         "x-dente-factory": "public_route",
         "x-dente-source": "apps/api/src/routes/implantsOrtho/implantsRoutes.ts:155",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/public/signing-packets/{token}": {
+      "get": {
+        "operationId": "get_api_public_signing_packets_by_tokenby",
+        "tags": [
+          "public"
+        ],
+        "summary": "GET /api/public/signing-packets/{token}",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:253",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/public/signing-packets/{token}/send-otp": {
+      "post": {
+        "operationId": "post_api_public_signing_packets_by_tokenby_send_otp",
+        "tags": [
+          "public"
+        ],
+        "summary": "POST /api/public/signing-packets/{token}/send-otp",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:368",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/public/signing-packets/{token}/sign": {
+      "post": {
+        "operationId": "post_api_public_signing_packets_by_tokenby_sign",
+        "tags": [
+          "public"
+        ],
+        "summary": "POST /api/public/signing-packets/{token}/sign",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/medlegal/signingAndEvidenceRoutes.ts:516",
         "x-dente-mounted": true
       }
     },
@@ -54735,7 +56225,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/patientRecall/inviteRoutes.ts:137",
+        "x-dente-source": "apps/api/src/routes/patientRecall/inviteRoutes.ts:169",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -76817,9 +78307,62 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/warranty/createCertificateRoute.ts:18",
+        "x-dente-source": "apps/api/src/routes/warranty/createCertificateRoute.ts:19",
         "x-dente-mounted": true,
         "x-dente-permission": "clinical.write"
+      }
+    },
+    "/api/warranty/certificates/{id}/cycles": {
+      "get": {
+        "operationId": "get_api_warranty_certificates_by_idby_cycles",
+        "tags": [
+          "warranty"
+        ],
+        "summary": "GET /api/warranty/certificates/{id}/cycles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:76",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
       }
     },
     "/api/warranty/certificates/{patientId}": {
@@ -76872,6 +78415,466 @@
         "x-dente-source": "apps/api/src/routes/warranty/readCertificateRoutes.ts:290",
         "x-dente-mounted": true,
         "x-dente-permission": "clinical.read"
+      }
+    },
+    "/api/warranty/claims": {
+      "post": {
+        "operationId": "post_api_warranty_claims",
+        "tags": [
+          "warranty"
+        ],
+        "summary": "POST /api/warranty/claims",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "certificateId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "patientId": {
+                    "type": {}
+                  },
+                  "visitId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "toothNumberFdi": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "defectDescription": {
+                    "type": {}
+                  },
+                  "responsibility": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "originalDoctorId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "reworkDoctorId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "labOrderId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "materialLossKopecks": {
+                    "type": {}
+                  },
+                  "labRemakeCostKopecks": {
+                    "type": {}
+                  },
+                  "clawbackCandidateKopecks": {
+                    "type": {}
+                  },
+                  "applyClawback": {
+                    "type": {}
+                  },
+                  "reason": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:144",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.write"
+      },
+      "get": {
+        "operationId": "get_api_warranty_claims",
+        "tags": [
+          "warranty"
+        ],
+        "summary": "GET /api/warranty/claims",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:163",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.read"
+      }
+    },
+    "/api/warranty/cycles/{cycleId}/complete": {
+      "post": {
+        "operationId": "post_api_warranty_cycles_by_cycleIdby_complete",
+        "tags": [
+          "warranty"
+        ],
+        "summary": "POST /api/warranty/cycles/{cycleId}/complete",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "completedVisitId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "notes": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:109",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.write"
+      }
+    },
+    "/api/warranty/cycles/{cycleId}/evaluate-miss": {
+      "post": {
+        "operationId": "post_api_warranty_cycles_by_cycleIdby_evaluate_miss",
+        "tags": [
+          "warranty"
+        ],
+        "summary": "POST /api/warranty/cycles/{cycleId}/evaluate-miss",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "notes": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:126",
+        "x-dente-mounted": true,
+        "x-dente-permission": "clinical.write"
+      }
+    },
+    "/api/warranty/cycles/{cycleId}/send-notice": {
+      "post": {
+        "operationId": "post_api_warranty_cycles_by_cycleIdby_send_notice",
+        "tags": [
+          "warranty"
+        ],
+        "summary": "POST /api/warranty/cycles/{cycleId}/send-notice",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "noticeStage": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "channel": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/medlegal/l3MedLegalRoutes.ts:92",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.write"
       }
     },
     "/api/warranty/patient/{patientId}": {
@@ -79965,15 +81968,15 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1123,
-    "totalOperations": 1508,
-    "uniquePaths": 1276,
+    "scannedRouteFiles": 1126,
+    "totalOperations": 1534,
+    "uniquePaths": 1298,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 329,
-      "tenant_mutation": 360,
-      "stream_route": 597,
-      "public_route": 194,
+      "tenant_query": 336,
+      "tenant_mutation": 371,
+      "stream_route": 602,
+      "public_route": 197,
       "webhook_route": 25,
       "websocket_upgrade": 3,
       "raw_http": 0

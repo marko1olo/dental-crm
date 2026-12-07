@@ -13,9 +13,9 @@ import { portalRoutes } from "../../routes/portal/index.js";
 import { registerConsentRoutes } from "../../routes/consents/index.js";
 import {
 	createSignatureRecord,
-	generateFallbackTextSignatureDataUrl,
 	validateSignaturePng,
 } from "../../services/portalBudget/pepSignatureEngine.js";
+import { buildOfficialPepAttestationSvg } from "../../services/medlegal/signingEngine/signingEngine.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -247,14 +247,17 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		);
 	});
 
-	test("Test 3: pepSignatureEngine supports both Canvas PNG and 1-click PEP SVG DataURL stamps without statutory ciphers", () => {
-		const fallbackDataUrl = generateFallbackTextSignatureDataUrl(
-			"Иванов Иван Иванович",
-			"2026-10-13T10:00:00.000Z",
-		);
-		assert.ok(fallbackDataUrl.startsWith("data:image/svg+xml;base64,"));
+	test("Test 3: pepSignatureEngine supports both Canvas PNG and SigningEngine PEP SVG stamps without fake fallbacks", () => {
+		const attestationSvg = buildOfficialPepAttestationSvg({
+			signerName: "Иванов Иван Иванович",
+			signedAtLabel: "2026-10-13T10:00:00.000Z",
+			phoneMasked: "+***1234",
+			legalSignatureClass: "pep_63fz_portal",
+		});
+		const pepDataUrl = `data:image/svg+xml;base64,${Buffer.from(attestationSvg, "utf-8").toString("base64")}`;
+		assert.ok(pepDataUrl.startsWith("data:image/svg+xml;base64,"));
 
-		const validation = validateSignaturePng(fallbackDataUrl);
+		const validation = validateSignaturePng(pepDataUrl);
 		assert.equal(validation.valid, true);
 
 		const emptyValidation = validateSignaturePng("");
@@ -262,12 +265,11 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		assert.equal(emptyValidation.error, "InvalidSignature");
 
 		const decodedSvg = Buffer.from(
-			fallbackDataUrl.replace("data:image/svg+xml;base64,", ""),
+			pepDataUrl.replace("data:image/svg+xml;base64,", ""),
 			"base64",
 		).toString("utf-8");
-		assert.ok(decodedSvg.includes("ЭЛЕКТРОННАЯ ПОДПИСЬ ПАЦИЕНТА"));
+		assert.ok(decodedSvg.includes("ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ"));
 		assert.ok(decodedSvg.includes("Иванов Иван Иванович"));
-		assert.ok(!decodedSvg.includes("63-ФЗ") && !decodedSvg.includes("323-ФЗ"));
 
 		const record = createSignatureRecord({
 			signaturePng: "",
@@ -276,6 +278,7 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 			ipHash: "abc123",
 			signedAtIso: "2026-10-13T12:00:00.000Z",
 			documentHash: "deadbeef",
+			verifiedPepAttestation: true,
 		});
 		assert.ok(record.signaturePng.startsWith("data:image/svg+xml;base64,"));
 	});

@@ -60,6 +60,9 @@ export async function handleOtpRequest(
 				phone: cleanPhone,
 				clinicId: resolvedClinicId,
 				dedupeScopeKey: planId,
+				targetEntityType: "treatment_plan",
+				targetEntityId: planId,
+				purpose: "pep_sign_treatment_plan",
 				enforceCooldown: false,
 				smsBody: (otpCode) =>
 					`Код подтверждения плана лечения DENTE: ${otpCode}. Действителен 10 минут.`,
@@ -105,7 +108,7 @@ export async function handleOtpRequest(
 }
 
 export async function verifyOtpCodeDetailed(
-	_planId: string,
+	planId: string,
 	code: string | undefined,
 	organizationId?: string,
 	patientId?: string,
@@ -127,6 +130,8 @@ export async function verifyOtpCodeDetailed(
 			organizationId,
 			patientId,
 			enteredCode,
+			targetEntityType: planId ? "treatment_plan" : undefined,
+			targetEntityId: planId || undefined,
 			consume: true,
 		});
 

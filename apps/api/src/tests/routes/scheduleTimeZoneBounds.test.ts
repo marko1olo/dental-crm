@@ -7,7 +7,8 @@ import { calculateNextDate, createInitialOrthoRecord } from "../../routes/orthod
 import { calculatePrescriptionValidityAndNumber } from "../../routes/prescriptions/prescriptionNumberHelper.js";
 import { validateCdaParams } from "../../services/cda/validator.js";
 import { getDefaultExpirationDate, normalizeDateToIso } from "../../services/inventory/fefo/dateUtils.js";
-import { generateFallbackTextSignatureDataUrl } from "../../services/portalBudget/pepSignatureEngine.js";
+import { todayDateKeyInTimeZone } from "@dental/shared";
+import { buildOfficialPepAttestationSvg } from "../../services/medlegal/signingEngine/signingEngine.js";
 
 describe("Schedule Date Bounds in Clinic Timezone (Anti-Morning-Clipping)", () => {
 	test("Asia/Vladivostok (UTC+10): morning appointment at 09:00 local time is within bounds", () => {
@@ -90,9 +91,13 @@ describe("Schedule Date Bounds in Clinic Timezone (Anti-Morning-Clipping)", () =
 		assert.equal(normalizeDateToIso("31.04.2026"), null);
 		assert.match(getDefaultExpirationDate(3, "Asia/Kamchatka"), /^\d{4}-\d{2}-\d{2}$/);
 
-		const pepSvgUrl = generateFallbackTextSignatureDataUrl("Смирнова Е.В.", undefined, "Asia/Vladivostok");
-		const decoded = Buffer.from(pepSvgUrl.replace("data:image/svg+xml;base64,", ""), "base64").toString("utf-8");
-		assert.match(decoded, /\d{4}-\d{2}-\d{2}/);
+		const pepSvg = buildOfficialPepAttestationSvg({
+			signerName: "Смирнова Е.В.",
+			signedAtLabel: todayDateKeyInTimeZone("Asia/Vladivostok"),
+			phoneMasked: "+***7788",
+			legalSignatureClass: "pep_63fz_sms",
+		});
+		assert.match(pepSvg, /\d{4}-\d{2}-\d{2}/);
 
 		const cdaRes = validateCdaParams({
 			docKind: "108",

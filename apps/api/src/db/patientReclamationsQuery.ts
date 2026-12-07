@@ -32,6 +32,11 @@ export type PatientReclamation = {
 	complicationDetails: string;
 	proposedAction: string | null;
 	status: ReclamationStatus;
+	receivedAt: string;
+	zozppDeadlineAt: string | null;
+	vkkScheduledAt: string | null;
+	formalResponseDecision: string | null;
+	refundApprovedKopecks: number;
 	resolvedAt: string | null;
 	createdAt: string;
 };
@@ -59,6 +64,11 @@ function toReclamation(
 		// явным: если ограничение однажды снимут, третье значение станет видно здесь,
 		// а не превратится в вечно невидимую строку на экране.
 		status: row.status === "resolved" ? "resolved" : "under_review",
+		receivedAt: (row.receivedAt ?? row.createdAt).toISOString(),
+		zozppDeadlineAt: row.zozppDeadlineAt ? row.zozppDeadlineAt.toISOString() : null,
+		vkkScheduledAt: row.vkkScheduledAt ? row.vkkScheduledAt.toISOString() : null,
+		formalResponseDecision: row.formalResponseDecision ?? null,
+		refundApprovedKopecks: Number(row.refundApprovedKopecks ?? 0),
 		resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
 		createdAt: row.createdAt.toISOString(),
 	};
@@ -133,6 +143,8 @@ export async function createPatientReclamationInDb(
 				);
 			}
 		}
+		const receivedAt = new Date();
+		const zozppDeadlineAt = new Date(receivedAt.getTime() + 10 * 24 * 3600_000);
 		const [row] = await executor
 			.insert(schema.patientReclamations)
 			.values({
@@ -145,6 +157,8 @@ export async function createPatientReclamationInDb(
 				complicationDetails: input.complicationDetails,
 				proposedAction: input.proposedAction,
 				status: "under_review",
+				receivedAt,
+				zozppDeadlineAt,
 			})
 			.returning();
 		/*

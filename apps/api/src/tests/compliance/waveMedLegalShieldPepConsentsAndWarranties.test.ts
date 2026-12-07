@@ -647,7 +647,7 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 		assert.equal(fillingBody.certificate.itemsJson[0].cementationProtocol, null);
 		assert.equal(fillingBody.recall.cohortType, "clinical_warranty");
 
-		// 2) Cross-tenant certificateNumber conflict returns 409 cleanly (not 500)
+		// 2) Cross-tenant certificateNumber is isolated per organization (DDL 0330 UNIQUE(organization_id, certificate_number))
 		const conflictRes = await app.inject({
 			method: "POST",
 			url: "/api/warranty/certificates",
@@ -662,8 +662,9 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 				items: [{ name: "Пломба", tooth: "16" }],
 			},
 		});
-		assert.equal(conflictRes.statusCode, 409, conflictRes.body);
-		assert.equal(conflictRes.json().error, "CertificateNumberConflict");
+		assert.equal(conflictRes.statusCode, 201, conflictRes.body);
+		assert.equal(conflictRes.json().certificate.organizationId, ORG_B_ID);
+		assert.equal(conflictRes.json().certificate.certificateNumber, fillingCertNumber);
 
 		// 3) Orthopedic crown still defaults CAD/CAM & cementation cleanly
 		const crownRes = await app.inject({

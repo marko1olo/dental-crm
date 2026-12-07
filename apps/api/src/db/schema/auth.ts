@@ -293,6 +293,11 @@ export const portalOtpCodes = pgTable(
 		/** pending -> sent | failed. Проверке подлежат только строки "sent". */
 		deliveryStatus: text("delivery_status").notNull().default("pending"),
 		deliveryErrorClass: text("delivery_error_class"),
+		targetEntityType: text("target_entity_type"),
+		targetEntityId: uuid("target_entity_id"),
+		outboxMessageId: uuid("outbox_message_id"),
+		purpose: text("purpose"),
+		verifiedAt: timestamp("verified_at", { withTimezone: true }),
 		attemptCount: integer("attempt_count").notNull().default(0),
 		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 		consumedAt: timestamp("consumed_at", { withTimezone: true }),
@@ -314,6 +319,11 @@ export const portalOtpCodes = pgTable(
 			),
 			idxPortalOtpExpires: index("portal_otp_codes_expires_idx").on(
 				table.expiresAt,
+			),
+			idxPortalOtpTarget: index("idx_portal_otp_codes_target").on(
+				table.organizationId,
+				table.targetEntityType,
+				table.targetEntityId,
 			),
 		};
 	},

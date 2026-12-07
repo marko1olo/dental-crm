@@ -1,12 +1,17 @@
-import { and, asc, count, eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { extractGostCmsMetadata } from "@dental/shared";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries, visitDiaryRevisions } from "../../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	computeDiaryHash,
 	syncVisitEmkFromDiarySoap,
 } from "../../../services/clinical/DiarySigningCeremonyService.js";
 import { isDoctorOrClinicalSigner } from "../types.js";
 import type { ReviseInputData, ReviseTxResult } from "./revisionsTypes.js";
+
+const diaryReviseLog = createApiLogger("diaryReviseTransaction");
 
 export async function executeDiaryReviseTx(params: {
 	id: string;
@@ -49,6 +54,51 @@ export async function executeDiaryReviseTx(params: {
 			body.comorbidities ?? existing.comorbidities,
 		);
 		const priorVersion = existing.version ?? 1;
+		const revisedAt = new Date();
+
+		const [lastRevision] = await tx
+			.select({ revisionChainHash: visitDiaryRevisions.revisionChainHash })
+			.from(visitDiaryRevisions)
+			.where(
+				and(
+					eq(visitDiaryRevisions.organizationId, orgId),
+					eq(visitDiaryRevisions.diaryId, existing.id),
+				),
+			)
+			.orderBy(desc(visitDiaryRevisions.revisedAt), desc(visitDiaryRevisions.createdAt))
+			.limit(1);
+
+		let previousCertSerial: string | null = null;
+		if (existing.cryptoSignaturePkcs7) {
+			try {
+				const meta = extractGostCmsMetadata(
+					Buffer.from(existing.cryptoSignaturePkcs7, "base64"),
+				);
+				previousCertSerial = meta.certificateSerialNumber ?? null;
+			} catch (err: unknown) {
+				diaryReviseLog.warn(
+					{ err: safeLogError(err), diaryId: existing.id },
+					"Не удалось извлечь серийный номер предыдущей УКЭП при ревизии дневника",
+				);
+			}
+		}
+
+		const prevRevisionChainHash = lastRevision?.revisionChainHash ?? null;
+		const revisionChainHash = createHash("sha256")
+			.update(
+				[
+					prevRevisionChainHash ?? "GENESIS",
+					existing.id,
+					String(priorVersion),
+					existing.diaryHash ?? "",
+					newHash,
+					body.revisionReason ?? "",
+					userId ?? "",
+					revisedAt.toISOString(),
+				].join("|"),
+				"utf8",
+			)
+			.digest("hex");
 
 		const updatedRows = await tx
 			.update(visitDiaries)
@@ -59,7 +109,7 @@ export async function executeDiaryReviseTx(params: {
 				treatmentDescription: body.treatmentDescription ?? existing.treatmentDescription,
 				complications: body.complications ?? existing.complications, comorbidities: body.comorbidities ?? existing.comorbidities,
 				instrumentTrayBarcode: body.instrumentTrayBarcode !== undefined ? nextTrayBarcode || null : existing.instrumentTrayBarcode,
-				diaryHash: newHash, cryptoSignaturePkcs7: null, version: priorVersion + 1, updatedAt: new Date(),
+				diaryHash: newHash, cryptoSignaturePkcs7: null, version: priorVersion + 1, updatedAt: revisedAt,
 			})
 			.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId), eq(visitDiaries.isLocked, true), eq(visitDiaries.version, priorVersion)))
 			.returning({ id: visitDiaries.id });
@@ -73,7 +123,18 @@ export async function executeDiaryReviseTx(params: {
 			previousStatusLocalis: existing.statusLocalis, previousDiagnosisIcd10: existing.diagnosisIcd10,
 			previousDiagnosisTooth: existing.diagnosisTooth, previousTreatmentDescription: existing.treatmentDescription,
 			previousComplications: existing.complications, previousComorbidities: existing.comorbidities,
-			previousInstrumentTrayBarcode: existing.instrumentTrayBarcode, revisionReason: body.revisionReason, revisedByUserId: userId,
+			previousInstrumentTrayBarcode: existing.instrumentTrayBarcode,
+			revisionReason: body.revisionReason,
+			previousVersion: priorVersion,
+			previousDiaryHash: existing.diaryHash ?? null,
+			newDiaryHash: newHash,
+			previousCryptoSignaturePkcs7: existing.cryptoSignaturePkcs7 ?? null,
+			previousCertSerial,
+			previousSignedAt: existing.lockedAt ?? null,
+			prevRevisionChainHash,
+			revisionChainHash,
+			revisedByUserId: userId,
+			revisedAt,
 		});
 
 		await syncVisitEmkFromDiarySoap(tx, {

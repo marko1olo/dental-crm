@@ -78,8 +78,10 @@ export async function handleIssueWarrantyPassport(
 						updatedAt: new Date(),
 					})
 					.onConflictDoUpdate({
-						target: warrantyCertificates.certificateNumber,
-						setWhere: eq(warrantyCertificates.organizationId, orgId),
+						target: [
+							warrantyCertificates.organizationId,
+							warrantyCertificates.certificateNumber,
+						],
 						set: {
 							status: "active",
 							itemsJson: snapshot.itemsPayload,

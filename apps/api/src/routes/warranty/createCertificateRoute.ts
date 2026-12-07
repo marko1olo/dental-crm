@@ -5,6 +5,7 @@ import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import { patientRecalls, warrantyCertificates } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { ensureInitialWarrantyCheckupCycleInTx } from "../../services/medlegal/warrantyCycleService.js";
 import { createCertificateBodySchema } from "./types.js";
 
 class CrossTenantCertificateConflictError extends Error {
@@ -161,8 +162,10 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 							updatedAt: new Date(),
 						})
 						.onConflictDoUpdate({
-							target: warrantyCertificates.certificateNumber,
-							setWhere: eq(warrantyCertificates.organizationId, organizationId),
+							target: [
+								warrantyCertificates.organizationId,
+								warrantyCertificates.certificateNumber,
+							],
 							set: {
 								status: data.status,
 								itemsJson: normalizedItems,
@@ -198,6 +201,13 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 						.returning();
 
 					if (rec) {
+						await ensureInitialWarrantyCheckupCycleInTx(tx, {
+							organizationId,
+							certificateId: cert.id,
+							patientId: data.patientId,
+							patientRecallId: rec.id,
+							nextRecallDate,
+						});
 						onTenantTxCommit(() => {
 							wsBroker.broadcastToOrganization(organizationId, {
 								type: "PATIENT_RECALL_UPDATED",

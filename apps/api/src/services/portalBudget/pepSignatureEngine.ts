@@ -1,52 +1,37 @@
 import { createHash } from "node:crypto";
 import { todayDateKeyInTimeZone } from "@dental/shared";
+import { buildOfficialPepAttestationSvg } from "../medlegal/signingEngine/signingEngine.js";
 import type { PortalBudgetSignature } from "./types.js";
 
 export function computeDocumentHash(payload: {
 	readonly token: string;
 	readonly planId?: string | undefined;
-	readonly totalPriceRub: number;
+	readonly totalPriceKopecks: number | bigint;
 	readonly items: readonly {
 		readonly id: string;
 		readonly toothNumber?: number | null | undefined;
-		readonly totalRub: number;
+		readonly totalKopecks: number | bigint;
 	}[];
 	readonly signedByName: string;
 	readonly signedAt: string;
 	readonly ipHash: string;
+	readonly timeZone?: string | undefined;
 }): string {
 	const docData = JSON.stringify({
 		token: payload.token,
 		planId: payload.planId,
-		totalPriceRub: payload.totalPriceRub,
-		items: payload.items.map((i) => ({ id: i.id, tooth: i.toothNumber, total: i.totalRub })),
+		totalPriceKopecks: String(payload.totalPriceKopecks),
+		items: payload.items.map((i) => ({
+			id: i.id,
+			tooth: i.toothNumber,
+			totalKopecks: String(i.totalKopecks),
+		})),
 		signedByName: payload.signedByName,
 		signedAt: payload.signedAt,
 		ipHash: payload.ipHash,
+		dateKey: todayDateKeyInTimeZone(payload.timeZone ?? "Europe/Samara"),
 	});
 	return createHash("sha256").update(docData).digest("hex");
-}
-
-function escapeSvgText(raw: string): string {
-	return raw
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&apos;");
-}
-
-export function generateFallbackTextSignatureDataUrl(
-	signerName: string,
-	signedAtIso?: string,
-	timeZone = "Europe/Samara",
-): string {
-	const cleanName = escapeSvgText((signerName || "Пациент").trim() || "Пациент");
-	const dateLabel = signedAtIso
-		? escapeSvgText(signedAtIso.slice(0, 10))
-		: todayDateKeyInTimeZone(timeZone);
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="32" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ЭЛЕКТРОННАЯ ПОДПИСЬ ПАЦИЕНТА</text><text x="160" y="54" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">${cleanName} • ${dateLabel}</text></svg>`;
-	return `data:image/svg+xml;base64,${Buffer.from(svg, "utf-8").toString("base64")}`;
 }
 
 export function createSignatureRecord(params: {
@@ -59,11 +44,27 @@ export function createSignatureRecord(params: {
 	readonly userAgent?: string | undefined;
 	readonly signedAtIso: string;
 	readonly documentHash: string;
+	readonly phoneMasked?: string | undefined;
+	readonly verifiedPepAttestation?: boolean | undefined;
 }): PortalBudgetSignature {
-	const effectiveSignatureDataUrl =
-		params.signaturePng && params.signaturePng.trim().startsWith("data:image/")
-			? params.signaturePng.trim()
-			: generateFallbackTextSignatureDataUrl(params.signedByName, params.signedAtIso);
+	const trimmedPng = params.signaturePng.trim();
+	let effectiveSignatureDataUrl: string;
+	if (trimmedPng.startsWith("data:image/")) {
+		effectiveSignatureDataUrl = trimmedPng;
+	} else if (params.verifiedPepAttestation) {
+		const attestationSvg = buildOfficialPepAttestationSvg({
+			signerName: params.signedByName,
+			signedAtLabel: params.signedAtIso,
+			phoneMasked: params.phoneMasked ?? "подтверждён ПЭП",
+			legalSignatureClass: "pep_63fz_portal",
+			frozenPdfSha256: params.documentHash,
+		});
+		effectiveSignatureDataUrl = `data:image/svg+xml;base64,${Buffer.from(attestationSvg, "utf-8").toString("base64")}`;
+	} else {
+		throw new Error(
+			"InvalidSignature: отсутствует подпись пациента или подтверждение ПЭП.",
+		);
+	}
 
 	return {
 		signaturePng: effectiveSignatureDataUrl,

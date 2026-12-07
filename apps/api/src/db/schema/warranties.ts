@@ -1,11 +1,13 @@
 import { sql } from "drizzle-orm";
 import {
+	boolean,
 	index,
 	integer,
 	jsonb,
 	pgTable,
 	text,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organizations } from "./auth.js";
@@ -32,8 +34,20 @@ export const warrantyCertificates = pgTable(
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
-		certificateNumber: text("certificate_number").notNull().unique(),
+		certificateNumber: text("certificate_number").notNull(),
 		status: text("status").notNull().default("active"), // "active" | "conditional" | "voided"
+		baseWarrantyMonths: integer("base_warranty_months").notNull().default(12),
+		extendedWarrantyMonths: integer("extended_warranty_months")
+			.notNull()
+			.default(0),
+		extendedStatus: text("extended_status").notNull().default("active"),
+		checkupIntervalMonths: integer("checkup_interval_months")
+			.notNull()
+			.default(6),
+		isPrognosticNoWarranty: boolean("is_prognostic_no_warranty")
+			.notNull()
+			.default(false),
+		pepSignatureId: uuid("pep_signature_id"),
 		itemsJson: jsonb("items_json").notNull(), // зубы, материалы, ЗТЛ, цвет VITA, окклюзия
 		warrantyMonths: integer("warranty_months").notNull(),
 		serviceLifeMonths: integer("service_life_months").notNull(),
@@ -52,6 +66,10 @@ export const warrantyCertificates = pgTable(
 			.defaultNow(),
 	},
 	(t) => ({
+		orgCertNumUq: uniqueIndex("uq_warranty_certificates_org_cert_num").on(
+			t.organizationId,
+			t.certificateNumber,
+		),
 		orgPatientIdx: index("idx_warranty_certificates_org_patient").on(
 			t.organizationId,
 			t.patientId,

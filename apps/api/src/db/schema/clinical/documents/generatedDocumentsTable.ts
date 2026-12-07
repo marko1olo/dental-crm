@@ -84,6 +84,14 @@ export const generatedDocuments = pgTable(
 		moCertSubject: text("mo_cert_subject"),
 		moSignedAt: timestamp("mo_signed_at", { withTimezone: true }),
 		egiszOutboxId: uuid("egisz_outbox_id"),
+		frozenPdfPath: text("frozen_pdf_path"),
+		frozenPdfSha256: text("frozen_pdf_sha256"),
+		frozenPdfSizeBytes: bigint("frozen_pdf_size_bytes", { mode: "number" }),
+		stampedPdfPath: text("stamped_pdf_path"),
+		stampedPdfSha256: text("stamped_pdf_sha256"),
+		legalSignatureClass: text("legal_signature_class"),
+		paperScanSha256: text("paper_scan_sha256"),
+		paperArchiveRef: text("paper_archive_ref"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

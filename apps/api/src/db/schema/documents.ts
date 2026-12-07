@@ -188,6 +188,17 @@ export const documentSignatures = pgTable(
 		signedAt: timestamp("signed_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
+		frozenPdfSha256: text("frozen_pdf_sha256"),
+		pepAgreementId: uuid("pep_agreement_id"),
+		smsOutboxId: uuid("sms_outbox_id"),
+		smsDeliveryReceiptJson: jsonb("sms_delivery_receipt_json").$type<Record<string, unknown> | null>(),
+		tsaTokenBase64: text("tsa_token_base64"),
+		patientCmsPkcs7: text("patient_cms_pkcs7"),
+		esiaOid: text("esia_oid"),
+		legalSignatureClass: text("legal_signature_class"),
+		verificationLevel: text("verification_level"),
+		signingChannelOrigin: text("signing_channel_origin"),
+		auditEventId: uuid("audit_event_id"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

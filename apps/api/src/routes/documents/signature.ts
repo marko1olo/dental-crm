@@ -17,6 +17,11 @@ import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { syncDocumentToPatientConsent } from "../consents/queries.js";
 import {
+	buildSignerDisplaySummary,
+	getActivePepAgreementInTx,
+	recordUnifiedDocumentSignatureInTx,
+} from "../../services/medlegal/signingEngine/index.js";
+import {
 	issuePepSmsOtpInTx,
 	maskPhoneForLog,
 	normalizeOtpPhone,
@@ -36,15 +41,6 @@ function readHeaderString(value: string | string[] | undefined): string | undefi
 		return trimmed.length > 0 ? trimmed : undefined;
 	}
 	return undefined;
-}
-
-function buildPepSmsSignatureSvg(signerName: string, signedAtIso: string, phoneMasked: string): string {
-	const escapeSvgText = (v: string) =>
-		v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-	const safeName = escapeSvgText(signerName);
-	const safeDate = escapeSvgText(signedAtIso);
-	const safePhone = escapeSvgText(phoneMasked);
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="72" viewBox="0 0 320 72"><rect x="1" y="1" width="318" height="70" rx="6" fill="none" stroke="#000000" stroke-width="1.2"/><text x="12" y="24" font-size="11" font-family="serif" fill="#000000">ПРОСТАЯ ЭЛЕКТРОННАЯ ПОДПИСЬ (SMS)</text><text x="12" y="42" font-size="10" font-family="serif" fill="#000000">${safeName}${safePhone ? ` (${safePhone})` : ""}</text><text x="12" y="58" font-size="9" font-family="monospace" fill="#000000">${safeDate}</text></svg>`;
 }
 
 function mapOtpFailureToHttp(outcome: Extract<VerifyPepOtpOutcome, { ok: false }>): {
@@ -450,10 +446,12 @@ export async function register(app: FastifyInstance) {
 			const effectiveSignatureSvg =
 				signatureSvg && signatureSvg.trim().length > 0
 					? signatureSvg
-					: buildPepSmsSignatureSvg(
+					: buildSignerDisplaySummary(
 							effectiveRecipientName,
+							phoneNumber || patient.phone,
 							effectiveSignedAt,
-							phoneNumber || patient.phone ? maskPhoneForLog(phoneNumber || patient.phone || "") : "",
+							mode === "paper_signed" ? "handwritten_paper_scan" : "pep_63fz_sms",
+							existing.frozenPdfSha256,
 						);
 			const effectiveSignatureType =
 				mode === "pep_sms"
@@ -516,6 +514,8 @@ export async function register(app: FastifyInstance) {
 				}
 
 				let verifiedOtpPhone: string | null = null;
+				let verifiedOtpHash: string | null = null;
+				let verifiedOtpOutboxId: string | null = null;
 				if (requiresSmsOtp) {
 					const otpOutcome = await verifyPepOtpInTx({
 						tx,
@@ -524,13 +524,48 @@ export async function register(app: FastifyInstance) {
 						enteredCode: trimmedPepCode,
 						consume: true,
 						documentId: existing.id,
+						targetEntityType: "document",
+						targetEntityId: existing.id,
 						now: new Date(),
 					});
 					if (!otpOutcome.ok) {
 						return mapOtpFailureToHttp(otpOutcome);
 					}
 					verifiedOtpPhone = otpOutcome.phone;
+					verifiedOtpHash = otpOutcome.codeHash;
+					verifiedOtpOutboxId = otpOutcome.outboxId;
 				}
+
+				const resolvedRoleNormalized =
+					recipientRole === "legal_representative" ? "legal_representative" : "patient";
+				const activePepAgreement = await getActivePepAgreementInTx(
+					tx,
+					orgId,
+					existing.patientId,
+					resolvedRoleNormalized,
+				);
+				const resolvedChannelOrigin =
+					signingChannelOrigin === "patient_sms_link"
+						? ("sms_link" as const)
+						: signingChannelOrigin === "clinic_tablet" ||
+							  signingChannelOrigin === "reception_kiosk" ||
+							  signingChannelOrigin === "doctor_desktop"
+							? ("in_clinic_kiosk" as const)
+							: mode === "paper_signed"
+								? ("paper_scan" as const)
+								: ("in_clinic_kiosk" as const);
+				const resolvedLegalClass =
+					mode === "paper_signed"
+						? ("handwritten_paper_scan" as const)
+						: requiresSmsOtp
+							? ("pep_63fz_sms" as const)
+							: ("pep_63fz_portal" as const);
+				const resolvedVerificationLevel =
+					mode === "paper_signed"
+						? ("paper_archive_attested" as const)
+						: requiresSmsOtp
+							? ("verified_sms_otp" as const)
+							: ("advisory_vector_only" as const);
 
 				let stampedHtmlToWrite: string | null = null;
 				if (lockedDoc.status === "draft") {
@@ -555,6 +590,29 @@ export async function register(app: FastifyInstance) {
 						signatureSvg: effectiveSignatureSvg,
 						signatureType: effectiveSignatureType,
 						tx,
+					});
+					const draftDocSha256 = crypto
+						.createHash("sha256")
+						.update(issuedHtml, "utf8")
+						.digest("hex");
+					await recordUnifiedDocumentSignatureInTx(tx, {
+						organizationId: orgId,
+						documentId: existing.id,
+						patientId: existing.patientId,
+						signerName: effectiveRecipientName || "Пациент (ПЭП 63-ФЗ)",
+						signerRole: resolvedRoleNormalized,
+						legalSignatureClass: resolvedLegalClass,
+						verificationLevel: resolvedVerificationLevel,
+						signingChannelOrigin: resolvedChannelOrigin,
+						documentSha256: draftDocSha256,
+						frozenPdfSha256: lockedDoc.frozenPdfSha256 ?? null,
+						pepAgreementId: activePepAgreement?.id ?? null,
+						smsOutboxId: verifiedOtpOutboxId,
+						pepCodeHash: verifiedOtpHash,
+						signatureSvg: effectiveSignatureSvg,
+						actorUserId: identity.userId ?? null,
+						trustedPhoneE164: verifiedOtpPhone ?? phoneNumber ?? patient.phone ?? null,
+						acceptPepAgreement: requiresSmsOtp && !activePepAgreement,
 					});
 				} else {
 					const signedDocumentCandidate = {
@@ -599,16 +657,24 @@ export async function register(app: FastifyInstance) {
 
 					stampedHtmlToWrite = signedHtml;
 					const docSha256 = lockedDoc.issuedSnapshotSha256 || stampedSha256;
-					await tx.insert(schema.documentSignatures).values({
+					await recordUnifiedDocumentSignatureInTx(tx, {
 						organizationId: orgId,
 						documentId: existing.id,
 						patientId: existing.patientId,
-						signerRole: recipientRole || "patient",
 						signerName: effectiveRecipientName || "Пациент (ПЭП 63-ФЗ)",
-						signatureType: effectiveSignatureType,
-						signatureSvg: effectiveSignatureSvg,
+						signerRole: resolvedRoleNormalized,
+						legalSignatureClass: resolvedLegalClass,
+						verificationLevel: resolvedVerificationLevel,
+						signingChannelOrigin: resolvedChannelOrigin,
 						documentSha256: docSha256,
-						signedAt: new Date(effectiveSignedAt),
+						frozenPdfSha256: lockedDoc.frozenPdfSha256 ?? null,
+						pepAgreementId: activePepAgreement?.id ?? null,
+						smsOutboxId: verifiedOtpOutboxId,
+						pepCodeHash: verifiedOtpHash,
+						signatureSvg: effectiveSignatureSvg,
+						actorUserId: identity.userId ?? null,
+						trustedPhoneE164: verifiedOtpPhone ?? phoneNumber ?? patient.phone ?? null,
+						acceptPepAgreement: requiresSmsOtp && !activePepAgreement,
 					});
 				}
 

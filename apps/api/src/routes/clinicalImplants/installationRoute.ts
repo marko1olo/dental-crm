@@ -557,8 +557,10 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						updatedAt: new Date(),
 					})
 					.onConflictDoUpdate({
-						target: warrantyCertificates.certificateNumber,
-						setWhere: eq(warrantyCertificates.organizationId, orgId),
+						target: [
+							warrantyCertificates.organizationId,
+							warrantyCertificates.certificateNumber,
+						],
 						set: {
 							status: "active",
 							itemsJson: implantItemsPayload,

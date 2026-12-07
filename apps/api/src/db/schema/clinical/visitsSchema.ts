@@ -221,6 +221,14 @@ export const visitDiaryRevisions = pgTable(
 		 */
 		previousInstrumentTrayBarcode: text("previous_instrument_tray_barcode"),
 		revisionReason: text("revision_reason"),
+		previousVersion: integer("previous_version"),
+		previousDiaryHash: text("previous_diary_hash"),
+		newDiaryHash: text("new_diary_hash"),
+		previousCryptoSignaturePkcs7: text("previous_crypto_signature_pkcs7"),
+		previousCertSerial: text("previous_cert_serial"),
+		previousSignedAt: timestamp("previous_signed_at", { withTimezone: true }),
+		prevRevisionChainHash: text("prev_revision_chain_hash"),
+		revisionChainHash: text("revision_chain_hash"),
 		revisedByUserId: uuid("revised_by_user_id"),
 		revisedBy: uuid("revised_by"),
 		revisedAt: timestamp("revised_at", { withTimezone: true })

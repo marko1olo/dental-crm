@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
-import { patientRecalls } from "../../db/schema.js";
+import { patientRecalls, warrantyCheckupCycles } from "../../db/schema.js";
 import { isMachineDeliverableChannel } from "../../services/communications/channelRouter.js";
 import { enqueueMessage } from "../../services/communications/dispatcher.js";
 import type { EnqueueMessageResult } from "../../services/communications/dispatch/types.js";
@@ -22,7 +22,7 @@ export function registerInviteRoutes(app: FastifyInstance) {
 		if (!parsed.success)
 			return badRequest(reply, "Укажите пациента, канал и текст приглашения.");
 
-		const { channel, patientId, body } = parsed.data;
+		const { channel, patientId, body, warrantyCycleId, noticeStage } = parsed.data;
 
 		if (!isMachineDeliverableChannel(channel)) {
 			return badRequest(
@@ -33,6 +33,12 @@ export function registerInviteRoutes(app: FastifyInstance) {
 
 		const now = new Date();
 		const period = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+		const dedupeKey =
+			warrantyCycleId && noticeStage
+				? `recall:${patientId}:cycle:${warrantyCycleId}:${noticeStage}`
+				: noticeStage
+					? `recall:${patientId}:${period}:${noticeStage}`
+					: `recall:${patientId}:${period}`;
 
 		if (!(await recallCandidateBelongsTo(organizationId, patientId, tx))) {
 			reply.code(404);
@@ -50,13 +56,39 @@ export function registerInviteRoutes(app: FastifyInstance) {
 				intent: "recall",
 				scope: "service",
 				body,
-				dedupeKey: `recall:${patientId}:${period}`,
+				dedupeKey,
 			},
 			tx,
 		);
 
 		if (!enqueueRes.ok) {
 			return badRequest(reply, enqueueRes.reason ?? "Ошибка при постановке сообщения.");
+		}
+
+		if (warrantyCycleId && noticeStage && enqueueRes.outboxId) {
+			await tx
+				.update(warrantyCheckupCycles)
+				.set(
+					noticeStage === "notice_1_t14d"
+						? {
+								notice1OutboxId: enqueueRes.outboxId,
+								notice1SentAt: now,
+								status: "notified_1",
+								updatedAt: now,
+							}
+						: {
+								notice2OutboxId: enqueueRes.outboxId,
+								notice2SentAt: now,
+								status: "notified_2",
+								updatedAt: now,
+							},
+				)
+				.where(
+					and(
+						eq(warrantyCheckupCycles.organizationId, organizationId),
+						eq(warrantyCheckupCycles.id, warrantyCycleId),
+					),
+				);
 		}
 
 		const existingRecalls = await tx

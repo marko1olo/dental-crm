@@ -1,4 +1,5 @@
 import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
@@ -7,12 +8,19 @@ import {
 	readIssuedDocumentSnapshot,
 } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { generatedDocuments } from "../../db/schema.js";
 import { renderDocumentHtml } from "../../documents/renderDocument.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import {
+	freezeDocumentPdfOffTx,
+	MedLegalDomainError,
+	readFrozenDocumentPdfOffTx,
+	renderAndSaveStampedPdfOffTx,
+} from "../../services/medlegal/signingEngine/index.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
@@ -138,6 +146,51 @@ export async function register(app: FastifyInstance) {
 					.send(apiError("Документ аннулирован: печатная форма недоступна."));
 			}
 
+			const rawQuery =
+				request.query && typeof request.query === "object"
+					? (request.query as Record<string, unknown>)
+					: {};
+			const wantStamped =
+				rawQuery.stamped === "1" ||
+				rawQuery.stamped === "true" ||
+				rawQuery.variant === "stamped";
+
+			if (document.frozenPdfPath && document.frozenPdfSha256) {
+				try {
+					if (wantStamped && document.stampedPdfPath && document.stampedPdfSha256) {
+						const stampedBytes = await readFrozenDocumentPdfOffTx(
+							document.stampedPdfPath,
+							document.stampedPdfSha256,
+						);
+						return reply
+							.header(
+								"Content-Disposition",
+								`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
+							)
+							.type("application/pdf")
+							.send(stampedBytes);
+					}
+					if (!wantStamped) {
+						const frozenBytes = await readFrozenDocumentPdfOffTx(
+							document.frozenPdfPath,
+							document.frozenPdfSha256,
+						);
+						return reply
+							.header(
+								"Content-Disposition",
+								`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
+							)
+							.type("application/pdf")
+							.send(frozenBytes);
+					}
+				} catch (err: unknown) {
+					if (err instanceof MedLegalDomainError && err.statusCode === 409) {
+						return reply.code(409).send(apiError(err.message));
+					}
+					throw err;
+				}
+			}
+
 			if (
 				document.status === "issued" &&
 				document.signatureAttestation &&
@@ -145,19 +198,89 @@ export async function register(app: FastifyInstance) {
 			) {
 				const issuedSnapshot = readIssuedDocumentSnapshot(document);
 				if (issuedSnapshot) {
-					const result = await renderIssuedHtmlToPdf(
-						applySignatureStampIfSigned(document, issuedSnapshot),
-					);
-					if (!result.ok) {
-						return reply.code(503).send(apiError(result.error));
+					try {
+						const frozen = await freezeDocumentPdfOffTx({
+							organizationId: orgId,
+							documentId: document.id,
+							html: issuedSnapshot,
+							existingFrozenPdfPath: document.frozenPdfPath,
+							existingFrozenPdfSha256: document.frozenPdfSha256,
+						});
+						if (!document.frozenPdfPath || !document.frozenPdfSha256) {
+							await withTenantWriteCtx(orgId, (tx) =>
+								tx
+									.update(generatedDocuments)
+									.set({
+										frozenPdfPath: frozen.frozenPdfPath,
+										frozenPdfSha256: frozen.frozenPdfSha256,
+										frozenPdfSizeBytes: frozen.frozenPdfSizeBytes,
+									})
+									.where(
+										and(
+											eq(generatedDocuments.organizationId, orgId),
+											eq(generatedDocuments.id, document.id),
+										),
+									),
+							);
+						}
+						if (wantStamped) {
+							const stamped = await renderAndSaveStampedPdfOffTx({
+								organizationId: orgId,
+								documentId: document.id,
+								baseHtml: issuedSnapshot,
+								frozenPdfPath: frozen.frozenPdfPath,
+								frozenPdfSha256: frozen.frozenPdfSha256,
+								signerName:
+									document.signatureAttestation.recipientFullName ||
+									"Пациент",
+								signerRole: "patient",
+								legalSignatureClass:
+									(document.legalSignatureClass as
+										| "pep_63fz_sms"
+										| "pep_63fz_portal"
+										| "ukep_63fz_crypto"
+										| "handwritten_paper_scan"
+										| undefined) ?? "pep_63fz_sms",
+								signedAtIso:
+									document.signatureAttestation.signedAt ||
+									new Date().toISOString(),
+								certSerial: document.doctorCertSerial,
+							});
+							await withTenantWriteCtx(orgId, (tx) =>
+								tx
+									.update(generatedDocuments)
+									.set({
+										stampedPdfPath: stamped.stampedPdfPath,
+										stampedPdfSha256: stamped.stampedPdfSha256,
+									})
+									.where(
+										and(
+											eq(generatedDocuments.organizationId, orgId),
+											eq(generatedDocuments.id, document.id),
+										),
+									),
+							);
+							return reply
+								.header(
+									"Content-Disposition",
+									`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
+								)
+								.type("application/pdf")
+								.send(stamped.pdfBuffer);
+						}
+						return reply
+							.header(
+								"Content-Disposition",
+								`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
+							)
+							.type("application/pdf")
+							.send(frozen.pdfBuffer);
+					} catch (err: unknown) {
+						if (err instanceof MedLegalDomainError) {
+							return reply.code(err.statusCode).send(apiError(err.message));
+						}
+						throw err;
 					}
-					return reply
-						.header(
-							"Content-Disposition",
-							`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
-						)
-						.type("application/pdf")
-						.send(result.pdf);
 				}
 			}
 

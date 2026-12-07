@@ -130,6 +130,7 @@ import { registerV3B5Routes } from "../routes/v3b5/index.js";
 import { registerV3B6Routes } from "../routes/v3b6/index.js";
 import { registerSec6Routes } from "../routes/sec6/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
+import { registerMedLegalRoutes } from "../routes/medlegal/index.js";
 
 /**
  * Регистрация всех доменных групп маршрутов Dente API.
@@ -354,4 +355,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	// Revenue Autopilot 2.0, Gap-Filler /api/g/:shortCode & Reputation Shield (Волна R2+R3, DDL 0325)
 	await registerPublicGapOfferRoutes(app);
 	await registerRevenueAutopilotRoutes(app);
+
+	// MedLegal Shield L2 + L3 (SigningEngine, Frozen PDF, ClinicalEvidenceScorer, Warranty, Judicial Vault)
+	await registerMedLegalRoutes(app);
 }

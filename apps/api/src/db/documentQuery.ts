@@ -139,6 +139,12 @@ function mapDocument(
 		doctorCertSerial: record.doctorCertSerial ?? null,
 		doctorCertSubject: record.doctorCertSubject ?? null,
 		doctorSignedAt: toSafeIsoString(record.doctorSignedAt),
+		frozenPdfPath: record.frozenPdfPath ?? null,
+		frozenPdfSha256: record.frozenPdfSha256 ?? null,
+		frozenPdfSizeBytes: record.frozenPdfSizeBytes !== null && record.frozenPdfSizeBytes !== undefined ? Number(record.frozenPdfSizeBytes) : null,
+		stampedPdfPath: record.stampedPdfPath ?? null,
+		stampedPdfSha256: record.stampedPdfSha256 ?? null,
+		legalSignatureClass: record.legalSignatureClass ?? null,
 		createdAt: toSafeIsoString(record.createdAt, new Date().toISOString()) ?? new Date().toISOString(),
 	} as GeneratedDocument;
 }

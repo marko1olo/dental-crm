@@ -44,3 +44,4 @@ export * from "./r2r3RevenueAutopilot.js";
 export * from "./r4r5LoyaltyAndCalls.js";
 export * from "./v2v5ClinicalAiBrain.js";
 export * from "./c1c4AiConfigurator.js";
+export * from "./medlegalL2L3.js";

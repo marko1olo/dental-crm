@@ -522,6 +522,12 @@ export const generatedDocumentSchema = z.object({
 	doctorCertSerial: z.string().nullable().optional(),
 	doctorCertSubject: z.string().nullable().optional(),
 	doctorSignedAt: z.string().nullable().optional(),
+	frozenPdfPath: z.string().nullable().optional(),
+	frozenPdfSha256: z.string().nullable().optional(),
+	frozenPdfSizeBytes: z.number().int().nullable().optional(),
+	stampedPdfPath: z.string().nullable().optional(),
+	stampedPdfSha256: z.string().nullable().optional(),
+	legalSignatureClass: z.string().nullable().optional(),
 }).strict();
 
 export type GeneratedDocument = z.infer<typeof generatedDocumentSchema>;

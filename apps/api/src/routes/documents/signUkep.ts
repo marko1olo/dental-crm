@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
 	extractGostCmsMetadata,
 	injectVisualSignatureStampIntoHtml,
@@ -8,14 +9,13 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { recordAuditEvent } from "../../audit.js";
-import { defineTenantMutation } from "../../core/routeFactories.js";
+import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
 	readIssuedDocumentSnapshot,
 	writeStampedDocumentSnapshot,
 } from "../../db/documentQuery.js";
-import { onTenantTxCommit } from "../../db/rls.js";
-import { generatedDocuments } from "../../db/schema.js";
+import { documentSignatures, generatedDocuments } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { clinicalDocKinds } from "./query.js";
@@ -117,16 +117,15 @@ export function evaluateUkepDocumentSigningGuards(
 }
 
 export async function register(app: FastifyInstance) {
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/:id/sign-ukep",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
-		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
+		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request: req, reply }) => {
 			const parsedParams = documentUkepSignParamsSchema.safeParse(req.params);
 			const parsedBody = documentUkepSignBodySchema.safeParse(req.body);
 			if (!parsedParams.success || !parsedBody.success) {
@@ -140,52 +139,6 @@ export async function register(app: FastifyInstance) {
 			const { pkcs7Signature } = parsedBody.data;
 
 			try {
-				const [doc] = await tx
-					.select({
-						id: generatedDocuments.id,
-						kind: generatedDocuments.kind,
-						status: generatedDocuments.status,
-						cryptoSignaturePkcs7: generatedDocuments.cryptoSignaturePkcs7,
-						issuedSnapshotSha256: generatedDocuments.issuedSnapshotSha256,
-						storagePath: generatedDocuments.storagePath,
-						issuedAt: generatedDocuments.issuedAt,
-						signatureAttestation: generatedDocuments.signatureAttestation,
-						doctorCertSerial: generatedDocuments.doctorCertSerial,
-						doctorCertSubject: generatedDocuments.doctorCertSubject,
-					})
-					.from(generatedDocuments)
-					.where(
-						and(
-							eq(generatedDocuments.id, id),
-							eq(generatedDocuments.organizationId, orgId),
-						),
-					)
-					.limit(1);
-
-				if (!doc) {
-					return reply.code(404).send({
-						error: "DocumentNotFound",
-						message: "Документ не найден.",
-					});
-				}
-
-				const identity = getRequestIdentity(req);
-				const staffRole = principal?.role ?? identity.role ?? req.user?.role ?? null;
-				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole: identity.clinicalRole ?? null,
-					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-					specialties: identity.specialties ?? null,
-				});
-				if (clinicalDocKinds.has(doc.kind) && !evalAccess.hasClinicalAccess) {
-					return reply.code(403).send({
-						error: "PermissionDenied",
-						permission: "clinical.document.sign_ukep",
-						role: staffRole,
-						message:
-							"Подписание клинических медицинских документов электронной подписью доступно только врачу или главному врачу.",
-					});
-				}
-
 				const signatureValidation = validateGostCmsPkcs7Signature(pkcs7Signature);
 				if (!signatureValidation.valid) {
 					return reply.code(400).send({
@@ -208,47 +161,117 @@ export async function register(app: FastifyInstance) {
 					});
 				}
 
-				const preReplayGuardError = evaluateUkepDocumentSigningGuards(
-					doc,
-					pkcs7Signature,
-					false,
-				);
-				if (preReplayGuardError) {
-					return reply.code(preReplayGuardError.statusCode).send({
-						error: preReplayGuardError.error,
-						...(preReplayGuardError.errorCode !== undefined
-							? { errorCode: preReplayGuardError.errorCode }
-							: {}),
-						...(preReplayGuardError.tamperDetected !== undefined
-							? { tamperDetected: preReplayGuardError.tamperDetected }
-							: {}),
-						message: preReplayGuardError.message,
+				const readCheck = await runReadTx(async (tx) => {
+					const [doc] = await tx
+						.select({
+							id: generatedDocuments.id,
+							patientId: generatedDocuments.patientId,
+							kind: generatedDocuments.kind,
+							status: generatedDocuments.status,
+							cryptoSignaturePkcs7: generatedDocuments.cryptoSignaturePkcs7,
+							issuedSnapshotSha256: generatedDocuments.issuedSnapshotSha256,
+							frozenPdfSha256: generatedDocuments.frozenPdfSha256,
+							storagePath: generatedDocuments.storagePath,
+							issuedAt: generatedDocuments.issuedAt,
+							signatureAttestation: generatedDocuments.signatureAttestation,
+							doctorCertSerial: generatedDocuments.doctorCertSerial,
+							doctorCertSubject: generatedDocuments.doctorCertSubject,
+						})
+						.from(generatedDocuments)
+						.where(
+							and(
+								eq(generatedDocuments.id, id),
+								eq(generatedDocuments.organizationId, orgId),
+							),
+						)
+						.limit(1);
+
+					if (!doc) {
+						return {
+							kind: "error" as const,
+							statusCode: 404,
+							body: { error: "DocumentNotFound", message: "Документ не найден." },
+						};
+					}
+
+					const identity = getRequestIdentity(req);
+					const staffRole = principal?.role ?? identity.role ?? req.user?.role ?? null;
+					const evalAccess = evaluateClinicalAccess(staffRole, {
+						clinicalRole: identity.clinicalRole ?? null,
+						canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+						specialties: identity.specialties ?? null,
 					});
+					if (clinicalDocKinds.has(doc.kind) && !evalAccess.hasClinicalAccess) {
+						return {
+							kind: "error" as const,
+							statusCode: 403,
+							body: {
+								error: "PermissionDenied",
+								permission: "clinical.document.sign_ukep",
+								role: staffRole,
+								message:
+									"Подписание клинических медицинских документов электронной подписью доступно только врачу или главному врачу.",
+							},
+						};
+					}
+
+					const preReplayGuardError = evaluateUkepDocumentSigningGuards(
+						doc,
+						pkcs7Signature,
+						false,
+					);
+					if (preReplayGuardError) {
+						return {
+							kind: "error" as const,
+							statusCode: preReplayGuardError.statusCode,
+							body: {
+								error: preReplayGuardError.error,
+								...(preReplayGuardError.errorCode !== undefined
+									? { errorCode: preReplayGuardError.errorCode }
+									: {}),
+								...(preReplayGuardError.tamperDetected !== undefined
+									? { tamperDetected: preReplayGuardError.tamperDetected }
+									: {}),
+								message: preReplayGuardError.message,
+							},
+						};
+					}
+
+					const [replayed] = await tx
+						.select({ id: generatedDocuments.id })
+						.from(generatedDocuments)
+						.where(
+							and(
+								eq(generatedDocuments.organizationId, orgId),
+								eq(generatedDocuments.cryptoSignaturePkcs7, pkcs7Signature),
+							),
+						)
+						.limit(1);
+
+					const replayGuardError = evaluateUkepDocumentSigningGuards(
+						doc,
+						pkcs7Signature,
+						Boolean(replayed),
+					);
+					if (replayGuardError) {
+						return {
+							kind: "error" as const,
+							statusCode: replayGuardError.statusCode,
+							body: {
+								error: replayGuardError.error,
+								message: replayGuardError.message,
+							},
+						};
+					}
+
+					return { kind: "ok" as const, doc, actorUserId: identity.userId ?? null };
+				});
+
+				if (readCheck.kind === "error") {
+					return reply.code(readCheck.statusCode).send(readCheck.body);
 				}
 
-				const [replayed] = await tx
-					.select({ id: generatedDocuments.id })
-					.from(generatedDocuments)
-					.where(
-						and(
-							eq(generatedDocuments.organizationId, orgId),
-							eq(generatedDocuments.cryptoSignaturePkcs7, pkcs7Signature),
-						),
-					)
-					.limit(1);
-
-				const replayGuardError = evaluateUkepDocumentSigningGuards(
-					doc,
-					pkcs7Signature,
-					Boolean(replayed),
-				);
-				if (replayGuardError) {
-					return reply.code(replayGuardError.statusCode).send({
-						error: replayGuardError.error,
-						message: replayGuardError.message,
-					});
-				}
-
+				const { doc, actorUserId } = readCheck;
 				const now = new Date();
 				let certSerial =
 					parsedBody.data.certificateSerialNumber || doc.doctorCertSerial;
@@ -286,31 +309,8 @@ export async function register(app: FastifyInstance) {
 					? new Date(parsedBody.data.signedAt)
 					: now;
 
-				const updated = await tx
-					.update(generatedDocuments)
-					.set({
-						cryptoSignaturePkcs7: pkcs7Signature,
-						doctorSignaturePkcs7: pkcs7Signature,
-						doctorCertSerial: certSerial,
-						doctorCertSubject: certSubject,
-						doctorSignedAt: signedAtDate,
-					})
-					.where(
-						and(
-							eq(generatedDocuments.id, id),
-							eq(generatedDocuments.organizationId, orgId),
-							isNull(generatedDocuments.cryptoSignaturePkcs7),
-						),
-					)
-					.returning();
-
-				if (!updated.length) {
-					return reply.code(409).send({
-						error: "AlreadySigned",
-						message: "Документ уже подписан электронной подписью или недоступен.",
-					});
-				}
-
+				// Off-TX disk snapshot read (Mandate 8bo: zero sync file I/O inside PG TX)
+				let stampedHtmlToWrite: string | null = null;
 				if (doc.status === "issued" && doc.issuedSnapshotSha256) {
 					const snapshotHtml = readIssuedDocumentSnapshot(doc);
 					if (snapshotHtml) {
@@ -334,33 +334,89 @@ export async function register(app: FastifyInstance) {
 							documentId: doc.id,
 						});
 
-						const stampedHtml = injectVisualSignatureStampIntoHtml(
+						stampedHtmlToWrite = injectVisualSignatureStampIntoHtml(
 							snapshotHtml,
 							stampHtml,
 						);
-						onTenantTxCommit(() => {
-							writeStampedDocumentSnapshot(doc.id, stampedHtml);
-						});
 					}
 				}
 
-				await recordAuditEvent({
-					organizationId: orgId,
-					actorUserId: identity.userId ?? null,
-					entityType: "generated_document",
-					entityId: doc.id,
-					action: "document_signed_ukep_63fz",
-					reason: JSON.stringify({
-						law: "63-FZ",
-						signatureType: parsedBody.data.signatureType ?? "ukep",
-						certSerial,
-						certSubject,
-						signedAt: signedAtDate.toISOString(),
-					}),
-					tx,
+				const writeResult = await runWriteTx(async (tx) => {
+					const updated = await tx
+						.update(generatedDocuments)
+						.set({
+							cryptoSignaturePkcs7: pkcs7Signature,
+							doctorSignaturePkcs7: pkcs7Signature,
+							doctorCertSerial: certSerial,
+							doctorCertSubject: certSubject,
+							doctorSignedAt: signedAtDate,
+							legalSignatureClass: "ukep_63fz_crypto",
+						})
+						.where(
+							and(
+								eq(generatedDocuments.id, id),
+								eq(generatedDocuments.organizationId, orgId),
+								isNull(generatedDocuments.cryptoSignaturePkcs7),
+							),
+						)
+						.returning();
+
+					if (!updated.length) {
+						return { ok: false as const };
+					}
+
+					const auditEvt = await recordAuditEventInDb(
+						orgId,
+						{
+							actorUserId,
+							entityType: "generated_document",
+							entityId: doc.id,
+							action: "document_signed_ukep_63fz",
+							reason: JSON.stringify({
+								law: "63-FZ",
+								signatureType: parsedBody.data.signatureType ?? "ukep",
+								certSerial,
+								certSubject,
+								signedAt: signedAtDate.toISOString(),
+							}),
+						},
+						tx,
+					);
+
+					await tx.insert(documentSignatures).values({
+						organizationId: orgId,
+						documentId: doc.id,
+						patientId: doc.patientId,
+						signerRole: "doctor",
+						signerName: certSubject,
+						signatureType: "ukep_pkcs7",
+						documentSha256:
+							doc.frozenPdfSha256 ??
+							doc.issuedSnapshotSha256 ??
+							createHash("sha256").update(pkcs7Signature).digest("hex"),
+						frozenPdfSha256: doc.frozenPdfSha256 ?? null,
+						legalSignatureClass: "ukep_63fz_crypto",
+						verificationLevel: "verified_ukep_pkcs7",
+						signingChannelOrigin: "in_clinic_kiosk",
+						auditEventId: auditEvt.id,
+						signedAt: signedAtDate,
+					});
+
+					return { ok: true as const, id: updated[0]?.id };
 				});
 
-				return reply.send({ success: true, id: updated[0]?.id });
+				if (!writeResult.ok) {
+					return reply.code(409).send({
+						error: "AlreadySigned",
+						message: "Документ уже подписан электронной подписью или недоступен.",
+					});
+				}
+
+				if (stampedHtmlToWrite) {
+					writeStampedDocumentSnapshot(doc.id, stampedHtmlToWrite);
+				}
+
+				return reply.send({ success: true, id: writeResult.id });
 			} catch (e: unknown) {
 				req.log.error(e, "[DocumentSignUkep] Error");
 				return reply.code(500).send({

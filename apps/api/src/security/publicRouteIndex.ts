@@ -26,7 +26,8 @@ export type PublicRouteIndexKind =
 	| "booking_channel_clinic"
 	| "fleet_node_fingerprint"
 	| "open_api_key_hash"
-	| "gap_offer_claim";
+	| "gap_offer_claim"
+	| "signing_packet";
 
 export type PublicRouteIndexLookupResult =
 	| {

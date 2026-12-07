@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+	bigint,
 	boolean,
 	index,
 	integer,
@@ -63,6 +64,25 @@ export const patientReclamations = pgTable(
 		complicationDetails: text("complication_details").notNull(),
 		proposedAction: text("proposed_action"),
 		status: text("status").notNull().default("under_review"),
+		receivedAt: timestamp("received_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		zozppDeadlineAt: timestamp("zozpp_deadline_at", { withTimezone: true }),
+		vkkScheduledAt: timestamp("vkk_scheduled_at", { withTimezone: true }),
+		vkkInvitationDocumentId: uuid("vkk_invitation_document_id"),
+		vkkInvitationSentAt: timestamp("vkk_invitation_sent_at", {
+			withTimezone: true,
+		}),
+		formalResponseDocumentId: uuid("formal_response_document_id"),
+		formalResponseSentAt: timestamp("formal_response_sent_at", {
+			withTimezone: true,
+		}),
+		formalResponseDecision: text("formal_response_decision"),
+		refundApprovedKopecks: bigint("refund_approved_kopecks", {
+			mode: "number",
+		})
+			.notNull()
+			.default(0),
 		resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

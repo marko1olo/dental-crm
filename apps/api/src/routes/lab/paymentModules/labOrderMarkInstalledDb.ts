@@ -201,7 +201,10 @@ export async function executeLabOrderMarkInstalled(
 					updatedAt: now,
 				})
 				.onConflictDoUpdate({
-					target: warrantyCertificates.certificateNumber,
+					target: [
+						warrantyCertificates.organizationId,
+						warrantyCertificates.certificateNumber,
+					],
 					set: {
 						visitId: resolvedVisitId,
 						status: "active",

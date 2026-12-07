@@ -39,7 +39,12 @@ export const listQuerySchema = z
 	})
 	.strict();
 
-export const inviteSchema = recallInviteSchema;
+export const inviteSchema = recallInviteSchema
+	.extend({
+		warrantyCycleId: z.string().uuid().optional(),
+		noticeStage: z.enum(["notice_1_t14d", "notice_2_t7d"]).optional(),
+	})
+	.strict();
 
 export const recallStatusParamsSchema = z
 	.object({

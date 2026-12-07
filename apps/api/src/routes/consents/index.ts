@@ -388,6 +388,9 @@ export async function register(app: FastifyInstance) {
 					phone: targetPhone,
 					clinicId: patientRow.homeClinicId ?? undefined,
 					dedupeScopeKey: `consent:${patientId}`,
+					targetEntityType: "consent",
+					targetEntityId: patientId,
+					purpose: "pep_sign_consent",
 					enforceCooldown: true,
 					cooldownMs: 30_000,
 					smsBody: (otpCode) =>
@@ -488,6 +491,8 @@ export async function register(app: FastifyInstance) {
 						organizationId: resolvedOrgId,
 						patientId,
 						enteredCode: trimmedPepCode,
+						targetEntityType: "consent",
+						targetEntityId: patientId,
 						consume: true,
 					}),
 				);
