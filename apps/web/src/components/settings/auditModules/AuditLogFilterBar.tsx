@@ -96,6 +96,14 @@ export const ACTION_LABELS: Record<string, { label: string; badgeClass: string }
 		label: "Правка дневника",
 		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
 	},
+	"config_bundle.apply": {
+		label: "Клонирование и обновление настроек",
+		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
+	},
+	CONFIG_BUNDLE_APPLY: {
+		label: "Клонирование и обновление настроек",
+		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
+	},
 };
 
 export const AUDIT_CATEGORY_FILTERS = [
@@ -226,7 +234,13 @@ export function filterStaffAuditRows(
 			}
 			if (
 				actionCategory === "security" &&
-				!["auth_login", "auth_logout", "document_export"].includes(row.actionType)
+				![
+					"auth_login",
+					"auth_logout",
+					"document_export",
+					"config_bundle.apply",
+					"CONFIG_BUNDLE_APPLY",
+				].includes(row.actionType)
 			) {
 				return false;
 			}

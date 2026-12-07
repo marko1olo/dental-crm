@@ -226,21 +226,27 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 			{subTabs.length > 1 ? (
 				<div
 					className={[
-						"max-w-full pb-0.5 dente-settings-subtabs-wrap",
-						useGridMobileSubtabs ? "dente-settings-subtabs-grid2x2" : "",
+						"max-w-full pb-0.5",
+						useGridMobileSubtabs ? "" : "dente-settings-subtabs-wrap",
 					]
 						.filter(Boolean)
 						.join(" ")}
 				>
 					<DenteSegmented
 						size="sm"
-						className={useGridMobileSubtabs ? "max-md:w-full" : "max-md:flex-wrap max-md:w-full"}
+						mobileLayout="default"
+						className={
+							useGridMobileSubtabs
+								? "max-md:flex max-md:w-full [&>[role=tab]]:max-md:flex-1 [&>[role=tab]]:max-md:px-1.5"
+								: "max-md:flex-wrap max-md:w-full"
+						}
 						ariaLabel={subTabsAriaLabel}
 						value={resolvedSubTab}
 						onChange={onSelectSubTab}
 						options={subTabs.map((t) => ({
 							value: t.id,
 							label: t.label,
+							shortLabel: t.shortLabel,
 							testId: `settings-subtab-${sectionId}-${t.id}`,
 						}))}
 					/>

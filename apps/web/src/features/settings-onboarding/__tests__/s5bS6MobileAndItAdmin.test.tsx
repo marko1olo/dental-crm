@@ -18,9 +18,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
 	SETTINGS_SECTIONS,
 	type ClinicConfigBundleV2,
+	type ConfigAuditSnapshot,
 	type SettingsSectionId,
 	type SettingsStaffRole,
 } from "@dental/shared/settings";
+import { AuditLogsPanel } from "../../../AuditLogsPanel.js";
+import { SecurityAudit152FzPanel } from "../../../components/settings/auditModules/AuditLogEventsTable.js";
+import {
+	ACTION_LABELS,
+	normalizeAuditRow,
+} from "../../../components/settings/auditModules/AuditLogFilterBar.js";
 import { SovereignPresetConfirmModal } from "../../../components/onboarding/scalePresetsModules/SovereignPresetConfirmModal.js";
 import { SOVEREIGN_PRESETS } from "../../../components/onboarding/scalePresetsModules/scalePresetsTypesAndConstants.js";
 import { AppLogicProvider } from "../../../contexts/AppLogicContext.js";
@@ -28,6 +35,8 @@ import { HttpResponseError } from "../../../lib/apiResponseHandler.js";
 import {
 	applyConfigBundle,
 	downloadSanitizedDiagnosticsBundle,
+	exportConfigBundleAuditSnapshot,
+	fetchConfigBundleAuditSnapshots,
 	fetchConfigBundleExport,
 	fetchOpsQueues,
 	fetchOutboundWebhooks,
@@ -39,7 +48,9 @@ import {
 	testOutboundWebhook,
 	triggerRestoreDrillNow,
 } from "../sections/it-admin/itAdminApi.js";
+import { ItAdminBranchCloneTab } from "../sections/it-admin/ItAdminBranchCloneTab.js";
 import { ItAdminConsoleSection } from "../sections/it-admin/ItAdminConsoleSection.js";
+import { SettingsAuditHistoryPanel } from "../shell/SettingsAuditHistoryPanel.js";
 import { SettingsSectionContent } from "../shell/SettingsSectionContent.js";
 import { SettingsWorkspaceShell } from "../shell/SettingsWorkspaceShell.js";
 import type { SettingsVisibilityContext } from "../shell/types.js";
@@ -64,6 +75,9 @@ const BANNED_8ZG_TERMS = [
 	"<300мс",
 	"<50мс",
 	"ИИ DENTA и голос",
+	"JSON-пакет",
+	"idempotency",
+	"snapshot v2",
 ];
 
 function renderShellForRole(role: SettingsStaffRole): string {
@@ -566,5 +580,220 @@ describe("Wave S5-B + S6: Mobile HIG, IT-Admin Console & Config-as-Code", () => 
 			() => fetchOpsQueues("all"),
 			(err: unknown) => err instanceof HttpResponseError && err.status === 500,
 		);
+	});
+
+	it("6. ConfigAuditSnapshot API, ItAdminBranchCloneTab, SettingsAuditHistoryPanel & Owner Audit UI render 1-line BEFORE->AFTER without 8zg jargon", async () => {
+		const sampleSnapshot: ConfigAuditSnapshot = {
+			batchId: "33333333-3333-7333-8333-333333333333",
+			targetScope: "branch",
+			targetClinicId: "22222222-2222-7222-8222-222222222222",
+			targetBranchName: "Филиал Южный",
+			sourceOrganizationName: "Клиника DENTE",
+			sourceBranchName: "Филиал Эталон",
+			actorUserId: "44444444-4444-7444-8444-444444444444",
+			actorDisplayName: "Орлов А.В.",
+			appliedAt: "2026-12-06T14:20:00.000Z",
+			appliedCount: 2,
+			roleMatrixUpdated: false,
+			revertedAt: null,
+			revertBatchId: null,
+			reason: "Клонирование настроек в филиал «Филиал Южный»",
+			summaryLineRu:
+				"Клонирование в филиал «Филиал Южный» (2 изм.): Начало рабочего дня: 10:00 → 08:00; Окончание рабочего дня: По умолчанию → 21:30",
+			added: [
+				{
+					key: "schedule.workday.end_time",
+					titleRu: "Окончание рабочего дня",
+					section: "clinic",
+					subsection: "schedule",
+					riskLevel: "safe",
+					beforeValue: "20:00",
+					afterValue: "21:30",
+					beforeTextRu: "20:00",
+					afterTextRu: "21:30",
+				},
+			],
+			changed: [
+				{
+					key: "schedule.workday.start_time",
+					titleRu: "Начало рабочего дня",
+					section: "clinic",
+					subsection: "schedule",
+					riskLevel: "safe",
+					beforeValue: "10:00",
+					afterValue: "08:00",
+					beforeTextRu: "10:00",
+					afterTextRu: "08:00",
+				},
+			],
+			skippedProtectedCount: 1,
+		};
+
+		globalThis.fetch = async (input) => {
+			const url = String(input);
+			if (url.startsWith("/api/settings/v2/config-bundle/audit-snapshots?")) {
+				return new Response(JSON.stringify({ ok: true, snapshots: [sampleSnapshot] }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			if (url.includes("/export?format=markdown")) {
+				return new Response(
+					JSON.stringify({
+						ok: true,
+						format: "markdown",
+						fileName: "dente-config-diff-2026-12-06.md",
+						content: "# Отчёт об изменении конфигурации клиники\n\n10:00 → 08:00",
+						snapshot: sampleSnapshot,
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(JSON.stringify({ error: "NotMocked" }), { status: 404 });
+		};
+
+		const snapshots = await fetchConfigBundleAuditSnapshots({ limit: 10 });
+		assert.equal(snapshots.length, 1);
+		assert.equal(snapshots[0]?.summaryLineRu, sampleSnapshot.summaryLineRu);
+
+		const exported = await exportConfigBundleAuditSnapshot(
+			sampleSnapshot.batchId,
+			"markdown",
+		);
+		assert.equal(exported.fileName, "dente-config-diff-2026-12-06.md");
+
+		const qc = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+
+		const cloneHtml = renderToStaticMarkup(
+			React.createElement(
+				QueryClientProvider,
+				{ client: qc },
+				React.createElement(ItAdminBranchCloneTab, {
+					branches: [
+						{ id: "br-1", name: "Эталон", address: null },
+						{ id: "br-2", name: "Филиал Южный", address: null },
+					],
+					onRollbackBatch: NOOP,
+					isRollingBack: false,
+					initialSnapshots: [sampleSnapshot],
+				}),
+			),
+		);
+
+		assert.ok(cloneHtml.includes('data-testid="clone-audit-snapshots-card"'));
+		assert.ok(cloneHtml.includes(sampleSnapshot.summaryLineRu));
+		assert.ok(cloneHtml.includes("Скачать отчёт"));
+		assert.ok(cloneHtml.includes("Филиал Южный"));
+		assert.equal(cloneHtml.includes("Филиал «Филиал Южный»"), false);
+		assert.ok(
+			cloneHtml.includes(
+				`data-testid="btn-rollback-snapshot-${sampleSnapshot.batchId}"`,
+			),
+		);
+		for (const banned of BANNED_8ZG_TERMS) {
+			assert.equal(
+				cloneHtml.includes(banned),
+				false,
+				`ItAdminBranchCloneTab must not contain banned term "${banned}"`,
+			);
+		}
+
+		const historyHtml = renderToStaticMarkup(
+			React.createElement(SettingsAuditHistoryPanel, {
+				isLoading: false,
+				isRollingBack: false,
+				onRollbackBatch: NOOP,
+				entries: [
+					{
+						id: "e1",
+						batchId: sampleSnapshot.batchId,
+						scopeType: "branch",
+						scopeId: "22222222-2222-7222-8222-222222222222",
+						settingKey: "schedule.workday.start_time",
+						isSecret: false,
+						oldValueJson: "10:00",
+						newValueJson: "08:00",
+						changeSource: "branch_clone",
+						actorUserId: sampleSnapshot.actorUserId,
+						actorDisplayName: "Орлов А.В.",
+						reason: "Клонирование настроек в филиал «Филиал Южный»",
+						revertedAt: null,
+						revertedByUserId: null,
+						revertBatchId: null,
+						createdAt: "2026-12-06T14:20:00.000Z",
+					},
+				],
+			}),
+		);
+		assert.ok(
+			historyHtml.includes(
+				`data-testid="history-clone-batch-${sampleSnapshot.batchId}"`,
+			),
+		);
+		assert.ok(historyHtml.includes("10:00 → 08:00"));
+		assert.ok(historyHtml.includes("Скачать отчёт"));
+		assert.ok(historyHtml.includes("Филиал Южный"));
+		assert.equal(historyHtml.includes("Филиал «Филиал Южный»"), false);
+		assert.ok(
+			historyHtml.includes(`data-testid="btn-rollback-batch-${sampleSnapshot.batchId}"`),
+		);
+		for (const banned of BANNED_8ZG_TERMS) {
+			assert.equal(
+				historyHtml.includes(banned),
+				false,
+				`SettingsAuditHistoryPanel must not contain banned term "${banned}"`,
+			);
+		}
+
+		// Owner audit tab components: AuditLogsPanel (no banned "uuid" placeholder), FilterBar & SecurityAudit152FzPanel
+		const auditPanelHtml = renderToStaticMarkup(
+			React.createElement(
+				AppLogicProvider,
+				{ value: { currentView: "settings" } },
+				React.createElement(AuditLogsPanel),
+			),
+		);
+		assert.ok(auditPanelHtml.includes('data-testid="audit-logs-panel"'));
+		assert.ok(auditPanelHtml.includes('data-testid="audit-logs-search"'));
+		assert.ok(auditPanelHtml.includes('data-testid="audit-logs-export"'));
+		assert.equal(auditPanelHtml.includes('placeholder="uuid"'), false);
+		assert.equal(auditPanelHtml.includes("Номер пакета"), false);
+
+		assert.equal(
+			ACTION_LABELS["config_bundle.apply"]?.label,
+			"Клонирование и обновление настроек",
+		);
+		const normalized = normalizeAuditRow({
+			id: "ev-1",
+			action: "config_bundle.apply",
+			entityType: "config_bundle",
+			entityId: sampleSnapshot.batchId,
+			reason: sampleSnapshot.summaryLineRu,
+			createdAt: "2026-12-06T14:20:00.000Z",
+		});
+		assert.equal(normalized.actionType, "config_bundle.apply");
+		assert.equal(normalized.reason, sampleSnapshot.summaryLineRu);
+
+		const secAuditHtml = renderToStaticMarkup(
+			React.createElement(SecurityAudit152FzPanel, {
+				auditEvents: [
+					{
+						id: "ev-1",
+						organizationId: "11111111-1111-7111-8111-111111111111",
+						actorUserId: sampleSnapshot.actorUserId,
+						entityType: "config_bundle",
+						entityId: sampleSnapshot.batchId,
+						action: "config_bundle.apply",
+						reason: sampleSnapshot.summaryLineRu,
+						createdAt: "2026-12-06T14:20:00.000Z",
+					},
+				],
+				onOpenAuditTrailModal: NOOP,
+			}),
+		);
+		assert.ok(secAuditHtml.includes("Клонирование и обновление настроек"));
+		assert.ok(secAuditHtml.includes(sampleSnapshot.summaryLineRu));
 	});
 });

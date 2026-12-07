@@ -7,7 +7,7 @@
  */
 
 import crypto from "node:crypto";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
 	SETTINGS_BY_KEY,
 	SETTINGS_REGISTRY,
@@ -16,9 +16,15 @@ import {
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinicSettingsV2,
+	organizations,
 	settingsAuditLog,
 	workstationProfiles,
 } from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { invalidateRoleMatrixCache } from "../../security/permissionsModules/permissionGuards.js";
+
+export const ROLE_MATRIX_OVERRIDES_SETTING_KEY = "team.rbac.role_matrix_overrides";
 
 const SETTINGS_REGISTRY_BY_KEY = SETTINGS_BY_KEY;
 
@@ -206,6 +212,7 @@ export async function applySettingsBatchUpdate(input: {
 	organizationId: string;
 	items: readonly SettingsBatchUpdateItem[];
 	changeSource: SettingsChangeSource;
+	batchId?: string | undefined;
 	actorUserId?: string | null | undefined;
 	actorDisplayName?: string | null | undefined;
 	reason?: string | undefined;
@@ -215,7 +222,7 @@ export async function applySettingsBatchUpdate(input: {
 	updatedCount: number;
 	updatedKeys: string[];
 }> {
-	const batchId = crypto.randomUUID();
+	const batchId = input.batchId ?? crypto.randomUUID();
 
 	const run = async (tx: TenantDb) => {
 		const updatedKeys: string[] = [];
@@ -402,22 +409,36 @@ export async function rollbackSettingsBatch(input: {
 		for (const entry of entries) {
 			if (entry.isSecret) continue;
 
-			const [current] = await tx
-				.select()
-				.from(clinicSettingsV2)
-				.where(
-					and(
-						eq(clinicSettingsV2.organizationId, input.organizationId),
-						eq(clinicSettingsV2.scopeType, entry.scopeType),
-						eq(clinicSettingsV2.scopeId, entry.scopeId),
-						eq(clinicSettingsV2.settingKey, entry.settingKey),
-					),
-				)
-				.limit(1);
+			if (entry.settingKey === ROLE_MATRIX_OVERRIDES_SETTING_KEY) {
+				const [orgRow] = await tx
+					.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
+					.from(organizations)
+					.where(eq(organizations.id, input.organizationId))
+					.orderBy(asc(organizations.id))
+					.for("update")
+					.limit(1);
 
-			if (entry.oldValueJson === null) {
-				await tx
-					.delete(clinicSettingsV2)
+				if (orgRow) {
+					const existingFlags = isPlainRecord(orgRow.workspaceFeatureFlags)
+						? { ...orgRow.workspaceFeatureFlags }
+						: {};
+					if (entry.oldValueJson === null) {
+						delete existingFlags.roleMatrixOverrides;
+					} else {
+						existingFlags.roleMatrixOverrides = entry.oldValueJson;
+					}
+					await tx
+						.update(organizations)
+						.set({
+							workspaceFeatureFlags: existingFlags,
+							updatedAt: now,
+						})
+						.where(eq(organizations.id, input.organizationId));
+				}
+			} else {
+				const [current] = await tx
+					.select()
+					.from(clinicSettingsV2)
 					.where(
 						and(
 							eq(clinicSettingsV2.organizationId, input.organizationId),
@@ -425,35 +446,49 @@ export async function rollbackSettingsBatch(input: {
 							eq(clinicSettingsV2.scopeId, entry.scopeId),
 							eq(clinicSettingsV2.settingKey, entry.settingKey),
 						),
-					);
-			} else {
-				await tx
-					.insert(clinicSettingsV2)
-					.values({
-						organizationId: input.organizationId,
-						scopeType: entry.scopeType,
-						scopeId: entry.scopeId,
-						settingKey: entry.settingKey,
-						valueJson: entry.oldValueJson,
-						valueVersion: (current?.valueVersion ?? 0) + 1,
-						updatedByUserId: input.actorUserId ?? null,
-						createdAt: now,
-						updatedAt: now,
-					})
-					.onConflictDoUpdate({
-						target: [
-							clinicSettingsV2.organizationId,
-							clinicSettingsV2.scopeType,
-							clinicSettingsV2.scopeId,
-							clinicSettingsV2.settingKey,
-						],
-						set: {
+					)
+					.limit(1);
+
+				if (entry.oldValueJson === null) {
+					await tx
+						.delete(clinicSettingsV2)
+						.where(
+							and(
+								eq(clinicSettingsV2.organizationId, input.organizationId),
+								eq(clinicSettingsV2.scopeType, entry.scopeType),
+								eq(clinicSettingsV2.scopeId, entry.scopeId),
+								eq(clinicSettingsV2.settingKey, entry.settingKey),
+							),
+						);
+				} else {
+					await tx
+						.insert(clinicSettingsV2)
+						.values({
+							organizationId: input.organizationId,
+							scopeType: entry.scopeType,
+							scopeId: entry.scopeId,
+							settingKey: entry.settingKey,
 							valueJson: entry.oldValueJson,
 							valueVersion: (current?.valueVersion ?? 0) + 1,
 							updatedByUserId: input.actorUserId ?? null,
+							createdAt: now,
 							updatedAt: now,
-						},
-					});
+						})
+						.onConflictDoUpdate({
+							target: [
+								clinicSettingsV2.organizationId,
+								clinicSettingsV2.scopeType,
+								clinicSettingsV2.scopeId,
+								clinicSettingsV2.settingKey,
+							],
+							set: {
+								valueJson: entry.oldValueJson,
+								valueVersion: (current?.valueVersion ?? 0) + 1,
+								updatedByUserId: input.actorUserId ?? null,
+								updatedAt: now,
+							},
+						});
+				}
 			}
 
 			await tx
@@ -507,7 +542,16 @@ export async function rollbackSettingsBatch(input: {
 		};
 	};
 
-	return input.tx ? run(input.tx) : withTenantWriteCtx(input.organizationId, run);
+	const result = input.tx
+		? await run(input.tx)
+		: await withTenantWriteCtx(input.organizationId, run);
+
+	if (result.revertedKeys.includes(ROLE_MATRIX_OVERRIDES_SETTING_KEY)) {
+		invalidateRoleMatrixCache(input.organizationId);
+		invalidateStaffSessionCache(undefined, input.organizationId);
+	}
+
+	return result;
 }
 
 export async function listWorkstationProfiles(

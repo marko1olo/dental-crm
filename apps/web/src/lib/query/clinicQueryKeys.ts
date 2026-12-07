@@ -20,16 +20,28 @@ export interface PatientsListQueryFilters {
 export const clinicQueryKeys = {
 	all: ["clinic"] as const,
 	orgScope: (orgId: string) => ["clinic", orgId] as const,
-	bootstrap: (orgId: string) => ["clinic", orgId, "bootstrap"] as const,
+	bootstrap: (orgId: string, clinicId?: string | null) =>
+		clinicId ? (["clinic", orgId, "bootstrap", clinicId] as const) : (["clinic", orgId, "bootstrap"] as const),
 	schedule: {
 		all: (orgId: string) => ["clinic", orgId, "schedule"] as const,
-		range: (orgId: string, fromIso: string, toIso: string, doctorId?: string) =>
+		range: (
+			orgId: string,
+			fromIso: string,
+			toIso: string,
+			doctorId?: string,
+			clinicId?: string | null,
+		) =>
 			[
 				"clinic",
 				orgId,
 				"schedule",
 				"range",
-				{ fromIso, toIso, doctorId: doctorId ?? "all" },
+				{
+					fromIso,
+					toIso,
+					doctorId: doctorId ?? "all",
+					...(clinicId ? { clinicId } : {}),
+				},
 			] as const,
 	},
 	patients: {
@@ -72,7 +84,8 @@ export const clinicQueryKeys = {
 		kind: (catalogKind: string) => ["clinic", "static", "catalog", catalogKind] as const,
 		templates: (orgId: string) => ["clinic", orgId, "catalog", "templates"] as const,
 	},
-	dashboard: (orgId: string) => ["clinic", orgId, "dashboard"] as const,
+	dashboard: (orgId: string, clinicId?: string | null) =>
+		clinicId ? (["clinic", orgId, "dashboard", clinicId] as const) : (["clinic", orgId, "dashboard"] as const),
 	invoices: {
 		all: (orgId: string) => ["clinic", orgId, "invoices"] as const,
 		list: (orgId: string, filters?: Record<string, unknown>) =>
@@ -123,6 +136,66 @@ export const clinicQueryKeys = {
 				"audit",
 				...(settingKey ? [settingKey] : []),
 			] as const,
+	},
+	network: {
+		all: (orgId: string) => ["clinic", orgId, "network"] as const,
+		branches: (orgId: string) => ["clinic", orgId, "network", "branches"] as const,
+		pnlConsolidated: (
+			orgId: string,
+			params: {
+				readonly clinicId?: string | null | undefined;
+				readonly from?: string | undefined;
+				readonly to?: string | undefined;
+			} = {},
+		) => ["clinic", orgId, "network", "pnl-consolidated", params] as const,
+		pricelistOverrides: (orgId: string, clinicId: string) =>
+			["clinic", orgId, "network", "pricelist-overrides", clinicId] as const,
+		clearing: (
+			orgId: string,
+			params: {
+				readonly clinicId?: string | null | undefined;
+				readonly patientId?: string | undefined;
+			} = {},
+		) => ["clinic", orgId, "network", "clearing", params] as const,
+		stockTransfers: (
+			orgId: string,
+			params: {
+				readonly clinicId?: string | null | undefined;
+				readonly status?: string | undefined;
+			} = {},
+		) => ["clinic", orgId, "network", "stock-transfers", params] as const,
+		availableSlots: (
+			orgId: string,
+			params: {
+				readonly specialty?: string | undefined;
+				readonly clinicIds?: string | undefined;
+				readonly from?: string | undefined;
+				readonly to?: string | undefined;
+			} = {},
+		) => ["clinic", orgId, "network", "available-slots", params] as const,
+		franchiseLinks: (orgId: string) =>
+			["clinic", orgId, "network", "franchise", "links"] as const,
+		emrConsents: (orgId: string, patientId?: string | undefined) =>
+			["clinic", orgId, "network", "franchise", "emr-consents", patientId ?? "all"] as const,
+	},
+	labExchange: {
+		all: (orgId: string) => ["clinic", orgId, "lab-exchange"] as const,
+		partners: (orgId: string, status?: string | undefined) =>
+			["clinic", orgId, "lab-exchange", "partners", status ?? "all"] as const,
+		partnerTokens: (orgId: string, partnerId: string) =>
+			["clinic", orgId, "lab-exchange", "tokens", partnerId] as const,
+		revisions: (orgId: string, orderId: string) =>
+			["clinic", orgId, "lab-exchange", "revisions", orderId] as const,
+		slaAlerts: (orgId: string, windowHours = 24) =>
+			["clinic", orgId, "lab-exchange", "sla-alerts", windowHours] as const,
+		acts: (
+			orgId: string,
+			params: {
+				readonly labPartnerId?: string | undefined;
+				readonly periodYm?: string | undefined;
+				readonly status?: string | undefined;
+			} = {},
+		) => ["clinic", orgId, "lab-exchange", "acts", params] as const,
 	},
 } as const;
 

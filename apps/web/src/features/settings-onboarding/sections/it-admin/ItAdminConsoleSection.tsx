@@ -45,9 +45,10 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 				title="Инженерная консоль администратора"
 				subtitle="Крипто-сейф интеграций, клонирование конфигурации филиалов, очереди и системная диагностика"
 			>
-				<div className="max-w-full dente-settings-subtabs-wrap dente-settings-subtabs-grid2x2">
+				<div className="max-w-full">
 					<DenteSegmented
 						size="sm"
+						mobileLayout="grid2"
 						ariaLabel="Вкладки инженерной консоли"
 						value={activeTab}
 						onChange={setActiveTab}

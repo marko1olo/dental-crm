@@ -4,18 +4,17 @@
  */
 
 import React from "react";
-import { AuditLogsPanel } from "../../../AuditLogsPanel";
 import { YandexCalendarSyncsWidget } from "../../../components/integrations/YandexCalendarSyncsWidget";
 import { MigrationWizard } from "../../../components/settings/MigrationWizard";
 import { OfflineBackupVaultPanel } from "../../../components/settings/OfflineBackupVaultPanel";
-import { SettingsAiTab } from "../../../components/settings/SettingsAiTab";
-import { SettingsAuditTab } from "../../../components/settings/SettingsAuditTab";
 import { SettingsBpmnTab } from "../../../components/settings/SettingsBpmnTab";
 import { SettingsMarketingTab } from "../../../components/settings/SettingsMarketingTab";
 import { SettingsModulesTab } from "../../../components/settings/SettingsModulesTab";
 import { SettingsReportingTab } from "../../../components/settings/SettingsReportingTab";
 import { SettingsSourcesTab } from "../../../components/settings/SettingsSourcesTab";
 import { MedflexSettingsTab } from "../../../components/settings/integrations/MedflexSettingsTab";
+import { AiAndVoiceSection } from "../../../features/settings-onboarding/sections/ai";
+import { DataBackupAuditSection } from "../../../features/settings-onboarding/sections/data";
 
 import type { SettingsViewFeatureFlags } from "../types.js";
 
@@ -32,7 +31,9 @@ export const SettingsOperationsTabContent: React.FC<SettingsOperationsTabContent
 }) => {
 	if (settingsTab === "sources") return <SettingsSourcesTab />;
 	if (settingsTab === "medflex" || settingsTab === "prodoctorov") return <MedflexSettingsTab />;
-	if (settingsTab === "ai") return <SettingsAiTab />;
+	if (settingsTab === "ai") {
+		return <AiAndVoiceSection resolvedSubTab="assistant" renderRegistryList={() => null} />;
+	}
 
 	if (settingsTab === "modules") {
 		return (
@@ -64,20 +65,17 @@ export const SettingsOperationsTabContent: React.FC<SettingsOperationsTabContent
 		);
 	}
 
-	if (settingsTab === "backup") {
+	if (settingsTab === "backup" || settingsTab === "audit") {
 		return (
-			<div className="space-y-6">
-				<SettingsAuditTab {...settingsProps} settingsTab="backup" />
-			</div>
-		);
-	}
-
-	if (settingsTab === "audit") {
-		return (
-			<div className="space-y-6">
-				<AuditLogsPanel />
-				<SettingsAuditTab {...settingsProps} settingsTab={settingsTab} />
-			</div>
+			<DataBackupAuditSection
+				resolvedSubTab={settingsTab}
+				settingsProps={settingsProps}
+				auditEntries={[]}
+				isAuditLoading={false}
+				isRollingBack={false}
+				onRollbackBatch={() => {}}
+				renderRegistryList={() => null}
+			/>
 		);
 	}
 

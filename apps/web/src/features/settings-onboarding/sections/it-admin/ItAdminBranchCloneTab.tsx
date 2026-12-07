@@ -1,12 +1,21 @@
 import {
 	clinicConfigBundleV2Schema,
+	formatBranchNameLabelRu,
+	formatConfigSettingValueRu,
 	type ClinicConfigBundleV2,
+	type ConfigAuditSnapshot,
 } from "@dental/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	Check,
+	ChevronDown,
+	ChevronRight,
 	Download,
+	FileText,
 	GitCompare,
+	History,
+	RefreshCw,
 	RotateCcw,
 	ShieldCheck,
 	Upload,
@@ -17,13 +26,20 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteEmptyState,
 	DenteSelect,
 } from "../../../../components/ui";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+} from "../../../../lib/query/clinicQueryKeys";
 import type { SettingsBranchOption } from "../../shell/types";
 import {
 	applyConfigBundle,
+	exportConfigBundleAuditSnapshot,
 	fetchConfigBundleExport,
 	previewConfigBundleDiff,
+	useConfigBundleAuditSnapshotsQuery,
 	type ConfigBundleApplyResultDto,
 	type ConfigBundleDiffReportDto,
 	type ConfigDiffEntryDto,
@@ -33,20 +49,32 @@ export interface ItAdminBranchCloneTabProps {
 	readonly branches: readonly SettingsBranchOption[];
 	readonly onRollbackBatch: (batchId: string) => void | Promise<void>;
 	readonly isRollingBack: boolean;
+	readonly initialSnapshots?: readonly ConfigAuditSnapshot[] | undefined;
 }
 
-function formatDiffVal(val: unknown): string {
-	if (val === null || val === undefined) return "Не задано";
-	if (typeof val === "boolean") return val ? "Включено" : "Выключено";
-	if (typeof val === "string" || typeof val === "number") return String(val);
-	return JSON.stringify(val);
+function formatSnapshotDate(iso: string): string {
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return iso;
+	return parsed.toLocaleString("ru-RU", {
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+	});
 }
 
 export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 	branches,
 	onRollbackBatch,
 	isRollingBack,
+	initialSnapshots,
 }) => {
+	const queryClient = useQueryClient();
+	const orgId = resolveActiveClinicQueryOrgId();
+	const snapshotsQuery = useConfigBundleAuditSnapshotsQuery(20);
+	const snapshots = snapshotsQuery.data ?? initialSnapshots ?? [];
+
 	const safeBranches = useMemo(
 		() => (Array.isArray(branches) ? branches : []),
 		[branches],
@@ -81,6 +109,8 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 	const [isExporting, setIsExporting] = useState(false);
 	const [isDiffLoading, setIsDiffLoading] = useState(false);
 	const [isApplying, setIsApplying] = useState(false);
+	const [exportingBatchId, setExportingBatchId] = useState<string | null>(null);
+	const [expandedSnapshotId, setExpandedSnapshotId] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [showSkipped, setShowSkipped] = useState(false);
 
@@ -217,6 +247,12 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 					: "Применение конфигурационного пакета к организации",
 			});
 			setLastApplyResult(res);
+			void queryClient.invalidateQueries({
+				queryKey: ["clinic", orgId, "it-admin", "config-audit-snapshots"],
+			});
+			void queryClient.invalidateQueries({
+				queryKey: clinicQueryKeys.settings.all(orgId),
+			});
 			showToast(`Применено параметров: ${res.appliedCount}`, "success");
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : "Не удалось применить конфигурацию";
@@ -227,10 +263,39 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 		}
 	};
 
+	const handleRollbackSnapshotBatch = async (batchId: string) => {
+		await onRollbackBatch(batchId);
+		if (lastApplyResult?.batchId === batchId) {
+			setLastApplyResult(null);
+		}
+		void queryClient.invalidateQueries({
+			queryKey: ["clinic", orgId, "it-admin", "config-audit-snapshots"],
+		});
+		void queryClient.invalidateQueries({
+			queryKey: clinicQueryKeys.settings.all(orgId),
+		});
+	};
+
 	const handleRollbackApplied = async () => {
 		if (!lastApplyResult?.batchId) return;
-		await onRollbackBatch(lastApplyResult.batchId);
-		setLastApplyResult(null);
+		await handleRollbackSnapshotBatch(lastApplyResult.batchId);
+	};
+
+	const handleExportSnapshotReport = async (
+		batchId: string,
+		format: "markdown" | "json",
+	) => {
+		setExportingBatchId(batchId);
+		try {
+			const exported = await exportConfigBundleAuditSnapshot(batchId, format);
+			showToast(`Отчёт изменений сохранён: ${exported.fileName}`, "success");
+		} catch (err) {
+			const msg =
+				err instanceof Error ? err.message : "Не удалось скачать отчёт изменений";
+			showToast(msg, "error");
+		} finally {
+			setExportingBatchId(null);
+		}
 	};
 
 	return (
@@ -344,25 +409,51 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 			{lastApplyResult ? (
 				<DenteCard padding="sm" data-testid="clone-apply-success-banner">
 					<div className="flex flex-wrap items-center justify-between gap-3">
-						<div className="flex items-center gap-2 text-sm text-[var(--ink)]">
-							<ShieldCheck className="w-4 h-4 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
-							<span>
-								Применено параметров: <strong>{lastApplyResult.appliedCount}</strong>
-								{lastApplyResult.batchId ? ` (пакет ${lastApplyResult.batchId.slice(0, 8)})` : ""}
-							</span>
+						<div className="min-w-0 flex-1 space-y-1">
+							<div className="flex items-center gap-2 text-sm text-[var(--ink)]">
+								<ShieldCheck className="w-4 h-4 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
+								<span>
+									Применено параметров: <strong>{lastApplyResult.appliedCount}</strong>
+								</span>
+							</div>
+							{lastApplyResult.summaryLineRu ? (
+								<p className="m-0 text-xs text-[var(--ink-muted)] break-words">
+									{lastApplyResult.summaryLineRu}
+								</p>
+							) : null}
 						</div>
 						{lastApplyResult.batchId ? (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								loading={isRollingBack}
-								onClick={() => void handleRollbackApplied()}
-								data-testid="btn-rollback-cloned-batch"
-								leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
-							>
-								Откатить пакет
-							</DenteButton>
+							<div className="flex flex-wrap items-center gap-2 shrink-0">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									loading={exportingBatchId === lastApplyResult.batchId}
+									onClick={() => {
+										if (lastApplyResult.batchId) {
+											void handleExportSnapshotReport(
+												lastApplyResult.batchId,
+												"markdown",
+											);
+										}
+									}}
+									data-testid="btn-export-applied-diff-report"
+									leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
+								>
+									Скачать отчёт изменений
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									loading={isRollingBack}
+									onClick={() => void handleRollbackApplied()}
+									data-testid="btn-rollback-cloned-batch"
+									leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
+								>
+									Откатить пакет
+								</DenteButton>
+							</div>
 						) : null}
 					</div>
 				</DenteCard>
@@ -447,13 +538,17 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 													<div className="p-2.5 rounded-lg bg-[var(--paper)] min-w-0">
 														<div className="text-[var(--ink-muted)] mb-0.5">Было</div>
 														<div className="font-mono text-[var(--ink)] break-words">
-															{formatDiffVal(entry.currentValue)}
+															{formatConfigSettingValueRu(entry.currentValue, {
+																emptyLabel: "Не задано",
+															})}
 														</div>
 													</div>
 													<div className="p-2.5 rounded-lg bg-[var(--teal-surface,var(--paper))] min-w-0">
 														<div className="text-[var(--ink-muted)] mb-0.5">Станет</div>
 														<div className="font-mono text-[var(--ink)] break-words">
-															{formatDiffVal(entry.nextValue)}
+															{formatConfigSettingValueRu(entry.nextValue, {
+																emptyLabel: "Не задано",
+															})}
 														</div>
 													</div>
 												</div>
@@ -518,6 +613,232 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 					</div>
 				</DenteCard>
 			) : null}
+
+			<DenteCard
+				title="История клонирования и дифф-снимки"
+				subtitle="Автоматическая фиксация различий «было → стало» при каждом применении настроек."
+				data-testid="clone-audit-snapshots-card"
+				headerActions={
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						loading={snapshotsQuery.isFetching}
+						onClick={() => void snapshotsQuery.refetch()}
+						data-testid="btn-refresh-clone-snapshots"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
+					>
+						Обновить
+					</DenteButton>
+				}
+			>
+				{snapshotsQuery.isLoading && !initialSnapshots ? (
+					<div className="py-6 text-sm text-[var(--ink-muted)] text-center">
+						Загрузка снимков изменений...
+					</div>
+				) : snapshotsQuery.isError && snapshots.length === 0 ? (
+					<div
+						className="p-3 rounded-xl bg-[var(--bad-bg)] flex flex-wrap items-center justify-between gap-2"
+						role="alert"
+					>
+						<span className="text-xs text-[var(--bad-fg)]">
+							{snapshotsQuery.error instanceof Error
+								? snapshotsQuery.error.message
+								: "Не удалось загрузить историю клонирования"}
+						</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void snapshotsQuery.refetch()}
+						>
+							Повторить
+						</DenteButton>
+					</div>
+				) : snapshots.length === 0 ? (
+					<DenteEmptyState
+						icon={<History className="w-10 h-10" />}
+						title="Снимков клонирования пока нет"
+						description="После применения шаблона настроек здесь появится краткий срез «было → стало» и отчёт изменений."
+					/>
+				) : (
+					<div className="space-y-3" data-testid="clone-audit-snapshots-list">
+						{snapshots.map((snapshot) => {
+							const isExpanded = expandedSnapshotId === snapshot.batchId;
+							const targetLabel =
+								snapshot.targetScope === "branch" && snapshot.targetBranchName
+									? formatBranchNameLabelRu(snapshot.targetBranchName)
+									: "Вся организация";
+							const detailItems = [...snapshot.changed, ...snapshot.added];
+							return (
+								<div
+									key={snapshot.batchId}
+									className="rounded-xl bg-[var(--paper-soft)]/70 p-3.5 space-y-2.5"
+									data-testid={`clone-snapshot-item-${snapshot.batchId}`}
+								>
+									<div className="flex flex-wrap items-start justify-between gap-2">
+										<div className="min-w-0 flex-1 space-y-1">
+											<div className="flex flex-wrap items-center gap-2">
+												<span className="text-sm font-semibold text-[var(--ink)]">
+													{snapshot.reason ?? targetLabel}
+												</span>
+												<DenteBadge tone="neutral">{targetLabel}</DenteBadge>
+												<DenteBadge tone="accent">
+													Изменений: {snapshot.appliedCount + (snapshot.roleMatrixUpdated ? 1 : 0)}
+												</DenteBadge>
+												{snapshot.roleMatrixUpdated ? (
+													<DenteBadge tone="neutral">Права ролей</DenteBadge>
+												) : null}
+												{snapshot.revertedAt ? (
+													<DenteBadge tone="warning">Откачено</DenteBadge>
+												) : null}
+											</div>
+											<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
+												<span>{formatSnapshotDate(snapshot.appliedAt)}</span>
+												<span>•</span>
+												<span>{snapshot.actorDisplayName ?? "Администратор"}</span>
+											</div>
+										</div>
+									</div>
+
+									<p
+										className="m-0 text-xs text-[var(--ink)] leading-relaxed break-words"
+										data-testid={`clone-snapshot-summary-${snapshot.batchId}`}
+									>
+										{snapshot.summaryLineRu}
+									</p>
+
+									{isExpanded ? (
+										<div
+											className="pt-2 border-t border-[var(--line)] space-y-1.5"
+											data-testid={`clone-snapshot-details-${snapshot.batchId}`}
+										>
+											{detailItems.map((item) => (
+												<div
+													key={item.key}
+													className="rounded-lg bg-[var(--paper)] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2"
+												>
+													<div className="flex flex-wrap items-center gap-2 min-w-0">
+														<span className="font-medium text-[var(--ink)]">
+															{item.titleRu}
+														</span>
+														<DenteBadge
+															tone={item.riskLevel === "critical" ? "warning" : "success"}
+														>
+															{item.riskLevel === "critical"
+																? "Критическое"
+																: "Безопасное"}
+														</DenteBadge>
+													</div>
+													<span className="text-[var(--ink-muted)] break-words">
+														Было: {item.beforeTextRu} → Стало:{" "}
+														<strong className="text-[var(--ink)]">
+															{item.afterTextRu}
+														</strong>
+													</span>
+												</div>
+											))}
+											{snapshot.roleMatrixUpdated ? (
+												<div className="rounded-lg bg-[var(--paper)] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+													<div className="flex flex-wrap items-center gap-2 min-w-0">
+														<span className="font-medium text-[var(--ink)]">
+															Матрица прав ролей
+														</span>
+														<DenteBadge tone="warning">Критическое</DenteBadge>
+													</div>
+													<span className="text-[var(--ink-muted)]">
+														Было: Прежние правила → Стало:{" "}
+														<strong className="text-[var(--ink)]">
+															Обновлена
+														</strong>
+													</span>
+												</div>
+											) : null}
+										</div>
+									) : null}
+
+									<div className="flex flex-wrap items-center gap-2">
+										{detailItems.length > 0 || snapshot.roleMatrixUpdated ? (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() =>
+													setExpandedSnapshotId((prev) =>
+														prev === snapshot.batchId ? null : snapshot.batchId,
+													)
+												}
+												data-testid={`btn-toggle-snapshot-details-${snapshot.batchId}`}
+												leftIcon={
+													isExpanded ? (
+														<ChevronDown className="w-3.5 h-3.5 shrink-0" />
+													) : (
+														<ChevronRight className="w-3.5 h-3.5 shrink-0" />
+													)
+												}
+											>
+												{isExpanded ? "Скрыть детали" : "Детали"}
+											</DenteButton>
+										) : null}
+
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											loading={exportingBatchId === snapshot.batchId}
+											onClick={() =>
+												void handleExportSnapshotReport(
+													snapshot.batchId,
+													"markdown",
+												)
+											}
+											data-testid={`btn-export-snapshot-md-${snapshot.batchId}`}
+											leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
+										>
+											Скачать отчёт
+										</DenteButton>
+
+										{!snapshot.revertedAt ? (
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												loading={isRollingBack}
+												onClick={() =>
+													void handleRollbackSnapshotBatch(snapshot.batchId)
+												}
+												data-testid={`btn-rollback-snapshot-${snapshot.batchId}`}
+												leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
+											>
+												Откатить
+											</DenteButton>
+										) : null}
+
+										{isExpanded ? (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												loading={exportingBatchId === snapshot.batchId}
+												onClick={() =>
+													void handleExportSnapshotReport(
+														snapshot.batchId,
+														"json",
+													)
+												}
+												data-testid={`btn-export-snapshot-json-${snapshot.batchId}`}
+												leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
+											>
+												Файл JSON
+											</DenteButton>
+										) : null}
+									</div>
+								</div>
+							);
+						})}
+					</div>
+				)}
+			</DenteCard>
 		</div>
 	);
 };

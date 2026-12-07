@@ -58,7 +58,7 @@ export function BusinessOperationsViewRouter({
 			: null;
 
 		return (
-			<WorkspaceRouteErrorBoundary view="settings" label={viewLabels.settings} panelClassName="settings-zone" panelId="settings">
+			<WorkspaceRouteErrorBoundary view="settings" label={viewLabels.settings} panelClassName="settings-zone max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none" panelId="settings">
 				<Suspense fallback={<AppLoadingState message="Загрузка настроек..." />}>
 					<SettingsView activeStaffUser={defaultStaff} activePatient={activePatient} {...(appLogicValue ?? {})} />
 				</Suspense>

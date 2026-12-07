@@ -59,7 +59,7 @@ export const SettingsScopeSelector: React.FC<SettingsScopeSelectorProps> = ({
 
 	return (
 		<div
-			className="flex flex-wrap items-center gap-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
+			className="inline-flex max-w-full flex-wrap items-center gap-2.5 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
 			data-testid="settings-scope-selector"
 		>
 			<span className="text-xs font-medium text-[var(--ink-muted)] shrink-0">

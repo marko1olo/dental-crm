@@ -15,7 +15,7 @@ import {
 } from "../core/routeFactories.js";
 import { ADMIN_ROLES } from "../security/identity.js";
 import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
-import { clinicalAuditLogs, auditEvents } from "../db/schema.js";
+import { clinicalAuditLogs, auditEvents, users } from "../db/schema.js";
 import { getMedicalAccessAuditTrailFromDb } from "../security/medicalAuditTrail.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
 
@@ -161,12 +161,35 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				conditions.push(lte(auditEvents.createdAt, end));
 			}
 
-			const logs = await tx
-				.select()
+			const rawRows = await tx
+				.select({
+					id: auditEvents.id,
+					organizationId: auditEvents.organizationId,
+					actorUserId: auditEvents.actorUserId,
+					actorName: users.fullName,
+					entityType: auditEvents.entityType,
+					entityId: auditEvents.entityId,
+					action: auditEvents.action,
+					reason: auditEvents.reason,
+					createdAt: auditEvents.createdAt,
+				})
 				.from(auditEvents)
+				.leftJoin(users, eq(auditEvents.actorUserId, users.id))
 				.where(and(...conditions))
 				.orderBy(desc(auditEvents.createdAt))
 				.limit(query.limit);
+
+			const logs = rawRows.map((row) => ({
+				id: row.id,
+				organizationId: row.organizationId,
+				actorUserId: row.actorUserId,
+				actorName: row.actorName ?? null,
+				entityType: row.entityType,
+				entityId: row.entityId,
+				action: row.action,
+				reason: row.reason,
+				createdAt: row.createdAt,
+			}));
 
 			/*
 			 * ЧТЕНИЕ ЖУРНАЛА — САМО ПО СЕБЕ СОБЫТИЕ, И ЕГО НАДО ЗАПИСАТЬ.

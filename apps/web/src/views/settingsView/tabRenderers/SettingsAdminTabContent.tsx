@@ -11,7 +11,7 @@ import { SettingsAccessTab } from "../../../components/settings/SettingsAccessTa
 import { EgiszBlankPermissionsWidget } from "../../../components/integrations/egiszModules/EgiszBlankPermissionsWidget";
 import { HardwareSettingsTab } from "../../../components/settings/HardwareSettingsTab";
 import { InsuranceContractsPanel } from "../../../components/settings/InsuranceContractsPanel";
-import { SettingsMessengersTab } from "../../../components/settings/SettingsMessengersTab";
+import { IntegrationsSection } from "../../../features/settings-onboarding/sections/integrations";
 import { SettingsClinicGeneralTab } from "../SettingsClinicGeneralTab.js";
 
 export interface SettingsAdminTabContentProps {
@@ -63,7 +63,11 @@ export const SettingsAdminTabContent: React.FC<SettingsAdminTabContentProps> = (
 	if (settingsTab === "messengers" || settingsTab === "telegram") {
 		return (
 			<ErrorBoundary moduleName="Мессенджеры и рассылки">
-				<SettingsMessengersTab props={settingsProps} settingsTab={settingsTab} />
+				<IntegrationsSection
+					resolvedSubTab="messengers"
+					flags={{}}
+					renderRegistryList={() => null}
+				/>
 			</ErrorBoundary>
 		);
 	}

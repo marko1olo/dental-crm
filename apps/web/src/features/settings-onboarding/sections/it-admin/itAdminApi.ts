@@ -1,7 +1,9 @@
 import {
 	clinicConfigBundleV2Schema,
+	configAuditSnapshotSchema,
 	generateUuidV7,
 	type ClinicConfigBundleV2,
+	type ConfigAuditSnapshot,
 } from "@dental/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -77,8 +79,23 @@ const configApplyResponseSchema = z.object({
 	appliedKeys: z.array(z.string()),
 	roleMatrixUpdated: z.boolean(),
 	skippedProtectedKeys: z.array(configDiffSkippedSchema),
+	summaryLineRu: z.string().nullable().optional(),
+	auditSnapshot: configAuditSnapshotSchema.nullable().optional(),
 });
 export type ConfigBundleApplyResultDto = z.infer<typeof configApplyResponseSchema>;
+
+const configAuditSnapshotsResponseSchema = z.object({
+	ok: z.boolean().optional(),
+	snapshots: z.array(configAuditSnapshotSchema),
+});
+
+const configAuditSnapshotExportResponseSchema = z.object({
+	ok: z.boolean().optional(),
+	format: z.enum(["json", "markdown"]),
+	fileName: z.string(),
+	content: z.string().optional(),
+	snapshot: configAuditSnapshotSchema,
+});
 
 const secretsRotateResponseSchema = z.object({
 	ok: z.boolean().optional(),
@@ -255,6 +272,105 @@ export async function applyConfigBundle(input: {
 		throw new Error("Некорректный формат ответа применения конфигурации");
 	}
 	return parsed.data;
+}
+
+export async function fetchConfigBundleAuditSnapshots(options: {
+	readonly limit?: number | undefined;
+	readonly targetClinicId?: string | undefined;
+} = {}): Promise<readonly ConfigAuditSnapshot[]> {
+	const params = new URLSearchParams();
+	if (options.limit !== undefined) {
+		params.set("limit", String(options.limit));
+	}
+	if (options.targetClinicId) {
+		params.set("targetClinicId", options.targetClinicId);
+	}
+	const qs = params.toString();
+	const url = qs
+		? `/api/settings/v2/config-bundle/audit-snapshots?${qs}`
+		: "/api/settings/v2/config-bundle/audit-snapshots";
+	const res = await fetch(url, {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(
+			res,
+			"Не удалось загрузить историю клонирования конфигурации",
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const rawBody: unknown = await res.json();
+	const parsed = configAuditSnapshotsResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
+	if (!parsed.success) {
+		throw new Error("Некорректный формат истории изменений конфигурации");
+	}
+	return parsed.data.snapshots;
+}
+
+export async function exportConfigBundleAuditSnapshot(
+	batchId: string,
+	format: "json" | "markdown" = "markdown",
+): Promise<{ readonly fileName: string; readonly snapshot: ConfigAuditSnapshot }> {
+	const url = `/api/settings/v2/config-bundle/audit-snapshots/${encodeURIComponent(batchId)}/export?format=${encodeURIComponent(format)}`;
+	const res = await fetch(url, {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось выгрузить отчёт изменений");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const rawBody: unknown = await res.json();
+	const parsed = configAuditSnapshotExportResponseSchema.safeParse(
+		unwrapApiEnvelope(rawBody),
+	);
+	if (!parsed.success) {
+		throw new Error("Некорректный формат отчёта изменений конфигурации");
+	}
+
+	const textContent =
+		parsed.data.format === "markdown"
+			? (parsed.data.content ?? "")
+			: JSON.stringify(parsed.data.snapshot, null, 2);
+	const mimeType =
+		parsed.data.format === "markdown"
+			? "text/markdown;charset=utf-8"
+			: "application/json;charset=utf-8";
+
+	if (typeof window !== "undefined" && typeof document !== "undefined") {
+		const blob = new Blob([textContent], { type: mimeType });
+		const objectUrl = URL.createObjectURL(blob);
+		try {
+			const link = document.createElement("a");
+			link.href = objectUrl;
+			link.download = parsed.data.fileName;
+			document.body.appendChild(link);
+			link.click();
+			document.body.removeChild(link);
+		} finally {
+			URL.revokeObjectURL(objectUrl);
+		}
+	}
+
+	return {
+		fileName: parsed.data.fileName,
+		snapshot: parsed.data.snapshot,
+	};
+}
+
+export function useConfigBundleAuditSnapshotsQuery(
+	limit = 20,
+	options?: { readonly enabled?: boolean | undefined },
+) {
+	const orgId = resolveActiveClinicQueryOrgId();
+	return useQuery({
+		queryKey: ["clinic", orgId, "it-admin", "config-audit-snapshots", limit],
+		queryFn: () => fetchConfigBundleAuditSnapshots({ limit }),
+		staleTime: 15_000,
+		retry: false,
+		...(options?.enabled !== undefined ? { enabled: options.enabled } : {}),
+	});
 }
 
 export async function rotateVaultSecrets(): Promise<{

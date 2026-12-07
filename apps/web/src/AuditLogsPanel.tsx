@@ -1,8 +1,9 @@
 import type { AuditEvent } from "@dental/shared";
+import { FileText, RefreshCw } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { showToast } from "./components/GlobalToast";
-import { DenteButton, DenteVirtualList } from "./components/ui/index.js";
+import { DenteBadge, DenteButton, DenteVirtualList } from "./components/ui/index.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import {
 	extractErrorMessageFromPayload,
@@ -21,6 +22,26 @@ function isAuditEventRecord(value: unknown): value is AuditEvent {
 		typeof value.entityId === "string" &&
 		typeof value.createdAt === "string"
 	);
+}
+
+const AUDIT_ENTITY_FILTER_OPTIONS: ReadonlyArray<{
+	readonly value: string;
+	readonly label: string;
+}> = [
+	{ value: "", label: "Все события" },
+	{ value: "config_bundle", label: "Конфигурация" },
+	{ value: "user", label: "Сотрудники" },
+	{ value: "visit", label: "Приёмы" },
+	{ value: "patient", label: "Пациенты" },
+	{ value: "document", label: "Документы" },
+	{ value: "invoice", label: "Оплаты" },
+	{ value: "treatment_plan", label: "Планы лечения" },
+];
+
+function resolveActorLabel(event: AuditEvent): string {
+	const name = typeof event.actorName === "string" ? event.actorName.trim() : "";
+	if (name.length > 0) return name;
+	return event.actorUserId ? "Сотрудник клиники" : "Система";
 }
 
 function formatMoment(iso: string): string {
@@ -50,9 +71,42 @@ function humanizeAction(action: string): string {
 		"communication.complete": "Завершение коммуникации",
 		"imaging.attach": "Прикрепление снимка",
 		"chair.prepare": "Подготовка кресла",
+		"config_bundle.apply": "Клонирование и обновление настроек",
+		CONFIG_BUNDLE_APPLY: "Клонирование и обновление настроек",
+		VIEW_AUDIT_LOG: "Просмотр журнала аудита",
 		telegram_outbound_sent: "Исходящее сообщение Telegram",
+		staff_unlock_success: "Вход сотрудника по ПИН-коду",
+		staff_unlock_failed: "Неудачный ввод ПИН-кода",
+		staff_pin_unlock: "Вход сотрудника по ПИН-коду",
+		staff_login: "Вход сотрудника",
+		clinic_setup_init: "Первичная настройка клиники",
+		"branch.create": "Создание филиала",
+		branch_create: "Создание филиала",
+		"settings.update": "Обновление настроек",
 	};
 	return map[action] ?? action;
+}
+
+function humanizeEntityType(entityType: string): string {
+	const map: Record<string, string> = {
+		config_bundle: "Конфигурация",
+		visit: "Приём",
+		patient: "Пациент",
+		patient_diagnosis: "Медкарта пациента",
+		document: "Документ",
+		audit_log: "Журнал аудита",
+		medical_access_audit: "Журнал медкарт",
+		chair: "Кресло",
+		invoice: "Счёт",
+		treatment_plan: "План лечения",
+		user: "Сотрудник",
+		staff: "Сотрудник",
+		branch: "Филиал",
+		clinic: "Клиника",
+		organization: "Организация",
+		settings: "Настройки",
+	};
+	return map[entityType] ?? entityType;
 }
 
 function readServerMessage(body: unknown): string | null {
@@ -89,19 +143,16 @@ export const AuditLogsPanel: React.FC = () => {
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [entityType, setEntityType] = useState("");
-	const [entityId, setEntityId] = useState("");
-	const [limit, setLimit] = useState(50);
+	const [searchQuery, setSearchQuery] = useState("");
 
 	const load = useCallback(async () => {
 		setError(null);
 		setLoading(true);
 		try {
 			const params = new URLSearchParams();
-			params.set("limit", String(limit));
+			params.set("limit", "50");
 			const trimmedType = entityType.trim();
-			const trimmedId = entityId.trim();
 			if (trimmedType) params.set("entityType", trimmedType);
-			if (trimmedId) params.set("entityId", trimmedId);
 
 			let response: Response;
 			try {
@@ -155,13 +206,101 @@ export const AuditLogsPanel: React.FC = () => {
 		} finally {
 			setLoading(false);
 		}
-	}, [auth, entityType, entityId, limit]);
+	}, [auth, entityType]);
 
 	useEffect(() => {
 		void load();
 	}, [load]);
 
-	const count = logs?.length ?? 0;
+	const filteredLogs = useMemo(() => {
+		if (!logs) return null;
+		const needle = searchQuery.trim().toLowerCase();
+		if (!needle) return logs;
+		return logs.filter((event) => {
+			const haystack = [
+				humanizeAction(event.action),
+				humanizeEntityType(event.entityType),
+				resolveActorLabel(event),
+				event.reason ?? "",
+			]
+				.join(" ")
+				.toLowerCase();
+			return haystack.includes(needle);
+		});
+	}, [logs, searchQuery]);
+
+	const handleDownloadAuditReport = useCallback(() => {
+		const rows = filteredLogs ?? [];
+		if (rows.length === 0) {
+			showToast("Нет записей журнала для сохранения отчёта", "warning");
+			return;
+		}
+		const lines: string[] = [
+			"# Журнал аудита клиники",
+			"",
+			`Сформирован: ${new Date().toLocaleString("ru-RU")}`,
+			`Записей в выборке: ${rows.length}`,
+			"",
+			"| Время | Событие | Раздел | Инициатор | Детали |",
+			"|---|---|---|---|---|",
+		];
+		for (const ev of rows) {
+			const cols = [
+				formatMoment(ev.createdAt),
+				humanizeAction(ev.action),
+				humanizeEntityType(ev.entityType),
+				resolveActorLabel(ev),
+				(ev.reason ?? "—").replace(/\|/g, "\\|"),
+			];
+			lines.push(`| ${cols.join(" | ")} |`);
+		}
+		const content = lines.join("\n");
+		const fileName = `dente-audit-report-${new Date().toISOString().slice(0, 10)}.md`;
+		if (typeof window !== "undefined" && typeof document !== "undefined") {
+			const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+			const url = URL.createObjectURL(blob);
+			try {
+				const link = document.createElement("a");
+				link.href = url;
+				link.download = fileName;
+				document.body.appendChild(link);
+				link.click();
+				document.body.removeChild(link);
+			} finally {
+				URL.revokeObjectURL(url);
+			}
+		}
+		showToast(`Отчёт сохранён: ${fileName}`, "success");
+	}, [filteredLogs]);
+
+	const count = filteredLogs?.length ?? 0;
+
+	const renderAuditRow = (event: AuditEvent) => (
+		<li
+			key={event.id}
+			className="rounded-xl bg-[var(--paper-soft)]/70 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 min-w-0"
+			data-testid="audit-logs-row"
+			data-entity-type={event.entityType}
+			data-action={event.action}
+		>
+			<div className="min-w-0 flex-1 space-y-0.5">
+				<div className="text-sm font-medium text-[var(--ink)] break-words">
+					{humanizeAction(event.action)}
+				</div>
+				<div className="text-xs text-[var(--ink-muted)]">
+					{humanizeEntityType(event.entityType)} · {resolveActorLabel(event)}
+				</div>
+				{event.reason ? (
+					<p className="m-0 text-xs text-[var(--ink)] break-words leading-relaxed">
+						{event.reason}
+					</p>
+				) : null}
+			</div>
+			<span className="text-xs text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
+				{formatMoment(event.createdAt)}
+			</span>
+		</li>
+	);
 
 	return (
 		<section
@@ -169,98 +308,93 @@ export const AuditLogsPanel: React.FC = () => {
 			data-testid="audit-logs-panel"
 			aria-label="Журнал аудита — полная лента"
 		>
-			<div className="panel-heading">
-				<h2>Журнал аудита (полная лента)</h2>
-				{logs !== null ? (
-					<span
-						className={`status-pill ${count > 0 ? "status-arrived" : "status-planned"}`}
-						data-testid="audit-logs-count"
-					>
-						{count}
-					</span>
-				) : null}
+			<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+				<div className="flex items-center gap-2 min-w-0">
+					<h2 className="m-0 text-base font-semibold text-[var(--ink)]">
+						Журнал аудита
+					</h2>
+					{filteredLogs !== null ? (
+						<DenteBadge
+							tone={count > 0 ? "accent" : "neutral"}
+							data-testid="audit-logs-count"
+						>
+							{count}
+						</DenteBadge>
+					) : null}
+				</div>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					type="button"
+					onClick={() => void load()}
+					disabled={loading}
+					data-testid="audit-logs-refresh"
+					aria-busy={loading || undefined}
+					leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
+				>
+					{loading ? "Загружаю…" : "Обновить"}
+				</DenteButton>
 			</div>
 
-			<p className="ops-hint">
-				Полная лента событий организации. Журнал неизменяем по требованиям
-				152-ФЗ: удаление и правка записей запрещены. Ниже доступны фильтры
-				по типу события и идентификатору записи.
-			</p>
-
-			<div
-				className="ops-notice"
+			<p
+				className="text-xs text-[var(--ink-muted)] m-0 mb-3 leading-snug"
 				role="note"
 				data-testid="audit-logs-immutable-notice"
 			>
-				<p>
-					Неизменяемость: записи журнала защищены от изменения и удаления на
-					уровне сервера.
-				</p>
-			</div>
+				Неизменяемая лента событий клиники (152-ФЗ): удаление и правка записей
+				запрещены на уровне сервера.
+			</p>
 
-			<div className="ops-form" style={{ marginBottom: "1rem" }}>
-				<div
-					className="ops-actions"
-					style={{
-						display: "flex",
-						flexWrap: "wrap",
-						gap: "0.75rem",
-						alignItems: "flex-end",
-					}}
-				>
-					<label className="ops-label" htmlFor="audit-logs-entity-type">
-						Тип сущности
-						<input
+			<div className="mb-3">
+				<div className="grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2.5 items-end">
+					<label
+						className="flex flex-col gap-1 text-xs font-medium text-[var(--ink-muted)] min-w-0"
+						htmlFor="audit-logs-entity-type"
+					>
+						<span>Раздел</span>
+						<select
 							id="audit-logs-entity-type"
-							className="ops-input"
-							type="text"
+							className="h-9 w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm text-[var(--ink)]"
 							value={entityType}
 							onChange={(event) => setEntityType(event.target.value)}
-							placeholder="например visit"
 							data-testid="audit-logs-entity-type"
 							disabled={loading}
-						/>
-					</label>
-					<label className="ops-label" htmlFor="audit-logs-entity-id">
-						ID сущности
-						<input
-							id="audit-logs-entity-id"
-							className="ops-input"
-							type="text"
-							value={entityId}
-							onChange={(event) => setEntityId(event.target.value)}
-							placeholder="uuid"
-							data-testid="audit-logs-entity-id"
-							disabled={loading}
-						/>
-					</label>
-					<label className="ops-label" htmlFor="audit-logs-limit">
-						Лимит
-						<select
-							id="audit-logs-limit"
-							className="ops-input"
-							value={limit}
-							onChange={(event) => setLimit(Number(event.target.value))}
-							data-testid="audit-logs-limit"
-							disabled={loading}
 						>
-							<option value={25}>25</option>
-							<option value={50}>50</option>
-							<option value={100}>100</option>
-							<option value={200}>200</option>
+							{AUDIT_ENTITY_FILTER_OPTIONS.map((opt) => (
+								<option key={opt.value || "all"} value={opt.value}>
+									{opt.label}
+								</option>
+							))}
 						</select>
 					</label>
-					<DenteButton
-						variant="primary"
-						size="md"
-						type="button"
-						onClick={() => void load()}
-						disabled={loading}
-						data-testid="audit-logs-refresh"
-						aria-busy={loading || undefined}
+					<label
+						className="flex flex-col gap-1 text-xs font-medium text-[var(--ink-muted)] min-w-0"
+						htmlFor="audit-logs-search"
 					>
-						{loading ? "Загружаю…" : "Обновить журнал"}
-					</DenteButton>
+						<span>Поиск</span>
+						<input
+							id="audit-logs-search"
+							className="h-9 w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/70"
+							type="text"
+							value={searchQuery}
+							onChange={(event) => setSearchQuery(event.target.value)}
+							placeholder="ФИО или событие"
+							data-testid="audit-logs-search"
+						/>
+					</label>
+					<div className="col-span-2 lg:col-span-1 flex items-center min-w-0">
+						<DenteButton
+							variant="primary"
+							size="md"
+							type="button"
+							className="w-full lg:w-auto whitespace-nowrap"
+							onClick={handleDownloadAuditReport}
+							data-testid="audit-logs-export"
+							leftIcon={<FileText className="w-4 h-4 shrink-0" />}
+						>
+							Скачать отчёт
+						</DenteButton>
+					</div>
 				</div>
 			</div>
 
@@ -272,8 +406,8 @@ export const AuditLogsPanel: React.FC = () => {
 				>
 					<p>{error}</p>
 					<p>
-						Список ниже мог устареть. Если вход не протух, нажмите «Обновить
-						журнал» или перезайдите в программу под сотрудником с правами
+						Список ниже мог устареть. Если вход не протух, нажмите «Обновить»
+						или перезайдите в программу под сотрудником с правами
 						администратора.
 					</p>
 					<DenteButton
@@ -288,7 +422,7 @@ export const AuditLogsPanel: React.FC = () => {
 				</div>
 			) : null}
 
-			{logs === null && !error ? (
+			{filteredLogs === null && !error ? (
 				<div
 					className="ops-skeleton"
 					aria-hidden="true"
@@ -300,7 +434,7 @@ export const AuditLogsPanel: React.FC = () => {
 				</div>
 			) : null}
 
-			{logs !== null && logs.length === 0 && !error ? (
+			{filteredLogs !== null && filteredLogs.length === 0 && !error ? (
 				<article className="ops-empty" data-testid="audit-logs-empty">
 					<p>
 						По выбранным фильтрам записей нет. Снимите фильтры или дождитесь
@@ -310,42 +444,26 @@ export const AuditLogsPanel: React.FC = () => {
 				</article>
 			) : null}
 
-			{logs !== null && logs.length > 0 ? (
-				<DenteVirtualList
-					as="ul"
-					items={logs}
-					itemHeightPx={88}
-					containerHeightPx={540}
-					getItemKey={(event) => event.id}
-					listClassName="ops-list"
-					dataTestId="audit-logs-list"
-					renderItem={(event) => (
-						<li
-							className="ops-row"
-							data-testid="audit-logs-row"
-							data-entity-type={event.entityType}
-							data-action={event.action}
-						>
-							<div>
-								<h3>{humanizeAction(event.action)}</h3>
-								<p>
-									{event.entityType}
-									{" · "}
-									<span title={event.entityId}>
-										{event.entityId.length > 12
-											? `${event.entityId.slice(0, 8)}…`
-											: event.entityId}
-									</span>
-									{event.actorUserId
-										? ` · сотрудник ${event.actorUserId.slice(0, 8)}…`
-										: " · система"}
-								</p>
-								{event.reason ? <p>{event.reason}</p> : null}
-							</div>
-							<span>{formatMoment(event.createdAt)}</span>
-						</li>
-					)}
-				/>
+			{filteredLogs !== null && filteredLogs.length > 0 ? (
+				filteredLogs.length > 35 ? (
+					<DenteVirtualList
+						as="ul"
+						items={filteredLogs}
+						itemHeightPx={152}
+						containerHeightPx={540}
+						getItemKey={(event) => event.id}
+						listClassName="space-y-2 m-0 p-0 list-none"
+						dataTestId="audit-logs-list"
+						renderItem={renderAuditRow}
+					/>
+				) : (
+					<ul
+						className="space-y-2 m-0 p-0 list-none"
+						data-testid="audit-logs-list"
+					>
+						{filteredLogs.map(renderAuditRow)}
+					</ul>
+				)
 			) : null}
 		</section>
 	);

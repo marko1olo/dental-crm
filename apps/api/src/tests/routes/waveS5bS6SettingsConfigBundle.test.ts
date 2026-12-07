@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import { clinicConfigBundleV2Schema } from "@dental/shared";
+import {
+	clinicConfigBundleV2Schema,
+	configAuditSnapshotSchema,
+} from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
+	auditEvents,
 	chairs,
+	clinicalAuditLogs,
 	clinicEncryptedSecrets,
 	clinics,
 	clinicSettingsV2,
@@ -16,6 +21,7 @@ import {
 	settingsAuditLog,
 	users,
 } from "../../db/schema.js";
+import { registerAuditRoutes } from "../../routes/audit.js";
 import { registerSettingsV2Routes } from "../../routes/settingsV2/index.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
@@ -111,6 +117,21 @@ const applyResponseSchema = z.object({
 			reasonRu: z.string(),
 		}),
 	),
+	summaryLineRu: z.string().nullable().optional(),
+	auditSnapshot: configAuditSnapshotSchema.nullable().optional(),
+});
+
+const auditSnapshotsListSchema = z.object({
+	ok: z.literal(true),
+	snapshots: z.array(configAuditSnapshotSchema),
+});
+
+const auditSnapshotExportSchema = z.object({
+	ok: z.literal(true),
+	format: z.enum(["json", "markdown"]),
+	fileName: z.string(),
+	content: z.string().optional(),
+	snapshot: configAuditSnapshotSchema,
 });
 
 function bearerHeaders(
@@ -140,25 +161,44 @@ describe("Wave S5-B + S6: Config-as-Code & Branch Clone (PG18 + routeFactories)"
 
 		app = await createIdempotentTenantTestApp();
 		registerSettingsV2Routes(app);
+		await registerAuditRoutes(app);
 		await app.ready();
 
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 
 		await withTenantWriteCtx(ORG_A_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_A_ID,
-				name: "Сеть клиник Сакура",
-				passwordHash: PASSWORD_HASH_PLAINTEXT,
-				sberbankWebhookSecret: WEBHOOK_SECRET_PLAINTEXT,
-				clinicMode: "network_clinic",
-				workspaceFeatureFlags: {
-					roleMatrixOverrides: {
-						doctor: {
-							"clinical.records.write": "full",
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_A_ID,
+					name: "Сеть клиник Сакура",
+					passwordHash: PASSWORD_HASH_PLAINTEXT,
+					sberbankWebhookSecret: WEBHOOK_SECRET_PLAINTEXT,
+					clinicMode: "network_clinic",
+					workspaceFeatureFlags: {
+						roleMatrixOverrides: {
+							doctor: {
+								"clinical.records.write": "full",
+							},
 						},
 					},
-				},
-			});
+				})
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: {
+						name: "Сеть клиник Сакура",
+						passwordHash: PASSWORD_HASH_PLAINTEXT,
+						sberbankWebhookSecret: WEBHOOK_SECRET_PLAINTEXT,
+						clinicMode: "network_clinic",
+						workspaceFeatureFlags: {
+							roleMatrixOverrides: {
+								doctor: {
+									"clinical.records.write": "full",
+								},
+							},
+						},
+					},
+				});
 			await tx.insert(clinics).values([
 				{
 					id: CLINIC_A1_ID,
@@ -173,32 +213,35 @@ describe("Wave S5-B + S6: Config-as-Code & Branch Clone (PG18 + routeFactories)"
 					timezone: "Europe/Moscow",
 				},
 			]);
-			await tx.insert(users).values([
-				{
-					id: OWNER_A_ID,
-					organizationId: ORG_A_ID,
-					email: "owner@s6.local",
-					fullName: "Владелец Системы",
-					role: "owner",
-					isActive: true,
-				},
-				{
-					id: DOCTOR_A_ID,
-					organizationId: ORG_A_ID,
-					email: "doctor@s6.local",
-					fullName: "Врач Терапевт",
-					role: "doctor",
-					isActive: true,
-				},
-				{
-					id: ADMIN_A_ID,
-					organizationId: ORG_A_ID,
-					email: "admin@s6.local",
-					fullName: "Администратор Клиники",
-					role: "admin",
-					isActive: true,
-				},
-			]);
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: OWNER_A_ID,
+						organizationId: ORG_A_ID,
+						email: "owner@s6.local",
+						fullName: "Владелец Системы",
+						role: "owner",
+						isActive: true,
+					},
+					{
+						id: DOCTOR_A_ID,
+						organizationId: ORG_A_ID,
+						email: "doctor@s6.local",
+						fullName: "Врач Терапевт",
+						role: "doctor",
+						isActive: true,
+					},
+					{
+						id: ADMIN_A_ID,
+						organizationId: ORG_A_ID,
+						email: "admin@s6.local",
+						fullName: "Администратор Клиники",
+						role: "admin",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
 			await tx.insert(chairs).values({
 				id: CHAIR_A1_ID,
 				organizationId: ORG_A_ID,
@@ -261,25 +304,37 @@ describe("Wave S5-B + S6: Config-as-Code & Branch Clone (PG18 + routeFactories)"
 		});
 
 		await withTenantWriteCtx(ORG_B_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_B_ID,
-				name: "Чужая Клиника Бета",
-				clinicMode: "small_clinic",
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_B_ID,
+					name: "Чужая Клиника Бета",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: {
+						name: "Чужая Клиника Бета",
+						clinicMode: "small_clinic",
+					},
+				});
 			await tx.insert(clinics).values({
 				id: CLINIC_B1_ID,
 				organizationId: ORG_B_ID,
 				name: "Чужой Филиал",
 				timezone: "Europe/Moscow",
 			});
-			await tx.insert(users).values({
-				id: OWNER_B_ID,
-				organizationId: ORG_B_ID,
-				email: "owner-b@s6.local",
-				fullName: "Владелец Бета",
-				role: "owner",
-				isActive: true,
-			});
+			await tx
+				.insert(users)
+				.values({
+					id: OWNER_B_ID,
+					organizationId: ORG_B_ID,
+					email: "owner-b@s6.local",
+					fullName: "Владелец Бета",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
 
 		const sOwnerA = await issueStaffSession({
@@ -598,5 +653,178 @@ describe("Wave S5-B + S6: Config-as-Code & Branch Clone (PG18 + routeFactories)"
 				),
 		);
 		assert.equal(endBranchRows.length, 0);
+	});
+
+	test("5. ConfigAuditSnapshot записывает 1-строчный срез БЫЛО->СТАЛО в PG18 (audit_events + clinical_audit_logs), фильтрует секреты и поддерживает историю/экспорт", async () => {
+		const exportRes = await app.inject({
+			method: "GET",
+			url: `/api/settings/v2/config-bundle/export?clinicId=${CLINIC_A1_ID}`,
+			headers: bearerHeaders(ownerAToken),
+		});
+		assert.equal(exportRes.statusCode, 200);
+		const exported = exportResponseSchema.parse(exportRes.json()).bundle;
+
+		const applyRes = await app.inject({
+			method: "POST",
+			url: "/api/settings/v2/config-bundle/apply",
+			headers: bearerHeaders(ownerAToken, crypto.randomUUID()),
+			payload: {
+				targetClinicId: CLINIC_A2_ID,
+				selectedKeys: [
+					"schedule.workday.start_time",
+					"schedule.workday.end_time",
+					"integrations.telegram.bot_token",
+				],
+				bundle: {
+					...exported,
+					settings: {
+						...exported.settings,
+						"integrations.telegram.bot_token": "SECRET_SHOULD_NOT_APPEAR",
+					},
+				},
+			},
+		});
+		assert.equal(applyRes.statusCode, 200);
+		const applied = applyResponseSchema.parse(applyRes.json());
+		assert.ok(applied.batchId);
+		assert.ok(applied.summaryLineRu);
+		assert.ok(applied.auditSnapshot);
+
+		assert.equal(applied.summaryLineRu.includes("Филиал Новый"), true);
+		assert.equal(applied.summaryLineRu.includes("10:00 → 08:00"), true);
+		assert.equal(applied.summaryLineRu.includes("21:30"), true);
+		assert.equal(applied.summaryLineRu.includes("SECRET_SHOULD_NOT_APPEAR"), false);
+		assert.equal(applied.summaryLineRu.includes(SECRET_TOKEN_PLAINTEXT), false);
+		assert.equal(applied.summaryLineRu.includes("UUID"), false);
+		assert.equal(applied.summaryLineRu.includes("idempotency"), false);
+
+		assert.equal(applied.auditSnapshot.changed.length, 1);
+		assert.equal(applied.auditSnapshot.added.length, 1);
+		assert.equal(applied.auditSnapshot.skippedProtectedCount, 1);
+		assert.equal(applied.auditSnapshot.actorDisplayName, "Владелец Системы");
+
+		// 1. Проверяем запись в audit_events (журнал владельца)
+		const auditEventRows = await withTenantReadCtx(ORG_A_ID, (tx) =>
+			tx
+				.select()
+				.from(auditEvents)
+				.where(
+					and(
+						eq(auditEvents.organizationId, ORG_A_ID),
+						eq(auditEvents.entityType, "config_bundle"),
+						eq(auditEvents.entityId, applied.batchId ?? ""),
+					),
+				),
+		);
+		assert.equal(auditEventRows.length, 1);
+		assert.equal(auditEventRows[0]?.action, "config_bundle.apply");
+		assert.equal(auditEventRows[0]?.reason, applied.summaryLineRu);
+
+		// 2. Проверяем запись структурированного диффа в clinical_audit_logs
+		const clinicalRows = await withTenantReadCtx(ORG_A_ID, (tx) =>
+			tx
+				.select()
+				.from(clinicalAuditLogs)
+				.where(
+					and(
+						eq(clinicalAuditLogs.organizationId, ORG_A_ID),
+						eq(clinicalAuditLogs.entityType, "config_bundle"),
+						eq(clinicalAuditLogs.entityId, applied.batchId ?? ""),
+					),
+				),
+		);
+		assert.equal(clinicalRows.length, 1);
+		assert.equal(clinicalRows[0]?.action, "CONFIG_BUNDLE_APPLY");
+
+		// 3. Читаем историю снимков и проверяем GET /api/audit/logs
+		const listRes = await app.inject({
+			method: "GET",
+			url: "/api/settings/v2/config-bundle/audit-snapshots?limit=10",
+			headers: bearerHeaders(ownerAToken),
+		});
+		assert.equal(listRes.statusCode, 200);
+		const listParsed = auditSnapshotsListSchema.parse(listRes.json());
+		const foundSnap = listParsed.snapshots.find((s) => s.batchId === applied.batchId);
+		assert.ok(foundSnap);
+		assert.equal(foundSnap.revertedAt, null);
+
+		const auditLogsRes = await app.inject({
+			method: "GET",
+			url: "/api/audit/logs?entityType=config_bundle&limit=10",
+			headers: bearerHeaders(ownerAToken),
+		});
+		assert.equal(auditLogsRes.statusCode, 200);
+		const auditLogsBody = z
+			.object({
+				logs: z.array(
+					z.object({
+						action: z.string(),
+						reason: z.string().nullable(),
+						entityId: z.string(),
+						actorName: z.string().nullable(),
+					}),
+				),
+			})
+			.parse(auditLogsRes.json());
+		assert.ok(
+			auditLogsBody.logs.some(
+				(l) =>
+					l.entityId === applied.batchId &&
+					l.action === "config_bundle.apply" &&
+					l.reason === applied.summaryLineRu &&
+					typeof l.actorName === "string" &&
+					l.actorName.trim().length > 0,
+			),
+		);
+
+		// 4. Экспорт Markdown и JSON без секретов
+		const mdExportRes = await app.inject({
+			method: "GET",
+			url: `/api/settings/v2/config-bundle/audit-snapshots/${applied.batchId}/export?format=markdown`,
+			headers: bearerHeaders(ownerAToken),
+		});
+		assert.equal(mdExportRes.statusCode, 200);
+		const mdExport = auditSnapshotExportSchema.parse(mdExportRes.json());
+		assert.equal(mdExport.format, "markdown");
+		assert.ok(mdExport.content?.includes("Отчёт об изменении конфигурации клиники"));
+		assert.ok(mdExport.content?.includes("10:00"));
+		assert.ok(mdExport.content?.includes("08:00"));
+		assert.equal(mdExport.content?.includes("SECRET_SHOULD_NOT_APPEAR"), false);
+		assert.equal(mdExport.content?.includes(SECRET_TOKEN_PLAINTEXT), false);
+
+		// 5. RBAC (403 для doctor) и кросс-тенантная изоляция (404 для ORG_B)
+		const doctorSnapshotsRes = await app.inject({
+			method: "GET",
+			url: "/api/settings/v2/config-bundle/audit-snapshots",
+			headers: bearerHeaders(doctorAToken),
+		});
+		assert.equal(doctorSnapshotsRes.statusCode, 403);
+
+		const crossTenantExportRes = await app.inject({
+			method: "GET",
+			url: `/api/settings/v2/config-bundle/audit-snapshots/${applied.batchId}/export?format=json`,
+			headers: bearerHeaders(ownerBToken),
+		});
+		assert.equal(crossTenantExportRes.statusCode, 404);
+
+		// 6. Откат обновляет revertedAt в истории снимков
+		const rollbackRes = await app.inject({
+			method: "POST",
+			url: `/api/settings/v2/audit/${applied.batchId}/rollback`,
+			headers: bearerHeaders(ownerAToken, crypto.randomUUID()),
+			payload: { reason: "Проверка статуса отката в истории снимков" },
+		});
+		assert.equal(rollbackRes.statusCode, 200);
+
+		const listAfterRollbackRes = await app.inject({
+			method: "GET",
+			url: "/api/settings/v2/config-bundle/audit-snapshots?limit=10",
+			headers: bearerHeaders(ownerAToken),
+		});
+		assert.equal(listAfterRollbackRes.statusCode, 200);
+		const snapAfterRollback = auditSnapshotsListSchema
+			.parse(listAfterRollbackRes.json())
+			.snapshots.find((s) => s.batchId === applied.batchId);
+		assert.ok(snapAfterRollback?.revertedAt);
 	});
 });

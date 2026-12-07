@@ -9,7 +9,10 @@
  * Доступ строго по праву "system.it_admin" (owner / system_admin / head_doctor).
  */
 
-import { clinicConfigBundleV2Schema } from "@dental/shared";
+import {
+	clinicConfigBundleV2Schema,
+	formatConfigAuditSnapshotMarkdown,
+} from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -21,6 +24,8 @@ import {
 	ConfigBundleNotFoundError,
 	ConfigBundleValidationError,
 	exportClinicConfigBundle,
+	getConfigBundleAuditSnapshotByBatchId,
+	listConfigBundleAuditSnapshots,
 	previewConfigBundleDiff,
 } from "../../services/settings/configBundleService.js";
 import { SettingsEngineValidationError } from "../../services/settings/clinicSettingsEngine.js";
@@ -56,6 +61,25 @@ const applyBundleBodySchema = z
 		(val) => val.selectedKeys.length > 0 || val.applyRoleMatrix === true,
 		"Выберите хотя бы один параметр конфигурации для применения.",
 	);
+
+const auditSnapshotsQuerySchema = z
+	.object({
+		limit: z.coerce.number().int().min(1).max(100).optional(),
+		targetClinicId: z.string().uuid().optional(),
+	})
+	.strict();
+
+const auditSnapshotExportParamsSchema = z
+	.object({
+		batchId: z.string().uuid(),
+	})
+	.strict();
+
+const auditSnapshotExportQuerySchema = z
+	.object({
+		format: z.enum(["json", "markdown"]).default("json"),
+	})
+	.strict();
 
 export function registerConfigBundleRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
@@ -162,6 +186,72 @@ export function registerConfigBundleRoutes(app: FastifyInstance): void {
 				}
 				throw err;
 			}
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/settings/v2/config-bundle/audit-snapshots",
+		permission: { anyOf: ["system.it_admin", "settings.read"] },
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
+		querySchema: auditSnapshotsQuerySchema,
+		validationErrorCode: "ConfigBundleValidationError",
+		validationErrorMessage: "Некорректные параметры запроса снимков конфигурации.",
+		handler: async ({ tx, organizationId, query }) => {
+			const snapshots = await listConfigBundleAuditSnapshots({
+				organizationId,
+				limit: query.limit,
+				targetClinicId: query.targetClinicId,
+				tx,
+			});
+			return { ok: true, snapshots };
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/settings/v2/config-bundle/audit-snapshots/:batchId/export",
+		permission: { anyOf: ["system.it_admin", "settings.read"] },
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
+		paramsSchema: auditSnapshotExportParamsSchema,
+		querySchema: auditSnapshotExportQuerySchema,
+		validationErrorCode: "ConfigBundleValidationError",
+		validationErrorMessage: "Некорректные параметры экспорта отчёта изменений.",
+		handler: async ({ tx, organizationId, params, query, reply }) => {
+			const snapshot = await getConfigBundleAuditSnapshotByBatchId({
+				organizationId,
+				batchId: params.batchId,
+				tx,
+			});
+			if (!snapshot) {
+				reply.code(404);
+				return {
+					error: "SnapshotNotFound",
+					message: "Снимок применения конфигурации не найден.",
+				};
+			}
+			const dateStamp = snapshot.appliedAt.slice(0, 10);
+			if (query.format === "markdown") {
+				return {
+					ok: true,
+					format: "markdown" as const,
+					fileName: `dente-config-diff-${dateStamp}.md`,
+					content: formatConfigAuditSnapshotMarkdown(snapshot),
+					snapshot,
+				};
+			}
+			return {
+				ok: true,
+				format: "json" as const,
+				fileName: `dente-config-diff-${dateStamp}.json`,
+				snapshot,
+			};
 		},
 	});
 }

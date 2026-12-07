@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "../sections/integrations/integrationsSection.css";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, Sparkles, Terminal } from "lucide-react";
 import type { SettingDefinition, SettingsSectionId } from "@dental/shared/settings";
 import { DenteBadge, DenteButton } from "../../../components/ui/index.js";
@@ -276,7 +277,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			>
 				{mobileShowDetail && activeMeta ? (
 					<div className="flex flex-col w-full min-w-0">
-						<div className="sticky top-0 z-30 bg-[var(--paper)]/95 border-b border-[var(--line)] px-3 py-2 flex items-center justify-between gap-2">
+						<div className="sticky top-0 z-30 bg-[var(--paper)] border-b border-[var(--line)] px-3 py-2 flex items-center justify-between gap-2">
 							<DenteButton
 								type="button"
 								variant="ghost"

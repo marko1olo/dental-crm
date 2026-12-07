@@ -7,25 +7,36 @@
  * - Атомарное применение выбранных настроек в одной READ WRITE транзакции с единым batch_id для Undo
  */
 
+import crypto from "node:crypto";
 import {
+	buildConfigAuditSummaryLineRu,
 	clinicConfigBundleV2Schema,
+	configAuditSnapshotSchema,
+	formatConfigSettingValueRu,
+	isConfigAuditSensitiveKey,
 	SETTINGS_BY_KEY,
 	SETTINGS_REGISTRY,
 	staffRoleSchema,
 	type ClinicConfigBundleV2,
+	type ConfigAuditSnapshot,
+	type ConfigAuditSnapshotDiffItem,
 	type SettingDefinition,
 	type SettingScopeType,
 } from "@dental/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	chairs,
+	clinicalAuditLogs,
 	clinicEncryptedSecrets,
 	clinics,
 	clinicSettingsV2,
 	organizations,
+	settingsAuditLog,
+	users,
 } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
@@ -33,6 +44,7 @@ import { invalidateRoleMatrixCache } from "../../security/permissionsModules/per
 import {
 	applySettingsBatchUpdate,
 	resolveEffectiveSettings,
+	ROLE_MATRIX_OVERRIDES_SETTING_KEY,
 	type SettingsBatchUpdateItem,
 } from "./clinicSettingsEngine.js";
 
@@ -112,6 +124,8 @@ export interface ConfigBundleApplyResult {
 	readonly appliedKeys: readonly string[];
 	readonly roleMatrixUpdated: boolean;
 	readonly skippedProtectedKeys: readonly ConfigDiffSkippedEntry[];
+	readonly summaryLineRu: string | null;
+	readonly auditSnapshot: ConfigAuditSnapshot | null;
 }
 
 function isProtectedSettingKey(key: string, def: SettingDefinition | undefined): boolean {
@@ -460,12 +474,35 @@ export async function applyConfigBundleInTx(input: {
 		const targetScope: SettingScopeType = targetClinicId ? "branch" : "org";
 		const targetScopeId = targetClinicId ?? input.organizationId;
 
+		let targetBranchName: string | null = null;
 		if (targetClinicId) {
-			await assertBranchInOrg(tx, input.organizationId, targetClinicId);
+			const branch = await assertBranchInOrg(tx, input.organizationId, targetClinicId);
+			targetBranchName = branch.name;
 		}
+
+		const effectiveBefore = await resolveEffectiveSettings(input.organizationId, {
+			branchId: targetClinicId ?? undefined,
+			tx,
+		});
+
+		const explicitTargetRows = await tx
+			.select({
+				settingKey: clinicSettingsV2.settingKey,
+			})
+			.from(clinicSettingsV2)
+			.where(
+				and(
+					eq(clinicSettingsV2.organizationId, input.organizationId),
+					eq(clinicSettingsV2.scopeType, targetScope),
+					eq(clinicSettingsV2.scopeId, targetScopeId),
+				),
+			);
+		const explicitTargetKeys = new Set(explicitTargetRows.map((r) => r.settingKey));
 
 		const items: SettingsBatchUpdateItem[] = [];
 		const skippedProtectedKeys: ConfigDiffSkippedEntry[] = [];
+		const addedSnapshotItems: ConfigAuditSnapshotDiffItem[] = [];
+		const changedSnapshotItems: ConfigAuditSnapshotDiffItem[] = [];
 		const seenKeys = new Set<string>();
 
 		for (const key of input.selectedKeys) {
@@ -473,7 +510,7 @@ export async function applyConfigBundleInTx(input: {
 			seenKeys.add(key);
 
 			const def = SETTINGS_BY_KEY.get(key);
-			if (isProtectedSettingKey(key, def)) {
+			if (isProtectedSettingKey(key, def) || isConfigAuditSensitiveKey(key)) {
 				skippedProtectedKeys.push({
 					key,
 					titleRu: def?.titleRu ?? key,
@@ -512,32 +549,62 @@ export async function applyConfigBundleInTx(input: {
 				);
 			}
 
+			const currentEntry = effectiveBefore[key];
+			const beforeValue = currentEntry ? currentEntry.value : def.defaultValue;
+			const afterValue = parsed.data;
+			const diffItem: ConfigAuditSnapshotDiffItem = {
+				key,
+				titleRu: def.titleRu,
+				section: def.section,
+				subsection: def.subsection,
+				riskLevel: resolveRiskLevel(def),
+				beforeValue,
+				afterValue,
+				beforeTextRu: formatConfigSettingValueRu(beforeValue),
+				afterTextRu: formatConfigSettingValueRu(afterValue),
+			};
+			if (explicitTargetKeys.has(key)) {
+				changedSnapshotItems.push(diffItem);
+			} else {
+				addedSnapshotItems.push(diffItem);
+			}
+
 			items.push({
 				scopeType: targetScope,
 				scopeId: targetScopeId,
 				key,
-				value: parsed.data,
+				value: afterValue,
 			});
 		}
 
-		let batchId: string | null = null;
+		const willAttemptRoleMatrix =
+			input.applyRoleMatrix === true &&
+			targetScope === "org" &&
+			Boolean(input.bundle.roleMatrixOverrides);
+
+		const batchId =
+			items.length > 0 || willAttemptRoleMatrix ? crypto.randomUUID() : null;
+		const resolvedReason =
+			input.reason ??
+			(targetBranchName
+				? `Клонирование конфигурации в филиал «${targetBranchName}» (${input.bundle.sourceOrganizationName})`
+				: targetClinicId
+					? `Клонирование конфигурации в филиал (${input.bundle.sourceOrganizationName})`
+					: `Применение конфигурации организации (${input.bundle.sourceOrganizationName})`);
+
 		let appliedKeys: string[] = [];
 
-		if (items.length > 0) {
+		if (items.length > 0 && batchId) {
 			const batchResult = await applySettingsBatchUpdate({
 				organizationId: input.organizationId,
 				items,
 				changeSource: "branch_clone",
+				batchId,
 				actorUserId: input.actorUserId,
 				actorDisplayName: input.actorDisplayName,
-				reason:
-					input.reason ??
-					(targetClinicId
-						? `Клонирование конфигурации в филиал (${input.bundle.sourceOrganizationName})`
-						: `Импорт конфигурации организации (${input.bundle.sourceOrganizationName})`),
+				reason: resolvedReason,
 				tx,
 			});
-			batchId = batchResult.batchId;
 			appliedKeys = batchResult.updatedKeys;
 		}
 
@@ -545,7 +612,8 @@ export async function applyConfigBundleInTx(input: {
 		if (
 			input.applyRoleMatrix === true &&
 			targetScope === "org" &&
-			input.bundle.roleMatrixOverrides
+			input.bundle.roleMatrixOverrides &&
+			batchId
 		) {
 			const parsedMatrix = roleMatrixOverridesSchema.safeParse(
 				input.bundle.roleMatrixOverrides,
@@ -567,6 +635,9 @@ export async function applyConfigBundleInTx(input: {
 				const existingFlags = isPlainRecord(org.workspaceFeatureFlags)
 					? org.workspaceFeatureFlags
 					: {};
+				const previousRoleMatrix = readSanitizedRoleMatrixOverrides(
+					org.workspaceFeatureFlags,
+				);
 				await tx
 					.update(organizations)
 					.set({
@@ -577,18 +648,117 @@ export async function applyConfigBundleInTx(input: {
 						updatedAt: new Date(),
 					})
 					.where(eq(organizations.id, input.organizationId));
+
+				await tx.insert(settingsAuditLog).values({
+					organizationId: input.organizationId,
+					batchId,
+					scopeType: "org",
+					scopeId: input.organizationId,
+					settingKey: ROLE_MATRIX_OVERRIDES_SETTING_KEY,
+					isSecret: false,
+					oldValueJson: previousRoleMatrix ?? null,
+					newValueJson: parsedMatrix.data,
+					changeSource: "branch_clone",
+					actorUserId: input.actorUserId ?? null,
+					actorDisplayName: input.actorDisplayName ?? null,
+					reason: resolvedReason,
+				});
+
 				roleMatrixUpdated = true;
 			}
 		}
 
+		let summaryLineRu: string | null = null;
+		let auditSnapshot: ConfigAuditSnapshot | null = null;
+		const effectiveBatchId =
+			batchId && (appliedKeys.length > 0 || roleMatrixUpdated) ? batchId : null;
+
+		if (effectiveBatchId) {
+			const appliedAt = new Date();
+			let validAuditActorId: string | null = null;
+			if (input.actorUserId) {
+				const [existingActor] = await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(
+						and(
+							eq(users.id, input.actorUserId),
+							eq(users.organizationId, input.organizationId),
+						),
+					)
+					.limit(1);
+				if (existingActor) {
+					validAuditActorId = existingActor.id;
+				}
+			}
+
+			summaryLineRu = buildConfigAuditSummaryLineRu({
+				targetScope,
+				targetBranchName,
+				added: addedSnapshotItems,
+				changed: changedSnapshotItems,
+				roleMatrixUpdated,
+			});
+
+			auditSnapshot = configAuditSnapshotSchema.parse({
+				batchId: effectiveBatchId,
+				targetScope,
+				targetClinicId,
+				targetBranchName,
+				sourceOrganizationName: input.bundle.sourceOrganizationName,
+				sourceBranchName: input.bundle.sourceBranchName ?? null,
+				actorUserId: validAuditActorId,
+				actorDisplayName: input.actorDisplayName ?? null,
+				appliedAt: appliedAt.toISOString(),
+				appliedCount: appliedKeys.length,
+				roleMatrixUpdated,
+				revertedAt: null,
+				revertBatchId: null,
+				reason: resolvedReason,
+				summaryLineRu,
+				added: addedSnapshotItems,
+				changed: changedSnapshotItems,
+				skippedProtectedCount: skippedProtectedKeys.length,
+			});
+
+			await recordAuditEventInDb(
+				input.organizationId,
+				{
+					entityType: "config_bundle",
+					entityId: effectiveBatchId,
+					action: "config_bundle.apply",
+					reason: summaryLineRu,
+					actorUserId: validAuditActorId,
+				},
+				tx,
+			);
+
+			await tx.insert(clinicalAuditLogs).values({
+				id: crypto.randomUUID(),
+				organizationId: input.organizationId,
+				actorUserId: validAuditActorId,
+				userId: validAuditActorId,
+				actorLogin: input.actorDisplayName ?? null,
+				eventType: "CONFIG_BUNDLE_APPLY",
+				action: "CONFIG_BUNDLE_APPLY",
+				resourceType: "config_bundle",
+				entityType: "config_bundle",
+				entityId: effectiveBatchId,
+				meta: auditSnapshot,
+				createdAt: appliedAt,
+			});
+		}
+
 		return {
-			batchId,
+			batchId: effectiveBatchId,
 			targetScope,
 			targetClinicId,
 			appliedCount: appliedKeys.length,
 			appliedKeys,
 			roleMatrixUpdated,
 			skippedProtectedKeys,
+			summaryLineRu,
+			auditSnapshot,
 		};
 	};
 
@@ -602,4 +772,332 @@ export async function applyConfigBundleInTx(input: {
 	}
 
 	return result;
+}
+
+function sanitizeAuditSnapshotDiffItems(
+	items: readonly ConfigAuditSnapshotDiffItem[],
+): ConfigAuditSnapshotDiffItem[] {
+	return items.filter((item) => {
+		const def = SETTINGS_BY_KEY.get(item.key);
+		return !isProtectedSettingKey(item.key, def) && !isConfigAuditSensitiveKey(item.key);
+	});
+}
+
+function buildFallbackSnapshotFromSettingsAuditRows(input: {
+	readonly batchId: string;
+	readonly rows: ReadonlyArray<typeof settingsAuditLog.$inferSelect>;
+	readonly orgName: string;
+	readonly branchNamesById: ReadonlyMap<string, string>;
+}): ConfigAuditSnapshot | null {
+	const first = input.rows[0];
+	if (!first) return null;
+
+	const targetScope: "org" | "branch" =
+		first.scopeType === "branch" ? "branch" : "org";
+	const targetClinicId = targetScope === "branch" ? first.scopeId : null;
+	const targetBranchName =
+		targetClinicId ? (input.branchNamesById.get(targetClinicId) ?? null) : null;
+
+	const added: ConfigAuditSnapshotDiffItem[] = [];
+	const changed: ConfigAuditSnapshotDiffItem[] = [];
+	let roleMatrixUpdated = false;
+	let revertedAt: string | null = null;
+	let revertBatchId: string | null = null;
+
+	for (const row of input.rows) {
+		if (row.revertedAt && !revertedAt) {
+			revertedAt = row.revertedAt.toISOString();
+			revertBatchId = row.revertBatchId ?? null;
+		}
+		if (row.settingKey === ROLE_MATRIX_OVERRIDES_SETTING_KEY) {
+			roleMatrixUpdated = true;
+			continue;
+		}
+		const def = SETTINGS_BY_KEY.get(row.settingKey);
+		if (row.isSecret || isProtectedSettingKey(row.settingKey, def) || isConfigAuditSensitiveKey(row.settingKey)) {
+			continue;
+		}
+		if (!def) continue;
+
+		const item: ConfigAuditSnapshotDiffItem = {
+			key: row.settingKey,
+			titleRu: def.titleRu,
+			section: def.section,
+			subsection: def.subsection,
+			riskLevel: resolveRiskLevel(def),
+			beforeValue: row.oldValueJson ?? def.defaultValue,
+			afterValue: row.newValueJson,
+			beforeTextRu: formatConfigSettingValueRu(row.oldValueJson, {
+				isSecret: row.isSecret,
+				emptyLabel: "По умолчанию",
+			}),
+			afterTextRu: formatConfigSettingValueRu(row.newValueJson, {
+				isSecret: row.isSecret,
+				emptyLabel: "По умолчанию",
+			}),
+		};
+		if (row.oldValueJson === null) {
+			added.push(item);
+		} else {
+			changed.push(item);
+		}
+	}
+
+	const summaryLineRu = buildConfigAuditSummaryLineRu({
+		targetScope,
+		targetBranchName,
+		added,
+		changed,
+		roleMatrixUpdated,
+	});
+
+	return configAuditSnapshotSchema.parse({
+		batchId: input.batchId,
+		targetScope,
+		targetClinicId,
+		targetBranchName,
+		sourceOrganizationName: input.orgName,
+		sourceBranchName: null,
+		actorUserId: first.actorUserId ?? null,
+		actorDisplayName: first.actorDisplayName ?? null,
+		appliedAt: first.createdAt.toISOString(),
+		appliedCount: added.length + changed.length,
+		roleMatrixUpdated,
+		revertedAt,
+		revertBatchId,
+		reason: first.reason ?? null,
+		summaryLineRu,
+		added,
+		changed,
+		skippedProtectedCount: 0,
+	});
+}
+
+export async function listConfigBundleAuditSnapshots(input: {
+	readonly organizationId: string;
+	readonly limit?: number | undefined;
+	readonly targetClinicId?: string | undefined;
+	readonly tx?: TenantDb | undefined;
+}): Promise<ConfigAuditSnapshot[]> {
+	const limit = Math.min(Math.max(input.limit ?? 30, 1), 100);
+
+	const run = async (tx: TenantDb): Promise<ConfigAuditSnapshot[]> => {
+		const clinicalRows = await tx
+			.select()
+			.from(clinicalAuditLogs)
+			.where(
+				and(
+					eq(clinicalAuditLogs.organizationId, input.organizationId),
+					eq(clinicalAuditLogs.entityType, "config_bundle"),
+					eq(clinicalAuditLogs.action, "CONFIG_BUNDLE_APPLY"),
+				),
+			)
+			.orderBy(desc(clinicalAuditLogs.createdAt), desc(clinicalAuditLogs.id))
+			.limit(limit * 2);
+
+		const snapshotsByBatch = new Map<string, ConfigAuditSnapshot>();
+		const snapshotBatchIds: string[] = [];
+
+		for (const row of clinicalRows) {
+			const parsed = configAuditSnapshotSchema.safeParse(row.meta);
+			if (!parsed.success) continue;
+			const snap = parsed.data;
+			if (input.targetClinicId && snap.targetClinicId !== input.targetClinicId) {
+				continue;
+			}
+			const cleanAdded = sanitizeAuditSnapshotDiffItems(snap.added);
+			const cleanChanged = sanitizeAuditSnapshotDiffItems(snap.changed);
+			const cleaned: ConfigAuditSnapshot = {
+				...snap,
+				added: cleanAdded,
+				changed: cleanChanged,
+				summaryLineRu: buildConfigAuditSummaryLineRu({
+					targetScope: snap.targetScope,
+					targetBranchName: snap.targetBranchName,
+					added: cleanAdded,
+					changed: cleanChanged,
+					roleMatrixUpdated: snap.roleMatrixUpdated,
+				}),
+			};
+			snapshotsByBatch.set(cleaned.batchId, cleaned);
+			snapshotBatchIds.push(cleaned.batchId);
+		}
+
+		// Подтягиваем актуальный статус отката (revertedAt / revertBatchId) из settings_audit_log.
+		if (snapshotBatchIds.length > 0) {
+			const auditStatusRows = await tx
+				.select({
+					batchId: settingsAuditLog.batchId,
+					revertedAt: settingsAuditLog.revertedAt,
+					revertBatchId: settingsAuditLog.revertBatchId,
+				})
+				.from(settingsAuditLog)
+				.where(
+					and(
+						eq(settingsAuditLog.organizationId, input.organizationId),
+						inArray(settingsAuditLog.batchId, snapshotBatchIds),
+					),
+				);
+
+			for (const statusRow of auditStatusRows) {
+				if (!statusRow.revertedAt) continue;
+				const currentSnap = snapshotsByBatch.get(statusRow.batchId);
+				if (currentSnap && !currentSnap.revertedAt) {
+					snapshotsByBatch.set(statusRow.batchId, {
+						...currentSnap,
+						revertedAt: statusRow.revertedAt.toISOString(),
+						revertBatchId: statusRow.revertBatchId ?? null,
+					});
+				}
+			}
+		}
+
+		// Добираем исторические пакеты branch_clone из settings_audit_log, если снимков меньше лимита.
+		if (snapshotsByBatch.size < limit) {
+			const legacyRows = await tx
+				.select()
+				.from(settingsAuditLog)
+				.where(
+					and(
+						eq(settingsAuditLog.organizationId, input.organizationId),
+						eq(settingsAuditLog.changeSource, "branch_clone"),
+					),
+				)
+				.orderBy(desc(settingsAuditLog.createdAt), desc(settingsAuditLog.id))
+				.limit(limit * 10);
+
+			const missingByBatch = new Map<string, Array<typeof settingsAuditLog.$inferSelect>>();
+			for (const row of legacyRows) {
+				if (snapshotsByBatch.has(row.batchId)) continue;
+				if (input.targetClinicId && (row.scopeType !== "branch" || row.scopeId !== input.targetClinicId)) {
+					continue;
+				}
+				const list = missingByBatch.get(row.batchId);
+				if (list) {
+					list.push(row);
+				} else {
+					missingByBatch.set(row.batchId, [row]);
+				}
+			}
+
+			if (missingByBatch.size > 0) {
+				const [orgRow] = await tx
+					.select({ name: organizations.name })
+					.from(organizations)
+					.where(eq(organizations.id, input.organizationId))
+					.limit(1);
+				const branchRows = await tx
+					.select({ id: clinics.id, name: clinics.name })
+					.from(clinics)
+					.where(eq(clinics.organizationId, input.organizationId));
+				const branchNamesById = new Map<string, string>(
+					branchRows.map((b) => [b.id, b.name]),
+				);
+
+				for (const [batchId, rows] of missingByBatch.entries()) {
+					const built = buildFallbackSnapshotFromSettingsAuditRows({
+						batchId,
+						rows,
+						orgName: orgRow?.name ?? "Организация",
+						branchNamesById,
+					});
+					if (built) {
+						snapshotsByBatch.set(batchId, built);
+					}
+				}
+			}
+		}
+
+		return Array.from(snapshotsByBatch.values())
+			.sort((a, b) => b.appliedAt.localeCompare(a.appliedAt))
+			.slice(0, limit);
+	};
+
+	return input.tx ? run(input.tx) : withTenantReadCtx(input.organizationId, run);
+}
+
+export async function getConfigBundleAuditSnapshotByBatchId(input: {
+	readonly organizationId: string;
+	readonly batchId: string;
+	readonly tx?: TenantDb | undefined;
+}): Promise<ConfigAuditSnapshot | null> {
+	const run = async (tx: TenantDb): Promise<ConfigAuditSnapshot | null> => {
+		const [clinicalRow] = await tx
+			.select()
+			.from(clinicalAuditLogs)
+			.where(
+				and(
+					eq(clinicalAuditLogs.organizationId, input.organizationId),
+					eq(clinicalAuditLogs.entityType, "config_bundle"),
+					eq(clinicalAuditLogs.action, "CONFIG_BUNDLE_APPLY"),
+					eq(clinicalAuditLogs.entityId, input.batchId),
+				),
+			)
+			.orderBy(desc(clinicalAuditLogs.createdAt))
+			.limit(1);
+
+		const auditRows = await tx
+			.select()
+			.from(settingsAuditLog)
+			.where(
+				and(
+					eq(settingsAuditLog.organizationId, input.organizationId),
+					eq(settingsAuditLog.batchId, input.batchId),
+				),
+			)
+			.orderBy(desc(settingsAuditLog.createdAt));
+
+		if (clinicalRow) {
+			const parsed = configAuditSnapshotSchema.safeParse(clinicalRow.meta);
+			if (parsed.success) {
+				const snap = parsed.data;
+				const cleanAdded = sanitizeAuditSnapshotDiffItems(snap.added);
+				const cleanChanged = sanitizeAuditSnapshotDiffItems(snap.changed);
+				const revertedRow = auditRows.find((r) => r.revertedAt !== null);
+				return {
+					...snap,
+					added: cleanAdded,
+					changed: cleanChanged,
+					revertedAt: revertedRow?.revertedAt
+						? revertedRow.revertedAt.toISOString()
+						: snap.revertedAt,
+					revertBatchId: revertedRow?.revertBatchId ?? snap.revertBatchId,
+					summaryLineRu: buildConfigAuditSummaryLineRu({
+						targetScope: snap.targetScope,
+						targetBranchName: snap.targetBranchName,
+						added: cleanAdded,
+						changed: cleanChanged,
+						roleMatrixUpdated: snap.roleMatrixUpdated,
+					}),
+				};
+			}
+		}
+
+		const branchCloneRows = auditRows.filter((r) => r.changeSource === "branch_clone");
+		if (branchCloneRows.length === 0) {
+			return null;
+		}
+
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, input.organizationId))
+			.limit(1);
+		const branchRows = await tx
+			.select({ id: clinics.id, name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, input.organizationId));
+		const branchNamesById = new Map<string, string>(
+			branchRows.map((b) => [b.id, b.name]),
+		);
+
+		return buildFallbackSnapshotFromSettingsAuditRows({
+			batchId: input.batchId,
+			rows: branchCloneRows,
+			orgName: orgRow?.name ?? "Организация",
+			branchNamesById,
+		});
+	};
+
+	return input.tx ? run(input.tx) : withTenantReadCtx(input.organizationId, run);
 }

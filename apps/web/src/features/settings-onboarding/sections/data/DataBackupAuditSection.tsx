@@ -9,6 +9,7 @@ import { AuditPersistencePanel } from "../../../../components/settings/auditModu
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
 import type { SettingsAuditLogEntryDto } from "../../shell/useSettingsV2";
+import { useConfigBundleAuditSnapshotsQuery } from "../it-admin/itAdminApi";
 import {
 	ClinicSecretVaultInput,
 	ConnectionTesterCard,
@@ -19,6 +20,29 @@ const AuditTrailHubModal = lazy(() =>
 		default: m.AuditTrailHubModal,
 	})),
 );
+
+const DataAuditHistoryPanelWithSnapshots: React.FC<{
+	readonly entries: readonly SettingsAuditLogEntryDto[];
+	readonly isLoading: boolean;
+	readonly isRollingBack: boolean;
+	readonly onRollbackBatch: (batchId: string) => void | Promise<void>;
+}> = ({ entries, isLoading, isRollingBack, onRollbackBatch }) => {
+	const hasCloneEntries = entries.some(
+		(entry) => entry.changeSource === "branch_clone",
+	);
+	const snapshotsQuery = useConfigBundleAuditSnapshotsQuery(30, {
+		enabled: hasCloneEntries,
+	});
+	return (
+		<SettingsAuditHistoryPanel
+			entries={entries}
+			isLoading={isLoading}
+			isRollingBack={isRollingBack}
+			onRollbackBatch={onRollbackBatch}
+			auditSnapshots={snapshotsQuery.data}
+		/>
+	);
+};
 
 export interface DataBackupAuditSectionProps {
 	readonly resolvedSubTab: string;
@@ -132,7 +156,7 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 	if (resolvedSubTab === "history") {
 		return (
 			<div className="space-y-6" data-testid="settings-domain-data-history">
-				<SettingsAuditHistoryPanel
+				<DataAuditHistoryPanelWithSnapshots
 					entries={auditEntries}
 					isLoading={isAuditLoading}
 					isRollingBack={isRollingBack}

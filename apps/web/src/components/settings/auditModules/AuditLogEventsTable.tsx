@@ -351,7 +351,14 @@ export function SecurityAudit152FzPanel({
 						<article className="ops-row" key={event.id}>
 							<ShieldCheck aria-hidden="true" />
 							<div>
-								<h3>{event.reason ? "Системное событие" : "Запись аудита"}</h3>
+								<h3>
+									{event.action === "config_bundle.apply" ||
+									event.action === "CONFIG_BUNDLE_APPLY"
+										? "Клонирование и обновление настроек"
+										: event.reason
+											? "Системное событие"
+											: "Запись аудита"}
+								</h3>
 								<p>
 									{event.reason ?? "Служебная запись без публичного описания"}
 								</p>
