@@ -1,0 +1,965 @@
+/**
+ * @file ItAdminMcpInspectorAndTasks.tsx
+ * @description Дочерние вкладки IT-Admin MCP Hub:
+ * - Инспектор MCP-сервера (инструменты Eager/Lazy, ресурсы, промпты, instructionsMd)
+ * - Кастомные навыки SKILL.md и хуки clinic_agent_hooks
+ * - Регламентные задания (SQL Pre-Check) и учёт расхода по ведрам (DenteMoney)
+ */
+
+import React, { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	BookOpen,
+	CalendarClock,
+	Coins,
+	FileCode2,
+	FolderOpen,
+	MessageSquareCode,
+	Play,
+	Plus,
+	Save,
+	Wrench,
+} from "lucide-react";
+import { SQL_PRECHECK_ALLOWLIST_KEYS } from "@dental/shared";
+import { showToast } from "../../../../components/GlobalToast";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteInput,
+	DenteMoney,
+	DenteSelect,
+	DenteTextarea,
+} from "../../../../components/ui";
+import {
+	createAgentHook,
+	createScheduledAgentTask,
+	patchAgentHook,
+	patchAgentSkill,
+	patchMcpServer,
+	patchScheduledAgentTask,
+	readMcpResource,
+	getMcpPrompt,
+	runAgentSkillScript,
+	runScheduledAgentTaskNow,
+	upsertAgentSkill,
+	type AgentHookDto,
+	type AgentScheduledTaskDto,
+	type AgentSkillDto,
+	type AiUsageBucketDto,
+	type ClinicMcpServerDto,
+} from "../../../../components/copilot/client/c1c4ConfiguratorApi";
+
+const HOOK_EVENT_LABELS_RU: Readonly<Record<string, string>> = {
+	pre_tool_call: "Перед вызовом инструмента",
+	post_tool_call: "После вызова инструмента",
+	on_visit_draft: "При черновике приёма",
+	on_schedule_event: "При событии расписания",
+};
+
+const HOOK_ACTION_LABELS_RU: Readonly<Record<string, string>> = {
+	inject_context: "Добавить контекст",
+	run_skill_read_only: "Запустить навык (чтение)",
+	block_with_message: "Запретить с пояснением",
+};
+
+const PRECHECK_LABELS_RU: Readonly<Record<string, string>> = {
+	"precheck.missing_ids_today": "Незаполненные ИДС на сегодня",
+	"precheck.unclosed_cash_shifts": "Незакрытые кассовые смены",
+	"precheck.overdue_lab_orders_24h": "Просроченные наряды лаборатории",
+	"precheck.unbilled_rvg_or_anesthesia": "Невыставленные снимки и анестезия",
+};
+
+const TASK_STATUS_LABELS_RU: Readonly<Record<string, string>> = {
+	skipped_no_anomalies: "Без отклонений",
+	ok: "Выполнено",
+	failed: "Ошибка",
+	paused_budget: "Лимит бюджета",
+	paused_rbac: "Ограничение прав",
+};
+
+const COST_BUCKET_LABELS_RU: Readonly<Record<string, string>> = {
+	chat: "Диалог ассистента",
+	configurator: "Настройка клиники",
+	scheduled_task: "Регламентные задания",
+	skill_script: "Скрипты навыков",
+	mcp_tool: "Подключённые серверы",
+	voice: "Голосовая диктовка",
+	vision: "Анализ снимков",
+};
+
+export const ItAdminMcpInspectorView: React.FC<{
+	readonly servers: readonly ClinicMcpServerDto[];
+	readonly selectedSlug: string;
+	readonly onSelectSlug: (slug: string) => void;
+}> = ({ servers, selectedSlug, onSelectSlug }) => {
+	const queryClient = useQueryClient();
+	const activeServer =
+		servers.find((s) => s.slug === selectedSlug) ?? servers[0] ?? null;
+
+	const [instructionsDraft, setInstructionsDraft] = useState(
+		activeServer?.instructionsMd ?? "",
+	);
+	const [resourcePreview, setResourcePreview] = useState<{
+		readonly uri: string;
+		readonly text: string;
+	} | null>(null);
+	const [promptPreview, setPromptPreview] = useState<{
+		readonly name: string;
+		readonly text: string;
+	} | null>(null);
+
+	useEffect(() => {
+		setInstructionsDraft(activeServer?.instructionsMd ?? "");
+		setResourcePreview(null);
+		setPromptPreview(null);
+	}, [activeServer?.slug, activeServer?.instructionsMd]);
+
+	const patchServerMutation = useMutation({
+		mutationFn: (input: {
+			readonly slug: string;
+			readonly toolMode?: "lazy" | "eager" | undefined;
+			readonly instructionsMd?: string | null | undefined;
+		}) =>
+			patchMcpServer(input.slug, {
+				...(input.toolMode ? { toolMode: input.toolMode } : {}),
+				...(input.instructionsMd !== undefined ? { instructionsMd: input.instructionsMd } : {}),
+			}),
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "mcp", "servers"] });
+			showToast("Настройки MCP-сервера обновлены", "success");
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Ошибка обновления MCP-сервера", "error");
+		},
+	});
+
+	const readResourceMutation = useMutation({
+		mutationFn: (uri: string) => readMcpResource(activeServer?.slug ?? "", uri),
+		onSuccess: (res) => {
+			setResourcePreview({ uri: res.uri, text: res.wrappedOutput || "(Пустое содержимое)" });
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Не удалось прочитать ресурс MCP", "error");
+		},
+	});
+
+	const runPromptMutation = useMutation({
+		mutationFn: (promptName: string) => getMcpPrompt(activeServer?.slug ?? "", promptName, {}),
+		onSuccess: (res) => {
+			setPromptPreview({ name: res.promptName, text: res.wrappedOutput || "(Пустой ответ)" });
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Не удалось получить подсказку MCP", "error");
+		},
+	});
+
+	if (!activeServer) {
+		return (
+			<DenteCard padding="md">
+				<div className="text-xs text-[var(--ink-muted)] py-4 text-center">
+					Сначала добавьте или импортируйте хотя бы один MCP-сервер.
+				</div>
+			</DenteCard>
+		);
+	}
+
+	return (
+		<div className="space-y-4" data-testid="it-admin-mcp-inspector-view">
+			<DenteCard padding="md" className="space-y-3">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<div className="min-w-[220px] flex-1">
+						<DenteSelect
+							ariaLabel="Выберите MCP-сервер для инспекции"
+							value={activeServer.slug}
+							onChange={onSelectSlug}
+							options={servers.map((s) => ({
+								value: s.slug,
+								label: `${s.title} (${s.slug})`,
+							}))}
+						/>
+					</div>
+					<div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+						<DenteBadge tone={activeServer.toolMode === "eager" ? "info" : "neutral"}>
+							Режим инструментов: {activeServer.toolMode === "eager" ? "Eager" : "Lazy"}
+						</DenteBadge>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="max-md:min-h-[44px]"
+							loading={patchServerMutation.isPending}
+							onClick={() =>
+								patchServerMutation.mutate({
+									slug: activeServer.slug,
+									toolMode: activeServer.toolMode === "eager" ? "lazy" : "eager",
+								})
+							}
+						>
+							<span>
+								Переключить в {activeServer.toolMode === "eager" ? "Lazy" : "Eager"}
+							</span>
+						</DenteButton>
+					</div>
+				</div>
+
+				<div className="space-y-2">
+					<label className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
+						<BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<span>Системная инструкция для сервера</span>
+					</label>
+					<DenteTextarea
+						value={instructionsDraft}
+						onChange={(e) => setInstructionsDraft(e.target.value)}
+						rows={3}
+						placeholder="Правила использования инструментов этого MCP-сервера..."
+					/>
+					<div className="flex justify-end">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="max-md:min-h-[44px]"
+							loading={patchServerMutation.isPending}
+							onClick={() =>
+								patchServerMutation.mutate({
+									slug: activeServer.slug,
+									instructionsMd: instructionsDraft.trim() || null,
+								})
+							}
+							leftIcon={<Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						>
+							<span>Сохранить инструкцию</span>
+						</DenteButton>
+					</div>
+				</div>
+			</DenteCard>
+
+			<div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+				<DenteCard padding="md" className="space-y-2.5">
+					<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+							<Wrench className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<span>Инструменты</span>
+						</div>
+						<DenteBadge tone="neutral">{activeServer.cachedToolsJson.length}</DenteBadge>
+					</div>
+					{activeServer.cachedToolsJson.length === 0 ? (
+						<p className="text-xs text-[var(--ink-muted)] m-0">
+							Список пуст. Нажмите «Проверить связь» на вкладке серверов.
+						</p>
+					) : (
+						<div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+							{activeServer.cachedToolsJson.map((tool) => (
+								<div
+									key={tool.name}
+									className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1"
+								>
+									<div className="text-xs font-mono font-semibold text-[var(--ink)] break-all">
+										{tool.name}
+									</div>
+									{tool.description ? (
+										<div className="text-xs text-[var(--ink-muted)] leading-snug">
+											{tool.description}
+										</div>
+									) : null}
+								</div>
+							))}
+						</div>
+					)}
+				</DenteCard>
+
+				<DenteCard padding="md" className="space-y-2.5">
+					<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+							<FolderOpen className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<span>Ресурсы</span>
+						</div>
+						<DenteBadge tone="neutral">{activeServer.cachedResourcesJson.length}</DenteBadge>
+					</div>
+					{activeServer.cachedResourcesJson.length === 0 ? (
+						<p className="text-xs text-[var(--ink-muted)] m-0">Ресурсы сервером не объявлены.</p>
+					) : (
+						<div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+							{activeServer.cachedResourcesJson.map((res) => (
+								<div
+									key={res.uri}
+									className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5"
+								>
+									<div className="text-xs font-semibold text-[var(--ink)]">{res.name}</div>
+									<div className="text-xs font-mono text-[var(--ink-muted)] break-all">
+										{res.uri}
+									</div>
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										className="max-md:min-h-[44px]"
+										loading={readResourceMutation.isPending}
+										onClick={() => readResourceMutation.mutate(res.uri)}
+									>
+										<span>Прочитать ресурс</span>
+									</DenteButton>
+								</div>
+							))}
+						</div>
+					)}
+					{resourcePreview ? (
+						<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--paper-soft)] p-2.5 space-y-1">
+							<div className="text-xs font-mono text-[var(--primary)] break-all">
+								{resourcePreview.uri}
+							</div>
+							<pre className="text-xs font-mono text-[var(--ink)] whitespace-pre-wrap max-h-36 overflow-y-auto m-0">
+								{resourcePreview.text}
+							</pre>
+						</div>
+					) : null}
+				</DenteCard>
+
+				<DenteCard padding="md" className="space-y-2.5">
+					<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+							<MessageSquareCode
+								className="w-4 h-4 text-[var(--primary)] shrink-0"
+								aria-hidden="true"
+							/>
+							<span>Подсказки</span>
+						</div>
+						<DenteBadge tone="neutral">{activeServer.cachedPromptsJson.length}</DenteBadge>
+					</div>
+					{activeServer.cachedPromptsJson.length === 0 ? (
+						<p className="text-xs text-[var(--ink-muted)] m-0">Подсказки не зарегистрированы.</p>
+					) : (
+						<div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+							{activeServer.cachedPromptsJson.map((prompt) => (
+								<div
+									key={prompt.name}
+									className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5"
+								>
+									<div className="text-xs font-mono font-semibold text-[var(--ink)]">
+										{prompt.name}
+									</div>
+									{prompt.description ? (
+										<div className="text-xs text-[var(--ink-muted)]">{prompt.description}</div>
+									) : null}
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										className="max-md:min-h-[44px]"
+										loading={runPromptMutation.isPending}
+										onClick={() => runPromptMutation.mutate(prompt.name)}
+									>
+										<span>Вызвать промпт</span>
+									</DenteButton>
+								</div>
+							))}
+						</div>
+					)}
+					{promptPreview ? (
+						<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--paper-soft)] p-2.5 space-y-1">
+							<div className="text-xs font-mono text-[var(--primary)]">{promptPreview.name}</div>
+							<pre className="text-xs font-mono text-[var(--ink)] whitespace-pre-wrap max-h-36 overflow-y-auto m-0">
+								{promptPreview.text}
+							</pre>
+						</div>
+					) : null}
+				</DenteCard>
+			</div>
+		</div>
+	);
+};
+
+export const ItAdminSkillsAndHooksView: React.FC<{
+	readonly skills: readonly AgentSkillDto[];
+	readonly hooks: readonly AgentHookDto[];
+}> = ({ skills, hooks }) => {
+	const queryClient = useQueryClient();
+	const [slug, setSlug] = useState("");
+	const [title, setTitle] = useState("");
+	const [description, setDescription] = useState("");
+	const [instructionMd, setInstructionMd] = useState("# Навык клиники\n\nОпишите инструкцию...");
+	const [activationMode, setActivationMode] = useState<
+		"manual" | "always_on" | "context_matched" | "model_decision"
+	>("context_matched");
+
+	const [hookEvent, setHookEvent] = useState<
+		"pre_tool_call" | "post_tool_call" | "on_visit_draft" | "on_schedule_event"
+	>("pre_tool_call");
+	const [hookMatcher, setHookMatcher] = useState("*");
+	const [hookMessage, setHookMessage] = useState("");
+
+	const saveSkillMutation = useMutation({
+		mutationFn: () =>
+			upsertAgentSkill({
+				slug: slug.trim(),
+				title: title.trim(),
+				description: description.trim() || title.trim(),
+				scopeType: "organization",
+				scopeId: null,
+				activationMode,
+				instructionMd: instructionMd.trim(),
+				bundleFiles: [],
+				autoWiringRule: {},
+				isEnabled: true,
+			}),
+		onSuccess: (saved) => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "skills"] });
+			showToast(`Навык «${saved.title}» сохранён`, "success");
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Не удалось сохранить SKILL.md", "error");
+		},
+	});
+
+	const toggleSkillMutation = useMutation({
+		mutationFn: (skill: AgentSkillDto) => {
+			if (skill.id) {
+				return patchAgentSkill(skill.id, { isEnabled: !skill.isEnabled });
+			}
+			return upsertAgentSkill({
+				slug: skill.slug,
+				title: skill.title,
+				description: skill.description,
+				scopeType: "organization",
+				scopeId: skill.scopeId ?? null,
+				activationMode: skill.activationMode,
+				instructionMd: skill.instructionMd,
+				bundleFiles: skill.bundleFiles.map((f) => ({
+					path: f.path,
+					category: f.category,
+					content: f.content,
+				})),
+				autoWiringRule: skill.autoWiringRule,
+				isEnabled: !skill.isEnabled,
+			});
+		},
+		onSuccess: (updated) => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "skills"] });
+			showToast(
+				updated.isEnabled
+					? `Навык «${updated.title}» включён`
+					: `Навык «${updated.title}» отключён`,
+				"success",
+			);
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Не удалось изменить статус навыка", "error");
+		},
+	});
+
+	const runScriptMutation = useMutation({
+		mutationFn: (input: { readonly skillId: string; readonly scriptPath: string }) =>
+			runAgentSkillScript(input.skillId, { scriptPath: input.scriptPath }),
+		onSuccess: (res) => {
+			showToast(
+				res.exitCode === 0 ? "Скрипт навыка выполнен успешно" : `Код завершения: ${res.exitCode}`,
+				res.exitCode === 0 ? "success" : "warning",
+			);
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Ошибка выполнения скрипта навыка", "error");
+		},
+	});
+
+	const createHookMutation = useMutation({
+		mutationFn: () =>
+			createAgentHook({
+				hookEvent,
+				matcherToolOrTopic: hookMatcher.trim() || "*",
+				actionSkillId: null,
+				actionSkillSlug: null,
+				actionType: "inject_context",
+				actionPayload: { contextText: hookMessage.trim() },
+				priority: 100,
+				isEnabled: true,
+			}),
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "hooks"] });
+			setHookMessage("");
+			showToast("Правило перехвата добавлено", "success");
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Не удалось создать хук", "error");
+		},
+	});
+
+	const toggleHookMutation = useMutation({
+		mutationFn: (hook: AgentHookDto) =>
+			patchAgentHook(hook.id, { isEnabled: !hook.isEnabled }),
+		onSuccess: (updated) => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "hooks"] });
+			showToast(
+				updated.isEnabled ? "Правило перехвата включено" : "Правило перехвата отключено",
+				"success",
+			);
+		},
+		onError: (err: unknown) => {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось обновить правило перехвата",
+				"error",
+			);
+		},
+	});
+
+	return (
+		<div className="space-y-4" data-testid="it-admin-skills-hooks-view">
+			<DenteCard padding="md" className="space-y-3">
+				<div className="flex items-center gap-2">
+					<FileCode2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
+						Редактор кастомных навыков SKILL.md
+					</h4>
+				</div>
+				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+					<DenteInput
+						value={slug}
+						onChange={(e) => setSlug(e.target.value)}
+						placeholder="slug-навыка (a-z0-9-_)"
+					/>
+					<DenteInput
+						value={title}
+						onChange={(e) => setTitle(e.target.value)}
+						placeholder="Название навыка"
+					/>
+					<DenteSelect
+						ariaLabel="Режим активации навыка"
+						value={activationMode}
+						onChange={(v) => {
+							if (
+								v === "manual" ||
+								v === "always_on" ||
+								v === "context_matched" ||
+								v === "model_decision"
+							) {
+								setActivationMode(v);
+							}
+						}}
+						options={[
+							{ value: "context_matched", label: "По контексту" },
+							{ value: "always_on", label: "Всегда активен" },
+							{ value: "model_decision", label: "По ситуации" },
+							{ value: "manual", label: "Вручную" },
+						]}
+					/>
+				</div>
+				<DenteInput
+					value={description}
+					onChange={(e) => setDescription(e.target.value)}
+					placeholder="Краткое описание назначения навыка"
+				/>
+				<DenteTextarea
+					value={instructionMd}
+					onChange={(e) => setInstructionMd(e.target.value)}
+					rows={4}
+					placeholder="Содержимое SKILL.md..."
+				/>
+				<div className="flex justify-end">
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="sm"
+						className="max-md:min-h-[44px]"
+						loading={saveSkillMutation.isPending}
+						onClick={() => {
+							if (!slug.trim() || !title.trim() || !instructionMd.trim()) {
+								showToast("Укажите slug, название и текст SKILL.md", "warning");
+								return;
+							}
+							saveSkillMutation.mutate();
+						}}
+						leftIcon={<Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					>
+						<span>Сохранить SKILL.md</span>
+					</DenteButton>
+				</div>
+
+				<div className="space-y-2 pt-2 border-t border-[var(--line)]">
+					{skills.map((sk) => (
+						<div
+							key={sk.id ?? sk.slug}
+							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+						>
+							<div className="flex-1 min-w-0">
+								<div className="flex flex-wrap items-center gap-2">
+									<span className="text-xs font-semibold text-[var(--ink)]">{sk.title}</span>
+									<span className="text-xs font-mono text-[var(--ink-muted)]">{sk.slug}</span>
+									<DenteBadge tone={sk.isBuiltin ? "neutral" : "info"}>
+										{sk.isBuiltin ? "Встроенный" : "Кастомный"}
+									</DenteBadge>
+								</div>
+								<div className="text-xs text-[var(--ink-muted)] mt-0.5">{sk.description}</div>
+							</div>
+							<div className="flex flex-wrap items-center gap-2 shrink-0">
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="max-md:min-h-[44px]"
+									onClick={() => {
+										setSlug(sk.slug);
+										setTitle(sk.title);
+										setDescription(sk.description);
+										setInstructionMd(sk.instructionMd);
+										setActivationMode(sk.activationMode);
+									}}
+								>
+									<span>В редактор</span>
+								</DenteButton>
+								{sk.id && sk.bundleFiles.some((f) => f.category === "script") ? (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										className="max-md:min-h-[44px]"
+										loading={runScriptMutation.isPending}
+										onClick={() => {
+											const firstScript = sk.bundleFiles.find(
+												(f) => f.category === "script",
+											);
+											if (sk.id && firstScript) {
+												runScriptMutation.mutate({
+													skillId: sk.id,
+													scriptPath: firstScript.path,
+												});
+											}
+										}}
+									>
+										<span>Запустить скрипт</span>
+									</DenteButton>
+								) : null}
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									className="max-md:min-h-[44px]"
+									onClick={() => toggleSkillMutation.mutate(sk)}
+								>
+									<span>{sk.isEnabled ? "Отключить" : "Включить"}</span>
+								</DenteButton>
+							</div>
+						</div>
+					))}
+				</div>
+			</DenteCard>
+
+			<DenteCard padding="md" className="space-y-3" data-testid="it-admin-hooks-card">
+				<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
+					Правила перехвата событий
+				</h4>
+				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+					<DenteSelect
+						ariaLabel="Событие перехвата"
+						value={hookEvent}
+						onChange={(v) => {
+							if (
+								v === "pre_tool_call" ||
+								v === "post_tool_call" ||
+								v === "on_visit_draft" ||
+								v === "on_schedule_event"
+							) {
+								setHookEvent(v);
+							}
+						}}
+						options={[
+							{ value: "pre_tool_call", label: "Перед вызовом инструмента" },
+							{ value: "post_tool_call", label: "После вызова инструмента" },
+							{ value: "on_visit_draft", label: "При черновике приёма" },
+							{ value: "on_schedule_event", label: "При событии расписания" },
+						]}
+					/>
+					<DenteInput
+						value={hookMatcher}
+						onChange={(e) => setHookMatcher(e.target.value)}
+						placeholder="Шаблон инструмента (* или имя)"
+					/>
+					<DenteInput
+						value={hookMessage}
+						onChange={(e) => setHookMessage(e.target.value)}
+						placeholder="Контекст или пояснение при срабатывании"
+					/>
+				</div>
+				<div className="flex justify-end">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="max-md:min-h-[44px]"
+						loading={createHookMutation.isPending}
+						onClick={() => {
+							if (!hookMessage.trim()) {
+								showToast("Укажите сообщение или контекст для хука", "warning");
+								return;
+							}
+							createHookMutation.mutate();
+						}}
+						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					>
+						<span>Добавить хук</span>
+					</DenteButton>
+				</div>
+				{hooks.length === 0 ? (
+					<div className="text-xs text-[var(--ink-muted)]">Пользовательских хуков пока нет.</div>
+				) : (
+					<div className="space-y-2">
+						{hooks.map((h) => (
+							<div
+								key={h.id}
+								className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2"
+							>
+								<div className="text-xs space-y-0.5 min-w-0">
+									<div className="font-medium text-[var(--ink)]">
+										{HOOK_EVENT_LABELS_RU[h.hookEvent] ?? h.hookEvent} · {h.matcherToolOrTopic} (
+										{HOOK_ACTION_LABELS_RU[h.actionType] ?? h.actionType})
+									</div>
+									<div className="text-[var(--ink-muted)] truncate">
+										Приоритет: {h.priority}
+									</div>
+								</div>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									className="max-md:min-h-[44px]"
+									onClick={() => toggleHookMutation.mutate(h)}
+								>
+									<span>{h.isEnabled ? "Отключить" : "Включить"}</span>
+								</DenteButton>
+							</div>
+						))}
+					</div>
+				)}
+			</DenteCard>
+		</div>
+	);
+};
+
+export const ItAdminTasksAndUsageView: React.FC<{
+	readonly tasks: readonly AgentScheduledTaskDto[];
+	readonly usageBuckets: readonly AiUsageBucketDto[];
+}> = ({ tasks, usageBuckets }) => {
+	const queryClient = useQueryClient();
+	const [title, setTitle] = useState("");
+	const [cron, setCron] = useState("0 9 * * 1-5");
+	const [sqlPreCheckKey, setSqlPreCheckKey] = useState<string>(SQL_PRECHECK_ALLOWLIST_KEYS[0] ?? "none");
+	const [promptTemplate, setPromptTemplate] = useState("");
+
+	const createTaskMutation = useMutation({
+		mutationFn: () =>
+			createScheduledAgentTask({
+				title: title.trim(),
+				cronExpression: cron.trim(),
+				sqlPrecheckKey: sqlPreCheckKey as (typeof SQL_PRECHECK_ALLOWLIST_KEYS)[number],
+				promptTemplate: promptTemplate.trim(),
+				skillId: null,
+				maxCostKopecksPerRun: 500,
+				maxDailyCostKopecks: 5000,
+				isEnabled: true,
+			}),
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "scheduled-tasks"] });
+			setTitle("");
+			setPromptTemplate("");
+			showToast("Регламентное задание создано", "success");
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Не удалось создать задание", "error");
+		},
+	});
+
+	const runTaskMutation = useMutation({
+		mutationFn: (taskId: string) => runScheduledAgentTaskNow(taskId),
+		onSuccess: (outcome) => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "scheduled-tasks"] });
+			showToast(
+				`${outcome.status}: ${outcome.summaryRu}`,
+				outcome.status === "failed" ? "error" : "success",
+			);
+		},
+		onError: (err: unknown) => {
+			showToast(err instanceof Error ? err.message : "Ошибка запуска задания", "error");
+		},
+	});
+
+	const toggleTaskMutation = useMutation({
+		mutationFn: (task: AgentScheduledTaskDto) =>
+			patchScheduledAgentTask(task.id, { isEnabled: !task.isEnabled }),
+		onSuccess: (updated) => {
+			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "scheduled-tasks"] });
+			showToast(
+				updated.isEnabled
+					? `Задание «${updated.title}» включено`
+					: `Задание «${updated.title}» приостановлено`,
+				"success",
+			);
+		},
+		onError: (err: unknown) => {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось обновить статус задания",
+				"error",
+			);
+		},
+	});
+
+	return (
+		<div className="space-y-4" data-testid="it-admin-tasks-usage-view">
+			<DenteCard padding="md" className="space-y-3">
+				<div className="flex items-center gap-2">
+					<CalendarClock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
+						Регламентные задания и проверка условий
+					</h4>
+				</div>
+				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+					<DenteInput
+						value={title}
+						onChange={(e) => setTitle(e.target.value)}
+						placeholder="Название задания"
+					/>
+					<DenteInput
+						value={cron}
+						onChange={(e) => setCron(e.target.value)}
+						placeholder="Cron (минимум раз в 60 мин)"
+					/>
+					<DenteSelect
+						ariaLabel="Условие предварительной проверки"
+						value={sqlPreCheckKey}
+						onChange={setSqlPreCheckKey}
+						options={SQL_PRECHECK_ALLOWLIST_KEYS.map((k) => ({
+							value: k,
+							label: PRECHECK_LABELS_RU[k] ?? k,
+						}))}
+					/>
+				</div>
+				<DenteTextarea
+					value={promptTemplate}
+					onChange={(e) => setPromptTemplate(e.target.value)}
+					rows={2}
+					placeholder="Текст задания для ассистента (запускается только при наличии отклонений)..."
+				/>
+				<div className="flex justify-end">
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="sm"
+						className="max-md:min-h-[44px]"
+						loading={createTaskMutation.isPending}
+						onClick={() => {
+							if (!title.trim() || !promptTemplate.trim()) {
+								showToast("Укажите название и текст задания", "warning");
+								return;
+							}
+							createTaskMutation.mutate();
+						}}
+						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					>
+						<span>Создать задание</span>
+					</DenteButton>
+				</div>
+
+				<div className="space-y-2 pt-2 border-t border-[var(--line)]">
+					{tasks.map((task) => (
+						<div
+							key={task.id}
+							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-2.5"
+						>
+							<div className="space-y-1 flex-1 min-w-[240px]">
+								<div className="flex flex-wrap items-center gap-2">
+									<span className="text-xs font-semibold text-[var(--ink)]">{task.title}</span>
+									<DenteBadge tone="neutral">{task.cronExpression}</DenteBadge>
+									<DenteBadge tone="info" className="max-w-full whitespace-normal text-left">
+										Проверка:{" "}
+										{task.sqlPrecheckKey
+											? (PRECHECK_LABELS_RU[task.sqlPrecheckKey] ?? task.sqlPrecheckKey)
+											: "Без проверки"}
+									</DenteBadge>
+									{task.lastStatus ? (
+										<DenteBadge
+											tone={
+												task.lastStatus === "ok"
+													? "success"
+													: task.lastStatus === "failed"
+														? "danger"
+														: "neutral"
+											}
+										>
+											{TASK_STATUS_LABELS_RU[task.lastStatus] ?? task.lastStatus}
+										</DenteBadge>
+									) : null}
+								</div>
+								<div className="text-xs text-[var(--ink-muted)] break-words">
+									{task.lastSummaryRu || task.promptTemplate}
+								</div>
+							</div>
+							<div className="flex flex-wrap items-center gap-2 shrink-0">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									className="max-md:min-h-[44px]"
+									loading={runTaskMutation.isPending}
+									onClick={() => runTaskMutation.mutate(task.id)}
+									leftIcon={<Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+								>
+									<span>Запустить</span>
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									className="max-md:min-h-[44px]"
+									onClick={() => toggleTaskMutation.mutate(task)}
+								>
+									<span>{task.isEnabled ? "Отключить" : "Включить"}</span>
+								</DenteButton>
+							</div>
+						</div>
+					))}
+				</div>
+			</DenteCard>
+
+			<DenteCard padding="md" className="space-y-3" data-testid="it-admin-usage-buckets-card">
+				<div className="flex items-center gap-2">
+					<Coins className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
+						Расход ресурсов по контурам
+					</h4>
+				</div>
+				{usageBuckets.length === 0 ? (
+					<div className="text-xs text-[var(--ink-muted)]">
+						За выбранный период списаний по контурам ещё не зафиксировано.
+					</div>
+				) : (
+					<div className="overflow-x-auto">
+						<table className="w-full text-xs border-collapse">
+							<thead>
+								<tr className="border-b border-[var(--line)] text-left text-[var(--ink-muted)]">
+									<th className="py-2 pr-3 font-medium">Контур</th>
+									<th className="py-2 pr-3 font-medium text-right">Запросов</th>
+									<th className="py-2 pr-3 font-medium text-right">Токенов (вход / выход)</th>
+									<th className="py-2 font-medium text-right">Оценка расхода</th>
+								</tr>
+							</thead>
+							<tbody>
+								{usageBuckets.map((b, idx) => (
+									<tr key={`${b.costBucket}:${idx}`} className="border-b border-[var(--line)]/60">
+										<td className="py-2 pr-3 font-medium text-[var(--ink)]">
+											{COST_BUCKET_LABELS_RU[b.costBucket] ?? b.costBucket}
+										</td>
+										<td className="py-2 pr-3 text-right font-mono tabular-nums">{b.requestsCount}</td>
+										<td className="py-2 pr-3 text-right font-mono tabular-nums">
+											{b.promptTokens} / {b.completionTokens}
+										</td>
+										<td className="py-2 text-right">
+											<DenteMoney kopecks={b.costKopecks} showKopecks={true} size="sm" />
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				)}
+			</DenteCard>
+		</div>
+	);
+};

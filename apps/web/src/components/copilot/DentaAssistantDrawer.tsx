@@ -30,6 +30,7 @@ import { executeCopilotConfirmationWithResult } from "./useCopilotModules/useCop
 import { streamCopilotChat, toCleanUuid } from "./client/copilotStreamClient";
 import { CopilotStudioHeaderAndTabs } from "./studio/CopilotStudioHeaderAndTabs";
 import { CopilotStudioTabContent } from "./studio/CopilotStudioTabContent";
+import { SecretInputSheet, type SecretInputPromptPayload } from "./SecretInputSheet";
 import { handleClinicalSpeechOrText } from "./copilotDictationHandler";
 import { useCopilotStudioLifecycle } from "./studio/useCopilotStudioLifecycle";
 import {
@@ -57,6 +58,7 @@ export interface DentaAssistantDrawerProps {
   activeVisitId?: string | null | undefined;
   initialTab?: CopilotStudioTab | undefined;
   initialInteractionMode?: CopilotInteractionMode | undefined;
+  showTechnicalKeys?: boolean | undefined;
   initialMessages?: Array<CopilotChatMessage | CopilotUiMessage | CopilotMessage> | undefined;
   initialUndoBatches?: readonly CopilotUndoBatchRecord[] | undefined;
   initialUndoItemsByBatch?: Readonly<Record<string, readonly AiUndoLedgerItemSummary[]>> | undefined;
@@ -83,6 +85,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   activeVisitId,
   initialTab = "dialog",
   initialInteractionMode,
+  showTechnicalKeys = false,
   initialMessages,
   initialUndoBatches,
   initialUndoItemsByBatch,
@@ -220,6 +223,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     if (latestMessagesRef.current.length > 0) {
       saveThreadMessages(threadKey, latestMessagesRef.current);
     }
+    setActiveSecretPrompt(null);
     resetDraft();
     onClose();
   }, [threadKey, saveThreadMessages, resetDraft, onClose]);
@@ -247,6 +251,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
 
   const [appliedActionIds, setAppliedActionIds] = useState<Set<string>>(() => new Set());
   const [actionError, setActionError] = useState<string | null>(null);
+  const [activeSecretPrompt, setActiveSecretPrompt] = useState<SecretInputPromptPayload | null>(null);
   const [, setIsExecuting] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [currentThought, setCurrentThought] = useState<string>("");
@@ -369,6 +374,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
             ...(ctxSnapshot.activeVisitId ? { visitId: ctxSnapshot.activeVisitId } : {}),
           });
         },
+        onSecretPromptDetected: (prompt) => {
+          setActiveSecretPrompt(prompt);
+        },
         setAndTrackMessages,
         defaultToolName: CRM_FASTIFY_TOOLS_REGISTRY.updateToothStatus,
       });
@@ -443,8 +451,12 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
                 ...m,
                 text: m.text.trim() || fallbackText || fallbackMsg,
                 citation:
-                  m.citation ||
-                  (isDemoShowcaseMode() && localProposal ? "Клинический протокол СтАР" : undefined),
+                  m.configDiffProposal || m.secretPrompt
+                    ? undefined
+                    : m.citation ||
+                      (isDemoShowcaseMode() && localProposal
+                        ? "Клинический протокол СтАР"
+                        : undefined),
                 actionProposal: m.actionProposal ?? localProposal,
                 ...(isFallback ? { isOfflineFallback: true } : {}),
               }
@@ -498,11 +510,19 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
 
   if (!isOpen) return null;
 
+  const isSecretSheetOpen = Boolean(activeSecretPrompt);
+
   return (
-    <div
-      className="copilot-studio-overlay fixed inset-0 z-[100] flex justify-end max-md:items-end pointer-events-auto"
-      data-testid="chairside-copilot-studio-root"
-    >
+    <>
+      <div
+        className={
+          isSecretSheetOpen
+            ? "hidden"
+            : "copilot-studio-overlay fixed inset-0 z-[100] flex justify-end max-md:items-end pointer-events-auto"
+        }
+        aria-hidden={isSecretSheetOpen || undefined}
+        data-testid="chairside-copilot-studio-root"
+      >
       <div
         className="copilot-studio-backdrop fixed inset-0 bg-black/45 transition-opacity"
         onClick={handleClose}
@@ -572,6 +592,12 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           onApplyAction={handleApplyPrimaryAction}
           onSendMessage={handleSendMessage}
           executeApiTool={executeApiTool}
+          onOpenSecretPrompt={setActiveSecretPrompt}
+          onOpenConfiguratorPrompt={(prompt) => {
+            setActiveTab("dialog");
+            handlePromptFill(prompt);
+          }}
+          showTechnicalKeys={showTechnicalKeys}
           messagesEndRef={messagesEndRef}
           isListening={voice.isListening}
           audioLevel={unifiedVoice.audioLevel}
@@ -595,7 +621,29 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           onUndoBatchOutcome={markUndoBatchOutcome}
         />
       </aside>
-    </div>
+      </div>
+      <SecretInputSheet
+        open={isSecretSheetOpen}
+        prompt={activeSecretPrompt}
+        onClose={() => setActiveSecretPrompt(null)}
+        onSaved={({ secretKey, maskedHint }) => {
+          const hintLabel = maskedHint ? ` (${maskedHint})` : "";
+          setAndTrackMessages((prev) => [
+            ...prev,
+            {
+              id: `secret-saved-${Date.now()}`,
+              role: "assistant",
+              text: `Ключ «${activeSecretPrompt?.labelRu ?? secretKey}» сохранён в защищённое хранилище клиники${hintLabel}.`,
+              timestamp: new Date().toLocaleTimeString("ru-RU", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              }),
+            },
+          ]);
+        }}
+      />
+    </>
   );
 };
 

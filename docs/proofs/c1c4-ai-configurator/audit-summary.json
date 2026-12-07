@@ -1,0 +1,458 @@
+[
+  {
+    "label": "ai-skills-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 160948,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-skills-desktop-light.png"
+  },
+  {
+    "label": "ai-autowiring-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 158624,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-autowiring-desktop-light.png"
+  },
+  {
+    "label": "ai-tasks-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 157375,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-tasks-desktop-light.png"
+  },
+  {
+    "label": "secret-input-sheet-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить в сейф"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 164058,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\secret-input-sheet-desktop-light.png"
+  },
+  {
+    "label": "copilot-config-diff-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Применить изменения",
+      "Отправить запрос"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 189288,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\copilot-config-diff-desktop-light.png"
+  },
+  {
+    "label": "copilot-config-diff-applied-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Отправить запрос"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 186378,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\copilot-config-diff-applied-desktop-light.png"
+  },
+  {
+    "label": "it-admin-mcp-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Импортировать mcp_config.json"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 155553,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-desktop-light.png"
+  },
+  {
+    "label": "it-admin-mcp-inspector-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 157746,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-inspector-desktop-light.png"
+  },
+  {
+    "label": "it-admin-mcp-skills-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить SKILL.md"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 153459,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-skills-desktop-light.png"
+  },
+  {
+    "label": "it-admin-mcp-tasks-desktop-light",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Создать задание"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 158262,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-tasks-desktop-light.png"
+  },
+  {
+    "label": "ai-skills-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 159564,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-skills-desktop-dark.png"
+  },
+  {
+    "label": "ai-autowiring-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 157447,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-autowiring-desktop-dark.png"
+  },
+  {
+    "label": "ai-tasks-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 156457,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-tasks-desktop-dark.png"
+  },
+  {
+    "label": "secret-input-sheet-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить в сейф"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 160142,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\secret-input-sheet-desktop-dark.png"
+  },
+  {
+    "label": "copilot-config-diff-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Применить изменения",
+      "Отправить запрос"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 185419,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\copilot-config-diff-desktop-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Импортировать mcp_config.json"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 154492,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-desktop-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-inspector-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 156616,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-inspector-desktop-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-skills-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить SKILL.md"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 152263,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-skills-desktop-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-tasks-desktop-dark",
+    "viewport": "1440x900",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Создать задание"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 157738,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-tasks-desktop-dark.png"
+  },
+  {
+    "label": "ai-skills-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 49035,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-skills-mobile-light.png"
+  },
+  {
+    "label": "ai-autowiring-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 52928,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-autowiring-mobile-light.png"
+  },
+  {
+    "label": "ai-tasks-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 51241,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-tasks-mobile-light.png"
+  },
+  {
+    "label": "secret-input-sheet-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить в сейф"
+    ],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 46564,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\secret-input-sheet-mobile-light.png"
+  },
+  {
+    "label": "copilot-config-diff-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Применить изменения",
+      "Отправить запрос"
+    ],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 54168,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\copilot-config-diff-mobile-light.png"
+  },
+  {
+    "label": "it-admin-mcp-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Импортировать mcp_config.json"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 40748,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-mobile-light.png"
+  },
+  {
+    "label": "it-admin-mcp-inspector-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 43695,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-inspector-mobile-light.png"
+  },
+  {
+    "label": "it-admin-mcp-skills-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить SKILL.md"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 41504,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-skills-mobile-light.png"
+  },
+  {
+    "label": "it-admin-mcp-tasks-mobile-light",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Создать задание"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 41484,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-tasks-mobile-light.png"
+  },
+  {
+    "label": "ai-skills-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 48534,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-skills-mobile-dark.png"
+  },
+  {
+    "label": "ai-autowiring-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 52258,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-autowiring-mobile-dark.png"
+  },
+  {
+    "label": "ai-tasks-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 51008,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\ai-tasks-mobile-dark.png"
+  },
+  {
+    "label": "secret-input-sheet-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить в сейф"
+    ],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 46047,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\secret-input-sheet-mobile-dark.png"
+  },
+  {
+    "label": "copilot-config-diff-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Применить изменения",
+      "Отправить запрос"
+    ],
+    "clippedButtons": [
+      "Обезличенное облако",
+      "Фильтр турбины кабинета",
+      "Автономный"
+    ],
+    "smallTouchTargets": [],
+    "bytes": 54150,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\copilot-config-diff-mobile-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Импортировать mcp_config.json"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 39769,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-mobile-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-inspector-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 41356,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-inspector-mobile-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-skills-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Сохранить SKILL.md"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 40681,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-skills-mobile-dark.png"
+  },
+  {
+    "label": "it-admin-mcp-tasks-mobile-dark",
+    "viewport": "390x844",
+    "overflowX": 0,
+    "primaryBtns": [
+      "Создать задание"
+    ],
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "bytes": 40398,
+    "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\c1c4-ai-configurator\\it-admin-mcp-tasks-mobile-dark.png"
+  }
+]

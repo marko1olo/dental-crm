@@ -11,8 +11,21 @@ import { showToast } from "../../GlobalToast";
 import type { CopilotMessage, ToolExecutionLog } from "../../../store/copilotStore";
 import { parseActionProposal, parseJsonResponse, type CopilotUiMessage } from "../copilotTypes";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
+import type { ConfiguratorDiffEntryDto } from "../client/c1c4ConfiguratorApi";
+import type { ConfigDiffPatchInput } from "../ConfigDiffPreviewCard";
+import type { SecretInputPromptPayload } from "../SecretInputSheet";
 
 export type CopilotStudioTab = "dialog" | "actions" | "memory";
+
+export interface ConfigDiffProposal {
+  readonly id: string;
+  readonly patches: ReadonlyArray<ConfigDiffPatchInput>;
+  readonly reason?: string | undefined;
+  readonly initialDiffs?: ReadonlyArray<ConfiguratorDiffEntryDto> | undefined;
+  readonly affectedSummaryRu?: string | undefined;
+  readonly riskNoteRu?: string | undefined;
+  readonly confirmToken?: string | undefined;
+}
 
 export interface CopilotChatMessage {
   id: string;
@@ -27,6 +40,8 @@ export interface CopilotChatMessage {
     description: string;
     payload: Record<string, unknown>;
   } | undefined;
+  configDiffProposal?: ConfigDiffProposal | undefined;
+  secretPrompt?: SecretInputPromptPayload | undefined;
   suggestedReplies?: string[] | undefined;
   toolResult?: unknown | undefined;
   toolName?: string | undefined;
@@ -71,6 +86,57 @@ export function extractSuggestions(text: string): { cleanText: string; suggestio
   };
 }
 
+function parseConfigDiffProposal(raw: unknown): ConfigDiffProposal | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== "string" || !Array.isArray(r.patches)) return undefined;
+  const patches: ConfigDiffPatchInput[] = [];
+  for (const p of r.patches) {
+    if (typeof p === "object" && p !== null && "key" in p && typeof p.key === "string") {
+      const pRec = p as { key: string; value?: unknown; scopeType?: unknown; scopeId?: unknown };
+      const st = pRec.scopeType;
+      const scopeType =
+        st === "org" || st === "branch" || st === "workstation" || st === "user" ? st : undefined;
+      patches.push({
+        key: pRec.key,
+        value: pRec.value,
+        ...(scopeType ? { scopeType } : {}),
+        ...(typeof pRec.scopeId === "string" || pRec.scopeId === null ? { scopeId: pRec.scopeId } : {}),
+      });
+    }
+  }
+  return {
+    id: r.id,
+    patches,
+    ...(typeof r.reason === "string" ? { reason: r.reason } : {}),
+    ...(typeof r.affectedSummaryRu === "string" ? { affectedSummaryRu: r.affectedSummaryRu } : {}),
+    ...(typeof r.riskNoteRu === "string" ? { riskNoteRu: r.riskNoteRu } : {}),
+    ...(typeof r.confirmToken === "string" ? { confirmToken: r.confirmToken } : {}),
+  };
+}
+
+function parseSecretInputPrompt(raw: unknown): SecretInputPromptPayload | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  if (!("secretKey" in raw) || typeof raw.secretKey !== "string") return undefined;
+  const r = raw as {
+    secretKey: string;
+    providerGroup?: unknown;
+    labelRu?: unknown;
+    messageRu?: unknown;
+    allowedEgressHosts?: unknown;
+  };
+  const hosts = Array.isArray(r.allowedEgressHosts)
+    ? r.allowedEgressHosts.filter((h): h is string => typeof h === "string")
+    : undefined;
+  return {
+    secretKey: r.secretKey,
+    providerGroup: typeof r.providerGroup === "string" ? r.providerGroup : "network",
+    labelRu: typeof r.labelRu === "string" ? r.labelRu : "Защищённый ввод ключа",
+    ...(typeof r.messageRu === "string" ? { messageRu: r.messageRu } : {}),
+    ...(hosts ? { allowedEgressHosts: hosts } : {}),
+  };
+}
+
 export function parseChatMsgs(
   list?: Array<CopilotChatMessage | CopilotUiMessage | CopilotMessage | Record<string, unknown>>,
 ): CopilotChatMessage[] {
@@ -89,6 +155,8 @@ export function parseChatMsgs(
     const replies = Array.isArray(rec.suggestedReplies)
       ? rec.suggestedReplies.filter((s): s is string => typeof s === "string")
       : suggestions;
+    const rawConfigDiff = parseConfigDiffProposal(rec.configDiffProposal);
+    const rawSecretPrompt = parseSecretInputPrompt(rec.secretPrompt);
     return {
       id: typeof rec.id === "string" ? rec.id : typeof rec.callId === "string" ? rec.callId : `msg-${i}`,
       role,
@@ -97,6 +165,8 @@ export function parseChatMsgs(
       applied: Boolean(rec.applied),
       citation: typeof rec.citation === "string" ? rec.citation : undefined,
       actionProposal: parseActionProposal(rec.actionProposal),
+      configDiffProposal: rawConfigDiff,
+      secretPrompt: rawSecretPrompt,
       suggestedReplies: replies,
       toolResult: rec.toolResult,
       toolName: typeof rec.toolName === "string" ? rec.toolName : undefined,

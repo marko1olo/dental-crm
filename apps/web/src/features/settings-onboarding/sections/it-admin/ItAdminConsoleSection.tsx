@@ -1,15 +1,16 @@
 import React, { useState } from "react";
-import { Activity, GitBranch, KeyRound, Stethoscope } from "lucide-react";
+import { Activity, Blocks, GitBranch, KeyRound, Stethoscope } from "lucide-react";
 import { DenteCard, DenteSegmented } from "../../../../components/ui";
 import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
 import type { SettingsBranchOption } from "../../shell/types";
 import type { SettingsAuditLogEntryDto } from "../../shell/useSettingsV2";
 import { ItAdminBranchCloneTab } from "./ItAdminBranchCloneTab";
 import { ItAdminDiagnosticsTab } from "./ItAdminDiagnosticsTab";
+import { ItAdminMcpAndSkillsTab } from "./ItAdminMcpAndSkillsTab";
 import { ItAdminQueuesTab } from "./ItAdminQueuesTab";
 import { ItAdminSecretsTab } from "./ItAdminSecretsTab";
 
-export type ItAdminTabId = "vault" | "clone" | "queues" | "diagnostics";
+export type ItAdminTabId = "vault" | "clone" | "mcp" | "queues" | "diagnostics";
 
 export interface ItAdminConsoleSectionProps {
 	readonly branches: readonly SettingsBranchOption[];
@@ -25,8 +26,9 @@ export interface ItAdminConsoleSectionProps {
  * Инженерная консоль администратора (S6):
  * 1) Сейф секретов (маски, статусы и ротация без plaintext)
  * 2) Клон филиала и JSON (экспорт, 2-панельный Diff, атомарный apply и Undo)
- * 3) Очереди и вебхуки (сводка, Retry DLQ, тестовые вебхуки)
- * 4) Диагностика и рабочие места (Support Bundle, Restore Drill, паспорта ПК)
+ * 3) MCP и навыки (импорт mcp_config.json, discover, инспектор ресурсов/промптов, SKILL.md, хуки, задания и расход)
+ * 4) Очереди и вебхуки (сводка, Retry DLQ, тестовые вебхуки)
+ * 5) Диагностика и рабочие места (Support Bundle, Restore Drill, паспорта ПК)
  */
 export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 	branches,
@@ -49,6 +51,7 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 					<DenteSegmented
 						size="sm"
 						mobileLayout="grid2"
+						className="max-md:!grid max-md:!grid-cols-2 max-md:!overflow-visible [&_[role=tab]]:max-md:!whitespace-nowrap [&_[role=tab]]:max-md:min-h-[44px]"
 						ariaLabel="Вкладки инженерной консоли"
 						value={activeTab}
 						onChange={setActiveTab}
@@ -66,6 +69,13 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 								shortLabel: "Клон",
 								icon: <GitBranch className="w-3.5 h-3.5 shrink-0" />,
 								testId: "it-admin-tab-clone",
+							},
+							{
+								value: "mcp",
+								label: "MCP и навыки",
+								shortLabel: "MCP",
+								icon: <Blocks className="w-3.5 h-3.5 shrink-0" />,
+								testId: "it-admin-tab-mcp",
 							},
 							{
 								value: "queues",
@@ -103,6 +113,8 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 					/>
 				</>
 			) : null}
+
+			{activeTab === "mcp" ? <ItAdminMcpAndSkillsTab /> : null}
 
 			{activeTab === "queues" ? <ItAdminQueuesTab /> : null}
 

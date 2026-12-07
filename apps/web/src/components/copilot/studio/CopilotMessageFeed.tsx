@@ -4,13 +4,16 @@
  */
 
 import React from "react";
-import { AlertTriangle, BookOpen } from "lucide-react";
+import { AlertTriangle, BookOpen, KeyRound } from "lucide-react";
 import type { ActiveDiff, AiSpeedMode } from "../../../store/copilotStore";
+import { DenteButton } from "../../ui/index.js";
 import { ActiveDiffCard } from "../cards/ActiveDiffCard";
+import { ConfigDiffPreviewCard } from "../ConfigDiffPreviewCard";
 import { CopilotResultCard } from "../CopilotResultCard";
 import { CopilotStudioToolProposalCard } from "../CopilotStudioToolProposalCard";
 import { CopilotThinkingIndicator } from "../CopilotThinkingIndicator";
 import { CopilotVisitClinicalDigest } from "../CopilotVisitClinicalDigest";
+import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import type { CopilotChatMessage } from "./copilotStudioHelpers";
 
 export interface CopilotMessageFeedProps {
@@ -25,6 +28,9 @@ export interface CopilotMessageFeedProps {
   onApplyAction: (action?: CopilotChatMessage["actionProposal"]) => void;
   onRejectMessageAction: (messageId: string) => void;
   onSendMessage: (prompt: string) => void;
+  onOpenSecretPrompt?: ((prompt: SecretInputPromptPayload) => void) | undefined;
+  onRejectConfigDiff?: ((messageId: string) => void) | undefined;
+  showTechnicalKeys?: boolean | undefined;
   isStreaming: boolean;
   showTypingAnimation?: boolean | undefined;
   isThinking?: boolean | undefined;
@@ -56,6 +62,9 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   onApplyAction,
   onRejectMessageAction,
   onSendMessage,
+  onOpenSecretPrompt,
+  onRejectConfigDiff,
+  showTechnicalKeys = false,
   isStreaming,
   showTypingAnimation = true,
   isThinking,
@@ -112,7 +121,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               )}
             </p>
 
-            {m.actionProposal && (
+            {m.actionProposal && m.actionProposal.toolName !== "apply_clinic_settings_batch" && (
               <CopilotStudioToolProposalCard
                 message={m}
                 isActionApplied={Boolean(
@@ -125,13 +134,59 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               />
             )}
 
-            {Boolean(m.toolResult) && (
+            {m.configDiffProposal ? (
+              <div className="mt-2.5">
+                <ConfigDiffPreviewCard
+                  patches={m.configDiffProposal.patches}
+                  reason={m.configDiffProposal.reason}
+                  initialDiffs={m.configDiffProposal.initialDiffs}
+                  affectedSummaryRu={m.configDiffProposal.affectedSummaryRu}
+                  riskNoteRu={m.configDiffProposal.riskNoteRu}
+                  confirmToken={m.configDiffProposal.confirmToken}
+                  showTechnicalKeys={showTechnicalKeys}
+                  onRejected={() => onRejectConfigDiff?.(m.id)}
+                />
+              </div>
+            ) : null}
+
+            {(() => {
+              const secretPrompt = m.secretPrompt;
+              if (!secretPrompt) return null;
+              return (
+                <div
+                  className="mt-2.5 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/8 p-3 space-y-2"
+                  data-testid="copilot-secret-prompt-card"
+                >
+                  <div className="flex items-start gap-2 text-xs text-[var(--ink)]">
+                    <KeyRound className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <div className="font-semibold">{secretPrompt.labelRu}</div>
+                      <div className="text-[var(--ink-muted)] mt-0.5">
+                        {secretPrompt.messageRu || "Значение сохраняется напрямую в защищённый сейф клиники."}
+                      </div>
+                    </div>
+                  </div>
+                  <DenteButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onOpenSecretPrompt?.(secretPrompt)}
+                    className="max-md:min-h-[44px]"
+                    leftIcon={<KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  >
+                    <span>Ввести секретный ключ</span>
+                  </DenteButton>
+                </div>
+              );
+            })()}
+
+            {Boolean(m.toolResult) && !m.configDiffProposal && !m.secretPrompt && (
               <div className="mt-2.5">
                 <CopilotResultCard name={m.toolName || m.actionProposal?.toolName} result={m.toolResult} />
               </div>
             )}
 
-            {m.citation && (
+            {m.citation && !m.configDiffProposal && !m.secretPrompt && (
               <div className="mt-2 pt-2 border-t border-[var(--line)] flex items-center gap-1.5 text-xs text-[var(--primary)] font-medium">
                 <BookOpen size={11} />
                 <span>{m.citation}</span>

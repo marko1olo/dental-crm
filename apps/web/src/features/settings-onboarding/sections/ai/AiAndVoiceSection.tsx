@@ -1,9 +1,5 @@
 import {
 	Bot,
-	Brain,
-	CalendarClock,
-	CheckCircle2,
-	Link2,
 	Lock,
 	Mic,
 	ShieldCheck,
@@ -13,6 +9,7 @@ import {
 import React, { useState } from "react";
 import type { DoctorClinicalStyleProfileDto } from "@dental/shared";
 import { CopilotSettingsMemoryTab } from "../../../../components/copilot/settings/CopilotSettingsMemoryTab";
+import { AiSkillsAndTasksPanels } from "./AiSkillsAndTasksPanels";
 import { DoctorVoiceStyleCard } from "./DoctorVoiceStyleCard";
 import { showToast } from "../../../../components/GlobalToast";
 import {
@@ -32,72 +29,6 @@ import {
 } from "../../shared";
 
 type AiConfiguratorSubView = "main" | "skills_rules" | "connections" | "tasks";
-
-interface ClinicSkillItem {
-	readonly id: string;
-	readonly title: string;
-	readonly description: string;
-	readonly defaultEnabled: boolean;
-}
-
-const CLINICAL_SKILLS: readonly ClinicSkillItem[] = [
-	{
-		id: "soap_autofill",
-		title: "Структурирование дневника приёма",
-		description: "Заполнение жалоб, объективного статуса и рекомендаций из голосовой диктовки.",
-		defaultEnabled: true,
-	},
-	{
-		id: "icd10_suggest",
-		title: "Подбор диагнозов по МКБ-10",
-		description: "Автоматическая подсказка стоматологических кодов при описании зуба.",
-		defaultEnabled: true,
-	},
-	{
-		id: "treatment_estimate",
-		title: "Черновики планов и смет лечения",
-		description: "Формирование предварительной стоимости по действующему прейскуранту клиники.",
-		defaultEnabled: true,
-	},
-	{
-		id: "allergy_guard",
-		title: "Контроль аллергий и стоп-факторов",
-		description: "Тихое предупреждение при выборе анестетика или материала у чувствительного пациента.",
-		defaultEnabled: true,
-	},
-];
-
-interface ScheduledClinicTask {
-	readonly id: string;
-	readonly title: string;
-	readonly scheduleLabel: string;
-	readonly description: string;
-	readonly defaultActive: boolean;
-}
-
-const DEFAULT_SCHEDULED_TASKS: readonly ScheduledClinicTask[] = [
-	{
-		id: "morning_brief",
-		title: "Утренняя сводка приёмов врачу",
-		scheduleLabel: "Каждый рабочий день в 08:30",
-		description: "Список запланированных пациентов, отметки о снимках и прошлые аллергии.",
-		defaultActive: true,
-	},
-	{
-		id: "unsigned_notes",
-		title: "Контроль незавершённых протоколов",
-		scheduleLabel: "После завершения смены в 20:00",
-		description: "Мягкое напоминание о дневниках приёма, требующих проверки врача.",
-		defaultActive: true,
-	},
-	{
-		id: "backup_integrity",
-		title: "Проверка готовности резервных копий",
-		scheduleLabel: "Ежедневно в 23:00",
-		description: "Автоматическая проверка сохранности архива базы и уведомление администратора при сбое.",
-		defaultActive: false,
-	},
-];
 
 export interface AiAndVoiceSectionProps {
 	readonly resolvedSubTab: string;
@@ -131,12 +62,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	initialStyleProfile = null,
 }) => {
 	const [subView, setSubView] = useState<AiConfiguratorSubView>("main");
-	const [enabledSkills, setEnabledSkills] = useState<Readonly<Record<string, boolean>>>(() =>
-		Object.fromEntries(CLINICAL_SKILLS.map((s) => [s.id, s.defaultEnabled])),
-	);
-	const [enabledTasks, setEnabledTasks] = useState<Readonly<Record<string, boolean>>>(() =>
-		Object.fromEntries(DEFAULT_SCHEDULED_TASKS.map((t) => [t.id, t.defaultActive])),
-	);
 
 	const trustLevel = useCopilotStore((s) => s.settings.trustLevel);
 	const setTrustLevel = useCopilotStore((s) => s.setTrustLevel);
@@ -167,16 +92,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 			onChangeRegistryValue?.("ai.copilot.trust_level", typed);
 			showToast("Уровень самостоятельности ассистента обновлён", "success");
 		}
-	};
-
-	const handleSkillToggle = (id: string) => {
-		setEnabledSkills((prev) => ({ ...prev, [id]: !prev[id] }));
-		showToast("Правило навыка ассистента обновлено", "info");
-	};
-
-	const handleTaskToggle = (id: string) => {
-		setEnabledTasks((prev) => ({ ...prev, [id]: !prev[id] }));
-		showToast("Расписание автозадания обновлено", "info");
 	};
 
 	if (resolvedSubTab === "parameters") {
@@ -427,129 +342,11 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 				</div>
 			) : null}
 
-			{subView === "skills_rules" ? (
-				<DenteCard padding="md" className="space-y-3" data-testid="ai-skills-rules-panel">
-					<div className="flex items-center gap-2">
-						<Brain className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
-							Активные навыки и клинические правила ассистента
-						</h4>
-					</div>
-					<p className="text-xs text-[var(--ink-muted)] m-0">
-						Настройте, какие клинические задачи ассистент может предлагать у кресла врача.
-					</p>
-					<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-						{CLINICAL_SKILLS.map((skill) => {
-							const enabled = Boolean(enabledSkills[skill.id]);
-							return (
-								<button
-									key={skill.id}
-									type="button"
-									aria-pressed={enabled}
-									onClick={() => handleSkillToggle(skill.id)}
-									className={[
-										"p-3.5 rounded-xl border text-left cursor-pointer transition-colors max-sm:min-h-[44px]",
-										enabled
-											? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
-											: "border-[var(--line)] bg-[var(--paper-soft)]",
-									].join(" ")}
-								>
-									<div className="flex items-center justify-between gap-2">
-										<span className="text-sm font-semibold text-[var(--ink)]">
-											{skill.title}
-										</span>
-										<DenteBadge tone={enabled ? "success" : "neutral"}>
-											{enabled ? "Активен" : "Выключен"}
-										</DenteBadge>
-									</div>
-									<p className="text-xs text-[var(--ink-muted)] m-0 mt-1">
-										{skill.description}
-									</p>
-								</button>
-							);
-						})}
-					</div>
-				</DenteCard>
-			) : null}
-
-			{subView === "connections" ? (
-				<DenteCard padding="md" className="space-y-3" data-testid="ai-connections-panel">
-					<div className="flex items-center gap-2">
-						<Link2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
-							Подключённые разделы клиники
-						</h4>
-					</div>
-					<p className="text-xs text-[var(--ink-muted)] m-0">
-						Внутренние разделы подключаются автоматически согласно правам вашей роли.
-					</p>
-					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-						{[
-							"Медкарта и одонтограмма",
-							"Расписание и кресла",
-							"Прейскурант и смета",
-							"Склад и техкарты",
-							"Рентген и снимки",
-							"Касса и возвраты",
-						].map((moduleLabel) => (
-							<div
-								key={moduleLabel}
-								className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2"
-							>
-								<span className="text-xs font-medium text-[var(--ink)]">
-									{moduleLabel}
-								</span>
-								<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-							</div>
-						))}
-					</div>
-				</DenteCard>
-			) : null}
-
-			{subView === "tasks" ? (
-				<DenteCard padding="md" className="space-y-3" data-testid="ai-scheduled-tasks-panel">
-					<div className="flex items-center gap-2">
-						<CalendarClock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
-							Регулярные автозадания клиники
-						</h4>
-					</div>
-					<p className="text-xs text-[var(--ink-muted)] m-0">
-						Выполняются по часовому поясу клиники без отвлечения врача во время приёма.
-					</p>
-					<div className="space-y-2.5">
-						{DEFAULT_SCHEDULED_TASKS.map((task) => {
-							const active = Boolean(enabledTasks[task.id]);
-							return (
-								<div
-									key={task.id}
-									className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-								>
-									<div className="space-y-0.5">
-										<div className="flex flex-wrap items-center gap-2">
-											<span className="text-sm font-semibold text-[var(--ink)]">
-												{task.title}
-											</span>
-											<DenteBadge tone="neutral">{task.scheduleLabel}</DenteBadge>
-										</div>
-										<p className="text-xs text-[var(--ink-muted)] m-0">
-											{task.description}
-										</p>
-									</div>
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() => handleTaskToggle(task.id)}
-										className="max-sm:min-h-[44px] shrink-0"
-									>
-										{active ? "Отключить" : "Включить"}
-									</DenteButton>
-								</div>
-							);
-						})}
-					</div>
-				</DenteCard>
+			{subView !== "main" ? (
+				<AiSkillsAndTasksPanels
+					view={subView}
+					getEffectiveSettingValue={getEffectiveSettingValue}
+				/>
 			) : null}
 
 			{renderRegistryList()}

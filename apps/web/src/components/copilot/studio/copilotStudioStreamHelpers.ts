@@ -6,10 +6,14 @@
 import { showToast } from "../../GlobalToast";
 import type { CopilotUndoBatchRecord, ToolExecutionLog } from "../../../store/copilotStore";
 import {
+  type ConfigDiffProposal,
   type CopilotChatMessage,
   type StudioContextSnapshot,
   extractSuggestions,
 } from "./copilotStudioHelpers";
+import type { ConfigDiffPatchInput } from "../ConfigDiffPreviewCard";
+import type { ConfiguratorDiffEntryDto } from "../client/c1c4ConfiguratorApi";
+import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
@@ -17,10 +21,72 @@ export interface SseProcessState {
   accumulatedText: string;
   accumulatedThought: string;
   pendingAction?: CopilotChatMessage["actionProposal"] | undefined;
+  pendingConfigDiff?: ConfigDiffProposal | undefined;
+  pendingSecretPrompt?: SecretInputPromptPayload | undefined;
   pendingToolResult?: unknown | undefined;
   pendingToolName?: string | undefined;
   resolvedServerSessionId: string;
   undoBatchId?: string | undefined;
+}
+
+function extractConfigPatchesFromRecord(raw: unknown): ConfigDiffPatchInput[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ConfigDiffPatchInput[] = [];
+  for (const item of raw) {
+    if (!isPlainRecord(item) || typeof item.key !== "string") continue;
+    const st = item.scopeType;
+    const scopeType =
+      st === "org" || st === "branch" || st === "workstation" || st === "user" ? st : undefined;
+    out.push({
+      key: item.key,
+      value: item.value,
+      ...(scopeType ? { scopeType } : {}),
+      ...(typeof item.scopeId === "string" || item.scopeId === null ? { scopeId: item.scopeId } : {}),
+    });
+  }
+  return out;
+}
+
+function extractConfigDiffsFromRecord(raw: unknown): ConfiguratorDiffEntryDto[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ConfiguratorDiffEntryDto[] = [];
+  for (const item of raw) {
+    if (!isPlainRecord(item) || typeof item.key !== "string" || typeof item.titleRu !== "string") {
+      continue;
+    }
+    const st = item.scopeType;
+    const scopeType: ConfiguratorDiffEntryDto["scopeType"] =
+      st === "branch" || st === "workstation" || st === "user" ? st : "org";
+    out.push({
+      key: item.key,
+      titleRu: item.titleRu,
+      scopeType,
+      scopeId: typeof item.scopeId === "string" ? item.scopeId : null,
+      oldValue: item.oldValue,
+      newValue: item.newValue,
+      changed: Boolean(item.changed),
+      isSecret: Boolean(item.isSecret),
+      saveMode: typeof item.saveMode === "string" ? item.saveMode : "instant",
+    });
+  }
+  return out;
+}
+
+function extractSecretPromptFromResult(raw: unknown): SecretInputPromptPayload | undefined {
+  if (!isPlainRecord(raw)) return undefined;
+  if (raw.uiAction !== "open_secret_vault_prompt" || typeof raw.secretKey !== "string") {
+    return undefined;
+  }
+  const hosts = Array.isArray(raw.allowedEgressHosts)
+    ? raw.allowedEgressHosts.filter((h): h is string => typeof h === "string")
+    : undefined;
+  return {
+    secretKey: raw.secretKey,
+    providerGroup: typeof raw.providerGroup === "string" ? raw.providerGroup : "network",
+    labelRu: typeof raw.labelRu === "string" ? raw.labelRu : "Защищённый ввод ключа",
+    ...(typeof raw.messageRu === "string" ? { messageRu: raw.messageRu } : {}),
+    ...(hosts ? { allowedEgressHosts: hosts } : {}),
+  };
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -43,6 +109,7 @@ export function processCopilotSseEvent(params: {
   }) => void;
   addToolLog: (log: Omit<ToolExecutionLog, "id" | "timestamp">) => void;
   onUndoBatchDetected?: ((batch: Omit<CopilotUndoBatchRecord, "createdAt">) => void) | undefined;
+  onSecretPromptDetected?: ((prompt: SecretInputPromptPayload) => void) | undefined;
   setAndTrackMessages: (
     updater: CopilotChatMessage[] | ((prev: CopilotChatMessage[]) => CopilotChatMessage[]),
   ) => void;
@@ -51,7 +118,7 @@ export function processCopilotSseEvent(params: {
   const {
     event, data, state, assistantMsgId, localPendingAction,
     setActiveToolName, setCurrentThought, setActiveDiff,
-    addToolLog, onUndoBatchDetected, setAndTrackMessages, defaultToolName,
+    addToolLog, onUndoBatchDetected, onSecretPromptDetected, setAndTrackMessages, defaultToolName,
   } = params;
   const evType = typeof data.type === "string" ? data.type : event;
   if (typeof data.sessionId === "string" && UUID_REGEX.test(data.sessionId)) {
@@ -95,12 +162,22 @@ export function processCopilotSseEvent(params: {
     const desc =
       typeof data.descriptionRu === "string" ? data.descriptionRu : `Действие: ${toolName}`;
     if (evType === "confirmation_required") {
-      state.pendingAction = {
-        id: String(data.callId || `act-${Date.now()}`),
-        toolName,
-        description: desc,
-        payload: evArgs,
-      };
+      if (toolName === "apply_clinic_settings_batch") {
+        const patches = extractConfigPatchesFromRecord(evArgs.patches);
+        state.pendingConfigDiff = {
+          id: String(data.callId || `cfg-diff-${Date.now()}`),
+          patches,
+          reason: typeof evArgs.reason === "string" ? evArgs.reason : desc,
+          confirmToken: typeof evArgs.confirmToken === "string" ? evArgs.confirmToken : undefined,
+        };
+      } else {
+        state.pendingAction = {
+          id: String(data.callId || `act-${Date.now()}`),
+          toolName,
+          description: desc,
+          payload: evArgs,
+        };
+      }
     }
     addToolLog({
       toolName,
@@ -119,6 +196,29 @@ export function processCopilotSseEvent(params: {
       data.name || data.tool || state.pendingAction?.toolName || "",
     );
     state.pendingToolResult = data.result ?? data.data ?? data.payload;
+    const secretPrompt = extractSecretPromptFromResult(state.pendingToolResult);
+    if (secretPrompt) {
+      state.pendingSecretPrompt = secretPrompt;
+      onSecretPromptDetected?.(secretPrompt);
+    }
+    if (state.pendingToolName === "apply_clinic_settings_batch" && isPlainRecord(state.pendingToolResult)) {
+      const patches = extractConfigPatchesFromRecord(
+        state.pendingToolResult.patches ?? evArgs.patches,
+      );
+      const initialDiffs = extractConfigDiffsFromRecord(state.pendingToolResult.diffs);
+      if (patches.length > 0 || initialDiffs.length > 0) {
+        state.pendingConfigDiff = {
+          id: String(data.callId || `cfg-diff-${Date.now()}`),
+          patches,
+          initialDiffs,
+          reason:
+            readOptionalStringProp(state.pendingToolResult, "reason") ??
+            readOptionalStringProp(evArgs, "reason") ??
+            "Предпросмотр изменений настроек клиники",
+        };
+        state.pendingAction = undefined;
+      }
+    }
     if (
       evArgs.beforeText ||
       evArgs.afterText ||
@@ -173,7 +273,12 @@ export function processCopilotSseEvent(params: {
               actionProposal: state.undoBatchId && !state.pendingAction
                 ? undefined
                 : (effectiveAction ?? m.actionProposal),
-              citation: m.citation ?? "Клинический протокол СтАР",
+              configDiffProposal: state.pendingConfigDiff ?? m.configDiffProposal,
+              secretPrompt: state.pendingSecretPrompt ?? m.secretPrompt,
+              citation:
+                state.pendingConfigDiff || state.pendingSecretPrompt || m.configDiffProposal || m.secretPrompt
+                  ? undefined
+                  : (m.citation ?? "Клинический протокол СтАР"),
               suggestedReplies: suggestions,
               toolResult: state.pendingToolResult ?? m.toolResult,
               toolName: state.pendingToolName ?? m.toolName,

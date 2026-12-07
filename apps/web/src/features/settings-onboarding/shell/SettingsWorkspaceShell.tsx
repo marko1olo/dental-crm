@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight, SlidersHorizontal, Sparkles, Terminal } from
 import type { SettingDefinition, SettingsSectionId } from "@dental/shared/settings";
 import { DenteBadge, DenteButton } from "../../../components/ui/index.js";
 import { useIsMobile } from "../../../hooks/useIsMobile";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { useSettingsStore } from "../../../store/settingsStore";
@@ -162,14 +164,16 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 		if (typeof window === "undefined") return;
 		const syncFromHash = () => {
 			const resolved = resolveSettingsRouteFromHash();
+			let nextVisibility = visibility;
 			if (
 				resolved.section === "it_admin" &&
 				canUseItAdmin &&
 				!showItAdmin
 			) {
 				setShowItAdmin(true);
+				nextVisibility = { ...visibility, showItAdmin: true };
 			}
-			if (canRoleOpenSettingsSection(resolved.section, visibility)) {
+			if (canRoleOpenSettingsSection(resolved.section, nextVisibility)) {
 				setActiveSection(resolved.section);
 				setActiveSubTab(resolved.subTab);
 				setMobileShowDetail(true);
@@ -218,6 +222,15 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 
 	const activeMeta =
 		visibleSections.find((s) => s.id === activeSection) ?? visibleSections[0];
+
+	const handleOpenAiConfigurator = useCallback(() => {
+		const sectionLabel = activeMeta?.titleRu ?? "текущего раздела клиники";
+		const prompt = `Помоги настроить раздел «${sectionLabel}» для клиники и покажи предпросмотр изменений перед сохранением`;
+		safeLocalStorageSetItem("dente_copilot_draft_text", prompt);
+		useCopilotStore.getState().expandToStudio();
+		emitClinicEvent("copilot:open", { tab: "dialog" });
+		emitClinicEvent("copilot:fill-input", { prompt });
+	}, [activeMeta?.titleRu]);
 
 	const sectionBody = (
 		<>
@@ -291,7 +304,17 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 							<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] flex-1 text-center">
 								{activeMeta.titleRu}
 							</h2>
-							<div className="w-4 shrink-0" aria-hidden="true" />
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={handleOpenAiConfigurator}
+								data-testid="mobile-detail-ai-setup-chip"
+								className="min-h-[44px] px-2.5 shrink-0 whitespace-nowrap"
+								leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							>
+								<span>С ИИ</span>
+							</DenteButton>
 						</div>
 						<div className="p-3 space-y-4 min-w-0">{sectionBody}</div>
 					</div>
@@ -306,7 +329,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									type="button"
 									variant="secondary"
 									size="sm"
-									onClick={() => useCopilotStore.getState().expandToStudio()}
+									onClick={handleOpenAiConfigurator}
 									data-testid="mobile-settings-ai-setup-chip"
 									className="min-h-[44px] px-3 whitespace-nowrap"
 									leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
@@ -418,7 +441,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						onClick={() => useCopilotStore.getState().expandToStudio()}
+						onClick={handleOpenAiConfigurator}
 						data-testid="settings-ai-setup-chip"
 						className="shrink-0 whitespace-nowrap"
 						leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}

@@ -23,6 +23,7 @@ import { CopilotSettingsModal } from "../CopilotSettingsModal";
 import { CopilotStudioActionsTab } from "../CopilotStudioActionsTab";
 import { CopilotMessageFeed } from "./CopilotMessageFeed";
 import { CopilotVoiceDock } from "./CopilotVoiceDock";
+import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import {
   type CopilotChatMessage,
   type CopilotStudioTab,
@@ -56,6 +57,9 @@ export interface CopilotStudioTabContentProps {
   onApplyAction: (action?: CopilotChatMessage["actionProposal"]) => void;
   onSendMessage: (text?: string) => void;
   executeApiTool: (toolKey: string, payload: Record<string, unknown>) => Promise<void>;
+  onOpenSecretPrompt?: ((prompt: SecretInputPromptPayload) => void) | undefined;
+  onOpenConfiguratorPrompt?: ((prompt: string) => void) | undefined;
+  showTechnicalKeys?: boolean | undefined;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   isListening: boolean;
   audioLevel: number;
@@ -87,7 +91,8 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
   thoughtProcess, currentThought, activeToolName, messages, setMessages, isStreaming,
   showTypingAnimation, isThinking, activeDiff, setActiveDiff, applyActiveDiff, rejectActiveDiff,
   toolExecutionLogs, appliedActionIds, actionError, setActionError, onApplyAction,
-  onSendMessage, executeApiTool, messagesEndRef, isListening, audioLevel, audioMode,
+  onSendMessage, executeApiTool, onOpenSecretPrompt, onOpenConfiguratorPrompt, showTechnicalKeys = false,
+  messagesEndRef, isListening, audioLevel, audioMode,
   speechHealth, streamManager, inputText, onInputChange, onToggleListening,
   onStopListening, isSettingsOpen, setSettingsOpen, isHistoryOpen, setHistoryOpen,
   threads, threadMessages, selectThread, hydrateSession, undoBatches = [],
@@ -154,6 +159,13 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
                 );
               }}
               onSendMessage={(prompt) => onSendMessage(prompt)}
+              onOpenSecretPrompt={onOpenSecretPrompt}
+              onRejectConfigDiff={(msgId) => {
+                setMessages((prev) =>
+                  prev.map((msg) => (msg.id === msgId ? { ...msg, configDiffProposal: undefined } : msg)),
+                );
+              }}
+              showTechnicalKeys={showTechnicalKeys}
               isStreaming={isStreaming}
               showTypingAnimation={showTypingAnimation}
               isThinking={isThinking}
@@ -198,6 +210,8 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
             applyActiveDiff={applyActiveDiff}
             rejectActiveDiff={rejectActiveDiff}
             executeApiTool={executeApiTool}
+            onOpenConfiguratorPrompt={onOpenConfiguratorPrompt}
+            onOpenSecretPrompt={onOpenSecretPrompt}
             undoBatches={undoBatches}
             initialUndoItemsByBatch={initialUndoItemsByBatch}
           />

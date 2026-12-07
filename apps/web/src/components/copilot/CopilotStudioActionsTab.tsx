@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Calendar, Activity, Receipt, BookOpen, Sparkles, Brain } from "lucide-react";
+import { Calendar, Activity, Receipt, BookOpen, Sparkles, Brain, KeyRound, SlidersHorizontal } from "lucide-react";
 import { rublesToKopecks, type AiUndoLedgerItemSummary } from "@dental/shared";
 import { CRM_FASTIFY_TOOLS_REGISTRY } from "./copilotCatalogData";
 import { showToast } from "../GlobalToast";
 import { ActiveDiffCard } from "./cards/ActiveDiffCard";
 import { CopilotToolLogsView } from "./cards/CopilotToolLogsView";
+import type { SecretInputPromptPayload } from "./SecretInputSheet";
 import { UndoBatchHistoryCard } from "./UndoBatchHistoryCard";
 import type { ToolExecutionLog, ActiveDiff, CopilotUndoBatchRecord } from "../../store/copilotStore";
 import { DenteButton } from "../ui/index.js";
@@ -19,6 +20,8 @@ export interface CopilotStudioActionsTabProps {
   applyActiveDiff: () => void;
   rejectActiveDiff: () => void;
   executeApiTool: (toolKey: string, payload: Record<string, unknown>) => Promise<void>;
+  onOpenConfiguratorPrompt?: ((prompt: string) => void) | undefined;
+  onOpenSecretPrompt?: ((prompt: SecretInputPromptPayload) => void) | undefined;
   undoBatches?: readonly CopilotUndoBatchRecord[] | undefined;
   initialUndoItemsByBatch?: Readonly<Record<string, readonly AiUndoLedgerItemSummary[]>> | undefined;
 }
@@ -33,6 +36,8 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
   applyActiveDiff,
   rejectActiveDiff,
   executeApiTool,
+  onOpenConfiguratorPrompt,
+  onOpenSecretPrompt,
   undoBatches = [],
   initialUndoItemsByBatch,
 }) => {
@@ -159,6 +164,40 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                 fn: () => void executeApiTool("search_workstation_files", { query: "dicom", category: "xray_study" }),
               },
             ] : []),
+            ...(onOpenConfiguratorPrompt
+              ? [
+                  {
+                    title: "Настроить правило клиники",
+                    badge: "Конфигуратор",
+                    desc: "Подготовить изменение правил, акций или графика с наглядным сравнением и откатом.",
+                    btn: "Настроить правило в диалоге",
+                    icon: <SlidersHorizontal size={16} className="text-[var(--primary)]" />,
+                    fn: () =>
+                      onOpenConfiguratorPrompt(
+                        "Настрой автоматическую скидку 10% ко Дню Рождения пациента с предпросмотром изменений",
+                      ),
+                  },
+                ]
+              : []),
+            ...(onOpenSecretPrompt
+              ? [
+                  {
+                    title: "Ключ внешней интеграции",
+                    badge: "Защита",
+                    desc: "Безопасно сохранить токен или пароль интеграции напрямую в сейф без переписки.",
+                    btn: "Ввести секретный ключ",
+                    icon: <KeyRound size={16} className="text-[var(--primary)]" />,
+                    fn: () =>
+                      onOpenSecretPrompt({
+                        secretKey: "telegram.bot_token",
+                        providerGroup: "messengers",
+                        labelRu: "Секретный ключ интеграции",
+                        messageRu:
+                          "Значение записывается напрямую в зашифрованное хранилище клиники и не передаётся в переписку.",
+                      }),
+                  },
+                ]
+              : []),
           ].map((item, idx) => (
             <div key={idx} className="copilot-action-item-card p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft,#f4f7f6)] space-y-2">
               <div className="copilot-action-item-header flex items-center justify-between">
