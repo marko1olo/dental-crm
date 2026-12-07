@@ -107,7 +107,7 @@ describe('1C CommerceML Zero-Price Autonomy & Theme Tokens', () => {
               quantity: 1,
               priceKopecks: 0,
               // Cast non-finite values to test generator resilience
-              discountPercent: Number.NaN as unknown as number,
+              discountPercent: Number.NaN,
               totalKopecks: 0,
               vatRate: 'Без НДС',
               vatAmountKopecks: 0,
@@ -117,7 +117,7 @@ describe('1C CommerceML Zero-Price Autonomy & Theme Tokens', () => {
               name: 'Тест гарда бесконечного процента',
               quantity: 1,
               priceKopecks: 0,
-              discountPercent: Number.POSITIVE_INFINITY as unknown as number,
+              discountPercent: Number.POSITIVE_INFINITY,
               totalKopecks: 0,
               vatRate: 'Без НДС',
               vatAmountKopecks: 0,

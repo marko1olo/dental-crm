@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
-(globalThis as any).React = React;
+Reflect.set(globalThis, "React", React);
 import { renderToString } from "react-dom/server";
 import { WheelerToothArch } from "../WheelerToothArch";
 import type { ToothData } from "../ToothChart";
@@ -91,7 +91,7 @@ describe("WheelerToothArch — Live UI 32-Tooth Mounting & Interaction", () => {
 	it("forwards activeStamp through onQuickStateChange or delegates to onToothClick", () => {
 		let quickTargets: number[] = [];
 		let quickState = "";
-		const onQuickStateChange = (targets: number[], state: any) => {
+		const onQuickStateChange = (targets: number[], state: ToothData["state"]) => {
 			quickTargets = targets;
 			quickState = state;
 		};
@@ -103,5 +103,7 @@ describe("WheelerToothArch — Live UI 32-Tooth Mounting & Interaction", () => {
 		});
 		assert.ok(React.isValidElement(elem));
 		assert.equal(elem.props.activeStamp, "Caries");
+		assert.deepEqual(quickTargets, []);
+		assert.equal(quickState, "");
 	});
 });

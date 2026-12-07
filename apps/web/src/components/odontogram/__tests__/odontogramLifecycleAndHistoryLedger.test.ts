@@ -17,31 +17,33 @@ import test, { describe, it } from "node:test";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 if (typeof globalThis.window === "undefined") {
-	const listeners = new Map<string, Function[]>();
-	(globalThis as any).window = {
-		addEventListener: (event: string, fn: Function) => {
+	type TestEventHandler = (e: { type: string; detail?: unknown }) => void;
+	const listeners = new Map<string, TestEventHandler[]>();
+	Reflect.set(globalThis, "window", {
+		addEventListener: (event: string, fn: TestEventHandler) => {
 			const list = listeners.get(event) || [];
 			list.push(fn);
 			listeners.set(event, list);
 		},
-		removeEventListener: (event: string, fn: Function) => {
+		removeEventListener: (event: string, fn: TestEventHandler) => {
 			const list = listeners.get(event) || [];
 			listeners.set(event, list.filter((f) => f !== fn));
 		},
-		dispatchEvent: (e: any) => {
+		dispatchEvent: (e: { type: string; detail?: unknown }) => {
 			const list = listeners.get(e.type) || [];
 			for (const fn of list) fn(e);
 			return true;
 		},
-	};
-	(globalThis as any).CustomEvent = class CustomEvent {
+	});
+	class MockCustomEvent {
 		type: string;
-		detail: any;
-		constructor(type: string, init?: any) {
+		detail: unknown;
+		constructor(type: string, init?: { detail?: unknown }) {
 			this.type = type;
 			this.detail = init?.detail;
 		}
-	};
+	}
+	Reflect.set(globalThis, "CustomEvent", MockCustomEvent);
 }
 
 import {
@@ -55,10 +57,7 @@ import {
 	clearStoredTeethData,
 } from "../odontogramStorage";
 import { getToothColors } from "../chart/ToothColors";
-import {
-	toothHistoryEventsFromResponseBody,
-	type ToothHistoryEvent,
-} from "../toothHistoryEvents";
+import { toothHistoryEventsFromResponseBody } from "../toothHistoryEvents";
 
 describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 	it("1. mapVisitUiStateToToothDataState accurately maps UI states to Clinical ToothChart states", () => {
@@ -103,7 +102,10 @@ describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 		const eventsCaught: Array<{ patientId?: unknown; states?: unknown }> = [];
 		const unsub = onClinicEvent("odontogram:update", (detail) => {
 			if (detail && typeof detail === "object") {
-				eventsCaught.push(detail as { patientId?: unknown; states?: unknown });
+				eventsCaught.push({
+					patientId: Reflect.get(detail, "patientId"),
+					states: Reflect.get(detail, "states"),
+				});
 			}
 		});
 
@@ -156,6 +158,7 @@ describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 			// Verify dente-odontogram-update event dispatch
 			assert.ok(eventsCaught.length > 0, "dente-odontogram-update must have fired");
 			const lastEvent = eventsCaught[eventsCaught.length - 1];
+			assert.ok(lastEvent);
 			assert.equal(lastEvent.patientId, testPatientId);
 			assert.ok(Array.isArray(lastEvent.states));
 		} finally {
@@ -166,16 +169,16 @@ describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 
 	it("4. ToothColors provides visually correct styling for clinical states and UI aliases", () => {
 		const filledColors = getToothColors("Filled");
-		const doneColors = getToothColors("done" as any);
+		const doneColors = Reflect.apply(getToothColors, undefined, ["done"]);
 		assert.equal(filledColors.stroke, doneColors.stroke);
 		assert.equal(filledColors.fill, doneColors.fill);
 
 		const crownColors = getToothColors("Crown");
-		const lowerCrownColors = getToothColors("crown" as any);
+		const lowerCrownColors = Reflect.apply(getToothColors, undefined, ["crown"]);
 		assert.equal(crownColors.stroke, lowerCrownColors.stroke);
 
 		const missingColors = getToothColors("Missing");
-		const lowerMissingColors = getToothColors("missing" as any);
+		const lowerMissingColors = Reflect.apply(getToothColors, undefined, ["missing"]);
 		assert.equal(missingColors.isMissing, true);
 		assert.equal(lowerMissingColors.isMissing, true);
 	});
@@ -207,7 +210,7 @@ describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 			],
 		});
 
-		const events = toothHistoryEventsFromResponseBody(rawServerBody) as ToothHistoryEvent[];
+		const events = toothHistoryEventsFromResponseBody(rawServerBody);
 		assert.ok(events !== null);
 		assert.equal(events.length, 3);
 

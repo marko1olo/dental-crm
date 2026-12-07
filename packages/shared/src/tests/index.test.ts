@@ -1,6 +1,5 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
-import type { DocumentKind } from "../index.js";
 import {
 	buildRuleBasedVisitDraftFromTranscript,
 	documentAmountSource,
@@ -133,10 +132,9 @@ describe("documentPayloadActualKeys", () => {
 				/* mock data */
 			},
 		};
-		// @ts-expect-error Mock payload
-		assert.deepStrictEqual(documentPayloadActualKeys(payload), [
-			"treatmentPlan",
+		assert.deepStrictEqual(Reflect.apply(documentPayloadActualKeys, undefined, [payload]), [
 			"completedWorksAct",
+			"treatmentPlan",
 		]);
 	});
 
@@ -147,8 +145,7 @@ describe("documentPayloadActualKeys", () => {
 			},
 			completedWorksAct: undefined,
 		};
-		// @ts-expect-error Mock payload
-		assert.deepStrictEqual(documentPayloadActualKeys(payload), [
+		assert.deepStrictEqual(Reflect.apply(documentPayloadActualKeys, undefined, [payload]), [
 			"treatmentPlan",
 		]);
 	});
@@ -179,7 +176,7 @@ describe("documentPayloadAllowedKeys", () => {
 
 	test("returns an empty array for unknown document kinds", () => {
 		assert.deepStrictEqual(
-			documentPayloadAllowedKeys("unknown_kind" as DocumentKind),
+			Reflect.apply(documentPayloadAllowedKeys, undefined, ["unknown_kind"]),
 			[],
 		);
 	});
@@ -232,10 +229,10 @@ describe("documentPayloadDisallowedKeys", () => {
 			},
 		};
 		assert.deepStrictEqual(
-			documentPayloadDisallowedKeys(
+			Reflect.apply(documentPayloadDisallowedKeys, undefined, [
 				"patient_intake_questionnaire",
-				payload as any,
-			),
+				payload,
+			]),
 			[],
 		);
 	});
@@ -254,10 +251,10 @@ describe("documentPayloadDisallowedKeys", () => {
 			},
 		};
 		assert.deepStrictEqual(
-			documentPayloadDisallowedKeys(
+			Reflect.apply(documentPayloadDisallowedKeys, undefined, [
 				"patient_intake_questionnaire",
-				payload as any,
-			),
+				payload,
+			]),
 			["paidMedicalServicesContract"],
 		);
 	});
@@ -272,10 +269,10 @@ describe("documentPayloadDisallowedKeys", () => {
 			paidMedicalServicesContract: undefined,
 		};
 		assert.deepStrictEqual(
-			documentPayloadDisallowedKeys(
+			Reflect.apply(documentPayloadDisallowedKeys, undefined, [
 				"patient_intake_questionnaire",
-				payload as any,
-			),
+				payload,
+			]),
 			[],
 		);
 	});

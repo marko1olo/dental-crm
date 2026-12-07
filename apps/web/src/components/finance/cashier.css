@@ -287,33 +287,3 @@
 }
 
 /* 10. ПЕЧАТЬ НА ЧЕКОВЫЙ ПРИНТЕР */
-@media print {
-	.cashier-studio-overlay {
-		background: transparent !important;
-		position: static !important;
-		padding: 0 !important;
-	}
-
-	.cashier-studio-modal {
-		box-shadow: none !important;
-		border: none !important;
-		max-width: 100% !important;
-		max-height: none !important;
-	}
-
-	.cashier-thermal-tape {
-		border: none !important;
-		box-shadow: none !important;
-		padding: 0 !important;
-		background: #ffffff !important;
-		color: #000000 !important;
-		font-size: 10pt !important;
-	}
-
-	.cashier-primary-cta,
-	.cashier-secondary-btn,
-	.cashier-tab-btn,
-	.cashier-drag-handle {
-		display: none !important;
-	}
-}

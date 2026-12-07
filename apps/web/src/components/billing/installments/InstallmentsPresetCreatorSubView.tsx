@@ -8,10 +8,11 @@ import React from "react";
 import { Check, Plus } from "lucide-react";
 import {
 	basisPointsFromPercent,
+	kopecksSub,
 	percentageOfKopecks,
 	rublesToKopecks,
 	splitKopecks,
-	type Kopecks,
+	toExactKopecks,
 } from "@dental/shared";
 import { DenteButton, DenteMoney, DenteSelect } from "../../ui";
 import { TREATMENT_INSTALLMENT_PRESETS, type TreatmentPresetType } from "../installmentsEngine.js";
@@ -68,10 +69,14 @@ export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreato
 	onCancel,
 	onCreatePlan,
 }) => {
-	const totalKopecks = rublesToKopecks(newTotalRubles);
-	const downPaymentKopecks = percentageOfKopecks(totalKopecks, basisPointsFromPercent(newDownPaymentPercent));
-	const remainingKopecks = (totalKopecks - downPaymentKopecks) as Kopecks;
-	const [monthlyKopecks] = newMonthsCount > 0 ? splitKopecks(remainingKopecks, newMonthsCount) : [0 as Kopecks];
+	const safeTotalRubles = Number.isFinite(newTotalRubles) ? Math.max(0, newTotalRubles) : 0;
+	const safeDownPaymentPercent = Number.isFinite(newDownPaymentPercent)
+		? Math.max(0, Math.min(100, newDownPaymentPercent))
+		: 0;
+	const totalKopecks = rublesToKopecks(safeTotalRubles);
+	const downPaymentKopecks = percentageOfKopecks(totalKopecks, basisPointsFromPercent(safeDownPaymentPercent));
+	const remainingKopecks = kopecksSub(totalKopecks, downPaymentKopecks);
+	const [monthlyKopecks] = newMonthsCount > 0 ? splitKopecks(remainingKopecks, newMonthsCount) : [toExactKopecks(0)];
 
 	return (
 		<div className="p-4 bg-[var(--paper-soft)] border-b border-[var(--line)]" data-testid="section-create-preset">

@@ -8,7 +8,9 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
+import { z } from "zod";
 import {
+	invoiceStatusSchema,
 	kopecksToRubles,
 	normalizeInvoiceStatus,
 	resolveInvoiceTotalAmountRub,
@@ -27,6 +29,67 @@ import {
 	mergeServerInvoicesIntoLocal,
 	saveStoredInvoices,
 } from "./invoicesStorage.js";
+
+const billingInvoiceLineItemSchema = z.object({
+	id: z.string(),
+	code: z.string().optional(),
+	code804n: z.string().optional(),
+	serviceCode: z.string().nullable().optional(),
+	name: z.string(),
+	serviceName: z.string().optional(),
+	title: z.string().optional(),
+	quantity: z.number(),
+	priceRub: z.number(),
+	unitPriceRub: z.number().optional(),
+	totalRub: z.number().optional(),
+	totalAmountRub: z.number().optional(),
+	toothNumber: z.union([z.number(), z.string()]).nullable().optional(),
+});
+
+const billingInvoiceEventSchema = z.object({
+	id: z.string().min(1),
+	organizationId: z.string().optional(),
+	visitId: z.string().nullable().optional(),
+	number: z.string(),
+	invoiceNumber: z.string().optional(),
+	patientId: z.string(),
+	patientName: z.string(),
+	patientPhone: z.string().optional(),
+	doctorName: z.string(),
+	date: z.string(),
+	totalAmountRub: z.number(),
+	totalAmountKopecks: z.number().optional(),
+	paidAmountRub: z.number(),
+	paidAmountKopecks: z.number().optional(),
+	status: z.union([invoiceStatusSchema, z.literal("warranty_100")]),
+	items: z.array(billingInvoiceLineItemSchema),
+	createdAt: z.string(),
+	paidAt: z.string().optional(),
+	paymentMethod: z.string().optional(),
+	originalPaymentId: z.string().optional(),
+	cashBoxId: z.string().optional(),
+	fiscalStatus: z
+		.enum([
+			"fiscalized",
+			"pending",
+			"pending_fiscal_sync",
+			"offline_buffered",
+			"refund",
+			"correction",
+			"error",
+		])
+		.optional(),
+	isOfflineQueued: z.boolean().optional(),
+	notes: z.string().optional(),
+});
+
+function extractBillingInvoiceDetail(evt: Event | undefined): BillingInvoice | undefined {
+	if (!evt || !("detail" in evt) || evt.detail === undefined || evt.detail === null) {
+		return undefined;
+	}
+	const parsed = billingInvoiceEventSchema.safeParse(evt.detail);
+	return parsed.success ? parsed.data : undefined;
+}
 
 export interface UseInvoicesDataParams {
 	readonly initialInvoices?: BillingInvoice[] | undefined;
@@ -253,7 +316,7 @@ export function useInvoicesData({
 	useEffect(() => {
 		if (typeof window === "undefined") return;
 		const handleExternalInvoiceUpdate = (evt?: Event) => {
-			const customDetail = (evt as CustomEvent<BillingInvoice>)?.detail;
+			const customDetail = extractBillingInvoiceDetail(evt);
 			const stored = loadStoredInvoices();
 			setInvoices((prev) => {
 				const map = new Map<string, BillingInvoice>();

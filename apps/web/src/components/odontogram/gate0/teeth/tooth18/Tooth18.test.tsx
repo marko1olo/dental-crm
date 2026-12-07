@@ -31,8 +31,8 @@ describe("Tooth 18 Stage 5 - Upper Third Molar Full Spectrum Anatomy", () => {
 
 	it("enforces buccal crown anatomy with 2 buccal cusps (dominant MB, reduced DB) and buccal pit", () => {
 		const c = TOOTH18_CUSPS;
-		const mb = c.find((x) => x.id === "MB")!;
-		const db = c.find((x) => x.id === "DB")!;
+		const mb = c.find((x) => x.id === "MB");
+		const db = c.find((x) => x.id === "DB");
 		assert.ok(mb && db);
 		assert.ok(db.apex.y < mb.apex.y, "DB cusp apex Y must be lower than MB cusp");
 		assert.equal(TOOTH18_GEOMETRY.fissures.buccalPit.cy, 122);
@@ -41,7 +41,7 @@ describe("Tooth 18 Stage 5 - Upper Third Molar Full Spectrum Anatomy", () => {
 	it("renders caries spectrum (Class I with buccal pit, Class II MOD, Class V)", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth18Container, {
-				layers: { caries: true, cariesType: "class1" as any, cariesDepth: "profunda" as any },
+				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
 				showBadge: false,
 			}),
 		);
@@ -64,7 +64,7 @@ describe("Tooth 18 Stage 5 - Upper Third Molar Full Spectrum Anatomy", () => {
 	it("renders periapical lesions on root apices", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth18Container, {
-				layers: { periapicalCondition: "cyst" as any },
+				layers: { periapicalCondition: "cyst" },
 				showBadge: false,
 			}),
 		);

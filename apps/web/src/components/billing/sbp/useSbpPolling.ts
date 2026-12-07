@@ -18,13 +18,20 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { generateUuidV7 } from "@dental/shared";
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { playTactileEarcon } from "../../../lib/chairsideErgonomics.js";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import { copySbpUrlToClipboard, fetchSbpDynamicQr, type SbpDynamicQrPayloadData } from "../sbpQrEngine.js";
 import type { SbpDynamicQrCardProps } from "./sbpTypes.js";
+
+const sbpStatusResponseSchema = z.object({
+	found: z.boolean().optional(),
+	status: z.string().nullable().optional(),
+});
 
 export const PAID_SBP_STATUSES = new Set([
 	"PAID",
@@ -118,10 +125,18 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
-				let json: { found?: boolean; status?: string } | null = null;
+				let json: z.infer<typeof sbpStatusResponseSchema> | null = null;
 				try {
-					json = (await res.json()) as { found?: boolean; status?: string } | null;
-				} catch (parseErr) {
+					const raw: unknown = await res.json();
+					const parsed = sbpStatusResponseSchema.safeParse(unwrapApiEnvelope(raw));
+					if (parsed.success) {
+						json = parsed.data;
+					} else {
+						clientLogger.warn("useSbpPolling unexpected status response shape", parsed.error, {
+							module: "Billing",
+						});
+					}
+				} catch (parseErr: unknown) {
 					clientLogger.warn("useSbpPolling response parse failed", { error: String(parseErr) });
 				}
 				const remoteStatus = json?.status?.trim();
@@ -138,7 +153,8 @@ export function useSbpPolling(props: SbpDynamicQrCardProps) {
 				setSbpCheckMessage("Не удалось проверить статус оплаты в банке");
 				setTimeout(() => setSbpCheckMessage(null), 3500);
 			}
-		} catch {
+		} catch (pollErr: unknown) {
+			clientLogger.warn("useSbpPolling status check failed", pollErr, { module: "Billing" });
 			if (manual) setSbpCheckMessage("Нет связи с сервером — повторите проверку");
 		} finally {
 			if (manual) setIsCheckingSbp(false);

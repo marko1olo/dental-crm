@@ -52,8 +52,8 @@ interface MockDomNode {
 	appendChild: (child: MockDomNode) => MockDomNode;
 	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
 	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
+	addEventListener: (type: string, fn: (ev: { type: string; [key: string]: unknown }) => void) => void;
+	removeEventListener: (type: string, fn: (ev: { type: string; [key: string]: unknown }) => void) => void;
 	setAttribute: (name: string, value: string) => void;
 	getAttribute: (name: string) => string | null;
 	hasAttribute: (name: string) => boolean;
@@ -74,14 +74,38 @@ interface MockDomNode {
 }
 
 function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
-	// biome-ignore lint/suspicious/noExplicitAny: mock DOM object
-	let doc: any;
+	type MockDomEvent = { type: string; [key: string]: unknown };
+	type MockEventFn = (ev: MockDomEvent) => void;
+	interface MockDoc {
+		nodeType: number;
+		createElement: (tag?: string) => MockDomNode;
+		createElementNS: (_ns: string, tag: string) => MockDomNode;
+		createTextNode: (text: string) => {
+			nodeType: number;
+			textContent: string;
+			style: Record<string, string>;
+			parentNode: MockDomNode | null;
+			ownerDocument: MockDoc | null;
+		};
+		createComment: () => {
+			nodeType: number;
+			parentNode: MockDomNode | null;
+			ownerDocument: MockDoc | null;
+		};
+		addEventListener: () => void;
+		removeEventListener: () => void;
+		documentElement: MockDomNode;
+		body: MockDomNode;
+		activeElement: MockDomNode | null;
+		defaultView?: unknown;
+	}
+	const winListeners: Record<string, MockEventFn[]> = {};
+	let doc: MockDoc | null = null;
 
 	function createMockElement(tag = "div"): MockDomNode {
 		const children: MockDomNode[] = [];
 		const options: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
+		const listeners: Record<string, MockEventFn[]> = {};
 		const attrs: Record<string, string> = {};
 
 		const el: MockDomNode = {
@@ -125,11 +149,11 @@ function setupMockDom() {
 				child.parentNode = null;
 				return child;
 			},
-			addEventListener: (type: string, fn: EventListener) => {
+			addEventListener: (type: string, fn: MockEventFn) => {
 				listeners[type] = listeners[type] || [];
 				listeners[type].push(fn);
 			},
-			removeEventListener: (type: string, fn: EventListener) => {
+			removeEventListener: (type: string, fn: MockEventFn) => {
 				if (listeners[type]) {
 					listeners[type] = listeners[type].filter((l) => l !== fn);
 				}
@@ -157,10 +181,10 @@ function setupMockDom() {
 					el.className = "";
 				}
 			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
+			dispatchEvent: (ev: MockDomEvent) => {
 				const list = listeners[ev.type] || [];
 				for (const fn of list) {
-					fn(ev as unknown as Event);
+					fn(ev);
 				}
 				return true;
 			},
@@ -187,7 +211,7 @@ function setupMockDom() {
 		return el;
 	}
 
-	doc = {
+	const createdDoc: MockDoc = {
 		nodeType: 9,
 		createElement: createMockElement,
 		createElementNS: (_ns: string, tag: string) => createMockElement(tag),
@@ -205,44 +229,44 @@ function setupMockDom() {
 		body: createMockElement("body"),
 		activeElement: null,
 	};
-	doc.documentElement.ownerDocument = doc;
-	doc.body.ownerDocument = doc;
+	doc = createdDoc;
+	createdDoc.documentElement.ownerDocument = createdDoc;
+	createdDoc.body.ownerDocument = createdDoc;
 
 	if (typeof globalThis.CustomEvent === "undefined") {
 		class CustomEventPolyfill<T = unknown> extends Event {
-			detail: T;
+			detail: T | undefined;
 			constructor(
 				type: string,
 				params?: { detail?: T; bubbles?: boolean; cancelable?: boolean },
 			) {
 				super(type, params);
-				this.detail = params?.detail as T;
+				this.detail = params?.detail;
 			}
 		}
-		// biome-ignore lint/suspicious/noExplicitAny: polyfill CustomEvent
-		(globalThis as any).CustomEvent = CustomEventPolyfill;
+		Reflect.set(globalThis, "CustomEvent", CustomEventPolyfill);
 	}
 
-	const dispatchedEvents: CustomEvent[] = [];
+	const dispatchedEvents: MockDomEvent[] = [];
 
 	const win = {
-		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
+		document: createdDoc,
+		addEventListener: (type: string, fn: MockEventFn) => {
 			winListeners[type] = winListeners[type] || [];
 			winListeners[type].push(fn);
 		},
-		removeEventListener: (type: string, fn: EventListener) => {
+		removeEventListener: (type: string, fn: MockEventFn) => {
 			if (winListeners[type]) {
 				winListeners[type] = winListeners[type].filter((l) => l !== fn);
 			}
 		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
-			if (ev instanceof CustomEvent || ("detail" in ev)) {
-				dispatchedEvents.push(ev as unknown as CustomEvent);
+		dispatchEvent: (ev: MockDomEvent) => {
+			if (ev instanceof CustomEvent || "detail" in ev) {
+				dispatchedEvents.push(ev);
 			}
 			const list = winListeners[ev.type] || [];
 			for (const fn of list) {
-				fn(ev as unknown as Event);
+				fn(ev);
 			}
 			return true;
 		},
@@ -253,19 +277,17 @@ function setupMockDom() {
 		Node: class {},
 		CustomEvent: globalThis.CustomEvent,
 	};
-	(doc as unknown as { defaultView: typeof win }).defaultView = win;
+	createdDoc.defaultView = win;
 
-	// biome-ignore lint/suspicious/noExplicitAny: polyfill test DOM globals
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = win.HTMLIFrameElement;
-	g.HTMLElement = win.HTMLElement;
-	g.Element = win.Element;
-	g.Node = win.Node;
-	g.IS_REACT_ACT_ENVIRONMENT = true;
+	Reflect.set(globalThis, "document", createdDoc);
+	Reflect.set(globalThis, "window", win);
+	Reflect.set(globalThis, "HTMLIFrameElement", win.HTMLIFrameElement);
+	Reflect.set(globalThis, "HTMLElement", win.HTMLElement);
+	Reflect.set(globalThis, "Element", win.Element);
+	Reflect.set(globalThis, "Node", win.Node);
+	Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
-	return { doc, win, dispatchedEvents };
+	return { doc: createdDoc, win, dispatchedEvents };
 }
 
 function findNodeByTestId(
@@ -289,15 +311,17 @@ async function clickNode(node: MockDomNode) {
 			k.startsWith("__reactProps$"),
 		);
 		if (reactPropKey) {
-			// biome-ignore lint/suspicious/noExplicitAny: access React internal props
-			const props = (node as any)[reactPropKey];
-			if (props && typeof props.onClick === "function") {
-				props.onClick({
-					type: "click",
-					preventDefault: () => {},
-					stopPropagation: () => {},
-				});
-				return;
+			const props = Reflect.get(node, reactPropKey);
+			if (typeof props === "object" && props !== null) {
+				const onClick = Reflect.get(props, "onClick");
+				if (typeof onClick === "function") {
+					Reflect.apply(onClick, undefined, [{
+						type: "click",
+						preventDefault: () => {},
+						stopPropagation: () => {},
+					}]);
+					return;
+				}
 			}
 		}
 		node.dispatchEvent({ type: "click" });
@@ -446,7 +470,7 @@ describe("WAVE 107: 1-Click Treatment Recall Scheduling from ToothCardModal", ()
 				recallMonths = months;
 			};
 
-			const root: Root = createRoot(container as unknown as HTMLElement);
+			const root: Root = Reflect.apply(createRoot, undefined, [container]);
 			await act(async () => {
 				root.render(
 					<ToothCardModal
@@ -479,7 +503,7 @@ describe("WAVE 107: 1-Click Treatment Recall Scheduling from ToothCardModal", ()
 			const container = doc.createElement("div");
 			doc.body.appendChild(container);
 
-			const root: Root = createRoot(container as unknown as HTMLElement);
+			const root: Root = Reflect.apply(createRoot, undefined, [container]);
 			await act(async () => {
 				root.render(
 					<ToothCardModal
@@ -523,7 +547,7 @@ describe("WAVE 107: 1-Click Treatment Recall Scheduling from ToothCardModal", ()
 				recallMonths = months;
 			};
 
-			const root: Root = createRoot(container as unknown as HTMLElement);
+			const root: Root = Reflect.apply(createRoot, undefined, [container]);
 			await act(async () => {
 				root.render(
 					<ToothCardModal

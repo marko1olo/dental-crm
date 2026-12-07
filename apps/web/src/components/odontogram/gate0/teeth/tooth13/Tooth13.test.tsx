@@ -31,7 +31,7 @@ describe("Tooth 13 Stage 8 - Upper Canine Full Spectrum Anatomy", () => {
 
 	it("enforces canine crown anatomy with shorter mesial slope and cusp tip at 51.5, 153.5", () => {
 		const c = TOOTH13_CUSPS;
-		const cusp = c.find((x) => x.id === "C")!;
+		const cusp = c.find((x) => x.id === "C");
 		assert.ok(cusp);
 		assert.equal(cusp.apex.x, 51.5);
 		assert.equal(cusp.apex.y, 153.5);
@@ -41,7 +41,7 @@ describe("Tooth 13 Stage 8 - Upper Canine Full Spectrum Anatomy", () => {
 	it("renders caries spectrum (Class I, Class II, Class V)", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth13Container, {
-				layers: { caries: true, cariesType: "class1" as any, cariesDepth: "profunda" as any },
+				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
 				showBadge: false,
 			}),
 		);

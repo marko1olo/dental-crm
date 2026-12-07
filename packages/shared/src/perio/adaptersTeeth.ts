@@ -36,6 +36,13 @@ export function convertPerioToothRecordToSepaTooth(tooth: PerioToothRecord): Sep
 	};
 }
 
+function toMobilityGrade(raw: number | null | undefined): MobilityGrade {
+	if (raw === undefined || raw === null || !Number.isFinite(raw)) return 0;
+	const clamped = Math.round(Math.max(0, Math.min(3, raw)));
+	if (clamped === 1 || clamped === 2 || clamped === 3) return clamped;
+	return 0;
+}
+
 export function convertSepaToothToPerioToothRecord(sepa: SepaToothValue): PerioToothRecord {
 	const defaultMeasurement: PerioSiteMeasurement = {
 		probingDepthMm: 2,
@@ -51,7 +58,7 @@ export function convertSepaToothToPerioToothRecord(sepa: SepaToothValue): PerioT
 		toothNumber: sepa.toothNumber,
 		isMissing: !sepa.isPresent,
 		isImplant: Boolean(sepa.isImplant),
-		mobility: (Math.max(0, Math.min(3, sepa.mobility ?? 0))) as MobilityGrade,
+		mobility: toMobilityGrade(sepa.mobility),
 		furcation: sepaToFurcationGrade(sepa.furcationBuccal ?? sepa.furcationLingual),
 		distoBuccal: { ...defaultMeasurement },
 		midBuccal: { ...defaultMeasurement },

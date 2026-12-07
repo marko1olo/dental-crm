@@ -52,7 +52,7 @@ export function useInvoicesViewLogic(
 	useEffect(() => {
 		if (!activeMenuInvoiceId && !isToolbarMenuOpen) return;
 		const handleDocumentClick = (e: MouseEvent) => {
-			const target = e.target as HTMLElement | null;
+			const target = typeof Element !== "undefined" && e.target instanceof Element ? e.target : null;
 			if (activeMenuInvoiceId && !target?.closest(`[data-testid^="btn-invoice-menu-"]`)) setActiveMenuInvoiceId(null);
 			if (isToolbarMenuOpen && !target?.closest(`[data-testid="invoices-toolbar-options-btn"]`) && !target?.closest(`[data-testid="invoices-toolbar-menu-dropdown"]`)) setIsToolbarMenuOpen(false);
 		};

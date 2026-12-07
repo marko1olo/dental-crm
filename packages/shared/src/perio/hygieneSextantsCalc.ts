@@ -9,6 +9,7 @@ import type { SepaToothValue } from "../emr/periodontogram.js";
 import {
 	HYGIENE_INDEX_TEETH_CONFIG,
 	WHO_HYGIENE_SEXTANTS,
+	type HygieneIndexToothNumber,
 	type HygieneSextantAssessment,
 	type HygieneSextantKey,
 	type HygieneToothAssessment,
@@ -43,7 +44,7 @@ export function calculateSextantHygieneIndices(
 		for (const [num, a] of Object.entries(assessments)) teethMap.set(Number(num), a);
 	}
 
-	const sextantsMap = {} as Record<HygieneSextantKey, HygieneSextantAssessment>;
+	const sextantsByKey = new Map<HygieneSextantKey, HygieneSextantAssessment>();
 	let assessedCount = 0;
 
 	for (const def of WHO_HYGIENE_SEXTANTS) {
@@ -61,13 +62,38 @@ export function calculateSextantHygieneIndices(
 			assessedCount++;
 		}
 
-		sextantsMap[def.sextant] = {
+		sextantsByKey.set(def.sextant, {
 			sextant: def.sextant, indexToothNumber: def.indexToothNumber,
 			debrisScore: debris, calculusScore: calculus, totalOhiScore: totalOhi,
 			pmaScore: pma, pmaPercent, kpiScore: kpi, isHealthy,
 			summaryText: `${def.sextant} (зуб ${def.indexToothNumber}): OHI ${totalOhi} (налёт ${debris}, камень ${calculus}) | PMA ${pmaPercent}% | КПИ ${kpi}`,
-		};
+		});
 	}
+
+	const fallbackAssessment = (
+		sextant: HygieneSextantKey,
+		indexToothNumber: HygieneIndexToothNumber,
+	): HygieneSextantAssessment => ({
+		sextant,
+		indexToothNumber,
+		debrisScore: 0,
+		calculusScore: 0,
+		totalOhiScore: 0,
+		pmaScore: 0,
+		pmaPercent: 0,
+		kpiScore: 0,
+		isHealthy: true,
+		summaryText: "",
+	});
+
+	const sextantsMap: Record<HygieneSextantKey, HygieneSextantAssessment> = {
+		S1: sextantsByKey.get("S1") ?? fallbackAssessment("S1", 16),
+		S2: sextantsByKey.get("S2") ?? fallbackAssessment("S2", 11),
+		S3: sextantsByKey.get("S3") ?? fallbackAssessment("S3", 26),
+		S4: sextantsByKey.get("S4") ?? fallbackAssessment("S4", 36),
+		S5: sextantsByKey.get("S5") ?? fallbackAssessment("S5", 31),
+		S6: sextantsByKey.get("S6") ?? fallbackAssessment("S6", 46),
+	};
 
 	const ohiS = calculateOhiSScore(assessments);
 	const pma = calculatePmaScore(assessments);

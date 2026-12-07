@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
-(globalThis as any).React = React;
+Reflect.set(globalThis, "React", React);
 import { renderToString } from "react-dom/server";
 import { WheelerToothArch } from "../WheelerToothArch";
 import { ToothStatusBadge } from "../gate0/ToothStatusBadge";

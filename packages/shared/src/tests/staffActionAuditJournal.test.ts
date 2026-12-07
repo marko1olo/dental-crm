@@ -7,6 +7,11 @@ import {
 	sanitizeAuditPayload,
 } from "../logging/auditJournal.js";
 
+function readProp(obj: unknown, key: string): unknown {
+	if (typeof obj !== "object" || obj === null) return undefined;
+	return Reflect.get(obj, key);
+}
+
 describe("Staff Action Audit Journal & 152-FZ Sanitizer (@dental/shared)", () => {
 	it("validates all mandatory staff action types across clinical and admin workflows", () => {
 		const expectedActions = [
@@ -61,7 +66,7 @@ describe("Staff Action Audit Journal & 152-FZ Sanitizer (@dental/shared)", () =>
 		const parsed = staffActionAuditEntrySchema.parse(entry);
 		assert.strictEqual(parsed.actionType, "diagnosis_change");
 		assert.strictEqual(parsed.entityId, "rec-994");
-		assert.deepStrictEqual((parsed.details as any).newState.icdCode, "K04.0");
+		assert.deepStrictEqual(readProp(readProp(parsed.details, "newState"), "icdCode"), "K04.0");
 	});
 
 	it("validates batch schema with multiple actions", () => {
@@ -127,16 +132,17 @@ describe("Staff Action Audit Journal & 152-FZ Sanitizer (@dental/shared)", () =>
 		assert.strictEqual(sanitized["sessionSecret"], "[REDACTED]");
 
 		// Nested object sanitization
-		const sub = sanitized["subPayload"] as Record<string, unknown>;
-		assert.strictEqual(sub["apiKey"], "[REDACTED]");
-		assert.strictEqual(sub["refreshToken"], "[REDACTED]");
-		assert.strictEqual(sub["safeClinicalField"], "Кариес зуба 46");
+		const sub = sanitized["subPayload"];
+		assert.strictEqual(readProp(sub, "apiKey"), "[REDACTED]");
+		assert.strictEqual(readProp(sub, "refreshToken"), "[REDACTED]");
+		assert.strictEqual(readProp(sub, "safeClinicalField"), "Кариес зуба 46");
 
 		// Array sanitization
-		const arr = sub["nestedArray"] as any[];
-		assert.strictEqual(arr[0]["secret"], "[REDACTED]");
-		assert.strictEqual(arr[0]["priceKopecks"], 450000);
-		assert.strictEqual(arr[0]["pan"], "[REDACTED]");
+		const arr = readProp(sub, "nestedArray");
+		assert.ok(Array.isArray(arr));
+		assert.strictEqual(readProp(arr[0], "secret"), "[REDACTED]");
+		assert.strictEqual(readProp(arr[0], "priceKopecks"), 450000);
+		assert.strictEqual(readProp(arr[0], "pan"), "[REDACTED]");
 		assert.ok(typeof arr[1] === "string");
 		assert.ok(!arr[1].includes("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"));
 		assert.ok(arr[1].includes("[REDACTED_JWT]"));

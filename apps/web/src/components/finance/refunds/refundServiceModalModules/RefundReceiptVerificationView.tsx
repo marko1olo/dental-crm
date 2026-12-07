@@ -47,8 +47,7 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 
 					{receiptQrPayload ? (
 						<div
-							className="p-2 rounded-xl border border-[var(--line)] shadow-sm"
-							style={{ backgroundColor: "#ffffff" }}
+							className="p-2 rounded-xl border border-[var(--line)] shadow-sm bg-[var(--paper)]"
 							dangerouslySetInnerHTML={{
 								__html: generateQrCodeSvg(receiptQrPayload, {
 									size: 140,

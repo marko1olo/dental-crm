@@ -31,7 +31,7 @@ describe("Tooth 12 Stage 9 - Upper Lateral Incisor Full Spectrum Anatomy", () =>
 
 	it("enforces incisal edge with sharp mesial 90° angle at (71.0, 151.0) and rounded distal corner", () => {
 		const c = TOOTH12_CUSPS;
-		const incisal = c.find((x) => x.id === "I")!;
+		const incisal = c.find((x) => x.id === "I");
 		assert.ok(incisal);
 		assert.equal(incisal.apex.x, 71.0);
 		assert.equal(incisal.apex.y, 151.0);
@@ -41,7 +41,7 @@ describe("Tooth 12 Stage 9 - Upper Lateral Incisor Full Spectrum Anatomy", () =>
 	it("renders caries spectrum (Class I, Class II/III, Class V)", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth12Container, {
-				layers: { caries: true, cariesType: "class1" as any, cariesDepth: "profunda" as any },
+				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
 				showBadge: false,
 			}),
 		);

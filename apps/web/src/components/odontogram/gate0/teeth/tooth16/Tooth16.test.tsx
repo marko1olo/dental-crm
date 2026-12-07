@@ -36,7 +36,7 @@ describe("Tooth 16 Stage 3 - Full Spectrum Clinical Anatomy", () => {
 	it("renders caries spectrum (Class I with buccal pit, Class II MOD, Class V)", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth16Container, {
-				layers: { caries: true, cariesType: "class1" as any, cariesDepth: "profunda" as any },
+				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
 				showBadge: false,
 			}),
 		);
@@ -59,7 +59,7 @@ describe("Tooth 16 Stage 3 - Full Spectrum Clinical Anatomy", () => {
 	it("renders periapical lesions on root apices", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth16Container, {
-				layers: { periapicalCondition: "cyst" as any },
+				layers: { periapicalCondition: "cyst" },
 				showBadge: false,
 			}),
 		);

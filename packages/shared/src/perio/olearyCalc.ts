@@ -26,13 +26,15 @@ export function calculateOlearyPcr(teeth: readonly OlearyToothData[]): OlearyPcr
 	const quadrantPlaqueCount = { 1: 0, 2: 0, 3: 0, 4: 0 };
 
 	for (const tooth of presentTeeth) {
-		const quad = Math.floor(tooth.toothFdi / 10) as 1 | 2 | 3 | 4;
+		const rawQuad = Math.floor(tooth.toothFdi / 10);
+		const quad: 1 | 2 | 3 | 4 | null =
+			rawQuad === 1 || rawQuad === 2 || rawQuad === 3 || rawQuad === 4 ? rawQuad : null;
 		const plaqueSurfaces = tooth.surfacesWithPlaque ?? [];
 		const bleedingSurfaces = tooth.surfacesWithBleeding ?? [];
 
 		for (const s of plaqueSurfaces) {
 			totalPlaque++;
-			if (quad >= 1 && quad <= 4) quadrantPlaqueCount[quad]++;
+			if (quad !== null) quadrantPlaqueCount[quad]++;
 			if (s === "mesial" || s === "distal") interproximalPlaque++;
 			else smoothPlaque++;
 		}
@@ -61,7 +63,8 @@ export function calculateOlearyPcr(teeth: readonly OlearyToothData[]): OlearyPcr
 
 	let highestPlaqueQuadrant: 1 | 2 | 3 | 4 = 1;
 	let maxQuadPlaque = -1;
-	for (let q = 1 as 1 | 2 | 3 | 4; q <= 4; q = (q + 1) as 1 | 2 | 3 | 4) {
+	const quadrants: readonly (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
+	for (const q of quadrants) {
 		if (quadrantPlaqueCount[q] > maxQuadPlaque) {
 			maxQuadPlaque = quadrantPlaqueCount[q];
 			highestPlaqueQuadrant = q;

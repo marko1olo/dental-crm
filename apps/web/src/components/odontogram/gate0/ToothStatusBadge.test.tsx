@@ -74,7 +74,7 @@ describe("Gate 0 ToothStatusBadge — 36 Black x Depth Clinical Matrix", () => {
 		assert.equal(resolveToothStatusBadge("implant").code, "И");
 		assert.equal(resolveToothStatusBadge("composite").code, "П");
 		assert.equal(resolveToothStatusBadge("crown").code, "К");
-		assert.equal(resolveToothStatusBadge(undefined, { intact: true } as any).code, "✓");
+		assert.equal(Reflect.apply(resolveToothStatusBadge, undefined, [undefined, { intact: true }]).code, "✓");
 	});
 
 	it("resolves baseline 'caries' defaults on 1 click: C1m for posterior, C3m for anterior", () => {
@@ -83,8 +83,8 @@ describe("Gate 0 ToothStatusBadge — 36 Black x Depth Clinical Matrix", () => {
 		assert.equal(resolveToothStatusBadge("caries", undefined, 44).code, "C1m");
 		assert.equal(resolveToothStatusBadge("caries", undefined, 41).code, "C3m");
 		assert.equal(resolveToothStatusBadge("caries", undefined, 43).code, "C3m");
-		assert.equal(resolveToothStatusBadge(undefined, { caries: true } as any, 46).code, "C1m");
-		assert.equal(resolveToothStatusBadge(undefined, { caries: true } as any, 41).code, "C3m");
+		assert.equal(resolveToothStatusBadge(undefined, { caries: true }, 46).code, "C1m");
+		assert.equal(resolveToothStatusBadge(undefined, { caries: true }, 41).code, "C3m");
 	});
 
 	it("resolves clinical badge aliases and layer states correctly", () => {

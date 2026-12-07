@@ -59,7 +59,7 @@ describe("Gate 0 Caries Spectrum & Bonded Restorations — Tooth 46", () => {
 				const expectedBadge = `${prefix}${sfx}`;
 				const html = renderToString(
 					React.createElement(Tooth46Container, {
-						layers: { caries: true, cariesType: type as any, cariesDepth: depth as any },
+						layers: { caries: true, cariesType: type, cariesDepth: depth },
 					}),
 				);
 				assert.ok(html.includes(`>${expectedBadge}<`), `Class II ${type} ${depth} missing badge ${expectedBadge}`);

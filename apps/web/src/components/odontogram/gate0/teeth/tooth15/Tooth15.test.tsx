@@ -20,13 +20,14 @@ describe("Tooth 15 Stage 6 - Upper Second Premolar Full Spectrum Anatomy", () =>
 	it("enforces single central root canal and coronal pulp chamber with prominent buccal horn", () => {
 		const p = TOOTH15_PULP_GEOMETRY;
 		assert.equal(p.canals.length, 1);
-		assert.equal(p.canals[0]!.id, "P");
-		assert.equal(p.canals[0]!.apex.y, 13.0);
+		assert.ok(p.canals[0]);
+		assert.equal(p.canals[0].id, "P");
+		assert.equal(p.canals[0].apex.y, 13.0);
 	});
 
 	it("enforces buccal crown anatomy with single central buccal cusp (B) centered at 50, 151", () => {
 		const c = TOOTH15_CUSPS;
-		const b = c.find((x) => x.id === "B")!;
+		const b = c.find((x) => x.id === "B");
 		assert.ok(b);
 		assert.equal(b.apex.x, 50);
 		assert.equal(b.apex.y, 151);
@@ -35,7 +36,7 @@ describe("Tooth 15 Stage 6 - Upper Second Premolar Full Spectrum Anatomy", () =>
 	it("renders caries spectrum (Class I, Class II MOD, Class V)", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth15Container, {
-				layers: { caries: true, cariesType: "class1" as any, cariesDepth: "profunda" as any },
+				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
 				showBadge: false,
 			}),
 		);
@@ -58,7 +59,7 @@ describe("Tooth 15 Stage 6 - Upper Second Premolar Full Spectrum Anatomy", () =>
 	it("renders periapical lesions on single root apex", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth15Container, {
-				layers: { periapicalCondition: "cyst" as any },
+				layers: { periapicalCondition: "cyst" },
 				showBadge: false,
 			}),
 		);

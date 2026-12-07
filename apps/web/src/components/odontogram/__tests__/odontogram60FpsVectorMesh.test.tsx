@@ -93,13 +93,13 @@ describe("1. 60 FPS Vector Mesh: Parasitic Re-render Elimination & Comparators",
 
 	it("areAnatomicalToothPropsEqual preserves memoization with deep layer comparison", () => {
 		const onClickDummy = () => {};
-		const baseLayers = {
+		const baseLayers: NonNullable<AnatomicalToothProps["layers"]> = {
 			crown: true,
 			roots: true,
 			canals: true,
 			pulp: true,
 			caries: false,
-		} as unknown as NonNullable<AnatomicalToothProps["layers"]>;
+		};
 
 		const prevProps: AnatomicalToothProps = {
 			toothNumber: 46,
@@ -124,7 +124,7 @@ describe("1. 60 FPS Vector Mesh: Parasitic Re-render Elimination & Comparators",
 			layers: {
 				...baseLayers,
 				caries: true,
-			} as NonNullable<AnatomicalToothProps["layers"]>,
+			},
 		};
 		assert.strictEqual(areAnatomicalToothPropsEqual(prevProps, changedProps), false);
 	});

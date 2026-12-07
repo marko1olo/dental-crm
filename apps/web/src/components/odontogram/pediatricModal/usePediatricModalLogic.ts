@@ -178,10 +178,10 @@ export function usePediatricModalLogic({
 	const [selectedResorptionStage, setSelectedResorptionStage] = useState<ResorptionStagePercent>(0);
 
 	const handleInsertCariogramToClinicalNote = () => {
-		const teethStatesMap = (teethData ?? []).reduce(
-			(acc, t) => ({ ...acc, [t.toothNumber]: t.state }),
-			{} as Record<number, string>,
-		);
+		const teethStatesMap: Record<number, string> = {};
+		for (const t of teethData ?? []) {
+			teethStatesMap[t.toothNumber] = t.state;
+		}
 		const text = generatePediatricCariogramDiaryText({
 			patientAgeYears: selectedAge,
 			cariogramInput,
@@ -218,10 +218,11 @@ export function usePediatricModalLogic({
 			onApplyAgeArch([...norm.teethNumbers]);
 		}
 		if (onBatchUpdateResorption) {
-			const batch = norm.teethNumbers.map((t) => ({
-				toothNumber: t,
-				resorptionStage: 0 as ResorptionStagePercent,
-			}));
+			const batch: Array<{ toothNumber: number; resorptionStage: ResorptionStagePercent }> =
+				norm.teethNumbers.map((t) => ({
+					toothNumber: t,
+					resorptionStage: 0,
+				}));
 			onBatchUpdateResorption(batch);
 		}
 		dispatchPediatricSoapProtocol({
@@ -290,10 +291,11 @@ export function usePediatricModalLogic({
 			onApplyAgeArch([...norm.teethNumbers]);
 		}
 		if (onBatchUpdateResorption) {
-			const batch = ALL_PRIMARY_TEETH.map((t) => ({
-				toothNumber: t,
-				resorptionStage: 100 as ResorptionStagePercent,
-			}));
+			const batch: Array<{ toothNumber: number; resorptionStage: ResorptionStagePercent }> =
+				ALL_PRIMARY_TEETH.map((t) => ({
+					toothNumber: t,
+					resorptionStage: 100,
+				}));
 			onBatchUpdateResorption(batch);
 		}
 		dispatchPediatricSoapProtocol({

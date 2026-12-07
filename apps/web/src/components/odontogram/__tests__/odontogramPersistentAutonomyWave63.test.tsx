@@ -75,9 +75,9 @@ describe("WAVE 63 (FEATURE 252): Odontogram Persistent Autonomy & 1-Click Clinic
 		mockStorage = new MockLocalStorage();
 		// Polyfill global window and localStorage for unit tests in node
 		if (typeof globalThis.window === "undefined") {
-			(globalThis as unknown as { window: Record<string, unknown> }).window = {};
+			Reflect.set(globalThis, "window", {});
 		}
-		(globalThis.window as unknown as { localStorage: MockLocalStorage }).localStorage = mockStorage;
+		Reflect.set(globalThis.window, "localStorage", mockStorage);
 	});
 
 	describe("1. Two-Tier Storage & Offline Hydration (Mandates 8e, 8n)", () => {
@@ -151,7 +151,9 @@ describe("WAVE 63 (FEATURE 252): Odontogram Persistent Autonomy & 1-Click Clinic
 		it("dispatches 'dente-odontogram-update' CustomEvent with patientId and updated states", () => {
 			let eventDetail: unknown = null;
 			const listener = (e: Event) => {
-				eventDetail = (e as CustomEvent).detail;
+				if ("detail" in e) {
+					eventDetail = e.detail;
+				}
 			};
 
 			if (typeof globalThis.window.addEventListener === "function") {

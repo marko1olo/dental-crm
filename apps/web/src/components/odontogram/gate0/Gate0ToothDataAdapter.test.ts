@@ -91,8 +91,9 @@ describe("Gate 0 — Real CRM ToothData & Domain Adapter Integration", () => {
 		const patch = gate0FlagsToToothState(46, flags);
 		assert.equal(patch.state, "Caries");
 		assert.deepEqual(patch.surfaces, ["M", "O"]);
+		assert.ok(patch.toothNumber !== undefined && patch.state !== undefined);
 
-		const updated = applyUpdatedStatesToTeeth(initialTeeth, [patch.toothNumber!], patch.state!, patch.surfaces);
+		const updated = applyUpdatedStatesToTeeth(initialTeeth, [patch.toothNumber], patch.state, patch.surfaces);
 		const tooth46 = updated.find((t) => t.toothNumber === 46);
 		assert.ok(tooth46);
 		assert.equal(tooth46?.state, "Caries");
@@ -216,12 +217,12 @@ describe("Gate 0 — Real CRM ToothData & Domain Adapter Integration", () => {
 
 	it("handles defective restorations (Дп, Дк, Defective_Restoration, secondary caries)", () => {
 		// Defective filling via Russian abbreviation 'Дп'
-		const defComposite = toothDataToGate0Flags({ toothNumber: 46, state: "Дп" as any });
+		const defComposite = Reflect.apply(toothDataToGate0Flags, undefined, [{ toothNumber: 46, state: "Дп" }]);
 		assert.equal(defComposite.composite, true);
 		assert.equal(defComposite.compositeCondition, "defective");
 
 		// Defective crown via Russian abbreviation 'Дк'
-		const defCrown = toothDataToGate0Flags({ toothNumber: 46, state: "Дк" as any });
+		const defCrown = Reflect.apply(toothDataToGate0Flags, undefined, [{ toothNumber: 46, state: "Дк" }]);
 		assert.equal(defCrown.zirconiaCrown, true);
 		assert.equal(defCrown.crownCondition, "defective");
 

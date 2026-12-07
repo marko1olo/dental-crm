@@ -51,12 +51,12 @@ describe("Low-Spec Caching & DOM Virtualizer Invariants", () => {
 	beforeEach(() => {
 		mockStorage = new MockLocalStorage();
 		if (typeof globalThis.window === "undefined") {
-			(globalThis as unknown as { window: Record<string, unknown> }).window = {
+			Reflect.set(globalThis, "window", {
 				location: { hash: "", hostname: "127.0.0.1" },
 				addEventListener: () => {},
-			};
+			});
 		}
-		(globalThis.window as unknown as { localStorage: MockLocalStorage }).localStorage = mockStorage;
+		Reflect.set(globalThis.window, "localStorage", mockStorage);
 		clearInMemoryStorageCache();
 		clearStoredTeethData();
 	});
@@ -97,9 +97,13 @@ describe("Low-Spec Caching & DOM Virtualizer Invariants", () => {
 			const key = getOdontogramStorageKey(testPatientId);
 			const storedRaw = mockStorage.getItem(key);
 			assert.ok(storedRaw, "Storage must contain flushed odontogram data");
-			const parsed = JSON.parse(storedRaw) as ToothData[];
-			const t21 = parsed.find((t) => t.toothNumber === 21);
-			assert.equal(t21?.state, "Pulpitis");
+			const parsed: unknown = JSON.parse(storedRaw);
+			assert.ok(Array.isArray(parsed));
+			const t21 = parsed.find(
+				(t) => typeof t === "object" && t !== null && Reflect.get(t, "toothNumber") === 21,
+			);
+			assert.ok(t21 && typeof t21 === "object");
+			assert.equal(Reflect.get(t21, "state"), "Pulpitis");
 		});
 
 		it("cancels pending writes and resets in-memory cache when clearStoredTeethData is called", () => {

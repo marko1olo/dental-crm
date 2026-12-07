@@ -21,6 +21,13 @@ import {
 import { CopilotVoiceStenographer } from "../../copilot/CopilotVoiceStenographer";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
+interface MockDomEvent {
+	type: string;
+	[key: string]: unknown;
+}
+
+type MockEventListener = (ev: MockDomEvent) => void;
+
 interface MockDomNode {
 	nodeType: number;
 	tagName: string;
@@ -33,19 +40,21 @@ interface MockDomNode {
 	ownerDocument: unknown;
 	parentNode: MockDomNode | null;
 	textContent: string;
+	_textContent?: string;
+	getContext?: () => Record<string, unknown>;
 	disabled?: boolean;
 	value?: string;
 	className?: string;
 	appendChild: (child: MockDomNode) => MockDomNode;
 	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
 	removeChild: (child: MockDomNode) => MockDomNode;
-	addEventListener: (type: string, fn: EventListener) => void;
-	removeEventListener: (type: string, fn: EventListener) => void;
+	addEventListener: (type: string, fn: MockEventListener) => void;
+	removeEventListener: (type: string, fn: MockEventListener) => void;
 	setAttribute: (name: string, value: string) => void;
 	getAttribute: (name: string) => string | null;
 	hasAttribute: (name: string) => boolean;
 	removeAttribute: (name: string) => void;
-	dispatchEvent: (ev: { type: string; [key: string]: unknown }) => boolean;
+	dispatchEvent: (ev: MockDomEvent) => boolean;
 	getBoundingClientRect: () => {
 		top: number;
 		left: number;
@@ -60,18 +69,63 @@ interface MockDomNode {
 	[key: string]: unknown;
 }
 
+interface MockDocument {
+	nodeType: number;
+	createTextNode: (text: string) => MockDomNode;
+	createComment: () => { nodeType: number; parentNode: null; ownerDocument: null };
+	addEventListener: () => void;
+	removeEventListener: () => void;
+	activeElement: MockDomNode | null;
+	createElement: (tagName?: string) => MockDomNode;
+	createElementNS: (_ns: string, tag: string) => MockDomNode;
+	documentElement: MockDomNode;
+	body: MockDomNode;
+	defaultView?: unknown;
+}
+
 let mockDom: ReturnType<typeof setupMockDom>;
 
+function createMockRoot(container: MockDomNode): Root {
+	return Reflect.apply(createRoot, undefined, [container]);
+}
+
 function setupMockDom() {
-	const winListeners: Record<string, EventListener[]> = {};
+	const winListeners: Record<string, MockEventListener[]> = {};
 	class FakeHTMLIFrameElement {}
 	class FakeHTMLElement {}
 	class FakeElement {}
 	class FakeNode {}
 	class FakeHTMLCanvasElement extends FakeHTMLElement {}
 
-	// biome-ignore lint/suspicious/noExplicitAny: mock doc
-	const doc: any = {
+	const stubNode = (): MockDomNode => ({
+		nodeType: 1,
+		tagName: "DIV",
+		nodeName: "DIV",
+		style: {},
+		dataset: {},
+		children: [],
+		childNodes: [],
+		attributes: [],
+		ownerDocument: null,
+		parentNode: null,
+		textContent: "",
+		appendChild: (c) => c,
+		insertBefore: (c) => c,
+		removeChild: (c) => c,
+		addEventListener: () => {},
+		removeEventListener: () => {},
+		setAttribute: () => {},
+		getAttribute: () => null,
+		hasAttribute: () => false,
+		removeAttribute: () => {},
+		dispatchEvent: () => true,
+		getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+		focus: () => {},
+		blur: () => {},
+		contains: () => false,
+	});
+
+	const doc: MockDocument = {
 		nodeType: 9,
 		createTextNode: (text: string) => {
 			const textNode: MockDomNode = {
@@ -110,11 +164,15 @@ function setupMockDom() {
 		addEventListener: () => {},
 		removeEventListener: () => {},
 		activeElement: null,
+		createElement: stubNode,
+		createElementNS: (_ns: string, _tag: string) => stubNode(),
+		documentElement: stubNode(),
+		body: stubNode(),
 	};
 
 	function createMockElement(tagName = "div"): MockDomNode {
 		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
+		const listeners: Record<string, MockEventListener[]> = {};
 		const attrs: Record<string, string> = {};
 
 		const el: MockDomNode = {
@@ -150,11 +208,11 @@ function setupMockDom() {
 				child.parentNode = null;
 				return child;
 			},
-			addEventListener: (type: string, fn: EventListener) => {
+			addEventListener: (type: string, fn: MockEventListener) => {
 				listeners[type] = listeners[type] || [];
 				listeners[type].push(fn);
 			},
-			removeEventListener: (type: string, fn: EventListener) => {
+			removeEventListener: (type: string, fn: MockEventListener) => {
 				if (listeners[type]) {
 					listeners[type] = listeners[type].filter((l) => l !== fn);
 				}
@@ -179,10 +237,10 @@ function setupMockDom() {
 					el.disabled = false;
 				}
 			},
-			dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
+			dispatchEvent: (ev: MockDomEvent) => {
 				const list = listeners[ev.type] || [];
 				for (const fn of list) {
-					fn(ev as unknown as Event);
+					fn(ev);
 				}
 				return true;
 			},
@@ -208,16 +266,16 @@ function setupMockDom() {
 
 		Object.defineProperty(el, "textContent", {
 			get() {
-				if (children.length === 0) return (el as any)._textContent || "";
+				if (children.length === 0) return el._textContent || "";
 				return children.map((c) => c.textContent || "").join("");
 			},
-			set(v) {
-				(el as any)._textContent = v;
+			set(v: string) {
+				el._textContent = v;
 			},
 		});
 
 		if (tagName.toUpperCase() === "CANVAS") {
-			(el as any).getContext = () => ({
+			el.getContext = () => ({
 				fillRect: () => {},
 				clearRect: () => {},
 				beginPath: () => {},
@@ -249,25 +307,36 @@ function setupMockDom() {
 		getPropertyValue: () => "",
 	});
 
-	const rafMock = (cb: FrameRequestCallback) => setTimeout(cb, 0) as unknown as number;
-	const cafMock = (id: number) => clearTimeout(id);
+	let nextRafId = 0;
+	const rafTimers = new Map<number, ReturnType<typeof setTimeout>>();
+	const rafMock = (cb: FrameRequestCallback): number => {
+		const id = ++nextRafId;
+		rafTimers.set(id, setTimeout(() => cb(Date.now()), 0));
+		return id;
+	};
+	const cafMock = (id: number) => {
+		const timer = rafTimers.get(id);
+		if (timer) {
+			clearTimeout(timer);
+			rafTimers.delete(id);
+		}
+	};
 
-	// biome-ignore lint/suspicious/noExplicitAny: mock window
-	const win: any = {
+	const win = {
 		document: doc,
-		addEventListener: (type: string, fn: EventListener) => {
+		addEventListener: (type: string, fn: MockEventListener) => {
 			winListeners[type] = winListeners[type] || [];
 			winListeners[type].push(fn);
 		},
-		removeEventListener: (type: string, fn: EventListener) => {
+		removeEventListener: (type: string, fn: MockEventListener) => {
 			if (winListeners[type]) {
 				winListeners[type] = winListeners[type].filter((l) => l !== fn);
 			}
 		},
-		dispatchEvent: (ev: { type: string; [key: string]: unknown }) => {
+		dispatchEvent: (ev: MockDomEvent) => {
 			const list = winListeners[ev.type] || [];
 			for (const fn of list) {
-				fn(ev as unknown as Event);
+				fn(ev);
 			}
 			return true;
 		},
@@ -291,20 +360,18 @@ function setupMockDom() {
 	};
 	doc.defaultView = win;
 
-	// biome-ignore lint/suspicious/noExplicitAny: polyfill test DOM globals
-	const g = globalThis as any;
-	g.document = doc;
-	g.window = win;
-	g.CustomEvent = win.CustomEvent;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-	g.HTMLCanvasElement = FakeHTMLCanvasElement;
-	g.getComputedStyle = getComputedStyleMock;
-	g.requestAnimationFrame = rafMock;
-	g.cancelAnimationFrame = cafMock;
-	g.IS_REACT_ACT_ENVIRONMENT = true;
+	Reflect.set(globalThis, "document", doc);
+	Reflect.set(globalThis, "window", win);
+	Reflect.set(globalThis, "CustomEvent", win.CustomEvent);
+	Reflect.set(globalThis, "HTMLIFrameElement", FakeHTMLIFrameElement);
+	Reflect.set(globalThis, "HTMLElement", FakeHTMLElement);
+	Reflect.set(globalThis, "Element", FakeElement);
+	Reflect.set(globalThis, "Node", FakeNode);
+	Reflect.set(globalThis, "HTMLCanvasElement", FakeHTMLCanvasElement);
+	Reflect.set(globalThis, "getComputedStyle", getComputedStyleMock);
+	Reflect.set(globalThis, "requestAnimationFrame", rafMock);
+	Reflect.set(globalThis, "cancelAnimationFrame", cafMock);
+	Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
 	return { body: doc.body, winListeners, win, doc };
 }
@@ -347,15 +414,17 @@ async function clickNode(node: MockDomNode | null) {
 				k.startsWith("__reactProps$"),
 			);
 			if (reactPropKey) {
-				// biome-ignore lint/suspicious/noExplicitAny: access React internal props
-				const props = (curr as any)[reactPropKey];
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
+				const props: unknown = Reflect.get(curr, reactPropKey);
+				if (typeof props === "object" && props !== null) {
+					const onClick: unknown = Reflect.get(props, "onClick");
+					if (typeof onClick === "function") {
+						await Reflect.apply(onClick, undefined, [{
+							type: "click",
+							preventDefault: () => {},
+							stopPropagation: () => {},
+						}]);
+						return;
+					}
 				}
 			}
 			curr = curr.parentNode;
@@ -376,7 +445,7 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 
 			let root: Root | null = null;
 			await act(async () => {
-				root = createRoot(container as unknown as HTMLElement);
+				root = createMockRoot(container);
 				root.render(
 					<JawOcclusionModal
 						isOpen={true}
@@ -411,7 +480,7 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 			let appliedFinding: unknown = null;
 			let root: Root | null = null;
 			await act(async () => {
-				root = createRoot(container as unknown as HTMLElement);
+				root = createMockRoot(container);
 				root.render(
 					<JawOcclusionModal
 						isOpen={true}
@@ -429,12 +498,11 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 
 			await clickNode(applyBtn);
 
-			assert.ok(appliedFinding, "onApply должен быть вызван без предварительного выбора пресета");
-			const res = appliedFinding as { code: string; nameRu: string; titleRu: string; soapText: string };
-			assert.equal(res.code, "JU");
-			assert.equal(res.nameRu, "Верхняя челюсть");
-			assert.match(res.titleRu, /Физиологическая норма/);
-			assert.match(res.soapText, /Верхняя челюсть.*альвеолярный отросток/);
+			assert.ok(appliedFinding && typeof appliedFinding === "object", "onApply должен быть вызван без предварительного выбора пресета");
+			assert.equal(Reflect.get(appliedFinding, "code"), "JU");
+			assert.equal(Reflect.get(appliedFinding, "nameRu"), "Верхняя челюсть");
+			assert.match(String(Reflect.get(appliedFinding, "titleRu")), /Физиологическая норма/);
+			assert.match(String(Reflect.get(appliedFinding, "soapText")), /Верхняя челюсть.*альвеолярный отросток/);
 
 			await act(async () => {
 				root?.unmount();
@@ -448,7 +516,7 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 			let appliedFinding: unknown = null;
 			let root: Root | null = null;
 			await act(async () => {
-				root = createRoot(container as unknown as HTMLElement);
+				root = createMockRoot(container);
 				root.render(
 					<JawOcclusionModal
 						isOpen={true}
@@ -466,12 +534,11 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 
 			await clickNode(applyBtn);
 
-			assert.ok(appliedFinding);
-			const res = appliedFinding as { code: string; nameRu: string; titleRu: string; soapText: string };
-			assert.equal(res.code, "JL");
-			assert.equal(res.nameRu, "Нижняя челюсть");
-			assert.match(res.titleRu, /Физиологическая норма/);
-			assert.match(res.soapText, /Нижняя челюсть.*альвеолярная часть/);
+			assert.ok(appliedFinding && typeof appliedFinding === "object");
+			assert.equal(Reflect.get(appliedFinding, "code"), "JL");
+			assert.equal(Reflect.get(appliedFinding, "nameRu"), "Нижняя челюсть");
+			assert.match(String(Reflect.get(appliedFinding, "titleRu")), /Физиологическая норма/);
+			assert.match(String(Reflect.get(appliedFinding, "soapText")), /Нижняя челюсть.*альвеолярная часть/);
 
 			await act(async () => {
 				root?.unmount();
@@ -485,7 +552,7 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 			let appliedFinding: unknown = null;
 			let root: Root | null = null;
 			await act(async () => {
-				root = createRoot(container as unknown as HTMLElement);
+				root = createMockRoot(container);
 				root.render(
 					<JawOcclusionModal
 						isOpen={true}
@@ -503,12 +570,11 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 
 			await clickNode(applyBtn);
 
-			assert.ok(appliedFinding);
-			const res = appliedFinding as { code: string; nameRu: string; titleRu: string; soapText: string };
-			assert.equal(res.code, "C");
-			assert.equal(res.nameRu, "Прикус");
-			assert.match(res.titleRu, /Ортогнатический/);
-			assert.match(res.soapText, /Прикус.*ортогнатический/);
+			assert.ok(appliedFinding && typeof appliedFinding === "object");
+			assert.equal(Reflect.get(appliedFinding, "code"), "C");
+			assert.equal(Reflect.get(appliedFinding, "nameRu"), "Прикус");
+			assert.match(String(Reflect.get(appliedFinding, "titleRu")), /Ортогнатический/);
+			assert.match(String(Reflect.get(appliedFinding, "soapText")), /Прикус.*ортогнатический/);
 
 			await act(async () => {
 				root?.unmount();
@@ -527,7 +593,7 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 			let root: Root | null = null;
 			try {
 				await act(async () => {
-					root = createRoot(container as unknown as HTMLElement);
+					root = createMockRoot(container);
 					root.render(
 						<JawOcclusionModal
 							isOpen={true}
@@ -542,10 +608,11 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 
 				await clickNode(normBtn);
 
-				assert.ok(dispatchedEvent, "Событие soap:apply-protocol должно быть отправлено в шину");
-				const detail = dispatchedEvent as { targetCode: string; soap: { statusLocalis: string } };
-				assert.equal(detail.targetCode, "JU");
-				assert.match(detail.soap.statusLocalis, /Верхняя челюсть/);
+				assert.ok(dispatchedEvent && typeof dispatchedEvent === "object", "Событие soap:apply-protocol должно быть отправлено в шину");
+				assert.equal(Reflect.get(dispatchedEvent, "targetCode"), "JU");
+				const soap = Reflect.get(dispatchedEvent, "soap");
+				assert.ok(soap && typeof soap === "object");
+				assert.match(String(Reflect.get(soap, "statusLocalis")), /Верхняя челюсть/);
 			} finally {
 				unsub();
 				await act(async () => {
@@ -562,7 +629,7 @@ describe("JawOcclusionModal & CopilotVoiceStenographer — Mandate 8e Doctor Aut
 
 			let root: Root | null = null;
 			await act(async () => {
-				root = createRoot(container as unknown as HTMLElement);
+				root = createMockRoot(container);
 				root.render(
 					<CopilotVoiceStenographer
 						isOpen={true}

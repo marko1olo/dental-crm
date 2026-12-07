@@ -34,20 +34,3 @@
 		display: none !important;
 	}
 }
-
-@media print {
-	.odontogram-toolbar,
-	.odontogram-selection-toolbar,
-	.odontogram-stamp-palette,
-	.tooth-radial-menu,
-	.tooth-hover-quick-hud,
-	.mobile-quadrant-tabs-container {
-		display: none !important;
-	}
-
-	.odontogram-print-page {
-		padding: 0;
-		margin: 0;
-		max-width: 100%;
-	}
-}

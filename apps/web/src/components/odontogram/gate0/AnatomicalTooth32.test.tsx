@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
-(globalThis as any).React = React;
+Reflect.set(globalThis, "React", React);
 import { renderToString } from "react-dom/server";
 import { AnatomicalTooth, type AnatomicalToothProps } from "./AnatomicalTooth";
 import { WheelerToothArch } from "../WheelerToothArch";
@@ -48,11 +48,13 @@ describe("AnatomicalTooth - Full 32 Dentition & Bilateral Symmetry", () => {
 		let clickedTooth = 0;
 		const elem = React.createElement(AnatomicalTooth, {
 			toothNumber: 26,
-			onClick: (_e: any, num: number) => { clickedTooth = num; },
+			onClick: (_e: React.MouseEvent<SVGSVGElement>, num: number) => { clickedTooth = num; },
 			layers: { caries: true, guttaPercha: true },
 		});
 		assert.ok(React.isValidElement(elem));
-		assert.equal((elem.props as AnatomicalToothProps).toothNumber, 26);
+		const elemProps: AnatomicalToothProps = elem.props;
+		assert.equal(elemProps.toothNumber, 26);
+		assert.equal(clickedTooth, 0);
 	});
 
 	it("renders two simultaneous WheelerToothArch instances with 0 duplicate SVG IDs and 0 unresolved url(#...) refs", () => {
@@ -64,7 +66,8 @@ describe("AnatomicalTooth - Full 32 Dentition & Bilateral Symmetry", () => {
 			{ endoCondition: "broken_file", showEndo: true, abfraction: true, crack: true },
 		];
 		ALL_32_TEETH.forEach((n, idx) => {
-			conditions[n] = presets[idx % presets.length]!;
+			const preset = presets[idx % presets.length];
+			if (preset) conditions[n] = preset;
 		});
 		const html = renderToString(
 			React.createElement(
@@ -74,7 +77,7 @@ describe("AnatomicalTooth - Full 32 Dentition & Bilateral Symmetry", () => {
 				React.createElement(WheelerToothArch, { conditions, selectedTeeth: [21, 36], isDark: true, showPediatrics: true }),
 			),
 		);
-		const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!);
+		const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? "");
 		const seen = new Set<string>();
 		const dupes: string[] = [];
 		for (const id of ids) {
@@ -82,7 +85,7 @@ describe("AnatomicalTooth - Full 32 Dentition & Bilateral Symmetry", () => {
 			seen.add(id);
 		}
 		assert.equal(dupes.length, 0, `Duplicate SVG IDs found: ${dupes.slice(0, 10).join(", ")}`);
-		const refs = [...html.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]!);
+		const refs = [...html.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1] ?? "");
 		const missing = refs.filter((r) => !seen.has(r));
 		assert.equal(missing.length, 0, `Unresolved url(#...) refs: ${missing.slice(0, 10).join(", ")}`);
 	});

@@ -14,9 +14,22 @@
  * Mandate 8e (zero cashier friction), Mandate 8i (exact kopecks), Mandate 8n.
  */
 
+import { z } from "zod";
 import { generateQrCodeSvg, generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+
+const sbpQrRawResponseSchema = z.object({
+	success: z.boolean().optional(),
+	payloadUrl: z.string().optional(),
+	operationId: z.string().optional(),
+	crc16: z.string().optional(),
+	qrSvg: z.string().nullable().optional(),
+	expiresAt: z.string().optional(),
+	ttlSeconds: z.number().optional(),
+	message: z.string().optional(),
+});
 
 const SBP_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -86,19 +99,17 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 						: "Оплата стоматологических услуг"),
 			}),
 		});
-		type SbpQrRawResponse = {
-			success?: boolean;
-			payloadUrl?: string;
-			operationId?: string;
-			crc16?: string;
-			qrSvg?: string | null;
-			expiresAt?: string;
-			ttlSeconds?: number;
-			message?: string;
-		};
-		let data: SbpQrRawResponse | null = null;
+		let data: z.infer<typeof sbpQrRawResponseSchema> | null = null;
 		try {
-			data = (await res.json()) as SbpQrRawResponse | null;
+			const raw: unknown = await res.json();
+			const parsed = sbpQrRawResponseSchema.safeParse(unwrapApiEnvelope(raw));
+			if (parsed.success) {
+				data = parsed.data;
+			} else {
+				clientLogger.warn("[sbpQrEngine] Unexpected SBP QR response shape", parsed.error, {
+					module: "Billing",
+				});
+			}
 		} catch (parseErr) {
 			clientLogger.warn("[sbpQrEngine] Non-JSON SBP QR response", parseErr, { module: "Billing" });
 		}

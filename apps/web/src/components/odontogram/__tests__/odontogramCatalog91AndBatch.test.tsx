@@ -26,8 +26,8 @@ interface TestDomElement {
 	appendChild(c: TestDomElement): TestDomElement;
 	removeChild(c: TestDomElement): TestDomElement;
 	insertBefore(c: TestDomElement, b: TestDomElement | null): TestDomElement;
-	addEventListener(t: string, fn: (ev: Event) => void): void;
-	removeEventListener(t: string, fn: (ev: Event) => void): void;
+	addEventListener(t: string, fn: (ev: { type: string; [k: string]: unknown }) => void): void;
+	removeEventListener(t: string, fn: (ev: { type: string; [k: string]: unknown }) => void): void;
 	dispatchEvent(ev: { type: string; [k: string]: unknown }): boolean;
 	getAttribute(name: string): string | null;
 	setAttribute(name: string, value: string): void;
@@ -55,22 +55,22 @@ interface TestDocument {
 	createElementNS(_ns: string, tag: string): TestDomElement;
 	createTextNode(text: string): TestDomElement;
 	createComment(text: string): TestDomElement;
-	addEventListener(t: string, fn: (ev: Event) => void): void;
-	removeEventListener(t: string, fn: (ev: Event) => void): void;
+	addEventListener(t: string, fn: (ev: { type: string; [k: string]: unknown }) => void): void;
+	removeEventListener(t: string, fn: (ev: { type: string; [k: string]: unknown }) => void): void;
 	querySelector(sel: string): TestDomElement | null;
 	querySelectorAll(sel: string): TestDomElement[];
 }
 
 function setupCleanDom() {
-	const docListeners: Record<string, Array<(ev: Event) => void>> = {};
-	const winListeners: Record<string, Array<(ev: Event) => void>> = {};
+	const docListeners: Record<string, Array<(ev: { type: string; [k: string]: unknown }) => void>> = {};
+	const winListeners: Record<string, Array<(ev: { type: string; [k: string]: unknown }) => void>> = {};
 	const dispatchedEvents: string[] = [];
 
 	let docRef: TestDocument;
 	function makeEl(tag: string): TestDomElement {
 		const children: TestDomElement[] = [];
 		const attrs: Record<string, string> = {};
-		const listeners: Record<string, Array<(ev: Event) => void>> = {};
+		const listeners: Record<string, Array<(ev: { type: string; [k: string]: unknown }) => void>> = {};
 		let text = "";
 		const el: TestDomElement = {
 			nodeType: tag === "#text" ? 3 : tag === "#comment" ? 8 : 1,
@@ -133,7 +133,7 @@ function setupCleanDom() {
 			},
 			dispatchEvent(ev) {
 				for (const fn of listeners[ev.type] || []) {
-					fn(ev as unknown as Event);
+					fn(ev);
 				}
 				return true;
 			},
@@ -209,16 +209,16 @@ function setupCleanDom() {
 		HTMLElement: HTMLElementCtor,
 		HTMLIFrameElement: HTMLIFrameElementCtor,
 		SVGElement: SVGElementCtor,
-		addEventListener(t: string, fn: (ev: Event) => void) {
+		addEventListener(t: string, fn: (ev: { type: string; [k: string]: unknown }) => void) {
 			(winListeners[t] = winListeners[t] || []).push(fn);
 		},
-		removeEventListener(t: string, fn: (ev: Event) => void) {
+		removeEventListener(t: string, fn: (ev: { type: string; [k: string]: unknown }) => void) {
 			if (winListeners[t]) winListeners[t] = winListeners[t].filter((f) => f !== fn);
 		},
-		dispatchEvent(ev: { type: string }) {
+		dispatchEvent(ev: { type: string; [k: string]: unknown }) {
 			dispatchedEvents.push(ev.type);
 			for (const fn of winListeners[ev.type] || []) {
-				fn(ev as Event);
+				fn(ev);
 			}
 			return true;
 		},
@@ -240,10 +240,11 @@ function setupCleanDom() {
 function invokeReactProp(el: TestDomElement, propName: string, eventArg: unknown): void {
 	const propKey = Object.keys(el).find((k) => k.startsWith("__reactProps$"));
 	if (!propKey) return;
-	const propsObj = Reflect.get(el, propKey) as Record<string, unknown> | undefined;
-	const handler = propsObj?.[propName];
+	const propsObj = Reflect.get(el, propKey);
+	if (typeof propsObj !== "object" || propsObj === null) return;
+	const handler = Reflect.get(propsObj, propName);
 	if (typeof handler === "function") {
-		(handler as (ev: unknown) => void)(eventArg);
+		Reflect.apply(handler, undefined, [eventArg]);
 	}
 }
 
@@ -315,9 +316,10 @@ describe("Odontogram 91 Defects Portal, Single-Fire Stamp & Batch Quick Input", 
 		const quickCalls: Array<{ targets: number[]; state: string }> = [];
 		const appliedDefects: CatalogDefectOption[] = [];
 
-		mountedRoot = createRoot(container as unknown as HTMLElement);
+		const root: ReturnType<typeof createRoot> = Reflect.apply(createRoot, undefined, [container]);
+		mountedRoot = root;
 		await act(async () => {
-			mountedRoot!.render(
+			root.render(
 				<OdontogramStampPalette
 					activeStampTool={null}
 					setActiveStampTool={() => {}}
@@ -379,9 +381,10 @@ describe("Odontogram 91 Defects Portal, Single-Fire Stamp & Batch Quick Input", 
 			stateCalls.push({ targets, state, surfaces });
 		};
 
-		mountedRoot = createRoot(container as unknown as HTMLElement);
+		const root: ReturnType<typeof createRoot> = Reflect.apply(createRoot, undefined, [container]);
+		mountedRoot = root;
 		await act(async () => {
-			mountedRoot!.render(
+			root.render(
 				<OdontogramActiveViewSlot
 					activeMode="compact_clinical"
 					sharedViewProps={{
@@ -426,11 +429,12 @@ describe("Odontogram 91 Defects Portal, Single-Fire Stamp & Batch Quick Input", 
 		const quickInput = findByTestId(container, "odontogram-quick-text-input");
 		assert.ok(quickInput, "OdontogramQuickTextInput must render");
 		const inputs = findAllByTag(quickInput, "input");
-		assert.ok(inputs[0], "Quick text <input> must exist");
+		const firstInput = inputs[0];
+		assert.ok(firstInput, "Quick text <input> must exist");
 
 		await act(async () => {
-			inputs[0]!.value = "16, 17, 26 кариес";
-			invokeReactProp(inputs[0]!, "onChange", {
+			firstInput.value = "16, 17, 26 кариес";
+			invokeReactProp(firstInput, "onChange", {
 				target: { value: "16, 17, 26 кариес" },
 				currentTarget: { value: "16, 17, 26 кариес" },
 			});

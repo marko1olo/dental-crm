@@ -6,11 +6,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
-(globalThis as any).React = React;
+Reflect.set(globalThis, "React", React);
 import { renderToString } from "react-dom/server";
 import { WheelerToothArch } from "../WheelerToothArch";
 import { RecordOdontogramTab } from "../../emr/record/tabs/RecordOdontogramTab";
 import { DEFAULT_MEDICAL_CARD_DATA } from "../../emr/medicalCardCatalogData";
+import { calculateCpitnIndex, calculateDmftIndex } from "../../emr/clinicalDiaryMath";
 
 describe("Wheeler 2.5D Odontogram SSOT Purification", () => {
 	it("renders differential tooth widths according to Wheeler dental anatomy", () => {
@@ -40,13 +41,13 @@ describe("Wheeler 2.5D Odontogram SSOT Purification", () => {
 	});
 
 	it("renders WheelerToothArch inside RecordOdontogramTab without old button matrix", () => {
-		const dummyDmft = { totalDmft: 0, decayed: 0, filled: 0, missing: 0, intensityLevelLabel: "Очень низкий" };
-		const dummyCpitn = { treatmentNeedLabel: "Здоровый пародонт", treatmentRecommendations: "Гигиена" };
+		const realDmft = calculateDmftIndex([]);
+		const realCpitn = calculateCpitnIndex();
 
 		const html = renderToString(React.createElement(RecordOdontogramTab, {
 			formData: DEFAULT_MEDICAL_CARD_DATA,
-			dmft: dummyDmft as any,
-			cpitn: dummyCpitn as any,
+			dmft: realDmft,
+			cpitn: realCpitn,
 			onApplyNorm: () => {},
 		}));
 

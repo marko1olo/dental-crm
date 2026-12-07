@@ -124,11 +124,11 @@ describe("OdontogramViewContainer — Preferences Persistence & Store Sync", () 
 			key: (_i: number) => null,
 		};
 		const mockWindow = {
-			localStorage: mockStorage as unknown as Storage,
-			location: { hostname: "localhost" } as unknown as Location,
+			localStorage: mockStorage,
+			location: { hostname: "localhost" },
 		};
 		const originalWindow = globalThis.window;
-		(globalThis as unknown as { window: unknown }).window = mockWindow;
+		Reflect.set(globalThis, "window", mockWindow);
 
 		try {
 			const initialPrefs = loadUiPreferences();
@@ -136,14 +136,14 @@ describe("OdontogramViewContainer — Preferences Persistence & Store Sync", () 
 
 			const updatedPrefs = {
 				...initialPrefs,
-				odontogramViewMode: "classic_gost" as OdontogramViewMode,
+				odontogramViewMode: "classic_gost" as const,
 			};
 			saveUiPreferences(updatedPrefs);
 
 			const loaded = loadUiPreferences();
 			assert.equal(loaded.odontogramViewMode, "classic_gost");
 		} finally {
-			(globalThis as unknown as { window: unknown }).window = originalWindow;
+			Reflect.set(globalThis, "window", originalWindow);
 		}
 	});
 });
@@ -191,7 +191,7 @@ describe("OdontogramViewContainer — Data Contracts & Props Propagation", () =>
 		assert.equal(areOdontogramViewContainerPropsEqual(props, { ...props }), true);
 
 		// Test click trigger callback
-		const dummyRect = {
+		const dummyRect: DOMRect = {
 			x: 100,
 			y: 200,
 			width: 50,
@@ -201,7 +201,7 @@ describe("OdontogramViewContainer — Data Contracts & Props Propagation", () =>
 			bottom: 280,
 			left: 100,
 			toJSON: () => ({}),
-		} as DOMRect;
+		};
 
 		props.onToothClick?.(16, dummyRect, "O");
 		assert.equal(clickedNum, 16);

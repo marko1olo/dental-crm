@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import React from "react";
-(globalThis as any).React = React;
+Reflect.set(globalThis, "React", React);
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
 import {
@@ -15,7 +15,8 @@ describe("Tooth47 Wheeler Ch. 11 Second Mandibular Molar Anatomical Invariants",
 		assert.equal(TOOTH47_CUSPS.length, 4);
 		const ids = TOOTH47_CUSPS.map((c) => c.id);
 		assert.deepEqual(ids, ["MB", "DB", "ML", "DL"]);
-		assert.ok(!ids.includes("D" as any));
+		const idList: readonly string[] = ids;
+		assert.ok(!idList.includes("D"));
 	});
 
 	it("defines cruciform (+) fissure pattern with central, buccal, lingual grooves & foramen caecum", () => {

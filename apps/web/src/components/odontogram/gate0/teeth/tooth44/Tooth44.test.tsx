@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import React from "react";
-(globalThis as any).React = React;
+Reflect.set(globalThis, "React", React);
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
 import {
@@ -15,8 +15,9 @@ describe("Tooth44 Wheeler Ch. 11 First Mandibular Premolar Anatomical Invariants
 		assert.equal(TOOTH44_CUSPS.length, 2);
 		const ids = TOOTH44_CUSPS.map((c) => c.id);
 		assert.deepEqual(ids, ["B", "L"]);
-		const buccal = TOOTH44_CUSPS.find((c) => c.id === "B")!;
-		const lingual = TOOTH44_CUSPS.find((c) => c.id === "L")!;
+		const buccal = TOOTH44_CUSPS.find((c) => c.id === "B");
+		const lingual = TOOTH44_CUSPS.find((c) => c.id === "L");
+		assert.ok(buccal && lingual);
 		assert.ok(buccal.apex.y < lingual.apex.y, "Buccal cusp is taller (smaller Y) than Lingual cusp");
 	});
 

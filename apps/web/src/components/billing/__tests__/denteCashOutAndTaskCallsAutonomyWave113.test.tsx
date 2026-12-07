@@ -137,7 +137,7 @@ describe("Wave 113 — DENTE Cash Out (РКО КО-2) & Task Calls Workflow", ()
 			);
 
 			assert.ok(html.includes('data-testid="tab-cash-out-mode"'), "Missing cash-out nav tab button");
-			assert.ok(html.includes("Расход"), "Missing cash-out tab label");
+			assert.ok(html.includes("Инкассация и выемка"), "Missing cash-out tab label");
 			assert.ok(html.includes('data-testid="tab-cash-in-mode"'), "Missing cash-in nav tab button");
 			assert.ok(html.includes("Внесение"), "Missing cash-in tab label");
 		});

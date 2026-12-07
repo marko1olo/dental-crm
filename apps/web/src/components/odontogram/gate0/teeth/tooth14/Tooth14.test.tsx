@@ -32,7 +32,7 @@ describe("Tooth 14 Stage 7 - Upper First Premolar Full Spectrum Anatomy", () => 
 
 	it("enforces buccal crown anatomy with longer mesial cusp slope and cusp tip at 51.5, 152.0", () => {
 		const c = TOOTH14_CUSPS;
-		const b = c.find((x) => x.id === "B")!;
+		const b = c.find((x) => x.id === "B");
 		assert.ok(b);
 		assert.equal(b.apex.x, 51.5);
 		assert.equal(b.apex.y, 152.0);
@@ -42,7 +42,7 @@ describe("Tooth 14 Stage 7 - Upper First Premolar Full Spectrum Anatomy", () => 
 	it("renders caries spectrum (Class I, Class II MOD, Class V)", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth14Container, {
-				layers: { caries: true, cariesType: "class1" as any, cariesDepth: "profunda" as any },
+				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
 				showBadge: false,
 			}),
 		);
@@ -51,7 +51,7 @@ describe("Tooth 14 Stage 7 - Upper First Premolar Full Spectrum Anatomy", () => 
 
 		const htmlClass2 = renderToStaticMarkup(
 			React.createElement(Tooth14Container, {
-				layers: { caries: true, cariesType: "class2" as any },
+				layers: { caries: true, cariesType: "class2_mo" },
 				showBadge: false,
 			}),
 		);

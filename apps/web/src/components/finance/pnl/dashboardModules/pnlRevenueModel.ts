@@ -69,15 +69,16 @@ export function canAccessManagerialPnl(
 	return false;
 }
 
+const CASH_BOX_TYPE_LABELS_MAP = new Map<string, string>(
+	Object.entries(CASH_BOX_TYPE_LABELS_RU),
+);
+
 /**
  * Converts internal CashBoxKind enum into clean clinical Russian label (Mandate 8x / 8zg).
  */
 export function resolveCashBoxTypeLabel(boxType: CashBoxKind | string | undefined): string {
 	if (!boxType) return "Прочий счёт";
-	if (boxType in CASH_BOX_TYPE_LABELS_RU) {
-		return CASH_BOX_TYPE_LABELS_RU[boxType as CashBoxKind];
-	}
-	return "Прочий счёт";
+	return CASH_BOX_TYPE_LABELS_MAP.get(boxType) ?? "Прочий счёт";
 }
 
 export function resolveReportGrossRevenueKopecks(report: ManagerialPnlReportPayload): number {
