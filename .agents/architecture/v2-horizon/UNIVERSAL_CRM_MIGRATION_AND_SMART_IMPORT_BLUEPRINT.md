@@ -2,17 +2,19 @@
 
 > **Статус документа:** Канонический архитектурный чертёж и справочник реверс-инжиниринга (v2-horizon) для поэтапной реализации (Волны `M1 → M6`).  
 > **Базовый срез проектирования:** `28.11.2026` (`d5da9f89de`) — все исходные разделы `1–5` ниже сохранены без удаления.  
-> **🔄 LIVE-СРЕЗ АКТУАЛИЗАЦИИ (`2026-12-03`, `HEAD = 2a1fc4585d` + worktree `M5`):** ядро `apps/api/src/migration/**` выросло до **`119` файлов / `43 494` строк** (`15` модулей профилей на 16 CRM, `18` загрузчиков, `14` коннекторов, `100K` бенчмарк за `37.65s` при RSS `406.7 МБ` и `deltaKopecks = 0`). Подробный инструментальный форензик и план дожима — в **[`02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md)** (Раздел 2).
+> **🔄 LIVE-СРЕЗ АКТУАЛИЗАЦИИ (`2026-12-04`, `HEAD = a8290c3294`, после `V2.9-B` `6b1ce82745`, `M5` `03a86da32f`, `F10-B` `50b748de8e`, `V2.9-D` `f91f2bd2c4`, `V3-B1/B2` `cecc8c26af`, `V2.9-C` `a8290c3294`):**
+> Базовый контур `M1–M6` + `V2.9-D` **развёрнут в `HEAD`**: все бинарные форматы (`D-08`: `.mdb/.accdb`, `.7z`, `.rar`, `.docx`, `.pdf`) и все боевые драйверы СУБД (`D-17`: `pg`, `tedious`, `node-firebird`, `mysql2`, `sax`) установлены и покрыты тестами; `100K Bench` проходит за `37.65s` (пик RSS `406.7 МБ`, `deltaKopecks = 0`). Актуальная вершина DDL на диске — **`0319_v3_b3_unit_margin_supply_and_edo.sql`**, поэтому все новые структурные расширения мигратора (`M7`: Dual-Source Merge, Fiscalized Advance Tag 1215, Trojan Revenue Audit, Night Media Throttling) закреплены в линейном слоте **`0332`** (совместно с `G1–G4` в `00_MASTER_EXECUTION_ORDER.md`).
 >
-> | Волна | Честный статус (`03.12.2026`) | Факт % | В `HEAD` | Что в worktree / Ключевые незакрытые разрывы |
+> | Волна | Честный статус (`04.12.2026`) | Факт % | В `HEAD` | Что закрыто и точные незакрытые хвосты |
 > |---|---|---:|---|---|
-> | **M1** | 🟡 FORMAT GAPS | 78% | `66b6b9ca18`, `3d443a3d97` | `DDL 0311`, ZIP (`yauzl`), `sqlDumpLexer`, keyset SQLite, `routeFactories` ✅. **Остаток:** нет `.7z` (`7zip-bin`), `.rar` (`node-unrar-js`), `.mdb/.accdb` (`accessReader.ts` отсутствует), `.docx/.pdf` (`officeExtractors.ts` отсутствует); `structured.ts` (`1 325L`) требует декомпозиции. |
-> | **M2** | ✅ DONE | 94% | `14c7076c6a` | 16 CRM-профилей, FK Graph, `piiAnonymizer`, 3-ур. `OmniLlmGateway`, `humanClarificationEngine`, `universalDentalFormulaConverter`, `rtfStripper` ✅ (мелкая правка `llmClient.ts` в worktree). |
-> | **M3** | ✅ DONE + WT EXT | 95% | `ce851989b8` | 14 загрузчиков (`sp` fix, `linkResolver`, `batchPipeline`), 8-инв. `reconcile`, `deltaCutover`, обратный откат ✅. В worktree расширения `bundleEngine.ts` и `reconcile.ts` (`1 155L`). Долг: 4 монолита `> 1 090L`. |
-> | **M4** | 🟠 NO PROD DRIVERS | 65% | `bd6372c83e` | Electron IPC (5 каналов), `sqlReadOnlyGuard`, 5 Cloud API (`cursor.json`/NDJSON/429) + 1С OData ✅. **Критический разрыв:** драйверы локальных БД **`tedious` (IDENT), `node-firebird` (Инфодент/D4W/ArchiMed), `mysql2` (DentalPRO)** не установлены ни в `apps/api/package.json`, ни в `electron/package.json` (`loadOptionalDriver` упадёт в бою!). |
-> | **M5** | ✅ CORE DONE / 🟡 LEGACY PURGE | 92% (`main`) | Этот коммит `M5` | В `main`: `migrationBundleRoutes.ts` (`400L`) + `migrationBundleInteractiveRoutes.ts` (`491L`), `clinicPublicLookupRoutes.ts`, 4 сервиса `bundle*.ts`, `bundleContracts.ts`, `MigrationWizard.tsx` + 5 экранов (`Autopilot`, `Quiz`, `Expert`, `Quarantine`, `ReconcileAct`), `file.slice(0, 65536)` + `ReadableStream` SSE + `8/8` `docs/proofs/m5-migrator/*.png` (`VisualQA R2 ACCEPT`). **Остаток `M5-Cleanup`:** (1) выжечь `35` legacy-файлов (`smartImports*`, `expressImportRoutes`, `SettingsImportsTab`) + `SettingsSectionContent.tsx` после `S4-A`; (2) `withTenantCtx` в `bundle*.ts` (`V2.9-C`); (3) перегенерация OpenAPI 3.1 после `F10B`. |
-> | **M6** | ✅ DONE | 92% | `a6fb6084cb` | `100K` за `37.65s`, RSS `406.7 МБ`, `deltaKopecks = 0`, DICOM потоковый инджест ✅. Расширить `dirtyClinicsFixtures.ts` реальными бинарными дампами после установки драйверов `M4`/`M1`. |
-> - **Реестр 19 багов `D-01..D-19`:** `13` закрыты полностью в `HEAD`, `2` (`D-13`, `D-18` UI-отвязка) закрыты в worktree `M5`, **`4` имеют системный остаток** (`D-08` форматы `.7z/.rar/.mdb/.docx/.pdf`, `D-12` 5 `*Rub` в `shared/migration.ts`, `D-17` отсутствие боевых БД-драйверов, `D-18` не удалены `35` legacy-файлов на `14 441` строк).
+> | **M1 + V2.9-D** | ✅ DONE | 98% | `66b6b9ca18`, `3d443a3d97`, `f91f2bd2c4` | `DDL 0311`, ZIP (`yauzl`), `.7z` (`7zip-bin@5.2.0`), `.rar` (`node-unrar-js@2.0.2`), `.mdb/.accdb` (`accessReader.ts` + `mdb-reader@3.2.2`), `.docx/.pdf` (`officeExtractors.ts` + `mammoth@1.13.0` + `unpdf@2.2.3`), `binaryFormatStage.ts`, `sqlDumpLexer`, keyset SQLite, `routeFactories` ✅. Мелкий техдолг: декомпозиция `structured.ts` (`> 800L`). |
+> | **M2** | ✅ DONE | 98% | `14c7076c6a` | 16 CRM-профилей, FK Graph, `piiAnonymizer`, 3-ур. `OmniLlmGateway`, `humanClarificationEngine`, `universalDentalFormulaConverter`, `rtfStripper` ✅. |
+> | **M3** | ✅ DONE | 98% | `ce851989b8` | 14 загрузчиков (`sp` fix, `linkResolver`, `batchPipeline`), 8-инв. `reconcile`, `deltaCutover`, обратный откат `110→10` ✅. Мелкий техдолг: нарезка `bundleEngine.ts` (`934L`) и `reconcile.ts` (`> 900L`) + выжигание `withTenantCtx` в `bundleEngine.ts:17`. |
+> | **M4 + V2.9-B/D** | ✅ DONE | 100% | `bd6372c83e`, `6b1ce82745`, `f91f2bd2c4` | Electron IPC (5 каналов), `sqlReadOnlyGuard`, 5 Cloud API (`cursor.json`/NDJSON/429) + 1С OData ✅. **Боевые драйверы установлены в `HEAD`:** `apps/api/package.json` (`tedious@^20.4.3`, `node-firebird@^2.21.0`, `mysql2@^3.26.1`, `sax@^1.1.4`) и `electron/package.json` (`pg`, `tedious`, `node-firebird`, `mysql2`)! |
+> | **M5** | ✅ CORE DONE / 🟡 `M5-Cleanup` | 94% (`main`) | `03a86da32f` | В `main`: `migrationBundleRoutes.ts` (`400L`) + `migrationBundleInteractiveRoutes.ts` (`491L`), `clinicPublicLookupRoutes.ts` (`49L`), `MigrationWizard.tsx` + 5 экранов (`Autopilot`, `Quiz`, `Expert`, `Quarantine`, `ReconcileAct`), `file.slice(0, 65536)` + SSE + `8/8` `docs/proofs/m5-migrator/*.png` (`VisualQA R2 ACCEPT`). **Остаток `M5-Cleanup` (см. Раздел 6):** (1) сначала вынести `buildClinicPublicLookup` + `parseSmartImportPayload` и `csvParser` из `services/imports/`, чтобы **НЕ сломать `clinicPublicLookupRoutes.ts`** (`POST /api/imports/smart/clinic-public-lookup`) и `ai/dentalTools/databaseModules/csvParser.ts`; (2) отвязать `useMigrationQueries` (`597L`) от `useAppLogic`; (3) выжечь `git rm` legacy `smartImports*`, `expressImportRoutes.ts`, `SettingsImportsTab.tsx` и `components/settings/imports/**` (`38` файлов) + убрать `5` `*Rub` полей в `packages/shared/src/migration.ts:203,270,455-457` + перегенерировать OpenAPI 3.1. |
+> | **M6** | ✅ DONE | 98% | `a6fb6084cb` | `100K` за `37.65s`, RSS `406.7 МБ`, `deltaKopecks = 0`, `perRowLlmCalls = 0`, DICOM потоковый инджест ✅. |
+> | **M7 (v3 Real-World)** | 📋 SPEC READY (`DDL 0332`) | 0% | Разделы 6–7 | **Боевые сценарии реального переезда + GTM-конвертер:** (1) Dual-Source Merge (`IDENT/D4W/1С` + `amoCRM/Bitrix24` + `Excel прайс`) без плодения дублей; (2) Weekend Zero-Downtime Cutover живых финансов с `legacy_advance_already_fiscalized = true` (54-ФЗ тег `1215`, без двойного чека ККТ!), рассрочек, семейных балансов, гарантий, открытых нарядов ЗТЛ (`0318`) и ночного троттлинга `10–200 ГБ` медиа на `5400 RPM HDD`; (3) **Генератор `Trojan Revenue Audit PDF`** за 60 секунд в режиме Dry-Run. |
+> - **Реестр 19 багов `D-01..D-19` (`04.12.2026`):** **`17/19` ПОЛНОСТЬЮ ЗАКРЫТЫ В `HEAD`** (включая `D-08` и `D-17` коммитом `V2.9-D` `f91f2bd2c4`!), осталось ровно **`2` финальных хвоста**: **`D-12`** (`5` устаревших `*Rub` полей в `packages/shared/src/migration.ts:203,270,455-457`) и **`D-18`** (2FP-снос `M5-Cleanup` с сохранением `clinicPublicLookupRoutes.ts`).
 > **Методология (T.A.R.S. 100% честность / 80% скепсис):** Каждый тезис о коде DENTE подтверждён точными ссылками `[ФАЙЛ:СТРОКА]`; каждый формат внешней CRM и каждая внешняя библиотека подтверждены документацией, живыми дампами реверс-инжиниринга и веб-исследованием (`search_web`), с жёстким разделением на *подтверждённые факты* и *гипотезы/требует полевой проверки*.  
 > **Целевые системные инварианты DENTE:** PostgreSQL 18.4 (`127.0.0.1:5432`, `FORCE ROW LEVEL SECURITY` на всех тенант-таблицах, `pg.Pool max: 10 / LOW_SPEC: 5`), железо клиники **`4 ГБ ОЗУ` / `5400 RPM HDD`** (V8 heap `<= 1536–2048 МБ`, ноль `readFileSync`/`JSON.parse` на крупных файлах, батчи `<= 250` строк), целочисленные копейки (`*Kopecks BIGINT`), строгое соблюдение **152-ФЗ** (нулевая утечка ПДн в облачные LLM), 100% автономный офлайн-режим, приоритет соло-врача и клиник `1–3` кресел (Мандаты `8e`, `8n`, `8ap`, `8bg`, `8bm`, `8bo`, `8zp`).
 
@@ -29,7 +31,7 @@
 **Целевой пользовательский опыт «В два щелчка»:**
 - **Щелчок 1 (Источник):** Клиника либо нажимает *«Найти базу на этом компьютере»* (Electron Auto-Discovery находит локальный MS SQL IDENT/StomX, Firebird Инфодент/D4W, OData 1С, папки визиографов), либо перетаскивает **любой** набор файлов/архив/папку (`.zip`, `.7z`, `.rar`, `.xlsx`, `.xls`, `.csv`, `.dbf+.fpt`, `.sqlite`, `.mdb/.accdb`, `.fdb`, `.bak/.bacpac`, `.sql`, `.xml`, `.json`, `.dcm`), либо вводит токен API облачной CRM (`DentalPRO`, `Renovatio`, `МедЛок`, `SQNS`, `YCLIENTS`, `1С OData`).
 - **Автомагия между щелчками:** DENTE сама распаковывает контейнеры потоком, определяет кодировку (`UTF-8`/`CP1251`/`CP866`/`KOI8-R`/double-encoded mojibake), опознаёт вендора или строит граф связей (FK) **незнакомой самописной БД**, профилирует колонки, мапит поля (100% без отправки ПДн в LLM, либо в полном офлайне), строит сухой прогон (**Dry-Run**) и показывает понятную **Сводку сверки до копейки** (*«Найдено 4 812 пациентов, 18 420 приёмов, авансы 412 350,00 ₽, долги 89 100,00 ₽ — сходится до копейки, 14 записей требуют уточнения»*).
-- **Щелчок 2 (Перенос):** Нажатие одной Primary-кнопки *«Перенести данные»* заливает весь граф сущностей в правильном топологическом порядке, привязывает снимки, выпускает Акт сверки и оставляет безопасный **Откат в 1 клик** и кнопку **«Догрузить изменения за выходные» (Delta Cutover)**.
+- **Щелчок 2 (Перенос):** Нажатие одной Primary-кнопки *«Перенести данные»* заливает весь граф сущностей в правильном топологическом порядке, привязывает снимки, выпускает Акт сверки и оставляет безопасный **быстрый Откат** и кнопку **«Догрузить изменения за выходные» (Delta Cutover)**.
 
 ---
 
@@ -117,7 +119,7 @@ flowchart TD
    - Regex-парсинг строк денег сразу в целые копейки без `parseFloat * 100`, 5-проверочный акт сверки (`row_conservation`, `money_parse_completeness_kopecks`, `money_load_conservation_kopecks`, `patient_identity_completeness`, `blocking_quarantine`), хранение в `BIGINT` (`migration_reconciliations`).
 7. **Entity Resolution с защитой от карантина тёзок ([`recordResolution.ts:35-299`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/recordResolution.ts#L35-L299), [`entityLoaderPatients.ts:218-271`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/loader/entityLoaderPatients.ts#L218-L271)):**
    - Blocking-ключи (`phone`, `birthDate`, `surname+initial`) + 2-строчный Левенштейн (`SAME_THRESHOLD = 0.88`, `REVIEW_THRESHOLD = 0.62`); умная обработка `needs_review` при наличии уникального `externalId` (не кладёт в карантин однофамильцев).
-8. **Частично-безопасный откат в 1 клик ([`migrationHistory.ts:143-387`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/engineModules/migrationHistory.ts#L143-L387)):**
+8. **Частично-безопасный откат переноса ([`migrationHistory.ts:143-387`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/engineModules/migrationHistory.ts#L143-L387)):**
    - Удаляет строго те записи, которые созданы данным `runId` (по `migration_entity_links`), в обратном порядке зависимостей, **сохраняя** пациентов, к которым клиника уже успела привязать новые визиты или оплаты после миграции.
 
 ---
@@ -223,7 +225,7 @@ flowchart TD
 | **Кодировка и даты** | **[ПОДТВЕРЖДЕНО]** В базе данных Firebird почти всегда **`WIN1251`** (`CP1251`). При любом подключении (через `node-firebird` / `fbclient` / ODBC) ОБЯЗАТЕЛЬНО задавать `CHARSET=WIN1251`, иначе все кириллические `VARCHAR`/`CHAR` и текстовые `BLOB SUB_TYPE 1` придут битыми! Экспорт из FastReport в CSV/Excel часто в `CP1251` с `;`. |
 | **Каналы экспорта и извлечения данных** | **[ПОДТВЕРЖДЕНО]** 1. **Прямой Read-Only коннект к Firebird (Electron):** подключение к локальной службе `FirebirdServer*` (порт `3050`, `localhost` или LAN-IP) под `SYSDBA` (или read-only учёткой) — пароль `SYSDBA` в установках Инфоклиники/Инфодента обычно изменён с `masterkey` на клиникальный (мастер просит его у администратора или предлагает скормить `.fbk`/`.fdb` копию). 2. **Файл `.fdb` / `.fbk` напрямую (Electron Embedded Firebird):** восстановление `.fbk` локальной утилитой `gbak -c` во временную `.fdb` (снимает конфликт версий ODS 11.2 vs 12.0 и гарантирует 0 блокировок боевой базы клиники!) либо открытие `.fdb` в read-only режиме через встроенный `fbclient.dll`. 3. **Выгрузки отчётов FastReport** в `.xlsx`/`.csv` (уже есть донорские алиасы в [`infodentAliases.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/services/imports/infodentAliases.ts) — перенести в `vendorProfiles/profiles/infodent.ts`). |
 | **Ключевые сущности и интроспекция схемы** | **[ПОДТВЕРЖДЕНО]** Системный каталог Firebird даёт 100% точную карту таблиц, колонок и FK: `RDB$RELATIONS` (`RDB$SYSTEM_FLAG = 0 AND RDB$VIEW_BLR IS NULL`), `RDB$RELATION_FIELDS`, `RDB$RELATION_CONSTRAINTS`, `RDB$REF_CONSTRAINTS`. **[ТИПИЧНЫЕ СЕМЕЙСТВА ТАБЛИЦ ИНФОДЕНТ/ИНФОКЛИНИКА]** (подлежат автоматической верификации по каталогу и графу FK): `CLIENTS` (ключ `PCODE`, ФИО `FAM`/`IM`/`OTCH` или `LASTNAME`/`FIRSTNAME`/`MIDNAME`, `BDATE`), `DOCTOR` (ключ `DCODE`), `FILIALS`/`FILIAL`, `SCHEDULE`/`SCHED`, `WLIST` (лист ожидания), `TREAT` (оказанное лечение, `TREATCODE`), `CLHIST` (история болезни/дневники, `BLOB SUB_TYPE 1` — часто RTF или текст в `WIN1251`!), `JPRICE` (прайс-листы), `SCHET` (счета), `KASSA`/`PAYMENTS` (оплаты), `TREATPLAN` (планы лечения), зубная формула (`TFORMULA`/`DFORMULA` и родственные таблицы). |
-| **Зубная формула и RTF-дневники** | 1. **RTF в `BLOB SUB_TYPE 1`:** в Delphi-системах вроде Инфодента дневники осмотров в `CLHIST` нередко хранятся как **RTF** (`{\rtf1\ansi\ansicpg1251...\'cf\'e0...}`)! Конвертер обязан детектировать префикс `{\rtf` и стриппить RTF-теги с декодированием `\'xx` из `CP1251` в чистый UTF-8 текст! 2. Зубная формула в БД — реляционные строки `(PCODE, TOOTH_NUM, STATE_CODE, DATE)` по FDI + классическая русская буквенная символика (`C/P/Pt/R/П/К/О/И`). |
+| **Зубная формула и RTF-дневники** | 1. **RTF в `BLOB SUB_TYPE 1` (вкл. вырезание `{\pict...}` бинарников!):** в Delphi-системах вроде Инфодента дневники осмотров в `CLHIST` нередко хранятся как **RTF** (`{\rtf1\ansi\ansicpg1251...\'cf\'e0...}`), порой с вшитыми hex-дампами `{\pict...}` WMF/BMP на 300 КБ! Конвертер обязан детектировать префикс `{\rtf`, сначала **удалять/заменять бинарные группы `{\pict...}` / `{\object...}`**, затем стриппить RTF-теги с декодированием `\'xx` из `CP1251` в чистый UTF-8 текст! 2. Зубная формула в БД — реляционные строки `(PCODE, TOOTH_NUM, STATE_CODE, DATE)` по FDI + классическая русская буквенная символика (`C/P/Pt/R/П/К/О/И`). |
 | **Критические ловушки** | 1. **Блокировка живого `.fdb`:** никогда не копировать активный `.fdb` файловой копией на лету (риск коррупции транзакций) — использовать либо Read-Only SQL-подключение к запущенному Firebird (`ISOLATION LEVEL READ COMMITTED READ ONLY`), либо `gbak -b` (онлайн-бэкап без остановки клиники!). 2. **ODS несовместимость:** FB 2.5 (`ODS 11.2`) нельзя открыть напрямую сервером FB 3.0/4.0 — для сырого `.fdb` проверять байты ODS в заголовке файла (смещение `0x12`, `uint16le`: `11` = FB 2.x, `12` = FB 3.0, `13` = FB 4.0) и подбирать совместимый движок или просить `.fbk`. 3. **Снимки вне `.fdb`:** рентген и фотопротоколы лежат в `Storage`/`Images`/`DICOM` на сервере, а в `.fdb` только относительные пути — сопоставлять при пакетном импорте папки. 4. **Многофилиальные префиксы генераторов:** ID могут быть составными `(FILIAL_ID, PCODE)` — учитывать составной PK в `migration_entity_links.source_entity_id` (`"<filialId>:<pcode>"`). |
 
 ---
@@ -340,9 +342,9 @@ flowchart TD
 | **SQLite 3** (`.sqlite`, `.sqlite3`, `.db`) | `53 51 4C 69 74 65 20 66 6F 72 6D 61 74 20 33 00` | Встроенный `node:sqlite` (`DatabaseSync` read-only) + **keyset-курсор `WHERE rowid > ? ORDER BY rowid ASC LIMIT 250`** (заменить текущий `OFFSET` в [`formats/sqlite.ts:194`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/formats/sqlite.ts#L194)!) | `sqlite_master` (`type='table'`), `PRAGMA table_info(...)`, `PRAGMA foreign_key_list(...)` — 100% нативный граф FK! | Таблицы `WITHOUT ROWID` (fallback на PK-курсор); игнорировать `sqlite_*` системные таблицы; открывать с `{ readOnly: true }`, при наличии `.wal`/`.shm` предупреждать, если скопирован один `.db` без WAL. |
 | **PostgreSQL** (`.sql`, `.dump` `PGDMP`, Live TCP) | `50 47 44 4D 50` (`PGDMP`) или текст `COPY ... FROM stdin;` / `PostgreSQL database dump` | **Live:** драйвер `pg` + `pg-cursor` (`250` строк/фетч, `READ ONLY`). **`PGDMP`:** субпроцесс `pg_restore --file=-` (уже есть рядом с PG18 DENTE!) → поток в SQL-лексер. **Plain `.sql`:** конечный автомат $O(1)$ RAM для блоков `COPY ... FROM stdin;` (разбор `\t`, `\N`→`null`, `\\`, `\n` до маркера `\.`) + потоковый токенизатор `INSERT INTO`. | **Live:** `information_schema.columns` + `pg_constraint` (`contype='f'`). **Dump:** парсинг `CREATE TABLE` и `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY` из заголовка дампа. | Игнорировать DDL-мусор (`SET`, `SELECT pg_catalog.set_config`, `CREATE INDEX`, `COMMENT ON`); никогда не выполнять чужой `.sql` напрямую в БД DENTE (строго парсинг текста/потока, защита от SQL-инъекций!). |
 | **MySQL / MariaDB** (`.sql` `mysqldump`, Live TCP) | Текст `MySQL dump` / `MariaDB dump` / ``CREATE TABLE `...` `` | **Live:** `mysql2` (MIT) с `.query(...).stream()` (backpressure). **`.sql` дамп:** потоковый байтовый SQL-лексер (не regex по строкам!), отслеживающий строковые литералы `'...'`, экранирование `\'` и `\\`, вложенные скобки кортежей `(v1,v2),(v3,v4)` и кодировку `SET NAMES cp1251/utf8mb4`. | **Live:** `information_schema.KEY_COLUMN_USAGE`. **Dump:** `CREATE TABLE` (колонки + `FOREIGN KEY (...) REFERENCES ...`). | В `mysqldump` одна строка `INSERT INTO` часто весит `1–16 МБ` (extended-insert) — лексер обязан отдавать каждый кортеж `( ... )` потоком, не копя всю строку в массив! Также учитывать нулевые даты MySQL `'0000-00-00'` → `null`. |
-| **MS SQL Server** (Live TDS, `.bak`, `.mdf`, `.bacpac`) | `.bak`: `54 41 50 45` (`TAPE` MTF); `.mdf`: `01 0F 00 00`; `.bacpac`: ZIP + `Origin.xml` + `model.xml` | **Live:** `tedious` (MIT), потоковые события `request.on('row', ...)` + keyset-пагинация; поддержка Windows Auth и SQL Auth. **`.bacpac`:** потоковая распаковка ZIP через `yauzl` → схема и FK из `model.xml` (`saxes`) → бинарный ридер `/Data/<schema.table>/*.BCP`. **`.bak`/`.mdf`:** только через Electron-мост с локальным SQL Server Express / `(localdb)\MSSQLLocalDB` (`RESTORE FILELISTONLY` → `RESTORE DATABASE ... WITH MOVE` → чтение `tedious` → `DROP DATABASE` + cleanup). | `INFORMATION_SCHEMA.TABLES`, `INFORMATION_SCHEMA.COLUMNS`, `sys.foreign_keys` + `sys.foreign_key_columns` (или `model.xml` в `.bacpac`). | **Честный отказ в Web-облаке для сырого `.bak`:** `.bak` (MTF) — проприетарный страничный формат MS SQL, не парсится чистым JS без потери целостности; в веб-режиме мастер предлагает 1-клик запуск десктопного DENTE Electron на ПК клиники либо выгрузку `.bacpac`/`.xlsx`. |
+| **MS SQL Server** (Live TDS, `.bak`, `.mdf`, `.bacpac`) | `.bak`: `54 41 50 45` (`TAPE` MTF); `.mdf`: `01 0F 00 00`; `.bacpac`: ZIP + `Origin.xml` + `model.xml` | **Live:** `tedious` (MIT), потоковые события `request.on('row', ...)` + keyset-пагинация; поддержка Windows Auth и SQL Auth. **`.bacpac`:** потоковая распаковка ZIP через `yauzl` → схема и FK из `model.xml` (`saxes`) → бинарный ридер `/Data/<schema.table>/*.BCP`. **`.bak`/`.mdf`:** только через Electron-мост с локальным SQL Server Express / `(localdb)\MSSQLLocalDB` (`RESTORE FILELISTONLY` → `RESTORE DATABASE ... WITH MOVE` → чтение `tedious` → `DROP DATABASE` + cleanup), предварительно проверив `fs.statfs` (`>= 3x` от размера `.bak` под `.mdf/.ldf` и tempdb) и предупреждая о потолке 10 ГБ в Express/LocalDB. | `INFORMATION_SCHEMA.TABLES`, `INFORMATION_SCHEMA.COLUMNS`, `sys.foreign_keys` + `sys.foreign_key_columns` (или `model.xml` в `.bacpac`). | **Честный отказ в Web-облаке для сырого `.bak`:** `.bak` (MTF) — проприетарный страничный формат MS SQL, не парсится чистым JS без потери целостности; в веб-режиме мастер предлагает быстрый запуск десктопного DENTE Electron на ПК клиники либо выгрузку `.bacpac`/`.xlsx`. |
 | **Firebird / InterBase** (Live TCP, `.fdb`/`.gdb`, `.fbk`) | `.fdb`: `01 00 39 30` (ODS header at `0x12`); `.fbk`: `01 09` (`gbak`) | **Live TCP (порт `3050`):** `node-firebird` (MIT, pure-JS wire protocol, `charset: 'WIN1251'` / `'UTF8'`). **Offline `.fdb` в Electron:** `node-firebird-driver-native` (MIT) + локальный `fbclient.dll` (Embedded mode, read-only). **`.fbk`:** `gbak -c` во временный `.fdb` (решает несовместимость ODS 11.2 / 12.0 / 13.0!). | `RDB$RELATIONS`, `RDB$RELATION_FIELDS`, `RDB$RELATION_CONSTRAINTS`, `RDB$REF_CONSTRAINTS` (`WHERE RDB$SYSTEM_FLAG = 0`). | Обязательно читать байт версии ODS в `.fdb`, учитывать `WireCrypt = Required` в FB 3.0+, декодировать `BLOB SUB_TYPE 1` (`WIN1251`) и автоматически очищать RTF-обёртку (`{\rtf1...}`). |
-| **MS Access** (`.mdb`, `.accdb`) | `00 01 00 00 53 74 61 6E 64 61 72 64 20 4A 65 74` (`Standard Jet DB`) / `Standard ACE DB` | **`mdb-reader`** (MIT, pure JS/TS — Jet 3, Jet 4, ACE 12–17, без ODBC/COM-зависимостей!). **Лимит памяти:** жёсткий предохранитель **`<= 150 МБ`** на `4 ГБ ОЗУ` (т.к. `mdb-reader` держит буфер в RAM); для `.mdb/.accdb > 150 МБ` в Electron Windows используется потоковый PowerShell/OLEDB-экспортёр во временный CSV! | `reader.getTableNames()`, `table.getColumns()`, системная таблица связей `MSysRelationships` (если доступна для чтения — иначе граф FK-инференса Стадии 2!). | Пароли на `.mdb` (старый Jet XOR-пароль поддерживается `mdb-reader` через опцию `password`); OLE-объекты и вложения (`Attachment`) пропускать с предупреждением. |
+| **MS Access** (`.mdb`, `.accdb`) | `00 01 00 00 53 74 61 6E 64 61 72 64 20 4A 65 74` (`Standard Jet DB`) / `Standard ACE DB` | **`mdb-reader`** (MIT, pure JS/TS — Jet 3, Jet 4, ACE 12–17, без ODBC/COM-зависимостей!). **Лимит памяти:** жёсткий предохранитель **`<= 150 МБ`** на `4 ГБ ОЗУ` (т.к. `mdb-reader` держит буфер в RAM); для `.mdb/.accdb > 150 МБ` Electron Windows сначала проверяет наличие провайдера `Microsoft.ACE.OLEDB.12.0/16.0` в реестре; если он установлен — запускает потоковый PowerShell/OLEDB-экспорт во временный CSV, если нет — честно выдаёт ссылку на Access Database Engine Runtime или инструкцию выгрузки таблиц в CSV/XLSX без падения по COM-ошибке! | `reader.getTableNames()`, `table.getColumns()`, системная таблица связей `MSysRelationships` (если доступна для чтения — иначе граф FK-инференса Стадии 2!). | Пароли на `.mdb` (старый Jet XOR-пароль поддерживается `mdb-reader` через опцию `password`); OLE-объекты и вложения (`Attachment`) пропускать с предупреждением. |
 | **dBase / FoxPro** (`.dbf` + `.fpt` / `.dbt`) | `0x03`, `0x30`, `0x31`, `0x83`, `0xF5` + проверка длины заголовка | **Уже реализован в DENTE!** Потоковый [`parsers/dbf.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/parsers/dbf.ts) + [`formats/dbfMemo.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/formats/dbfMemo.ts) (поддерживает 29-й байт LDID cp866/cp1251, флаг удалённых строк `0x2A`, привязку мемо-полей `.fpt`/`.dbt`). | Имена колонок до 10–11 байт (часто транслит `KOD_PAC`, `DAT_ROJD`, `SUM_OPL`) + FK-инференс по совпадающим значениям ключей между несколькими `.dbf` в одной папке/архиве. | Всегда сцеплять `.dbf` с одноимённым `.fpt`/`.dbt` из того же архива/папки (в текущем однофайловом аплоадере DENTE мемо-файл теряется!). |
 | **Таблицы** (`.xlsx`, `.ods`, `.xls`, `.csv`, `.tsv`, `.txt`) | `.xlsx`/`.ods`: `PK\x03\x04` (различать по `xl/workbook.xml` vs `content.xml`); `.xls`: `D0 CF 11 E0 A1 B1 1A E1` (OLE2 BIFF8) | **`.xlsx`:** расширить существующий [`parsers/spreadsheet.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/parsers/spreadsheet.ts) (`yauzl` + `saxes`) на **ВСЕ листы книги** (сейчас читается только `sheetIndex: 0`!) + кэш `sharedStrings` со сбросом на SQLite/диск при `> 200 000` строк. **`.ods`:** аналогичный `yauzl` + `saxes` по `content.xml` (`table:table-row` + `table:number-columns-repeated`!). **`.xls` (BIFF8):** **БАН на `xlsx@0.18.5` с npm (CVE)!** Использовать минимальный безопасный OLE2/BIFF8-ридер или в Electron автоматическую потоковую конвертацию через локальный Excel/LibreOffice/Python-конвертер; для малых файлов — изолированный воркер-процесс. **`.csv`/`.tsv`:** существующий `streamDelimitedRows` + `encoding.ts`. | Автопоиск реальной строки заголовка (пропуск шапок отчётов 1С/Excel до 25 строк сверху!) + фильтр строк «Итого / Всего / Сумма» в конце листа! | **Ловушка Excel-дат:** серийные числа `45123` (эпоха 1900 с багом високосного 1900 года vs 1904 Mac); **Ловушка телефонов:** `7.91612E+10` (научная нотация) — детектировать и отправлять в карантин с понятным предупреждением, не записывая мусорный номер! **Ловушка `.ods`:** `number-columns-repeated="1024"` на пустых хвостовых ячейках — жёстко отсекать пустой хвост (защита от OOM!). |
 | **Структурированные** (`.json`, `.jsonl`/`.ndjson`, `.xml`) | `{` / `[` / `<?xml` | **`.json`:** заменить `JSON.parse` в `structured.ts` на **`stream-json`** (BSD-3-Clause) для $O(1)$ потокового обхода массивов любых размеров! **`.jsonl`/`.ndjson`:** `readline.createInterface` построчно. **`.xml`:** **`saxes`** (ISC) в потоковом сканере `streamingXmlRowScanner.ts` (автовыделение повторяющихся дочерних тегов записей, поддержка `1C CommerceML` / `EnterpriseData` / `D4W XML`). | Flattening вложенных объектов до глубины 6 (`patient.contacts.phone`); вложенные массивы объектов (напр. `invoice.items[]` или `patient.teeth[]`) автоматически выделяются в **виртуальные дочерние таблицы** с синтетическим FK на родителя! | Защита от XXE (в `saxes` внешние сущности не резолвятся по дизайну) и лимит глубины вложенности `<= 32`. |
@@ -388,7 +390,7 @@ flowchart LR
     subgraph S5["Стадия 5: ACID Загрузка и Сверка"]
         E1["Топологический батч-загрузчик<br/>(14 сущностей, <=250 строк, sp)"]
         E2["Сверка до копейки + Карантин<br/>(Source vs Staged vs Loaded)"]
-        E3["Откат 1-клик & Delta Cutover<br/>(доперенос за выходные)"]
+        E3["Атомарный откат & Delta Cutover<br/>(доперенос за выходные)"]
     end
 
     subgraph S6["Стадия 6: UX «В два щелчка»"]
@@ -571,9 +573,9 @@ export interface UniversalSourceConnector {
    - **Локальные порты (TCP connect timeout 250ms, строго `127.0.0.1` + локальная подсеть по явному согласию):** `1433` (MS SQL), `3050` (Firebird), `5432` (PG), `3306` (MySQL), `80/443/8080` проверка `/odata/standard.odata/$metadata` (1С).
    - **Реестр и типовые каталоги программ (read-only `stat`):** `C:\Program Files*\IDENT\`, `C:\IDENT\`, `C:\Infodent\`, `C:\Infoclinica\`, `C:\D4W\`, `C:\ArchiMed\`, папки визиографов (`Sidexis`, `Romexis`, `EzDent-i`, `Owandy`, `Storage\DICOM` — переиспользовать `dentalHardwareCatalog.cjs`!).
    - Возвращает список готовых карточек: *«Найдена локальная база IDENT (MS SQL Server `.\SQLEXPRESS`) и папка снимков EzDent-i (1 420 файлов)»*.
-2. `dente:migration-probe-connection` — тест read-only подключения (`tedious`, `node-firebird`, `node-firebird-driver-native`, `pg`, `mysql2`, `1C OData`) + выгрузка `SourceTableDescriptor[]` + `SourceForeignKeyMeta[]` (включая защиту `SET TRANSACTION READ ONLY` / `db_datareader` — **абсолютный запрет любых `INSERT/UPDATE/DELETE/DDL` в чужую БД!**).
-3. `dente:migration-restore-bak-localdb` — для `.bak` файлов MS SQL (IDENT/МЕДИАЛОГ): проверяет наличие `(localdb)\MSSQLLocalDB` или локального SQL Express, делает `RESTORE FILELISTONLY` → `RESTORE DATABASE [dente_mig_tmp_<uuid>] FROM DISK = ... WITH MOVE ..., RECOVERY, READ_ONLY`, стримит таблицы через `tedious` в локальный loopback API DENTE, и в блоке `finally` гарантированно выполняет `DROP DATABASE [dente_mig_tmp_<uuid>]` и удаляет временные `.mdf`/`.ldf`.
-4. `dente:migration-extract-to-local-ndjson` — потоковая выгрузка из локальной БД (или распакованного `.fbk` через `gbak -c`) в локальный NDJSON-буфер на диске + передача потоком в `http://127.0.0.1:<port>/api/migration/bundles/:id/ingest-stream` (нулевое потребление RAM браузера, полная устойчивость к разрыву UI!).
+2. `dente:migration-probe-connection` — тест read-only подключения (`tedious`, `node-firebird`, `node-firebird-driver-native`, `pg`, `mysql2`, `1C OData`) + выгрузка `SourceTableDescriptor[]` + `SourceForeignKeyMeta[]` (защита `SET TRANSACTION READ ONLY` / `db_datareader` — **абсолютный запрет любых `INSERT/UPDATE/DELETE/DDL` в чужую БД!**). Обязательная проверка кодировки источника (`WIN1251` для старых Firebird `ODS 11.2/12` Инфодент/D4W и MS SQL `Cyrillic_General_CI_AS` → потоковый транскодинг через `iconv-lite` до записи в NDJSON, `0` `U+FFFD` кракозябр!).
+3. `dente:migration-restore-bak-localdb` — для `.bak` файлов MS SQL (IDENT/МЕДИАЛОГ): до запуска `RESTORE` проверяет **`fs.statfs` свободного места (`>= 3 × sizeOfBak`)** и читает `RESTORE HEADERONLY` (`DatabaseVersion`, `CompressedBackupSize`). Если база `> 10 ГБ` (потолок SQL Express/LocalDB — типично, если внутри `.bak` лежат сканы/BLOB) или версия `.bak` выше локального LocalDB → сразу предлагает потоковую выгрузку напрямую с живого SQL Server или режим `Direct Read-Only`, не забивая диск клиники! Иначе делает `RESTORE FILELISTONLY` → `RESTORE DATABASE [dente_mig_tmp_<uuid>] ... WITH MOVE ..., RECOVERY, READ_ONLY`, стримит таблицы в loopback API, а в `finally` гарантированно выполняет `DROP DATABASE` и чистит временные `.mdf`/`.ldf`.
+4. `dente:migration-extract-to-local-ndjson` — потоковая выгрузка из локальной БД (или распакованного `.fbk` через `gbak -c` с проверкой версии `Firebird 2.5 vs 3.0/4.0` ODS!) в локальный NDJSON-буфер на диске + передача потоком в `http://127.0.0.1:<port>/api/migration/bundles/:id/ingest-stream` (нулевое потребление RAM браузера, полная устойчивость к разрыву UI!).
 5. `dente:migration-scan-imaging-root` — потоковый обход выбранной папки рентген-снимков/фотопротокола (рекурсивно, без чтения пикселей в RAM, только DICOM 256 КБ заголовки + EXIF + пути) и сопоставление с мигрированными пациентами.
 
 #### Архитектура Cloud API Pull (`apps/api/src/migration/connectors/cloudApi/`)
@@ -624,7 +626,7 @@ export interface UniversalSourceConnector {
 #### 1. Подключение к встроенному LLM-контуру DENTE (фикс `D-19`)
 Вместо изолированного `treatmentPlanPersonalize.ts` в [`migration/llmClient.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/llmClient.ts) миграция подключается напрямую к единому промышленному шлюзу DENTE:
 - **Единый шлюз:** [`OmniLlmGateway.generateStructuredJson()`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/omniGateway.ts#L63-L122) — встроенный `stripReasoning()` (чистит `<think>` блоки DeepSeek R1 / reasoning-моделей), надёжный парсер JSON и жёсткая валидация через Zod `safeParse`.
-- **Умный роутер и BYOK:** [`clinicalModelRouter.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/clinicalModelRouter.ts#L18-L204) + [`AgentRouterClient`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/router/agentRouterCore.ts#L41-L250) с автоматическим каскадом `SOTA_SMART_CASCADE` (`gemini-3.6-flash` → `gemini-3.5-flash` → `gemini-3.8-flash` → `qwen/qwen3.6-27b` → `llama-3.3-70b-versatile`), `SOTA_FAST_CASCADE` (`gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`), поддержкой пользовательских ключей клиники (`custom_byok`: Claude 3.5 Sonnet, GPT-4o, DeepSeek R1, Gemini, Groq) и умным кулдауном `402`/`429` без потери ключей.
+- **Умный роутер, `ModelManifestV2` и BYOK:** [`clinicalModelRouter.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/clinicalModelRouter.ts#L18-L204) + [`AgentRouterClient`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/router/agentRouterCore.ts#L41-L250) берут список актуальных моделей и эндпоинтов **строго из динамически обновляемого Ed25519 `ModelManifestV2` через `Sealed AI Gateway Relay`** (0 хардкоженных версий и 0 зашитых ключей на диске!), поддерживают `custom_byok` (без скрытого отката к платформенным ключам `MINE-08`) и честный кулдаун `402`/`429` с уведомлением о доступности.
 
 #### 2. Три уровня разумного применения встроенных LLM (максимум интеллекта, копеечный расход токенов)
 
@@ -810,7 +812,7 @@ export const clarificationQuestionCardSchema = z.object({
 	impactScore: z.number().min(0).max(100),   // Сортировка от самых важных (деньги/пациенты -> формула -> прочее)
 	sourceKey: z.string().min(1),
 	sourceColumn: z.string().optional(),
-	/** Понятный вопрос БЕЗ ИТ-терминов (сгенерирован Уровнем 3 LLM или локальным шаблоном) */
+	/** Понятный вопрос БЕЗ ИТ-терминов (для стандартных триггеров 0-token шаблон; LLM только для редких неясных колонок) */
 	title: z.string().min(1),
 	/** Человеческое пояснение для кнопки «Не знаю, что это» */
 	humanHint: z.string().min(1),
@@ -819,10 +821,10 @@ export const clarificationQuestionCardSchema = z.object({
 	/** 3–5 полных строк файла для кнопки «Показать карточки целиком, чтобы я вспомнила» */
 	fullRowPeek: z.array(z.record(z.string(), z.string())).max(5),
 	options: z.array(clarificationOptionSchema).min(2).max(5),
-	/** Всегда доступный безопасный выход, если админ нажал «Не знаю» */
+	/** Безопасный выход при нажатии «Не знаю»: заметки для нефинансовых полей ИЛИ карантин бухгалтеру (`needs_accountant_review`) для полярности долга/рубля-копейки! */
 	dontKnowSafeFallback: z.object({
-		label: z.string(), // «Не знаю — сохранить в заметки карты, чтобы ничего не пропало»
-		unmappedPolicy: z.enum(["archive_to_legacy_metadata", "append_to_patient_notes"]),
+		label: z.string(), // «Не знаю — сохранить в заметки карты» или «Отложить в финансовый карантин для сверки бухгалтером»
+		unmappedPolicy: z.enum(["archive_to_legacy_metadata", "append_to_patient_notes", "quarantine_for_accountant_review"]),
 	}).strict(),
 }).strict();
 
@@ -876,7 +878,7 @@ export interface AdaptiveQuestionDeductionEngine {
 **Принцип «Ни один байт не пропадёт даже при ошибке юзера» (`ZeroLossUnmappedPolicy`):**
 - Любая нераспознанная колонка, а также любая колонка, где админ нажал *«Не знаю»*, **никогда не выбрасывается молча**: она сохраняется в структурированное поле `patients.administrative_profile.legacyMetadata` (или в читаемый блок заметок карты — по выбору) с сохранением исходного названия колонки.
 - Полная копия каждой исходной строки навсегда сохраняется в `migration_staging_records.raw_json` (под тем же `FORCE RLS` и правами доступа, что и медкарты).
-- Если админ ошибся в ответе квиза (например, перепутал знак долга с авансом и заметил это уже в карточках пациентов) — он нажимает **«Откатить этот перенос»** (1 клик по `bundleId`/`runId`), исправляет 1 ответ в сохранённом `clarification_answers_json` и перезапускает перенос за 20 секунд!
+- Если админ ошибся в ответе квиза (например, перепутал знак долга с авансом и заметил это уже в карточках пациентов) — он нажимает **«Откатить этот перенос»** (по `bundleId`/`runId`), исправляет 1 ответ в сохранённом `clarification_answers_json` и перезапускает перенос за 20 секунд!
 
 
 ---
@@ -944,7 +946,7 @@ export interface AdaptiveQuestionDeductionEngine {
 | `50` | `appointment` | `appointments` | Привязка `patientId` + `doctorUserId` + `chairId`; **для прошлых записей при `23P01` (4D GIST overlap) авто-ретрай с `isOverbooking: true` + предупреждение в отчёте!** |
 | `60` | `visit` | `visits`, `visit_diaries`, `egisz_multiple_diagnoses` | Привязка `patientId` + `appointmentId` + `doctorId`; закрытые исторические дневники `isLocked: true`; очистка RTF/HTML. |
 | `70` | `tooth_state` | `tooth_states`, `tooth_state_history` | Сортировка по дате осмотра: ранние снимки → `tooth_state_history`, финальный срез → `tooth_states` (`ON CONFLICT (organization_id, patient_id, tooth_number) DO UPDATE`). |
-| `80` | `treatment_plan` & `items` | `treatment_plans`, `treatment_plan_stages`, `treatment_plan_items_new`, `treatment_items` | `totalPriceKopecks` + `totalPrice` (0 `*_rub`), этапы и позиции плана. |
+| `80` | `treatment_plan` & `items` | `treatment_plans`, `treatment_plan_stages`, `treatment_plan_items_new`, `treatment_items` | `totalPriceKopecks` + `totalPrice` (0 `*_rub`), этапы и позиции плана. **Анти-фейк реконсиляция выполненных этапов:** если на тот же зуб/услугу в `invoices` / `visits` / `tooth_states` (`implant` / `crown` позже даты создания плана) уже зафиксировано выполнение или оплата, но старая МИС оставила строку в статусе `planned`, при импорте этап авто-закрывается как `completed_historical` — 0 ложного спама в «Охотник за планами `R2`» и 0 дутой суммы в `Trojan Revenue Audit`! |
 | `90` | `invoice` & `invoice_item` | `patient_invoices`, `invoice_items` | Строго `totalPriceKopecks` (`BIGINT`, 0 `*_rub` после `DDL 0309`) + привязка `visitId`/`treatmentPlanId`. |
 | `100` | `payment` & `opening_balance` | `payments`, `advance_deposit_taggings`, `patient_invoices` | `clientMutationId = "mig:<runId>:<sourceSystem>:..."`, возвраты `status = "refunded"` (`buildCanonicalRefundPaymentAmounts`), строго `amountKopecks BIGINT`, открывающие остатки авансов/долгов. |
 | `110` | `inventory_item`, `document`, `imaging_study` | `inventory_items`, `generated_documents`, `attachments`, `imaging_studies`, `visit_examination_photo_links` | Складские остатки с мягким пропуском; DICOM/фото потоково (256 КБ заголовок + SHA-256, `concurrency = 1`). |
@@ -967,7 +969,7 @@ export interface AdaptiveQuestionDeductionEngine {
 7. `patient_identity_completeness`: `0` загруженных пациентов с пустым ФИО или повреждённой кодировкой (`U+FFFD`).
 8. `imaging_integrity_check`: `discoveredStudies === linkedStudies + unassignedQueueStudies` (ни один DICOM-снимок не пропал бесследно!).
 
-#### Безопасный Откат в 1 клик + Delta Cutover (доперенос изменений за выходные)
+#### Безопасный Атомарный Откат + Delta Cutover (доперенос изменений за выходные)
 
 ```mermaid
 sequenceDiagram
@@ -1000,7 +1002,7 @@ sequenceDiagram
     PG-->>UI: Догружено +47 визитов, +38 оплат, 0 дублей, 1 конфликт на выбор
 ```
 
-- **Откат в 1 клик (`rollbackBundle`):** расширяет [`migrationHistory.ts:143-387`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/engineModules/migrationHistory.ts#L143-L387) на все 14 сущностей в строго обратном топологическом порядке (`110 → 10`). Пациенты, к которым уже успели привязать живые пострелизные визиты/оплаты (созданные **не** этим бандлом), бережно сохраняются с честным отчётом (`retainedPatientsCount`).
+- **Откат по бандлу (`rollbackBundle`):** расширяет [`migrationHistory.ts:143-387`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/migration/engineModules/migrationHistory.ts#L143-L387) на все 14 сущностей в строго обратном топологическом порядке (`110 → 10`). Сущности и пациенты, к которым уже успели привязать живые пострелизные визиты, оплаты, фискальные чеки `54-ФЗ` или подписанные дневники (созданные **не** этим бандлом), бережно сохраняются и помечаются как `detached_from_migration` (`0` ошибок `23503` FK и сохранность всех денег/чеков) с честным отчётом (`retainedPatientsCount`).
 - **Интерактивный разбор карантина (Zero Dead-Ends):** оператор может прямо в экране отчёта поправить битую строку (например, выбрать правильного пациента для `broken_reference`, исправить сломанную дату или разрешить 3-way `delta_conflict` кнопкой *«Оставить версию DENTE»* / *«Принять из старой CRM»*) и нажать **«Догрузить исправленные»** (создаёт микро-повтор только по исправленным `quarantine` строкам с пересчётом Акта сверки!).
 
 #### Единый контракт REST + SSE маршрутов Omni-Migrator 2.0 (`apps/api/src/routes/migrationRoutes/migrationBundleRoutes.ts`)
@@ -1147,60 +1149,7 @@ sequenceDiagram
 
 Каждая волна спроектирована так, чтобы её можно было безопасно отдать отдельному агенту/мини-рою с полным прохождением всех 15 машинных гейтов DENTE (`typecheck`, `check:ratchet`, `check:migration-drift`, `check:ui-purity`, `check:ui-xray`, честные SUT-тесты без `source-grep`/фантомов):
 
-#### Волна `M1` — Фундамент Omni-Migrator 2.0: Мультитабличный Бандл + Потоковые парсеры + Закрытие багов ядра (`D-04`, `D-05`, `D-06`, `D-08`, `D-09`, `D-14`, `D-15`) *(Приоритет №1 / Рекомендуемый старт!)*
-- **Цель:** Починить корневые дефекты потокового ядра (`D-04` сверка денег на воркере, `D-05` мультитабличный бандл, `D-06` фактология СУБД, `D-08` архивы и бинарные БД, `D-09` keyset SQLite, `D-14` `routeFactories`, `D-15` потоковые JSON/XML), ввести таблицы `migration_bundles` / `migration_bundle_sources` / `migration_delta_watermarks` (`FORCE RLS`), и научить ядро потоково переваривать архивы (`.zip`/`.7z`/`.rar`), все листы `.xlsx`/`.ods`, `.json` (`stream-json`), `.xml` (`saxes`), `.sql`/`PGDMP`, `.mdb`/`.accdb` (`mdb-reader`), `.docx`/`RTF`/`HTML`/`PDF`.
-- **Границы файлов:**
-  - `apps/api/drizzle/0311_omni_migrator_v2_bundles.sql` (после `B3` `0309` и `S1` `0310` по [00_MASTER_EXECUTION_ORDER.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)) + `apps/api/src/db/schema/system.ts`
-  - `packages/shared/src/migration.ts` + `packages/shared/src/migration/{connectorContracts,universalSpec}.ts` (убрать legacy `*Rub` → `*Kopecks`)
-  - `apps/api/src/migration/formats/{signatures,sqlite,archiveUnpacker,sqlDumpLexer,accessReader,officeExtractors,rtfStripper}.ts` (исправить ложные описания IDENT/DentalPRO/Инфодент!)
-  - `apps/api/src/migration/parsers/{spreadsheet,structured,streamingXmlRowScanner,index}.ts`
-  - `apps/api/src/migration/streamStageModules/stagePipeline.ts` + `phases.ts` (инкрементальный `sourceMoneyTotalKopecks` `BigInt`!)
-  - `apps/api/src/routes/migrationRoutes/migrationExecutionRoutes.ts` + `migrationRunHandlers.ts` (перевести на `defineStreamRoute` с честными RBAC-правами вместо `permission: "public"` и голого `app.post`).
-- **Критерий приёмки (DoD M1):** Архив `.zip` с 4 связанными файлами (`.xlsx` с 3 листами + `.dbf/.fpt` + `.sqlite` + `.sql`) потоково раскладывается в `migration_bundle_sources` с пиковым приростом RAM `< 100 МБ`; `money_parse_completeness_kopecks` работает на потоковом воркере; `check:migration-drift = 0`, `typecheck = 0`, реальные SUT-тесты проходят `< 10 с`.
-- **Прогресс подволны `M1-A`, `M1-Routes (D-14)` и `M1-DDL & Bundles` (`✅ DONE`, 2026-12-02):** Закрыты `D-04`, `D-06`, `D-08`, `D-09`, `D-15` (`waveM1StreamingCore.test.ts`), **`D-05` + `DDL 0311`** (`0311_omni_migrator_v2_bundles.sql` на живом PG18: `migration_bundles`, `migration_bundle_sources`, `migration_delta_watermarks` с `FORCE RLS`, прямые BigInt колонки `source_money_total_kopecks`/`source_advances_kopecks`/`source_debts_kopecks` + `bundle_id`/`sync_mode` на `migration_runs`, `last_synced_hash`/`last_synced_at`/`last_updated_by_run_id` на `migration_entity_links`; Drizzle `system.ts` `check:migration-drift = 0`, DR `backupSchemaParity 3/3`), Multi-Table Bundle & Delta Engine (`bundleDependencyGraph.ts`, `deltaWatermarkStore.ts`, `bundleEngine.ts`, `phases.ts`, `runStore.ts`, `entityLoader*` фикс D-02 `sp` + delta skip), **`D-14` 100%** (все роуты `migrationRoutes/` + `migrationRunRoutes/` на `routeFactories` с `0` `accessGuard`/`permission:"public"`, добавлены `/api/migration/bundles*` и `/api/migration/watermarks`), живой PG18 + Fastify сьют `waveM1BundlesAndDelta.test.ts` (`5/5 PASS`, общий пакет `99/99 PASS`).
-
-#### Волна `M2` — 16 точных Вендор-профилей + FK Graph + 3-Уровневый Встроенный LLM, Адаптивный Квиз & Конвертер Зубных Формул (`D-07`, `D-10`, `D-11`, `D-19`) `✅ DONE`
-- **Статус:** `✅ DONE` (`Horizon-M2-VendorProfilesFkLlmAndToothFormula`, `21:33 02.12`, `committing --only in main`) — 16 CRM-профилей + доноры + `matchBundleVendorProfile`, Stage 2 9 сигнатур + `piiAnonymizer.ts` (0 ПДн across L1/L2/L3) + `fkGraphInference.ts`, Stage 3 `llmClient.ts` на `OmniLlmGateway`+`clinicalModelRouter` (`SOTA_SMART/FAST_CASCADE`, `stripReasoning`, `BoundedTtlMap`) + `humanClarificationEngine.ts` + `ZeroLossUnmappedPolicy` (`legacyMetadata`) + знаковые `*Kopecks` возвраты/авансы/долги (`D-11`), Stage 4 `universalDentalFormulaConverter.ts` + `rtfStripper.ts`; `175/175 PASS` (`32` сьюта), `shared/api scope tsc = 0`, `check:doors = 0`, `check:encoding = 0`, `audit:dice --strict = 200/200`.
-- **Цель:** Дать движку «мозг» — опознавать все 16 CRM из Раздела 2 (`D-07`), автоматически выводить граф связей (FK) для **незнакомой самописной БД**, переключить `migration/llmClient.ts` на наш встроенный [`OmniLlmGateway`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/omniGateway.ts) + [`clinicalModelRouter`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/clinicalModelRouter.ts) (BYOK + SOTA-каскад, фикс `D-19`), внедрить 3-уровневое экономное использование LLM (схема → уникальные словари `<= 300` → генератор человеческих вопросов с локальной подстановкой примеров), `ConfidenceRoutingPolicy` (`>= 92%` автопилот / `< 92%` квиз), `AdaptiveQuestionDeductionEngine`, `ZeroLossUnmappedPolicy`, знаковые деньги/возвраты/авансы/долги (`D-11`) и Универсальный Конвертер Зубных Формул (`D-10`: `FDI`, `Universal 1–32`, `Palmer`, `DentalPRO 100–102`, `StomX 89 ID + JU/JL/C`, русские буквенные `C/P/Pt/R/П/К/О/ИМ`, `MODBL` и свободный текст YCLIENTS).
-- **Границы файлов:**
-  - `apps/api/src/migration/vendorProfiles/profiles/*.ts` (16 точных профилей + перенос алиасов из `services/imports/{infodentAliases,d4wExtractors,identMappers}.ts`)
-  - `apps/api/src/migration/columnProfile.ts` + `fkGraphInference.ts` + `piiAnonymizer.ts`
-  - `apps/api/src/migration/llmClient.ts` (перевод на `OmniLlmGateway` + `clinicalModelRouter`!) + `llmMapper.ts` + `humanClarificationEngine.ts` + `mapping.ts`
-  - `packages/shared/src/migration/humanClarification.ts`
-  - `apps/api/src/migration/normalizers/{universalDentalFormulaConverter,financialAndClinicalNormalizers,phoneAndNameNormalizers,textAndDateNormalizers}.ts`
-- **Критерий приёмки (DoD M2):** Тест 152-ФЗ перехватывает исходящий JSON к мок-`OmniLlmGateway` на всех 3 уровнях и доказывает `0` совпадений с ФИО/телефонами/датами рождения/СНИЛС/адресами из фикстуры (включая Уровень 3 — шаблоны с плейсхолдерами!); тест дисамбигуации безошибочно отличает `Universal #16` (`→ FDI 28`) от `FDI 16` (`→ FDI 16`); тест `AdaptiveQuestionDeductionEngine` подтверждает, что 2 ответа админа дедуктивно снимают зависимые вопросы, а «Не знаю» сохраняет колонку в `legacyMetadata` (`0` потерянных байт); тест Zero-Vendor SQLite/CSV восстанавливает граф `patients <- visits <- payments` с `precision = 100%` при `allowLlm: false`.
-
-#### Волна `M3` — Все 14 Топологических Загрузчиков + Сверка копеек v2 + Откат в 1 клик + Delta Cutover (`D-01`, `D-02`, `D-03`, `D-12`, `D-16`) `✅ DONE`
-- **Статус:** `✅ DONE` (`Horizon-M3-LoadersReconcileRollbackAndDelta`, `22:55 02.12`, `BACKEND FOCUS OVERRIDE`, коммит `--only` в `main`).
-- **Цель:** Закрыть главный функциональный пробел (`D-01`), починить savepoint-хендл `sp` (`D-02`), многоключевое разрешение ссылок `patient/doctor/visit` (`D-03`), оптимистические батчи `<= 250` (`D-12`) и Delta Cutover (`D-16`) — перенести **всю клинику целиком** (`clinics`, `doctors`, `services`, `family_groups`, `patients` + `administrative_profile` + `legacyMetadata` + `patient_duplicate_merge_queues`, `appointments` с обработкой `23P01` overbooking, `visits` + `visit_diaries`, `tooth_states` + `tooth_state_history`, `treatment_plans` + stages + items, `patient_invoices` (`subtotal_kopecks`, `total_kopecks`, `total_price_kopecks` без удалённых `*_rub`) + `invoice_items`, `payments` (`amount_kopecks` без `amount_rub`) + возвраты `"refunded"` + открывающие авансы/долги, `inventory_items`, `generated_documents`/`attachments`, `imaging_studies` со стриминговым SHA-256), 8-проверочную сверку копеек, полный обратный откат `110 -> 10` и **Delta Cutover** с 3-way детектором конфликтов.
-- **Границы файлов:**
-  - `apps/api/src/migration/loader/{index,constants,types,batchPipeline,valueAccessors,entityLoaderClinicsAndDoctors,entityLoaderServices,entityLoaderPatients,entityLoaderAppointments,entityLoaderOdontogram,entityLoaderTreatmentPlans,entityLoaderInvoices,entityLoaderPayments,entityLoaderInventoryAndDocs,entityLoaderImaging,linkResolver}.ts`
-  - `apps/api/src/migration/reconcile.ts` + `deltaCutover.ts` + `engineModules/migrationHistory.ts`
-- **Критерий приёмки (DoD M3):** Интеграционный тест на живом PG18 (`waveM3LoadersReconcileDeltaRollback.test.ts` под `FORCE RLS`: `5/5 PASS`; 32 сьюта миграции: `163/163 PASS` до 5-го юнит-теста `parseKopecksField`, `waveM3` `5/5 PASS` после; `@dental/shared`: `3510/3510 PASS`; `check:ratchet`: `EXIT 0`; `audit:dice --strict --seed 20261202`: PASS) прогоняет полный 14-табличный переезд клиники → проверяет `balanced = true` с расхождением `0` копеек по оплатам, возвратам, авансам и долгам → проверяет `patient_invoices` строго в `*Kopecks BIGINT` → тестирует Delta Cutover (новая строка вставлена, неизменённая в DENTE обновлена, изменённая в DENTE попала в `delta_conflict` без затирания!) → тестирует обратный откат `110 -> 10` с сохранением пост-миграционных пациентов (`retainedPatientsCount = 1`).
-
-#### Волна `M4` — Electron Local Auto-Discovery & Read-Only БД-Коннекторы + Cloud API Pull-Коннекторы (`D-17`) `✅ DONE`
-- **Статус:** `✅ DONE` (`Horizon-M4-DbAndCloudConnectors`, `00:00 03.12`, `BACKEND/DESKTOP FOCUS OVERRIDE`, готово к `--only` коммиту L1 в `main`).
-- **Цель:** Убрать ручные выгрузки Excel для 90% рынка (`D-17`) — в Electron клиника нажимает 1 кнопку для локальных IDENT (`MS SQL`/`tedious`/`.bak` LocalDB), Инфодент/D4W/ArchiMed+ (`Firebird`/`node-firebird`/`gbak`), 1С (`OData $metadata`), МЕДИАЛОГ (`MS SQL`), Renovatio On-Prem (`PG`), а в вебе и Electron вводит ключ API для `DentalPRO`, `StomX`, `Renovatio`, `SQNS`, `YCLIENTS`, `Altegio`.
-- **Границы файлов:**
-  - `packages/shared/src/migration/connectorContracts.ts` + экспорт в `packages/shared/src/index.ts`
-  - `electron/src/{migrationLocalBridge,migrationDbProbeHelpers,migrationImagingScanner}.cjs` + регистрация 5 IPC-каналов в `electron/src/ipcHandlers.cjs` + `electron/preload.cjs`
-  - `apps/api/src/migration/connectors/{sqlReadOnlyGuard,mssqlConnector,firebirdConnector,postgresConnector,mysqlConnector,odata1cConnector,index}.ts`
-  - `apps/api/src/migration/connectors/cloudApi/{rateLimiter,ndjsonPullCache,dentalproApiConnector,stomxApiConnector,renovatioApiConnector,sqnsApiConnector,yclientsAltegioConnector}.ts`
-  - `apps/api/src/routes/migrationRoutes/migrationBundleRoutes.ts` (`POST /api/migration/bundles/:bundleId/ingest-stream`)
-- **Критерий приёмки (DoD M4):** Контрактные тесты каждого коннектора на локальных мок-HTTP/SQLite/PG-стендах (`waveM4DbAndCloudConnectors.test.ts` `5/5 PASS`; все 27 сьютов миграции `149/149 PASS`; `electron/__tests__/waveM4MigrationLocalBridge.test.mjs` и весь Electron-сьют `45/45 PASS`; `tsc` по файлам `M4` = `0` ошибок; `check:backend-rot`: `3380` файлов, 22 правила `= 0`; `check:doors`: `EXIT 0`) проверяют: (а) строгий Read-Only режим; (б) возобновление Pull с места обрыва по `cursor.json`; (в) соблюдение rate-limit и обработку `429` + Renovatio `200 OK { error: 1 }`; (г) 1C `DeletionMark eq false` и очистку нулевых GUID `00000000-...`; (д) потоковый `<=256 KB` DICOM-скан снимков и извлечение в NDJSON.
-
-#### Волна `M5` — UX «3 Бесшовных Пути в два щелчка» (Автопилот / Человеческий Квиз / Эксперт) + SSE Прогресс + Карантин + Снос Legacy (`D-13`, `D-18`)
-- **Цель:** Консолидировать весь пользовательский опыт в единый `MigrationWizard 2.0` (4-State Proof: PC `1440×900` Light/Dark + Mobile `390×844` Light/Dark) с 3 путями (`AutopilotTrustScreen`, `HumanClarificationQuizCard` «1 вопрос на экран + 5 строк целиком + Не знаю», `ExpertColumnMappingDrawer` с предпросмотром «Было → Станет»), перевести прогресс на SSE, починить `file.slice(0, 65536)` (ноль OOM в браузере), добавить разбор карантина и печатный Акт сверки, и **выжечь `git rm` ~10 500 строк гнилого legacy** (`SettingsImportsTab.tsx`, `smartImports.ts`, 17 файлов `smartImports*.ts`, `expressImportRoutes.ts` и осиротевшие парсеры).
-- **Границы файлов:**
-  - `apps/web/src/components/settings/MigrationWizard.tsx` + `migrationModules/{AutopilotTrustScreen,HumanClarificationQuizCard,ExpertColumnMappingDrawer,QuarantineResolverDrawer,ReconciliationActView,useMigrationWizardController}.ts(x)` (строго 200–450L на модуль, 1 Primary CTA `#0d9488`, 0 dev-жаргона и кодов `043/804н/54-ФЗ`, `BottomSheetSurface` на мобильном)
-  - `apps/api/src/routes/migrationRoutes/migrationBundleRoutes.ts` (SSE прогресс + эндпоинты квиза `/bundles/:id/clarify` + интерактивное разрешение карантина + PDF/HTML Акт сверки)
-  - Удаление (`git rm`) `SettingsImportsTab.tsx`, `routes/smartImports.ts`, `services/imports/smartImports*.ts`, `expressImportRoutes.ts` и очистка монтирования в `OwnerSettingsSection.tsx` и `SettingsOperationsTabContent.tsx`.
-- **Критерий приёмки (DoD M5):** Полный 4-State PNG Proof (лично осмотренный через `read_file` — включая экран Автопилота И экран Человеческого Квиза!), `check:ui-purity = 0`, `check:buttons = 0`, `check:ui-xray = 0`, `check:doors = 0`, реальный E2E сценарий «2 щелчка + квиз + откат».
-
-#### Волна `M6` — Интеграция массового DICOM/Фотопротокола, Стресс-бенчмарк на `LOW_SPEC` (100К строк) и Финальная Приёмка — `✅ DONE (03.12.2026)`
-- **Цель:** Завершить сквозной потоковый перенос архивов снимков (DICOM + фотопротоколы + пути `IDENT.Xray`/Инфодент/StomX → `dicomStudyIngestService` + очередь ручной привязки нераспознанных), прогнать реальный нагрузочный бенчмарк `100 000` строк под ограничением `--max-old-space-size=1536` и закрыть полный набор 13 регрессионных фикстур.
-- **Фактический замер (`100K Bench` + PG18):** `100 000` строк (`20K` пациентов + `40K` визитов + `40K` платежей) загружены и сверены за **`37.65s`** (`reconcile = 2.64s` с `SET LOCAL enable_nestloop = off`), пик `RSS = 406.7 МБ`, `heapUsed = 259 МБ`, `deltaKopecks = 0` (`8176237500` коп.), `perRowLlmCalls = 0`; `173/173` миграционных + `87/87` API + `126/126` сервисных тестов PASS, `apps/api` & `@dental/shared` `tsc = 0`.
-- **Критерий приёмки (DoD M6):** `100 000` строк пациентов + визитов + оплат проходят за `< 60 сек` при пике RSS `< 450 МБ`, `0` ошибок `tsc`/`check:ratchet`/`audit:dice`, `0` копеек расхождения в Акте сверки.
+> ✅ **Волны `M1–M6` реализованы в `HEAD`** (актуальный статус см. в сводной таблице в шапке документа). Подробные пофайловые отчёты и замеры `M1–M6` (§5.1) перенесены 1:1 в [`_archive/UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT_ARCHIVE.md) (в рутинной работе **НЕ читать**).
 
 ---
 
@@ -1247,7 +1196,7 @@ sequenceDiagram
 15. **Никаких зашитых «единственно верных» таблиц для закрытых МИС (IDENT / Инфодент / МЕДИАЛОГ)!** Все SQL-коннекторы обязаны сначала прочитать системный каталог СУБД (`INFORMATION_SCHEMA` / `RDB$RELATIONS` / `sqlite_master`) и сматчить живую схему через профили + `ForeignKeyGraphInference` — тогда перенос не сломается ни на старой версии 2018 года, ни на обновлении 2026 года.
 16. **НИКОГДА не сжигай токены встроенной LLM построчно на 500 000 строках!** Подключайся к нашему [`OmniLlmGateway`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/omniGateway.ts) + [`clinicalModelRouter`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/clinicalModelRouter.ts) (BYOK + SOTA-каскад) строго на 3 уровнях: схема (`1` вызов) → уникальные словари `<= 300` терминов (`<= 6` вызовов) → формулировка `<= 7` вопросов квиза (`1` вызов). Саму миграцию строк всегда гонит локальный потоковый движок за `0` токенов!
 17. **НИКОГДА не вываливай неподготовленному админу таблицу из 60 технических колонок при `confidence < 92%`!** Показывай максимум `3–7` пошаговых карточек по **1 человеческому вопросу на экран** с живыми примерами, кнопкой *«Показать 5 карточек целиком»* и обязательной дедукцией после каждого ответа; полную таблицу держи в опциональном Пути 3 (*«Показать все поля»*).
-18. **НИ ОДИН байт данных не должен пропасть молча при «Не знаю»!** Нераспознанные колонки и колонки с ответом «Не знаю» обязаны аккуратно сохраняться в `administrative_profile.legacyMetadata` (и `migration_staging_records.raw_json`), а при любой ошибке админа (перепутал долг с авансом) обязан безотказно работать **Откат в 1 клик** с правкой 1 ответа без повторной заливки файлов!
+18. **НИ ОДИН байт данных не должен пропасть молча при «Не знаю»!** Нераспознанные колонки и колонки с ответом «Не знаю» обязаны аккуратно сохраняться в `administrative_profile.legacyMetadata` (и `migration_staging_records.raw_json`), а при любой ошибке админа (перепутал долг с авансом) обязан безотказно работать **быстрый откат переноса** с правкой 1 ответа без повторной заливки файлов!
 19. **Полный доменный и экранный охват миграции (`M1–M6`):** помимо пациентов, визитов и смет переносить `lab_orders` (наряды ЗТЛ), `inventory_items` (остатки склада), правила ЗП и потоковый импорт фото/DICOM в рамках бюджета `4 ГБ ОЗУ / 5400 RPM HDD`; все экраны и состояния Omni-Migrator 2.0 (Автопилот, Человеческий Квиз, Таблица Эксперта на `DenteVirtualTable`, Карантин, Акт сверки и Откат) строятся на примитивах `components/ui/`, регистрируются в `screen-targets.mjs` и проходят `check:ui-xray` и `check:ui-purity` в 4 состояниях.
 
 ---
@@ -1257,3 +1206,363 @@ sequenceDiagram
 2. **Фоновая ночная миграция тяжёлых медиа-архивов (`10–200 ГБ` снимков/ОПТГ/фото) с троттлингом HDD (`M4/M6`):**
    - Пациенты, визиты и прайс переключаются за `15–40 минут`, чтобы клиника работала уже с утра;
    - Многогигабайтный архив фото и DICOM старой МИС догружается отдельным фоновым потоком `concurrency = 1` (в локальный `MediaVault` / NAS ИЛИ через presigned `Selectel/Yandex S3` для облака) преимущественно в нерабочие часы клиники (`clinicTimezone`), не тормозя `5400 RPM HDD` во время приёма!
+
+
+---
+
+## РАЗДЕЛ 6. ПОСТ-`V2.9-D` РЕВИЗИЯ, ПОФАЙЛОВАЯ 2FP-КАРТА `M5-CLEANUP` И СДВИГ DDL (`0332`)
+
+> **Контекст среза (`04.12.2026`, `HEAD = a8290c3294`):** после коммитов `V2.9-B` (`6b1ce82745`), `M5` (`03a86da32f`), `S4-A` (`258dc43781`), `F10-B` (`50b748de8e`), `V2.9-D` (`f91f2bd2c4`), `V3-B1/B2` (`cecc8c26af`) и `V2.9-C` (`a8290c3294`) ядро Omni-Migrator 2.0 (`M1–M6`) полностью работоспособно в `HEAD`, включая все форматы `D-08` и боевые БД-драйверы `D-17`. Ниже зафиксирована **точная 2FP-карта закрытия оставшихся 2 хвостов (`M5-Cleanup` + `D-12`)** и актуальный реестр DDL-слотов.
+
+### 6.1. Фактическая ревизия `M1–M6 + V2.9-D` в `HEAD`
+
+| Компонент | Подтверждённое состояние в `HEAD` (`04.12.2026`) | Доказательство `[ФАЙЛ / ЗАВИСИМОСТЬ]` |
+|---|---|---|
+| **Бинарные форматы (`D-08`)** | ✅ **Закрыт 100%** (`V2.9-D` `f91f2bd2c4`) | `apps/api/src/migration/formats/accessReader.ts` (`346L`, `mdb-reader@3.2.2`), `archiveContainers.ts` (`685L`, `7zip-bin@5.2.0` + `node-unrar-js@2.0.2`), `officeExtractors.ts` (`427L`, `mammoth@1.13.0` + `unpdf@2.2.3` + HTML-таблицы), `streamStageModules/binaryFormatStage.ts` (`362L`), тесты `waveD08BinaryExtractors.test.ts` (`592L`). |
+| **Боевые драйверы СУБД (`D-17`)** | ✅ **Закрыт 100%** (`V2.9-B` + `V2.9-D`) | `apps/api/package.json`: `tedious@^20.4.3`, `node-firebird@^2.21.0`, `mysql2@^3.26.1`, `sax@^1.1.4` (`@types/sax@^1.2.7`), `sharp@^0.35.3`; `electron/package.json`: `pg@^8.15.6`, `tedious@^20.4.3`, `node-firebird@^2.21.0`, `mysql2@^3.26.1`. |
+| **Стресс-производительность (`M6`)** | ✅ **Закрыт 100%** (`a6fb6084cb`) | `100 000` строк (`20K` пациентов + `40K` визитов + `40K` платежей) за **`37.65s`** (`reconcile = 2.64s`), пик RSS **`406.7 МБ`** под `--max-old-space-size=1536`, `deltaKopecks = 0`, `perRowLlmCalls = 0`. |
+| **Мастер 2.0 UI (`M5` Core)** | ✅ **Закрыт 100%** (`03a86da32f`) | `MigrationWizard.tsx` + 13 модулей в `apps/web/src/components/settings/migrationModules/*`, `AutopilotTrustScreen`, `HumanClarificationQuizCard`, `ExpertColumnMappingDrawer`, `QuarantineResolverDrawer`, `ReconciliationActView`, `8/8` PNG `VisualQA R2 ACCEPT`. |
+| **Актуальная вершина DDL** | **`0319`** на диске | В `apps/api/drizzle/` уже лежат `0000_canonical_baseline.sql`, `0315` (`B8`), `0316` (`V2.9-B`), `0317` (`V3-B1`), `0318` (`V3-B2`), `0319` (`V3-B3`). **Все новые DDL мигратора `M7` закреплены в линейном слоте `0332` (совместно с `G1–G4`)** (под арбитражем `00_MASTER_EXECUTION_ORDER.md`). |
+| **Остаток `D-12` (`*Rub` в `shared`)** | 🟡 **5 полей к удалению** | `packages/shared/src/migration.ts:203` (`"service.priceRub"`), `:270` (`"payment.amountRub"`), `:455-457` (`sourceMoneyTotalRub`, `loadedMoneyTotalRub`, `quarantinedMoneyTotalRub`). |
+| **Остаток `V2.9-C` в `bundleEngine.ts`** | 🟡 **1 legacy import** | `apps/api/src/migration/bundleEngine.ts:17` всё ещё импортирует `withTenantCtx` рядом с `withTenantReadCtx` (`934L` — нарезать на `bundleEngine.ts` + `bundleExecutionRunner.ts` + перевести запись на `withTenantWriteCtx`). |
+
+---
+
+### 6.2. Точная пофайловая 2FP-карта `M5-Cleanup` (с защитой живого `clinicPublicLookupRoutes.ts`!)
+
+Графовый аудит `codebase-memory` (`search_graph` + `trace_path`) и сквозной `batch_search` по всему монорепозиторию вскрыли **3 критические скрытые привязки**, из-за которых слепое `git rm apps/api/src/services/imports/**` сломало бы онбординг, настройки реквизитов и ИИ-инструменты:
+
+```mermaid
+flowchart LR
+    subgraph LIVE["✅ ЖИВЫЕ ПОТРЕБИТЕЛИ (НЕ ЛОМАТЬ!)"]
+        WIZ["ClinicLaunchWizard<br/>onboardingV2Api.ts:237"]
+        STAFF["StaffSettings<br/>useStaffSettingsLogic.ts:366"]
+        AI["AI DB Tool<br/>ai/dentalTools/databaseModules/csvParser.ts:16"]
+    end
+
+    subgraph ROUTE["✅ ЖИВОЙ РОУТ (СОХРАНИТЬ!)"]
+        CPLR["routes/clinicPublicLookupRoutes.ts (49L)<br/>POST /api/imports/smart/clinic-public-lookup"]
+    end
+
+    subgraph LEGACY["🔴 LEGACY НА СНОС (M5-Cleanup)"]
+        L1["services/imports/smartImportsClinicLookup.ts (510L)"]
+        L2["services/imports/smartImportsReports.ts (636L)"]
+        L3["services/imports/csvParser.ts"]
+        L4["routes/smartImports.ts (462L) + 15 smartImports*.ts"]
+        L5["routes/migrationRoutes/expressImportRoutes.ts (443L)"]
+        L6["web/components/settings/SettingsImportsTab.tsx (460L)<br/>+ web/components/settings/imports/** (38 файлов)"]
+        L7["web/hooks/domains/useMigrationQueries.ts (597L)"]
+    end
+
+    WIZ & STAFF -->|"POST"| CPLR
+    CPLR -->|"Шаг 1: Extract & Port!"| L1 & L2
+    AI -->|"Шаг 1: переключить на migration/parsers/delimited.ts"| L3
+```
+
+#### Строгий 4-шаговый порядок выполнения `M5-Cleanup` (любое нарушение порядка ломает `tsc` / прод-онбординг!):
+
+| Шаг | Действие | Точные файлы | Инженерное правило безопасности |
+|---:|---|---|---|
+| **1** | **Extract & Port (ДО любого `git rm`!)** | 1) Вынести `buildClinicPublicLookup` + `parseSmartImportPayload` из `apps/api/src/services/imports/smartImportsClinicLookup.ts` и `smartImportsReports.ts` в новый чистый сервис **`apps/api/src/services/clinic/clinicPublicLookupService.ts`** (`<= 380L`, `defineStreamRoute`-safe, 0 ссылок на `smartImports*`).<br>2) Переключить импорты в **`apps/api/src/routes/clinicPublicLookupRoutes.ts:11-12`** на `clinicPublicLookupService.js` (URL `POST /api/imports/smart/clinic-public-lookup` и опциональный чистый алиас `POST /api/clinic/public-lookup` — сохранить обратную совместимость с `onboardingV2Api.ts:237` и `useStaffSettingsLogic.ts:366`!).<br>3) Перевести **`apps/api/src/ai/dentalTools/databaseModules/csvParser.ts:7-16`** напрямую на канонический `apps/api/src/migration/parsers/delimited.ts` (или локальный helper в `databaseModules/`). | Проверить, что `D4W_PROFILE` (`migration/vendorProfiles/profiles/d4w.ts:5`) упоминает `d4wExtractors.ts` только в комментарии — реального `import` нет. |
+| **2** | **Отвязка мёртвых регистраций и фронтового хука** | 1) `apps/api/src/serverModules/routeRegistrar.ts`: удалить импорт и вызов `registerSmartImportRoutes(app)`, **оставить `registerClinicPublicLookupRoutes(app)`**!<br>2) `apps/api/src/routes/migration.ts:17,30`: удалить импорт и вызов `registerExpressImportRoutes(app)`.<br>3) `apps/web/src/hooks/appLogic/index.ts`, `types.ts` и `tests/utils/appLogicAstInspector.ts`: удалить подключение **`useMigrationQueries`** (`597L` — вызывает 13 мёртвых `/api/imports/smart/*` эндпоинтов, `trace_path` подтвердил единственного вызывающего `useAppLogic`). | Предварительно проверить `batch_search` по всем методам, возвращаемым `useMigrationQueries`, чтобы убедиться, что `SettingsView` и `MigrationWizard` их не используют (`MigrationWizard` ходит строго в `migrationWizardApi.ts` → `/api/migration/bundles*`). |
+| **3** | **Физический `git rm` legacy-слоя (Backend + Frontend)** | **Backend (`34` файла, `~14 500` строк):**<br>- `apps/api/src/routes/smartImports.ts` (`462L`)<br>- `apps/api/src/routes/migrationRoutes/expressImportRoutes.ts` (`443L`)<br>- Весь каталог `apps/api/src/services/imports/**` (`32` файла: `SmartImportEngine.ts`, `smartImports*.ts` [17 файлов], `d4w*.ts`, `ident*.ts`, `infodent*.ts`, `csvParser.ts`, `Dental4WindowsXmlParser.ts`, `IdentJsonParser.ts`, `InfodentCsvParser.ts`, `index.ts`, `parsers.test.ts`).<br>**Frontend (`40` файлов):**<br>- `apps/web/src/components/settings/SettingsImportsTab.tsx` (`460L`, `in=0` по графу!)<br>- Весь каталог `apps/web/src/components/settings/imports/**` (`38` файлов, включая `migrationAutopilot/*`, `migrationProbe/*`, `logic/*`, старые тесты `settingsImportsDecomposition.test.tsx`, `migrationAutopilot.test.tsx`)<br>- `apps/web/src/hooks/domains/useMigrationQueries.ts` (`597L`).<br>**Устаревшие поля `D-12`:** удалить 5 `*Rub` полей в `packages/shared/src/migration.ts:203,270,455-457` (и их потребителей в API/Web, заменив строго на `*Kopecks BIGINT`). | Переписать/очистить ссылки в `wave10RoutesAndStrictSchemas.test.ts`, `waveB2B3BRouteFactoriesFinals.test.ts`, `settingsAndSchemasFixerSurgeon.test.ts`, `moduleErrorBoundary.test.ts`, `visitSoapTemplatesAutonomy.test.tsx`, `scripts/lib/route-topology.mjs`, `scripts/lib/web-surface-source.mjs`. |
+| **4** | **Финализация OpenAPI, Ratchet и Нарезка монолитов** | 1) `npm run openapi:generate` + `npm run openapi:generate -- --check` (удалит мёртвые `/api/imports/smart/*` пути из `openapi.generated.json`, сохранив `/api/imports/smart/clinic-public-lookup`).<br>2) Декомпозиция оставшихся монолитов мигратора `> 800L`: `bundleEngine.ts` (`934L`, заменить `withTenantCtx` → `withTenantWriteCtx`), `reconcile.ts` (`> 900L`), `parsers/structured.ts` (`> 1000L`). | Полный прогон `typecheck`, `check:doors`, `check:route-factories`, `check:ratchet -- --no-tighten`, `audit:dice --strict` + живой тест `clinicPublicLookupRoutes` (`POST /api/imports/smart/clinic-public-lookup` с ИНН и названием клиники). |
+
+---
+
+### 6.3. Закрепление новых DDL мигратора в линейном слоте `0332`
+
+Поскольку в `apps/api/drizzle/` уже заняты слоты до **`0319_v3_b3_unit_margin_supply_and_edo.sql`** включительно, все дальнейшие расширения БД для **Волны `M7` (Раздел 7 ниже)** выносятся в отдельную координируемую миграцию **`0332_g1_g4_m7_dual_source_fiscal_advances_and_trojan_audit.sql`** (совместно с `G1–G4` под арбитражем `00_MASTER_EXECUTION_ORDER.md`, строго под `ENABLE + FORCE ROW LEVEL SECURITY`):
+1. Расширение `payments` и `advance_deposit_taggings`: колонки фискализации перенесённых авансов (`legacy_advance_already_fiscalized BOOLEAN NOT NULL DEFAULT false`, `legacy_fiscal_doc_number TEXT`, `legacy_fiscal_receipt_date TIMESTAMPTZ`, `legacy_advance_remaining_kopecks BIGINT`) — защита от двойного чека ККТ 54-ФЗ (см. §7.2.1!).
+2. Таблица `migration_source_merges` (`FORCE RLS`) — журнал кросс-системной склейки нескольких источников (`primary_bundle_id`, `secondary_bundle_id`, `merge_strategy`, `matched_patients_count`, `quarantined_ambiguous_count`, `conflict_policy`).
+3. Таблица `migration_media_backfill_jobs` (`FORCE RLS`) — очередь ночной/фоновой догрузки `10–200 ГБ` медиа/DICOM с окнами троттлинга по `clinics.timezone`, курсором файлов, SHA-256 и `concurrency = 1`.
+4. Таблица `migration_revenue_audit_reports` (`FORCE RLS`) — персистентный снапшот `Trojan Revenue Audit` (вычисленный за 60 сек в режиме `dry_run` без записи в боевые таблицы клиники), включая разбивку замороженной выручки в `*Kopecks BIGINT` и обезличенный экспорт PDF.
+
+
+---
+
+## РАЗДЕЛ 7. СЛОЖНЫЕ БОЕВЫЕ КЕЙСЫ ПЕРЕЕЗДА КЛИНИК И ГЕНЕРАТОР `TROJAN REVENUE AUDIT PDF` (ВОЛНА `M7`, `DDL 0332`)
+
+> **Миссия Раздела 7:** Базовый движок `M1–M6` уже переносит чистую 1-источниковую базу за `37.65s`. Но в живых частных стоматологиях РФ (`1–15` кресел) реальный переезд упирается в 3 жёстких вызова, на которых ломаются все шаблонные импортёры: (1) **расщеплённые базы** (МИС + amoCRM/Битрикс24 + свежий Excel-прайс), (2) **живые деньги и наряды на выходных** (авансы, по которым УЖЕ пробит чек ККТ по `54-ФЗ` — нельзя пробить второй раз!, рассрочки, гарантии, незакрытые коронки в ЗТЛ, `200 ГБ` КЛКТ на `5400 RPM HDD`), и (3) **как вообще уговорить владельца переехать** без отдела продаж — через 60-секундный `Trojan Revenue Audit PDF` на его реальных цифрах.
+
+---
+
+### 7.1. Dual-Source / Tri-Source Merge (`IDENT / D4W / 1С` + `amoCRM / Битрикс24` + `Excel прайс`)
+
+#### Почему это массовый реальный кейс в РФ
+До `40%` частных стоматологий на `2–10` кресел работают в **разорванной связке из 2–3 систем**:
+- **Источник A (Клинический + Финансовый SSOT):** `IDENT`, `Dental4Windows`, `Инфодент`, `1С:Медицина` или `StomX` — здесь паспортные ФИО, приёмы, зубная формула, счета, авансы и долги.
+- **Источник B (Лиды и продажи — `amoCRM` / `Битрикс24`):** здесь первичные обращения, UTM-метки, записи звонков, переписки, причины отказов от КТ/имплантации, незавершённые сделки и задачи администратора. В сделках имена часто грязные (`"Анна имплант с Инсты"`, `"Сергей (боль 36)"`).
+- **Источник C (Актуальный прайс-лист — `Прайс_2026_утверждён.xlsx`):** главный врач часто хочет переехать сразу с новым обновлённым прейскурантом (поднятые цены + коды `804н` + новая база `salary_price_kopecks`), сохранив при этом старые цены в исторических счетах/визитах.
+
+#### Архитектура склейки без плодения дублей (`MultiSourceMergeEngine`)
+
+```mermaid
+flowchart TD
+    SA["Источник A (Priority 1 — Clinical SSOT)<br/>IDENT / D4W / Инфодент / 1С"] --> NORM["Каноническая нормализация ключей<br/>E.164 Multi-Phone + FIO/Ё + ДР + СНИЛС"]
+    SB["Источник B (Priority 2 — Lead/CRM SSOT)<br/>amoCRM / Битрикс24"] --> NORM
+    SC["Источник C (Priority 1 для новых цен)<br/>Актуальный Excel Прайс"] --> PM["PriceList Matcher<br/>804н код -> Артикул -> Levenshtein >= 0.90"]
+
+    NORM --> MATCH["5-Pass Graph Resolution + Family Guard<br/>(Защита от склейки «Мать + Ребёнок»!)"]
+    MATCH -->|"Score >= 88"| MERGE["Автослияние с Field-Level Survivorship<br/>(ФИО/паспорт из A + UTM/сделки/отказы из B)"]
+    MATCH -->|"Score 62..87"| QUEUE["patient_duplicate_merge_queues<br/>(Отдельная карточка + разбор после старта)"]
+    MATCH -->|"Score < 62 (только в B)"| LEAD["Новый лид в LeadJourneyMatrixView (V3-F2)<br/>без засорения клинической базы пустышками"]
+    PM -->|"Старые счета неизменны"| CAT["service_catalog_items<br/>(Актуальные цены + salaryPriceKopecks из C)"]
+```
+
+#### 1. Пятиуровневый детерминированно-вероятностный алгоритм матчинга пациентов (`score 0..100`)
+
+1. **Нормализация мульти-телефонов E.164:**
+   - Одна ячейка Excel/amoCRM часто содержит `"8 (916) 123-45-67, +7 926 765-43-21 (муж)"`. Экстрактор вытаскивает **массив всех валидных мобильных номеров** (`+79XXXXXXXXX`, отбрасывая короткие/фиктивные `+79999999999`, `+70000000000`, `8800...` и номер самой клиники из `clinics.phone`!).
+   - Все номера индексируются в `phoneIndex: Map<e164, PatientCandidate[]>` (ограничен `BoundedTtlMap` на `LOW_SPEC`).
+2. **Нормализация ФИО и дат рождения:**
+   - Приведение `ё → е`, удаление служебных приписок amoCRM в скобках и после тире (`"Иванова Анна (КТ, отказ)"` → `surname: "иванова", firstName: "анна"`), отделение девичьей фамилии (`"Смирнова (Петрова)"` индексируется по обеим фамилиям!), нормализация инициалов (`"Иванов И.И."`).
+3. **🛑 АНТИ-ЛОВУШКА «МАТЬ + РЕБЁНОК НА ОДНОМ ТЕЛЕФОНЕ» (`FamilyCollisionGuard`):**
+   - В стоматологии `15–25%` детских карточек и `5–8%` семейных пар записаны **на один номер мобильного телефона родителя**! Наивный матчинг *«телефон совпал = один пациент»* необратимо склеивает маму (`1987 г.р.`) и 8-летнего сына (`2018 г.р.`) в одну медкарту с молочными и коренными зубами вперемешку!
+   - **Жёсткое правило `FamilyCollisionGuard`:**
+     - Если совпал `phone E.164`, **ОБЯЗАТЕЛЬНО** проверяются имя и дата рождения:
+       - Если у обеих записей есть `birthDate` и `|birthYearA - birthYearB| >= 15` (или `birthDateA !== birthDateB` при разных именах) → **СЛИЯНИЕ ЗАПРЕЩЕНО (`score = 0`)!** Вместо слияния создаются/сохраняются 2 разные карточки и автоматически предлагается ребро **`family_groups`** (родитель ↔ ребёнок).
+       - Если у обеих записей есть `firstName` и `levenshteinSimilarity(firstNameA, firstNameB) < 0.65` (например `Елена` vs `Артём`, не является уменьшительным синонимом из словаря `RU_DIMINUTIVES`: `Александр/Саша`, `Екатерина/Катя`, `Анна/Аня`) → **СЛИЯНИЕ ЗАПРЕЩЕНО!** Перевод в семейную связь или в `patient_duplicate_merge_queues`.
+       - Если в `amoCRM` записано только `"Аня (ребёнок 7 лет)"` без фамилии, а на этом телефоне в `IDENT` есть `Иванова Елена (1988)` и `Иванов Артём (2019)` — сделка привязывается строго к `family_group` / ребёнку по совпадению возраста/имени, а при неоднозначности — в карантин с пометкой `family_phone_ambiguous`.
+       - **Детектор «мусорных / общих телефонов ДМС и админов» (`SharedPhoneQuarantine`):** если один `phone E.164` в Источнике A/B привязан к **`>= 6` разных пациентов с `distinctSurnames >= 5`** (типичная ошибка старых баз, когда регистратор вписывает свой телефон или телефон куратора ДМС), этот номер исключается из индекса автослияния (`shared_agency_or_staff_phone`) — 0 ложного объединения посторонних людей!
+       - **Смена фамилии после брака:** если точно совпали `birthDate` + `firstName` + `phone E.164` при разной фамилии (`Петрова Елена 1992` ↔ `Смирнова Елена 1992`), разрешается мягкое объединение с сохранением прежней фамилии в `previous_last_name` + записью в аудит (при разных именах/поле — строгий запрет!).
+4. **Матрица скоринга и пороги:**
+
+| Сигнал совпадения | Баллы | Условие защиты |
+|---|---:|---|
+| Точный `SNILS` (валидная контрольная сумма) | **`+100`** | Безусловное совпадение (если не конфликт `birthDate` → карантин). |
+| Точный `phone E.164` + точное `ФИО` (или `Фамилия + Имя`) | **`+95`** | Пройдена проверка `FamilyCollisionGuard`. |
+| Точный `phone E.164` + совпадение `Имя` (вкл. словарь уменьшительных `Катя=Екатерина`) при пустой фамилии в Источнике B (`amoCRM`) | **`+90`** | Если на этом телефоне ровно 1 кандидат с таким именем в Источнике A! |
+| Точное `ФИО` + точная `birthDate` (даже если пациент сменил телефон!) | **`+92`** | Новый телефон из Источника B добавляется в `secondaryPhones`, основной из Источника A сохраняется. |
+| Точный `phone E.164`, но в Источнике B только `"Лид без имени"` / `"Клиент 916..."` | **`+75`** | Если на телефоне ровно 1 пациент в Источнике A → привязка сделки к нему (`+88`); если `>= 2` (семья) → `62..87` карантин. |
+| Похожее `ФИО` (`Levenshtein >= 0.85`) без совпадения телефона и ДР | **`+68`** | Строго `patient_duplicate_merge_queues` (никогда не сливать однофамильцев автоматически!). |
+
+5. **Политика выживания полей (`Field-Level Survivorship Policy`):**
+   - **Клинические и паспортные поля** (`lastName`, `firstName`, `middleName`, `birthDate`, `passport`, `snils`, `cardNumber`, `tooth_states`, `visits`, `payments`): побеждает **Источник A (`priority = 1`, МИС)**. Источник B (`amoCRM`) может заполнять **только пустые (`NULL`)** поля (например, `email` или второй телефон).
+   - **Маркетинговые и воронковые поля** (`utmSource`, `utmMedium`, `utmCampaign`, `adChannel`, `firstLeadCreatedAt`, `lostReasons[]`, `openSalesTasks[]`, `crmDeals[]` → `LeadJourneyMatrixView`): побеждает **Источник B (`amoCRM/Битрикс24`)**. Если сделка в `amoCRM` была в этапе *«Отказ / Дорого / Думает после КТ»*, а в `IDENT` по этому пациенту уже есть оплаченный имплант позже даты сделки — система автоматически помечает сделку как `converted_in_mis` (не тревожить пациента ложным дожимом!).
+   - **Актуальный прайс (Источник C — `Excel`):** матчится к `service_catalog_items` по каскаду `order804nCode` → `vendorSkuCode` → `normalizedTitle (Levenshtein >= 0.90)`. Совпавшие услуги обновляют `price_kopecks`, `base_price_kopecks`, `salary_price_kopecks`, `is_active = true`; старые услуги из Источника A, которых нет в Источнике C, остаются с `is_active = false` (архив), чтобы исторические счета и визиты не потеряли ссылки (`FK`) и оригинальные суммы!
+
+---
+
+### 7.2. Weekend Zero-Downtime Cutover живых финансов, клиники, ЗТЛ (`0318`) и `200 ГБ` медиа
+
+#### 7.2.1. Перенос активных авансов/депозитов БЕЗ повторного чека ККТ (`54-ФЗ` ФФД 1.2 тег `1215`)
+
+> **🛑 КРИТИЧЕСКИЙ ФИСКАЛЬНЫЙ ИНВАРИАНТ (54-ФЗ):**
+> Если пациент внёс предоплату `150 000 ₽` за ортодонтию или имплантацию в старой программе (`IDENT` / `DentalPRO` / `1С`) **до дня переезда**, касса клиники **УЖЕ пробила фискальный чек прихода** (признак способа расчёта `1/2/3` — предоплата/аванс) и отправила его в ОФД/ФНС.
+> Если при миграции записать эту сумму как обычный платёж DENTE:
+> - либо ККТ пробьёт **второй чек прихода** (двойное налогообложение + штраф ФНС по ст. 14.5 КоАП РФ),
+> - либо при фактическом закрытии лечения через месяц касса DENTE не сформирует **чек полного расчёта с зачётом аванса (тег `1215`)**, нарушив ФФД 1.2!
+
+**Точный сквозной механизм DENTE (`DDL 0332` поверх `V3-B3B 0320` + Касса + ККТ АТОЛ/Штрих-М `H1`):**
+
+1. **При загрузке открывающего аванса (`entityLoaderPayments.ts` / `opening_balance`):**
+   - Для каждой записи `advanceBalanceKopecks > 0n` создаётся проводка в `payments` + `advance_deposit_taggings` со строгим набором атрибутов:
+     - `payment_kind = 'opening_advance_migration'`
+     - `amount_kopecks = advanceBalanceKopecks` (`BIGINT`)
+     - `legacy_advance_already_fiscalized = true` (по умолчанию `true` для всех мигрированных авансов; оператор может явно переключить конкретную строку в `false`, только если это нефискализированный «перевод на карту» под дофискализацию!)
+     - `legacy_advance_remaining_kopecks = advanceBalanceKopecks` (`BIGINT`, уменьшается атомарно под `SELECT ... FOR UPDATE ORDER BY id ASC` при каждом зачёте!)
+     - `legacy_fiscal_doc_number` / `legacy_fiscal_receipt_date` (если удалось вытащить ФД/дату чека из `IDENT`/`1С`/`DentalPRO`, иначе `NULL`)
+     - `fiscal_status = 'externally_fiscalized_legacy'`
+     - `client_mutation_id = 'mig-open-adv:<bundleId>:<patientExtId>'`
+   - **Жёсткие запреты при вставке:**
+     - **0 записей в `fiscal_receipt_queue`** (ККТ молчит, дубль чека физически невозможен!);
+     - **0 записей в `cash_operations`** (физический наличный ящик кассовой смены не раздувается деньгами, которые инкассировали 3 месяца назад!).
+2. **В момент оказания и закрытия услуги в DENTE (через 1 день или через 10 месяцев после переезда):**
+   - Пациент закрывает этап лечения на `80 000 ₽` (из них `60 000 ₽` списывается с перенесённого аванса, `20 000 ₽` доплачивает картой).
+   - Финансовый движок DENTE в одной `READ WRITE` транзакции:
+     1. Уменьшает `legacy_advance_remaining_kopecks` (`150 000,00 → 90 000,00 ₽`) с записью в `advance_deposit_taggings`;
+     2. Ставит в `fiscal_receipt_queue` **один канонический чек ФФД 1.2 «Полный расчёт»** (`paymentMethodType = 4`):
+        - `electronicPaymentKopecks` (тег `1081`): `2 000 000n` (`20 000 ₽` — фактическая доплата картой);
+        - **`advancePaymentKopecks` (тег `1215` — «Сумма по чеку предоплатой (зачётом аванса)»):** `6 000 000n` (`60 000 ₽`);
+        - `cashPaymentKopecks` (тег `1031`): `0n`.
+   - **Результат в ФНС и Z-отчёте:** Z-отчёт смены показывает честные `20 000 ₽` эквайринга, а ФНС получает юридически безупречное закрытие ранее пробитого аванса тегом `1215` на `60 000 ₽` без повторного налогообложения!
+3. **Если пациент передумал лечиться и просит вернуть перенесённый аванс (полностью или частично):**
+   - Касса DENTE видит `legacy_advance_already_fiscalized = true`, проверяет `refundAmountKopecks <= legacy_advance_remaining_kopecks` и формирует честный чек **«Возврат прихода»** (`checkType = 'sellReturn'`) с выбором фактического канала возврата (`cash` из ящика `"main"` с проверкой достаточности наличного остатка — при нехватке предлагает разделение `cash + bank_transfer` или внесение размена, без ухода кассы в минус — ИЛИ `card`/`bank_transfer` мимо ящика `"main"`, мандат `8bm`), после чего атомарно уменьшает `legacy_advance_remaining_kopecks` ровно на `refundAmountKopecks` (при частичном возврате остаток сохраняется для следующих визитов!).
+
+#### 7.2.2. Живые рассрочки, семейные балансы, гарантийные сроки и открытые наряды ЗТЛ (`DDL 0318`)
+
+| Живая сущность клиники | Целевые таблицы DENTE PG18 | Точная логика переноса (без поломок после старта) |
+|---|---|---|
+| **Открытые рассрочки** | `installment_contracts`, `installment_schedule_items` | Переносятся только активные/недооплаченные договоры (`remainingKopecks > 0n`). Уже погашенные в старой МИС платежи графика пишутся со статусом `paid_legacy` (не генерят новых чеков и не шлют напоминания!), будущие — со статусом `scheduled` и реальной датой `due_at`. Сверка: `SUM(paid_legacy) + SUM(scheduled) === contract.totalKopecks` (до копейки!). |
+| **Семейные балансы** | `family_groups` (`balance_kopecks`), `patients.family_group_id` | **Защита от двойного учёта аванса!** В `IDENT`/`DentalPRO` семейный депозит нередко отображается на экране у каждого члена семьи. Профайлер и `Reconcile` проверяют: если `family_group_balance === sum(member_advances)` — аванс переносится строго **1 раз** на уровень `family_groups` (с флагом `legacy_advance_already_fiscalized = true`), а личные дубли у детей обнуляются с записью в Акт сверки! |
+| **Гарантийные сроки** | `patient_warranties` (поверх `L1 MedLegal Shield`) | Перенос всех действующих гарантий (`expires_at > now()`, срок `12–60` мес, `tooth_number` FDI, `service_name`, `doctor_id`, условие обязательного профосмотра раз в 6 мес). Врач на приёме видит активную гарантию, а `RecallEngine` (`R1`) автоматически напоминает о сохранении гарантии за 14 дней до 6-месячного срока! |
+| **Незакрытые наряды ЗТЛ (`DDL 0318`)** | `lab_orders`, `lab_order_revisions`, `dental_lab_partners` (`V3-B2`) | Переносятся **все незакрытые** (`status IN ('draft', 'sent_to_lab', 'in_production', 'try_in', 'ready_for_delivery')`) наряды в лабораториях: `lab_name` → матчинг в `dental_lab_partners`, `patient_id`, `doctor_id`, `tooth_numbers[]` (FDI), `shade_vita`, `due_date`, `lab_cost_kopecks`, `is_prepaid_to_lab`. Архивные закрытые наряды > 6 мес переносятся опционально (флаг `includeClosedLabOrders`). В понедельник утром врач и техник видят все «едущие» коронки и каппы! |
+
+#### 7.2.3. Регламент Weekend Zero-Downtime Cutover и ночной троттлинг `10–200 ГБ` медиа на `5400 RPM HDD`
+
+```mermaid
+gantt
+    title Weekend Zero-Downtime Cutover (Клиника 1-10 кресел, 150 ГБ КЛКТ/фото)
+    dateFormat  HH:mm
+    axisFormat  %H:%M
+    section Пятница вечер
+    Полный перенос БД (пац/визиты/деньги/ЗТЛ)     :a1, 20:00, 45m
+    Акт сверки 0 коп. + Авансы тег 1215            :a2, after a1, 15m
+    Приоритет 1 медиа (записанные на 14 дней)      :a3, after a2, 40m
+    section Сб-Вс (Ночные окна)
+    Работа клиники в старой МИС + обучение DENTE   :b1, 09:00, 12h
+    Ночная догрузка медиа (concurrency=1, <=15MB/s):b2, 21:00, 10h
+    section Понедельник 08:30
+    Delta Cutover (изменения за Сб-Вс, 0 дублей)   :c1, 08:30, 10m
+    Разбор 3-way конфликтов + старт приёма в DENTE :c2, after c1, 15m
+```
+
+**Двухконтурный планировщик тяжёлых медиа (`migration_media_backfill_jobs`, линейный слот `0332` `G1–G4 + M7`):**
+1. **Приоритет 1 (`hot_14d_schedule` — выполняется сразу в вечер переезда за 10–40 мин):**
+   - Выборка `SELECT DISTINCT patient_id FROM appointments WHERE starts_at BETWEEN now() AND now() + interval '14 days'`.
+   - Снимки ОПТГ, визиографа, КЛКТ и фотопротокола этих пациентов копируются/индексируются **в первую очередь** — в понедельник в `09:00` врач открывает карточку первого пациента, и все его снимки уже готовы!
+2. **Приоритет 2 (`cold_archive_night_window` — `10–200 ГБ` архива за прошлые 5 лет):**
+   - Работает строго в заданном окне клиники (по умолчанию `21:00–07:30` в `clinics.timezone`, плюс выходные нерабочие часы) через `migration_media_backfill_jobs` с персистентным курсором `last_processed_path` и `bytes_transferred`.
+   - **Жёсткие предохранители для `5400 RPM HDD` и `4 ГБ ОЗУ`:**
+     - `concurrency = 1` (ровно 1 файл читается/хэшируется/пишется в единицу времени — 0 хаотичного seek-thrashing головок HDD!);
+     - **Token-Bucket I/O Throttler:** на `LOW_SPEC` / HDD скорость потокового чтения-записи ограничивается **`<= 15 МБ/с`** (в дневном ручном режиме форсирования — `<= 5 МБ/с`), между файлами пауза `25 мс` (`setImmediate`) для разгрузки Event Loop;
+     - **Авто-пауза при живой нагрузке:** если в `clinics.timezone` наступил рабочий час (`07:30`) или серверный монитор фиксирует `eventLoopLagMs > 80ms`, джоба ставит статус `paused_business_hours` и бесшовно продолжает вечером с того же файла (0 повторной перекачки благодаря SHA-256 чекпоинту);
+     - **Два назначения:** для локального Electron — потоковая запись в локальный `MediaVault` / NAS без HTTP-прослойки; для облака (`app.dentecrm.ru`) — прямая загрузка чанками по **`4 МБ`** через **`Presigned PUT` в `Selectel/Yandex S3`** (`0` буферизации в RAM API!).
+3. **Анти-банкротство ИИ при миграции архивов (`OPT-IN` vs 0-ML прогрев, `MINE-07`):**
+   - **Строгий запрет** автоматически прогонять `10–200 ГБ` архивных фото/рентгенов из IDENT/D4W через платный мультимодальный VLM при переезде (`Confidential Photo Triage` запускается **только** на новые входящие снимки или по явному ручному `Opt-In` клиники строго в пределах её квоты!).
+   - Входящие КЛКТ-тома приоритета `hot_14d_schedule` в ночном окне (`concurrency = 1`, `<= 64 МБ` по `ResourceLeaseArbitrator`) могут тихо прогревать **локальный 0-ML детектор 4 геометрий + расчёт `T_opt`** (`0 ₽`), чтобы утром первого рабочего дня дуги уже лежали в кэше.
+
+---
+
+### 7.3. Генератор `Trojan Revenue Audit PDF` (60-секундный GTM-конвертер поверх Dry-Run)
+
+> **Стратегическая роль (`GTM_WEBSITE...` §4.3):** Вместо «купите нашу CRM» основатель или партнёр-интегратор предлагает владельцу клиники: *«Дайте на 2 минуты выгрузку из IDENT / DentalPRO / Excel (или подключим Read-Only локально). Без записи в нашу БД мы за 60 секунд распечатаем вам 2-страничный PDF **„Аудит замороженной выручки вашей клиники“** — с точными рублями и реальными номерами карт. Отчёт остаётся у вас бесплатно, даже если не перейдёте».*
+
+#### 1. Точная математика 5 финансовых блоков (100% `*Kopecks BIGINT`, 0 выдуманных чисел!)
+
+Все 5 расчётов выполняются **локально поверх `migration_staging_records` в режиме `dry_run`** (`0` записей в боевые таблицы `patients`/`visits`/`payments`, `0` утечки ПДн в облачные LLM — 152-ФЗ соблюдён на 100%!):
+
+| Блок аудита | Формула расчёта по сырому стейджингу старой МИС | Анти-враньё фильтры (T.A.R.S. — чтобы владелец поверил каждой цифре!) | Консервативный прогноз возврата за 60 дней |
+|---|---|---|---|
+| **1. Зависшие планы лечения (`stalled_plans_kopecks`)** | Сумма `total_price_kopecks - paid_kopecks` по планам лечения в статусах `draft`/`active`/`proposed`, созданным `30..365` дней назад, без визитов по плану за последние `45` дней и без будущих записей. | Исключить планы `> 365` дней (устарели), планы со статусом `completed`/`cancelled`, и планы, где суммарные оплаты пациента после даты плана `>= 85%` сметы (клиника забыла закрыть статус плана!). | `15–25%` от зависшей суммы (дожим через 3-Tier и `LeadJourneyMatrixView`). |
+| **2. Потерянные первичные после консультации/КТ (`lost_primaries_kopecks`)** | Число пациентов за последние `12` мес, у которых ровно `1` визит (консультация / осмотр / КТ / ОПТГ) и `0` последующих лечебных визитов и `0` будущих записей × медианный чек 2-го–3-го визита этой же клиники. | Исключить разовые экстренные удаления/справки (если в описании «справка», «удаление молочного» без плана) и пациентов с возрастом визита `< 14` дней (ещё в процессе записи). | `12–20%` возврата через тёплый каскад (`Push/TG/MAX`). |
+| **3. Просроченные 6-мес профосмотры и гигиена (`overdue_recalls_kopecks`)** | Активные пациенты (были `>= 2` раза за `24` мес, последний визит `180..540` дней назад, нет будущих записей) × медианный чек профгигиены / контрольного осмотра клиники (из её же прайса!). | Исключить пациентов без валидного мобильного телефона `E.164` (им невозможно написать!) и архивных/отказавшихся. | `25–35%` возврата на гигиену/контроль гарантии. |
+| **4. Забытые авансы и просроченная дебиторка (`frozen_balances_kopecks`)** | (А) Сумма долгов пациентов старше `30` дней (`debt_kopecks > 0n`);<br>(Б) Сумма «спящих» авансов (`advance_kopecks > 0n` без визита `> 90` дней — идеальный бесплатный повод вернуть пациента на долечивание!). | Показывать **раздельно** долги и авансы (никогда не складывать их в одну «выручку»!). | `40–60%` возврата долгов + конверсия авансов в доп. чек `2.5×`. |
+| **5. Потери от неявок и поздних отмен (`noshow_leakage_kopecks`)** | Количество записей со статусами `no_show` / `cancelled_late` за последние `90` дней × медианная выручка состоявшегося приёма клиники (пересчёт в месяц и в год). | Если в выгрузке нет статусов отмены — честно выводить `"Недостаточно данных в выгрузке (подключите таблицу расписания)"`, **НИКОГДА не подставлять фейковый процент!** | `-35..50%` потерь за счёт автоподтверждения + листа ожидания `R1`. |
+
+#### 2. Структура 2-страничного `Trojan Revenue Audit PDF` (Swiss Print Kit A4 `F11-A`)
+- **Страница 1 (Исполнительная сводка для владельца — 10 секунд на «Вау»):**
+  - Шапка: название клиники, источник (`IDENT` / `DentalPRO` / `1С` / `Excel`), дата среза, размер проанализированной базы (`N` пациентов, `M` визитов, `K` планов).
+  - Крупная карточка-итог (`.dente-money`): **«Заморожено в вашей базе: X ₽»** + **«Консервативный возврат за первые 60 дней в DENTE: Y ₽»** + автоматический расчёт окупаемости: *«Окупает годовую лицензию DENTE за Z дней»*.
+  - 5 прозрачных строк разбивки с честным указанием методики (медианный чек взят из **вашей же базы**, а не с потолка!).
+- **Страница 2 (Доказательная выборка — чтобы владелец проверил в своей МИС!):**
+  - В локальном отчёте владельцу: **ТОП-10 самых крупных зависших планов и забытых авансов** в формате `Карта №4081 | Смирнова Е.В. | План от 14.08.2026 | Остаток 184 500 ₽ | Последний визит 78 дн. назад`. Владелец открывает карту `№4081` в своём `IDENT`, видит, что Смирнова реально ушла с планом на `184 500 ₽` и про неё забыли — доверие к DENTE взлетает до `100%`!
+  - Переключатель **«Обезличенный режим (для презентации / кейса)»**: автоматически маскирует ФИО и телефоны (`Пациент #4081`, `+7 *** ***-45-67`) в строгом соответствии с `152-ФЗ`.
+  - В футере (внутри приложения): единственная Primary CTA (`#0d9488`) **«Перенести базу и отправить этих N пациентов в Матрицу лидов DENTE»** — одним щелчком запускает полноценный перенос `M5` и раскладывает найденных «потеряшек» по готовым колонкам `LeadJourneyMatrixView` (`V3-F2`)!
+
+---
+
+### 7.4. Точные схемы БД (`DDL 0332`) и TypeScript-контракты Волны `M7`
+
+#### SQL DDL (линейный слот `0332` `G1–G4 + M7` по `00_MASTER_EXECUTION_ORDER.md`, `FORCE RLS`)
+
+```sql
+-- 0332_g1_g4_m7_dual_source_fiscal_advances_and_trojan_audit.sql
+
+-- 1. Фискальная защита перенесённых авансов (54-ФЗ ФФД 1.2 тег 1215, 0 дублей чеков ККТ!)
+ALTER TABLE payments
+  ADD COLUMN IF NOT EXISTS legacy_advance_already_fiscalized BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS legacy_fiscal_doc_number          TEXT,
+  ADD COLUMN IF NOT EXISTS legacy_fiscal_receipt_date        TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS legacy_advance_remaining_kopecks  BIGINT
+    CHECK (legacy_advance_remaining_kopecks IS NULL OR legacy_advance_remaining_kopecks >= 0);
+
+CREATE INDEX IF NOT EXISTS idx_payments_legacy_fiscal_advance_active
+  ON payments (organization_id, patient_id)
+  WHERE legacy_advance_already_fiscalized = true
+    AND legacy_advance_remaining_kopecks > 0;
+
+-- 2. Журнал кросс-системной склейки Dual/Tri-Source (IDENT + amoCRM + Excel)
+CREATE TABLE IF NOT EXISTS migration_source_merges (
+  id                          UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id             UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  primary_bundle_id           UUID NOT NULL REFERENCES migration_bundles(id) ON DELETE CASCADE,
+  secondary_bundle_id         UUID NOT NULL REFERENCES migration_bundles(id) ON DELETE CASCADE,
+  secondary_role              TEXT NOT NULL
+    CHECK (secondary_role IN ('crm_leads_overlay', 'pricelist_override', 'imaging_supplement', 'branch_archive')),
+  survivorship_policy_json    JSONB NOT NULL,
+  auto_merged_count           INTEGER NOT NULL DEFAULT 0,
+  family_guard_blocked_count  INTEGER NOT NULL DEFAULT 0, -- Сколько раз спасли от склейки «Мать + Ребёнок»!
+  queued_ambiguous_count      INTEGER NOT NULL DEFAULT 0,
+  new_leads_created_count     INTEGER NOT NULL DEFAULT 0,
+  status                      TEXT NOT NULL DEFAULT 'draft'
+    CHECK (status IN ('draft', 'previewed', 'applied', 'rolled_back')),
+  created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT migration_source_merges_pair_uq UNIQUE (organization_id, primary_bundle_id, secondary_bundle_id)
+);
+
+-- 3. Очередь ночной фоновой догрузки тяжёлых медиа/DICOM (10–200 ГБ на 5400 RPM HDD)
+CREATE TABLE IF NOT EXISTS migration_media_backfill_jobs (
+  id                          UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id             UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  bundle_id                   UUID NOT NULL REFERENCES migration_bundles(id) ON DELETE CASCADE,
+  priority_tier               TEXT NOT NULL CHECK (priority_tier IN ('hot_14d_schedule', 'cold_archive_night_window')),
+  destination_kind            TEXT NOT NULL CHECK (destination_kind IN ('local_media_vault', 's3_presigned_put')),
+  source_root_path            TEXT NOT NULL,
+  night_window_start_local    TEXT NOT NULL DEFAULT '21:00', -- HH:MM в clinics.timezone
+  night_window_end_local      TEXT NOT NULL DEFAULT '07:30',
+  max_throughput_kbps         INTEGER NOT NULL DEFAULT 15360 CHECK (max_throughput_kbps BETWEEN 512 AND 102400),
+  total_files_discovered      INTEGER NOT NULL DEFAULT 0,
+  processed_files_count       INTEGER NOT NULL DEFAULT 0,
+  failed_files_count          INTEGER NOT NULL DEFAULT 0,
+  total_bytes_discovered      BIGINT NOT NULL DEFAULT 0,
+  transferred_bytes           BIGINT NOT NULL DEFAULT 0,
+  last_processed_rel_path     TEXT,
+  status                      TEXT NOT NULL DEFAULT 'queued'
+    CHECK (status IN ('queued', 'running', 'paused_business_hours', 'paused_manual', 'completed', 'failed')),
+  last_error                  TEXT,
+  created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 4. Снапшоты 60-секундного Trojan Revenue Audit (Dry-Run без записи в боевую БД)
+CREATE TABLE IF NOT EXISTS migration_revenue_audit_reports (
+  id                              UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id                 UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  bundle_id                       UUID NOT NULL REFERENCES migration_bundles(id) ON DELETE CASCADE,
+  source_vendor_code              TEXT NOT NULL,
+  analyzed_patients_count         INTEGER NOT NULL DEFAULT 0,
+  analyzed_visits_count           INTEGER NOT NULL DEFAULT 0,
+  median_visit_check_kopecks      BIGINT NOT NULL DEFAULT 0,
+  stalled_plans_count             INTEGER NOT NULL DEFAULT 0,
+  stalled_plans_kopecks           BIGINT NOT NULL DEFAULT 0,
+  lost_primaries_count            INTEGER NOT NULL DEFAULT 0,
+  lost_primaries_kopecks          BIGINT NOT NULL DEFAULT 0,
+  overdue_recalls_count           INTEGER NOT NULL DEFAULT 0,
+  overdue_recalls_kopecks         BIGINT NOT NULL DEFAULT 0,
+  aged_debt_kopecks               BIGINT NOT NULL DEFAULT 0,
+  sleeping_advances_kopecks       BIGINT NOT NULL DEFAULT 0,
+  noshow_90d_count                INTEGER NOT NULL DEFAULT 0,
+  noshow_annualized_kopecks       BIGINT NOT NULL DEFAULT 0,
+  conservative_60d_recovery_kop   BIGINT NOT NULL DEFAULT 0,
+  evidence_top_cases_json         JSONB NOT NULL DEFAULT '[]'::jsonb, -- Топ-10 проверяемых кейсов
+  data_completeness_warnings_json JSONB NOT NULL DEFAULT '[]'::jsonb, -- Честные пометки недостающих таблиц
+  anonymized_export_only          BOOLEAN NOT NULL DEFAULT false,
+  computed_duration_ms            INTEGER NOT NULL DEFAULT 0,
+  created_at                      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Обязательный FORCE RLS на всех 3 новых таблицах (по канону 0311/0317/0318):
+ALTER TABLE migration_source_merges ENABLE ROW LEVEL SECURITY;
+ALTER TABLE migration_source_merges FORCE ROW LEVEL SECURITY;
+ALTER TABLE migration_media_backfill_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE migration_media_backfill_jobs FORCE ROW LEVEL SECURITY;
+ALTER TABLE migration_revenue_audit_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE migration_revenue_audit_reports FORCE ROW LEVEL SECURITY;
+-- + стандартные CREATE POLICY tenant_isolation USING/WITH CHECK по app.current_tenant
+```
+
+#### Контракты маршрутов Волны `M7` (`routeFactories`, строго `0` удержанных PG TX на PDF/диск/I/O)
+- `POST /api/migration/bundles/:id/merge-secondary` (`defineTenantMutation`, RBAC `settings.imports`) — запуск предпросмотра/применения Dual-Source склейки с отчётом `familyGuardBlockedCount`.
+- `POST /api/migration/bundles/:id/revenue-audit` (`defineStreamRoute`, RBAC `settings.imports`) — вычисление `Trojan Revenue Audit` поверх `migration_staging_records` (<= 60 сек) с сохранением снапшота в `migration_revenue_audit_reports`.
+- `GET /api/migration/bundles/:id/revenue-audit.pdf?anonymized=0|1` (`defineStreamRoute`, RBAC `settings.imports`) — генерация 2-страничного PDF (Swiss Print Kit A4 `F11-A`), 0 PHI в логах, строгий `Content-Disposition: attachment`.
+- `POST /api/migration/bundles/:id/media-backfill` / `PATCH /api/migration/media-backfill/:jobId` (`defineTenantMutation`) — постановка/пауза/настройка ночного окна троттлинга `migration_media_backfill_jobs`.
+
+#### Чеклист анти-граблей для будущих исполнителей `M7`
+1. **Запрет двойного чека ККТ:** автотест обязан доказывать, что миграция аванса `150 000 ₽` создаёт **0 строк** в `fiscal_receipt_queue` и `cash_operations`, а последующее закрытие лечения в кассе формирует чек ФФД 1.2 строго с тегом `1215 = 6 000 000n` (`60 000 ₽`) и уменьшает `legacy_advance_remaining_kopecks` с `15 000 000n` до `9 000 000n` под `FOR UPDATE ORDER BY id ASC`.
+2. **Запрет склейки «Мать + Ребёнок»:** обязательный регресс-тест на 2 пациентах с одинаковым `+79161234567`, но разными ДР (`1987-04-12` и `2018-09-03`) → `family_guard_blocked_count = 1`, `merged = 0`, 2 раздельные карточки + связь `family_groups`.
+3. **Запрет выдуманных чисел в `Trojan Revenue Audit`:** если в выгрузке нет колонки статусов расписания, `noshow_annualized_kopecks` обязан быть `0n` с честным предупреждением в `data_completeness_warnings_json` (никаких «среднерыночных 15% с потолка»!).
+4. **HDD-безопасность ночного медиа-бэкфилла:** строго `concurrency = 1`, чтение потоком (`createReadStream`, 0 `readFileSync`), пауза при наступлении рабочего времени в `clinics.timezone` и приоритетная очередь `hot_14d_schedule` до запуска холодного архива.
+5. **Сохранение `clinicPublicLookupRoutes.ts` при `M5-Cleanup`:** сначала перенести `buildClinicPublicLookup` + `parseSmartImportPayload` → `services/clinic/clinicPublicLookupService.ts`, только потом `git rm services/imports/*`!

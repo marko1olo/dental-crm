@@ -1,5 +1,5 @@
-# GEMINI.md — Clinic MVP / DENTE Dental CRM Authority Shim
-> **SSOT (`C:\Clinic_MVP\dental-crm`):** 0 угадывания типов/роутов/БД. Закон №0: `read_file` `.agents/THE_HAMMER_MASTER_PROMPT.md`, стандарта, цели (`1..EOF`) + `git status`. Карта `.agents/`: `architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md` (`Эшелон 0→5`), `CANONICAL_ARCHITECTURE.md`, `DATABASE.md` (PG18 `127.0.0.1:5432`, Drizzle), `BILLING_AND_FINANCE.md`, `ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md`, `WAREHOUSE_AND_SUPPLY.md`, `DOCUMENTS_LIFECYCLE.md`, `MOBILE_DESIGN_APPLE_HIG.md`, `AI_ASSISTANT_RULES.md`, `architecture/GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md`, `INDEX.md`, `docs/competitive-audit/FEATURES_REGISTRY.md`.
+# GEMINI.md — DENTE Dental CRM SSOT
+> **SSOT (`C:\Clinic_MVP\dental-crm`):** 0 угадывания типов/роутов/БД. Закон №0: `read_file` `.agents/THE_HAMMER_MASTER_PROMPT.md`, стандарта, цели (`1..EOF`; `*_ARCHIVE.md`/`_archive/` без нужды НЕ читать) + `git status`. Карта `.agents/`: `architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md` (`Эшелон 0→5`), `CANONICAL_ARCHITECTURE.md`, `DATABASE.md` (PG18 `127.0.0.1:5432`, Drizzle), `BILLING_AND_FINANCE.md`, `ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md`, `WAREHOUSE_AND_SUPPLY.md`, `DOCUMENTS_LIFECYCLE.md`, `MOBILE_DESIGN_APPLE_HIG.md`, `AI_ASSISTANT_RULES.md`, `architecture/GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md`, `INDEX.md`, `docs/competitive-audit/FEATURES_REGISTRY.md`.
 
 ## 46 КАНОНИЧЕСКИХ МАНДАТОВ DENTE CRM
 1. **8e (Автономия врача):** Главные кнопки («Сохранить», «Печать», «Оплатить») НИКОГДА не блокируются (`disabled`). Физиологическая норма для 99% случаев выставляется сразу, дневник ведётся по структуре (Жалобы/Статус/МКБ-10/Лечение) с дебаунс-автосейвом на лету, скидки до 100%, смешанная оплата (нал/карта/СБП/депозит).
@@ -36,7 +36,7 @@
 29. **8av (Промпт долбёжки, L1 и ТЗ):** На старте смены L1 и каждом спавне (`>=5` плотных абзацев ТЗ) — читать целиком `C:/Users/Admin/Downloads/PROMT_DOLBEZHKI_COMPACT.txt` (`ByteOffset: 46080` до `EOF`; полный: `PROMT_DOLBEZHKI.txt`).
 30. **8aw (Симметрия ПК/Мобайл и Фокус):** ПК `1440x900` и `390x844` равноправны (для UI — 4-State Proof; для бэкенд-волн — BACKEND FOCUS OVERRIDE).
 31. **8ax (Memento):** Старт/продолжение: `git status` + `git diff --stat` -> сверка плана -> полное `read_file`.
-32. **8ay (Заземление):** Полное чтение Конституции и профильного стандарта строго до первой правки кода.
+32. **8ay (Заземление):** Чтение Конституции и стандарта строго до правки кода.
 33. **8az (Со-развитие и Claim):** Нашёл дефект/хвост → зафиксировал в `SYSTEMIC_ROT_RATCHET.md`, профильном `v2-horizon/*.md` и `00_MASTER_EXECUTION_ORDER.md` → исправил → доказал тестом/скриншотом → `✅ DONE`.
 34. **8ba (5 Вопросов Реальности):** (1) Пакетные батчи; (2) 0px шума для 99% нормы; (3) Сквозной голос и текст; (4) Полная гидратация без пустых экранов; (5) Разблокированный Primary CTA.
 35. **8be (Типы — 0 `any`/`!`/`as`):** Бан на `: any`, `as any`, `as unknown as`, `as never`, `!`, `as Record<string, unknown>`, слепые `as T` на I/O (`res.json()`, `req.body/params/query`, `JSON.parse()`) и `const arr = []`. Лечить через `FastifyRequest<...>`, `in`/type guards, `unwrapEnvelope` + Zod `safeParse`, guard clauses и `?? fallback`. `npm run typecheck` обязан быть `0`.
