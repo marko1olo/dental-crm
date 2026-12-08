@@ -2,7 +2,10 @@ import {
 	kopecksToNumericString,
 	parseKopecks,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { MONEY_TEXT_UNPRINTABLE } from "./constants.js";
+
+const logger = createApiLogger("documentMoneyUtils");
 
 /**
  * Сравнение денег до копейки, и печать денег человеку.
@@ -65,7 +68,8 @@ export function moneyRubEquals(kopecks: number, rub: number): boolean {
 export function moneyRubText(rub: string | number | null | undefined): string {
 	try {
 		return kopecksToNumericString(parseKopecks(rub));
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Unprintable ruble amount in document guard");
 		return MONEY_TEXT_UNPRINTABLE;
 	}
 }
@@ -80,7 +84,8 @@ export function moneyRubText(rub: string | number | null | undefined): string {
 export function moneyKopecksText(kopecks: number): string {
 	try {
 		return kopecksToNumericString(kopecks);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Unprintable kopecks amount in document guard");
 		return MONEY_TEXT_UNPRINTABLE;
 	}
 }

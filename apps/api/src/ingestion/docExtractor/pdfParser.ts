@@ -1,7 +1,10 @@
 import { promisify } from "node:util";
 import { inflate, inflateRaw } from "node:zlib";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { ExtractedDocument } from "./types.js";
 import { decodeText, looksTabular, normalizeText } from "./zipReader.js";
+
+const logger = createApiLogger("docExtractorPdfParser");
 
 const inflateAsync = promisify(inflate);
 const inflateRawAsync = promisify(inflateRaw);
@@ -28,7 +31,7 @@ export function decodePdfBytes(bytes: Buffer): string {
 			return decoded;
 		}
 	} catch (err: unknown) {
-		void err;
+		logger.debug({ err: safeLogError(err) }, "Failed to decode PDF bytes with windows-1251 decoder");
 	}
 	return utf8;
 }
@@ -149,13 +152,13 @@ export async function extractPdfStreams(buffer: Buffer): Promise<string[]> {
 				maxOutputLength: 5 * 1024 * 1024,
 			});
 		} catch (zlibErr: unknown) {
-			void zlibErr;
+			logger.debug({ err: safeLogError(zlibErr) }, "PDF stream zlib inflate failed, trying raw inflate");
 			try {
 				decompressed = await inflateRawAsync(streamData, {
 					maxOutputLength: 5 * 1024 * 1024,
 				});
 			} catch (rawErr: unknown) {
-				void rawErr;
+				logger.debug({ err: safeLogError(rawErr) }, "PDF stream raw inflate failed");
 			}
 		}
 
@@ -245,12 +248,14 @@ export async function extractPdf(buffer: Buffer): Promise<ExtractedDocument> {
 			],
 		};
 	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err);
+		logger.warn({ err: safeLogError(err) }, "Failed to parse binary PDF document");
 		return {
 			text: "",
 			tableCount: 0,
 			warnings: [
 				"pdf_best_effort_no_ocr",
-				`pdf_parsing_error:${(err as Error).message}`,
+				`pdf_parsing_error:${message}`,
 			],
 			parserNotes: ["Ошибка чтения бинарной структуры PDF."],
 		};

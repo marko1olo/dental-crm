@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { calculateItemDmsSplit, calculateDmsGuaranteeSplit } from "@dental/shared";
+import { calculateItemDmsSplit, calculateDmsGuaranteeSplit, type DmsRegistryServiceRecord } from "@dental/shared";
 import { allocateRemainderToTender } from "../cashbox/fastCheckoutPresetEngine.js";
 
 describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => {
@@ -106,12 +106,13 @@ describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => 
 
 	it("1.7 Proves dynamic calculation of bilateral acceptance act via calculateRegistryTotals without hardcoded amounts", async () => {
 		const { calculateRegistryTotals, generateBilateralAcceptanceActHtml } = await import("@dental/shared");
-		const sampleRecords = [
+		const sampleRecords: DmsRegistryServiceRecord[] = [
 			{
 				id: "rec-1",
 				visitId: "v-1",
 				visitDate: "15.08.2026",
 				patientFullName: "Соколова А.В.",
+				policyNumber: "POL-DMS-1",
 				totalPriceRub: 4500,
 				dmsCoveredRub: 4500,
 				patientPaidRub: 0,
@@ -122,13 +123,14 @@ describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => 
 				visitId: "v-2",
 				visitDate: "20.08.2026",
 				patientFullName: "Соколова А.В.",
+				policyNumber: "POL-DMS-2",
 				totalPriceRub: 6500,
 				dmsCoveredRub: 5200,
 				patientPaidRub: 1300,
 				serviceName: "Гигиена",
 			},
 		];
-		const summary = calculateRegistryTotals(sampleRecords as any, "АО «СОГАЗ»");
+		const summary = calculateRegistryTotals(sampleRecords, "АО «СОГАЗ»");
 		assert.equal(summary.totalAmountRub, 11000);
 		assert.equal(summary.totalDmsCoveredRub, 9700);
 		assert.equal(summary.totalPatientPaidRub, 1300);
@@ -137,7 +139,7 @@ describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => 
 		assert.equal(summary.uniquePatientsCount, 1);
 
 		const actHtml = generateBilateralAcceptanceActHtml({
-			records: sampleRecords as any,
+			records: sampleRecords,
 			summary,
 		});
 		assert.ok(actHtml.includes("АКТ СДАЧИ-ПРИЕМКИ"), "Act must include heading");

@@ -9,12 +9,12 @@ import {
 } from "../staffUnlockState";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { getDemoShowcaseStaff } from "../../../utils/demoModeEngine";
-import { type StaffPinPadProps, type StaffUser, demoStaffToStaffUser } from "./staffPinPadTypes";
+import { type StaffPinPadProps, type StaffUser, demoStaffToStaffUser, toStaffUser } from "./staffPinPadTypes";
 import { requestStaffUnlock } from "./staffPinPadApi";
 
 function resolveDemoFallbackStaffUser(): StaffUser {
 	const firstDemo = getDemoShowcaseStaff()[0];
-	return firstDemo ? demoStaffToStaffUser(firstDemo) : (DEMO_CHIEF_DOCTOR as StaffUser);
+	return firstDemo ? demoStaffToStaffUser(firstDemo) : toStaffUser(DEMO_CHIEF_DOCTOR);
 }
 
 export function useStaffPinPad({
@@ -26,14 +26,15 @@ export function useStaffPinPad({
 	const listPhase = resolveStaffUnlockPhase({ isLoading: staffListLoading, list: listState });
 	const activeStaff = listState.phase === "ready" ? listState.activeStaff : [];
 
-	const [selectedUser, setSelectedUser] = useState<StaffUser | null>(() =>
-		resolveInitialSelectedStaff({
+	const [selectedUser, setSelectedUser] = useState<StaffUser | null>(() => {
+		const initial = resolveInitialSelectedStaff({
 			activeStaff,
 			listPhase,
 			isDemoMode: isDemoShowcaseMode(),
 			demoFallbackUser: resolveDemoFallbackStaffUser(),
-		}) as StaffUser | null,
-	);
+		});
+		return initial ? toStaffUser(initial) : null;
+	});
 	const [pin, setPin] = useState("");
 	const [errorShake, setErrorShake] = useState(false);
 	const [loading, setLoading] = useState(false);
@@ -47,7 +48,7 @@ export function useStaffPinPad({
 			isDemoMode: isDemoShowcaseMode(),
 			demoFallbackUser: resolveDemoFallbackStaffUser(),
 		});
-		if (resolved) setSelectedUser(resolved as StaffUser);
+		if (resolved) setSelectedUser(toStaffUser(resolved));
 	}, [activeStaff, selectedUser, listPhase]);
 
 	const failUnlock = (message: string) => {
@@ -93,12 +94,13 @@ export function useStaffPinPad({
 			setTimeout(() => setErrorShake(false), 500);
 			return;
 		}
+		const targetStaffUser = toStaffUser(resolution.targetUser);
 		if (resolution.shouldAutoSelect) {
-			setSelectedUser(resolution.targetUser as StaffUser);
+			setSelectedUser(targetStaffUser);
 		}
 		setPin(resolution.nextPin);
 		if (resolution.shouldSubmit) {
-			void submitPin(resolution.nextPin, resolution.targetUser as StaffUser);
+			void submitPin(resolution.nextPin, targetStaffUser);
 		}
 	};
 

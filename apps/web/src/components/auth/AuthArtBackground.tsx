@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { safeLocalStorageGetItem } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
 import {
@@ -171,7 +172,10 @@ export function AuthArtBackground({
 		};
 
 		const handleCustomChange = (e: Event) => {
-			const detail = e instanceof CustomEvent ? (e.detail as Partial<AuthArtSettingsState> | undefined) : undefined;
+			let detail: Partial<AuthArtSettingsState> | undefined;
+			if (e instanceof CustomEvent && isPlainRecord(e.detail)) {
+				detail = parseAtmosphereSettingsPatch(JSON.stringify(e.detail)) ?? undefined;
+			}
 			if (isMounted) {
 				setArtSettings(detail ? { ...DEFAULT_ATMOSPHERE_SETTINGS, ...detail } : readAtmosphereSettings());
 			}

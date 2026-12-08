@@ -833,7 +833,10 @@ export function resolveRequestEndpoint(
  */
 export function safeParseToolArguments<T = Record<string, unknown>>(
 	toolCall: AgentRouterToolCall | { function?: { arguments?: string } },
-): T | null {
+): T | null;
+export function safeParseToolArguments(
+	toolCall: AgentRouterToolCall | { function?: { arguments?: string } },
+): unknown {
 	const raw = toolCall?.function?.arguments;
 	if (!raw || typeof raw !== "string") return null;
 	try {
@@ -841,7 +844,7 @@ export function safeParseToolArguments<T = Record<string, unknown>>(
 		if (typeof parsed !== "object" || parsed === null) {
 			return null;
 		}
-		return parsed as T;
+		return parsed;
 	} catch (err) {
 		logger.debug({ err: safeLogError(err) }, "[aiModelAdapters] Failed to parse tool call arguments JSON");
 		return null;

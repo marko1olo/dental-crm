@@ -88,9 +88,8 @@ function isActiveMember(member: StaffUnlockMember): boolean {
 function isSelectableMember(
 	candidate: unknown,
 ): candidate is StaffUnlockMember {
-	if (!candidate || typeof candidate !== "object") return false;
-	const id = (candidate as { id?: unknown }).id;
-	return typeof id === "string" && id.trim().length > 0;
+	if (!candidate || typeof candidate !== "object" || !("id" in candidate)) return false;
+	return typeof candidate.id === "string" && candidate.id.trim().length > 0;
 }
 
 /**

@@ -116,7 +116,8 @@ function restoreResponseWithPrivacy(
 function resolveLlmCircuitKey(endpointUrl: string): string {
 	try {
 		return `llm:${new URL(endpointUrl).hostname}`;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), endpointUrl }, "[aiAgentRouterCore] Invalid LLM endpoint URL, falling back to default circuit key");
 		return "llm:agentrouter";
 	}
 }

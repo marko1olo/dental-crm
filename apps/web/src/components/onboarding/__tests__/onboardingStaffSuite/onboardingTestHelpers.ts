@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { ClinicMode } from "@dental/shared";
 
 export type MockFn = {
 	(...args: any[]): any;
@@ -92,11 +93,12 @@ export const specialtyLabels: Record<string, string> = {
 	universal: "Универсал",
 };
 
-export const clinicModeLabels = {
+export const clinicModeLabels: Record<ClinicMode, { title: string; detail: string }> = {
 	solo_doctor: { title: "Соло-врач", detail: "Один кабинет" },
+	one_chair: { title: "1 кабинет", detail: "Один поток" },
 	small_clinic: { title: "Малая клиника", detail: "2-3 кресла" },
-	standard: { title: "Стандарт", detail: "Сеть" },
-} as any;
+	network_clinic: { title: "Стандарт", detail: "Сеть" },
+};
 
 export interface LegacySettingsTestShape {
 	readonly [key: string]: unknown;

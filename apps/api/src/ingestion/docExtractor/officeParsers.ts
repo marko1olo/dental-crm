@@ -1,3 +1,4 @@
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { streamXmlTagElements } from "../../migration/parsers/streamingXmlRowScanner.js";
 import { type ExtractedDocument, maxExtractedTextChars, type ZipEntry } from "./types.js";
 import {
@@ -9,6 +10,8 @@ import {
 	xmlDecode,
 	zipText,
 } from "./zipReader.js";
+
+const logger = createApiLogger("docExtractorOfficeParsers");
 
 export function stripHtml(value: string): string {
 	return normalizeText(
@@ -113,10 +116,12 @@ export async function extractDocx(
 			],
 		};
 	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err);
+		logger.warn({ err: safeLogError(err) }, "Failed to extract DOCX document");
 		return {
 			text: "",
 			tableCount: 0,
-			warnings: [`docx_extract_failed:${(err as Error).message}`],
+			warnings: [`docx_extract_failed:${message}`],
 			parserNotes: ["Ошибка чтения содержимого DOCX."],
 		};
 	}
@@ -218,10 +223,12 @@ export async function extractXlsx(
 			],
 		};
 	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err);
+		logger.warn({ err: safeLogError(err) }, "Failed to extract XLSX document");
 		return {
 			text: "",
 			tableCount: 0,
-			warnings: [`xlsx_extract_failed:${(err as Error).message}`],
+			warnings: [`xlsx_extract_failed:${message}`],
 			parserNotes: ["Ошибка чтения содержимого XLSX."],
 		};
 	}
@@ -247,10 +254,12 @@ export async function extractPptx(
 			parserNotes: ["PPTX разобран потоковым извлечением текста слайдов."],
 		};
 	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err);
+		logger.warn({ err: safeLogError(err) }, "Failed to extract PPTX document");
 		return {
 			text: "",
 			tableCount: 0,
-			warnings: [`pptx_extract_failed:${(err as Error).message}`],
+			warnings: [`pptx_extract_failed:${message}`],
 			parserNotes: ["Ошибка чтения содержимого PPTX."],
 		};
 	}
@@ -305,10 +314,12 @@ export async function extractOpenDocument(
 			],
 		};
 	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err);
+		logger.warn({ err: safeLogError(err), kind }, "Failed to extract OpenDocument archive");
 		return {
 			text: "",
 			tableCount: 0,
-			warnings: [`opendoc_extract_failed:${(err as Error).message}`],
+			warnings: [`opendoc_extract_failed:${message}`],
 			parserNotes: [`Ошибка чтения содержимого ${kind.toUpperCase()}.`],
 		};
 	}

@@ -1,3 +1,4 @@
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import {
 	getCachedActiveStaffUser,
 	getCachedClinicProfile,
@@ -68,26 +69,37 @@ export interface QuickResumeData {
  */
 export function getQuickResumeData(): QuickResumeData {
 	const rawCachedUser = getCachedActiveStaffUser();
-	const cachedUser = (rawCachedUser && typeof rawCachedUser === "object" ? rawCachedUser : null) as (Partial<StaffUser> & { name?: string }) | null;
+	const cachedUser = isPlainRecord(rawCachedUser) ? rawCachedUser : null;
 
-	const cachedClinic = getCachedClinicProfile() as {
-		name?: string;
-		clinicName?: string;
-	} | null;
+	const rawClinic = getCachedClinicProfile();
+	const cachedClinic = isPlainRecord(rawClinic) ? rawClinic : null;
+	const cachedClinicName =
+		typeof cachedClinic?.name === "string"
+			? cachedClinic.name
+			: typeof cachedClinic?.clinicName === "string"
+				? cachedClinic.clinicName
+				: undefined;
 
-	if (cachedUser && (cachedUser.fullName || cachedUser.name || cachedUser.id)) {
-		const name = cachedUser.fullName || (typeof cachedUser.name === "string" ? cachedUser.name : "") || "Доктор";
+	const rawFullName = typeof cachedUser?.fullName === "string" ? cachedUser.fullName : "";
+	const rawName = typeof cachedUser?.name === "string" ? cachedUser.name : "";
+	const rawId = typeof cachedUser?.id === "string" ? cachedUser.id : "";
+	const rawRole = typeof cachedUser?.role === "string" ? cachedUser.role : "";
+	const rawOrgId = typeof cachedUser?.organizationId === "string" ? cachedUser.organizationId : "";
+	const rawEmail = typeof cachedUser?.email === "string" ? cachedUser.email : undefined;
+
+	if (cachedUser && (rawFullName || rawName || rawId)) {
+		const name = rawFullName || rawName || "Доктор";
 		let roleLabel = "Врач клиники";
-		if (cachedUser.role === "owner") roleLabel = "Главный врач / Владелец";
-		else if (cachedUser.role === "admin") roleLabel = "Администратор";
-		else if (cachedUser.role === "doctor") roleLabel = "Врач-стоматолог";
+		if (rawRole === "owner") roleLabel = "Главный врач / Владелец";
+		else if (rawRole === "admin") roleLabel = "Администратор";
+		else if (rawRole === "doctor") roleLabel = "Врач-стоматолог";
 
 		const normalizedUser: StaffUser = {
-			id: typeof cachedUser.id === "string" && cachedUser.id ? cachedUser.id : "demo-doctor-chief",
+			id: rawId || "demo-doctor-chief",
 			fullName: name,
-			role: typeof cachedUser.role === "string" ? cachedUser.role : "doctor",
-			organizationId: typeof cachedUser.organizationId === "string" ? cachedUser.organizationId : DEMO_SHOWCASE_ORG_ID,
-			email: typeof cachedUser.email === "string" ? cachedUser.email : undefined,
+			role: rawRole || "doctor",
+			organizationId: rawOrgId || DEMO_SHOWCASE_ORG_ID,
+			email: rawEmail,
 		};
 
 		return {
@@ -95,7 +107,7 @@ export function getQuickResumeData(): QuickResumeData {
 			fullName: name,
 			roleLabel,
 			rawUser: normalizedUser,
-			clinicName: cachedClinic?.name || cachedClinic?.clinicName,
+			clinicName: cachedClinicName,
 		};
 	}
 

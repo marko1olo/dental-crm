@@ -88,9 +88,9 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 		const [existingTooth] = existing;
 		previousState = existingTooth?.state ?? null;
 
-		const existingSurfaces = Array.isArray(existingTooth?.surfaces)
-			? (existingTooth.surfaces as string[])
-			: [];
+		const toStringArray = (val: unknown): string[] =>
+			Array.isArray(val) ? val.filter((item): item is string => typeof item === "string") : [];
+		const existingSurfaces = toStringArray(existingTooth?.surfaces);
 
 		let operationKind: "insert" | "update" = "update";
 		let beforeSnapshot: Record<string, unknown> | null = null;
@@ -102,7 +102,9 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 			// При передаче новых — объединяем с существующими по стандарту MODBL (Мандат 27, 8ar/8as).
 			finalSurfaces = args.surfaces !== undefined
 				? Array.from(new Set([...existingSurfaces, ...args.surfaces]))
-				: (existingTooth.surfaces as string[] | null);
+				: existingTooth.surfaces !== null && existingTooth.surfaces !== undefined
+					? existingSurfaces
+					: null;
 
 			const [updatedRow] = await tx
 				.update(toothStates)

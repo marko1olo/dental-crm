@@ -6,9 +6,10 @@
 
 import { and, eq } from "drizzle-orm";
 import { executeDentalTool, type DentalToolContext } from "./dentalTools.js";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { copilotPendingActions } from "../db/schema/copilot.js";
 import { BoundedStringSet, BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { isPlainRecord, toPlainRecord } from "../lib/safeHttpJson.js";
 import { aiLogger } from "./aiLogger.js";
 
 export interface PendingAction {
@@ -51,10 +52,33 @@ export interface ActionToolResult {
 }
 
 interface DentalToolResultEnvelope {
-	success?: boolean;
-	code?: string;
-	error?: string;
+	success?: boolean | undefined;
+	code?: string | undefined;
+	error?: string | undefined;
 	[key: string]: unknown;
+}
+
+function optionalNonEmptyString(value: unknown): string | undefined {
+	return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function isDentalToolDb(value: unknown): value is NonNullable<DentalToolContext["db"]> {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"select" in value &&
+		typeof value.select === "function"
+	);
+}
+
+function toDentalToolResultEnvelope(raw: unknown): DentalToolResultEnvelope {
+	if (!isPlainRecord(raw)) return {};
+	return {
+		...raw,
+		...(typeof raw.success === "boolean" ? { success: raw.success } : {}),
+		...(typeof raw.code === "string" ? { code: raw.code } : {}),
+		...(typeof raw.error === "string" ? { error: raw.error } : {}),
+	};
 }
 
 export const COPILOT_ACTION_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -186,7 +210,7 @@ export class CopilotActionManager {
 				sessionId: row.sessionId,
 				callId: row.id,
 				toolName: row.toolName,
-				arguments: (row.arguments ?? {}) as Record<string, unknown>,
+				arguments: toPlainRecord(row.arguments),
 				createdAt: row.createdAt.getTime(),
 				organizationId: row.organizationId,
 				userId: row.userId ?? undefined,
@@ -300,6 +324,10 @@ export class CopilotActionManager {
 						};
 					}
 				} catch (dbErr: unknown) {
+					aiLogger.warn("CopilotActionManager", "Failed to mark pending action as confirmed in DB", dbErr, {
+						callId,
+						organizationId: ctx.organizationId,
+					});
 					return {
 						ok: false,
 						error: dbErr instanceof Error ? dbErr.message : "Ошибка базы данных при подтверждении действия",
@@ -329,13 +357,11 @@ export class CopilotActionManager {
 				userId: ctx.userId,
 				doctorId: ctx.userId,
 				patientId:
-					(effectiveArgs.patientId as string) ||
-					(ctx.metadata?.patientId as string) ||
-					undefined,
+					optionalNonEmptyString(effectiveArgs.patientId) ??
+					optionalNonEmptyString(ctx.metadata?.patientId),
 				activeVisitId:
-					(effectiveArgs.visitId as string) ||
-					(ctx.metadata?.activeVisitId as string) ||
-					undefined,
+					optionalNonEmptyString(effectiveArgs.visitId) ??
+					optionalNonEmptyString(ctx.metadata?.activeVisitId),
 				activeTooth:
 					typeof effectiveArgs.toothNumber === "number"
 						? effectiveArgs.toothNumber
@@ -347,7 +373,7 @@ export class CopilotActionManager {
 					typeof ctx.metadata?.localDropzonePath === "string"
 						? ctx.metadata.localDropzonePath
 						: undefined,
-				db: (ctx.db as TenantDb | undefined) ?? undefined,
+				db: isDentalToolDb(ctx.db) ? ctx.db : undefined,
 				allowLocalExecution: resolvedRuntimeMode === "desktop_native",
 			};
 
@@ -357,9 +383,7 @@ export class CopilotActionManager {
 					effectiveArgs,
 					dentalContext,
 				);
-				const res = (
-					typeof rawRes === "object" && rawRes !== null ? rawRes : {}
-				) as DentalToolResultEnvelope;
+				const res = toDentalToolResultEnvelope(rawRes);
 				const executionTimeMs = Date.now() - startTime;
 				if (res.success === false) {
 					// Fallback to legacy registry if tool not found in dentalTools

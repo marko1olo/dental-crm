@@ -4,9 +4,35 @@
  */
 
 import { canonicalTenderTypeSchema, multiplyKopecks, rublesToKopecks } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import type { DentalToolContext } from "../types.js";
+
+function optionalString(value: unknown): string | undefined {
+	return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function toFiscalNumberOrString(value: unknown): number | string | null | undefined {
+	return typeof value === "number" || typeof value === "string" ? value : null;
+}
+
+function parseFiscalRawItems(value: unknown): FiscalReceiptRawItem[] {
+	if (!Array.isArray(value)) return [];
+	const items: FiscalReceiptRawItem[] = [];
+	for (const entry of value) {
+		if (!isPlainRecord(entry)) continue;
+		items.push({
+			name: typeof entry.name === "string" ? entry.name : null,
+			priceKopecks: typeof entry.priceKopecks === "number" ? entry.priceKopecks : null,
+			priceRub: toFiscalNumberOrString(entry.priceRub),
+			quantity: toFiscalNumberOrString(entry.quantity),
+			amountKopecks: typeof entry.amountKopecks === "number" ? entry.amountKopecks : null,
+			amountRub: toFiscalNumberOrString(entry.amountRub),
+		});
+	}
+	return items;
+}
 
 export interface FiscalReceiptRawItem {
 	name?: string | null | undefined;
@@ -48,8 +74,8 @@ export async function handleAtolCall(
 	}
 
 	if (toolName === "open_shift") {
-		const cashierName = (args.cashierName as string) || "Главный врач";
-		const cashierInn = (args.cashierInn as string) || undefined;
+		const cashierName = optionalString(args.cashierName) ?? "Главный врач";
+		const cashierInn = optionalString(args.cashierInn);
 		const shiftResult = await LanKktDriverService.openShift({
 			cashierName,
 			cashierInn,
@@ -92,7 +118,7 @@ export async function handleAtolCall(
 			};
 		}
 
-		const rawItems: FiscalReceiptRawItem[] = Array.isArray(args.items) ? (args.items as FiscalReceiptRawItem[]) : [];
+		const rawItems: FiscalReceiptRawItem[] = parseFiscalRawItems(args.items);
 		const resolvedPatientId =
 			typeof args.patientId === "string" && args.patientId.trim()
 				? args.patientId.trim()
@@ -115,8 +141,8 @@ export async function handleAtolCall(
 			patientId: resolvedPatientId,
 			payerType: "physical_person",
 			addendumConfirmed: true,
-			cashierFullName: (args.cashierName as string) || "Кассир",
-			cashierInn: (args.cashierInn as string) || undefined,
+			cashierFullName: optionalString(args.cashierName) ?? "Кассир",
+			cashierInn: optionalString(args.cashierInn),
 			customerContact,
 			totalKopecks,
 			cashKopecks: paymentType === "cash" ? totalKopecks : 0,
@@ -186,7 +212,7 @@ export async function handleAtolCall(
 
 	if (toolName === "close_z_report") {
 		const shiftResult = await LanKktDriverService.closeShift({
-			cashierName: (args.cashierName as string) || "Главный врач",
+			cashierName: optionalString(args.cashierName) ?? "Главный врач",
 		});
 		if (!shiftResult.success) {
 			return {
@@ -270,7 +296,7 @@ export async function handleShtrihCall(
 			patientId: resolvedPatientId,
 			payerType: "physical_person",
 			addendumConfirmed: true,
-			cashierFullName: (args.cashierName as string) || "Кассир",
+			cashierFullName: optionalString(args.cashierName) ?? "Кассир",
 			customerContact,
 			totalKopecks,
 			cashKopecks: totalKopecks,

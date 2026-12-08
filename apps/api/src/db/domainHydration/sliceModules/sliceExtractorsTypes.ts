@@ -1,5 +1,6 @@
 import type { DomainStateHydrationReport } from "../types.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { type TenantDb, withTenantReadCtx } from "../../rls.js";
 import { eq, type Column } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
@@ -81,12 +82,17 @@ export function parseJsonArray(value: unknown): string[] {
 	}
 }
 
-export function parseJsonObject<T>(value: unknown, fallback: T): T {
-	if (value && typeof value === "object") return value as T;
+export function parseJsonObject(
+	value: unknown,
+	fallback: Record<string, unknown> | null = null,
+): Record<string, unknown> | null {
+	if (isPlainRecord(value)) return value;
 	if (typeof value !== "string" || !value.trim()) return fallback;
 	try {
-		return JSON.parse(value) as T;
-	} catch {
+		const parsed: unknown = JSON.parse(value);
+		return isPlainRecord(parsed) ? parsed : fallback;
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Failed to parse JSON object in hydration");
 		return fallback;
 	}
 }
@@ -98,7 +104,7 @@ export function parseJsonObject<T>(value: unknown, fallback: T): T {
 export function collect<T>(
 	rows: unknown[],
 	validator: {
-		safeParse: (input: unknown) => { success: boolean; data?: unknown };
+		safeParse: (input: unknown) => { success: true; data: T } | { success: false };
 	},
 	label: string,
 	report: DomainStateHydrationReport,
@@ -107,7 +113,7 @@ export function collect<T>(
 	let skipped = 0;
 	for (const row of rows) {
 		const result = validator.safeParse(row);
-		if (result.success) accepted.push(result.data as T);
+		if (result.success) accepted.push(result.data);
 		else skipped += 1;
 	}
 	report.counts[label] = accepted.length;
@@ -131,20 +137,27 @@ export async function selectByOrganization<T>(
 	label: string,
 	report: DomainStateHydrationReport,
 	externalTx?: TenantDb,
-): Promise<T[]> {
+): Promise<T[]>;
+export async function selectByOrganization(
+	table: OrganizationScopedPgTable,
+	organizationId: string,
+	label: string,
+	report: DomainStateHydrationReport,
+	externalTx?: TenantDb,
+): Promise<unknown[]> {
 	try {
 		if (externalTx) {
-			return (await externalTx
+			return await externalTx
 				.select()
 				.from(table)
-				.where(eq(table.organizationId, organizationId))) as T[];
+				.where(eq(table.organizationId, organizationId));
 		}
-		return (await withTenantReadCtx(organizationId, async (tx) =>
+		return await withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select()
 				.from(table)
 				.where(eq(table.organizationId, organizationId)),
-		)) as T[];
+		);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		report.unavailable.push({ slice: label, message });

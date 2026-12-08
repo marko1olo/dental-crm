@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_PRIVACY_SHIELD_LOCKED_KEY,
@@ -11,6 +12,25 @@ import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { DoctorPrivacyShieldProps, DoctorProfile } from "../doctorPrivacyShieldHelpers";
 
+function toDoctorProfile(
+	candidate: unknown,
+	fallback?: DoctorProfile | null,
+): DoctorProfile | undefined {
+	if (!isPlainRecord(candidate)) return fallback ?? undefined;
+	return {
+		...candidate,
+		id:
+			typeof candidate.id === "string" || typeof candidate.id === "number"
+				? candidate.id
+				: undefined,
+		fullName: typeof candidate.fullName === "string" ? candidate.fullName : undefined,
+		name: typeof candidate.name === "string" ? candidate.name : undefined,
+		role: typeof candidate.role === "string" ? candidate.role : undefined,
+		avatarUrl: typeof candidate.avatarUrl === "string" ? candidate.avatarUrl : undefined,
+		pinCode: typeof candidate.pinCode === "string" ? candidate.pinCode : undefined,
+	};
+}
+
 export function usePrivacyShieldPin(
 	isOpen: boolean,
 	doctor: DoctorPrivacyShieldProps["doctor"],
@@ -20,7 +40,7 @@ export function usePrivacyShieldPin(
 	const [errorShake, setErrorShake] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [errorText, setErrorText] = useState<string | null>(null);
-	const shakeTimeoutRef = useRef<NodeJS.Timeout | number | null>(null);
+	const shakeTimeoutRef = useRef<ReturnType<typeof setTimeout> | number | null>(null);
 
 	useEffect(() => {
 		return () => {
@@ -62,7 +82,7 @@ export function usePrivacyShieldPin(
 					if (staffToken) safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, staffToken);
 					safeLocalStorageRemoveItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
 					setPin("");
-					const returnedUser = (payload?.user || doctor) as DoctorProfile;
+					const returnedUser = toDoctorProfile(payload?.user, doctor);
 					if (returnedUser && doctor?.id && returnedUser.id !== doctor.id) {
 						showToast(`Смена врача: ${returnedUser.fullName || "Врач-стоматолог"}. Приём открыт.`, "success");
 					} else {

@@ -9,6 +9,15 @@ export type StaffUser = StaffUnlockMember & {
 	[key: string]: unknown;
 };
 
+export function toStaffUser(member: StaffUnlockMember): StaffUser {
+	return {
+		...member,
+		id: member.id,
+		fullName: typeof member.fullName === "string" ? member.fullName : undefined,
+		role: typeof member.role === "string" ? member.role : undefined,
+	};
+}
+
 export function demoStaffToStaffUser(staff: {
 	id: string;
 	organizationId?: string | undefined;

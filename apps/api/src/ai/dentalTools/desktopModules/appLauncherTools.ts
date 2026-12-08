@@ -6,6 +6,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { z } from "zod";
+import { aiLogger } from "../../aiLogger.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -79,7 +80,9 @@ export async function handleLaunchWorkstationApp(
 				message: `Проводник Windows успешно открыл папку: '${folderToOpen}'`,
 			};
 		} catch (err) {
-			return { success: false, error: `Не удалось запустить explorer: ${(err as Error).message}` };
+			const message = err instanceof Error ? err.message : String(err);
+			aiLogger.warn("AppLauncherTools", "Failed to launch explorer", err, { folderToOpen });
+			return { success: false, error: `Не удалось запустить explorer: ${message}` };
 		}
 	}
 
@@ -105,7 +108,9 @@ export async function handleLaunchWorkstationApp(
 			message: `Медицинская программа '${args.appType}' успешно запущена на рабочей станции врача.`,
 		};
 	} catch (err) {
-		return { success: false, error: `Сбой запуска программы '${args.appType}': ${(err as Error).message}` };
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("AppLauncherTools", "Failed to launch workstation app", err, { appType: args.appType, exePath });
+		return { success: false, error: `Сбой запуска программы '${args.appType}': ${message}` };
 	}
 }
 

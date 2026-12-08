@@ -4,6 +4,7 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
+import { aiLogger } from "../../aiLogger.js";
 import type { RunWorkstationCommandInput } from "./processExecutionTools.js";
 import { workstationTasks } from "./taskManager.js";
 
@@ -62,7 +63,9 @@ export function executeCommandWithTimeout(
 		try {
 			child = spawn(command, { shell: true, cwd: workingDir });
 		} catch (err) {
-			return resolve({ success: false, error: `Сбой spawn: ${(err as Error).message}` });
+			const message = err instanceof Error ? err.message : String(err);
+			aiLogger.warn("ProcessExecutionHelper", "Failed to spawn workstation command", err, { workingDir });
+			return resolve({ success: false, error: `Сбой spawn: ${message}` });
 		}
 		let stdoutBuf = "";
 		let stderrBuf = "";

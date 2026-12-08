@@ -1,8 +1,10 @@
 import {
 	generateUuidV7,
 	SAMPLE_DOCTOR_SHIFT_APPOINTMENTS,
+	todayDateKeyInTimeZone,
 	type DoctorShiftAppointment,
 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
@@ -12,7 +14,7 @@ export function getShowcaseShiftAppointments(
 	doctorSpecialty: string,
 	shiftDateIso: string,
 ): DoctorShiftAppointment[] {
-	const targetDate = shiftDateIso?.split("T")[0] || new Date().toISOString().slice(0, 10);
+	const targetDate = shiftDateIso?.split("T")[0] || todayDateKeyInTimeZone();
 	return SAMPLE_DOCTOR_SHIFT_APPOINTMENTS.map((apt) => {
 		const timeStart = apt.startsAtIso.split("T")[1] || "09:00:00.000Z";
 		const timeEnd = apt.endsAtIso.split("T")[1] || "10:00:00.000Z";
@@ -80,20 +82,21 @@ export async function persistBatchSigningToApi(
 				headers: denteClinicalMutationHeaders(),
 			});
 			if (!visitRes.ok) continue;
-			let visitRaw: { data?: { diary?: { id?: string | null } }; diary?: { id?: string | null } } | null = null;
+			let visitRaw: unknown = null;
 			try {
-				visitRaw = (await visitRes.json()) as {
-					data?: { diary?: { id?: string | null } };
-					diary?: { id?: string | null };
-				} | null;
+				visitRaw = await visitRes.json();
 			} catch (parseErr) {
 				clientLogger.warn("[DoctorMobileShiftModal] Visit JSON parse failed", {
 					aptId,
 					error: String(parseErr),
 				});
 			}
-			const visitPayload = (visitRaw?.data ?? visitRaw) as { diary?: { id?: string | null } } | null;
-			const diaryId = visitPayload?.diary?.id;
+			const visitPayload = unwrapApiEnvelope(visitRaw);
+			const diaryRecord =
+				isPlainRecord(visitPayload) && isPlainRecord(visitPayload.diary)
+					? visitPayload.diary
+					: null;
+			const diaryId = diaryRecord?.id;
 			if (typeof diaryId !== "string" || !uuidRe.test(diaryId)) continue;
 
 			const lockRes = await fetch(`/api/diaries/${encodeURIComponent(diaryId)}/lock`, {
@@ -129,7 +132,7 @@ export function buildEmergencyAppointment(
 	const now = new Date();
 	const nowTimeStr = now.toTimeString().slice(0, 5);
 	const endHour = new Date(now.getTime() + 30 * 60 * 1000).toTimeString().slice(0, 5);
-	const shiftDate = shiftDateIso ?? now.toISOString().slice(0, 10);
+	const shiftDate = shiftDateIso ?? todayDateKeyInTimeZone();
 
 	return {
 		id: `apt-emerg-${now.getTime()}`,

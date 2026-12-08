@@ -2,9 +2,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+	documentPayloadSchema,
 	kopecksToRubles,
+	paymentSchema,
 	rublesToKopecks,
+	taxPaymentSnapshotSchema,
 	type DocumentIssueSignatureAttestation,
+	type DocumentPayload,
 	type DocumentReleaseJournalEntry,
 	type DocumentVoidAttestation,
 	type GeneratedDocument,
@@ -15,6 +19,7 @@ import {
 } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { getPaymentsByPatientIdInDb } from "./billing/index.js";
 import type { TenantDb } from "./client.js";
 import { getTreatmentPlanItemsForPatient } from "./clinicalQuery.js";
@@ -80,12 +85,50 @@ export function readIssuedDocumentSnapshot(
 
 import { recordAuditEvent } from "../audit.js";
 
-function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
-	if (!raw || typeof raw !== "string" || !raw.trim()) return fallback;
+const logger = createApiLogger("documentQuery");
+
+const lenientDocumentPayloadSchema = documentPayloadSchema.passthrough();
+const lenientTaxPaymentSnapshotSchema = taxPaymentSnapshotSchema
+	.extend({
+		payments: z.array(paymentSchema.passthrough()).min(1).max(200),
+	})
+	.passthrough();
+
+export function parseDocumentPayload(raw: string | null | undefined): DocumentPayload | null {
+	if (!raw || typeof raw !== "string" || !raw.trim()) return null;
 	try {
-		return JSON.parse(raw) as T;
-	} catch {
-		return fallback;
+		const parsed: unknown = JSON.parse(raw);
+		const checked = lenientDocumentPayloadSchema.safeParse(parsed);
+		if (!checked.success) {
+			logger.warn(
+				{ issues: checked.error.issues.slice(0, 3) },
+				"Stored document payload failed contract validation",
+			);
+			return null;
+		}
+		return checked.data;
+	} catch (err: unknown) {
+		logger.warn({ err: safeLogError(err) }, "Failed to parse stored document payloadJson");
+		return null;
+	}
+}
+
+export function parseTaxPaymentSnapshot(raw: string | null | undefined): TaxPaymentSnapshot | null {
+	if (!raw || typeof raw !== "string" || !raw.trim()) return null;
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		const checked = lenientTaxPaymentSnapshotSchema.safeParse(parsed);
+		if (!checked.success) {
+			logger.warn(
+				{ issues: checked.error.issues.slice(0, 3) },
+				"Stored tax payment snapshot failed contract validation",
+			);
+			return null;
+		}
+		return checked.data;
+	} catch (err: unknown) {
+		logger.warn({ err: safeLogError(err) }, "Failed to parse stored taxPaymentSnapshotJson");
+		return null;
 	}
 }
 
@@ -117,11 +160,8 @@ function mapDocument(
 		totalAmountKopecks: resolvedTotalAmountKopecks,
 		taxYear: record.taxYear,
 		taxPayerInn: record.taxPayerInn,
-		payload: safeJsonParse<Record<string, unknown> | null>(record.payloadJson, null),
-		taxPaymentSnapshot: safeJsonParse<TaxPaymentSnapshot | null>(
-			record.taxPaymentSnapshotJson,
-			null,
-		),
+		payload: parseDocumentPayload(record.payloadJson),
+		taxPaymentSnapshot: parseTaxPaymentSnapshot(record.taxPaymentSnapshotJson),
 		taxXmlSourceSnapshot: record.taxXmlSourceSnapshot,
 		taxXmlSnapshot: record.taxXmlSnapshot,
 		signatureAttestation: record.signatureAttestation,
@@ -145,8 +185,7 @@ function mapDocument(
 		stampedPdfPath: record.stampedPdfPath ?? null,
 		stampedPdfSha256: record.stampedPdfSha256 ?? null,
 		legalSignatureClass: record.legalSignatureClass ?? null,
-		createdAt: toSafeIsoString(record.createdAt, new Date().toISOString()) ?? new Date().toISOString(),
-	} as GeneratedDocument;
+	};
 }
 
 export async function getDocumentsByPatientId(

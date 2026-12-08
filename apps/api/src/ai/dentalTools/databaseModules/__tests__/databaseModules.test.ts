@@ -155,7 +155,14 @@ describe("CRM Database AI Tools — Two-Phase Confirmation Guard (Мандат 8
 				],
 			}),
 		}),
-		update: () => ({ set: () => ({ where: async () => {} }) }),
+		update: () => ({
+			set: () => ({
+				where: () =>
+					Object.assign(Promise.resolve([]), {
+						returning: async () => [{ id: "mock-id" }],
+					}),
+			}),
+		}),
 	});
 
 	test("update_tooth_status: возвращает confirmation_required при confirmed=false", async () => {
@@ -262,7 +269,14 @@ describe("CRM Database AI Tools — AI-REV-08: Мягкая валидация �
 				],
 			}),
 		}),
-		update: () => ({ set: () => ({ where: async () => {} }) }),
+		update: () => ({
+			set: () => ({
+				where: () =>
+					Object.assign(Promise.resolve([]), {
+						returning: async () => [{ id: "mock-id" }],
+					}),
+			}),
+		}),
 	});
 
 	test("update_tooth_status: берет patientId из context.patientId при отсутствии в args", async () => {
@@ -385,10 +399,20 @@ describe("CRM Database AI Tools — AI-REV-10: Расчет сметы стро�
 			update: () => ({
 				set: (data: { surfaces?: string[] | null }) => {
 					updatedSurfaces = data.surfaces;
-					return { where: async () => {} };
+					return {
+						where: () =>
+							Object.assign(Promise.resolve([{ id: "existing-tooth-1", surfaces: data.surfaces }]), {
+								returning: async () => [{ id: "existing-tooth-1", surfaces: data.surfaces }],
+							}),
+					};
 				},
 			}),
-			insert: () => ({ values: async () => {} }),
+			insert: () => ({
+				values: () =>
+					Object.assign(Promise.resolve([{ id: "hist-1" }]), {
+						returning: async () => [{ id: "hist-1" }],
+					}),
+			}),
 		});
 
 		// 1. При обновлении без surfaces — существующие ["M", "O"] сохраняются

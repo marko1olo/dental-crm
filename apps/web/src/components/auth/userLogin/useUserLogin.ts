@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { DEMO_SHOWCASE_ORG_ID, enableDemoShowcaseMode, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { cacheActiveStaffUser } from "../../../lib/offlineStorage";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
@@ -78,8 +79,10 @@ export function useUserLogin(onSuccess: UserLoginProps["onSuccess"]) {
 				}
 				let errMsg = "Неверный логин или пароль";
 				try {
-					const errData = (await staffRes.json()) as { message?: string };
-					if (errData?.message) errMsg = errData.message;
+					const errData: unknown = await staffRes.json();
+					if (isPlainRecord(errData) && typeof errData.message === "string" && errData.message) {
+						errMsg = errData.message;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[useUserLogin] Non-JSON login error response", parseErr);
 				}
@@ -93,7 +96,7 @@ export function useUserLogin(onSuccess: UserLoginProps["onSuccess"]) {
 			showToast(`Добро пожаловать, ${data.user?.fullName || "доктор"}!`, "success");
 			onSuccess({ organizationId: data.user?.organizationId ?? data.organizationId }, data.user);
 		} catch (err: unknown) {
-			const errMsg = (err as Error)?.message || "";
+			const errMsg = err instanceof Error ? err.message : "";
 			if (!navigator.onLine || errMsg.includes("Failed to fetch")) {
 				showToast("Сервер офлайн. Для работы без сети активируйте Демо-тур.", "warning");
 			} else {

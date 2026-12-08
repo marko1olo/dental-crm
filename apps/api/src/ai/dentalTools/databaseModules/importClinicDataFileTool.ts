@@ -6,6 +6,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { aiLogger } from "../../aiLogger.js";
 import { isPathSafe } from "../desktopSystemTools.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { parseCsvRows } from "./csvParser.js";
@@ -43,16 +45,21 @@ export async function handleImportClinicDataFile(args: ImportClinicDataFileInput
 	try {
 		rawContent = await fs.promises.readFile(normalizedPath, "utf8");
 	} catch (err) {
-		return { success: false, error: `Сбой чтения файла импорта: ${(err as Error).message}` };
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("ImportClinicDataFileTool", "Failed to read clinic import file", err, { filePath: normalizedPath });
+		return { success: false, error: `Сбой чтения файла импорта: ${message}` };
 	}
 
 	let records: Array<Record<string, unknown>> = [];
 	if (isJson) {
 		try {
-			const parsed = JSON.parse(rawContent);
-			records = Array.isArray(parsed) ? parsed : [parsed];
+			const parsed: unknown = JSON.parse(rawContent);
+			const items: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
+			records = items.filter(isPlainRecord);
 		} catch (err) {
-			return { success: false, error: `Ошибка синтаксиса JSON: ${(err as Error).message}` };
+			const message = err instanceof Error ? err.message : String(err);
+			aiLogger.warn("ImportClinicDataFileTool", "Failed to parse JSON clinic import file", err, { filePath: normalizedPath });
+			return { success: false, error: `Ошибка синтаксиса JSON: ${message}` };
 		}
 	} else {
 		records = parseCsvRows(rawContent, parsedArgs.delimiter).rows;

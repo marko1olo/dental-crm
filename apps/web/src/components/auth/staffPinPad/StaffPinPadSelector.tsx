@@ -6,7 +6,7 @@ import { PanelLoadFailure } from "../../PanelLoadFailure";
 import { DEMO_CHIEF_DOCTOR, STAFF_UNLOCK_LIST_SUBJECT } from "../staffUnlockState";
 import { getDemoShowcaseStaff } from "../../../utils/demoModeEngine";
 import { StaffPinPadCard } from "./StaffPinPadCards";
-import { type StaffUser, demoStaffToStaffUser } from "./staffPinPadTypes";
+import { type StaffUser, demoStaffToStaffUser, toStaffUser } from "./staffPinPadTypes";
 
 interface StaffPinPadSelectorProps {
 	listPhase: "loading" | "failed" | "empty" | "ready";
@@ -73,7 +73,7 @@ export function StaffPinPadSelector({
 							<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
 								<Zap size={14} /> <span>Автономный режим / Вход без сервера:</span>
 							</div>
-							<StaffPinPadCard staff={DEMO_CHIEF_DOCTOR as StaffUser} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint="Резервный доступ (PIN: 1111)" onSelect={onSelectUser} />
+							<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint="Резервный доступ (PIN: 1111)" onSelect={onSelectUser} />
 						</div>
 					</div>
 				)}
@@ -87,7 +87,7 @@ export function StaffPinPadSelector({
 							<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
 								<Zap size={14} /> <span>Резервный профиль для начала работы:</span>
 							</div>
-							<StaffPinPadCard staff={DEMO_CHIEF_DOCTOR as StaffUser} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint="Резервный доступ (PIN: 1111)" onSelect={onSelectUser} />
+							<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint="Резервный доступ (PIN: 1111)" onSelect={onSelectUser} />
 						</div>
 					</div>
 				)}

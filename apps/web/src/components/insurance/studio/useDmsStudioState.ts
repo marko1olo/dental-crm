@@ -16,6 +16,7 @@ import {
 	calculateDmsGuaranteeSplit,
 	calculateRegistryTotals,
 	DMS_INSURANCE_COMPANIES_CATALOG,
+	dmsGuaranteeLetterSchema,
 	type DmsGuaranteeLetter,
 	type DmsSplitCalculationItem,
 	type DmsBillableItem,
@@ -26,7 +27,44 @@ import {
 	generateBilateralAcceptanceActHtml,
 	generateUuidV7,
 	kopecksToRubles,
+	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler.js";
+
+const lenientDmsGuaranteeLetterSchema = dmsGuaranteeLetterSchema.passthrough();
+
+function parseServerGuaranteeLetter(item: unknown): DmsGuaranteeLetter | null {
+	if (!isPlainRecord(item)) return null;
+	const normalized: Record<string, unknown> = { ...item };
+	if (normalized.validUntil === "") delete normalized.validUntil;
+	if (normalized.validTo === "") delete normalized.validTo;
+	const parsed = lenientDmsGuaranteeLetterSchema.safeParse(normalized);
+	if (!parsed.success) {
+		clientLogger.warn(
+			"[useDmsStudioState] Пропущена некорректная запись гарантийного письма",
+			{ issues: parsed.error.issues.slice(0, 3) },
+			{ module: "Insurance" },
+		);
+		return null;
+	}
+	return parsed.data;
+}
+
+function isDmsRegistryServiceRecord(
+	value: unknown,
+): value is DmsRegistryServiceRecord {
+	return (
+		isPlainRecord(value) &&
+		typeof value.visitDate === "string" &&
+		typeof value.patientFullName === "string" &&
+		typeof value.policyNumber === "string" &&
+		typeof value.serviceName === "string"
+	);
+}
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -134,9 +172,9 @@ export function useDmsStudioState({
 				policyNumber: patient.policyNumber || "ДМС-2026-998811",
 				insurerKey: ins.id,
 				insurerName: ins.shortNameRu,
-				issueDate: new Date().toISOString().slice(0, 10),
-				validFrom: new Date().toISOString().slice(0, 10),
-				validUntil: new Date(new Date().getFullYear(), 11, 31).toISOString().slice(0, 10),
+				issueDate: todayDateKeyInTimeZone(),
+				validFrom: todayDateKeyInTimeZone(),
+				validUntil: `${new Date().getFullYear()}-12-31`,
 				patientBirthDate: patient.birthDate || "1990-04-15",
 				maxCoverageRub: 50000,
 				usedAmountRub: 8400,
@@ -206,21 +244,17 @@ export function useDmsStudioState({
 			})
 			.then((raw: unknown) => {
 				if (!isMounted) return;
-				const data =
-					raw && typeof raw === "object" && "data" in raw && !Array.isArray(raw)
-						? (raw as { data?: unknown }).data ?? raw
-						: raw;
+				const data = unwrapApiEnvelope(raw);
 				if (Array.isArray(data) && data.length > 0) {
 					const list: Array<{ id: string; companyName: string; insurerKey?: string }> = [];
 					for (const item of data) {
-						if (typeof item === "object" && item !== null && "id" in item && "companyName" in item) {
-							const rec = item as { id: unknown; companyName: unknown; insurerKey?: unknown };
+						if (isPlainRecord(item) && "id" in item && "companyName" in item) {
 							const entry: { id: string; companyName: string; insurerKey?: string } = {
-								id: String(rec.id),
-								companyName: String(rec.companyName),
+								id: String(item.id),
+								companyName: String(item.companyName),
 							};
-							if (rec.insurerKey) {
-								entry.insurerKey = String(rec.insurerKey);
+							if (item.insurerKey) {
+								entry.insurerKey = String(item.insurerKey);
 							}
 							list.push(entry);
 						}
@@ -254,12 +288,15 @@ export function useDmsStudioState({
 				})
 				.then((raw: unknown) => {
 					if (!isMounted) return;
-					const data =
-						raw && typeof raw === "object" && "data" in raw && !Array.isArray(raw)
-							? (raw as { data?: unknown }).data ?? raw
-							: raw;
+					const data = unwrapApiEnvelope(raw);
 					if (Array.isArray(data) && data.length > 0) {
-						const list = data as DmsGuaranteeLetter[];
+						const list: DmsGuaranteeLetter[] = [];
+						for (const item of data) {
+							const parsed = parseServerGuaranteeLetter(item);
+							if (parsed) {
+								list.push(parsed);
+							}
+						}
 						setLetters(list);
 						const firstLetter = list[0];
 						if (firstLetter?.id) setActiveLetterId(String(firstLetter.id));
@@ -303,14 +340,16 @@ export function useDmsStudioState({
 				return res.json();
 			})
 			.then((raw: unknown) => {
-				if (!isMounted || !raw || typeof raw !== "object") return;
-				const data =
-					"data" in raw && (raw as { data?: unknown }).data && typeof (raw as { data?: unknown }).data === "object"
-						? (raw as { data: unknown }).data
-						: raw;
-				const parsed = data as { serviceRecords?: DmsRegistryServiceRecord[]; records?: DmsRegistryServiceRecord[] };
-				const recs = parsed.serviceRecords || parsed.records || [];
-				if (Array.isArray(recs) && recs.length > 0) {
+				if (!isMounted) return;
+				const data = unwrapApiEnvelope(raw);
+				if (!isPlainRecord(data)) return;
+				const rawRecs = Array.isArray(data.serviceRecords)
+					? data.serviceRecords
+					: Array.isArray(data.records)
+						? data.records
+						: [];
+				const recs = rawRecs.filter(isDmsRegistryServiceRecord);
+				if (recs.length > 0) {
 					setLiveRegistryRecords(recs);
 				}
 			})
@@ -348,7 +387,7 @@ export function useDmsStudioState({
 			? { ...selectedLetter, franchisePct: franchisePercent }
 			: null;
 		return calculateDmsGuaranteeSplit(letterForCalc, calcItems, {
-			visitDate: new Date().toISOString().slice(0, 10),
+			visitDate: todayDateKeyInTimeZone(),
 		});
 	}, [selectedLetter, calcItems, franchisePercent]);
 
@@ -407,10 +446,10 @@ export function useDmsStudioState({
 			policyNumber: patient.policyNumber || "СГЗ-2026",
 			insurerKey: company.id,
 			insurerName: company.shortNameRu,
-			issueDate: new Date().toISOString().slice(0, 10),
-			validFrom: new Date().toISOString().slice(0, 10),
-			validUntil: new Date(new Date().getFullYear(), 11, 31).toISOString().slice(0, 10),
-			patientBirthDate: patient.birthDate || new Date().toISOString().slice(0, 10),
+			issueDate: todayDateKeyInTimeZone(),
+			validFrom: todayDateKeyInTimeZone(),
+			validUntil: `${new Date().getFullYear()}-12-31`,
+			patientBirthDate: patient.birthDate || todayDateKeyInTimeZone(),
 			maxCoverageRub: limitRub,
 			usedAmountRub: 0,
 			franchisePct: franchisePercent,
@@ -446,14 +485,14 @@ export function useDmsStudioState({
 					id: letterUuid,
 					patientId: patient.id,
 					patientFullName: patient.fullName,
-					patientBirthDate: patient.birthDate || new Date().toISOString().slice(0, 10),
+					patientBirthDate: patient.birthDate || todayDateKeyInTimeZone(),
 					policyNumber: patient.policyNumber || "СГЗ-2026",
 					insurerKey: company.id,
 					insurerName: company.shortNameRu,
 					letterNumber: letNum,
-					issueDate: new Date().toISOString().slice(0, 10),
-					validFrom: new Date().toISOString().slice(0, 10),
-					validUntil: new Date(new Date().getFullYear(), 11, 31).toISOString().slice(0, 10),
+					issueDate: todayDateKeyInTimeZone(),
+					validFrom: todayDateKeyInTimeZone(),
+					validUntil: `${new Date().getFullYear()}-12-31`,
 					maxCoverageRub: limitRub,
 					usedAmountRub: 0,
 					franchisePct: franchisePercent,
@@ -462,24 +501,28 @@ export function useDmsStudioState({
 				}),
 			});
 			if (res.ok) {
-				const saved = await res.json();
-				const savedId = (saved as { id?: string; data?: { id?: string } })?.data?.id || (saved as { id?: string })?.id;
+				const saved: unknown = await res.json();
+				const unwrappedSaved = unwrapApiEnvelope(saved);
+				const savedId =
+					isPlainRecord(unwrappedSaved) && typeof unwrappedSaved.id === "string"
+						? unwrappedSaved.id
+						: undefined;
 				if (savedId && savedId !== letterUuid) {
 					setLetters((prev) => prev.map((l) => (l.id === letterUuid ? { ...l, id: savedId } : l)));
 					setActiveLetterId(savedId);
 				}
 				showToast("Гарантийное письмо сохранено в системе", "success");
 			} else {
-				let errJson: { message?: string; error?: string } | null = null;
+				let errMsg = `HTTP ${res.status}`;
 				try {
-					errJson = (await res.json()) as { message?: string; error?: string } | null;
+					const errJson: unknown = await res.json();
+					errMsg = extractErrorMessageFromPayload(errJson, "Ошибка сервера", res.status);
 				} catch (parseErr) {
 					clientLogger.warn("[useDmsStudioState] Error JSON parse failed", {
 						status: res.status,
 						error: String(parseErr),
 					}, { module: "Insurance" });
 				}
-				const errMsg = errJson?.message || errJson?.error || `HTTP ${res.status}`;
 				clientLogger.warn("[useDmsStudioState] Ошибка сохранения гарантийного письма", { status: res.status, errMsg }, { module: "Insurance" });
 				showToast(`Не удалось сохранить письмо на сервере (${errMsg}). Черновик сохранён локально.`, "warning");
 			}
@@ -500,7 +543,7 @@ export function useDmsStudioState({
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
 		link.href = url;
-		link.download = `Reestr_DMS_${new Date().toISOString().slice(0, 10)}.csv`;
+		link.download = `Reestr_DMS_${todayDateKeyInTimeZone()}.csv`;
 		link.click();
 		URL.revokeObjectURL(url);
 	};

@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -22,6 +23,8 @@ import {
 	isDirectorySearchable,
 } from "./fileSearchHelper.js";
 import { buildQueryRegex, resolveSearchRoots } from "./fileSearchRoots.js";
+
+const logger = createApiLogger("desktopFileSearch");
 
 export const searchWorkstationFilesSchema = z.object({
 	query: z.string().optional().describe("Поисковый запрос или маска имени файла"),
@@ -64,7 +67,12 @@ export async function handleSearchWorkstationFiles(args: SearchWorkstationFilesI
 		if (visited.has(norm) || !isDirectorySearchable(norm)) return;
 		visited.add(norm);
 		let entries: fs.Dirent[];
-		try { entries = await fs.promises.readdir(norm, { withFileTypes: true }); } catch { return; }
+		try {
+			entries = await fs.promises.readdir(norm, { withFileTypes: true });
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), dir: norm }, "Skipped unreadable directory during workstation search");
+			return;
+		}
 		for (const entry of entries) {
 			if (results.length >= maxLimit || Date.now() - startTime >= timeoutLimit) {
 				if (Date.now() - startTime >= timeoutLimit) timedOut = true;
@@ -78,7 +86,12 @@ export async function handleSearchWorkstationFiles(args: SearchWorkstationFilesI
 				if (extFilter?.length && !extFilter.includes(ext)) continue;
 				if (queryRegex && !queryRegex.test(entry.name)) continue;
 				let stat: fs.Stats;
-				try { stat = await fs.promises.stat(full); } catch { continue; }
+				try {
+					stat = await fs.promises.stat(full);
+				} catch (err: unknown) {
+					logger.debug({ err: safeLogError(err), filePath: full }, "Skipped unstatable file during workstation search");
+					continue;
+				}
 				if (modAfter && stat.mtime < modAfter) continue;
 				if (modBefore && stat.mtime > modBefore) continue;
 				const { modality, category } = detectFileModalityAndCategory(entry.name, stat.size);

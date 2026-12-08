@@ -115,8 +115,9 @@ export async function readSseStream(
 				let parsedChunk: SseChatChunk | null = null;
 				try {
 					parsedChunk = JSON.parse(dataStr);
-				} catch {
+				} catch (err: unknown) {
 					// Incomplete or malformed JSON in SSE chunk, ignore
+					logger.debug({ err: safeLogError(err), targetModel }, "[aiStreamParser] Ignored malformed SSE JSON chunk");
 					continue;
 				}
 

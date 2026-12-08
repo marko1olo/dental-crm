@@ -1,4 +1,7 @@
 import pg from "pg";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const logger = createApiLogger("moneyTypeParsers");
 
 /**
  * Разбор числовых типов PostgreSQL для денег.
@@ -90,7 +93,8 @@ export function parseBigIntMoney(value: string | null): number | string | null {
 			const asNumber = Number(asBigInt);
 			return Object.is(asNumber, -0) ? 0 : asNumber;
 		}
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Failed to parse BIGINT money value");
 		return trimmed;
 	}
 	return trimmed;

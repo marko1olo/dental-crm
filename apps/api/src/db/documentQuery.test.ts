@@ -2,6 +2,8 @@ import assert from "node:assert";
 import { describe, test } from "node:test";
 import {
 	issueGeneratedDocumentInDb,
+	parseDocumentPayload,
+	parseTaxPaymentSnapshot,
 	voidGeneratedDocumentInDb,
 } from "./documentQuery.js";
 
@@ -87,5 +89,53 @@ describe("отсутствие авторизованного сотрудник
 			voidedByUserId: null,
 		});
 		assert.strictEqual(voided, null);
+	});
+});
+
+describe("parseDocumentPayload & parseTaxPaymentSnapshot — сохранение расширенных полей", () => {
+	test("parseTaxPaymentSnapshot сохраняет amountKopecks на платеже при частичных возвратах", () => {
+		const raw = JSON.stringify({
+			createdAt: "2026-10-01T10:00:00.000Z",
+			taxYear: 2026,
+			taxPayerInn: "770123456789",
+			paymentIds: ["00000000-0000-4000-8000-000000000010"],
+			fiscalReceiptKeys: ["fn-1:fd-1"],
+			payments: [
+				{
+					id: "00000000-0000-4000-8000-000000000010",
+					organizationId: ORG_ID,
+					patientId: "00000000-0000-4000-8000-000000000011",
+					visitId: null,
+					documentId: null,
+					amountRub: 1500,
+					amountKopecks: 150000,
+					method: "card",
+					status: "paid",
+					paidAt: "2026-10-01T09:55:00.000Z",
+					createdAt: "2026-10-01T09:55:00.000Z",
+					note: null,
+				},
+			],
+		});
+		const parsed = parseTaxPaymentSnapshot(raw);
+		assert.ok(parsed, "Snapshot with amountKopecks must not be dropped");
+		assert.strictEqual(parsed.payments.length, 1);
+		assert.strictEqual(
+			(parsed.payments[0] as { amountKopecks?: number } | undefined)?.amountKopecks,
+			150000,
+		);
+	});
+
+	test("parseDocumentPayload сохраняет мигрированные payloadJson с migratedContent и source", () => {
+		const raw = JSON.stringify({
+			migratedContent: "Содержимое импортированного протокола",
+			source: "ident_archive.xml",
+		});
+		const parsed = parseDocumentPayload(raw);
+		assert.ok(parsed, "Migrated payload must not be dropped");
+		assert.strictEqual(
+			(parsed as { migratedContent?: string } | null)?.migratedContent,
+			"Содержимое импортированного протокола",
+		);
 	});
 });

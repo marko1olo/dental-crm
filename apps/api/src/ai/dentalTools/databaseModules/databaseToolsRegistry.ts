@@ -36,15 +36,18 @@ export const databaseToolsRegistry: readonly AnyDentalToolEntry[] = [
 /**
  * Словарь инструментов базы данных для O(1) поиска по имени
  */
-export const databaseToolsMap: Readonly<Record<string, AnyDentalToolEntry>> = Object.freeze(
-	databaseToolsRegistry.reduce(
-		(acc, tool) => {
-			acc[tool.name] = tool;
-			return acc;
-		},
-		{} as Record<string, AnyDentalToolEntry>,
-	),
-);
+function buildDatabaseToolsMap(
+	tools: readonly AnyDentalToolEntry[],
+): Readonly<Record<string, AnyDentalToolEntry>> {
+	const map: Record<string, AnyDentalToolEntry> = {};
+	for (const tool of tools) {
+		map[tool.name] = tool;
+	}
+	return Object.freeze(map);
+}
+
+export const databaseToolsMap: Readonly<Record<string, AnyDentalToolEntry>> =
+	buildDatabaseToolsMap(databaseToolsRegistry);
 
 export {
 	getPatientEmrTool,

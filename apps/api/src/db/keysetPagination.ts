@@ -1,5 +1,8 @@
 import { and, eq, gt, lt, or, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const logger = createApiLogger("keysetPagination");
 
 export interface TimestampIdCursor {
 	ts: Date;
@@ -54,7 +57,8 @@ export function decodeStringIdCursor(raw: string | null | undefined): StringIdCu
 	try {
 		const decoded = Buffer.from(b64Part, "base64url").toString("utf8");
 		return { value: decoded, id: idPart };
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Failed to decode base64url keyset cursor");
 		return null;
 	}
 }

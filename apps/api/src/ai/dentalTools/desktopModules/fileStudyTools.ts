@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { aiLogger } from "../../aiLogger.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -95,7 +96,9 @@ export async function handleListPatientStudyDirectory(args: ListPatientStudyDire
 			message: `Найдено ${filesFound.length} клинических исследований/файлов в папке пациента.`,
 		};
 	} catch (err) {
-		return { success: false, error: `Сбой сканирования папки снимков: ${(err as Error).message}` };
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("FileStudyTools", "Failed to list patient study directory", err, { patientId: args.patientId });
+		return { success: false, error: `Сбой сканирования папки снимков: ${message}` };
 	}
 }
 

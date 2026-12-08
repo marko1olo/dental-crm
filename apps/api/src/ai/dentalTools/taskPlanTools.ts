@@ -7,7 +7,6 @@
 
 import {
 	type TaskPlan,
-	type TaskPlanItemStatus,
 	addTaskPlanItem,
 	createTaskPlan,
 	formatPlanForSystemPrompt,
@@ -141,6 +140,7 @@ export async function handleManageTaskPlan(
 	context: DentalToolContext,
 ): Promise<ManageTaskPlanResult> {
 	const contextKey = getContextPlanKey(context);
+	const actionLabel: string = args.action;
 
 	switch (args.action) {
 		case "create": {
@@ -224,7 +224,7 @@ export async function handleManageTaskPlan(
 				const updatedPlan = updateTaskPlanItemStatus(
 					currentPlan,
 					args.itemId,
-					args.status as TaskPlanItemStatus,
+					args.status,
 					args.notes,
 				);
 				activePlansStore.set(contextKey, updatedPlan);
@@ -343,7 +343,7 @@ export async function handleManageTaskPlan(
 		default: {
 			return {
 				success: false,
-				message: `Неизвестное действие: '${(args as { action: string }).action}'.`,
+				message: `Неизвестное действие: '${actionLabel}'.`,
 			};
 		}
 	}

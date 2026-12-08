@@ -29,7 +29,12 @@ export function StaffPinPadCard({ staff, isSelected, pinHint, onSelect }: StaffP
 		>
 			<div
 				className="auth-staff-avatar"
-				style={{ backgroundColor: (staff.color as string) || "var(--primary)" }}
+				style={{
+					backgroundColor:
+						typeof staff.color === "string" && staff.color
+							? staff.color
+							: "var(--primary)",
+				}}
 			>
 				{initials}
 			</div>

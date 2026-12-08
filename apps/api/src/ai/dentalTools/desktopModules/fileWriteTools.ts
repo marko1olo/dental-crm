@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { aiLogger } from "../../aiLogger.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -65,7 +66,9 @@ export async function handleWriteClinicalFile(args: WriteClinicalFileInput, cont
 			description: args.description || "Клинический файл успешно сохранен",
 		};
 	} catch (err) {
-		return { success: false, error: `Ошибка записи файла: ${(err as Error).message}` };
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("FileWriteTools", "Failed to write clinical file", err, { targetFile: args.targetFile });
+		return { success: false, error: `Ошибка записи файла: ${message}` };
 	}
 }
 
@@ -100,7 +103,9 @@ export async function handleOpenPatientDropzoneFolder(args: OpenPatientDropzoneF
 			message: `Папка снимков пациента открыта в проводнике Windows: '${targetPath}'`,
 		};
 	} catch (err) {
-		return { success: false, error: `Не удалось создать или открыть папку снимков: ${(err as Error).message}` };
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("FileWriteTools", "Failed to open patient dropzone folder", err, { patientId: args.patientId });
+		return { success: false, error: `Не удалось создать или открыть папку снимков: ${message}` };
 	}
 }
 

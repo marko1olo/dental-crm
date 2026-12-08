@@ -4,7 +4,7 @@ import { DEMO_CHIEF_DOCTOR } from "../staffUnlockState";
 import { StaffPinPadSelector } from "./StaffPinPadSelector";
 import { StaffPinPadInput } from "./StaffPinPadInput";
 import { useStaffPinPad } from "./useStaffPinPad";
-import type { StaffPinPadProps, StaffUser } from "./staffPinPadTypes";
+import { type StaffPinPadProps, toStaffUser } from "./staffPinPadTypes";
 
 export function StaffPinPad(props: StaffPinPadProps) {
 	const {
@@ -18,7 +18,7 @@ export function StaffPinPad(props: StaffPinPadProps) {
 			<div className="auth-modal auth-modal--wide animate-fade-in-up">
 				<StaffPinPadSelector
 					listPhase={listPhase}
-					activeStaff={activeStaff as StaffUser[]}
+					activeStaff={activeStaff.map(toStaffUser)}
 					selectedUser={selectedUser}
 					staffListStatus={props.staffListStatus}
 					onSelectUser={(staff) => {
@@ -40,10 +40,10 @@ export function StaffPinPad(props: StaffPinPadProps) {
 					onBackspace={handleBackspace}
 					onReset={handleReset}
 					onDemoLogin={() => {
-						const target = selectedUser || DEMO_CHIEF_DOCTOR;
-						setSelectedUser(target as StaffUser);
+						const target = selectedUser ?? toStaffUser(DEMO_CHIEF_DOCTOR);
+						setSelectedUser(target);
 						setPin("1111");
-						void submitPin("1111", target as StaffUser);
+						void submitPin("1111", target);
 					}}
 				/>
 			</div>

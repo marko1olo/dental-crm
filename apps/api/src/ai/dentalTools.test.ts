@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
-import type { TenantDb } from "../db/client.js";
+import { db as apiDb, type TenantDb } from "../db/client.js";
 import {
 	createAppointmentTool,
 	createInvoiceDraftTool,
@@ -45,7 +45,7 @@ interface MockDbHandlers {
 }
 
 function createMockDb(overrides?: Partial<MockDbHandlers>): TenantDb {
-	return {
+	const handlers: MockDbHandlers = {
 		select: () => ({
 			from: () => ({
 				where: () => ({
@@ -64,7 +64,19 @@ function createMockDb(overrides?: Partial<MockDbHandlers>): TenantDb {
 			}),
 		}),
 		...overrides,
-	} as unknown as TenantDb;
+	};
+	return new Proxy(apiDb, {
+		get(target, prop, receiver) {
+			if (prop === "transaction") {
+				return async <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+					fn(createMockDb(overrides));
+			}
+			if (prop === "select" && handlers.select) return handlers.select;
+			if (prop === "insert" && handlers.insert) return handlers.insert;
+			if (prop === "update" && handlers.update) return handlers.update;
+			return Reflect.get(target, prop, receiver);
+		},
+	});
 }
 
 describe("Dental Tool Arsenal — CRM, База данных и Прейскурант услуг", () => {
@@ -204,8 +216,8 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 		const webTools = getDentalTools("web_browser");
 		const deskTools = getDentalTools("desktop_native");
 
-		// В браузере 17 инструментов (16 клинических/CRM + manage_task_plan; калькулятор токсичности удалён по 8y)
-		assert.strictEqual(webTools.length, 17);
+		// В браузере 41 инструмент (17 базовых клинических/CRM/plan + 24 configurator & C1-C4)
+		assert.strictEqual(webTools.length, 41);
 		assert.ok(webTools.some((t) => t.function.name === "manage_task_plan"));
 		assert.ok(webTools.some((t) => t.function.name === "record_treatment"));
 		assert.ok(webTools.some((t) => t.function.name === "check_somatic_risks_and_contraindications"));
@@ -216,8 +228,9 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 		assert.ok(!webTools.some((t) => t.function.name === "launch_workstation_app"));
 		assert.ok(!webTools.some((t) => t.function.name === "read_local_clinical_file"));
 
-		// На десктопе все 32 инструмента доступны (17 веб/CRM/план + 15 нативных десктопных)
-		assert.strictEqual(deskTools.length, 32);
+		// На десктопе все 56 инструментов доступны (41 веб/CRM/план + 15 нативных десктопных)
+		assert.strictEqual(deskTools.length, 56);
+		assert.strictEqual(deskTools.length - webTools.length, 15);
 		assert.ok(deskTools.some((t) => t.function.name === "manage_task_plan"));
 		assert.ok(deskTools.some((t) => t.function.name === "launch_workstation_app"));
 		assert.ok(deskTools.some((t) => t.function.name === "open_patient_dropzone_folder"));

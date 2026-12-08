@@ -4,6 +4,7 @@
  */
 
 import { type ChildProcess, exec } from "node:child_process";
+import { aiLogger } from "../../aiLogger.js";
 import type { WorkstationTask } from "./desktopTypes.js";
 
 export function attachTaskStreamListeners(
@@ -48,9 +49,11 @@ export function executeTaskKill(
 			message: `Процесс задачи '${task.taskId}' (PID ${task.pid}) принудительно завершен.`,
 		};
 	} catch (err) {
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("TaskProcessActions", "Failed to terminate task process", err, { taskId: task.taskId });
 		return {
 			success: false,
-			message: `Ошибка завершения процесса: ${(err as Error).message}`,
+			message: `Ошибка завершения процесса: ${message}`,
 		};
 	}
 }
@@ -68,9 +71,11 @@ export function executeTaskSendInput(
 			message: `Ввод успешно отправлен в процесс '${task.taskId}'.`,
 		};
 	} catch (err) {
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("TaskProcessActions", "Failed to send input to task process", err, { taskId: task.taskId });
 		return {
 			success: false,
-			message: `Ошибка отправки ввода: ${(err as Error).message}`,
+			message: `Ошибка отправки ввода: ${message}`,
 		};
 	}
 }

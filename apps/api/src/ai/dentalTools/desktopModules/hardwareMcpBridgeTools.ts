@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod";
+import { aiLogger } from "../../aiLogger.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -28,7 +29,9 @@ export async function handleCallLocalMcpTool(args: CallLocalMcpToolInput, contex
 		const res = await localMcpBridge.callTool(args.serverName, args.toolName, args.arguments, context);
 		return { ...res, serverName: args.serverName, toolName: args.toolName };
 	} catch (err) {
-		return { success: false, serverName: args.serverName, toolName: args.toolName, error: `Ошибка MCP-моста: ${(err as Error).message}` };
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("HardwareMcpBridgeTools", "Failed local MCP bridge call", err, { serverName: args.serverName, toolName: args.toolName });
+		return { success: false, serverName: args.serverName, toolName: args.toolName, error: `Ошибка MCP-моста: ${message}` };
 	}
 }
 

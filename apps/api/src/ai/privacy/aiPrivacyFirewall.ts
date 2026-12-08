@@ -3,6 +3,9 @@ import dicomParser from "dicom-parser";
 import { eq } from "drizzle-orm";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError, sanitizeUrlCredentials } from "../../observability/logger.js";
+
+const logger = createApiLogger("aiPrivacyFirewall");
 
 export type AiPrivacyMode = "disabled" | "rf_only" | "anonymized_cloud";
 
@@ -227,7 +230,11 @@ export function isRfOrLocalUrl(rawUrl: string): boolean {
 		return ALLOWED_RF_PROVIDER_HOSTS.some(
 			(allowed) => host === allowed || host.endsWith(`.${allowed}`),
 		);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(
+			{ err: safeLogError(err), url: sanitizeUrlCredentials(rawUrl) },
+			"[aiPrivacyFirewall] Invalid target URL while checking RF/local endpoint",
+		);
 		return false;
 	}
 }
@@ -652,22 +659,23 @@ export class AiPrivacySession {
 		);
 	}
 
-	restoreUnknownValue<T>(value: T): T {
+	restoreUnknownValue<T>(value: T): T;
+	restoreUnknownValue(value: unknown): unknown {
 		if (this.tokenToValue.size === 0 || value === null || value === undefined) {
 			return value;
 		}
 		if (typeof value === "string") {
-			return this.restoreText(value) as T;
+			return this.restoreText(value);
 		}
 		if (Array.isArray(value)) {
-			return value.map((item) => this.restoreUnknownValue(item)) as T;
+			return value.map((item) => this.restoreUnknownValue(item));
 		}
 		if (isPlainRecord(value)) {
 			const out: Record<string, unknown> = {};
 			for (const [k, v] of Object.entries(value)) {
 				out[k] = this.restoreUnknownValue(v);
 			}
-			return out as T;
+			return out;
 		}
 		return value;
 	}

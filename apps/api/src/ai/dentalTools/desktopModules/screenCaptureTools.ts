@@ -111,7 +111,9 @@ export async function handleCaptureWorkstationScreen(
 				: "Не удалось сохранить файл скриншота.",
 		};
 	} catch (err) {
-		return { success: false, error: `Сбой создания скриншота: ${(err as Error).message}` };
+		const message = err instanceof Error ? err.message : String(err);
+		aiLogger.warn("ScreenCaptureTools", "Failed to capture workstation screen", err);
+		return { success: false, error: `Сбой создания скриншота: ${message}` };
 	}
 }
 

@@ -76,18 +76,19 @@ export function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
 		const required: string[] = [];
 
 		for (const [key, propSchema] of Object.entries(shape)) {
-			let current = propSchema as z.ZodTypeAny;
+			if (!(propSchema instanceof z.ZodType)) continue;
+			let current: z.ZodTypeAny = propSchema;
 			let isOptional = false;
 
-			if (
-				current instanceof z.ZodOptional ||
-				current instanceof z.ZodNullable
-			) {
+			if (current instanceof z.ZodOptional) {
 				isOptional = true;
-				current = (current as z.ZodOptional<z.ZodTypeAny> | z.ZodNullable<z.ZodTypeAny>).unwrap();
+				current = current.unwrap();
+			} else if (current instanceof z.ZodNullable) {
+				isOptional = true;
+				current = current.unwrap();
 			} else if (current instanceof z.ZodDefault) {
 				isOptional = true;
-				current = (current as z.ZodDefault<z.ZodTypeAny>)._def.innerType;
+				current = current._def.innerType;
 			}
 
 			if (!isOptional) {
@@ -140,7 +141,7 @@ export function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
 	}
 
 	if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
-		return zodToJsonSchema((schema as z.ZodOptional<z.ZodTypeAny> | z.ZodNullable<z.ZodTypeAny>).unwrap());
+		return zodToJsonSchema(schema.unwrap());
 	}
 
 	if (schema instanceof z.ZodRecord) {

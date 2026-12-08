@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
-import type { DoctorShiftAppointment } from "@dental/shared";
+import { todayDateKeyInTimeZone, type DoctorShiftAppointment } from "@dental/shared";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 
 function buildEmergencyAppointment(
@@ -10,7 +11,7 @@ function buildEmergencyAppointment(
 	const now = new Date();
 	const nowTimeStr = now.toTimeString().slice(0, 5);
 	const endHour = new Date(now.getTime() + 30 * 60 * 1000).toTimeString().slice(0, 5);
-	const shiftDate = shiftDateIso ?? now.toISOString().split("T")[0]!;
+	const shiftDate = shiftDateIso ?? todayDateKeyInTimeZone();
 
 	return {
 		id: `apt-emerg-${now.getTime()}`,
@@ -113,13 +114,17 @@ export function useShiftEmergencyVisit({
 
 	// Dynamically formatted shift date in Russian locale
 	const formattedShiftDate = useMemo(() => {
-		const shiftDate = initialShiftDateIso ?? new Date().toISOString().split("T")[0]!;
+		const shiftDate = initialShiftDateIso ?? todayDateKeyInTimeZone();
 		try {
 			const datePart = shiftDate.split("T")[0] ?? shiftDate;
 			const d = new Date(datePart + "T00:00:00");
 			if (Number.isNaN(d.getTime())) return shiftDate;
 			return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useShiftEmergencyVisit] Failed to format shift date", {
+				shiftDate,
+				error: err instanceof Error ? err.message : String(err),
+			});
 			return shiftDate;
 		}
 	}, [initialShiftDateIso]);
