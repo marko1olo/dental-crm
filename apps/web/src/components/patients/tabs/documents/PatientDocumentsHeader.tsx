@@ -37,7 +37,7 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 	}, [isBlanksMenuOpen]);
 
 	return (
-		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[var(--line)]">
+		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
 			<div className="min-w-0">
 				<h3 className="text-sm font-bold text-[var(--ink)] tracking-tight m-0 flex items-center gap-2">
 					<FileText className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />
@@ -48,10 +48,10 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 				</p>
 			</div>
 
-			<div className="flex items-center gap-2 shrink-0">
+			<div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					size="sm"
 					onClick={() => onOpenFastPrint("medical_card")}
 					className="px-3 text-xs font-semibold gap-1.5 shadow-2xs shrink-0"
@@ -59,7 +59,10 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 					title="Мгновенная печать карты, акта и сметы"
 					leftIcon={<Printer size={13} className="shrink-0" />}
 				>
-					<span>Печать карты и смет</span>
+					<span>
+						<span className="sm:hidden">Печать карты</span>
+						<span className="hidden sm:inline">Печать карты и смет</span>
+					</span>
 				</DenteButton>
 
 				<div className="relative" ref={blanksMenuRef}>
@@ -77,7 +80,10 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 						leftIcon={<FileText size={13} className="text-[var(--teal,#0d9488)] shrink-0" />}
 						rightIcon={<ChevronDown size={12} className={`text-[var(--muted)] transition-transform duration-150 ${isBlanksMenuOpen ? "rotate-180" : ""}`} />}
 					>
-						<span>Печать бланков</span>
+						<span>
+							<span className="sm:hidden">Бланки</span>
+							<span className="hidden sm:inline">Печать бланков</span>
+						</span>
 					</DenteButton>
 
 					{isBlanksMenuOpen && (

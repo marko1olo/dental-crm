@@ -4,12 +4,13 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, ShieldAlert, ShieldCheck, Wrench, X } from "lucide-react";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { ReclamationMedLegalActions } from "../../../features/medlegal/patient/ReclamationMedLegalActions";
 import { DenteButton } from "../../ui";
 
 export interface PatientReclamationRecord {
@@ -22,6 +23,11 @@ export interface PatientReclamationRecord {
 	readonly complicationDetails: string;
 	readonly proposedAction: string | null;
 	readonly status: "under_review" | "resolved" | string;
+	readonly receivedAt?: string | null | undefined;
+	readonly zozppDeadlineAt?: string | null | undefined;
+	readonly vkkScheduledAt?: string | null | undefined;
+	readonly formalResponseSentAt?: string | null | undefined;
+	readonly formalResponseDecision?: string | null | undefined;
 	readonly resolvedAt: string | null;
 	readonly createdAt: string;
 }
@@ -41,6 +47,11 @@ function parseReclamationRecord(raw: unknown): PatientReclamationRecord | null {
 		complicationDetails: raw.complicationDetails,
 		proposedAction: typeof raw.proposedAction === "string" ? raw.proposedAction : null,
 		status: typeof raw.status === "string" ? raw.status : "under_review",
+		receivedAt: typeof raw.receivedAt === "string" ? raw.receivedAt : null,
+		zozppDeadlineAt: typeof raw.zozppDeadlineAt === "string" ? raw.zozppDeadlineAt : null,
+		vkkScheduledAt: typeof raw.vkkScheduledAt === "string" ? raw.vkkScheduledAt : null,
+		formalResponseSentAt: typeof raw.formalResponseSentAt === "string" ? raw.formalResponseSentAt : null,
+		formalResponseDecision: typeof raw.formalResponseDecision === "string" ? raw.formalResponseDecision : null,
 		resolvedAt: typeof raw.resolvedAt === "string" ? raw.resolvedAt : null,
 		createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
 	};
@@ -245,12 +256,12 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 								)}
 							</div>
 							<p className="text-xs text-[var(--muted)] m-0 mt-0.5">
-								Официальный клинический реестр претензий по качеству и гарантийных переделок (ст. 29 ЗоЗПП)
+								Клинический журнал обращений по качеству и гарантийных случаев
 							</p>
 						</div>
 					</div>
 
-					<div className="flex items-center gap-2 shrink-0 flex-wrap">
+					<div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -258,7 +269,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							onClick={handleOpenWarranty}
 							className="max-sm:min-h-[44px] hover:border-[var(--teal)] shadow-2xs"
 							title="Открыть студию Гарантийного паспорта и актов переделки"
-							leftIcon={<Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}
 						>
 							<span>Гарантийный паспорт</span>
 						</DenteButton>
@@ -402,7 +413,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 								type="text"
 								value={proposedAction}
 								onChange={(e) => setProposedAction(e.target.value)}
-								placeholder="Например: Гарантийная переделка (0 ₽) по ст. 29 ЗоЗПП, повторная фиксация пломбы"
+								placeholder="Например: Гарантийная переделка (0 ₽), повторная фиксация пломбы"
 								className="w-full h-9 px-2.5 text-xs sm:text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-colors min-h-[36px]"
 							/>
 						</div>
@@ -476,7 +487,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							Претензий и рекламаций по качеству не зафиксировано
 						</h4>
 						<p className="text-xs text-[var(--muted)] max-w-md m-0 leading-relaxed">
-							Все выполненные клинические работы находятся на штатной гарантии клиники (ст. 29 ЗоЗПП). Пациент {patientName} не предъявлял претензий по качеству лечения.
+							Все выполненные клинические работы находятся на штатной гарантии клиники. Пациент {patientName} не предъявлял претензий по качеству лечения.
 						</p>
 						<DenteButton
 							type="button"
@@ -486,7 +497,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							className="mt-1 hover:border-[var(--teal)] shadow-2xs"
 							leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-amber-600" />}
 						>
-							<span>Зафиксировать обращение по гарантии</span>
+							<span className="sm:hidden">Новое обращение</span>
+							<span className="hidden sm:inline">Зафиксировать обращение по гарантии</span>
 						</DenteButton>
 					</div>
 				)}
@@ -528,7 +540,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 														{formattedDate}
 													</span>
 													{rec.toothNumber && (
-														<span className="text-[11px] font-bold px-2 py-0.2 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30 font-mono">
+														<span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30">
 															Зуб {rec.toothNumber}
 														</span>
 													)}
@@ -571,12 +583,23 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 												onClick={handleOpenWarranty}
 												className="h-7 px-2.5 text-[11px] hover:border-[var(--teal)]"
 												title="Открыть акт гарантийной переделки 0 ₽"
-												leftIcon={<Sparkles className="w-3 h-3 shrink-0 text-teal-600" />}
+												leftIcon={<Wrench className="w-3 h-3 shrink-0 text-teal-600" />}
 											>
 												<span>Акт (0 ₽)</span>
 											</DenteButton>
 										</div>
 									</div>
+									<ReclamationMedLegalActions
+										reclamationId={rec.id}
+										patientName={patientName ?? undefined}
+										receivedAt={rec.receivedAt}
+										zozppDeadlineAt={rec.zozppDeadlineAt}
+										vkkScheduledAt={rec.vkkScheduledAt}
+										formalResponseSentAt={rec.formalResponseSentAt}
+										formalResponseDecision={rec.formalResponseDecision}
+										createdAt={rec.createdAt}
+										onMutated={fetchReclamations}
+									/>
 								</div>
 							);
 						})}

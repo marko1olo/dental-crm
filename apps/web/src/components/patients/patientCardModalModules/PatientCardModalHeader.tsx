@@ -10,6 +10,7 @@ import {
 	FileCheck, MoreHorizontal, Plus, Printer, User, X,
 } from "lucide-react";
 import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { formatBirthDate } from "../../../utils/dateUtils";
 import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
@@ -146,7 +147,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 									) : (
 										<span>Паспортная карточка и клинический статус</span>
 									)}
-									{patientData.birthDate && <span className="whitespace-nowrap">• {patientData.birthDate}</span>}
+									{patientData.birthDate && <span className="whitespace-nowrap">• {formatBirthDate(patientData.birthDate)}</span>}
 									{(patientData.medicalCardNumber || patientData.cardNumber) && (
 										<span className="whitespace-nowrap">
 											• Карта: №{patientData.medicalCardNumber || patientData.cardNumber}

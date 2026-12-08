@@ -1,7 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import type { GeneratedDocument, Patient } from "@dental/shared";
 import { FileCheck } from "lucide-react";
 import { VirtualizedTimeline } from "../../common/VirtualizedTimeline";
+import { DenteButton } from "../../ui";
+import { showToast } from "../../GlobalToast";
+import { freezeClinicalDocumentPdf } from "../../../features/medlegal/medlegalApi";
+import { PatientMedLegalQuickPanel } from "../../../features/medlegal/patient/PatientMedLegalQuickPanel";
 import { usePatientDocumentsLogic } from "./documents/usePatientDocumentsLogic";
 import { PatientDocumentsHeader } from "./documents/PatientDocumentsHeader";
 import { PatientDocumentItemCard } from "./documents/PatientDocumentItemCard";
@@ -23,6 +27,26 @@ export const PatientDocumentsTab: React.FC<PatientDocumentsTabProps> = React.mem
 	function PatientDocumentsTab({ patient, onPrintOutpatientCard, onOpenTaxCertificate, onOpenFamilyTaxCertificate }) {
 		const logic = usePatientDocumentsLogic(patient);
 		const { appLogic, docStore, patientDocs } = logic;
+		const [frozenShaMap, setFrozenShaMap] = useState<Record<string, string>>({});
+		const [freezingDocId, setFreezingDocId] = useState<string | null>(null);
+		const [showCommConsents, setShowCommConsents] = useState(false);
+
+		const handleFreezeDocument = async (docId: string) => {
+			setFreezingDocId(docId);
+			try {
+				const res = await freezeClinicalDocumentPdf(docId);
+				setFrozenShaMap((prev) => ({ ...prev, [docId]: res.frozenPdfSha256 }));
+				showToast("Документ зафиксирован в неизменяемом виде", "success", 3000);
+			} catch (err) {
+				showToast(
+					err instanceof Error ? err.message : "Не удалось зафиксировать документ.",
+					"error",
+					4500,
+				);
+			} finally {
+				setFreezingDocId(null);
+			}
+		};
 
 		const handleOpenTaxCert = (tab?: "form" | "checks" | "family" | "xml" | "registry") => {
 			if (tab === "family" && onOpenFamilyTaxCertificate) {
@@ -36,7 +60,7 @@ export const PatientDocumentsTab: React.FC<PatientDocumentsTabProps> = React.mem
 
 		return (
 			<div
-				className="flex flex-col gap-4 p-4 sm:p-5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs"
+				className="flex flex-col gap-2 p-2.5 sm:p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs"
 				data-testid="patient-documents-tab"
 			>
 				<PatientDocumentsHeader
@@ -75,12 +99,15 @@ export const PatientDocumentsTab: React.FC<PatientDocumentsTabProps> = React.mem
 									onDownloadPdf={(id) => void appLogic?.downloadIssuedDocumentPdf?.(id)}
 									onTabletSign={(d) => logic.setTabletSignDoc(d)}
 									onRequestIssue={(d) => appLogic?.requestDocumentIssue?.(d)}
+									onFreezeDoc={(id) => void handleFreezeDocument(id)}
+									frozenShaOverride={frozenShaMap[doc.id]}
+									freezingDocId={freezingDocId}
 								/>
 							)}
 						/>
 					</div>
 				) : (
-					<div className="p-6 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-center flex flex-col items-center gap-2">
+					<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-center flex flex-col items-center gap-1.5">
 						<div className="w-10 h-10 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
 							<FileCheck size={20} />
 						</div>
@@ -93,8 +120,32 @@ export const PatientDocumentsTab: React.FC<PatientDocumentsTabProps> = React.mem
 					</div>
 				)}
 
-				{/* Матрица согласий пациента на каналы связи (152-ФЗ / 38-ФЗ) */}
-				<PatientCommunicationConsentsPanel patientId={patient.id} />
+				{/* Юридическое сопровождение карты: пакет ПЭП, копии ЭМК/КЛКТ, судебный сейф и орто-передача */}
+				<PatientMedLegalQuickPanel
+					patient={patient}
+					patientDocs={patientDocs}
+					onOpenTaxCert={handleOpenTaxCert}
+				/>
+
+				{/* Матрица согласий пациента на каналы связи */}
+				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/40 px-3 py-2 space-y-2">
+					<div className="flex items-center justify-between gap-2">
+						<span className="text-xs font-semibold text-[var(--ink)]">
+							Согласия пациента на каналы связи
+						</span>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowCommConsents((prev) => !prev)}
+						>
+							{showCommConsents ? "Скрыть" : "Настроить"}
+						</DenteButton>
+					</div>
+					{showCommConsents ? (
+						<PatientCommunicationConsentsPanel patientId={patient.id} />
+					) : null}
+				</div>
 
 				{/* Панель прикрепления документов, сканов и полисов: Мгновенное прикрепление документов (Мандат 8aq) */}
 				<PatientAttachmentsPanel patientId={patient.id} patientName={patient.fullName} />

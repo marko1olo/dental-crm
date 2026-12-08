@@ -4,10 +4,13 @@ import type { WarrantyDefectType, WarrantyRemediationMaterialItem } from "../war
 import { WarrantyRemediationHeader } from "./remediationStep/WarrantyRemediationHeader";
 import { WarrantyRemediationForm } from "./remediationStep/WarrantyRemediationForm";
 import { WarrantyRemediationsHistory } from "./remediationStep/WarrantyRemediationsHistory";
+import { WarrantyClaimsPanel } from "../../../features/medlegal/warranty/WarrantyClaimsPanel";
 
 export interface WarrantySignatureStepProps {
 	certificateId: string;
 	integrityHash?: string;
+	patientId?: string | null | undefined;
+	claimsRefreshTrigger?: number | undefined;
 	items: WarrantyItem[];
 	remediations: WarrantyRemediationOrder[];
 	selectedRemediationTooth: string;
@@ -28,6 +31,8 @@ export interface WarrantySignatureStepProps {
 
 export const WarrantySignatureStep: React.FC<WarrantySignatureStepProps> = ({
 	certificateId,
+	patientId,
+	claimsRefreshTrigger,
 	items,
 	remediations,
 	selectedRemediationTooth,
@@ -68,6 +73,12 @@ export const WarrantySignatureStep: React.FC<WarrantySignatureStepProps> = ({
 				remediations={remediations}
 				onPrintRemediationAct={onPrintRemediationAct}
 			/>
+			<div className="mt-4">
+				<WarrantyClaimsPanel
+					patientId={patientId}
+					refreshTrigger={claimsRefreshTrigger}
+				/>
+			</div>
 		</div>
 	);
 };

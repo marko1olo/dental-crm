@@ -44,9 +44,7 @@ export const PatientAttachmentsPanel: React.FC<PatientAttachmentsPanelProps> = (
 						Файлы и документы карточки
 					</h3>
 					<p className="text-xs text-[var(--muted)] mt-0.5">
-						Паспорт, направление, договор, снимки и прочие документы
-						{nameHint ? ` · ${nameHint}` : ""}. Не фото дневника приёма — те
-						живут во вкладке визита.
+						Документы, договоры и согласия пациента{nameHint ? ` · ${nameHint}` : ""} (клинические снимки находятся во вкладке приёма).
 					</p>
 				</div>
 				<div className="flex items-center gap-2">

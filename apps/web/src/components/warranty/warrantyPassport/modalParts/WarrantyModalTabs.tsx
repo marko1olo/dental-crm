@@ -1,4 +1,4 @@
-import { Calendar, Eye, FileCheck, Sliders, Sparkles } from "lucide-react";
+import { Calendar, Eye, FileCheck, Sliders, Wrench } from "lucide-react";
 import type React from "react";
 import type { WarrantyTab } from "../types";
 import { DenteSegmented } from "../../../ui";
@@ -19,41 +19,41 @@ export const WarrantyModalTabs: React.FC<WarrantyModalTabsProps> = ({
 	return (
 		<DenteSegmented<WarrantyTab>
 			ariaLabel="Разделы гарантийного паспорта"
-			className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full [&>button]:max-md:min-h-[45px]"
+			className="max-sm:flex max-sm:justify-between max-sm:w-full max-sm:gap-0.5 [&>button]:max-sm:px-1.5 [&>button]:max-sm:text-[11.5px] [&>button>span:first-child]:max-sm:hidden [&>button]:max-md:min-h-[44px]"
 			value={activeTab}
 			onChange={setActiveTab}
 			options={[
 				{
 					value: "editor",
-					label: "Позиции и регламент гарантии",
+					label: "Позиции гарантии",
 					shortLabel: "Позиции",
 					icon: <Sliders className="w-4 h-4" strokeWidth={1.75} />,
 				},
 				{
 					value: "preview",
-					label: "Гарантийный паспорт (A4 / A5)",
+					label: "Паспорт (A4 / A5)",
 					shortLabel: "Паспорт",
 					icon: <Eye className="w-4 h-4" strokeWidth={1.75} />,
 				},
 				{
 					value: "schedule",
-					label: "График чекапов",
-					shortLabel: "Чекапы",
+					label: "График осмотров",
+					shortLabel: "Осмотры",
 					count: checkupScheduleCount,
 					icon: <Calendar className="w-4 h-4" strokeWidth={1.75} />,
 				},
 				{
 					value: "conditions",
-					label: "Правила ухода и гарантии клиники",
+					label: "Правила клиники",
 					shortLabel: "Правила",
 					icon: <FileCheck className="w-4 h-4" strokeWidth={1.75} />,
 				},
 				{
 					value: "remediation",
-					label: "Гарантийная переделка (0 ₽)",
+					label: "Переделка (0 ₽)",
 					shortLabel: "Переделка",
 					...(remediationsCount > 0 ? { count: remediationsCount } : {}),
-					icon: <Sparkles className="w-4 h-4" strokeWidth={1.75} />,
+					icon: <Wrench className="w-4 h-4" strokeWidth={1.75} />,
 				},
 			]}
 		/>

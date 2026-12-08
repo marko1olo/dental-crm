@@ -98,6 +98,7 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 	const [historicalCertificates, setHistoricalCertificates] = useState<HistoricalWarrantyCertificate[]>([]);
 	const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 	const [persistedCertificateId, setPersistedCertificateId] = useState<string | null>(null);
+	const [claimsRefreshTrigger, setClaimsRefreshTrigger] = useState(0);
 
 	const itemsSelection = useWarrantyItemsSelection({
 		isOpen: props.isOpen,
@@ -134,6 +135,7 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 		patient: props.patient, doctorId: props.doctorId,
 		doctorName: props.doctorName, doctorSpecialty: props.doctorSpecialty, clinicName: props.clinicName,
 		items: itemsSelection.items, onRemediationCreated: props.onRemediationCreated,
+		onClaimPersisted: () => setClaimsRefreshTrigger((c) => c + 1),
 	});
 
 	const exportActions = useWarrantyExportActions({
@@ -158,25 +160,30 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 				// 1. Загрузка существующих сертификатов пациента
 				const certsRes = await fetch(`/api/warranty/certificates/${patientId}`, { headers });
 				if (certsRes.ok && isMounted) {
-					let certsJson: {
-						certificates?: HistoricalWarrantyCertificate[];
-						data?: { certificates?: HistoricalWarrantyCertificate[] } | HistoricalWarrantyCertificate[];
-					} | null = null;
+					let certsRaw: unknown = null;
 					try {
-						certsJson = (await certsRes.json()) as {
-							certificates?: HistoricalWarrantyCertificate[];
-							data?: { certificates?: HistoricalWarrantyCertificate[] } | HistoricalWarrantyCertificate[];
-						} | null;
+						certsRaw = await certsRes.json();
 					} catch (parseErr) {
 						clientLogger.warn("[useWarrantyPassportState] certificates JSON parse failed", {
 							error: String(parseErr),
 						});
 					}
-					const certsPayload = certsJson?.data && !Array.isArray(certsJson.data) ? certsJson.data : certsJson;
-					const certList = Array.isArray(certsJson?.data)
-						? certsJson.data
-						: certsPayload?.certificates ?? certsJson?.certificates;
-					if (certList && Array.isArray(certList)) {
+					const certsObj = isPlainRecord(certsRaw) ? certsRaw : null;
+					const certsData = certsObj && isPlainRecord(certsObj.data) ? certsObj.data : null;
+					const rawList = Array.isArray(certsObj?.data)
+						? certsObj.data
+						: Array.isArray(certsData?.certificates)
+							? certsData.certificates
+							: Array.isArray(certsObj?.certificates)
+								? certsObj.certificates
+								: null;
+					if (rawList) {
+						const certList = rawList.filter(
+							(entry): entry is HistoricalWarrantyCertificate =>
+								isPlainRecord(entry) &&
+								typeof entry.id === "string" &&
+								typeof entry.certificateNumber === "string",
+						);
 						setHistoricalCertificates(certList);
 						const matched = certList.find((c) => c.certificateNumber === certBuild.certificateId);
 						if (matched?.id) {
@@ -188,27 +195,28 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 				// 2. Загрузка рекламаций и осложнений по пациенту
 				const reclRes = await fetch(`/api/patients/${patientId}/reclamations`, { headers });
 				if (reclRes.ok && isMounted) {
-					let reclRaw:
-						| PatientReclamationResponse[]
-						| { data?: PatientReclamationResponse[]; reclamations?: PatientReclamationResponse[] }
-						| null = null;
+					let reclRaw: unknown = null;
 					try {
-						reclRaw = (await reclRes.json()) as
-							| PatientReclamationResponse[]
-							| { data?: PatientReclamationResponse[]; reclamations?: PatientReclamationResponse[] }
-							| null;
+						reclRaw = await reclRes.json();
 					} catch (parseErr) {
 						clientLogger.warn("[useWarrantyPassportState] reclamations JSON parse failed", {
 							error: String(parseErr),
 						});
 					}
-					const reclJson = Array.isArray(reclRaw)
+					const reclObj = isPlainRecord(reclRaw) ? reclRaw : null;
+					const rawReclList = Array.isArray(reclRaw)
 						? reclRaw
-						: Array.isArray(reclRaw?.data)
-							? reclRaw.data
-							: Array.isArray(reclRaw?.reclamations)
-								? reclRaw.reclamations
+						: Array.isArray(reclObj?.data)
+							? reclObj.data
+							: Array.isArray(reclObj?.reclamations)
+								? reclObj.reclamations
 								: null;
+					const reclJson = rawReclList
+						? rawReclList.filter(
+								(entry): entry is PatientReclamationResponse =>
+									isPlainRecord(entry) && typeof entry.id === "string",
+							)
+						: null;
 					if (Array.isArray(reclJson)) {
 						const mappedOrders: WarrantyRemediationOrder[] = reclJson.map((rec) => {
 							const formattedTooth = rec.toothNumber !== undefined && rec.toothNumber !== null
@@ -327,6 +335,8 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 	const signatureStepProps = {
 		certificateId: certBuild.certificateId,
 		integrityHash: certBuild.certificateData.integrityHash,
+		patientId: props.patient?.id,
+		claimsRefreshTrigger,
 		items: itemsSelection.items,
 		remediations: remediation.remediations,
 		selectedRemediationTooth: remediation.selectedRemediationTooth,

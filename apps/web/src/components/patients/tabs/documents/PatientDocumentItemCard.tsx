@@ -2,6 +2,7 @@ import React from "react";
 import type { GeneratedDocument, DocumentKind, DocumentStatus } from "@dental/shared";
 import { CheckCircle2, FileSignature, FileText, Printer, ShieldCheck } from "lucide-react";
 import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../../documents/documentAutonomy";
+import { formatLegalSignatureClassLabel } from "../../../../features/medlegal/medlegalCopyHelpers";
 import { DenteButton } from "../../../ui";
 
 export interface PatientDocumentItemCardProps {
@@ -15,6 +16,9 @@ export interface PatientDocumentItemCardProps {
 	onDownloadPdf: (docId: string) => void;
 	onTabletSign?: ((doc: GeneratedDocument) => void) | undefined;
 	onRequestIssue?: ((doc: GeneratedDocument) => void) | undefined;
+	onFreezeDoc?: ((docId: string) => void) | undefined;
+	frozenShaOverride?: string | undefined;
+	freezingDocId?: string | null | undefined;
 }
 
 export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = ({
@@ -28,12 +32,19 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 	onDownloadPdf,
 	onTabletSign,
 	onRequestIssue,
+	onFreezeDoc,
+	frozenShaOverride,
+	freezingDocId,
 }) => {
 	const kindLabel = documentLabels?.[doc.kind] ?? doc.kind;
 	const isIssued = doc.status === "issued";
 	const isDraft = doc.status === "draft";
 	const isSignedSms = String(doc.signatureAttestation?.mode ?? "").includes("sms") || doc.signatureAttestation?.mode === "simple_electronic_signature";
 	const hasUkeP = Boolean(doc.cryptoSignaturePkcs7 || doc.doctorSignedAt);
+	const effectiveFrozenSha = frozenShaOverride ?? doc.frozenPdfSha256 ?? null;
+	const signatureClassLabel = doc.legalSignatureClass
+		? formatLegalSignatureClassLabel(doc.legalSignatureClass)
+		: null;
 
 	return (
 		<div
@@ -73,6 +84,17 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 							<span>Архив</span>
 						</span>
 					)}
+					{effectiveFrozenSha && (
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 inline-flex items-center gap-1" title={`Контрольная сумма: ${effectiveFrozenSha}`}>
+							<ShieldCheck size={11} />
+							<span>Неизменяемый PDF</span>
+						</span>
+					)}
+					{signatureClassLabel && (
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-medium bg-[var(--paper)] text-[var(--ink-2)] border border-[var(--line)] inline-flex items-center gap-1">
+							<span>{signatureClassLabel}</span>
+						</span>
+					)}
 				</div>
 
 				<div className="text-[11.5px] text-[var(--muted)] flex items-center gap-2 flex-wrap">
@@ -87,7 +109,7 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2 flex-wrap shrink-0">
+			<div className="flex items-center gap-1.5 flex-wrap shrink-0">
 				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onAuditDoc(doc.id)} className="px-2.5 hover:border-[var(--teal)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-audit-doc-${doc.id}`} leftIcon={<ShieldCheck size={13} className="text-teal-600 dark:text-teal-400" />}>
 					<span>Аудит</span>
 				</DenteButton>
@@ -97,12 +119,24 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onDownloadPdf(doc.id)} className="px-2.5 text-xs font-semibold gap-1.5" data-testid={`btn-patient-pdf-doc-${doc.id}`} leftIcon={<Printer size={13} className="text-teal-600 dark:text-teal-400" />}>
 					<span>Печать / PDF</span>
 				</DenteButton>
+				{!effectiveFrozenSha && doc.status !== "voided" && onFreezeDoc ? (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						loading={freezingDocId === doc.id}
+						onClick={() => onFreezeDoc(doc.id)}
+						className="px-2.5 text-xs font-semibold gap-1.5"
+					>
+						<span>Зафиксировать PDF</span>
+					</DenteButton>
+				) : null}
 				{isDraft && (
 					<>
 						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onTabletSign?.(doc)} className="px-2.5 border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-tablet-sign-${doc.id}`} leftIcon={<FileSignature size={13} />}>
 							<span>Подписать (ПЭП)</span>
 						</DenteButton>
-						<DenteButton type="button" variant="primary" size="sm" onClick={() => onRequestIssue?.(doc)} className="px-3 text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-issue-doc-${doc.id}`} leftIcon={<FileSignature size={13} />}>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onRequestIssue?.(doc)} className="px-3 text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-issue-doc-${doc.id}`} leftIcon={<FileSignature size={13} />}>
 							<span>Выдать</span>
 						</DenteButton>
 					</>

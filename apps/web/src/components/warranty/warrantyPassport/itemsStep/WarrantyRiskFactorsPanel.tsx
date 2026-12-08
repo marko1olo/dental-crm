@@ -59,11 +59,13 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 			>
 				<div className="warranty-risk-header-left">
 					<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
-					<span className="font-semibold text-sm text-[var(--ink)]">
-						Клинические условия и факторы риска (OHI-S, соматика):
+					<span className="font-semibold text-sm text-[var(--ink)] truncate">
+						<span className="md:hidden">Факторы риска</span>
+						<span className="hidden md:inline">Клинические условия и факторы риска:</span>
 					</span>
-					<span className={`warranty-risk-score-badge ${calculation.riskLevel}`}>
-						{riskBadgeText} ({Math.round(calculation.totalRiskMultiplier * 100)}%)
+					<span className={`warranty-risk-score-badge whitespace-nowrap ${calculation.riskLevel}`}>
+						<span className="md:hidden">{Math.round(calculation.totalRiskMultiplier * 100)}%</span>
+						<span className="hidden md:inline">{riskBadgeText} ({Math.round(calculation.totalRiskMultiplier * 100)}%)</span>
 					</span>
 					{hasNonStandardFactors && (
 						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--warn-bg,rgba(245,158,11,0.15))] text-[var(--warn-fg,#d97706)] font-medium">
@@ -91,7 +93,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 							)
 						}
 					>
-						{isExpanded ? "Свернуть" : "Настроить риски"}
+						{isExpanded ? "Свернуть" : <><span className="md:hidden">Настроить</span><span className="hidden md:inline">Настроить риски</span></>}
 					</DenteButton>
 				</div>
 			</div>
@@ -261,7 +263,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 							</span>
 						</div>
 						<div className="warranty-hud-row">
-							<span className="lbl">Следующий чекап:</span>
+							<span className="lbl">Следующий осмотр:</span>
 							<span className="val" style={{ color: "var(--teal)" }}>
 								{formatShortDate(calculation.nextCheckupDueDate)}
 							</span>

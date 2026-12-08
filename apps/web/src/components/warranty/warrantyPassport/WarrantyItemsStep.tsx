@@ -92,10 +92,10 @@ export const WarrantyItemsStep: React.FC<WarrantyItemsStepProps> = (props) => {
 					</div>
 				)}
 
-				{/* История оформленных гарантийных паспортов пациента (0px шума если пусто) */}
+				{/* История оформленных гарантийных паспортов пациента (0px шума и CLS=0 при загрузке/пустоте) */}
 				{isLoadingHistory ? (
 					<div
-						className="h-14 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] animate-pulse"
+						className="hidden"
 						data-testid="warranty-history-skeleton"
 						aria-label="Загрузка истории гарантийных паспортов"
 					/>

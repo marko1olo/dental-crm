@@ -23,6 +23,7 @@ import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 import { denteQueryClient } from "../../../../lib/queryClient";
 import { useCatalogQuery } from "../../../../lib/query/index";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { DiaryRevisionHistoryPanel } from "../../../../features/medlegal/chairside/DiaryRevisionHistoryPanel";
 import { RecordNewDiaryInlineForm } from "./RecordNewDiaryInlineForm";
 
 export interface RecordDiariesTabProps {
@@ -515,6 +516,7 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 									<span>Заверено УКЭП: {diary.digitalSignatureHash.slice(0, 20)}…</span>
 								</div>
 							)}
+							{diary.id ? <DiaryRevisionHistoryPanel diaryId={diary.id} /> : null}
 						</div>
 					))}
 

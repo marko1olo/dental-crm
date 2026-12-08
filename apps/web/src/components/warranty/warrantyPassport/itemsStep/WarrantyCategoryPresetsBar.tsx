@@ -19,6 +19,16 @@ export interface WarrantyCategoryPresetsBarProps {
 	onSelectCategory: (cat: WarrantyCategory) => void;
 }
 
+function formatServiceLifeYearsRu(months: number): string {
+	const years = Math.max(1, Math.round(months / 12));
+	const lastTwo = years % 100;
+	const lastOne = years % 10;
+	if (lastTwo >= 11 && lastTwo <= 19) return `${years} лет`;
+	if (lastOne === 1) return `${years} год`;
+	if (lastOne >= 2 && lastOne <= 4) return `${years} года`;
+	return `${years} лет`;
+}
+
 const getCategoryLabel = (preset: WarrantyPreset): { tag: string; title: string } => {
 	switch (preset.category) {
 		case "removable_prosthesis":
@@ -73,11 +83,11 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 			<div className="warranty-section-header">
 				<h4>
 					<Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-					2. Категория стоматологической помощи и готовый регламент:
+					2. Категория и регламент:
 				</h4>
 			</div>
 
-			<div className="md:hidden mb-2">
+			<div className="md:hidden mb-1">
 				<DenteButton
 					variant="secondary"
 					size="sm"
@@ -199,7 +209,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 								<span>
 									{preset.baseServiceLifeMonths < 12
 										? "Временная"
-										: `Срок сл.: ${Math.round(preset.baseServiceLifeMonths / 12)} г.`}
+										: `Срок службы: ${formatServiceLifeYearsRu(preset.baseServiceLifeMonths)}`}
 								</span>
 							</div>
 						</DenteButton>

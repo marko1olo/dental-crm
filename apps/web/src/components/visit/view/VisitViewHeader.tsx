@@ -1,4 +1,6 @@
 import type { VisitViewHeaderProps } from "./types";
+import { useAppStore } from "../../../store/appStore";
+import { ClinicalEvidenceChip } from "../../../features/medlegal/chairside/ClinicalEvidenceChip";
 import { PatientAvatarAndInfoSection } from "./visitHeaderModules/PatientAvatarAndInfoSection";
 import { VisitHeaderActionsToolbar } from "./visitHeaderModules/VisitHeaderActionsToolbar";
 
@@ -16,6 +18,13 @@ export * from "./visitHeaderModules/VisitHeaderActionsToolbar";
  * - VisitHeaderMoreActionsDropdown: Меню дополнительных действий (12 пунктов)
  */
 export function VisitViewHeader(props: VisitViewHeaderProps) {
+	const dashboardActiveVisit = useAppStore((st) => st.dashboard?.activeVisit);
+	const resolvedVisitId =
+		props.activeVisitId ??
+		(dashboardActiveVisit &&
+		dashboardActiveVisit.patientId === props.activePatient?.id
+			? dashboardActiveVisit.id
+			: undefined);
 	return (
 		<div className="min-h-[44px] h-[44px] flex items-center justify-between gap-1 px-2 py-1 border-b border-[var(--line)] flex-nowrap min-w-0 max-w-full">
 			<PatientAvatarAndInfoSection
@@ -27,6 +36,11 @@ export function VisitViewHeader(props: VisitViewHeaderProps) {
 				activePatientCriticalBadges={props.activePatientCriticalBadges}
 				consolidatedAllergyChip={props.consolidatedAllergyChip}
 				consolidatedSomaticChip={props.consolidatedSomaticChip}
+			/>
+			<ClinicalEvidenceChip
+				visitId={resolvedVisitId}
+				patientId={props.activePatient?.id}
+				patientName={props.activePatient?.fullName}
 			/>
 			<VisitHeaderActionsToolbar {...props} />
 		</div>

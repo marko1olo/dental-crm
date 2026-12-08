@@ -22,6 +22,12 @@ export function VisitViewPanel({ s }: VisitViewPanelProps) {
 					activePatient={s.activePatient}
 					patientAge={s.patientAge}
 					activeAppointment={s.activeAppointment}
+					activeVisitId={
+						s.dashboard?.activeVisit &&
+						s.dashboard.activeVisit.patientId === s.activePatient?.id
+							? s.dashboard.activeVisit.id
+							: undefined
+					}
 					activeDoctor={s.activeDoctor}
 					activePatientCriticalBadges={s.activePatientCriticalBadges}
 					consolidatedAllergyChip={s.consolidatedAllergyChip}

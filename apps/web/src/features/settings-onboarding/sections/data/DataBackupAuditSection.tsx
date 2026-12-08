@@ -8,12 +8,19 @@ import { SecurityAudit152FzPanel } from "../../../../components/settings/auditMo
 import { AuditPersistencePanel } from "../../../../components/settings/auditModules/AuditPersistencePanel";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
+import type { SettingsVisibilityContext } from "../../shell/types";
 import type { SettingsAuditLogEntryDto } from "../../shell/useSettingsV2";
 import { useConfigBundleAuditSnapshotsQuery } from "../it-admin/itAdminApi";
 import {
 	ClinicSecretVaultInput,
 	ConnectionTesterCard,
 } from "../../shared";
+
+const MedLegalShieldStudio = lazy(() =>
+	import("../../../medlegal/studio/MedLegalShieldStudio").then((m) => ({
+		default: m.MedLegalShieldStudio,
+	})),
+);
 
 const AuditTrailHubModal = lazy(() =>
 	import("../../../../components/security/AuditTrailHubModal").then((m) => ({
@@ -46,6 +53,7 @@ const DataAuditHistoryPanelWithSnapshots: React.FC<{
 
 export interface DataBackupAuditSectionProps {
 	readonly resolvedSubTab: string;
+	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly settingsProps: Record<string, unknown>;
 	readonly auditEntries: readonly SettingsAuditLogEntryDto[];
 	readonly isAuditLoading: boolean;
@@ -73,6 +81,7 @@ function extractAuditEvents(settingsProps: Record<string, unknown>): AuditEvent[
  */
 export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 	resolvedSubTab,
+	visibility,
 	settingsProps,
 	auditEntries,
 	isAuditLoading,
@@ -149,6 +158,19 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 						/>
 					</Suspense>
 				) : null}
+			</div>
+		);
+	}
+
+	if (resolvedSubTab === "medlegal") {
+		return (
+			<div className="space-y-6" data-testid="settings-domain-data-medlegal">
+				<Suspense fallback={null}>
+					<MedLegalShieldStudio
+						userRole={visibility?.role}
+						clinicMode={visibility?.clinicMode ?? (visibility?.isSoloDoctor ? "solo_doctor" : null)}
+					/>
+				</Suspense>
 			</div>
 		);
 	}

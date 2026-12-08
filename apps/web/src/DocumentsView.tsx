@@ -1,6 +1,17 @@
-import React from "react";
+import React, { Suspense, lazy, useState } from "react";
 import type { DocumentKind } from "@dental/shared";
+import { DenteSegmented } from "./components/ui";
+import { canAccessMedLegalShield } from "./features/medlegal/medlegalSchemas";
+import { useAppSessionBridgeStore } from "./store/appSessionBridgeStore";
+import { useAppStore } from "./store/appStore";
+import { useSettingsStore } from "./store/settingsStore";
 import { DocumentsCatalogView } from "./components/documents/DocumentsCatalogView";
+
+const MedLegalShieldStudio = lazy(() =>
+	import("./features/medlegal/studio/MedLegalShieldStudio").then((m) => ({
+		default: m.MedLegalShieldStudio,
+	})),
+);
 import { MobileDocumentsHub } from "./components/documents/mobile/MobileDocumentsHub";
 import { DocumentAuditFactsModal } from "./components/documents/tabs/DocumentAuditFactsModal";
 import { DocumentHeaderSection } from "./components/documents/tabs/DocumentHeaderSection";
@@ -26,6 +37,14 @@ export const _decomposedDocumentModules = { DocumentsToolbar, DocumentsTemplateG
 
 export function DocumentsView(rawProps?: Partial<DocumentsViewProps>) {
 	const vm = useDocumentsViewController(rawProps);
+	const [documentsMode, setDocumentsMode] = useState<"registry" | "shield">("registry");
+	const sessionStaffRole = useAppSessionBridgeStore(
+		(s) => s.session?.sessionAuth?.activeStaffUser?.role ?? null,
+	);
+	const fallbackWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveRole = sessionStaffRole ?? fallbackWorkspaceRole;
+	const showShieldTab = canAccessMedLegalShield(effectiveRole, clinicMode);
 	const {
 		activePatient,
 		patientIssuedDocsCount,
@@ -51,31 +70,66 @@ export function DocumentsView(rawProps?: Partial<DocumentsViewProps>) {
 
 	return (
 		<div className="panel documents-panel" id="documents">
-			<div className="mobile-documents-hub-wrapper md:hidden w-full">
-				<MobileDocumentsHub {...vm.mobileHubProps} />
-			</div>
+			{showShieldTab ? (
+				<div className="mb-3 max-w-xl w-full min-w-0">
+					<DenteSegmented<"registry" | "shield">
+						value={documentsMode}
+						onChange={setDocumentsMode}
+						mobileLayout="grid2"
+						className="w-full sm:w-auto"
+						options={[
+							{
+								value: "registry",
+								label: "Документы и реестр",
+								shortLabel: "Документы",
+							},
+							{
+								value: "shield",
+								label: "Юридический щит и проверки",
+								shortLabel: "Юридический щит",
+							},
+						]}
+					/>
+				</div>
+			) : null}
 
-			<div className="desktop-documents-experience hidden md:block w-full">
-				<DocumentHeaderSection {...vm.legacyHeaderProps} />
+			{showShieldTab && documentsMode === "shield" ? (
+				<Suspense fallback={null}>
+					<MedLegalShieldStudio
+						userRole={effectiveRole}
+						clinicMode={clinicMode}
+						initialPatientId={activePatient?.id}
+					/>
+				</Suspense>
+			) : (
+				<>
+					<div className="mobile-documents-hub-wrapper md:hidden w-full">
+						<MobileDocumentsHub {...vm.mobileHubProps} />
+					</div>
 
-				{vm.isEditingInFocus ? (
-					<DocumentsA4PrintPreview {...vm.focusPreviewProps} />
-				) : (
-					<>
-						<DocumentsCatalogView {...vm.catalogViewProps} />
-						<DocumentsRecentList {...vm.recentListProps} />
-					</>
-				)}
+					<div className="desktop-documents-experience hidden md:block w-full">
+						<DocumentHeaderSection {...vm.legacyHeaderProps} />
 
-				<DocumentIssueConfirmationModal {...vm.issueModalProps} />
-				<DocumentVoidConfirmationModal {...vm.voidModalProps} />
-				<DocumentAuditFactsModal {...vm.auditModalProps} />
-			</div>
+						{vm.isEditingInFocus ? (
+							<DocumentsA4PrintPreview {...vm.focusPreviewProps} />
+						) : (
+							<>
+								<DocumentsCatalogView {...vm.catalogViewProps} />
+								<DocumentsRecentList {...vm.recentListProps} />
+							</>
+						)}
 
-			<DocumentModalsContainer
-				{...vm.modalsContainerProps}
-				onOpenAutoclaveLog={() => setIsAutoclaveLogOpen(true)}
-			/>
+						<DocumentIssueConfirmationModal {...vm.issueModalProps} />
+						<DocumentVoidConfirmationModal {...vm.voidModalProps} />
+						<DocumentAuditFactsModal {...vm.auditModalProps} />
+					</div>
+
+					<DocumentModalsContainer
+						{...vm.modalsContainerProps}
+						onOpenAutoclaveLog={() => setIsAutoclaveLogOpen(true)}
+					/>
+				</>
+			)}
 		</div>
 	);
 }

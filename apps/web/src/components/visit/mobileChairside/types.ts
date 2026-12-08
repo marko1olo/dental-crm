@@ -78,6 +78,7 @@ export type ChairsideTreatmentPlan = TreatmentPlanLike;
 export interface MobileChairsideVisitWorkspaceProps {
   activePatient: ChairsidePatientEntity | VisitPatientEntity | null | undefined;
   activeAppointment?: ChairsideAppointmentEntity | VisitAppointmentEntity | null | undefined;
+  activeVisitId?: string | undefined;
   activeDoctor?: ChairsideDoctorEntity | VisitDoctorEntity | null | undefined;
   visitNoteForm?: ChairsideVisitNoteForm | VisitNoteFormExtended | Record<string, unknown> | null | undefined;
   updateVisitNoteField: (field: string, value: unknown) => void;

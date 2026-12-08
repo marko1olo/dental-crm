@@ -187,6 +187,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 					<ErrorBoundary moduleName="Данные, копии и аудит">
 						<DataBackupAuditSection
 							resolvedSubTab={resolvedSubTab}
+							visibility={visibility}
 							settingsProps={settingsProps}
 							auditEntries={auditEntries}
 							isAuditLoading={isAuditLoading}

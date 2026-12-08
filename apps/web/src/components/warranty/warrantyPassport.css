@@ -94,13 +94,13 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 	width: 100%;
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 8px;
 }
 
 .warranty-card-section {
 	background: var(--paper-soft, var(--paper));
 	border: 1px solid var(--line);
-	border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+	border-radius: 8px; padding: 10px 14px; margin-bottom: 4px;
 }
 
 .warranty-section-header {
@@ -295,12 +295,12 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 /* --- 4. PRESETS & ITEMS TABLE --- */
 .warranty-presets-unified-grid {
 	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-	gap: 8px;
-	margin-top: 6px;
+	gap: 6px;
+	margin-top: 4px;
 }
 
 .warranty-unified-card {
-	padding: 10px 12px;
+	padding: 8px 10px;
 	border-radius: 8px;
 	border: 1px solid var(--line);
 	background: var(--paper);
@@ -308,7 +308,7 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 	text-align: left;
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: 4px;
 	transition: all 0.15s ease;
 }
 
@@ -555,52 +555,6 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 	height: 640px;
 	border: none;
 	background: var(--paper-strong, #ffffff);
-}
-
-@media print {
-	.warranty-modal-overlay {
-		position: static !important;
-		background: none !important;
-		padding: 0 !important;
-	}
-
-	.warranty-modal-window {
-		border: none !important;
-		box-shadow: none !important;
-		width: 100% !important;
-		max-width: 100% !important;
-		height: auto !important;
-	}
-
-	.warranty-modal-header,
-	.warranty-tabs-bar,
-	.warranty-modal-footer,
-	.warranty-btn-secondary,
-	.warranty-btn-primary,
-	.warranty-btn-icon,
-	.warranty-mobile-drag-handle {
-		display: none !important;
-	}
-
-	.warranty-modal-body {
-		padding: 0 !important;
-		overflow: visible !important;
-	}
-
-	.warranty-preview-container {
-		padding: 0 !important;
-	}
-
-	.warranty-preview-frame {
-		box-shadow: none !important;
-		border: none !important;
-		padding: 0 !important;
-		max-width: 100% !important;
-	}
-
-	.warranty-preview-iframe {
-		height: 100vh !important;
-	}
 }
 
 /* --- 7. ACTION BUTTONS & FOOTER --- */
@@ -897,7 +851,7 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 	}
 
 	.warranty-tabs-bar {
-		padding: 6px 12px; min-height: 50px; gap: 6px;
+		padding: 4px 12px; min-height: 46px; gap: 6px;
 		flex-wrap: wrap; overflow-x: visible;
 	}
 	.warranty-tabs-bar::-webkit-scrollbar { display: none; }
@@ -907,14 +861,17 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 		border-radius: 10px; flex-shrink: 0;
 	}
 
-	.warranty-modal-body { padding: 8px 12px; overflow-x: clip; }
-	.warranty-card-section { padding: 8px 10px; margin-bottom: 6px; }
-	.warranty-section-header { margin-bottom: 8px; }
-	.warranty-teeth-formula { gap: 6px; margin-bottom: 8px; }
+	.warranty-modal-body { padding: 2px 8px 10px 8px; overflow-x: clip; }
+	.warranty-card-section { padding: 5px 10px; margin-bottom: 4px; }
+	.warranty-section-header { margin-bottom: 2px; }
+	.warranty-teeth-formula { gap: 4px; margin-bottom: 0; }
 
 	.warranty-studio-grid,
 	.warranty-presets-unified-grid,
-	.warranty-form-row { grid-template-columns: 1fr; gap: 10px; }
+	.warranty-form-row { grid-template-columns: 1fr; gap: 4px; }
+	.warranty-risk-accordion-card { padding: 4px 10px; margin-top: 2px; margin-bottom: 6px; }
+	.warranty-risk-accordion-header { flex-wrap: nowrap; gap: 8px; }
+	.warranty-risk-header-left { min-width: 0; flex: 1; flex-wrap: nowrap; gap: 6px; }
 
 	.warranty-tooth-chip {
 		min-width: 44px; min-height: 44px; height: 44px; font-size: 13px; border-radius: 8px;
@@ -924,8 +881,8 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 	.warranty-select { height: 44px; min-height: 44px; font-size: 14px; }
 
 	.warranty-modal-footer {
-		flex-direction: column; align-items: stretch; gap: 10px;
-		padding: 10px 14px max(14px, env(safe-area-inset-bottom)) 14px;
+		flex-direction: column; align-items: stretch; gap: 8px;
+		padding: 8px 12px max(10px, env(safe-area-inset-bottom)) 12px;
 	}
 
 	.warranty-footer-right { flex-direction: column; width: 100%; gap: 8px; }

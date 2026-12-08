@@ -15,6 +15,8 @@ import {
   useChairsideVisitWorkspace,
 } from "./mobileChairside";
 import { VisitSpecialtyFocus } from "./VisitSpecialtyFocus";
+import { ClinicalEvidenceChip } from "../../features/medlegal/chairside/ClinicalEvidenceChip";
+import { useAppStore } from "../../store/appStore";
 import { ClinicalTasksPanel } from "../../ClinicalTasksPanel";
 import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
 import { AmbientVisitBar } from "../copilot/AmbientVisitBar";
@@ -38,6 +40,12 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
 
   const ws = useChairsideVisitWorkspace(props);
   const onPrintMedicalCard = handlePrintMedicalCardFast ?? handlePrintForm043uFast;
+  const dashboardActiveVisit = useAppStore((st) => st.dashboard?.activeVisit);
+  const resolvedVisitId =
+    props.activeVisitId ??
+    (dashboardActiveVisit && dashboardActiveVisit.patientId === activePatient?.id
+      ? dashboardActiveVisit.id
+      : undefined);
 
   return (
     <div className="mobile-chairside-container" data-testid={testId}>
@@ -54,7 +62,16 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
       />
 
       <div className="px-3 pt-2 space-y-2">
-        <VisitSpecialtyFocus compact activePatient={activePatient} activeDoctor={props.activeDoctor} />
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 flex-1">
+            <VisitSpecialtyFocus compact activePatient={activePatient} activeDoctor={props.activeDoctor} />
+          </div>
+          <ClinicalEvidenceChip
+            visitId={resolvedVisitId}
+            patientId={activePatient?.id}
+            patientName={activePatient?.fullName}
+          />
+        </div>
         <AmbientVisitBar
           compactMobile
           patientId={activePatient?.id}

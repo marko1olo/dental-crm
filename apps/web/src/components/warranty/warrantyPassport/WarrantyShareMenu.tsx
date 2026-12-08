@@ -33,15 +33,17 @@ export const WarrantyShareMenu: React.FC<WarrantyShareMenuProps> = ({
 	onCopyLink,
 }) => {
 	return (
-		<div className="warranty-share-dropdown-wrap shrink-0">
+		<div className="warranty-share-dropdown-wrap shrink-0 max-md:w-full">
 			<DenteButton
 				variant="secondary"
 				size="sm"
+				className="max-md:w-full max-md:px-2 max-md:gap-1"
 				onClick={onToggle}
 				title="Отправить памятку пациенту в WhatsApp или Telegram"
 				leftIcon={<MessageSquare className="w-3.5 h-3.5" strokeWidth={1.75} />}
 			>
-				Памятка в мессенджер
+				<span className="md:hidden">Памятка</span>
+				<span className="hidden md:inline">Памятка в мессенджер</span>
 			</DenteButton>
 			{isOpen && (
 				<div className="warranty-share-popover">

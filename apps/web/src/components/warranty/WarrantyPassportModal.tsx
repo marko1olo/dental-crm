@@ -78,7 +78,14 @@ export const WarrantyPassportModal: React.FC<WarrantyPassportModalProps> = (prop
 				<div>
 					{s.activeTab === "editor" && <WarrantyItemsStep completedStages={completedStages ?? undefined} {...s.itemsStepProps} />}
 					{s.activeTab === "preview" && <WarrantyPreviewPrint certificateHtml={s.certificateHtml} onPrint={s.handlePrint} />}
-					{s.activeTab === "schedule" && <WarrantyConditionsStep mode="schedule" calculation={s.calculation} />}
+					{s.activeTab === "schedule" && (
+						<WarrantyConditionsStep
+							mode="schedule"
+							calculation={s.calculation}
+							persistedCertificateId={s.persistedCertificateId}
+							historicalCertificates={s.historicalCertificates}
+						/>
+					)}
 					{s.activeTab === "conditions" && <WarrantyConditionsStep mode="conditions" calculation={s.calculation} />}
 					{s.activeTab === "remediation" && <WarrantySignatureStep {...s.signatureStepProps} />}
 				</div>

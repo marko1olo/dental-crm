@@ -57,7 +57,7 @@ export const PatientCommunicationConsentsPanel: React.FC<
 					</DenteButton>
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						data-testid="patient-comm-consents-save"
 						disabled={false}
@@ -67,7 +67,7 @@ export const PatientCommunicationConsentsPanel: React.FC<
 						}}
 						className="px-4 min-h-[44px] sm:min-h-[32px] text-xs font-bold rounded-xl"
 					>
-						{state.saving ? "Сохраняю…" : "Сохранить"}
+						{state.saving ? "Сохраняю…" : "Сохранить согласия"}
 					</DenteButton>
 				</div>
 			</div>

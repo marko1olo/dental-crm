@@ -95,12 +95,16 @@ export const WarrantyItemsTable: React.FC<WarrantyItemsTableProps> = ({
 		},
 	];
 
+	if (items.length === 0) {
+		return null;
+	}
+
 	return (
 		<div className="warranty-card-section space-y-3">
 			<div className="warranty-section-header">
 				<h4>
 					<FileText className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-					Позиции гарантийного сертификата ({items.length}):
+					Позиции гарантийного паспорта ({items.length}):
 				</h4>
 			</div>
 
@@ -114,7 +118,7 @@ export const WarrantyItemsTable: React.FC<WarrantyItemsTableProps> = ({
 					<DenteEmptyState
 						icon={<FileText className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
 						title="Позиции не добавлены"
-						description="Выберите зубы и нажмите «Добавить в гарантийный паспорт»."
+						description="Выберите зубы и нажмите «Добавить в паспорт»."
 					/>
 				}
 				renderMobileCard={(it) => (

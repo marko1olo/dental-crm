@@ -70,7 +70,7 @@ export function renderCertificateCheckups(schedule: CheckupScheduleItem[]): stri
 		.slice(0, 6)
 		.map((chk) => `
       <div class="checkup-pill">
-        <span class="chk-num">Визит #${chk.index}</span>
+        <span class="chk-num">Визит ${chk.index}</span>
         <strong class="chk-date">${chk.formattedDate}</strong>
         <span class="chk-status">Бесплатный осмотр</span>
       </div>

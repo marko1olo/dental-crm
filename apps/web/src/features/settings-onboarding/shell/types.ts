@@ -146,6 +146,7 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 		{ id: "imports", label: "Перенос базы", shortLabel: "Перенос", legacyTabId: "imports" },
 		{ id: "backup", label: "Резервные копии", shortLabel: "Бэкапы", legacyTabId: "backup" },
 		{ id: "audit", label: "Журнал действий", shortLabel: "Аудит", legacyTabId: "audit" },
+		{ id: "medlegal", label: "Юридический щит", shortLabel: "Щит", legacyTabId: "audit" },
 		{ id: "history", label: "История настроек", shortLabel: "История", legacyTabId: "audit" },
 	],
 	it_admin: [{ id: "console", label: "Инженерные параметры", legacyTabId: "audit" }],

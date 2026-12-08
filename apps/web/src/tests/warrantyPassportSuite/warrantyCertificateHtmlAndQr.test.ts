@@ -158,10 +158,10 @@ test("WarrantyPassportModal: Component export and clinical overlay verification"
 			onClose: () => {},
 		}),
 	);
-	assert.equal(html.includes("warranty-modal-overlay"), true, "Should render warranty modal overlay");
-	assert.equal(html.includes("warranty-mobile-drag-handle"), true, "Should render Apple HIG drag handle");
+	assert.equal(html.includes('data-testid="warranty-passport-modal"'), true, "Should render warranty modal root");
+	assert.equal(html.includes('role="dialog"'), true, "Should render accessible dialog surface");
 	assert.equal(html.includes("auth-art-background"), false, "Should NOT render login AuthArtBackground");
-	assert.equal(html.includes("warranty-modal-window"), true, "Should render opaque warranty modal window");
+	assert.equal(html.includes("Гарантийный паспорт"), true, "Should render canonical Warranty Passport title");
 	const templates = getAllWarrantyDefectTemplates();
 	assert.equal(templates.length, 8);
 });

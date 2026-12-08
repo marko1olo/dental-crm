@@ -70,7 +70,7 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 					<Award size={16} />
 					<h4 style={{ margin: 0, fontSize: "0.875rem", fontWeight: 600 }}>
-						1. Зубы в гарантийном паспорте (FDI):
+						1. Зубы (FDI):
 					</h4>
 				</div>
 				<span className="warranty-label truncate min-w-0">
@@ -78,7 +78,7 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 				</span>
 			</div>
 
-			<div className="md:hidden mb-2">
+			<div className="md:hidden mb-1">
 				<DenteButton
 					variant="secondary"
 					size="sm"

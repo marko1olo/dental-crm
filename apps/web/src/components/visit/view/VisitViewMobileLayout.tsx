@@ -14,6 +14,12 @@ export function VisitViewMobileLayout({ s }: VisitViewMobileLayoutProps) {
 			<MobileChairsideVisitWorkspace
 				activePatient={s.activePatient}
 				activeAppointment={s.activeAppointment}
+				activeVisitId={
+					s.dashboard?.activeVisit &&
+					s.dashboard.activeVisit.patientId === s.activePatient?.id
+						? s.dashboard.activeVisit.id
+						: undefined
+				}
 				activeDoctor={s.activeDoctor}
 				visitNoteForm={s.visitNoteForm}
 				updateVisitNoteField={s.updateVisitNoteField}

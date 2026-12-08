@@ -30,6 +30,7 @@ export interface VisitViewHeaderProps {
 	activePatient: VisitPatientEntity | null | undefined;
 	patientAge: string | null;
 	activeAppointment?: VisitAppointmentEntity | null | undefined;
+	activeVisitId?: string | null | undefined;
 	activeDoctor?: VisitDoctorEntity | null | undefined;
 	activePatientCriticalBadges: readonly VisitCriticalBadge[];
 	consolidatedAllergyChip: string | null;

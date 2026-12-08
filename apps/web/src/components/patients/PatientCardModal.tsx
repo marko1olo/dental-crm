@@ -370,7 +370,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 					{/* ── ТЕЛО МОДАЛКИ (ОСНОВНОЙ КОНТЕНТ) ── */}
 					<div
 						data-testid={isCreateMode ? "patient-express-registration-form" : "patient-studio-detail-view"}
-						className="p-3 sm:p-4 pb-[calc(100px+env(safe-area-inset-bottom,0px))] sm:pb-4 overflow-y-auto flex-1"
+						className="p-3 sm:p-4 pb-[calc(100px+env(safe-area-inset-bottom,0px))] sm:pb-4 overflow-y-auto flex-1 min-h-0"
 					>
 						{isCreateMode ? (
 							<PatientCreationModalBody
@@ -545,14 +545,16 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 					</div>
 
 					{/* ── ЕДИНЫЙ ФУТЕР МОДАЛКИ (1 ЗАКРЕПЛЁННЫЙ ФУТЕР, РОВНО 1 PRIMARY CTA) ── */}
-					<PatientCardModalFooter
-						isCreateMode={isCreateMode}
-						creationForm={creationForm}
-						isDirty={isDirty}
-						saveState={saveState}
-						onClose={handleClose}
-						onSave={handleSave}
-					/>
+					{!(!isCreateMode && !isDirty && (activeTab === "documents" || activeTab === "reclamations" || activeTab === "visits")) && (
+						<PatientCardModalFooter
+							isCreateMode={isCreateMode}
+							creationForm={creationForm}
+							isDirty={isDirty}
+							saveState={saveState}
+							onClose={handleClose}
+							onSave={handleSave}
+						/>
+					)}
 				</div>
 			</div>
 		</div>

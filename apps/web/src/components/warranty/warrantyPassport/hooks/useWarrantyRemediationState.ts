@@ -3,6 +3,8 @@ import { generateUuidV7 } from "@dental/shared";
 import { createWarrantyRemediationOrder, type WarrantyItem, type WarrantyRemediationOrder } from "../../warrantyEngine.js";
 import { getWarrantyDefectTemplate, type WarrantyDefectType, type WarrantyRemediationMaterialItem } from "../../warrantyPresets.js";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { isPlainRecord, readApiErrorMessage } from "../../../../lib/apiResponseHandler";
+import { createWarrantyClaim } from "../../../../features/medlegal/medlegalApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import type { WarrantyPatientMeta } from "../types";
@@ -18,10 +20,11 @@ export interface UseWarrantyRemediationParams {
 	clinicName?: string | null | undefined;
 	items: WarrantyItem[];
 	onRemediationCreated?: ((order: WarrantyRemediationOrder) => void) | undefined;
+	onClaimPersisted?: (() => void) | undefined;
 }
 
 export function useWarrantyRemediationState({
-	certificateId, persistedCertificateId, organizationId, patient, doctorId, doctorName, doctorSpecialty, clinicName, items, onRemediationCreated,
+	certificateId, persistedCertificateId, organizationId, patient, doctorId, doctorName, doctorSpecialty, clinicName, items, onRemediationCreated, onClaimPersisted,
 }: UseWarrantyRemediationParams) {
 	const [remediations, setRemediations] = useState<WarrantyRemediationOrder[]>([]);
 	const [selectedRemediationTooth, setSelectedRemediationTooth] = useState(items[0]?.toothNumber ?? "");
@@ -164,16 +167,28 @@ export function useWarrantyRemediationState({
 				});
 
 				if (!reclRes.ok) {
-					let errBody: { message?: string; error?: string } | null = null;
-					try {
-						errBody = (await reclRes.json()) as { message?: string; error?: string } | null;
-					} catch (parseErr) {
-						clientLogger.warn("[useWarrantyRemediationState] Failed to parse reclamation error JSON:", parseErr);
-					}
-					const errMsg = errBody?.message || errBody?.error || `Код ошибки ${reclRes.status}`;
+					const errMsg = await readApiErrorMessage(reclRes, `Код ошибки ${reclRes.status}`);
 					clientLogger.warn("[useWarrantyRemediationState] Ошибка фиксации рекламации", { status: reclRes.status, errMsg }, { module: "Warranty" });
 					showToast(`Внимание: рекламация не зафиксирована на сервере (${errMsg})`, "error");
 				} else {
+					if (uuidRegex.test(patient.id)) {
+						try {
+							await createWarrantyClaim({
+								certificateId: validWarrantyUuid,
+								patientId: patient.id,
+								originalDoctorId: effectiveDoctorId ?? null,
+								toothNumberFdi: Number.isFinite(numericTooth) && numericTooth >= 11 && numericTooth <= 85 ? numericTooth : null,
+								defectDescription: `${order.defectTitle}. ${customRemediationFinding || "Гарантийное обращение"}`.slice(0, 4000),
+								responsibility: "undetermined",
+								reason: remediationNotes || order.remediationAction,
+							});
+							onClaimPersisted?.();
+						} catch (claimErr) {
+							clientLogger.warn("[useWarrantyRemediationState] Ошибка записи гарантийного случая", claimErr, {
+								module: "Warranty",
+							});
+						}
+					}
 					showToast(
 						stockDeductedOnServer
 							? `Акт ${order.orderNumber} (0 ₽) оформлен. Расходники списаны по гарантии.`

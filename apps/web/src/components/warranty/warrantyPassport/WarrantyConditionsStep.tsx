@@ -8,19 +8,31 @@
 import type React from "react";
 import type { WarrantyCalculationResult } from "../warrantyEngine.js";
 import { MANDATORY_WARRANTY_CONDITIONS } from "../warrantyPresets.js";
+import {
+	WarrantyDualContourPanel,
+	type HistoricalCertOption,
+} from "../../../features/medlegal/warranty/WarrantyDualContourPanel";
 
 export interface WarrantyConditionsStepProps {
 	mode: "schedule" | "conditions";
 	calculation: WarrantyCalculationResult;
+	persistedCertificateId?: string | null | undefined;
+	historicalCertificates?: readonly HistoricalCertOption[] | undefined;
 }
 
 export const WarrantyConditionsStep: React.FC<WarrantyConditionsStepProps> = ({
 	mode,
 	calculation,
+	persistedCertificateId,
+	historicalCertificates,
 }) => {
 	if (mode === "schedule") {
 		return (
-			<div style={{ maxWidth: "800px", margin: "0 auto" }}>
+			<div style={{ maxWidth: "800px", margin: "0 auto" }} className="space-y-4">
+				<WarrantyDualContourPanel
+					certificateId={persistedCertificateId}
+					historicalCertificates={historicalCertificates}
+				/>
 				<h3 style={{ fontSize: "16px", marginBottom: "12px", color: "var(--ink)" }}>
 					График бесплатных контрольных осмотров и профгигиены
 				</h3>
@@ -44,7 +56,7 @@ export const WarrantyConditionsStep: React.FC<WarrantyConditionsStepProps> = ({
 							}}
 						>
 							<div>
-								<strong style={{ fontSize: "14px", color: "var(--teal)" }}>Визит #{chk.index}</strong>
+								<strong style={{ fontSize: "14px", color: "var(--teal)" }}>Визит {chk.index}</strong>
 								<div style={{ fontSize: "12px", color: "var(--ink-2)", marginTop: "2px" }}>
 									{chk.recommendedProcedures.join(" • ")}
 								</div>
