@@ -12,12 +12,16 @@ export const VITA_CLASSICAL_BLEACH_SHADES: VitaShade[] = [
 	createVitaShade('BL4', 'VITA Bleach BL4 (Light Natural)', 'classical', { r: 245, g: 239, b: 222 }, 'Bleach', 4, 2, 'Светлый естественный тон на границе с B1'),
 ];
 
+export const DEFAULT_VITA_B1_SHADE: VitaShade = createVitaShade('B1', 'VITA B1 (Ультрасветлый)', 'classical', { r: 245, g: 238, b: 220 }, 'B', 5, 1, 'Красновато-желтоватый, наивысшая светлота классической шкалы');
+export const DEFAULT_VITA_A1_SHADE: VitaShade = createVitaShade('A1', 'VITA A1 (Светлый базовый)', 'classical', { r: 242, g: 232, b: 212 }, 'A', 6, 1, 'Красновато-коричневатый, высокая светлота');
+export const DEFAULT_VITA_A2_SHADE: VitaShade = createVitaShade('A2', 'VITA A2 (Универсальный эталон)', 'classical', { r: 234, g: 218, b: 192 }, 'A', 9, 2, 'Самый частый естественный оттенок (60% взрослых пациентов)');
+
 export const VITA_CLASSICAL_STANDARD_SHADES: VitaShade[] = [
-	createVitaShade('B1', 'VITA B1 (Ультрасветлый)', 'classical', { r: 245, g: 238, b: 220 }, 'B', 5, 1, 'Красновато-желтоватый, наивысшая светлота классической шкалы'),
-	createVitaShade('A1', 'VITA A1 (Светлый базовый)', 'classical', { r: 242, g: 232, b: 212 }, 'A', 6, 1, 'Красновато-коричневатый, высокая светлота'),
+	DEFAULT_VITA_B1_SHADE,
+	DEFAULT_VITA_A1_SHADE,
 	createVitaShade('B2', 'VITA B2', 'classical', { r: 238, g: 225, b: 198 }, 'B', 7, 2, 'Красновато-желтоватый, средняя насыщенность'),
 	createVitaShade('D2', 'VITA D2', 'classical', { r: 232, g: 222, b: 202 }, 'D', 8, 2, 'Красновато-серый, нейтральная светлота'),
-	createVitaShade('A2', 'VITA A2 (Универсальный эталон)', 'classical', { r: 234, g: 218, b: 192 }, 'A', 9, 2, 'Самый частый естественный оттенок (60% взрослых пациентов)'),
+	DEFAULT_VITA_A2_SHADE,
 	createVitaShade('C1', 'VITA C1', 'classical', { r: 226, g: 218, b: 204 }, 'C', 10, 1, 'Сероватый оттенок низкой насыщенности'),
 	createVitaShade('C2', 'VITA C2', 'classical', { r: 222, g: 210, b: 190 }, 'C', 11, 2, 'Сероватый со средней насыщенностью'),
 	createVitaShade('D3', 'VITA D3', 'classical', { r: 225, g: 208, b: 180 }, 'D', 12, 3, 'Красновато-серый глубокий'),

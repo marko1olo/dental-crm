@@ -10,7 +10,7 @@
  */
 
 import pino from "pino";
-import type { FastifyLoggerOptions, FastifyServerOptions } from "fastify";
+import type { FastifyLoggerOptions } from "fastify";
 import { isAutomatedRun } from "../env/requiredEnv.js";
 
 /** Константы оптимизации для медленных HDD и ПК начального уровня */
@@ -211,7 +211,6 @@ export type HddFastifyLoggerConfig = FastifyLoggerOptions & {
 		paths: string[];
 		censor?: string;
 	};
-	transport?: unknown;
 };
 
 export function getHddFastifyLoggerConfig(): HddFastifyLoggerConfig {

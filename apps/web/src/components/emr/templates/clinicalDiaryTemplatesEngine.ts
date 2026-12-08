@@ -132,13 +132,15 @@ export function synthesize1ClickSoapDiary(
 		normalizedKey === PHYSIOLOGICAL_NORM_PRESET.icd10Code.toLowerCase() ||
 		normalizedKey === PHYSIOLOGICAL_NORM_PRESET.shortTitle.toLowerCase()
 			? PHYSIOLOGICAL_NORM_PRESET
-			: null) ||
+			: undefined) ??
 		CLINICAL_1CLICK_TEMPLATES_CATALOG.find(
 			(t) =>
 				t.id.toLowerCase() === normalizedKey ||
 				t.icd10Code.toLowerCase() === normalizedKey ||
 				t.shortTitle.toLowerCase() === normalizedKey,
-		) || CLINICAL_1CLICK_TEMPLATES_CATALOG[0]!;
+		) ??
+		CLINICAL_1CLICK_TEMPLATES_CATALOG[0] ??
+		PHYSIOLOGICAL_NORM_PRESET;
 
 	const toothNum =
 		options.toothNumber !== null && options.toothNumber !== undefined && String(options.toothNumber).trim() !== ""

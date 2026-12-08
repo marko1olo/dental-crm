@@ -4,6 +4,7 @@
 
 import { EXIF_ORIENTATIONS, getOrientedDimensions, type ExifOrientation } from '@dental/shared';
 import { extractImageBinaryMetadata, applyOrientationTransform } from '../../../services/imaging/heicDecoder';
+import { clientLogger } from '../../../services/logging/clientLogger';
 
 export async function compressViaCanvas(
 	fileOrBlob: File | Blob,
@@ -18,8 +19,8 @@ export async function compressViaCanvas(
 		if (meta.orientation && meta.orientation >= 1 && meta.orientation <= 8) {
 			orientation = meta.orientation;
 		}
-	} catch {
-		// Fallback to NORMAL orientation on unreadable metadata
+	} catch (err: unknown) {
+		clientLogger.debug('Fallback to NORMAL orientation on unreadable metadata', err, { module: 'canvasCompress' });
 	}
 
 	const objectUrl = URL.createObjectURL(fileOrBlob);

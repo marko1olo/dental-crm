@@ -236,7 +236,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		}, [isOpen, isProtocolGeneratorOpen, handleClose]);
 
 		const { handlePrint, handleExportXml, handleExportJson, handleCopyText } = useRecordExports({ formData, effectiveIsDraft, setCopiedToast });
-		const { isSaving, handleSaveForm } = useMedicalRecordSave({ formData, onSave, visitId, patientId: effectivePatientId, initialData: initialData as Record<string, unknown> | undefined, effectiveIsDraft });
+		const { isSaving, handleSaveForm } = useMedicalRecordSave({ formData, onSave, visitId, patientId: effectivePatientId, initialData, effectiveIsDraft });
 
 		const applyFormUpdate = useCallback((updater: (prev: MedicalRecordData) => MedicalRecordData) => {
 			isDirtyRef.current = true;

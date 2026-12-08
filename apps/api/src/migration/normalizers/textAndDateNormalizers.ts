@@ -1,5 +1,8 @@
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { hasEncodingDamage } from "../encoding.js";
 import { bad, empty, isNullToken, ok, truncateForMessage } from "./common.js";
+
+const logger = createApiLogger("migration.textAndDateNormalizers");
 import type {
 	DateFormatHint,
 	DateOrder,
@@ -135,7 +138,7 @@ function extractTimeOfDay(
 /** Три числа из строки даты, если строка вообще похожа на дату. */
 function extractDateNumbers(
 	raw: string,
-): { numbers: number[]; hadTime: boolean } | null {
+): { numbers: [number, number, number]; hadTime: boolean } | null {
 	const trimmed = raw.trim();
 
 	// Отрезаем время: «12.03.2019 14:30:00» и ISO «2019-03-12T14:30:00Z».
@@ -157,7 +160,9 @@ function extractDateNumbers(
 	const pieces = withoutTime.split(DATE_SEPARATORS).filter(Boolean);
 	if (pieces.length !== 3) return null;
 	if (!pieces.every((piece) => /^\d{1,4}$/.test(piece))) return null;
-	return { numbers: pieces.map(Number), hadTime };
+	const [p0, p1, p2] = pieces;
+	if (p0 === undefined || p1 === undefined || p2 === undefined) return null;
+	return { numbers: [Number(p0), Number(p1), Number(p2)], hadTime };
 }
 
 /**
@@ -182,7 +187,7 @@ export function detectDateOrder(
 		considered += 1;
 		const extracted = extractDateNumbers(String(sample));
 		if (!extracted) continue;
-		const [a, b, c] = extracted.numbers as [number, number, number];
+		const [a, b, c] = extracted.numbers;
 		parsable += 1;
 
 		// Четырёхзначное первое число — год впереди, вопрос закрыт.
@@ -298,7 +303,7 @@ export function normalizeDateValue(
 	}
 	if (extracted.hadTime) transforms.push("strip-time");
 
-	const [a, b, c] = extracted.numbers as [number, number, number];
+	const [a, b, c] = extracted.numbers;
 
 	/**
 	 * Порядок для конкретного значения. Подсказка по колонке — предпочтение, а не
@@ -434,11 +439,10 @@ function timeZoneOffsetMs(instantMs: number, timeZone: string): number {
  * предполагаемый момент и в исправленный может различаться.
  */
 function clinicLocalToUtc(value: NormalizedDateTime, timeZone: string): Date {
-	const [year, month, day] = value.date.split("-").map(Number) as [
-		number,
-		number,
-		number,
-	];
+	const dateParts = value.date.split("-").map(Number);
+	const year = dateParts[0] ?? 1970;
+	const month = dateParts[1] ?? 1;
+	const day = dateParts[2] ?? 1;
 	const minutes = value.timeMinutes ?? 0;
 	const hours = Math.floor(minutes / 60);
 	const minuteOfHour = minutes % 60;
@@ -461,8 +465,12 @@ function clinicLocalToUtc(value: NormalizedDateTime, timeZone: string): Date {
 		const secondOffset = timeZoneOffsetMs(utc, timeZone);
 		if (secondOffset !== firstOffset) utc = naive - secondOffset;
 		return new Date(utc);
-	} catch {
+	} catch (err: unknown) {
 		// Неизвестное имя пояса — не повод потерять запись; трактуем как UTC.
+		logger.warn(
+			{ err: safeLogError(err), timeZone },
+			"Unknown clinic timezone during migration conversion; falling back to UTC",
+		);
 		return new Date(naive);
 	}
 }

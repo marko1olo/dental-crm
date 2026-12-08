@@ -77,7 +77,16 @@ export const FnsTaxpayerPatientSection: React.FC<FnsTaxpayerPatientSectionProps>
 					<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
 						<div>
 							<label style={labelStyle}>Степень родства</label>
-							<select value={taxRelCode} onChange={(e) => onTaxRelCodeChange(e.target.value as "1" | "2" | "3" | "4")} style={inputStyle}>
+							<select
+								value={taxRelCode}
+								onChange={(e) => {
+									const v = e.target.value;
+									if (v === "1" || v === "2" || v === "3" || v === "4") {
+										onTaxRelCodeChange(v);
+									}
+								}}
+								style={inputStyle}
+							>
 								<option value="1">1 — Сам налогоплательщик</option>
 								<option value="2">2 — Супруг (супруга)</option>
 								<option value="3">3 — Родитель</option>

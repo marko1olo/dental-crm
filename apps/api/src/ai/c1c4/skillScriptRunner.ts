@@ -17,6 +17,7 @@ import {
 	drRestoreDrillRuns,
 	payments,
 } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { BUILTIN_SKILL_SCRIPTS_BY_KEY } from "../builtinSkills/builtinSkillBundles.js";
 import { maskKeysInText } from "../router/keyPoolManager.js";
@@ -27,6 +28,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WORKER_PATH = path.resolve(__dirname, "skillScriptWorker.mjs");
 const SCRIPTS_DIR = path.resolve(__dirname, "../builtinSkills/scripts");
+const logger = createApiLogger("c1c4.skillScriptRunner");
 
 export class SkillScriptSecurityError extends Error {
 	readonly statusCode: number;
@@ -125,8 +127,8 @@ export async function killChildProcessTree(pid: number | undefined): Promise<voi
 	}
 	try {
 		process.kill(pid, "SIGKILL");
-	} catch {
-		// Process already exited
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), pid }, "Child process already exited during SIGKILL");
 	}
 }
 
@@ -282,7 +284,11 @@ export async function runBuiltinSkillScript(
 			const prelimParsed = (() => {
 				try {
 					return new URL(rawUrl.trim());
-				} catch {
+				} catch (err: unknown) {
+					logger.debug(
+						{ err: safeLogError(err), skillSlug: input.skillSlug },
+						"Rejected invalid preliminary URL in skill script fetch",
+					);
 					return null;
 				}
 			})();
@@ -393,7 +399,11 @@ export async function runBuiltinSkillScript(
 				let parsedJson: unknown = null;
 				try {
 					parsedJson = JSON.parse(scrubbedText);
-				} catch {
+				} catch (err: unknown) {
+					logger.debug(
+						{ err: safeLogError(err), skillSlug: input.skillSlug },
+						"Skill fetch response body is not JSON; falling back to text",
+					);
 					parsedJson = null;
 				}
 				return {
@@ -476,7 +486,11 @@ export async function runBuiltinSkillScript(
 				const parsed: unknown = JSON.parse(trimmed);
 				if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
 				msg = asPlainRecord(parsed);
-			} catch {
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), skillSlug: input.skillSlug },
+					"Ignoring non-JSON line from skill worker stdout",
+				);
 				return;
 			}
 
@@ -526,7 +540,11 @@ export async function runBuiltinSkillScript(
 				let safeData: unknown = null;
 				try {
 					safeData = JSON.parse(scrubbedJson);
-				} catch {
+				} catch (err: unknown) {
+					logger.warn(
+						{ err: safeLogError(err), skillSlug: input.skillSlug },
+						"Failed to re-parse scrubbed skill JSON output; returning raw scrubbed string",
+					);
 					safeData = scrubbedJson;
 				}
 				const pruned = pruneToolResultToBudget(

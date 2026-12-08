@@ -10,6 +10,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { clinicMcpServers } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { AiPrivacySession, resolveClinicAiPrivacyPolicy } from "../privacy/aiPrivacyFirewall.js";
 import {
@@ -26,6 +27,8 @@ import {
 } from "./mcpClientPool.js";
 import { validateExternalHttpUrl } from "./ssrfEgressGuard.js";
 import { markSessionUntrustedTainted, wrapUntrustedData } from "./untrustedDataGuard.js";
+
+const logger = createApiLogger("c1c4.mcpHubService");
 
 function toPlainRecordOrEmpty(val: unknown): Record<string, unknown> {
 	if (val !== null && typeof val === "object" && !Array.isArray(val)) {
@@ -351,8 +354,11 @@ export async function importMcpConfigJson(input: {
 			try {
 				const u = new URL(entry.url);
 				allowedEgressHosts.push(u.hostname.trim().toLowerCase());
-			} catch {
-				// Validated downstream
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), slug },
+					"Skipping eager MCP host extraction for unparseable URL; validated downstream",
+				);
 			}
 		}
 

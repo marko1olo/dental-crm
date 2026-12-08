@@ -1,5 +1,6 @@
 import React, { useRef, useState, useCallback, useMemo } from 'react';
 import type { DsdPoint2D } from '@dental/shared';
+import { clientLogger } from '../../../services/logging/clientLogger';
 
 export interface DsdCanvasGuideFlags {
 	bipupillary: boolean;
@@ -67,7 +68,13 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 
 	const handlePointerDown = (dragId: string) => (e: React.PointerEvent) => {
 		e.stopPropagation();
-		(e.target as HTMLElement).setPointerCapture(e.pointerId);
+		if (e.target instanceof Element) {
+			try {
+				e.target.setPointerCapture(e.pointerId);
+			} catch (captureErr: unknown) {
+				clientLogger.debug('setPointerCapture failed', captureErr, { module: 'DsdCanvasOverlay' });
+			}
+		}
 		setActiveDragId(dragId);
 	};
 
@@ -115,10 +122,11 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 	const handlePointerUp = (e: React.PointerEvent) => {
 		if (activeDragId) {
 			try {
-				(e.target as HTMLElement).releasePointerCapture(e.pointerId);
-			} catch (releaseErr) {
-				// Pointer capture may already have been released by browser
-				void releaseErr;
+				if (e.target instanceof Element && e.target.hasPointerCapture(e.pointerId)) {
+					e.target.releasePointerCapture(e.pointerId);
+				}
+			} catch (releaseErr: unknown) {
+				clientLogger.debug('releasePointerCapture failed', releaseErr, { module: 'DsdCanvasOverlay' });
 			}
 			setActiveDragId(null);
 		}

@@ -60,7 +60,7 @@ export const RecordOdontogramTab: React.FC<RecordOdontogramTabProps> = React.mem
 			};
 			return (d.odontogramTeeth || []).map((t) => ({
 				toothNumber: t.toothNumber,
-				state: (codeMap[t.statusCode] || "Healthy") as ToothState,
+				state: codeMap[t.statusCode] ?? "Healthy",
 				surfaces: (t.surfaces || []).map((s) => {
 					const str = String(s);
 					if (str === "occlusal") return "Occ";

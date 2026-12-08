@@ -137,7 +137,11 @@ function parseSliceHeaderTags(buf: Buffer, fallbackName: string): ParsedSliceTag
 			seriesDescription: ds.string("x0008103e")?.trim() || null,
 			voxelSpacing,
 		};
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(
+			{ fallbackName, error: err instanceof Error ? err.message : String(err) },
+			"Failed to parse DICOM slice header tags",
+		);
 		return null;
 	}
 }

@@ -41,7 +41,10 @@ function startWorker() {
 		let msg;
 		try {
 			msg = JSON.parse(trimmed);
-		} catch {
+		} catch (err) {
+			process.stderr.write(
+				`[skillScriptWorker] Malformed JSON IPC message: ${err instanceof Error ? err.message : String(err)}\n`,
+			);
 			return;
 		}
 

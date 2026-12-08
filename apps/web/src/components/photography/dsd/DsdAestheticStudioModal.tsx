@@ -28,6 +28,7 @@ import { DsdEmptyState } from './DsdEmptyState';
 import { showToast } from '../../GlobalToast';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
+import { isPlainRecord } from '../../../lib/apiResponseHandler';
 import { DenteButton } from '../../ui/DenteButton';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
@@ -333,18 +334,23 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 						showToast(`Не удалось загрузить портрет DSD на сервер (${uploadRes.status})`, 'error');
 						return;
 					}
-					let uploadJson: {
-						file?: { url?: string };
-						data?: { file?: { url?: string } };
-					} = {};
+					let rawUploadJson: unknown = null;
 					try {
-						uploadJson = (await uploadRes.json()) as typeof uploadJson;
+						rawUploadJson = await uploadRes.json();
 					} catch (parseErr) {
 						clientLogger.warn('Failed parsing DSD upload JSON', parseErr, { module: 'DsdAestheticStudioModal' });
 						showToast('Сервер вернул некорректный ответ при загрузке фото', 'error');
 						return;
 					}
-					const uploadedUrl = uploadJson?.file?.url || uploadJson?.data?.file?.url;
+					const rootObj = isPlainRecord(rawUploadJson) ? rawUploadJson : undefined;
+					const fileObj = rootObj && isPlainRecord(rootObj.file) ? rootObj.file : undefined;
+					const dataObj = rootObj && isPlainRecord(rootObj.data) ? rootObj.data : undefined;
+					const dataFileObj = dataObj && isPlainRecord(dataObj.file) ? dataObj.file : undefined;
+					const uploadedUrl = typeof fileObj?.url === 'string'
+						? fileObj.url
+						: typeof dataFileObj?.url === 'string'
+							? dataFileObj.url
+							: undefined;
 					if (!uploadedUrl || uploadedUrl.startsWith('blob:')) {
 						showToast('Сервер не вернул постоянный URL загруженного фото', 'error');
 						return;

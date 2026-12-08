@@ -157,14 +157,28 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 							{state.mode === 'split' && (
 								<PresentationSplitViewport
 									state={effectiveState} sliderContainerRef={sliderContainerRef}
-									onPointerDown={(e) => { isDraggingRef.current = true; (e.target as HTMLElement).setPointerCapture(e.pointerId); updateSplit(e); }}
+									onPointerDown={(e) => {
+										isDraggingRef.current = true;
+										if (e.currentTarget instanceof Element) {
+											try {
+												e.currentTarget.setPointerCapture(e.pointerId);
+											} catch (err) {
+												logger.debug('[PatientPresentation] setPointerCapture warning', err);
+											}
+										}
+										updateSplit(e);
+									}}
 									onPointerMove={(e) => { if (isDraggingRef.current) updateSplit(e); }}
 									onPointerUp={(e) => {
 										isDraggingRef.current = false;
-										try {
-											(e.target as HTMLElement).releasePointerCapture(e.pointerId);
-										} catch (err) {
-											logger.debug('[PatientPresentation] releasePointerCapture warning', err);
+										if (e.currentTarget instanceof Element) {
+											try {
+												if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+													e.currentTarget.releasePointerCapture(e.pointerId);
+												}
+											} catch (err) {
+												logger.debug('[PatientPresentation] releasePointerCapture warning', err);
+											}
 										}
 									}}
 								/>

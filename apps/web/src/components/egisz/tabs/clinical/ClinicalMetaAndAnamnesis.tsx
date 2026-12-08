@@ -5,6 +5,10 @@
 import React from "react";
 import type { EgiszDentalSemdCode, EgiszDoctorInfo, EgiszPatientInfo } from "../../egiszRemdEngine";
 
+function isEgiszDentalSemdCode(value: string): value is EgiszDentalSemdCode {
+	return value === "101" || value === "102" || value === "303" || value === "302" || value === "105";
+}
+
 export interface ClinicalMetaAndAnamnesisProps {
 	readonly semdDocCode: EgiszDentalSemdCode;
 	readonly onSemdDocCodeChange: (code: EgiszDentalSemdCode) => void;
@@ -45,7 +49,15 @@ export const ClinicalMetaAndAnamnesis: React.FC<ClinicalMetaAndAnamnesisProps> =
 			<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem" }}>
 				<div>
 					<label style={labelStyle}>Вид медицинского документа</label>
-					<select value={semdDocCode} onChange={(e) => onSemdDocCodeChange(e.target.value as EgiszDentalSemdCode)} style={inputStyle}>
+					<select
+						value={semdDocCode}
+						onChange={(e) => {
+							if (isEgiszDentalSemdCode(e.target.value)) {
+								onSemdDocCodeChange(e.target.value);
+							}
+						}}
+						style={inputStyle}
+					>
 						<option value="105">Консультация стоматолога (Протокол приёма)</option>
 						<option value="302">Первичный осмотр и диагностика</option>
 						<option value="303">Протокол лечения и вмешательства</option>

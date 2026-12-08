@@ -37,7 +37,7 @@ export interface RemdRegistrationInfo {
 export interface RemdDocumentRecord {
 	id: string;
 	documentUuid: string;
-	docTypeCode: EgiszDentalSemdCode | "1151156";
+	docTypeCode: EgiszDentalSemdCode | "108" | "1151156";
 	docTypeName: string;
 	createdAt: string;
 	updatedAt: string;

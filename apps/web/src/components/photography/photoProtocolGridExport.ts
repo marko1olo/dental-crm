@@ -58,7 +58,8 @@ export function drawGridSlots(
 	headerHeight: number,
 ) {
 	for (let i = 0; i < payload.slots.length; i++) {
-		const slot = payload.slots[i]!;
+		const slot = payload.slots[i];
+		if (!slot) continue;
 		const col = i % cols;
 		const row = Math.floor(i / cols);
 		const x = padding + col * (slotWidth + gap);

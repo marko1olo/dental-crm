@@ -28,6 +28,43 @@ import {
 } from "../odontogram/ToothChart";
 import { PediatricTeethHeader } from "./teethChart/PediatricTeethHeader";
 import { PediatricTeethMobileQuadrant } from "./teethChart/PediatricTeethMobileQuadrant";
+
+function toChartToothState(finding: ToothClinicalFinding | undefined): ToothState {
+	switch (finding) {
+		case "Caries":
+			return "Caries";
+		case "Filled":
+			return "Filled";
+		case "Crown":
+			return "Crown";
+		case "Extracted":
+			return "Extracted";
+		case "EndoTreated":
+			return "Root_Canal_Treated";
+		case "Watch":
+		case "Healthy":
+		default:
+			return "Healthy";
+	}
+}
+
+function toClinicalFinding(state: ToothState): ToothClinicalFinding {
+	switch (state) {
+		case "Caries":
+			return "Caries";
+		case "Filled":
+			return "Filled";
+		case "Crown":
+			return "Crown";
+		case "Extracted":
+		case "Missing":
+			return "Extracted";
+		case "Root_Canal_Treated":
+			return "EndoTreated";
+		default:
+			return "Healthy";
+	}
+}
 import { PediatricActiveToothToolbar } from "./teethChart/PediatricActiveToothToolbar";
 
 export * from "./teethChart/pediatricTeethTypes";
@@ -65,7 +102,7 @@ export const PediatricTeethChart: React.FC<PediatricTeethChartProps> = ({
 				: [...PEDIATRIC_TOP_TEETH, ...PEDIATRIC_BOTTOM_TEETH];
 		return numbers.map((toothNumber) => ({
 			toothNumber,
-			state: (toothFindings[toothNumber] || "Healthy") as ToothState,
+			state: toChartToothState(toothFindings[toothNumber]),
 			surfaces: toothSurfaces[toothNumber] ? [...toothSurfaces[toothNumber]] : [],
 			rootResorptionStage: resorptionStages[toothNumber] ?? 0,
 		}));
@@ -75,11 +112,11 @@ export const PediatricTeethChart: React.FC<PediatricTeethChartProps> = ({
 
 	const handleQuickState = useCallback((targets: number[], state: ToothState) => {
 		targets.forEach((t) => {
-			onToothFindingChange?.(t, state as ToothClinicalFinding);
+			onToothFindingChange?.(t, toClinicalFinding(state));
 			if (state === "Missing" && isPrimaryTooth(t)) {
 				const successor = getPermanentSuccessor(t);
 				if (successor) {
-					onToothFindingChange?.(successor, "Healthy" as ToothClinicalFinding);
+					onToothFindingChange?.(successor, "Healthy");
 				}
 			}
 		});
@@ -101,7 +138,7 @@ export const PediatricTeethChart: React.FC<PediatricTeethChartProps> = ({
 			if (percent === 100 && isPrimaryTooth(t)) {
 				const successor = getPermanentSuccessor(t);
 				if (successor) {
-					onToothFindingChange?.(successor, "Healthy" as ToothClinicalFinding);
+					onToothFindingChange?.(successor, "Healthy");
 				}
 			}
 		});

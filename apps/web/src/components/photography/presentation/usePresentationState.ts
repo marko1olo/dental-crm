@@ -23,6 +23,37 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
+function isComparisonMode(value: unknown): value is PresentationComparisonMode {
+	return value === 'split' || value === 'side_by_side' || value === 'blend';
+}
+
+function isSplitDirection(value: unknown): value is PresentationSplitDirection {
+	return value === 'vertical' || value === 'horizontal';
+}
+
+function isPresentationClinicalStage(value: unknown): value is PresentationClinicalStage {
+	return (
+		isObjectRecord(value) &&
+		typeof value.id === 'string' &&
+		typeof value.title === 'string' &&
+		(value.status === 'done' || value.status === 'active' || value.status === 'planned') &&
+		(value.durationLabel === undefined || typeof value.durationLabel === 'string')
+	);
+}
+
+function isPatientShowcasePayload(value: unknown): value is PatientShowcasePayload {
+	return (
+		isObjectRecord(value) &&
+		Array.isArray(value.beforeAfterPhotos) &&
+		Array.isArray(value.timelineVisits) &&
+		typeof value.timelineSummaryText === 'string' &&
+		Array.isArray(value.tiers) &&
+		(value.selectedTierId === 'economy' || value.selectedTierId === 'optimum' || value.selectedTierId === 'premium') &&
+		Array.isArray(value.items) &&
+		Array.isArray(value.guarantees)
+	);
+}
+
 function isPresentationSyncMessage(value: unknown): value is PresentationSyncMessage {
 	if (!isObjectRecord(value)) return false;
 	return value.type === 'UPDATE_STATE' || value.type === 'REQUEST_SYNC' || value.type === 'SYNC_RESPONSE';
@@ -110,22 +141,23 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 			if (saved) {
 				const parsedRaw: unknown = JSON.parse(saved);
 				if (!isObjectRecord(parsedRaw)) return;
-				const p = parsedRaw as Partial<PresentationSyncPayload>;
-				if (p.beforeImageUrl) setBeforeImageUrl(p.beforeImageUrl);
-				if (p.afterImageUrl) setAfterImageUrl(p.afterImageUrl);
-				if (p.beforeLabel) setBeforeLabel(p.beforeLabel);
-				if (p.afterLabel) setAfterLabel(p.afterLabel);
-				if (p.beforeShade) setBeforeShade(p.beforeShade);
-				if (p.afterShade) setAfterShade(p.afterShade);
-				if (p.clinicName) setClinicName(p.clinicName);
-				if (p.patientName) setPatientName(p.patientName);
-				if (Array.isArray(p.clinicalStages)) setClinicalStages(p.clinicalStages);
-				if (p.showcasePayload) setShowcasePayload(p.showcasePayload);
-				if (p.mode) setMode(p.mode);
-				if (p.splitDirection) setSplitDirection(p.splitDirection);
-				if (p.theme === 'light' || p.theme === 'dark') setTheme(p.theme);
-				if (typeof p.splitPercent === 'number') setSplitPercent(p.splitPercent);
-				if (typeof p.blendOpacity === 'number') setBlendOpacity(p.blendOpacity);
+				if (typeof parsedRaw.beforeImageUrl === 'string' && parsedRaw.beforeImageUrl) setBeforeImageUrl(parsedRaw.beforeImageUrl);
+				if (typeof parsedRaw.afterImageUrl === 'string' && parsedRaw.afterImageUrl) setAfterImageUrl(parsedRaw.afterImageUrl);
+				if (typeof parsedRaw.beforeLabel === 'string' && parsedRaw.beforeLabel) setBeforeLabel(parsedRaw.beforeLabel);
+				if (typeof parsedRaw.afterLabel === 'string' && parsedRaw.afterLabel) setAfterLabel(parsedRaw.afterLabel);
+				if (typeof parsedRaw.beforeShade === 'string' && parsedRaw.beforeShade) setBeforeShade(parsedRaw.beforeShade);
+				if (typeof parsedRaw.afterShade === 'string' && parsedRaw.afterShade) setAfterShade(parsedRaw.afterShade);
+				if (typeof parsedRaw.clinicName === 'string' && parsedRaw.clinicName) setClinicName(parsedRaw.clinicName);
+				if (typeof parsedRaw.patientName === 'string' && parsedRaw.patientName) setPatientName(parsedRaw.patientName);
+				if (Array.isArray(parsedRaw.clinicalStages)) {
+					setClinicalStages(parsedRaw.clinicalStages.filter(isPresentationClinicalStage));
+				}
+				if (isPatientShowcasePayload(parsedRaw.showcasePayload)) setShowcasePayload(parsedRaw.showcasePayload);
+				if (isComparisonMode(parsedRaw.mode)) setMode(parsedRaw.mode);
+				if (isSplitDirection(parsedRaw.splitDirection)) setSplitDirection(parsedRaw.splitDirection);
+				if (parsedRaw.theme === 'light' || parsedRaw.theme === 'dark') setTheme(parsedRaw.theme);
+				if (typeof parsedRaw.splitPercent === 'number') setSplitPercent(parsedRaw.splitPercent);
+				if (typeof parsedRaw.blendOpacity === 'number') setBlendOpacity(parsedRaw.blendOpacity);
 			}
 		} catch (err) {
 			logger.warn('[usePresentationState] Failed to restore presentation session state', err);

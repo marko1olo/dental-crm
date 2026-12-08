@@ -6,7 +6,6 @@
 import {
 	PhotoProtocolPreset,
 	PhotoProtocolSlotDefinition,
-	StandardSlotId,
 } from './presets/types';
 import {
 	CLINICAL_PROTOCOLS_REGISTRY,
@@ -31,5 +30,5 @@ export function getPresetById(id: string): PhotoProtocolPreset {
 }
 
 export function getSlotDefinitionById(slotId: string): PhotoProtocolSlotDefinition | undefined {
-	return (DENTAL_PHOTO_SLOTS as Record<string, PhotoProtocolSlotDefinition>)[slotId as StandardSlotId];
+	return Object.entries(DENTAL_PHOTO_SLOTS).find(([key]) => key === slotId)?.[1];
 }

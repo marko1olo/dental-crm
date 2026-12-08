@@ -46,10 +46,10 @@ export function buildParentMemoText({
 		franklRating: frankl,
 		pulpotomy: hasPulpotomy ? { toothNumber: pulpotomyTooth } : undefined,
 		fissureSealing: hasFissureSealing
-			? { teethNumbers: parsedFissureTeeth.length > 0 ? (parsedFissureTeeth as number[]) : [16, 26, 36, 46] }
+			? { teethNumbers: parsedFissureTeeth.length > 0 ? [...parsedFissureTeeth] : [16, 26, 36, 46] }
 			: undefined,
 		silvering: hasSilvering
-			? { teethNumbers: parsedSilveringTeeth.length > 0 ? (parsedSilveringTeeth as number[]) : [51, 52, 61, 62] }
+			? { teethNumbers: parsedSilveringTeeth.length > 0 ? [...parsedSilveringTeeth] : [51, 52, 61, 62] }
 			: undefined,
 		traumaIadt: hasTrauma ? { notes: "Шинирование и стабилизация зуба" } : undefined,
 		spaceMaintainer: hasSpaceMaintainer ? { notes: "Кольцо-петля" } : undefined,

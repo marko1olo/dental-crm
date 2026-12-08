@@ -427,8 +427,11 @@ export class VatechDirectBridgeService {
 		try {
 			const tagContent = await fs.readFile(candidateTagPath, "utf-8");
 			tagMeta = parseVatechTagFileContent(tagContent);
-		} catch (tagErr) {
-			const errCode = (tagErr as NodeJS.ErrnoException)?.code;
+		} catch (tagErr: unknown) {
+			const errCode =
+				typeof tagErr === "object" && tagErr !== null && "code" in tagErr
+					? Reflect.get(tagErr, "code")
+					: undefined;
 			if (errCode !== "ENOENT") {
 				dicomIngestLogger.warn("Failed to read companion Vatech .tag metadata file", {
 					candidateTagPath,
@@ -452,7 +455,12 @@ export class VatechDirectBridgeService {
 		const relativePath = toNormalizedRelativePacsStoragePath(orgId, targetFile, "pacs");
 
 		// Авто-связывание пациента и атомарное сохранение в PostgreSQL внутри tenant context (диск уже скопирован выше)
-		const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
+		const patientBinding = await withTenantWriteCtx(orgId, async (tx): Promise<
+			Awaited<ReturnType<typeof resolveOrAutoCreatePatientForDicom>> & {
+				studyId: string | null;
+				studyTitle: string;
+			}
+		> => {
 			const resolvedBinding = await resolveOrAutoCreatePatientForDicom(
 				orgId,
 				{
@@ -524,7 +532,7 @@ export class VatechDirectBridgeService {
 				return { ...resolvedBinding, studyId: scanId, studyTitle };
 			}
 
-			return { ...resolvedBinding, studyId: null as string | null, studyTitle: "" };
+			return { ...resolvedBinding, studyId: null, studyTitle: "" };
 		});
 
 		if (patientBinding.patientId && patientBinding.studyId) {

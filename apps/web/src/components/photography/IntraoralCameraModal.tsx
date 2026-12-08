@@ -40,7 +40,7 @@ export const IntraoralCameraModal: React.FC<IntraoralCameraModalProps> = ({ isOp
 	useEffect(() => {
 		if (!isOpen) return;
 		const onKey = (e: KeyboardEvent) => {
-			if ((e.target as HTMLElement)?.tagName === 'SELECT') return;
+			if (e.target instanceof Element && e.target.tagName === 'SELECT') return;
 			if (e.key === 'Escape') { e.preventDefault(); onClose(); }
 			else if (e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter') {
 				e.preventDefault();

@@ -2,7 +2,10 @@ import { Activity, Award, Disc, Droplets, Scissors, ShieldAlert, ShieldCheck, Sp
 import { DentalCrown } from "../../icons/DentalIcons";
 import type { PediatricProtocolDefinition } from "./types";
 
-export const PEDIATRIC_PROTOCOL_PRESETS: readonly PediatricProtocolDefinition[] = [
+export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
+	PediatricProtocolDefinition,
+	...PediatricProtocolDefinition[],
+] = [
 	{
 		id: "adaptation_visit",
 		titleRu: "Адаптационный визит (знакомство)",

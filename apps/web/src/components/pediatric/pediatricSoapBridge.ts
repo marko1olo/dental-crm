@@ -1,4 +1,5 @@
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { clientLogger } from "../../services/logging/clientLogger";
 /**
  * DENTE Dental CRM — Pediatric SOAP Protocol Dispatch Bridge
  * apps/web/src/components/pediatric/pediatricSoapBridge.ts
@@ -29,8 +30,8 @@ export function dispatchPediatricSoapProtocol(protocol: PediatricSoapProtocolPay
 					});
 			return true;
 		}
-	} catch {
-		// Ignore if running in non-browser environment
+	} catch (err: unknown) {
+		clientLogger.debug("dispatchPediatricSoapProtocol skipped in non-browser environment", err, { module: "pediatricSoapBridge" });
 	}
 	return false;
 }

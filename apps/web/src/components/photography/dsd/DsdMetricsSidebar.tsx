@@ -14,6 +14,15 @@ import type { DsdAnalysisData, DsdToothMetric, DsdAestheticMaterial } from '@den
 import type { DsdCanvasGuideFlags, DsdFacialLandmarks, DsdCalibrationState } from './DsdCanvasOverlay';
 import { DenteButton } from '../../ui/DenteButton';
 
+function isDsdAestheticMaterial(value: string): value is DsdAestheticMaterial {
+	return (
+		value === 'emax_lithium_disilicate' ||
+		value === 'zirconia_multilayer' ||
+		value === 'feldspathic_ceramic' ||
+		value === 'composite'
+	);
+}
+
 export interface DsdMetricsSidebarProps {
 	landmarks: DsdFacialLandmarks;
 	calibration: DsdCalibrationState;
@@ -333,7 +342,11 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							<label className="text-[11px] text-[var(--ink-muted)] block mb-1">Материал</label>
 							<select
 								value={selectedMaterial}
-								onChange={(e) => setSelectedMaterial(e.target.value as DsdAestheticMaterial)}
+								onChange={(e) => {
+									if (isDsdAestheticMaterial(e.target.value)) {
+										setSelectedMaterial(e.target.value);
+									}
+								}}
 								className="w-full px-2 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium cursor-pointer"
 							>
 								<option value="emax_lithium_disilicate">IPS e.max (Дисиликат)</option>

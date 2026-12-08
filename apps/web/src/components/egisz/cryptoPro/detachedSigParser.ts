@@ -15,8 +15,11 @@ export async function parseDetachedSigFile(
 	return new Promise((resolve) => {
 		const reader = new FileReader();
 		reader.onload = () => {
-			const buf = reader.result as ArrayBuffer;
-			const bytes = new Uint8Array(buf);
+			if (!(reader.result instanceof ArrayBuffer)) {
+				showToast("Не удалось прочитать бинарный файл подписи.", "error", 5000);
+				return resolve(null);
+			}
+			const bytes = new Uint8Array(reader.result);
 			const label = isMo ? "МО" : "врача";
 			if (bytes.byteLength < 64 || bytes[0] !== 0x30) {
 				showToast(
@@ -27,8 +30,8 @@ export async function parseDetachedSigFile(
 				return resolve(null);
 			}
 			let binary = "";
-			for (let i = 0; i < bytes.byteLength; i++) {
-				binary += String.fromCharCode(bytes[i]!);
+			for (const byte of bytes) {
+				binary += String.fromCharCode(byte);
 			}
 			const base64 = btoa(binary);
 			const cmsCheck = validateGostCmsPkcs7Signature(base64);

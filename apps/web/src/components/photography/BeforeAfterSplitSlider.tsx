@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { MoveHorizontal, MoveVertical, RefreshCw, Camera, Upload, X, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
+import { clientLogger } from '../../services/logging/clientLogger';
 import { calculateSplitClipPath, calculateWiperWheelDelta, calculateKeyboardWiperDelta } from './photoProtocolMath';
 import { DEMO_BEFORE_SMILE_SVG, DEMO_AFTER_SMILE_SVG } from './patientPresentationDemoData';
 import { DenteButton } from '../ui/DenteButton';
@@ -108,8 +109,8 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 	const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
 		try {
 			e.currentTarget.setPointerCapture(e.pointerId);
-		} catch {
-			// ignore in test / non-supporting environments
+		} catch (err: unknown) {
+			clientLogger.debug('setPointerCapture unavailable', err, { module: 'BeforeAfterSplitSlider' });
 		}
 		if (containerRef.current) {
 			const rect = containerRef.current.getBoundingClientRect();
@@ -134,8 +135,8 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 			if (e.currentTarget.hasPointerCapture(e.pointerId)) {
 				e.currentTarget.releasePointerCapture(e.pointerId);
 			}
-		} catch {
-			// ignore
+		} catch (err: unknown) {
+			clientLogger.debug('releasePointerCapture unavailable', err, { module: 'BeforeAfterSplitSlider' });
 		}
 	}, []);
 

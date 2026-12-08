@@ -5,6 +5,16 @@
 
 import { useMemo } from "react";
 import { buildFnsKnd1151156Xml } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
+import {
+	parseClinicInfo,
+	parseDiagnosesList,
+	parseDoctorInfo,
+	parsePatientInfo,
+	parseProceduresList,
+	parseToothStatesRecord,
+	parseToothSurfacesRecord,
+} from "./journalData/outboxRowMapper";
 import {
 	type EgiszDentalCdaPayload,
 	generateEgiszDentalCdaXml,
@@ -16,6 +26,62 @@ import type { UseEgiszRemdStateProps } from "./remdState/remdStateTypes";
 import { useClinicalSemdState } from "./remdState/useClinicalSemdState";
 import { useFnsTaxState } from "./remdState/useFnsTaxState";
 
+function parseXmlDocTypeCode(raw: unknown): EgiszDentalCdaPayload["docTypeCode"] | undefined {
+	switch (raw) {
+		case "101":
+		case "102":
+		case "105":
+		case "302":
+		case "303":
+		case "108":
+			return raw;
+		default:
+			return undefined;
+	}
+}
+
+function toPartialCdaPayload(raw: unknown): { payload: Partial<EgiszDentalCdaPayload> | undefined; visitId: string | undefined } {
+	if (!isPlainRecord(raw)) return { payload: undefined, visitId: undefined };
+	const docTypeCode = parseXmlDocTypeCode(raw.docTypeCode);
+	const encounterRaw = raw.encounterDate;
+	const nextVisitRaw = raw.nextVisitDate;
+	const clinic = parseClinicInfo(raw.clinic);
+	const doctor = parseDoctorInfo(raw.doctor);
+	const patient = parsePatientInfo(raw.patient);
+	const toothStates = parseToothStatesRecord(raw.toothStates);
+	const toothSurfaces = parseToothSurfacesRecord(raw.toothSurfaces);
+	const diagnoses = parseDiagnosesList(raw.diagnoses);
+	const procedures = parseProceduresList(raw.procedures);
+	const encounterDate =
+		typeof encounterRaw === "string" || encounterRaw instanceof Date ? encounterRaw : undefined;
+	const nextVisitDate =
+		typeof nextVisitRaw === "string" || nextVisitRaw instanceof Date ? nextVisitRaw : undefined;
+	return {
+		visitId: typeof raw.visitId === "string" ? raw.visitId : undefined,
+		payload: {
+			...(docTypeCode !== undefined ? { docTypeCode } : {}),
+			...(typeof raw.documentUuid === "string" ? { documentUuid: raw.documentUuid } : {}),
+			...(typeof raw.documentVersion === "number" ? { documentVersion: raw.documentVersion } : {}),
+			...(encounterDate !== undefined ? { encounterDate } : {}),
+			...(clinic !== undefined ? { clinic } : {}),
+			...(doctor !== undefined ? { doctor } : {}),
+			...(patient !== undefined ? { patient } : {}),
+			...(typeof raw.complaints === "string" ? { complaints: raw.complaints } : {}),
+			...(typeof raw.anamnesisMorbi === "string" ? { anamnesisMorbi: raw.anamnesisMorbi } : {}),
+			...(typeof raw.anamnesisVitae === "string" ? { anamnesisVitae: raw.anamnesisVitae } : {}),
+			...(toothStates !== undefined ? { toothStates } : {}),
+			...(toothSurfaces !== undefined ? { toothSurfaces } : {}),
+			...(diagnoses !== undefined ? { diagnoses } : {}),
+			...(procedures !== undefined ? { procedures } : {}),
+			...(typeof raw.treatmentProtocolDescription === "string"
+				? { treatmentProtocolDescription: raw.treatmentProtocolDescription }
+				: {}),
+			...(typeof raw.recommendations === "string" ? { recommendations: raw.recommendations } : {}),
+			...(nextVisitDate !== undefined ? { nextVisitDate } : {}),
+		},
+	};
+}
+
 export type { UseEgiszRemdStateProps } from "./remdState/remdStateTypes";
 
 export function useEgiszRemdState({
@@ -26,9 +92,10 @@ export function useEgiszRemdState({
 	doctorSig,
 	moSig,
 }: UseEgiszRemdStateProps) {
-	const effectivePayload = (initialPayload || initialXmlPayload) as Partial<EgiszDentalCdaPayload> | undefined;
+	const parsedXml = toPartialCdaPayload(initialXmlPayload);
+	const effectivePayload = initialPayload ?? parsedXml.payload;
 
-	const clinical = useClinicalSemdState(effectivePayload, doctorSig, moSig);
+	const clinical = useClinicalSemdState(effectivePayload, doctorSig, moSig, parsedXml.visitId);
 	const fns = useFnsTaxState(initialFnsPayload, clinical.clinic, clinical.doctor, doctorSig, moSig);
 
 	const generatedXml = useMemo(() => {

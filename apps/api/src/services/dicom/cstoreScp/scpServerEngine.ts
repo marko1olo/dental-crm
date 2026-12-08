@@ -356,8 +356,12 @@ export class DicomCStoreScpServer {
 			if (sink.writeStream) {
 				try {
 					sink.writeStream.destroy();
-				} catch {
-					// Ignore close errors during abort cleanup
+				} catch (destroyErr: unknown) {
+					dicomIngestLogger.warn("Failed to destroy DICOM C-STORE write stream on cleanup", {
+						callingAe,
+						tempPath: sink.tempPath,
+						error: destroyErr instanceof Error ? destroyErr.message : String(destroyErr),
+					});
 				}
 			}
 			await unlinkTempDicomFile(sink.tempPath, callingAe);

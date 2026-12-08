@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { loadAdditionalServerEnv } from "../env/loadServerEnv.js";
 import {
 	applyHddPerformanceDefaults,
@@ -39,7 +39,7 @@ import {
 	setupBackgroundWorkers,
 } from "./lifecycleHooks.js";
 import { registerAllRoutes } from "./routeRegistrar.js";
-import { bindServerLogger } from "../observability/index.js";
+import { apiLogger, bindServerLogger, safeLogError } from "../observability/index.js";
 import type { CreateDenteApiAppOptions } from "./types.js";
 
 loadAdditionalServerEnv();
@@ -56,7 +56,7 @@ export async function createDenteApiApp(
 	options: CreateDenteApiAppOptions = {},
 ): Promise<FastifyInstance> {
 	const app = Fastify({
-		logger: getHddFastifyLoggerConfig() as NonNullable<FastifyServerOptions["logger"]>,
+		logger: getHddFastifyLoggerConfig(),
 		// За обратным прокси (nginx) реальный IP приходит в X-Forwarded-For.
 		// Без trustProxy rate-limit видит один и тот же адрес контейнера у всех
 		// клиентов. Включается явно, чтобы напрямую доступный API не доверял
@@ -111,8 +111,11 @@ export async function startDenteApiServer(
 		try {
 			const { endPool } = await import("../db/client.js");
 			await endPool();
-		} catch {
-			// Игнорируем сбой закрытия пула при аварийном выходе
+		} catch (err: unknown) {
+			apiLogger.warn(
+				{ err: safeLogError(err) },
+				"Ignoring DB pool close error during emergency shutdown",
+			);
 		} finally {
 			clearTimeout(guardTimer);
 			flushHddLogger();
@@ -125,15 +128,17 @@ export async function startDenteApiServer(
 		void emergencyDrainAndExit();
 	});
 	process.on("unhandledRejection", (reason, promise) => {
-		const reasonObj =
-			typeof reason === "object" && reason !== null
-				? (reason as { code?: unknown; message?: unknown })
-				: null;
-		const reasonCode = typeof reasonObj?.code === "string" ? reasonObj.code : undefined;
+		const reasonCodeRaw =
+			typeof reason === "object" && reason !== null && "code" in reason
+				? Reflect.get(reason, "code")
+				: undefined;
+		const reasonMsgRaw =
+			typeof reason === "object" && reason !== null && "message" in reason
+				? Reflect.get(reason, "message")
+				: undefined;
+		const reasonCode = typeof reasonCodeRaw === "string" ? reasonCodeRaw : undefined;
 		const reasonMsg =
-			typeof reasonObj?.message === "string"
-				? reasonObj.message
-				: String(reason ?? "");
+			typeof reasonMsgRaw === "string" ? reasonMsgRaw : String(reason ?? "");
 		if (
 			reasonCode === "ERR_HTTP_HEADERS_SENT" ||
 			reasonMsg.includes("Cannot set headers after they are sent")

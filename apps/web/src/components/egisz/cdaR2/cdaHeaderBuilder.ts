@@ -21,8 +21,8 @@ export interface CdaHeaderContext {
 }
 
 export function buildCdaHeaderXml(payload: EgiszDentalCdaPayload, ctx: CdaHeaderContext): string {
-	const clinic = payload.clinic || ({} as Partial<EgiszDentalCdaPayload["clinic"]>);
-	const doctor = payload.doctor || ({} as Partial<EgiszDentalCdaPayload["doctor"]>);
+	const clinic: Partial<EgiszDentalCdaPayload["clinic"]> = payload.clinic ?? {};
+	const doctor: Partial<EgiszDentalCdaPayload["doctor"]> = payload.doctor ?? {};
 
 	return `	<author>
 		<time value="${ctx.visitTime}"/>

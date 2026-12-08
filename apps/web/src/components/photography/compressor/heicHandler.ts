@@ -4,13 +4,14 @@
 
 import { decodeHeicImage } from '../../../services/imaging/heicDecoder';
 import { isHeicFileNameOrMime } from '@dental/shared';
+import { clientLogger } from '../../../services/logging/clientLogger';
 
 export async function tryDecodeHeic(
 	fileOrBlob: File | Blob,
 	quality: number,
 	maxDimension: number,
 ): Promise<Blob | null> {
-	const fileName = (fileOrBlob as File).name || '';
+	const fileName = fileOrBlob instanceof File ? fileOrBlob.name : '';
 	const fileType = fileOrBlob.type || '';
 
 	if (isHeicFileNameOrMime(fileName) || isHeicFileNameOrMime(fileType)) {
@@ -26,8 +27,8 @@ export async function tryDecodeHeic(
 			if (res.ok) {
 				return await res.blob();
 			}
-		} catch {
-			// Fallback to standard Image loader
+		} catch (err: unknown) {
+			clientLogger.debug('HEIC decode fallback to standard Image loader', err, { module: 'heicHandler', fileName });
 		}
 	}
 	return null;

@@ -17,7 +17,7 @@ const VALID_LEGAL_REP_ROLES: readonly LegalRepresentativeData["role"][] = [
 ];
 
 function isLegalRepresentativeRole(role: string): role is LegalRepresentativeData["role"] {
-	return (VALID_LEGAL_REP_ROLES as readonly string[]).includes(role);
+	return VALID_LEGAL_REP_ROLES.some((item) => item === role);
 }
 
 export function usePediatricWidgetState(props: VisitPediatricProtocolWidgetProps) {
@@ -82,10 +82,10 @@ export function usePediatricWidgetState(props: VisitPediatricProtocolWidgetProps
 	const [activePresetId, setActivePresetId] = useState<PediatricProtocolId>("caries_primary");
 
 	const isInvasiveProtocol = useMemo(() => ["caries_primary", "pulpotomy_primary", "extraction_primary_exfoliation", "standard_crown"].includes(activePresetId), [activePresetId]);
-	const activePreset = useMemo<PediatricProtocolDefinition>(() => PEDIATRIC_PROTOCOL_PRESETS.find((p) => p.id === activePresetId) ?? (PEDIATRIC_PROTOCOL_PRESETS[0] as PediatricProtocolDefinition), [activePresetId]);
+	const activePreset = useMemo<PediatricProtocolDefinition>(() => PEDIATRIC_PROTOCOL_PRESETS.find((p) => p.id === activePresetId) ?? PEDIATRIC_PROTOCOL_PRESETS[0], [activePresetId]);
 
 	const [franklRating, setFranklRating] = useState<FranklRating>(initialFranklRating);
-	const activeFrankl = useMemo<FranklExpressItem>(() => FRANKL_EXPRESS_ITEMS.find((f) => f.rating === franklRating) ?? (FRANKL_EXPRESS_ITEMS[2] as FranklExpressItem), [franklRating]);
+	const activeFrankl = useMemo<FranklExpressItem>(() => FRANKL_EXPRESS_ITEMS.find((f) => f.rating === franklRating) ?? FRANKL_EXPRESS_ITEMS[2], [franklRating]);
 
 	const [selectedSurfaces, setSelectedSurfaces] = useState<string[]>(() => (activeSurfaces && activeSurfaces.length > 0 ? [...activeSurfaces] : ["O"]));
 	useEffect(() => { if (activeSurfaces && activeSurfaces.length > 0) setSelectedSurfaces([...activeSurfaces]); }, [activeSurfaces]);

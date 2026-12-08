@@ -1,5 +1,6 @@
 import type { VitaShade, VitaSystemType } from '../vitaShadesCatalog';
-import { getVitaShadeByCode, VITA_CLASSICAL_SHADES } from '../vitaShadesCatalog';
+import { getVitaShadeByCode } from '../vitaShadesCatalog';
+import { DEFAULT_VITA_A2_SHADE } from '../vita/vitaClassical';
 
 export interface VitaPhysicalTabReference {
 	shadeCode: string;
@@ -10,7 +11,7 @@ export interface VitaPhysicalTabReference {
 }
 
 export function createVitaPhysicalTabReference(shadeCode: string): VitaPhysicalTabReference {
-	const shade = getVitaShadeByCode(shadeCode) || VITA_CLASSICAL_SHADES[8]!;
+	const shade = getVitaShadeByCode(shadeCode) || DEFAULT_VITA_A2_SHADE;
 	const isBleach = shade.hueGroup === 'Bleach';
 	const clinicalNoteRu = `Эталон VITA ${shade.code} (${shade.nameRu}) зафиксирован по физической расцветке у зуба для ЗТЛ`;
 	return {

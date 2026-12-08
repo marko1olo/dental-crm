@@ -15,6 +15,7 @@ import { denteQueryClient } from "../../../lib/queryClient";
 import { deleteOfflineDraft } from "../../../services/offline/storage/idbDraftOps";
 import type { MedicalRecordData } from "../types/recordDataTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 
 /** Канонический ключ черновика дневника приёма (Мандаты 8x/8ap) */
 export const RECORD_DIARY_DRAFT = "RECORD_DIARY_DRAFT";
@@ -26,7 +27,7 @@ export interface UseMedicalRecordSaveParams {
 	onSave?: ((updated: MedicalRecordData) => void | Promise<void>) | undefined;
 	visitId?: string | undefined;
 	patientId?: string | undefined;
-	initialData?: Record<string, unknown> | undefined;
+	initialData?: object | null | undefined;
 	effectiveIsDraft: boolean;
 }
 
@@ -48,17 +49,18 @@ export function useMedicalRecordSave({
 				await onSave(formData);
 			}
 
-			const initialVisit = initialData?.visit as Record<string, unknown> | undefined;
-			const initialPatient = initialData?.patient as Record<string, unknown> | undefined;
+			const initialRecord = isPlainRecord(initialData) ? initialData : undefined;
+			const initialVisit = initialRecord && isPlainRecord(initialRecord.visit) ? initialRecord.visit : undefined;
+			const initialPatient = initialRecord && isPlainRecord(initialRecord.patient) ? initialRecord.patient : undefined;
 
 			const effectiveVisitId =
 				(typeof visitId === "string" && visitId) ||
-				(typeof initialData?.visitId === "string" && initialData.visitId) ||
+				(typeof initialRecord?.visitId === "string" && initialRecord.visitId) ||
 				(typeof initialVisit?.id === "string" && initialVisit.id) ||
 				null;
 			const effectivePatientId =
 				(typeof patientId === "string" && patientId) ||
-				(typeof initialData?.patientId === "string" && initialData.patientId) ||
+				(typeof initialRecord?.patientId === "string" && initialRecord.patientId) ||
 				(typeof initialPatient?.id === "string" && initialPatient.id) ||
 				null;
 
@@ -114,16 +116,20 @@ export function useMedicalRecordSave({
 
 							if (!diaryRes.ok) {
 								anyDiaryFailed = true;
-								let errJson: { error?: string; message?: string } | null = null;
+								let errJson: Record<string, unknown> | null = null;
 								try {
-									errJson = (await diaryRes.json()) as { error?: string; message?: string } | null;
+									const rawErrJson: unknown = await diaryRes.json();
+									errJson = isPlainRecord(rawErrJson) ? rawErrJson : null;
 								} catch (parseErr) {
 									clientLogger.warn("useMedicalRecordSave diary error JSON parse failed", {
 										status: diaryRes.status,
 										error: String(parseErr),
 									});
 								}
-								const errorMessage = errJson?.message || errJson?.error || "Ошибка сохранения дневника приёма в базу данных";
+								const errorMessage =
+									(typeof errJson?.message === "string" && errJson.message) ||
+									(typeof errJson?.error === "string" && errJson.error) ||
+									"Ошибка сохранения дневника приёма в базу данных";
 								clientLogger.warn("Ошибка сохранения дневника в /api/diaries", errJson, { module: "useMedicalRecordSave" });
 								showToast(errorMessage, "error", 5000);
 							}
@@ -198,16 +204,20 @@ export function useMedicalRecordSave({
 					});
 
 					if (!res.ok) {
-						let errorPayload: { error?: string; message?: string } | null = null;
+						let errorPayload: Record<string, unknown> | null = null;
 						try {
-							errorPayload = (await res.json()) as { error?: string; message?: string } | null;
+							const rawErrorPayload: unknown = await res.json();
+							errorPayload = isPlainRecord(rawErrorPayload) ? rawErrorPayload : null;
 						} catch (parseErr) {
 							clientLogger.warn("useMedicalRecordSave patient patch error parse failed", {
 								status: res.status,
 								error: String(parseErr),
 							});
 						}
-						const errorMessage = errorPayload?.error || errorPayload?.message || "Не удалось сохранить медицинскую карту";
+						const errorMessage =
+							(typeof errorPayload?.error === "string" && errorPayload.error) ||
+							(typeof errorPayload?.message === "string" && errorPayload.message) ||
+							"Не удалось сохранить медицинскую карту";
 						showToast(errorMessage, "error", 4000);
 						return;
 					}

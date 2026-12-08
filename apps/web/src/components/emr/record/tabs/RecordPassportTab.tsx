@@ -53,7 +53,12 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 										className={inputClass}
 										style={{ width: "110px" }}
 										value={p.patientSex}
-										onChange={(e) => onUpdatePassport({ patientSex: e.target.value as "male" | "female" })}
+										onChange={(e) => {
+							const v = e.target.value;
+							if (v === "male" || v === "female") {
+								onUpdatePassport({ patientSex: v });
+							}
+						}}
 									>
 										<option value="male">Мужской</option>
 										<option value="female">Женский</option>

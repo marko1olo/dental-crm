@@ -338,16 +338,16 @@ export function normalizeToothCode(
 	const text = String(raw).trim().replace(/\s+/g, "");
 
 	const converted = convertToothFormula(text, { notation });
-	if (converted.records.length > 0) {
-		const first = converted.records[0]!;
+	const first = converted.records[0];
+	if (first) {
 		const transformTag =
 			first.sourceNotation === "universal_1_32"
 				? "tooth:universal-to-fdi"
 				: `tooth:${first.sourceNotation}`;
 		return ok(first.toothFdi, [transformTag], first.confidence);
 	}
-	if (converted.archScopes.length > 0) {
-		const arch = converted.archScopes[0]!;
+	const arch = converted.archScopes[0];
+	if (arch) {
 		return ok(arch.scope, [`tooth:${arch.sourceNotation}:arch`], 0.96);
 	}
 

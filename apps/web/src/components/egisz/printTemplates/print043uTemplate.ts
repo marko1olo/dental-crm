@@ -5,7 +5,6 @@
 import {
 	DENTAL_TOOTH_STATUS_DICTIONARY,
 	EGISZ_DENTAL_SEMD_TYPES,
-	type EgiszDentalSemdCode,
 	FDI_ADULT_TEETH,
 } from "./../remdXml/egiszRemdPresets";
 import { escapeXml, formatRuDate } from "@dental/shared/cda";
@@ -13,7 +12,7 @@ import type { EgiszDentalCdaPayload } from "./../cdaR2/cdaTypes";
 import { generateGostSignatureStampHtml } from "./../cdaR2/gostSignatures";
 
 export function generateForm043uPrintHtml(payload: EgiszDentalCdaPayload): string {
-	const docDef = EGISZ_DENTAL_SEMD_TYPES[payload.docTypeCode as EgiszDentalSemdCode] || {
+	const docDef = Object.entries(EGISZ_DENTAL_SEMD_TYPES).find(([k]) => k === payload.docTypeCode)?.[1] ?? {
 		title: "Протокол консультации стоматолога (Форма 043/у)",
 		nsiCode: "105",
 	};

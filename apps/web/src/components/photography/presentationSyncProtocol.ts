@@ -9,6 +9,7 @@
  */
 
 import type { PatientShowcasePayload } from '../../features/treatment-plans/showcase/types';
+import { clientLogger } from '../../services/logging/clientLogger';
 
 export const DENTE_PATIENT_DISPLAY_CHANNEL = 'dente-patient-display';
 export const DENTE_PRESENTATION_SYNC_CHANNEL = 'dente_presentation_sync';
@@ -65,8 +66,8 @@ export function broadcastPatientDisplayPayload(
 			const channel = new BroadcastChannel(channelName);
 			channel.postMessage(message);
 			channel.close();
-		} catch {
-			// Ignore BroadcastChannel unavailability in restricted browser contexts
+		} catch (err: unknown) {
+			clientLogger.debug('BroadcastChannel unavailable in current browser context', err, { module: 'presentationSyncProtocol' });
 		}
 	}
 }
@@ -105,8 +106,8 @@ export function openPatientPresentationWindow(
 				DENTE_PRESENTATION_STORAGE_KEY,
 				JSON.stringify(initialState),
 			);
-		} catch {
-			// ignore storage quota errors
+		} catch (err: unknown) {
+			clientLogger.warn('Failed persisting presentation state to localStorage', err, { module: 'presentationSyncProtocol' });
 		}
 	}
 

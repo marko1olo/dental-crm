@@ -146,7 +146,7 @@ export function generateEgiszDentalCdaXml(payload: EgiszDentalCdaPayload): strin
 	const mappedCode = docCode === "303" ? "103" : docCode;
 	const validDocKinds = ["101", "103", "108", "104", "109", "043u", "043-1u"] as const;
 	type DocKindType = (typeof validDocKinds)[number];
-	const docKind: DocKindType = validDocKinds.includes(mappedCode as DocKindType) ? (mappedCode as DocKindType) : "108";
+	const docKind: DocKindType = validDocKinds.find((k): k is DocKindType => k === mappedCode) ?? "108";
 
 	const res = generateCdaXml({
 		docKind,

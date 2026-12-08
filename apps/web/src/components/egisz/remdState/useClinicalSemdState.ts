@@ -29,14 +29,22 @@ const EMPTY_EGISZ_PATIENT: EgiszPatientInfo = {
 	patientGender: "male",
 };
 
+function resolveInitialSemdCode(code: string | undefined): EgiszDentalSemdCode {
+	if (code === "101" || code === "102" || code === "303" || code === "302" || code === "105") {
+		return code;
+	}
+	return "105";
+}
+
 export function useClinicalSemdState(
 	effectivePayload?: Partial<EgiszDentalCdaPayload>,
 	doctorSig?: GostSignatureInfo,
 	moSig?: GostSignatureInfo,
+	initialVisitId?: string,
 ) {
 	const isDemo = isDemoShowcaseMode();
 	const defaultPatient: EgiszPatientInfo = isDemo ? SAMPLE_043U_PATIENT_PRESET : EMPTY_EGISZ_PATIENT;
-	const [semdDocCode, setSemdDocCode] = useState<EgiszDentalSemdCode>((effectivePayload?.docTypeCode as EgiszDentalSemdCode) || "105");
+	const [semdDocCode, setSemdDocCode] = useState<EgiszDentalSemdCode>(resolveInitialSemdCode(effectivePayload?.docTypeCode));
 	const [clinic] = useState<EgiszClinicInfo>(effectivePayload?.clinic || DEFAULT_EGISZ_CLINIC_PRESET);
 	const [doctor, setDoctor] = useState<EgiszDoctorInfo>(effectivePayload?.doctor || DEFAULT_EGISZ_DOCTOR_PRESET);
 	const [patient, setPatient] = useState<EgiszPatientInfo>(effectivePayload?.patient || defaultPatient);
@@ -57,7 +65,12 @@ export function useClinicalSemdState(
 		if (effectivePayload?.documentUuid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectivePayload.documentUuid)) {
 			return effectivePayload.documentUuid;
 		}
-		const payloadVisitId = (effectivePayload as { visitId?: string })?.visitId;
+		const rawVisitId =
+			initialVisitId ??
+			(effectivePayload && "visitId" in effectivePayload
+				? Reflect.get(effectivePayload, "visitId")
+				: undefined);
+		const payloadVisitId = typeof rawVisitId === "string" ? rawVisitId : undefined;
 		if (payloadVisitId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payloadVisitId)) {
 			return payloadVisitId;
 		}

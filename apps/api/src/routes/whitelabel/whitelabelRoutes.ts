@@ -17,6 +17,7 @@ import {
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { clinicMobileApps, organizations, signingPackets } from "../../db/schema/index.js";
+import { safeLogError } from "../../observability/index.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
 import {
 	buildClinicGetAppPayload,
@@ -157,8 +158,11 @@ function resolveRequestOrigin(request: FastifyRequest): string {
 	if (envOrigin) {
 		try {
 			return new URL(envOrigin).origin;
-		} catch {
-			// Fall back to request headers below
+		} catch (err: unknown) {
+			request.log.warn(
+				{ err: safeLogError(err), envOrigin },
+				"Invalid DENTE_PUBLIC_ORIGIN, falling back to request headers",
+			);
 		}
 	}
 	const trustProxy = process.env.DENTE_TRUST_PROXY === "true";

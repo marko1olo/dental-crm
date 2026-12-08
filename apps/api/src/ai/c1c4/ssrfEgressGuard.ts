@@ -1,5 +1,8 @@
 import net from "node:net";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { validateSsrfSafeAiBaseUrl } from "../router/modelAdapters.js";
+
+const logger = createApiLogger("c1c4.ssrfEgressGuard");
 
 const CLOUD_METADATA_HOSTS = new Set([
 	"metadata.google.internal",
@@ -39,7 +42,8 @@ export async function validateExternalHttpUrl(
 	let parsed: URL;
 	try {
 		parsed = new URL(rawUrl.trim());
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Rejected malformed external URL");
 		return { valid: false, error: "Некорректный формат URL" };
 	}
 

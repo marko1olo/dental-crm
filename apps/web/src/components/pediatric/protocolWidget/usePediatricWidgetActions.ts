@@ -23,7 +23,11 @@ export function usePediatricWidgetActions(
 		const item = FRANKL_EXPRESS_ITEMS.find((f) => f.rating === rating);
 		if (item) showToast(`Шкала Франкла: ${item.titleRu}`, "info", 2000);
 	}, [onFranklChange, state]);
-	const handleCycleFrankl = useCallback(() => handleSelectFrankl(state.franklRating >= 4 ? 1 : ((state.franklRating + 1) as FranklRating)), [handleSelectFrankl, state.franklRating]);
+	const handleCycleFrankl = useCallback(() => {
+		const next: FranklRating =
+			state.franklRating === 1 ? 2 : state.franklRating === 2 ? 3 : state.franklRating === 3 ? 4 : 1;
+		handleSelectFrankl(next);
+	}, [handleSelectFrankl, state.franklRating]);
 
 	const toggleSurface = useCallback((surf: string) => {
 		state.setSelectedSurfaces((prev) => {

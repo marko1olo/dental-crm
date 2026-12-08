@@ -25,33 +25,42 @@ function isValidPoint(val: unknown): val is { x: number; y: number } {
 
 function extractLandmarksRecord(raw: unknown): Partial<DsdFacialLandmarks> | undefined {
 	if (!isPlainRecord(raw)) return undefined;
-	const pointKeys = [
-		"leftPupil",
-		"rightPupil",
-		"midlineTop",
-		"midlineBottom",
-		"commissureLeft",
-		"commissureRight",
-		"smileArcCenter",
-		"incisalCenter",
-		"teethArchOrigin",
-	] as const;
-	const out: Record<string, unknown> = {};
+	const out: Partial<DsdFacialLandmarks> = {};
 	let count = 0;
-	for (const k of pointKeys) {
-		const pt = raw[k];
+	const assignPoint = (
+		key:
+			| "leftPupil"
+			| "rightPupil"
+			| "midlineTop"
+			| "midlineBottom"
+			| "commissureLeft"
+			| "commissureRight"
+			| "smileArcCenter"
+			| "incisalCenter"
+			| "teethArchOrigin",
+	) => {
+		const pt = raw[key];
 		if (isValidPoint(pt)) {
-			out[k] = { x: pt.x, y: pt.y };
+			out[key] = { x: pt.x, y: pt.y };
 			count += 1;
 		}
-	}
+	};
+	assignPoint("leftPupil");
+	assignPoint("rightPupil");
+	assignPoint("midlineTop");
+	assignPoint("midlineBottom");
+	assignPoint("commissureLeft");
+	assignPoint("commissureRight");
+	assignPoint("smileArcCenter");
+	assignPoint("incisalCenter");
+	assignPoint("teethArchOrigin");
 	if (typeof raw.teethArchWidth === "number" && Number.isFinite(raw.teethArchWidth)) {
 		out.teethArchWidth = raw.teethArchWidth;
 	}
 	if (typeof raw.teethArchHeight === "number" && Number.isFinite(raw.teethArchHeight)) {
 		out.teethArchHeight = raw.teethArchHeight;
 	}
-	return count > 0 ? (out as Partial<DsdFacialLandmarks>) : undefined;
+	return count > 0 ? out : undefined;
 }
 
 function extractCalibrationRecord(raw: unknown): Partial<DsdCalibrationState> | undefined {

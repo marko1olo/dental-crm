@@ -8,6 +8,7 @@ import {
 	getVitaShadeByCode,
 } from './vitaShadesCatalog';
 import { getStratificationPreset } from '../lab/labShadesData';
+import { DEFAULT_VITA_A1_SHADE, DEFAULT_VITA_A2_SHADE } from './vita/vitaClassical';
 import { VitaStratificationPanel } from './VitaStratificationPanel';
 import { VitaShadeSwatches } from './VitaShadeSwatches';
 import { showToast } from '../GlobalToast';
@@ -52,8 +53,8 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 	const [localBeforeStrat, setLocalBeforeStrat] = useState<VitaStratificationState>(() => beforeStratification || { ...getStratificationPreset(beforeShadeCode, 'natural'), stump: '' });
 	const [localAfterStrat, setLocalAfterStrat] = useState<VitaStratificationState>(() => afterStratification || { ...getStratificationPreset(afterShadeCode, 'natural'), stump: '' });
 
-	const currentBefore = useMemo(() => getVitaShadeByCode(beforeShadeCode) || VITA_CLASSICAL_SHADES[8]!, [beforeShadeCode]);
-	const currentAfter = useMemo(() => getVitaShadeByCode(afterShadeCode) || VITA_CLASSICAL_SHADES[5]!, [afterShadeCode]);
+	const currentBefore = useMemo(() => getVitaShadeByCode(beforeShadeCode) || DEFAULT_VITA_A2_SHADE, [beforeShadeCode]);
+	const currentAfter = useMemo(() => getVitaShadeByCode(afterShadeCode) || DEFAULT_VITA_A1_SHADE, [afterShadeCode]);
 	const delta = useMemo(() => calculateShadeDelta(currentBefore, currentAfter), [currentBefore, currentAfter]);
 
 	const shades = activeSystem === 'classical' ? VITA_CLASSICAL_SHADES : VITA_3D_MASTER_SHADES;

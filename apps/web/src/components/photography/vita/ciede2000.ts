@@ -3,7 +3,7 @@
  */
 
 import { ColorLab, VitaShade, ShadeDeltaResult } from './types';
-import { VITA_CLASSICAL_SHADES } from './vitaClassical';
+import { DEFAULT_VITA_A2_SHADE, DEFAULT_VITA_B1_SHADE } from './vitaClassical';
 import { getVitaShadeByCode } from './normalize';
 
 const degToRad = (deg: number): number => (deg * Math.PI) / 180;
@@ -52,8 +52,8 @@ export function calculateShadeDelta(
 	beforeInput: VitaShade | string | null | undefined,
 	afterInput: VitaShade | string | null | undefined,
 ): ShadeDeltaResult {
-	const defaultBefore = VITA_CLASSICAL_SHADES[8]!; // A2 default
-	const defaultAfter = VITA_CLASSICAL_SHADES[4]!; // B1 default
+	const defaultBefore = DEFAULT_VITA_A2_SHADE;
+	const defaultAfter = DEFAULT_VITA_B1_SHADE;
 
 	let before = defaultBefore;
 	if (beforeInput) {

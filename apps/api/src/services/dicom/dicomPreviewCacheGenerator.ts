@@ -102,7 +102,11 @@ function renderDicomGrayscaleToRaw8Bit(
 			out[i] = invert ? 255 - norm : norm;
 		}
 		return { width: cols, height: rows, pixels: out };
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(
+			{ error: err instanceof Error ? err.message : String(err) },
+			"Failed to render uncompressed DICOM grayscale pixels for preview",
+		);
 		return null;
 	}
 }
@@ -123,8 +127,11 @@ async function decodeToSharpPipeline(
 				const instance = sharp(sourceBuffer, { failOn: "error" });
 				await instance.metadata();
 				return instance;
-			} catch {
-				// Fall through to DICOM parser
+			} catch (err: unknown) {
+				logger.debug(
+					{ error: err instanceof Error ? err.message : String(err) },
+					"Preview input is not a standard raster image; falling through to DICOM parser",
+				);
 			}
 		}
 	}

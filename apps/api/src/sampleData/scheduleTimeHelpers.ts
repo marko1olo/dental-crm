@@ -6,6 +6,9 @@ import { inMemoryDomainState } from "./domainState.js";
 import { defaultClinicTimezone, nowIso } from "./fixtureIds.js";
 import { clinicProfile, defaultClinicScheduleDefaults, defaultStaffWorkingHours, normalizeClinicScheduleDefaults, clockToMinutes } from "./organizations.js";
 import { normalizeStaffWorkingHours } from "./staff.js";
+import { createApiLogger, safeLogError } from "../observability/index.js";
+
+const logger = createApiLogger("sampleData.scheduleTimeHelpers");
 
 import type {
 	Appointment,
@@ -28,7 +31,11 @@ export function validScheduleTimeZone(
 	try {
 		getAppointmentTimeFormatter(timeZone);
 		return timeZone;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(
+			{ err: safeLogError(err), timeZone },
+			"Invalid schedule timezone, falling back to default",
+		);
 		return defaultClinicTimezone;
 	}
 }
@@ -57,8 +64,11 @@ function clinicTodayIso(timeZone: string = clinicProfile.timezone): string {
 		const month = parts.get("month");
 		const day = parts.get("day");
 		if (year && month && day) return `${year}-${month}-${day}`;
-	} catch {
-		// Ниже — запасной вариант по UTC.
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), zone },
+			"Failed to format clinicTodayIso in timezone, falling back to UTC",
+		);
 	}
 	return new Date().toISOString().slice(0, 10);
 }

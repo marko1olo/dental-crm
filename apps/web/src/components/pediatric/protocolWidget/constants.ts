@@ -27,7 +27,12 @@ export const PEDIATRIC_PHYSIOLOGICAL_NORM_DEFINITION = {
 	serviceName: "Прием (осмотр, консультация) врача-стоматолога детского первичный",
 };
 
-export const FRANKL_EXPRESS_ITEMS: readonly FranklExpressItem[] = [
+export const FRANKL_EXPRESS_ITEMS: readonly [
+	FranklExpressItem,
+	FranklExpressItem,
+	FranklExpressItem,
+	FranklExpressItem,
+] = [
 	{
 		rating: 1,
 		symbol: "--",

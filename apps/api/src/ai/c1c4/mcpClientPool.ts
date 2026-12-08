@@ -15,9 +15,12 @@ import type {
 	McpCachedResourceSummary,
 	McpCachedToolSummary,
 } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { killChildProcessTree } from "./skillScriptRunner.js";
 import { validateExternalHttpUrl } from "./ssrfEgressGuard.js";
+
+const logger = createApiLogger("c1c4.mcpClientPool");
 
 export class McpSecurityError extends Error {
 	readonly statusCode: number;
@@ -59,7 +62,8 @@ async function computeFileSha256(filePath: string): Promise<string | null> {
 		if (!stat.isFile()) return null;
 		const buf = await fs.readFile(filePath);
 		return crypto.createHash("sha256").update(buf).digest("hex");
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), filePath }, "Failed to compute SHA-256 of MCP binary");
 		return null;
 	}
 }
@@ -268,8 +272,11 @@ async function withConnectedMcpClient<T>(
 		const pid = stdioTransport?.pid ?? undefined;
 		try {
 			await client.close();
-		} catch {
-			// Ignore close errors during cleanup
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err), slug: spec.slug },
+				"Ignoring MCP client close error during cleanup",
+			);
 		}
 		if (pid) {
 			await killChildProcessTree(pid);
@@ -313,7 +320,8 @@ export async function discoverMcpServerCapabilities(
 					description: t.description,
 					inputSchema: copyPlainRecord(t.inputSchema),
 				}));
-			} catch {
+			} catch (err: unknown) {
+				logger.warn({ err: safeLogError(err), slug: spec.slug }, "MCP listTools failed during discovery");
 				tools = [];
 			}
 		}
@@ -330,7 +338,8 @@ export async function discoverMcpServerCapabilities(
 					description: r.description,
 					mimeType: r.mimeType,
 				}));
-			} catch {
+			} catch (err: unknown) {
+				logger.warn({ err: safeLogError(err), slug: spec.slug }, "MCP listResources failed during discovery");
 				resources = [];
 			}
 		}
@@ -350,7 +359,8 @@ export async function discoverMcpServerCapabilities(
 						required: a.required,
 					})),
 				}));
-			} catch {
+			} catch (err: unknown) {
+				logger.warn({ err: safeLogError(err), slug: spec.slug }, "MCP listPrompts failed during discovery");
 				prompts = [];
 			}
 		}

@@ -23,8 +23,8 @@ export const RecordHeaderMoreMenu: React.FC<RecordHeaderMoreMenuProps> = React.m
 		useEffect(() => {
 			if (!isOpen) return;
 			const handleClickOutside = (e: MouseEvent) => {
-				const target = e.target as Node;
-				if (!containerRef.current?.contains(target) && !dropdownRef.current?.contains(target)) {
+				if (!(e.target instanceof Node)) return;
+				if (!containerRef.current?.contains(e.target) && !dropdownRef.current?.contains(e.target)) {
 					setIsOpen(false);
 				}
 			};

@@ -66,7 +66,8 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 
 	if (!isOpen) return null;
 
-	const currentCase = DEMO_CLINICAL_CASES[selectedCaseId] || DEMO_CLINICAL_CASES.all_on_4!;
+	const currentCase = DEMO_CLINICAL_CASES[selectedCaseId] ?? Object.values(DEMO_CLINICAL_CASES)[0];
+	if (!currentCase) return null;
 	const details = getDemoRoleClinicalDetails(activeRoleKey);
 	const { profile } = details;
 
