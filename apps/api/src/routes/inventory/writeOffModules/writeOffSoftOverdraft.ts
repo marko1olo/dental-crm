@@ -84,7 +84,7 @@ export async function registerSoftOverdraftRoutes(server: FastifyInstance): Prom
 					});
 				}
 
-				const userId = getRequestIdentity(request).userId ?? (request.user as { id?: string } | undefined)?.id ?? null;
+				const userId = getRequestIdentity(request).userId ?? request.user?.id ?? null;
 				const rawId = parsed.data.itemId || parsed.data.inventoryItemId;
 				const searchName = (parsed.data.name || parsed.data.itemName || "").trim();
 

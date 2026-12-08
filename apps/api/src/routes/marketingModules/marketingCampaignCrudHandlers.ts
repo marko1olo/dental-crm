@@ -18,6 +18,7 @@ import {
 	type TenantDb,
 } from "../../db/rls.js";
 import { requireOrganizationId } from "../../security/identity.js";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { requireMarketingReadAccess } from "./marketingAccessGuard.js";
 import {
 	extractIdempotencyKey,
@@ -55,11 +56,9 @@ export async function fetchPatientFieldRequirementsFromDb(
 			.where(eq(organizations.id, orgId))
 			.limit(1);
 
-		const flags = (org?.flags as Record<string, unknown>) || {};
-		return (
-			(flags.patientFieldRequirements as z.infer<typeof patientFieldRequirementsSchema> | undefined) ||
-			DEFAULT_PATIENT_FIELD_REQUIREMENTS
-		);
+		const flags = toPlainRecord(org?.flags);
+		const parsedReqs = patientFieldRequirementsSchema.safeParse(flags.patientFieldRequirements);
+		return parsedReqs.success ? parsedReqs.data : DEFAULT_PATIENT_FIELD_REQUIREMENTS;
 	};
 
 	if (tx) {

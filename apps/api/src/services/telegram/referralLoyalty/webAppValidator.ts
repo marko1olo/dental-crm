@@ -7,6 +7,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type {
 	TelegramWebAppUser,
@@ -25,13 +26,12 @@ const telegramWebAppUserSchema = z.object({
 });
 
 export function isDbConnectionError(err: unknown): boolean {
-	if (!err || typeof err !== "object") return false;
-	const e = err as { code?: string; message?: string; errno?: number };
+	if (!isPlainRecord(err)) return false;
 	return (
-		e.code === "ECONNREFUSED" ||
-		e.code === "ENOTFOUND" ||
-		e.errno === -4078 ||
-		(typeof e.message === "string" && e.message.includes("ECONNREFUSED"))
+		err.code === "ECONNREFUSED" ||
+		err.code === "ENOTFOUND" ||
+		err.errno === -4078 ||
+		(typeof err.message === "string" && err.message.includes("ECONNREFUSED"))
 	);
 }
 
@@ -175,6 +175,7 @@ export function validateTelegramWebAppData(
 			rawParams,
 		};
 	} catch (err) {
+		webAppLogger.warn({ err: safeLogError(err) }, "[webAppValidator] Failed to validate Telegram WebApp initData");
 		return {
 			isValid: false,
 			user: null,

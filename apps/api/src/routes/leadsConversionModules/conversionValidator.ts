@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("leadConversionValidator");
@@ -44,11 +45,13 @@ export function resolveStructuredLeadAttribution(input?: {
 	utmContent?: string | null | undefined;
 	utmTerm?: string | null | undefined;
 }): StructuredLeadAttribution {
-	const utmSource = (input?.metadata?.utm_source as string | undefined) || input?.utmSource;
-	const utmMedium = (input?.metadata?.utm_medium as string | undefined) || input?.utmMedium;
-	const utmCampaign = (input?.metadata?.utm_campaign as string | undefined) || input?.utmCampaign;
-	const utmContent = (input?.metadata?.utm_content as string | undefined) || input?.utmContent;
-	const utmTerm = (input?.metadata?.utm_term as string | undefined) || input?.utmTerm;
+	const readOptStr = (val: unknown): string | undefined =>
+		typeof val === "string" ? val : undefined;
+	const utmSource = readOptStr(input?.metadata?.utm_source) || input?.utmSource;
+	const utmMedium = readOptStr(input?.metadata?.utm_medium) || input?.utmMedium;
+	const utmCampaign = readOptStr(input?.metadata?.utm_campaign) || input?.utmCampaign;
+	const utmContent = readOptStr(input?.metadata?.utm_content) || input?.utmContent;
+	const utmTerm = readOptStr(input?.metadata?.utm_term) || input?.utmTerm;
 
 	const parts: string[] = [];
 	if (utmSource) parts.push(`source=${utmSource}`);
@@ -111,12 +114,7 @@ export function extractUtmAttribution(
 		return resolveStructuredLeadAttribution({ source, ...structured });
 	}
 
-	const metaObj =
-		metadataOrNotes &&
-		typeof metadataOrNotes === "object" &&
-		!Array.isArray(metadataOrNotes)
-			? (metadataOrNotes as Record<string, unknown>)
-			: undefined;
+	const metaObj = isPlainRecord(metadataOrNotes) ? metadataOrNotes : undefined;
 
 	const parsedFromSource =
 		source && source.trim() ? parseUtmFromSource(source.trim()) : {};

@@ -2,6 +2,7 @@ import {
 	type CatalogServiceLookup,
 	type PlanToInvoiceValidationPayload,
 	type PriceLockResolutionPolicy,
+	priceLockResolutionPolicySchema,
 	rublesToKopecks,
 } from "@dental/shared";
 import type {
@@ -31,6 +32,17 @@ export function buildValidatePlanPayload(
 	catalogLookup: CatalogServiceLookup[],
 	freezeTokenForValidation: PriceFreezeTokenResult,
 ): PlanToInvoiceValidationPayload {
+	let itemResolutionOverrides: Record<string, PriceLockResolutionPolicy> | undefined;
+	if (parsedData.itemResolutionOverrides) {
+		itemResolutionOverrides = {};
+		for (const [key, val] of Object.entries(parsedData.itemResolutionOverrides)) {
+			const parsedPolicy = priceLockResolutionPolicySchema.safeParse(val);
+			if (parsedPolicy.success) {
+				itemResolutionOverrides[key] = parsedPolicy.data;
+			}
+		}
+	}
+
 	return {
 		planId: parsedData.planId,
 		planNumber: parsedData.planNumber,
@@ -73,9 +85,7 @@ export function buildValidatePlanPayload(
 				: {}),
 		})),
 		catalog: catalogLookup,
-		itemResolutionOverrides: parsedData.itemResolutionOverrides as
-			| Record<string, PriceLockResolutionPolicy>
-			| undefined,
+		itemResolutionOverrides,
 		itemAnalogueSelections: parsedData.itemAnalogueSelections,
 		adminOverrideAuthorized: parsedData.adminOverrideAuthorized,
 		adminOverrideStaffName: parsedData.adminOverrideStaffName,

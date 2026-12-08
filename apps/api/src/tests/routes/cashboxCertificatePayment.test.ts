@@ -86,9 +86,11 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 			});
 
 			assert.equal(outcome.statusCode, 200, "Certificate payment must succeed with 200 OK");
+			if (outcome.statusCode !== 200) assert.fail("Certificate payment must succeed with 200 OK");
 			assert.equal(outcome.body.success, true);
-			const paymentData = (outcome.body as any).data;
-			assert.ok(paymentData.id, "Must return payment ID");
+			const paymentData = outcome.body.data;
+			const paymentId = String(paymentData.id ?? "");
+			assert.ok(paymentId, "Must return payment ID");
 			assert.equal(paymentData.status, "paid");
 			assert.equal(paymentData.certificateAmountKopecks, 500000);
 
@@ -108,7 +110,7 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 				const [receipt] = await tx
 					.select()
 					.from(fiscalReceiptQueue)
-					.where(and(eq(fiscalReceiptQueue.organizationId, orgId), eq(fiscalReceiptQueue.paymentId, paymentData.id)))
+					.where(and(eq(fiscalReceiptQueue.organizationId, orgId), eq(fiscalReceiptQueue.paymentId, paymentId)))
 					.limit(1);
 
 				assert.ok(receipt);
@@ -202,7 +204,10 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 			});
 
 			assert.equal(outcome.statusCode, 200);
-			const paymentData = (outcome.body as any).data;
+			if (outcome.statusCode !== 200) assert.fail("Split certificate payment must succeed with 200 OK");
+			const paymentData = outcome.body.data;
+			const paymentId = String(paymentData.id ?? "");
+			assert.ok(paymentId);
 			assert.equal(paymentData.certificateAmountKopecks, 300000);
 
 			await withFixtureTenant(orgId, async (tx) => {
@@ -218,7 +223,7 @@ describe("Cashbox 54-FZ Gift Certificate Payment & Fiscalization", () => {
 				const [receipt] = await tx
 					.select()
 					.from(fiscalReceiptQueue)
-					.where(and(eq(fiscalReceiptQueue.organizationId, orgId), eq(fiscalReceiptQueue.paymentId, paymentData.id)))
+					.where(and(eq(fiscalReceiptQueue.organizationId, orgId), eq(fiscalReceiptQueue.paymentId, paymentId)))
 					.limit(1);
 
 				const payload = receipt?.payloadJson as Record<string, unknown>;

@@ -20,9 +20,10 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
 import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { fiscalReceiptQueue } from "../../../../db/schema.js";
+import { toPlainRecord } from "../../../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
-import { isValidUuid } from "../../../../utils/httpIdempotency.js";
+import { extractIdempotencyKey, isValidUuid } from "../../../../utils/httpIdempotency.js";
 import { handleFiscalSelfCorrection } from "./receiptCorrectionSelfCalculation.js";
 import {
 	fiscalCorrectionPayloadSchema,
@@ -30,6 +31,10 @@ import {
 	validateCorrectionKopecks,
 	validatePrescriptionRequirements,
 } from "./receiptCorrectionValidation.js";
+
+function readOptionalString(val: unknown): string | undefined {
+	return typeof val === "string" && val.length > 0 ? val : undefined;
+}
 
 /**
  * POST /api/fiscal/correction/prescription
@@ -43,11 +48,7 @@ export async function handleFiscalPrescriptionCorrection(
 	if (!ctx) return;
 	const orgId = ctx.organizationId;
 
-	const rawBody = request.body;
-	const body: Record<string, unknown> =
-		rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
-			? (rawBody as Record<string, unknown>)
-			: {};
+	const body = toPlainRecord(request.body);
 	const normalizedInput = {
 		...body,
 		isCorrection: true,
@@ -64,9 +65,7 @@ export async function handleFiscalPrescriptionCorrection(
 	}
 
 	const data = parsed.data;
-	const headerIdempotencyKey =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined);
+	const headerIdempotencyKey = extractIdempotencyKey(request);
 	const rawMutationId = data.clientMutationId?.trim() || headerIdempotencyKey?.trim();
 	const baseMutationId = rawMutationId?.includes("#")
 		? rawMutationId.split("#")[0]
@@ -147,7 +146,7 @@ export async function handleFiscalPrescriptionCorrection(
 			.limit(1);
 
 		if (existingRow) {
-			const storedPayload = (existingRow.payloadJson || {}) as Record<string, unknown>;
+			const storedPayload = toPlainRecord(existingRow.payloadJson);
 			const verification = verifyFiscalCompositeIdempotencyKey(
 				clientMutationId,
 				expectedSignature,
@@ -163,10 +162,10 @@ export async function handleFiscalPrescriptionCorrection(
 					replayed: true,
 					correctionQueueId: existingRow.id,
 					status: existingRow.status === "hardware_offline" ? "hardware_offline" : "completed",
-					fnSerial: (storedPayload["fnSerial"] as string) || undefined,
-					fiscalDocumentNumber: (storedPayload["fiscalDocumentNumber"] as string) || undefined,
-					fiscalSign: (storedPayload["fiscalSign"] as string) || undefined,
-					ofdVerificationUrl: (storedPayload["ofdVerificationUrl"] as string) || undefined,
+					fnSerial: readOptionalString(storedPayload["fnSerial"]),
+					fiscalDocumentNumber: readOptionalString(storedPayload["fiscalDocumentNumber"]),
+					fiscalSign: readOptionalString(storedPayload["fiscalSign"]),
+					ofdVerificationUrl: readOptionalString(storedPayload["ofdVerificationUrl"]),
 					totalRub: kopecksToNumericString(data.totalKopecks),
 					message: "Чек коррекции успешно сформирован (повтор)",
 				},
@@ -266,7 +265,7 @@ export async function handleFiscalCorrection(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): Promise<void> {
-	const body = (request.body || {}) as Record<string, unknown>;
+	const body = toPlainRecord(request.body);
 	const correctionType = body["correctionType"];
 
 	if (correctionType === "by_instruction") {

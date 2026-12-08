@@ -7,11 +7,16 @@ import { LanKktDriverService } from "../../services/hardware/index.js";
 import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
+	type ClinicProfile,
 	type CreateFiscalReceiptPayloadInput,
 	createFiscalReceiptPayloadSchema,
 	format54FzFtsQrString,
+	type GeneratedDocument,
+	type Patient,
+	type Payment,
 	parseAndValidate54FzFtsQrString,
 	parseIdempotencyKey,
+	patientAdministrativeProfileSchema,
 	validateRussianTaxpayerInn,
 	verifyPayloadHash,
 } from "@dental/shared";
@@ -422,74 +427,110 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 	});
 
 	it("1.14 Generates compliant Form KND 1151156 XML draft with exact kopeck aggregation for Code 01 and Code 02", () => {
-		const doc = {
+		const doc: GeneratedDocument = {
 			id: "doc-tax-2026",
 			patientId: "patient-101",
-			kind: "tax_deduction_certificate" as const,
+			visitId: null,
+			kind: "tax_deduction_certificate",
+			title: "Справка об оплате медицинских услуг",
+			totalAmountRub: 100400.5,
 			taxYear: 2026,
 			issuedAt: "2026-08-20T10:00:00Z",
 			organizationId: "org-001",
-			status: "issued" as const,
+			status: "issued",
 			payload: {
 				taxPaymentSelection: { selectedPaymentIds: ["pay-1", "pay-2"] },
 			},
 		};
 
-		const patient = {
+		const patient: Patient = {
 			id: "patient-101",
+			organizationId: "org-001",
+			status: "active",
 			fullName: "Кузнецов Алексей Сергеевич",
 			birthDate: "1985-04-12",
-			administrativeProfile: {
+			gender: null,
+			phone: null,
+			email: null,
+			notes: null,
+			balanceRub: 0,
+			balanceKopecks: 0,
+			createdAt: "2026-01-01T00:00:00Z",
+			updatedAt: "2026-01-01T00:00:00Z",
+			administrativeProfile: patientAdministrativeProfileSchema.parse({
 				taxpayerInn: "500100732259",
 				identityDocument: "Паспорт 45 10 123456 выдан 15.05.2005",
-			},
+			}),
 		};
 
-		const clinic = {
+		const clinic: ClinicProfile = {
+			organizationId: "org-001",
 			clinicName: "DENTE Premium Dental Clinic",
 			legalName: "ООО ДЕНТЕ ПРЕМИУМ",
 			inn: "7707083893",
 			kpp: "770701001",
 			ogrn: "1027700132195",
+			address: null,
+			phone: null,
 			signatoryName: "Смирнов Виктор Павлович",
+			mode: "small_clinic",
+			timezone: "Europe/Moscow",
+			defaultVisitMinutes: 30,
+			scheduleDefaults: {
+				workdayStart: "09:00",
+				workdayEnd: "21:00",
+				workingDays: [1, 2, 3, 4, 5, 6],
+				appointmentBufferMinutes: 10,
+			},
+			networkEnabled: false,
+			egiszEnabled: false,
+			updatedAt: "2026-01-01T00:00:00Z",
 		};
 
-		const payments = [
+		const payments: Payment[] = [
 			{
 				id: "pay-1",
+				organizationId: "org-001",
+				visitId: null,
+				documentId: "doc-tax-2026",
+				method: "card",
 				amountRub: 15400.5,
-				taxDeductionCode: "1" as const,
+				taxDeductionCode: "1",
 				payerFullName: "Кузнецов Алексей Сергеевич",
 				payerBirthDate: "1985-04-12",
 				payerInn: "500100732259",
 				payerRelationship: "self",
 				patientId: "patient-101",
-				status: "paid" as const,
+				status: "paid",
 				paidAt: "2026-03-10T11:00:00Z",
+				createdAt: "2026-03-10T11:00:00Z",
+				note: null,
 			},
 			{
 				id: "pay-2",
+				organizationId: "org-001",
+				visitId: null,
+				documentId: "doc-tax-2026",
+				method: "card",
 				amountRub: 85000.0,
-				taxDeductionCode: "2" as const, // Дорогостоящее лечение
+				taxDeductionCode: "2", // Дорогостоящее лечение
 				payerFullName: "Кузнецов Алексей Сергеевич",
 				payerBirthDate: "1985-04-12",
 				payerInn: "500100732259",
 				payerRelationship: "self",
 				patientId: "patient-101",
-				status: "paid" as const,
+				status: "paid",
 				paidAt: "2026-06-15T15:30:00Z",
+				createdAt: "2026-06-15T15:30:00Z",
+				note: null,
 			},
 		];
 
-		const xmlResult = buildKnd1151156Xml(
-			doc as any,
-			patient as any,
-			{
-				clinicProfile: clinic as any,
-				payments: payments as any,
-				taxOfficeCode: "7707",
-			},
-		);
+		const xmlResult = buildKnd1151156Xml(doc, patient, {
+			clinicProfile: clinic,
+			payments,
+			taxOfficeCode: "7707",
+		});
 
 		assert.equal(xmlResult.ok, true);
 		if (xmlResult.ok) {

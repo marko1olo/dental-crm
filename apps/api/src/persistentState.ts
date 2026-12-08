@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isPlainRecord } from "./lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "./observability/logger.js";
 
 const logger = createApiLogger("persistentState");
@@ -102,7 +103,31 @@ function getMaxBackupCount(): number {
 	return Number(process.env.DENTAL_STATE_BACKUPS ?? 30);
 }
 
-function checksumPersistentState(payload: PersistedDentalStateCore): string {
+type PersistedDentalStateChecksumInput = {
+	version: typeof stateVersion;
+	savedAt: string;
+	state: unknown;
+};
+
+function isPartialPersistedState(
+	value: unknown,
+): value is Partial<PersistedDentalState> {
+	return isPlainRecord(value);
+}
+
+function isCompletePersistedState(
+	value: unknown,
+): value is PersistedDentalState {
+	return (
+		isPlainRecord(value) &&
+		value.version === stateVersion &&
+		isPlainRecord(value.state)
+	);
+}
+
+function checksumPersistentState(
+	payload: PersistedDentalStateChecksumInput,
+): string {
 	return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
@@ -143,7 +168,11 @@ async function rawFileHash(filePath: string): Promise<string | null> {
 		return createHash("sha256")
 			.update(await fs.promises.readFile(filePath))
 			.digest("hex");
-	} catch {
+	} catch (err) {
+		logger.warn(
+			{ err: safeLogError(err), filePath },
+			"Failed to compute SHA-256 hash of persisted state file",
+		);
 		return null;
 	}
 }
@@ -189,7 +218,7 @@ function checksumVerified(
 		checksumPersistentState({
 			version: stateVersion,
 			savedAt: payload.savedAt ?? "",
-			state: payload.state as DentalMutableState,
+			state: payload.state,
 		})
 	);
 }
@@ -221,13 +250,19 @@ function readPersistedPayload(filePath: string): {
 	if (!fs.existsSync(filePath))
 		return { payload: null, error: "state_file_missing" };
 	try {
+		const rawParsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
+		if (!isPartialPersistedState(rawParsed)) {
+			return { payload: null, error: "state_file_unreadable" };
+		}
 		return {
-			payload: JSON.parse(
-				fs.readFileSync(filePath, "utf8"),
-			) as Partial<PersistedDentalState>,
+			payload: rawParsed,
 			error: null,
 		};
-	} catch {
+	} catch (err) {
+		logger.warn(
+			{ err: safeLogError(err), filePath },
+			"Failed to read persisted state payload",
+		);
 		return { payload: null, error: "state_file_unreadable" };
 	}
 }
@@ -260,22 +295,22 @@ function readPersistedState(): PersistedDentalState | null {
 	if (!persistenceEnabled() || !fs.existsSync(stateFilePath)) return null;
 
 	try {
-		const parsed = JSON.parse(
+		const rawParsed: unknown = JSON.parse(
 			fs.readFileSync(stateFilePath, "utf8"),
-		) as Partial<PersistedDentalState>;
-		if (parsed.version !== stateVersion || !parsed.state) return null;
-		if (parsed.checksum) {
+		);
+		if (!isCompletePersistedState(rawParsed)) return null;
+		if (rawParsed.checksum) {
 			const expectedChecksum = checksumPersistentState({
-				version: parsed.version,
-				savedAt: parsed.savedAt ?? "",
-				state: parsed.state as DentalMutableState,
+				version: stateVersion,
+				savedAt: typeof rawParsed.savedAt === "string" ? rawParsed.savedAt : "",
+				state: rawParsed.state,
 			});
-			if (parsed.checksum !== expectedChecksum) {
+			if (rawParsed.checksum !== expectedChecksum) {
 				logger.warn("Dental state file ignored: checksum mismatch");
 				return null;
 			}
 		}
-		return parsed as PersistedDentalState;
+		return rawParsed;
 	} catch (error) {
 		logger.warn(
 			{ err: safeLogError(error) },

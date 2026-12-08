@@ -1,12 +1,15 @@
 import crypto from "node:crypto";
 import type { TelegramBotPresetId } from "@dental/shared";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	TelegramBotHostingService,
 	type TelegramBotMeResult,
 	type TelegramWebhookInfoResult,
 } from "./TelegramBotHostingService.js";
 import { TelegramPollingRunner } from "./TelegramPollingRunner.js";
+
+const logger = createApiLogger("TelegramMultiTenantSupervisor");
 
 /**
  * Алгоритм Token Bucket для защиты от флуда и строгого соблюдения лимитов Telegram Bot API (30 сообщений/сек).
@@ -329,6 +332,10 @@ export class TelegramMultiTenantSupervisor {
 					runtime.lastError = setupRes.description || "Не удалось настроить Webhook в Telegram API";
 				}
 			} catch (err) {
+				logger.warn(
+					{ err: safeLogError(err), botId, organizationId: orgId },
+					"Failed to setup Telegram webhook during bot registration",
+				);
 				runtime.status = "degraded";
 				runtime.lastError = err instanceof Error ? err.message : "Сбой настройки вебхука";
 			}

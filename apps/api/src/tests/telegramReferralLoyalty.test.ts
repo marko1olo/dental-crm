@@ -54,7 +54,7 @@ function makeInitDataString(
 		keys
 			.map(
 				(k) =>
-					`${encodeURIComponent(k)}=${encodeURIComponent(params[k]!)}`,
+					`${encodeURIComponent(k)}=${encodeURIComponent(params[k] ?? "")}`,
 			)
 			.join("&") + `&hash=${hash}`
 	);
@@ -97,11 +97,11 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		process.env.DENTAL_STATE_PERSISTENCE = "on";
 
 		// Мокаем fetch для ответов Telegram Bot API
-		globalThis.fetch = (async () => ({
-			ok: true,
-			status: 200,
-			json: async () => ({ ok: true, result: { message_id: 10001 } }),
-		})) as unknown as typeof fetch;
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ ok: true, result: { message_id: 10001 } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
 
 		app = createTenantTestApp();
 		await registerTelegramRoutes(app);

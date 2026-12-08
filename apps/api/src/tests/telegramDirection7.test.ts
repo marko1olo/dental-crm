@@ -82,24 +82,29 @@ describe("Направление 7: Telegram Integration & Bot Core Invariants",
 			"synthetic-chat-key-direction7-test-32bytes!";
 
 		// Перехват исходящих fetch для изоляции сетевых вызовов
-		globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		globalThis.fetch = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
 			const bodyText = typeof init?.body === "string" ? init.body : "{}";
-			let parsedBody = {};
+			let parsedBody: Record<string, unknown> = {};
 			try {
-				parsedBody = JSON.parse(bodyText);
+				const raw: unknown = JSON.parse(bodyText);
+				if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+					parsedBody = Object.fromEntries(Object.entries(raw));
+				}
 			} catch (parseErr) {
 				console.warn("[telegramDirection7] mock fetch invalid JSON body:", parseErr);
 			}
 			fetchCalls.push({ url: String(url), body: parsedBody });
-			return {
-				ok: true,
-				status: 200,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					ok: true,
 					result: { message_id: 888123 },
 				}),
-			};
-		}) as unknown as typeof fetch;
+				{
+					status: 200,
+					headers: { "content-type": "application/json" },
+				},
+			);
+		};
 
 		// Инициализация тестового экземпляра Fastify
 		app = createTenantTestApp();

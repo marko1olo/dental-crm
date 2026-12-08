@@ -21,7 +21,10 @@ import type {
 	FastifyRequest,
 } from "fastify";
 import fp from "fastify-plugin";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { getRequestIdentity } from "../security/identity.js";
+
+const logger = createApiLogger("cacheHeaders");
 
 export interface RouteCacheConfig {
 	/** Время жизни в кэше браузера в секундах (по умолчанию 3600 — 1 час) */
@@ -144,9 +147,12 @@ export function matchesEtag(
  * Никогда не доверяет сырому заголовку x-organization-id до проверки подписи токена.
  */
 function extractTenantId(request: FastifyRequest): string | null {
-	const req = request as FastifyRequest & { tenantId?: string };
-	if (typeof req.tenantId === "string" && req.tenantId.length > 0) {
-		return req.tenantId;
+	if (
+		"tenantId" in request &&
+		typeof request.tenantId === "string" &&
+		request.tenantId.length > 0
+	) {
+		return request.tenantId;
 	}
 	if (request.user?.organizationId) {
 		return request.user.organizationId;
@@ -159,7 +165,11 @@ function extractTenantId(request: FastifyRequest): string | null {
 		) {
 			return identity.organizationId;
 		}
-	} catch {
+	} catch (err) {
+		logger.debug(
+			{ err: safeLogError(err) },
+			"Failed to resolve tenantId from request identity for cache key",
+		);
 		return null;
 	}
 	return null;
@@ -238,11 +248,11 @@ export function buildCacheControlHeader(config: RouteCacheConfig): string {
 
 function resolveCacheRoleKey(request: FastifyRequest): string {
 	const identity = getRequestIdentity(request);
-	const reqWithUser = request as FastifyRequest & {
-		user?: { role?: string | null };
-		staffRole?: string | null;
-	};
-	const rawRole = identity.role ?? reqWithUser.user?.role ?? reqWithUser.staffRole ?? "anon";
+	const staffRole =
+		"staffRole" in request && typeof request.staffRole === "string"
+			? request.staffRole
+			: undefined;
+	const rawRole = identity.role ?? request.user?.role ?? staffRole ?? "anon";
 	const normalized = typeof rawRole === "string" ? rawRole.trim().toLowerCase() : "";
 	return normalized || "anon";
 }

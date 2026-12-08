@@ -13,6 +13,7 @@ import { crmLeads, patients } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { wsBroker } from "../../services/websocketBroker.js";
 import { normalizePatientAdministrativeProfile } from "../../utils/patientAdministrativeProfile.js";
+import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { extractUtmAttribution } from "./conversionValidator.js";
 import { broadcastLeadConversion, recordLeadStageTransition } from "./leadStageTransition.js";
 import { saveLeadCommunicationConsents } from "./leadConsentBridge.js";
@@ -54,7 +55,7 @@ export async function resolveOrCreatePatientFromLead(
 		if (existing) return { patient: existing, alreadyExisted: true };
 	}
 
-	const utmInfo = extractUtmAttribution(lead.source, (lead.metadata as Record<string, unknown> | null) ?? null);
+	const utmInfo = extractUtmAttribution(lead.source, toPlainRecordOrNull(lead.metadata));
 	const notesParts = [
 		lead.notes ? `Жалобы: ${lead.notes}` : null,
 		leadSource ? `Источник: ${leadSource}` : null,

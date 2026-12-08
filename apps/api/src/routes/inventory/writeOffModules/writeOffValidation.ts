@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import type { DbExecutor } from "../../../services/treatmentConsumables/types.js";
 
 export type DatabaseTransaction = DbExecutor;
@@ -68,8 +69,8 @@ export interface QuickWriteoffPackageBody {
  * Нормализация тела запроса списания по визиту с Soft Negative Stock (allowSoftOverdraft = true по дефолту).
  */
 export function normalizeVisitDeductionBody(rawBody: unknown): unknown {
-	if (!rawBody || typeof rawBody !== "object") return rawBody;
-	const b = rawBody as Record<string, unknown>;
+	if (!isPlainRecord(rawBody)) return rawBody;
+	const b = rawBody;
 	const rawVisitId = b.visitId ?? b.treatment_reference_id ?? b.visit_id;
 	const rawItems = b.items ?? b.materials;
 	let items: Array<{ inventoryItemId: string; quantity: number; reason?: unknown }> | undefined = undefined;
@@ -91,10 +92,9 @@ export function normalizeVisitDeductionBody(rawBody: unknown): unknown {
 			.filter(Boolean)
 			.map((srv: unknown) => {
 				if (typeof srv === "string") return { serviceId: srv.trim(), quantity: 1 };
-				if (srv && typeof srv === "object") {
-					const obj = srv as Record<string, unknown>;
-					const sid = String(obj.serviceId ?? obj.code804n ?? obj.serviceCode ?? obj.code ?? obj.id ?? obj.titleRu ?? obj.name ?? "").trim();
-					const qty = Number(obj.quantity ?? 1);
+				if (isPlainRecord(srv)) {
+					const sid = String(srv.serviceId ?? srv.code804n ?? srv.serviceCode ?? srv.code ?? srv.id ?? srv.titleRu ?? srv.name ?? "").trim();
+					const qty = Number(srv.quantity ?? 1);
 					return { serviceId: sid, quantity: Number.isFinite(qty) && qty > 0 ? qty : 1 };
 				}
 				return { serviceId: "", quantity: 1 };

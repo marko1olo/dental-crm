@@ -232,11 +232,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			const prevFetch = globalThis.fetch;
 			try {
 				globalThis.fetch = async () =>
-					({
-						ok: true,
-						status: 200,
-						text: async () => "{broken json",
-					}) as unknown as Response;
+					new Response("{broken json", { status: 200 });
 				const status = await fetchCryptoProNativeStatus("http://localhost");
 				assert.equal(status.success, false);
 				assert.equal(status.code, "INVALID_RESPONSE_JSON");

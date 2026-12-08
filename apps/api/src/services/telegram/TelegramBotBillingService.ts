@@ -13,11 +13,12 @@ import { and, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { isDbConnectionError } from "./referralLoyalty/webAppValidator.js";
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
+function parseWarningTriggerStatus(val: unknown): WarningTriggerStatus | null {
+	return val === "ok" || val === "warning_80" || val === "exceeded_100" ? val : null;
 }
 
 const logger = createApiLogger("TelegramBotBillingService");
@@ -218,9 +219,9 @@ export class TelegramBotBillingService {
 			});
 			const flags = isPlainRecord(row?.flags) ? row.flags : null;
 			const saved = isPlainRecord(flags?.telegramBotBilling)
-				? (flags.telegramBotBilling as Partial<OrganizationBillingRecord>)
+				? flags.telegramBotBilling
 				: undefined;
-			if (saved && typeof saved === "object" && typeof saved.planId === "string") {
+			if (saved && typeof saved.planId === "string") {
 				const currentPeriod = this.getCurrentPeriodKey();
 				const samePeriod = saved.currentPeriodKey === currentPeriod;
 				const hydrated: OrganizationBillingRecord = {
@@ -242,8 +243,11 @@ export class TelegramBotBillingService {
 						samePeriod && typeof saved.emergencyCitoCount === "number"
 							? saved.emergencyCitoCount
 							: 0,
-					lastWarningTriggered: samePeriod ? (saved.lastWarningTriggered ?? null) : null,
-					lastWarningTimestamp: samePeriod ? (saved.lastWarningTimestamp ?? null) : null,
+					lastWarningTriggered: samePeriod ? parseWarningTriggerStatus(saved.lastWarningTriggered) : null,
+					lastWarningTimestamp:
+						samePeriod && typeof saved.lastWarningTimestamp === "string"
+							? saved.lastWarningTimestamp
+							: null,
 					updatedAt:
 						typeof saved.updatedAt === "string" ? saved.updatedAt : fallback.updatedAt,
 				};

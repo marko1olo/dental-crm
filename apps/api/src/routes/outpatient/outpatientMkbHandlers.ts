@@ -3,7 +3,10 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { mkbCategories } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { getMkbCategoriesQuerySchema } from "./outpatientTypes.js";
+
+const logger = createApiLogger("outpatientMkb");
 
 const mkbKeysetCursorSchema = z.object({
 	o: z.number().int(),
@@ -21,7 +24,7 @@ function decodeMkbCursor(raw: string | undefined): { o: number; c: string } | nu
 		const validated = mkbKeysetCursorSchema.safeParse(parsedJson);
 		return validated.success ? validated.data : null;
 	} catch (err: unknown) {
-		void err;
+		logger.debug({ err: safeLogError(err) }, "[outpatientMkb] Invalid MKB pagination cursor");
 		return null;
 	}
 }

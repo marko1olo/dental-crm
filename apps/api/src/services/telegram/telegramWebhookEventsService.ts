@@ -6,10 +6,12 @@
  */
 
 import { and, desc, eq, gte, type SQL } from "drizzle-orm";
-import type {
-	DenteTelegramUpdateKind,
-	DenteTelegramWebhookEvent,
-	DenteTelegramWebhookStatus,
+import {
+	denteTelegramUpdateKindSchema,
+	denteTelegramWebhookStatusSchema,
+	type DenteTelegramUpdateKind,
+	type DenteTelegramWebhookEvent,
+	type DenteTelegramWebhookStatus,
 } from "@dental/shared";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteTelegramWebhookEvents } from "../../db/schema.js";
@@ -20,9 +22,10 @@ const logger = createApiLogger("telegramWebhookEvents");
 function parseWarnings(json: string | null | undefined): string[] {
 	if (!json) return [];
 	try {
-		const parsed = JSON.parse(json);
+		const parsed: unknown = JSON.parse(json);
 		return Array.isArray(parsed) ? parsed.map(String) : [];
-	} catch {
+	} catch (err) {
+		logger.warn({ err: safeLogError(err) }, "Failed to parse Telegram webhook warnings JSON");
 		return [];
 	}
 }
@@ -30,15 +33,17 @@ function parseWarnings(json: string | null | undefined): string[] {
 function mapRowToEvent(
 	row: typeof denteTelegramWebhookEvents.$inferSelect,
 ): DenteTelegramWebhookEvent {
+	const kindParsed = denteTelegramUpdateKindSchema.safeParse(row.updateKind);
+	const statusParsed = denteTelegramWebhookStatusSchema.safeParse(row.status);
 	return {
 		id: row.id,
 		organizationId: row.organizationId,
 		updateId: row.updateId,
 		botConfigId: row.botConfigId,
 		chatFingerprint: row.chatFingerprint,
-		updateKind: row.updateKind as DenteTelegramUpdateKind,
+		updateKind: kindParsed.success ? kindParsed.data : "unsupported",
 		command: row.command,
-		status: row.status as DenteTelegramWebhookStatus,
+		status: statusParsed.success ? statusParsed.data : "ignored",
 		action: row.action,
 		warnings: parseWarnings(row.warningsJson),
 		createdAt: row.createdAt.toISOString(),

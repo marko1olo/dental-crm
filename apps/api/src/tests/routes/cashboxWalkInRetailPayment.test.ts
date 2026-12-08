@@ -13,6 +13,7 @@ import { describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { bonusTransactions, fiscalReceiptQueue, organizations, patientBonusBalances, patients } from "../../db/schema.js";
 import { processCashboxPayment } from "../../routes/cashbox/cashboxPaymentProcessor.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { executeBonusAccrual } from "../../routes/loyaltyModules/bonusBalanceService.js";
 import {
 	fixtureUuid,
@@ -42,8 +43,9 @@ describe("Cashbox 54-FZ Walk-In Retail Payment & Barrier Removal", () => {
 			});
 
 			assert.equal(outcome.statusCode, 200, "Walk-in retail checkout must succeed with 200 OK");
+			if (outcome.statusCode !== 200) assert.fail("Walk-in retail checkout must succeed with 200 OK");
 			assert.equal(outcome.body.success, true);
-			const paymentData = (outcome.body as any).data;
+			const paymentData = outcome.body.data;
 			assert.ok(paymentData.id, "Must return created payment ID");
 			assert.ok(paymentData.fiscalReceiptQueueId, "Must enqueue receipt for fiscalization");
 			assert.equal(paymentData.status, "paid", "Must mark payment as paid");
@@ -173,9 +175,11 @@ describe("Cashbox 54-FZ Walk-In Retail Payment & Barrier Removal", () => {
 			});
 
 			assert.equal(outcome.statusCode, 200);
+			if (outcome.statusCode !== 200) assert.fail("Loyalty bonus payment must succeed with 200 OK");
 			assert.equal(outcome.body.success, true);
-			const paymentData = (outcome.body as any).data;
-			assert.ok(paymentData.id);
+			const paymentData = outcome.body.data;
+			const paymentId = String(paymentData.id ?? "");
+			assert.ok(paymentId);
 			assert.equal(paymentData.bonusAmountKopecks, 30000);
 
 			// Проверяем списание в patientBonusBalances
@@ -214,11 +218,12 @@ describe("Cashbox 54-FZ Walk-In Retail Payment & Barrier Removal", () => {
 					.where(
 						and(
 							eq(fiscalReceiptQueue.organizationId, orgId),
-							eq(fiscalReceiptQueue.paymentId, paymentData.id),
+							eq(fiscalReceiptQueue.paymentId, paymentId),
 						),
 					);
 				assert.ok(queued);
-				assert.equal((queued.payloadJson as any).bonusOffsetRub, 300);
+				assert.ok(isPlainRecord(queued.payloadJson));
+				assert.equal(queued.payloadJson.bonusOffsetRub, 300);
 			});
 		} finally {
 			await purgeFixtureOrganizations([orgId]);

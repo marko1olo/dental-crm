@@ -57,11 +57,11 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			"1234567890123456789012345678901234567890123456789012345678901234";
 
 		// Мокаем fetch для ответов Telegram Bot API
-		globalThis.fetch = (async () => ({
-			ok: true,
-			status: 200,
-			json: async () => ({ ok: true, result: { message_id: 88801 } }),
-		})) as unknown as typeof fetch;
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ ok: true, result: { message_id: 88801 } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
 
 		app = createTenantTestApp();
 		await registerTelegramRoutes(app);
@@ -141,8 +141,8 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 					.where(eq(communicationOutbox.organizationId, TEST_ORG_ID));
 			});
 		}
-		if (typeof (mock as any).restoreAll === "function") {
-			(mock as any).restoreAll();
+		if (typeof mock.restoreAll === "function") {
+			mock.restoreAll();
 		} else if (typeof mock.reset === "function") {
 			mock.reset();
 		}

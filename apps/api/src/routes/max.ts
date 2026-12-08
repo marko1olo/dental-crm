@@ -10,6 +10,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
@@ -398,20 +399,12 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		request: FastifyRequest,
 	): Promise<boolean> {
 		const payloadRaw = body.payload;
-		if (
-			!payloadRaw ||
-			typeof payloadRaw !== "object" ||
-			Array.isArray(payloadRaw)
-		) {
+		if (!isPlainRecord(payloadRaw)) {
 			return false;
 		}
-		const payload = payloadRaw as Record<string, unknown>;
+		const payload = payloadRaw;
 
-		const chatRaw = payload.chat;
-		const chat =
-			chatRaw && typeof chatRaw !== "object" && !Array.isArray(chatRaw)
-				? (chatRaw as Record<string, unknown>)
-				: undefined;
+		const chat = isPlainRecord(payload.chat) ? payload.chat : undefined;
 		const textValue = payload.text;
 		const text = typeof textValue === "string" ? textValue : null;
 		const chatId = typeof chat?.chatId === "string" ? chat.chatId : "unknown";
@@ -458,7 +451,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				externalId: msgId,
 				externalChatId: chatId,
 				messageText: text,
-				rawPayload: body as Record<string, unknown>,
+				rawPayload: body,
 			});
 			if (isReplay) {
 				request.log.info(

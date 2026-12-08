@@ -36,6 +36,7 @@
  */
 
 import { createApiLogger } from "./observability/logger.js";
+import { isPlainRecord } from "./lib/safeHttpJson.js";
 import { outboundCircuitBreakerRegistry } from "./lib/outboundCircuitBreaker.js";
 import type { DeliveryErrorClass } from "./services/communications/deliveryPolicy.js";
 
@@ -123,12 +124,11 @@ function classifyMaxStatus(status: number): DeliveryErrorClass {
 
 /** Текст ошибки от сервера, не выдавая за него собственные догадки. */
 function readErrorMessage(payload: unknown, status: number): string {
-	if (payload && typeof payload === "object") {
-		const record = payload as Record<string, unknown>;
-		if (typeof record.message === "string" && record.message.trim())
-			return record.message.trim();
-		if (typeof record.code === "string" && record.code.trim())
-			return `MAX вернул код «${record.code.trim()}»`;
+	if (isPlainRecord(payload)) {
+		if (typeof payload.message === "string" && payload.message.trim())
+			return payload.message.trim();
+		if (typeof payload.code === "string" && payload.code.trim())
+			return `MAX вернул код «${payload.code.trim()}»`;
 	}
 	return `MAX ответил ${status}`;
 }
@@ -139,12 +139,12 @@ function readErrorMessage(payload: unknown, status: number): string {
  * null. Придумывать имя поля нельзя: квитанция привязалась бы к пустоте.
  */
 function readMessageId(payload: unknown): string | null {
-	if (!payload || typeof payload !== "object") return null;
-	const message = (payload as Record<string, unknown>).message;
-	if (!message || typeof message !== "object") return null;
-	const body = (message as Record<string, unknown>).body;
-	if (!body || typeof body !== "object") return null;
-	const mid = (body as Record<string, unknown>).mid;
+	if (!isPlainRecord(payload)) return null;
+	const message = payload.message;
+	if (!isPlainRecord(message)) return null;
+	const body = message.body;
+	if (!isPlainRecord(body)) return null;
+	const mid = body.mid;
 	return typeof mid === "string" && mid.trim() ? mid.trim() : null;
 }
 

@@ -1,5 +1,6 @@
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	DEFAULT_PATIENT_BOT_COMMANDS,
 	type SetupWebhookParams,
@@ -10,10 +11,6 @@ import {
 } from "./types.js";
 
 const logger = createApiLogger("telegramWebhookLifecycle");
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 async function readTelegramErrorDescription(response: Response): Promise<string | undefined> {
 	try {
@@ -86,6 +83,7 @@ export class TelegramWebhookLifecycle {
 			if (typeof resultRec.supports_inline_queries === "boolean") res.supportsInlineQueries = resultRec.supports_inline_queries;
 			return res;
 		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err) }, "Telegram verifyBotToken request failed");
 			const message =
 				err instanceof Error ? err.message : "Ошибка сети при проверке токена.";
 			return { ok: false, error: message };
@@ -151,6 +149,7 @@ export class TelegramWebhookLifecycle {
 			}
 			return res;
 		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err) }, "Telegram setupWebhook request failed");
 			const description =
 				err instanceof Error ? err.message : "Ошибка вызова setWebhook";
 			return { ok: false, description };
@@ -213,6 +212,7 @@ export class TelegramWebhookLifecycle {
 			if (typeof resultRec.max_connections === "number") res.maxConnections = resultRec.max_connections;
 			return res;
 		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err) }, "Telegram getWebhookInfo request failed");
 			return {
 				ok: false,
 				error:
@@ -270,6 +270,7 @@ export class TelegramWebhookLifecycle {
 				? { ok: Boolean(data.ok), description: data.description }
 				: { ok: Boolean(data.ok) };
 		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err) }, "Telegram deleteWebhook request failed");
 			const description =
 				err instanceof Error ? err.message : "Ошибка вызова deleteWebhook";
 			return { ok: false, description };

@@ -29,6 +29,10 @@ import {
  * Начисление бонусных баллов пациенту с фиксацией транзакции в журнале.
  * Делегирует в канонический SSOT executeBonusAccrual с расчетом unspentPoints, expiresAt и целочисленных копеек.
  */
+function isTenantTxClient(client: TenantDb | typeof db): client is TenantDb {
+	return client !== db;
+}
+
 export async function awardBonusPoints(
 	organizationId: string,
 	patientId: string,
@@ -37,7 +41,7 @@ export async function awardBonusPoints(
 	transactionType = "accrual",
 	dbClient: TenantDb | typeof db = db,
 ): Promise<number> {
-	const txClient = dbClient !== db ? (dbClient as TenantDb) : undefined;
+	const txClient = isTenantTxClient(dbClient) ? dbClient : undefined;
 	const res = await executeBonusAccrual(
 		{
 			orgId: organizationId,

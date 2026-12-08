@@ -9,41 +9,24 @@
  */
 
 import { strict as assert } from "node:assert";
-import { describe, it } from "node:test";
 import { randomBytes } from "node:crypto";
-import { organizations, patients } from "../../db/schema.js";
+import { describe, it } from "node:test";
+import { organizations, patients, users } from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { registerInvoiceCrudRoutes } from "../../routes/invoiceRoutes/invoiceCrudHandlers.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { handleCreateInvoice } from "../../routes/invoiceRoutes/handlers/createInvoiceHandler.js";
-import { handleGetInvoiceById } from "../../routes/invoiceRoutes/handlers/getInvoiceByIdHandler.js";
-import { handleListInvoices } from "../../routes/invoiceRoutes/handlers/listInvoicesHandler.js";
 import {
 	fixtureUuid,
-	withFixtureTenant,
 	purgeFixtureOrganizations,
+	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-function createMockReply() {
-	let statusCode = 200;
-	let sentBody: any = null;
-	const reply: any = {
-		code(c: number) {
-			statusCode = c;
-			return reply;
-		},
-		send(data: any) {
-			sentBody = data;
-			return reply;
-		},
-		get statusCode() {
-			return statusCode;
-		},
-		get sentBody() {
-			return sentBody;
-		},
-		sent: false,
-	};
-	return reply;
+function parseJsonRecord(rawBody: string): Record<string, unknown> {
+	const parsed: unknown = JSON.parse(rawBody);
+	assert.ok(isPlainRecord(parsed), "Expected JSON response body to be an object");
+	return parsed;
 }
 
 describe("Invoice Line Items Restoration & Persistence SSOT", () => {
@@ -68,12 +51,22 @@ describe("Invoice Line Items Restoration & Persistence SSOT", () => {
 		};
 
 		await purgeFixtureOrganizations([orgId]);
+		const app = createTenantTestApp();
+		await registerInvoiceCrudRoutes(app);
+		await app.ready();
 
 		try {
 			await withFixtureTenant(orgId, async (tx) => {
 				await tx.insert(organizations).values({
 					id: orgId,
 					name: "Клиника Счетов и Позиций Тест",
+				});
+				await tx.insert(users).values({
+					id: staffUserId,
+					organizationId: orgId,
+					fullName: "Соколов Врач Владелец",
+					email: "inv-restore-owner@dente.local",
+					role: "owner",
 				});
 				await tx.insert(patients).values({
 					id: patientId,
@@ -83,10 +76,11 @@ describe("Invoice Line Items Restoration & Persistence SSOT", () => {
 				});
 			});
 
-			const mockReq = {
-				organizationId: orgId,
-				params: {},
-				body: {
+			const createRes = await app.inject({
+				method: "POST",
+				url: "/api/invoices",
+				headers,
+				payload: {
 					patientId,
 					items: [
 						{
@@ -102,63 +96,63 @@ describe("Invoice Line Items Restoration & Persistence SSOT", () => {
 						},
 					],
 				},
-				headers,
-				log: {
-					warn: () => {},
-					info: () => {},
-					error: () => {},
-				},
-			} as any;
+			});
+			const createBody = parseJsonRecord(createRes.body);
 
-			const mockReply = createMockReply();
-			await handleCreateInvoice(mockReq, mockReply);
-
-			assert.equal(mockReply.statusCode, 201, "Must create invoice with 201 Created");
-			assert.equal(mockReply.sentBody.success, true);
-			assert.equal(mockReply.sentBody.itemsCount, 2, "Must report 2 items created");
-			assert.ok(Array.isArray(mockReply.sentBody.invoice.items), "invoice.items must be an array");
-			assert.equal(mockReply.sentBody.invoice.items.length, 2, "Must return 2 items inside invoice");
-			assert.equal(mockReply.sentBody.invoice.items[0].title, "Лечение кариеса эмали 1.6");
+			assert.equal(createRes.statusCode, 201, "Must create invoice with 201 Created");
+			assert.equal(createBody.success, true);
+			assert.equal(createBody.itemsCount, 2, "Must report 2 items created");
+			assert.ok(isPlainRecord(createBody.invoice), "invoice must be an object");
+			const createdInvoice = createBody.invoice;
+			assert.ok(Array.isArray(createdInvoice.items), "invoice.items must be an array");
+			assert.equal(createdInvoice.items.length, 2, "Must return 2 items inside invoice");
+			const firstCreatedItem = createdInvoice.items[0];
+			assert.ok(isPlainRecord(firstCreatedItem));
+			assert.equal(firstCreatedItem.title, "Лечение кариеса эмали 1.6");
 			assert.match(
-				mockReply.sentBody.invoice.items[0].id,
+				String(firstCreatedItem.id ?? ""),
 				/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
 				"Invoice item ID must be a real database UUID (not synthetic inv-item-*)",
 			);
-			assert.equal(mockReply.sentBody.invoice.totalAmountRub, 4300, "Must calculate total sum 4300 ₽");
+			assert.equal(createdInvoice.totalAmountRub, 4300, "Must calculate total sum 4300 ₽");
 
-			const invoiceId = mockReply.sentBody.invoice.id;
+			const invoiceId = String(createdInvoice.id ?? "");
+			assert.ok(invoiceId);
 
 			// GET /api/invoices/:id
-			const getReq = {
-				organizationId: orgId,
-				params: { id: invoiceId },
+			const getRes = await app.inject({
+				method: "GET",
+				url: `/api/invoices/${invoiceId}`,
 				headers,
-				log: { warn: () => {}, info: () => {}, error: () => {} },
-			} as any;
-			const getReply = createMockReply();
-			await handleGetInvoiceById(getReq, getReply);
+			});
+			const getBody = parseJsonRecord(getRes.body);
 
-			assert.equal(getReply.statusCode, 200, "Must retrieve invoice with 200 OK");
-			assert.ok(Array.isArray(getReply.sentBody.items), "GET invoice must include items array");
-			assert.equal(getReply.sentBody.items.length, 2, "Must retrieve all 2 line items from treatment_items");
-			assert.equal(getReply.sentBody.items[0].title, "Лечение кариеса эмали 1.6");
+			assert.equal(getRes.statusCode, 200, "Must retrieve invoice with 200 OK");
+			assert.ok(Array.isArray(getBody.items), "GET invoice must include items array");
+			assert.equal(getBody.items.length, 2, "Must retrieve all 2 line items from treatment_items");
+			const firstGotItem = getBody.items[0];
+			assert.ok(isPlainRecord(firstGotItem));
+			assert.equal(firstGotItem.title, "Лечение кариеса эмали 1.6");
 
 			// GET /api/invoices (list)
-			const listReq = {
-				organizationId: orgId,
+			const listRes = await app.inject({
+				method: "GET",
+				url: "/api/invoices",
 				query: { patientId },
 				headers,
-				log: { warn: () => {}, info: () => {}, error: () => {} },
-			} as any;
-			const listReply = createMockReply();
-			await handleListInvoices(listReq, listReply);
+			});
+			const listBody = parseJsonRecord(listRes.body);
 
-			assert.equal(listReply.statusCode, 200);
-			const foundInvoice = listReply.sentBody.invoices.find((inv: any) => inv.id === invoiceId);
+			assert.equal(listRes.statusCode, 200);
+			assert.ok(Array.isArray(listBody.invoices));
+			const foundInvoice = listBody.invoices.find(
+				(inv): inv is Record<string, unknown> => isPlainRecord(inv) && inv.id === invoiceId,
+			);
 			assert.ok(foundInvoice, "Must find invoice in list");
 			assert.ok(Array.isArray(foundInvoice.items), "Invoice in list must have items array");
 			assert.equal(foundInvoice.items.length, 2, "Invoice in list must have 2 items attached");
 		} finally {
+			await app.close();
 			await purgeFixtureOrganizations([orgId]);
 		}
 	});

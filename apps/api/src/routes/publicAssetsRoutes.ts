@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../core/routeFactories.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const logger = createApiLogger("publicAssets");
 
 const ASSET_PARAMS_SCHEMA = z
 	.object({
@@ -138,7 +141,8 @@ function validateRelativeAssetPath(rawWildcard: string):
 	let decoded: string;
 	try {
 		decoded = decodeURIComponent(rawWildcard);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), rawWildcard }, "[publicAssets] Invalid URL encoding");
 		return {
 			ok: false,
 			status: 400,
@@ -233,7 +237,8 @@ async function resolveSafeAssetFile(
 	let realCategoryRoot: string;
 	try {
 		realCategoryRoot = await realpath(categoryRoot);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), categoryRoot }, "[publicAssets] Asset directory not found");
 		return {
 			ok: false,
 			status: 404,
@@ -245,7 +250,8 @@ async function resolveSafeAssetFile(
 	let realFilePath: string;
 	try {
 		realFilePath = await realpath(candidatePath);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), candidatePath }, "[publicAssets] Asset realpath failed");
 		return {
 			ok: false,
 			status: 404,
@@ -269,7 +275,8 @@ async function resolveSafeAssetFile(
 	let fileStat: Awaited<ReturnType<typeof stat>>;
 	try {
 		fileStat = await stat(realFilePath);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), realFilePath }, "[publicAssets] Asset stat failed");
 		return {
 			ok: false,
 			status: 404,

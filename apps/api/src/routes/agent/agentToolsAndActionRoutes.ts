@@ -17,6 +17,7 @@ import {
 } from "../../ai/dentalTools.js";
 import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
 import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
+import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import { resolveRuntimeMode } from "./agentChatRoutes.js";
 
 const agentActionBodySchema = z
@@ -129,11 +130,10 @@ export async function registerAgentToolsAndActionRoutes(
 						userId,
 						tx,
 					);
-					const prefs = (prefRecord?.preferences || {}) as Record<string, unknown>;
-					const copilotSettings =
-						prefs.copilotSettings && typeof prefs.copilotSettings === "object"
-							? (prefs.copilotSettings as Record<string, unknown>)
-							: undefined;
+					const prefs = toPlainRecord(prefRecord?.preferences);
+					const copilotSettings = isPlainRecord(prefs.copilotSettings)
+						? prefs.copilotSettings
+						: undefined;
 					if (
 						typeof copilotSettings?.localDropzonePath === "string" &&
 						copilotSettings.localDropzonePath.trim().length > 0
@@ -166,12 +166,11 @@ export async function registerAgentToolsAndActionRoutes(
 							body.modifiedArgs,
 						);
 						if (!result.ok) {
-							const dataEnvelope =
-								result.data && typeof result.data === "object"
-									? (result.data as { code?: string })
-									: undefined;
+							const dataEnvelope = isPlainRecord(result.data) ? result.data : undefined;
+							const envelopeCode =
+								typeof dataEnvelope?.code === "string" ? dataEnvelope.code : undefined;
 							const statusCode = resolveActionErrorStatusCode(
-								dataEnvelope?.code,
+								envelopeCode,
 								result.error,
 							);
 							return reply.code(statusCode).send({
@@ -254,9 +253,7 @@ export async function registerAgentToolsAndActionRoutes(
 
 					try {
 						const rawToolResult = await executeDentalTool(canonicalTool, effectiveArgs, dentalContext);
-						const toolResult = rawToolResult && typeof rawToolResult === "object"
-							? (rawToolResult as Record<string, unknown>)
-							: null;
+						const toolResult = isPlainRecord(rawToolResult) ? rawToolResult : null;
 						const isSuccess = toolResult ? toolResult.success !== false : true;
 						const toolCode = typeof toolResult?.code === "string" ? toolResult.code : undefined;
 						const toolError = typeof toolResult?.error === "string" ? toolResult.error : undefined;

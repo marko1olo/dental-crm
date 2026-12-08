@@ -21,7 +21,7 @@ import {
 	payments,
 	sberbankTransactions,
 } from "../../../db/schema.js";
-import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { isTrainingSandboxRecordInTx } from "../../../services/finance/trainingSandboxIsolation.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
@@ -258,8 +258,7 @@ export async function handleSbpStatus(
 	const orgId = ctx.organizationId;
 
 	const rawMutationId =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined) ||
+		extractIdempotencyKey(request) ||
 		body.clientMutationId ||
 		query.clientMutationId;
 	const clientMutationId = rawMutationId?.trim();

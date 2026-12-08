@@ -207,7 +207,7 @@ describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", 
 		it("downloads voice file from Telegram, runs transcription and triggers emergency when red flag is spoken", async () => {
 			const mockOggBuffer = Buffer.from([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02]); // OggS header
 
-			globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+			globalThis.fetch = async (url: string | URL | Request) => {
 				const urlStr = String(url);
 				if (urlStr.includes("/getFile")) {
 					return new Response(
@@ -230,7 +230,7 @@ describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", 
 					});
 				}
 				return new Response(JSON.stringify({ ok: true }), { status: 200 });
-			}) as any;
+			};
 
 			// Транскрибер расшифровывает тревожное голосовое
 			const mockTranscriber = async () =>
@@ -261,7 +261,7 @@ describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", 
 		it("processes non-emergency routine voice message smoothly", async () => {
 			const mockOggBuffer = Buffer.from([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02]);
 
-			globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+			globalThis.fetch = async (url: string | URL | Request) => {
 				const urlStr = String(url);
 				if (urlStr.includes("/getFile")) {
 					return new Response(
@@ -284,7 +284,7 @@ describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", 
 					});
 				}
 				return new Response(JSON.stringify({ ok: true }), { status: 200 });
-			}) as any;
+			};
 
 			const mockTranscriber = async () =>
 				"Здравствуйте, хочу записаться на чистку зубов на субботу";

@@ -13,6 +13,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { getServiceCatalogForOrganization } from "../../../db/pricelistQuery.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import {
 	buildEffectiveItemResolutionOverrides,
@@ -53,8 +54,8 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 	const catalogLookup = mapCatalogRowsToLookup(catalogRows);
 
 	const planCreatedAtIso = data.planCreatedAtIso || targetPlan?.createdAt?.toISOString() || new Date().toISOString();
-	const freezePolicyCandidate = freezeToken && "policyKind" in freezeToken
-		? (freezeToken as { policyKind?: unknown }).policyKind
+	const freezePolicyCandidate = isPlainRecord(freezeToken)
+		? freezeToken.policyKind
 		: undefined;
 	const parsedPolicyKind = priceLockPolicyKindSchema.safeParse(freezePolicyCandidate);
 	const resolvedPolicyKind: PriceLockPolicyKind = parsedPolicyKind.success ? parsedPolicyKind.data : "standard_30_days";

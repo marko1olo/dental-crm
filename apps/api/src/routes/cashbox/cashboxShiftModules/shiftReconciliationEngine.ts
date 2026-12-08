@@ -18,6 +18,7 @@ import {
 } from "@dental/shared";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -102,10 +103,7 @@ export async function calculateShiftTenderTotals(
 
 	const ops: typeof orgShiftOps = [];
 	for (const op of orgShiftOps) {
-		const meta =
-			op.metadata && typeof op.metadata === "object"
-				? (op.metadata as Record<string, unknown>)
-				: null;
+		const meta = isPlainRecord(op.metadata) ? op.metadata : null;
 		const linkedPaymentId =
 			typeof meta?.paymentId === "string" && meta.paymentId.trim()
 				? meta.paymentId.trim()
@@ -145,10 +143,7 @@ export async function calculateShiftTenderTotals(
 
 	for (const op of ops) {
 		const amtKop = Number(op.amountKopecks ?? 0);
-		const meta =
-			op.metadata && typeof op.metadata === "object"
-				? (op.metadata as Record<string, unknown>)
-				: null;
+		const meta = isPlainRecord(op.metadata) ? op.metadata : null;
 		const isAdvanceOffsetOp = meta?.isAdvanceOffset === true;
 		const isAdvanceDepositOp =
 			meta?.isAdvanceDeposit === true || typeof meta?.depositTagId === "string";
@@ -283,10 +278,8 @@ export async function calculateShiftTenderTotals(
 				continue;
 			}
 
-			const fiscalMeta =
-				p.fiscalReceipt && typeof p.fiscalReceipt === "object"
-					? (p.fiscalReceipt as Record<string, unknown>)
-					: null;
+			const fiscalMetaRaw: unknown = p.fiscalReceipt;
+			const fiscalMeta = isPlainRecord(fiscalMetaRaw) ? fiscalMetaRaw : null;
 			const isAdvanceDepositPayment =
 				fiscalMeta?.calculationMethod === "advance" ||
 				fiscalMeta?.isAdvanceDeposit === true ||

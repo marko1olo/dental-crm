@@ -3,6 +3,7 @@
  */
 
 import { eq } from "drizzle-orm";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import {
@@ -25,7 +26,7 @@ export async function readOrSeedOrganizationRomiChannels(
 			.where(eq(organizations.id, orgId))
 			.limit(1);
 
-		const existingFlags = (org?.flags as Record<string, unknown>) || {};
+		const existingFlags = toPlainRecord(org?.flags);
 		const rawChannels = existingFlags.marketingRomiChannels;
 
 		if (Array.isArray(rawChannels) && rawChannels.length > 0) {

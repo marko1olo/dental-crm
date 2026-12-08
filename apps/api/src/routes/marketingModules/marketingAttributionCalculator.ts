@@ -3,6 +3,7 @@
  */
 
 import { formatInitialsOnly, maskRussianPhone, rublesToKopecks } from "@dental/shared";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import type {
 	ChannelStats,
 	MarketingAttributionResponse,
@@ -109,27 +110,21 @@ export function calculateMarketingAttributionReport(params: {
 			}
 		}
 
-		const adminProfile = p.administrativeProfile as {
-			preferredAppointmentNote?: string | null;
-			advertisingSource?: string | null;
-			marketingSource?: string | null;
-			leadSource?: string | null;
-			utmSource?: string | null;
-			utmCampaign?: string | null;
-			utmMedium?: string | null;
-			utmContent?: string | null;
-			utmTerm?: string | null;
-		} | null;
-
+		const adminProfile = isPlainRecord(p.administrativeProfile)
+			? p.administrativeProfile
+			: null;
+		const readOptStr = (rec: Record<string, unknown> | null, key: string): string | null => {
+			if (!rec) return null;
+			const v = rec[key];
+			return typeof v === "string" && v.length > 0 ? v : null;
+		};
+		const prefNote = readOptStr(adminProfile, "preferredAppointmentNote");
 		const explicitSource =
-			adminProfile?.utmSource ||
-			adminProfile?.leadSource ||
-			adminProfile?.advertisingSource ||
-			adminProfile?.marketingSource ||
-			(typeof adminProfile?.preferredAppointmentNote === "string" &&
-			adminProfile.preferredAppointmentNote.startsWith("src:")
-				? adminProfile.preferredAppointmentNote.slice(4)
-				: null);
+			readOptStr(adminProfile, "utmSource") ||
+			readOptStr(adminProfile, "leadSource") ||
+			readOptStr(adminProfile, "advertisingSource") ||
+			readOptStr(adminProfile, "marketingSource") ||
+			(prefNote && prefNote.startsWith("src:") ? prefNote.slice(4) : null);
 
 		if (explicitSource) {
 			patientToChannel.set(p.id, detectChannelFromSource(explicitSource));
@@ -168,14 +163,14 @@ export function calculateMarketingAttributionReport(params: {
 		telephony: 0,
 	};
 	for (const row of allMarketingExpenses) {
-		const meta = row.metadata as { channelKey?: string } | null;
+		const meta = isPlainRecord(row.metadata) ? row.metadata : null;
 		const spendKop =
 			row.amountKopecks != null && Number(row.amountKopecks) > 0
 				? Number(row.amountKopecks)
 				: row.amountRub != null
 					? rublesToKopecks(Number(row.amountRub))
 					: 0;
-		const chKey = meta?.channelKey;
+		const chKey = typeof meta?.channelKey === "string" ? meta.channelKey : undefined;
 		const targetKey = normalizeChannelKey(chKey);
 		channelSpendMap[targetKey] = (channelSpendMap[targetKey] ?? 0) + spendKop;
 	}
@@ -327,12 +322,13 @@ export function calculateMarketingAttributionReport(params: {
 		const currentStage: PatientAttributionItem["currentStage"] =
 			rev > 0 ? "paid_plan" : hasAttended ? "attended" : pAppts.length > 0 ? "booked" : "call";
 
-		const pAdminProfile = p.administrativeProfile as {
-			utmCampaign?: string | null;
-			utmMedium?: string | null;
-			utmContent?: string | null;
-			utmTerm?: string | null;
-		} | null;
+		const pAdminProfile = isPlainRecord(p.administrativeProfile)
+			? p.administrativeProfile
+			: null;
+		const readProfileUtm = (key: string): string => {
+			const val = pAdminProfile?.[key];
+			return typeof val === "string" ? val : "";
+		};
 
 		attributions.push({
 			id: `attr-${p.id}`,
@@ -345,10 +341,10 @@ export function calculateMarketingAttributionReport(params: {
 			categoryRu,
 			utm: {
 				utm_source: chKey,
-				utm_campaign: pAdminProfile?.utmCampaign || "",
-				utm_medium: pAdminProfile?.utmMedium || "",
-				utm_content: pAdminProfile?.utmContent || "",
-				utm_term: pAdminProfile?.utmTerm || "",
+				utm_campaign: readProfileUtm("utmCampaign"),
+				utm_medium: readProfileUtm("utmMedium"),
+				utm_content: readProfileUtm("utmContent"),
+				utm_term: readProfileUtm("utmTerm"),
 			},
 			externalIds: {},
 			currentStage,

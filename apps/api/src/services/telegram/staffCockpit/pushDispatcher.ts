@@ -5,12 +5,15 @@
  * с проверкой активной связки чата и отправкой через транспорт.
  */
 
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveTelegramRuntimeContextWithDb } from "../../../routes/telegram/telegramRuntimeResolver.js";
 import { findActiveDenteTelegramChatLinkBySubject } from "../../../telegram/chatLinks.js";
 import { sendTelegramTextMessage } from "../../../telegramTransport.js";
 import { decryptTelegramChatId } from "../../../utils/telegramChatRef.js";
 import { buildDoctorEventPush } from "./digestBuilders.js";
 import type { DoctorEventPushParams } from "./types.js";
+
+const logger = createApiLogger("telegramPushDispatcher");
 
 /**
  * Отправка реалтайм-пуша врачу в Telegram с проверкой активной связки.
@@ -91,6 +94,10 @@ export async function dispatchDoctorPush(params: {
 			...(errDetail ? { reason: errDetail, error: errDetail } : {}),
 		};
 	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId: params.organizationId, doctorUserId: params.doctorUserId },
+			"Failed to dispatch doctor Telegram push",
+		);
 		const msg = err instanceof Error ? err.message : "dispatch_error";
 		return {
 			delivered: false,

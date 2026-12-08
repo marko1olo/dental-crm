@@ -12,6 +12,7 @@ import type { db } from "../../db/client.js";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import { chairs, crmLeads, users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
+import { toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import type { wsBroker } from "../../services/websocketBroker.js";
 import type { ConvertLeadPayload } from "./conversionValidator.js";
 import { extractUtmAttribution } from "./conversionValidator.js";
@@ -156,9 +157,9 @@ export async function convertLeadToAppointment(params: {
 		}
 
 		let appointment: Appointment | null = null;
-		const existingMeta = (lead.metadata as Record<string, unknown> | null) || {};
+		const existingMeta = toPlainRecord(lead.metadata);
 		if (hasDates && doctor && apptStart && apptEnd) {
-			const utm = extractUtmAttribution(lead.source, (lead.metadata as Record<string, unknown> | null) ?? null);
+			const utm = extractUtmAttribution(lead.source, toPlainRecordOrNull(lead.metadata));
 			const reason = payload.reason || (Array.isArray(lead.clinicalTags) && lead.clinicalTags.length > 0 ? `Первичная консультация: ${lead.clinicalTags.join(", ")}` : (lead.notes ? `Первичная консультация: ${lead.notes.slice(0, 100)}` : "Первичная консультация"));
 			const commentParts = [payload.comment, lead.notes ? `Жалоба: ${lead.notes}` : null, lead.source ? `Канал: ${lead.source}` : null, utm.formattedUtm, Array.isArray(lead.clinicalTags) && lead.clinicalTags.length > 0 ? `Теги: ${lead.clinicalTags.join(", ")}` : null, lead.audioRecordUrl ? `Аудио: ${lead.audioRecordUrl}` : null, lead.transcriptionSnippet ? `Транскрипт: ${lead.transcriptionSnippet}` : null].filter(Boolean);
 

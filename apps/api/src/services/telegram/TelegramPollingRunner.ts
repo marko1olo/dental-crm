@@ -1,5 +1,12 @@
-import { denteTelegramWebhookUpdateSchema } from "@dental/shared";
+import { z } from "zod";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import { parseResponseJsonSafe } from "../../lib/safeHttpJson.js";
+
+const telegramGetUpdatesResponseSchema = z.object({
+	ok: z.boolean(),
+	result: z.array(z.object({ update_id: z.number() }).passthrough()).optional(),
+	description: z.string().optional(),
+});
 
 export type TelegramPollingConfig = {
 	botToken: string;
@@ -131,26 +138,27 @@ export class TelegramPollingRunner {
 				);
 			}
 
-			const data = (await res.json()) as {
-				ok: boolean;
-				result?: Array<{ update_id: number }>;
-				description?: string;
-			};
-
-			if (!data.ok || !Array.isArray(data.result)) {
+			const jsonResult = await parseResponseJsonSafe(res, {
+				provider: "telegram",
+				operation: "getUpdates",
+			});
+			const parsed = telegramGetUpdatesResponseSchema.safeParse(jsonResult.data);
+			if (!parsed.success || !parsed.data.ok || !Array.isArray(parsed.data.result)) {
+				const description = parsed.success ? parsed.data.description : undefined;
 				throw new Error(
-					data.description || "getUpdates вернул некорректный ответ.",
+					description || "getUpdates вернул некорректный ответ.",
 				);
 			}
+			const updates = parsed.data.result;
 
-			if (data.result.length > 0) {
-				const maxId = Math.max(...data.result.map((u) => u.update_id));
+			if (updates.length > 0) {
+				const maxId = Math.max(...updates.map((u) => u.update_id));
 				if (maxId > this.lastUpdateId) {
 					this.lastUpdateId = maxId;
 				}
 			}
 
-			return data.result;
+			return updates;
 		} finally {
 			clearTimeout(timer);
 			runSignal?.removeEventListener("abort", onParentAbort);

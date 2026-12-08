@@ -1,7 +1,6 @@
 import {
 	INTERCOM_PRESETS,
 	type IntercomAckType,
-	type IntercomPresetKey,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
@@ -109,8 +108,10 @@ export class TelegramIntercomStaffNotifier {
 					? "⚡ СРОЧНО"
 					: "🔔 ИНТЕРКОМ КЛИНИКИ";
 
-		const presetKey = params.intercomPreset as IntercomPresetKey | undefined;
-		const presetLabel = presetKey ? INTERCOM_PRESETS[presetKey]?.label : "Вызов персонала";
+		const matchedPreset = params.intercomPreset
+			? Object.entries(INTERCOM_PRESETS).find(([key]) => key === params.intercomPreset)?.[1]
+			: undefined;
+		const presetLabel = matchedPreset?.label ?? "Вызов персонала";
 
 		const messageLines = [
 			`${urgencyBadge}: ${presetLabel}`,

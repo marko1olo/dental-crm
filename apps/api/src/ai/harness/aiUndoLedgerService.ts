@@ -19,6 +19,7 @@ import {
 	type AiUndoStatus,
 } from "../../db/schema/v2v5ClinicalAiBrain.js";
 import type { TenantDb } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 export class UndoConflictError extends Error {
 	readonly statusCode = 409;
@@ -57,8 +58,8 @@ function stableSortValue(value: unknown): unknown {
 	if (Array.isArray(value)) {
 		return value.map(stableSortValue);
 	}
-	if (typeof value === "object") {
-		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+	if (isPlainRecord(value)) {
+		const entries = Object.entries(value).sort(([a], [b]) =>
 			a.localeCompare(b),
 		);
 		const normalized: Record<string, unknown> = {};

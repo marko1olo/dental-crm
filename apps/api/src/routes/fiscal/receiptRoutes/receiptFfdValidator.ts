@@ -17,7 +17,9 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import { verifyAndEnforceCatalogPrices } from "./receiptDraftHandlers.js";
 
 export interface PreparedFiscalDataResult {
@@ -45,14 +47,12 @@ export async function validateAndPrepareFiscalData(
 	}
 
 	const rawData = parsed.data;
-	const headerIdempotencyKey =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined);
+	const headerIdempotencyKey = extractIdempotencyKey(request);
 	const effectiveMutationId =
 		rawData.clientMutationId?.trim() || headerIdempotencyKey?.trim() || undefined;
 
 	let resolvedTaxationSystem = rawData.taxationSystem;
-	const rawBody = (request.body ?? {}) as Record<string, unknown>;
+	const rawBody = toPlainRecord(request.body);
 	if (rawBody.taxationSystem === undefined) {
 		try {
 			const [orgRow] = await withTenantReadCtx(orgId, async (tx) => {
@@ -62,7 +62,7 @@ export async function validateAndPrepareFiscalData(
 					.where(eq(organizations.id, orgId))
 					.limit(1);
 			});
-			const orgFlags = (orgRow?.flags as Record<string, unknown> | null) ?? {};
+			const orgFlags = toPlainRecord(orgRow?.flags);
 			if (typeof orgFlags.taxationSystem === "string") {
 				resolvedTaxationSystem = normalizeTaxationSystem(orgFlags.taxationSystem);
 			}
@@ -76,7 +76,7 @@ export async function validateAndPrepareFiscalData(
 		return {
 			success: false,
 			statusCode: verification.statusCode,
-			errorResponse: verification.response as Record<string, unknown>,
+			errorResponse: { ...verification.response },
 		};
 	}
 

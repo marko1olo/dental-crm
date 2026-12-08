@@ -5,6 +5,12 @@ import { sendTelegramPhotoMessage, sendTelegramTextMessage } from "../telegramTr
 describe("sendTelegramTextMessage", () => {
 	const originalFetch = globalThis.fetch;
 
+	function makeFetchMock(
+		impl: (input: string | URL | Request, init?: RequestInit) => Promise<Response>,
+	): typeof fetch {
+		return impl;
+	}
+
 	afterEach(() => {
 		globalThis.fetch = originalFetch;
 		mock.restoreAll();
@@ -17,13 +23,12 @@ describe("sendTelegramTextMessage", () => {
 	};
 
 	test("handles successful response", async () => {
-		globalThis.fetch = mock.fn(async () => {
+		globalThis.fetch = makeFetchMock(async () => {
 			return new Response(JSON.stringify({ result: { message_id: 12345 } }), {
 				status: 200,
 				headers: { "content-type": "application/json" },
 			});
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		}) as any;
+		});
 
 		const result = await sendTelegramTextMessage(baseInput);
 
@@ -37,13 +42,12 @@ describe("sendTelegramTextMessage", () => {
 	});
 
 	test("handles rate limit error (429) with retry_after", async () => {
-		globalThis.fetch = mock.fn(async () => {
+		globalThis.fetch = makeFetchMock(async () => {
 			return new Response(JSON.stringify({ parameters: { retry_after: 42 } }), {
 				status: 429,
 				headers: { "content-type": "application/json" },
 			});
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		}) as any;
+		});
 
 		const result = await sendTelegramTextMessage(baseInput);
 
@@ -57,13 +61,12 @@ describe("sendTelegramTextMessage", () => {
 	});
 
 	test("handles auth error (401)", async () => {
-		globalThis.fetch = mock.fn(async () => {
+		globalThis.fetch = makeFetchMock(async () => {
 			return new Response(JSON.stringify({}), {
 				status: 401,
 				headers: { "content-type": "application/json" },
 			});
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		}) as any;
+		});
 
 		const result = await sendTelegramTextMessage(baseInput);
 
@@ -77,11 +80,10 @@ describe("sendTelegramTextMessage", () => {
 	});
 
 	test("handles timeout error (AbortError)", async () => {
-		globalThis.fetch = mock.fn(async () => {
+		globalThis.fetch = makeFetchMock(async () => {
 			const error = new DOMException("The operation was aborted", "AbortError");
 			throw error;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		}) as any;
+		});
 
 		const result = await sendTelegramTextMessage(baseInput);
 
@@ -95,10 +97,9 @@ describe("sendTelegramTextMessage", () => {
 	});
 
 	test("handles generic network error", async () => {
-		globalThis.fetch = mock.fn(async () => {
+		globalThis.fetch = makeFetchMock(async () => {
 			throw new Error("Network failure");
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		}) as any;
+		});
 
 		const result = await sendTelegramTextMessage(baseInput);
 
@@ -113,11 +114,10 @@ describe("sendTelegramTextMessage", () => {
 
 	test("152-FZ / 323-ФЗ: blocks outgoing message with clinical diagnosis before sending to Telegram socket", async () => {
 		let fetchCalled = false;
-		globalThis.fetch = mock.fn(async () => {
+		globalThis.fetch = makeFetchMock(async () => {
 			fetchCalled = true;
 			return new Response(JSON.stringify({ result: { message_id: 1 } }), { status: 200 });
-			// biome-ignore lint/suspicious/noExplicitAny: test mock
-		}) as any;
+		});
 
 		const result = await sendTelegramTextMessage({
 			botToken: "fake_token",
@@ -134,11 +134,10 @@ describe("sendTelegramTextMessage", () => {
 
 	test("152-FZ / 323-ФЗ: blocks photo message with clinical diagnosis in caption", async () => {
 		let fetchCalled = false;
-		globalThis.fetch = mock.fn(async () => {
+		globalThis.fetch = makeFetchMock(async () => {
 			fetchCalled = true;
 			return new Response(JSON.stringify({ result: { message_id: 2 } }), { status: 200 });
-			// biome-ignore lint/suspicious/noExplicitAny: test mock
-		}) as any;
+		});
 
 		const result = await sendTelegramPhotoMessage({
 			botToken: "fake_token",

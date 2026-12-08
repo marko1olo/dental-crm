@@ -22,6 +22,11 @@ import { createApiLogger, safeLogError } from "../../../observability/logger.js"
 import { BANK_PROVIDERS } from "./constants.js";
 
 const logger = createApiLogger("telegramPlanCloser");
+
+function parseInstallmentMonths(raw: string): 3 | 6 | 12 | 24 {
+	const parsed = Number.parseInt(raw, 10);
+	return parsed === 3 || parsed === 6 || parsed === 12 || parsed === 24 ? parsed : 12;
+}
 import {
 	buildDefaultStages,
 	calculateAllInstallmentOptions,
@@ -138,13 +143,14 @@ export async function getPendingTreatmentPlansForPatient(
 				new Set(rawPlans.map((p) => p.doctorId).filter((id): id is string => Boolean(id))),
 			);
 
+			const emptyDoctors: Array<{ id: string; fullName: string; role: string }> = [];
 			const [docRows, itemRows, stageRows] = await Promise.all([
 				doctorIds.length > 0
 					? tx
 							.select({ id: users.id, fullName: users.fullName, role: users.role })
 							.from(users)
 							.where(and(eq(users.organizationId, resolvedOrgId), inArray(users.id, doctorIds)))
-					: Promise.resolve([] as Array<{ id: string; fullName: string; role: string }>),
+					: Promise.resolve(emptyDoctors),
 				tx
 					.select({
 						planId: treatmentPlanItemsNew.planId,
@@ -361,7 +367,7 @@ export async function createInstallmentLead(input: CreateInstallmentLeadInput): 
 	const orgId = input.organizationId || plan.organizationId;
 	const leadId = randomUUID();
 	const provider = input.bankProvider || "tinkoff";
-	const bankMeta = BANK_PROVIDERS[provider as keyof typeof BANK_PROVIDERS] ?? BANK_PROVIDERS.tinkoff;
+	const bankMeta = BANK_PROVIDERS[provider] ?? BANK_PROVIDERS.tinkoff;
 	const providerName = bankMeta?.nameRu ?? "Банк-партнер";
 	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
 	const option = calculateInstallmentOptionFromKopecks(
@@ -549,12 +555,12 @@ export async function handleCallbackQuery(
 			break;
 		}
 		case "calc": {
-			const months = (Number.parseInt(extraArg, 10) || 12) as 3 | 6 | 12 | 24;
+			const months = parseInstallmentMonths(extraArg);
 			screen = getInstallmentCalcScreen(plan, months);
 			break;
 		}
 		case "apply_installment": {
-			const months = (Number.parseInt(extraArg, 10) || 12) as 3 | 6 | 12 | 24;
+			const months = parseInstallmentMonths(extraArg);
 			const leadResult = await createInstallmentLead({
 				planId: plan.planId,
 				monthsCount: months,

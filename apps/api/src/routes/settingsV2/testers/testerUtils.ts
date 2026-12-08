@@ -8,6 +8,9 @@ import {
 	outboundCircuitBreakerRegistry,
 } from "../../../lib/outboundCircuitBreaker.js";
 import { redactedUrl } from "../../systemRoutes/systemHealthHandlers.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const logger = createApiLogger("testerUtils");
 
 export const TESTER_TIMEOUT_MS = 5000;
 
@@ -183,6 +186,7 @@ export function isBlockedMetadataOrLoopbackUrl(rawUrl: string): {
 	try {
 		parsed = new URL(rawUrl.trim());
 	} catch (err) {
+		logger.debug({ err: safeLogError(err), rawUrl }, "[testerUtils] Invalid URL passed to tester");
 		return {
 			valid: false,
 			reasonRu: `Некорректный URL подключения (${err instanceof Error ? err.message : "синтаксис"}).`,
@@ -256,6 +260,10 @@ export async function probeHttpEndpointWithTimeout(params: {
 		try {
 			bodyText = await response.text();
 		} catch (readErr) {
+			logger.debug(
+				{ err: safeLogError(readErr), endpointRedacted },
+				"[testerUtils] Failed to read tester response body",
+			);
 			bodyText = readErr instanceof Error ? readErr.message : "";
 		}
 		return {

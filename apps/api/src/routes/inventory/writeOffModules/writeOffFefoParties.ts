@@ -9,7 +9,7 @@ import { isValidUuid } from "@dental/shared";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
-import { inventoryDeductBatchBodySchema, type inventoryDeductItemSchema } from "../types.js";
+import { inventoryDeductBatchBodySchema, inventoryDeductItemSchema } from "../types.js";
 import { executeFefoBatchDeduction } from "./writeOffFefoExecution.js";
 
 const INVENTORY_WRITE_AUTH = {
@@ -68,7 +68,10 @@ export async function handleDeductRequest(
 		visitId = parsed.data.visitId;
 		allowOverdraftDefault = parsed.data.allowOverdraft ?? true;
 	} else {
-		itemsList = [parsed.data as z.infer<typeof inventoryDeductItemSchema>];
+		const singleItem = inventoryDeductItemSchema.safeParse(parsed.data);
+		if (singleItem.success) {
+			itemsList = [singleItem.data];
+		}
 	}
 
 	if (itemsList.length === 0) return reply.status(400).send({ error: "EmptyDeduction", message: "Список материалов для списания пуст" });

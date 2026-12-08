@@ -4,11 +4,12 @@
 
 import { z } from "zod";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 
 export const promoStatsSchema = z.preprocess(
 	(raw: unknown) => {
-		if (typeof raw !== "object" || raw === null) return raw;
-		const obj = { ...(raw as Record<string, unknown>) };
+		if (!isPlainRecord(raw)) return raw;
+		const obj: Record<string, unknown> = { ...raw };
 		if (obj.revenueKopecks === undefined && typeof obj.revenueRub === "number") {
 			obj.revenueKopecks = rublesToKopecks(obj.revenueRub);
 		} else if (obj.revenueRub === undefined && typeof obj.revenueKopecks === "number") {
@@ -45,8 +46,8 @@ export const promoTemplatesSchema = z
 
 export const marketingPromoSchema = z.preprocess(
 	(raw: unknown) => {
-		if (typeof raw !== "object" || raw === null) return raw;
-		const obj = { ...(raw as Record<string, unknown>) };
+		if (!isPlainRecord(raw)) return raw;
+		const obj: Record<string, unknown> = { ...raw };
 		if (obj.minInvoiceKopecks === undefined && typeof obj.minInvoiceRub === "number") {
 			obj.minInvoiceKopecks = rublesToKopecks(obj.minInvoiceRub);
 		} else if (obj.minInvoiceRub === undefined && typeof obj.minInvoiceKopecks === "number") {

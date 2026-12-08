@@ -3,7 +3,10 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { outpatientTemplateCategories, outpatientTemplates } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { outpatientTemplatesFilterSchema } from "./outpatientTypes.js";
+
+const logger = createApiLogger("outpatientTemplates");
 
 const templateKeysetCursorSchema = z.object({
 	o: z.number().int(),
@@ -21,7 +24,10 @@ function decodeTemplateCursor(raw: string | undefined): { o: number; id: number 
 		const validated = templateKeysetCursorSchema.safeParse(parsedJson);
 		return validated.success ? validated.data : null;
 	} catch (err: unknown) {
-		void err;
+		logger.debug(
+			{ err: safeLogError(err) },
+			"[outpatientTemplates] Invalid template pagination cursor",
+		);
 		return null;
 	}
 }

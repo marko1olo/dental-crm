@@ -17,10 +17,31 @@ import {
 } from "@dental/shared";
 import { and, eq, or, sql } from "drizzle-orm";
 import { fiscalReceiptQueue, payments } from "../../../db/schema.js";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../../../services/hardware/index.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { applyCashBoxFiscalReceipt } from "./receiptCashBoxLedger.js";
 import type { DbClientOrTransaction, PrintResultMetadata } from "./types.js";
+
+type FiscalQueueInsertStatus = typeof fiscalReceiptQueue.$inferInsert.status;
+
+const FISCAL_QUEUE_STATUS_MAP: Record<string, FiscalQueueInsertStatus> = {
+	pending_print: "pending_print",
+	printing: "printing",
+	printed: "printed",
+	hardware_offline: "hardware_offline",
+	offline_pending: "offline_pending",
+	dead_letter: "dead_letter",
+	failed: "failed",
+};
+
+function resolveFiscalQueueStatus(raw: string | undefined): FiscalQueueInsertStatus {
+	return (raw ? FISCAL_QUEUE_STATUS_MAP[raw] : undefined) ?? "pending_print";
+}
+
+function readOptionalString(val: unknown): string | undefined {
+	return typeof val === "string" && val.length > 0 ? val : undefined;
+}
 
 /**
  * Генерация канонической строки QR-кода ФН для кассового чека (Тег 1196 по 54-ФЗ).
@@ -86,7 +107,7 @@ export async function checkExistingIdempotentReceipt(
 		return { isExisting: false, isReplayed: false, isConflict: false };
 	}
 
-	const storedPayload = (existingRow.payloadJson || {}) as Record<string, unknown>;
+	const storedPayload = toPlainRecord(existingRow.payloadJson);
 	const signature = buildFiscalReceiptPayloadSignature(data);
 	const verification = verifyFiscalCompositeIdempotencyKey(mutationId, signature);
 
@@ -102,16 +123,16 @@ export async function checkExistingIdempotentReceipt(
 			replayed: true,
 			queueId: existingRow.id,
 			status: existingRow.status,
-			fnSerial: (storedPayload["fnSerial"] as string) || null,
-			fiscalDocumentNumber: (storedPayload["fiscalDocumentNumber"] as string) || (isZeroAct ? "0" : null),
-			fiscalSign: (storedPayload["fiscalSign"] as string) || (isZeroAct ? "0000000000" : null),
+			fnSerial: readOptionalString(storedPayload["fnSerial"]) ?? null,
+			fiscalDocumentNumber: readOptionalString(storedPayload["fiscalDocumentNumber"]) ?? (isZeroAct ? "0" : null),
+			fiscalSign: readOptionalString(storedPayload["fiscalSign"]) ?? (isZeroAct ? "0000000000" : null),
 			receiptIssuedAt: existingRow.printedAt
 				? existingRow.printedAt.toISOString()
 				: null,
 			ofdVerificationUrl:
-				(storedPayload["ofdVerificationUrl"] as string) ||
+				readOptionalString(storedPayload["ofdVerificationUrl"]) ??
 				(isZeroAct ? "" : null),
-			qrString: (storedPayload["qrString"] as string) || undefined,
+			qrString: readOptionalString(storedPayload["qrString"]),
 			compiledReceipt: storedPayload,
 			hardwareWarning: existingRow.lastError,
 		};
@@ -269,7 +290,7 @@ export async function finalizeKktPrintAndBuffer(
 		.update(fiscalReceiptQueue)
 		.set({
 			paymentId: paymentId ?? undefined,
-			status: (printResult.status as typeof fiscalReceiptQueue.$inferInsert.status) || "pending_print",
+			status: resolveFiscalQueueStatus(printResult.status),
 			payloadJson: payloadToStore,
 			lastError: isOffline
 				? printResult.errorMessage || "KKT hardware offline or out of paper"

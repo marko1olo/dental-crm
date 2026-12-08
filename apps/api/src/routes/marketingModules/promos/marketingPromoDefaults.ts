@@ -3,6 +3,7 @@
  */
 
 import { eq } from "drizzle-orm";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import {
@@ -184,18 +185,23 @@ export async function readOrSeedOrganizationPromos(
 			.where(eq(organizations.id, orgId))
 			.limit(1);
 
-		const existingFlags = (org?.flags as Record<string, unknown>) || {};
+		const existingFlags = toPlainRecord(org?.flags);
 		const rawPromos = existingFlags.marketingPromos;
 
 		if (Array.isArray(rawPromos) && rawPromos.length > 0) {
-			const validatedPromos = rawPromos.map((p) => {
+			const validatedPromos: StoredMarketingPromo[] = [];
+			for (const p of rawPromos) {
 				const res = marketingPromoSchema.safeParse(p);
-				return res.success ? res.data : (p as StoredMarketingPromo);
-			});
-			return {
-				flags: existingFlags,
-				promos: validatedPromos,
-			};
+				if (res.success) {
+					validatedPromos.push(res.data);
+				}
+			}
+			if (validatedPromos.length > 0) {
+				return {
+					flags: existingFlags,
+					promos: validatedPromos,
+				};
+			}
 		}
 
 		// Read-only GET fallback без мутации organizations при чтении

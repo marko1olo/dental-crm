@@ -16,6 +16,7 @@
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
 import { sanitizePayload, sanitizeString } from "@dental/shared";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import type { FastifyInstance } from "fastify";
 import {
 	appointments,
@@ -543,7 +544,10 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 			},
 		};
 
-		const sanitized = sanitizePayload(rawPayload) as any;
+		const sanitized = sanitizePayload(rawPayload);
+		assert.ok(isPlainRecord(sanitized));
+		assert.ok(isPlainRecord(sanitized.tooth_states));
+		assert.ok(isPlainRecord(sanitized.metadata));
 
 		console.log(
 			"\n[RED-TEAM AUDIT 6.1: Sanitized Object Output]\n",

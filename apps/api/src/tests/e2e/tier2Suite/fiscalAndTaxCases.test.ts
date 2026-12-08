@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	CLINICAL_TOUCH_TARGETS,
+	type ClinicProfile,
 	DESKTOP_FINE_ERGONOMICS,
 	DICOM_CONTRAST_PRESETS,
 	DICOM_CONTRAST_PRESET_LIST,
+	type GeneratedDocument,
 	PHONE_TOUCH_ERGONOMICS,
+	type Patient,
+	type Payment,
 	SbpQrEngine,
 	TABLET_TOUCH_ERGONOMICS,
 	buildContrastLUT,
 	computeWcagContrastRatio,
 	createFiscalReceiptPayloadSchema,
 	huToGrayscale8Bit,
+	patientAdministrativeProfileSchema,
 	validateClinicalActionButtonErgonomics,
 } from "@dental/shared";
 import { buildKnd1151156Xml } from "../../../routes/documents/sharedDocUtils/index.js";
@@ -182,26 +187,43 @@ export function registerFiscalAndTaxCases(): void {
 	// Feature 5: NDFL XML 5.01 Boundaries
 	// ==========================================
 	describe("Feature 5: NDFL XML 5.01 Boundaries & Corner Cases", () => {
-		const baseDoc = {
+		const ORG_ID = "00000000-0000-0000-0000-000000000001";
+		const baseDoc: GeneratedDocument = {
 			id: "doc-t2",
+			organizationId: ORG_ID,
 			patientId: PATIENT_1_ID,
+			visitId: null,
+			title: "Справка об оплате медицинских услуг",
+			status: "issued",
+			totalAmountRub: 10000,
 			payload: { taxPaymentSelection: { selectedPaymentIds: ["pay-1"] } },
-			kind: "tax_deduction_certificate" as const,
+			kind: "tax_deduction_certificate",
 			taxYear: 2026,
 			issuedAt: "2026-08-10T12:00:00Z",
 		};
 
-		const basePatient = {
+		const basePatient: Patient = {
 			id: PATIENT_1_ID,
+			organizationId: ORG_ID,
+			status: "active",
 			fullName: "Иванов Иван Иванович",
 			birthDate: "1985-05-15",
-			administrativeProfile: {
+			gender: null,
+			phone: null,
+			email: null,
+			notes: null,
+			balanceRub: 0,
+			balanceKopecks: 0,
+			createdAt: "2026-01-01T00:00:00Z",
+			updatedAt: "2026-01-01T00:00:00Z",
+			administrativeProfile: patientAdministrativeProfileSchema.parse({
 				taxpayerInn: "770198765432",
 				identityDocument: "Паспорт 4510 123456",
-			},
+			}),
 		};
 
-		const baseClinic = {
+		const baseClinic: ClinicProfile = {
+			organizationId: ORG_ID,
 			clinicName: 'ООО "Стоматология & ДЕНТЕ"',
 			legalName: 'ООО "Стоматология & ДЕНТЕ"',
 			inn: "7701234567",
@@ -211,32 +233,46 @@ export function registerFiscalAndTaxCases(): void {
 			phone: "+74951234567",
 			email: "info@dente.ru",
 			signatoryName: "Петров П.П.",
+			mode: "small_clinic",
+			timezone: "Europe/Moscow",
+			defaultVisitMinutes: 30,
+			scheduleDefaults: {
+				workdayStart: "09:00",
+				workdayEnd: "21:00",
+				workingDays: [1, 2, 3, 4, 5, 6],
+				appointmentBufferMinutes: 10,
+			},
+			networkEnabled: false,
+			egiszEnabled: false,
+			updatedAt: "2026-01-01T00:00:00Z",
 		};
 
 		it("5.1 escapes XML special characters in clinic name and address without syntax corruption", () => {
-			const paymentsList = [
+			const paymentsList: Payment[] = [
 				{
 					id: "pay-1",
+					organizationId: ORG_ID,
+					visitId: null,
+					documentId: null,
+					method: "card",
 					amountRub: 10000,
-					taxDeductionCode: "1" as const,
+					taxDeductionCode: "1",
 					payerFullName: "Иванов & Ко",
 					payerBirthDate: "1985-05-15",
 					payerInn: "770198765432",
-					payerRelationship: "self" as const,
+					payerRelationship: "self",
 					patientId: PATIENT_1_ID,
-					status: "paid" as const,
+					status: "paid",
 					paidAt: "2026-03-15T12:00:00Z",
+					createdAt: "2026-03-15T12:00:00Z",
+					note: null,
 				},
 			];
-			const res = buildKnd1151156Xml(
-				baseDoc as any,
-				basePatient as any,
-				{
-					clinicProfile: baseClinic as any,
-					payments: paymentsList as any,
-					taxOfficeCode: "7701",
-				} as any,
-			);
+			const res = buildKnd1151156Xml(baseDoc, basePatient, {
+				clinicProfile: baseClinic,
+				payments: paymentsList,
+				taxOfficeCode: "7701",
+			});
 			assert.equal(res.ok, true);
 			if (res.ok) {
 				assert.match(res.xml, /&amp;/);
@@ -245,68 +281,69 @@ export function registerFiscalAndTaxCases(): void {
 		});
 
 		it("5.2 rejects XML generation when payments array is completely empty", () => {
-			const res = buildKnd1151156Xml(
-				baseDoc as any,
-				basePatient as any,
-				{
-					clinicProfile: baseClinic as any,
-					payments: [],
-					taxOfficeCode: "7701",
-				} as any,
-			);
+			const res = buildKnd1151156Xml(baseDoc, basePatient, {
+				clinicProfile: baseClinic,
+				payments: [],
+				taxOfficeCode: "7701",
+			});
 			assert.equal(res.ok, false);
 		});
 
 		it("5.3 rejects XML generation when taxOfficeCode is missing", () => {
-			const res = buildKnd1151156Xml(
-				baseDoc as any,
-				basePatient as any,
+			const missingCodePayments: Payment[] = [
 				{
-					clinicProfile: baseClinic as any,
-					payments: [
-						{
-							id: "pay-1",
-							amountRub: 5000,
-							taxDeductionCode: "1" as const,
-							payerFullName: "Иванов Иван",
-							payerBirthDate: "1985-05-15",
-							payerInn: "770198765432",
-							payerRelationship: "self" as const,
-							patientId: PATIENT_1_ID,
-							status: "paid" as const,
-							paidAt: "2026-04-10T12:00:00Z",
-						},
-					] as any,
-					taxOfficeCode: null,
-				} as any,
-			);
+					id: "pay-1",
+					organizationId: ORG_ID,
+					visitId: null,
+					documentId: null,
+					method: "card",
+					amountRub: 5000,
+					taxDeductionCode: "1",
+					payerFullName: "Иванов Иван",
+					payerBirthDate: "1985-05-15",
+					payerInn: "770198765432",
+					payerRelationship: "self",
+					patientId: PATIENT_1_ID,
+					status: "paid",
+					paidAt: "2026-04-10T12:00:00Z",
+					createdAt: "2026-04-10T12:00:00Z",
+					note: null,
+				},
+			];
+			const res = buildKnd1151156Xml(baseDoc, basePatient, {
+				clinicProfile: baseClinic,
+				payments: missingCodePayments,
+				taxOfficeCode: null,
+			});
 			assert.equal(res.ok, false);
 		});
 
 		it("5.4 correctly attributes payments with Code 2 (дорогостоящее лечение) to СуммаКод2", () => {
-			const code2Payments = [
+			const code2Payments: Payment[] = [
 				{
 					id: "pay-1",
+					organizationId: ORG_ID,
+					visitId: null,
+					documentId: null,
+					method: "card",
 					amountRub: 150000,
-					taxDeductionCode: "2" as const,
+					taxDeductionCode: "2",
 					payerFullName: "Иванов Иван",
 					payerBirthDate: "1985-05-15",
 					payerInn: "770198765432",
-					payerRelationship: "self" as const,
+					payerRelationship: "self",
 					patientId: PATIENT_1_ID,
-					status: "paid" as const,
+					status: "paid",
 					paidAt: "2026-05-20T12:00:00Z",
+					createdAt: "2026-05-20T12:00:00Z",
+					note: null,
 				},
 			];
-			const res = buildKnd1151156Xml(
-				baseDoc as any,
-				basePatient as any,
-				{
-					clinicProfile: baseClinic as any,
-					payments: code2Payments as any,
-					taxOfficeCode: "7701",
-				} as any,
-			);
+			const res = buildKnd1151156Xml(baseDoc, basePatient, {
+				clinicProfile: baseClinic,
+				payments: code2Payments,
+				taxOfficeCode: "7701",
+			});
 			assert.equal(res.ok, true);
 			if (res.ok) {
 				assert.match(res.xml, /(?:СуммаКод2="150000\.00"|КодУслуг="2"\s+СумОпл="150000\.00")/);
@@ -314,29 +351,31 @@ export function registerFiscalAndTaxCases(): void {
 		});
 
 		it("5.5 rejects XML when payment amount is negative or invalid", () => {
-			const badAmountPayments = [
+			const badAmountPayments: Payment[] = [
 				{
 					id: "pay-1",
+					organizationId: ORG_ID,
+					visitId: null,
+					documentId: null,
+					method: "card",
 					amountRub: -5000, // Invalid negative amount
-					taxDeductionCode: "1" as const,
+					taxDeductionCode: "1",
 					payerFullName: "Иванов Иван",
 					payerBirthDate: "1985-05-15",
 					payerInn: "770198765432",
-					payerRelationship: "self" as const,
+					payerRelationship: "self",
 					patientId: PATIENT_1_ID,
-					status: "paid" as const,
+					status: "paid",
 					paidAt: "2026-04-10T12:00:00Z",
+					createdAt: "2026-04-10T12:00:00Z",
+					note: null,
 				},
 			];
-			const res = buildKnd1151156Xml(
-				baseDoc as any,
-				basePatient as any,
-				{
-					clinicProfile: baseClinic as any,
-					payments: badAmountPayments as any,
-					taxOfficeCode: "7701",
-				} as any,
-			);
+			const res = buildKnd1151156Xml(baseDoc, basePatient, {
+				clinicProfile: baseClinic,
+				payments: badAmountPayments,
+				taxOfficeCode: "7701",
+			});
 			assert.equal(res.ok, false);
 		});
 	});

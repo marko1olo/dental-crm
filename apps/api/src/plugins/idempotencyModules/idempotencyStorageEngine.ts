@@ -361,6 +361,10 @@ export async function recordInFlightToDatabase(
 			return { success: false as const, isConflict: true as const };
 		});
 	} catch (insertErr: unknown) {
+		logger.warn(
+			{ err: safeLogError(insertErr), tenantId, idempotencyKey },
+			"Failed to record in-flight idempotency key to database",
+		);
 		return { success: false, isConflict: false, error: insertErr };
 	}
 }

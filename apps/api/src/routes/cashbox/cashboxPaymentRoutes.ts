@@ -28,6 +28,7 @@ import {
 	ensureOrganizationExpenseReasons,
 } from "../../db/seeds/seed_cash_and_reasons.js";
 import { FiscalResilienceService } from "../../services/fiscalResilienceService.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { registerCashInstallmentsRoutes } from "./cashInstallmentsRoutes.js";
 import { registerPatientBalanceRoutes } from "./patientBalanceService.js";
 import { registerCashLabPaymentRoutes } from "../lab/index.js";
@@ -267,6 +268,11 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	 * 6. POST /api/cashbox/transactions/:id/retry-fiscalize & POST /api/cash/transactions/:id/retry-fiscalize
 	 * Безопасная повторная фискализация чека (54-ФЗ) после восстановления связи/бумаги.
 	 */
+	const isIdParamsRequest = (
+		req: FastifyRequest,
+	): req is FastifyRequest<{ Params: { id: string } }> =>
+		isPlainRecord(req.params) && typeof req.params.id === "string";
+
 	const handleRetryFiscalize = async ({
 		request,
 		reply,
@@ -282,8 +288,15 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		if (reply.sent) return reply;
 		if (!orgId) return reply;
 
+		if (!isIdParamsRequest(request)) {
+			return reply.code(400).send({
+				error: "TransactionIdRequired",
+				message: "Не указан идентификатор транзакции для повторной фискализации.",
+			});
+		}
+
 		return FiscalResilienceService.handleRetryFiscalizeRoute(
-			request as FastifyRequest<{ Params: { id: string } }>,
+			request,
 			reply,
 			orgId,
 		);

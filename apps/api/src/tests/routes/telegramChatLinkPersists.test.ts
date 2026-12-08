@@ -140,11 +140,11 @@ describe("привязка Telegram переживает перезапуск с
 		delete process.env.DENTE_TELEGRAM_ADMIN_SECRET;
 
 		// Ответы Telegram никуда не уходят: маршрут привязки отвечает пациенту.
-		globalThis.fetch = (async () => ({
-			ok: true,
-			status: 200,
-			json: async () => ({ ok: true, result: { message_id: 91001 } }),
-		})) as unknown as typeof fetch;
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ ok: true, result: { message_id: 91001 } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
 
 		// Те же два хука, что боевой `server.ts` вешает на настоящее приложение.
 		app = createTenantTestApp();

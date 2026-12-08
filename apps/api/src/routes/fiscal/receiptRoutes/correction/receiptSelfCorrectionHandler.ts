@@ -16,15 +16,20 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
 import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { fiscalReceiptQueue } from "../../../../db/schema.js";
+import { toPlainRecord } from "../../../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
-import { isValidUuid } from "../../../../utils/httpIdempotency.js";
+import { extractIdempotencyKey, isValidUuid } from "../../../../utils/httpIdempotency.js";
 import {
 	fiscalCorrectionPayloadSchema,
 	resolvePatientCustomerContact,
 	validateCorrectionKopecks,
 } from "./receiptCorrectionValidation.js";
+
+function readOptionalString(val: unknown): string | undefined {
+	return typeof val === "string" && val.length > 0 ? val : undefined;
+}
 
 /**
  * POST /api/fiscal/correction/self-calculation
@@ -68,9 +73,7 @@ export async function handleFiscalSelfCorrection(
 	}
 
 	const data = parsed.data;
-	const headerIdempotencyKey =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined);
+	const headerIdempotencyKey = extractIdempotencyKey(request);
 	const rawMutationId = data.clientMutationId?.trim() || headerIdempotencyKey?.trim();
 	const baseMutationId = rawMutationId?.includes("#")
 		? rawMutationId.split("#")[0]
@@ -138,7 +141,7 @@ export async function handleFiscalSelfCorrection(
 			.limit(1);
 
 		if (existingRow) {
-			const storedPayload = (existingRow.payloadJson || {}) as Record<string, unknown>;
+			const storedPayload = toPlainRecord(existingRow.payloadJson);
 			const verification = verifyFiscalCompositeIdempotencyKey(
 				clientMutationId,
 				expectedSignature,
@@ -154,10 +157,10 @@ export async function handleFiscalSelfCorrection(
 					replayed: true,
 					correctionQueueId: existingRow.id,
 					status: existingRow.status === "hardware_offline" ? "hardware_offline" : "completed",
-					fnSerial: (storedPayload["fnSerial"] as string) || undefined,
-					fiscalDocumentNumber: (storedPayload["fiscalDocumentNumber"] as string) || undefined,
-					fiscalSign: (storedPayload["fiscalSign"] as string) || undefined,
-					ofdVerificationUrl: (storedPayload["ofdVerificationUrl"] as string) || undefined,
+					fnSerial: readOptionalString(storedPayload["fnSerial"]),
+					fiscalDocumentNumber: readOptionalString(storedPayload["fiscalDocumentNumber"]),
+					fiscalSign: readOptionalString(storedPayload["fiscalSign"]),
+					ofdVerificationUrl: readOptionalString(storedPayload["ofdVerificationUrl"]),
 					totalRub: kopecksToNumericString(data.totalKopecks),
 					message: "Чек коррекции успешно сформирован (повтор)",
 				},

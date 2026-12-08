@@ -29,11 +29,13 @@ import {
 } from "../security/publicRouteIndex.js";
 import { resolvePhotoBridgeSessionJobRow } from "../security/publicTokenResolver.js";
 import { patients, attachments, systemBackgroundJobs, visits } from "../db/schema.js";
-import { safeLogError } from "../observability/logger.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { extractIdempotencyKey } from "../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { wsBroker } from "../services/websocketBroker.js";
 import { scheduleBackgroundPhotoTriage } from "../ai/vision/photoTriageVisionService.js";
 import { UPLOADS_DIR, validateUploadMagicBytes } from "./fileModules/common.js";
+
+const logger = createApiLogger("photoBridge");
 
 function resolvePhotoBridgeHmacSecret(): string {
 	return (
@@ -59,7 +61,11 @@ export function isValidLanProbeOrigin(rawOrigin: string | null | undefined): boo
 			return second >= 16 && second <= 31;
 		}
 		return false;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(
+			{ err: safeLogError(err), rawOrigin },
+			"[photoBridge] Invalid LAN probe origin URL",
+		);
 		return false;
 	}
 }
@@ -323,6 +329,12 @@ interface FastifyWithMultipart {
 	parts?: (opts?: {
 		limits?: { fileSize?: number; fieldSize?: number; files?: number; fields?: number };
 	}) => AsyncIterableIterator<MultipartPart>;
+}
+
+function hasMultipartParts(
+	req: FastifyRequest,
+): req is FastifyRequest & { parts: NonNullable<FastifyWithMultipart["parts"]> } {
+	return "parts" in req && typeof req.parts === "function";
 }
 
 export function registerPhotoBridgeRoutes(app: FastifyInstance) {
@@ -755,7 +767,10 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 		const idempotencyKey = extractIdempotencyKey(request);
 
 		const isStreamLike = (val: unknown): val is NodeJS.ReadableStream =>
-			val !== null && typeof val === "object" && "pipe" in val && typeof (val as { pipe: unknown }).pipe === "function";
+			val !== null &&
+			typeof val === "object" &&
+			"pipe" in val &&
+			typeof val.pipe === "function";
 
 		const streamToTempFile = async (source: NodeJS.ReadableStream) => {
 			const candidateTemp = path.join(os.tmpdir(), `dente-photo-${crypto.randomUUID()}.bin`);
@@ -770,12 +785,10 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 					const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
 					bytesCount += chunk.length;
 					if (bytesCount > MAX_PHOTO_UPLOAD_BYTES) {
-						const err = new Error("Размер фотографии превышает допустимый лимит 25 МБ.") as Error & {
-							statusCode?: number;
-							code?: string;
-						};
-						err.statusCode = 413;
-						err.code = "FST_REQ_FILE_TOO_LARGE";
+						const err: Error & { statusCode?: number; code?: string } = Object.assign(
+							new Error("Размер фотографии превышает допустимый лимит 25 МБ."),
+							{ statusCode: 413, code: "FST_REQ_FILE_TOO_LARGE" },
+						);
 						return cb(err);
 					}
 					hash.update(chunk);
@@ -800,15 +813,14 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 
 			// 1. Потоковый @fastify/multipart (поддерживает порядок field `slotId` до/после `file` и лимит 25 МБ)
 			if (isMultipartRequest) {
-				const reqWithMultipart = request as FastifyRequest & FastifyWithMultipart;
-				if (typeof reqWithMultipart.parts !== "function") {
+				if (!hasMultipartParts(request)) {
 					return reply.code(415).send({
 						error: "UnsupportedMediaType",
 						message: "Потоковый multipart-парсер не инициализирован.",
 					});
 				}
 				let fileFound = false;
-				for await (const part of reqWithMultipart.parts({
+				for await (const part of request.parts({
 					limits: {
 						files: 1,
 						fields: 20,
@@ -880,11 +892,11 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 			await cleanupTempFile();
 			const errCode =
 				uploadErr && typeof uploadErr === "object" && "code" in uploadErr
-					? String((uploadErr as { code?: unknown }).code)
+					? String(uploadErr.code)
 					: "";
 			const errStatus =
 				uploadErr && typeof uploadErr === "object" && "statusCode" in uploadErr
-					? Number((uploadErr as { statusCode?: unknown }).statusCode)
+					? Number(uploadErr.statusCode)
 					: 0;
 			const msg = uploadErr instanceof Error ? uploadErr.message : String(uploadErr);
 			if (
@@ -969,7 +981,11 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 		if (tempFilePath) {
 			try {
 				await fs.rename(tempFilePath, storagePath);
-			} catch {
+			} catch (renameErr: unknown) {
+				request.log.debug(
+					{ err: safeLogError(renameErr), tempFilePath, storagePath },
+					"[photo-bridge] Rename fell back to copyFile",
+				);
 				await fs.copyFile(tempFilePath, storagePath);
 				await cleanupTempFile();
 			}

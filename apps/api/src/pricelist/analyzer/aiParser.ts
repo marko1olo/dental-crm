@@ -1,15 +1,17 @@
+import { z } from "zod";
 import {
 	dentalPricelistItemSchema,
-	type DentalMaterialKind,
 	type DentalPricelistAnalysisRequest,
 	type DentalPricelistItem,
-	type DentalRestorationType,
-	type DentalSpecialty,
 	kopecksToNumericString,
 	parseKopecks,
 	type ServiceCatalogItem,
-	type ServiceCategory,
 } from "@dental/shared";
+import {
+	extractResponseErrorMessage,
+	isPlainRecord,
+	parseResponseJsonSafe,
+} from "../../lib/safeHttpJson.js";
 
 import {
 	fetchWithProviderTimeout,
@@ -45,9 +47,46 @@ import {
 	groqPromptVersion,
 	groqProviderId,
 	maxServiceDurationMinutes,
-	type GroqChatPayload,
 	type PricelistCalendar,
 } from "./types.js";
+
+// Внешний ответ Groq Chat Completions API содержит дополнительные метаданные (id, model, usage, role, finish_reason)
+const groqChatPayloadSchema = z
+	.object({
+		choices: z
+			.array(
+				z
+					.object({
+						message: z
+							.object({
+								content: z
+									.union([
+										z.string(),
+										z.array(
+											z
+												.object({
+													type: z.string().optional(),
+													text: z.string().optional(),
+												})
+												.passthrough(),
+										),
+									])
+									.optional(),
+							})
+							.passthrough()
+							.optional(),
+					})
+					.passthrough(),
+			)
+			.optional(),
+		error: z
+			.object({
+				message: z.string().optional(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
 
 export function groqSystemPrompt(): string {
 	return [
@@ -85,12 +124,12 @@ export function groqUserPrompt(request: DentalPricelistAnalysisRequest): string 
 }
 
 export function contentToString(
-	content: string | Array<{ type?: string; text?: string }> | undefined,
+	content: string | Array<{ type?: string | undefined; text?: string | undefined }> | undefined,
 ): string {
 	if (typeof content === "string") return content;
 	if (Array.isArray(content)) {
 		return content
-			.map((part: { type?: string; text?: string }) =>
+			.map((part: { type?: string | undefined; text?: string | undefined }) =>
 				typeof part.text === "string" ? part.text : "",
 			)
 			.join("\n");
@@ -102,11 +141,13 @@ export function safeParseJsonObject(value: string): Record<string, unknown> {
 	const trimmed = value.trim();
 	if (!trimmed) return {};
 	try {
-		return JSON.parse(trimmed) as Record<string, unknown>;
+		const parsed: unknown = JSON.parse(trimmed);
+		return isPlainRecord(parsed) ? parsed : {};
 	} catch {
 		const objectMatch = trimmed.match(/\{[\s\S]*\}/);
 		if (!objectMatch) return {};
-		return JSON.parse(objectMatch[0]) as Record<string, unknown>;
+		const parsedFallback: unknown = JSON.parse(objectMatch[0]);
+		return isPlainRecord(parsedFallback) ? parsedFallback : {};
 	}
 }
 
@@ -417,8 +458,8 @@ export function itemFromGroq(
 	catalog: ServiceCatalogItem[],
 	calendar: PricelistCalendar = calendarFromClock(),
 ): DentalPricelistItem | null {
-	if (!raw || typeof raw !== "object") return null;
-	const record = raw as Record<string, unknown>;
+	if (!isPlainRecord(raw)) return null;
+	const record = raw;
 	const sourceText = normalizeText(
 		asString(record.sourceText, asString(record.title)),
 	);
@@ -486,7 +527,7 @@ export function itemFromGroq(
 		priceMaxRubFromModel < priceRubFromModel;
 	const priceRub = descendingPair ? priceMaxRubFromModel : priceRubFromModel;
 	const priceMaxRub = descendingPair ? priceRubFromModel : priceMaxRubFromModel;
-	const item: DentalPricelistItem = {
+	const item = {
 		...fallback,
 		id: `price-ai-${index + 1}`,
 		sourceLine: Math.max(1, Math.round(Number(record.sourceLine) || index + 1)),
@@ -496,20 +537,14 @@ export function itemFromGroq(
 		normalizedTitle: normalizeKey(
 			asString(record.normalizedTitle, asString(record.title, fallback.title)),
 		),
-		category: asString(record.category, fallback.category) as ServiceCategory,
-		specialty: asString(
-			record.specialty,
-			fallback.specialty,
-		) as DentalSpecialty,
+		category: asString(record.category, fallback.category),
+		specialty: asString(record.specialty, fallback.specialty),
 		treatmentKind: asString(record.treatmentKind, fallback.treatmentKind),
-		materialKind: asString(
-			record.materialKind,
-			fallback.materialKind,
-		) as DentalMaterialKind,
+		materialKind: asString(record.materialKind, fallback.materialKind),
 		restorationType: asString(
 			record.restorationType,
 			fallback.restorationType,
-		) as DentalRestorationType,
+		),
 		crownType:
 			record.crownType === null
 				? null
@@ -536,10 +571,13 @@ export function itemFromGroq(
 		),
 		matchedServiceId: null,
 	};
-	item.matchedServiceId = matchServiceId(item, catalog);
-	return dentalPricelistItemSchema.safeParse(item).success
-		? dentalPricelistItemSchema.parse(item)
-		: fallback;
+	const parsedItem = dentalPricelistItemSchema.safeParse(item);
+	if (!parsedItem.success) return fallback;
+	const validated = parsedItem.data;
+	return {
+		...validated,
+		matchedServiceId: matchServiceId(validated, catalog),
+	};
 }
 
 /**
@@ -643,21 +681,21 @@ export async function callGroqPricelist(
 					}),
 				},
 			);
-			let payload: GroqChatPayload = {};
-			try {
-				payload = (await response.json()) as GroqChatPayload;
-			} catch (jsonErr) {
-				payload = {
-					error: {
-						message: `Ошибка чтения JSON ответа Groq: ${jsonErr instanceof Error ? jsonErr.message : String(jsonErr)}`,
-					},
-				};
-			}
+			const jsonResult = await parseResponseJsonSafe(response, {
+				provider: "groq",
+				model: modelName,
+				operation: "callGroqPricelist",
+			});
+			const parsedPayload = groqChatPayloadSchema.safeParse(jsonResult.data);
+			const payload = parsedPayload.success ? parsedPayload.data : {};
 			if (!response.ok) {
+				const errMsg =
+					payload.error?.message ??
+					extractResponseErrorMessage(jsonResult.data, jsonResult.rawText);
 				throw providerHttpError(
 					response.status,
 					response.statusText,
-					payload.error?.message,
+					errMsg,
 				);
 			}
 

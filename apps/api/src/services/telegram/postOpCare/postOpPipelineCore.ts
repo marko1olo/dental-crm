@@ -313,7 +313,7 @@ export class TelegramPostOpCarePipeline {
 				params.complaint,
 				params.objectiveStatus,
 				params.doctorSummary,
-			].filter(Boolean) as string[];
+			].filter((v): v is string => typeof v === "string" && v.length > 0);
 
 			const isSurgery = TelegramPostOpCarePipeline.isComplexSurgery(clinicalNarrative);
 

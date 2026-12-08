@@ -21,6 +21,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import { recordAuditEventInDb } from "../db/auditQuery.js";
+import { toPlainRecord } from "../lib/safeHttpJson.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -120,22 +121,31 @@ function mapReasonCodeToCategory(code?: number | null): ExpenseCategory {
 	}
 }
 
-interface ExpenseMetadata {
-	category?: ExpenseCategory | undefined;
-	clinicId?: string | null | undefined;
-	vendorName?: string | null | undefined;
-	periodicity?: "one_time" | "monthly" | "annual" | undefined;
-	paymentMethod?: "cashless_invoice" | "cash_register" | "corporate_card" | "cash" | "card" | "bank_transfer" | undefined;
-	receiptUrl?: string | null | undefined;
-	expenseDate?: string | undefined;
-	createdBy?: string | null | undefined;
+const expenseMetadataSchema = z
+	.object({
+		category: expenseCategorySchema.optional(),
+		clinicId: z.string().nullable().optional(),
+		vendorName: z.string().nullable().optional(),
+		periodicity: expensePeriodicitySchema.optional(),
+		paymentMethod: expensePaymentMethodSchema.optional(),
+		receiptUrl: z.string().nullable().optional(),
+		expenseDate: z.string().optional(),
+		createdBy: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+type ExpenseMetadata = z.infer<typeof expenseMetadataSchema>;
+
+function isAdminRole(role: string | null | undefined): boolean {
+	return ADMIN_ROLES.some((allowed) => allowed === role);
 }
 
 function rowToExpenseRecord(
 	row: typeof cashOperations.$inferSelect,
 	clinicTimeZone: string,
 ): ExpenseRecord {
-	const meta = (row.metadata as ExpenseMetadata | null) || {};
+	const parsedMeta = expenseMetadataSchema.safeParse(row.metadata);
+	const meta: ExpenseMetadata = parsedMeta.success ? parsedMeta.data : {};
 	const dateStr =
 		meta.expenseDate ||
 		formatDateIsoInTimeZone(row.createdAt ?? new Date(), clinicTimeZone);
@@ -474,7 +484,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 			execute: async ({ tx, principal, request, reply }) => {
 				if (
 					principal.authMode !== "admin_secret" &&
-					!(ADMIN_ROLES as readonly (string | null | undefined)[]).includes(principal.role)
+					!isAdminRole(principal.role)
 				) {
 					reply.status(403);
 					return {
@@ -519,10 +529,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					};
 				}
 
-				const opMeta =
-					op.metadata && typeof op.metadata === "object"
-						? (op.metadata as Record<string, unknown>)
-						: {};
+				const opMeta = toPlainRecord(op.metadata);
 				const expenseDateToCheck =
 					typeof opMeta.expenseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(opMeta.expenseDate)
 						? opMeta.expenseDate

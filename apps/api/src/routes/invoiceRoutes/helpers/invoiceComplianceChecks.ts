@@ -1,4 +1,5 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import type {
 	CatalogRow,
 	GenerateInvoiceFromPlanBody,
@@ -30,7 +31,7 @@ export function evaluateOmsCompliance(
 					data.notes.toLowerCase().includes("oms")),
 		);
 
-	const adminProfile = (patient.administrativeProfile || {}) as Record<string, unknown>;
+	const adminProfile = toPlainRecord(patient.administrativeProfile);
 	const isAnonPatient =
 		("isAnonymous" in patient && Boolean(patient.isAnonymous)) ||
 		Boolean(patient.fullName?.startsWith("UUID_ANON")) ||

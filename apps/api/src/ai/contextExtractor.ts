@@ -5,6 +5,7 @@
  */
 
 import type { DoctorScreenContext } from "@dental/shared";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("aiContextExtractor");
@@ -20,23 +21,22 @@ function isDoctorScreenContext(value: unknown): value is DoctorScreenContext {
 function parseClinicalEmrContext(raw: string): ClinicalEmrRecord | null {
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		if (!isPlainRecord(parsed)) {
 			return null;
 		}
-		const obj = parsed as Record<string, unknown>;
 		return {
-			complaints: typeof obj.complaints === "string" ? obj.complaints : undefined,
-			anamnesis: typeof obj.anamnesis === "string" ? obj.anamnesis : undefined,
+			complaints: typeof parsed.complaints === "string" ? parsed.complaints : undefined,
+			anamnesis: typeof parsed.anamnesis === "string" ? parsed.anamnesis : undefined,
 			objectiveStatus:
-				typeof obj.objectiveStatus === "string"
-					? obj.objectiveStatus
+				typeof parsed.objectiveStatus === "string"
+					? parsed.objectiveStatus
 					: undefined,
-			diagnosis: typeof obj.diagnosis === "string" ? obj.diagnosis : undefined,
+			diagnosis: typeof parsed.diagnosis === "string" ? parsed.diagnosis : undefined,
 			treatmentPlan:
-				typeof obj.treatmentPlan === "string" ? obj.treatmentPlan : undefined,
+				typeof parsed.treatmentPlan === "string" ? parsed.treatmentPlan : undefined,
 			recommendations:
-				typeof obj.recommendations === "string"
-					? obj.recommendations
+				typeof parsed.recommendations === "string"
+					? parsed.recommendations
 					: undefined,
 		};
 	} catch (err) {
@@ -105,10 +105,10 @@ export function extractDoctorScreenContext(
 	if (rawToothFormula) {
 		const raw = rawToothFormula.replace(/\\'/g, "'");
 		try {
-			const parsed = JSON.parse(raw);
-			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+			const parsed: unknown = JSON.parse(raw);
+			if (isPlainRecord(parsed)) {
 				toothFormula = Object.fromEntries(
-					Object.entries(parsed as Record<string, unknown>).map(
+					Object.entries(parsed).map(
 						([key, val]) => [key, String(val ?? "")],
 					),
 				);
@@ -123,10 +123,10 @@ export function extractDoctorScreenContext(
 	if (rawDiagnoses) {
 		const raw = rawDiagnoses.replace(/\\'/g, "'");
 		try {
-			const parsed = JSON.parse(raw);
-			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+			const parsed: unknown = JSON.parse(raw);
+			if (isPlainRecord(parsed)) {
 				diagnosesByTooth = Object.fromEntries(
-					Object.entries(parsed as Record<string, unknown>).map(
+					Object.entries(parsed).map(
 						([key, val]) => [key, String(val ?? "")],
 					),
 				);
