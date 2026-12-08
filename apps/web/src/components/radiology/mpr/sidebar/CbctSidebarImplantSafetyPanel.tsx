@@ -47,7 +47,7 @@ export const CbctSidebarImplantSafetyPanel: React.FC<CbctSidebarImplantSafetyPan
 			<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)] flex items-center justify-between">
 				<div>
 					<div className="text-[10px] text-[var(--text-muted)]">Зазор до канала нерва</div>
-					<div className={`text-sm font-bold ${isDangerous ? "text-[var(--danger)]" : isWarning ? "text-[var(--warning,orange)]" : "text-[var(--primary)]"}`}>
+					<div className={`text-sm font-bold ${isDangerous ? "text-[var(--danger)]" : isWarning ? "text-[var(--warning)]" : "text-[var(--primary)]"}`}>
 						{netClearanceToCanalWallMm.toFixed(1)} мм (буфер 2.0 мм)
 					</div>
 				</div>

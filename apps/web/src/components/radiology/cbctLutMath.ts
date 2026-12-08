@@ -92,30 +92,17 @@ export interface ClinicalRadiologyPreset {
 
 export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 	{
-		id: "standard",
-		label: "Стандарт",
-		shortLabel: "Стандарт",
-		windowWidth: 4025,
-		windowLevel: 525,
-		slabThicknessMm: 1.0,
-		slabMode: "single",
-		panoThicknessMm: 1.0,
-		panoProjectionMode: "average",
-		descriptionRu: "Чистый канонический срез (1.0 мм), дентальный диапазон (W: 4025, L: 525, Gamma: 1.50, Air: -500 HU)",
-		testId: "cbct-preset-standard",
-	},
-	{
-		id: "ez3d_bone",
-		label: "DENTE Кость (5031/1039)",
-		shortLabel: "DENTE",
-		windowWidth: 5031,
-		windowLevel: 1039,
+		id: "teeth",
+		label: "Зубы",
+		shortLabel: "Зубы",
+		windowWidth: 2600,
+		windowLevel: 720,
 		slabThicknessMm: 0.5,
 		slabMode: "single",
-		panoThicknessMm: 1.0,
-		panoProjectionMode: "average",
-		descriptionRu: "Стоматологический стандарт костной ткани DENTE: W: 5031 HU, L: 1039 HU",
-		testId: "cbct-preset-ez3d-bone",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "ray_sum",
+		descriptionRu: "Сбалансированный контраст эмали, дентина, пульпы и корней зубов",
+		testId: "cbct-preset-teeth",
 	},
 	{
 		id: "bone",
@@ -123,37 +110,102 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		shortLabel: "Кость",
 		windowWidth: 2000,
 		windowLevel: 550,
-		slabThicknessMm: 0.0,
+		slabThicknessMm: 0.5,
 		slabMode: "single",
-		panoThicknessMm: 2.0,
+		panoThicknessMm: 12.0,
 		panoProjectionMode: "ray_sum",
 		descriptionRu: "Резкая кортикальная пластинка и трабекулы губчатой кости альвеолярного гребня",
 		testId: "cbct-preset-bone",
 	},
 	{
 		id: "endo",
-		label: "Эндо / Каналы",
-		shortLabel: "Эндо / Каналы",
-		windowWidth: 2600,
-		windowLevel: 850,
+		label: "Эндо",
+		shortLabel: "Эндо",
+		windowWidth: 1600,
+		windowLevel: 650,
 		slabThicknessMm: 0.0,
 		slabMode: "single",
-		panoThicknessMm: 2.0,
+		panoThicknessMm: 4.0,
 		panoProjectionMode: "ray_sum",
-		descriptionRu: "Глубокая детализация корневых каналов, пульпарных камер, периодонтальной щели и апексов",
+		descriptionRu: "Высококонтрастная детализация корневых каналов, щели периодонта и апексов",
 		testId: "cbct-preset-endo",
+	},
+	{
+		id: "sinus",
+		label: "Пазухи",
+		shortLabel: "Пазухи",
+		windowWidth: 1400,
+		windowLevel: -200,
+		slabThicknessMm: 1.0,
+		slabMode: "average",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "average",
+		descriptionRu: "Воздушность гайморовых пазух, утолщение слизистой и проходимость соустий",
+		testId: "cbct-preset-sinus",
+	},
+	{
+		id: "soft",
+		label: "Мягкие",
+		shortLabel: "Мягкие",
+		windowWidth: 550,
+		windowLevel: 60,
+		slabThicknessMm: 2.0,
+		slabMode: "average",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "average",
+		descriptionRu: "Мягкие ткани, профиль слизистой и дыхательные пути",
+		testId: "cbct-preset-soft",
+	},
+	{
+		id: "mip",
+		label: "MIP",
+		shortLabel: "MIP",
+		windowWidth: 2400,
+		windowLevel: 700,
+		slabThicknessMm: 6.0,
+		slabMode: "mip",
+		panoThicknessMm: 16.0,
+		panoProjectionMode: "mip",
+		descriptionRu: "Проекция максимальной интенсивности по толщине слоя",
+		testId: "cbct-preset-mip",
+	},
+	{
+		id: "standard",
+		label: "Стандарт",
+		shortLabel: "Стандарт",
+		windowWidth: 3200,
+		windowLevel: 650,
+		slabThicknessMm: 1.0,
+		slabMode: "single",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "average",
+		descriptionRu: "Сбалансированный дентальный срез (1.0 мм) без потери трабекул и эмали",
+		testId: "cbct-preset-standard",
+	},
+	{
+		id: "ez3d_bone",
+		label: "DENTE Кость",
+		shortLabel: "DENTE",
+		windowWidth: 2800,
+		windowLevel: 720,
+		slabThicknessMm: 0.5,
+		slabMode: "single",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "average",
+		descriptionRu: "Клинический костно-зубной стандарт с чёткой градацией кортикального слоя",
+		testId: "cbct-preset-ez3d-bone",
 	},
 	{
 		id: "implant_soft",
 		label: "Имплант / Мягкий",
 		shortLabel: "Имплант / Мягкий",
-		windowWidth: 3200,
+		windowWidth: 3000,
 		windowLevel: 600,
 		slabThicknessMm: 2.0,
 		slabMode: "average",
-		panoThicknessMm: 3.0,
+		panoThicknessMm: 12.0,
 		panoProjectionMode: "average",
-		descriptionRu: "Мягкий интеграл для позиционирования имплантатов, визуализации слизистой и гайморовых пазух",
+		descriptionRu: "Интеграл для оценки гребня, слизистой и гайморовых пазух",
 		testId: "cbct-preset-implant-soft",
 	},
 ] as const;
@@ -415,6 +467,29 @@ export function isValidInterpolationMethod(method: unknown): method is CbctInter
 	return typeof method === "string" && VALID_CBCT_INTERPOLATION_METHODS.includes(method as CbctInterpolationMethod);
 }
 
+export type {
+	CbctColorMapId,
+	HistogramWlCalibration,
+} from "./cbctColorizeFilter";
+export {
+	calibrateWlFromVolumeData,
+	normalizeColorMapId,
+	getRgbColorMapTable,
+	applyColorMapAndSharpenRgba,
+} from "./cbctColorizeFilter";
+
+export type CbctSettingsDefaultPresetId =
+	| "teeth"
+	| "bone"
+	| "endo"
+	| "sinus"
+	| "soft"
+	| "mip"
+	| "standard";
+
+export type CbctSettingsCrossSectionCount = 4 | 6 | 9 | 12 | 16;
+export type CbctSettingsCrossSectionStepMm = 1.0 | 1.5 | 2.0;
+
 export interface DoctorCbctDefaultSettings {
 	readonly windowWidth: number;
 	readonly windowLevel: number;
@@ -423,23 +498,66 @@ export interface DoctorCbctDefaultSettings {
 	readonly mprThicknessMm: number;
 	readonly panoThicknessMm: number;
 	readonly interpolationMethod?: CbctInterpolationMethod | undefined;
+	readonly defaultPreset?: CbctSettingsDefaultPresetId | undefined;
+	readonly colorMap?: string | undefined;
+	readonly sharpenAmount?: number | undefined;
+	readonly crossSectionCount?: CbctSettingsCrossSectionCount | undefined;
+	readonly crossSectionStepMm?: CbctSettingsCrossSectionStepMm | undefined;
+	readonly preferredImplantBrand?: string | undefined;
+	readonly implantSafetyMarginMm?: number | undefined;
+	readonly showOverlays?: boolean | undefined;
+	readonly showScaleRulers?: boolean | undefined;
+	readonly defaultToothFdi?: number | undefined;
 }
 
 export const CANONICAL_CBCT_SETTINGS: DoctorCbctDefaultSettings = {
-	windowWidth: 4025,
-	windowLevel: 525,
-	gamma: 1.50,
+	windowWidth: 2600,
+	windowLevel: 720,
+	gamma: 1.05,
 	airCutoffHU: -500,
-	mprThicknessMm: 1.0,
-	panoThicknessMm: 1.0,
+	mprThicknessMm: 0.5,
+	panoThicknessMm: 12.0,
 	interpolationMethod: "catmull_rom",
+	defaultPreset: "teeth",
+	colorMap: "grayscale",
+	sharpenAmount: 0.25,
+	crossSectionCount: 9,
+	crossSectionStepMm: 1.5,
+	preferredImplantBrand: "osstem",
+	implantSafetyMarginMm: 2.0,
+	showOverlays: true,
+	showScaleRulers: true,
 };
 
 export const DOCTOR_CBCT_SETTINGS_STORAGE_KEY = "dente_doctor_cbct_defaults_v1";
 
+function resolveValidCrossSectionCount(val: unknown): CbctSettingsCrossSectionCount {
+	if (val === 4 || val === 6 || val === 9 || val === 12 || val === 16) return val;
+	return CANONICAL_CBCT_SETTINGS.crossSectionCount ?? 9;
+}
+
+function resolveValidCrossSectionStep(val: unknown): CbctSettingsCrossSectionStepMm {
+	if (val === 1 || val === 1.5 || val === 2) return val;
+	return CANONICAL_CBCT_SETTINGS.crossSectionStepMm ?? 1.5;
+}
+
+function resolveValidPreset(val: unknown): CbctSettingsDefaultPresetId {
+	if (
+		val === "teeth" ||
+		val === "bone" ||
+		val === "endo" ||
+		val === "sinus" ||
+		val === "soft" ||
+		val === "mip" ||
+		val === "standard"
+	) {
+		return val;
+	}
+	return "teeth";
+}
+
 /**
  * Loads persisted doctor CBCT default settings from safeLocalStorage.
- * Falls back to canonical standards (W: 4025, L: 525, Gamma: 1.50, Air: -500, MPR: 1.0, Pano: 1.0, Interpolation: Bilinear).
  */
 export function loadDoctorCbctSettings(): DoctorCbctDefaultSettings {
 	if (typeof window === "undefined") {
@@ -448,7 +566,7 @@ export function loadDoctorCbctSettings(): DoctorCbctDefaultSettings {
 	try {
 		const raw = window.localStorage?.getItem(DOCTOR_CBCT_SETTINGS_STORAGE_KEY);
 		if (!raw) return CANONICAL_CBCT_SETTINGS;
-		const parsed = JSON.parse(raw);
+		const parsed = JSON.parse(raw) as Record<string, unknown>;
 		return {
 			windowWidth:
 				typeof parsed.windowWidth === "number" && parsed.windowWidth >= 400 && parsed.windowWidth <= 6000
@@ -478,6 +596,29 @@ export function loadDoctorCbctSettings(): DoctorCbctDefaultSettings {
 				isValidInterpolationMethod(parsed.interpolationMethod)
 					? parsed.interpolationMethod
 					: CANONICAL_CBCT_SETTINGS.interpolationMethod,
+			defaultPreset: resolveValidPreset(parsed.defaultPreset),
+			colorMap: typeof parsed.colorMap === "string" ? parsed.colorMap : CANONICAL_CBCT_SETTINGS.colorMap,
+			sharpenAmount:
+				typeof parsed.sharpenAmount === "number" && parsed.sharpenAmount >= 0 && parsed.sharpenAmount <= 1
+					? Number(parsed.sharpenAmount.toFixed(2))
+					: CANONICAL_CBCT_SETTINGS.sharpenAmount,
+			crossSectionCount: resolveValidCrossSectionCount(parsed.crossSectionCount),
+			crossSectionStepMm: resolveValidCrossSectionStep(parsed.crossSectionStepMm),
+			preferredImplantBrand:
+				typeof parsed.preferredImplantBrand === "string" && parsed.preferredImplantBrand.length > 0
+					? parsed.preferredImplantBrand
+					: CANONICAL_CBCT_SETTINGS.preferredImplantBrand,
+			implantSafetyMarginMm:
+				typeof parsed.implantSafetyMarginMm === "number" &&
+				parsed.implantSafetyMarginMm >= 1.0 &&
+				parsed.implantSafetyMarginMm <= 4.0
+					? Number(parsed.implantSafetyMarginMm.toFixed(1))
+					: CANONICAL_CBCT_SETTINGS.implantSafetyMarginMm,
+			showOverlays: typeof parsed.showOverlays === "boolean" ? parsed.showOverlays : true,
+			showScaleRulers: typeof parsed.showScaleRulers === "boolean" ? parsed.showScaleRulers : true,
+			...(typeof parsed.defaultToothFdi === "number" && parsed.defaultToothFdi >= 11 && parsed.defaultToothFdi <= 85
+				? { defaultToothFdi: parsed.defaultToothFdi }
+				: {}),
 		};
 	} catch {
 		return CANONICAL_CBCT_SETTINGS;
@@ -486,12 +627,12 @@ export function loadDoctorCbctSettings(): DoctorCbctDefaultSettings {
 
 /**
  * Saves doctor CBCT default settings to safeLocalStorage.
- * Dispatches a DOM event 'dente:cbct-defaults-updated' for reactive UI sync.
  */
 export function saveDoctorCbctSettings(
 	settings: Partial<DoctorCbctDefaultSettings>,
 ): DoctorCbctDefaultSettings {
 	const current = loadDoctorCbctSettings();
+	const nextTooth = settings.defaultToothFdi ?? current.defaultToothFdi;
 	const merged: DoctorCbctDefaultSettings = {
 		windowWidth:
 			typeof settings.windowWidth === "number" && settings.windowWidth >= 400 && settings.windowWidth <= 6000
@@ -521,6 +662,32 @@ export function saveDoctorCbctSettings(
 			isValidInterpolationMethod(settings.interpolationMethod)
 				? settings.interpolationMethod
 				: (current.interpolationMethod ?? CANONICAL_CBCT_SETTINGS.interpolationMethod),
+		defaultPreset: settings.defaultPreset ? resolveValidPreset(settings.defaultPreset) : (current.defaultPreset ?? "teeth"),
+		colorMap: typeof settings.colorMap === "string" ? settings.colorMap : (current.colorMap ?? "grayscale"),
+		sharpenAmount:
+			typeof settings.sharpenAmount === "number" && settings.sharpenAmount >= 0 && settings.sharpenAmount <= 1
+				? Number(settings.sharpenAmount.toFixed(2))
+				: (current.sharpenAmount ?? 0.25),
+		crossSectionCount: settings.crossSectionCount
+			? resolveValidCrossSectionCount(settings.crossSectionCount)
+			: (current.crossSectionCount ?? 9),
+		crossSectionStepMm: settings.crossSectionStepMm
+			? resolveValidCrossSectionStep(settings.crossSectionStepMm)
+			: (current.crossSectionStepMm ?? 1.5),
+		preferredImplantBrand:
+			typeof settings.preferredImplantBrand === "string" && settings.preferredImplantBrand.length > 0
+				? settings.preferredImplantBrand
+				: (current.preferredImplantBrand ?? "osstem"),
+		implantSafetyMarginMm:
+			typeof settings.implantSafetyMarginMm === "number" &&
+			settings.implantSafetyMarginMm >= 1.0 &&
+			settings.implantSafetyMarginMm <= 4.0
+				? Number(settings.implantSafetyMarginMm.toFixed(1))
+				: (current.implantSafetyMarginMm ?? 2.0),
+		showOverlays: typeof settings.showOverlays === "boolean" ? settings.showOverlays : (current.showOverlays ?? true),
+		showScaleRulers:
+			typeof settings.showScaleRulers === "boolean" ? settings.showScaleRulers : (current.showScaleRulers ?? true),
+		...(typeof nextTooth === "number" && nextTooth >= 11 && nextTooth <= 85 ? { defaultToothFdi: nextTooth } : {}),
 	};
 
 	if (typeof window !== "undefined") {

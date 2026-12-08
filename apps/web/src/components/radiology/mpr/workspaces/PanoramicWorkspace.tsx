@@ -52,7 +52,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 	onChangeSlabThicknessMm,
 	slabMode = "single",
 	onChangeSlabMode,
-	panoThicknessMm = 1.0,
+	panoThicknessMm = 12.0,
 	onChangePanoThicknessMm,
 	panoProjectionMode = "average",
 	onChangePanoProjectionMode,
@@ -93,7 +93,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 
 	return (
 		<div
-			className="flex-1 flex flex-col min-h-0 min-w-0 w-full h-full gap-1 p-0.5 bg-[var(--paper-soft)] overflow-x-hidden"
+			className="flex-1 flex flex-col min-h-0 min-w-0 w-full h-full gap-1 p-0.5 bg-[var(--paper-soft)] overflow-x-hidden max-lg:overflow-y-auto"
 			data-testid="cbct-workspace-panoramic-root"
 		>
 			{/* Unified Panoramic Top Strip: Control Bar + FDI Ribbon */}
@@ -102,22 +102,61 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 				data-testid="cbct-panoramic-controls-header"
 			>
 				{/* Control Bar (Normal flow, zero overlap with canvas or FDI ribbon) */}
-				<div className="shrink-0 min-h-8 px-2.5 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] flex flex-wrap md:flex-nowrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] select-none z-20">
-					{/* Left: Quiet Clinical Info Chip */}
-					<div
-						className="flex items-center gap-1.5"
-						data-testid="cbct-pano-quiet-hud-chip"
-					>
-						<Spline className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-						<span className="font-semibold text-[var(--text)] text-[11px] whitespace-nowrap">Панорама ОПТГ</span>
-						<span className="text-[var(--line)] hidden sm:inline">•</span>
-						<span className="font-mono text-[var(--text-muted)] text-[11px] whitespace-nowrap">
-							{(panoThicknessMm ?? slabThicknessMm).toFixed(1)} мм
-						</span>
-						<span className="text-[var(--line)] hidden sm:inline">•</span>
-						<span className="text-[var(--primary)] text-[10px] hidden sm:inline whitespace-nowrap">
-							{panoProjectionMode === "single" ? "Тонкий срез" : panoProjectionMode === "average" ? "Мягкий срез" : "Суммарная проекция"}
-						</span>
+				<div className="shrink-0 min-h-8 px-2.5 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] select-none z-20">
+					{/* Left: Quiet Clinical Info Chip + Docked Jaw Switcher */}
+					<div className="flex items-center gap-2 shrink-0">
+						<div
+							className="flex items-center gap-1.5"
+							data-testid="cbct-pano-quiet-hud-chip"
+						>
+							<Spline className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<span className="font-semibold text-[var(--ink)] text-[11px] whitespace-nowrap">Панорама ОПТГ</span>
+							<span className="text-[var(--line)] hidden sm:inline">•</span>
+							<span className="font-mono text-[var(--ink-muted)] text-[11px] whitespace-nowrap">
+								{(panoThicknessMm ?? 12.0).toFixed(1)} мм
+							</span>
+							<span className="text-[var(--line)] hidden 2xl:inline">•</span>
+							<span className="text-[var(--primary)] text-[10px] hidden 2xl:inline whitespace-nowrap">
+								{panoProjectionMode === "single" ? "Тонкий срез" : panoProjectionMode === "average" ? "Средний слой" : "Плотная проекция"}
+							</span>
+						</div>
+
+						{onSwitchJaw && (
+							<div
+								className="hidden lg:inline-flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] gap-0.5 text-[11px] shrink-0"
+								role="group"
+								aria-label="Выбор челюсти"
+							>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									onClick={() => onSwitchJaw("maxilla")}
+									className={`h-6 min-h-0 px-2 py-0.5 rounded-md text-[11px] font-medium ${
+										jawType === "maxilla"
+											? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs border border-[var(--line)]"
+											: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
+									}`}
+									data-testid="cbct-jaw-switch-maxilla-btn"
+									title="Верхняя челюсть (ВЧ): переключить дугу и срез"
+								>
+									ВЧ
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									onClick={() => onSwitchJaw("mandible")}
+									className={`h-6 min-h-0 px-2 py-0.5 rounded-md text-[11px] font-medium ${
+										jawType === "mandible"
+											? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs border border-[var(--line)]"
+											: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
+									}`}
+									data-testid="cbct-jaw-switch-mandible-btn"
+									title="Нижняя челюсть (НЧ): переключить дугу и срез"
+								>
+									НЧ
+								</DenteButton>
+							</div>
+						)}
 					</div>
 
 					{/* Right: Focal Trough Presets + Horizon Align + Arch Anchors Toggle + Sharpness */}
@@ -149,13 +188,13 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 									data-testid="cbct-pano-align-horizon-btn"
 									title="Выровнять наклонённую окклюзионную плоскость"
 								>
-									Выровнять горизонт
+									Горизонт
 								</DenteButton>
 							</div>
 						)}
 
 						{onToggleArchControlMode && (
-							<div className="max-lg:hidden inline-flex">
+							<div className="max-xl:hidden inline-flex">
 								<DenteButton
 									variant={archControlMode === "full_16" ? "secondary" : "ghost"}
 									size="sm"
@@ -163,29 +202,29 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 									className="h-6 min-h-0 px-2 text-[10px] whitespace-nowrap"
 									data-testid="cbct-pano-toggle-16-anchors-btn"
 								>
-									{archControlMode === "full_16" ? "5 точек" : "Показать 16 ориентиров"}
+									{archControlMode === "full_16" ? "5 точек" : "16 точек"}
 								</DenteButton>
 							</div>
 						)}
 
 						{onChangePanoThicknessMm && (
-							<div className="flex items-center gap-1.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded px-2 py-0.5 text-[11px]">
+							<div className="hidden sm:flex items-center gap-1.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded px-2 py-0.5 text-[11px]">
 								<Layers className="w-3 h-3 text-[var(--primary)] shrink-0" />
-								<span className="text-[var(--text-muted)] text-[10px]">Слой:</span>
+								<span className="text-[var(--ink-muted)] text-[10px]">Слой:</span>
 								<input
 									type="range"
 									aria-label="Слой ОПТГ (1.0-16.0 мм)"
 									min={1.0}
 									max={16.0}
 									step={0.5}
-									value={panoThicknessMm ?? 1.0}
+									value={panoThicknessMm ?? 12.0}
 									onChange={(e) => onChangePanoThicknessMm(Number(e.target.value))}
 									style={{ minHeight: 24, height: 24 }}
 									className="w-14 sm:w-20 h-1.5 bg-[var(--line)] rounded-full appearance-none cursor-pointer accent-[var(--primary)]"
 									data-testid="cbct-pano-slab-slider"
 								/>
 								<span className="font-mono text-[var(--primary)] font-medium text-[10px] min-w-[34px] text-right">
-									{(panoThicknessMm ?? 1.0).toFixed(1)} мм
+									{(panoThicknessMm ?? 12.0).toFixed(1)} мм
 								</span>
 							</div>
 						)}
@@ -195,14 +234,14 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={onToggleUnsharp}
-								className={`h-6 min-h-0 px-2 rounded text-[10px] font-semibold gap-1 border whitespace-nowrap ${
+								className={`h-6 min-h-0 px-2 rounded-md text-[10px] font-medium gap-1 border whitespace-nowrap ${
 									isUnsharpActive
-										? "bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/50"
-										: "bg-[var(--paper-soft)] text-[var(--text-muted)] border-[var(--line)] hover:text-[var(--text)]"
+										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
+										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"
 								}`}
 								data-testid="cbct-pano-unsharp-toggle-btn"
-								title="Контурная резкость ОПТГ (Unsharp Masking)"
-								leftIcon={<Sparkles className="w-3 h-3 text-amber-500 shrink-0" />}
+								title="Контурная резкость ОПТГ"
+								leftIcon={<Sparkles className={`w-3 h-3 shrink-0 ${isUnsharpActive ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`} />}
 							>
 								<span className="hidden md:inline">Чёткость:{"\u00A0"}</span>
 								<span className="font-mono text-[9px]">
@@ -224,14 +263,19 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 			</div>
 
 			{/* Top Row: Balanced OPG (7/12) + Axial Slice (5/12) on desktop; Mobile switches by active tab */}
-			<div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-1 min-w-0">
+			<div className="flex-1 min-h-0 max-lg:flex-none max-lg:h-[210px] grid grid-cols-1 lg:grid-cols-12 gap-1 min-w-0">
 				<div
-					className={`lg:col-span-7 flex-col min-h-0 min-w-0 w-full h-full rounded-md overflow-hidden border border-[var(--line)] bg-black shadow-sm ${
+					className={`lg:col-span-7 flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-[var(--line)] bg-black shadow-sm ${
 						mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"
 					}`}
 					data-testid="cbct-panoramic-dominant-container"
 				>
 					{renderers.renderPanoramic("w-full h-full")}
+					{(!volume || volume.isProgressivePreview) && (
+						<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-zinc-200 text-xs pointer-events-none z-20">
+							<span>Формирование панорамного снимка...</span>
+						</div>
+					)}
 				</div>
 
 				<div
@@ -240,51 +284,13 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 					}`}
 					data-testid="cbct-panoramic-axial-quadrant"
 				>
-					{/* Top Overlay: Physical Jaw Switcher [ ВЧ | НЧ ] (desktop only; mobile uses top FDI ribbon) */}
-					<div
-						className="max-lg:hidden absolute top-9 left-2 z-30 pointer-events-auto inline-flex items-center bg-[var(--paper)]/95 border border-[var(--line)] rounded-lg p-0.5 shadow-md backdrop-blur-md gap-0.5 text-[11px]"
-						role="group"
-						aria-label="Выбор челюсти"
-					>
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							onClick={() => onSwitchJaw?.("maxilla")}
-							style={jawType === "maxilla" ? { backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)", color: "var(--primary)", borderColor: "var(--primary)" } : undefined}
-							className={`h-6 min-h-0 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-								jawType === "maxilla"
-									? "shadow-xs font-bold"
-									: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-							}`}
-							data-testid="cbct-jaw-switch-maxilla-btn"
-							title="Верхняя челюсть (ВЧ): переключить дугу и Z-срез"
-						>
-							ВЧ
-						</DenteButton>
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							onClick={() => onSwitchJaw?.("mandible")}
-							style={jawType === "mandible" ? { backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)", color: "var(--primary)", borderColor: "var(--primary)" } : undefined}
-							className={`h-6 min-h-0 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-								jawType === "mandible"
-									? "shadow-xs font-bold"
-									: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-							}`}
-							data-testid="cbct-jaw-switch-mandible-btn"
-							title="Нижняя челюсть (НЧ): переключить дугу и Z-срез"
-						>
-							НЧ
-						</DenteButton>
-					</div>
-
 					{renderers.renderAxial("flex-1 flex flex-col w-full h-full")}
 				</div>
 			</div>
 
 			{/* Bottom Row: Full-Width Multi-Slice Alveolar Ridge Cross-Sections */}
 			<div
-				className={`flex-[0.82] min-h-[210px] lg:min-h-0 flex-col min-w-0 w-full relative rounded-md overflow-hidden border border-[var(--line)] bg-[var(--paper)] ${
+				className={`flex-[0.82] max-lg:flex-1 max-lg:min-h-[260px] lg:min-h-0 flex-col min-w-0 w-full relative rounded-md overflow-hidden border border-[var(--line)] bg-[var(--paper)] ${
 					mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"
 				}`}
 				data-testid="cbct-panoramic-cross-section-quadrant"

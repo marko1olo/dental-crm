@@ -76,17 +76,17 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 
 	return (
 		<div
-			className="p-3 rounded-md bg-zinc-950 border border-zinc-800 flex flex-col gap-2.5"
+			className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-2.5"
 			data-testid="cbct-nerve-tracer-card"
 		>
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-1.5">
-					<span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-					<span className="text-xs font-bold text-zinc-100">
-						Канал IAN (2-Seed Vatech)
+					<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
+					<span className="text-xs font-semibold text-[var(--ink)]">
+						Нижнечелюстной канал
 					</span>
 				</div>
-				<span className="text-[11px] font-mono text-amber-400 font-bold">
+				<span className="text-[11px] font-mono text-[var(--primary)] font-semibold">
 					{formatNerveNodesPlural(nervePoints.length)} •{" "}
 					{nerveTotalLengthMm.toFixed(1)} мм
 				</span>
@@ -94,7 +94,7 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 
 			{/* БИЛАТЕРАЛЬНЫЙ ПЕРЕКЛЮЧАТЕЛЬ СТОРОНЫ */}
 			<div
-				className="flex items-center p-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-[11px]"
+				className="flex items-center p-0.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[11px]"
 				role="group"
 				aria-label="Переключение стороны канала"
 			>
@@ -102,10 +102,10 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					variant="ghost"
 					size="sm"
 					onClick={() => onSwitchSide("right")}
-					className={`flex-1 h-7 min-h-0 py-1 rounded text-[11px] font-semibold ${
+					className={`flex-1 h-7 min-h-0 py-1 rounded-md text-[11px] font-medium ${
 						activeSide === "right"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-400"
-							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+							? "bg-[var(--primary)] text-white font-semibold shadow-xs"
+							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="cbct-nerve-side-right"
 				>
@@ -115,10 +115,10 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					variant="ghost"
 					size="sm"
 					onClick={() => onSwitchSide("left")}
-					className={`flex-1 h-7 min-h-0 py-1 rounded text-[11px] font-semibold ${
+					className={`flex-1 h-7 min-h-0 py-1 rounded-md text-[11px] font-medium ${
 						activeSide === "left"
-							? "bg-amber-500 text-zinc-950 font-bold shadow-xs hover:bg-amber-400"
-							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+							? "bg-[var(--primary)] text-white font-semibold shadow-xs"
+							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="cbct-nerve-side-left"
 				>
@@ -127,30 +127,30 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 			</div>
 
 			{/* ТЕЛЕМЕТРИЯ И СТАТУС ТРАССЫ */}
-			<div className="text-[11px] text-zinc-400 bg-zinc-900 p-2 rounded border border-zinc-800 flex flex-col gap-1">
+			<div className="text-[11px] text-[var(--ink-muted)] bg-[var(--paper)] p-2 rounded-lg border border-[var(--line)] flex flex-col gap-1">
 				<div className="flex justify-between items-center">
 					<span>Выбранный узел:</span>
-					<span className="font-bold font-mono text-zinc-100">
+					<span className="font-semibold font-mono text-[var(--ink)]">
 						{selectedNerveNodeIdx !== null
 							? `Узел #${selectedNerveNodeIdx + 1}`
 							: "—"}
 					</span>
 				</div>
 				<div className="flex justify-between items-center">
-					<span>Vatech пороги:</span>
-					<span className="font-bold text-amber-400 font-mono">
+					<span>Безопасные пороги:</span>
+					<span className="font-semibold text-[var(--ink)] font-mono">
 						3.0мм апекс • 1.5мм риск
 					</span>
 				</div>
 				<div className="flex justify-between items-center">
 					<span>Статус трассировки:</span>
 					<span
-						className={`font-mono font-bold ${
+						className={`font-mono font-semibold ${
 							nervePoints.length === 0
-								? "text-cyan-400"
+								? "text-[var(--ink-muted)]"
 								: nervePoints.length === 1
-									? "text-amber-400"
-									: "text-emerald-400"
+									? "text-[var(--warning)]"
+									: "text-[var(--success)]"
 						}`}
 						data-testid="cbct-nerve-status-label"
 					>
@@ -158,7 +158,7 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 							? "1/2: Ментальное"
 							: nervePoints.length === 1
 								? "2/2: Мандибулярное"
-								: "Fast Marching OK"}
+								: "Готово"}
 					</span>
 				</div>
 			</div>
@@ -170,11 +170,11 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					variant="secondary"
 					size="sm"
 					onClick={handleDeleteNode}
-					className="py-1.5 px-2 bg-zinc-900 hover:bg-zinc-800 text-rose-300 hover:text-rose-200 border-rose-500/30 hover:border-rose-500 text-[11px] font-semibold gap-1 min-h-[44px] shadow-none"
+					className="py-1.5 px-2 bg-[var(--paper)] hover:bg-[var(--danger-soft,rgba(239,68,68,0.1))] text-[var(--danger)] border-[var(--line)] text-[11px] font-medium gap-1 min-h-[36px] max-md:min-h-[44px] shadow-none"
 					data-testid="cbct-delete-nerve-node-btn"
 					disabled={selectedNerveNodeIdx === null}
 					title="Удалить выбранный или последний узел (Backspace)"
-					leftIcon={<Trash2 className="w-3.5 h-3.5 mr-1 text-rose-400" />}
+					leftIcon={<Trash2 className="w-3.5 h-3.5 mr-1" />}
 				>
 					<span>Удалить узел</span>
 				</DenteButton>
@@ -184,20 +184,20 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					variant="secondary"
 					size="sm"
 					onClick={handleResetTrace}
-					className="py-1.5 px-2 bg-zinc-900 hover:bg-zinc-800 text-amber-300 hover:text-amber-200 border-amber-500/30 hover:border-amber-500 text-[11px] font-semibold gap-1 min-h-[44px] shadow-none"
+					className="py-1.5 px-2 bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border-[var(--line)] text-[11px] font-medium gap-1 min-h-[36px] max-md:min-h-[44px] shadow-none"
 					data-testid="cbct-reset-nerve-trace-btn"
 					disabled={nervePoints.length === 0}
 					title="Очистить все точки канала нерва"
-					leftIcon={<RotateCcw className="w-3.5 h-3.5 mr-1 text-amber-400" />}
+					leftIcon={<RotateCcw className="w-3.5 h-3.5 mr-1 text-[var(--ink-muted)]" />}
 				>
 					<span>Сброс трассы</span>
 				</DenteButton>
 			</div>
 
-			<div className="text-[10px] text-zinc-400 leading-tight flex items-center gap-1">
-				<Info className="w-3 h-3 text-cyan-400 shrink-0" />
+			<div className="text-[10px] text-[var(--ink-muted)] leading-tight flex items-center gap-1">
+				<Info className="w-3 h-3 text-[var(--primary)] shrink-0" />
 				<span>
-					Vatech 2-Seed: 2 точки на срезах (Foramen mentale + Foramen mandibulae)
+					Укажите 2 точки на срезах (ментальное и нижнечелюстное отверстия)
 				</span>
 			</div>
 		</div>

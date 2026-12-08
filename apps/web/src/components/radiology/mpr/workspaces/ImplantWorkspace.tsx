@@ -38,7 +38,7 @@ export const ImplantWorkspace: React.FC<ImplantWorkspaceProps> = (props) => {
 	const platformColor = IMPLANT_PLATFORM_COLORS[selectedDiameterMm]?.hex ?? "#10b981";
 
 	return (
-		<div className="flex-1 flex flex-col min-h-0 min-w-0 w-full h-full gap-1 p-0.5 bg-zinc-950" data-testid="cbct-workspace-implant-root">
+		<div className="flex-1 flex flex-col min-h-0 min-w-0 w-full h-full gap-1 p-0.5 bg-[var(--paper-soft)]" data-testid="cbct-workspace-implant-root">
 			<ImplantWorkspaceTopBar
 				selectedBrand={selectedBrand} selectedDiameterMm={selectedDiameterMm} selectedLengthMm={selectedLengthMm}
 				platformColor={platformColor} viewMode={state.viewMode} setViewMode={state.setViewMode} crossSectionStepMm={crossSectionStepMm}

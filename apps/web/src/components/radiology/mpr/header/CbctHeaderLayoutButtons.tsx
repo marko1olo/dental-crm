@@ -31,7 +31,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 					size="sm"
 					onClick={() => setViewLayout("quad_view")}
 					style={{ paddingInline: 6 }}
-					className={`h-7 min-h-0 rounded ${viewLayout === "quad_view" ? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+					className={`h-7 min-h-0 rounded border ${viewLayout === "quad_view" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
 					title="Сетка 2×2 (Аксиальный, Сагиттальный, Коронарный, 3D)"
 					leftIcon={<Grid2X2 className="w-3.5 h-3.5" />}
 				/>
@@ -41,7 +41,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 					size="sm"
 					onClick={() => setViewLayout("axial_primary")}
 					style={{ paddingInline: 6 }}
-					className={`h-7 min-h-0 rounded ${viewLayout === "axial_primary" ? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+					className={`h-7 min-h-0 rounded border ${viewLayout === "axial_primary" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
 					title="Крупный аксиальный срез"
 					leftIcon={<Columns2 className="w-3.5 h-3.5" />}
 				/>
@@ -51,7 +51,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 					size="sm"
 					onClick={() => setViewLayout("pano_cross")}
 					style={{ paddingInline: 6 }}
-					className={`h-7 min-h-0 rounded ${viewLayout === "pano_cross" ? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+					className={`h-7 min-h-0 rounded border ${viewLayout === "pano_cross" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
 					title="Панорама и Кросс-секция"
 					leftIcon={<Columns3 className="w-3.5 h-3.5" />}
 				/>
@@ -62,7 +62,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 				variant="secondary"
 				size="sm"
 				onClick={handleToggleFullscreenModal}
-				className="w-8 h-8 px-0 shadow-none"
+				className="w-8 h-8 max-md:w-11 max-md:h-11 px-0 shadow-none"
 				title={isFullscreen ? "Выйти из полноэкранного режима" : "Полноэкранный режим"}
 			>
 				{isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -73,7 +73,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 				variant="secondary"
 				size="sm"
 				onClick={onClose}
-				className="w-8 h-8 px-0 hover:bg-[var(--danger)]/15 hover:text-[var(--danger)] shadow-none"
+				className="w-8 h-8 max-md:w-11 max-md:h-11 px-0 hover:bg-[var(--danger)]/15 hover:text-[var(--danger)] shadow-none"
 				title="Закрыть 3D-просмотрщик"
 			>
 				<X className="w-4 h-4" />

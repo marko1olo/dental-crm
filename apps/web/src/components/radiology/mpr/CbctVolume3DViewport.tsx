@@ -10,8 +10,9 @@
  */
 
 import { Wind } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { webGlContextLeaseManager } from "../../imaging/webgl/WebGlContextLeaseManager";
+import { resolveColorMapCode } from "./webgl/CbctVolumeGlContext";
 import { CbctVolume3DClippingPanel } from "./CbctVolume3DClippingPanel";
 import {
 	CbctVolume3DHeaderToolbar,
@@ -53,6 +54,10 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 	onToggleMaximize,
 	initialClipping,
 	onClippingChange,
+	initialPreset,
+	hideImplants = false,
+	colorMap,
+	archCurve,
 	nervePoints = [],
 	interpolatedNerve3D = [],
 	implant3DWorld = null,
@@ -61,22 +66,58 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 	crosshairMm,
 	forceHibernated = false,
 }) => {
-	const [activePreset, setActivePreset] = useState<Volume3DPresetId>("skull");
+	const [activePreset, setActivePreset] = useState<Volume3DPresetId>(initialPreset ?? "skull");
 	const [isPresetOpen, setIsPresetOpen] = useState(false);
 	const [isProjectionsMenuOpen, setIsProjectionsMenuOpen] = useState(false);
 	const [implantCountMode, setImplantCountMode] = useState<"quad" | "single">("quad");
 	const [isMarActive, setIsMarActive] = useState(true);
 
 	const camera = useVolumeCameraControls();
-	const { yaw, pitch, zoom, pan, isInteracting, setIsInteracting, handleMouseDown, handleMouseMove, handleMouseUp, handleWheel, handleTouchStart, handleTouchMove, handleTouchEnd } = camera;
+	const { yaw, pitch, zoom, pan, setYaw, setPitch, setZoom, setPan, isInteracting, setIsInteracting, handleMouseDown, handleMouseMove, handleMouseUp, handleWheel, handleTouchStart, handleTouchMove, handleTouchEnd } = camera;
 	const clipPlanes = useVolumeClipPlanes({ initialClipping, onClippingChange });
 	const { clipping, isClippingOpen, setIsClippingOpen, hasActiveClipping, handleClipChange, handleResetClipping, handleQuickClipSpine, handleQuickClipOcciput } = clipPlanes;
 
-	const active3DImplants = useMemo(() => deriveActive3DImplants({ volume, implants3DWorld, implant3DWorld, implantCountMode }), [volume, implants3DWorld, implant3DWorld, implantCountMode]);
+	const hasManualOrbitRef = useRef(false);
+	const lastVolumeOrientationKeyRef = useRef<string>("");
+
+	// Orient initial camera toward dental arch anterior (incisors) and frame jaw ~78% viewport height
+	const resolvedAnteriorYaw = useMemo(() => {
+		if (archCurve?.anchors && archCurve.anchors.length >= 2) {
+			const incisor = archCurve.anchors.find((a) => a.toothFdi === "41" || a.toothFdi === "31" || a.toothFdi === "11" || a.toothFdi === "21");
+			const molar = archCurve.anchors.find((a) => a.toothFdi === "48" || a.toothFdi === "38" || a.toothFdi === "18" || a.toothFdi === "28");
+			if (incisor && molar) {
+				return incisor.positionMm.y > molar.positionMm.y ? 156 : -24;
+			}
+		}
+		return -24;
+	}, [archCurve]);
+
+	useEffect(() => {
+		if (!volume) return;
+		const key = `${volume.id}|${resolvedAnteriorYaw}`;
+		if (lastVolumeOrientationKeyRef.current !== key && !hasManualOrbitRef.current) {
+			lastVolumeOrientationKeyRef.current = key;
+			setYaw(resolvedAnteriorYaw);
+			setPitch(10);
+			setZoom(hideImplants ? 1.85 : 1.42);
+			setPan({ x: 0, y: 0 });
+		}
+	}, [volume, resolvedAnteriorYaw, hideImplants, setYaw, setPitch, setZoom, setPan]);
+
+	useEffect(() => {
+		if (initialPreset) {
+			setActivePreset(initialPreset);
+		}
+	}, [initialPreset]);
+
+	const active3DImplants = useMemo(
+		() => (hideImplants ? [] : deriveActive3DImplants({ volume, implants3DWorld, implant3DWorld, implantCountMode })),
+		[hideImplants, volume, implants3DWorld, implant3DWorld, implantCountMode],
+	);
 	const airwayResult = useMemo(() => deriveAirwayAnalysis(volume, activePreset), [activePreset, volume]);
 
 	const { canvasRef, canvas2dRef, overlayCanvasRef, containerRef, glStateRef, canvasDims, isGpuActive, setIsGpuActive, effectiveHibernated, activeProfile, activeProfileRef } = useVolume3DContext({
-		volume, forceHibernated, setIsInteracting, yaw, pitch, zoom, pan, nervePoints, interpolatedNerve3D, implant3DWorld, implants3DWorld, active3DImplants, nerveAuditResult,
+		volume, forceHibernated, hideImplants, setIsInteracting, yaw, pitch, zoom, pan, nervePoints, interpolatedNerve3D, implant3DWorld, implants3DWorld, active3DImplants, nerveAuditResult,
 	});
 
 	useEffect(() => {
@@ -116,10 +157,11 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 			if (glStateRef.current && volume && volume.data && !volume.isDisposed) {
 				try {
 					renderWebGl2VolumeRaymarching(glStateRef.current, volume, activePreset, yaw, pitch, zoom, pan, width, height, isInteracting, clipping, 0, 0, active3DImplants, isMarActive, {
-						voxelStep: isInteracting ? activeProfileRef.current.interactiveVoxelStep : activeProfileRef.current.raymarchingVoxelStep,
-						maxSteps: isInteracting ? Math.min(64, activeProfileRef.current.interactiveMaxRaySteps) : activeProfileRef.current.maxRaySteps,
-						refineSteps: isInteracting ? 0 : activeProfileRef.current.bisectionRefineSteps,
+						voxelStep: isInteracting ? activeProfileRef.current.interactiveVoxelStep : Math.min(0.45, activeProfileRef.current.raymarchingVoxelStep),
+						maxSteps: isInteracting ? Math.min(72, activeProfileRef.current.interactiveMaxRaySteps) : Math.max(320, activeProfileRef.current.maxRaySteps),
+						refineSteps: isInteracting ? 0 : Math.max(4, activeProfileRef.current.bisectionRefineSteps),
 						max3DLimit: activeProfileRef.current.max3DTextureDimension,
+						colorMapMode: resolveColorMapCode(colorMap),
 					});
 					gpuSuccess = true;
 					if (!isGpuActive) setIsGpuActive(true);
@@ -131,24 +173,24 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 			if (isGpuActive) setIsGpuActive(false);
 			if (canvas2d) renderCanvas2DPreviewSlice(canvas2d, volume, activePreset, yaw, pitch, zoom, pan, width, height, isInteracting, clipping);
 		}
-	}, [volume, activePreset, yaw, pitch, zoom, pan, canvasDims, isInteracting, clipping, active3DImplants, isMarActive, activeProfile, effectiveHibernated, isGpuActive, canvasRef, canvas2dRef, containerRef, glStateRef, activeProfileRef, setIsGpuActive]);
+	}, [volume, activePreset, colorMap, yaw, pitch, zoom, pan, canvasDims, isInteracting, clipping, active3DImplants, isMarActive, activeProfile, effectiveHibernated, isGpuActive, canvasRef, canvas2dRef, containerRef, glStateRef, activeProfileRef, setIsGpuActive]);
 
 	return (
-		<div onDoubleClick={onDoubleClick} onPointerDownCapture={onPointerDownCapture} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className={`relative bg-black rounded-md overflow-hidden transition-all min-h-0 w-full h-full select-none ${isActive ? "ring-1 ring-cyan-500/50 border border-cyan-500/80 shadow-cyan-950/30" : "border border-cyan-500/30 hover:border-cyan-500/60"} ${extraClassName}`} style={{ backgroundColor: "#000000" }} data-testid="cbct-viewport-container-volume3d">
-			<CbctVolume3DHeaderToolbar switcherSlot={switcherSlot} activePreset={activePreset} onSelectPreset={(p) => { setActivePreset(p); setIsPresetOpen(false); }} isPresetOpen={isPresetOpen} onTogglePresetOpen={() => { setIsPresetOpen(v => !v); setIsProjectionsMenuOpen(false); }} isProjectionsMenuOpen={isProjectionsMenuOpen} onToggleProjectionsMenuOpen={() => { setIsProjectionsMenuOpen(v => !v); setIsPresetOpen(false); }} onSetOrientation={camera.handleSetOrientation} onSelectExtraProjection={(p) => { camera.setYaw(p.yaw); camera.setPitch(p.pitch); camera.setPan({ x: 0, y: 0 }); setIsProjectionsMenuOpen(false); }} isCoronalActive={camera.isCoronalActive} isSagittalActive={camera.isSagittalActive} isIsometricActive={camera.isIsometricActive} isExtraActive={camera.isExtraActive} activeExtraProjection={camera.activeExtraProjection} isAngleNear={camera.isAngleNear} isClippingOpen={isClippingOpen} hasActiveClipping={hasActiveClipping} onToggleClipping={() => setIsClippingOpen(v => !v)} implantCountMode={implantCountMode} onToggleImplantCountMode={() => setImplantCountMode(v => v === "quad" ? "single" : "quad")} isMarActive={isMarActive} onToggleMarActive={() => setIsMarActive(v => !v)} onResetCamera={camera.handleResetCamera} isMaximized={isMaximized} onToggleMaximize={onToggleMaximize} />
+		<div onDoubleClick={onDoubleClick} onPointerDownCapture={onPointerDownCapture} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className={`@container relative bg-black rounded-lg overflow-hidden transition-all min-h-0 w-full h-full select-none ${isActive ? "ring-1 ring-[var(--primary)]/60 border border-[var(--primary)]" : "border border-[var(--line)] hover:border-[var(--primary)]/50"} ${extraClassName}`} style={{ backgroundColor: "#000000" }} data-testid="cbct-viewport-container-volume3d">
+			<CbctVolume3DHeaderToolbar switcherSlot={switcherSlot} activePreset={activePreset} onSelectPreset={(p) => { setActivePreset(p); setIsPresetOpen(false); }} isPresetOpen={isPresetOpen} onTogglePresetOpen={() => { setIsPresetOpen(v => !v); setIsProjectionsMenuOpen(false); }} isProjectionsMenuOpen={isProjectionsMenuOpen} onToggleProjectionsMenuOpen={() => { setIsProjectionsMenuOpen(v => !v); setIsPresetOpen(false); }} onSetOrientation={(o) => { hasManualOrbitRef.current = true; camera.handleSetOrientation(o); }} onSelectExtraProjection={(p) => { hasManualOrbitRef.current = true; camera.setYaw(p.yaw); camera.setPitch(p.pitch); camera.setPan({ x: 0, y: 0 }); setIsProjectionsMenuOpen(false); }} isCoronalActive={camera.isCoronalActive} isSagittalActive={camera.isSagittalActive} isIsometricActive={camera.isIsometricActive} isExtraActive={camera.isExtraActive} activeExtraProjection={camera.activeExtraProjection} isAngleNear={camera.isAngleNear} isClippingOpen={isClippingOpen} hasActiveClipping={hasActiveClipping} onToggleClipping={() => setIsClippingOpen(v => !v)} implantCountMode={implantCountMode} onToggleImplantCountMode={() => setImplantCountMode(v => v === "quad" ? "single" : "quad")} hideImplants={hideImplants} isMarActive={isMarActive} onToggleMarActive={() => setIsMarActive(v => !v)} onResetCamera={() => { hasManualOrbitRef.current = false; setYaw(resolvedAnteriorYaw); setPitch(10); setZoom(hideImplants ? 1.85 : 1.42); setPan({ x: 0, y: 0 }); }} isMaximized={isMaximized} onToggleMaximize={onToggleMaximize} />
 			{isClippingOpen && <CbctVolume3DClippingPanel clipping={clipping} onClipChange={handleClipChange} onResetClipping={handleResetClipping} onQuickClipSpine={handleQuickClipSpine} onQuickClipOcciput={handleQuickClipOcciput} onStartInteraction={() => setIsInteracting(true)} onEndInteraction={() => setIsInteracting(false)} />}
 			{airwayResult && (
-				<div className="absolute top-10 left-2 z-30 bg-zinc-950/90 backdrop-blur-md px-3 py-2 rounded-md border border-cyan-500/50 shadow-2xl flex flex-col gap-1 text-[11px] pointer-events-auto max-w-[280px]" data-testid="cbct-airway-analysis-hud">
-					<div className="flex items-center justify-between font-bold text-cyan-300"><span className="flex items-center gap-1"><Wind className="w-3.5 h-3.5 text-cyan-400" /><span>Воздушные полости (Airway)</span></span><span className="font-mono text-xs">{airwayResult.totalVolumeCm3.toFixed(1)} см³</span></div>
-					<div className="text-[9.5px] leading-tight text-zinc-400 border-t border-zinc-800/80 pt-1">{airwayResult.clinicalSummary}</div>
+				<div className="absolute top-12 left-2 z-30 bg-[var(--paper-strong)]/95 backdrop-blur-md px-3 py-2 rounded-lg border border-[var(--line)] shadow-lg flex flex-col gap-1 text-[11px] pointer-events-auto max-w-[280px]" data-testid="cbct-airway-analysis-hud">
+					<div className="flex items-center justify-between font-semibold text-[var(--primary)]"><span className="flex items-center gap-1"><Wind className="w-3.5 h-3.5 text-[var(--primary)]" /><span>Дыхательные пути</span></span><span className="font-mono text-xs text-[var(--ink)]">{airwayResult.totalVolumeCm3.toFixed(1)} см³</span></div>
+					<div className="text-[10px] leading-tight text-[var(--ink-muted)] border-t border-[var(--line)] pt-1">{airwayResult.clinicalSummary}</div>
 				</div>
 			)}
 			<div ref={containerRef} className="flex-1 flex items-center justify-center min-h-0 relative w-full h-full" style={{ backgroundColor: "#000000" }}>
-				<canvas ref={canvasRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onContextMenu={(e) => e.preventDefault()} style={{ backgroundColor: "#000000", display: isGpuActive ? "block" : "none" }} className="absolute inset-0 w-full h-full object-contain cursor-grab active:cursor-grabbing z-0" data-testid="cbct-volume-3d-canvas" />
-				<canvas ref={canvas2dRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onContextMenu={(e) => e.preventDefault()} style={{ backgroundColor: "#000000", display: isGpuActive ? "none" : "block" }} className="absolute inset-0 w-full h-full object-contain cursor-grab active:cursor-grabbing z-0" data-testid="cbct-volume-3d-canvas-2d" />
+				<canvas ref={canvasRef} onMouseDown={(e) => { hasManualOrbitRef.current = true; handleMouseDown(e); }} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={(e) => { hasManualOrbitRef.current = true; handleWheel(e); }} onTouchStart={(e) => { hasManualOrbitRef.current = true; handleTouchStart(e); }} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onContextMenu={(e) => e.preventDefault()} style={{ backgroundColor: "#000000" }} className="absolute inset-0 w-full h-full object-contain cursor-grab active:cursor-grabbing z-0" data-testid="cbct-volume-3d-canvas" />
+				<canvas ref={canvas2dRef} onMouseDown={(e) => { hasManualOrbitRef.current = true; handleMouseDown(e); }} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={(e) => { hasManualOrbitRef.current = true; handleWheel(e); }} onTouchStart={(e) => { hasManualOrbitRef.current = true; handleTouchStart(e); }} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onContextMenu={(e) => e.preventDefault()} style={{ backgroundColor: "#000000", display: isGpuActive ? "none" : "block" }} className="absolute inset-0 w-full h-full object-contain cursor-grab active:cursor-grabbing z-0" data-testid="cbct-volume-3d-canvas-2d" />
 				<canvas ref={overlayCanvasRef} style={{ backgroundColor: "transparent" }} className="absolute inset-0 w-full h-full object-contain pointer-events-none z-10" data-testid="cbct-volume-3d-overlay-canvas" />
 			</div>
-			<CbctVolume3DTelemetryHud volume={volume} activePreset={activePreset} crosshairMm={crosshairMm} yaw={yaw} pitch={pitch} hasActiveClipping={hasActiveClipping} effectiveHibernated={effectiveHibernated} isGpuActive={isGpuActive} lastRenderTimeMs={glStateRef.current?.lastRenderTimeMs} isMarActive={isMarActive} />
+			<CbctVolume3DTelemetryHud volume={volume} activePreset={activePreset} crosshairMm={crosshairMm} yaw={yaw} pitch={pitch} hasActiveClipping={hasActiveClipping} effectiveHibernated={effectiveHibernated} isGpuActive={isGpuActive} lastRenderTimeMs={glStateRef.current?.lastRenderTimeMs} isMarActive={isMarActive} isMaximized={isMaximized} />
 		</div>
 	);
 };

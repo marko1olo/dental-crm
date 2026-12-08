@@ -294,7 +294,7 @@ export const CbctSkullProjectionsToolbar: React.FC<
 			role="toolbar"
 			aria-label="Проекции 3D объема черепа"
 			data-testid="cbct-skull-projections-toolbar"
-			className={`h-9 min-h-[34px] max-h-[36px] inline-flex items-center bg-zinc-950/90 backdrop-blur-md px-1.5 py-0.5 rounded-lg border border-zinc-800 shadow-xl pointer-events-auto gap-1 select-none z-20 ${className}`}
+			className={`h-9 min-h-[34px] max-h-[36px] inline-flex items-center bg-[var(--paper-strong)]/95 backdrop-blur-md px-1.5 py-0.5 rounded-lg border border-[var(--line)] shadow-lg pointer-events-auto gap-1 select-none z-20 ${className}`}
 		>
 			{SKULL_PROJECTIONS.map((proj) => {
 				const active = isNear(proj.yaw, proj.pitch);
@@ -310,15 +310,15 @@ export const CbctSkullProjectionsToolbar: React.FC<
 						data-testid={`cbct-skull-proj-${proj.key}`}
 						className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md group ${
 							active
-								? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
-								: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+								? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60 font-semibold"
+								: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)]"
 						}`}
 						leftIcon={<SkullSvgIcon
 							projection={proj.key}
 							className={`w-3.5 h-3.5 transition-colors ${
 								active
-									? "text-cyan-300"
-									: "text-zinc-400 group-hover:text-cyan-300"
+									? "text-[var(--primary)]"
+									: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 							}`}
 						/>}
 					>
@@ -331,7 +331,7 @@ export const CbctSkullProjectionsToolbar: React.FC<
 
 			{onResetCamera && (
 				<>
-					<div className="w-[1px] h-4 bg-zinc-800/80 mx-0.5 shrink-0" />
+					<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 					<DenteButton
 						type="button"
 						variant="ghost"
@@ -340,7 +340,7 @@ export const CbctSkullProjectionsToolbar: React.FC<
 						title="Сброс масштаба и угла камеры (30°, 12°, 1.0x)"
 						aria-label="Сброс камеры черепа"
 						data-testid="cbct-btn-reset-skull-proj"
-						className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80 bg-zinc-900/80"
+						className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] bg-[var(--paper-soft)]"
 					>
 						<RotateCcw className="w-3.5 h-3.5" />
 					</DenteButton>

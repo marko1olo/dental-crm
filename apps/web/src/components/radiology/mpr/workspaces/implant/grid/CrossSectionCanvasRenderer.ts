@@ -91,19 +91,75 @@ export function renderCrossSectionToCanvas(canvas: HTMLCanvasElement, opts: Cros
 
 	if (selectedImplant && implantPose) {
 		ctx.save();
-		const crest = morphometry?.crestApexMm ?? { x: width * (slice.pixelSpacingMm || 0.25) * 0.5, y: height * (slice.pixelSpacingMm || 0.25) * 0.3 };
-		const geom = calculateImplantCrossSectionGeometry(selectedImplant, implantPose, crest);
+		const spacingMm = slice.pixelSpacingMm || 0.25;
+		const heightMm = height * spacingMm;
+		const rawCrest = morphometry?.crestApexMm ?? { x: width * spacingMm * 0.5, y: heightMm * 0.28 };
+		const safetyMm = selectedImplant.safetyZoneMm ?? 2.0;
+		const maxAllowedEntryY = Math.max(1.2, heightMm - selectedImplant.lengthMm - safetyMm - 2.2);
+		const visualCrest = {
+			x: rawCrest.x,
+			y: Math.min(rawCrest.y, Math.max(1.2, maxAllowedEntryY - Math.max(0, implantPose.depthMm))),
+		};
+		const geom = calculateImplantCrossSectionGeometry(selectedImplant, implantPose, visualCrest);
 		const toCx = (mm: number) => mm * pxPerMm, toCy = (mm: number) => mm * pxPerMm;
 
-		ctx.strokeStyle = isActive ? "rgba(245, 158, 11, 0.7)" : "rgba(245, 158, 11, 0.4)";
-		ctx.lineWidth = 1.2; ctx.setLineDash([3, 2]); ctx.beginPath();
+		// Subtle 2 mm amber safety margin outline
+		ctx.strokeStyle = isActive ? "rgba(245, 158, 11, 0.72)" : "rgba(245, 158, 11, 0.45)";
+		ctx.lineWidth = 1.25; ctx.setLineDash([3, 2]); ctx.beginPath();
 		geom.safetyZonePolygonMm.forEach((pt, i) => { const x = toCx(pt.x), y = toCy(pt.y); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
 		ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
 
-		ctx.fillStyle = isActive ? "rgba(16, 185, 129, 0.45)" : "rgba(16, 185, 129, 0.25)";
-		ctx.strokeStyle = selectedImplant.platformColorHex || "#10b981"; ctx.lineWidth = 1.6; ctx.beginPath();
+		// Translucent titanium / medical teal-blue fixture body (trabecular bone stays readable underneath)
+		ctx.fillStyle = isActive ? "rgba(14, 165, 233, 0.34)" : "rgba(14, 165, 233, 0.22)";
+		ctx.strokeStyle = "#0ea5e9"; ctx.lineWidth = 1.75; ctx.beginPath();
 		geom.implantPolygonMm.forEach((pt, i) => { const x = toCx(pt.x), y = toCy(pt.y); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
 		ctx.closePath(); ctx.fill(); ctx.stroke();
+
+		// Subtle virtual crown / abutment silhouette above implant platform
+		const p0 = geom.implantPolygonMm[0];
+		const p1 = geom.implantPolygonMm[1];
+		if (p0 && p1) {
+			const cx0 = toCx(p0.x), cy0 = toCy(p0.y);
+			const cx1 = toCx(p1.x), cy1 = toCy(p1.y);
+			const midX = (cx0 + cx1) * 0.5;
+			const midY = (cy0 + cy1) * 0.5;
+			const crownH = 5.5 * pxPerMm;
+			const crownHalfW = Math.max(Math.abs(cx1 - cx0) * 0.78, 2.4 * pxPerMm);
+			ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+			ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+			ctx.lineWidth = 1.0;
+			ctx.beginPath();
+			ctx.moveTo(cx0, cy0);
+			ctx.lineTo(midX - crownHalfW, Math.max(2, midY - crownH));
+			ctx.lineTo(midX + crownHalfW, Math.max(2, midY - crownH));
+			ctx.lineTo(cx1, cy1);
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+		}
 		ctx.restore();
 	}
+
+	// Crisp right-edge millimeter scale ruler (1 mm minor / 5 mm major ticks)
+	ctx.save();
+	ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+	ctx.fillStyle = "rgba(226, 232, 240, 0.8)";
+	ctx.lineWidth = 1.0;
+	ctx.font = "8px monospace";
+	ctx.textAlign = "right";
+	ctx.textBaseline = "middle";
+	const totalMm = Math.floor(height / pxPerMm);
+	for (let mm = 0; mm <= totalMm; mm += 1) {
+		const y = Math.round(mm * pxPerMm) + 0.5;
+		const isMajor = mm % 5 === 0;
+		const tickW = isMajor ? 7 : 3.5;
+		ctx.beginPath();
+		ctx.moveTo(width - tickW, y);
+		ctx.lineTo(width - 1, y);
+		ctx.stroke();
+		if (isMajor && mm > 0 && mm < totalMm - 1) {
+			ctx.fillText(`${mm}`, width - 9, y);
+		}
+	}
+	ctx.restore();
 }

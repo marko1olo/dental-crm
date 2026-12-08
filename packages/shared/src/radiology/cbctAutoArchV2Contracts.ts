@@ -105,8 +105,11 @@ export function calibrateCbctVolumeHistogram(
 
 	const bins = new Int32Array(BIN_COUNT);
 	let validCount = 0;
+	let inFovCount = 0;
 	let minVal = Number.POSITIVE_INFINITY;
+	let minInFovVal = Number.POSITIVE_INFINITY;
 	let maxVal = Number.NEGATIVE_INFINITY;
+	let above2800Count = 0;
 
 	for (let i = 0; i < count; i++) {
 		const raw = sampledHuValues[i];
@@ -114,9 +117,16 @@ export function calibrateCbctVolumeHistogram(
 		validCount++;
 		if (raw < minVal) minVal = raw;
 		if (raw > maxVal) maxVal = raw;
+		// Circular CBCT FOV padding often sits at -2047..-1500; track non-padding inside-FOV count separately
+		if (raw > -1450) {
+			inFovCount++;
+			if (raw < minInFovVal) minInFovVal = raw;
+		}
+		if (raw > 2800) above2800Count++;
 		const binIdx = clamp(Math.floor((raw - BIN_MIN_HU) / BIN_STEP_HU), 0, BIN_COUNT - 1);
 		bins[binIdx] = (bins[binIdx] ?? 0) + 1;
 	}
+	const effectiveCount = Math.max(1, inFovCount > validCount * 0.15 ? inFovCount : validCount);
 
 	if (validCount === 0) {
 		return {
@@ -155,8 +165,8 @@ export function calibrateCbctVolumeHistogram(
 	}
 	const airPeakRaw = BIN_MIN_HU + (airBin + 0.5) * BIN_STEP_HU;
 
-	// Soft-tissue peak: strongest peak around airPeakRaw + [550..1350]
-	const softMinRaw = airPeakRaw + 550;
+	// Soft-tissue peak: strongest peak around airPeakRaw + [350..1350] (handles both +1040 std and +400..+550 raw CBCT offsets)
+	const softMinRaw = airPeakRaw + 350;
 	const softMaxRaw = airPeakRaw + 1350;
 	const softStart = clamp(Math.floor((softMinRaw - BIN_MIN_HU) / BIN_STEP_HU), 0, BIN_COUNT - 1);
 	const softEnd = clamp(Math.floor((softMaxRaw - BIN_MIN_HU) / BIN_STEP_HU), 0, BIN_COUNT - 1);
@@ -169,33 +179,42 @@ export function calibrateCbctVolumeHistogram(
 			softBin = b;
 		}
 	}
+	const softWindowCount =
+		(bins[Math.max(0, softBin - 1)] ?? 0) +
+		(bins[softBin] ?? 0) +
+		(bins[Math.min(BIN_COUNT - 1, softBin + 1)] ?? 0);
 	const softTissuePeakRaw =
 		softCount > 0 ? BIN_MIN_HU + (softBin + 0.5) * BIN_STEP_HU : airPeakRaw + 1040;
 
-	// Detect shifted/uncalibrated CBCT scale even when circular FOV padding sits at -1000/-1720:
+	// Detect shifted/uncalibrated CBCT scale even when circular FOV padding sits at -1720..-2047:
 	// If inside-FOV air sits near -350..+350 AND soft-tissue sits above +350 (typical raw unsigned offset),
 	// normalize soft-tissue peak onto anatomical +40 HU.
 	const isShiftedRawScale =
 		(minVal >= -150 && airPeakRaw > -350) ||
+		(minInFovVal >= -450 && airPeakRaw > -350) ||
 		(airPeakRaw > -350 &&
-			softCount > validCount * 0.008 &&
-			softTissuePeakRaw > 350 &&
-			softTissuePeakRaw <= 1350 &&
-			softTissuePeakRaw - airPeakRaw >= 450);
+			softWindowCount > effectiveCount * 0.004 &&
+			softTissuePeakRaw > 300 &&
+			softTissuePeakRaw <= 1450 &&
+			softTissuePeakRaw - airPeakRaw >= 350);
 
 	const shiftOffsetHu = isShiftedRawScale
-		? softCount > validCount * 0.008
+		? softWindowCount > effectiveCount * 0.004
 			? Math.round(40 - softTissuePeakRaw)
 			: Math.round(-1000 - airPeakRaw)
 		: 0;
 	const softNormalized = softTissuePeakRaw + shiftOffsetHu;
 
+	// If > 8% of in-FOV voxels exceed 2800 HU (e.g. stretched 14-bit raw CT gain), stretch upper thresholds adaptively
+	const highHuFraction = above2800Count / effectiveCount;
+	const gainScale = highHuFraction > 0.08 && maxVal > 6000 ? clamp(1.0 + highHuFraction * 2.5, 1.0, 2.2) : 1.0;
+
 	// Adaptive thresholds anchored on calibrated soft tissue (+40 HU nominal)
 	const softAnchor = clamp(softNormalized, -80, 180);
-	const cancellousBoneThresholdHu = Math.round(softAnchor + 260);
-	const corticalBoneThresholdHu = Math.round(softAnchor + 610);
-	const enamelThresholdHu = Math.round(softAnchor + 1560);
-	const metalArtifactThresholdHu = Math.max(2800, Math.round(softAnchor + 2760));
+	const cancellousBoneThresholdHu = Math.round(softAnchor + 260 * gainScale);
+	const corticalBoneThresholdHu = Math.round(softAnchor + 610 * gainScale);
+	const enamelThresholdHu = Math.round(softAnchor + 1560 * gainScale);
+	const metalArtifactThresholdHu = Math.max(2800, Math.round(softAnchor + 2760 * gainScale));
 
 	const boneAndTeethFraction = (() => {
 		let dense = 0;

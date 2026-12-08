@@ -16,11 +16,13 @@ import type React from "react";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	DEFAULT_VIEWPORT_TRANSFORM,
+	applyColorMapAndSharpenRgba,
 	type MprSliceExtractionResult,
 	type ViewportTransform,
 } from "../../cbctMprMath";
 import { resolveAdaptiveInterpolationMethod } from "../cbctAdaptiveSlicePipeline";
 import { CbctWorkerBridge, isStaleSliceRequestError } from "../cbctWorkerBridge";
+import { syncExtractAllPlanes } from "../workerBridge/syncFallbackReslice";
 import { getSharedCbctGlContext } from "../webgl/CbctVolumeGlContext";
 import type {
 	OrthogonalMprSliceRenderContext,
@@ -75,6 +77,8 @@ export function updateOffscreenSlice(
 	offRef: React.MutableRefObject<HTMLCanvasElement | null>,
 	imgDataRef: React.MutableRefObject<ImageData | null>,
 	slice: MprSliceExtractionResult,
+	colorMap?: string | undefined,
+	sharpenAmount = 0,
 ): void {
 	if (typeof document === "undefined") return;
 	const { widthPx, heightPx } = slice.metadata;
@@ -93,6 +97,7 @@ export function updateOffscreenSlice(
 		imgDataRef.current = offCtx.createImageData(widthPx, heightPx);
 	}
 	imgDataRef.current.data.set(slice.data);
+	applyColorMapAndSharpenRgba(imgDataRef.current.data, widthPx, heightPx, colorMap, sharpenAmount);
 	offCtx.putImageData(imgDataRef.current, 0, 0);
 }
 
@@ -144,6 +149,8 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 		windowWidth,
 		windowLevel,
 		invertColors,
+		colorMap,
+		sharpenAmount = 0,
 		slabMode,
 		slabThicknessMm,
 		doctorCbctDefaults,
@@ -242,58 +249,84 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 	const bridge = bridgeRef.current;
 	bridge.initVolume(volume);
 
+	const renderOptions = {
+		windowWidth,
+		windowLevel,
+		invert: invertColors,
+		slabMode,
+		slabThicknessMm,
+		interpolation: effectiveInterpolation === "nearest" ? ("nearest" as const) : ("trilinear" as const),
+		gamma: 1.50,
+		useSoftKnee: false,
+		softKneeCeiling: 215.0,
+		airCutoffHU: -500.0,
+	};
+
+	const paintSlices = (slices: {
+		axial: MprSliceExtractionResult;
+		coronal: MprSliceExtractionResult;
+		sagittal: MprSliceExtractionResult;
+	}) => {
+		updateOffscreenSlice(axialOffscreenRef, axialImgDataRef, slices.axial, colorMap, sharpenAmount);
+		updateOffscreenSlice(coronalOffscreenRef, coronalImgDataRef, slices.coronal, colorMap, sharpenAmount);
+		updateOffscreenSlice(sagittalOffscreenRef, sagittalImgDataRef, slices.sagittal, colorMap, sharpenAmount);
+
+		const currentTransforms = transformsRef.current;
+
+		drawOffscreenToCanvas(
+			axialBaseCanvasRef.current,
+			axialOffscreenRef.current,
+			currentTransforms.axial ?? DEFAULT_VIEWPORT_TRANSFORM,
+			slices.axial.metadata.widthPx,
+			slices.axial.metadata.heightPx,
+		);
+		drawOffscreenToCanvas(
+			coronalBaseCanvasRef.current,
+			coronalOffscreenRef.current,
+			currentTransforms.coronal ?? DEFAULT_VIEWPORT_TRANSFORM,
+			slices.coronal.metadata.widthPx,
+			slices.coronal.metadata.heightPx,
+		);
+		drawOffscreenToCanvas(
+			sagittalBaseCanvasRef.current,
+			sagittalOffscreenRef.current,
+			currentTransforms.sagittal ?? DEFAULT_VIEWPORT_TRANSFORM,
+			slices.sagittal.metadata.widthPx,
+			slices.sagittal.metadata.heightPx,
+		);
+	};
+
+	// Cold-boot instant synchronous first frame while Web Worker clones volume & warms up
+	if (!axialOffscreenRef.current?.width && !bridge.isFallbackMode()) {
+		try {
+			const instantSlices = syncExtractAllPlanes({
+				volume,
+				crosshairMm,
+				obliqueAngles,
+				options: renderOptions,
+				requestId: reqId,
+			});
+			paintSlices(instantSlices);
+		} catch (err) {
+			clientLogger.warn("[useCbctSliceRenderer] Instant first-frame sync fallback error", err, {
+				module: "SlicePixelBufferBuilder",
+			});
+		}
+	}
+
 	bridge
 		.renderAllPlanes({
 			volume,
 			crosshairMm,
 			obliqueAngles,
-			options: {
-				windowWidth,
-				windowLevel,
-				invert: invertColors,
-				slabMode,
-				slabThicknessMm,
-				interpolation: effectiveInterpolation === "nearest" ? "nearest" : "trilinear",
-				gamma: 1.50,
-				useSoftKnee: false,
-				softKneeCeiling: 215.0,
-				airCutoffHU: -500.0,
-			},
+			options: renderOptions,
 			requestId: reqId,
 		})
 		.then((slices) => {
-			// Discard outdated render response
 			if (reqId !== latestRenderReqIdRef.current || !isOpen) {
 				return;
 			}
-
-			updateOffscreenSlice(axialOffscreenRef, axialImgDataRef, slices.axial);
-			updateOffscreenSlice(coronalOffscreenRef, coronalImgDataRef, slices.coronal);
-			updateOffscreenSlice(sagittalOffscreenRef, sagittalImgDataRef, slices.sagittal);
-
-			const currentTransforms = transformsRef.current;
-
-			drawOffscreenToCanvas(
-				axialBaseCanvasRef.current,
-				axialOffscreenRef.current,
-				currentTransforms.axial ?? DEFAULT_VIEWPORT_TRANSFORM,
-				slices.axial.metadata.widthPx,
-				slices.axial.metadata.heightPx,
-			);
-			drawOffscreenToCanvas(
-				coronalBaseCanvasRef.current,
-				coronalOffscreenRef.current,
-				currentTransforms.coronal ?? DEFAULT_VIEWPORT_TRANSFORM,
-				slices.coronal.metadata.widthPx,
-				slices.coronal.metadata.heightPx,
-			);
-			drawOffscreenToCanvas(
-				sagittalBaseCanvasRef.current,
-				sagittalOffscreenRef.current,
-				currentTransforms.sagittal ?? DEFAULT_VIEWPORT_TRANSFORM,
-				slices.sagittal.metadata.widthPx,
-				slices.sagittal.metadata.heightPx,
-			);
+			paintSlices(slices);
 		})
 		.catch((err) => {
 			if (isStaleSliceRequestError(err)) {

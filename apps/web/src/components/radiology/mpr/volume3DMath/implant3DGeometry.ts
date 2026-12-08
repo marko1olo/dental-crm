@@ -5,7 +5,7 @@ import type { Volume3DImplantParam } from "./types";
 export function convertImplantWorldToVolume3DParam(
 	implant: Implant3DWorldProjection,
 	volume: CbctVoxelVolume,
-	colorRgb: [number, number, number] = [0.0, 1.0, 0.45],
+	colorRgb: [number, number, number] = [0.08, 0.68, 0.88],
 ): Volume3DImplantParam {
 	const origin = volume.originMm ?? { x: 0, y: 0, z: 0 };
 	const sp = volume.spacingMm;

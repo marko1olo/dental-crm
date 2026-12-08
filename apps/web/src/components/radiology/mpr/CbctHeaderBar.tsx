@@ -29,11 +29,15 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	} = props;
 
 	return (
-		<header className="min-h-12 px-3 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center justify-between gap-2 sm:gap-3 select-none flex-shrink-0 z-30 relative">
-			<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
-			<CbctHeaderModeTabs studioMode={studioMode} onSelectStudioMode={handleSelectStudioMode} />
+		<header className="min-h-12 px-3 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-2 lg:gap-4 select-none flex-shrink-0 z-30 relative">
+			<div className="min-w-0 shrink-0 flex items-center">
+				<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
+			</div>
+			<div className="shrink-0 flex items-center">
+				<CbctHeaderModeTabs studioMode={studioMode} onSelectStudioMode={handleSelectStudioMode} />
+			</div>
 
-			<div className="flex items-center gap-1.5 sm:gap-2">
+			<div className="ml-auto shrink-0 flex items-center justify-end gap-1.5">
 				{onChangeWindowWidth && onChangeWindowLevel && (
 					<div className="relative">
 						<DenteButton
@@ -41,7 +45,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 							variant="secondary"
 							size="sm"
 							onClick={() => setIsContrastOpen((prev) => !prev)}
-							className="h-8 px-2 text-xs gap-1 shadow-none text-[var(--ink)]"
+							className="h-8 max-lg:w-11 max-lg:px-0 max-lg:gap-0 lg:px-2 text-xs gap-1 shadow-none text-[var(--ink)]"
 							title="Настройка контраста и яркости (W/L)"
 							data-testid="cbct-header-wl-toggle-btn"
 							leftIcon={<Sliders className="w-3.5 h-3.5 text-[var(--ink)]" />}

@@ -141,9 +141,9 @@ export const CbctQuickWlBar: React.FC<CbctQuickWlBarProps> = ({
 }) => {
 	return (
 		<div
-			className={`inline-flex items-center gap-1 pointer-events-auto select-none bg-zinc-950/85 backdrop-blur-md p-0.5 rounded-md border border-zinc-800 shadow-md ${className}`}
+			className={`inline-flex items-center gap-1 pointer-events-auto select-none bg-[var(--paper-strong)]/95 backdrop-blur-md p-0.5 rounded-lg border border-[var(--line)] shadow-md ${className}`}
 			role="group"
-			aria-label="Быстрые пресеты W/L контрастности"
+			aria-label="Быстрые пресеты контрастности"
 			data-testid="cbct-quick-wl-bar"
 		>
 			{CBCT_QUICK_WL_PRESETS.map((preset) => {
@@ -164,14 +164,14 @@ export const CbctQuickWlBar: React.FC<CbctQuickWlBarProps> = ({
 								windowLevel: preset.windowLevel,
 							});
 						}}
-						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold gap-1 shadow-none ${
+						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded-md text-[10px] font-medium gap-1 shadow-none ${
 							isCurrent
-								? "bg-cyan-950/70 text-cyan-200 font-medium border-cyan-500/50 shadow-xs hover:bg-cyan-950/80"
-								: "bg-zinc-900/80 border-zinc-700/70 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800"
+								? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/50 shadow-xs"
+								: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 						title={preset.descriptionRu}
 						data-testid={preset.testId}
-						leftIcon={isCurrent ? <Check className="w-3 h-3 text-cyan-200 shrink-0" /> : undefined}
+						leftIcon={isCurrent ? <Check className="w-3 h-3 text-[var(--primary)] shrink-0" /> : undefined}
 					>
 						<span className="truncate">{preset.shortLabel}</span>
 					</DenteButton>
@@ -282,12 +282,12 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 
 	return (
 		<div
-			className={`inline-flex items-center gap-1 pointer-events-auto select-none bg-zinc-950/85 backdrop-blur-md p-0.5 rounded-md border border-zinc-800 shadow-md ${className}`}
+			className={`inline-flex items-center gap-1 pointer-events-auto select-none bg-[var(--paper-strong)]/95 backdrop-blur-md p-0.5 rounded-lg border border-[var(--line)] shadow-md ${className}`}
 			role="group"
-			aria-label="Цветовые карты и резкость балочек WebGL2"
+			aria-label="Цветовые карты и резкость"
 			data-testid="cbct-quick-colormap-bar"
 		>
-			<Palette className="w-3.5 h-3.5 text-purple-400 ml-1 mr-0.5 shrink-0 hidden sm:inline-block" />
+			<Palette className="w-3.5 h-3.5 text-[var(--primary)] ml-1 mr-0.5 shrink-0 hidden sm:inline-block" />
 
 			{CBCT_QUICK_COLORMAP_PRESETS.map((preset) => {
 				const isCurrent = activeColorMap === preset.id;
@@ -300,21 +300,21 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 							e.stopPropagation();
 							handleSelectColormap(preset.id);
 						}}
-						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold gap-1 ${
+						className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded-md text-[10px] font-medium gap-1 ${
 							isCurrent
-								? "bg-purple-950/70 text-purple-200 font-medium border border-purple-500/50 shadow-xs hover:bg-purple-950/80"
-								: "bg-zinc-900/80 border border-zinc-700/70 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800"
+								? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/50 shadow-xs"
+								: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 						title={preset.descriptionRu}
 						data-testid={preset.testId}
-						leftIcon={isCurrent ? <Check className="w-3 h-3 text-purple-200 shrink-0" /> : undefined}
+						leftIcon={isCurrent ? <Check className="w-3 h-3 text-[var(--primary)] shrink-0" /> : undefined}
 					>
 						<span>{preset.shortLabel}</span>
 					</DenteButton>
 				);
 			})}
 
-			<div className="w-px h-4 bg-zinc-700/80 mx-0.5 shrink-0" role="separator" />
+			<div className="w-px h-4 bg-[var(--line)] mx-0.5 shrink-0" role="separator" />
 
 			{/* Trabecular Bone Sharpening Toggle */}
 			<DenteButton
@@ -324,14 +324,14 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 					e.stopPropagation();
 					handleToggleSharpen();
 				}}
-				className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded text-[10px] font-semibold gap-1 ${
+				className={`h-6 min-h-[24px] max-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-0.5 rounded-md text-[10px] font-medium gap-1 ${
 					currentSharpen > 0
-						? "bg-emerald-950/70 text-emerald-200 font-medium border border-emerald-500/50 shadow-xs ring-1 ring-emerald-400/30 hover:bg-emerald-950/80"
-						: "bg-zinc-900/80 border border-zinc-700/70 text-zinc-300 hover:text-white hover:bg-zinc-800"
+						? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/50 shadow-xs"
+						: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 				}`}
-				title={`Резкость балочек кости (Лапласиан): ${currentSharpen <= 0.05 ? "Выкл" : currentSharpen <= 0.55 ? "50%" : "100%"}`}
+				title={`Резкость костной структуры: ${currentSharpen <= 0.05 ? "Выкл" : currentSharpen <= 0.55 ? "50%" : "100%"}`}
 				data-testid="cbct-quick-sharpen-toggle"
-				leftIcon={<Sparkles className={`w-3 h-3 shrink-0 ${currentSharpen > 0 ? "text-emerald-200" : "text-zinc-400"}`} />}
+				leftIcon={<Sparkles className={`w-3 h-3 shrink-0 ${currentSharpen > 0 ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`} />}
 			>
 				<span>
 					Резкость: {currentSharpen <= 0.05 ? "Выкл" : currentSharpen <= 0.55 ? "50%" : "100%"}

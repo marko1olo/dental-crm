@@ -9,8 +9,10 @@ import {
 	DEFAULT_MAXILLARY_ARCH_ANCHORS,
 } from "../dentalCurveEngine";
 import type { CbctHuCalibrationResult } from "../cbctAutoArchTypes";
+import { sampleMipHUContinuous } from "../cbctAutoArchTypes";
 import type { MipSlabRef } from "./polarRayTracer";
 import { computeJawCenter, rayTraceRidgeRadiusDetailed } from "./polarRayTracer";
+import { traceSingleArcPointsMm } from "./singleArcPcaTracer";
 import type { CbctJawGeometryClass } from "@dental/shared/radiology";
 
 const ANGLE_DEGS = [-14, 0, 16, 30, 45, 60, 74, 87, 93, 106, 120, 135, 150, 164, 180, 194];
@@ -48,6 +50,23 @@ export function detectDentalArchCentroids(
 		angleRad: (deg * Math.PI) / 180,
 		isRight: i < 8,
 	}));
+
+	if (jawCenter.pcaAxis) {
+		const singleArcPts = traceSingleArcPointsMm(mip, jawCenter, specs.length, options?.calibration);
+		if (singleArcPts && singleArcPts.length === specs.length) {
+			return specs.map((spec, i) => {
+				const def = defaultAnchors[i] ?? fallbackAnchor;
+				const pt = singleArcPts[i] ?? { x: jawCenter.centerX, y: jawCenter.centerY };
+				return {
+					id: `a-${spec.fdi}`,
+					toothFdi: spec.fdi,
+					labelRu: def?.labelRu ?? spec.fdi,
+					positionMm: pt,
+					isQuadrantRight: spec.isRight,
+				};
+			});
+		}
+	}
 
 	const detailedRays = specs.map((spec, i) => {
 		const def = defaultAnchors[i] ?? fallbackAnchor;
@@ -105,16 +124,52 @@ export function detectDentalArchCentroids(
 		}
 	}
 
-	// Convex U-arch guard on full bilateral arches: prevent sharp inward tongue-collapse dips (> 7mm below neighbor chord)
-	if (!jawCenter.isHemiJaw && !options?.isSmallFov && jawCenter.archSpanXMm >= 60) {
-		for (let pass = 0; pass < 2; pass++) {
+	// Gentle Bilateral Symmetry ONLY on full-arch / bilateral volumes
+	const isSectorOrHemi =
+		jawCenter.isHemiJaw ||
+		options?.jawClass === "hemi_jaw_left" ||
+		options?.jawClass === "hemi_jaw_right" ||
+		(Boolean(options?.isSmallFov) && jawCenter.archSpanXMm < 46);
+
+	const allowSymmetry =
+		!jawCenter.isHemiJaw &&
+		!isSectorOrHemi &&
+		options?.jawClass !== "hemi_jaw_left" &&
+		options?.jawClass !== "hemi_jaw_right";
+
+	// Fill unilateral shadow/metal blackout rays from contralateral real bone radius on bilateral arches
+	if (allowSymmetry && jawCenter.archSpanXMm >= 44) {
+		for (let i = 0; i < rawRadii.length; i++) {
+			if (detailedRays[i]?.hasBoneSignal) continue;
+			const oppIdx = 15 - i;
+			if (detailedRays[oppIdx]?.hasBoneSignal) {
+				const oppR = detailedRays[oppIdx]?.radius ?? rawRadii[i] ?? 40;
+				const curR = rawRadii[i] ?? oppR;
+				rawRadii[i] = 0.85 * oppR + 0.15 * curR;
+			}
+		}
+	}
+
+	// Convex U-arch & metal-streak spike guard on bilateral arches:
+	// bridge 1-ray and 2-ray dark gaps (stitched FOV midline dips) and suppress sudden S-bend outward streaks
+	if (!jawCenter.isHemiJaw && !isSectorOrHemi && jawCenter.archSpanXMm >= 44) {
+		for (let pass = 0; pass < 4; pass++) {
 			for (let i = 1; i < rawRadii.length - 1; i++) {
 				const rPrev = rawRadii[i - 1] ?? 40;
 				const rCur = rawRadii[i] ?? 40;
 				const rNext = rawRadii[i + 1] ?? 40;
 				const chordR = chordRadiusAtRay(i - 1, rPrev, i + 1, rNext, i);
-				if (rCur < chordR - 7.0) {
+				if (rCur < chordR - 3.0 || rCur > chordR + 5.0) {
 					rawRadii[i] = chordR;
+				}
+			}
+			for (let i = 2; i < rawRadii.length - 2; i++) {
+				const rPrev2 = rawRadii[i - 2] ?? 40;
+				const rCur = rawRadii[i] ?? 40;
+				const rNext2 = rawRadii[i + 2] ?? 40;
+				const wideChordR = chordRadiusAtRay(i - 2, rPrev2, i + 2, rNext2, i);
+				if (rCur < wideChordR - 4.0 || rCur > wideChordR + 6.0) {
+					rawRadii[i] = wideChordR;
 				}
 			}
 		}
@@ -127,26 +182,20 @@ export function detectDentalArchCentroids(
 		return [prev, cur, next].sort((a, b) => a - b)[1] ?? cur;
 	});
 
-	// Step Clamping (<= 8 mm delta)
+	// Step Clamping (<= 5.0 mm delta on bilateral arches, <= 8.0 mm on small FOV)
+	const maxStepDeltaMm = allowSymmetry && jawCenter.archSpanXMm >= 44 ? 5.0 : 8.0;
 	for (let i = 1; i < medRadii.length; i++) {
 		const curVal = medRadii[i] ?? 40;
 		const prevVal = medRadii[i - 1] ?? curVal;
 		const diff = curVal - prevVal;
-		if (Math.abs(diff) > 8.0) medRadii[i] = prevVal + Math.sign(diff) * 8.0;
+		if (Math.abs(diff) > maxStepDeltaMm) medRadii[i] = prevVal + Math.sign(diff) * maxStepDeltaMm;
 	}
 	for (let i = medRadii.length - 2; i >= 0; i--) {
 		const curVal = medRadii[i] ?? 40;
 		const nextVal = medRadii[i + 1] ?? curVal;
 		const diff = curVal - nextVal;
-		if (Math.abs(diff) > 8.0) medRadii[i] = nextVal + Math.sign(diff) * 8.0;
+		if (Math.abs(diff) > maxStepDeltaMm) medRadii[i] = nextVal + Math.sign(diff) * maxStepDeltaMm;
 	}
-
-	// Gentle Bilateral Symmetry ONLY on full-arch bilateral volumes with genuine bone signal on both sides and low natural asymmetry
-	const allowSymmetry =
-		!jawCenter.isHemiJaw &&
-		!options?.isSmallFov &&
-		options?.jawClass !== "hemi_jaw_left" &&
-		options?.jawClass !== "hemi_jaw_right";
 
 	const symRadii = [...medRadii];
 	if (allowSymmetry) {
@@ -173,17 +222,142 @@ export function detectDentalArchCentroids(
 		return 0.2 * prev + 0.6 * cur + 0.2 * next;
 	});
 
-	return specs.map((spec, i) => {
+	const marginMm = 1.5;
+	const clampX = (x: number) =>
+		Math.max(jawCenter.fovMinX + marginMm, Math.min(jawCenter.fovMaxX - marginMm, x));
+	const clampY = (y: number) =>
+		Math.max(jawCenter.fovMinY + marginMm, Math.min(jawCenter.fovMaxY - marginMm, y));
+
+	const boneFloorHu = Math.max(240, options?.calibration?.cancellousBoneThresholdHu ?? 300);
+	const metalCap = Math.min(3500, Math.max(2800, options?.calibration?.metalArtifactThresholdHu ?? 2800));
+
+	// Build raw physical anchors with local cortical/trabecular ridge snap guard so anchors never fall into air (-1000..150 HU)
+	const anchors = specs.map((spec, i) => {
 		const def = defaultAnchors[i] ?? fallbackAnchor;
 		const r = smoothedRadii[i] ?? 40.0;
-		const posX = Number((jawCenter.centerX - r * Math.cos(spec.angleRad)).toFixed(2));
-		const posY = Number((jawCenter.centerY + jawCenter.anteriorSignY * r * Math.sin(spec.angleRad)).toFixed(2));
+		let posX = jawCenter.centerX - r * Math.cos(spec.angleRad);
+		let posY = jawCenter.centerY + jawCenter.anteriorSignY * r * Math.sin(spec.angleRad);
+
+		// For small FOV / hemi-jaw, clamp strictly inside the active bone FOV segment
+		if (isSectorOrHemi) {
+			const inBoundsIdx = hitIndices.length >= 2
+				? hitIndices
+				: detailedRays.map((dr, idx) => (dr.inFov ? idx : -1)).filter((idx) => idx >= 0);
+			const firstHit = inBoundsIdx[0];
+			const lastHit = inBoundsIdx[inBoundsIdx.length - 1];
+			if (firstHit !== undefined && lastHit !== undefined && inBoundsIdx.length >= 2) {
+				const minHit = firstHit;
+				const maxHit = lastHit;
+				const mappedIdx = minHit + (i / 15) * (maxHit - minHit);
+				const lo = Math.floor(mappedIdx);
+				const hi = Math.min(15, lo + 1);
+				const frac = mappedIdx - lo;
+				const rLo = smoothedRadii[lo] ?? r;
+				const rHi = smoothedRadii[hi] ?? rLo;
+				const aLo = specs[lo]?.angleRad ?? spec.angleRad;
+				const aHi = specs[hi]?.angleRad ?? spec.angleRad;
+				const effR = rLo * (1 - frac) + rHi * frac;
+				const effA = aLo * (1 - frac) + aHi * frac;
+				posX = jawCenter.centerX - effR * Math.cos(effA);
+				posY = jawCenter.centerY + jawCenter.anteriorSignY * effR * Math.sin(effA);
+			}
+			posX = clampX(posX);
+			posY = clampY(posY);
+		}
+
+		// Local Ridge Snap Guard: if smoothed point fell slightly off the thin cortical plate,
+		// search within +/-2.5 mm along the ray for non-metal bone/crown crest;
+		// skip anterior midline gap (i=6..9) on bilateral arches UNLESS the anchor fell into ambient exterior air outside stitched FOV cylinders (<= -650 HU).
+		const rawAtCurrent = sampleMipHUContinuous(mip, posX, posY);
+		const isOutsideStitchedFovVoid = rawAtCurrent <= -650;
+		const skipAnteriorMidlineSnap = allowSymmetry && jawCenter.archSpanXMm >= 44 && i >= 6 && i <= 9 && !isOutsideStitchedFovVoid;
+		if (jawCenter.hasSignal && !skipAnteriorMidlineSnap) {
+			const curHu = Math.min(rawAtCurrent, metalCap);
+			const titaniumGuardHu = Math.max(3650, (options?.calibration?.metalArtifactThresholdHu ?? 3200) + 600);
+			if (isOutsideStitchedFovVoid) {
+				let bestDist = Number.POSITIVE_INFINITY;
+				let bestInFovScore = -1e9;
+				let bestX = posX;
+				let bestY = posY;
+				const rayAngle = spec.angleRad;
+				for (let dr = -10.0; dr <= 10.0; dr += 0.5) {
+					const cx = posX - dr * Math.cos(rayAngle);
+					const cy = posY + jawCenter.anteriorSignY * dr * Math.sin(rayAngle);
+					if (cx < jawCenter.fovMinX + 1 || cx > jawCenter.fovMaxX - 1 || cy < jawCenter.fovMinY + 1 || cy > jawCenter.fovMaxY - 1) continue;
+					const rawSample = sampleMipHUContinuous(mip, cx, cy);
+					if (rawSample <= -450) continue;
+					const capped = Math.min(rawSample, metalCap);
+					const score = (capped >= 150 ? 600 : 100) + Math.min(400, capped) - Math.abs(dr) * 35;
+					if (score > bestInFovScore || (score === bestInFovScore && Math.abs(dr) < bestDist)) {
+						bestInFovScore = score;
+						bestDist = Math.abs(dr);
+						bestX = cx;
+						bestY = cy;
+					}
+				}
+				posX = bestX;
+				posY = bestY;
+			} else if (curHu < boneFloorHu) {
+				let bestHu = curHu;
+				let bestX = posX;
+				let bestY = posY;
+				let bestScore = -1e9;
+				const rayAngle = spec.angleRad;
+				const snapSpanMm = (i <= 1 || i >= 14) ? 5.5 : 2.5;
+				for (let dr = -snapSpanMm; dr <= snapSpanMm; dr += 0.625) {
+					const cx = posX - dr * Math.cos(rayAngle);
+					const cy = posY + jawCenter.anteriorSignY * dr * Math.sin(rayAngle);
+					if (cx < jawCenter.fovMinX + 1 || cx > jawCenter.fovMaxX - 1 || cy < jawCenter.fovMinY + 1 || cy > jawCenter.fovMaxY - 1) continue;
+					const rawSample = sampleMipHUContinuous(mip, cx, cy);
+					if (rawSample + (options?.calibration?.shiftOffsetHu ?? 0) >= titaniumGuardHu) continue;
+					const hu = Math.min(rawSample, metalCap);
+					if (hu >= boneFloorHu) {
+						const score = hu - Math.abs(dr) * 60;
+						if (score > bestScore) {
+							bestScore = score;
+							bestHu = hu;
+							bestX = cx;
+							bestY = cy;
+						}
+					}
+				}
+				if (bestHu < boneFloorHu) {
+					for (let dy = -2.0; dy <= 2.0; dy += 1.0) {
+						for (let dx = -2.0; dx <= 2.0; dx += 1.0) {
+							const cx = posX + dx;
+							const cy = posY + dy;
+							if (cx < jawCenter.fovMinX + 1 || cx > jawCenter.fovMaxX - 1 || cy < jawCenter.fovMinY + 1 || cy > jawCenter.fovMaxY - 1) continue;
+							const rawSample = sampleMipHUContinuous(mip, cx, cy);
+							if (rawSample + (options?.calibration?.shiftOffsetHu ?? 0) >= titaniumGuardHu) continue;
+							const hu = Math.min(rawSample, metalCap);
+							if (hu >= boneFloorHu) {
+								const score = hu - Math.hypot(dx, dy) * 80;
+								if (score > bestScore) {
+									bestScore = score;
+									bestHu = hu;
+									bestX = cx;
+									bestY = cy;
+								}
+							}
+						}
+					}
+				}
+				posX = bestX;
+				posY = bestY;
+			}
+		}
+
+		posX = clampX(posX);
+		posY = clampY(posY);
+
 		return {
 			id: `a-${spec.fdi}`,
 			toothFdi: spec.fdi,
 			labelRu: def?.labelRu ?? spec.fdi,
-			positionMm: { x: posX, y: posY },
+			positionMm: { x: Number(posX.toFixed(2)), y: Number(posY.toFixed(2)) },
 			isQuadrantRight: spec.isRight,
 		};
 	});
+
+	return anchors;
 }

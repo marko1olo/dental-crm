@@ -93,7 +93,8 @@ export function useCbctStudioModalState({
 	patientId,
 }: UseCbctStudioModalStateProps) {
 	const [studioMode, setStudioMode] = useState<StudioMode>(initialStudioMode ?? "diagnostic");
-	const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(initialSidebarOpen ?? (initialStudioMode === "implant"));
+	const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(initialSidebarOpen ?? false);
+	const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 	const [activeCaliper, setActiveCaliper] = useState<AlveolarRidgeCaliperMeasurement | null>(initialCaliper ?? null);
 	const [viewLayout, setViewLayout] = useState<ViewLayoutMode>(initialViewLayout ?? "quad_view");
 	const [maximizedViewport, setMaximizedViewport] = useState<CbctViewportType | null>(null);
@@ -118,9 +119,11 @@ export function useCbctStudioModalState({
 		});
 	}, []);
 	const [doctorDefaults] = useState(() => loadDoctorCbctSettings());
-	const [activePreset, setActivePreset] = useState<string>("standard");
+	const [activePreset, setActivePreset] = useState<string>(() => doctorDefaults.defaultPreset ?? "teeth");
 	const [windowWidth, setWindowWidth] = useState<number>(() => doctorDefaults.windowWidth);
 	const [windowLevel, setWindowLevel] = useState<number>(() => doctorDefaults.windowLevel);
+	const [colorMap, setColorMap] = useState<string>(() => doctorDefaults.colorMap ?? "grayscale");
+	const [sharpenAmount, setSharpenAmount] = useState<number>(() => doctorDefaults.sharpenAmount ?? 0.25);
 	const [invertColors, setInvertColors] = useState<boolean>(false);
 	const [slabMode, setSlabMode] = useState<SlabProjectionMode>("single");
 	const [slabThicknessMm, setSlabThicknessMm] = useState<number>(() => doctorDefaults.mprThicknessMm);
@@ -131,10 +134,11 @@ export function useCbctStudioModalState({
 
 	const [crosshairMm, setCrosshairMm] = useState<Point3D>({ x: 0, y: 0, z: 0 });
 	const [obliqueAngles, setObliqueAngles] = useState<ObliqueRotationAngles>(DEFAULT_OBLIQUE_ROTATION);
-	const [mobileActiveTab, setMobileActiveTab] = useState<"axial" | "coronal" | "sagittal" | "panoramic" | "planner">(() => {
+	const [mobileActiveTab, setMobileActiveTab] = useState<"axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d">(() => {
 		if (initialStudioMode === "panoramic") return "panoramic";
 		if (initialStudioMode === "implant") return "planner";
-		if (initialStudioMode === "endo") return "coronal";
+		if (initialStudioMode === "endo") return "endo";
+		if (initialStudioMode === "volume3d") return "volume3d";
 		return "axial";
 	});
 
@@ -166,9 +170,12 @@ export function useCbctStudioModalState({
 		});
 	}, []);
 	const [activeCrossSectionIdx, setActiveCrossSectionIdx] = useState<number>(0);
-	const [crossSectionStepMm, setCrossSectionStepMm] = useState<number>(1.5);
+	const [crossSectionStepMm, setCrossSectionStepMm] = useState<number>(() => doctorDefaults.crossSectionStepMm ?? 1.5);
 
-	const [selectedBrand, setSelectedBrand] = useState<ImplantBrandKey>("osstem");
+	const [selectedBrand, setSelectedBrand] = useState<ImplantBrandKey>(() => {
+		const b = doctorDefaults.preferredImplantBrand;
+		return b && b in STANDARD_IMPLANT_CATALOG ? (b as ImplantBrandKey) : "osstem";
+	});
 	const [selectedDiameterMm, setSelectedDiameterMm] = useState<number>(4.0);
 	const [selectedLengthMm, setSelectedLengthMm] = useState<number>(10.0);
 	const [implantEntryXOffsetMm, setImplantEntryXOffsetMm] = useState<number>(0.0);
@@ -328,6 +335,8 @@ export function useCbctStudioModalState({
 	return {
 		studioMode, setStudioMode,
 		isSidebarOpen, setIsSidebarOpen,
+		isSettingsOpen, setIsSettingsOpen,
+		doctorDefaults,
 		activeCaliper, setActiveCaliper,
 		viewLayout, setViewLayout,
 		maximizedViewport, setMaximizedViewport,
@@ -340,6 +349,8 @@ export function useCbctStudioModalState({
 		activePreset, setActivePreset,
 		windowWidth, setWindowWidth,
 		windowLevel, setWindowLevel,
+		colorMap, setColorMap,
+		sharpenAmount, setSharpenAmount,
 		invertColors, setInvertColors,
 		slabMode, setSlabMode,
 		slabThicknessMm, setSlabThicknessMm,

@@ -21,7 +21,15 @@ export interface ViewportRenderers {
 	renderSagittal: (extraClassName?: string) => React.ReactNode;
 	renderPanoramic: (extraClassName?: string, options?: { showRibbonToggle?: boolean }) => React.ReactNode;
 	renderCrossSection: (extraClassName?: string, isMaximized?: boolean) => React.ReactNode;
-	renderVolume3D: (extraClassName?: string, options?: { isEndoMode?: boolean }) => React.ReactNode;
+	renderVolume3D: (
+		extraClassName?: string,
+		options?: {
+			readonly isEndoMode?: boolean | undefined;
+			readonly initialPreset?: "skull" | "dense_bone" | "soft_tissue" | "mip" | "hard_bone" | "transparent_skull" | "airway" | undefined;
+			readonly hideImplants?: boolean | undefined;
+			readonly initialClipping?: Partial<{ clipMin: [number, number, number]; clipMax: [number, number, number] }> | undefined;
+		},
+	) => React.ReactNode;
 }
 
 export interface WorkspaceCommonProps {
@@ -47,8 +55,12 @@ export interface WorkspaceCommonProps {
 	readonly isUnsharpActive?: boolean | undefined;
 	readonly onToggleUnsharp?: (() => void) | undefined;
 	readonly crosshairMm?: Point3D | undefined;
+	readonly onChangeCrosshairMm?: ((pt: Point3D) => void) | undefined;
 	readonly windowWidth?: number | undefined;
 	readonly windowLevel?: number | undefined;
+	readonly activePresetId?: string | undefined;
+	readonly onSelectClinicalPreset?: ((id: string) => void) | undefined;
+	readonly onFocusEndoTooth?: ((toothFdi: number | string) => void) | undefined;
 	// Implant & Misch telemetry
 	readonly selectedBrand?: ImplantBrandKey | undefined;
 	readonly onSelectBrand?: ((b: ImplantBrandKey) => void) | undefined;

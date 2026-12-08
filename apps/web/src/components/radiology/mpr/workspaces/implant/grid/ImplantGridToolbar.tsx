@@ -4,11 +4,12 @@ import { DenteButton } from "../../../../../ui";
 
 export const STEP_OPTIONS = [
 	{ step: 1.0, label: "1.0 мм", desc: "Высокая точность (шаг 1 мм)" },
+	{ step: 1.5, label: "1.5 мм", desc: "Детальный шаг (1.5 мм)" },
 	{ step: 2.0, label: "2.0 мм", desc: "Стандартный шаг (2 мм)" },
 	{ step: 3.0, label: "3.0 мм", desc: "Обзорный шаг (3 мм)" },
 ] as const;
 
-export const GRID_SIZE_OPTIONS = [4, 6, 8] as const;
+export const GRID_SIZE_OPTIONS = [4, 6, 9, 12, 16] as const;
 
 export interface ImplantGridToolbarProps {
 	readonly totalSlices: number;
@@ -35,13 +36,13 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 	onNavigate, gridCount, onSetGridCount, onToggleMaximize, isMaximized = false,
 }) => {
 	return (
-		<div className="flex items-center justify-between px-2.5 py-1.5 bg-[var(--paper-strong)] border-b border-[var(--line)] shrink-0 gap-2 text-xs">
-			<div className="flex items-center gap-2 min-w-0">
+		<div className="flex flex-wrap items-center justify-between px-2.5 py-1.5 bg-[var(--paper-strong)] border-b border-[var(--line)] shrink-0 gap-x-2 gap-y-1 text-xs">
+			<div className="flex items-center gap-1.5 shrink-0">
 				<div className="flex items-center gap-1 text-[var(--primary)] font-bold shrink-0">
-					<Grid2X2 className="w-3.5 h-3.5 shrink-0" /><span className="hidden xl:inline whitespace-nowrap">Срезы гребня</span>
+					<Grid2X2 className="w-3.5 h-3.5 shrink-0" /><span className="hidden 2xl:inline whitespace-nowrap">Срезы гребня</span>
 				</div>
 				{totalSlices > 0 && (
-					<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold whitespace-nowrap" data-testid="cbct-grid-active-indicator">
+					<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold whitespace-nowrap shrink-0" data-testid="cbct-grid-active-indicator">
 						#{activeCrossSectionIdx + 1}/{totalSlices}{nearestToothFdi && ` · #${nearestToothFdi}`}
 					</span>
 				)}
@@ -51,8 +52,8 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 				</div>
 			</div>
 
-			<div className="flex items-center gap-0.5 bg-[var(--paper-soft)] p-0.5 rounded border border-[var(--line)] shrink-0" role="group" aria-label="Шаг срезов">
-				<span className="text-[10px] text-[var(--ink-muted)] px-1 font-semibold hidden md:inline">Шаг:</span>
+			<div className="flex items-center gap-0.5 bg-[var(--paper-soft)] p-0.5 rounded border border-[var(--line)] shrink-0" role="group" aria-label="Шаг срезов (мм)">
+				<span className="text-[10px] text-[var(--ink-muted)] px-1 font-semibold hidden 2xl:inline">Шаг:</span>
 				{STEP_OPTIONS.map((opt) => {
 					const isCur = Math.abs((crossSectionStepMm ?? 2.0) - opt.step) < 0.2;
 					return (
@@ -61,14 +62,14 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={() => onChangeCrossSectionStepMm?.(opt.step)}
-							style={{ paddingInline: 6 }}
-							className={`h-6 min-h-0 rounded text-[10px] font-mono font-bold ${
+							style={{ paddingInline: 5 }}
+							className={`h-6 min-h-0 rounded text-[10px] font-mono font-bold whitespace-nowrap ${
 								isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 							}`}
 							title={opt.desc}
 							data-testid={`cbct-grid-step-${opt.step}`}
 						>
-							{opt.label}
+							{opt.step.toFixed(1)} мм
 						</DenteButton>
 					);
 				})}

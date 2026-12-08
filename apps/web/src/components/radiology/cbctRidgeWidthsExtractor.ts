@@ -60,8 +60,8 @@ export function measureCrossSectionRidgeWidths2_4_6(
 	};
 
 	const isBoneTissue = (x: number, y: number): boolean => {
-		if (hasRawHu) return getHu(x, y) >= 140;
-		return getVal(x, y) >= 48;
+		if (hasRawHu) return getHu(x, y) >= 95;
+		return getVal(x, y) >= 42;
 	};
 
 	// 1. Find crest apex: skip opposing arch when dual-jaw cross-section is centered near occlusal plane,

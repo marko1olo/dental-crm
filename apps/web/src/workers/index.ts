@@ -32,6 +32,7 @@ export function createMprWorker(options?: MprWorkerClientOptions): Worker | null
 
 export * from "./endoCanalWorker";
 export * from "./endoWorkerBridge";
+export * from "./offscreenBackgroundSlicerBridge";
 
 export interface EndoCanalWorkerClientOptions {
 	readonly workerUrl?: string | URL;

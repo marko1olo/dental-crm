@@ -36,7 +36,7 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 	const onFiles = onFilesChange ?? handleDicomFilesChange ?? (() => {});
 	return (
 		<div
-			className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-zinc-950 border border-dashed border-zinc-800 rounded-lg m-1 select-none"
+			className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-[var(--paper-soft)] border border-dashed border-[var(--line)] rounded-xl m-2 select-none"
 			data-testid="cbct-empty-volume-dropzone"
 			onDragOver={(e) => e.preventDefault()}
 			onDrop={(e) => {
@@ -46,41 +46,68 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 				}
 			}}
 		>
+			<input
+				ref={folderInputRef}
+				type="file"
+				multiple
+				webkitdirectory=""
+				className="hidden"
+				data-testid="cbct-input-folder-empty"
+				onChange={(e) => {
+					if (e.target.files && e.target.files.length > 0) {
+						onFiles(e.target.files);
+					}
+					e.target.value = "";
+				}}
+			/>
+			<input
+				ref={zipInputRef}
+				type="file"
+				accept=".zip,.rar,.7z,application/zip,application/x-zip-compressed"
+				className="hidden"
+				data-testid="cbct-input-zip-empty"
+				onChange={(e) => {
+					if (e.target.files && e.target.files.length > 0) {
+						onFiles(e.target.files);
+					}
+					e.target.value = "";
+				}}
+			/>
 			{effectiveStatus ? (
 				<div className="flex flex-col items-center justify-center gap-3">
-					<div className="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 shadow-inner">
-						<RotateCcw className="w-6 h-6 animate-spin text-cyan-400" />
+					<div className="w-12 h-12 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shadow-xs">
+						<RotateCcw className="w-6 h-6 animate-spin text-[var(--primary)]" />
 					</div>
-					<h3 className="text-sm font-bold text-zinc-200 mb-1">
+					<h3 className="text-sm font-semibold text-[var(--ink)] mb-1">
 						{effectiveStatus}
 					</h3>
-					<div className="w-64 h-2 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
+					<div className="w-64 h-2 bg-[var(--paper)] rounded-full overflow-hidden border border-[var(--line)]">
 						<div
-							className="h-full bg-cyan-500 transition-all duration-200"
+							className="h-full bg-[var(--primary)] transition-all duration-200"
 							style={{ width: `${Math.max(5, Math.min(100, effectiveProgress))}%` }}
 						/>
 					</div>
-					<span className="text-xs font-mono text-zinc-400">{effectiveProgress}%</span>
+					<span className="text-xs font-mono text-[var(--ink-muted)]">{effectiveProgress}%</span>
 				</div>
 			) : (
 				<>
-					<div className="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 mb-3 shadow-inner">
+					<div className="w-12 h-12 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] mb-3 shadow-xs">
 						<Box className="w-6 h-6" />
 					</div>
-					<h3 className="text-sm font-bold text-[var(--ink,#f4f4f5)] mb-1">
+					<h3 className="text-base font-semibold text-[var(--ink)] mb-1">
 						Исследование КЛКТ не загружено
 					</h3>
-					<p className="text-xs text-[var(--muted,#a1a1aa)] max-w-md mb-4">
-						Перетащите папку со срезами DICOM (.dcm) или архив .zip сюда, либо выберите файлы для построения мультипланарной реконструкции (MPR) и имплантологического планирования.
+					<p className="text-sm text-[var(--ink-muted)] max-w-md mb-4">
+						Перетащите папку со срезами DICOM (.dcm) или архив .zip сюда, чтобы построить мультипланарную реконструкцию и план лечения.
 					</p>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center justify-center gap-2">
 						<DenteButton
 							type="button"
-							variant="secondary"
+							variant="primary"
 							onClick={() => folderInputRef.current?.click()}
-							className="px-3 bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 hover:text-cyan-100 border-cyan-500/50 font-semibold text-xs gap-1.5"
+							className="h-9 max-md:h-11 px-4 rounded-lg max-md:rounded-xl bg-[var(--primary)] hover:opacity-95 text-white font-medium text-sm gap-2 shadow-xs"
 							data-testid="cbct-btn-select-folder-empty"
-							leftIcon={<FolderOpen className="w-4 h-4" />}
+							leftIcon={<FolderOpen className="w-4 h-4 shrink-0" />}
 						>
 							<span>Выбрать папку DICOM</span>
 						</DenteButton>
@@ -88,9 +115,9 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 							type="button"
 							variant="secondary"
 							onClick={() => zipInputRef.current?.click()}
-							className="px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs border-zinc-700 gap-1.5"
+							className="h-9 max-md:h-11 px-3.5 rounded-lg max-md:rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] font-medium text-sm border border-[var(--line)] gap-2"
 							data-testid="cbct-btn-select-zip-empty"
-							leftIcon={<UploadCloud className="w-4 h-4" />}
+							leftIcon={<UploadCloud className="w-4 h-4 shrink-0" />}
 						>
 							<span>Архив .ZIP</span>
 						</DenteButton>
@@ -99,10 +126,10 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 								type="button"
 								variant="secondary"
 								onClick={onLoadDemoVolume}
-								className="px-3 bg-amber-600/30 hover:bg-amber-600/40 text-amber-200 font-bold text-xs border-amber-500/40 gap-1.5"
+								className="h-9 max-md:h-11 px-3.5 rounded-lg max-md:rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] font-medium text-sm border border-[var(--line)] gap-2"
 								data-testid="cbct-btn-load-demo-empty"
-								title="Загрузить синтетический демо-фантом КЛКТ челюсти"
-								leftIcon={<Sparkles className="w-4 h-4 text-amber-300" />}
+								title="Загрузить демонстрационное исследование КЛКТ челюсти"
+								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 							>
 								<span>Демо-исследование</span>
 							</DenteButton>

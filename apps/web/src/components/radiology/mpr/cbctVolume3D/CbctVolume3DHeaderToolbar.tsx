@@ -51,6 +51,7 @@ export interface CbctVolume3DHeaderToolbarProps {
 	readonly onToggleClipping: () => void;
 	readonly implantCountMode: "quad" | "single";
 	readonly onToggleImplantCountMode: () => void;
+	readonly hideImplants?: boolean | undefined;
 	readonly isMarActive: boolean;
 	readonly onToggleMarActive: () => void;
 	readonly onResetCamera: () => void;
@@ -79,6 +80,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 	onToggleClipping,
 	implantCountMode,
 	onToggleImplantCountMode,
+	hideImplants = false,
 	isMarActive,
 	onToggleMarActive,
 	onResetCamera,
@@ -93,7 +95,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 			{switcherSlot}
 
 			{/* Right: Presets, Angles & Reset */}
-			<div className="h-9 min-h-[34px] max-h-[36px] flex items-center gap-1 bg-zinc-950/90 backdrop-blur-md px-1.5 py-0.5 rounded-lg border border-zinc-800 shadow-xl select-none">
+			<div className="h-9 min-h-[34px] max-h-[36px] max-w-full overflow-x-auto no-scrollbar flex items-center gap-0.5 bg-[var(--paper-strong)]/95 backdrop-blur-md px-1.5 py-0.5 rounded-lg border border-[var(--line)] shadow-lg select-none">
 				{/* Compact Preset Selector Popover */}
 				<div className="relative shrink-0">
 					<DenteButton
@@ -103,27 +105,27 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						onClick={onTogglePresetOpen}
 						className={`h-7 min-h-[28px] px-2 rounded-md gap-1.5 group ${
 							isPresetOpen
-								? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] hover:bg-cyan-500/30"
-								: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+								? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60"
+								: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)]"
 						}`}
 						data-testid="cbct-volume-3d-preset-trigger"
-						title={`3D Пресет плотности (HU): ${activePresetSpec.label} (${activePresetSpec.huMin}..${activePresetSpec.huMax} HU)`}
+						title={`3D Пресет плотности: ${activePresetSpec.label} (${activePresetSpec.huMin}..${activePresetSpec.huMax} HU)`}
 						aria-label={`3D Пресет: ${activePresetSpec.label}`}
-						leftIcon={<Layers className="w-3.5 h-3.5 text-cyan-400 transition-transform group-hover:scale-105" />}
+						leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--primary)] transition-transform group-hover:scale-105" />}
 						rightIcon={<ChevronDown
-							className={`w-2.5 h-2.5 text-zinc-400 transition-transform ${
+							className={`w-2.5 h-2.5 text-[var(--ink-muted)] transition-transform ${
 								isPresetOpen ? "rotate-180" : ""
 							}`}
 						/>}
 					>
-						<span className="text-[11px] font-bold font-mono text-cyan-300 leading-none">
+						<span className="text-[11px] font-semibold font-mono text-[var(--ink)] leading-normal py-0.5 whitespace-nowrap">
 							{activePresetSpec.shortLabel}
 						</span>
 					</DenteButton>
 
 					{isPresetOpen && (
 						<div
-							className="absolute left-0 top-full mt-1 z-40 bg-zinc-950/95 backdrop-blur-md p-1.5 rounded-md border border-zinc-700 shadow-2xl flex flex-col gap-1 min-w-[140px]"
+							className="absolute left-0 top-full mt-1 z-40 bg-[var(--paper-strong)] backdrop-blur-md p-1.5 rounded-lg border border-[var(--line)] shadow-xl flex flex-col gap-1 min-w-[150px]"
 							data-testid="cbct-volume-3d-presets-menu"
 						>
 							{ALL_CBCT_VOLUME_3D_PRESETS.map((p) => {
@@ -136,15 +138,15 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										size="sm"
 										onClick={() => onSelectPreset(p.id)}
 										title={`${p.label}: ${p.description} (${p.huMin}..${p.huMax} HU)`}
-										className={`w-full h-auto px-2 py-1 rounded text-[10px] font-semibold text-left justify-between ${
+										className={`w-full h-auto px-2 py-1 rounded-md text-[10px] font-medium text-left justify-between ${
 											isSelected
-												? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40 hover:bg-cyan-500/25"
-												: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+												? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/40"
+												: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 										}`}
 										data-testid={`cbct-preset-chip-${p.id}`}
 									>
 										<span>{p.label}</span>
-										<span className="font-mono text-[9px] text-zinc-500">
+										<span className="font-mono text-[9px] text-[var(--ink-muted)]">
 											{p.huMin} HU
 										</span>
 									</DenteButton>
@@ -154,7 +156,40 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					)}
 				</div>
 
-				<div className="w-[1px] h-4 bg-zinc-800/80 mx-0.5 shrink-0" />
+				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
+
+				{/* Quick Direct VR Preset Pills (shown in full/wide pane so narrow quad panes never clip Clipping) */}
+				<div className="hidden @[760px]:flex items-center gap-0.5 shrink-0">
+					{(
+						[
+							{ id: "skull" as const, label: "Кость и зубы" },
+							{ id: "transparent_skull" as const, label: "Прозрачная кость" },
+							{ id: "airway" as const, label: "Дыхательные" },
+							{ id: "mip" as const, label: "MIP" },
+						] as const
+					).map((vp) => {
+						const isVpActive = activePreset === vp.id;
+						return (
+							<DenteButton
+								key={vp.id}
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => onSelectPreset(vp.id)}
+								data-testid={`cbct-3d-quick-preset-${vp.id}`}
+								className={`h-7 min-h-0 px-2 rounded-md text-[11px] whitespace-nowrap border transition-colors ${
+									isVpActive
+										? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+										: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"
+								}`}
+							>
+								{vp.label}
+							</DenteButton>
+						);
+					})}
+				</div>
+
+				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
 				{/* Проекции черепа с анатомическими векторными иконками */}
 				<DenteButton
@@ -162,24 +197,24 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					variant="ghost"
 					size="sm"
 					onClick={() => onSetOrientation("coronal")}
-					title="Фас: фронтальная проекция черепа (0°, 0°)"
+					title="Фас: фронтальная проекция (0°, 0°)"
 					aria-label="Фас"
-					className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md group shrink-0 ${
+					className={`h-7 min-w-[32px] min-h-[28px] px-1.5 @[840px]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isCoronalActive
-							? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
-							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-orientation-coronal"
 					leftIcon={<SkullSvgIcon
 						projection="anterior"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isCoronalActive
-								? "text-cyan-300"
-								: "text-zinc-400 group-hover:text-cyan-300"
+								? "text-[var(--primary)]"
+								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
 				>
-					<span className="sr-only">Фас</span>
+					<span className="hidden @[840px]:inline text-[11px] font-medium whitespace-nowrap">Фас</span>
 				</DenteButton>
 
 				<DenteButton
@@ -187,24 +222,24 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					variant="ghost"
 					size="sm"
 					onClick={() => onSetOrientation("sagittal")}
-					title="Профиль: сагиттальная проекция черепа (90°, 0°)"
+					title="Профиль: боковая проекция (90°, 0°)"
 					aria-label="Профиль"
-					className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md group shrink-0 ${
+					className={`h-7 min-w-[32px] min-h-[28px] px-1.5 @[840px]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isSagittalActive
-							? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
-							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-orientation-sagittal"
 					leftIcon={<SkullSvgIcon
 						projection="right_lateral"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isSagittalActive
-								? "text-cyan-300"
-								: "text-zinc-400 group-hover:text-cyan-300"
+								? "text-[var(--primary)]"
+								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
 				>
-					<span className="sr-only">Профиль</span>
+					<span className="hidden @[840px]:inline text-[11px] font-medium whitespace-nowrap">Бок</span>
 				</DenteButton>
 
 				<DenteButton
@@ -214,22 +249,22 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					onClick={() => onSetOrientation("isometric")}
 					title="3D-реконструкция челюсти: ракурс 3/4 (45°, 15°)"
 					aria-label="3/4"
-					className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md group shrink-0 ${
+					className={`h-7 min-w-[32px] min-h-[28px] px-1.5 @[840px]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isIsometricActive
-							? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
-							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-orientation-isometric"
 					leftIcon={<SkullSvgIcon
 						projection="right_oblique"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isIsometricActive
-								? "text-cyan-300"
-								: "text-zinc-400 group-hover:text-cyan-300"
+								? "text-[var(--primary)]"
+								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
 				>
-					<span className="sr-only">3/4</span>
+					<span className="hidden @[840px]:inline text-[11px] font-medium whitespace-nowrap">3/4</span>
 				</DenteButton>
 
 				{/* Extra Projections Dropdown */}
@@ -239,39 +274,39 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						variant="ghost"
 						size="sm"
 						onClick={onToggleProjectionsMenuOpen}
-						title={`Дополнительные анатомические проекции черепа: ${
+						title={`Дополнительные проекции: ${
 							activeExtraProjection
 								? activeExtraProjection.label
 								: "Затылок, Левый профиль, Сверху, Снизу, 3/4L"
 						}`}
 						aria-label="Дополнительные проекции черепа"
-						className={`h-7 min-h-[28px] px-2 rounded-md gap-1 group shrink-0 ${
+						className={`h-7 min-h-[28px] px-2 rounded-md gap-1 group shrink-0 border ${
 							isExtraActive || isProjectionsMenuOpen
-								? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
-								: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+								? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+								: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 						}`}
 						data-testid="cbct-btn-projections-more"
 						leftIcon={<Compass
 							className={`w-3.5 h-3.5 transition-colors ${
 								isExtraActive || isProjectionsMenuOpen
-									? "text-cyan-300"
-									: "text-zinc-400 group-hover:text-cyan-300"
+									? "text-[var(--primary)]"
+									: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 							}`}
 						/>}
 					>
+						<span className="hidden @[840px]:inline text-[11px] font-medium whitespace-nowrap">
+							{activeExtraProjection ? activeExtraProjection.label : "Ракурс"}
+						</span>
 						<ChevronDown
-							className={`w-2.5 h-2.5 transition-transform ${
+							className={`w-2.5 h-2.5 inline transition-transform ${
 								isProjectionsMenuOpen ? "rotate-180" : ""
 							}`}
 						/>
-						<span className="sr-only">
-							{activeExtraProjection ? activeExtraProjection.label : "Еще"}
-						</span>
 					</DenteButton>
 
 					{isProjectionsMenuOpen && (
 						<div
-							className="absolute right-0 top-full mt-1 z-40 bg-zinc-950/95 backdrop-blur-md p-1.5 rounded-md border border-zinc-700 shadow-2xl flex flex-col gap-1 min-w-[160px]"
+							className="absolute right-0 top-full mt-1 z-40 bg-[var(--paper-strong)] backdrop-blur-md p-1.5 rounded-lg border border-[var(--line)] shadow-xl flex flex-col gap-1 min-w-[160px]"
 							data-testid="cbct-projections-more-menu"
 						>
 							{EXTRA_SKULL_PROJECTIONS.map((p) => {
@@ -284,21 +319,21 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										size="sm"
 										onClick={() => onSelectExtraProjection(p)}
 										title={p.tooltip}
-										className={`w-full h-auto px-2 py-1 rounded text-[10px] font-semibold text-left justify-between gap-2 ${
+										className={`w-full h-auto px-2 py-1 rounded-md text-[10px] font-medium text-left justify-between gap-2 ${
 											isSelected
-												? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40 hover:bg-cyan-500/25"
-												: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 border border-transparent"
+												? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/40"
+												: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-transparent"
 										}`}
 										data-testid={p.testId}
 									>
 										<span className="flex items-center gap-1.5">
 											<SkullSvgIcon
 												projection={p.id as SkullProjectionKey}
-												className="w-3.5 h-3.5 text-cyan-400/80"
+												className="w-3.5 h-3.5 text-[var(--primary)]"
 											/>
 											<span>{p.label}</span>
 										</span>
-										<span className="font-mono text-[9px] text-zinc-500">
+										<span className="font-mono text-[9px] text-[var(--ink-muted)]">
 											{p.yaw}°
 										</span>
 									</DenteButton>
@@ -308,7 +343,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					)}
 				</div>
 
-				<div className="w-[1px] h-4 bg-zinc-800/80 mx-0.5 shrink-0" />
+				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
 				{/* Clipping Box Toggle Button */}
 				<DenteButton
@@ -316,75 +351,79 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					variant="ghost"
 					size="sm"
 					onClick={onToggleClipping}
-					title="Срезы черепа (Clipping Box): отсечение шейных позвонков, затылка и корональной плоскости"
-					className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md relative group ${
+					title="Отсечение 3D-области по осям X / Y / Z"
+					className={`h-7 min-h-[28px] px-2 rounded-md relative group gap-1 border ${
 						isClippingOpen || hasActiveClipping
-							? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
-							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-toggle-clipping"
-					aria-label="Срезы черепа"
+					aria-label="Обрезка X/Y/Z"
 					leftIcon={<Scissors
 						className={`w-3.5 h-3.5 transition-colors ${
 							isClippingOpen || hasActiveClipping
-								? "text-cyan-300"
-								: "text-zinc-400 group-hover:text-cyan-300"
+								? "text-[var(--primary)]"
+								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
 				>
-					<span className="sr-only">Срезы</span>
+					<span className="hidden @[560px]:inline text-[11px] font-medium whitespace-nowrap">Обрезка</span>
 					{hasActiveClipping && (
-						<span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_rgba(6,182,212,0.9)] animate-pulse" />
+						<span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--primary)]" />
 					)}
 				</DenteButton>
 
-				<div className="w-[1px] h-4 bg-zinc-800/80 mx-0.5 shrink-0" />
+				{!hideImplants && (
+					<>
+						<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
-				{/* 4 Implants / 1 Implant Jaw Selector Toggle */}
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="sm"
-					onClick={onToggleImplantCountMode}
-					title={
-						implantCountMode === "quad"
-							? "Анатомический ряд: 4 импланта в кости челюсти (#46, #47, #36, #37). Клик для 1 импланта"
-							: "Одиночный имплант (#46). Клик для зубного ряда из 4 имплантов"
-					}
-					className={`h-7 min-h-[28px] px-2 rounded-md relative gap-1 group ${
-						implantCountMode === "quad"
-							? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/80 shadow-[0_0_10px_rgba(16,185,129,0.35)] font-bold hover:bg-emerald-500/30"
-							: "bg-zinc-900/80 text-zinc-400 hover:text-emerald-300 hover:bg-emerald-500/20 hover:border-emerald-400/80 border border-zinc-800/80"
-					}`}
-					data-testid="cbct-volume-3d-implant-toggle"
-					aria-label={
-						implantCountMode === "quad" ? "4 импланта" : "1 имплант"
-					}
-					leftIcon={<CircleDot
-						className={`w-3.5 h-3.5 transition-colors ${
-							implantCountMode === "quad"
-								? "text-emerald-300"
-								: "text-zinc-400 group-hover:text-emerald-300"
-						}`}
-					/>}
-				>
-					<span
-						className={`text-[9px] font-bold font-mono px-1 py-0.2 rounded leading-none transition-colors ${
-							implantCountMode === "quad"
-								? "bg-emerald-500/30 text-emerald-300 border border-emerald-400/50"
-								: "bg-zinc-800 text-zinc-400 border border-zinc-700"
-						}`}
-					>
-						{implantCountMode === "quad" ? "4" : "1"}
-					</span>
-					<span className="sr-only">
-						{implantCountMode === "quad" ? "4 импланта" : "1 имплант"}
-					</span>
-				</DenteButton>
+						{/* Implants Jaw Selector Toggle */}
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={onToggleImplantCountMode}
+							title={
+								implantCountMode === "quad"
+									? "Показаны опорные имплантаты в кости. Нажмите для режима 1 имплантата"
+									: "Показан 1 активный имплантат. Нажмите для обзора опор"
+							}
+							className={`h-7 min-h-[28px] px-2 rounded-md relative gap-1 group border ${
+								implantCountMode === "quad"
+									? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+									: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
+							}`}
+							data-testid="cbct-volume-3d-implant-toggle"
+							aria-label={
+								implantCountMode === "quad" ? "4 импланта" : "1 имплант"
+							}
+							leftIcon={<CircleDot
+								className={`w-3.5 h-3.5 transition-colors ${
+									implantCountMode === "quad"
+										? "text-[var(--primary)]"
+										: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
+								}`}
+							/>}
+						>
+							<span
+								className={`text-[9px] font-bold font-mono px-1 py-0.2 rounded leading-none transition-colors ${
+									implantCountMode === "quad"
+										? "bg-[var(--primary)] text-white"
+										: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
+								}`}
+							>
+								{implantCountMode === "quad" ? "4" : "1"}
+							</span>
+							<span className="sr-only">
+								{implantCountMode === "quad" ? "4 импланта" : "1 имплант"}
+							</span>
+						</DenteButton>
+					</>
+				)}
 
-				<div className="w-[1px] h-4 bg-zinc-800/80 mx-0.5 shrink-0" />
+				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
-				{/* MAR (Metal Artifact Reduction) Streak Needle Filter Toggle */}
+				{/* Metal Artifact Filter Toggle */}
 				<DenteButton
 					type="button"
 					variant="ghost"
@@ -392,35 +431,35 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					onClick={onToggleMarActive}
 					title={
 						isMarActive
-							? "MAR (Metal Artifact Reduction): Умное отсечение фонящих радиальных игл и артефактов металла (Активно)"
-							: "MAR: Отсечение фонящих игл выключено. Клик для активации"
+							? "Подавление металлического фона активно"
+							: "Включить подавление металлического фона"
 					}
-					className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md relative group ${
+					className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md relative group border ${
 						isMarActive
-							? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
-							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
+							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-volume-3d-mar-toggle"
-					aria-label="Фильтр металла MAR"
+					aria-label="Фильтр металла"
 					leftIcon={<Sparkles
 						className={`w-3.5 h-3.5 transition-colors ${
 							isMarActive
-								? "text-cyan-300"
-								: "text-zinc-400 group-hover:text-cyan-300"
+								? "text-[var(--primary)]"
+								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
 				>
 					<span
 						className={`absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full transition-colors ${
 							isMarActive
-								? "bg-cyan-400 shadow-[0_0_6px_rgba(6,182,212,0.9)] animate-pulse"
-								: "bg-zinc-600"
+								? "bg-[var(--primary)]"
+								: "bg-[var(--line)]"
 						}`}
 					/>
-					<span className="sr-only">MAR</span>
+					<span className="sr-only">Фильтр металла</span>
 				</DenteButton>
 
-				<div className="w-[1px] h-4 bg-zinc-800/80 mx-0.5 shrink-0" />
+				<div className="w-[1px] h-4 bg-[var(--line)] mx-0.5 shrink-0" />
 
 				{/* Reset 3D Camera Button */}
 				<DenteButton
@@ -430,7 +469,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					onClick={onResetCamera}
 					title="Сбросить положение камеры 3D объема"
 					aria-label="Сброс камеры 3D"
-					className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80 bg-zinc-900/80"
+					className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] bg-[var(--paper-soft)]"
 					data-testid="cbct-btn-reset-3d-camera"
 				>
 					<RotateCcw className="w-3.5 h-3.5" />
@@ -451,7 +490,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 								? "Свернуть в сетку (Esc)"
 								: "Развернуть 3D объем на весь экран"
 						}
-						className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80 bg-zinc-900/80"
+						className="w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] bg-[var(--paper-soft)]"
 						data-testid={
 							isMaximized
 								? "btn-viewport-collapse-volume3d"

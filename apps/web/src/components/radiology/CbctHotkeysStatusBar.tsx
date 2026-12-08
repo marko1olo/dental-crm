@@ -33,6 +33,7 @@ export interface CbctHotkeysStatusBarProps {
 	readonly isPanelOpen?: boolean;
 	readonly onToggleClearView?: () => void;
 	readonly isClearView?: boolean;
+	readonly isVolume3DActive?: boolean | undefined;
 }
 
 export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
@@ -45,107 +46,109 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 	isPanelOpen = true,
 	onToggleClearView,
 	isClearView = false,
+	isVolume3DActive = false,
 }) => {
 	const activeMeta = getViewportOrientationLabels(activeViewport);
+	const displayPlaneName = isVolume3DActive ? "3D-объём" : activeMeta.planeNameRu;
 
 	return (
 		<>
 			{/* Bottom compact status bar: desktop only (no desktop hotkeys on mobile) */}
 			<footer
-				className="hidden md:flex h-7 px-2.5 bg-[var(--paper-deep,#070a12)] border-t border-[var(--line,#27272a)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[10px] text-[var(--ink-muted,#94a3b8)] select-none w-full min-w-0 max-w-full leading-none"
+				className="hidden md:flex h-7 px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[10px] text-[var(--ink-muted)] select-none w-full min-w-0 max-w-full leading-none"
 				data-testid="cbct-hotkeys-status-bar"
 			>
 				{/* Left: Active Viewport Indicator Chip */}
 				<div className="flex items-center gap-1.5 shrink-0">
 					<div
-						className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#f8fafc)] leading-none shrink-0"
-						title={`Активное окно: ${activeMeta.planeNameRu}. Нажмите Tab для смены.`}
+						className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink)] leading-none shrink-0"
+						title={`Активное окно: ${displayPlaneName}. Нажмите Tab для смены.`}
 					>
 						<span
 							className="w-1.5 h-1.5 rounded-full shrink-0"
-							style={{ backgroundColor: activeMeta.planeColor }}
+							style={{ backgroundColor: isVolume3DActive ? "var(--primary)" : activeMeta.planeColor }}
 						/>
-						<span className="font-bold">{activeMeta.planeNameRu}</span>
-						<span className="text-[var(--ink-muted,#94a3b8)] text-[9px]">(Tab ↹)</span>
+						<span className="font-bold">{displayPlaneName}</span>
+						<span className="text-[var(--ink-muted)] text-[9px]">(Tab ↹)</span>
 					</div>
 				</div>
 
 				{/* Center: Mobile Touch Guide */}
-				<div className="md:hidden flex items-center text-[10px] text-[var(--ink-muted,#94a3b8)] font-medium truncate px-1">
+				<div className="md:hidden flex items-center text-[10px] text-[var(--ink-muted)] font-medium truncate px-1">
 					<span>1 палец: срезы · 2 пальца: зум</span>
 				</div>
 
 				{/* Center: Desktop Ergonomic Hints (strictly 1 compact line) */}
-				<div className="hidden md:flex items-center gap-1.5 overflow-hidden text-[10px] text-[var(--ink-muted,#94a3b8)] font-mono leading-none min-w-0">
+				<div className="hidden md:flex items-center gap-1.5 overflow-hidden text-[10px] text-[var(--ink-muted)] font-mono leading-none min-w-0">
 					{/* Mouse: Wheel -> Slices */}
 					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="Колесо мыши: листание срезов активного окна"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">Колесо:</strong>
+						<strong className="text-[var(--primary)] font-semibold">Колесо:</strong>
 						<span>срезы</span>
 					</span>
 
 					{/* Mouse: Ctrl+Wheel -> Zoom */}
 					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="Ctrl + Колесо мыши: зум в точку курсора"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">Ctrl+Колесо:</strong>
+						<strong className="text-[var(--primary)] font-semibold">Ctrl+Колесо:</strong>
 						<span>зум</span>
 					</span>
 
 					{/* Mouse: Right Click -> W/L */}
 					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="ПКМ (Drag): W/L регулировка яркости и контраста HU"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">ПКМ:</strong>
+						<strong className="text-[var(--primary)] font-semibold">ПКМ:</strong>
 						<span>W/L</span>
 					</span>
 
 					{/* Mouse: Middle Click -> Pan */}
 					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="СКМ (Drag): панорамирование / перемещение проекции"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">СКМ:</strong>
+						<strong className="text-[var(--primary)] font-semibold">СКМ:</strong>
 						<span>панорама</span>
 					</span>
 
 					{/* Keyboard: W/S Slices */}
 					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="Клавиши W / S или ↑ / ↓: срез активного окна (±1)"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">W/S:</strong>
+						<strong className="text-[var(--primary)] font-semibold">W/S:</strong>
 						<span>срез</span>
 					</span>
 
 					{/* Keyboard: 1..5 HU Presets */}
 					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="Клавиши 1..5: пресеты HU (1 — Кость, 2 — Эндо, 3 — Ткани, 4 — Металл, 5 — Пазухи)"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">1..5:</strong>
+						<strong className="text-[var(--primary)] font-semibold">1..5:</strong>
 						<span>HU пресеты</span>
 					</span>
 
 					{/* Mouse: Double Click -> Maximize / Reset Angle */}
 					<span
-						className="hidden 2xl:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="hidden 2xl:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="Двойной щелчок: развернуть на весь экран или сбросить наклон осей"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">2×ЛКМ:</strong>
+						<strong className="text-[var(--primary)] font-semibold">2×ЛКМ:</strong>
 						<span>развернуть/сброс</span>
 					</span>
 
 					{/* Keyboard/Mouse: Shift+LMB Rotate */}
 					<span
-						className="hidden 2xl:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] border border-[var(--line,#27272a)] text-[var(--ink,#e2e8f0)] whitespace-nowrap shrink-0"
+						className="hidden 2xl:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
 						title="Shift+ЛКМ: вращение осей косого среза (Oblique MPR)"
 					>
-						<strong className="text-[var(--primary,#06b6d4)] font-semibold">Shift+ЛКМ</strong>
+						<strong className="text-[var(--primary)] font-semibold">Shift+ЛКМ</strong>
 						<span>Вращение</span>
 					</span>
 				</div>
@@ -158,13 +161,13 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							size="sm"
 							onClick={onToggleMaximize}
 							style={{ paddingInline: 6 }}
-							className="h-5 min-h-0 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] whitespace-nowrap shrink-0"
+							className="h-5 min-h-0 rounded bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink)] hover:text-[var(--primary)] whitespace-nowrap shrink-0"
 							title="Развернуть активное окно на весь экран / свернуть в сетку (Space / F)"
 							data-testid="cbct-status-bar-maximize-btn"
 						>
 							<span className="inline-flex items-center gap-1 whitespace-nowrap">
-								<strong className="text-[var(--primary,#06b6d4)] font-semibold">Space</strong>
-								<Maximize2 className="w-2.5 h-2.5 text-[var(--ink-muted,#94a3b8)] shrink-0" />
+								<strong className="text-[var(--primary)] font-semibold">Space</strong>
+								<Maximize2 className="w-2.5 h-2.5 text-[var(--ink-muted)] shrink-0" />
 								<span>{isMaximized ? "2×2" : "100%"}</span>
 							</span>
 						</DenteButton>
@@ -178,14 +181,14 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							style={{ paddingInline: 6 }}
 							className={`hidden lg:inline-flex h-5 min-h-0 rounded border font-mono text-[10px] whitespace-nowrap shrink-0 ${
 								isClearView
-									? "bg-[var(--warning-soft,rgba(245,158,11,0.15))] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/60"
-									: "bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] border-[var(--line,#27272a)]"
+									? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/60"
+									: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] hover:text-[var(--primary)] border-[var(--line)]"
 							}`}
 							title="Временное скрытие всех оверлеев и сеток для осмотра тонких трещин кости (KeyH)"
 							data-testid="cbct-status-bar-clearview-btn"
 						>
 							<span className="inline-flex items-center gap-1 whitespace-nowrap">
-								<strong className={isClearView ? "text-[var(--warning,#f59e0b)] font-semibold" : "text-[var(--primary,#06b6d4)] font-semibold"}>H</strong>
+								<strong className={isClearView ? "text-[var(--warning)] font-semibold" : "text-[var(--primary)] font-semibold"}>H</strong>
 								<span>{isClearView ? "Без разметки" : "Чистый снимок"}</span>
 							</span>
 						</DenteButton>
@@ -197,12 +200,12 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 							size="sm"
 							onClick={onTogglePanel}
 							style={{ paddingInline: 6 }}
-							className="hidden xl:inline-flex h-5 min-h-0 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] border border-[var(--line,#27272a)] font-mono text-[10px] text-[var(--ink,#e2e8f0)] hover:text-[var(--primary,#06b6d4)] whitespace-nowrap shrink-0"
+							className="hidden xl:inline-flex h-5 min-h-0 rounded bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink)] hover:text-[var(--primary)] whitespace-nowrap shrink-0"
 							title="Скрыть или показать правую панель планирования (KeyP)"
 							data-testid="cbct-status-bar-panel-btn"
 						>
 							<span className="inline-flex items-center gap-1 whitespace-nowrap">
-								<strong className="text-[var(--primary,#06b6d4)] font-semibold">P</strong>
+								<strong className="text-[var(--primary)] font-semibold">P</strong>
 								<span>{isPanelOpen ? "Скрыть" : "Панель"}</span>
 							</span>
 						</DenteButton>
@@ -213,7 +216,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						size="sm"
 						onClick={onToggleHelp}
 						style={{ paddingInline: 8 }}
-						className="h-5 min-h-0 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--primary)] border border-[var(--primary)]/50 font-mono text-[10px] font-bold gap-1 whitespace-nowrap shrink-0"
+						className="h-5 min-h-0 rounded bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/50 font-mono text-[10px] font-bold gap-1 whitespace-nowrap shrink-0"
 						title="Показать полную справку горячих клавиш (? / F1)"
 						data-testid="cbct-status-bar-help-btn"
 						leftIcon={<HelpCircle className="w-3 h-3 shrink-0" />}
@@ -233,16 +236,16 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 					onClick={onToggleHelp}
 				>
 					<div
-						className="bg-[var(--paper-deep,#09090b)] border border-[var(--line,#27272a)] rounded-lg shadow-2xl max-w-2xl w-full p-4 flex flex-col gap-4 text-[var(--ink,#f8fafc)] animate-in fade-in zoom-in-95 duration-150"
+						className="bg-[var(--paper-strong)] border border-[var(--line)] rounded-lg shadow-2xl max-w-2xl w-full p-4 flex flex-col gap-4 text-[var(--ink)] animate-in fade-in zoom-in-95 duration-150"
 						onClick={(e) => e.stopPropagation()}
 					>
-						<div className="flex items-center justify-between pb-2 border-b border-[var(--line,#27272a)]">
+						<div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
 							<div className="flex items-center gap-2">
-								<Keyboard className="w-5 h-5 text-[var(--primary,#06b6d4)]" />
-								<h3 className="text-sm font-bold text-[var(--ink,#f8fafc)]">
+								<Keyboard className="w-5 h-5 text-[var(--primary)]" />
+								<h3 className="text-sm font-bold text-[var(--ink)]">
 									Горячие клавиши и управление КЛКТ
 								</h3>
-								<span className="text-[10px] px-2 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] text-[var(--ink-muted,#94a3b8)] font-mono border border-[var(--line,#27272a)]">
+								<span className="text-[10px] px-2 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink-muted)] font-mono border border-[var(--line)]">
 									16-bit DICOM
 								</span>
 							</div>
@@ -251,7 +254,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={onToggleHelp}
-								className="w-8 h-8 px-0 rounded-md bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink-muted,#94a3b8)] hover:text-[var(--ink,#ffffff)] border border-[var(--line,#27272a)]"
+								className="w-8 h-8 px-0 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)]"
 								aria-label="Закрыть справку"
 							>
 								<X className="w-4 h-4" />
@@ -260,89 +263,80 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto pr-1">
 							{/* Section 1: Slices */}
-							<div className="p-2.5 rounded bg-[var(--paper,#000000)] border border-[var(--line,#27272a)] flex flex-col gap-2">
-								<h4 className="text-xs font-bold text-[var(--primary,#06b6d4)] flex items-center gap-1.5">
+							<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
+								<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
 									<Sliders className="w-3.5 h-3.5" />
 									<span>Навигация по срезам</span>
 								</h4>
 								<div className="flex flex-col gap-1 text-[11px]">
 									{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "slices").map((h) => (
-										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line,#27272a)]/60">
-											<span className="font-mono font-bold text-[var(--primary,#06b6d4)] bg-[var(--paper-soft,rgba(255,255,255,0.06))] px-1.5 py-0.5 rounded border border-[var(--line,#27272a)]">
+										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
+											<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 												{h.keyLabel}
 											</span>
-											<span className="text-[var(--ink-muted,#94a3b8)] text-right">{h.actionLabel}</span>
+											<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>
 										</div>
 									))}
 								</div>
 							</div>
 
 							{/* Section 2: Zoom & Pan */}
-							<div className="p-2.5 rounded bg-[var(--paper,#000000)] border border-[var(--line,#27272a)] flex flex-col gap-2">
-								<h4 className="text-xs font-bold text-[var(--primary,#06b6d4)] flex items-center gap-1.5">
+							<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
+								<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
 									<MousePointer className="w-3.5 h-3.5" />
 									<span>Масштаб и панорама</span>
 								</h4>
 								<div className="flex flex-col gap-1 text-[11px]">
 									{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "zoom_pan").map((h) => (
-										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line,#27272a)]/60">
-											<span className="font-mono font-bold text-[var(--primary,#06b6d4)] bg-[var(--paper-soft,rgba(255,255,255,0.06))] px-1.5 py-0.5 rounded border border-[var(--line,#27272a)]">
+										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
+											<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 												{h.keyLabel}
 											</span>
-											<span className="text-[var(--ink-muted,#94a3b8)] text-right">{h.actionLabel}</span>
+											<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>
 										</div>
 									))}
 								</div>
 							</div>
 
 							{/* Section 3: Viewports & Tools */}
-							<div className="p-2.5 rounded bg-[var(--paper,#000000)] border border-[var(--line,#27272a)] flex flex-col gap-2">
-								<h4 className="text-xs font-bold text-[var(--primary,#06b6d4)] flex items-center gap-1.5">
+							<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
+								<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
 									<Maximize2 className="w-3.5 h-3.5" />
 									<span>Окна и инструменты</span>
 								</h4>
 								<div className="flex flex-col gap-1 text-[11px]">
 									{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "viewports").map((h) => (
-										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line,#27272a)]/60">
-											<span className="font-mono font-bold text-[var(--primary,#06b6d4)] bg-[var(--paper-soft,rgba(255,255,255,0.06))] px-1.5 py-0.5 rounded border border-[var(--line,#27272a)]">
+										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
+											<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 												{h.keyLabel}
 											</span>
-											<span className="text-[var(--ink-muted,#94a3b8)] text-right">{h.actionLabel}</span>
+											<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>
 										</div>
 									))}
 								</div>
 							</div>
 
 							{/* Section 4: Presets & Modes */}
-							<div className="p-2.5 rounded bg-[var(--paper,#000000)] border border-[var(--line,#27272a)] flex flex-col gap-2">
-								<h4 className="text-xs font-bold text-[var(--primary,#06b6d4)] flex items-center gap-1.5">
+							<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
+								<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
 									<RotateCw className="w-3.5 h-3.5" />
 									<span>Пресеты HU и режимы</span>
 								</h4>
 								<div className="flex flex-col gap-1 text-[11px]">
 									{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "presets_modes").map((h) => (
-										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line,#27272a)]/60">
-											<span className="font-mono font-bold text-[var(--primary,#06b6d4)] bg-[var(--paper-soft,rgba(255,255,255,0.06))] px-1.5 py-0.5 rounded border border-[var(--line,#27272a)]">
+										<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
+											<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 												{h.keyLabel}
 											</span>
-											<span className="text-[var(--ink-muted,#94a3b8)] text-right">{h.actionLabel}</span>
+											<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>
 										</div>
 									))}
 								</div>
 							</div>
 						</div>
 
-						<div className="pt-2 border-t border-[var(--line,#27272a)] flex items-center justify-between text-[11px] text-[var(--ink-muted,#94a3b8)]">
+						<div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
 							<span>Нажмите Esc или ? для закрытия окна</span>
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={onToggleHelp}
-								className="px-3.5 py-1.5 h-auto rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--ink,#f8fafc)] border border-[var(--line,#27272a)] font-semibold"
-							>
-								Понятно
-							</DenteButton>
 						</div>
 					</div>
 				</div>

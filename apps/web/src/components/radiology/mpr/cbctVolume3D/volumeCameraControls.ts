@@ -171,7 +171,8 @@ export function useVolumeCameraControls() {
 	const handleTouchStart = useCallback(
 		(e: React.TouchEvent<HTMLCanvasElement>) => {
 			if (e.touches.length === 1) {
-				const touch = e.touches[0]!;
+				const touch = e.touches.item(0);
+				if (!touch) return;
 				isDraggingRef.current = true;
 				setIsInteracting(true);
 				dragButtonRef.current = 0;
@@ -180,10 +181,11 @@ export function useVolumeCameraControls() {
 				targetAnglesRef.current = { yaw, pitch };
 				touchStartDistRef.current = null;
 			} else if (e.touches.length === 2) {
+				const t1 = e.touches.item(0);
+				const t2 = e.touches.item(1);
+				if (!t1 || !t2) return;
 				isDraggingRef.current = false;
 				setIsInteracting(true);
-				const t1 = e.touches[0]!;
-				const t2 = e.touches[1]!;
 				touchStartDistRef.current = Math.hypot(
 					t1.clientX - t2.clientX,
 					t1.clientY - t2.clientY,
@@ -197,7 +199,8 @@ export function useVolumeCameraControls() {
 	const handleTouchMove = useCallback(
 		(e: React.TouchEvent<HTMLCanvasElement>) => {
 			if (e.touches.length === 1 && isDraggingRef.current) {
-				const touch = e.touches[0]!;
+				const touch = e.touches.item(0);
+				if (!touch) return;
 				const dx = touch.clientX - dragStartPosRef.current.x;
 				const dy = touch.clientY - dragStartPosRef.current.y;
 				targetAnglesRef.current = {
@@ -215,8 +218,9 @@ export function useVolumeCameraControls() {
 					});
 				}
 			} else if (e.touches.length === 2 && touchStartDistRef.current !== null) {
-				const t1 = e.touches[0]!;
-				const t2 = e.touches[1]!;
+				const t1 = e.touches.item(0);
+				const t2 = e.touches.item(1);
+				if (!t1 || !t2) return;
 				const curDist = Math.hypot(
 					t1.clientX - t2.clientX,
 					t1.clientY - t2.clientY,

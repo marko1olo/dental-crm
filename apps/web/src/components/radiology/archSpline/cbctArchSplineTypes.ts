@@ -31,6 +31,7 @@ export interface DentalArchCurve {
 	readonly huCalibration?: CbctHuCalibrationResult | undefined;
 	readonly magneticControlPoints?: readonly MagneticArchControlPoint[] | undefined;
 	readonly optimalTroughThicknessMm?: number | undefined;
+	readonly isEdentulous?: boolean | undefined;
 }
 
 // ─── DEFAULT ANATOMICAL DENTAL ARCH ANCHORS (ADULT DENTITION) ───────────────

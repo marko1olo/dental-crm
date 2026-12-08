@@ -4,7 +4,7 @@
 
 import type React from "react";
 import type { CbctViewportType, CbctVoxelVolume, Point3D } from "../../cbctMprMath";
-import type { CrossSectionSliceData } from "../../dentalCurveEngine";
+import type { CrossSectionSliceData, DentalArchCurve } from "../../dentalCurveEngine";
 import type { Implant3DWorldProjection, ImplantBrandKey, VirtualImplantSpec } from "../../implantSafetyEngine";
 import type { AlveolarRidgeCaliperMeasurement } from "../../cbctCaliperNerveMath";
 import type { HUZoneSampling } from "../../boneDensityMischMath";
@@ -49,4 +49,9 @@ export interface CbctRightSidebarProps {
 	readonly handleExportToEmr: () => void; readonly handleExportPdfReport: () => void;
 	readonly handleExportToPlan: () => void; readonly handleExportToSchedule: () => void;
 	readonly handleExportToFinance?: () => void;
+	readonly studyId?: string | undefined;
+	readonly patientId?: string | undefined;
+	readonly archCurve?: DentalArchCurve | undefined;
+	readonly jawType?: "maxilla" | "mandible" | undefined;
+	readonly onApplyArchCurve?: ((arch: DentalArchCurve) => void) | undefined;
 }

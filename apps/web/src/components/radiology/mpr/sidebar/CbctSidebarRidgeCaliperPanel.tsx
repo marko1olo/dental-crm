@@ -42,7 +42,7 @@ export const CbctSidebarRidgeCaliperPanel: React.FC<CbctSidebarRidgeCaliperPanel
 				<div className={`p-1.5 rounded text-[11px] leading-tight border ${
 					feasibility.isAdequate
 						? "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30"
-						: "bg-[var(--warning,orange)]/10 text-[var(--warning,orange)] border-[var(--warning,orange)]/30"
+						: "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/30"
 				}`}>
 					{feasibility.clinicalAdviceRu}
 				</div>

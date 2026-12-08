@@ -44,7 +44,12 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 
 	return (
 		<div className="flex-1 flex flex-col relative overflow-hidden bg-[var(--paper)]">
-			<CbctMprGridMobileNav mobileActiveTab={mobileActiveTab} onSelectMobileTab={onSelectMobileTab} />
+			<CbctMprGridMobileNav
+				mobileActiveTab={mobileActiveTab}
+				onSelectMobileTab={onSelectMobileTab}
+				isSidebarOpen={props.isSidebarOpen}
+				onToggleSidebar={props.onToggleSidebar}
+			/>
 			{!volume ? (
 				<CbctMprGridEmptyState
 					dicomLoadingStatus={dicomLoadingStatus} dicomProgress={dicomProgress}

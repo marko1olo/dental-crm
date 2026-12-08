@@ -29,13 +29,21 @@ export async function buildVolumeFromDicomBuffers(
 	const onProgress = typeof options === "function" ? options : options?.onProgress;
 	const onSliceDecoded = typeof options === "object" ? options?.onSliceDecoded : undefined;
 	const gpuTarget = typeof options === "object" ? options?.gpuUploadTarget : undefined;
-	if (items.length === 1 && isMultiFrameDicom(items[0]!.buffer)) return buildVolumeFromMultiFrameDicom(items[0]!.buffer, options);
+	const firstItem = items[0];
+	if (items.length === 1 && firstItem && isMultiFrameDicom(firstItem.buffer)) return buildVolumeFromMultiFrameDicom(firstItem.buffer, options);
+	const multiFrameCandidates = items.filter((it) => isMultiFrameDicom(it.buffer));
+	const primaryMf = [...multiFrameCandidates].sort((a, b) => b.buffer.byteLength - a.buffer.byteLength)[0];
+	if (primaryMf) {
+		return buildVolumeFromMultiFrameDicom(primaryMf.buffer, options);
+	}
 
 	onProgress?.(5, `Чтение заголовков ${items.length} срезов КЛКТ...`);
 	const rawEntries: DicomSliceEntry[] = [];
 	for (let i = 0; i < items.length; i++) {
-		const buf = items[i]!.buffer;
-		rawEntries.push({ header: parseDicomSliceHeader(buf), buffer: buf, fileName: items[i]!.fileName || `slice_${i}.dcm` });
+		const item = items[i];
+		if (!item) continue;
+		const buf = item.buffer;
+		rawEntries.push({ header: parseDicomSliceHeader(buf), buffer: buf, fileName: item.fileName || `slice_${i}.dcm` });
 		if (i % 15 === 0 || i === items.length - 1) {
 			onProgress?.(5 + Math.round((i / items.length) * 35), `Прочитано ${i + 1} из ${items.length}...`);
 			await yieldToEventLoop();
@@ -43,7 +51,9 @@ export async function buildVolumeFromDicomBuffers(
 	}
 
 	const { validSlices, computedSpacingZ } = organizeAndFilterDicomSlices(rawEntries);
-	const ref = validSlices[0]!.header;
+	const refSlice = validSlices[0];
+	if (!refSlice) throw new Error("Не найдено валидных срезов DICOM");
+	const ref = refSlice.header;
 	const width = ref.cols; const height = ref.rows; const depth = validSlices.length;
 	const sliceVoxelCount = width * height; const voxelData = new Int16Array(sliceVoxelCount * depth);
 	let minVoxelHU = Infinity; let maxVoxelHU = -Infinity;
@@ -57,8 +67,10 @@ export async function buildVolumeFromDicomBuffers(
 	const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
 
 	for (let z = 0; z < depth; z++) {
-		const entry = validSlices[z]!; const baseIdx = z * sliceVoxelCount;
-		const rawSlice = extractRawSlice(entry.buffer!, entry.header.pixelDataByteOffset, sliceVoxelCount, isSigned, entry.header.transferSyntaxUid);
+		const entry = validSlices[z];
+		if (!entry || !entry.buffer) continue;
+		const baseIdx = z * sliceVoxelCount;
+		const rawSlice = extractRawSlice(entry.buffer, entry.header.pixelDataByteOffset, sliceVoxelCount, isSigned, entry.header.transferSyntaxUid);
 		const { minHU: localMin, maxHU: localMax } = decodeSliceVoxels({
 			rawSlice, voxelData, baseIdx, sliceVoxelCount, width, height, bitsStored, isSigned,
 			isLinearInteger, intIntercept, slope, intercept, mask, signBit, signExt, flipX, flipY,

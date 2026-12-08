@@ -80,28 +80,9 @@ export const CbctMprViewport: React.FC<CbctMprViewportProps> = ({
 	);
 
 	const getBorderColors = () => {
-		switch (viewportType) {
-			case "axial":
-				return isActive
-					? "ring-1 ring-cyan-500/50 border border-cyan-500/80 shadow-cyan-950/30"
-					: "border border-cyan-500/30 hover:border-cyan-500/60";
-			case "coronal":
-				return isActive
-					? "ring-1 ring-emerald-500/50 border border-emerald-500/80 shadow-emerald-950/30"
-					: "border border-emerald-500/30 hover:border-emerald-500/60";
-			case "sagittal":
-				return isActive
-					? "ring-1 ring-rose-500/50 border border-rose-500/80 shadow-rose-950/30"
-					: "border border-rose-500/30 hover:border-rose-500/60";
-			case "cross_section":
-				return isActive
-					? "ring-1 ring-amber-500/50 border border-amber-500/80 shadow-amber-950/30"
-					: "border border-amber-500/30 hover:border-amber-500/60";
-			default:
-				return isActive
-					? "ring-1 ring-cyan-500/50 border border-cyan-500/80 shadow-cyan-950/30"
-					: "border border-zinc-800 hover:border-zinc-700";
-		}
+		return isActive
+			? "ring-1 ring-[var(--primary)]/60 border border-[var(--primary)] shadow-sm"
+			: "border border-[var(--line)] hover:border-[var(--primary)]/50";
 	};
 
 	return (

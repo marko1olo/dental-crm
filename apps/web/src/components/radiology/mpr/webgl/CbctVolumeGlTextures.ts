@@ -93,9 +93,9 @@ export interface GlSliceRenderOptions {
 	airCutoffHU?: number | undefined;
 }
 
-export function resolveColorMapCode(colorMap?: CbctColorMapMode | number): number {
+export function resolveColorMapCode(colorMap?: CbctColorMapMode | string | number): number {
 	if (typeof colorMap === "number") {
-		return Math.max(0, Math.min(3, Math.round(colorMap)));
+		return Math.max(0, Math.min(5, Math.round(colorMap)));
 	}
 	switch (colorMap) {
 		case "bone_density":
@@ -104,6 +104,10 @@ export function resolveColorMapCode(colorMap?: CbctColorMapMode | number): numbe
 			return CBCT_COLORMAP_MODES.ENDO;
 		case "inverted":
 			return CBCT_COLORMAP_MODES.INVERTED;
+		case "warm_bone":
+			return 4;
+		case "enamel_dentin":
+			return 5;
 		case "grayscale":
 		default:
 			return CBCT_COLORMAP_MODES.GRAYSCALE;

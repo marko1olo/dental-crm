@@ -5,6 +5,7 @@
 
 import type React from "react";
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
+import type { DentalArchCurve } from "../../dentalCurveEngine";
 import type { Implant3DWorldProjection } from "../../implantSafetyEngine";
 import type { Volume3DClippingBox, Volume3DPresetId } from "../cbctVolume3DMath";
 
@@ -21,6 +22,10 @@ export interface CbctVolume3DViewportProps {
 	readonly onToggleMaximize?: (() => void) | undefined;
 	readonly initialClipping?: Partial<Volume3DClippingBox> | undefined;
 	readonly onClippingChange?: ((clipping: Volume3DClippingBox) => void) | undefined;
+	readonly initialPreset?: Volume3DPresetId | undefined;
+	readonly hideImplants?: boolean | undefined;
+	readonly colorMap?: string | undefined;
+	readonly archCurve?: DentalArchCurve | undefined;
 	readonly nervePoints?: readonly Point3D[] | undefined;
 	readonly interpolatedNerve3D?: readonly Point3D[] | undefined;
 	readonly implant3DWorld?: Implant3DWorldProjection | null | undefined;

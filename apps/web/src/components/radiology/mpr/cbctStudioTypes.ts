@@ -5,7 +5,7 @@ import type { RadiologyStudy } from "../types";
 export type StudioMode = "diagnostic" | "panoramic" | "volume3d" | "implant" | "tmj" | "endo";
 export type ViewLayoutMode = "mpr_3_view" | "quad_view" | "layout_1_plus_3" | "axial_primary" | "pano_cross";
 
-export type CbctWorkspaceTabId = "diagnostic" | "panoramic" | "endo" | "implant" | "tmj";
+export type CbctWorkspaceTabId = "diagnostic" | "panoramic" | "endo" | "implant" | "volume3d" | "tmj";
 
 export interface CbctWorkspaceTabDefinition {
 	readonly id: CbctWorkspaceTabId;
@@ -25,44 +25,55 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		studioMode: "diagnostic",
 		label: "MPR 3D",
 		shortLabel: "MPR 3D",
-		description: "Классический мультипланар: Аксиал, Коронал, Сагиттал и 3D объем",
+		description: "Мультипланарный просмотр: аксиальный, корональный, сагиттальный срезы и 3D-объём",
 		testId: "cbct-nav-tab-mpr-3d",
 		modeTestId: "cbct-mode-diagnostic-btn",
-		activeColorClass: "text-cyan-300",
-		activeBorderClass: "bg-zinc-850 text-cyan-300 border-cyan-500/70 shadow-[0_0_10px_rgba(6,182,212,0.3)]",
+		activeColorClass: "text-[var(--primary)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "panoramic",
 		studioMode: "panoramic",
 		label: "Панорама",
 		shortLabel: "Панорама",
-		description: "Ортопантомограмма (ОПТГ): развернутая зубная дуга, челюсть и кросс-секции",
+		description: "Панорамная реконструкция, кривая зубной дуги и серия поперечных срезов",
 		testId: "cbct-nav-tab-panorama",
 		modeTestId: "cbct-mode-panoramic-btn",
-		activeColorClass: "text-purple-300",
-		activeBorderClass: "bg-zinc-850 text-purple-300 border-purple-500/70 shadow-[0_0_10px_rgba(168,85,247,0.3)]",
+		activeColorClass: "text-[var(--primary)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "endo",
 		studioMode: "endo",
 		label: "Эндодонтия",
 		shortLabel: "Эндо",
-		description: "Диагностика корневых каналов: продольный и поперечный срез, локальный 3D зум",
+		description: "Анализ корневых каналов: фокус на зуб, рабочая длина и 3D-фрагмент",
 		testId: "cbct-nav-tab-endo",
 		modeTestId: "cbct-mode-endo-btn",
-		activeColorClass: "text-emerald-300",
-		activeBorderClass: "bg-zinc-850 text-emerald-300 border-emerald-500/70 shadow-[0_0_10px_rgba(16,185,129,0.3)]",
+		activeColorClass: "text-[var(--primary)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "implant",
 		studioMode: "implant",
 		label: "Имплантация",
-		shortLabel: "Имплантация",
-		description: "Планирование имплантации: разметка гребня, контроль IAN-нерва, шкала Миша D1-D5",
+		shortLabel: "Имплант",
+		description: "Планирование имплантации: морфометрия гребня, контроль нерва и позиция",
 		testId: "cbct-nav-tab-implant",
 		modeTestId: "cbct-mode-implant-btn",
-		activeColorClass: "text-amber-300",
-		activeBorderClass: "bg-zinc-850 text-amber-300 border-amber-500/70 shadow-[0_0_10px_rgba(245,158,11,0.3)]",
+		activeColorClass: "text-[var(--primary)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+	},
+	{
+		id: "volume3d",
+		studioMode: "volume3d",
+		label: "3D Объём",
+		shortLabel: "3D",
+		description: "Полноэкранная 3D-реконструкция с обрезкой X/Y/Z и пресетами тканей",
+		testId: "cbct-nav-tab-volume3d",
+		modeTestId: "cbct-mode-volume3d-btn",
+		activeColorClass: "text-[var(--primary)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
 	},
 ] as const;
 

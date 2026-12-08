@@ -104,7 +104,7 @@ export function autoDetectDentalArch(
 	const fovHeightMm = volume.dimensions.height * (volume.spacingMm.y || 0.25);
 	const fovDepthMm = volume.dimensions.depth * Math.abs(volume.spacingMm.z || 0.25);
 
-	// Detect whether volume contains one jaw or both jaws via Z-profile peaks
+	// Detect whether volume contains one jaw or both jaws via Z-profile peaks + vertical bone span
 	const zProfile = computeOcclusalDensityProfile(volume, 6, 6, calibration);
 	const enamelPeaks = findDensityPeaks(zProfile, (p) => p.smoothedEnamel, 0.3);
 	const bonePeaks = enamelPeaks.length > 0 ? enamelPeaks : findDensityPeaks(zProfile, (p) => p.smoothedBone, 0.3);
@@ -114,7 +114,37 @@ export function autoDetectDentalArch(
 		bonePeaks.length >= 2 && firstPeak && lastPeak
 			? Math.abs(lastPeak.zMm - firstPeak.zMm)
 			: 0;
-	const hasBothJawsInVolume = zPeakSpanMm >= 8.0;
+
+	let maxBoneVal = 0;
+	for (const p of zProfile) {
+		if (p.smoothedBone > maxBoneVal) maxBoneVal = p.smoothedBone;
+	}
+	let zMinBone = Number.POSITIVE_INFINITY;
+	let zMaxBone = Number.NEGATIVE_INFINITY;
+	let zWeightedSum = 0;
+	let zWeightTotal = 0;
+	for (const p of zProfile) {
+		if (p.smoothedBone >= maxBoneVal * 0.25) {
+			if (p.zMm < zMinBone) zMinBone = p.zMm;
+			if (p.zMm > zMaxBone) zMaxBone = p.zMm;
+		}
+		zWeightedSum += p.zMm * p.smoothedBone;
+		zWeightTotal += p.smoothedBone;
+	}
+	const zBoneExtentMm = Number.isFinite(zMinBone) && Number.isFinite(zMaxBone) ? zMaxBone - zMinBone : 0;
+	const zCenterBone = zWeightTotal > 0 ? zWeightedSum / zWeightTotal : 0;
+	let lowerHalfBone = 0;
+	let upperHalfBone = 0;
+	for (const p of zProfile) {
+		if (p.zMm < zCenterBone - 4.0 && p.smoothedBone > lowerHalfBone) lowerHalfBone = p.smoothedBone;
+		if (p.zMm > zCenterBone + 4.0 && p.smoothedBone > upperHalfBone) upperHalfBone = p.smoothedBone;
+	}
+	const hasBothJawsInVolume =
+		zPeakSpanMm >= 8.0 ||
+		(fovDepthMm >= 62 &&
+			zBoneExtentMm >= 26 &&
+			lowerHalfBone >= maxBoneVal * 0.18 &&
+			upperHalfBone >= maxBoneVal * 0.18);
 
 	const geomClass = classifyCbctJawGeometry({
 		fovWidthMm,
@@ -127,8 +157,11 @@ export function autoDetectDentalArch(
 		hasLowerJawSignal: hasBothJawsInVolume || jawType === "mandible",
 	});
 
-	const effectiveJawClass = jawCenter.isHemiJaw
-		? jawCenter.centerX < 0
+	const isHemiByFov =
+		jawCenter.isHemiJaw ||
+		(fovWidthMm <= 65 && jawCenter.archSpanXMm < 44);
+	const effectiveJawClass = isHemiByFov
+		? jawCenter.centerX <= 0
 			? "hemi_jaw_right"
 			: "hemi_jaw_left"
 		: geomClass.jawClass;
@@ -139,11 +172,43 @@ export function autoDetectDentalArch(
 		isSmallFov: geomClass.isSmallFov,
 	});
 
+	// Detect edentulous jaw from real enamel-to-bone integral ratio + spatial arch coverage (titanium pins != tooth row)
+	let jawEnamelSum = 0;
+	let jawBoneSum = 0;
+	for (const p of zProfile) {
+		if (Math.abs(p.zMm - occlusalPlaneTilt.centerZMm) <= 10.0) {
+			jawEnamelSum += p.enamelIntegral;
+			jawBoneSum += p.boneIntegral + p.cancellousIntegral * 0.35;
+		}
+	}
+	let distributedCrownStations = 0;
+	const enamelMin = Math.max(1500, calibration.enamelThresholdHu);
+	const titaniumCoreMin = Math.max(3650, (calibration.metalArtifactThresholdHu || 3200) + 600);
+	for (const a of anchors) {
+		const rawAtAnchor = sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y) + calibration.shiftOffsetHu;
+		const peakNearby = Math.max(
+			rawAtAnchor,
+			sampleMipHUContinuous(mipSlab, a.positionMm.x + 1.5, a.positionMm.y) + calibration.shiftOffsetHu,
+			sampleMipHUContinuous(mipSlab, a.positionMm.x - 1.5, a.positionMm.y) + calibration.shiftOffsetHu,
+			sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y + 1.5) + calibration.shiftOffsetHu,
+			sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y - 1.5) + calibration.shiftOffsetHu,
+		);
+		if (rawAtAnchor >= enamelMin && peakNearby < titaniumCoreMin) {
+			distributedCrownStations++;
+		}
+	}
+	const enamelRatio = jawBoneSum > 0 ? jawEnamelSum / jawBoneSum : 0;
+	const isEdentulous =
+		jawCenter.hasSignal === false ||
+		jawBoneSum <= 0 ||
+		enamelRatio < 0.04 ||
+		(distributedCrownStations <= 2 && enamelRatio < 0.22);
+
 	const extraControlPoints =
 		extendRetromolarMm > 0 ? traceAdaptiveBoneRidgeTails(mipSlab, anchors, extendRetromolarMm) : undefined;
 
 	const optimalTroughThicknessMm = computeOptimalTroughThicknessMm({
-		isEdentulous: calibration.enamelThresholdHu > 1900 || jawCenter.hasSignal === false,
+		isEdentulous,
 		isPediatric: geomClass.isPediatricSuspected,
 	});
 	const magneticControlPoints = collapseToMagneticControlPoints(
@@ -166,6 +231,7 @@ export function autoDetectDentalArch(
 			huCalibration: calibration,
 			magneticControlPoints,
 			optimalTroughThicknessMm,
+			isEdentulous,
 		},
 	);
 }

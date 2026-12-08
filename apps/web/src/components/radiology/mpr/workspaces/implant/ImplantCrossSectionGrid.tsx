@@ -59,7 +59,7 @@ export const ImplantCrossSectionGrid: React.FC<ImplantCrossSectionGridProps> = (
 	}, [totalSlices, activeCrossSectionIdx, onChangeCrossSectionIdx]);
 
 	return (
-		<div className={`flex flex-col min-h-0 min-w-0 w-full h-full bg-zinc-950 text-zinc-100 rounded-md border border-zinc-800 overflow-hidden ${className}`} data-testid="cbct-implant-cross-section-grid-root">
+		<div className={`flex flex-col min-h-0 min-w-0 w-full h-full bg-[var(--paper)] text-[var(--ink)] rounded-lg border border-[var(--line)] overflow-hidden ${className}`} data-testid="cbct-implant-cross-section-grid-root">
 			<ImplantGridToolbar
 				totalSlices={totalSlices} activeCrossSectionIdx={activeCrossSectionIdx}
 				nearestToothFdi={crossSections[activeCrossSectionIdx]?.nearestToothFdi}
@@ -71,13 +71,13 @@ export const ImplantCrossSectionGrid: React.FC<ImplantCrossSectionGridProps> = (
 			/>
 
 			<div
-				className={`flex-1 min-h-0 p-1.5 grid gap-1.5 overflow-y-auto ${
-					gridCount <= 6 ? "grid-rows-2 auto-rows-[minmax(0,1fr)]" : "auto-rows-[minmax(140px,1fr)]"
+				className={`flex-1 min-h-0 p-1.5 grid gap-1.5 overflow-y-auto bg-[var(--paper-soft)] ${
+					gridCount <= 6 ? "grid-rows-2 auto-rows-[minmax(0,1fr)]" : "auto-rows-[minmax(130px,1fr)]"
 				}`}
 				style={{
 					gridTemplateColumns: gridCount <= 4
-						? "repeat(auto-fit, minmax(240px, 1fr))"
-						: gridCount <= 6 ? "repeat(auto-fit, minmax(200px, 1fr))" : "repeat(auto-fit, minmax(170px, 1fr))",
+						? "repeat(auto-fit, minmax(220px, 1fr))"
+						: gridCount <= 9 ? "repeat(auto-fit, minmax(175px, 1fr))" : "repeat(auto-fit, minmax(140px, 1fr))",
 				}}
 				data-testid="cbct-cross-section-cards-container"
 			>

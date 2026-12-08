@@ -18,16 +18,20 @@ export const CbctLeftDockNavGroup: React.FC<CbctLeftDockNavGroupProps> = ({
 }) => {
 	return (
 		<div className="flex flex-col gap-1 items-center">
-			<DockTooltip text="Перекрестие (C)">
+			<DockTooltip text="Перекрестие срезов (C)">
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
+					multiline
 					onClick={() => onSelectTool("crosshair")}
-					className={`px-0 ${getToolBtnClass(activeTool === "crosshair")}`}
+					className={getToolBtnClass(activeTool === "crosshair")}
 					title="Перекрестие срезов"
 				>
-					<Crosshair className="w-4 h-4" />
+					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+						<Crosshair className="w-3.5 h-3.5 shrink-0" />
+						<span className="text-[9px] leading-none font-medium">Срез</span>
+					</span>
 				</DenteButton>
 			</DockTooltip>
 
@@ -36,37 +40,49 @@ export const CbctLeftDockNavGroup: React.FC<CbctLeftDockNavGroupProps> = ({
 					type="button"
 					variant="ghost"
 					size="sm"
+					multiline
 					onClick={() => onSelectTool("window_level")}
-					className={`px-0 ${getToolBtnClass(activeTool === "window_level")}`}
+					className={getToolBtnClass(activeTool === "window_level")}
 					title="Окно контрастности HU"
 				>
-					<Sliders className="w-4 h-4" />
+					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+						<Sliders className="w-3.5 h-3.5 shrink-0" />
+						<span className="text-[9px] leading-none font-medium">W/L</span>
+					</span>
 				</DenteButton>
 			</DockTooltip>
 
-			<DockTooltip text="Панорамирование (H)">
+			<DockTooltip text="Перемещение среза (H)">
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
+					multiline
 					onClick={() => onSelectTool("pan")}
-					className={`px-0 ${getToolBtnClass(activeTool === "pan")}`}
+					className={getToolBtnClass(activeTool === "pan")}
 					title="Перемещение среза"
 				>
-					<Hand className="w-4 h-4" />
+					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+						<Hand className="w-3.5 h-3.5 shrink-0" />
+						<span className="text-[9px] leading-none font-medium">Рука</span>
+					</span>
 				</DenteButton>
 			</DockTooltip>
 
-			<DockTooltip text="Масштабирование (Z)">
+			<DockTooltip text="Увеличение (Z)">
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
+					multiline
 					onClick={() => onSelectTool("zoom")}
-					className={`px-0 ${getToolBtnClass(activeTool === "zoom")}`}
+					className={getToolBtnClass(activeTool === "zoom")}
 					title="Увеличение"
 				>
-					<ZoomIn className="w-4 h-4" />
+					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+						<ZoomIn className="w-3.5 h-3.5 shrink-0" />
+						<span className="text-[9px] leading-none font-medium">Лупа</span>
+					</span>
 				</DenteButton>
 			</DockTooltip>
 		</div>

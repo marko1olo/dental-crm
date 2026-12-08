@@ -80,22 +80,22 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 	return (
 		<div
 			role="dialog"
-			aria-label="Цветовые карты WebGL2"
+			aria-label="Цветовые схемы"
 			data-testid="cbct-colormap-flyout"
-			className="absolute left-full ml-2 top-0 max-sm:top-auto max-sm:bottom-0 z-50 w-72 bg-zinc-950 border border-zinc-800 shadow-2xl rounded-xl p-3 text-zinc-100 max-sm:max-h-[calc(100vh-120px)] max-sm:overflow-y-auto"
+			className="w-72 bg-[var(--paper-strong)] border border-[var(--line)] shadow-xl rounded-xl p-3 text-[var(--ink)] max-sm:max-h-[calc(100vh-120px)] max-sm:overflow-y-auto"
 		>
-			<div className="flex items-center justify-between pb-2 border-b border-zinc-800 mb-2">
+			<div className="flex items-center justify-between pb-2 border-b border-[var(--line)] mb-2">
 				<div className="flex items-center gap-1.5">
-					<Palette className="w-4 h-4 text-purple-400" />
-					<span className="text-xs font-bold text-zinc-100">
-						Цветовые карты WebGL2
+					<Palette className="w-4 h-4 text-[var(--primary)]" />
+					<span className="text-xs font-semibold text-[var(--ink)]">
+						Цветовые схемы
 					</span>
 				</div>
 				<DenteButton
 					variant="ghost"
 					size="sm"
 					onClick={onClose}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+					className="w-7 h-7 min-w-[28px] min-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть меню"
 				>
 					<X className="w-4 h-4" />
@@ -113,30 +113,30 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 							onClick={() => onSelectColorMap(p.id)}
 							className={`w-full h-auto px-2.5 py-1.5 max-md:py-2 rounded-lg text-left justify-between gap-2 border ${
 								isActive
-									? "bg-zinc-800 text-purple-300 border-purple-500/60 shadow-xs"
-									: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border-zinc-800"
+									? "bg-[var(--primary)]/12 text-[var(--primary)] border-[var(--primary)]/50 shadow-xs"
+									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
 							}`}
 							data-testid={p.testId}
-							rightIcon={isActive ? <Check className="w-4 h-4 text-purple-400 shrink-0" /> : undefined}
+							rightIcon={isActive ? <Check className="w-4 h-4 text-[var(--primary)] shrink-0" /> : undefined}
 						>
 							<div className="flex flex-col min-w-0">
 								<div className="flex items-center gap-2">
 									<span
 										className={`w-2.5 h-2.5 rounded-full shrink-0 ${
 											p.id === "bone_density"
-												? "bg-gradient-to-r from-orange-500 to-emerald-400"
+												? "bg-amber-500"
 												: p.id === "endo"
-													? "bg-sky-400"
+													? "bg-[var(--primary)]"
 													: p.id === "inverted"
-														? "bg-zinc-100"
-														: "bg-zinc-500"
+														? "bg-[var(--ink)]"
+														: "bg-[var(--ink-muted)]"
 										}`}
 									/>
-									<span className="text-xs font-semibold truncate text-zinc-100">
+									<span className="text-xs font-semibold truncate text-[var(--ink)]">
 										{p.label}
 									</span>
 								</div>
-								<span className="text-[10px] text-zinc-400 font-sans truncate pl-4.5">
+								<span className="text-[10px] text-[var(--ink-muted)] font-sans truncate pl-4.5">
 									{p.descriptionRu}
 								</span>
 							</div>
@@ -275,10 +275,10 @@ export const DockTooltip: React.FC<DockTooltipProps> = ({
 
 export const getToolBtnClass = (
 	isActive: boolean,
-	activeStyle = "bg-sky-500/20 text-sky-400 border border-sky-500/60 shadow-xs shadow-cyan-950/40",
+	activeStyle = "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60 shadow-xs",
 ) =>
-	`w-8 h-8 min-w-[32px] min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex items-center justify-center transition-all duration-150 ${
+	`w-[58px] min-w-[32px] min-h-[32px] px-0.5 py-1 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex flex-col items-center justify-center gap-0.5 transition-all duration-150 ${
 		isActive
 			? activeStyle
-			: "bg-[var(--paper-soft)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)]/50"
+			: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)]/50"
 	}`;

@@ -293,6 +293,8 @@ export function reconstructPanoramicView(
 				let maxHU = -32768;
 				let minHU = 32767;
 				let sumHU = 0;
+				let tissueSum = 0;
+				let tissueCount = 0;
 
 				for (let s = 0; s < numSlab; s++) {
 					const vx = sampleVx[s]!;
@@ -301,6 +303,10 @@ export function reconstructPanoramicView(
 					if (hu > maxHU) maxHU = hu;
 					if (hu < minHU) minHU = hu;
 					sumHU += hu < airCutoffVal ? airCutoffVal : hu;
+					if (hu > airCutoffVal) {
+						tissueSum += hu;
+						tissueCount++;
+					}
 				}
 
 				if (isMinIp) {
@@ -308,7 +314,12 @@ export function reconstructPanoramicView(
 				} else if (isAverage) {
 					finalHU = Math.round(sumHU / numSlab);
 				} else if (isRaySum) {
-					finalHU = Math.round(0.35 * maxHU + 0.65 * (sumHU / numSlab));
+					if (tissueCount > 0) {
+						const tissueAvg = tissueSum / tissueCount;
+						finalHU = Math.round(0.45 * maxHU + 0.55 * tissueAvg);
+					} else {
+						finalHU = airCutoffVal;
+					}
 				} else {
 					finalHU = maxHU;
 				}

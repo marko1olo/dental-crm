@@ -66,21 +66,21 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 
 	const gradeBadgeClass =
 		canal.curvatureGrade === "severe"
-			? "bg-rose-500/20 text-rose-300 border-rose-500/50"
+			? "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger)] border-[var(--danger)]/40"
 			: canal.curvatureGrade === "moderate"
-				? "bg-amber-500/20 text-amber-300 border-amber-500/50"
-				: "bg-teal-500/20 text-teal-300 border-teal-500/50";
+				? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/40"
+				: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40";
 
 	return (
 		<div
 			role="status"
 			aria-label="Результат замера канала"
 			data-testid="cbct-endo-canal-hud"
-			className={`inline-flex items-center gap-2 pointer-events-auto select-none bg-zinc-950/92 border border-teal-500/60 shadow-xl backdrop-blur-md px-2.5 py-1 rounded-md text-xs text-zinc-300 ${className}`}
+			className={`inline-flex items-center gap-2 pointer-events-auto select-none bg-[var(--paper-strong)]/95 border border-[var(--line)] shadow-lg backdrop-blur-md px-2.5 py-1 rounded-lg text-xs text-[var(--ink)] ${className}`}
 		>
 			<div className="flex items-center gap-1.5 font-mono">
-				<Spline className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-				<span className="font-bold text-zinc-200 whitespace-nowrap text-[12px]" data-testid="cbct-endo-hud-text">
+				<Spline className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+				<span className="font-semibold text-[var(--ink)] whitespace-nowrap text-[12px]" data-testid="cbct-endo-hud-text">
 					{hudText}
 				</span>
 			</div>
@@ -97,10 +97,10 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={handleCopyToProtocol}
-				className={`h-6 min-h-[24px] max-h-[24px] px-2 rounded text-[11px] font-semibold gap-1 shadow-xs ${
+				className={`h-6 min-h-[24px] max-h-[24px] px-2 rounded-md text-[11px] font-medium gap-1 shadow-xs ${
 					copied
-						? "bg-emerald-950/70 text-emerald-200 font-medium border-emerald-500/50 hover:bg-emerald-950/80"
-						: "bg-teal-950/60 hover:bg-teal-900/80 text-teal-300 hover:text-teal-200 border-teal-500/50"
+						? "bg-[var(--success-soft)] text-[var(--success)] border-[var(--success)]/40"
+						: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--primary)] border-[var(--line)]"
 				}`}
 				title="Скопировать замер в протокол эндодонтии"
 				aria-label="В дневник"
@@ -108,12 +108,12 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 			>
 				{copied ? (
 					<>
-						<Check className="w-3 h-3 text-emerald-200 shrink-0" />
+						<Check className="w-3 h-3 shrink-0" />
 						<span>Скопировано</span>
 					</>
 				) : (
 					<>
-						<Copy className="w-3 h-3 text-teal-300 shrink-0" />
+						<Copy className="w-3 h-3 shrink-0" />
 						<span>В дневник</span>
 					</>
 				)}
@@ -128,12 +128,12 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 						e.stopPropagation();
 						onClear();
 					}}
-					className="h-6 min-h-[24px] max-h-[24px] w-6 min-w-[24px] max-w-[24px] px-0 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200"
+					className="h-6 min-h-[24px] max-h-[24px] w-6 min-w-[24px] max-w-[24px] px-0 rounded hover:bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--ink-muted)] hover:text-[var(--danger)]"
 					title="Очистить замер канала"
 					aria-label="Очистить замер"
 					data-testid="cbct-endo-clear-btn"
 				>
-					<Trash2 className="w-3 h-3 text-zinc-400 hover:text-rose-400" />
+					<Trash2 className="w-3 h-3" />
 				</DenteButton>
 			)}
 		</div>

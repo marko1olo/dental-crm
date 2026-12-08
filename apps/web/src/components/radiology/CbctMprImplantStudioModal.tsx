@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getTissueNameFromHU } from "./cbctMprMath";
 import { CbctHotkeysStatusBar } from "./CbctHotkeysStatusBar";
@@ -12,6 +12,8 @@ import {
 	ROTATE_CURSOR,
 } from "./mpr/cbctStudioTypes";
 import { CbctHeaderBar } from "./mpr/CbctHeaderBar";
+import { CbctBalanceAndColorBar } from "./mpr/CbctBalanceAndColorBar";
+import { CbctSettingsDrawer } from "./mpr/CbctSettingsDrawer";
 import { CbctRightSidebar } from "./mpr/CbctRightSidebar";
 import { CbctMprViewportsGrid } from "./mpr/CbctMprViewportsGrid";
 import { RadiologyConsultationSplit } from "./RadiologyConsultationSplit";
@@ -66,6 +68,7 @@ export const CbctMprImplantStudioModal: React.FC<
 
 	const { studioMode } = state;
 	const { handleSelectStudioMode } = ctrl;
+	const [isHelpOpen, setIsHelpOpen] = useState(false);
 
 	if (!isOpen) return null;
 
@@ -163,12 +166,32 @@ export const CbctMprImplantStudioModal: React.FC<
 					onOpenComparisonSplit={() => state.setIsComparisonSplitOpen(true)}
 				/>
 
+				<CbctBalanceAndColorBar
+					windowWidth={state.windowWidth}
+					windowLevel={state.windowLevel}
+					onChangeWindowWidth={state.setWindowWidth}
+					onChangeWindowLevel={state.setWindowLevel}
+					sharpenAmount={state.sharpenAmount}
+					onChangeSharpenAmount={ctrl.handleChangeSharpenAmount}
+					colorMap={state.colorMap}
+					onChangeColorMap={ctrl.handleChangeColorMap}
+					activePresetId={state.activePreset}
+					onSelectPreset={ctrl.handleSelectPreset}
+					invertColors={state.invertColors}
+					onToggleInvertColors={() => state.setInvertColors((prev) => !prev)}
+					onOpenSettings={() => state.setIsSettingsOpen(true)}
+				/>
+
 				<main className="flex-1 flex min-h-0 w-full overflow-hidden relative">
 					<CbctLeftToolDock
 						activeTool={state.activeTool}
 						onSelectTool={state.setActiveTool}
 						activePresetId={state.activePreset}
 						onSelectPreset={ctrl.handleSelectPreset}
+						colorMap={state.colorMap as "grayscale" | "bone_density" | "endo" | "inverted"}
+						onSelectColorMap={(m) => ctrl.handleChangeColorMap(m)}
+						sharpenAmount={state.sharpenAmount}
+						onChangeSharpenAmount={ctrl.handleChangeSharpenAmount}
 						slabMode={state.slabMode}
 						onSelectSlabMode={state.setSlabMode}
 						slabThicknessMm={state.slabThicknessMm}
@@ -176,6 +199,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						invertColors={state.invertColors}
 						onToggleInvertColors={() => state.setInvertColors((prev) => !prev)}
 						onResetAll={ctrl.handleResetAll}
+						onResetView={ctrl.handleResetAll}
 						showDentalArch={state.showDentalArch}
 						onToggleDentalArch={() => {
 							state.setShowDentalArch((prev) => {
@@ -189,6 +213,7 @@ export const CbctMprImplantStudioModal: React.FC<
 
 					<CbctMprViewportsGrid
 						isSidebarOpen={state.isSidebarOpen}
+						onToggleSidebar={() => state.setIsSidebarOpen((prev) => !prev)}
 						mobileActiveTab={state.mobileActiveTab}
 						patientDisplayName={state.patientDisplayName}
 						patientId={patientId ?? undefined}
@@ -198,7 +223,11 @@ export const CbctMprImplantStudioModal: React.FC<
 								handleSelectStudioMode("implant");
 							} else if (tab === "panoramic" && studioMode !== "panoramic") {
 								handleSelectStudioMode("panoramic");
-							} else if ((tab === "coronal" || tab === "sagittal") && studioMode === "panoramic") {
+							} else if (tab === "endo" && studioMode !== "endo") {
+								handleSelectStudioMode("endo");
+							} else if (tab === "volume3d" && studioMode !== "volume3d") {
+								handleSelectStudioMode("volume3d");
+							} else if ((tab === "axial" || tab === "coronal" || tab === "sagittal") && studioMode !== "diagnostic" && studioMode !== "endo") {
 								handleSelectStudioMode("diagnostic");
 								state.setMobileActiveTab(tab);
 							}
@@ -236,6 +265,9 @@ export const CbctMprImplantStudioModal: React.FC<
 						handleCanvasWheel={ctrl.interactions.handleCanvasWheel}
 						getCanvasCursor={ctrl.interactions.getCanvasCursor}
 						crosshairMm={state.crosshairMm}
+						onChangeCrosshairMm={state.setCrosshairMm}
+						colorMap={state.colorMap}
+						onFocusEndoTooth={ctrl.focusEndoToothRoi}
 						currentVoxel={state.currentVoxel}
 						slabMode={state.slabMode}
 						slabThicknessMm={state.slabThicknessMm}
@@ -403,17 +435,36 @@ export const CbctMprImplantStudioModal: React.FC<
 						handleExportToPlan={ctrl.handleExportToPlan}
 						handleExportToSchedule={ctrl.handleExportToSchedule}
 						handleExportToFinance={ctrl.handleExportCbctToFinance}
+						studyId={study?.id}
+						patientId={patientId ?? undefined}
+						archCurve={state.archCurve}
+						jawType={state.jawType}
+						onApplyArchCurve={state.setArchCurve}
 					/>
 				</main>
 
 				<CbctHotkeysStatusBar
 					activeViewport={state.activeViewport}
-					onToggleHelp={() => {}}
+					isHelpOpen={isHelpOpen}
+					onToggleHelp={() => setIsHelpOpen((prev) => !prev)}
 					isPanelOpen={state.isSidebarOpen}
 					onTogglePanel={() => state.setIsSidebarOpen((prev) => !prev)}
 					isMaximized={state.maximizedViewport !== null}
 					onToggleMaximize={() => ctrl.handleToggleMaximize(state.activeViewport)}
+					isVolume3DActive={
+						state.studioMode !== "panoramic" &&
+						state.studioMode !== "implant" &&
+						(state.activeViewport === "panoramic" || state.maximizedViewport === "panoramic")
+					}
 				/>
+
+				{state.isSettingsOpen && (
+					<CbctSettingsDrawer
+						isOpen={state.isSettingsOpen}
+						onClose={() => state.setIsSettingsOpen(false)}
+						onApplySaved={ctrl.handleApplyDoctorSettings}
+					/>
+				)}
 
 				{state.isComparisonSplitOpen && (
 					<div className="fixed inset-0 z-[100]" data-testid="cbct-comparison-split-overlay">

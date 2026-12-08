@@ -29,11 +29,15 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 						type="button"
 						variant="ghost"
 						size="sm"
+						multiline
 						onClick={onToggleDentalArch}
-						className={`px-0 ${getToolBtnClass(Boolean(showDentalArch))}`}
+						className={getToolBtnClass(Boolean(showDentalArch))}
 						title="Зубная дуга"
 					>
-						<DentalPanoramicArch className="w-4 h-4" />
+						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+							<DentalPanoramicArch className="w-3.5 h-3.5 shrink-0" />
+							<span className="text-[9px] leading-none font-medium">Дуга</span>
+						</span>
 					</DenteButton>
 				</DockTooltip>
 			)}
@@ -44,11 +48,15 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 						type="button"
 						variant="ghost"
 						size="sm"
+						multiline
 						onClick={onOpenDicomFolder}
-						className={`px-0 ${getToolBtnClass(false)}`}
+						className={getToolBtnClass(false)}
 						title="Импорт снимков"
 					>
-						<FolderOpen className="w-4 h-4" />
+						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+							<FolderOpen className="w-3.5 h-3.5 shrink-0" />
+							<span className="text-[9px] leading-none font-medium">DICOM</span>
+						</span>
 					</DenteButton>
 				</DockTooltip>
 			)}
@@ -59,11 +67,15 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 						type="button"
 						variant="ghost"
 						size="sm"
+						multiline
 						onClick={onResetView}
-						className={`px-0 ${getToolBtnClass(false)}`}
+						className={getToolBtnClass(false)}
 						title="Сброс вида"
 					>
-						<RotateCcw className="w-4 h-4" />
+						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+							<RotateCcw className="w-3.5 h-3.5 shrink-0" />
+							<span className="text-[9px] leading-none font-medium">Сброс</span>
+						</span>
 					</DenteButton>
 				</DockTooltip>
 			)}

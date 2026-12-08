@@ -30,15 +30,15 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 					onSelectTool: () => {},
 				}),
 			);
-			assert.equal(crosshairHtml.includes("Перекрестие (C)"), true);
+			assert.equal(crosshairHtml.includes("Перекрестие срезов (C)"), true);
 			assert.equal(crosshairHtml.includes("Яркость / Контраст (W)"), true);
-			assert.equal(crosshairHtml.includes("Панорамирование (H)"), true);
-			assert.equal(crosshairHtml.includes("Масштабирование (Z)"), true);
+			assert.equal(crosshairHtml.includes("Перемещение среза (H)"), true);
+			assert.equal(crosshairHtml.includes("Увеличение (Z)"), true);
 			assert.equal(crosshairHtml.includes("Линейка (M)"), true);
 			assert.equal(crosshairHtml.includes("Угломер (A)"), true);
 			assert.equal(crosshairHtml.includes("Трассировка нерва (N)"), true);
-			assert.equal(crosshairHtml.includes("Денситометр HU (P)"), true);
-			assert.equal(crosshairHtml.includes("bg-sky-500/20"), true);
+			assert.equal(crosshairHtml.includes("Плотность кости HU (P)"), true);
+			assert.equal(crosshairHtml.includes("bg-[var(--primary)]/15"), true);
 
 			const nerveHtml = renderToStaticMarkup(
 				React.createElement(CbctLeftToolDock, {
@@ -66,9 +66,9 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 			for (const mode of modes) {
 				assert.equal(html.includes(`data-testid="cbct-slab-mode-${mode}"`), true);
 			}
-			assert.equal(html.includes("Slab MIP"), true);
-			assert.equal(html.includes("Avg IP"), true);
-			assert.equal(html.includes("Min IP"), true);
+			assert.equal(html.includes("Плотный MIP"), true);
+			assert.equal(html.includes("Усреднённый"), true);
+			assert.equal(html.includes("Воздушный"), true);
 			assert.equal(html.includes("5.0 мм"), true);
 		});
 

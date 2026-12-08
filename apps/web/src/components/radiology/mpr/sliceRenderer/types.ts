@@ -45,6 +45,8 @@ export interface UseCbctSliceRendererParams {
 	windowWidth: number;
 	windowLevel: number;
 	invertColors: boolean;
+	colorMap?: string | undefined;
+	sharpenAmount?: number | undefined;
 	slabMode: SlabProjectionMode;
 	slabThicknessMm: number;
 	transforms: Record<CbctViewportType, ViewportTransform>;
@@ -53,6 +55,7 @@ export interface UseCbctSliceRendererParams {
 	layoutBurstCount: number;
 	activeTool: CbctToolMode;
 	studioMode: StudioMode;
+	mobileActiveTab?: string | undefined;
 	rulers: CbctMeasurementRuler[];
 	activeRuler: (CbctMeasurementRuler & { currentMm: Point3D }) | null;
 	angles: CbctAngleMeasurement[];
@@ -134,6 +137,8 @@ export interface OrthogonalMprSliceRenderContext {
 	windowWidth: number;
 	windowLevel: number;
 	invertColors: boolean;
+	colorMap?: string | undefined;
+	sharpenAmount?: number | undefined;
 	slabMode: SlabProjectionMode;
 	slabThicknessMm: number;
 	doctorCbctDefaults: DoctorCbctDefaultSettings;
@@ -161,6 +166,8 @@ export interface ViewportTransformRedrawParams {
 export interface PanoramicSliceRenderParams {
 	isOpen: boolean;
 	panoramicData: PanoramicReconstructionResult | null;
+	colorMap?: string | undefined;
+	sharpenAmount?: number | undefined;
 	transform: ViewportTransform | undefined;
 	panoBaseCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	panoOffscreenRef: React.MutableRefObject<HTMLCanvasElement | null>;
@@ -174,6 +181,8 @@ export interface CrossSectionSliceRenderParams {
 	windowWidth: number;
 	windowLevel: number;
 	invertColors: boolean;
+	colorMap?: string | undefined;
+	sharpenAmount?: number | undefined;
 	slabMode: SlabProjectionMode;
 	slabThicknessMm: number;
 	doctorCbctDefaults: DoctorCbctDefaultSettings;

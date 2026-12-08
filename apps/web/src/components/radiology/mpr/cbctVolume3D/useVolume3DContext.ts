@@ -26,6 +26,7 @@ import { webGlContextLeaseManager } from "../../../imaging/webgl/WebGlContextLea
 export interface UseVolume3DContextParams {
 	volume: CbctVoxelVolume | null;
 	forceHibernated?: boolean | undefined;
+	hideImplants?: boolean | undefined;
 	setIsInteracting: (val: boolean) => void;
 	yaw: number;
 	pitch: number;
@@ -49,6 +50,7 @@ export interface UseVolume3DContextParams {
 export function useVolume3DContext({
 	volume,
 	forceHibernated = false,
+	hideImplants = false,
 	setIsInteracting,
 	yaw,
 	pitch,
@@ -206,11 +208,11 @@ export function useVolume3DContext({
 				pan,
 				width,
 				height,
-				nervePoints,
-				interpolatedNerve3D,
-				implant3DWorld,
-				implantsList: implants3DWorld ?? (implant3DWorld ? [implant3DWorld] : []),
-				nerveAuditResult,
+				nervePoints: hideImplants ? [] : nervePoints,
+				interpolatedNerve3D: hideImplants ? [] : interpolatedNerve3D,
+				implant3DWorld: hideImplants ? null : implant3DWorld,
+				implantsList: hideImplants ? [] : (implants3DWorld ?? (implant3DWorld ? [implant3DWorld] : [])),
+				nerveAuditResult: hideImplants ? null : nerveAuditResult,
 			});
 		}
 	}, [
@@ -226,6 +228,7 @@ export function useVolume3DContext({
 		implants3DWorld,
 		nerveAuditResult,
 		active3DImplants,
+		hideImplants,
 		effectiveHibernated,
 	]);
 

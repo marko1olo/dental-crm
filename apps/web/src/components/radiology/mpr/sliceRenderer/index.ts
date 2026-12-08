@@ -92,6 +92,8 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		windowWidth,
 		windowLevel,
 		invertColors,
+		colorMap,
+		sharpenAmount,
 		slabMode,
 		slabThicknessMm,
 		transforms,
@@ -100,6 +102,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		layoutBurstCount,
 		activeTool,
 		studioMode,
+		mobileActiveTab,
 		rulers,
 		activeRuler,
 		angles,
@@ -317,6 +320,8 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 				windowWidth,
 				windowLevel,
 				invertColors,
+				colorMap: colorMap ?? doctorCbctDefaults.colorMap,
+				sharpenAmount: sharpenAmount ?? doctorCbctDefaults.sharpenAmount ?? 0,
 				slabMode,
 				slabThicknessMm,
 				doctorCbctDefaults,
@@ -349,10 +354,10 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 			}
 		};
 	}, [
-		volume, isOpen, crosshairMm, obliqueAngles, windowWidth, windowLevel, invertColors,
-		slabMode, slabThicknessMm, maximizedViewport, viewLayout, layoutBurstCount, studioMode,
+		isOpen, crosshairMm, obliqueAngles, windowWidth, windowLevel, invertColors,
+		colorMap, sharpenAmount, slabMode, slabThicknessMm,
 		axialBaseCanvasRef, coronalBaseCanvasRef, sagittalBaseCanvasRef, forceSliceRenderTick,
-		doctorCbctDefaults.interpolationMethod,
+		doctorCbctDefaults.interpolationMethod, doctorCbctDefaults.colorMap, doctorCbctDefaults.sharpenAmount,
 	]);
 
 	// LAYER 1b: FAST ZERO-GC VIEWPORT PAN & ZOOM REDRAW (60 FPS) & WORKSPACE SWITCH TRANSFERS
@@ -379,7 +384,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 			crossSectionBaseCanvasRef,
 		});
 	}, [
-		isOpen, studioMode, maximizedViewport, viewLayout,
+		isOpen, studioMode, mobileActiveTab, maximizedViewport, viewLayout,
 		transforms.axial, transforms.coronal, transforms.sagittal, transforms.panoramic, transforms.cross_section,
 		axialBaseCanvasRef, coronalBaseCanvasRef, sagittalBaseCanvasRef, panoBaseCanvasRef, crossSectionBaseCanvasRef,
 	]);
@@ -389,6 +394,8 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		renderPanoramicBaseSlice({
 			isOpen,
 			panoramicData,
+			colorMap: colorMap ?? doctorCbctDefaults.colorMap,
+			sharpenAmount: sharpenAmount ?? doctorCbctDefaults.sharpenAmount ?? 0,
 			transform: transforms.panoramic,
 			panoBaseCanvasRef,
 			panoOffscreenRef,
@@ -397,7 +404,12 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 	}, [
 		isOpen,
 		studioMode,
+		mobileActiveTab,
 		panoramicData,
+		colorMap,
+		sharpenAmount,
+		doctorCbctDefaults.colorMap,
+		doctorCbctDefaults.sharpenAmount,
 		transforms.panoramic,
 		panoBaseCanvasRef,
 	]);
@@ -411,6 +423,8 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 			windowWidth,
 			windowLevel,
 			invertColors,
+			colorMap: colorMap ?? doctorCbctDefaults.colorMap,
+			sharpenAmount: sharpenAmount ?? doctorCbctDefaults.sharpenAmount ?? 0,
 			slabMode,
 			slabThicknessMm,
 			doctorCbctDefaults,
@@ -428,12 +442,16 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		windowWidth,
 		windowLevel,
 		invertColors,
+		colorMap,
+		sharpenAmount,
 		slabMode,
 		slabThicknessMm,
 		transforms.cross_section,
 		crossSectionBaseCanvasRef,
 		forceSliceRenderTick,
 		doctorCbctDefaults.interpolationMethod,
+		doctorCbctDefaults.colorMap,
+		doctorCbctDefaults.sharpenAmount,
 	]);
 
 	// LAYER 2: OVERLAY VECTOR RENDERING

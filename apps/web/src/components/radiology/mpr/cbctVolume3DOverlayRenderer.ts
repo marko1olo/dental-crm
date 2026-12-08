@@ -325,14 +325,14 @@ export function drawVolume3DOverlay(
 		const isDangerous = Boolean(impIdx === 0 && nerveAuditResult?.isDangerous);
 		const isWarning = Boolean(impIdx === 0 && nerveAuditResult?.isWarning);
 
-		const statusStroke = isDangerous ? "#ef4444" : isWarning ? "#f59e0b" : "#10b981";
+		const statusStroke = isDangerous ? "#ef4444" : isWarning ? "#f59e0b" : "#0ea5e9";
 
 		// 3.1 Safety corridor halo (+2.0 mm) — subtle surgical guide
 		const haloPlatRPx = platRPx + (2.0 / spX) * scale;
 		const haloApexRPx = apexRPx + (2.0 / spX) * scale;
 
 		ctx.save();
-		ctx.strokeStyle = isDangerous ? "rgba(239, 68, 68, 0.6)" : isWarning ? "rgba(245, 158, 11, 0.5)" : "rgba(16, 185, 129, 0.25)";
+		ctx.strokeStyle = isDangerous ? "rgba(239, 68, 68, 0.65)" : "rgba(245, 158, 11, 0.45)";
 		ctx.lineWidth = 0.8;
 		ctx.setLineDash([2, 3]);
 		ctx.beginPath();
@@ -343,6 +343,19 @@ export function drawVolume3DOverlay(
 		ctx.closePath();
 		ctx.stroke();
 		ctx.setLineDash([]);
+
+		// 3.1b Translucent Titanium Implant Silhouette
+		ctx.fillStyle = isDangerous ? "rgba(239, 68, 68, 0.28)" : "rgba(14, 165, 233, 0.28)";
+		ctx.strokeStyle = statusStroke;
+		ctx.lineWidth = 1.25;
+		ctx.beginPath();
+		ctx.moveTo(pEntry.screenX - perpX * platRPx, pEntry.screenY - perpY * platRPx);
+		ctx.lineTo(pEntry.screenX + perpX * platRPx, pEntry.screenY + perpY * platRPx);
+		ctx.lineTo(pApex.screenX + perpX * apexRPx, pApex.screenY + perpY * apexRPx);
+		ctx.lineTo(pApex.screenX - perpX * apexRPx, pApex.screenY - perpY * apexRPx);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
 
 		// 3.2 Centerline axis — subtle surgical trajectory guide
 		ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
@@ -355,13 +368,13 @@ export function drawVolume3DOverlay(
 		ctx.setLineDash([]);
 
 		// 3.3 Platform coronal entry node
-		ctx.fillStyle = "rgba(34, 211, 238, 0.75)";
+		ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
 		ctx.beginPath();
 		ctx.arc(pEntry.screenX, pEntry.screenY, 2.0, 0, Math.PI * 2);
 		ctx.fill();
 
 		// 3.4 Apex apical node
-		ctx.fillStyle = isDangerous ? "#ef4444" : isWarning ? "#f59e0b" : "rgba(16, 185, 129, 0.75)";
+		ctx.fillStyle = isDangerous ? "#ef4444" : isWarning ? "#f59e0b" : "rgba(14, 165, 233, 0.85)";
 		ctx.beginPath();
 		ctx.arc(pApex.screenX, pApex.screenY, 2.0, 0, Math.PI * 2);
 		ctx.fill();
@@ -374,7 +387,7 @@ export function drawVolume3DOverlay(
 		const badgeY = pEntry.screenY - 14;
 
 		ctx.fillStyle = "rgba(9, 9, 11, 0.85)";
-		ctx.strokeStyle = "#10b981";
+		ctx.strokeStyle = "#0ea5e9";
 		ctx.lineWidth = 1;
 		ctx.beginPath();
 		if (typeof ctx.roundRect === "function") {
@@ -385,7 +398,7 @@ export function drawVolume3DOverlay(
 		ctx.fill();
 		ctx.stroke();
 
-		ctx.fillStyle = "#34d399";
+		ctx.fillStyle = "#38bdf8";
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
 		ctx.fillText(toothLabel, pEntry.screenX, badgeY + 6);

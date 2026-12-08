@@ -37,7 +37,7 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 						title="Скопировать текущий снимок в буфер обмена"
 						leftIcon={<Camera className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
 					>
-						<span className="max-xl:hidden">Снимок</span>
+						<span className="max-2xl:hidden">Снимок</span>
 					</DenteButton>
 				)}
 
@@ -63,7 +63,7 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 						onClick={handleExportToEmr}
 						className="gap-1.5 shadow-none"
 						title="Сохранить протокол в медицинскую карту приёма"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--warning,orange)]" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					>
 						<span className="max-xl:hidden">В карту</span>
 					</DenteButton>
@@ -75,13 +75,9 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 				variant={isImplantMode ? "secondary" : "primary"}
 				size="sm"
 				onClick={handleExportPdfReport}
-				className={`px-3 font-semibold gap-1.5 ${isImplantMode ? "shadow-none text-[var(--ink)]" : "text-white"}`}
+				className={`px-3 font-semibold gap-1.5 whitespace-nowrap ${isImplantMode ? "text-[var(--ink)]" : "text-white"}`}
 				title="Сформировать печатный клинический отчет A4"
-				leftIcon={
-					<FileText
-						className={`w-3.5 h-3.5 ${isImplantMode ? "text-[var(--ink-muted)]" : "text-white"}`}
-					/>
-				}
+				leftIcon={<FileText className="w-3.5 h-3.5 text-current" />}
 			>
 				<span>Отчет A4</span>
 			</DenteButton>

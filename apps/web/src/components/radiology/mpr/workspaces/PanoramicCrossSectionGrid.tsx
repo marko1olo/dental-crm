@@ -11,7 +11,7 @@ import type { CrossSectionSliceData, DentalArchCurve } from "../../dentalCurveEn
 import { findArchPointAndNormalAtDistance } from "./panoramicGrid/archDistanceMath";
 import { type MultiCrossSectionItem, extractMultiCrossSectionsAroundCenter } from "./panoramicGrid/multiCrossSectionExtractor";
 import { MultiCrossSectionCard } from "./panoramicGrid/MultiCrossSectionCard";
-import { PanoramicCrossSectionToolbar } from "./panoramicGrid/PanoramicCrossSectionToolbar";
+import { PanoramicCrossSectionToolbar, type PanoramicSliceCountOption } from "./panoramicGrid/PanoramicCrossSectionToolbar";
 
 export type { MultiCrossSectionItem };
 export { findArchPointAndNormalAtDistance, extractMultiCrossSectionsAroundCenter };
@@ -37,7 +37,7 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 	onChangeCrossSectionIdx, crossSectionStepMm = 1.0, onChangeCrossSectionStepMm,
 	windowWidth = 4025, windowLevel = 525, stripLayout = "two_row", className = "",
 }) => {
-	const [sliceCount, setSliceCount] = useState<6 | 8 | 10>(8);
+	const [sliceCount, setSliceCount] = useState<PanoramicSliceCountOption>(6);
 	const [localStepMm, setLocalStepMm] = useState<number>(crossSectionStepMm || 1.0);
 	const activeStep = crossSectionStepMm ?? localStepMm;
 
@@ -63,7 +63,7 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 		}
 
 		if (crossSections.length > 0) {
-			const centerIdx = sliceCount === 6 ? 2 : sliceCount === 10 ? 4 : 3;
+			const centerIdx = Math.floor((sliceCount - 1) / 2);
 			return Array.from({ length: sliceCount }, (_, i) => {
 				const offsetStep = i - centerIdx;
 				const deltaOffsetMm = offsetStep * activeStep;
@@ -99,16 +99,24 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 
 	const gridColsClass =
 		stripLayout === "single_row_desktop"
-			? sliceCount === 6
-				? "grid-cols-3 grid-rows-2 lg:grid-cols-6 lg:grid-rows-1"
-				: sliceCount === 10
-					? "grid-cols-5 grid-rows-2 lg:grid-cols-10 lg:grid-rows-1"
-					: "grid-cols-4 grid-rows-2 lg:grid-cols-8 lg:grid-rows-1"
-			: sliceCount === 6
-				? "grid-cols-3 grid-rows-2"
-				: sliceCount === 10
-					? "grid-cols-5 grid-rows-2"
-					: "grid-cols-4 grid-rows-2";
+			? sliceCount === 4
+				? "grid-cols-2 grid-rows-2 lg:grid-cols-4 lg:grid-rows-1"
+				: sliceCount === 6
+					? "grid-cols-3 grid-rows-2 lg:grid-cols-6 lg:grid-rows-1"
+					: sliceCount === 9
+						? "grid-cols-3 grid-rows-3 lg:grid-cols-9 lg:grid-rows-1"
+						: sliceCount === 12
+							? "grid-cols-3 grid-rows-4 lg:grid-cols-6 lg:grid-rows-2"
+							: "grid-cols-4 grid-rows-4 lg:grid-cols-8 lg:grid-rows-2"
+			: sliceCount === 4
+				? "grid-cols-2 grid-rows-2"
+				: sliceCount === 6
+					? "grid-cols-2 grid-rows-3 sm:grid-cols-3 sm:grid-rows-2"
+					: sliceCount === 9
+						? "grid-cols-3 grid-rows-3"
+						: sliceCount === 12
+							? "grid-cols-4 grid-rows-3"
+							: "grid-cols-4 grid-rows-4";
 
 	return (
 		<div className={`flex flex-col min-h-0 min-w-0 w-full h-full bg-[var(--paper)] text-[var(--ink)] rounded-md overflow-hidden select-none ${className}`} data-testid="cbct-panoramic-cross-section-grid">
@@ -118,8 +126,8 @@ export const PanoramicCrossSectionGrid: React.FC<PanoramicCrossSectionGridProps>
 					<MultiCrossSectionCard key={`cs-multi-${idx}-${item.deltaOffsetMm.toFixed(1)}`} item={item} indexInGrid={idx} onClick={() => handleCardClick(item)} />
 				))}
 				{multiSliceItems.length === 0 && (
-					<div className="col-span-full row-span-full flex flex-col items-center justify-center text-zinc-500 text-xs gap-1.5 p-4">
-						<Layers className="w-6 h-6 text-zinc-700 animate-pulse" />
+					<div className="col-span-full row-span-full flex flex-col items-center justify-center text-[var(--ink-muted)] text-xs gap-1.5 p-4">
+						<Layers className="w-6 h-6 text-[var(--ink-muted)]" />
 						<span>Построение поперечных срезов челюсти...</span>
 					</div>
 				)}

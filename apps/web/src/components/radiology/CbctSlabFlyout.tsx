@@ -21,22 +21,22 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 	return (
 		<div
 			role="dialog"
-			aria-label="Настройки толщины среза и проекции MIP"
+			aria-label="Настройки толщины среза и проекции"
 			data-testid="cbct-slab-flyout"
-			className="absolute left-full ml-2 top-0 max-sm:top-auto max-sm:bottom-0 z-50 w-64 bg-zinc-950 border border-zinc-800 shadow-2xl rounded-xl p-3 text-zinc-100 max-sm:max-h-[calc(100vh-120px)] max-sm:overflow-y-auto"
+			className="w-64 bg-[var(--paper-strong)] border border-[var(--line)] shadow-xl rounded-xl p-3 text-[var(--ink)] max-sm:max-h-[calc(100vh-120px)] max-sm:overflow-y-auto"
 		>
-			<div className="flex items-center justify-between pb-2 border-b border-zinc-800 mb-2.5">
+			<div className="flex items-center justify-between pb-2 border-b border-[var(--line)] mb-2.5">
 				<div className="flex items-center gap-1.5">
-					<Layers className="w-4 h-4 text-cyan-400" />
-					<span className="text-xs font-bold text-zinc-100">
-						Толщина среза и MIP
+					<Layers className="w-4 h-4 text-[var(--primary)]" />
+					<span className="text-xs font-semibold text-[var(--ink)]">
+						Толщина среза и проекция
 					</span>
 				</div>
 				<DenteButton
 					variant="ghost"
 					size="sm"
 					onClick={onClose}
-					className="w-7 h-7 min-w-[28px] min-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+					className="w-7 h-7 min-w-[28px] min-h-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть меню"
 				>
 					<X className="w-4 h-4" />
@@ -45,72 +45,46 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 
 			{/* Projection Modes */}
 			<div className="space-y-1.5 mb-3">
-				<span className="text-[10px] text-zinc-400 font-medium">
+				<span className="text-[11px] text-[var(--ink-muted)] font-medium">
 					Режим проекции
 				</span>
 				<div className="grid grid-cols-2 gap-1">
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={() => onSelectSlabMode("single")}
-						className={`h-auto px-2 py-1.5 max-md:py-2 rounded-md text-xs font-semibold ${
-							normalizedSlabMode === "single"
-								? "bg-zinc-800 text-cyan-400 border border-cyan-500/60 font-bold hover:bg-zinc-800"
-								: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-800"
-						}`}
-						data-testid="cbct-slab-mode-single"
-					>
-						Срез 1 мм
-					</DenteButton>
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={() => onSelectSlabMode("mip")}
-						className={`h-auto px-2 py-1.5 max-md:py-2 rounded-md text-xs font-semibold ${
-							normalizedSlabMode === "mip"
-								? "bg-zinc-800 text-cyan-400 border border-cyan-500/60 font-bold hover:bg-zinc-800"
-								: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-800"
-						}`}
-						data-testid="cbct-slab-mode-mip"
-					>
-						Slab MIP
-					</DenteButton>
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={() => onSelectSlabMode("average")}
-						className={`h-auto px-2 py-1.5 max-md:py-2 rounded-md text-xs font-semibold ${
-							normalizedSlabMode === "average"
-								? "bg-zinc-800 text-cyan-400 border border-cyan-500/60 font-bold hover:bg-zinc-800"
-								: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-800"
-						}`}
-						data-testid="cbct-slab-mode-average"
-					>
-						Avg IP
-					</DenteButton>
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={() => onSelectSlabMode("minip")}
-						className={`h-auto px-2 py-1.5 max-md:py-2 rounded-md text-xs font-semibold ${
-							normalizedSlabMode === "minip"
-								? "bg-zinc-800 text-cyan-400 border border-cyan-500/60 font-bold hover:bg-zinc-800"
-								: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-800"
-						}`}
-						data-testid="cbct-slab-mode-minip"
-					>
-						Min IP
-					</DenteButton>
+					{(
+						[
+							{ id: "single", label: "Срез 1 мм", testId: "cbct-slab-mode-single" },
+							{ id: "mip", label: "Плотный MIP", testId: "cbct-slab-mode-mip" },
+							{ id: "average", label: "Усреднённый", testId: "cbct-slab-mode-average" },
+							{ id: "minip", label: "Воздушный", testId: "cbct-slab-mode-minip" },
+						] as const
+					).map((modeItem) => {
+						const active = normalizedSlabMode === modeItem.id;
+						return (
+							<DenteButton
+								key={modeItem.id}
+								variant="ghost"
+								size="sm"
+								onClick={() => onSelectSlabMode(modeItem.id)}
+								className={`h-auto px-2 py-1.5 max-md:py-2 rounded-lg text-xs font-medium border ${
+									active
+										? "bg-[var(--primary)]/12 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
+										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
+								}`}
+								data-testid={modeItem.testId}
+							>
+								{modeItem.label}
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 
 			{/* Slab Thickness Presets & Continuous Range Slider */}
 			<div className="space-y-2">
 				<div className="flex items-center justify-between text-xs">
-					<span className="text-[10px] text-zinc-400 font-medium">
-						Толщина сляба
+					<span className="text-[11px] text-[var(--ink-muted)] font-medium">
+						Толщина слоя
 					</span>
-					<span className="font-mono text-cyan-300 font-bold text-xs bg-zinc-900 px-1.5 py-0.5 rounded border border-zinc-800">
+					<span className="font-mono text-[var(--primary)] font-semibold text-xs bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 						{slabThicknessMm <= 0.25 ? "0.0 мм (1 воксель)" : `${slabThicknessMm.toFixed(1)} мм`}
 					</span>
 				</div>
@@ -124,10 +98,10 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 							size="sm"
 							onClick={() => onChangeSlabThicknessMm?.(t)}
 							data-testid={t === 15 ? "cbct-tool-slab-15mm" : `cbct-slab-thickness-${t}`}
-							className={`h-auto px-2 py-0.5 max-md:py-1 rounded text-[11px] font-mono shrink-0 ${
+							className={`h-auto px-2 py-0.5 max-md:py-1 rounded text-[11px] font-mono shrink-0 border ${
 								Math.abs(slabThicknessMm - t) < 0.2
-									? "bg-zinc-800 text-cyan-400 border border-cyan-500/60 font-bold hover:bg-zinc-800"
-									: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-800"
+									? "bg-[var(--primary)]/12 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
+									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
 							}`}
 						>
 							<span data-testid={`cbct-slab-thickness-${t}`}>{t === 0 ? "0 мм" : `${t}мм`}</span>
@@ -145,7 +119,7 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 						onChangeSlabThicknessMm?.(Number.parseFloat(e.target.value))
 					}
 					style={{ touchAction: "none" }}
-					className="w-full accent-cyan-400 min-h-[32px] cursor-pointer bg-transparent cbct-mpr-range-slider"
+					className="w-full accent-[var(--primary)] min-h-[32px] cursor-pointer bg-transparent cbct-mpr-range-slider"
 					data-testid="cbct-slab-thickness-slider"
 				/>
 			</div>

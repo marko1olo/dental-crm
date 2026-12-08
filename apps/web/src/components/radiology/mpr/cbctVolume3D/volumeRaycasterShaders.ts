@@ -49,6 +49,7 @@ uniform int u_refineSteps;     // 0 during interaction, 4 on mouseUp
 uniform int u_renderMode;      // 0 = clinical RGBA color, 1 = Ez3D G-Buffer Object Picking
 uniform float u_objectId;      // Object ID for 0-ms mouse picking (e.g. 1.0=bone, 2.0=nerve, 3.0=implant)
 uniform int u_marActive;       // 1 = Metal Artifact Reduction (MAR) active, 0 = off
+uniform int u_colorMapMode;    // 0 = default ivory/enamel, 1 = bone density, 2 = endo, 3 = inverted, 4 = warm amber, 5 = enamel/dentin
 
 // 3D Dental Implants (up to 4 fixtures in alveolar bone)
 uniform int u_implantCount;                  // 0..4
@@ -269,29 +270,43 @@ void main() {
     }
     
     float rayDist = tFar - tNear;
-    int safeMaxSteps = clamp(u_maxSteps, 1, 200);
-    float stepSize = max(0.25, (u_voxelStep > 0.05 ? u_voxelStep : rayDist / float(safeMaxSteps)));
+    int safeMaxSteps = clamp(u_maxSteps, 1, 512);
+    float stepSize = max(0.2, (u_voxelStep > 0.05 ? u_voxelStep : rayDist / float(safeMaxSteps)));
     int actualSteps = int(clamp(ceil(rayDist / stepSize), 1.0, float(safeMaxSteps)));
     float dt = rayDist / float(actualSteps);
     
     vec3 curPos = camOrigin + rayDir * tNear + halfDim;
     vec3 stepVec = rayDir * dt;
+    if (u_refineSteps > 0) {
+        float hash = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        curPos += stepVec * (hash * 0.55);
+    }
     
     bool hit = false;
     bool hitIsImplant = false;
-    vec3 implantHitColor = vec3(0.0, 1.0, 0.45);
+    vec3 implantHitColor = vec3(0.08, 0.68, 0.88);
     float implantBlendWeight = 0.0;
     vec3 implantBlendNorm = vec3(0.0);
     float maxHU = -1000.0;
+    float hitHU = 0.0;
     float hitDepth = 0.0;
     vec3 norm = vec3(0.0);
+    float minDim = min(u_volumeDim.x, min(u_volumeDim.y, u_volumeDim.z));
+    float edgeMarginXY = (minDim > 24.0) ? 0.025 : 0.0;
+    float edgeMarginZ = (u_volumeDim.z > 48.0) ? 0.048 : edgeMarginXY;
+    bool isSquareAxialFov = (minDim > 24.0) && (abs(u_volumeDim.x - u_volumeDim.y) < 4.0);
     
     for (int i = 0; i < actualSteps; i++) {
-        // Interactive 3D Volume Clipping Box (normalized UVW [0, 1])
+        // Interactive 3D Volume Clipping Box + soft border margin + cylindrical FOV guard
         vec3 normPos = curPos / u_volumeDim;
+        vec2 cylDelta = normPos.xy - vec2(0.5);
         if (normPos.x < u_clipMin.x || normPos.x > u_clipMax.x ||
             normPos.y < u_clipMin.y || normPos.y > u_clipMax.y ||
-            normPos.z < u_clipMin.z || normPos.z > u_clipMax.z) {
+            normPos.z < u_clipMin.z || normPos.z > u_clipMax.z ||
+            normPos.x < edgeMarginXY || normPos.x > (1.0 - edgeMarginXY) ||
+            normPos.y < edgeMarginXY || normPos.y > (1.0 - edgeMarginXY) ||
+            normPos.z < edgeMarginZ || normPos.z > (1.0 - edgeMarginZ) ||
+            (isSquareAxialFov && dot(cylDelta, cylDelta) > 0.238)) {
             curPos += stepVec;
             continue;
         }
@@ -343,9 +358,24 @@ void main() {
                 bool isHit = (u_presetMode == 2)
                     ? (hu >= u_huMin && hu <= u_huMax)
                     : (hu >= u_huMin);
+                if (isHit && u_presetMode == 0 && u_refineSteps > 0 && minDim > 24.0) {
+                    // Reject isolated 1-voxel FOV/cone-beam boundary speckles
+                    float nbThresh = u_huMin * 0.68;
+                    int nbSupport = 0;
+                    if (sampleHUTrilinear(curPos + vec3(1.2, 0.0, 0.0)) >= nbThresh) nbSupport++;
+                    if (sampleHUTrilinear(curPos - vec3(1.2, 0.0, 0.0)) >= nbThresh) nbSupport++;
+                    if (sampleHUTrilinear(curPos + vec3(0.0, 1.2, 0.0)) >= nbThresh) nbSupport++;
+                    if (sampleHUTrilinear(curPos - vec3(0.0, 1.2, 0.0)) >= nbThresh) nbSupport++;
+                    if (sampleHUTrilinear(curPos + vec3(0.0, 0.0, 1.2)) >= nbThresh) nbSupport++;
+                    if (sampleHUTrilinear(curPos - vec3(0.0, 0.0, 1.2)) >= nbThresh) nbSupport++;
+                    if (nbSupport < 2) {
+                        isHit = false;
+                    }
+                }
                 if (isHit) {
                     hit = true;
                     hitIsImplant = false;
+                    hitHU = hu;
                     vec3 hitPos = curPos;
                     // Sub-voxel bisection refinement (4 steps) on mouseUp (u_refineSteps > 0)
                     if (u_refineSteps > 0) {
@@ -492,11 +522,26 @@ void main() {
             float NdotV = max(0.0, abs(dot(norm, viewDir)));
             float rim = pow(1.0 - NdotV, 3.0) * 0.10;
 
-            float depthFade = 1.0 - hitDepth * 0.12;
+            float depthFade = 1.0 - hitDepth * 0.14;
             // Clinical soft-knee highlight ceiling (strictly <= 178/255 to eliminate enamel blinding burnout)
             float clinicalCeiling = 178.0 / 255.0;
 
-            vec3 rawLit = u_boneColor * (ambient + diffuse * depthFade + rim) + vec3(0.95, 0.92, 0.88) * spec;
+            float enamelMix = smoothstep(1400.0, 2500.0, hitHU);
+            vec3 tissueCol = mix(u_boneColor, vec3(0.98, 0.99, 1.0), enamelMix * 0.65);
+            if (u_colorMapMode == 4) {
+                tissueCol = mix(vec3(0.95, 0.78, 0.56), vec3(1.0, 0.95, 0.85), enamelMix * 0.6);
+            } else if (u_colorMapMode == 5) {
+                tissueCol = mix(vec3(0.28, 0.62, 0.82), vec3(0.98, 0.92, 0.72), enamelMix);
+            } else if (u_colorMapMode == 1) {
+                float dNorm = clamp((hitHU - 250.0) / 1800.0, 0.0, 1.0);
+                tissueCol = mix(vec3(0.15, 0.58, 0.84), vec3(0.98, 0.72, 0.25), dNorm);
+            } else if (u_colorMapMode == 2) {
+                tissueCol = mix(vec3(0.75, 0.86, 0.94), vec3(1.0, 1.0, 1.0), enamelMix);
+            } else if (u_colorMapMode == 3) {
+                tissueCol = vec3(1.0) - tissueCol * 0.55;
+            }
+
+            vec3 rawLit = tissueCol * (ambient + diffuse * depthFade + rim) + vec3(0.96, 0.95, 0.92) * spec;
             vec3 lit = clamp(min(rawLit, vec3(clinicalCeiling)), 0.0, 1.0);
 
             // Subsurface implant glow through alveolar bone:

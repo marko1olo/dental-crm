@@ -31,6 +31,7 @@ export interface ImplantSurgeonStationPanelProps {
 	readonly axisProControls?: Partial<ImplantPoseControlsProps> | undefined;
 	readonly handleExportToPlan?: (() => void) | undefined;
 	readonly handleExportToEmr?: (() => void) | undefined;
+	readonly hideMobileActionButtons?: boolean | undefined;
 	readonly displayBoneClass: string;
 	readonly displayMeanHU: number | null;
 	readonly displayTorque: string;
@@ -55,7 +56,7 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 		selectedBrand, onSelectBrand, clinicalImplant, selectedDiameterMm, onSelectDiameterMm,
 		selectedLengthMm, onSelectLengthMm, platformColor, currentXOffsetMm, currentDepthMm,
 		currentAngulationDeg, handleUpdateXOffset, handleUpdateDepth, handleUpdateAngulation,
-		handleResetPose, handleExportToPlan, handleExportToEmr, displayBoneClass, displayMeanHU,
+		handleResetPose, handleExportToPlan, handleExportToEmr, hideMobileActionButtons = false, displayBoneClass, displayMeanHU,
 		displayTorque, displayNerveClearanceMm, displayDrillingProtocol, isNerveDanger, isNerveWarning,
 		ridgeWidths, edentulousTooth, setEdentulousTooth, activeCrossSection, isEditing043,
 		setIsEditing043, edited043Text, setEdited043Text, edentulousData, resolvedPatient,
@@ -63,53 +64,67 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 
 	const resolvedBrandLabel = IMPLANT_BRANDS.find((b) => b.key === selectedBrand)?.label
 		?? (selectedBrand.charAt(0).toUpperCase() + selectedBrand.slice(1));
+	const activeToothLabel = activeCrossSection?.nearestToothFdi || edentulousTooth;
 
 	return (
-		<div className="flex flex-col min-h-0 min-w-0 w-full max-lg:h-auto max-lg:shrink-0 lg:h-full relative rounded-md max-lg:overflow-visible lg:overflow-y-auto border border-amber-500/50 bg-zinc-950 p-2 gap-1.5 shadow-xl" data-testid="cbct-implant-surgeon-station-panel">
-			<div className="flex items-center justify-between border-b border-zinc-800 pb-1.5">
-				<div className="flex items-center gap-1.5">
-					<DentalImplant className="w-4 h-4 text-[var(--primary)]" />
-					<h3 className="text-xs font-bold text-zinc-100">Станция хирурга-имплантолога</h3>
+		<div className="flex flex-col min-h-0 min-w-0 w-full max-lg:h-auto max-lg:shrink-0 lg:h-full relative rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 gap-2 shadow-sm overflow-hidden" data-testid="cbct-implant-surgeon-station-panel">
+			<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--line)] pb-1.5 shrink-0">
+				<div className="flex items-center gap-1.5 min-w-0">
+					<DentalImplant className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<h3 className="text-xs font-semibold text-[var(--ink)] leading-tight">Станция хирурга-имплантолога</h3>
 				</div>
-				<div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-mono">
+				<div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--ink-muted)] font-mono shrink-0">
+					<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-semibold">
+						#{activeToothLabel}
+					</span>
 					<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: platformColor }} />
-					<span className="text-zinc-200 font-bold">{resolvedBrandLabel}</span>
-					<span className="text-zinc-400 whitespace-nowrap">Ø{selectedDiameterMm.toFixed(1)} × L{selectedLengthMm.toFixed(1)} мм</span>
+					<span className="text-[var(--ink)] font-semibold whitespace-nowrap">{resolvedBrandLabel}</span>
+					<span className="text-[var(--ink-muted)] whitespace-nowrap">Ø{selectedDiameterMm.toFixed(1)} × L{selectedLengthMm.toFixed(1)} мм</span>
+					{displayNerveClearanceMm !== null && (
+						<span className={`whitespace-nowrap px-1.5 py-0.5 rounded ${isNerveDanger ? "bg-[var(--bad-bg)] text-[var(--bad-fg)] font-semibold" : isNerveWarning ? "bg-[var(--warn-bg)] text-[var(--warn-fg)] font-semibold" : "bg-[var(--paper-soft)] text-[var(--ink-muted)]"}`}>
+							Нерв {displayNerveClearanceMm.toFixed(1)} мм
+						</span>
+					)}
 				</div>
 			</div>
 
-			<ImplantBrandSelector selectedBrand={selectedBrand} onSelectBrand={onSelectBrand} articleNumber={clinicalImplant.articleNumber} />
-			<ImplantDimensionsSelector selectedDiameterMm={selectedDiameterMm} onSelectDiameterMm={onSelectDiameterMm} selectedLengthMm={selectedLengthMm} onSelectLengthMm={onSelectLengthMm} platformColor={platformColor} />
-			<ImplantPoseControls
-				currentXOffsetMm={currentXOffsetMm}
-				currentDepthMm={currentDepthMm}
-				currentAngulationDeg={currentAngulationDeg}
-				handleUpdateXOffset={handleUpdateXOffset}
-				handleUpdateDepth={handleUpdateDepth}
-				handleUpdateAngulation={handleUpdateAngulation}
-				handleResetPose={handleResetPose}
-				{...(props.axisProControls ?? {})}
-			/>
-			<ImplantActionButtons handleExportToPlan={handleExportToPlan} handleExportToEmr={handleExportToEmr} />
+			<div className="flex-1 min-h-0 flex flex-col gap-2 max-lg:overflow-visible lg:overflow-y-auto pr-0.5">
+				<ImplantBrandSelector selectedBrand={selectedBrand} onSelectBrand={onSelectBrand} articleNumber={clinicalImplant.articleNumber} />
+				<ImplantDimensionsSelector selectedDiameterMm={selectedDiameterMm} onSelectDiameterMm={onSelectDiameterMm} selectedLengthMm={selectedLengthMm} onSelectLengthMm={onSelectLengthMm} platformColor={platformColor} />
+				<ImplantPoseControls
+					currentXOffsetMm={currentXOffsetMm}
+					currentDepthMm={currentDepthMm}
+					currentAngulationDeg={currentAngulationDeg}
+					handleUpdateXOffset={handleUpdateXOffset}
+					handleUpdateDepth={handleUpdateDepth}
+					handleUpdateAngulation={handleUpdateAngulation}
+					handleResetPose={handleResetPose}
+					{...(props.axisProControls ?? {})}
+				/>
 
-			<details className="group rounded-lg bg-zinc-900/60 border border-zinc-800 text-xs transition-all overflow-hidden mt-1" data-testid="cbct-implant-ai-assistant-accordion">
-				<summary className="flex items-center justify-between p-2 cursor-pointer select-none hover:bg-zinc-800/50 text-zinc-400 hover:text-zinc-200 list-none">
-					<div className="flex items-center gap-1.5 font-medium">
-						<Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-						<span>Клинический ИИ-ассистент</span>
-						<span className="text-[10px] text-zinc-500 font-normal">(опционально)</span>
-					</div>
-					<div className="flex items-center gap-2">
-						<span className="text-[10px] font-mono text-zinc-400">{displayBoneClass} · {displayNerveClearanceMm !== null ? `${displayNerveClearanceMm.toFixed(1)} мм` : "—"}</span>
-						<ChevronDown className="w-3.5 h-3.5 text-zinc-400 group-open:rotate-180 transition-transform shrink-0" />
-					</div>
-				</summary>
+				<details className="group rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs transition-all overflow-hidden mt-1" data-testid="cbct-implant-ai-assistant-accordion">
+					<summary className="flex items-center justify-between p-2 cursor-pointer select-none hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] list-none">
+						<div className="flex items-center gap-1.5 font-medium">
+							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<span>Ассистент и морфометрия</span>
+							<span className="text-[10px] text-[var(--ink-muted)] font-normal">(по запросу)</span>
+						</div>
+						<div className="flex items-center gap-2">
+							<span className="text-[10px] font-mono text-[var(--ink-muted)]">{displayBoneClass} · {displayNerveClearanceMm !== null ? `${displayNerveClearanceMm.toFixed(1)} мм` : "—"}</span>
+							<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] group-open:rotate-180 transition-transform shrink-0" />
+						</div>
+					</summary>
 
-				<div className="p-2 pt-1 flex flex-col gap-2 border-t border-zinc-800/60">
-					<ImplantNerveAndBoneHud isNerveDanger={isNerveDanger} isNerveWarning={isNerveWarning} displayNerveClearanceMm={displayNerveClearanceMm} displayBoneClass={displayBoneClass} displayMeanHU={displayMeanHU} displayTorque={displayTorque} displayDrillingProtocol={displayDrillingProtocol} />
-					<ImplantRidgeMorphometryCard ridgeWidths={ridgeWidths} selectedDiameterMm={selectedDiameterMm} selectedLengthMm={selectedLengthMm} edentulousTooth={edentulousTooth} setEdentulousTooth={setEdentulousTooth} activeCrossSection={activeCrossSection} isEditing043={isEditing043} setIsEditing043={setIsEditing043} edited043Text={edited043Text} setEdited043Text={setEdited043Text} edentulousData={edentulousData} resolvedPatient={resolvedPatient} handleExportToEmr={handleExportToEmr} />
-				</div>
-			</details>
+					<div className="p-2 pt-1 flex flex-col gap-2 border-t border-[var(--line)]">
+						<ImplantNerveAndBoneHud isNerveDanger={isNerveDanger} isNerveWarning={isNerveWarning} displayNerveClearanceMm={displayNerveClearanceMm} displayBoneClass={displayBoneClass} displayMeanHU={displayMeanHU} displayTorque={displayTorque} displayDrillingProtocol={displayDrillingProtocol} />
+						<ImplantRidgeMorphometryCard ridgeWidths={ridgeWidths} selectedDiameterMm={selectedDiameterMm} selectedLengthMm={selectedLengthMm} edentulousTooth={edentulousTooth} setEdentulousTooth={setEdentulousTooth} activeCrossSection={activeCrossSection} isEditing043={isEditing043} setIsEditing043={setIsEditing043} edited043Text={edited043Text} setEdited043Text={setEdited043Text} edentulousData={edentulousData} resolvedPatient={resolvedPatient} handleExportToEmr={handleExportToEmr} />
+					</div>
+				</details>
+			</div>
+
+			<div className={`${hideMobileActionButtons ? "hidden lg:block " : ""}shrink-0 bg-[var(--paper)] pt-1.5 border-t border-[var(--line)] z-20`}>
+				<ImplantActionButtons handleExportToPlan={handleExportToPlan} handleExportToEmr={handleExportToEmr} />
+			</div>
 		</div>
 	);
 };

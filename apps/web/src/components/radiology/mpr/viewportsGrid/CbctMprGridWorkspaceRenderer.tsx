@@ -56,10 +56,10 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				onPointerDownCapture={() => props.setActiveViewport(type)}
 				onMouseEnter={() => props.onHoverViewport?.(type)}
 				onMouseLeave={() => props.onHoverViewport?.(null)}
-				className={`relative bg-black rounded-md overflow-hidden transition-all min-h-0 w-full h-full ${
+				className={`relative bg-black rounded-lg overflow-hidden transition-all min-h-0 w-full h-full ${
 					props.activeViewport === type
-						? `ring-1 ring-cyan-500/50 border ${borderClass} shadow-lg`
-						: `border border-zinc-800 hover:${borderClass}`
+						? "ring-1 ring-[var(--primary)]/60 border border-[var(--primary)] shadow-md"
+						: "border border-[var(--line)] hover:border-[var(--primary)]/50"
 				} ${extraClassName}`}
 				style={{ backgroundColor: "#000000" }}
 				data-testid={`cbct-viewport-container-${type}`}
@@ -119,22 +119,22 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 
 	const renderers: ViewportRenderers = {
 		renderAxial: (cls) =>
-			renderViewport("axial", props.axialBaseCanvasRef, props.axialOverlayCanvasRef, "border-cyan-500", cls),
+			renderViewport("axial", props.axialBaseCanvasRef, props.axialOverlayCanvasRef, "border-[var(--primary)]", cls),
 		renderCoronal: (cls) =>
-			renderViewport("coronal", props.coronalBaseCanvasRef, props.coronalOverlayCanvasRef, "border-emerald-500", cls),
+			renderViewport("coronal", props.coronalBaseCanvasRef, props.coronalOverlayCanvasRef, "border-[var(--primary)]", cls),
 		renderSagittal: (cls) =>
-			renderViewport("sagittal", props.sagittalBaseCanvasRef, props.sagittalOverlayCanvasRef, "border-rose-500", cls),
+			renderViewport("sagittal", props.sagittalBaseCanvasRef, props.sagittalOverlayCanvasRef, "border-[var(--primary)]", cls),
 		renderPanoramic: (cls) =>
-			renderViewport("panoramic", props.panoBaseCanvasRef, props.panoOverlayCanvasRef, "border-purple-500", cls),
+			renderViewport("panoramic", props.panoBaseCanvasRef, props.panoOverlayCanvasRef, "border-[var(--primary)]", cls),
 		renderCrossSection: (cls) =>
 			renderViewport(
 				"cross_section",
 				props.crossSectionBaseCanvasRef,
 				props.crossSectionOverlayCanvasRef,
-				"border-amber-500",
+				"border-[var(--primary)]",
 				cls,
 			),
-		renderVolume3D: (cls) => (
+		renderVolume3D: (cls, options) => (
 			<CbctVolume3DViewport
 				volume={volume}
 				extraClassName={cls}
@@ -147,6 +147,11 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				onToggleMaximize={() => props.handleToggleMaximize("panoramic")}
 				nervePoints={props.nervePoints}
 				crosshairMm={props.crosshairMm}
+				archCurve={archCurve}
+				colorMap={props.colorMap}
+				initialPreset={options?.initialPreset}
+				hideImplants={options?.hideImplants}
+				initialClipping={options?.initialClipping}
 			/>
 		),
 	};
@@ -165,6 +170,11 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 		handleSelectTooth: handleSelectTooth
 			? (fdi: number | string) => handleSelectTooth(Number(fdi))
 			: undefined,
+		crosshairMm: props.crosshairMm,
+		onChangeCrosshairMm: props.onChangeCrosshairMm,
+		onSelectClinicalPreset: props.onSelectClinicalPreset,
+		activePresetId: props.activePresetId,
+		onFocusEndoTooth: props.onFocusEndoTooth,
 		selectedBrand,
 		onSelectBrand,
 		selectedDiameterMm,
@@ -219,7 +229,14 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 			/>
 		);
 	}
-	if (studioMode === "endo") return <EndoWorkspace {...commonProps} />;
+	if (studioMode === "volume3d") {
+		return (
+			<div className="flex-1 flex min-h-0 min-w-0 w-full h-full p-0.5 bg-[var(--paper-soft)]" data-testid="cbct-workspace-volume3d-root">
+				{renderers.renderVolume3D("flex-1 flex flex-col w-full h-full")}
+			</div>
+		);
+	}
+	if (studioMode === "endo") return <EndoWorkspace {...commonProps} activeToothFdi={props.activeToothFdi} />;
 	if (studioMode === "implant") return <ImplantWorkspace {...commonProps} />;
 	return <MprQuadWorkspace {...commonProps} viewLayout={viewLayout} />;
 };

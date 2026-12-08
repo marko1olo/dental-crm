@@ -53,18 +53,26 @@
 [data-cbct-cockpit="true"] select,
 [data-testid="cbct-tuner-playground"] select,
 [data-testid="cbct-studio-modal"] select {
-	background-color: #18181b !important;
-	color: #67e8f9 !important;
-	border-color: #3f3f46 !important;
-	color-scheme: dark !important;
+	background-color: var(--paper-strong);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 .cbct-dark-cockpit select option,
 [data-cbct-cockpit="true"] select option,
 [data-testid="cbct-tuner-playground"] select option,
 [data-testid="cbct-studio-modal"] select option {
-	background-color: #18181b !important;
-	color: #d4d4d8 !important;
+	background-color: var(--paper-strong);
+	color: var(--ink);
+}
+
+@media (min-width: 1024px) {
+	.cbct-split-quad-grid {
+		display: grid;
+		grid-template-columns: calc(var(--cbct-split-x, 50%) - 2px) calc(100% - var(--cbct-split-x, 50%) - 2px);
+		grid-template-rows: calc(var(--cbct-split-y, 50%) - 2px) calc(100% - var(--cbct-split-y, 50%) - 2px);
+		gap: 4px;
+	}
 }
 
 /* ── 3. ANTI-BLINDING RANGE SLIDERS (КЛКТ ПОЛЗУНКИ) ───────── */

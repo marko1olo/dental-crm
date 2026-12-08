@@ -120,6 +120,7 @@ export function computeOcclusalDensityProfile(
 	const boneThresh = Math.max(550, cal.corticalBoneThresholdHu);
 	const cancellousThresh = Math.max(250, cal.cancellousBoneThresholdHu);
 	const metalClip = Math.min(3500, Math.max(2800, cal.metalArtifactThresholdHu));
+	const metalSkipHu = Math.max(3650, (cal.metalArtifactThresholdHu || 3200) + 600);
 
 	const { width, height, depth } = volume.dimensions;
 	const { z: spacingZ } = volume.spacingMm;
@@ -148,8 +149,9 @@ export function computeOcclusalDensityProfile(
 				const rawHu = (data[yOffset + x] ?? -1000) + shift;
 				const hu = Math.min(rawHu, metalClip);
 
-				if (hu >= enamelThresh) {
-					enamelSum += hu - enamelThresh;
+				// Titanium/metal hardware (> ~3100 HU) must never masquerade as natural tooth enamel.
+				if (rawHu >= enamelThresh && rawHu < metalSkipHu) {
+					enamelSum += rawHu - enamelThresh;
 					boneSum += hu - boneThresh;
 					cancellousSum += hu - cancellousThresh;
 				} else if (hu >= boneThresh) {

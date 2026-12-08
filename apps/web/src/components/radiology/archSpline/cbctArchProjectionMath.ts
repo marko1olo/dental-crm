@@ -19,6 +19,7 @@ export interface BuildDentalArchCurveExtras {
 	readonly huCalibration?: CbctHuCalibrationResult | undefined;
 	readonly magneticControlPoints?: readonly MagneticArchControlPoint[] | undefined;
 	readonly optimalTroughThicknessMm?: number | undefined;
+	readonly isEdentulous?: boolean | undefined;
 }
 
 /**
@@ -102,6 +103,7 @@ export function buildDentalArchCurve(
 		...(v2Extras?.huCalibration ? { huCalibration: v2Extras.huCalibration } : {}),
 		...(magneticPoints.length > 0 ? { magneticControlPoints: magneticPoints } : {}),
 		...(v2Extras?.optimalTroughThicknessMm !== undefined ? { optimalTroughThicknessMm: v2Extras.optimalTroughThicknessMm } : {}),
+		...(v2Extras?.isEdentulous !== undefined ? { isEdentulous: v2Extras.isEdentulous } : {}),
 	};
 }
 

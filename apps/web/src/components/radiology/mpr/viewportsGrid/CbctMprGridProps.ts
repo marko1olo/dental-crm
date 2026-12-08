@@ -28,7 +28,8 @@ export interface CbctMprViewportsGridProps {
 	readonly mobileActiveTab: string;
 	readonly patientDisplayName?: string | undefined;
 	readonly patientId?: string | undefined;
-	readonly onSelectMobileTab?: ((tab: "axial" | "coronal" | "sagittal" | "panoramic" | "planner") => void) | undefined;
+	readonly onSelectMobileTab?: ((tab: "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d") => void) | undefined;
+	readonly onToggleSidebar?: (() => void) | undefined;
 	readonly hoveredViewport?: CbctViewportType | null | undefined;
 	readonly onHoverViewport?: ((v: CbctViewportType | null) => void) | undefined;
 	readonly showEdgeRulers?: boolean | undefined;
@@ -57,6 +58,9 @@ export interface CbctMprViewportsGridProps {
 	readonly handleCanvasWheel: (plane: CbctViewportType, e: React.WheelEvent<HTMLCanvasElement>) => void;
 	readonly getCanvasCursor: (plane: MprPlane) => string;
 	readonly crosshairMm: Point3D;
+	readonly onChangeCrosshairMm?: ((pt: Point3D) => void) | undefined;
+	readonly colorMap?: string | undefined;
+	readonly onFocusEndoTooth?: ((toothFdi: number | string) => void) | undefined;
 	readonly currentVoxel: Point3D;
 	readonly slabMode: SlabProjectionMode;
 	readonly slabThicknessMm: number;

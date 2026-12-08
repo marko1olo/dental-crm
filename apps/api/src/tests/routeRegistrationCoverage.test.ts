@@ -45,6 +45,10 @@ const NOT_ROUTE_MODULES = new Map<string, string>([
 		"whatsappWebhookRoutes.ts",
 		"подключается делегатом из routes/whatsappModules/webhookReceiver.ts -> routes/whatsapp.ts",
 	],
+	[
+		"cbctInitialScoutRoutes.ts",
+		"подключается делегатом из routes/imaging.ts (registerCbctInitialScoutRoutes)",
+	],
 ]);
 
 function routeModuleFiles(): string[] {

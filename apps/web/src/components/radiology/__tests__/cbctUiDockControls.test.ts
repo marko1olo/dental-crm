@@ -119,7 +119,7 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 			assert.ok(html.includes("min-h-[32px]"), "Colormap and sharpen buttons must enforce min-h-[32px]");
 
 			// Initial label badges
-			assert.ok(html.includes("LUT"), "Grayscale colormap displays LUT badge");
+			assert.ok(html.includes("Цвет"), "Grayscale colormap displays Цвет badge");
 			assert.ok(html.includes("0%"), "0.0 sharpen amount displays 0% badge");
 		});
 
@@ -135,7 +135,7 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 
 			assert.ok(html.includes("МИШ"), "Displays МИШ badge when bone_density is active");
 			assert.ok(html.includes("100%"), "Displays 100% badge when sharpenAmount is 1.0");
-			assert.ok(html.includes("bg-cyan-500/25"), "Sharpen button has cyan glow when active");
+			assert.ok(html.includes("bg-[var(--primary)]/15"), "Sharpen button uses canonical primary highlight when active");
 		});
 
 		it("displays active badges for Endo and 50% sharpening", () => {
@@ -168,8 +168,8 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 			assert.ok(html.includes('data-testid="cbct-colormap-inverted"'));
 
 			// Active option checkmark & styling
-			assert.ok(html.includes("border-purple-500/60"));
-			assert.ok(html.includes("from-orange-500 to-emerald-400"));
+			assert.ok(html.includes("border-[var(--primary)]/50"));
+			assert.ok(html.includes("bg-amber-500"));
 		});
 	});
 
@@ -212,7 +212,7 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 			assert.ok(html.includes('data-testid="cbct-quick-sharpen-toggle"'));
 
 			// Checks active colormap styling
-			assert.ok(html.includes("bg-purple-950/70") || html.includes("bg-purple-600/90"));
+			assert.ok(html.includes("bg-[var(--primary)]/15"));
 			assert.ok(html.includes("Резкость: 100%"));
 		});
 

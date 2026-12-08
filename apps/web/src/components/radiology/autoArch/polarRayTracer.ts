@@ -6,6 +6,7 @@
 import type { Point2D } from "../cbctCaliperNerveMath";
 import type { AxialMIPSlab, CbctHuCalibrationResult } from "../cbctAutoArchTypes";
 import { sampleMipHUContinuous } from "./axialMipExtractor";
+import { analyzeSingleArcPcaGeometry, type PcaAxisEstimate } from "./singleArcPcaTracer";
 
 export type MipSlabRef =
 	| AxialMIPSlab
@@ -27,6 +28,7 @@ export interface JawCenterEstimate {
 	archSpanXMm: number;
 	archDepthYMm: number;
 	isHemiJaw: boolean;
+	pcaAxis?: PcaAxisEstimate | undefined;
 }
 
 export interface PolarRaySampleResult {
@@ -63,17 +65,25 @@ export function computeJawCenter(
 	const corticalThresh = Math.max(450, calibration?.corticalBoneThresholdHu ?? 650);
 	const enamelThresh = Math.max(1200, calibration?.enamelThresholdHu ?? 1650);
 	const metalCap = Math.min(3500, Math.max(2800, calibration?.metalArtifactThresholdHu ?? 2800));
+	const titaniumCoreHu = Math.max(3650, (calibration?.metalArtifactThresholdHu ?? 3200) + 600);
 
+	// Estimate non-metal tissue maxHU + fraction above enamel so isolated titanium pins do not hijack arch orientation
 	let maxHU = -1000;
+	let enamelSampleCount = 0;
+	let boneSampleCount = 0;
 	for (let i = 0; i < mip.data.length; i++) {
-		const hu = Math.min(mip.data[i] ?? -1000, metalCap);
+		const rawHu = mip.data[i] ?? -1000;
+		const hu = rawHu >= titaniumCoreHu ? corticalThresh + 120 : Math.min(rawHu, metalCap);
 		if (hu > maxHU) maxHU = hu;
+		if (rawHu >= enamelThresh && rawHu < titaniumCoreHu) enamelSampleCount++;
+		if (hu >= cancellousThresh) boneSampleCount++;
 	}
+	const hasNaturalEnamelCoverage = boneSampleCount > 0 && enamelSampleCount / boneSampleCount >= 0.04;
 
 	let threshold = cancellousThresh;
 	let baseline = Math.max(150, cancellousThresh - 100);
 	let weightPow = 1.0;
-	if (maxHU >= enamelThresh) {
+	if (hasNaturalEnamelCoverage && maxHU >= enamelThresh) {
 		threshold = Math.max(600, corticalThresh);
 		baseline = Math.max(400, corticalThresh - 120);
 		weightPow = 1.35;
@@ -97,7 +107,8 @@ export function computeJawCenter(
 		if (worldY > posteriorCutoffY) continue;
 		const rowOffset = y * mip.width;
 		for (let x = 0; x < mip.width; x++) {
-			const hu = Math.min(mip.data[rowOffset + x] ?? -1000, metalCap);
+			const rawHu = mip.data[rowOffset + x] ?? -1000;
+			const hu = rawHu >= titaniumCoreHu ? corticalThresh + 120 : Math.min(rawHu, metalCap);
 			if (hu >= threshold) {
 				const worldX = fovMinX + x * sx;
 				const w = Math.pow(hu - baseline, weightPow);
@@ -188,6 +199,9 @@ export function computeJawCenter(
 			? teethY - anteriorSignY * clampVal(archDepthYMm * 0.4, 11.0, 22.0)
 			: anteriorApexY - anteriorSignY * poleDepthFromApex;
 
+		const pcaStats = analyzeSingleArcPcaGeometry(samplesXY, fovSpanX, leftW, rightW, teethX, teethY);
+		const isHemiDetected = (isUnilateral && archSpanXMm < 36) || pcaStats.isSingleArc;
+
 		return {
 			centerX,
 			centerY,
@@ -203,7 +217,8 @@ export function computeJawCenter(
 			signalMaxY: sigMaxY,
 			archSpanXMm,
 			archDepthYMm,
-			isHemiJaw: isUnilateral && archSpanXMm < 36,
+			isHemiJaw: isHemiDetected,
+			...(pcaStats.pcaAxis ? { pcaAxis: pcaStats.pcaAxis } : {}),
 		};
 	}
 

@@ -22,7 +22,8 @@ import { useCbctSliceRenderer } from "../mpr/useCbctSliceRenderer";
 import { useCbctInteractionHandlers } from "../mpr/useCbctInteractionHandlers";
 import { useCbctDicomLoader } from "../mpr/useCbctDicomLoader";
 import { useCbctClipboardSnapshot } from "../mpr/useCbctClipboardSnapshot";
-import { CLINICAL_RADIOLOGY_PRESETS } from "../cbctLutMath";
+import { CLINICAL_RADIOLOGY_PRESETS, type DoctorCbctDefaultSettings } from "../cbctLutMath";
+import { getSharedCbctGlContext } from "../mpr/webgl/CbctVolumeGlContext";
 import type { DentalLabOrderData } from "../../lab/DentalLabStudioModal";
 import type { useCbctStudioModalState } from "./useCbctStudioModalState";
 import type { RadiologyStudy } from "../types";
@@ -75,7 +76,100 @@ export function useCbctStudioController({
 		state.setMaximizedViewport((prev) => (prev === type ? null : type));
 	}, [state]);
 
+	const focusEndoToothRoi = useCallback((toothFdi?: number | string) => {
+		const vol = state.volume;
+		const fdiStr = toothFdi !== undefined ? String(toothFdi) : (state.activeCrossSection?.nearestToothFdi ?? state.archCurve.anchors[Math.floor(state.archCurve.anchors.length / 2)]?.toothFdi);
+		const anchor = fdiStr ? state.archCurve.anchors.find((a) => a.toothFdi === fdiStr) : state.archCurve.anchors[0];
+		const targetZ = anchor?.zMm ?? state.archCurve.centerZMm ?? state.crosshairMm.z;
+		const nextCrosshair = anchor
+			? { x: anchor.positionMm.x, y: anchor.positionMm.y, z: targetZ }
+			: state.crosshairMm;
+		if (anchor) {
+			state.setCrosshairMm(nextCrosshair);
+		}
+		if (!vol || vol.isDisposed) return;
+
+		const spX = vol.spacingMm.x || 0.25;
+		const spY = vol.spacingMm.y || 0.25;
+		const spZ = vol.spacingMm.z || 0.25;
+		let vx = (nextCrosshair.x - vol.originMm.x) / spX;
+		let vy = (nextCrosshair.y - vol.originMm.y) / spY;
+		let vz = (nextCrosshair.z - vol.originMm.z) / spZ;
+
+		const axW = vol.dimensions.width;
+		const axH = vol.dimensions.height;
+		const axD = vol.dimensions.depth;
+
+		// Snap (vx, vy) locally within +/-5 mm onto peak dentin/bone density so root stays dead-center
+		if (vol.data && !vol.isDisposed && axW > 0 && axH > 0 && axD > 0) {
+			const izCenter = Math.max(0, Math.min(axD - 1, Math.round(vz)));
+			const ix0 = Math.max(0, Math.min(axW - 1, Math.round(vx)));
+			const iy0 = Math.max(0, Math.min(axH - 1, Math.round(vy)));
+			const radPx = Math.max(4, Math.round(5.0 / Math.max(0.1, spX)));
+			let sumW = 0;
+			let sumWx = 0;
+			let sumWy = 0;
+			for (let dz = -2; dz <= 2; dz++) {
+				const iz = Math.max(0, Math.min(axD - 1, izCenter + dz));
+				const zBase = iz * axW * axH;
+				for (let dy = -radPx; dy <= radPx; dy++) {
+					const iy = iy0 + dy;
+					if (iy < 0 || iy >= axH) continue;
+					for (let dx = -radPx; dx <= radPx; dx++) {
+						const ix = ix0 + dx;
+						if (ix < 0 || ix >= axW) continue;
+						const hu = vol.data[zBase + iy * axW + ix] ?? -1000;
+						if (hu >= 900) {
+							const w = Math.min(3200, hu) - 800;
+							sumW += w;
+							sumWx += w * ix;
+							sumWy += w * iy;
+						}
+					}
+				}
+			}
+			if (sumW > 0) {
+				vx = sumWx / sumW;
+				vy = sumWy / sumW;
+				const snappedX = Number((vol.originMm.x + vx * spX).toFixed(2));
+				const snappedY = Number((vol.originMm.y + vy * spY).toFixed(2));
+				state.setCrosshairMm({ x: snappedX, y: snappedY, z: nextCrosshair.z });
+			}
+		}
+
+		const corW = vol.dimensions.width;
+		const corH = Math.max(1, Math.round((vol.dimensions.depth * spZ) / spX));
+		const sagW = vol.dimensions.height;
+		const sagH = Math.max(1, Math.round((vol.dimensions.depth * spZ) / spY));
+
+		const corSy = Math.max(0, Math.min(corH - 1, corH - 1 - (vz * spZ) / spX));
+		const sagSy = Math.max(0, Math.min(sagH - 1, sagH - 1 - (vz * spZ) / spY));
+		const roiZoom = 3.2;
+		const clampPan = (rawPan: number, dim: number) =>
+			Math.max(dim * (1 - roiZoom), Math.min(0, rawPan));
+
+		state.setTransforms((prev) => ({
+			...prev,
+			axial: {
+				zoom: roiZoom,
+				panX: clampPan(axW * 0.5 - vx * roiZoom, axW),
+				panY: clampPan(axH * 0.5 - vy * roiZoom, axH),
+			},
+			coronal: {
+				zoom: roiZoom,
+				panX: clampPan(corW * 0.5 - vx * roiZoom, corW),
+				panY: clampPan(corH * 0.5 - corSy * roiZoom, corH),
+			},
+			sagittal: {
+				zoom: roiZoom,
+				panX: clampPan(sagW * 0.5 - vy * roiZoom, sagW),
+				panY: clampPan(sagH * 0.5 - sagSy * roiZoom, sagH),
+			},
+		}));
+	}, [state]);
+
 	const handleSelectStudioMode = useCallback((mode: StudioMode) => {
+		const prevMode = state.studioMode;
 		state.setStudioMode(mode);
 		if (mode === "panoramic") {
 			state.setShowDentalArch(true);
@@ -83,12 +177,26 @@ export function useCbctStudioController({
 		} else if (mode === "implant") {
 			state.setMobileActiveTab("planner");
 		} else if (mode === "endo") {
-			state.setMobileActiveTab("coronal");
+			state.setMobileActiveTab("endo");
+			const endoPreset = CLINICAL_RADIOLOGY_PRESETS.find((pr) => pr.id === "endo");
+			if (endoPreset) {
+				state.setActivePreset("endo");
+				state.setWindowWidth(endoPreset.windowWidth);
+				state.setWindowLevel(endoPreset.windowLevel);
+			}
+			state.setSharpenAmount(0.75);
+			focusEndoToothRoi();
+		} else if (mode === "volume3d") {
+			state.setMaximizedViewport(null);
+			state.setMobileActiveTab("volume3d");
 		} else if (mode === "diagnostic") {
 			state.setShowDentalArch(false);
 			state.setMobileActiveTab("axial");
+			if (prevMode === "endo") {
+				state.setTransforms(getDefaultViewportTransforms());
+			}
 		}
-	}, [state]);
+	}, [state, focusEndoToothRoi]);
 
 	const {
 		handleAutoDetectArch,
@@ -274,6 +382,8 @@ export function useCbctStudioController({
 		windowWidth: state.windowWidth,
 		windowLevel: state.windowLevel,
 		invertColors: state.invertColors,
+		colorMap: state.colorMap,
+		sharpenAmount: state.sharpenAmount,
 		slabMode: state.slabMode,
 		slabThicknessMm: state.slabThicknessMm,
 		transforms: state.transforms,
@@ -282,6 +392,7 @@ export function useCbctStudioController({
 		layoutBurstCount: 0,
 		activeTool: state.activeTool,
 		studioMode: state.studioMode,
+		mobileActiveTab: state.mobileActiveTab,
 		rulers: state.rulers,
 		activeRuler: state.activeRuler,
 		angles: state.angles,
@@ -342,6 +453,38 @@ export function useCbctStudioController({
 		crossSectionOverlayCanvasRef: state.crossSectionOverlayCanvasRef,
 	});
 
+	const handleChangeColorMap = useCallback((mode: string) => {
+		state.setColorMap(mode);
+		try {
+			getSharedCbctGlContext().setColorMap(mode as "grayscale" | "bone_density" | "endo" | "inverted");
+		} catch {
+			/* ignore headless GL */
+		}
+	}, [state]);
+
+	const handleChangeSharpenAmount = useCallback((amount: number) => {
+		const clamped = Math.max(0, Math.min(1, Number(amount.toFixed(2))));
+		state.setSharpenAmount(clamped);
+		state.setIsUnsharpActive(clamped > 0.05);
+		try {
+			getSharedCbctGlContext().setSharpenAmount(clamped);
+		} catch {
+			/* ignore headless GL */
+		}
+	}, [state]);
+
+	const handleApplyDoctorSettings = useCallback((saved: DoctorCbctDefaultSettings) => {
+		state.setWindowWidth(saved.windowWidth);
+		state.setWindowLevel(saved.windowLevel);
+		if (saved.colorMap) handleChangeColorMap(saved.colorMap);
+		if (typeof saved.sharpenAmount === "number") handleChangeSharpenAmount(saved.sharpenAmount);
+		if (saved.defaultPreset) state.setActivePreset(saved.defaultPreset);
+		state.setPanoThicknessMm(saved.panoThicknessMm);
+		state.setSlabThicknessMm(saved.mprThicknessMm);
+		if (saved.crossSectionStepMm) state.setCrossSectionStepMm(saved.crossSectionStepMm);
+		showToast("Настройки КТ применены и сохранены", "success");
+	}, [state, handleChangeColorMap, handleChangeSharpenAmount]);
+
 	const handleSelectPreset = useCallback((p: string) => {
 		state.setActivePreset(p);
 		const clinical = CLINICAL_RADIOLOGY_PRESETS.find((pr) => pr.id === p);
@@ -352,6 +495,7 @@ export function useCbctStudioController({
 			state.setSlabMode(clinical.slabMode);
 			state.setPanoThicknessMm(clinical.panoThicknessMm);
 			state.setPanoProjectionMode(clinical.panoProjectionMode);
+			if (p === "endo") handleChangeSharpenAmount(0.75);
 			showToast(`Пресет: ${clinical.label}`, "info");
 			return;
 		}
@@ -360,7 +504,7 @@ export function useCbctStudioController({
 			state.setWindowWidth(preset.windowWidth);
 			state.setWindowLevel(preset.windowLevel);
 		}
-	}, [state]);
+	}, [state, handleChangeSharpenAmount]);
 
 	const handleSelectClinicalPreset = useCallback((presetId: string) => {
 		handleSelectPreset(presetId);
@@ -398,9 +542,10 @@ export function useCbctStudioController({
 
 	const handleExportToEmr = useCallback(() => {
 		if (state.studioMode === "endo") {
+			const fallbackFdi = Number.parseInt(state.archCurve.anchors[0]?.toothFdi ?? "11", 10) || 11;
 			const toothFdi = state.activeCrossSection?.nearestToothFdi
 				? Number.parseInt(state.activeCrossSection.nearestToothFdi, 10)
-				: (state.currentImplantPose?.targetToothFdi || 36);
+				: (state.currentImplantPose?.targetToothFdi || fallbackFdi);
 
 			const { clinicalData, report, canals } = getEndoClinicalDataForTooth(
 				state.volume,
@@ -437,9 +582,10 @@ export function useCbctStudioController({
 
 	const handleExportToPlan = useCallback(() => {
 		if (state.studioMode === "endo") {
+			const fallbackFdiPlan = Number.parseInt(state.archCurve.anchors[0]?.toothFdi ?? "11", 10) || 11;
 			const toothFdi = state.activeCrossSection?.nearestToothFdi
 				? Number.parseInt(state.activeCrossSection.nearestToothFdi, 10)
-				: (state.currentImplantPose?.targetToothFdi || 36);
+				: (state.currentImplantPose?.targetToothFdi || fallbackFdiPlan);
 
 			const { clinicalData, report, canals } = getEndoClinicalDataForTooth(
 				state.volume,
@@ -490,17 +636,29 @@ export function useCbctStudioController({
 
 	const renderViewportOverlays = useCallback((viewport: CbctViewportType) => {
 		if (viewport !== state.activeViewport) return null;
+		const presetLabel = CLINICAL_RADIOLOGY_PRESETS.find((p) => p.id === state.activePreset)?.shortLabel ?? state.activePreset;
 		return (
-			<CbctNerveTracingHud
-				activeTool={state.activeTool}
-				activeSide={state.activeNerveSide}
-				onSwitchSide={state.setActiveNerveSide}
-				nervePoints={state.nervePoints}
-				nerveTotalLengthMm={state.nerveTotalLengthMm}
-				selectedNerveNodeIdx={state.selectedNerveNodeIdx}
-				onResetNerve={handleResetNerve}
-				onDeleteSelectedNode={handleDeleteSelectedNode}
-			/>
+			<>
+				<div
+					className="absolute bottom-1.5 right-1.5 z-20 pointer-events-none px-1.5 py-0.5 rounded bg-black/70 border border-white/15 text-[10px] font-mono text-zinc-200 flex items-center gap-1.5 tabular-nums"
+					data-testid="cbct-active-wl-hud"
+				>
+					<span className="text-sky-300 font-semibold">{presetLabel}</span>
+					<span className="text-zinc-500">•</span>
+					<span>W:{state.windowWidth}</span>
+					<span>L:{state.windowLevel}</span>
+				</div>
+				<CbctNerveTracingHud
+					activeTool={state.activeTool}
+					activeSide={state.activeNerveSide}
+					onSwitchSide={state.setActiveNerveSide}
+					nervePoints={state.nervePoints}
+					nerveTotalLengthMm={state.nerveTotalLengthMm}
+					selectedNerveNodeIdx={state.selectedNerveNodeIdx}
+					onResetNerve={handleResetNerve}
+					onDeleteSelectedNode={handleDeleteSelectedNode}
+				/>
+			</>
 		);
 	}, [state, handleResetNerve, handleDeleteSelectedNode]);
 
@@ -511,6 +669,10 @@ export function useCbctStudioController({
 		handleToggleUnsharp,
 		handleToggleMaximize,
 		handleSelectStudioMode,
+		focusEndoToothRoi,
+		handleChangeColorMap,
+		handleChangeSharpenAmount,
+		handleApplyDoctorSettings,
 		clipboardSnapshot,
 		handleAutoDetectArch,
 		handleSwitchJaw,

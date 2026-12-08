@@ -44,7 +44,7 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 				onClick={handleExportToEmr}
 				className="w-full bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] gap-2 shadow-none"
 				title="Внести замеры и протокол в карту обследования"
-				leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--warning,orange)]" />}
+				leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
 				<span>В медицинскую карту</span>
 			</DenteButton>

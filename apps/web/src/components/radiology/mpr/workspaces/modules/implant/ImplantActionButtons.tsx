@@ -16,12 +16,12 @@ export const ImplantActionButtons: React.FC<ImplantActionButtonsProps> = ({
 				<DenteButton
 					variant="primary"
 					onClick={handleExportToPlan}
-					className="min-h-[44px] sm:min-h-0 px-3 text-xs font-semibold gap-1.5 shadow-xs"
+					className="min-h-[44px] sm:min-h-0 px-2.5 sm:px-3 text-xs font-semibold gap-1.5 shadow-xs"
 					data-testid="cbct-implant-add-to-plan-btn"
 					title="Добавить имплантат и операцию остеотомии в план лечения"
 					leftIcon={<Receipt className="w-4 h-4 shrink-0" />}
 				>
-					<span>+ В план и смету</span>
+					<span>+ В план<span className="hidden sm:inline"> и смету</span></span>
 				</DenteButton>
 			)}
 

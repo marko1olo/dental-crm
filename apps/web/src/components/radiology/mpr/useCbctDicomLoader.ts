@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from "react";
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
+import { calibrateWlFromVolumeData } from "../cbctLutMath";
 import type { DentalArchCurve } from "../dentalCurveEngine";
 import {
 	autoDetectDentalArch,
@@ -116,8 +117,9 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					if (currentLoadId !== activeLoadIdRef.current) return;
 					setVolume(vol);
 					setLoadedSliceCount(vol.dimensions.depth);
-					if (vol.defaultWindowWidth) setWindowWidth(vol.defaultWindowWidth);
-					if (vol.defaultWindowLevel) setWindowLevel(vol.defaultWindowLevel);
+					const wlZip = calibrateWlFromVolumeData(vol.data, vol.defaultWindowWidth ?? 2600, vol.defaultWindowLevel ?? 720);
+					setWindowWidth(wlZip.windowWidth);
+					setWindowLevel(wlZip.windowLevel);
 					alignArchAndCrosshair(vol);
 					setDicomLoadingStatus(null);
 					showToast(`Загружен ZIP-архив КТ: ${vol.dimensions.depth} срезов, дуга ОПТГ авто-выровнена`, "success");
@@ -157,8 +159,9 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				setVolume(vol);
 				setLoadedSliceCount(vol.dimensions.depth);
 				setPatientDisplayName(resolvedPatientName);
-				if (vol.defaultWindowWidth) setWindowWidth(vol.defaultWindowWidth);
-				if (vol.defaultWindowLevel) setWindowLevel(vol.defaultWindowLevel);
+				const wlFiles = calibrateWlFromVolumeData(vol.data, vol.defaultWindowWidth ?? 2600, vol.defaultWindowLevel ?? 720);
+				setWindowWidth(wlFiles.windowWidth);
+				setWindowLevel(wlFiles.windowLevel);
 				const arch = alignArchAndCrosshair(vol);
 				setDicomLoadingStatus(null);
 				showToast(`Загружена серия DICOM (${resolvedPatientName}): авто-детектор дуги сформировал дугу ОПТГ (${arch.totalArcLengthMm.toFixed(1)} мм)`, "success");
@@ -194,8 +197,9 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				setVolume(vol);
 				setLoadedSliceCount(vol.dimensions.depth);
 				setPatientDisplayName(resolvedPatientName);
-				if (vol.defaultWindowWidth) setWindowWidth(vol.defaultWindowWidth);
-				if (vol.defaultWindowLevel) setWindowLevel(vol.defaultWindowLevel);
+				const wlDw = calibrateWlFromVolumeData(vol.data, vol.defaultWindowWidth ?? 2600, vol.defaultWindowLevel ?? 720);
+				setWindowWidth(wlDw.windowWidth);
+				setWindowLevel(wlDw.windowLevel);
 				alignArchAndCrosshair(vol);
 				setDicomLoadingStatus(null);
 				showToast(`Загружено КТ из DICOMweb: ${vol.dimensions.depth} срезов`, "success");
@@ -244,6 +248,7 @@ interface DemoCbctManifest {
 }
 
 	const handleLoadDemoVolume = useCallback(async () => {
+		const demoLoadId = ++activeLoadIdRef.current;
 		setDicomLoadingStatus("Чтение манифеста многосрезовой 3D КЛКТ...");
 		setDicomProgress(5);
 		try {
@@ -269,10 +274,12 @@ interface DemoCbctManifest {
 				});
 			}
 
+			if (demoLoadId !== activeLoadIdRef.current) return;
+
 			// If manifest is available with slices
 			if (manifest && manifest.slices.length > 0) {
 				const totalSlices = manifest.slices.length;
-				const currentLoadId = ++activeLoadIdRef.current;
+				const currentLoadId = demoLoadId;
 				const demoPatientName = manifest.patientName || "3D КЛКТ исследование";
 
 				// 2. INSTANT FIRST SLICE (Z=156):
@@ -375,11 +382,12 @@ interface DemoCbctManifest {
 				};
 
 				// Paint instant 2D Axial slice immediately (< 1-2s)
+				const wlPreview = calibrateWlFromVolumeData(previewVol.data, 2600, 720);
 				setVolume(previewVol);
 				setLoadedSliceCount(1);
 				setPatientDisplayName(demoPatientName);
-				setWindowWidth(previewVol.defaultWindowWidth ?? 4400);
-				setWindowLevel(previewVol.defaultWindowLevel ?? 1300);
+				setWindowWidth(wlPreview.windowWidth);
+				setWindowLevel(wlPreview.windowLevel);
 				setCrosshairMm({ x: 0, y: 0, z: centerZMm });
 				setDicomLoadingStatus(`Загрузка 3D КЛКТ (1/${totalSlices})...`);
 				setDicomProgress(10);
@@ -560,6 +568,9 @@ interface DemoCbctManifest {
 
 				setVolume(finalVol);
 				setLoadedSliceCount(effectiveDepth);
+				const wlFinal = calibrateWlFromVolumeData(finalVol.data, 2600, 720);
+				setWindowWidth(wlFinal.windowWidth);
+				setWindowLevel(wlFinal.windowLevel);
 				if (typeof window !== "undefined") {
 					(window as typeof window & { __cbctDemoVolume?: CbctVoxelVolume }).__cbctDemoVolume = finalVol;
 				}
@@ -577,16 +588,20 @@ interface DemoCbctManifest {
 			}
 
 			// Fallback if demo_cbct folder is missing: load single slice fixture
+			if (demoLoadId !== activeLoadIdRef.current) return;
 			setDicomLoadingStatus("Загрузка тестового среза КТ (резервный режим)...");
 			setDicomProgress(20);
 			const fallbackRes = await fetch("/radiology/kavo_op300_cbct_slice.dcm");
+			if (demoLoadId !== activeLoadIdRef.current) return;
 			if (!fallbackRes.ok) {
 				throw new Error(`Не удалось загрузить демо-файл: ${fallbackRes.statusText}`);
 			}
 			const blob = await fallbackRes.blob();
+			if (demoLoadId !== activeLoadIdRef.current) return;
 			const file = new File([blob], "kavo_op300_cbct_slice.dcm", { type: "application/dicom" });
 			await handleDicomFilesChange([file]);
 		} catch (err: unknown) {
+			if (demoLoadId !== activeLoadIdRef.current) return;
 			setDicomLoadingStatus(null);
 			setDicomProgress(0);
 			const msg = err instanceof Error ? err.message : "Ошибка загрузки демо КТ";
@@ -647,8 +662,9 @@ interface DemoCbctManifest {
 				setVolume(vol);
 				setLoadedSliceCount(vol.dimensions.depth);
 				setPatientDisplayName(resolvedPatientName);
-				if (vol.defaultWindowWidth) setWindowWidth(vol.defaultWindowWidth);
-				if (vol.defaultWindowLevel) setWindowLevel(vol.defaultWindowLevel);
+				const wlIds = calibrateWlFromVolumeData(vol.data, vol.defaultWindowWidth ?? 2600, vol.defaultWindowLevel ?? 720);
+				setWindowWidth(wlIds.windowWidth);
+				setWindowLevel(wlIds.windowLevel);
 				const arch = alignArchAndCrosshair(vol);
 				setDicomLoadingStatus(null);
 				setDicomProgress(100);

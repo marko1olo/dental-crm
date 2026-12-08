@@ -251,11 +251,11 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			)}
 
 			{/* Слайдеры Window Width / Window Level */}
-			<div className="flex flex-col gap-2 pt-1 border-t border-zinc-800">
+			<div className="flex flex-col gap-2 pt-1 border-t border-[var(--line)]">
 				<div className="flex flex-col gap-0.5">
 					<div className="flex justify-between text-xs">
-						<span className="text-zinc-400">Контраст (Window Width W):</span>
-						<span className="font-mono font-bold text-amber-300">
+						<span className="text-[var(--ink-muted)]">Контраст (ширина окна W):</span>
+						<span className="font-mono font-semibold text-[var(--ink)]">
 							{windowWidth} HU
 						</span>
 					</div>
@@ -266,10 +266,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						step={50}
 						value={windowWidth}
 						onChange={(e) => onChangeWindowWidth?.(Number(e.target.value))}
-						className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+						className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
 						data-testid="cbct-header-slider-ww"
 					/>
-					<div className="flex justify-between text-[9px] text-zinc-500 font-mono">
+					<div className="flex justify-between text-[9px] text-[var(--ink-muted)] font-mono">
 						<span>Контрастный (400)</span>
 						<span>Широкий (6000)</span>
 					</div>
@@ -277,8 +277,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 
 				<div className="flex flex-col gap-0.5">
 					<div className="flex justify-between text-xs">
-						<span className="text-zinc-400">Яркость (Window Level L):</span>
-						<span className="font-mono font-bold text-cyan-300">
+						<span className="text-[var(--ink-muted)]">Яркость (уровень окна L):</span>
+						<span className="font-mono font-semibold text-[var(--primary)]">
 							{windowLevel} HU
 						</span>
 					</div>
@@ -289,10 +289,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						step={25}
 						value={windowLevel}
 						onChange={(e) => onChangeWindowLevel?.(Number(e.target.value))}
-						className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+						className="w-full h-1.5 bg-[var(--line)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]"
 						data-testid="cbct-header-slider-wl"
 					/>
-					<div className="flex justify-between text-[9px] text-zinc-500 font-mono">
+					<div className="flex justify-between text-[9px] text-[var(--ink-muted)] font-mono">
 						<span>Темный (-200)</span>
 						<span>Светлый (+1500)</span>
 					</div>

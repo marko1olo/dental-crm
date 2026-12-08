@@ -100,7 +100,7 @@ export function formatNerveStepStatus(
 				step: 1,
 				titleRu: "Ручная разметка: Укажите первую точку",
 				hintRu: `Кликайте по срезам вдоль канала нерва [${sideRu}] для добавления контрольных точек`,
-				badgeClass: "bg-emerald-950/80 text-emerald-300 border-emerald-500/60 animate-pulse",
+				badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--primary)]/50",
 				isCompleted: false,
 			};
 		}
@@ -110,7 +110,7 @@ export function formatNerveStepStatus(
 				step: 2,
 				titleRu: "Ручная разметка: 1 узел",
 				hintRu: `Кликните для добавления следующего узла вдоль канала [${sideRu}]`,
-				badgeClass: "bg-amber-950/80 text-amber-300 border-amber-500/60 animate-pulse",
+				badgeClass: "bg-[var(--warning-soft)] text-[var(--ink)] border-[var(--warning)]/50",
 				isCompleted: false,
 			};
 		}
@@ -119,18 +119,18 @@ export function formatNerveStepStatus(
 			step: 3,
 			titleRu: `Нижнечелюстной нерв: ${totalLengthMm.toFixed(1)} мм`,
 			hintRu: `Ручная трасса [${sideRu}]: ${pointCount} узлов. Перетащите узел мышью для подгонки`,
-			badgeClass: "bg-cyan-950/80 text-cyan-200 border-cyan-500/60 shadow-[0_0_10px_rgba(6,182,212,0.3)]",
+			badgeClass: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50",
 			isCompleted: true,
 		};
 	}
 
-	// Режим «Авто» (2 клика: ментальное -> нижнечелюстное отверстие)
+	// Режим «Авто» (2 точки: ментальное -> нижнечелюстное отверстие)
 	if (pointCount === 0) {
 		return {
 			step: 1,
 			titleRu: "Шаг 1: Укажите ментальное отверстие (Foramen mentale)",
 			hintRu: `Кликните на выходе канала у премоляров [${sideRu}]`,
-			badgeClass: "bg-emerald-950/80 text-emerald-300 border-emerald-500/60 animate-pulse",
+			badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--primary)]/50",
 			isCompleted: false,
 		};
 	}
@@ -140,16 +140,16 @@ export function formatNerveStepStatus(
 			step: 2,
 			titleRu: "Шаг 2: Укажите нижнечелюстное отверстие (Foramen mandibulae)",
 			hintRu: `Кликните на медиальной стенке ветви челюсти [${sideRu}]`,
-			badgeClass: "bg-amber-950/80 text-amber-300 border-amber-500/60 animate-pulse",
+			badgeClass: "bg-[var(--warning-soft)] text-[var(--ink)] border-[var(--warning)]/50",
 			isCompleted: false,
 		};
 	}
 
 	return {
 		step: 3,
-		titleRu: `Нижнечелюстной нерв: ${totalLengthMm.toFixed(1)} мм (Fast Marching Vatech)`,
-		hintRu: `Канал [${sideRu}] сегментирован. Перетащите узел для микроподгонки.`,
-		badgeClass: "bg-cyan-950/80 text-cyan-200 border-cyan-500/60 shadow-[0_0_10px_rgba(6,182,212,0.3)]",
+		titleRu: `Нижнечелюстной нерв: ${totalLengthMm.toFixed(1)} мм`,
+		hintRu: `Канал [${sideRu}] выделен. Перетащите узел для подгонки.`,
+		badgeClass: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50",
 		isCompleted: true,
 	};
 }

@@ -52,9 +52,9 @@ export const EXTRA_SKULL_PROJECTIONS: readonly ExtraSkullProjectionItem[] = [
 	},
 ];
 
-export const DEFAULT_CAMERA_YAW = 0;
-export const DEFAULT_CAMERA_PITCH = 0;
-export const DEFAULT_CAMERA_ZOOM = 1.0;
+export const DEFAULT_CAMERA_YAW = -24;
+export const DEFAULT_CAMERA_PITCH = 10;
+export const DEFAULT_CAMERA_ZOOM = 1.42;
 export const MIN_CAMERA_ZOOM = 0.4;
 export const MAX_CAMERA_ZOOM = 5.0;
 export const PITCH_CLAMP_MIN = -85;

@@ -9,7 +9,7 @@
  * 2. Layer 1d: Cross-section base slice rendering with Hardware GPU WebGL2 priority (< 0.5 ms) + 2D ImageData fallback.
  */
 
-import { DEFAULT_VIEWPORT_TRANSFORM } from "../../cbctMprMath";
+import { DEFAULT_VIEWPORT_TRANSFORM, applyColorMapAndSharpenRgba } from "../../cbctMprMath";
 import { resolveAdaptiveInterpolationMethod } from "../cbctAdaptiveSlicePipeline";
 import { getSharedCbctGlContext } from "../webgl/CbctVolumeGlContext";
 import { drawOffscreenToCanvas } from "./slicePixelBufferBuilder";
@@ -25,6 +25,8 @@ export function renderPanoramicBaseSlice(params: PanoramicSliceRenderParams): vo
 	const {
 		isOpen,
 		panoramicData,
+		colorMap,
+		sharpenAmount = 0,
 		transform,
 		panoBaseCanvasRef,
 		panoOffscreenRef,
@@ -49,6 +51,7 @@ export function renderPanoramicBaseSlice(params: PanoramicSliceRenderParams): vo
 			panoImgDataRef.current = offCtx.createImageData(pw, ph);
 		}
 		panoImgDataRef.current.data.set(panoramicData.pixelData);
+		applyColorMapAndSharpenRgba(panoImgDataRef.current.data, pw, ph, colorMap, sharpenAmount);
 		offCtx.putImageData(panoImgDataRef.current, 0, 0);
 	}
 	drawOffscreenToCanvas(
@@ -71,6 +74,8 @@ export function renderCrossSectionBaseSlice(params: CrossSectionSliceRenderParam
 		windowWidth,
 		windowLevel,
 		invertColors,
+		colorMap,
+		sharpenAmount = 0,
 		slabMode,
 		slabThicknessMm,
 		doctorCbctDefaults,
@@ -131,6 +136,7 @@ export function renderCrossSectionBaseSlice(params: CrossSectionSliceRenderParam
 				crossSectionImgDataRef.current = offCtx.createImageData(cw, ch);
 			}
 			crossSectionImgDataRef.current.data.set(activeCrossSection.pixelData);
+			applyColorMapAndSharpenRgba(crossSectionImgDataRef.current.data, cw, ch, colorMap, sharpenAmount);
 			offCtx.putImageData(crossSectionImgDataRef.current, 0, 0);
 		}
 	}

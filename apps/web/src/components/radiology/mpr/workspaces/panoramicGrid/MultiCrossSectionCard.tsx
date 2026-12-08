@@ -30,6 +30,29 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 
 		const imgData = new ImageData(new Uint8ClampedArray(slice.pixelData), width, height);
 		ctx.putImageData(imgData, 0, 0);
+
+		// Millimeter scale ruler on right edge (1 mm / 5 mm ticks)
+		const pxPerMm = 1.0 / (slice.pixelSpacingMm || 0.25);
+		const totalMm = Math.floor(height / pxPerMm);
+		ctx.save();
+		ctx.strokeStyle = "rgba(226, 232, 240, 0.7)";
+		ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
+		ctx.lineWidth = 1.0;
+		ctx.font = "8px monospace";
+		ctx.textAlign = "right";
+		ctx.textBaseline = "middle";
+		for (let mm = 0; mm <= totalMm; mm += 1) {
+			const y = Math.round(mm * pxPerMm) + 0.5;
+			const isMajor = mm % 5 === 0;
+			ctx.beginPath();
+			ctx.moveTo(width - (isMajor ? 6 : 3), y);
+			ctx.lineTo(width - 1, y);
+			ctx.stroke();
+			if (isMajor && mm > 0 && mm < totalMm - 1) {
+				ctx.fillText(`${mm}`, width - 8, y);
+			}
+		}
+		ctx.restore();
 	}, [slice]);
 
 	return (
@@ -46,10 +69,10 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 			aria-pressed={isCenter}
 			title={`Срез со смещением ${labelMm}. Клик для центрирования.`}
 		>
-			<div className="flex-1 relative min-h-0 w-full h-full flex items-center justify-center bg-black overflow-hidden">
+			<div className="max-lg:h-[82px] max-lg:shrink-0 lg:flex-1 relative lg:min-h-0 w-full h-full flex items-center justify-center bg-black overflow-hidden">
 				<canvas
 					ref={canvasRef}
-					className="w-full h-full object-contain pointer-events-none"
+					className="w-full h-full max-w-full max-h-full object-contain pointer-events-none"
 					data-testid={`cbct-multi-cross-canvas-${indexInGrid}`}
 				/>
 				<span className="absolute bottom-1 left-1 text-[9px] font-mono font-bold text-white bg-black/65 px-1 py-0.5 rounded leading-none pointer-events-none select-none">

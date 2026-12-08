@@ -67,6 +67,7 @@ export interface WebGlVolume3DState {
 		renderMode: WebGLUniformLocation | null;
 		objectId: WebGLUniformLocation | null;
 		marActive: WebGLUniformLocation | null;
+		colorMapMode: WebGLUniformLocation | null;
 		implantCount: WebGLUniformLocation | null;
 		implantEntry: WebGLUniformLocation | null;
 		implantApex: WebGLUniformLocation | null;
@@ -156,6 +157,7 @@ export function initWebGl2VolumeRaymarching(gl: WebGL2RenderingContext): WebGlVo
 			renderMode: gl.getUniformLocation(program, "u_renderMode"),
 			objectId: gl.getUniformLocation(program, "u_objectId"),
 			marActive: gl.getUniformLocation(program, "u_marActive"),
+			colorMapMode: gl.getUniformLocation(program, "u_colorMapMode"),
 			implantCount: gl.getUniformLocation(program, "u_implantCount"),
 			implantEntry: gl.getUniformLocation(program, "u_implantEntry[0]") ?? gl.getUniformLocation(program, "u_implantEntry"),
 			implantApex: gl.getUniformLocation(program, "u_implantApex[0]") ?? gl.getUniformLocation(program, "u_implantApex"),
@@ -170,6 +172,7 @@ export interface RenderWebGl2VolumeOptions {
 	maxSteps?: number;
 	refineSteps?: number;
 	max3DLimit?: number;
+	colorMapMode?: number;
 }
 
 export function renderWebGl2VolumeRaymarching(
@@ -332,9 +335,9 @@ export function renderWebGl2VolumeRaymarching(
 		clipping.clipMax[2],
 	);
 
-	const effectiveVoxelStep = options?.voxelStep ?? (isInteracting ? 1.0 : 0.5);
+	const effectiveVoxelStep = options?.voxelStep ?? (isInteracting ? 1.0 : 0.45);
 	const effectiveRefineSteps = options?.refineSteps ?? (isInteracting ? 0 : 4);
-	const effectiveMaxSteps = options?.maxSteps ?? (isInteracting ? 64 : 160);
+	const effectiveMaxSteps = options?.maxSteps ?? (isInteracting ? 72 : 320);
 
 	if (uniforms.voxelStep) gl.uniform1f(uniforms.voxelStep, effectiveVoxelStep);
 	gl.uniform1i(uniforms.refineSteps, effectiveRefineSteps);
@@ -342,6 +345,7 @@ export function renderWebGl2VolumeRaymarching(
 	gl.uniform1i(uniforms.renderMode, renderMode);
 	gl.uniform1f(uniforms.objectId, objectId);
 	if (uniforms.marActive) gl.uniform1i(uniforms.marActive, marActive ? 1 : 0);
+	if (uniforms.colorMapMode) gl.uniform1i(uniforms.colorMapMode, options?.colorMapMode ?? 0);
 
 	// Upload surgical implant volumetric data (up to 4 implants)
 	const count = Math.min(4, Math.max(0, implants.length));
