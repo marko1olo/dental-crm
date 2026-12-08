@@ -1,5 +1,5 @@
-/* ============================================================ */==============
-   Reschedule & Submodal Dialogs (Mobile 375px & Touch First)
+/* ==========================================================================
+   Reschedule & Submodal Dialogs (Mobile 390px & Touch First)
    ========================================================================== */
 .pc-submodal-backdrop {
 	position: fixed;
@@ -12,7 +12,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	z-index: 1200;
+	z-index: 130;
 	padding: 12px;
 	box-sizing: border-box;
 }

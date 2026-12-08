@@ -193,8 +193,8 @@ export function sanitizeDoctorInfo(
 	}
 
 	return {
-		cleanName: raw || "Кузнецов П. С.",
-		cleanSpecialty: specialtyInput || "Врач-стоматолог терапевт",
+		cleanName: raw || "Лечащий врач",
+		cleanSpecialty: specialtyInput || "Врач-стоматолог",
 	};
 }
 
@@ -208,12 +208,12 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 	const preset = CARE_PRESETS_MAP[detectedType] || CARIES_CARE_PRESET;
 
 	const procedureName = input.procedureName || preset.defaultProcedureName;
-	const clinicName = input.clinicName || "Стоматологическая клиника ДЕНТЕ";
-	const clinicPhone = input.clinicPhone || "+7 (495) 789-01-23";
-	const clinicEmergencyPhone = input.clinicEmergencyPhone || "+7 (999) 123-45-67";
+	const clinicName = input.clinicName || "Стоматологическая клиника";
+	const clinicPhone = input.clinicPhone || "";
+	const clinicEmergencyPhone = input.clinicEmergencyPhone || "";
 	const { cleanName: doctorName, cleanSpecialty: doctorSpecialty } =
 		sanitizeDoctorInfo(input.doctorName, input.doctorSpecialty);
-	const patientPhone = input.patientPhone || "+7 (999) 123-45-67";
+	const patientPhone = input.patientPhone || "";
 
 	const recommendations =
 		input.customRecommendations && input.customRecommendations.length > 0
@@ -261,10 +261,9 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 		whatsAppLines.push(`• ${w}`);
 	}
 	whatsAppLines.push("");
-	whatsAppLines.push(`Телефон клиники: ${clinicPhone}`);
-	whatsAppLines.push(`Горячая линия дежурного врача 24/7: ${clinicEmergencyPhone}`);
+	if (clinicPhone) whatsAppLines.push(`Телефон клиники: ${clinicPhone}`);
+	if (clinicEmergencyPhone) whatsAppLines.push(`Горячая линия дежурного врача 24/7: ${clinicEmergencyPhone}`);
 	whatsAppLines.push("");
-	whatsAppLines.push(`Электронная памятка в личном кабинете: https://dente.ru/memo/${memoId}`);
 	whatsAppLines.push("Желаем вам скорейшего комфортного восстановления!");
 
 	const whatsAppMessageText = whatsAppLines.join("\n");
@@ -273,7 +272,7 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 	// Генерация компактного текста для SMS
 	const cleanPhone = patientPhone.replace(/\D/g, "");
 	const memoUrl = `https://dente.ru/m/${memoId}`;
-	const smsText = `ДЕНТЕ: Памятка после лечения зуба ${toothFdi} (${procedureName}): ${memoUrl} Дежурный врач: ${clinicEmergencyPhone}`;
+	const smsText = `${clinicName}: Памятка после лечения зуба ${toothFdi} (${procedureName}): ${memoUrl}${clinicEmergencyPhone ? ` Дежурный врач: ${clinicEmergencyPhone}` : ""}`;
 	const smsDeepLink = buildSmsLink(patientPhone, smsText);
 
 	// Генерация QR-кода со ссылкой на памятку
@@ -447,8 +446,8 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
     <div class="header">
       <div>
         <h1 class="clinic-title">${memo.clinicName}</h1>
-        <div class="clinic-sub">Лицензия ЛО-78-01-011842 • Телефон: ${memo.clinicPhone}</div>
-        <div class="clinic-sub" style="font-weight: 800; color: #b91c1c;">Горячая линия дежурного врача (круглосуточно): ${memo.clinicEmergencyPhone}</div>
+        ${memo.clinicPhone ? `<div class="clinic-sub">Телефон: ${memo.clinicPhone}</div>` : ""}
+        ${memo.clinicEmergencyPhone ? `<div class="clinic-sub" style="font-weight: 800; color: #b91c1c;">Горячая линия дежурного врача (круглосуточно): ${memo.clinicEmergencyPhone}</div>` : ""}
       </div>
       <div class="doc-meta">
         <div><strong>Дата:</strong> ${memo.memoDateIso}</div>

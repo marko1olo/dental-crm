@@ -3,14 +3,13 @@
    ============================================================================ */
 
 .pc-tax-deduction-widget {
-	background: linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%);
-	border: 1.5px solid rgba(13, 148, 136, 0.35);
-	border-radius: var(--pc-radius-lg);
-	padding: 20px;
+	background: var(--pc-surface);
+	border: 1px solid var(--pc-border);
+	border-radius: var(--pc-radius-md);
+	padding: 14px;
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	box-shadow: 0 4px 16px rgba(13, 148, 136, 0.08);
+	gap: 10px;
 	box-sizing: border-box;
 }
 
@@ -19,41 +18,39 @@
 	justify-content: space-between;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 12px;
+	gap: 10px;
 }
 
 .pc-tax-banner-pill {
-	background: var(--pc-primary);
-	color: #ffffff;
-	padding: 8px 14px;
+	background: var(--pc-primary-light);
+	color: var(--pc-accent-text, var(--pc-primary));
+	padding: 6px 12px;
 	border-radius: 9999px;
-	font-size: 0.875rem;
-	font-weight: 800;
+	font-size: 0.8125rem;
+	font-weight: 700;
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.3);
 }
 
 .pc-tax-calc-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	gap: 12px;
+	gap: 10px;
 }
 
 .pc-tax-stat-box {
-	background: var(--pc-surface);
-	border: 1px solid var(--pc-border);
+	background: var(--pc-bg);
+	border: none;
 	border-radius: var(--pc-radius-md);
-	padding: 14px;
+	padding: 10px 12px;
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: 4px;
 }
 
 .pc-tax-stat-box.highlight {
-	border-color: var(--pc-primary);
-	background: rgba(13, 148, 136, 0.04);
+	background: var(--pc-primary-light);
 }
 
 .pc-tax-stat-label {
@@ -81,17 +78,17 @@
 .pc-tax-steps-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	gap: 12px;
+	gap: 10px;
 }
 
 .pc-tax-step-card {
-	background: var(--pc-surface);
-	border: 1px solid var(--pc-border);
+	background: var(--pc-bg);
+	border: none;
 	border-radius: var(--pc-radius-md);
-	padding: 12px 14px;
+	padding: 10px 12px;
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: 4px;
 }
 
 .pc-tax-step-title {

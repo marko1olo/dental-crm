@@ -1,7 +1,8 @@
 import type { PatientCabinetFamilyMember } from "../../patientCabinetEngine";
 
 export const RELATIONSHIP_OPTIONS: readonly string[] = [
-	"Супруг(а)",
+	"Супруга",
+	"Супруг",
 	"Сын",
 	"Дочь",
 	"Родитель",
@@ -12,14 +13,14 @@ export const DEFAULT_FAMILY_MEMBERS: readonly PatientCabinetFamilyMember[] = [
 	{
 		id: "fam-member-spouse",
 		fullName: "Воронова Екатерина Павловна",
-		relationshipRu: "Супруг(а)",
+		relationshipRu: "Супруга",
 		birthDate: "1987-03-22",
 		phone: "+7 (999) 765-43-21",
 		cardNumber: "К-8843",
 		avatarInitials: "ЕВ",
 		allowSpendFamilyBalance: true,
 		allowBooking: true,
-		nextAppointmentDateIso: "2026-09-12",
+		nextAppointmentDateIso: "2026-12-12",
 		nextAppointmentTimeRu: "14:00",
 		nextAppointmentTitleRu: "Профессиональная гигиена и AirFlow",
 		nextAppointmentDoctor: "Д-р Лебедева Е. М.",
@@ -33,7 +34,7 @@ export const DEFAULT_FAMILY_MEMBERS: readonly PatientCabinetFamilyMember[] = [
 		avatarInitials: "МВ",
 		allowSpendFamilyBalance: true,
 		allowBooking: true,
-		nextAppointmentDateIso: "2026-09-18",
+		nextAppointmentDateIso: "2026-12-18",
 		nextAppointmentTimeRu: "11:30",
 		nextAppointmentTitleRu: "Детский профилактический осмотр",
 		nextAppointmentDoctor: "Д-р Васильева Т. А.",

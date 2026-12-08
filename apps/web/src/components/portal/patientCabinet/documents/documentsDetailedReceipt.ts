@@ -1,27 +1,36 @@
 import { generateQrCodeSvg } from "@dental/shared";
-import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
+import { resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
 import { downloadHtmlFile } from "./documentsDownloadUtils.js";
 
 export function generateDetailedReceiptHtml(
 	invoice: PatientInvoiceItem,
 	data: PatientPersonalCabinetData,
 ): string {
-	const clinicName = data.clinicInfo?.legalName || data.clinicInfo?.nameRu || "ООО «Стоматологическая клиника ДЕНТЕ»";
-	const clinicInn = data.clinicInfo?.inn || "7841098765";
-	const clinicInfoRec = isPlainRecord(data.clinicInfo) ? data.clinicInfo : null;
-	const rawKktZn = clinicInfoRec ? Reflect.get(clinicInfoRec, "kktZn") : undefined;
-	const rawFnNumber = clinicInfoRec ? Reflect.get(clinicInfoRec, "fnNumber") : undefined;
-	const kktZn = typeof rawKktZn === "string" && rawKktZn ? rawKktZn : "05481900010924";
-	const fnNumber = typeof rawFnNumber === "string" && rawFnNumber ? rawFnNumber : "9960440301984210";
-	const license = data.clinicInfo?.licenseNumber || "ЛО-78-01-011842";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicName = meta.clinicName;
+	const clinicInn = meta.clinicInn;
+	const kktZn = meta.kktZn;
+	const fnNumber = meta.fnNumber;
+	const license = meta.clinicLicense;
 	const receiptNum = invoice.fiscalReceiptNumber || `ФД-${invoice.invoiceNumber}`;
 	const formattedDate = formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso);
-	const qrCodeSvg = generateQrCodeSvg(
-		`t=${(invoice.paidAtIso || invoice.issueDateIso).replace(/[-:]/g, "").slice(0, 15)}&s=${Number(invoice.totalAmountRub).toFixed(2)}&fn=${fnNumber}&i=98241&fp=319841209&n=1`,
-		{ size: 140 },
-	);
+	const receiptDigits = receiptNum.replace(/\D/g, "") || invoice.id.replace(/\D/g, "") || "1";
+	const qrParams = [
+		`t=${(invoice.paidAtIso || invoice.issueDateIso).replace(/[-:]/g, "").slice(0, 15)}`,
+		`s=${Number(invoice.totalAmountRub).toFixed(2)}`,
+		...(fnNumber ? [`fn=${fnNumber}`] : []),
+		`i=${receiptDigits}`,
+		"n=1",
+	].join("&");
+	const qrCodeSvg = generateQrCodeSvg(qrParams, { size: 140 });
+	const headerRequisites = [
+		clinicInn ? `ИНН: ${clinicInn}` : "",
+		license ? `Лицензия: ${license}` : "",
+	]
+		.filter(Boolean)
+		.join(" • ");
 
 	const itemsHtml = invoice.items
 		.map(
@@ -56,7 +65,7 @@ th { background: #f1f5f9; padding: 8px; text-align: left; font-weight: 700; bord
 <div class="receipt-container">
   <div class="header">
     <h2 style="margin:0 0 4px 0; font-size:16px; font-weight:800; text-transform:uppercase;">${clinicName}</h2>
-    <p style="margin:2px 0; font-size:12px; color:#64748b;">ИНН: ${clinicInn} • СНО: УСН (Доходы) • Лицензия: ${license}</p>
+    ${headerRequisites ? `<p style="margin:2px 0; font-size:12px; color:#64748b;">${headerRequisites}</p>` : ""}
     <div style="margin-top: 8px; font-size: 14px; font-weight: 800; color: #0d9488;">КАССОВЫЙ ЧЕК / ПРИХОД</div>
   </div>
   <div class="meta-grid">
@@ -77,8 +86,8 @@ th { background: #f1f5f9; padding: 8px; text-align: left; font-weight: 700; bord
   </div>
   <div class="footer">
     <div>
-      <div>ЗН ККТ: ${kktZn} • ФН: ${fnNumber}</div>
-      <div>ФД: ${receiptNum.replace(/\D/g, "") || "98241"} • ФПД: 3198412095</div>
+      ${kktZn || fnNumber ? `<div>${[kktZn ? `ЗН ККТ: ${kktZn}` : "", fnNumber ? `ФН: ${fnNumber}` : ""].filter(Boolean).join(" • ")}</div>` : ""}
+      <div>ФД: ${receiptDigits}</div>
       <div>Сайт ФНС: nalog.gov.ru</div>
     </div>
     <div style="text-align: center;"><div>${qrCodeSvg}</div><div style="font-size: 9px;">Проверка в ФНС</div></div>

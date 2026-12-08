@@ -7,10 +7,19 @@
 	font-size: 0.75rem;
 	color: var(--pc-text-muted);
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	overflow-x: auto;
+	min-width: 0;
+}
+
+.pc-hash-text,
+.pc-hash-text code {
+	min-width: 0;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	word-break: break-all;
 }
 
 /* Appointments Cards */

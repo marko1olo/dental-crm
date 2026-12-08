@@ -5,6 +5,7 @@ import type { PatientAppointment } from "../../patientCabinetEngine";
 
 export interface OverviewNextAppointmentActionsProps {
 	readonly appt: PatientAppointment;
+	readonly clinicPhone?: string | undefined;
 	readonly onOpenSelfCheckin: () => void;
 	readonly onOpenReceptionQr: () => void;
 	readonly onOpenReschedule?: (() => void) | undefined;
@@ -12,31 +13,35 @@ export interface OverviewNextAppointmentActionsProps {
 
 export const OverviewNextAppointmentActions: React.FC<OverviewNextAppointmentActionsProps> = ({
 	appt,
+	clinicPhone,
 	onOpenSelfCheckin,
 	onOpenReceptionQr,
 	onOpenReschedule,
 }) => {
-	const yandexMapsUrl = `https://yandex.ru/maps/?text=${encodeURIComponent(appt.clinicAddressRu || appt.clinicName)}`;
-	const doctorPhone = "+7 (495) 789-01-23";
+	const routeTarget = appt.clinicAddressRu || appt.clinicName;
+	const yandexMapsUrl = routeTarget
+		? `https://yandex.ru/maps/?text=${encodeURIComponent(routeTarget)}`
+		: null;
+	const cleanPhone = clinicPhone ? clinicPhone.replace(/[^\d+]/g, "") : "";
 
 	return (
 		<div className="pc-appt-actions-row">
 			<DenteButton
 				variant="secondary"
-				size="md"
+				size="sm"
 				className="pc-appt-action-btn pc-btn-i-am-here"
 				onClick={onOpenSelfCheckin}
 				data-testid="btn-i-am-here-checkin"
 				title="Отметить прибытие в клинику и получить талон электронной очереди"
 				leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 			>
-				Я на месте / Чекин
+				Я на месте
 			</DenteButton>
 
 			<DenteButton
 				variant="secondary"
-				size="md"
-				className="pc-appt-action-btn"
+				size="sm"
+				className="pc-appt-action-btn pc-next-appt-qr-mobile-only"
 				onClick={onOpenReceptionQr}
 				data-testid="next-appt-qr-btn"
 				leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
@@ -44,39 +49,41 @@ export const OverviewNextAppointmentActions: React.FC<OverviewNextAppointmentAct
 				QR для входа
 			</DenteButton>
 
-			<a
-				href={yandexMapsUrl}
-				target="_blank"
-				rel="noreferrer"
-				className="pc-btn-secondary pc-appt-action-btn"
-				data-testid="btn-yandex-maps"
-				title="Открыть маршрут в Яндекс.Картах"
-				style={{ minHeight: "44px", touchAction: "manipulation" }}
-			>
-				<MapPin size={16} className="pc-icon-warning" />
-				<span>Как добраться / Маршрут</span>
-			</a>
+			{yandexMapsUrl && (
+				<a
+					href={yandexMapsUrl}
+					target="_blank"
+					rel="noreferrer"
+					className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--pc-border)] bg-[var(--pc-bg)] text-[var(--pc-text-main)] hover:border-[var(--pc-primary)] no-underline shrink-0 max-md:min-h-[44px]"
+					data-testid="btn-yandex-maps"
+					title="Открыть маршрут в Яндекс.Картах"
+				>
+					<MapPin className="w-3.5 h-3.5 shrink-0" />
+					<span>Маршрут</span>
+				</a>
+			)}
 
 			<DenteButton
 				variant="secondary"
-				size="md"
+				size="sm"
 				className="pc-appt-action-btn"
 				onClick={onOpenReschedule}
 				data-testid="btn-reschedule-appointment"
-				leftIcon={<Clock className="w-4 h-4 shrink-0 pc-icon-warning" />}
+				leftIcon={<Clock className="w-3.5 h-3.5 shrink-0" />}
 			>
 				Перенести приём
 			</DenteButton>
 
-			<a
-				href={`tel:${doctorPhone.replace(/\D/g, "")}`}
-				className="pc-btn-secondary pc-appt-action-btn"
-				data-testid="btn-call-doctor"
-				style={{ minHeight: "44px", touchAction: "manipulation" }}
-			>
-				<Phone size={16} className="pc-icon-primary" />
-				<span>Позвонить</span>
-			</a>
+			{cleanPhone && (
+				<a
+					href={`tel:${cleanPhone}`}
+					className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--pc-border)] bg-[var(--pc-bg)] text-[var(--pc-text-main)] hover:border-[var(--pc-primary)] no-underline shrink-0 max-md:min-h-[44px]"
+					data-testid="btn-call-doctor"
+				>
+					<Phone className="w-3.5 h-3.5 shrink-0" />
+					<span>Позвонить</span>
+				</a>
+			)}
 		</div>
 	);
 };

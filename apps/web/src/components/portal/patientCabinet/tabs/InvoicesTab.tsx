@@ -159,8 +159,8 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 						data-testid="toggle-friendly-invoices"
 					>
 						{viewMode === "friendly"
-							? "Понятные блоки (без латыни)"
-							: "Классическая таблица"}
+							? "Простым языком"
+							: "Подробно"}
 					</DenteButton>
 				</div>
 			</div>
@@ -187,9 +187,9 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 								{/* Шапка счета */}
 								<div className="pc-invoice-header">
 									<div className="pc-inv-meta-col">
-										<div className="pc-inv-title-line">
+										<div className="pc-inv-title-line flex flex-wrap items-center gap-2">
 											<strong className="pc-inv-number">
-												Счет {inv.invoiceNumber}
+												Счёт {inv.invoiceNumber.replace(/^СЧ-/i, "№ ")}
 											</strong>
 											<span
 												className={`pc-status-badge ${isUnpaid ? "unpaid" : "paid"}`}
@@ -327,10 +327,9 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 									{isUnpaid ? (
 										<div className="pc-unpaid-actions-row">
 											<DenteButton
-												variant="secondary"
+												variant="primary"
 												size="md"
-												className="pc-btn-secondary pc-sbp-pay-btn !border-[var(--primary)]/50 !text-[var(--primary)] font-semibold"
-												leftIcon={<QrCode className="w-4 h-4" />}
+												leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 												onClick={() => onOpenSbpForInvoice(inv)}
 												data-testid={`pay-sbp-btn-${inv.id}`}
 											>
@@ -365,7 +364,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 													openPrintWindow(generatePaymentInvoiceHtml(inv, data));
 												}}
 											>
-												Счет на оплату А4
+												Печать счёта
 											</DenteButton>
 
 											<DenteButton
@@ -377,11 +376,11 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 												onClick={() => {
 													downloadPaymentInvoice(inv, data);
 													onShowToast(
-														`Счет на оплату № ${inv.invoiceNumber} сохранен!`,
+														`Счёт на оплату № ${inv.invoiceNumber} сохранён!`,
 													);
 												}}
 											>
-												Скачать счет А4
+												Скачать счёт
 											</DenteButton>
 										</div>
 									) : (
@@ -395,7 +394,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 											<DenteButton
 												variant="secondary"
 												size="sm"
-												className="pc-btn-secondary pc-receipt-download-btn !border-[var(--primary)]/50 !text-[var(--primary)] font-semibold"
+												className="pc-btn-secondary pc-receipt-download-btn font-semibold"
 												leftIcon={<Download className="w-3.5 h-3.5" />}
 												data-testid={`download-receipt-btn-${inv.id}`}
 												onClick={() => {

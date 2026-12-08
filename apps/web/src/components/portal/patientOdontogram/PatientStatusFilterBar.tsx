@@ -28,10 +28,11 @@ export const PatientStatusFilterBar: React.FC<PatientStatusFilterBarProps> = mem
 }) => (
 	<div className="flex flex-wrap gap-1.5 justify-center p-2 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
 		<DenteButton
-			variant={statusFilter === "all" ? "primary" : "secondary"}
+			variant="secondary"
 			size="sm"
 			onClick={() => onStatusFilterChange("all")}
 			data-testid="filter-teeth-all"
+			className={statusFilter === "all" ? "!border-[var(--primary)] !bg-[var(--primary-soft)] text-[var(--pc-accent-text,var(--primary))] font-semibold" : ""}
 		>
 			Все зубы ({healthIndex.totalTeeth})
 		</DenteButton>

@@ -34,11 +34,19 @@ export function useCabinetCalculatedViews(data: PatientPersonalCabinetData, sele
 		if (!summary.nextAppointment) return null;
 		const apptDate = new Date(`${summary.nextAppointment.dateIso}T${summary.nextAppointment.timeRu || "10:00"}`);
 		const diffMs = apptDate.getTime() - Date.now();
-		if (diffMs <= 0) return "Прием сейчас";
+		if (diffMs <= 0) return "Приём сегодня";
 		const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-		if (diffHours < 24) return `${diffHours} ч.`;
+		if (diffHours < 24) {
+			const mod10 = diffHours % 10;
+			const mod100 = diffHours % 100;
+			const hourWord = mod10 === 1 && mod100 !== 11 ? "час" : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "часа" : "часов";
+			return `${diffHours} ${hourWord}`;
+		}
 		const diffDays = Math.floor(diffHours / 24);
-		return `${diffDays} дн.`;
+		const mod10 = diffDays % 10;
+		const mod100 = diffDays % 100;
+		const dayWord = mod10 === 1 && mod100 !== 11 ? "день" : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "дня" : "дней";
+		return `${diffDays} ${dayWord}`;
 	}, [summary.nextAppointment]);
 
 	const taxDeduction: PatientTaxDeductionCalculation = useMemo(

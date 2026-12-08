@@ -56,7 +56,7 @@ export function usePatientCabinetModal({
 	}, [onLogout, pwaPush]);
 	const sbp = useCabinetSbpState(hydr.setData, onInvoicePaid, hydr.data.clinicInfo);
 	const signing = useCabinetConsentSigning(hydr.data, hydr.setData, initialSigningConsent, initialConsentSignMode, onConsentSigned, token);
-	const booking = useCabinetAppointmentsBooking(token, hydr.availableDoctors, hydr.setData, hydr.handleShowCabinetToast, onAppointmentBooked);
+	const booking = useCabinetAppointmentsBooking(token, hydr.availableDoctors, hydr.setData, hydr.handleShowCabinetToast, onAppointmentBooked, hydr.data.clinicInfo);
 	const views = useCabinetCalculatedViews(hydr.data, selectedTaxYear);
 
 	const handleDownloadReceipt = useCallback((invoice: PatientInvoiceItem) => {

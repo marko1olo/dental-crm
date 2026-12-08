@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Calendar, Send, X } from "lucide-react";
 import type { PatientAppointment } from "../patientCabinetEngine";
 import { DenteButton } from "../../../ui/DenteButton";
+import { DenteInput } from "../../../ui/DenteInput";
+import { DenteTextarea } from "../../../ui/DenteTextarea";
 
 export interface RescheduleSheetProps {
 	readonly isOpen: boolean;
@@ -87,74 +89,31 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 				</div>
 
 				<form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "8px" }}>
-					<div>
-						<label htmlFor="reschedule-date" style={{ fontSize: "0.8125rem", fontWeight: 700, color: "var(--pc-text-muted)", display: "block", marginBottom: "4px" }}>
-							Желаемая дата:
-						</label>
-						<input
-							id="reschedule-date"
-							type="date"
-							value={newDate}
-							onChange={(e) => setNewDate(e.target.value)}
-							required
-							style={{
-								width: "100%",
-								borderRadius: "var(--pc-radius-sm)",
-								border: "1px solid var(--pc-border)",
-								background: "var(--pc-surface)",
-								color: "var(--pc-text-main)",
-								padding: "8px 12px",
-								fontSize: "0.875rem",
-								boxSizing: "border-box",
-							}}
-						/>
-					</div>
+					<DenteInput
+						id="reschedule-date"
+						type="date"
+						label="Желаемая дата"
+						value={newDate}
+						onChange={(e) => setNewDate(e.target.value)}
+						required
+					/>
 
-					<div>
-						<label htmlFor="reschedule-time" style={{ fontSize: "0.8125rem", fontWeight: 700, color: "var(--pc-text-muted)", display: "block", marginBottom: "4px" }}>
-							Желаемое время:
-						</label>
-						<input
-							id="reschedule-time"
-							type="time"
-							value={newTime}
-							onChange={(e) => setNewTime(e.target.value)}
-							style={{
-								width: "100%",
-								borderRadius: "var(--pc-radius-sm)",
-								border: "1px solid var(--pc-border)",
-								background: "var(--pc-surface)",
-								color: "var(--pc-text-main)",
-								padding: "8px 12px",
-								fontSize: "0.875rem",
-								boxSizing: "border-box",
-							}}
-						/>
-					</div>
+					<DenteInput
+						id="reschedule-time"
+						type="time"
+						label="Желаемое время"
+						value={newTime}
+						onChange={(e) => setNewTime(e.target.value)}
+					/>
 
-					<div>
-						<label htmlFor="reschedule-reason" style={{ fontSize: "0.8125rem", fontWeight: 700, color: "var(--pc-text-muted)", display: "block", marginBottom: "4px" }}>
-							Причина переноса или пожелания:
-						</label>
-						<textarea
-							id="reschedule-reason"
-							value={reason}
-							onChange={(e) => setReason(e.target.value)}
-							rows={3}
-							placeholder="Например: задержка на работе, командировка"
-							style={{
-								width: "100%",
-								borderRadius: "var(--pc-radius-sm)",
-								border: "1px solid var(--pc-border)",
-								background: "var(--pc-surface)",
-								color: "var(--pc-text-main)",
-								padding: "8px 12px",
-								fontSize: "0.875rem",
-								resize: "vertical",
-								boxSizing: "border-box",
-							}}
-						/>
-					</div>
+					<DenteTextarea
+						id="reschedule-reason"
+						label="Причина переноса или пожелания"
+						value={reason}
+						onChange={(e) => setReason(e.target.value)}
+						rows={3}
+						placeholder="Например: задержка на работе, командировка"
+					/>
 
 					<div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
 						<DenteButton

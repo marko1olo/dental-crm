@@ -10,7 +10,6 @@
  * - 54-ФЗ / ФФД 1.2: Кассовые чеки с QR-кодом для проверки в мобильном приложении ФНС РФ.
  */
 
-import { generateQrCodeSvg } from "@dental/shared";
 import type {
 	PatientInvoiceItem,
 	PatientPersonalCabinetData,
@@ -23,6 +22,7 @@ import {
 	formatRussianDateIso,
 } from "./engine/patientCabinetFormatters.js";
 import { generateSbpQrPayload } from "./patientCabinetEngine.js";
+import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js";
 
 /**
  * Генерирует официальную ссылку на проверку фискального чека в ФНС России
@@ -32,31 +32,30 @@ export function generateFnsReceiptCheckUrl(invoice: PatientInvoiceItem): string 
 		return invoice.fiscalReceiptUrl;
 	}
 	const receiptId = (invoice.fiscalReceiptNumber || invoice.id).replace(/\D/g, "");
-	return `https://check.nalog.ru/rec/${receiptId || "98241"}`;
+	return `https://check.nalog.ru/rec/${receiptId || "check"}`;
 }
 
 /**
  * Генерирует официальный «Счет на оплату» полиграфического стандарта А4
- * с полными банковскими реквизитами клиники, детализацией номенклатуры 804н
- * и платежным QR-кодом СБП (НСПК) для моментальной оплаты в мобильном банке.
+ * с банковскими реквизитами клиники, детализацией услуг и платежным QR-кодом СБП.
  */
 export function generatePaymentInvoiceHtml(
 	invoice: PatientInvoiceItem,
 	data: PatientPersonalCabinetData,
 ): string {
-	const clinicName = "ООО «Стоматологическая клиника ДЕНТЕ»";
-	const clinicInn = "7841098765";
-	const clinicKpp = "784101001";
-	const clinicOgrn = "1217800098765";
-	const clinicLicense = "ЛО-78-01-011842 от 15.06.2021";
-	const clinicAddress = "г. Санкт-Петербург, Невский пр-т, д. 140, лит. А";
-	const clinicPhone = "+7 (812) 345-67-89";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicName = meta.clinicName;
+	const clinicInn = meta.clinicInn;
+	const clinicKpp = meta.clinicKpp;
+	const clinicLicense = meta.clinicLicense;
+	const clinicAddress = meta.clinicAddress;
+	const clinicPhone = meta.clinicPhone;
 
-	// Банковские реквизиты клиники
-	const bankName = "ПАО СБЕРБАНК г. Санкт-Петербург";
-	const bankBic = "044030653";
-	const bankCorrAccount = "30101810500000000653";
-	const clinicCheckingAccount = "40702810938000123456";
+	const bankName = meta.bankName;
+	const bankBic = meta.bankBic;
+	const bankCorrAccount = meta.bankCorrAccount;
+	const clinicCheckingAccount = meta.checkingAccount;
+	const hasBankDetails = Boolean(bankName || bankBic || clinicCheckingAccount);
 
 	const issueDateRu = formatRussianDateIso(invoice.issueDateIso);
 	const amountDueRub =
@@ -64,13 +63,27 @@ export function generatePaymentInvoiceHtml(
 			? invoice.remainingAmountRub
 			: invoice.totalAmountRub;
 
-	// Генерация платежного QR-кода СБП
-	const sbpPayload = generateSbpQrPayload(invoice, {
-		legalName: clinicName,
-		inn: clinicInn,
-		account: clinicCheckingAccount,
-		bic: bankBic,
-	});
+	// Генерация платежного QR-кода СБП при наличии обязательных реквизитов клиники
+	const sbpPayload =
+		clinicName && clinicInn
+			? generateSbpQrPayload(invoice, {
+					legalName: clinicName,
+					inn: clinicInn,
+					...(clinicCheckingAccount ? { account: clinicCheckingAccount } : {}),
+					...(bankBic ? { bic: bankBic } : {}),
+				})
+			: null;
+
+	const executorDetails = [
+		clinicName,
+		clinicInn ? `ИНН ${clinicInn}` : "",
+		clinicKpp ? `КПП ${clinicKpp}` : "",
+		clinicAddress,
+		clinicPhone ? `тел: ${clinicPhone}` : "",
+		clinicLicense ? `Лицензия ${clinicLicense}` : "",
+	]
+		.filter(Boolean)
+		.join(", ");
 
 	const itemsRowsHtml = invoice.items
 		.map(
@@ -133,25 +146,24 @@ export function generatePaymentInvoiceHtml(
 </head>
 <body>
   <div class="invoice-container">
-    {/* Таблица образца платежного поручения по положению ЦБ РФ */}
-    <table class="bank-details-table">
+    ${hasBankDetails ? `<table class="bank-details-table">
       <tr>
         <td colspan="2" rowspan="2" style="width: 55%;">
           <div>Банк получателя:</div>
-          <div style="font-weight: 700; margin-top: 3px;">${bankName}</div>
+          <div style="font-weight: 700; margin-top: 3px;">${bankName || "—"}</div>
         </td>
         <td style="width: 15%;">БИК</td>
-        <td style="width: 30%; font-weight: 700;">${bankBic}</td>
+        <td style="width: 30%; font-weight: 700;">${bankBic || "—"}</td>
       </tr>
       <tr>
         <td>Сч. №</td>
-        <td style="font-weight: 700;">${bankCorrAccount}</td>
+        <td style="font-weight: 700;">${bankCorrAccount || "—"}</td>
       </tr>
       <tr>
-        <td>ИНН ${clinicInn}</td>
-        <td>КПП ${clinicKpp}</td>
+        <td>${clinicInn ? `ИНН ${clinicInn}` : "ИНН —"}</td>
+        <td>${clinicKpp ? `КПП ${clinicKpp}` : "КПП —"}</td>
         <td rowspan="2">Сч. №</td>
-        <td rowspan="2" style="font-weight: 700; vertical-align: middle;">${clinicCheckingAccount}</td>
+        <td rowspan="2" style="font-weight: 700; vertical-align: middle;">${clinicCheckingAccount || "—"}</td>
       </tr>
       <tr>
         <td colspan="2">
@@ -159,7 +171,7 @@ export function generatePaymentInvoiceHtml(
           <div style="font-weight: 700; margin-top: 2px;">${clinicName}</div>
         </td>
       </tr>
-    </table>
+    </table>` : ""}
 
     <div class="header-doc-line">
       <h1>СЧЕТ НА ОПЛАТУ № ${invoice.invoiceNumber} от ${issueDateRu}</h1>
@@ -167,10 +179,10 @@ export function generatePaymentInvoiceHtml(
 
     <div class="parties-grid">
       <div class="parties-label">Исполнитель:</div>
-      <div class="parties-value">${clinicName}, ИНН ${clinicInn}, КПП ${clinicKpp}, ${clinicAddress}, тел: ${clinicPhone}, Лицензия ${clinicLicense}</div>
+      <div class="parties-value">${executorDetails}</div>
 
       <div class="parties-label">Заказчик:</div>
-      <div class="parties-value">${data.fullName}, Медицинская карта № ${data.cardNumber}, тел: ${data.phone}</div>
+      <div class="parties-value">${data.fullName}${data.cardNumber ? `, Медицинская карта № ${data.cardNumber}` : ""}${data.phone ? `, тел: ${data.phone}` : ""}</div>
       
       <div class="parties-label">Основание:</div>
       <div class="parties-value">Договор на оказание платных медицинских услуг &bull; ${invoice.titleRu}</div>
@@ -192,8 +204,7 @@ export function generatePaymentInvoiceHtml(
     </table>
 
     <div class="totals-area">
-      {/* QR-код СБП (НСПК) для моментальной оплаты в банковском приложении */}
-      <div class="qr-payment-card">
+      ${sbpPayload ? `<div class="qr-payment-card">
         <div style="flex-shrink: 0; background: #ffffff; padding: 4px; border-radius: 6px; border: 1px solid #5eead4;">
           ${sbpPayload.qrSvg}
         </div>
@@ -204,7 +215,7 @@ export function generatePaymentInvoiceHtml(
             Сумма к оплате: ${formatRubles(amountDueRub)}
           </p>
         </div>
-      </div>
+      </div>` : `<div style="font-size: 11px; color: #64748b; max-width: 360px;">Для безналичной оплаты уточните реквизиты у администратора клиники.</div>`}
 
       <div class="totals-summary-box">
         <div class="totals-row">
@@ -233,7 +244,7 @@ export function generatePaymentInvoiceHtml(
 
     <div class="signatures-row">
       <div class="sig-block">
-        <div><strong>Руководитель клиники:</strong> Смирнов А. В.</div>
+        <div><strong>Руководитель клиники:</strong> ${meta.directorName}</div>
         <div class="sig-line"></div>
         <div class="sig-hint">(Подпись / М.П. Клиники)</div>
       </div>

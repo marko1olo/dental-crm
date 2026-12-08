@@ -354,17 +354,21 @@ export function calculateDentalHealthIndex(
 	const sanitationPercent = Math.min(100, Math.max(0, Math.round((sanitatedTeeth / totalTeeth) * 100)));
 
 	let badgeStatus: "excellent" | "good" | "needs_attention" = "good";
-	let statusLabelRu = "Хорошее состояние зубов и десен";
-	let encouragingNoteRu = "Лечение идет по плану! После завершения текущего плана индекс достигнет 100%.";
+	let statusLabelRu = "Хорошее состояние зубов и дёсен";
+	let encouragingNoteRu = "Лечение идёт по плану. После завершения текущих этапов полость рта будет полностью санирована.";
 
-	if (sanitationPercent >= 90) {
+	if (needsTreatmentCount === 0 && inTreatmentCount === 0 && sanitationPercent >= 90) {
 		badgeStatus = "excellent";
 		statusLabelRu = "Отличный уровень санации зубов";
 		encouragingNoteRu = "Зубы полностью здоровы и вылечены! Соблюдайте профгигиену 1 раз в 6 месяцев для сохранения здоровья и гарантии.";
-	} else if (sanitationPercent < 70) {
+	} else if (inTreatmentCount > 0) {
+		badgeStatus = "good";
+		statusLabelRu = "Плановое лечение в процессе";
+		encouragingNoteRu = "Часть зубов находится на этапах лечения. После завершения плана полость рта будет полностью санирована.";
+	} else if (sanitationPercent < 70 || needsTreatmentCount > 0) {
 		badgeStatus = "needs_attention";
 		statusLabelRu = "Рекомендуется плановое лечение";
-		encouragingNoteRu = "Не переживайте! Все процедуры проводятся 100% безболезненно под контролем дентального микроскопа.";
+		encouragingNoteRu = "Все процедуры проводятся бережно и безболезненно под контролем дентального микроскопа.";
 	}
 
 	return {

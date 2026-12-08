@@ -19,7 +19,8 @@ import type { PatientAppointment } from "./patientCabinetEngine.js";
  */
 export function generateIcsCalendarFile(
 	appointment: PatientAppointment,
-	clinicAddress = "г. Санкт-Петербург, Невский пр-т, д. 140",
+	clinicAddress = "",
+	clinicPhone = "",
 ): { fileName: string; icsContent: string } {
 	const dateParts = (appointment.dateIso || "2026-08-28").split("-");
 	const timeParts = (appointment.timeRu || "14:30").split(":");
@@ -38,9 +39,15 @@ export function generateIcsCalendarFile(
 	const dtStamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 	const uid = `dente-appt-${appointment.id}-${year}${pad(month)}${pad(day)}@dente.ru`;
 
-	const summary = `Прием в клинике DENTE: ${appointment.titleRu}`;
-	const location = appointment.clinicAddressRu || clinicAddress;
-	const description = `Врач: ${appointment.doctorName} (${appointment.doctorSpecialtyRu || "Стоматолог"})\\nКабинет: ${appointment.roomNumber || "Кабинет № 4"}\\nАдрес: ${location}\\nТелефон: +7 (812) 400-20-20`;
+	const summary = `Прием в клинике: ${appointment.titleRu}`;
+	const location = appointment.clinicAddressRu || clinicAddress || appointment.clinicName || "";
+	const descParts = [
+		`Врач: ${appointment.doctorName} (${appointment.doctorSpecialtyRu || "Стоматолог"})`,
+		appointment.roomNumber ? `Кабинет: ${appointment.roomNumber}` : "",
+		location ? `Адрес: ${location}` : "",
+		clinicPhone ? `Телефон: ${clinicPhone}` : "",
+	].filter(Boolean);
+	const description = descParts.join("\\n");
 
 	const icsContent = [
 		"BEGIN:VCALENDAR",
@@ -120,46 +127,4 @@ export interface PatientBeforeAfterCase {
 	readonly clinicalDetailsRu: string;
 }
 
-export const PATIENT_PORTAL_BEFORE_AFTER_CASES: readonly PatientBeforeAfterCase[] = [
-	{
-		id: "case-veneers-emax",
-		categoryRu: "Виниры и эстетика",
-		titleRu: "Эстетическая реставрация зоны улыбки: 4 винира IPS e.max",
-		descriptionRu: "Устранение дисколорита, сколов режущего края и диастемы резцов 11, 12, 21, 22 с подбором естественного оттенка Bleach 4 / A1.",
-		toothFdi: "11, 12, 21, 22",
-		doctorName: "Д-р Смирнов А. В.",
-		durationRu: "2 визита (10 дней)",
-		beforeImageUrl: "",
-		afterImageUrl: "",
-		beforeLabelRu: "До лечения (Сколы и дисколорит)",
-		afterLabelRu: "После (Керамика IPS e.max)",
-		clinicalDetailsRu: "Микропрепарирование 0.3 мм, адгезивная фиксация Variolink Esthetic, идеальное краевое прилегание к десне.",
-	},
-	{
-		id: "case-whitening-zoom",
-		categoryRu: "Отбеливание зубов",
-		titleRu: "Клиническое фотоотбеливание Philips ZOOM! 4 WhiteSpeed",
-		descriptionRu: "Осветление эмали на 8 тонов по шкале VITA за 1 сеанс (4 сета по 15 минут) с нанесением защитного геля Relief ACP.",
-		doctorName: "Д-р Кузнецова О. И.",
-		durationRu: "1 сеанс (60 минут)",
-		beforeImageUrl: "",
-		afterImageUrl: "",
-		beforeLabelRu: "До отбеливания (Оттенок A3.5)",
-		afterLabelRu: "После ZOOM 4 (Оттенок B1)",
-		clinicalDetailsRu: "Холодный LED-свет, нулевой риск перегрева пульпы, максимальный комфорт и долговременный результат.",
-	},
-	{
-		id: "case-implant-katana",
-		categoryRu: "Имплантация и коронки",
-		titleRu: "Навигационная имплантация Osstem TS III + цирконий Katana ML",
-		descriptionRu: "Одномоментная установка дентального имплантата с индивидуальным титановым абатментом и циркониевой коронкой с винтовой фиксацией.",
-		toothFdi: "16, 26",
-		doctorName: "Д-р Смирнов А. В.",
-		durationRu: "3 месяца остеоинтеграции",
-		beforeImageUrl: "",
-		afterImageUrl: "",
-		beforeLabelRu: "До (Отсутствие моляра)",
-		afterLabelRu: "После (Цирконий Katana ML)",
-		clinicalDetailsRu: "3D-хирургический шаблон, пожизненная гарантия на имплантат Osstem, естественная анатомия жевательных бугров.",
-	},
-];
+export const PATIENT_PORTAL_BEFORE_AFTER_CASES: readonly PatientBeforeAfterCase[] = [];

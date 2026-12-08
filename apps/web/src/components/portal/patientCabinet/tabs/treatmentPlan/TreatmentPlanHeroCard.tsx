@@ -20,17 +20,18 @@ export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 	onApprovePlan, onPrintEstimate, onOpenClinicalScans, isClinicalScansOpen,
 }) => {
 	const progressPercent = currentPlan.progressPercent || 0;
-	const radius = 54;
+	const radius = 44;
 	const circumference = 2 * Math.PI * radius;
 	const strokeDashoffset = circumference - (progressPercent * 0.01) * circumference;
+	const displayPlanNumber = currentPlan.planNumber.replace(/^ПЛАН-/i, "№ ");
 
 	return (
 		<div className="pc-card pc-plan-hero-card" data-testid="pc-plan-progress-hero">
 			<div className="pc-plan-hero-grid">
 				<div className="pc-ring-diagram-wrapper">
-					<svg className="pc-progress-ring" width="130" height="130" viewBox="0 0 130 130" aria-label={`Прогресс лечения: ${progressPercent}%`}>
-						<circle className="pc-ring-bg" cx="65" cy="65" r={radius} fill="none" stroke="var(--line)" strokeWidth="11" />
-						<circle className="pc-ring-fill" cx="65" cy="65" r={radius} fill="none" stroke="var(--primary)" strokeLinecap="round" strokeWidth="11" strokeDasharray={circumference} strokeDashoffset={strokeDashoffset} transform="rotate(-90 65 65)" />
+					<svg className="pc-progress-ring" width="104" height="104" viewBox="0 0 104 104" aria-label={`Прогресс лечения: ${progressPercent}%`}>
+						<circle className="pc-ring-bg" cx="52" cy="52" r={radius} fill="none" stroke="var(--line)" strokeWidth="8" />
+						<circle className="pc-ring-fill" cx="52" cy="52" r={radius} fill="none" stroke="var(--primary)" strokeLinecap="round" strokeWidth="8" strokeDasharray={circumference} strokeDashoffset={strokeDashoffset} transform="rotate(-90 52 52)" />
 					</svg>
 					<div className="pc-ring-center-content">
 						<span className="pc-ring-percent">{progressPercent}%</span>
@@ -41,37 +42,40 @@ export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 				<div className="pc-plan-hero-text">
 					<div className="pc-plan-header-line">
 						<h3 className="pc-plan-title">{currentPlan.titleRu}</h3>
-						<span className="pc-status-badge paid">План № {currentPlan.planNumber}</span>
+						<div className="flex items-center flex-wrap gap-2">
+							{isPlanApproved ? (
+								<span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--pc-success-light)] text-[var(--pc-success)]" data-testid="plan-approved-badge">
+									<CheckCircle2 size={13} /><span>План согласован</span>
+								</span>
+							) : (
+								<span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--pc-warning-light)] text-[var(--pc-warning)]" data-testid="plan-pending-badge">
+									<Clock size={13} /><span>Требуется согласование</span>
+								</span>
+							)}
+							<span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--pc-bg)] text-[var(--pc-text-muted)]">
+								План {displayPlanNumber}
+							</span>
+						</div>
 					</div>
-					<p className="pc-plan-curator">Куратор плана: <strong>{currentPlan.curatingDoctor}</strong></p>
-					<div className="pc-plan-financials-box">
+					<p className="pc-plan-curator">
+						Куратор плана: <strong>{currentPlan.curatingDoctor}</strong> &bull; Выполнено <strong>{completedStages}</strong> из <strong>{totalStages}</strong> этапов
+					</p>
+					<div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm py-1">
 						<div className="pc-fin-item"><span className="pc-fin-label">Общая стоимость:</span><strong className="pc-fin-val total">{formatRubles(currentPlan.totalCostRub)}</strong></div>
 						<div className="pc-fin-item"><span className="pc-fin-label">Оплачено:</span><strong className="pc-fin-val paid">{formatRubles(currentPlan.paidCostRub)}</strong></div>
 						<div className="pc-fin-item"><span className="pc-fin-label">Остаток к оплате:</span><strong className="pc-fin-val remaining">{currentPlan.remainingDueRub > 0 ? formatRubles(currentPlan.remainingDueRub) : "Оплачено 100%"}</strong></div>
 					</div>
-					<div className="pc-plan-stages-badge">
-						Выполнено <strong>{completedStages}</strong> из <strong>{totalStages}</strong> клинических этапов
-					</div>
-					<div className="pc-plan-actions-strip" data-testid="pc-plan-actions-strip" style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px dashed var(--line)", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-						{isPlanApproved ? (
-							<span className="pc-status-badge paid" data-testid="plan-approved-badge" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px" }}>
-								<CheckCircle2 size={15} /><span>План согласован онлайн</span>
-							</span>
-						) : (
-							<>
-								<span className="pc-status-badge unpaid" data-testid="plan-pending-badge" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px" }}>
-									<Clock size={15} /><span>Требуется согласование</span>
-								</span>
-								<DenteButton
-									variant="secondary"
-									size="sm"
-									onClick={onApprovePlan}
-									data-testid="approve-treatment-plan-btn"
-									leftIcon={<Smartphone className="w-3.5 h-3.5 shrink-0" />}
-								>
-									Согласовать план по SMS
-								</DenteButton>
-							</>
+					<div className="pc-plan-actions-strip flex items-center flex-wrap gap-2 pt-2 border-t border-[var(--line)]" data-testid="pc-plan-actions-strip">
+						{!isPlanApproved && (
+							<DenteButton
+								variant="primary"
+								size="sm"
+								onClick={onApprovePlan}
+								data-testid="approve-treatment-plan-btn"
+								leftIcon={<Smartphone className="w-3.5 h-3.5 shrink-0" />}
+							>
+								Согласовать план по SMS
+							</DenteButton>
 						)}
 						<DenteButton
 							variant="secondary"

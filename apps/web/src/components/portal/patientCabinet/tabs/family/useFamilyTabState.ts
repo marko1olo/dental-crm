@@ -31,7 +31,7 @@ export function useFamilyTabState(
 	const [members, setMembers] = useState<readonly PatientCabinetFamilyMember[]>(initialMembers);
 	const [isAddingMember, setIsAddingMember] = useState(false);
 	const [newFullName, setNewFullName] = useState("");
-	const [newRelationship, setNewRelationship] = useState(RELATIONSHIP_OPTIONS[0] || "Супруг(а)");
+	const [newRelationship, setNewRelationship] = useState(RELATIONSHIP_OPTIONS[0] || "Супруга");
 	const [newBirthDate, setNewBirthDate] = useState("");
 	const [newPhone, setNewPhone] = useState("");
 	const [newCardNumber, setNewCardNumber] = useState("");

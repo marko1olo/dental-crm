@@ -1,6 +1,7 @@
 import React from "react";
 import { MapPin, Sparkles, X } from "lucide-react";
 import {
+	formatRussianDateIso,
 	generateReceptionCheckinQrPayload,
 	type PatientAppointment,
 	type PatientPersonalCabinetData,
@@ -46,7 +47,7 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 				</div>
 
 				<div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--primary)", fontWeight: 800, fontSize: "0.875rem" }}>
+					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--pc-accent-text, #0f766e)", fontWeight: 800, fontSize: "0.875rem" }}>
 						<Sparkles size={18} />
 						<span>Максимальная яркость</span>
 					</div>
@@ -72,52 +73,29 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 
 				{/* High-Contrast Pure White & Black QR Matrix */}
 				<div
-					style={{
-						background: "var(--pc-bg, #ffffff)",
-						padding: "16px",
-						borderRadius: "16px",
-						border: "2px solid var(--pc-border)",
-						boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
-						display: "flex",
-						justifyContent: "center",
-						alignItems: "center",
-						margin: "0 auto",
-						maxWidth: "240px",
-					}}
+					className="pc-qr-sheet-box"
 					dangerouslySetInnerHTML={{
 						__html: qrResult.qrCodeSvg,
 					}}
 				/>
 
 				{nextAppointment && (
-					<div
-						style={{
-							width: "100%",
-							background: "var(--pc-surface)",
-							border: "1px solid var(--pc-border)",
-							borderRadius: "12px",
-							padding: "12px 14px",
-							display: "flex",
-							flexDirection: "column",
-							gap: "4px",
-							textAlign: "left",
-						}}
-					>
+					<div className="pc-qr-sheet-visit-box">
 						<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-							<span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-primary)" }}>
-								Ближайший прием
+							<span style={{ fontSize: "0.8125rem", fontWeight: 700, color: "var(--pc-accent-text, #0f766e)" }}>
+								Ближайший приём
 							</span>
-							<span className="pc-next-visit-time" style={{ color: "var(--pc-primary)" }}>
+							<span className="pc-next-visit-time" style={{ color: "var(--pc-accent-text, var(--pc-primary))" }}>
 								{nextAppointment.timeRu}
 							</span>
 						</div>
 						<div style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--pc-text-main)" }}>
-							{nextAppointment.dateIso} &bull; {nextAppointment.titleRu}
+							{formatRussianDateIso(nextAppointment.dateIso)} • {nextAppointment.titleRu}
 						</div>
 						<div style={{ fontSize: "0.8125rem", color: "var(--pc-text-muted)" }}>
 							Врач: <strong>{nextAppointment.doctorName}</strong>
 						</div>
-						<div className="pc-next-visit-room" style={{ fontSize: "0.875rem", fontWeight: 800, color: "var(--pc-primary)", marginTop: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
+						<div className="pc-next-visit-room" style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--pc-accent-text, var(--pc-primary))", marginTop: "2px", display: "inline-flex", alignItems: "center", gap: "4px", alignSelf: "flex-start" }}>
 							<MapPin size={14} />
 							<span>{nextAppointment.roomNumber}</span>
 						</div>

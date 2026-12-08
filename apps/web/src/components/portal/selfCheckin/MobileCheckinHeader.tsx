@@ -26,7 +26,7 @@ export const MobileCheckinHeader: React.FC<MobileCheckinHeaderProps> = memo(({
 	onClose,
 }) => {
 	const { branding } = useClinicBranding();
-	const displayClinicName = branding.clinicName || clinicName;
+	const displayClinicName = clinicName || branding.clinicName;
 	const getStepTitle = () => {
 		switch (step) {
 			case "phone_auth":

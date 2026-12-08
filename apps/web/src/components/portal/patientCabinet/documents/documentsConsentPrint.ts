@@ -1,11 +1,14 @@
 import type { PatientPersonalCabinetData, PatientStatutoryConsent } from "../patientCabinetEngine.js";
 import { formatRussianDateIso } from "../engine/patientCabinetFormatters.js";
+import { formatClinicRequisitesLine, resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
 
 export function generateConsentPrintHtml(
 	consent: PatientStatutoryConsent,
 	data: PatientPersonalCabinetData,
 ): string {
-	const clinicName = "ООО «Стоматологическая клиника ДЕНТЕ»";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicName = meta.clinicName;
+	const requisitesLine = formatClinicRequisitesLine(meta);
 	const isSigned = consent.status === "signed";
 	const signedDate = consent.signedAtIso
 		? formatRussianDateIso(consent.signedAtIso.slice(0, 10))
@@ -51,7 +54,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <div class="consent-container">
   <div class="header">
     <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800; text-transform:uppercase;">${clinicName}</h1>
-    <p style="margin:2px 0; font-size:11px; color:#475569;">ИНН 7841098765 • Лицензия ЛО-78-01-011842 • г. Санкт-Петербург, Невский пр-т, д. 140</p>
+    ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${requisitesLine}</p>` : ""}
     <h2 style="font-size:13px; margin:8px 0 2px; color:#0d9488;">${consent.titleRu}</h2>
     <p style="font-weight:600; color:#475569; font-size:10.5px;">Правовая основа: ${consent.statutoryBasis} • Код: ${consent.code}</p>
   </div>

@@ -29,7 +29,7 @@ export const PatientCabinetMobileNav: React.FC<PatientCabinetMobileNavProps> = (
 		{ tab: "invoices" as const, label: "Счета", icon: CreditCard },
 		{
 			tab: "documents" as const,
-			label: "Справки",
+			label: "Документы",
 			icon: FileText,
 			isMatch: (t: string) => t === "documents" || t === "care",
 		},
@@ -46,7 +46,8 @@ export const PatientCabinetMobileNav: React.FC<PatientCabinetMobileNavProps> = (
 						key={item.tab}
 						variant="ghost"
 						size="sm"
-						className={`pc-mobile-tab-btn !h-auto !min-h-[44px] flex-col !gap-0.5 !px-1 !py-1.5 ${active ? "active !text-[var(--primary)] font-semibold" : ""}`}
+						data-testid={`mobile-tab-${item.tab}`}
+						className={`pc-mobile-tab-btn !h-auto !min-h-[44px] flex-col !gap-0.5 !px-0.5 !py-1.5 ${active ? "active !text-[var(--primary)] font-semibold" : ""}`}
 						onClick={() => onSelectTab(item.tab)}
 					>
 						<Icon className="w-4 h-4 shrink-0" />

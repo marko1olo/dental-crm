@@ -10,7 +10,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	z-index: 1100;
+	z-index: 120;
 	padding: 16px;
 }
 
@@ -30,10 +30,10 @@
 }
 
 .pc-qr-container {
-	background: var(--pc-bg, #ffffff);
+	background: #ffffff;
 	padding: 16px;
 	border-radius: var(--pc-radius-md);
-	border: 1px solid var(--pc-primary);
+	border: 1px solid var(--pc-border);
 	display: flex;
 	align-items: center;
 	justify-content: center;

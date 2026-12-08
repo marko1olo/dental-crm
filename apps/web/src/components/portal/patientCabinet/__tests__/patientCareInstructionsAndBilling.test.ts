@@ -107,7 +107,7 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 				assert.ok(memo.qrCodeSvg.includes("<svg"), "Must produce valid QR SVG");
 				assert.ok(memo.printHtml.includes("<!DOCTYPE html>"), "Must produce A4 printable HTML");
 				assert.ok(memo.whatsAppText.includes("Уважаемый(ая) Алексей Смирнов, рекомендации после лечения зуба 16:"));
-				assert.ok(memo.smsText.includes("ДЕНТЕ: Памятка после лечения зуба 16"));
+				assert.ok(memo.smsText.includes("Стоматологическая клиника ДЕНТЕ: Памятка после лечения зуба 16"));
 			});
 		}
 
@@ -177,6 +177,7 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 				patientName: "Иван",
 				toothFdi: "36",
 				interventionType: "caries",
+				clinicName: "ДЕНТЕ",
 			});
 			const sms = generateCareMemoSmsText(memo);
 			assert.ok(sms.includes("ДЕНТЕ: Памятка после лечения зуба 36"));

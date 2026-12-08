@@ -8,7 +8,7 @@
  * - Full 63-FZ PEP & 323-FZ/152-FZ consent signing pipeline.
  */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { LogOut, RefreshCw, X } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler.js";
@@ -169,6 +169,13 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 	};
 
 	const isChildModalOpen = isSelfCheckinOpen || isTaxModalOpen;
+	const bodyRef = useRef<HTMLElement | null>(null);
+
+	useEffect(() => {
+		if (bodyRef.current) {
+			bodyRef.current.scrollTop = 0;
+		}
+	}, [activeTab]);
 
 	return (
 		<>
@@ -181,33 +188,35 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 			>
 				<AuthArtBackground overlayAlpha={0.4} />
 				<div className="patient-cabinet-modal" onClick={(e) => e.stopPropagation()}>
-				{/* Top Header HUD */}
+				{/* Top Header HUD (Single patient identity & bonus counter) */}
 				<header className="pc-header">
 					<div className="pc-header-user">
 						<div className="pc-avatar" aria-hidden="true">
 							{(data.fullName || "П").slice(0, 1)}
 						</div>
-						<div>
-							<h2 className="pc-header-title">
-								<span>{data.fullName || "Личный кабинет"}</span>
-								<span className="pc-badge-tier">{data.loyaltyTierRu || "Пациент"}</span>
-							</h2>
+						<div className="min-w-0">
+							<div className="pc-header-title-row">
+								<h2 className="pc-header-title">
+									{data.fullName || "Личный кабинет"}
+								</h2>
+								{data.loyaltyTierRu && (
+									<span className="pc-badge-tier">{data.loyaltyTierRu}</span>
+								)}
+							</div>
 							<p className="pc-header-subtitle">
-								{data.cardNumber ? `Карта № ${data.cardNumber}` : "Электронная карта"}
-								{data.curatingDoctor ? ` • ${data.curatingDoctor}` : ""}
+								<span>{data.cardNumber ? `Карта № ${data.cardNumber}` : "Электронная карта"}</span>
+								{data.curatingDoctor && data.curatingDoctor !== "Врач-куратор не назначен" && (
+									<span className="max-md:hidden"> • {data.curatingDoctor}</span>
+								)}
 							</p>
 						</div>
 					</div>
 
-					<div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+					<div className="pc-header-right">
 						<div className="pc-header-badges">
 							{!isOnline && (
 								<span
-									className="pc-badge-bonus"
-									style={{
-										backgroundColor: "var(--amber-bg, #fef3c7)",
-										color: "var(--amber-text, #92400e)",
-									}}
+									className="pc-badge-bonus pc-badge-offline"
 									title="Автономный режим (оффлайн)"
 								>
 									Оффлайн
@@ -217,7 +226,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 								<DenteButton
 									variant="secondary"
 									size="sm"
-									className="pc-badge-bonus !bg-[var(--info-bg)] !text-[var(--info-fg)] !border-transparent"
+									className="pc-badge-bonus"
 									onClick={() => void flushNow()}
 									leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />}
 									title="В очереди на синхронизацию"
@@ -225,8 +234,8 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 									В очереди: {queuedBookingsCount}
 								</DenteButton>
 							)}
-							<span className="pc-badge-bonus">
-								<span>{formatRubles(data.loyaltyBonusBalance)} бонусов</span>
+							<span className="pc-badge-bonus" data-testid="pc-header-bonus-badge">
+								<span>{data.loyaltyBonusBalance.toLocaleString("ru-RU")} бонусов</span>
 							</span>
 						</div>
 
@@ -249,11 +258,11 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 						<DenteButton
 							variant="ghost"
 							size="sm"
-							className="pc-close-btn !w-9 !h-9 !px-0"
+							className="pc-close-btn !w-9 !h-9 max-md:!w-11 max-md:!h-11 !px-0"
 							onClick={onClose}
 							aria-label="Закрыть кабинет"
 						>
-							<X className="w-5 h-5" />
+							<X className="w-4 h-4" />
 						</DenteButton>
 					</div>
 				</header>
@@ -268,7 +277,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 				/>
 
 				{/* Main Tab Content Body */}
-				<main className="pc-body">
+				<main className="pc-body" ref={bodyRef}>
 					{isFetchingMe && !data.patientId ? (
 						<div
 							className="pc-loading-state"
@@ -505,23 +514,6 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 					<div
 						className="pc-toast-banner"
 						role="status"
-						style={{
-							position: "fixed",
-							bottom: "24px",
-							left: "50%",
-							transform: "translateX(-50%)",
-							background: "var(--pc-surface, var(--paper-strong))",
-							color: "var(--pc-text-main, var(--ink))",
-							padding: "10px 18px",
-							borderRadius: "10px",
-							border: "1px solid var(--pc-border, var(--line))",
-							boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
-							fontSize: "0.875rem",
-							fontWeight: 600,
-							zIndex: 200,
-							maxWidth: "90%",
-							textAlign: "center",
-						}}
 					>
 						{cabinetToastMessage}
 					</div>

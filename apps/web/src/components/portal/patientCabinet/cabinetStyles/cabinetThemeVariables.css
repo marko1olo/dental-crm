@@ -9,12 +9,12 @@
 	left: 0;
 	right: 0;
 	bottom: 0;
-	background: rgba(15, 23, 42, 0.75);
+	background: rgba(15, 23, 42, 0.72);
 	backdrop-filter: blur(6px);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	z-index: 1050;
+	z-index: 100;
 	padding: 12px;
 	box-sizing: border-box;
 	overflow: hidden;
@@ -22,26 +22,33 @@
 
 .patient-cabinet-modal {
 	--pc-bg: var(--paper, #ffffff);
-	--pc-surface: var(--paper-strong, #f8fafc);
-	--pc-surface-hover: var(--surface-hover, #f1f5f9);
-	--pc-border: var(--border, #e2e8f0);
+	--pc-surface: var(--paper-soft, #f8fafc);
+	--pc-surface-hover: var(--surface-hover, rgba(15, 23, 42, 0.04));
+	--pc-border: var(--line, #e2e8f0);
 	--pc-border-focus: var(--primary);
 	--pc-text-main: var(--ink, #0f172a);
-	--pc-text-muted: var(--muted, #64748b);
-	--pc-primary: var(--primary);
-	--pc-primary-hover: var(--primary-hover, var(--primary));
+	--pc-text-muted: var(--ink-muted, #64748b);
+	--pc-primary: var(--primary, #0d9488);
+	--pc-accent-text: #0f766e;
+	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: var(--primary-light, rgba(13, 148, 136, 0.1));
 	--pc-surface-muted: var(--pc-primary-light, rgba(13, 148, 136, 0.1));
 	--pc-success: var(--success, #10b981);
+	--pc-success-fg: #047857;
 	--pc-success-light: rgba(16, 185, 129, 0.12);
+	--pc-info: #0369a1;
+	--pc-info-light: rgba(2, 132, 199, 0.12);
 	--pc-warning: var(--warning, #f59e0b);
+	--pc-warning-fg: #b45309;
 	--pc-warning-light: rgba(245, 158, 11, 0.12);
 	--pc-danger: var(--danger, #ef4444);
+	--pc-danger-fg: #b91c1c;
 	--pc-danger-light: rgba(239, 68, 68, 0.12);
+	--pc-muted-fg: #475569;
 	--pc-radius-lg: 16px;
-	--pc-radius-md: 10px;
-	--pc-radius-sm: 6px;
-	--pc-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+	--pc-radius-md: 12px;
+	--pc-radius-sm: 8px;
+	--pc-shadow: 0 20px 44px -14px rgba(15, 23, 42, 0.22);
 
 	position: relative;
 	z-index: 10;
@@ -51,8 +58,8 @@
 	border-radius: var(--pc-radius-lg);
 	box-shadow: var(--pc-shadow);
 	width: 100%;
-	max-width: 1120px;
-	height: 94vh;
+	max-width: 1160px;
+	height: min(92vh, 880px);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;

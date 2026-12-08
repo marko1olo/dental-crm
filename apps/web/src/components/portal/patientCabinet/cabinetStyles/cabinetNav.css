@@ -1,11 +1,10 @@
-/* Tab Navigation */
+/* Tab Navigation — Segmented Style */
 .pc-nav-bar {
 	display: flex;
-	flex-wrap: nowrap;
-	background: var(--pc-surface);
+	align-items: center;
+	background: var(--pc-bg);
 	border-bottom: 1px solid var(--pc-border);
-	padding: 0 16px;
-	gap: 4px;
+	padding: 10px 20px;
 	overflow-x: auto;
 	-webkit-overflow-scrolling: touch;
 	flex-shrink: 0;
@@ -16,20 +15,30 @@
 	display: none;
 }
 
+.pc-nav-segmented {
+	display: inline-flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 4px;
+	padding: 4px;
+	background: var(--pc-surface);
+	border: 1px solid var(--pc-border);
+	border-radius: 12px;
+}
+
 .pc-tab-btn {
-	min-height: 48px;
-	min-width: 44px;
-	padding: 0 11px;
+	min-height: 36px;
+	padding: 0 12px;
 	background: transparent;
 	border: none;
-	border-bottom: 2.5px solid transparent;
+	border-radius: 8px;
 	color: var(--pc-text-muted);
 	font-weight: 600;
 	font-size: 0.8125rem;
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
+	gap: 7px;
 	transition: all 0.15s ease;
 	white-space: nowrap;
 	flex-shrink: 0;
@@ -42,18 +51,22 @@
 }
 
 .pc-tab-btn.active {
-	color: var(--pc-primary);
-	border-bottom-color: var(--pc-primary);
-	background: var(--pc-primary-light);
+	color: var(--pc-text-main);
+	background: var(--pc-bg);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .pc-tab-counter {
 	background: var(--pc-surface-hover);
 	color: var(--pc-text-muted);
-	border: 1px solid var(--pc-border);
 	font-size: 0.75rem;
 	font-weight: 700;
-	border-radius: 10px;
+	border-radius: 9999px;
 	padding: 1px 6px;
 	line-height: 1.2;
+}
+
+.pc-tab-btn.active .pc-tab-counter {
+	background: var(--pc-primary-light);
+	color: var(--pc-accent-text, var(--pc-primary));
 }

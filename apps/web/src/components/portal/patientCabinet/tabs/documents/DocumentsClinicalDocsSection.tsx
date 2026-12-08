@@ -60,8 +60,8 @@ export const DocumentsClinicalDocsSection: React.FC<DocumentsClinicalDocsSection
 							<div key={doc.id} className={`pc-consent-card ${isIssued ? "signed" : "pending"}`} data-testid={`clinical-doc-${doc.id}`}>
 								<div className="pc-consent-head">
 									<div>
-										<div className="pc-consent-code-row">
-											<span className="pc-consent-code-badge">{getDocumentKindLabel(doc.kind || doc.category || "")}</span>
+										<div className="pc-consent-code-row flex items-center flex-wrap gap-2">
+											<span className="pc-consent-code-badge px-2 py-0.5 rounded bg-[var(--pc-bg)] text-xs font-mono text-[var(--pc-text-muted)]">{getDocumentKindLabel(doc.kind || doc.category || "")}</span>
 											<strong className="pc-consent-title">{title}</strong>
 										</div>
 										<p className="pc-consent-summary">
@@ -79,17 +79,12 @@ export const DocumentsClinicalDocsSection: React.FC<DocumentsClinicalDocsSection
 										</span>
 									</div>
 								</div>
-								{doc.sha256 && (
-									<div className="pc-audit-hash-badge">
-										<span className="pc-hash-text">Цифровой отпечаток архива (SHA-256): <code>{doc.sha256}</code></span>
-									</div>
-								)}
 								<div className="pc-consent-actions-row">
 									{isExtract && (
 										<DenteButton
 											variant="secondary"
 											size="sm"
-											className="pc-btn-secondary pc-btn-compact pc-extract-print-btn !border-[var(--primary)]/40 !text-[var(--primary)]"
+											className="pc-btn-secondary pc-btn-compact pc-extract-print-btn !border-[var(--primary)]/40 !text-[var(--pc-accent-text,#0f766e)]"
 											leftIcon={<Printer className="w-3.5 h-3.5" />}
 											data-testid="print-extract-043-btn"
 											onClick={() => handlePrintExtract(doc)}

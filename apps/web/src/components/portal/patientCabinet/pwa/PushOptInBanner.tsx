@@ -151,7 +151,7 @@ export const PushOptInBanner: React.FC<PushOptInBannerProps> = ({
 							Включить уведомления о визите
 						</DenteButton>
 						<DenteButton
-							variant="ghost"
+							variant="secondary"
 							size="md"
 							leftIcon={<Smartphone className="w-4 h-4 shrink-0" />}
 							onClick={onOpenInstallGuide}

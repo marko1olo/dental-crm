@@ -54,14 +54,23 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 		return undefined;
 	}, [data.threeTierModel, selectedTier]);
 
+	const paidInvoicesRub = useMemo(
+		() => (data.invoices || []).reduce((sum, inv) => sum + (inv.paidAmountRub || 0), 0),
+		[data.invoices],
+	);
+
 	const currentPlan: PatientTreatmentPlan | undefined = useMemo(() => {
 		if (!basePlan) return undefined;
 		if (activeTierObj?.stages && activeTierObj.stages.length > 0) {
 			const tierCost = activeTierObj.totalCostRub || basePlan.totalCostRub;
 			const tierStages = activeTierObj.stages;
-			const paid = tierStages
-				.filter((s) => s.status === "completed")
-				.reduce((sum: number, s) => sum + (s.costRub || 0), 0);
+			const isDefaultTier = selectedTier === (data.threeTierModel?.selectedTier || "standard");
+			const paid =
+				isDefaultTier && paidInvoicesRub > 0
+					? paidInvoicesRub
+					: tierStages
+							.filter((s) => s.status === "completed")
+							.reduce((sum: number, s) => sum + (s.costRub || 0), 0);
 			return {
 				...basePlan,
 				titleRu: `${basePlan.titleRu}`,
@@ -80,7 +89,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 			};
 		}
 		return basePlan;
-	}, [basePlan, activeTierObj]);
+	}, [basePlan, activeTierObj, selectedTier, data.threeTierModel?.selectedTier, paidInvoicesRub]);
 
 	const isPlanApproved = !!currentPlan?.approvedByPatient || localApproved;
 
@@ -166,72 +175,55 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 	const estimatedTaxRefundRub = Math.round(
 		kopecksToRubles(calculatePercentDiscountKopecks(totalPlanKopecks, 13)),
 	);
+	const paidTaxRefundRub = Math.round(
+		kopecksToRubles(calculatePercentDiscountKopecks(rublesToKopecks(paidInvoicesRub), 13)),
+	);
 
 	return (
-		<div className="pc-tab-content-container pb-24" data-testid="pc-treatment-plan-tab">
+		<div className="pc-tab-content-container" data-testid="pc-treatment-plan-tab">
 			<TreatmentPlanHeroCard currentPlan={currentPlan} isPlanApproved={isPlanApproved} completedStages={completedStages} totalStages={currentPlan.stages.length} onApprovePlan={handleApprovePlan} onPrintEstimate={() => openPrintWindow(generateTreatmentPlanEstimateHtml(isPlanApproved ? { ...currentPlan, approvedByPatient: true } : currentPlan, data))} onOpenClinicalScans={onOpenClinicalScans} isClinicalScansOpen={isClinicalScansOpen} />
-			<div className="pc-all-inclusive-banner" data-testid="pc-all-inclusive-banner">
-				<div className="pc-ai-icon"><ShieldCheck size={24} /></div>
-				<div className="pc-ai-text">
-					<strong className="pc-ai-title">Честная прозрачная медицина DENTE — Всё включено</strong>
-					<p className="pc-ai-desc">Анестезия современным карпульным препаратом (<strong>0 ₽</strong>), прицельные контрольные снимки радиовизиографом (<strong>0 ₽</strong>) и индивидуальный стерильный набор (<strong>0 ₽</strong>) уже включены в стоимость каждого этапа. Никаких скрытых доплат у кресла!</p>
+			<div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+				<div className="pc-all-inclusive-banner" data-testid="pc-all-inclusive-banner">
+					<div className="pc-ai-icon"><ShieldCheck size={20} /></div>
+					<div className="pc-ai-text">
+						<strong className="pc-ai-title">Честная стоимость — всё включено</strong>
+						<p className="pc-ai-desc">Анестезия, прицельные снимки и стерильный набор включены в цену каждого этапа без доплат.</p>
+					</div>
 				</div>
-			</div>
-			{/* Tax Deduction 13% NDFL Transparency Card (Mandates 8e, 8n) */}
-			<div
-				className="pc-card pc-tax-refund-card"
-				data-testid="pc-plan-tax-deduction-card"
-				style={{
-					borderRadius: "12px",
-					padding: "14px 16px",
-					backgroundColor: "var(--paper, var(--pc-surface))",
-					border: "1px solid var(--line, var(--pc-border))",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "space-between",
-					flexWrap: "wrap",
-					gap: "12px",
-				}}
-			>
-				<div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-					<div
-						style={{
-							width: "36px",
-							height: "36px",
-							borderRadius: "10px",
-							backgroundColor: "var(--primary-soft, var(--pc-primary-light))",
-							color: "var(--primary, var(--pc-primary))",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							flexShrink: 0,
+				<div
+					className="pc-tax-refund-card rounded-[var(--pc-radius-md)] border border-[var(--pc-border)] p-4 flex flex-col items-start justify-between gap-3"
+					data-testid="pc-plan-tax-deduction-card"
+					style={{ backgroundColor: "var(--paper, var(--pc-surface))" }}
+				>
+					<div className="flex items-start gap-2.5 min-w-0 text-left">
+						<ReceiptText size={18} className="text-[var(--pc-accent-text,var(--pc-primary))] shrink-0 mt-0.5" />
+						<div className="min-w-0">
+							<strong className="text-sm text-[var(--pc-text-main)] block">
+								Налоговый вычет 13% НДФЛ: до {formatRubles(estimatedTaxRefundRub)}
+							</strong>
+							<p className="m-0 mt-0.5 text-xs text-[var(--pc-text-muted)]">
+								{paidInvoicesRub > 0
+									? `По оплаченным счетам (${formatRubles(paidInvoicesRub)}) уже доступно к возврату ${formatRubles(paidTaxRefundRub)}.`
+									: "Прогноз по всему плану. Справка формируется по оплаченным счетам."}
+							</p>
+						</div>
+					</div>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="shrink-0"
+						data-testid="pc-plan-tax-1click-btn"
+						leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
+						onClick={() => {
+							downloadPatientTaxCertificate1151156(data, new Date().getFullYear());
+							if (onShowToast) onShowToast("Справка для налогового вычета (13% НДФЛ) сформирована!");
 						}}
 					>
-						<ReceiptText size={20} />
-					</div>
-					<div>
-						<strong style={{ fontSize: "14px", color: "var(--ink, var(--pc-text-main))", display: "block" }}>
-							Налоговый вычет 13% НДФЛ: возврат до {formatRubles(estimatedTaxRefundRub)}
-						</strong>
-						<p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--ink-muted, var(--pc-text-muted))" }}>
-							Справка об оплате медицинских услуг с QR-кодом для ФНС формируется автоматически
-						</p>
-					</div>
+						Скачать справку
+					</DenteButton>
 				</div>
-				<DenteButton
-					variant="secondary"
-					size="md"
-					data-testid="pc-plan-tax-1click-btn"
-					leftIcon={<Download className="w-4 h-4 shrink-0" />}
-					onClick={() => {
-						downloadPatientTaxCertificate1151156(data, new Date().getFullYear());
-						if (onShowToast) onShowToast("Справка для налогового вычета (13% НДФЛ) сформирована!");
-					}}
-				>
-					Скачать справку 13% НДФЛ
-				</DenteButton>
 			</div>
-			<div className="pc-card pc-formula-card" data-testid="pc-treatment-formula-section" style={{ borderRadius: "12px", padding: "16px", backgroundColor: "var(--paper, var(--pc-surface))", border: "1px solid var(--line, var(--pc-border))" }}>
+			<div className="pc-formula-card" data-testid="pc-treatment-formula-section">
 				<PatientPlanDentalFormula teeth={patientTeeth} showHealthIndex={true} />
 			</div>
 			{data.threeTierModel && <TreatmentPlanTierSelector threeTierModel={data.threeTierModel} selectedTier={selectedTier} onSelectTier={handleSelectTier} />}
@@ -244,7 +236,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 				</div>
 			</div>
 			<TreatmentPlanPassportAccordion dentalPassport={dentalPassport} isPassportExpanded={isPassportExpanded} onTogglePassport={() => setIsPassportExpanded(!isPassportExpanded)} />
-			<TreatmentPlanFloatingBar nextStageTitle={nextStage?.titleRu} onBookAppointment={onBookAppointment} />
+			<TreatmentPlanFloatingBar nextStageTitle={nextStage?.titleRu} isPlanApproved={isPlanApproved} onBookAppointment={onBookAppointment} />
 		</div>
 	);
 };

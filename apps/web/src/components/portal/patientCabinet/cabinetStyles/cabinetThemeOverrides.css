@@ -11,14 +11,21 @@ html[data-theme="light"] .patient-cabinet-modal,
 	--pc-text-main: #0f172a;
 	--pc-text-muted: #64748b;
 	--pc-primary: var(--primary);
+	--pc-accent-text: #0f766e;
 	--pc-primary-hover: var(--primary-hover, var(--primary));
 	--pc-primary-light: rgba(13, 148, 136, 0.1);
 	--pc-success: #10b981;
+	--pc-success-fg: #047857;
 	--pc-success-light: rgba(16, 185, 129, 0.12);
+	--pc-info: #0369a1;
+	--pc-info-light: rgba(2, 132, 199, 0.12);
 	--pc-warning: #f59e0b;
+	--pc-warning-fg: #b45309;
 	--pc-warning-light: rgba(245, 158, 11, 0.12);
 	--pc-danger: #ef4444;
+	--pc-danger-fg: #b91c1c;
 	--pc-danger-light: rgba(239, 68, 68, 0.12);
+	--pc-muted-fg: #475569;
 	--pc-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.12);
 }
 
@@ -35,27 +42,41 @@ html.dark:not([data-theme="light"]) .patient-cabinet-modal,
 	--pc-text-main: var(--ink, #f4f4f5);
 	--pc-text-muted: var(--ink-muted, #a1a1aa);
 	--pc-primary: var(--primary, #0d9488);
+	--pc-accent-text: #5eead4;
 	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: rgba(13, 148, 136, 0.14);
 	--pc-success: #10b981;
+	--pc-success-fg: #34d399;
 	--pc-success-light: rgba(16, 185, 129, 0.14);
+	--pc-info: #38bdf8;
+	--pc-info-light: rgba(56, 189, 248, 0.16);
 	--pc-warning: #f59e0b;
+	--pc-warning-fg: #fbbf24;
 	--pc-warning-light: rgba(245, 158, 11, 0.14);
 	--pc-danger: #ef4444;
+	--pc-danger-fg: #f87171;
 	--pc-danger-light: rgba(239, 68, 68, 0.14);
+	--pc-muted-fg: #cbd5e1;
 }
 
 [data-theme="night"] .patient-cabinet-modal,
 [data-theme="oled"] .patient-cabinet-modal {
-	--pc-bg: #000000;
-	--pc-surface: #121215;
-	--pc-surface-hover: #27272a;
-	--pc-border: #27272a;
-	--pc-text-main: #ffffff;
-	--pc-text-muted: #a1a1aa;
-	--pc-primary: #2dd4bf;
-	--pc-primary-hover: #5eead4;
-	--pc-primary-light: rgba(45, 212, 191, 0.2);
+	--pc-bg: var(--paper);
+	--pc-surface: var(--paper-soft);
+	--pc-surface-hover: rgba(255, 255, 255, 0.08);
+	--pc-border: var(--line);
+	--pc-text-main: var(--ink);
+	--pc-text-muted: var(--ink-muted);
+	--pc-primary: var(--primary, #0d9488);
+	--pc-accent-text: #5eead4;
+	--pc-primary-hover: var(--primary-hover, #0f766e);
+	--pc-primary-light: rgba(13, 148, 136, 0.16);
+	--pc-success-fg: #34d399;
+	--pc-info: #38bdf8;
+	--pc-info-light: rgba(56, 189, 248, 0.16);
+	--pc-warning-fg: #fbbf24;
+	--pc-danger-fg: #f87171;
+	--pc-muted-fg: #cbd5e1;
 }
 
 [data-theme="cyber_xray"] .patient-cabinet-modal,
@@ -68,6 +89,7 @@ html.dark:not([data-theme="light"]) .patient-cabinet-modal,
 	--pc-text-main: #38bdf8;
 	--pc-text-muted: #94a3b8;
 	--pc-primary: #00f0ff;
+	--pc-accent-text: #38bdf8;
 	--pc-primary-hover: #38bdf8;
 	--pc-primary-light: rgba(0, 240, 255, 0.18);
 	--pc-success: #10b981;
@@ -87,6 +109,7 @@ html.dark:not([data-theme="light"]) .patient-cabinet-modal,
 	--pc-text-main: #134e4a;
 	--pc-text-muted: #0f766e;
 	--pc-primary: #0f766e;
+	--pc-accent-text: #0f766e;
 	--pc-primary-hover: #115e59;
 	--pc-primary-light: rgba(15, 118, 110, 0.12);
 }

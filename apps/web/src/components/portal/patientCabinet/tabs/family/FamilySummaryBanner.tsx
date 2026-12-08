@@ -17,62 +17,44 @@ export const FamilySummaryBanner: React.FC<FamilySummaryBannerProps> = ({
 
 	return (
 		<div
-			className="pc-family-summary-banner"
-			style={{
-				background: "linear-gradient(135deg, rgba(2, 132, 199, 0.08) 0%, rgba(14, 165, 233, 0.04) 100%)",
-				border: "1px solid rgba(2, 132, 199, 0.2)",
-				borderRadius: "12px",
-				padding: "16px 20px",
-				display: "flex",
-				flexDirection: "column",
-				gap: "12px",
-			}}
+			className="pc-family-summary-banner rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 flex flex-col gap-3"
 		>
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<Users size={20} style={{ color: "var(--pc-primary, #0284c7)" }} />
-					<strong style={{ fontSize: "1.0625rem", color: "var(--pc-text-main, #0f172a)" }}>
+			<div className="flex justify-between items-center flex-wrap gap-2">
+				<div className="flex items-center gap-2">
+					<Users size={20} className="text-[var(--primary)] shrink-0" />
+					<strong className="text-base font-semibold text-[var(--ink)]">
 						Семейный депозит и бонусный пул
 					</strong>
 				</div>
-				<span
-					style={{
-						fontSize: "0.8125rem",
-						fontWeight: 600,
-						color: "var(--pc-primary, #0284c7)",
-						background: "rgba(2, 132, 199, 0.12)",
-						padding: "3px 10px",
-						borderRadius: "9999px",
-					}}
-				>
+				<span className="h-6 px-2.5 inline-flex items-center rounded-full text-xs font-semibold text-[var(--pc-accent-text,#0f766e)] bg-[var(--pc-primary-light)]">
 					{membersCount} {suffix}
 				</span>
 			</div>
 
-			<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
-				<div style={{ background: "var(--pc-surface, #ffffff)", border: "1px solid var(--pc-border, #e2e8f0)", borderRadius: "8px", padding: "12px 14px" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.8125rem", color: "var(--pc-text-muted, #64748b)" }}>
-						<CreditCard size={15} style={{ color: "#059669" }} />
-						<span>Общий семейный счет</span>
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+				<div className="bg-[var(--paper)] rounded-lg px-3.5 py-3">
+					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+						<CreditCard size={14} className="text-[var(--success)] shrink-0" />
+						<span>Общий семейный счёт</span>
 					</div>
-					<div style={{ fontSize: "1.25rem", fontWeight: 700, color: "#059669", marginTop: "4px" }}>
+					<div className="text-lg font-bold text-[var(--success)] mt-1 dente-money text-left">
 						{formatRubles(familyBalance)}
 					</div>
 				</div>
 
-				<div style={{ background: "var(--pc-surface, #ffffff)", border: "1px solid var(--pc-border, #e2e8f0)", borderRadius: "8px", padding: "12px 14px" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.8125rem", color: "var(--pc-text-muted, #64748b)" }}>
-						<Sparkles size={15} style={{ color: "#d97706" }} />
+				<div className="bg-[var(--paper)] rounded-lg px-3.5 py-3">
+					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+						<Sparkles size={14} className="text-[var(--primary)] shrink-0" />
 						<span>Семейный бонусный пул</span>
 					</div>
-					<div style={{ fontSize: "1.25rem", fontWeight: 700, color: "#d97706", marginTop: "4px" }}>
+					<div className="text-lg font-bold text-[var(--ink)] mt-1 dente-money text-left">
 						{familyBonusPool.toLocaleString("ru-RU")} бонусов
 					</div>
 				</div>
 			</div>
 
-			<p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--pc-text-muted, #64748b)", lineHeight: 1.4 }}>
-				Авторизованные члены семьи могут списывать средства с общего баланса для оплаты стоматологических услуг и процедур в клинике DENTE.
+			<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+				Авторизованные члены семьи могут списывать средства с общего баланса для оплаты стоматологических услуг.
 			</p>
 		</div>
 	);

@@ -1,7 +1,7 @@
 .pc-friendly-billing-group {
 	background: var(--pc-surface);
-	border: 1.5px solid var(--pc-border);
-	border-radius: var(--pc-radius-lg);
+	border: 1px solid var(--pc-border);
+	border-radius: var(--pc-radius-md);
 	padding: 16px;
 	display: flex;
 	flex-direction: column;

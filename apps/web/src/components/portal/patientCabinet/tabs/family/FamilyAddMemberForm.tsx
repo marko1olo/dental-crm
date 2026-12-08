@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteButton } from "../../../../ui/DenteButton";
+import { DenteButton, DenteCheckbox } from "../../../../ui";
 import { FamilyAddMemberFields } from "./FamilyAddMemberFields";
 
 export interface FamilyAddMemberFormProps {
@@ -73,15 +73,17 @@ export const FamilyAddMemberForm: React.FC<FamilyAddMemberFormProps> = ({
 				cardPlaceholder={cardPlaceholder}
 			/>
 
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "16px", marginTop: "4px" }}>
-				<label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "0.8125rem", cursor: "pointer", minHeight: "36px" }}>
-					<input type="checkbox" checked={newAllowSpend} onChange={(e) => setNewAllowSpend(e.target.checked)} />
-					<span>Разрешить списание с общего баланса</span>
-				</label>
-				<label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "0.8125rem", cursor: "pointer", minHeight: "36px" }}>
-					<input type="checkbox" checked={newAllowBooking} onChange={(e) => setNewAllowBooking(e.target.checked)} />
-					<span>Разрешить онлайн-запись</span>
-				</label>
+			<div className="flex flex-wrap gap-4 mt-1">
+				<DenteCheckbox
+					checked={newAllowSpend}
+					onCheckedChange={setNewAllowSpend}
+					label="Разрешить списание с общего баланса"
+				/>
+				<DenteCheckbox
+					checked={newAllowBooking}
+					onCheckedChange={setNewAllowBooking}
+					label="Разрешить онлайн-запись"
+				/>
 			</div>
 
 			<div className="flex justify-end gap-2 mt-1.5">

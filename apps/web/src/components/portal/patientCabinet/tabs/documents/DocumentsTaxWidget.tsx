@@ -41,7 +41,7 @@ export const DocumentsTaxWidget: React.FC<DocumentsTaxWidgetProps> = ({
 						Справка для налогового вычета (13% НДФЛ) за {selectedTaxYear} год
 					</h3>
 					<p className="pc-tax-subtitle">
-						Включает все фискальные чеки клиники для представления в налоговые органы
+						Включает все оплаченные чеки и договоры для подачи в налоговую
 					</p>
 				</div>
 				<DenteSegmented

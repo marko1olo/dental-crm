@@ -4,35 +4,29 @@ import { DenteButton } from "../../../../ui/DenteButton";
 
 interface TreatmentPlanFloatingBarProps {
 	readonly nextStageTitle?: string | undefined;
+	readonly isPlanApproved?: boolean | undefined;
 	readonly onBookAppointment: () => void;
 }
 
 export const TreatmentPlanFloatingBar: React.FC<TreatmentPlanFloatingBarProps> = ({
 	nextStageTitle,
+	isPlanApproved = false,
 	onBookAppointment,
 }) => {
 	return (
 		<div
 			className="pc-floating-bottom-bar"
 			style={{
-				position: "sticky",
-				bottom: 0,
-				left: 0,
-				right: 0,
-				padding: "12px 16px",
-				paddingBottom: "max(12px, env(safe-area-inset-bottom))",
-				backgroundColor: "var(--paper-card, var(--paper-strong))",
-				backdropFilter: "blur(20px)",
-				WebkitBackdropFilter: "blur(20px)",
-				borderTop: "1px solid var(--line)",
+				padding: "14px 16px",
+				backgroundColor: "var(--pc-surface)",
+				border: "1px solid var(--pc-border)",
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "space-between",
+				flexWrap: "wrap",
 				gap: "12px",
-				zIndex: 50,
-				marginTop: "16px",
-				borderRadius: "16px 16px 0 0",
-				boxShadow: "0 -4px 16px rgba(0, 0, 0, 0.06)",
+				marginTop: "8px",
+				borderRadius: "12px",
 			}}
 			data-testid="treatment-plan-floating-bar"
 		>
@@ -46,7 +40,7 @@ export const TreatmentPlanFloatingBar: React.FC<TreatmentPlanFloatingBarProps> =
 			</div>
 
 			<DenteButton
-				variant="primary"
+				variant={isPlanApproved ? "primary" : "secondary"}
 				size="lg"
 				onClick={onBookAppointment}
 				data-testid="book-next-stage-btn"

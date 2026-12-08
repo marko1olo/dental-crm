@@ -1,15 +1,18 @@
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
+import { formatClinicRequisitesLine, resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
 import { downloadHtmlFile } from "./documentsDownloadUtils.js";
 
 export function generateCompletedWorksActHtml(
 	invoice: PatientInvoiceItem,
 	data: PatientPersonalCabinetData,
 ): string {
-	const clinicName = "ООО «Стоматологическая клиника ДЕНТЕ»";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicName = meta.clinicName;
+	const requisitesLine = formatClinicRequisitesLine(meta);
 	const actNumber = `АКТ-${invoice.invoiceNumber.replace(/^[^\d]*/, "") || invoice.id.slice(-6).toUpperCase()}`;
 	const actDate = formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso);
-	const doctor = data.curatingDoctor || "Д-р Смирнов А. В.";
+	const doctor = data.curatingDoctor || "Лечащий врач";
 	const fiscalReceipt = invoice.fiscalReceiptNumber || `ФД-${invoice.invoiceNumber}`;
 
 	const itemsHtml = invoice.items
@@ -45,7 +48,7 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
 <div class="act-container">
   <div class="header">
     <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800; text-transform:uppercase;">${clinicName}</h1>
-    <p style="margin:2px 0; font-size:11px; color:#475569;">ИНН 7841098765 • Лицензия ЛО-78-01-011842 • г. Санкт-Петербург, Невский пр-т, д. 140</p>
+    ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${requisitesLine}</p>` : ""}
     <h2 style="font-size:13px; margin:8px 0 0; color:#0d9488;">АКТ ВЫПОЛНЕННЫХ РАБОТ (ОКАЗАННЫХ УСЛУГ) № ${actNumber}</h2>
     <p style="font-weight:600; color:#0f172a;">от ${actDate} г.</p>
   </div>

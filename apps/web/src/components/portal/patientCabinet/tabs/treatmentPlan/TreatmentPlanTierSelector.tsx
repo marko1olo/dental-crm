@@ -48,13 +48,12 @@ export const TreatmentPlanTierSelector: React.FC<TreatmentPlanTierSelectorProps>
 				onChange={onSelectTier}
 				options={(["basic", "standard", "premium"] as const).map((tierKey) => {
 					const tierObj = getTier(tierKey);
-					const fallbackName = tierKey === "basic" ? "Эконом" : tierKey === "premium" ? "Премиум" : "Оптимум";
-					const displayName = tierObj?.titleRu || tierObj?.nameRu || tierObj?.tierNameRu || fallbackName;
+					const shortName = tierKey === "basic" ? "Эконом" : tierKey === "premium" ? "Премиум" : "Оптимум";
 					const priceText = tierObj?.totalCostRub != null ? formatRubles(tierObj.totalCostRub) : "—";
 					return {
 						value: tierKey,
-						label: `${displayName} (${priceText})`,
-						shortLabel: displayName,
+						label: `${shortName} (${priceText})`,
+						shortLabel: shortName,
 						testId: `btn-tier-${tierKey}`,
 						...(tierKey === "standard" ? { icon: <Sparkles className="w-3.5 h-3.5 shrink-0" /> } : {}),
 					};
@@ -63,6 +62,14 @@ export const TreatmentPlanTierSelector: React.FC<TreatmentPlanTierSelectorProps>
 
 			{currentTierObj && (
 				<div className="pc-tier-details-box">
+					<div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+						<strong className="text-sm text-[var(--pc-text-main)]">
+							{currentTierObj.titleRu || currentTierObj.nameRu || currentTierObj.tierNameRu}
+						</strong>
+						<strong className="text-sm font-bold text-[var(--pc-accent-text,var(--pc-primary))] dente-money">
+							{formatRubles(currentTierObj.totalCostRub)}
+						</strong>
+					</div>
 					{summaryText && <p className="pc-tier-summary">{summaryText}</p>}
 					{benefitsList.length > 0 && (
 						<div className="pc-tier-features-list">

@@ -16,6 +16,7 @@ import type {
 	PatientPersonalCabinetData,
 } from "./patientCabinetEngine.js";
 import { formatRussianDateIso } from "./patientCabinetEngine.js";
+import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js";
 
 /**
  * Генерирует официальную полиграфическую выписку из медицинской карты приёма пациента.
@@ -24,32 +25,31 @@ export function generateMedicalCardExtractHtml(
 	doc: GeneratedDocumentSummary,
 	data: PatientPersonalCabinetData,
 ): string {
-	// Динамические реквизиты клиники из профиля организации
-	const clinicLegalName =
-		data.clinicInfo?.legalName ||
-		data.clinicInfo?.nameRu ||
-		"ООО «Стоматологическая клиника ДЕНТЕ»";
-	const clinicInn = data.clinicInfo?.inn || "7841098765";
-	const clinicOgrn = data.clinicInfo?.ogrn || "1217800098765";
-	const clinicLicense =
-		data.clinicInfo?.licenseNumber || "ЛО-78-01-011842 от 15.06.2021";
-	const clinicAddress =
-		data.clinicInfo?.address || "г. Санкт-Петербург, Невский пр-т, д. 140, лит. А";
-	const clinicPhone = data.clinicInfo?.phone || "+7 (812) 345-67-89";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicLegalName = meta.clinicName;
+	const clinicInn = meta.clinicInn;
+	const clinicOgrn = meta.clinicOgrn;
+	const clinicLicense = meta.clinicLicense;
+	const clinicAddress = meta.clinicAddress;
+	const clinicPhone = meta.clinicPhone;
 
-	const docDate = formatRussianDateIso(doc.dateIso || "2026-08-10");
-	const docNum = doc.documentNumber || `ВЫП-МК/${data.cardNumber || "8842"}`;
-	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "14 мая 1984 г.";
+	const docDate = formatRussianDateIso(doc.dateIso || new Date().toISOString().slice(0, 10));
+	const docNum = doc.documentNumber || `ВЫП-МК/${data.cardNumber || data.patientId || "1"}`;
+	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана";
+	const sortedAppointments = [...data.appointments].sort((a, b) => a.dateIso.localeCompare(b.dateIso));
+	const primaryVisitDate = sortedAppointments[0]?.dateIso
+		? formatRussianDateIso(sortedAppointments[0].dateIso)
+		: docDate;
 
 	// Соматический статус и аллергологический анамнез
 	const somaticProfile = data.somaticRiskProfile;
 	const allergyInfo = somaticProfile?.hasLocalAnestheticsAllergy
 		? "Отягощен: аллергические реакции на местные анестетики"
-		: "Не отягощен, аллергические реакции на анестетики отрицает";
+		: "Аллергологический анамнез не отягощен";
 	const cardioInfo = somaticProfile?.hasCardiovascularRisk
-		? "Артериальная гипертензия (контролируемая медикаментозно, лимит вазоконстриктора)"
-		: "Без кардиоваскулярных патологий";
-	const somaticNotes = somaticProfile?.customNotes || "Соматически сохранен, сопутствующие заболевания в стадии ремиссии.";
+		? "Контролируемый кардиоваскулярный риск"
+		: "Без выраженных соматических ограничений";
+	const somaticNotes = somaticProfile?.customNotes || "Жалобы и факторы риска оцениваются лечащим врачом на приёме.";
 
 	// Зубная формула: верхняя (18..11, 21..28) и нижняя (48..41, 31..38) челюсти
 	const upperTeethRight = [18, 17, 16, 15, 14, 13, 12, 11];
@@ -67,10 +67,6 @@ export function generateMedicalCardExtractHtml(
 			if (toothData.status === "needs_treatment") return "C";
 			if (toothData.clinicalStateRu) return toothData.clinicalStateRu;
 		}
-		// Характерные клинические обозначения по умолчанию для карты
-		if (toothNum === 16 || toothNum === 26) return "Impl+Cr";
-		if ([11, 12, 21, 22].includes(toothNum)) return "V (винир)";
-		if (toothNum === 36) return "P / Пл";
 		return "O (норма)";
 	};
 
@@ -85,48 +81,47 @@ export function generateMedicalCardExtractHtml(
 			)
 			.join("");
 
-	// Проведенные процедуры из истории счетов/планов
-	const performedProcedures = [
-		{
-			code: "A16.07.054",
-			title: "Дентальная имплантация системы Osstem TS III SA (навигационный протокол)",
-			tooth: "1.6, 2.6",
-			date: "25 июня 2026 г.",
-			doctor: data.curatingDoctor,
-		},
-		{
-			code: "A16.07.006.002",
-			title: "Установка коронок из диоксида циркония Katana ML на титановых абатментах",
-			tooth: "1.6, 2.6",
-			date: "10 августа 2026 г.",
-			doctor: data.curatingDoctor,
-		},
-		{
-			code: "A16.07.003",
-			title: "Адгезивная фиксация керамических виниров IPS e.max Press",
-			tooth: "1.1, 1.2, 2.1, 2.2",
-			date: "10 августа 2026 г.",
-			doctor: data.curatingDoctor,
-		},
-		{
-			code: "A16.07.002.001",
-			title: "Эндодонтическое перелечивание корневых каналов под операционным микроскопом",
-			tooth: "3.6",
-			date: "20 июля 2026 г.",
-			doctor: data.curatingDoctor,
-		},
-		{
-			code: "A16.07.051",
-			title: "Профессиональная гигиена полости рта и снятие зубных отложений Air-Flow",
-			tooth: "1.8-4.8",
-			date: "15 июня 2026 г.",
-			doctor: "Д-р Лебедева Е. М.",
-		},
-	];
+	// Проведенные процедуры из реальных данных пациента (счета / этапы планов / завершенные визиты)
+	const performedProcedures: Array<{
+		code: string;
+		title: string;
+		tooth: string;
+		date: string;
+		doctor: string;
+	}> = [];
+	for (const inv of data.invoices) {
+		if (inv.status !== "paid" && inv.status !== "partially_paid") continue;
+		const invDate = formatRussianDateIso(inv.paidAtIso?.slice(0, 10) || inv.issueDateIso);
+		for (const item of inv.items) {
+			performedProcedures.push({
+				code: item.code || "—",
+				title: item.titleRu,
+				tooth: item.toothFdi || (item.toothNumber ? String(item.toothNumber) : "—"),
+				date: invDate,
+				doctor: data.curatingDoctor || "Лечащий врач",
+			});
+		}
+	}
+	if (performedProcedures.length === 0) {
+		for (const plan of data.treatmentPlans) {
+			for (const stage of plan.stages) {
+				if (stage.status !== "completed") continue;
+				performedProcedures.push({
+					code: "—",
+					title: stage.titleRu,
+					tooth: stage.teethFdi.join(", ") || "—",
+					date: stage.targetDateRu || docDate,
+					doctor: plan.curatingDoctor || data.curatingDoctor || "Лечащий врач",
+				});
+			}
+		}
+	}
 
-	const proceduresRowsHtml = performedProcedures
-		.map(
-			(proc, idx) => `
+	const proceduresRowsHtml =
+		performedProcedures.length > 0
+			? performedProcedures
+					.map(
+						(proc, idx) => `
       <tr>
         <td style="border: 1px solid #cbd5e1; padding: 5px 8px; text-align: center;">${idx + 1}</td>
         <td style="border: 1px solid #cbd5e1; padding: 5px 8px; font-weight: 600;">${proc.code}</td>
@@ -135,8 +130,27 @@ export function generateMedicalCardExtractHtml(
         <td style="border: 1px solid #cbd5e1; padding: 5px 8px; white-space: nowrap;">${proc.date}</td>
         <td style="border: 1px solid #cbd5e1; padding: 5px 8px;">${proc.doctor}</td>
       </tr>`,
-		)
-		.join("");
+					)
+					.join("")
+			: `<tr><td colspan="6" style="border: 1px solid #cbd5e1; padding: 10px; text-align: center; color: #64748b;">Выполненные медицинские вмешательства в электронной карте не зафиксированы.</td></tr>`;
+
+	const consentDiagnoses = (data.consents || [])
+		.map((c) => c.diagnosisIcd)
+		.filter((d): d is string => typeof d === "string" && d.trim().length > 0)
+		.map((d) => d.replace(/^K(\d)/, "К$1"));
+	const diagnosesList =
+		consentDiagnoses.length > 0
+			? [...new Set(consentDiagnoses)]
+			: meta.isDemo
+				? [
+						"К02.1 — Кариес дентина",
+						"К04.0 — Пульпит",
+					]
+				: [];
+	const diagnosesHtml =
+		diagnosesList.length > 0
+			? `<ul class="icd-list">${diagnosesList.map((d) => `<li><span class="icd-code">${d}</span></li>`).join("")}</ul>`
+			: `<p style="font-size: 11px; color: #64748b; margin: 4px 0 12px;">Клинические диагнозы по МКБ-10 не зафиксированы.</p>`;
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -197,11 +211,11 @@ export function generateMedicalCardExtractHtml(
     <!-- Шапка и реквизиты лицензированной клиники -->
     <div class="top-minzdrav-header">
       <div class="clinic-legal-info">
-        <strong>${clinicLegalName}</strong><br>
-        Лицензия: ${clinicLicense}<br>
-        ОГРН: ${clinicOgrn} &bull; ИНН: ${clinicInn}<br>
-        Адрес: ${clinicAddress}<br>
-        Телефон: ${clinicPhone}
+        <strong>${clinicLegalName}</strong>
+        ${clinicLicense ? `<br>Лицензия: ${clinicLicense}` : ""}
+        ${clinicOgrn || clinicInn ? `<br>${[clinicOgrn ? `ОГРН: ${clinicOgrn}` : "", clinicInn ? `ИНН: ${clinicInn}` : ""].filter(Boolean).join(" &bull; ")}` : ""}
+        ${clinicAddress ? `<br>Адрес: ${clinicAddress}` : ""}
+        ${clinicPhone ? `<br>Телефон: ${clinicPhone}` : ""}
       </div>
       <div class="minzdrav-form-box">
         Медицинская документация<br>
@@ -235,17 +249,15 @@ export function generateMedicalCardExtractHtml(
         <td class="lbl">Лечащий врач:</td>
         <td class="val">${data.curatingDoctor}</td>
         <td class="lbl">Дата первичного приема:</td>
-        <td class="val">10 июня 2026 г.</td>
+        <td class="val">${primaryVisitDate}</td>
       </tr>
     </table>
 
     <!-- 2. АНАМНЕЗ И СОМАТИЧЕСКИЙ СТАТУС -->
     <div class="section-title">2. Анамнез жизни и соматический статус</div>
     <div class="clinical-block">
-      <div><strong>Жалобы при обращении:</strong> Частичное отсутствие зубов во фронтальном и жевательном отделах, нарушение функции жевания, периодические ноющие боли в области зуба #3.6, эстетический дефект улыбки.</div>
-      <div style="margin-top: 4px;"><strong>Аллергологический анамнез:</strong> ${allergyInfo}.</div>
+      <div><strong>Аллергологический анамнез:</strong> ${allergyInfo}.</div>
       <div style="margin-top: 4px;"><strong>Сопутствующие соматические патологии:</strong> ${cardioInfo}. ${somaticNotes}</div>
-      <div style="margin-top: 4px;"><strong>Анамнез заболевания (Anamnesis morbi):</strong> Зубы #1.6, #2.6 удалены более 2 лет назад по поводу осложненного кариеса и периодонтита. Зуб #3.6 ранее лечен резорцин-формалиновым методом.</div>
     </div>
 
     <!-- 3. ЗУБНАЯ ФОРМУЛА FDI 18..48 -->
@@ -269,12 +281,7 @@ export function generateMedicalCardExtractHtml(
 
     <!-- 4. КЛИНИЧЕСКИЕ ДИАГНОЗЫ ПО МКБ-10 -->
     <div class="section-title">4. Клинические диагнозы по МКБ-10</div>
-    <ul class="icd-list">
-      <li><span class="icd-code">К02.1</span> &mdash; <strong>Кариес дентина</strong> (хронический глубокий кариес зубов жевательной группы).</li>
-      <li><span class="icd-code">К04.0</span> &mdash; <strong>Пульпит</strong> (хронический фиброзный пульпит зуба #3.6).</li>
-      <li><span class="icd-code">К08.1</span> &mdash; <strong>Потеря зубов вследствие несчастного случая, удаления или локализованного пародонтита</strong> (частичная вторичная адентия верхней челюсти, дефект зубного ряда I класса по Кеннеди).</li>
-      <li><span class="icd-code">К08.2</span> &mdash; <strong>Атрофия альвеолярного края верхней челюсти</strong> (область зубов #1.6, #2.6).</li>
-    </ul>
+    ${diagnosesHtml}
 
     <!-- 5. ПЕРЕЧЕНЬ ПРОВЕДЕННЫХ МЕДИЦИНСКИХ ВМЕШАТЕЛЬСТВ -->
     <div class="section-title">5. Перечень проведенных процедур и операций</div>
@@ -295,11 +302,11 @@ export function generateMedicalCardExtractHtml(
     </table>
 
     <!-- 6. ЗАКЛЮЧЕНИЕ И ЭПИКРИЗ -->
-    <div class="section-title">6. Заключение, эпикриз и план контрольного наблюдения</div>
+    <div class="section-title">6. Заключение и план контрольного наблюдения</div>
     <div class="clinical-block">
-      <div>Полость рта полностью санирована. Проведена комплексная хирургическая и ортопедическая реабилитация: установлены дентальные имплантаты в области отсутствующих зубов #1.6, #2.6 с последующим протезированием циркониевыми коронками, завершено эндодонтическое лечение зуба #3.6, восстановлена эстетика фронтальной группы зубов керамическими винирами E.max. Окклюзионные взаимоотношения нормализованы.</div>
+      <div>${data.treatmentPlans[0] ? `Активный план лечения: ${data.treatmentPlans[0].titleRu} (выполнено ${data.treatmentPlans[0].progressPercent}%).` : "Состояние полости рта оценивается по результатам осмотра и проведённых процедур."}</div>
       <div style="margin-top: 4px; font-weight: 700; color: #0d9488;">
-        Рекомендовано: явка на контрольный осмотр и профгигиену через 6 месяцев, проведение профессиональной гигиены полости рта 2 раза в год, соблюдение индивидуальной гигиены (ирригатор, монопучковая щетка).
+        Рекомендовано: плановый контрольный осмотр и профессиональная гигиена через 6 месяцев.
       </div>
     </div>
 
@@ -323,15 +330,15 @@ export function generateMedicalCardExtractHtml(
       <div class="clinic-stamp-circle">
         <span>${clinicLegalName}</span>
         <span style="font-size: 7.5px; margin: 2px 0;">Для медицинских документов</span>
-        <span style="font-size: 7px;">ОГРН ${clinicOgrn}</span>
-        <span style="font-size: 6.5px;">г. Санкт-Петербург</span>
+        ${clinicOgrn ? `<span style="font-size: 7px;">ОГРН ${clinicOgrn}</span>` : ""}
+        ${clinicInn ? `<span style="font-size: 6.5px;">ИНН ${clinicInn}</span>` : ""}
       </div>
     </div>
 
     <!-- ЮРИДИЧЕСКИЙ ПОДВАЛ -->
     <div class="legal-footer">
-      Выписка выдана пациенту (законному представителю) на основании ч. 5 ст. 22 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в Российской Федерации».<br>
-      Цифровой отпечаток архива медицинской карты: <code>${doc.sha256 || "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}</code>
+      Выписка выдана пациенту (законному представителю) на основании ч. 5 ст. 22 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в Российской Федерации».
+      ${doc.sha256 ? `<br>Цифровой отпечаток архива медицинской карты: <code>${doc.sha256}</code>` : ""}
     </div>
   </div>
 </body>

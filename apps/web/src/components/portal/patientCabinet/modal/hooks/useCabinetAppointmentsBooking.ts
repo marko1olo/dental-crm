@@ -14,6 +14,7 @@ export function useCabinetAppointmentsBooking(
 	setData: React.Dispatch<React.SetStateAction<PatientPersonalCabinetData>>,
 	handleShowCabinetToast: (msg: string) => void,
 	onAppointmentBooked?: (payload: { specialty: string; preferredDate: string; note?: string }) => void,
+	clinicInfo?: PatientPersonalCabinetData["clinicInfo"],
 ) {
 	const handleRescheduleSubmit = useCallback(
 		async (req: {
@@ -144,8 +145,8 @@ export function useCabinetAppointmentsBooking(
 								doctorName: req.doctorName || matchingDoc?.fullName || "Лечащий врач",
 								doctorSpecialtyRu: matchingDoc?.specialties?.[0] || "Стоматолог-терапевт",
 								roomNumber: "Кабинет 1",
-								clinicName: "Стоматологическая клиника ДЕНТЕ",
-								clinicAddressRu: "г. Москва, ул. Арбат, д. 24",
+								clinicName: clinicInfo?.nameRu || clinicInfo?.legalName || "Стоматологическая клиника",
+								clinicAddressRu: clinicInfo?.address || "",
 								titleRu: req.goalId,
 								status: "scheduled",
 								reminderSent: true,
@@ -169,7 +170,7 @@ export function useCabinetAppointmentsBooking(
 				onAppointmentBooked?.({ specialty: req.goalId, preferredDate: `${req.date} ${req.time}`, note: req.comment });
 			}
 		},
-		[token, availableDoctors, handleShowCabinetToast, onAppointmentBooked, setData],
+		[token, availableDoctors, handleShowCabinetToast, onAppointmentBooked, setData, clinicInfo],
 	);
 
 	const handleCancelAppointment = useCallback(

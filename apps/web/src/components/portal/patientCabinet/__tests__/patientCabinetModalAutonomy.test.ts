@@ -170,9 +170,19 @@ describe("PatientCabinetModalAutonomy — Mandates 8e, 8d, 8s Modal & Tab Suite"
 		const paidInv = data.invoices.find((i) => i.status === "paid") || data.invoices[0]!;
 		assert.ok(paidInv, "At least one paid invoice exists in test dataset");
 
-		const invoiceA4Html = generatePaymentInvoiceHtml(unpaidInv, data);
+		const invoiceWithBank = {
+			...data,
+			clinicInfo: {
+				...data.clinicInfo,
+				nameRu: "Стоматология Тест",
+				bankName: "ПАО СБЕРБАНК",
+				bankBic: "044525225",
+				checkingAccount: "40702810938000123456",
+			},
+		};
+		const invoiceA4Html = generatePaymentInvoiceHtml(unpaidInv, invoiceWithBank);
 		assert.ok(invoiceA4Html.includes("СЧЕТ НА ОПЛАТУ"), "A4 Invoice includes title");
-		assert.ok(invoiceA4Html.includes("40702810938000123456"), "A4 Invoice includes Sberbank settlement account");
+		assert.ok(invoiceA4Html.includes("40702810938000123456"), "A4 Invoice includes clinic settlement account");
 
 		const fnsCheckUrl = generateFnsReceiptCheckUrl(paidInv);
 		assert.ok(fnsCheckUrl.includes("nalog.ru") || fnsCheckUrl.includes("nalog.gov.ru"), "FNS Receipt URL targets official Tax Service portal");
@@ -294,7 +304,40 @@ describe("PatientCabinetModalAutonomy — Mandates 8e, 8d, 8s Modal & Tab Suite"
 			}),
 		);
 		assert.ok(docsSignedHtml.includes(`data-testid="print-signed-consent-btn-${signedConsent.id}"`), "Signed consent renders print button");
-		assert.ok(docsSignedHtml.includes("Криптографический хеш ПЭП (SHA-256)"), "Renders SHA-256 audit badge");
+		assert.ok(docsSignedHtml.includes("Подписано по SMS"), "Renders calm SMS signature status without raw SHA-256 hex in UI");
+		assert.equal(docsSignedHtml.includes("SHA-256"), false, "Patient UI hides raw SHA-256 dev-jargon");
 		assert.equal(docsSignedHtml.includes("<button disabled") || docsSignedHtml.includes('disabled=""'), false, "Zero disabled buttons on consent workflow");
+	});
+
+	it("9. UX-V3F10C: Single patient identity in header, no duplicate Overview hero card, unclipped QR preview", () => {
+		const modalHtml = renderToStaticMarkup(
+			createElement(PatientCabinetModal, {
+				isOpen: true,
+				onClose: () => {},
+				initialData: data,
+				initialTab: "overview",
+			}),
+		);
+		const overviewHtml = renderToStaticMarkup(
+			createElement(OverviewTab, {
+				data,
+				summary,
+				healthIndex,
+				nextApptCountdown: "2 дн.",
+				onOpenTab: () => {},
+				onOpenReceptionQr: () => {},
+				onOpenCareMemo: () => {},
+				onOpenSbpForInvoice: () => {},
+				onOpenSelfCheckin: () => {},
+				onOpenBooking: () => {},
+				onOpenReschedule: () => {},
+				onShowToast: () => {},
+			}),
+		);
+
+		assert.equal(overviewHtml.includes("pc-status-hero-card"), false, "No duplicate hero card in Overview");
+		assert.equal(overviewHtml.includes(data.fullName), false, "Overview must not repeat patient fullName shown in header");
+		assert.equal(modalHtml.includes("₽ бонусов"), false, "Bonuses must not show rubles unit next to points");
+		assert.ok(overviewHtml.includes("pc-qr-preview-box") && overviewHtml.includes("<svg"), "Overview renders crisp QR preview");
 	});
 });

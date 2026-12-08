@@ -54,27 +54,30 @@ export const PatientCabinetNavTabs: React.FC<PatientCabinetNavTabsProps> = ({
 
 	return (
 		<nav className="pc-nav-bar" aria-label="Разделы личного кабинета">
-			{desktopNavItems.map((item) => {
-				const Icon = item.icon;
-				const active = item.isMatch ? item.isMatch(activeTab) : activeTab === item.tab;
-				return (
-					<DenteButton
-						key={item.tab}
-						variant="ghost"
-						size="sm"
-						className={`pc-tab-btn ${active ? "active !bg-[var(--paper)] !text-[var(--ink)] font-semibold shadow-xs" : ""}`}
-						onClick={() => onSelectTab(item.tab)}
-					>
-						<Icon className="w-4 h-4 shrink-0" />
-						<span>{item.label}</span>
-						{typeof item.count === "number" && item.count > 0 && (
-							<span className="pc-tab-counter">
-								{item.count}
-							</span>
-						)}
-					</DenteButton>
-				);
-			})}
+			<div className="pc-nav-segmented">
+				{desktopNavItems.map((item) => {
+					const Icon = item.icon;
+					const active = item.isMatch ? item.isMatch(activeTab) : activeTab === item.tab;
+					return (
+						<DenteButton
+							key={item.tab}
+							variant="ghost"
+							size="sm"
+							data-testid={`tab-${item.tab}`}
+							leftIcon={<Icon className="w-4 h-4 shrink-0" />}
+							className={`pc-tab-btn gap-2 ${active ? "active" : ""}`}
+							onClick={() => onSelectTab(item.tab)}
+						>
+							<span>{item.label}</span>
+							{typeof item.count === "number" && item.count > 0 && (
+								<span className="pc-tab-counter">
+									{item.count}
+								</span>
+							)}
+						</DenteButton>
+					);
+				})}
+			</div>
 		</nav>
 	);
 };

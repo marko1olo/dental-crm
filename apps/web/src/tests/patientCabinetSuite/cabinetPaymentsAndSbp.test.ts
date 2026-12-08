@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import {
@@ -209,8 +210,8 @@ describe("Patient Personal Portal - Statutory Tax Deduction (KND 1151156) & 54-F
 
 		assert.ok(html.includes("КНД 1151156"), "Should contain statutory form code KND 1151156");
 		assert.ok(html.includes("СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ"), "Should contain statutory title");
-		assert.ok(html.includes("ООО «Стоматологическая клиника ДЕНТЕ»"), "Should include clinic name");
-		assert.ok(html.includes("7841098765"), "Should include clinic INN");
+		assert.ok(html.includes(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName), "Should include clinic name");
+		assert.ok(html.includes(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn), "Should include clinic INN");
 		assert.ok(html.includes("Воронов"), "Should include patient family name");
 		assert.ok(html.includes("Алексей"), "Should include patient given name");
 		assert.ok(html.includes("2026"), "Should include tax year 2026");
@@ -223,8 +224,8 @@ describe("Patient Personal Portal - Statutory Tax Deduction (KND 1151156) & 54-F
 		const receiptHtml = generateDetailedReceiptHtml(paidInvoice, PATIENT_CABINET_PRESET_ALEXEY);
 
 		assert.ok(receiptHtml.includes("КАССОВЫЙ ЧЕК / ПРИХОД") || receiptHtml.includes("Кассовый чек"), "Should contain receipt header");
-		assert.ok(receiptHtml.includes("ООО «Стоматологическая клиника ДЕНТЕ»"), "Should include clinic name");
-		assert.ok(receiptHtml.includes("ИНН: 7841098765"), "Should include clinic INN");
+		assert.ok(receiptHtml.includes(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName), "Should include clinic name");
+		assert.ok(receiptHtml.includes(`ИНН: ${DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn}`), "Should include clinic INN");
 		assert.ok(receiptHtml.includes("Воронов Алексей Владимирович"), "Should contain patient name");
 		assert.ok(receiptHtml.includes(paidInvoice.invoiceNumber), "Should contain invoice number");
 		assert.ok(receiptHtml.includes("Код услуги:") || receiptHtml.includes("Код 804н:"), "Should list statutory nomenclature codes");

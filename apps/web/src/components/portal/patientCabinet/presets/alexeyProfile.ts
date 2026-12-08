@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
 import type { PatientPersonalCabinetData } from "../patientCabinetEngine";
 import { ALEXEY_INVOICES } from "./alexeyInvoices";
 import { ALEXEY_APPOINTMENTS } from "./alexeyAppointments";
@@ -14,13 +15,15 @@ export const PATIENT_CABINET_PRESET_ALEXEY: PatientPersonalCabinetData = {
 	birthDate: "1984-05-14",
 	cardNumber: "К-8842",
 	clinicInfo: {
-		legalName: "ООО «Стоматологическая клиника ДЕНТЕ»",
-		nameRu: "Клиника ДЕНТЕ",
-		inn: "7841098765",
-		kpp: "784101001",
-		ogrn: "1217800098765",
-		licenseNumber: "ЛО-78-01-011842 от 15.06.2021",
-		phone: "+7 (812) 345-67-89",
+		legalName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName,
+		nameRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+		inn: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn,
+		kpp: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicKpp,
+		ogrn: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicOgrn,
+		licenseNumber: DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber,
+		address: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
+		phone: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicPhone,
+		directorName: DEFAULT_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName,
 	},
 	curatingDoctor: "Д-р Смирнов А. В. (Хирург-имплантолог, ортопед)",
 	loyaltyBonusBalance: 12500,
@@ -33,14 +36,14 @@ export const PATIENT_CABINET_PRESET_ALEXEY: PatientPersonalCabinetData = {
 		{
 			id: "fam-member-alexey-spouse",
 			fullName: "Воронова Екатерина Павловна",
-			relationshipRu: "Супруг(а)",
+			relationshipRu: "Супруга",
 			birthDate: "1987-03-22",
 			phone: "+7 (999) 765-43-21",
 			cardNumber: "К-8843",
 			avatarInitials: "ЕВ",
 			allowSpendFamilyBalance: true,
 			allowBooking: true,
-			nextAppointmentDateIso: "2026-09-12",
+			nextAppointmentDateIso: "2026-12-12",
 			nextAppointmentTimeRu: "14:00",
 			nextAppointmentTitleRu: "Профессиональная гигиена и AirFlow",
 			nextAppointmentDoctor: "Д-р Лебедева Е. М.",
@@ -54,7 +57,7 @@ export const PATIENT_CABINET_PRESET_ALEXEY: PatientPersonalCabinetData = {
 			avatarInitials: "МВ",
 			allowSpendFamilyBalance: true,
 			allowBooking: true,
-			nextAppointmentDateIso: "2026-09-18",
+			nextAppointmentDateIso: "2026-12-18",
 			nextAppointmentTimeRu: "11:30",
 			nextAppointmentTitleRu: "Детский профилактический осмотр",
 			nextAppointmentDoctor: "Д-р Васильева Т. А.",

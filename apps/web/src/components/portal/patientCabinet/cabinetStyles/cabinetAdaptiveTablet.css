@@ -10,7 +10,7 @@
 	}
 
 	.pc-body {
-		padding: 12px;
+		padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 88px) 12px;
 		gap: 14px;
 	}
 

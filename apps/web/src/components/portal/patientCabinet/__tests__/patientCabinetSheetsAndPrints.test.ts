@@ -10,7 +10,7 @@ import { afterEach, describe, it } from "node:test";
 import React, { createElement } from "react";
 globalThis.React = React;
 import { renderToStaticMarkup } from "react-dom/server";
-import { computeCrc16Ccitt } from "@dental/shared";
+import { computeCrc16Ccitt, DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
 const { ConsentSigningSheet } = await import("../sheets/ConsentSigningSheet");
 const { SbpPaymentSheet } = await import("../sheets/SbpPaymentSheet");
 const { CareMemoSheet } = await import("../sheets/CareMemoSheet");
@@ -19,7 +19,7 @@ const { RescheduleSheet } = await import("../sheets/RescheduleSheet");
 import { DEMO_PATIENT_CABINET } from "../patientCabinetPresets";
 import {
 	calculateCabinetSummary, calculatePatientTaxDeduction,
-	generateCompletedWorksActHtml, generateConsentPrintHtml,
+	generateCompletedWorksActHtml, generateConsentPrintHtml, generateDetailedReceiptHtml,
 	generatePrescription107PrintHtml, generateSbpQrPayload, buildAvailableSbpBanks,
 	generatePaymentInvoiceHtml, generateExtract043Html,
 	generatePatientTaxCertificate1151156, generateTreatmentPlanEstimateHtml,
@@ -240,7 +240,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 
 		setRuntimeDemoMode(true);
 		const taxCertDemo = generatePatientTaxCertificate1151156(data, 2026);
-		assert.ok(taxCertDemo.includes("7841098765") && taxCertDemo.includes("М.П."));
+		assert.ok(taxCertDemo.includes(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn) && taxCertDemo.includes("М.П."));
 	});
 
 	it("8. Statutory Print: Form 107-1/u prescription blank HTML with Rp., Signa, clinic OGRN & QR verification", () => {
@@ -282,5 +282,87 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 		assert.ok(printHtml.includes(signedConsent.signatureAudit?.integrityHash || ""));
 		assert.ok(printHtml.includes(data.fullName));
 		assert.ok(printHtml.includes(data.phone));
+	});
+
+	it("10. Production Zero-Hardcode Print Gate: omits fake INN/license/address/doctor/bank when clinicInfo is absent", () => {
+		setRuntimeDemoMode(false);
+		const prodData = {
+			...data,
+			patientId: "pat-real-prod-1",
+			fullName: "Орлова Марина Сергеевна",
+			phone: "+79031112233",
+			curatingDoctor: "Д-р Новикова Т. А.",
+			clinicInfo: {
+				nameRu: "Стоматология Альфа",
+				legalName: "ООО «Альфа Дент»",
+				inn: "7701999888",
+				address: "г. Казань, ул. Баумана, д. 5",
+				phone: "+7 (843) 200-10-10",
+			},
+			documents: [],
+			consents: [],
+		};
+		const prodPlan = {
+			...data.treatmentPlans[0]!,
+			curatingDoctor: "Д-р Новикова Т. А.",
+			stages: data.treatmentPlans[0]!.stages.map((st) => ({
+				...st,
+				doctorName: "Д-р Новикова Т. А.",
+			})),
+		};
+		const invoice = data.invoices[0]!;
+		const signedConsent = signConsentWithPep(
+			{
+				id: "c-prod-1",
+				code: "IDS-PROD-1",
+				titleRu: "Согласие на осмотр",
+				categoryRu: "Терапия",
+				statutoryBasis: "323-ФЗ",
+				status: "pending_signature",
+				summaryTextRu: "Осмотр полости рта.",
+				fullTextContent: "Текст согласия.",
+			},
+			prodData.phone,
+			"112233",
+			prodData.fullName,
+		);
+		const rx: PatientPrescriptionItem = {
+			id: "rx-prod-1",
+			medicationName: "Ибупрофен",
+			dosageRu: "400 мг",
+			instructionRu: "При боли 1 таблетка",
+			durationRu: "3 дня",
+			doctorName: "Д-р Новикова Т. А.",
+			dateIso: "2026-09-01",
+			validityDays: 30,
+		};
+		const extractDoc: GeneratedDocumentSummary = {
+			id: "doc-prod-ext",
+			kind: "medical_card_extract_043",
+			title: "Выписка",
+			status: "issued",
+			dateIso: "2026-09-01",
+		};
+		const htmlBundle = [
+			generateCompletedWorksActHtml(invoice, prodData),
+			generateConsentPrintHtml(signedConsent, prodData),
+			generateDetailedReceiptHtml(invoice, prodData),
+			generatePaymentInvoiceHtml(invoice, prodData),
+			generatePrescription107PrintHtml(rx, prodData),
+			generateExtract043Html(extractDoc, prodData),
+			generateTreatmentPlanEstimateHtml(prodPlan, prodData),
+		].join("\n");
+
+		for (const forbidden of [
+			"7841098765",
+			"ЛО-78-01-011842",
+			"Невский пр-т",
+			"Д-р Смирнов",
+			"40702810938000123456",
+			"05481900010924",
+		]) {
+			assert.equal(htmlBundle.includes(forbidden), false, `Production prints must not leak hardcoded ${forbidden}`);
+		}
+		assert.ok(htmlBundle.includes("ООО «Альфа Дент»") && htmlBundle.includes("7701999888"));
 	});
 });

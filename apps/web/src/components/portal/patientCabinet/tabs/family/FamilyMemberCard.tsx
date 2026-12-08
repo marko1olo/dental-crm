@@ -44,7 +44,7 @@ export const FamilyMemberCard: React.FC<FamilyMemberCardProps> = ({
 						height: "44px",
 						borderRadius: "50%",
 						background: "var(--primary)",
-						color: "var(--paper)",
+						color: "#ffffff",
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",
@@ -61,7 +61,7 @@ export const FamilyMemberCard: React.FC<FamilyMemberCardProps> = ({
 						{member.fullName}
 					</strong>
 					<div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.8125rem", color: "var(--ink-muted)", marginTop: "2px" }}>
-						<span style={{ fontWeight: 600, color: "var(--primary)" }}>
+						<span style={{ fontWeight: 600, color: "var(--pc-accent-text, #0f766e)" }}>
 							{member.relationshipRu}
 						</span>
 						{age !== null && <span>&bull; {age} лет</span>}

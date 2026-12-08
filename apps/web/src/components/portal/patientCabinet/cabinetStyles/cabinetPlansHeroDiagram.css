@@ -2,14 +2,14 @@
 .pc-plan-hero-grid {
 	display: flex;
 	align-items: center;
-	gap: 24px;
+	gap: 18px;
 	flex-wrap: wrap;
 }
 
 .pc-ring-diagram-wrapper {
 	position: relative;
-	width: 130px;
-	height: 130px;
+	width: 104px;
+	height: 104px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -31,15 +31,15 @@
 }
 
 .pc-ring-percent {
-	font-size: 1.625rem;
-	font-weight: 900;
+	font-size: 1.125rem;
+	font-weight: 800;
 	color: var(--pc-text-main);
 	line-height: 1;
 }
 
 .pc-ring-subtext {
-	font-size: 0.75rem;
-	font-weight: 700;
+	font-size: 0.625rem;
+	font-weight: 600;
 	color: var(--pc-text-muted);
 	margin-top: 2px;
 }

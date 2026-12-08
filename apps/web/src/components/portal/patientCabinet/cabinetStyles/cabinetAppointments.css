@@ -1,18 +1,10 @@
 /* cabinetAppointments.css — Patient Cabinet Appointments & Visit Actions (Mandate 8b <= 120 lines) */
 .pc-next-visit-time {
-	font-size: 20px !important;
-	font-weight: 800 !important;
-	color: var(--primary) !important;
+	font-size: 1.25rem;
+	font-weight: 800;
+	color: var(--primary);
 	letter-spacing: 0.02em;
 	line-height: 1.2;
-}
-
-.pc-reception-qr-card {
-	border: 2px solid var(--primary);
-	background: var(--paper, var(--pc-surface, #ffffff));
-	border-radius: var(--pc-radius-md, 12px);
-	padding: 16px;
-	box-sizing: border-box;
 }
 
 .next-visit-card {

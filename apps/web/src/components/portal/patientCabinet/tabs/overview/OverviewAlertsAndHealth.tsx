@@ -4,13 +4,12 @@ import { DenteButton } from "../../../../ui/DenteButton";
 import type { DentalHealthIndexResult, PatientCabinetSummary, PatientInvoiceItem } from "../../patientCabinetEngine";
 import { formatRubles } from "../../patientCabinetEngine";
 import type { PatientCabinetTab } from "../../modal/types.js";
-import { OverviewReceptionQrBanner } from "./OverviewReceptionQrBanner";
 
 export interface OverviewAlertsAndHealthProps {
 	readonly summary: PatientCabinetSummary;
 	readonly healthIndex: DentalHealthIndexResult;
 	readonly firstUnpaid: PatientInvoiceItem | undefined;
-	readonly onOpenReceptionQr: () => void;
+	readonly onOpenReceptionQr?: (() => void) | undefined;
 	readonly onOpenTab: (tab: PatientCabinetTab) => void;
 	readonly onOpenSbpForInvoice: (inv: PatientInvoiceItem) => void;
 }
@@ -19,26 +18,23 @@ export const OverviewAlertsAndHealth: React.FC<OverviewAlertsAndHealthProps> = (
 	summary,
 	healthIndex,
 	firstUnpaid,
-	onOpenReceptionQr,
 	onOpenTab,
 	onOpenSbpForInvoice,
 }) => {
 	return (
 		<>
-			<OverviewReceptionQrBanner onOpenReceptionQr={onOpenReceptionQr} />
-
 			{(summary.unpaidInvoicesCount ?? 0) > 0 && (
 				<div className="pc-alert-banner warning" data-testid="unpaid-invoices-alert">
 					<div className="pc-alert-body">
-						<AlertCircle size={22} className="pc-icon-warning flex-shrink-0" />
+						<AlertCircle size={20} className="pc-icon-warning shrink-0" />
 						<div>
-							<strong>У вас есть неоплаченный счет на сумму {formatRubles(summary.totalUnpaidAmountRub)}</strong>
-							<p className="pc-alert-subtext">Оплатите счет моментально без комиссии через Систему Быстрых Платежей (СБП).</p>
+							<strong>Счёт к оплате: {formatRubles(summary.totalUnpaidAmountRub)}</strong>
+							<p className="pc-alert-subtext">Моментальная оплата без комиссии через СБП.</p>
 						</div>
 					</div>
 					<DenteButton
 						variant="secondary"
-						size="md"
+						size="sm"
 						leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 						onClick={() => {
 							if (firstUnpaid) onOpenSbpForInvoice(firstUnpaid);
@@ -53,15 +49,25 @@ export const OverviewAlertsAndHealth: React.FC<OverviewAlertsAndHealthProps> = (
 			{summary.pendingConsentsCount > 0 && (
 				<div className="pc-alert-banner danger" data-testid="pending-consents-alert">
 					<div className="pc-alert-body">
-						<ShieldAlert size={22} className="pc-icon-danger flex-shrink-0" />
+						<ShieldAlert size={20} className="pc-icon-danger shrink-0" />
 						<div>
-							<strong>Ожидают подписи согласия: {summary.pendingConsentsCount}</strong>
-							<p className="pc-alert-subtext">Подтвердите согласие на медицинское вмешательство по SMS прямо сейчас.</p>
+							<strong>
+								{`Нужно подписать ${summary.pendingConsentsCount} ${
+									summary.pendingConsentsCount % 10 === 1 && summary.pendingConsentsCount % 100 !== 11
+										? "согласие"
+										: summary.pendingConsentsCount % 10 >= 2 &&
+											  summary.pendingConsentsCount % 10 <= 4 &&
+											  (summary.pendingConsentsCount % 100 < 12 || summary.pendingConsentsCount % 100 > 14)
+											? "согласия"
+											: "согласий"
+								}`}
+							</strong>
+							<p className="pc-alert-subtext">Подтвердите согласие на лечение по SMS.</p>
 						</div>
 					</div>
 					<DenteButton
 						variant="secondary"
-						size="md"
+						size="sm"
 						leftIcon={<Smartphone className="w-4 h-4 shrink-0" />}
 						onClick={() => onOpenTab("documents")}
 					>
@@ -73,14 +79,14 @@ export const OverviewAlertsAndHealth: React.FC<OverviewAlertsAndHealthProps> = (
 			<div className="pc-card dental-health-index-card" data-testid="pc-overview-health-index">
 				<div className="pc-card-header">
 					<div className="pc-card-title">
-						<ShieldCheck size={20} className="pc-icon-primary" />
+						<ShieldCheck size={18} className="pc-icon-primary" />
 						<div>
-							<strong>Состояние зубов и индекс санации</strong>
-							<div className="pc-card-subtitle">{healthIndex.statusLabelRu} &bull; Формула FDI (32 зуба)</div>
+							<strong>Состояние зубов</strong>
+							<div className="pc-card-subtitle">{healthIndex.statusLabelRu} • Формула FDI</div>
 						</div>
 					</div>
 					<span className="pc-status-badge paid pc-sanitation-badge">
-						Здоровье зубов: {healthIndex.sanitationPercent}%
+						{healthIndex.sanitationPercent}%
 					</span>
 				</div>
 				<div className="pc-progress-bar-bg">

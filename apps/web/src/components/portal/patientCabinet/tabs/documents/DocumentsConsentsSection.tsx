@@ -1,7 +1,7 @@
 import React from "react";
 import { AlertTriangle, Eye, FileCheck, ShieldCheck, Smartphone } from "lucide-react";
 import type { PatientPersonalCabinetData, PatientStatutoryConsent } from "../../patientCabinetEngine";
-import { generateConsentPrintHtml, openPrintWindow } from "../../patientCabinetEngine";
+import { formatRussianDateIso, generateConsentPrintHtml, openPrintWindow } from "../../patientCabinetEngine";
 import { DenteButton } from "../../../../ui/DenteButton";
 
 export interface DocumentsConsentsSectionProps {
@@ -26,8 +26,8 @@ export const DocumentsConsentsSection: React.FC<DocumentsConsentsSectionProps> =
 		<section className="pc-section-card">
 			<div className="pc-card-header">
 				<div className="pc-card-title">
-					<FileCheck size={20} className="pc-icon-primary" />
-					<span>Информированные согласия (ИДС)</span>
+					<FileCheck size={20} className="pc-icon-primary shrink-0" />
+					<span>Информированные согласия</span>
 				</div>
 				<span className="pc-section-hint">Юридическая значимость цифровой подписи</span>
 			</div>
@@ -42,8 +42,8 @@ export const DocumentsConsentsSection: React.FC<DocumentsConsentsSectionProps> =
 						>
 							<div className="pc-consent-head">
 								<div>
-									<div className="pc-consent-code-row">
-										<span className="pc-consent-code-badge">{consent.code}</span>
+									<div className="pc-consent-code-row flex items-center flex-wrap gap-2">
+										<span className="pc-consent-code-badge px-2 py-0.5 rounded bg-[var(--pc-bg)] text-xs text-[var(--pc-text-muted)]">{consent.categoryRu}</span>
 										<strong className="pc-consent-title">{consent.titleRu}</strong>
 									</div>
 									<p className="pc-consent-summary">{consent.summaryTextRu}</p>
@@ -56,9 +56,12 @@ export const DocumentsConsentsSection: React.FC<DocumentsConsentsSectionProps> =
 								</div>
 							</div>
 							{isSigned && consent.signatureAudit && (
-								<div className="pc-audit-hash-badge">
-									<span className="pc-hash-text">
-										Криптографический хеш ПЭП (SHA-256): <code>{consent.signatureAudit.integrityHash}</code>
+								<div
+									className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--pc-text-muted)]"
+									data-testid={`signed-consent-meta-${consent.id}`}
+								>
+									<span>
+										Подписано по SMS{consent.signedAtIso ? ` • ${formatRussianDateIso(consent.signedAtIso.slice(0, 10))}` : ""}
 									</span>
 									<DenteButton
 										variant="secondary"
@@ -78,8 +81,7 @@ export const DocumentsConsentsSection: React.FC<DocumentsConsentsSectionProps> =
 									<DenteButton
 										variant="secondary"
 										size="sm"
-										className="pc-btn-secondary pc-sign-btn !border-[var(--primary)]/40 !text-[var(--primary)] font-semibold"
-										leftIcon={<Smartphone className="w-3.5 h-3.5" />}
+										leftIcon={<Smartphone className="w-3.5 h-3.5 shrink-0" />}
 										onClick={() => onStartConsentSigning(consent)}
 										data-testid={`sign-consent-btn-${consent.id}`}
 										data-legacy-testid={`sign-sms-btn-${consent.id}`}

@@ -32,6 +32,11 @@ export interface PatientPersonalCabinetData {
 		readonly phone?: string | undefined;
 		readonly kktZn?: string | undefined;
 		readonly fnNumber?: string | undefined;
+		readonly bankName?: string | undefined;
+		readonly bankBic?: string | undefined;
+		readonly bankCorrAccount?: string | undefined;
+		readonly checkingAccount?: string | undefined;
+		readonly directorName?: string | undefined;
 	} | undefined;
 	readonly curatingDoctor: string;
 	readonly curatingDoctorSpecialtyRu?: string | undefined;

@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, Download, Eye, Printer } from "lucide-react";
+import { CheckCircle2, Download, Eye } from "lucide-react";
 import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientTaxDeductionCalculation } from "../../patientCabinetEngine";
 import { formatRubles } from "../../patientCabinetEngine";
@@ -14,7 +14,6 @@ export interface DocumentsTaxStatBoxesProps {
 export const DocumentsTaxStatBoxes: React.FC<DocumentsTaxStatBoxesProps> = ({
 	taxDeductionCalc,
 	onDownloadTaxCertificateDirect,
-	onPrint,
 	onOpenTaxCertificateSheet,
 }) => {
 	return (
@@ -60,22 +59,12 @@ export const DocumentsTaxStatBoxes: React.FC<DocumentsTaxStatBoxesProps> = ({
 					<DenteButton
 						variant="secondary"
 						size="sm"
-						className="pc-tax-print-btn"
-						data-testid="print-tax-deduction-btn"
-						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-						onClick={onPrint}
-					>
-						Справка для налогового вычета (ФНС)
-					</DenteButton>
-					<DenteButton
-						variant="secondary"
-						size="sm"
 						className="pc-tax-view-btn"
 						data-testid="print-tax-knd-btn"
 						leftIcon={<Eye className="w-4 h-4 shrink-0" />}
 						onClick={onOpenTaxCertificateSheet}
 					>
-						Предпросмотр с печатью
+						Предпросмотр и печать
 					</DenteButton>
 				</div>
 			</div>

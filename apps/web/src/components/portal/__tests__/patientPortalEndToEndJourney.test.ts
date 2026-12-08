@@ -150,7 +150,7 @@ describe("Patient Portal End-to-End Journey — Alexey Voronov Full Lifecycle", 
 		assert.ok(/18[\s\u00A0]500/.test(html), "Displays exact 18 500 ₽ family bonus pool");
 		assert.ok(html.includes("Воронова Екатерина Павловна"), "Renders spouse family member card");
 		assert.ok(html.includes("Воронов Михаил Алексеевич"), "Renders child family member card");
-		assert.ok(html.includes("Оплата с общего счета"), "Renders balance spending permission toggle");
+		assert.ok(html.includes("Оплата с общего счёта"), "Renders balance spending permission toggle");
 	});
 
 	it("4. Treatment Plan Tab: FDI 11..48 formula, 63-FZ PEP approval & clinical scans", () => {
@@ -253,7 +253,13 @@ describe("Patient Portal End-to-End Journey — Alexey Voronov Full Lifecycle", 
 		assert.ok(html.includes("pc-tax-deduction-widget") || html.includes("documents-tax-deduction-widget"), "Renders tax deduction summary widget");
 		const taxCertHtml = generatePatientTaxCertificate1151156(enrichedData, 2026);
 		assert.ok(taxCertHtml.includes("1151156"), "Mentions KND 1151156");
-		assert.ok(taxCertHtml.includes("Код 1") || taxCertHtml.includes("Код 2"), "Includes service codes 1 / 2");
+		assert.ok(
+			taxCertHtml.includes("Код услуги «1»") ||
+				taxCertHtml.includes("Код услуги «2»") ||
+				taxCertHtml.includes("Код 1") ||
+				taxCertHtml.includes("Код 2"),
+			"Includes service codes 1 / 2",
+		);
 
 		// 1-Click Prescription Form 107-1/u print
 		assert.ok(html.includes(`print-prescription-btn-${samplePrescription.id}`), "Renders 107-1/u prescription print button");

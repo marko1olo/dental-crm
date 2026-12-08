@@ -161,7 +161,7 @@ describe("Patient Personal Portal - OverviewTab Dynamic Calendars & Family Pool"
 		);
 
 		assert.ok(html.includes("data-testid=\"pc-family-pool-pill\""), "Should render family pool pill");
-		assert.ok(html.includes("Семейный счет (4 чел.)"), "Should include family members count");
+		assert.ok(html.includes("Семейный счёт (4 чел.)"), "Should include family members count");
 		assert.ok(html.includes("45\u00A0000 ₽"), "Should include family balance");
 		assert.ok(html.includes("12\u00A0000 бонусов"), "Should include family bonus pool");
 	});
@@ -224,11 +224,8 @@ describe("Patient Personal Portal - AppointmentsTab & FamilyTab Ergonomics", () 
 		assert.ok(html.includes("14:30"), "Should render bold visit time");
 		assert.ok(html.includes("Д-р Смирнов Андрей Васильевич"), "Should render doctor name");
 		assert.ok(html.includes("Кабинет № 4"), "Should render room number");
-		assert.ok(html.includes("data-testid=\"btn-cancel-trigger-apt-8842-1\""), "Should render cancellation trigger");
-		assert.ok(html.includes("data-testid=\"btn-reception-qr-apt-8842-1\""), "Should render reception QR button");
-		assert.ok(html.includes("iCal"), "Should render Apple iCal button");
-		assert.ok(html.includes("Google"), "Should render Google Calendar button");
-		assert.ok(html.includes("Яндекс"), "Should render Yandex Calendar button");
+		assert.ok(html.includes("data-testid=\"btn-more-actions-apt-8842-1\""), "Should render 'Ещё' toggle collapsing secondary actions");
+		assert.ok(html.includes("Ещё"), "Should render collapsed secondary actions label");
 	});
 
 	it("renders FamilyTab with shared family deposit, bonus pool, member cards, and booking triggers", () => {
@@ -246,10 +243,10 @@ describe("Patient Personal Portal - AppointmentsTab & FamilyTab Ergonomics", () 
 		assert.ok(html.includes(formatRubles(84000)), "Should render shared balance");
 		assert.ok(html.includes("18\u00A0500") && html.includes("бонусов"), "Should render bonus pool");
 		assert.ok(html.includes("Воронова Екатерина Павловна"), "Should render spouse card");
-		assert.ok(html.includes("Супруг(а)"), "Should render relationship tag");
+		assert.ok(html.includes("Супруга"), "Should render relationship tag");
 		assert.ok(html.includes("Воронов Михаил Алексеевич"), "Should render child card");
 		assert.ok(html.includes("Сын"), "Should render child relationship");
-		assert.ok(html.includes("Оплата с общего счета"), "Should render balance permission");
+		assert.ok(html.includes("Оплата с общего счёта"), "Should render balance permission");
 		assert.ok(html.includes("data-testid=\"btn-toggle-add-family-member\""), "Should render add member button");
 	});
 
@@ -271,7 +268,7 @@ describe("Patient Personal Portal - AppointmentsTab & FamilyTab Ergonomics", () 
 
 		assert.ok(html.includes("data-testid=\"pc-family-empty-state\""), "Should render family empty state");
 		assert.ok(html.includes("Семейный профиль пока не заполнен"), "Should render empty title");
-		assert.ok(html.includes("+ Добавить члена семьи"), "Should render add member action button");
+		assert.ok(html.includes("Добавить члена семьи"), "Should render add member action button");
 		assert.ok(html.includes("0 ₽") || html.includes("0\u00A0₽"), "Should default balance to 0");
 	});
 });

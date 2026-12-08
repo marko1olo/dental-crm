@@ -12,25 +12,33 @@ import type {
 	PatientPrescriptionItem,
 } from "./patientCabinetEngine.js";
 import { formatRussianDateIso } from "./patientCabinetEngine.js";
+import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js";
 
 export function generatePrescription107PrintHtml(
 	rx: PatientPrescriptionItem,
 	data: PatientPersonalCabinetData,
 ): string {
-	const clinicName = "ООО «Стоматологическая клиника ДЕНТЕ»";
-	const clinicInn = "7841098765";
-	const clinicOgrn = "1217800098765";
-	const clinicLicense = "ЛО-78-01-011842 от 15.06.2021";
-	const clinicAddress = "г. Санкт-Петербург, Невский пр-т, д. 140, лит. А";
-	const clinicPhone = "+7 (812) 345-67-89";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicName = meta.clinicName;
+	const clinicInn = meta.clinicInn;
+	const clinicOgrn = meta.clinicOgrn;
+	const clinicLicense = meta.clinicLicense;
+	const clinicAddress = meta.clinicAddress;
+	const clinicPhone = meta.clinicPhone;
 	const rxDate = formatRussianDateIso(rx.dateIso || new Date().toISOString().slice(0, 10));
-	const doctor = rx.doctorName || data.curatingDoctor || "Д-р Смирнов А. В.";
+	const doctor = rx.doctorName || data.curatingDoctor || "Лечащий врач";
 	const validity = rx.validityDays ? `${rx.validityDays} дней` : "60 дней";
-	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "14 мая 1984 г.";
+	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана";
 
 	// QR-код электронной верификации рецепта по 63-ФЗ
-	const verifyUrl = `https://dente-clinic.ru/portal/rx/verify?id=${rx.id}&pat=${data.cardNumber}&sig=63fz`;
-	const qrCodeSvg = generateQrCodeSvg(verifyUrl, { size: 90 });
+	const verifyPayload = `DENTE:RX:v1|id=${rx.id}|card=${data.cardNumber || ""}|sig=63fz`;
+	const qrCodeSvg = generateQrCodeSvg(verifyPayload, { size: 90 });
+
+	const stampLines = [
+		clinicAddress ? `Адрес: ${clinicAddress}` : "",
+		[clinicPhone ? `Тел.: ${clinicPhone}` : "", clinicOgrn ? `ОГРН: ${clinicOgrn}` : ""].filter(Boolean).join(" &bull; "),
+		[clinicInn ? `ИНН: ${clinicInn}` : "", clinicLicense ? `Лицензия: ${clinicLicense}` : ""].filter(Boolean).join(" &bull; "),
+	].filter(Boolean);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -75,10 +83,7 @@ export function generatePrescription107PrintHtml(
     <!-- Штамп медорганизации -->
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
       <div class="org-stamp-box">
-        <strong>${clinicName}</strong><br>
-        Адрес: ${clinicAddress}<br>
-        Тел.: ${clinicPhone} &bull; ОГРН: ${clinicOgrn}<br>
-        ИНН: ${clinicInn} &bull; Лицензия: ${clinicLicense}
+        <strong>${clinicName}</strong>${stampLines.length > 0 ? `<br>${stampLines.join("<br>")}` : ""}
       </div>
       <div style="text-align: right; font-size: 9.5px; color: #475569;">
         Министерство здравоохранения РФ<br>
@@ -148,9 +153,9 @@ export function generatePrescription107PrintHtml(
       </div>
 
       <div class="clinic-rx-stamp">
-        <span>ООО «Стоматологическая клиника ДЕНТЕ»</span>
+        <span>${clinicName}</span>
         <span style="font-size: 8px; margin: 3px 0; border-top: 1px solid #1e3a8a; border-bottom: 1px solid #1e3a8a; padding: 1px 0;">Для рецептов</span>
-        <span style="font-size: 6.5px;">г. Санкт-Петербург</span>
+        ${clinicInn ? `<span style="font-size: 6.5px;">ИНН ${clinicInn}</span>` : ""}
       </div>
     </div>
   </div>

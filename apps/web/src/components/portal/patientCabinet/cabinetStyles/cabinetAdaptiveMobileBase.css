@@ -75,13 +75,8 @@
 		padding: 10px;
 	}
 
-	/* Mandate 8p: Purge duplicate profile hero card on mobile (it duplicates sticky .pc-header and wastes 220px) */
-	.pc-status-hero-card {
-		display: none !important;
-	}
-
 	.pc-body {
-		padding: 12px 10px 96px 10px;
+		padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 88px) 12px;
 		gap: 12px;
 	}
 

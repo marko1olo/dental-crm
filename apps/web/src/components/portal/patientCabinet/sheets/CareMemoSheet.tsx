@@ -137,18 +137,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 				</div>
 
 				<div
-					style={{
-						background: "var(--pc-bg, #ffffff)",
-						padding: "16px",
-						borderRadius: "16px",
-						border: "2px solid var(--pc-border)",
-						boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
-						display: "flex",
-						justifyContent: "center",
-						alignItems: "center",
-						margin: "0 auto",
-						maxWidth: "240px",
-					}}
+					className="pc-qr-sheet-box"
 					dangerouslySetInnerHTML={{
 						__html: careMemo.qrCodeSvg,
 					}}
@@ -160,21 +149,21 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 
 				<div style={{ width: "100%", display: "flex", gap: "8px", marginTop: "8px" }}>
 					<DenteButton
-						variant="primary"
-						size="lg"
-						onClick={onSendWhatsApp}
-						leftIcon={<Send className="w-4 h-4" />}
-						className="pc-btn-primary flex-1 !bg-[var(--ok-fg)]"
-					>
-						WhatsApp
-					</DenteButton>
-					<DenteButton
 						variant="secondary"
 						size="lg"
 						onClick={onClose}
 						className="pc-btn-secondary flex-1"
 					>
 						Готово
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="lg"
+						onClick={onSendWhatsApp}
+						leftIcon={<Send className="w-4 h-4" />}
+						className="pc-btn-primary flex-1"
+					>
+						Отправить в WhatsApp
 					</DenteButton>
 				</div>
 			</div>

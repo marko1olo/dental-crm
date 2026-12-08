@@ -187,7 +187,40 @@ export function translateMedicalTermToFriendly(
 		};
 	}
 
-	// 5. Имплантация
+	// 5. Ортопедия / Коронки / Абатменты (проверяется до имплантации, т.к. коронка часто ставится на имплантат)
+	if (lower.includes("абатмент")) {
+		return {
+			friendlyName: "Индивидуальный абатмент для имплантата",
+			categoryGroup: "crowns",
+			categoryGroupRu: "Коронки и реставрации",
+			groupIcon: "Crown",
+			plainDescriptionRu:
+				"Высокоточный титановый соединительный элемент, обеспечивающий надёжную фиксацию коронки на имплантате",
+		};
+	}
+
+	if (
+		lower.includes("коронк") ||
+		lower.includes("циркони") ||
+		lower.includes("e.max") ||
+		lower.includes("emax") ||
+		lower.includes("вкладк") ||
+		lower.includes("протез") ||
+		lower.includes("винир") ||
+		lower.includes("a16.07.004") ||
+		lower.includes("a16.07.006")
+	) {
+		return {
+			friendlyName: "Ортопедическая коронка и реставрация",
+			categoryGroup: "crowns",
+			categoryGroupRu: "Коронки и реставрации",
+			groupIcon: "Crown",
+			plainDescriptionRu:
+				"Изготовление и постоянная фиксация анатомической керамической коронки для полного восстановления жевательной функции",
+		};
+	}
+
+	// 6. Имплантация
 	if (
 		lower.includes("имплант") ||
 		lower.includes("straumann") ||
@@ -202,28 +235,6 @@ export function translateMedicalTermToFriendly(
 			groupIcon: "Shield",
 			plainDescriptionRu:
 				"Установка премиального биосовместимого титанового имплантата с пожизненной гарантией производителя",
-		};
-	}
-
-	// 6. Ортопедия / Коронки
-	if (
-		lower.includes("коронк") ||
-		lower.includes("циркони") ||
-		lower.includes("e.max") ||
-		lower.includes("emax") ||
-		lower.includes("вкладк") ||
-		lower.includes("протез") ||
-		lower.includes("винир") ||
-		lower.includes("a16.07.004") ||
-		lower.includes("a16.07.006")
-	) {
-		return {
-			friendlyName: "Ортопедическая коронка/реставрация",
-			categoryGroup: "crowns",
-			categoryGroupRu: "Коронки и реставрации",
-			groupIcon: "Crown",
-			plainDescriptionRu:
-				"Изготовление и постоянная фиксация анатомической керамической коронки для полного восстановления жевательной функции",
 		};
 	}
 
@@ -408,8 +419,8 @@ export function groupServicesIntoFriendlyBlocks(
 export function generateFriendlyBillingWhatsAppMessage(
 	patientName: string,
 	breakdown: FriendlyBillingBreakdown,
-	clinicName: string = "Стоматологическая клиника ДЕНТЕ",
-	clinicPhone: string = "+7 (495) 789-01-23",
+	clinicName: string = "Стоматологическая клиника",
+	clinicPhone: string = "",
 ): string {
 	const lines: string[] = [
 		`Здравствуйте, уважаемый(ая) ${patientName}!`,
@@ -430,7 +441,9 @@ export function generateFriendlyBillingWhatsAppMessage(
 	}
 
 	lines.push("");
-	lines.push(`По любым вопросам звоните: ${clinicPhone}`);
+	if (clinicPhone) {
+		lines.push(`По любым вопросам звоните: ${clinicPhone}`);
+	}
 	lines.push("Спасибо за доверие к нашей клинике!");
 
 	return lines.join("\n");

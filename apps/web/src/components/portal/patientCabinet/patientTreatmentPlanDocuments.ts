@@ -20,6 +20,7 @@ import {
 	formatRubles,
 	formatRussianDateIso,
 } from "./patientCabinetEngine.js";
+import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js";
 
 /**
  * Подписывает план лечения простой электронной подписью (63-ФЗ ПЭП)
@@ -55,18 +56,25 @@ export function signTreatmentPlanWithPep(
 
 /**
  * Генерирует официальную печатную смету к плану комплексного стоматологического лечения
- * в стандартах полиграфической верстки (А4, реквизиты клиники, детализация 804н, блок ПЭП 63-ФЗ)
+ * в стандартах полиграфической верстки (А4, реквизиты клиники, блок ПЭП 63-ФЗ)
  */
 export function generateTreatmentPlanEstimateHtml(
 	plan: PatientTreatmentPlan,
 	data: PatientPersonalCabinetData,
 ): string {
-	const clinicName = "ООО «Стоматологическая клиника ДЕНТЕ»";
-	const clinicInn = "7841098765";
-	const clinicKpp = "784101001";
-	const clinicLicense = "ЛО-78-01-011842 от 15.06.2021";
-	const clinicAddress = "г. Санкт-Петербург, Невский пр-т, д. 140, лит. А";
-	const clinicPhone = "+7 (812) 345-67-89";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicName = meta.clinicName;
+	const clinicInn = meta.clinicInn;
+	const clinicKpp = meta.clinicKpp;
+	const clinicLicense = meta.clinicLicense;
+	const clinicAddress = meta.clinicAddress;
+	const clinicPhone = meta.clinicPhone;
+	const legalParts = [
+		clinicInn ? `ИНН: ${clinicInn}` : "",
+		clinicKpp ? `КПП: ${clinicKpp}` : "",
+		clinicLicense ? `Лицензия: ${clinicLicense}` : "",
+	].filter(Boolean);
+	const contactParts = [clinicAddress, clinicPhone ? `Тел: ${clinicPhone}` : ""].filter(Boolean);
 
 	const createdDateRu = plan.createdAtIso
 		? formatRussianDateIso(plan.createdAtIso.slice(0, 10))
@@ -187,8 +195,8 @@ export function generateTreatmentPlanEstimateHtml(
       <div class="header-top">
         <div class="header-clinic">
           <h1>${clinicName}</h1>
-          <p>ИНН: ${clinicInn} &bull; КПП: ${clinicKpp} &bull; Лицензия: ${clinicLicense}</p>
-          <p>${clinicAddress} &bull; Тел: ${clinicPhone}</p>
+          ${legalParts.length > 0 ? `<p>${legalParts.join(" &bull; ")}</p>` : ""}
+          ${contactParts.length > 0 ? `<p>${contactParts.join(" &bull; ")}</p>` : ""}
         </div>
         <div class="header-doc-title">
           <h2>СМЕТА УСЛУГ</h2>
@@ -228,7 +236,7 @@ export function generateTreatmentPlanEstimateHtml(
         СТАНДАРТ ЧЕСТНОЙ ЦЕНЫ DENTE — ВСЁ ВКЛЮЧЕНО
       </div>
       <div>
-        Анестезия современным карпульным анестетиком (Septanest/Убистезин), прицельная радиовизиография зубов и изоляция операционного поля системой коффердам (OptiDam) включены в стоимость каждого этапа без дополнительных доплат (0 ₽).
+        Местная анестезия современным препаратом, прицельная радиовизиография и изоляция рабочего поля включены в стоимость каждого этапа без дополнительных доплат (0 ₽).
       </div>
     </div>
 
@@ -250,7 +258,7 @@ export function generateTreatmentPlanEstimateHtml(
     </div>
 
     <div class="legal-notice">
-      Смета составлена в соответствии с Федеральным законом № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Правилами предоставления медицинскими организациями платных медицинских услуг (Постановление Правительства РФ № 736). Оплата производится поэтапно по факту выполнения клинических этапов. Гарантийные обязательства клиники действуют в соответствии с Положением о гарантиях ООО «Стоматологическая клиника ДЕНТЕ».
+      Смета составлена в соответствии с Федеральным законом № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Правилами предоставления медицинскими организациями платных медицинских услуг (Постановление Правительства РФ № 736). Оплата производится поэтапно по факту выполнения клинических этапов. Гарантийные обязательства клиники действуют в соответствии с Положением о гарантиях ${clinicName}.
     </div>
 
     ${pepStampHtml}

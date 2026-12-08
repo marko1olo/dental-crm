@@ -209,8 +209,8 @@ export function mapServerPortalMeToCabinetData(
 	const documents = Array.isArray(payload.documents) ? payload.documents : [];
 	const rawScans = Array.isArray(payload.scans) ? payload.scans : [];
 	const clinicInfo = payload.clinicInfo;
-	const resolvedClinicName = clinicInfo?.legalName || clinicInfo?.nameRu || "Стоматологическая клиника ДЕНТЕ";
-	const resolvedClinicAddress = clinicInfo?.address || "г. Москва, ул. Арбат, д. 24";
+	const resolvedClinicName = clinicInfo?.legalName || clinicInfo?.nameRu || "Стоматологическая клиника";
+	const resolvedClinicAddress = clinicInfo?.address || "";
 
 	// Map real clinical scans (RVG / OPTG / CT / TRG)
 	const mappedScans: PatientDiagnosticScan[] = rawScans.map((s, index) => {
@@ -241,7 +241,7 @@ export function mapServerPortalMeToCabinetData(
 			doseMicroSv: Number(Reflect.get(s, "doseMicroSv") || 2.0),
 			previewUrl:
 				getStr(s, "previewUrl") ||
-				(Reflect.get(s, "storagePath") ? `/api/imaging/studies/${scanId}/file` : "/radiology/sample_rvg_tooth16.jpg"),
+				(Reflect.get(s, "storagePath") ? `/api/imaging/studies/${scanId}/file` : undefined),
 			conclusionRu:
 				getStr(s, "conclusionRu", "aiSummary") ||
 				"Контрольный снимок без признаков патологических изменений.",

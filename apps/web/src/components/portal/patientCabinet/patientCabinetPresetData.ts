@@ -7,6 +7,7 @@
  * - Дмитрий Константинович Соколов (первичный пациент с острой болью, пульпит #4.6)
  */
 
+import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
 import type { PatientPersonalCabinetData } from "./patientCabinetEngine";
 
 // ============================================================================
@@ -59,8 +60,8 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 			doctorName: "Д-р Лебедева Елена Михайловна",
 			doctorSpecialtyRu: "Гигиенист-пародонтолог",
 			roomNumber: "Кабинет № 1 (Профгигиена)",
-			clinicName: "DENTE Премиум на Невском",
-			clinicAddressRu: "г. Санкт-Петербург, Невский пр-т, д. 140",
+			clinicName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+			clinicAddressRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
 			titleRu: "Контрольный осмотр гигиены и полировка виниров пастой Prisma Gloss",
 			status: "scheduled",
 			priceRub: 0,
@@ -206,8 +207,8 @@ export const PATIENT_CABINET_PRESET_DMITRY: PatientPersonalCabinetData = {
 			doctorName: "Д-р Кузнецова Ольга Игоревна",
 			doctorSpecialtyRu: "Терапевт-эндодонтист",
 			roomNumber: "Кабинет № 2",
-			clinicName: "DENTE Премиум на Невском",
-			clinicAddressRu: "г. Санкт-Петербург, Невский пр-т, д. 140",
+			clinicName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+			clinicAddressRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
 			titleRu: "Неотложный прием по острой боли (пульпит зуба #4.6)",
 			status: "confirmed",
 			priceRub: 6500,

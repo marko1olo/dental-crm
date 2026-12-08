@@ -1,12 +1,11 @@
 .pc-all-inclusive-banner {
 	display: flex;
 	align-items: flex-start;
-	gap: 14px;
-	padding: 14px 16px;
+	gap: 12px;
+	padding: 12px 14px;
 	background: var(--pc-surface);
-	border: 1.5px solid var(--pc-primary);
+	border: 1px solid var(--pc-border);
 	border-radius: var(--pc-radius-md);
-	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.06);
 	box-sizing: border-box;
 }
 

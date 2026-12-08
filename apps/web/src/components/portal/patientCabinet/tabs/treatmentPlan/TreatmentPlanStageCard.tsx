@@ -59,7 +59,7 @@ export const TreatmentPlanStageCard: React.FC<TreatmentPlanStageCardProps> = ({
 				<div className="pc-stage-body">
 					<div className="pc-stage-included-pill">
 						<Sparkles size={14} className="pc-icon-primary" />
-						<span>Всё включено: анестезия 0 ₽, снимки 0 ₽, изоляция коффердамом 0 ₽</span>
+						<span>Всё включено: анестезия, контрольные снимки и стерильный набор</span>
 					</div>
 					<div className="pc-stage-procedures-list">
 						<span className="pc-proc-list-header">Процедуры этапа:</span>

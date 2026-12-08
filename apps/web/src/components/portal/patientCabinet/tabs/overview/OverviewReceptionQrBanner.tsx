@@ -1,31 +1,48 @@
 import React from "react";
-import { QrCode } from "lucide-react";
+import { Maximize2, QrCode } from "lucide-react";
 import { DenteButton } from "../../../../ui/DenteButton";
+import {
+	generateReceptionCheckinQrPayload,
+	type PatientPersonalCabinetData,
+} from "../../patientCabinetEngine";
 
 export interface OverviewReceptionQrBannerProps {
+	readonly data?: PatientPersonalCabinetData | undefined;
 	readonly onOpenReceptionQr: () => void;
 }
 
 export const OverviewReceptionQrBanner: React.FC<OverviewReceptionQrBannerProps> = ({
+	data,
 	onOpenReceptionQr,
 }) => {
+	const qrSvg = data ? generateReceptionCheckinQrPayload(data).qrCodeSvg : null;
+
 	return (
 		<div className="pc-card pc-reception-qr-card" data-testid="reception-qr-banner">
 			<div className="pc-reception-banner-content">
-				<div className="pc-reception-icon-wrapper">
-					<QrCode size={26} />
-				</div>
+				{qrSvg ? (
+					<div
+						className="pc-qr-preview-box"
+						aria-label="QR-пропуск на стойку регистрации"
+						dangerouslySetInnerHTML={{ __html: qrSvg }}
+					/>
+				) : (
+					<div className="pc-reception-icon-wrapper">
+						<QrCode size={28} />
+					</div>
+				)}
 				<div className="pc-reception-text">
-					<h3 className="pc-reception-title">QR-код для стойки регистрации</h3>
+					<h3 className="pc-reception-title">Пропуск на регистратуру</h3>
 					<p className="pc-reception-desc">
-						Покажите экран администратору или поднесите к 2D-сканеру для моментальной отметки о прибытии
+						Покажите QR-код администратору или поднесите к 2D-сканеру при входе
 					</p>
 				</div>
 				<DenteButton
 					variant="secondary"
 					size="md"
+					fullWidth
 					className="pc-reception-open-btn"
-					leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
+					leftIcon={<Maximize2 className="w-4 h-4 shrink-0" />}
 					onClick={onOpenReceptionQr}
 					data-testid="btn-show-reception-qr"
 				>

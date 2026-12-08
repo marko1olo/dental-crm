@@ -4,9 +4,9 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 	{
 		id: "inv-2026-089",
 		invoiceNumber: "СЧ-2026/089",
-		issueDateIso: "2026-08-20",
-		dueDateIso: "2026-08-27",
-		titleRu: "Фиксация постоянной циркониевой коронки Katana ML на имплант #2.6",
+		issueDateIso: "2026-12-08",
+		dueDateIso: "2026-12-15",
+		titleRu: "Фиксация постоянной циркониевой коронки на имплант зуба 2.6",
 		totalAmountRub: 35000,
 		paidAmountRub: 0,
 		remainingAmountRub: 35000,
@@ -14,7 +14,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 		items: [
 			{
 				code: "A16.07.006.002",
-				titleRu: "Установка коронки из диоксида циркония Katana ML на имплантат Osstem",
+				titleRu: "Установка коронки из диоксида циркония на имплантат",
 				quantity: 1,
 				priceRub: 29000,
 				totalRub: 29000,
@@ -22,7 +22,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 			},
 			{
 				code: "A16.07.004",
-				titleRu: "Индивидуальный титановый абатмент Osstem с винтовой фиксацией",
+				titleRu: "Индивидуальный титановый абатмент с винтовой фиксацией",
 				quantity: 1,
 				priceRub: 6000,
 				totalRub: 6000,
@@ -35,7 +35,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 		invoiceNumber: "СЧ-2026/074",
 		issueDateIso: "2026-08-10",
 		dueDateIso: "2026-08-10",
-		titleRu: "Фиксация керамических виниров E.max (#1.1, #1.2, #2.1, #2.2) и коронки #1.6",
+		titleRu: "Фиксация керамических виниров (1.1, 1.2, 2.1, 2.2) и коронки 1.6",
 		totalAmountRub: 89000,
 		paidAmountRub: 89000,
 		remainingAmountRub: 0,
@@ -46,7 +46,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 		items: [
 			{
 				code: "A16.07.003",
-				titleRu: "Адгезивная фиксация керамического винира IPS e.max Press",
+				titleRu: "Фиксация цельнокерамического винира",
 				quantity: 4,
 				priceRub: 18000,
 				totalRub: 72000,
@@ -54,7 +54,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 			},
 			{
 				code: "A16.07.006",
-				titleRu: "Винтовая фиксация циркониевой коронки на имплант Osstem #1.6",
+				titleRu: "Винтовая фиксация циркониевой коронки на имплант зуба 1.6",
 				quantity: 1,
 				priceRub: 17000,
 				totalRub: 17000,
@@ -67,7 +67,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 		invoiceNumber: "СЧ-2026/052",
 		issueDateIso: "2026-06-25",
 		dueDateIso: "2026-06-25",
-		titleRu: "Навигационная установка 2 имплантатов Osstem TS III (#1.6, #2.6)",
+		titleRu: "Навигационная установка двух имплантатов (зубы 1.6 и 2.6)",
 		totalAmountRub: 110000,
 		paidAmountRub: 110000,
 		remainingAmountRub: 0,
@@ -78,7 +78,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 		items: [
 			{
 				code: "A16.07.054",
-				titleRu: "Дентальная имплантация системы Osstem TS III SA (Южная Корея)",
+				titleRu: "Установка дентального имплантата по 3D-шаблону",
 				quantity: 2,
 				priceRub: 45000,
 				totalRub: 90000,
@@ -86,7 +86,7 @@ export const ALEXEY_INVOICES: readonly PatientInvoiceItem[] = [
 			},
 			{
 				code: "A16.07.054.001",
-				titleRu: "Применение хирургического 3D шаблона навигационной хирургии",
+				titleRu: "Изготовление хирургического 3D-шаблона",
 				quantity: 1,
 				priceRub: 20000,
 				totalRub: 20000,

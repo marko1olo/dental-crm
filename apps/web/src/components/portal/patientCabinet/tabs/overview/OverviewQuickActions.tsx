@@ -50,7 +50,7 @@ export const OverviewQuickActions: React.FC<OverviewQuickActionsProps> = ({
 				}}
 				data-testid="quick-action-pay"
 			>
-				<span>Оплатить счет</span>
+				<span>Оплатить счёт</span>
 				{(summary.unpaidInvoicesCount ?? 0) > 0 && (
 					<span className="pc-tab-counter">{summary.unpaidInvoicesCount}</span>
 				)}
@@ -75,7 +75,7 @@ export const OverviewQuickActions: React.FC<OverviewQuickActionsProps> = ({
 				onClick={onOpenCareMemo}
 				data-testid="quick-action-care"
 			>
-				Памятка после приема
+				Памятка после приёма
 			</DenteButton>
 		</div>
 	);

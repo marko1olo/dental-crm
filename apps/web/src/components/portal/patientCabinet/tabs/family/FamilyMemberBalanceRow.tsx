@@ -16,15 +16,7 @@ export const FamilyMemberBalanceRow: React.FC<FamilyMemberBalanceRowProps> = ({
 
 	return (
 		<div
-			style={{
-				display: "flex",
-				justifyContent: "space-between",
-				alignItems: "center",
-				padding: "8px 12px",
-				background: "var(--pc-bg-subtle, #f8fafc)",
-				borderRadius: "8px",
-				fontSize: "0.8125rem",
-			}}
+			className="flex justify-between items-center px-3 py-2 bg-[var(--paper-soft)] rounded-lg text-xs"
 		>
 			<div className="flex items-center gap-1.5">
 				{isAllowed ? (
@@ -33,14 +25,16 @@ export const FamilyMemberBalanceRow: React.FC<FamilyMemberBalanceRowProps> = ({
 					<Lock size={14} className="text-[var(--danger)] shrink-0" />
 				)}
 				<span className={isAllowed ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}>
-					Оплата с общего счета
+					Оплата с общего счёта
 				</span>
 			</div>
 			<DenteButton
-				variant="ghost"
+				variant="secondary"
 				size="sm"
 				onClick={() => onToggleBalancePermission(member.id)}
-				className={isAllowed ? "text-[var(--success)] underline" : "text-[var(--danger)] underline"}
+				className={`min-h-[44px] sm:min-h-0 shrink-0 ${
+					isAllowed ? "text-[var(--pc-success-fg,#047857)]" : "text-[var(--pc-danger-fg,#b91c1c)]"
+				}`}
 			>
 				{isAllowed ? "Разрешено" : "Запрещено"}
 			</DenteButton>

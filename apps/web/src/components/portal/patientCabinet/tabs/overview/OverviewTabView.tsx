@@ -10,6 +10,7 @@ import { OverviewStatusHero } from "./OverviewStatusHero";
 import { OverviewQuickActions } from "./OverviewQuickActions";
 import { OverviewNextAppointmentCard } from "./OverviewNextAppointmentCard";
 import { OverviewAlertsAndHealth } from "./OverviewAlertsAndHealth";
+import { OverviewReceptionQrBanner } from "./OverviewReceptionQrBanner";
 import { OverviewSomaticCard } from "./OverviewSomaticCard";
 import { OverviewSummaryGrid } from "./OverviewSummaryGrid";
 import { getAppointmentCalendarDates } from "./overviewDates";
@@ -50,9 +51,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 	);
 
 	return (
-		<div className="pc-tab-content-container" data-testid="pc-overview-tab">
-			<OverviewStatusHero data={data} />
-			{pwaSlot}
+		<div className="pc-tab-content-container pc-overview-layout" data-testid="pc-overview-tab">
 			<OverviewQuickActions
 				summary={summary}
 				firstUnpaid={firstUnpaid}
@@ -62,25 +61,37 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 				onOpenCareMemo={onOpenCareMemo}
 				onOpenReceptionQr={onOpenReceptionQr}
 			/>
-			{summary.nextAppointment && (
-				<OverviewNextAppointmentCard
-					appt={summary.nextAppointment}
-					countdown={nextApptCountdown}
-					onOpenSelfCheckin={onOpenSelfCheckin}
-					onOpenReceptionQr={onOpenReceptionQr}
-					onOpenReschedule={onOpenReschedule}
-				/>
-			)}
-			<OverviewAlertsAndHealth
-				summary={summary}
-				healthIndex={healthIndex}
-				firstUnpaid={firstUnpaid}
-				onOpenReceptionQr={onOpenReceptionQr}
-				onOpenTab={onOpenTab}
-				onOpenSbpForInvoice={onOpenSbpForInvoice}
-			/>
-			<OverviewSomaticCard data={data} onOpenSelfCheckin={onOpenSelfCheckin} />
-			<OverviewSummaryGrid summary={summary} />
+
+			<OverviewStatusHero data={data} onOpenTab={onOpenTab} />
+
+			<div className="pc-overview-grid">
+				<div className="pc-overview-main">
+					{summary.nextAppointment && (
+						<OverviewNextAppointmentCard
+							appt={summary.nextAppointment}
+							countdown={nextApptCountdown}
+							clinicPhone={data.clinicInfo?.phone}
+							onOpenSelfCheckin={onOpenSelfCheckin}
+							onOpenReceptionQr={onOpenReceptionQr}
+							onOpenReschedule={onOpenReschedule}
+						/>
+					)}
+					<OverviewAlertsAndHealth
+						summary={summary}
+						healthIndex={healthIndex}
+						firstUnpaid={firstUnpaid}
+						onOpenTab={onOpenTab}
+						onOpenSbpForInvoice={onOpenSbpForInvoice}
+					/>
+					<OverviewSomaticCard data={data} onOpenSelfCheckin={onOpenSelfCheckin} />
+					{pwaSlot}
+				</div>
+
+				<aside className="pc-overview-aside">
+					<OverviewReceptionQrBanner data={data} onOpenReceptionQr={onOpenReceptionQr} />
+					<OverviewSummaryGrid summary={summary} />
+				</aside>
+			</div>
 		</div>
 	);
 };

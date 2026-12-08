@@ -12,33 +12,33 @@ export interface PatientHealthIndexCardProps {
 }
 
 export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = memo(({ healthIndex }) => {
-	const isExcellent = healthIndex.sanitationPercent >= 90;
-	const accentColor = isExcellent ? "var(--pc-success, #10b981)" : "var(--pc-primary, #0d9488)";
-	const accentLight = isExcellent ? "rgba(16, 185, 129, 0.15)" : "rgba(13, 148, 136, 0.15)";
+	const isExcellent = healthIndex.badgeStatus === "excellent";
+	const accentColor = isExcellent ? "var(--pc-success, #10b981)" : "var(--pc-accent-text, var(--pc-primary, #0d9488))";
+	const accentLight = isExcellent ? "var(--pc-success-light, rgba(16, 185, 129, 0.14))" : "var(--pc-primary-light, rgba(13, 148, 136, 0.14))";
 
 	return (
 		<div
 			className="pc-card dental-health-index-card"
 			data-testid="dental-health-index-card"
 			style={{
-				backgroundColor: "var(--pc-surface, #1e293b)",
-				border: `1.5px solid ${accentColor}`,
+				backgroundColor: "var(--pc-surface)",
+				border: "1px solid var(--pc-border)",
 				borderRadius: "12px",
-				padding: "14px 16px",
+				padding: "12px 14px",
 				display: "flex",
 				flexDirection: "column",
-				gap: "10px",
+				gap: "8px",
 			}}
 		>
 			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<ShieldCheck size={20} style={{ color: accentColor, flexShrink: 0 }} />
+					<ShieldCheck size={18} style={{ color: accentColor, flexShrink: 0 }} />
 					<div>
-						<strong style={{ fontSize: "15px", color: "var(--pc-text-main, var(--ink, #0f172a))" }}>
+						<strong style={{ fontSize: "14px", color: "var(--pc-text-main)" }}>
 							Состояние полости рта
 						</strong>
-						<div style={{ fontSize: "12px", color: "var(--pc-text-muted, #94a3b8)" }}>
-							{healthIndex.statusLabelRu} &bull; Клиническая формула FDI (32 зуба)
+						<div style={{ fontSize: "12px", color: "var(--pc-text-muted)" }}>
+							{healthIndex.statusLabelRu} &bull; Зубная формула (32 зуба)
 						</div>
 					</div>
 				</div>
@@ -48,11 +48,11 @@ export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = mem
 					style={{
 						backgroundColor: accentLight,
 						color: accentColor,
-						border: `1.5px solid ${accentColor}`,
+						border: "none",
 						padding: "4px 10px",
-						borderRadius: "12px",
-						fontWeight: 800,
-						fontSize: "13px",
+						borderRadius: "9999px",
+						fontWeight: 700,
+						fontSize: "12px",
 					}}
 				>
 					Здоровье зубов: {healthIndex.sanitationPercent}%
@@ -62,12 +62,12 @@ export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = mem
 			<div
 				data-testid="dental-health-summary-banner"
 				style={{
-					backgroundColor: "var(--pc-bg, #0f172a)",
-					border: "1px solid var(--pc-border, #334155)",
+					backgroundColor: "var(--pc-bg)",
+					border: "none",
 					borderRadius: "8px",
-					padding: "10px 12px",
-					fontSize: "13px",
-					fontWeight: 700,
+					padding: "8px 12px",
+					fontSize: "12.5px",
+					fontWeight: 600,
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "space-between",
@@ -75,17 +75,17 @@ export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = mem
 					gap: "8px",
 				}}
 			>
-				<span style={{ color: "var(--pc-text-main, var(--ink, #0f172a))" }}>
+				<span style={{ color: "var(--pc-text-main)" }}>
 					{healthIndex.formattedIndexRu}
-					{healthIndex.inTreatmentCount > 0 ? ` • В процессе ${healthIndex.inTreatmentCount}` : ""}
+					{healthIndex.inTreatmentCount > 0 ? ` • В процессе: ${healthIndex.inTreatmentCount}` : ""}
 				</span>
-				<span style={{ fontSize: "12px", color: "var(--pc-success, #10b981)", fontWeight: 600 }}>
+				<span style={{ fontSize: "12px", color: accentColor, fontWeight: 600 }}>
 					Цель: 100% здоровые зубы
 				</span>
 			</div>
 
 			<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-				<div className="pc-progress-bar-bg" style={{ height: "10px", borderRadius: "5px", background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
+				<div className="pc-progress-bar-bg" style={{ height: "8px", borderRadius: "4px", background: "var(--pc-surface-hover)", overflow: "hidden" }}>
 					<div
 						className="pc-progress-bar-fill"
 						style={{
@@ -96,7 +96,7 @@ export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = mem
 						}}
 					/>
 				</div>
-				<div style={{ fontSize: "12px", color: "var(--pc-text-muted, #94a3b8)", lineHeight: "1.3" }}>
+				<div style={{ fontSize: "12px", color: "var(--pc-text-muted)", lineHeight: "1.35" }}>
 					{healthIndex.encouragingNoteRu}
 				</div>
 			</div>

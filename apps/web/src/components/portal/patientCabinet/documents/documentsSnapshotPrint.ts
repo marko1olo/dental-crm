@@ -1,15 +1,18 @@
 import type { PatientPersonalCabinetData, GeneratedDocumentSummary } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
-import { generateExtract043Html } from "../patientMedicalCardExtractDocuments.js";
+import { generateMedicalCardExtractHtml } from "../patientMedicalCardExtractDocuments.js";
+import { formatClinicRequisitesLine, resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
 
 export function generateDocumentSnapshotHtml(
 	doc: GeneratedDocumentSummary,
 	data: PatientPersonalCabinetData,
 ): string {
 	if (doc.kind === "medical_card_extract_043" || doc.kind?.includes("043")) {
-		return generateExtract043Html(doc, data);
+		return generateMedicalCardExtractHtml(doc, data);
 	}
-	const clinicName = "ООО «Стоматологическая клиника ДЕНТЕ»";
+	const meta = resolveClinicDocumentMeta(data);
+	const clinicName = meta.clinicName;
+	const requisitesLine = formatClinicRequisitesLine(meta);
 	const docDate = formatRussianDateIso(doc.dateIso || doc.issueDateIso || new Date().toISOString().slice(0, 10));
 
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${doc.title} — ${clinicName}</title>
@@ -27,7 +30,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <div class="doc-container">
   <div class="header">
     <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800; text-transform:uppercase;">${clinicName}</h1>
-    <p style="margin:2px 0; font-size:11px; color:#475569;">ИНН 7841098765 • Лицензия ЛО-78-01-011842 • г. Санкт-Петербург, Невский пр-т, д. 140</p>
+    ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${requisitesLine}</p>` : ""}
     <h2 style="font-size:13px; margin:8px 0 0; color:#0d9488;">${doc.title}</h2>
     <p style="font-weight:600; color:#0f172a;">от ${docDate} г.</p>
   </div>
@@ -39,7 +42,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     ${doc.totalAmountRub !== undefined ? `<div class="meta-row"><span>Сумма:</span><strong>${formatRubles(doc.totalAmountRub)}</strong></div>` : ""}
   </div>
   <div style="padding: 12px 0; font-size: 11.5px; line-height: 1.5;">
-    <p>Официальный медицинский документ сформирован в медицинской информационной системе стоматологической клиники DENTE в соответствии с законодательством РФ (323-ФЗ) и Правилами платных медицинских услуг (ПП РФ № 736).</p>
+    <p>Официальный медицинский документ сформирован в медицинской информационной системе клиники «${clinicName}» в соответствии с законодательством РФ (323-ФЗ) и Правилами платных медицинских услуг (ПП РФ № 736).</p>
     <p>Электронная архивная копия документа зарегистрирована в защищенном реестре клиники со статусом «${doc.status === "issued" ? "Выдан и действителен" : "Черновик"}».</p>
   </div>
   ${doc.sha256 ? `<div class="stamp-box"><div><strong>Цифровой отпечаток архивной копии (SHA-256):</strong></div><div style="font-family:monospace; color:#0d9488; margin-top:3px;">${doc.sha256}</div><div style="color:#64748b; margin-top:3px;">Целостность и неизменность документа подтверждены криптографическим аудитом.</div></div>` : ""}
