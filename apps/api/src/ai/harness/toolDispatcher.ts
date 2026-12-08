@@ -22,6 +22,18 @@ import {
 } from "../dentalTools.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
 
+function isTaskPlan(value: unknown): value is TaskPlan {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		typeof Reflect.get(value, "taskId") === "string" &&
+		typeof Reflect.get(value, "goal") === "string" &&
+		Array.isArray(Reflect.get(value, "items")) &&
+		typeof Reflect.get(value, "createdAt") === "number" &&
+		typeof Reflect.get(value, "updatedAt") === "number"
+	);
+}
+
 const DESKTOP_IO_TOOLS = new Set([
 	"read_clinical_file",
 	"read_local_clinical_file",
@@ -337,12 +349,9 @@ export class ToolDispatcher {
 		const isFailed = Boolean(
 			toolResult &&
 				typeof toolResult === "object" &&
-				(("success" in toolResult &&
-					(toolResult as { success?: boolean }).success === false) ||
-					("error" in toolResult &&
-						Boolean((toolResult as { error?: unknown }).error)) ||
-					("status" in toolResult &&
-						(toolResult as { status?: string }).status === "failed")),
+				(Reflect.get(toolResult, "success") === false ||
+					Boolean(Reflect.get(toolResult, "error")) ||
+					Reflect.get(toolResult, "status") === "failed"),
 		);
 
 		if (isFailed) {
@@ -351,8 +360,7 @@ export class ToolDispatcher {
 			if (this.consecutiveFailures >= 2) {
 				const warningMsg = `[STUCK_DETECTION] Повторный сбой инструмента '${toolName}' (${this.consecutiveFailures} раз подряд). Категорически запрещено повторять аналогичный вызов с теми же аргументами. Смените стратегию или обратитесь к врачу.`;
 				if (typeof toolResult === "object" && toolResult !== null) {
-					(toolResult as Record<string, unknown>).stuckDetectionWarning =
-						warningMsg;
+					Reflect.set(toolResult, "stuckDetectionWarning", warningMsg);
 				}
 			}
 		} else {
@@ -365,15 +373,16 @@ export class ToolDispatcher {
 		if (
 			canonicalToolName === "manage_task_plan" &&
 			toolResult &&
-			typeof toolResult === "object" &&
-			"plan" in toolResult &&
-			(toolResult as { plan?: TaskPlan }).plan
+			typeof toolResult === "object"
 		) {
-			updatedPlan = (toolResult as { plan: TaskPlan }).plan;
-			this.onEvent?.({
-				type: "plan_updated",
-				plan: updatedPlan,
-			});
+			const maybePlan = Reflect.get(toolResult, "plan");
+			if (isTaskPlan(maybePlan)) {
+				updatedPlan = maybePlan;
+				this.onEvent?.({
+					type: "plan_updated",
+					plan: updatedPlan,
+				});
+			}
 		}
 
 		this.onEvent?.({

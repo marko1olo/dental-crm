@@ -23,6 +23,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const SCHEMA_DIR = "apps/api/src/db/schema";
 const MIGRATIONS_DIR = "apps/api/drizzle";
@@ -45,8 +46,8 @@ function getAllSchemaFiles(dir) {
 }
 
 // db/schema/**/*.ts -> { таблица: Set<колонка> }
-function columnsDeclaredInSchema() {
-	const files = getAllSchemaFiles(SCHEMA_DIR);
+export function columnsDeclaredInSchema(schemaDir = SCHEMA_DIR) {
+	const files = getAllSchemaFiles(schemaDir);
 	const tables = new Map();
 
 	for (const file of files) {
@@ -79,7 +80,7 @@ function columnsDeclaredInSchema() {
 }
 
 /** Тело CREATE TABLE: имена колонок первого уровня. */
-function columnsOfCreateTableBody(body) {
+export function columnsOfCreateTableBody(body) {
 	const columns = new Set();
 	let depth = 0;
 	let current = "";
@@ -108,22 +109,29 @@ function columnsOfCreateTableBody(body) {
 	return columns;
 }
 
+export function stripSqlLineCommentsFromText(text) {
+	return text.replace(/--[^\r\n]*/g, "");
+}
+
 /** Все DDL в тексте → { таблица: Set<колонка> }, дополняя переданную карту. */
-function collectDdl(text, into) {
+export function collectDdl(text, into = new Map(), stripSqlLineComments = false) {
+	const cleaned = stripSqlLineComments
+		? stripSqlLineCommentsFromText(text)
+		: text;
 	const createTable =
-		/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?"?(?:public"?\.")?([a-z0-9_]+)"?\s*\(/gi;
+		/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?\s*\(/gi;
 	let match;
-	while ((match = createTable.exec(text)) !== null) {
+	while ((match = createTable.exec(cleaned)) !== null) {
 		const table = match[1].toLowerCase();
 		let depth = 1;
 		let index = createTable.lastIndex;
-		while (index < text.length && depth > 0) {
-			const char = text[index];
+		while (index < cleaned.length && depth > 0) {
+			const char = cleaned[index];
 			if (char === "(") depth += 1;
 			else if (char === ")") depth -= 1;
 			index += 1;
 		}
-		const body = text.slice(createTable.lastIndex, index - 1);
+		const body = cleaned.slice(createTable.lastIndex, index - 1);
 		const columns = into.get(table) ?? new Set();
 		for (const column of columnsOfCreateTableBody(body)) columns.add(column);
 		into.set(table, columns);
@@ -131,12 +139,12 @@ function collectDdl(text, into) {
 
 	// ALTER TABLE x ADD COLUMN [IF NOT EXISTS] y — колонки, добавленные позже.
 	const alterTable =
-		/ALTER TABLE\s+(?:ONLY\s+)?"?(?:public"?\.")?([a-z0-9_]+)"?([\s\S]*?);/gi;
-	while ((match = alterTable.exec(text)) !== null) {
+		/ALTER TABLE\s+(?:ONLY\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?([\s\S]*?);/gi;
+	while ((match = alterTable.exec(cleaned)) !== null) {
 		const table = match[1].toLowerCase();
 		const columns = into.get(table) ?? new Set();
 		for (const added of match[2].matchAll(
-			/ADD COLUMN\s+(?:IF NOT EXISTS\s+)?"?([a-z0-9_]+)"?/gi,
+			/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z0-9_]+)"?/gi,
 		)) {
 			columns.add(added[1].toLowerCase());
 		}
@@ -145,17 +153,21 @@ function collectDdl(text, into) {
 	return into;
 }
 
-function ddlFromMigrations() {
+export function ddlFromMigrations(migrationsDir = MIGRATIONS_DIR) {
 	const tables = new Map();
-	for (const name of readdirSync(MIGRATIONS_DIR).filter((f) =>
+	for (const name of readdirSync(migrationsDir).filter((f) =>
 		f.endsWith(".sql"),
 	)) {
-		collectDdl(readFileSync(path.join(MIGRATIONS_DIR, name), "utf8"), tables);
+		collectDdl(
+			readFileSync(path.join(migrationsDir, name), "utf8"),
+			tables,
+			true,
+		);
 	}
 	return tables;
 }
 
-function ddlFromSources(into) {
+export function ddlFromSources(into, sourceDir = SOURCE_DIR) {
 	const walk = (dir) => {
 		for (const entry of readdirSync(dir)) {
 			const full = path.join(dir, entry);
@@ -166,38 +178,52 @@ function ddlFromSources(into) {
 			if (entry.endsWith(".ts")) collectDdl(readFileSync(full, "utf8"), into);
 		}
 	};
-	walk(SOURCE_DIR);
+	walk(sourceDir);
 	return into;
 }
 
-const declared = columnsDeclaredInSchema();
-const ddl = ddlFromSources(ddlFromMigrations());
+export function checkSchemaColumnParity(
+	declared = columnsDeclaredInSchema(),
+	ddl = ddlFromSources(ddlFromMigrations()),
+) {
+	const failures = [];
+	let checkedTables = 0;
 
-const failures = [];
-let checkedTables = 0;
+	for (const [table, columns] of [...declared].sort((a, b) =>
+		a[0].localeCompare(b[0]),
+	)) {
+		if (NOT_CHECKED.has(table)) continue;
+		const actual = ddl.get(table);
+		if (!actual || actual.size === 0) continue; // покрытие DDL проверяет соседний скрипт
+		checkedTables += 1;
 
-for (const [table, columns] of [...declared].sort((a, b) =>
-	a[0].localeCompare(b[0]),
-)) {
-	if (NOT_CHECKED.has(table)) continue;
-	const actual = ddl.get(table);
-	if (!actual || actual.size === 0) continue; // покрытие DDL проверяет соседний скрипт
-	checkedTables += 1;
-
-	const missing = [...columns].filter((column) => !actual.has(column)).sort();
-	if (missing.length > 0) {
-		failures.push(
-			`${table}: в schema.ts объявлены колонки, которых нет в DDL — ${missing.join(", ")}`,
-		);
+		const missing = [...columns].filter((column) => !actual.has(column)).sort();
+		if (missing.length > 0) {
+			failures.push(
+				`${table}: в schema.ts объявлены колонки, которых нет в DDL — ${missing.join(", ")}`,
+			);
+		}
 	}
+
+	return { ok: failures.length === 0, checkedTables, failures };
 }
 
-if (failures.length > 0) {
-	console.error(
-		"Расхождение schema.ts и DDL (каждое ломает все запросы к таблице):",
-	);
-	for (const failure of failures) console.error(`  - ${failure}`);
-	process.exit(1);
+export function runCli() {
+	const result = checkSchemaColumnParity();
+	if (!result.ok) {
+		console.error(
+			"Расхождение schema.ts и DDL (каждое ломает все запросы к таблице):",
+		);
+		for (const failure of result.failures) console.error(`  - ${failure}`);
+		process.exit(1);
+	}
+
+	console.log(JSON.stringify({ ok: true, checkedTables: result.checkedTables }));
 }
 
-console.log(JSON.stringify({ ok: true, checkedTables }));
+if (
+	process.argv[1] &&
+	import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+) {
+	runCli();
+}

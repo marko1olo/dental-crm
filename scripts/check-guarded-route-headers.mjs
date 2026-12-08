@@ -29,9 +29,10 @@
  *
  * Только чтение. Ненулевой код возврата при находках, чтобы ставить в гейт.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { extname, join } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const require_ = createRequire(import.meta.url);
 const ts = require_("typescript");
@@ -79,11 +80,11 @@ const GUARD_NAMES = [
 	"requireDicomWebSettingsAccess",
 	"requirePayoutAccess",
 	"requireNonDoctorAccess",
-	// Файловая обёртка над requireClinicalReadContext для всех маршрутов отчётов.
+	// Файловая обёртка над requireClinicalReadContext / requireExecutiveAccess для всех маршрутов отчётов.
 	// Определена в apps/api/src/routes/reports/reportsShared.ts, зовётся из трёх
-	// подмодулей reports/. localGuardWrappers не видит её (кросс-файловый вызов),
-	// поэтому имя добавлено сюда явно.
+	// подмодулей reports/.
 	"scopeForReport",
+	"withTenantReportScope",
 ];
 
 /**
@@ -307,31 +308,299 @@ function localGuardWrappers(code, fileName = "file.ts") {
 	return [...names];
 }
 
+const ROUTE_FACTORY_NAMES = new Set([
+	"defineTenantQuery",
+	"defineTenantMutation",
+	"defineStreamRoute",
+	"definePublicRoute",
+	"defineWebhookRoute",
+]);
+
+const ROUTE_HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
+
+function resolveStaticString(node, stringConstants) {
+	if (!node) return null;
+	if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+		return node.text;
+	}
+	if (ts.isIdentifier(node) && stringConstants.has(node.text)) {
+		return stringConstants.get(node.text);
+	}
+	return null;
+}
+
+function resolveMethodsProperty(node, stringConstants) {
+	if (!node) return [];
+	const single = resolveStaticString(node, stringConstants);
+	if (single) return [single.toUpperCase()];
+	if (ts.isArrayLiteralExpression(node)) {
+		const out = [];
+		for (const elem of node.elements) {
+			const val = resolveStaticString(elem, stringConstants);
+			if (val) out.push(val.toUpperCase());
+		}
+		return out;
+	}
+	return [];
+}
+
+function getObjectProp(obj, propName) {
+	for (const prop of obj.properties) {
+		if (!ts.isPropertyAssignment(prop)) continue;
+		const key = ts.isIdentifier(prop.name)
+			? prop.name.text
+			: ts.isStringLiteral(prop.name)
+				? prop.name.text
+				: null;
+		if (key === propName) return prop.initializer;
+	}
+	return null;
+}
+
+const importedExportIdsCache = new Map();
+
+function getExportedBindingsIdentifiers(targetFile) {
+	if (importedExportIdsCache.has(targetFile)) {
+		return importedExportIdsCache.get(targetFile);
+	}
+	const map = new Map();
+	importedExportIdsCache.set(targetFile, map);
+	if (!existsSync(targetFile)) return map;
+	const code = readFileSync(targetFile, "utf8");
+	const source = ts.createSourceFile(
+		targetFile,
+		code,
+		ts.ScriptTarget.Latest,
+		true,
+		ts.ScriptKind.TS,
+	);
+	const collectIds = (node) => {
+		const ids = new Set();
+		const walk = (n) => {
+			if (ts.isIdentifier(n)) ids.add(n.text);
+			n.forEachChild(walk);
+		};
+		walk(node);
+		return ids;
+	};
+	const visit = (node) => {
+		if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+			map.set(node.name.text, collectIds(node.body));
+		} else if (ts.isVariableStatement(node)) {
+			for (const decl of node.declarationList.declarations) {
+				if (ts.isIdentifier(decl.name) && decl.initializer) {
+					map.set(decl.name.text, collectIds(decl.initializer));
+				}
+			}
+		}
+		node.forEachChild(visit);
+	};
+	visit(source);
+	return map;
+}
+
+function resolveRelativeTsModule(fromFile, specifier) {
+	if (!specifier.startsWith(".")) return null;
+	const base = resolve(dirname(fromFile), specifier);
+	const candidates = base.endsWith(".js")
+		? [base.slice(0, -3) + ".ts", base]
+		: [base + ".ts", join(base, "index.ts"), base];
+	for (const candidate of candidates) {
+		if (existsSync(candidate) && statSync(candidate).isFile()) {
+			return candidate;
+		}
+	}
+	return null;
+}
+
+/**
+ * Разбирает регистрации маршрутов в файле по AST TypeScript:
+ *   - `app.get("/api/...", ...)` / `server.post(...)` / `fastify.route({ method, url })`
+ *   - `defineTenantQuery` / `defineTenantMutation` / `defineStreamRoute` / `definePublicRoute` / `defineWebhookRoute`
+ * и собирает идентификаторы, достижимые из обработчика маршрута (локальные и импортированные обработчики).
+ */
+export function extractRoutesFromSource(code, fileName) {
+	if (!code.includes("/api/")) return [];
+	const source = ts.createSourceFile(
+		fileName,
+		code,
+		ts.ScriptTarget.Latest,
+		true,
+		ts.ScriptKind.TS,
+	);
+
+	const stringConstants = new Map();
+	const localBindings = new Map();
+	const importedBindings = new Map();
+
+	for (const stmt of source.statements) {
+		if (
+			ts.isImportDeclaration(stmt) &&
+			ts.isStringLiteral(stmt.moduleSpecifier) &&
+			stmt.importClause?.namedBindings &&
+			ts.isNamedImports(stmt.importClause.namedBindings)
+		) {
+			const targetFile = resolveRelativeTsModule(
+				fileName,
+				stmt.moduleSpecifier.text,
+			);
+			if (!targetFile) continue;
+			const targetExports = getExportedBindingsIdentifiers(targetFile);
+			for (const el of stmt.importClause.namedBindings.elements) {
+				const importedName = (el.propertyName ?? el.name).text;
+				const localName = el.name.text;
+				const ids = targetExports.get(importedName);
+				if (ids) importedBindings.set(localName, ids);
+			}
+		}
+	}
+
+	const collectTopAndNestedBindings = (node) => {
+		if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+			localBindings.set(node.name.text, node.body);
+		} else if (
+			ts.isVariableDeclaration(node) &&
+			ts.isIdentifier(node.name) &&
+			node.initializer
+		) {
+			if (
+				ts.isStringLiteral(node.initializer) ||
+				ts.isNoSubstitutionTemplateLiteral(node.initializer)
+			) {
+				stringConstants.set(node.name.text, node.initializer.text);
+			} else if (
+				ts.isArrowFunction(node.initializer) ||
+				ts.isFunctionExpression(node.initializer)
+			) {
+				localBindings.set(node.name.text, node.initializer);
+			}
+		}
+		node.forEachChild(collectTopAndNestedBindings);
+	};
+	collectTopAndNestedBindings(source);
+
+	const collectReachableIdentifiers = (rootNode) => {
+		const found = new Set();
+		const visitedNodes = new Set();
+		const expand = (node, depth) => {
+			if (!node || visitedNodes.has(node)) return;
+			visitedNodes.add(node);
+			const walk = (n) => {
+				if (ts.isIdentifier(n)) {
+					found.add(n.text);
+					const importedIds = importedBindings.get(n.text);
+					if (importedIds) {
+						for (const id of importedIds) found.add(id);
+					}
+					if (depth < 2 && localBindings.has(n.text)) {
+						expand(localBindings.get(n.text), depth + 1);
+					}
+				}
+				n.forEachChild(walk);
+			};
+			walk(node);
+		};
+		expand(rootNode, 0);
+		return found;
+	};
+
+	const registrations = [];
+	const visit = (node) => {
+		if (ts.isCallExpression(node)) {
+			let specList = [];
+			if (
+				ts.isIdentifier(node.expression) &&
+				ROUTE_FACTORY_NAMES.has(node.expression.text)
+			) {
+				const specObj = node.arguments.find((arg) =>
+					ts.isObjectLiteralExpression(arg),
+				);
+				if (specObj) {
+					const path = resolveStaticString(
+						getObjectProp(specObj, "path") ?? getObjectProp(specObj, "url"),
+						stringConstants,
+					);
+					if (path?.startsWith("/api/")) {
+						let methods = resolveMethodsProperty(
+							getObjectProp(specObj, "method"),
+							stringConstants,
+						);
+						if (
+							methods.length === 0 &&
+							node.expression.text === "defineTenantQuery"
+						) {
+							methods = ["GET"];
+						}
+						for (const method of methods) {
+							specList.push({ method, path });
+						}
+					}
+				}
+			} else if (ts.isPropertyAccessExpression(node.expression)) {
+				const propName = node.expression.name.text.toLowerCase();
+				if (ROUTE_HTTP_METHODS.has(propName) && node.arguments.length >= 2) {
+					const path = resolveStaticString(node.arguments[0], stringConstants);
+					if (path?.startsWith("/api/")) {
+						specList.push({ method: propName.toUpperCase(), path });
+					}
+				} else if (
+					propName === "route" &&
+					node.arguments.length >= 1 &&
+					ts.isObjectLiteralExpression(node.arguments[0])
+				) {
+					const routeObj = node.arguments[0];
+					const path = resolveStaticString(
+						getObjectProp(routeObj, "url") ?? getObjectProp(routeObj, "path"),
+						stringConstants,
+					);
+					if (path?.startsWith("/api/")) {
+						const methods = resolveMethodsProperty(
+							getObjectProp(routeObj, "method"),
+							stringConstants,
+						);
+						for (const method of methods) {
+							specList.push({ method, path });
+						}
+					}
+				}
+			}
+
+			if (specList.length > 0) {
+				const line =
+					source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+				const identifiers = collectReachableIdentifiers(node);
+				for (const spec of specList) {
+					registrations.push({
+						line,
+						method: spec.method,
+						path: spec.path,
+						identifiers,
+					});
+				}
+			}
+		}
+		node.forEachChild(visit);
+	};
+	visit(source);
+	return registrations;
+}
+
 /**
  * Охраняемые маршруты сервера.
- *
- * Тело обработчика берётся от его регистрации до следующей регистрации: охрана
- * зовётся внутри обработчика, а не рядом с адресом.
  */
-function collectGuardedRoutes() {
-	const registration =
-		/\bapp\.(get|post|put|patch|delete)\s*\(\s*["'`](\/api\/[^"'`]*)["'`]/g;
+export function collectGuardedRoutes() {
 	const routes = [];
 	for (const file of sources(ROUTES_DIR, [".ts"])) {
-		const code = stripComments(readFileSync(file, "utf8"));
-		const indicators = [...GUARD_NAMES, ...localGuardWrappers(code)];
-		const found = [...code.matchAll(registration)];
-		for (let i = 0; i < found.length; i += 1) {
-			const match = found[i];
-			const bodyEnd = i + 1 < found.length ? found[i + 1].index : code.length;
-			const body = code.slice(match.index, bodyEnd);
-			const guard = indicators.find((name) => body.includes(name));
+		const code = readFileSync(file, "utf8");
+		const indicators = [...GUARD_NAMES, ...localGuardWrappers(code, file)];
+		for (const reg of extractRoutesFromSource(code, file)) {
+			const guard = indicators.find((name) => reg.identifiers.has(name));
 			if (!guard) continue;
 			routes.push({
 				file,
-				line: lineOf(code, match.index),
-				method: match[1].toUpperCase(),
-				path: match[2],
+				line: reg.line,
+				method: reg.method,
+				path: reg.path,
 				guard,
 			});
 		}
@@ -350,28 +619,21 @@ function collectGuardedRoutes() {
  * обёртку) исключаются по паре файл+строка, иначе одно и то же считалось бы
  * дважды и «не проверено» выглядело бы больше, чем есть.
  */
-function collectOtherGuardedRoutes(alreadyChecked) {
-	const registration =
-		/\bapp\.(get|post|put|patch|delete)\s*\(\s*["'`](\/api\/[^"'`]*)["'`]/g;
+export function collectOtherGuardedRoutes(alreadyChecked) {
 	const checked = new Set(
 		alreadyChecked.map((route) => `${route.file}:${route.line}`),
 	);
 	const secret = [];
 	const token = [];
 	for (const file of sources(ROUTES_DIR, [".ts"])) {
-		const code = stripComments(readFileSync(file, "utf8"));
-		const found = [...code.matchAll(registration)];
-		for (let i = 0; i < found.length; i += 1) {
-			const match = found[i];
-			const line = lineOf(code, match.index);
-			if (checked.has(`${file}:${line}`)) continue;
-			const bodyEnd = i + 1 < found.length ? found[i + 1].index : code.length;
-			const body = code.slice(match.index, bodyEnd);
+		const code = readFileSync(file, "utf8");
+		for (const reg of extractRoutesFromSource(code, file)) {
+			if (checked.has(`${file}:${reg.line}`)) continue;
 			const entry = {
 				file,
-				line,
-				method: match[1].toUpperCase(),
-				path: match[2],
+				line: reg.line,
+				method: reg.method,
+				path: reg.path,
 			};
 			/*
 			 * Секрет проверяется ПЕРВЫМ и это не порядок ради порядка: у маршрута
@@ -381,14 +643,14 @@ function collectOtherGuardedRoutes(alreadyChecked) {
 			 * безопасной.
 			 */
 			const secretGuard = SECRET_BASED_OTHER_GUARDS.find((name) =>
-				body.includes(name),
+				reg.identifiers.has(name),
 			);
 			if (secretGuard) {
 				secret.push({ ...entry, guard: secretGuard });
 				continue;
 			}
 			const tokenGuard = TOKEN_ONLY_OTHER_GUARDS.find((name) =>
-				body.includes(name),
+				reg.identifiers.has(name),
 			);
 			if (tokenGuard) token.push({ ...entry, guard: tokenGuard });
 		}
@@ -418,7 +680,7 @@ function collectOtherGuardedRoutes(alreadyChecked) {
  * не жёстче — ложных обвинений отсюда не появляется. Посредник, у которого не
  * нашлось ни одного вызывающего, считается НЕ доказанным и попадает в находки.
  */
-function collectWebCalls() {
+export function collectWebCalls() {
 	const files = sources(WEB_DIR, [".ts", ".tsx"]);
 	const calls = [];
 	for (const file of files) calls.push(...collectFetchCalls(file));
@@ -488,7 +750,7 @@ function collectWebCalls() {
  * Теперь звенья сравниваются по отдельности: `:param` принимает любое звено, а
  * звено с подстановкой сводится по неизменной части до и после неё.
  */
-function segmentsMatch(routeSegment, webSegment) {
+export function segmentsMatch(routeSegment, webSegment) {
 	if (routeSegment.startsWith(":")) return true;
 	if (!webSegment.includes("SEGMENT")) return routeSegment === webSegment;
 	const first = webSegment.indexOf("SEGMENT");
@@ -501,7 +763,7 @@ function segmentsMatch(routeSegment, webSegment) {
 	return true;
 }
 
-function pathsMatch(routePath, webPath) {
+export function pathsMatch(routePath, webPath) {
 	const routeSegments = routePath.split("/").filter(Boolean);
 	const webSegments = webPath.split("/").filter(Boolean);
 	if (routeSegments.length !== webSegments.length) return false;
@@ -518,7 +780,7 @@ function pathsMatch(routePath, webPath) {
  * (подстановка формально совпадает с любым словом) и обвинить панель в отказе,
  * которого у неё нет.
  */
-function matchPrecision(routePath, webPath) {
+export function matchPrecision(routePath, webPath) {
 	const routeSegments = routePath.split("/").filter(Boolean);
 	const webSegments = webPath.split("/").filter(Boolean);
 	let exact = 0;
@@ -532,12 +794,13 @@ function matchPrecision(routePath, webPath) {
 	return exact;
 }
 
-/*
- * САМОПРОВЕРКА. Проверка, которая ничего не находит, опаснее отсутствующей: она
- * даёт спокойствие, ничего не охраняя. Здесь на выдуманных данных проверяется,
- * что механизм умеет и находить, и не придираться.
- */
-{
+export function runCli() {
+	/*
+	 * САМОПРОВЕРКА. Проверка, которая ничего не находит, опаснее отсутствующей: она
+	 * даёт спокойствие, ничего не охраняя. Здесь на выдуманных данных проверяется,
+	 * что механизм умеет и находить, и не придираться.
+	 */
+	{
 	const guardedPath = "/api/самопроверка/охраняемый/:id";
 	const mustFlag = pathsMatch(
 		guardedPath,
@@ -667,7 +930,10 @@ const guarded = collectGuardedRoutes();
  * обёртке `scopeFor`). Если строка ниже однажды перестанет выполняться, значит
  * разбор обёрток сломался и проверка снова начала оправдывать виновных.
  */
-if (!guarded.some((route) => route.path === "/api/reports/summary")) {
+const summaryRoute = guarded.find(
+	(route) => route.path === "/api/reports/summary",
+);
+if (!summaryRoute) {
 	console.error(
 		"САМОПРОВЕРКА НЕ ПРОШЛА: /api/reports/summary не опознан охраняемым,",
 	);
@@ -677,7 +943,7 @@ if (!guarded.some((route) => route.path === "/api/reports/summary")) {
 	process.exit(2);
 }
 console.log(
-	"самопроверка: /api/reports/summary опознан охраняемым через scopeForReport",
+	`самопроверка: /api/reports/summary опознан охраняемым через ${summaryRoute.guard}`,
 );
 
 /*
@@ -808,12 +1074,20 @@ if (findings.length > 0) {
 	process.exit(1);
 }
 
-console.log("\nкаждый маршрут ПОД requireClinical* зовут с админским секретом");
-if (other.secret.length > 0) {
-	console.log(
-		`это НЕ значит «весь проект чист»: ${other.secret.length} маршрутов под другой охраной с админским`,
-	);
-	console.log(
-		"секретом здесь не проверялись вовсе. Список охран — в SECRET_BASED_OTHER_GUARDS выше.",
-	);
+	console.log("\nкаждый маршрут ПОД requireClinical* зовут с админским секретом");
+	if (other.secret.length > 0) {
+		console.log(
+			`это НЕ значит «весь проект чист»: ${other.secret.length} маршрутов под другой охраной с админским`,
+		);
+		console.log(
+			"секретом здесь не проверялись вовсе. Список охран — в SECRET_BASED_OTHER_GUARDS выше.",
+		);
+	}
+}
+
+if (
+	process.argv[1] &&
+	import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+	runCli();
 }

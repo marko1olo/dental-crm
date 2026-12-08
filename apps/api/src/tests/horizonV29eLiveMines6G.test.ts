@@ -14,6 +14,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import dicomParser from "dicom-parser";
 import Fastify from "fastify";
 import { and, eq } from "drizzle-orm";
 import { routeClinicalTask } from "../ai/clinicalModelRouter.js";
@@ -30,6 +31,7 @@ import {
 	assertAiPrivacyAllowsOutbound,
 	assertAiQuotaAvailable,
 	estimateAiCostKopecks,
+	stripBinaryPiiMetadata,
 } from "../ai/privacy/index.js";
 import { AgentRouterClient } from "../ai/router/agentRouterCore.js";
 import { withTenantWriteCtx } from "../db/rls.js";
@@ -429,5 +431,89 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 		} finally {
 			await app.close();
 		}
+	});
+
+	it("8. MINE-12 & V2.9-E: DICOM scrubber wipes StudyDescription/ImageComments + private odd-group tags while preserving clinical modality, and flagship pricing resolves", () => {
+		const encodeExplicitLeElement = (
+			group: number,
+			element: number,
+			vr: string,
+			value: string,
+		): Buffer => {
+			const rawBytes = Buffer.from(value, "utf8");
+			const padded = rawBytes.length % 2 === 1 ? Buffer.concat([rawBytes, Buffer.from([0x20])]) : rawBytes;
+			const header = Buffer.alloc(8);
+			header.writeUInt16LE(group, 0);
+			header.writeUInt16LE(element, 2);
+			header.write(vr, 4, 2, "ascii");
+			header.writeUInt16LE(padded.length, 6);
+			return Buffer.concat([header, padded]);
+		};
+
+		const preamble = Buffer.alloc(128, 0);
+		const dicm = Buffer.from("DICM", "ascii");
+		// (0002,0010) TransferSyntaxUID = Explicit VR Little Endian
+		const tsUid = encodeExplicitLeElement(0x0002, 0x0010, "UI", "1.2.840.10008.1.2.1\0");
+		const modality = encodeExplicitLeElement(0x0008, 0x0060, "CS", "CT");
+		const studyDesc = encodeExplicitLeElement(0x0008, 0x1030, "LO", "PATIENT_IVANOV_STUDY");
+		const imageComments = encodeExplicitLeElement(0x0020, 0x4000, "LT", "PETROV_NOTE");
+		const privateOddTag = encodeExplicitLeElement(0x0009, 0x1010, "LO", "SECRET_VENDOR_PII");
+
+		const rawDicom = Buffer.concat([
+			preamble,
+			dicm,
+			tsUid,
+			modality,
+			studyDesc,
+			imageComments,
+			privateOddTag,
+		]);
+
+		const scrubbed = stripBinaryPiiMetadata(rawDicom);
+		assert.equal(scrubbed.kind, "dicom");
+		assert.equal(scrubbed.wipedTagCount, 3);
+
+		const asciiAfter = scrubbed.buffer.toString("ascii");
+		assert.equal(asciiAfter.includes("PATIENT_IVANOV_STUDY"), false);
+		assert.equal(asciiAfter.includes("PETROV_NOTE"), false);
+		assert.equal(asciiAfter.includes("SECRET_VENDOR_PII"), false);
+
+		const reparsed = dicomParser.parseDicom(
+			new Uint8Array(
+				scrubbed.buffer.buffer,
+				scrubbed.buffer.byteOffset,
+				scrubbed.buffer.byteLength,
+			),
+		);
+		assert.equal(reparsed.string("x00080060")?.trim(), "CT");
+
+		const gpt5Cost = estimateAiCostKopecks({
+			promptTokens: 1_000_000,
+			completionTokens: 1_000_000,
+			model: "gpt-5",
+			provider: "openai",
+		});
+		const geminiProCost = estimateAiCostKopecks({
+			promptTokens: 1_000_000,
+			completionTokens: 1_000_000,
+			model: "gemini-3.6-pro",
+			provider: "google",
+		});
+		const o3Cost = estimateAiCostKopecks({
+			promptTokens: 1_000_000,
+			completionTokens: 1_000_000,
+			model: "o3-mini",
+			provider: "openai",
+		});
+		const audio1FallbackCost = estimateAiCostKopecks({
+			promptTokens: 1_000_000,
+			completionTokens: 1_000_000,
+			model: "audio1-custom",
+			provider: "custom",
+		});
+		assert.equal(gpt5Cost, 25000 + 125000);
+		assert.equal(geminiProCost, 12500 + 100000);
+		assert.equal(o3Cost, 100000 + 400000);
+		assert.equal(audio1FallbackCost, 2000 + 6000);
 	});
 });

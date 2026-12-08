@@ -99,15 +99,32 @@ export function isTestFile(file) {
 	);
 }
 
+const sourceTextCache = new Map();
+const parsedAstCache = new Map();
+
+function readSourceText(file) {
+	let text = sourceTextCache.get(file);
+	if (text === undefined) {
+		text = readFileSync(file, "utf8");
+		sourceTextCache.set(file, text);
+	}
+	return text;
+}
+
 export function parseSource(file) {
-	const text = readFileSync(file, "utf8");
-	return ts.createSourceFile(
-		file,
-		text,
-		ts.ScriptTarget.Latest,
-		/* setParentNodes */ true,
-		file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-	);
+	let cached = parsedAstCache.get(file);
+	if (!cached) {
+		const text = readSourceText(file);
+		cached = ts.createSourceFile(
+			file,
+			text,
+			ts.ScriptTarget.Latest,
+			/* setParentNodes */ true,
+			file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+		);
+		parsedAstCache.set(file, cached);
+	}
+	return cached;
 }
 
 export function walk(node, visit) {
@@ -388,6 +405,7 @@ export function mentionsHelperResolved(node, bindings) {
  * 3. Белый список: файл или функция, которая гарантированно правильна
  */
 export function collectFetchCalls(file) {
+	if (!readSourceText(file).includes("fetch")) return [];
 	const sourceFile = parseSource(file);
 	const scope = buildScope(sourceFile);
 	const bindings = buildHelperBindings(sourceFile);
@@ -516,6 +534,7 @@ export function collectFetchCalls(file) {
  * передаёт — библиотека оправдана, обвиняется вызывающий.
  */
 export function findCallers(file, fnName) {
+	if (!readSourceText(file).includes(fnName)) return [];
 	const sourceFile = parseSource(file);
 	const bindings = buildHelperBindings(sourceFile);
 	const callers = [];

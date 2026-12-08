@@ -53,9 +53,10 @@ export function detectClinicalProcedureDomain(
 ): ClinicalProcedureDomain | null {
 	const recentUserText = messages
 		? messages
-				.filter((m) => m.role === "user" && typeof m.content === "string")
+				.flatMap((m) =>
+					m.role === "user" && typeof m.content === "string" ? [m.content] : [],
+				)
 				.slice(-3)
-				.map((m) => m.content as string)
 				.join(" ")
 				.toLowerCase()
 		: "";

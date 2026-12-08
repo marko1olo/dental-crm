@@ -52,7 +52,10 @@ describe("Shared Fiscal 54-FZ & FFD 1.2 Suite", () => {
 		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.job, 3);
 		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.service, 4);
 		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.payment, 10);
-		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.goods_with_marking, 32);
+		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.excisable_goods_without_marking, 30);
+		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.excisable_goods_with_marking, 31);
+		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.goods_without_marking, 32);
+		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.goods_with_marking, 33);
 
 		// Tag 1055: Taxation Systems (FNS Order ED-7-20/662@ bitmask: 8 was abolished ENVD)
 		assert.equal(FFD12_TAG_1055_TAXATION_CODES.osn, 1);

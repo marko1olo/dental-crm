@@ -67,10 +67,10 @@ export type Ffd12PaymentMethod = z.infer<typeof ffd12PaymentMethodSchema>;
  * 11 = Agency Fee (Агентское вознаграждение)
  * 13 = Composite Subject (Составной предмет расчета)
  * 14 = Other (Иной предмет расчета)
- * 30 = Excisable Goods with Marking (Подакцизный товар с маркировкой)
- * 31 = Excisable Goods without Marking (Подакцизный товар без маркировки)
- * 32 = Goods with Marking (Товар, подлежащий обязательной маркировке — Честный ЗНАК / МДЛП)
- * 33 = Goods without Marking (Товар, подлежащий маркировке, но без кода)
+ * 30 = Excisable Goods without Marking (Подакцизный товар без маркировки — АТНМ)
+ * 31 = Excisable Goods with Marking (Подакцизный товар с маркировкой — АТМ)
+ * 32 = Goods without Marking (Товар, не подлежащий/без кода маркировки — ТНМ)
+ * 33 = Goods with Marking (Товар с кодом маркировки Честный ЗНАК / МДЛП — ТМ)
  */
 export const FFD12_TAG_1212_SUBJECT_CODES = {
 	commodity: 1,

@@ -108,11 +108,12 @@ export class FastPrng {
 			throw new Error("Cannot choose from empty array");
 		}
 		const index = this.nextInt(0, items.length - 1);
-		const chosen = items[index];
-		if (chosen === undefined) {
-			throw new Error(`Invalid random index ${index} for array of length ${items.length}`);
+		for (const [i, item] of items.entries()) {
+			if (i === index) {
+				return item;
+			}
 		}
-		return chosen;
+		throw new Error(`Invalid random index ${index} for array of length ${items.length}`);
 	}
 
 	/** Returns a random sample of N distinct items from array */

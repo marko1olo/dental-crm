@@ -722,10 +722,20 @@ const DICOM_PII_TAGS = new Set<string>([
 	"x00080080", // InstitutionName
 	"x00080081", // InstitutionAddress
 	"x00080090", // ReferringPhysicianName
+	"x00081030", // StudyDescription (may include patient initials / notes)
+	"x0008103e", // SeriesDescription
 	"x00081048", // PhysiciansOfRecord
 	"x00081050", // PerformingPhysicianName
 	"x00081070", // OperatorsName
+	"x00204000", // ImageComments
+	"x00400254", // PerformedProcedureStepDescription
 ]);
+
+function isPrivateOddGroupDicomTag(tag: string): boolean {
+	if (!/^x[0-9a-f]{8}$/i.test(tag)) return false;
+	const group = Number.parseInt(tag.slice(1, 5), 16);
+	return Number.isFinite(group) && group % 2 === 1;
+}
 
 function scrubDicomDatasetRecursive(
 	byteArray: Uint8Array,
@@ -734,7 +744,10 @@ function scrubDicomDatasetRecursive(
 	if (!elements) return 0;
 	let wipedCount = 0;
 	for (const [tag, elem] of Object.entries(elements)) {
-		if (DICOM_PII_TAGS.has(tag) && elem.length > 0 && elem.dataOffset > 0) {
+		const isSequence = Array.isArray(elem.items) || elem.length === 0xffffffff;
+		const shouldWipeTag =
+			DICOM_PII_TAGS.has(tag) || isPrivateOddGroupDicomTag(tag);
+		if (shouldWipeTag && !isSequence && elem.length > 0 && elem.dataOffset > 0) {
 			const end = Math.min(byteArray.length, elem.dataOffset + elem.length);
 			for (let i = elem.dataOffset; i < end; i += 1) {
 				byteArray[i] = 0x20;

@@ -114,7 +114,11 @@ async function resolveClinicMonthStartUtc(organizationId: string): Promise<Date>
 		const tzOffsetMs = clinicWallNowMs - now.getTime();
 		const monthStartWallMs = Date.UTC(year, month - 1, 1, 0, 0, 0);
 		return new Date(monthStartWallMs - tzOffsetMs);
-	} catch {
+	} catch (tzErr) {
+		logger.warn(
+			{ timeZone, error: safeLogError(tzErr) },
+			"Invalid clinic timeZone during AI billing month boundary calculation; falling back to UTC",
+		);
 		return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
 	}
 }
@@ -268,6 +272,7 @@ const MODEL_PRICING_KOPECKS_PER_1M: readonly (readonly [string, ModelPricingKope
 	["ollama", { inputPer1M: 0, outputPer1M: 0 }],
 	["local_ollama", { inputPer1M: 0, outputPer1M: 0 }],
 	["flash-lite", { inputPer1M: 800, outputPer1M: 3200 }],
+	["gemini-3.6-pro", { inputPer1M: 12500, outputPer1M: 100000 }],
 	["gemini-3.6-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
 	["gemini-3.5-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
 	["gemini-3.8-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
@@ -275,6 +280,11 @@ const MODEL_PRICING_KOPECKS_PER_1M: readonly (readonly [string, ModelPricingKope
 	["gemini-2.5-pro", { inputPer1M: 12500, outputPer1M: 100000 }],
 	["claude-3-5-sonnet", { inputPer1M: 30000, outputPer1M: 150000 }],
 	["claude", { inputPer1M: 30000, outputPer1M: 150000 }],
+	["gpt-6", { inputPer1M: 30000, outputPer1M: 150000 }],
+	["gpt-5", { inputPer1M: 25000, outputPer1M: 125000 }],
+	["o1", { inputPer1M: 150000, outputPer1M: 600000 }],
+	["o3", { inputPer1M: 100000, outputPer1M: 400000 }],
+	["o4", { inputPer1M: 15000, outputPer1M: 60000 }],
 	["gpt-4o-mini", { inputPer1M: 1500, outputPer1M: 6000 }],
 	["gpt-4o", { inputPer1M: 25000, outputPer1M: 100000 }],
 	["deepseek", { inputPer1M: 2700, outputPer1M: 11000 }],
@@ -283,6 +293,22 @@ const MODEL_PRICING_KOPECKS_PER_1M: readonly (readonly [string, ModelPricingKope
 	["yandex", { inputPer1M: 12000, outputPer1M: 12000 }],
 	["gigachat", { inputPer1M: 10000, outputPer1M: 10000 }],
 ];
+
+function matchesModelPricingNeedle(
+	modelLower: string,
+	providerLower: string,
+	needle: string,
+): boolean {
+	if (needle.length <= 2) {
+		return (
+			modelLower === needle ||
+			modelLower.startsWith(`${needle}-`) ||
+			modelLower.endsWith(`/${needle}`) ||
+			modelLower.includes(`/${needle}-`)
+		);
+	}
+	return modelLower.includes(needle) || providerLower.includes(needle);
+}
 
 function resolveModelPricingKopecks(
 	model?: string | undefined,
@@ -294,7 +320,7 @@ function resolveModelPricingKopecks(
 		return { inputPer1M: 0, outputPer1M: 0 };
 	}
 	for (const [needle, pricing] of MODEL_PRICING_KOPECKS_PER_1M) {
-		if (modelLower.includes(needle) || providerLower.includes(needle)) {
+		if (matchesModelPricingNeedle(modelLower, providerLower, needle)) {
 			return pricing;
 		}
 	}
