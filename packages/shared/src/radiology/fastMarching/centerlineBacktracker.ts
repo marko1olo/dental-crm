@@ -288,7 +288,8 @@ export function extractRootCanalSystem(
 	const assignedApexIds = new Set<string>();
 
 	for (let i = 0; i < orifices.length; i++) {
-		const orifice = orifices[i]!;
+		const orifice = orifices[i];
+		if (!orifice) continue;
 		const seedIdx =
 			orifice.voxelCoordinates[2] * strideZ +
 			orifice.voxelCoordinates[1] * strideY +
@@ -298,7 +299,8 @@ export function extractRootCanalSystem(
 		const timeField = runFastMarching(speedMap, frangiResult.dimensions, frangiResult.spacingMm, [seedIdx]);
 
 		// Find best matching apex by lowest arrival time (geodesic proximity)
-		let bestApex = apices[0]!;
+		let bestApex = apices[0];
+		if (!bestApex) continue;
 		let minArrivalTime = Infinity;
 
 		for (const apex of apices) {
@@ -332,8 +334,9 @@ export function extractRootCanalSystem(
 		// Calculate geodesic length
 		let totalLengthMm = 0;
 		for (let p = 1; p < polylineMm.length; p++) {
-			const p0 = polylineMm[p - 1]!;
-			const p1 = polylineMm[p]!;
+			const p0 = polylineMm[p - 1];
+			const p1 = polylineMm[p];
+			if (!p0 || !p1) continue;
 			totalLengthMm += Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
 		}
 

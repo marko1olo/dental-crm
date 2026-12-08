@@ -1073,6 +1073,7 @@ export async function issueTaxCorrectionInTx(
 				eq(taxDeductionSubmissions.id, submissionId),
 			),
 		)
+		.orderBy(asc(taxDeductionSubmissions.id))
 		.for("update");
 
 	if (!original) {

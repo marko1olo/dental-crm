@@ -4,7 +4,7 @@ import {
 	type CheckupCycleNoticeBody,
 	type CreateWarrantyClaimBody,
 } from "@dental/shared";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -171,6 +171,7 @@ export async function sendWarrantyCycleNoticeInTx(
 				eq(warrantyCheckupCycles.id, params.cycleId),
 			),
 		)
+		.orderBy(asc(warrantyCheckupCycles.id))
 		.for("update")
 		.limit(1);
 
@@ -274,6 +275,7 @@ export async function evaluateWarrantyCheckupMissInTx(
 				eq(warrantyCheckupCycles.id, params.cycleId),
 			),
 		)
+		.orderBy(asc(warrantyCheckupCycles.id))
 		.for("update")
 		.limit(1);
 
@@ -433,6 +435,7 @@ export async function completeWarrantyCheckupCycleInTx(
 				eq(warrantyCheckupCycles.id, params.cycleId),
 			),
 		)
+		.orderBy(asc(warrantyCheckupCycles.id))
 		.for("update")
 		.limit(1);
 

@@ -219,7 +219,8 @@ export function evaluateToothRootClearance(
 export function aggregateImplantSafetyAssessment(
 	landmarks: readonly LandmarkSafetyClearance[],
 ): ImplantSafetyAssessment {
-	if (landmarks.length === 0) {
+	const firstLandmark = landmarks[0];
+	if (!firstLandmark) {
 		return {
 			status: "safe",
 			minClearanceMm: Number.POSITIVE_INFINITY,
@@ -234,7 +235,7 @@ export function aggregateImplantSafetyAssessment(
 	let minClearanceMm = Number.POSITIVE_INFINITY;
 	let hasCollision = false;
 	let hasWarning = false;
-	let worstLandmark: LandmarkSafetyClearance = landmarks[0]!;
+	let worstLandmark: LandmarkSafetyClearance = firstLandmark;
 
 	for (const lm of landmarks) {
 		if (lm.surfaceClearanceMm < minClearanceMm) {

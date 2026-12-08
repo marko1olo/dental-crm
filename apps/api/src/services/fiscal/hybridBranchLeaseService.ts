@@ -453,6 +453,7 @@ export async function settleBranchOfflineLeaseInTx(
 				eq(branchOfflineLeases.organizationId, organizationId),
 			),
 		)
+		.orderBy(asc(branchOfflineLeases.id))
 		.for("update");
 
 	const lease = leaseRows[0];

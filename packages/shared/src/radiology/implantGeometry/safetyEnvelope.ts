@@ -79,12 +79,17 @@ export function calculateMandibularCanalDistance(
 	if (canalSplinePoints.length === 0) return 99.0;
 	let minRawDist = Number.POSITIVE_INFINITY;
 	if (canalSplinePoints.length === 1) {
-		minRawDist = pointToCylinderDistance(canalSplinePoints[0]!, entry, dir, length, radius);
+		const pt0 = canalSplinePoints[0];
+		if (!pt0) return 99.0;
+		minRawDist = pointToCylinderDistance(pt0, entry, dir, length, radius);
 	} else {
 		for (let i = 0; i < canalSplinePoints.length - 1; i++) {
+			const p0 = canalSplinePoints[i];
+			const p1 = canalSplinePoints[i + 1];
+			if (!p0 || !p1) continue;
 			const d = segmentToCylinderDistance(
-				canalSplinePoints[i]!,
-				canalSplinePoints[i + 1]!,
+				p0,
+				p1,
 				entry,
 				dir,
 				length,

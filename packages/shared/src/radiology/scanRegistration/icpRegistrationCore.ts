@@ -15,29 +15,36 @@ import { kabschTransform } from "./eigenAndKabsch.js";
 
 /** Find nearest target point to point q. */
 export function nearestPoint(target: Vec3[], q: Vec3): Vec3 {
+	const first = target[0];
+	if (!first) return q;
 	let bd = Infinity;
-	let bj = 0;
+	let best = first;
 	for (let j = 0; j < target.length; j++) {
-		const t = target[j]!;
+		const t = target[j];
+		if (!t) continue;
 		const d = (q[0] - t[0]) ** 2 + (q[1] - t[1]) ** 2 + (q[2] - t[2]) ** 2;
 		if (d < bd) {
 			bd = d;
-			bj = j;
+			best = t;
 		}
 	}
-	return target[bj]!;
+	return best;
 }
 
 /** RMS of transformed source points to their nearest target points in mm. */
 export function nearestRms(source: Vec3[], target: Vec3[], m: number[]): number {
+	if (source.length === 0 || target.length === 0) return 0;
 	let sum = 0;
+	let count = 0;
 	for (let i = 0; i < source.length; i++) {
-		const p = source[i]!;
+		const p = source[i];
+		if (!p) continue;
 		const q = applyMat4(m, p);
 		const t = nearestPoint(target, q);
 		sum += (q[0] - t[0]) ** 2 + (q[1] - t[1]) ** 2 + (q[2] - t[2]) ** 2;
+		count++;
 	}
-	return Math.sqrt(sum / source.length);
+	return count > 0 ? Math.sqrt(sum / count) : 0;
 }
 
 /**

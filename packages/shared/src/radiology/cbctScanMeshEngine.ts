@@ -342,7 +342,8 @@ export function slicePlaneBVH(
 
   const stack: BVHNode[] = [bvh.root];
   while (stack.length > 0) {
-    const nd = stack.pop()!;
+    const nd = stack.pop();
+    if (!nd) continue;
     const s = (nd.cx - px) * nx + (nd.cy - py) * ny + (nd.cz - pz) * nz;
     const r = nd.hx * anx + nd.hy * any + nd.hz * anz;
 

@@ -73,9 +73,10 @@ export function normalizeCyrillicName(input: string | null | undefined): string 
 	// 3. Замена одиночных латинских букв
 	let out = "";
 	for (let i = 0; i < text.length; i++) {
-		const char = text[i]!;
-		if (char in LATIN_TO_CYRILLIC_SINGLES) {
-			out += LATIN_TO_CYRILLIC_SINGLES[char];
+		const char = text.charAt(i);
+		const mapped = LATIN_TO_CYRILLIC_SINGLES[char];
+		if (mapped !== undefined) {
+			out += mapped;
 		} else {
 			out += char;
 		}
@@ -92,26 +93,26 @@ export function calculateLevenshteinDistance(a: string, b: string): number {
 	if (a.length === 0) return b.length;
 	if (b.length === 0) return a.length;
 
-	const matrix: number[][] = [];
+	const cols = a.length + 1;
+	const matrix = new Int32Array((b.length + 1) * cols);
 	for (let i = 0; i <= b.length; i++) {
-		matrix[i] = [i];
+		matrix[i * cols] = i;
 	}
 	for (let j = 0; j <= a.length; j++) {
-		matrix[0]![j] = j;
+		matrix[j] = j;
 	}
 
 	for (let i = 1; i <= b.length; i++) {
 		for (let j = 1; j <= a.length; j++) {
 			const cost = b.charAt(i - 1) === a.charAt(j - 1) ? 0 : 1;
-			matrix[i]![j] = Math.min(
-				matrix[i - 1]![j]! + 1,
-				matrix[i]![j - 1]! + 1,
-				matrix[i - 1]![j - 1]! + cost,
-			);
+			const up = matrix[(i - 1) * cols + j] ?? 0;
+			const left = matrix[i * cols + (j - 1)] ?? 0;
+			const diag = matrix[(i - 1) * cols + (j - 1)] ?? 0;
+			matrix[i * cols + j] = Math.min(up + 1, left + 1, diag + cost);
 		}
 	}
 
-	return matrix[b.length]![a.length]!;
+	return matrix[b.length * cols + a.length] ?? 0;
 }
 
 // ─── 2. ПАРСЕР ИМЁН ФАЙЛОВ И DICOM МЕТАДАННЫХ ─────────────────────────────────
@@ -247,8 +248,11 @@ export function extractRadiologyMetadata(
 	);
 	let hasRanges = false;
 	for (const rm of rangeMatches) {
-		const start = Number.parseInt(rm[1]!, 10);
-		const end = Number.parseInt(rm[2]!, 10);
+		const startRaw = rm[1];
+		const endRaw = rm[2];
+		if (!startRaw || !endRaw) continue;
+		const start = Number.parseInt(startRaw, 10);
+		const end = Number.parseInt(endRaw, 10);
 		if (start <= end && isValidToothFdi(start) && isValidToothFdi(end)) {
 			hasRanges = true;
 			for (let t = start; t <= end; t++) {

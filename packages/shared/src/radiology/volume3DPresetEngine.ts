@@ -443,7 +443,7 @@ export function formatVolume3DVisualizationA4Report(
 		inverted: "Инвертированная контрастная (Inverted White-Black)",
 	};
 
-	const dateStr = validPatient.studyDate ?? new Date().toISOString().split("T")[0]!;
+	const dateStr = validPatient.studyDate ?? (new Date().toISOString().split("T")[0] ?? "");
 
 	const lines: string[] = [];
 
@@ -492,7 +492,8 @@ export function formatVolume3DVisualizationA4Report(
 	lines.push("  ─────  ──────────────    ──────────────────────  ─────────────────────────");
 
 	for (let i = 0; i < rampNodes.length; i++) {
-		const node = rampNodes[i]!;
+		const node = rampNodes[i];
+		if (!node) continue;
 		const idxStr = String(i + 1).padEnd(5);
 		const huStr = `${node.value.toFixed(0)} HU`.padEnd(16);
 		const alphaStr = `${(node.opacity * 100).toFixed(1)}% (${node.opacity.toFixed(2)})`.padEnd(22);

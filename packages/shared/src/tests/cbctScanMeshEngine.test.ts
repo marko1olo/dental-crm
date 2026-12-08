@@ -268,6 +268,7 @@ describe("cbctScanMeshEngine", () => {
       ];
       assert.strictEqual(icpAlign(twoPts, twoPts), null);
       assert.strictEqual(icpAlign(twoPts, empty), null);
+      assert.strictEqual(icpAlign(empty, empty), null);
     });
   });
 

@@ -9,7 +9,7 @@ import {
 	rescueCallParamsSchema,
 	revenueAttributionQuerySchema,
 } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	defineStreamRoute,
@@ -100,6 +100,7 @@ export async function registerRevenueR4R5Routes(
 						eq(callAiAnalyses.organizationId, organizationId),
 					),
 				)
+				.orderBy(asc(callAiAnalyses.id))
 				.for("update")
 				.limit(1);
 

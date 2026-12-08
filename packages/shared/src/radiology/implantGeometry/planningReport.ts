@@ -16,6 +16,19 @@ import { getMischBoneClinicalGuidance, type BoneClass } from "../boneQualityEngi
 function f1(val: number): string { return Number.isFinite(val) ? val.toFixed(1) : "Н/Д"; }
 function f2(val: number): string { return Number.isFinite(val) ? val.toFixed(2) : "Н/Д"; }
 
+function resolveBoneClass(value: string | undefined): BoneClass {
+	if (
+		value === "D1" ||
+		value === "D2" ||
+		value === "D3" ||
+		value === "D4" ||
+		value === "D5"
+	) {
+		return value;
+	}
+	return "D2";
+}
+
 export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput): string {
 	const patientName = input.patientName ?? "Пациент не указан";
 	const birthDate = input.patientBirthDate ?? "Не указана";
@@ -95,7 +108,7 @@ export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput)
 
 	if (input.boneDensityHU !== undefined || input.boneClass) {
 		const density = input.boneDensityHU !== undefined ? `${f1(input.boneDensityHU)} HU` : "Н/Д";
-		const bClass = (input.boneClass ?? "D2") as BoneClass;
+		const bClass = resolveBoneClass(input.boneClass);
 		const guidance = getMischBoneClinicalGuidance(bClass);
 		lines.push(`Оптическая плотность костного ложа : ${density}`);
 		lines.push(`Классификация плотности кости      : ${guidance.classNameRu}`);

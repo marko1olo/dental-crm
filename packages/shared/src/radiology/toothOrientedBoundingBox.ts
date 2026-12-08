@@ -256,14 +256,16 @@ export function computeToothOBB(
   const indices = [0, 1, 2];
   indices.sort((a, b) => (values[b] ?? 0) - (values[a] ?? 0));
 
+  const idxLong = indices[0] ?? 0;
+  const idxB = indices[1] ?? 1;
+  const idxC = indices[2] ?? 2;
   const sortedValues: [number, number, number] = [
-    values[indices[0]!] ?? 1,
-    values[indices[1]!] ?? 1,
-    values[indices[2]!] ?? 1,
+    values[idxLong] ?? 1,
+    values[idxB] ?? 1,
+    values[idxC] ?? 1,
   ];
 
   // Primary eigenvector = largest spread = anatomical long axis
-  const idxLong = indices[0]!;
   let eLong: Vec3 = [
     vectors[0]?.[idxLong] ?? 0,
     vectors[1]?.[idxLong] ?? 0,
@@ -277,7 +279,6 @@ export function computeToothOBB(
   }
 
   // Choose remaining eigenvectors for buccolingual and mesiodistal axes
-  const idxB = indices[1]!;
   let eBL: Vec3 = [
     vectors[0]?.[idxB] ?? 0,
     vectors[1]?.[idxB] ?? 1,
@@ -446,8 +447,8 @@ export function extractToothGradientContours(
     for (let i = 1; i < nx - 1; i++) {
       const idx = kMid * nx * ny + j * nx + i;
       // Central difference in-plane gradient
-      const dX = (voxels[idx + 1]! - voxels[idx - 1]!) / (2 * sp);
-      const dY = (voxels[idx + nx]! - voxels[idx - nx]!) / (2 * sp);
+      const dX = ((voxels[idx + 1] ?? 0) - (voxels[idx - 1] ?? 0)) / (2 * sp);
+      const dY = ((voxels[idx + nx] ?? 0) - (voxels[idx - nx] ?? 0)) / (2 * sp);
       const gradMag = Math.hypot(dX, dY);
 
       if (gradMag > maxGradAxial) maxGradAxial = gradMag;
@@ -482,8 +483,8 @@ export function extractToothGradientContours(
   for (let k = 1; k < nz - 1; k++) {
     for (let j = 1; j < ny - 1; j++) {
       const idx = k * nx * ny + j * nx + iMid;
-      const dY = (voxels[idx + nx]! - voxels[idx - nx]!) / (2 * sp);
-      const dZ = (voxels[idx + nx * ny]! - voxels[idx - nx * ny]!) / (2 * sp);
+      const dY = ((voxels[idx + nx] ?? 0) - (voxels[idx - nx] ?? 0)) / (2 * sp);
+      const dZ = ((voxels[idx + nx * ny] ?? 0) - (voxels[idx - nx * ny] ?? 0)) / (2 * sp);
       const gradMag = Math.hypot(dY, dZ);
 
       if (gradMag > maxGradBL) maxGradBL = gradMag;

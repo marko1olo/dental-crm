@@ -357,6 +357,7 @@ export async function redeemPatientAbonementUnit(
 			.select()
 			.from(patientAbonements)
 			.where(and(eq(patientAbonements.id, abonementId), eq(patientAbonements.organizationId, orgId)))
+			.orderBy(asc(patientAbonements.id))
 			.for("update")
 			.limit(1);
 
@@ -552,6 +553,7 @@ export async function redeemPatientAbonementUnit(
 						eq(patientBonusBalances.patientId, abonement.patientId),
 					),
 				)
+				.orderBy(asc(patientBonusBalances.id))
 				.for("update")
 				.limit(1);
 
@@ -638,6 +640,7 @@ export async function refundPatientAbonementZoZpp(
 			.select()
 			.from(patientAbonements)
 			.where(and(eq(patientAbonements.id, abonementId), eq(patientAbonements.organizationId, orgId)))
+			.orderBy(asc(patientAbonements.id))
 			.for("update")
 			.limit(1);
 
@@ -664,6 +667,7 @@ export async function refundPatientAbonementZoZpp(
 					eq(patientBonusBalances.patientId, abonement.patientId),
 				),
 			)
+			.orderBy(asc(patientBonusBalances.id))
 			.for("update")
 			.limit(1);
 
@@ -886,6 +890,7 @@ export async function reverseAbonementUsageOnVisitCancel(
 					eq(patientAbonements.organizationId, orgId),
 				),
 			)
+			.orderBy(asc(patientAbonements.id))
 			.for("update")
 			.limit(1);
 

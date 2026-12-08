@@ -276,11 +276,13 @@ export function computeImplantSliceIntersection(
 	let maxSpanSq = 0;
 	let sumRadius = 0;
 	for (let i = 0; i < count; i++) {
-		const p = points3D[i]!;
+		const p = points3D[i];
+		if (!p) continue;
 		const distToCenter = Math.hypot(p[0] - center3D[0], p[1] - center3D[1], p[2] - center3D[2]);
 		sumRadius += distToCenter;
 		for (let j = i + 1; j < count; j++) {
-			const q = points3D[j]!;
+			const q = points3D[j];
+			if (!q) continue;
 			const dSq = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
 			if (dSq > maxSpanSq) maxSpanSq = dSq;
 		}

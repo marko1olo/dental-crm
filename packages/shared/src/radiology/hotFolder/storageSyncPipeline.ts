@@ -40,7 +40,7 @@ export function calculateAutoContrastLevels(
 	let min = Number.MAX_SAFE_INTEGER;
 	let max = Number.MIN_SAFE_INTEGER;
 	for (let i = 0; i < pixels.length; i++) {
-		const v = pixels[i]!;
+		const v = pixels[i] ?? 0;
 		if (v < min) min = v;
 		if (v > max) max = v;
 	}
@@ -55,7 +55,7 @@ export function calculateAutoContrastLevels(
 	const hist = new Uint32Array(numBins);
 
 	for (let i = 0; i < pixels.length; i++) {
-		const bin = Math.min(numBins - 1, pixels[i]! >> binShift);
+		const bin = Math.min(numBins - 1, (pixels[i] ?? 0) >> binShift);
 		hist[bin] = (hist[bin] ?? 0) + 1;
 	}
 
@@ -68,7 +68,7 @@ export function calculateAutoContrastLevels(
 	let highVal = max;
 
 	for (let b = 0; b < numBins; b++) {
-		cum += hist[b]!;
+		cum += hist[b] ?? 0;
 		if (cum >= p1Count && lowVal === min) {
 			lowVal = b << binShift;
 		}
@@ -102,7 +102,7 @@ export function normalizeRadiologyBuffer(
 	} else {
 		pixels16 = new Uint16Array(totalPixels);
 		for (let i = 0; i < totalPixels; i++) {
-			pixels16[i] = rawBuffer[i]! * 256; // upscale 8-bit to 16-bit
+			pixels16[i] = (rawBuffer[i] ?? 0) * 256; // upscale 8-bit to 16-bit
 		}
 	}
 
@@ -143,7 +143,7 @@ export function normalizeRadiologyBuffer(
 	// 5. Построение 32-битного RGBA-буфера (Uint8ClampedArray для Canvas ImageData)
 	const rgba32Bit = new Uint8ClampedArray(totalPixels * 4);
 	for (let i = 0; i < totalPixels; i++) {
-		const g = grayscale8Bit[i]!;
+		const g = grayscale8Bit[i] ?? 0;
 		const idx = i * 4;
 		rgba32Bit[idx] = g;
 		rgba32Bit[idx + 1] = g;
@@ -438,10 +438,10 @@ export class HotFolderSyncEngine {
 		const len = buffer.length;
 
 		for (let i = 0; i < len; i += 4) {
-			const byte = buffer[i]!;
+			const byte = buffer[i] ?? 0;
 			h1 = Math.imul(h1 ^ byte, 0x01000193);
 			if (i + 1 < len) {
-				const b2 = buffer[i + 1]!;
+				const b2 = buffer[i + 1] ?? 0;
 				h2 = Math.imul(h2 ^ b2, 0x01000193);
 			}
 		}

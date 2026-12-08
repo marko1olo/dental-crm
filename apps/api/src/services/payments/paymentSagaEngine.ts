@@ -16,7 +16,7 @@ import {
 	type PaymentSagaOperationKind,
 	type PaymentSagaState,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
@@ -167,6 +167,7 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					eq(schema.paymentExecutionSagas.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(schema.paymentExecutionSagas.id))
 			.for("update")
 			.limit(1);
 
@@ -395,6 +396,7 @@ export async function confirmPaymentSagaTerminal(
 					eq(schema.paymentExecutionSagas.organizationId, organizationId),
 				),
 			)
+			.orderBy(asc(schema.paymentExecutionSagas.id))
 			.for("update")
 			.limit(1);
 

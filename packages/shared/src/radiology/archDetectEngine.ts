@@ -129,7 +129,8 @@ export function detectArchControlPoints(
 			for (let i = 0; i < nx; i++) {
 				const v = vol.getVoxel(i, j, k);
 				const idx = row + i;
-				if (v > M[idx]!) {
+				const current = M[idx] ?? 0;
+				if (v > current) {
 					M[idx] = v;
 				}
 			}
@@ -143,7 +144,7 @@ export function detectArchControlPoints(
 	for (let j = 0; j < ny; j++) {
 		const row = j * nx;
 		for (let i = 0; i < nx; i++) {
-			const val = M[row + i]!;
+			const val = M[row + i] ?? 0;
 			if (val > boneThreshold) {
 				sumI += i;
 				sumJ += j;

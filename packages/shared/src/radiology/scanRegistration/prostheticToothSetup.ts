@@ -31,9 +31,9 @@ export function principalAxis(positions: ArrayLike<number>): PrincipalAxis | nul
 	let cy = 0;
 	let cz = 0;
 	for (let i = 0; i < n; i++) {
-		cx += positions[3 * i]!;
-		cy += positions[3 * i + 1]!;
-		cz += positions[3 * i + 2]!;
+		cx += positions[3 * i] ?? 0;
+		cy += positions[3 * i + 1] ?? 0;
+		cz += positions[3 * i + 2] ?? 0;
 	}
 	cx /= n;
 	cy /= n;
@@ -47,9 +47,9 @@ export function principalAxis(positions: ArrayLike<number>): PrincipalAxis | nul
 	let xz = 0;
 	let yz = 0;
 	for (let i = 0; i < n; i++) {
-		const dx = positions[3 * i]! - cx;
-		const dy = positions[3 * i + 1]! - cy;
-		const dz = positions[3 * i + 2]! - cz;
+		const dx = (positions[3 * i] ?? 0) - cx;
+		const dy = (positions[3 * i + 1] ?? 0) - cy;
+		const dz = (positions[3 * i + 2] ?? 0) - cz;
 		xx += dx * dx;
 		yy += dy * dy;
 		zz += dz * dz;
@@ -84,9 +84,9 @@ export function principalAxis(positions: ArrayLike<number>): PrincipalAxis | nul
 	let max = -Infinity;
 	for (let i = 0; i < n; i++) {
 		const p =
-			(positions[3 * i]! - cx) * ax +
-			(positions[3 * i + 1]! - cy) * ay +
-			(positions[3 * i + 2]! - cz) * az;
+			((positions[3 * i] ?? 0) - cx) * ax +
+			((positions[3 * i + 1] ?? 0) - cy) * ay +
+			((positions[3 * i + 2] ?? 0) - cz) * az;
 		if (p < min) min = p;
 		if (p > max) max = p;
 	}

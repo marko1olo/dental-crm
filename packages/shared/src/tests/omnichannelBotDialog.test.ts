@@ -96,17 +96,17 @@ describe("Omnichannel FSM Dialog & Slot Matcher Engine", () => {
 			const result = findAvailableSlots(sampleSlots, { specialty: "терапевт" });
 			assert.equal(result.found, true);
 			assert.equal(result.matches.length, 2);
-			assert.equal(result.matches[0]!.doctorName, "д-р Иванов И.И.");
+			assert.equal(result.matches[0]?.doctorName, "д-р Иванов И.И.");
 		});
 
 		it("2.2 filters by time of day (morning vs evening)", () => {
 			const morningResult = findAvailableSlots(sampleSlots, { timeOfDay: "morning" });
 			assert.equal(morningResult.matches.length, 1);
-			assert.equal(morningResult.matches[0]!.slotId, "slot-01");
+			assert.equal(morningResult.matches[0]?.slotId, "slot-01");
 
 			const eveningResult = findAvailableSlots(sampleSlots, { timeOfDay: "evening" });
 			assert.equal(eveningResult.matches.length, 1);
-			assert.equal(eveningResult.matches[0]!.slotId, "slot-03");
+			assert.equal(eveningResult.matches[0]?.slotId, "slot-03");
 		});
 
 		it("2.3 handles no free slots with fallback buttons", () => {
@@ -115,6 +115,20 @@ describe("Omnichannel FSM Dialog & Slot Matcher Engine", () => {
 			assert.equal(result.matches.length, 0);
 			assert.ok(result.messageText.includes("нет свободных окон"));
 			assert.ok(result.suggestedButtons.length > 0);
+		});
+
+		it("2.4 filters by preferredDate and handles empty preferredDate without throwing", () => {
+			const dateMatch = findAvailableSlots(sampleSlots, { preferredDate: "2026-08-30" });
+			assert.equal(dateMatch.found, true);
+			assert.equal(dateMatch.matches.length, 3);
+
+			const emptyDate = findAvailableSlots(sampleSlots, { preferredDate: "" });
+			assert.equal(emptyDate.found, true);
+			assert.equal(emptyDate.matches.length, 3);
+
+			const noMatchDate = findAvailableSlots(sampleSlots, { preferredDate: "2026-09-01" });
+			assert.equal(noMatchDate.found, false);
+			assert.equal(noMatchDate.matches.length, 0);
 		});
 	});
 

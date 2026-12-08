@@ -41,14 +41,17 @@ export function solveEikonalUpdate3D(
 	entries.sort((a, b) => a.T - b.T);
 
 	// Try 1-axis solution
-	const e0 = entries[0]!;
+	const e0 = entries[0];
+	if (!e0) {
+		return Infinity;
+	}
 	const T1 = e0.T + e0.h / V;
-	if (entries.length === 1 || (entries[1] && T1 <= entries[1].T)) {
+	const e1 = entries[1];
+	if (!e1 || T1 <= e1.T) {
 		return T1;
 	}
 
 	// Try 2-axis solution
-	const e1 = entries[1]!;
 	const invH0Sq = 1.0 / (e0.h * e0.h);
 	const invH1Sq = 1.0 / (e1.h * e1.h);
 	const a2 = invH0Sq + invH1Sq;
@@ -56,16 +59,16 @@ export function solveEikonalUpdate3D(
 	const c2 = e0.T * e0.T * invH0Sq + e1.T * e1.T * invH1Sq - invV2;
 
 	const delta2 = b2 * b2 - 4.0 * a2 * c2;
+	const e2 = entries[2];
 	if (delta2 >= 0) {
 		const T2 = (-b2 + Math.sqrt(delta2)) / (2.0 * a2);
-		if (T2 > e1.T && (entries.length === 2 || (entries[2] && T2 <= entries[2].T))) {
+		if (T2 > e1.T && (!e2 || T2 <= e2.T)) {
 			return T2;
 		}
 	}
 
 	// Try 3-axis solution
-	if (entries.length === 3) {
-		const e2 = entries[2]!;
+	if (e2) {
 		const invH2Sq = 1.0 / (e2.h * e2.h);
 		const a3 = invH0Sq + invH1Sq + invH2Sq;
 		const b3 = -2.0 * (e0.T * invH0Sq + e1.T * invH1Sq + e2.T * invH2Sq);

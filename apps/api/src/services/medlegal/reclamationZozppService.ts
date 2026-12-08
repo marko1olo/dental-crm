@@ -4,7 +4,7 @@ import {
 	type FormalResponseBody,
 	type VkkInvitationBody,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -76,6 +76,7 @@ export async function sendVkkInvitationInTx(
 				eq(patientReclamations.id, params.reclamationId),
 			),
 		)
+		.orderBy(asc(patientReclamations.id))
 		.for("update")
 		.limit(1);
 
@@ -206,6 +207,7 @@ export async function issueFormalReclamationResponseInTx(
 				eq(patientReclamations.id, params.reclamationId),
 			),
 		)
+		.orderBy(asc(patientReclamations.id))
 		.for("update")
 		.limit(1);
 

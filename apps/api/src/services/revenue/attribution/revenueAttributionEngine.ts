@@ -1,5 +1,5 @@
 import type { RevenueAttributionQuery } from "@dental/shared";
-import { and, desc, eq, gte, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	autopilotSequences,
@@ -436,6 +436,7 @@ export async function syncRefundToAttributionInTx(
 				eq(revenueAttributionEvents.paymentId, params.originalPaymentId),
 			),
 		)
+		.orderBy(asc(revenueAttributionEvents.id))
 		.for("update")
 		.limit(1);
 

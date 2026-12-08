@@ -40,6 +40,31 @@ const documentPdfParamsSchema = z
 	})
 	.strict();
 
+const documentPdfQuerySchema = z
+	.object({
+		stamped: z.enum(["0", "1", "true", "false"]).optional(),
+		variant: z.enum(["stamped", "original"]).optional(),
+	})
+	.strict();
+
+function resolveLegalSignatureClass(
+	value: string | null | undefined,
+):
+	| "pep_63fz_sms"
+	| "pep_63fz_portal"
+	| "ukep_63fz_crypto"
+	| "handwritten_paper_scan" {
+	if (
+		value === "pep_63fz_sms" ||
+		value === "pep_63fz_portal" ||
+		value === "ukep_63fz_crypto" ||
+		value === "handwritten_paper_scan"
+	) {
+		return value;
+	}
+	return "pep_63fz_sms";
+}
+
 export function buildPdfContentDispositionHeader(
 	utf8Filename: string,
 	asciiFallbackFilename: string,
@@ -146,14 +171,16 @@ export async function register(app: FastifyInstance) {
 					.send(apiError("Документ аннулирован: печатная форма недоступна."));
 			}
 
-			const rawQuery =
-				request.query && typeof request.query === "object"
-					? (request.query as Record<string, unknown>)
-					: {};
+			const parsedQuery = documentPdfQuerySchema.safeParse(request.query ?? {});
+			if (!parsedQuery.success) {
+				return reply
+					.code(400)
+					.send(apiError("Некорректные параметры запроса PDF-документа."));
+			}
 			const wantStamped =
-				rawQuery.stamped === "1" ||
-				rawQuery.stamped === "true" ||
-				rawQuery.variant === "stamped";
+				parsedQuery.data.stamped === "1" ||
+				parsedQuery.data.stamped === "true" ||
+				parsedQuery.data.variant === "stamped";
 
 			if (document.frozenPdfPath && document.frozenPdfSha256) {
 				try {
@@ -234,13 +261,9 @@ export async function register(app: FastifyInstance) {
 									document.signatureAttestation.recipientFullName ||
 									"Пациент",
 								signerRole: "patient",
-								legalSignatureClass:
-									(document.legalSignatureClass as
-										| "pep_63fz_sms"
-										| "pep_63fz_portal"
-										| "ukep_63fz_crypto"
-										| "handwritten_paper_scan"
-										| undefined) ?? "pep_63fz_sms",
+								legalSignatureClass: resolveLegalSignatureClass(
+									document.legalSignatureClass,
+								),
 								signedAtIso:
 									document.signatureAttestation.signedAt ||
 									new Date().toISOString(),

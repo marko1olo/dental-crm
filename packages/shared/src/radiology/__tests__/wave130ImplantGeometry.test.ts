@@ -525,5 +525,26 @@ describe("Wave 130: CBCT 3D Implant Geometry & Mesh Generator Engine", () => {
 			const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{1F000}-\u{1F02F}\u{1F0A0}-\u{1F0FF}]/u;
 			assert.strictEqual(emojiRegex.test(report), false);
 		});
+
+		it("handles degenerate empty/single-point canal splines and insufficient arch points gracefully", () => {
+			const emptyCanalRes = checkImplantSafetyDistances(
+				{ position: [0, 0, 0], direction: [0, 0, 1], dimensions: standardDims },
+				[],
+				[],
+			);
+			assert.strictEqual(emptyCanalRes.isSafe, true);
+			assert.strictEqual(emptyCanalRes.minCanalDistanceMm, 99);
+
+			const singleCanalRes = checkImplantSafetyDistances(
+				{ position: [0, 0, 0], direction: [0, 0, 1], dimensions: standardDims },
+				[[0, 0, 13.5]],
+				[],
+			);
+			assert.strictEqual(singleCanalRes.isSafe, true);
+			assert.strictEqual(singleCanalRes.minCanalDistanceMm, 3.5);
+
+			assert.strictEqual(archFrameAt([[0, 0]], 0.5), null);
+			assert.strictEqual(nearestArchFrame([], [0, 0]), null);
+		});
 	});
 });

@@ -623,6 +623,53 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 		assert.notEqual(stamped.stampedPdfPath, frozen.frozenPdfPath);
 		assert.notEqual(stamped.stampedPdfSha256, frozen.frozenPdfSha256);
 
+		// Verify stamped PDF query routes (?stamped=1, ?variant=stamped) and strict 400 rejection on invalid query
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.update(generatedDocuments)
+				.set({
+					stampedPdfPath: stamped.stampedPdfPath,
+					stampedPdfSha256: stamped.stampedPdfSha256,
+				})
+				.where(eq(generatedDocuments.id, DOC_FROZEN_A));
+		});
+
+		const stampedGet1 = await app.inject({
+			method: "GET",
+			url: `/api/documents/${DOC_FROZEN_A}/pdf?stamped=1`,
+			headers: staffHeadersA,
+		});
+		assert.equal(stampedGet1.statusCode, 200, stampedGet1.body);
+		assert.equal(
+			createHash("sha256").update(stampedGet1.rawPayload).digest("hex"),
+			stamped.stampedPdfSha256,
+		);
+
+		const stampedGet2 = await app.inject({
+			method: "GET",
+			url: `/api/documents/${DOC_FROZEN_A}/pdf?variant=stamped`,
+			headers: staffHeadersA,
+		});
+		assert.equal(stampedGet2.statusCode, 200, stampedGet2.body);
+		assert.equal(
+			createHash("sha256").update(stampedGet2.rawPayload).digest("hex"),
+			stamped.stampedPdfSha256,
+		);
+
+		const invalidQueryRes = await app.inject({
+			method: "GET",
+			url: `/api/documents/${DOC_FROZEN_A}/pdf?stamped=invalid`,
+			headers: staffHeadersA,
+		});
+		assert.equal(invalidQueryRes.statusCode, 400, invalidQueryRes.body);
+
+		const unknownQueryKeyRes = await app.inject({
+			method: "GET",
+			url: `/api/documents/${DOC_FROZEN_A}/pdf?unexpectedField=1`,
+			headers: staffHeadersA,
+		});
+		assert.equal(unknownQueryKeyRes.statusCode, 400, unknownQueryKeyRes.body);
+
 		// Verify frozen.pdf on disk was untouched
 		const absFrozen = resolveMedlegalPdfPath(frozen.frozenPdfPath);
 		const diskFrozenBytes = await fsp.readFile(absFrozen);

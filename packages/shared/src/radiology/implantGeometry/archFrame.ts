@@ -28,9 +28,10 @@ export function archFrameAt(controlPoints: Point2[], s: number): ArchFrame | nul
 	const { curve, normals } = getCurve(controlPoints);
 	if (curve.length < 2) return null;
 	const idx = Math.round(Math.max(0, Math.min(1, s)) * (curve.length - 1));
+	const point = curve[idx];
 	const normal = normals[idx];
-	if (!normal) return null;
-	return { s: idx / (curve.length - 1), point: curve[idx]!, normal, tangent: [normal[1], -normal[0]] };
+	if (!point || !normal) return null;
+	return { s: idx / (curve.length - 1), point, normal, tangent: [normal[1], -normal[0]] };
 }
 
 export function nearestArchFrame(controlPoints: Point2[], p: Point2): ArchFrame | null {
@@ -40,13 +41,15 @@ export function nearestArchFrame(controlPoints: Point2[], p: Point2): ArchFrame 
 	let bestIdx = 0;
 	let bestD2 = Number.POSITIVE_INFINITY;
 	for (let i = 0; i < curve.length; i++) {
-		const pt = curve[i]!;
+		const pt = curve[i];
+		if (!pt) continue;
 		const d2 = (pt[0] - p[0]) ** 2 + (pt[1] - p[1]) ** 2;
 		if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
 	}
+	const point = curve[bestIdx];
 	const normal = normals[bestIdx];
-	if (!normal) return null;
-	return { s: bestIdx / (curve.length - 1), point: curve[bestIdx]!, normal, tangent: [normal[1], -normal[0]] };
+	if (!point || !normal) return null;
+	return { s: bestIdx / (curve.length - 1), point, normal, tangent: [normal[1], -normal[0]] };
 }
 
 export function implantAxis(frame: ArchFrame, angleBLDeg: number, angleMDDeg: number): Vec3 {

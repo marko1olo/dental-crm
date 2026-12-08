@@ -5,7 +5,7 @@ import {
 	publicSendOtpBodySchema,
 	publicSignPacketBodySchema,
 } from "@dental/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
@@ -402,6 +402,7 @@ export async function registerSigningAndEvidenceRoutes(
 								eq(signingPackets.publicTokenHash, tokenHash),
 							),
 						)
+						.orderBy(asc(signingPackets.id))
 						.for("update")
 						.limit(1);
 
@@ -550,6 +551,7 @@ export async function registerSigningAndEvidenceRoutes(
 								eq(signingPackets.publicTokenHash, tokenHash),
 							),
 						)
+						.orderBy(asc(signingPackets.id))
 						.for("update")
 						.limit(1);
 

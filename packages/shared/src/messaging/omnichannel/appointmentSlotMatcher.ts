@@ -611,8 +611,9 @@ export function findAvailableOmnichannelSlots(
 		filtered = filtered.filter((s) => s.doctorId === criteria.doctorId);
 	}
 
-	if (criteria.preferredDate) {
-		filtered = filtered.filter((s) => s.startDateTime.startsWith(criteria.preferredDate!));
+	const preferredDate = criteria.preferredDate;
+	if (preferredDate) {
+		filtered = filtered.filter((s) => s.startDateTime.startsWith(preferredDate));
 	}
 
 	if (criteria.timeOfDay && criteria.timeOfDay !== "any") {
