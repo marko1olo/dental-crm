@@ -1,5 +1,10 @@
 import React, { useMemo } from "react";
-import { DenteComposedPnlChart, type ChartDataRow, type ChartSeriesSpec } from "./DenteLazyRecharts";
+import {
+	DenteComposedPnlChart,
+	type ChartDataRow,
+	type ChartSeriesSpec,
+	type WaterfallConnectorSegment,
+} from "./DenteLazyRecharts";
 
 export type WaterfallStepKind = "inflow" | "outflow" | "subtotal" | "result";
 
@@ -16,6 +21,8 @@ export interface DenteWaterfallChartProps {
 	readonly steps: readonly DenteWaterfallStep[];
 	readonly height?: number | undefined;
 	readonly showKopecks?: boolean | undefined;
+	readonly showValueLabels?: boolean | undefined;
+	readonly showConnectors?: boolean | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
 	readonly className?: string | undefined;
@@ -24,18 +31,20 @@ export interface DenteWaterfallChartProps {
 export interface WaterfallChartModel {
 	readonly rows: readonly ChartDataRow[];
 	readonly bars: readonly ChartSeriesSpec[];
+	readonly connectors: readonly WaterfallConnectorSegment[];
 	readonly hasData: boolean;
 }
 
 /**
  * Pure waterfall model builder in integer kopecks (Mandate 8bm).
  * Handles profitable, break-even, and negative-crossing P&L transitions
- * using stacked base offsets without float arithmetic.
+ * using stacked base offsets without float arithmetic, plus step connectors.
  */
 export function buildWaterfallChartModel(
 	steps: readonly DenteWaterfallStep[],
 ): WaterfallChartModel {
 	let runningKop = 0;
+	const runningEnds: number[] = [];
 
 	const rows: ChartDataRow[] = steps.map((step) => {
 		const rawKop = Number.isFinite(step.valueKopecks) ? Math.round(step.valueKopecks) : 0;
@@ -70,13 +79,11 @@ export function buildWaterfallChartModel(
 				wfOffsetKopecks = end;
 				inflowKopecks = -delta;
 			} else {
-				// Crosses 0 upward
 				wfOffsetKopecks = 0;
 				deficitKopecks = start;
 				inflowKopecks = end;
 			}
 		} else {
-			// outflow
 			const delta = Math.abs(rawKop);
 			const start = runningKop;
 			const end = start - delta;
@@ -88,12 +95,13 @@ export function buildWaterfallChartModel(
 				wfOffsetKopecks = start;
 				deficitKopecks = -delta;
 			} else {
-				// Crosses 0 downward: part above 0 + part below 0
 				wfOffsetKopecks = 0;
 				outflowKopecks = start;
 				deficitKopecks = end;
 			}
 		}
+
+		runningEnds.push(runningKop);
 
 		return {
 			label: step.label,
@@ -106,6 +114,20 @@ export function buildWaterfallChartModel(
 		};
 	});
 
+	const connectors: WaterfallConnectorSegment[] = [];
+	for (let i = 0; i < steps.length - 1; i++) {
+		const curr = steps[i];
+		const next = steps[i + 1];
+		const level = runningEnds[i];
+		if (curr && next && level !== undefined) {
+			connectors.push({
+				fromX: curr.label,
+				toX: next.label,
+				y: level,
+			});
+		}
+	}
+
 	const bars: readonly ChartSeriesSpec[] = [
 		{ dataKey: "wfOffsetKopecks", label: "", color: "transparent", stackId: "waterfall" },
 		{ dataKey: "inflowKopecks", label: "Выручка", color: "var(--chart-series-1)", stackId: "waterfall" },
@@ -117,17 +139,19 @@ export function buildWaterfallChartModel(
 
 	const hasData = steps.some((step) => Number.isFinite(step.valueKopecks) && Math.round(step.valueKopecks) !== 0);
 
-	return { rows, bars, hasData };
+	return { rows, bars, connectors, hasData };
 }
 
 /**
- * Canonical P&L Waterfall chart for DENTE Chart System 1.0.
+ * Canonical P&L Waterfall chart for DENTE Chart System 2.0.
  * Delegates rendering to lazy-loaded `<DenteComposedPnlChart>` (`chunk-analytics-charts`).
  */
 export const DenteWaterfallChart: React.FC<DenteWaterfallChartProps> = ({
 	steps,
 	height = 250,
 	showKopecks = false,
+	showValueLabels = true,
+	showConnectors = true,
 	disableAnimation,
 	hiddenKeys,
 	className = "",
@@ -144,6 +168,9 @@ export const DenteWaterfallChart: React.FC<DenteWaterfallChartProps> = ({
 			showKopecks={showKopecks}
 			showZeroLine={true}
 			hideZeroTooltipItems={true}
+			showValueLabels={showValueLabels}
+			isWaterfall={true}
+			waterfallConnectors={showConnectors ? model.connectors : undefined}
 			disableAnimation={disableAnimation}
 			hiddenKeys={hiddenKeys}
 			className={className}

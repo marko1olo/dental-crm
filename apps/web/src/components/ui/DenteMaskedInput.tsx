@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { normalizeInternationalPhoneToE164 } from "@dental/shared";
 import { DenteInput, type DenteInputProps } from "./DenteInput";
 
-export type DenteInputMaskKind = "phone" | "money" | "date" | "snils" | "inn";
+export type DenteInputMaskKind = "phone" | "money" | "date" | "snils" | "inn" | "oms";
 
 /**
  * Извлекает 10 национальных цифр РФ-номера (или 7 + 10 цифр).
@@ -76,6 +77,19 @@ export function formatInnMask(raw: string): string {
 	return raw.replace(/\D/g, "").slice(0, 12);
 }
 
+export function formatOmsMask(raw: string): string {
+	const d = raw.replace(/\D/g, "").slice(0, 16);
+	return d.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
+}
+
+export function formatInternationalPhoneMask(raw: string): string {
+	const trimmed = raw.trim();
+	if (!trimmed) return "";
+	const digits = trimmed.replace(/\D/g, "").slice(0, 15);
+	if (!digits) return "";
+	return `+${digits}`;
+}
+
 export function parseMoneyInputToKopecks(raw: string): number {
 	const normalized = raw.replace(/\s+/g, "").replace(",", ".").replace(/[^0-9.]/g, "");
 	if (!normalized) return 0;
@@ -99,16 +113,24 @@ export function formatMoneyMask(raw: string): string {
 	return hasDot ? `${grouped || "0"}.${decPart}` : grouped;
 }
 
-export function applyInputMask(mask: DenteInputMaskKind, raw: string): string {
+export function applyInputMask(
+	mask: DenteInputMaskKind,
+	raw: string,
+	countryCode = "RU",
+): string {
 	switch (mask) {
 		case "phone":
-			return formatRfPhoneMask(raw);
+			return countryCode === "RU"
+				? formatRfPhoneMask(raw)
+				: formatInternationalPhoneMask(raw);
 		case "date":
 			return formatDateMask(raw);
 		case "snils":
 			return formatSnilsMask(raw);
 		case "inn":
 			return formatInnMask(raw);
+		case "oms":
+			return formatOmsMask(raw);
 		case "money":
 			return formatMoneyMask(raw);
 	}
@@ -117,6 +139,7 @@ export function applyInputMask(mask: DenteInputMaskKind, raw: string): string {
 export interface DenteMaskedInputProps
 	extends Omit<DenteInputProps, "value" | "onChange" | "type"> {
 	readonly mask?: DenteInputMaskKind | undefined;
+	readonly countryCode?: string | undefined;
 	readonly value: string;
 	readonly onValueChange: (formattedValue: string, rawDigits: string) => void;
 	readonly onKopecksChange?: ((kopecks: number) => void) | undefined;
@@ -127,6 +150,7 @@ const DEFAULT_PLACEHOLDERS: Readonly<Record<DenteInputMaskKind, string>> = {
 	date: "ДД.ММ.ГГГГ",
 	snils: "___-___-___ __",
 	inn: "10 или 12 цифр ИНН",
+	oms: "____ ____ ____ ____",
 	money: "0.00",
 };
 
@@ -140,6 +164,7 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 	function DenteMaskedInput(
 		{
 			mask = "phone",
+			countryCode = "RU",
 			value,
 			onValueChange,
 			onKopecksChange,
@@ -151,11 +176,13 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 		forwardedRef,
 	) {
 		const internalRef = useRef<HTMLInputElement | null>(null);
-		const [displayValue, setDisplayValue] = useState<string>(() => applyInputMask(mask, value));
+		const [displayValue, setDisplayValue] = useState<string>(() =>
+			applyInputMask(mask, value, countryCode),
+		);
 
 		useEffect(() => {
-			setDisplayValue(applyInputMask(mask, value));
-		}, [mask, value]);
+			setDisplayValue(applyInputMask(mask, value, countryCode));
+		}, [mask, value, countryCode]);
 
 		const setRefs = useCallback(
 			(node: HTMLInputElement | null) => {
@@ -171,23 +198,28 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 
 		const emitMasked = useCallback(
 			(rawNext: string) => {
-				const formatted = applyInputMask(mask, rawNext);
-				const digits =
-					mask === "phone"
-						? toRfPhoneE164(formatted)
-						: formatted.replace(/\D/g, "");
+				const formatted = applyInputMask(mask, rawNext, countryCode);
+				let digits = formatted.replace(/\D/g, "");
+				if (mask === "phone") {
+					if (countryCode === "RU") {
+						digits = toRfPhoneE164(formatted);
+					} else {
+						const e164 = normalizeInternationalPhoneToE164(formatted, countryCode);
+						digits = e164 ?? (digits ? `+${digits}` : "");
+					}
+				}
 				setDisplayValue(formatted);
 				onValueChange(formatted, digits);
 				if (mask === "money" && onKopecksChange) {
 					onKopecksChange(parseMoneyInputToKopecks(formatted));
 				}
 			},
-			[mask, onValueChange, onKopecksChange],
+			[mask, countryCode, onValueChange, onKopecksChange],
 		);
 
 		const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
 			const inputVal = event.target.value;
-			if (mask === "phone") {
+			if (mask === "phone" && countryCode === "RU") {
 				const rawDigits = inputVal.replace(/\D/g, "");
 				if (!rawDigits || rawDigits === "7") {
 					if (displayValue.length > inputVal.length && displayValue === "+7 (") {
@@ -249,7 +281,12 @@ export const DenteMaskedInput = React.forwardRef<HTMLInputElement, DenteMaskedIn
 				onPaste={handlePaste}
 				onKeyDown={handleKeyDown}
 				onClear={displayValue ? handleClear : onClear}
-				placeholder={placeholder ?? DEFAULT_PLACEHOLDERS[mask]}
+				placeholder={
+					placeholder ??
+					(mask === "phone" && countryCode !== "RU"
+						? "+___ __ ___ ____"
+						: DEFAULT_PLACEHOLDERS[mask])
+				}
 			/>
 		);
 	},

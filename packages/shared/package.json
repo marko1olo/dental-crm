@@ -216,6 +216,11 @@
 			"types": "./dist/whitelabel/index.d.ts",
 			"import": "./dist/whitelabel/index.js",
 			"default": "./dist/whitelabel/index.js"
+		},
+		"./errors": {
+			"types": "./dist/errors/index.d.ts",
+			"import": "./dist/errors/index.js",
+			"default": "./dist/errors/index.js"
 		}
 	},
 	"scripts": {

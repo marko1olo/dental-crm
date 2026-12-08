@@ -5,6 +5,7 @@ export {
 	formatAxisKopecks,
 	formatChartKopecks,
 	formatChartPercent,
+	formatCompactBarKopecks,
 	readIsLowSpecChartMode,
 	resolveSeriesColor,
 	useChartLowSpecMode,
@@ -68,6 +69,7 @@ export {
 	type DenteComposedPnlChartProps,
 	type DenteDonutChartProps,
 	type DenteDonutDatum,
+	type WaterfallConnectorSegment,
 } from "./DenteLazyRecharts";
 
 export {

@@ -8,6 +8,7 @@ export interface DenteSparklinePoint {
 
 export interface DenteSparklineProps {
 	readonly values: readonly (number | DenteSparklinePoint)[];
+	readonly variant?: "line" | "bars" | undefined;
 	readonly width?: number | undefined;
 	readonly height?: number | undefined;
 	readonly color?: string | undefined;
@@ -54,6 +55,7 @@ function buildSmoothSvgPath(points: readonly Point2D[]): string {
  */
 export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 	values,
+	variant = "line",
 	width = 84,
 	height = 28,
 	color = "var(--chart-series-1)",
@@ -147,6 +149,69 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 		);
 	}
 
+	if (variant === "bars") {
+		const minVal = Math.min(0, ...numericValues);
+		const maxVal = Math.max(...numericValues);
+		const positiveSpan = Math.max(1, maxVal - minVal);
+		const count = numericValues.length;
+		const gap = count > 18 ? 1.5 : 2.5;
+		const barWidth = Math.max(2, (innerW - gap * Math.max(0, count - 1)) / count);
+		const baseLineY = safeH - padY;
+
+		return (
+			<svg
+				width={safeW}
+				height={safeH}
+				viewBox={`0 0 ${safeW} ${safeH}`}
+				role="img"
+				aria-label={ariaLabel}
+				data-sparkline-variant="bars"
+				className={`dente-chart-svg shrink-0 overflow-visible ${className}`}
+			>
+				<defs>
+					<linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+						<stop offset="0%" stopColor={color} stopOpacity={0.96} />
+						<stop offset="100%" stopColor={color} stopOpacity={0.68} />
+					</linearGradient>
+				</defs>
+				<line
+					x1={padX}
+					y1={baseLineY}
+					x2={safeW - padX}
+					y2={baseLineY}
+					stroke="var(--chart-grid)"
+					strokeWidth={1}
+				/>
+				{numericValues.map((val, idx) => {
+					const x = padX + idx * (barWidth + gap);
+					const isZero = val === 0;
+					const barH = isZero
+						? 2.5
+						: Math.max(4, ((Math.max(0, val) - Math.max(0, minVal)) / positiveSpan) * innerH);
+					const y = baseLineY - barH;
+					const isLastActive = idx === count - 1 && !isZero;
+					return (
+						<rect
+							key={idx}
+							x={x}
+							y={y}
+							width={barWidth}
+							height={barH}
+							rx={Math.min(2, barWidth / 2)}
+							fill={isZero ? "var(--line-strong)" : `url(#${gradientId})`}
+							opacity={isZero ? 0.55 : isLastActive ? 1 : 0.88}
+						/>
+					);
+				})}
+			</svg>
+		);
+	}
+
+	const nonZeroIndices = numericValues
+		.map((val, idx) => (val !== 0 ? idx : -1))
+		.filter((idx) => idx >= 0);
+	const isSparseSeries = nonZeroIndices.length > 0 && nonZeroIndices.length <= 3 && numericValues.length >= 4;
+
 	const linePath = buildSmoothSvgPath(coords);
 	const firstPt = coords[0];
 	const lastPt = coords[coords.length - 1];
@@ -162,6 +227,7 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 			viewBox={`0 0 ${safeW} ${safeH}`}
 			role="img"
 			aria-label={ariaLabel}
+			data-sparkline-variant="line"
 			className={`dente-chart-svg shrink-0 overflow-visible ${className}`}
 		>
 			{showArea ? (
@@ -172,6 +238,15 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 					</linearGradient>
 				</defs>
 			) : null}
+			<line
+				x1={padX}
+				y1={safeH - padY}
+				x2={safeW - padX}
+				y2={safeH - padY}
+				stroke="var(--chart-grid)"
+				strokeWidth={1}
+				strokeDasharray="2 3"
+			/>
 			{showArea && areaPath ? (
 				<path d={areaPath} fill={`url(#${gradientId})`} />
 			) : null}
@@ -183,7 +258,24 @@ export const DenteSparkline: React.FC<DenteSparklineProps> = ({
 				strokeLinecap="round"
 				strokeLinejoin="round"
 			/>
-			{showEndDot && lastPt ? (
+			{isSparseSeries
+				? nonZeroIndices.map((idx) => {
+						const pt = coords[idx];
+						if (!pt) return null;
+						return (
+							<circle
+								key={`sparse-dot-${idx}`}
+								cx={pt.x}
+								cy={pt.y}
+								r={2.5}
+								fill={color}
+								stroke="var(--paper)"
+								strokeWidth={1.25}
+							/>
+						);
+					})
+				: null}
+			{showEndDot && lastPt && (!isSparseSeries || !nonZeroIndices.includes(coords.length - 1)) ? (
 				<circle
 					cx={lastPt.x}
 					cy={lastPt.y}

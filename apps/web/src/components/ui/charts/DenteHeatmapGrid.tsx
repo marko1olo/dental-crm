@@ -144,7 +144,7 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 					<div aria-hidden="true" />
 					{hours.map((hour, hIdx) => {
 						const hourStr = String(hour).padStart(2, "0");
-						const showOnMobile = hIdx % 2 === 0;
+						const showOnMobile = hours.length <= 6 || hIdx % 2 === 0;
 						return (
 							<div
 								key={hour}
@@ -209,7 +209,7 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 									}}
 									onKeyDown={(e) => handleCellKeyDown(e, dayIdx, hourIdx, cell)}
 									className={[
-										"dente-chart-grid-cell h-7 max-md:h-6 rounded-md border border-[var(--line)]/50",
+										"dente-chart-grid-cell h-7 max-md:h-6 rounded-[5px] border border-[var(--line)]/50",
 										onCellSelect ? "cursor-pointer hover:scale-[1.04]" : "cursor-default",
 									].join(" ")}
 								/>

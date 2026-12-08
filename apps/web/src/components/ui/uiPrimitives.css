@@ -83,6 +83,82 @@
 		z-index: var(--z-modal-popover, 150);
 	}
 
+	.dente-tooltip-panel {
+		z-index: var(--z-modal-popover, 150);
+		box-shadow: var(--shadow-lg), var(--surface-specular, none);
+		animation: denteUiPopoverIn 120ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+	}
+
+	.dente-tabs-scroll {
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+	}
+
+	.dente-tabs-scroll::-webkit-scrollbar {
+		display: none;
+	}
+
+	.dente-date-input {
+		color-scheme: light;
+	}
+
+	:root[data-theme="dark"] .dente-date-input,
+	[data-theme="dark"] .dente-date-input,
+	.dark .dente-date-input {
+		color-scheme: dark;
+	}
+
+	.dente-date-input::-webkit-calendar-picker-indicator {
+		opacity: 0;
+		cursor: pointer;
+		position: relative;
+		z-index: 2;
+		width: 24px;
+		height: 24px;
+	}
+
+	.dente-slider-input {
+		-webkit-appearance: none;
+		appearance: none;
+		width: 100%;
+		height: 6px;
+		border-radius: 9999px;
+		outline: none;
+		cursor: pointer;
+		background: var(--line-strong);
+	}
+
+	.dente-slider-input::-webkit-slider-thumb {
+		-webkit-appearance: none;
+		appearance: none;
+		width: 16px;
+		height: 16px;
+		border-radius: 9999px;
+		background: var(--primary);
+		border: 2px solid var(--paper);
+		box-shadow: var(--shadow-1);
+		transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.dente-slider-input::-moz-range-thumb {
+		width: 16px;
+		height: 16px;
+		border-radius: 9999px;
+		background: var(--primary);
+		border: 2px solid var(--paper);
+		box-shadow: var(--shadow-1);
+		transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.dente-slider-input:hover:not(:disabled)::-webkit-slider-thumb {
+		transform: scale(1.1);
+	}
+
+	.dente-slider-input:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+
 	.dente-skeleton {
 		position: relative;
 		overflow: hidden;
@@ -112,6 +188,38 @@
 		.dente-drawer-panel--left {
 			animation: denteUiSheetUp 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 		}
+
+		.dente-slider-input {
+			min-height: 44px;
+			padding: 19px 0;
+			background-clip: content-box;
+		}
+
+		.dente-slider-input::-webkit-slider-thumb {
+			width: 24px;
+			height: 24px;
+		}
+
+		.dente-slider-input::-moz-range-thumb {
+			width: 24px;
+			height: 24px;
+		}
+	}
+
+	html.mobile-touch-shell .dente-slider-input {
+		min-height: 44px;
+		padding: 19px 0;
+		background-clip: content-box;
+	}
+
+	html.mobile-touch-shell .dente-slider-input::-webkit-slider-thumb {
+		width: 24px;
+		height: 24px;
+	}
+
+	html.mobile-touch-shell .dente-slider-input::-moz-range-thumb {
+		width: 24px;
+		height: 24px;
 	}
 
 	html.mobile-touch-shell .dente-ui-btn {
@@ -141,12 +249,14 @@
 	html.low-spec-mode .dente-drawer-panel,
 	html.low-spec-mode .dente-drawer-panel--left,
 	html.low-spec-mode .dente-popover-panel,
+	html.low-spec-mode .dente-tooltip-panel,
 	.low-spec-mode .dente-modal-backdrop,
 	.low-spec-mode .dente-modal-surface,
 	.low-spec-mode .dente-drawer-backdrop,
 	.low-spec-mode .dente-drawer-panel,
 	.low-spec-mode .dente-drawer-panel--left,
-	.low-spec-mode .dente-popover-panel {
+	.low-spec-mode .dente-popover-panel,
+	.low-spec-mode .dente-tooltip-panel {
 		animation-duration: 0.001ms;
 	}
 
@@ -161,7 +271,10 @@
 		.dente-drawer-backdrop,
 		.dente-drawer-panel,
 		.dente-drawer-panel--left,
-		.dente-popover-panel {
+		.dente-popover-panel,
+		.dente-tooltip-panel,
+		.dente-slider-input::-webkit-slider-thumb,
+		.dente-slider-input::-moz-range-thumb {
 			animation-duration: 0.001ms;
 			transition-duration: 0.001ms;
 		}

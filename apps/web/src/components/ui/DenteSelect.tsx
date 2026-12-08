@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { pushModalBackHandler } from "../../native/mobile/modalBackStack";
 import "./uiPrimitives.css";
 
@@ -17,7 +17,11 @@ export interface DenteSelectProps {
 	readonly onChange: (value: string) => void;
 	readonly placeholder?: string | undefined;
 	readonly label?: string | undefined;
+	readonly hint?: string | undefined;
 	readonly error?: string | undefined;
+	readonly searchable?: boolean | undefined;
+	readonly searchPlaceholder?: string | undefined;
+	readonly emptySearchText?: string | undefined;
 	readonly disabled?: boolean | undefined;
 	readonly id?: string | undefined;
 	readonly testId?: string | undefined;
@@ -43,7 +47,11 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 	onChange,
 	placeholder = "Выберите значение",
 	label,
+	hint,
 	error,
+	searchable = false,
+	searchPlaceholder = "Поиск в списке...",
+	emptySearchText = "Ничего не найдено",
 	disabled = false,
 	id: externalId,
 	testId,
@@ -53,13 +61,25 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 	const autoId = useId();
 	const triggerId = externalId || autoId;
 	const listboxId = useId();
+	const metaId = useId();
 	const triggerRef = useRef<HTMLButtonElement | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
+	const searchInputRef = useRef<HTMLInputElement | null>(null);
 	const [isOpen, setIsOpen] = useState(false);
+	const [searchQuery, setSearchQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(0);
 	const [portalRect, setPortalRect] = useState<PortalRect | null>(null);
 
 	const selectedOption = options.find((opt) => opt.value === value);
+	const filteredOptions = useMemo(() => {
+		if (!searchable || !searchQuery.trim()) return options;
+		const needle = searchQuery.trim().toLowerCase();
+		return options.filter(
+			(opt) =>
+				opt.label.toLowerCase().includes(needle) ||
+				(opt.description ? opt.description.toLowerCase().includes(needle) : false),
+		);
+	}, [options, searchable, searchQuery]);
 
 	const updatePosition = useCallback(() => {
 		const trigger = triggerRef.current;
@@ -124,18 +144,22 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 
 	const openMenu = () => {
 		if (disabled) return;
+		setSearchQuery("");
 		const selectedIdx = options.findIndex((o) => o.value === value && !o.disabled);
 		const firstEnabledIdx = options.findIndex((o) => !o.disabled);
 		setActiveIndex(selectedIdx >= 0 ? selectedIdx : Math.max(0, firstEnabledIdx));
 		setIsOpen(true);
+		if (searchable && typeof window !== "undefined") {
+			window.requestAnimationFrame(() => searchInputRef.current?.focus());
+		}
 	};
 
 	const moveActiveIndex = (step: 1 | -1) => {
-		if (options.length === 0) return;
+		if (filteredOptions.length === 0) return;
 		let idx = activeIndex;
-		for (let i = 0; i < options.length; i++) {
-			idx = (idx + step + options.length) % options.length;
-			const candidate = options[idx];
+		for (let i = 0; i < filteredOptions.length; i++) {
+			idx = (idx + step + filteredOptions.length) % filteredOptions.length;
+			const candidate = filteredOptions[idx];
 			if (candidate && !candidate.disabled) {
 				setActiveIndex(idx);
 				return;
@@ -144,10 +168,11 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 	};
 
 	const selectByIndex = (idx: number) => {
-		const opt = options[idx];
+		const opt = filteredOptions[idx];
 		if (!opt || opt.disabled) return;
 		onChange(opt.value);
 		setIsOpen(false);
+		setSearchQuery("");
 		triggerRef.current?.focus();
 	};
 
@@ -169,12 +194,12 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 			}
 		} else if (event.key === "Home" && isOpen) {
 			event.preventDefault();
-			const first = options.findIndex((o) => !o.disabled);
+			const first = filteredOptions.findIndex((o) => !o.disabled);
 			if (first >= 0) setActiveIndex(first);
 		} else if (event.key === "End" && isOpen) {
 			event.preventDefault();
-			for (let i = options.length - 1; i >= 0; i--) {
-				if (!options[i]?.disabled) {
+			for (let i = filteredOptions.length - 1; i >= 0; i--) {
+				if (!filteredOptions[i]?.disabled) {
 					setActiveIndex(i);
 					break;
 				}
@@ -210,44 +235,73 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 					.filter(Boolean)
 					.join(" ")}
 			>
-				{options.map((opt, idx) => {
-					const isSelected = opt.value === value;
-					const isFocused = idx === activeIndex;
-					return (
-						<button
-							key={opt.value}
-							type="button"
-							role="option"
-							aria-selected={isSelected}
-							disabled={opt.disabled}
-							onMouseEnter={() => setActiveIndex(idx)}
-							onClick={() => selectByIndex(idx)}
-							className={[
-								"appearance-none border-0 font-[inherit] w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[36px] max-md:min-h-[44px]",
-								"rounded-lg text-left text-sm leading-5 transition-colors cursor-pointer",
-								"disabled:opacity-45 disabled:cursor-not-allowed",
-								isFocused ? "bg-[var(--paper-soft)]" : "bg-transparent",
-								isSelected ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-2)]",
-							].join(" ")}
-						>
-							<span className="min-w-0 flex-1">
-								<span className="block break-words">{opt.label}</span>
-								{opt.description ? (
-									<span className="block text-xs text-[var(--ink-muted)] mt-0.5 break-words">
-										{opt.description}
-									</span>
+				{searchable ? (
+					<div className="p-1 pb-1.5 mb-1 border-b border-[var(--line)] sticky top-0 bg-[var(--paper-strong)] z-10">
+						<div className="relative flex items-center">
+							<Search
+								className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2.5 pointer-events-none"
+								strokeWidth={1.75}
+								aria-hidden="true"
+							/>
+							<input
+								ref={searchInputRef}
+								type="text"
+								value={searchQuery}
+								onChange={(e) => {
+									setSearchQuery(e.target.value);
+									setActiveIndex(0);
+								}}
+								placeholder={searchPlaceholder}
+								aria-label={searchPlaceholder}
+								className="box-border font-[inherit] w-full h-8 max-md:h-10 pl-8 pr-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs max-md:text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--primary)]"
+							/>
+						</div>
+					</div>
+				) : null}
+				{filteredOptions.length === 0 ? (
+					<div className="px-3 py-4 text-center text-xs text-[var(--ink-muted)]">
+						{emptySearchText}
+					</div>
+				) : (
+					filteredOptions.map((opt, idx) => {
+						const isSelected = opt.value === value;
+						const isFocused = idx === activeIndex;
+						return (
+							<button
+								key={opt.value}
+								type="button"
+								role="option"
+								aria-selected={isSelected}
+								disabled={opt.disabled}
+								onMouseEnter={() => setActiveIndex(idx)}
+								onClick={() => selectByIndex(idx)}
+								className={[
+									"appearance-none border-0 font-[inherit] w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[36px] max-md:min-h-[44px]",
+									"rounded-lg text-left text-sm leading-5 transition-colors cursor-pointer",
+									"disabled:opacity-45 disabled:cursor-not-allowed",
+									isFocused ? "bg-[var(--paper-soft)]" : "bg-transparent",
+									isSelected ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-2)]",
+								].join(" ")}
+							>
+								<span className="min-w-0 flex-1">
+									<span className="block break-words">{opt.label}</span>
+									{opt.description ? (
+										<span className="block text-xs text-[var(--ink-muted)] mt-0.5 break-words">
+											{opt.description}
+										</span>
+									) : null}
+								</span>
+								{isSelected ? (
+									<Check
+										className="w-4 h-4 shrink-0 text-[var(--primary)]"
+										strokeWidth={1.75}
+										aria-hidden="true"
+									/>
 								) : null}
-							</span>
-							{isSelected ? (
-								<Check
-									className="w-4 h-4 shrink-0 text-[var(--primary)]"
-									strokeWidth={1.75}
-									aria-hidden="true"
-								/>
-							) : null}
-						</button>
-					);
-				})}
+							</button>
+						);
+					})
+				)}
 			</div>
 		) : null;
 
@@ -272,6 +326,8 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 				aria-haspopup="listbox"
 				aria-expanded={isOpen}
 				aria-controls={isOpen ? listboxId : undefined}
+				aria-invalid={error ? "true" : undefined}
+				aria-describedby={error || hint ? metaId : undefined}
 				onClick={() => (isOpen ? setIsOpen(false) : openMenu())}
 				onKeyDown={handleTriggerKeyDown}
 				className={[
@@ -301,7 +357,9 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 			</button>
 
 			{error ? (
-				<p className="m-0 text-xs leading-4 text-[var(--bad-fg)]">{error}</p>
+				<p id={metaId} className="m-0 text-xs leading-4 text-[var(--bad-fg)]">{error}</p>
+			) : hint ? (
+				<p id={metaId} className="m-0 text-xs leading-4 text-[var(--ink-muted)]">{hint}</p>
 			) : null}
 
 			{menuNode && typeof document !== "undefined"

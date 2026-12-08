@@ -88,6 +88,41 @@ export function formatAxisKopecks(kopecks: number | bigint): string {
 	return `${sign}${wholeRub}${RU_MONEY_NBSP}₽`;
 }
 
+/**
+ * Compact bar value label formatter from BIGINT/integer kopecks ("34,4К", "-12,7К", "1,5М").
+ * Keeps labels readable above/below narrow bars on both 1440px and 390px viewports.
+ */
+export function formatCompactBarKopecks(kopecks: number | bigint): string {
+	if (typeof kopecks === "number" && !Number.isFinite(kopecks)) return "0";
+	const bigKop =
+		typeof kopecks === "bigint" ? kopecks : BigInt(Math.round(kopecks));
+	if (bigKop === 0n) return "0";
+
+	const isNegative = bigKop < 0n;
+	const absKop = isNegative ? -bigKop : bigKop;
+	const sign = isNegative ? RU_MONEY_MINUS : "";
+	const kopDigits = absKop.toString();
+	const wholeRub = kopDigits.length > 2 ? BigInt(kopDigits.slice(0, -2)) : 0n;
+
+	if (wholeRub >= 1_000_000n) {
+		const tenthsM = (wholeRub * 10n + 500_000n) / 1_000_000n;
+		const intPart = tenthsM / 10n;
+		const decPart = tenthsM % 10n;
+		return decPart === 0n ? `${sign}${intPart}М` : `${sign}${intPart},${decPart}М`;
+	}
+	if (wholeRub >= 100_000n) {
+		const roundedK = (wholeRub + 500n) / 1_000n;
+		return `${sign}${roundedK}К`;
+	}
+	if (wholeRub >= 1_000n) {
+		const tenthsK = (wholeRub * 10n + 500n) / 1_000n;
+		const intPart = tenthsK / 10n;
+		const decPart = tenthsK % 10n;
+		return decPart === 0n ? `${sign}${intPart}К` : `${sign}${intPart},${decPart}К`;
+	}
+	return `${sign}${wholeRub}`;
+}
+
 export function formatChartPercent(valuePct: number): string {
 	if (!Number.isFinite(valuePct)) return "0%";
 	const rounded = Math.round(valuePct * 10) / 10;

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { ZodError } from "zod";
+import { isZodErrorLike, sanitizeZodIssuesToFieldErrors } from "@dental/shared";
 
 declare module "fastify" {
 	interface FastifyReply {
@@ -43,7 +44,7 @@ import {
 	resolveDenteProcessRole,
 	shouldRunBackgroundWorkersForRole,
 } from "../lib/backgroundTaskGovernor.js";
-import type { CreateDenteApiAppOptions, HttpErrorLike } from "./types.js";
+import type { CreateDenteApiAppOptions } from "./types.js";
 
 export const apiTechnicalErrorPattern =
 	/\b(TypeError|SyntaxError|ReferenceError|DOMException|Failed to fetch|NetworkError|ENOENT|EACCES|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ERR_[A-Z0-9_]+|stack|undefined|null|NaN|DENTAL_[A-Z0-9_]+|DENTE_[A-Z0-9_]+)\b|[A-Za-z]:\\|\\\\[^\\]+\\|\/(Users|home|var|tmp)\//i;
@@ -53,14 +54,12 @@ export const publicValidationErrorMessage =
 
 export function isZodValidationError(error: unknown): boolean {
 	if (error instanceof ZodError) return true;
-	if (!error || typeof error !== "object") return false;
-	const candidate = error as { issues?: unknown; name?: unknown };
-	return candidate.name === "ZodError" && Array.isArray(candidate.issues);
+	return isZodErrorLike(error);
 }
 
 export function apiErrorStatusCode(error: unknown): number {
-	const candidate = error as HttpErrorLike;
-	const statusCode = candidate?.statusCode ?? candidate?.status;
+	if (!error || typeof error !== "object") return 500;
+	const statusCode = Reflect.get(error, "statusCode") ?? Reflect.get(error, "status");
 	if (
 		typeof statusCode === "number" &&
 		Number.isInteger(statusCode) &&
@@ -81,10 +80,8 @@ export function fallbackApiErrorMessage(statusCode: number): string {
 }
 
 export function publicApiErrorMessage(error: unknown, statusCode: number): string {
-	const rawMessage =
-		typeof (error as HttpErrorLike)?.message === "string"
-			? String((error as HttpErrorLike).message)
-			: "";
+	const rawField = error && typeof error === "object" ? Reflect.get(error, "message") : undefined;
+	const rawMessage = typeof rawField === "string" ? rawField : "";
 	const repairedMessage = repairMojibakeText(rawMessage).trim();
 	if (
 		repairedMessage &&
@@ -152,9 +149,12 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 			"Необработанная ошибка запроса",
 		);
 		if (isZodValidationError(error)) {
+			const { fieldErrors, issues } = sanitizeZodIssuesToFieldErrors(error);
 			reply.status(400).send({
 				error: "ValidationError",
 				message: publicValidationErrorMessage,
+				fieldErrors,
+				issues,
 			});
 			return;
 		}
@@ -170,12 +170,13 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 			});
 			return;
 		}
-		const candidate = error as { code?: unknown; periodMonth?: unknown } | null | undefined;
-		if (candidate && candidate.code === "AccountingPeriodClosed") {
+		const errorCode = error && typeof error === "object" ? Reflect.get(error, "code") : undefined;
+		const periodMonth = error && typeof error === "object" ? Reflect.get(error, "periodMonth") : undefined;
+		if (errorCode === "AccountingPeriodClosed") {
 			reply.status(409).send({
 				error: "AccountingPeriodClosed",
-				...(typeof candidate.periodMonth === "string"
-					? { periodMonth: candidate.periodMonth }
+				...(typeof periodMonth === "string"
+					? { periodMonth }
 					: {}),
 				message: publicApiErrorMessage(error, 409),
 			});

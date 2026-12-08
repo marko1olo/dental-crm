@@ -5,12 +5,15 @@ import {
 	AreaChart,
 	Bar,
 	BarChart,
+	type BarShapeProps,
 	CartesianGrid,
 	Cell,
 	ComposedChart,
+	LabelList,
 	Line,
 	Pie,
 	PieChart,
+	ReferenceArea,
 	ReferenceLine,
 	ResponsiveContainer,
 	Tooltip,
@@ -25,6 +28,7 @@ import {
 import {
 	formatAxisKopecks,
 	formatChartPercent,
+	formatCompactBarKopecks,
 	resolveSeriesColor,
 } from "./chartFormatting";
 import "./chartsTokens.css";
@@ -54,6 +58,12 @@ export interface DenteAreaChartProps {
 	readonly className?: string | undefined;
 }
 
+export interface WaterfallConnectorSegment {
+	readonly fromX: string;
+	readonly toX: string;
+	readonly y: number;
+}
+
 export interface DenteBarChartProps {
 	readonly data: readonly ChartDataRow[];
 	readonly xKey: string;
@@ -64,6 +74,9 @@ export interface DenteBarChartProps {
 	readonly showKopecks?: boolean | undefined;
 	readonly referenceValue?: number | undefined;
 	readonly referenceLabel?: string | undefined;
+	readonly targetRange?: readonly [number, number] | undefined;
+	readonly targetRangeLabel?: string | undefined;
+	readonly showValueLabels?: boolean | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
 	readonly className?: string | undefined;
@@ -80,6 +93,9 @@ export interface DenteComposedPnlChartProps {
 	readonly showZeroLine?: boolean | undefined;
 	readonly hideZeroTooltipItems?: boolean | undefined;
 	readonly targetValue?: number | undefined;
+	readonly showValueLabels?: boolean | undefined;
+	readonly isWaterfall?: boolean | undefined;
+	readonly waterfallConnectors?: readonly WaterfallConnectorSegment[] | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
 	readonly className?: string | undefined;
@@ -131,9 +147,10 @@ export function computeBarChartAxisDomain(params: {
 	readonly series: readonly ChartSeriesSpec[];
 	readonly hiddenKeys?: ReadonlySet<string> | undefined;
 	readonly referenceValue?: number | undefined;
+	readonly targetRange?: readonly [number, number] | undefined;
 	readonly valueMode: "kopecks" | "number" | "percent";
 }): readonly [number, number] {
-	const { data, series, hiddenKeys, referenceValue, valueMode } = params;
+	const { data, series, hiddenKeys, referenceValue, targetRange, valueMode } = params;
 	let minVal = 0;
 	let maxVal = 0;
 	let hasNumeric = false;
@@ -156,6 +173,20 @@ export function computeBarChartAxisDomain(params: {
 		if (referenceValue > maxVal) maxVal = referenceValue;
 	}
 
+	if (targetRange) {
+		const [rMin, rMax] = targetRange;
+		if (Number.isFinite(rMin)) {
+			hasNumeric = true;
+			if (rMin < minVal) minVal = rMin;
+			if (rMin > maxVal) maxVal = rMin;
+		}
+		if (Number.isFinite(rMax)) {
+			hasNumeric = true;
+			if (rMax < minVal) minVal = rMax;
+			if (rMax > maxVal) maxVal = rMax;
+		}
+	}
+
 	if (!hasNumeric) {
 		return valueMode === "percent" ? [0, 100] : [0, 1];
 	}
@@ -167,10 +198,137 @@ export function computeBarChartAxisDomain(params: {
 	}
 
 	const span = Math.max(1, maxVal - minVal);
-	const domainMin = minVal < 0 ? Math.floor(minVal - span * 0.1) : 0;
-	const domainMax = maxVal > 0 ? Math.ceil(maxVal + span * 0.1) : 0;
+	const domainMin = minVal < 0 ? Math.floor(minVal - span * 0.14) : 0;
+	const domainMax = maxVal > 0 ? Math.ceil(maxVal + span * 0.16) : 0;
 	return [domainMin, domainMax === domainMin ? domainMin + 1 : domainMax];
 }
+
+export type BarCornerRadii = readonly [number, number, number, number];
+
+export function buildRoundedBarSvgPath(
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+	radii: BarCornerRadii,
+): string {
+	const w = Math.max(0, width);
+	const h = Math.max(0, height);
+	if (w <= 0 || h <= 0) return "";
+	const maxR = Math.min(w / 2, h / 2);
+	const tl = Math.min(radii[0], maxR);
+	const tr = Math.min(radii[1], maxR);
+	const br = Math.min(radii[2], maxR);
+	const bl = Math.min(radii[3], maxR);
+
+	return [
+		`M ${(x + tl).toFixed(2)} ${y.toFixed(2)}`,
+		`H ${(x + w - tr).toFixed(2)}`,
+		tr > 0 ? `A ${tr.toFixed(2)} ${tr.toFixed(2)} 0 0 1 ${(x + w).toFixed(2)} ${(y + tr).toFixed(2)}` : `L ${(x + w).toFixed(2)} ${y.toFixed(2)}`,
+		`V ${(y + h - br).toFixed(2)}`,
+		br > 0 ? `A ${br.toFixed(2)} ${br.toFixed(2)} 0 0 1 ${(x + w - br).toFixed(2)} ${(y + h).toFixed(2)}` : `L ${(x + w).toFixed(2)} ${(y + h).toFixed(2)}`,
+		`H ${(x + bl).toFixed(2)}`,
+		bl > 0 ? `A ${bl.toFixed(2)} ${bl.toFixed(2)} 0 0 1 ${x.toFixed(2)} ${(y + h - bl).toFixed(2)}` : `L ${x.toFixed(2)} ${(y + h).toFixed(2)}`,
+		`V ${(y + tl).toFixed(2)}`,
+		tl > 0 ? `A ${tl.toFixed(2)} ${tl.toFixed(2)} 0 0 1 ${(x + tl).toFixed(2)} ${y.toFixed(2)}` : `L ${x.toFixed(2)} ${y.toFixed(2)}`,
+		"Z",
+	].join(" ");
+}
+
+export function resolveStandardBarRadii(
+	rawValue: ChartDatumValue | readonly number[],
+	layout: "horizontal" | "vertical",
+): BarCornerRadii {
+	const scalar = Array.isArray(rawValue) ? (rawValue[1] ?? 0) - (rawValue[0] ?? 0) : rawValue;
+	const num = typeof scalar === "number" ? scalar : Number(scalar ?? 0);
+	const isNegative = Number.isFinite(num) && num < 0;
+	if (layout === "vertical") {
+		return isNegative ? [6, 0, 0, 6] : [0, 6, 6, 0];
+	}
+	return isNegative ? [0, 0, 6, 6] : [6, 6, 0, 0];
+}
+
+export function resolveWaterfallBarRadii(
+	row: ChartDataRow | undefined,
+	dataKey: string,
+): BarCornerRadii {
+	const offsetRaw = row?.wfOffsetKopecks;
+	const offsetNum = typeof offsetRaw === "number" ? offsetRaw : Number(offsetRaw ?? 0);
+	const isAnchoredAtZero = !Number.isFinite(offsetNum) || offsetNum === 0;
+
+	if (dataKey === "subtotalKopecks" || dataKey === "resultPositiveKopecks") {
+		return [6, 6, 0, 0];
+	}
+	if (dataKey === "deficitKopecks") {
+		return isAnchoredAtZero ? [0, 0, 6, 6] : [6, 6, 6, 6];
+	}
+	if (dataKey === "inflowKopecks" || dataKey === "outflowKopecks") {
+		return isAnchoredAtZero ? [6, 6, 0, 0] : [6, 6, 6, 6];
+	}
+	const val = row?.[dataKey];
+	return resolveStandardBarRadii(val, "horizontal");
+}
+
+export function formatBarValueLabel(
+	rawValue: unknown,
+	valueMode: "kopecks" | "number" | "percent",
+): string {
+	if (rawValue === null || rawValue === undefined || rawValue === "") return "";
+	const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
+	if (!Number.isFinite(num) || num === 0) return "";
+	if (valueMode === "kopecks") return formatCompactBarKopecks(num);
+	if (valueMode === "percent") return formatChartPercent(num);
+	return num.toLocaleString("ru-RU");
+}
+
+function readRowFromBarShapeProps(props: BarShapeProps): ChartDataRow | undefined {
+	const payloadUnknown: unknown = props.payload;
+	if (!payloadUnknown || typeof payloadUnknown !== "object") return undefined;
+	return payloadUnknown as ChartDataRow;
+}
+
+interface RoundedGradientBarProps {
+	readonly barProps: BarShapeProps;
+	readonly fillUrl: string;
+	readonly strokeColor: string;
+	readonly radii: BarCornerRadii;
+}
+
+const RoundedGradientBarShape: React.FC<RoundedGradientBarProps> = ({
+	barProps,
+	fillUrl,
+	strokeColor,
+	radii,
+}) => {
+	const rawX = Number(barProps.x);
+	const rawY = Number(barProps.y);
+	const rawW = Number(barProps.width);
+	const rawH = Number(barProps.height);
+	if (!Number.isFinite(rawX) || !Number.isFinite(rawY) || !Number.isFinite(rawW) || !Number.isFinite(rawH)) {
+		return null;
+	}
+	const x = rawW < 0 ? rawX + rawW : rawX;
+	const y = rawH < 0 ? rawY + rawH : rawY;
+	const w = Math.abs(rawW);
+	const h = Math.abs(rawH);
+	if (w < 0.5 || h < 0.5) return null;
+
+	const pathD = buildRoundedBarSvgPath(x, y, w, h, radii);
+	if (!pathD) return null;
+
+	return (
+		<g>
+			<path d={pathD} fill="var(--paper)" />
+			<path
+				d={pathD}
+				fill={fillUrl}
+				stroke={strokeColor}
+				strokeOpacity={barProps.isActive ? 0.72 : 0.24}
+				strokeWidth={barProps.isActive ? 1.5 : 0.75}
+			/>
+		</g>
+	);
+};
 
 export function resolveBarCellFill(rawValue: ChartDatumValue, defaultColor: string): string {
 	const num = typeof rawValue === "number" ? rawValue : Number(rawValue ?? 0);
@@ -334,10 +492,15 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 	showKopecks = false,
 	referenceValue,
 	referenceLabel,
+	targetRange,
+	targetRangeLabel,
+	showValueLabels,
 	disableAnimation = false,
 	hiddenKeys,
 	className = "",
 }) => {
+	const uid = useId().replace(/:/g, "");
+	const isNarrowViewport = useIsMobile(520);
 	const hidden = toHiddenSet(hiddenKeys);
 	const chartData = resolveMutableData(data);
 	const isVerticalBars = layout === "vertical";
@@ -346,10 +509,16 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 		series,
 		hiddenKeys: hidden,
 		referenceValue,
+		targetRange,
 		valueMode,
 	});
 	const hasNegativeValues = domainMin < 0;
 	const categoryTickConfig = resolveBarChartCategoryTickConfig(chartData.length);
+	const visibleSeriesCount = series.filter((s) => !hidden.has(s.dataKey)).length;
+	const effectiveShowLabels =
+		(showValueLabels ?? (chartData.length <= 10 && visibleSeriesCount === 1)) &&
+		!(isNarrowViewport && visibleSeriesCount > 1 && !isVerticalBars);
+	const negGradId = `${uid}-bar-neg`;
 
 	return (
 		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
@@ -357,8 +526,37 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 				<BarChart
 					data={chartData}
 					layout={layout}
-					margin={{ top: 24, right: isVerticalBars ? 20 : 12, left: isVerticalBars ? 8 : 0, bottom: 4 }}
+					barCategoryGap="22%"
+					margin={{ top: 24, right: isVerticalBars ? 42 : 12, left: isVerticalBars ? 8 : 0, bottom: 4 }}
 				>
+					<defs>
+						{series.map((s, idx) => {
+							const color = resolveSeriesColor(idx, s.color);
+							return (
+								<linearGradient
+									key={s.dataKey}
+									id={`${uid}-bar-${idx}`}
+									x1="0"
+									y1="0"
+									x2={isVerticalBars ? "1" : "0"}
+									y2={isVerticalBars ? "0" : "1"}
+								>
+									<stop offset="0%" stopColor={color} stopOpacity={isVerticalBars ? 0.74 : 0.96} />
+									<stop offset="100%" stopColor={color} stopOpacity={isVerticalBars ? 0.96 : 0.74} />
+								</linearGradient>
+							);
+						})}
+						<linearGradient
+							id={negGradId}
+							x1="0"
+							y1="0"
+							x2={isVerticalBars ? "1" : "0"}
+							y2={isVerticalBars ? "0" : "1"}
+						>
+							<stop offset="0%" stopColor="var(--chart-negative)" stopOpacity={0.76} />
+							<stop offset="100%" stopColor="var(--chart-negative)" stopOpacity={0.96} />
+						</linearGradient>
+					</defs>
 					<CartesianGrid
 						horizontal={!isVerticalBars}
 						vertical={isVerticalBars}
@@ -422,6 +620,31 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 							/>
 						)}
 					/>
+					{targetRange ? (
+						<ReferenceArea
+							{...(isVerticalBars
+								? { x1: targetRange[0], x2: targetRange[1] }
+								: { y1: targetRange[0], y2: targetRange[1] })}
+							fill="var(--chart-positive)"
+							fillOpacity={0.08}
+							stroke="var(--chart-positive)"
+							strokeOpacity={0.28}
+							strokeDasharray="3 3"
+							{...(targetRangeLabel
+								? {
+										label: {
+											value: targetRangeLabel,
+											position: isVerticalBars ? "insideTop" : "insideTopRight",
+											dy: isVerticalBars ? 4 : -14,
+											dx: isVerticalBars ? 0 : -4,
+											fill: "var(--chart-delta-pos-fg)",
+											fontSize: 10,
+											fontWeight: 600,
+										},
+									}
+								: {})}
+						/>
+					) : null}
 					{hasNegativeValues ? (
 						<ReferenceLine
 							{...(isVerticalBars ? { x: 0 } : { y: 0 })}
@@ -449,6 +672,8 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 					{series.map((s, idx) => {
 						if (hidden.has(s.dataKey)) return null;
 						const color = resolveSeriesColor(idx, s.color);
+						const posGradUrl = `url(#${uid}-bar-${idx})`;
+						const negGradUrl = `url(#${negGradId})`;
 						return (
 							<Bar
 								key={s.dataKey}
@@ -456,10 +681,24 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 								name={s.label}
 								{...(s.stackId !== undefined ? { stackId: s.stackId } : {})}
 								fill={color}
-								radius={isVerticalBars ? [0, 4, 4, 0] : hasNegativeValues ? 4 : [4, 4, 0, 0]}
-								maxBarSize={28}
+								zIndex={300}
+								maxBarSize={isNarrowViewport ? 26 : 36}
 								isAnimationActive={!disableAnimation}
 								animationDuration={220}
+								shape={(barProps: BarShapeProps) => {
+									const row = readRowFromBarShapeProps(barProps);
+									const rawVal = row ? row[s.dataKey] : barProps.value;
+									const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal ?? 0);
+									const isNegative = Number.isFinite(numVal) && numVal < 0;
+									return (
+										<RoundedGradientBarShape
+											barProps={barProps}
+											fillUrl={isNegative ? negGradUrl : posGradUrl}
+											strokeColor={isNegative ? "var(--chart-negative)" : color}
+											radii={resolveStandardBarRadii(rawVal, layout)}
+										/>
+									);
+								}}
 							>
 								{chartData.map((row, rowIdx) => (
 									<Cell
@@ -467,6 +706,19 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 										fill={resolveBarCellFill(row[s.dataKey], color)}
 									/>
 								))}
+								{effectiveShowLabels ? (
+									<LabelList
+										dataKey={s.dataKey}
+										position={isVerticalBars ? "right" : "top"}
+										formatter={(val: unknown) => formatBarValueLabel(val, valueMode)}
+										style={{
+											fill: "var(--ink-2)",
+											fontSize: isNarrowViewport ? 10 : 11,
+											fontFamily: "var(--font-mono, ui-monospace, monospace)",
+											fontVariantNumeric: "tabular-nums",
+										}}
+									/>
+								) : null}
 							</Bar>
 						);
 					})}
@@ -487,23 +739,56 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 	showZeroLine = true,
 	hideZeroTooltipItems = false,
 	targetValue,
+	showValueLabels = false,
+	isWaterfall = false,
+	waterfallConnectors,
 	disableAnimation = false,
 	hiddenKeys,
 	className = "",
 }) => {
+	const uid = useId().replace(/:/g, "");
 	const hidden = toHiddenSet(hiddenKeys);
 	const chartData = resolveMutableData(data);
 	const compactCategories = chartData.length <= 8;
 	const isNarrowViewport = useIsMobile(520);
-	const angleNarrow = compactCategories && isNarrowViewport;
+	const maxLabelLen = chartData.reduce((max, row) => {
+		const len = String(row[xKey] ?? "").length;
+		return len > max ? len : max;
+	}, 0);
+	const angleNarrow = compactCategories && isNarrowViewport && maxLabelLen > 8;
+	const visibleBars = bars.filter((b) => !hidden.has(b.dataKey) && b.color !== "transparent");
+	const labelAxisDomain: [(dataMin: number) => number, (dataMax: number) => number] = [
+		(dataMin) => (dataMin < 0 ? Math.floor(dataMin * 1.18) : 0),
+		(dataMax) => (dataMax > 0 ? Math.ceil(dataMax * 1.15) : 1),
+	];
 
 	return (
 		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
 			<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 480, height }}>
 				<ComposedChart
 					data={chartData}
-					margin={{ top: 14, right: compactCategories ? 8 : 12, left: 0, bottom: angleNarrow ? 12 : 4 }}
+					barCategoryGap="22%"
+					margin={{ top: showValueLabels ? 24 : 14, right: compactCategories ? 8 : 12, left: 0, bottom: angleNarrow ? 12 : 4 }}
 				>
+					<defs>
+						{bars.map((s, idx) => {
+							if (s.color === "transparent") return null;
+							const color = resolveSeriesColor(idx, s.color);
+							return (
+								<linearGradient
+									key={s.dataKey}
+									id={`${uid}-pnl-${idx}`}
+									x1="0"
+									y1="0"
+									x2="0"
+									y2="1"
+								>
+									<stop offset="0%" stopColor={color} stopOpacity={0.96} />
+									<stop offset="100%" stopColor={color} stopOpacity={0.74} />
+								</linearGradient>
+							);
+						})}
+					</defs>
 					<CartesianGrid
 						vertical={false}
 						stroke="var(--chart-grid)"
@@ -518,15 +803,16 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 						padding={compactCategories ? { left: 4, right: 4 } : { left: 0, right: 0 }}
 						minTickGap={compactCategories ? 2 : 20}
 						interval={compactCategories ? 0 : "preserveStartEnd"}
-						angle={angleNarrow ? -25 : 0}
+						angle={angleNarrow ? -22 : 0}
 						textAnchor={angleNarrow ? "end" : "middle"}
-						tick={{ fill: "var(--chart-axis)", fontSize: angleNarrow ? 10 : 11 }}
+						tick={{ fill: "var(--chart-axis)", fontSize: isNarrowViewport ? 10 : 11 }}
 					/>
 					<YAxis
 						axisLine={false}
 						tickLine={false}
 						tickMargin={6}
 						width={compactCategories ? 48 : 60}
+						{...(showValueLabels ? { domain: labelAxisDomain } : {})}
 						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
 						tickFormatter={(val) => formatTickByMode(val, valueMode)}
 					/>
@@ -555,10 +841,28 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 							strokeDasharray="4 4"
 						/>
 					) : null}
+					{waterfallConnectors?.map((conn, cIdx) => (
+						<ReferenceLine
+							key={`wf-conn-${cIdx}`}
+							zIndex={100}
+							segment={[
+								{ x: conn.fromX, y: conn.y },
+								{ x: conn.toX, y: conn.y },
+							]}
+							stroke="var(--chart-connector)"
+							strokeDasharray="3 3"
+							strokeWidth={1.25}
+						/>
+					))}
 					{bars.map((s, idx) => {
 						if (hidden.has(s.dataKey)) return null;
 						const isTransparentSpacer = s.color === "transparent";
 						const color = resolveSeriesColor(idx, s.color);
+						const gradUrl = `url(#${uid}-pnl-${idx})`;
+						const showLabelOnThisBar =
+							showValueLabels &&
+							!isTransparentSpacer &&
+							(isWaterfall || visibleBars.length === 1 || s.dataKey === visibleBars[0]?.dataKey);
 						return (
 							<Bar
 								key={s.dataKey}
@@ -567,11 +871,69 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 								{...(s.stackId !== undefined ? { stackId: s.stackId } : {})}
 								{...(isTransparentSpacer ? { tooltipType: "none" as const } : {})}
 								fill={color}
-								radius={s.stackId && !isTransparentSpacer ? [4, 4, 4, 4] : [4, 4, 0, 0]}
-								maxBarSize={28}
+								zIndex={300}
+								maxBarSize={isNarrowViewport ? 26 : 36}
 								isAnimationActive={isTransparentSpacer ? false : !disableAnimation}
 								animationDuration={220}
-							/>
+								{...(isTransparentSpacer
+									? {}
+									: {
+											shape: (barProps: BarShapeProps) => {
+												const row = readRowFromBarShapeProps(barProps);
+												const radii = isWaterfall
+													? resolveWaterfallBarRadii(row, s.dataKey)
+													: resolveStandardBarRadii(
+															row ? row[s.dataKey] : barProps.value,
+															"horizontal",
+														);
+												return (
+													<RoundedGradientBarShape
+														barProps={barProps}
+														fillUrl={gradUrl}
+														strokeColor={color}
+														radii={radii}
+													/>
+												);
+											},
+										})}
+							>
+								{showLabelOnThisBar ? (
+									<LabelList
+										dataKey={s.dataKey}
+										content={(labelProps) => {
+											const xPos = Number(labelProps.x ?? 0);
+											const yPos = Number(labelProps.y ?? 0);
+											const w = Number(labelProps.width ?? 0);
+											const h = Number(labelProps.height ?? 0);
+											const rawVal = labelProps.value;
+											const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal ?? 0);
+											if (!Number.isFinite(numVal) || numVal === 0 || w < 4) return null;
+											const signedNum =
+												isWaterfall && (s.dataKey === "outflowKopecks" || s.dataKey === "deficitKopecks")
+													? -Math.abs(numVal)
+													: numVal;
+											const txt = formatBarValueLabel(signedNum, valueMode);
+											if (!txt) return null;
+											const isNegLabel = signedNum < 0;
+											const textX = xPos + w / 2;
+											const textY = isNegLabel ? Math.max(yPos, yPos + h) + 12 : Math.min(yPos, yPos + h) - 6;
+											return (
+												<text
+													x={textX}
+													y={textY}
+													textAnchor="middle"
+													fill={isNegLabel ? "var(--chart-negative)" : "var(--ink-2)"}
+													fontSize={isNarrowViewport ? 10 : 11}
+													fontFamily="var(--font-mono, ui-monospace, monospace)"
+													style={{ fontVariantNumeric: "tabular-nums" }}
+												>
+													{txt}
+												</text>
+											);
+										}}
+									/>
+								) : null}
+							</Bar>
 						);
 					})}
 					{lines.map((s, idx) => {
@@ -585,6 +947,7 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 								name={s.label}
 								stroke={color}
 								strokeWidth={2}
+								zIndex={450}
 								{...(s.dashed ? { strokeDasharray: "5 4" } : {})}
 								dot={false}
 								activeDot={{ r: 4, strokeWidth: 1.5, stroke: "var(--paper)" }}

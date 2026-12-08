@@ -78,6 +78,12 @@ export const UI_PURITY_RULE_KEYS = [
 export const UI_KIT_MIGRATION_RULE_KEYS = [
 	"raw_button_outside_ui_kit",
 	"raw_table_outside_ui_kit",
+	"raw_input_outside_ui_kit",
+	"raw_checkbox_radio_outside_ui_kit",
+	"raw_select_outside_ui_kit",
+	"raw_textarea_outside_ui_kit",
+	"raw_slider_date_file_outside_ui_kit",
+	"raw_modal_overlay_outside_ui_kit",
 	"inline_style_token_bypass",
 	"clinical_admin_secret_leak",
 ];
@@ -117,6 +123,24 @@ export const UI_PURITY_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Молчаливое проглатывание сбоя сети/JSON через `fetch().catch(...)` или `.json().catch(() => [])`. -> " +
 		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] При сбое API клиника видит пустой прайс, пустую кассу или «0 ₽» вместо честной ошибки и кнопки «Повторить» (Мандат 8bi). -> " +
 		"[КАК ЧИНИТЬ] Проверяй `res.ok`, пробрасывай ошибку в UI-состояние с честным тостом/экраном повтора и парси ответ через `unwrapEnvelope` + Zod.",
+	raw_input_outside_ui_kit:
+		"[ЧТО НАРУШЕНО] Сырой HTML `<input>` вне `@/components/ui`. -> " +
+		"[КАК ЧИНИТЬ] Замени на `<DenteInput>` или `<DenteMaskedInput>` из `@/components/ui` (со встроенными ошибками `DenteFormField`, диктовкой и 44px мобильной тач-зоной).",
+	raw_checkbox_radio_outside_ui_kit:
+		"[ЧТО НАРУШЕНО] Сырой `<input type='checkbox'|'radio'>` вне `@/components/ui`. -> " +
+		"[КАК ЧИНИТЬ] Замени на `<DenteCheckbox>`, `<DenteSwitch>` или `<DenteRadioGroup>` из `@/components/ui`.",
+	raw_select_outside_ui_kit:
+		"[ЧТО НАРУШЕНО] Сырой HTML `<select>` вне `@/components/ui`. -> " +
+		"[КАК ЧИНИТЬ] Замени на `<DenteSelect>` из `@/components/ui` с порталом (`createPortal`) и клавиатурной навигацией.",
+	raw_textarea_outside_ui_kit:
+		"[ЧТО НАРУШЕНО] Сырая HTML `<textarea>` вне `@/components/ui`. -> " +
+		"[КАК ЧИНИТЬ] Замени на `<DenteTextarea>` из `@/components/ui` с поддержкой голосовой диктовки.",
+	raw_slider_date_file_outside_ui_kit:
+		"[ЧТО НАРУШЕНО] Сырой `<input type='range'|'date'|'time'|'datetime-local'|'file'>` вне `@/components/ui`. -> " +
+		"[КАК ЧИНИТЬ] Замени на `<DenteSlider>`, `<DenteDateInput>` (clinicTimezone-safe!) или `<DenteFileDropzone>`.",
+	raw_modal_overlay_outside_ui_kit:
+		"[ЧТО НАРУШЕНО] Ручной модальный оверлей `fixed inset-0` вне `ResponsiveModalSurface` / `DenteDrawer`. -> " +
+		"[КАК ЧИНИТЬ] Переведи на `<ResponsiveModalSurface>` или `<DenteDrawer>` (для non-modal фонов поставь `data-fullscreen-backdrop='true'`).",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -256,7 +280,7 @@ export function scanTsxUiPurity(filePath, content) {
 				insidePrintSheet: ctx.insidePrintSheet || /\bprint-paper-sheet\b/.test(classValue),
 			};
 
-			// 0. Stage 2.3 UI Kit Migration Ratchet (raw <button> / <table> outside components/ui)
+			// 0. Stage 2.3 & UK-1 UI Kit Migration Ratchet (raw controls & modal overlays outside components/ui)
 			if (trackUiKitMigration && !nextCtx.insidePrintSheet) {
 				if (tagName === "button") {
 					push(
@@ -274,6 +298,88 @@ export function scanTsxUiPurity(filePath, content) {
 						classValue || "<table>",
 						"Сырая HTML <table> вне UI Kit. Замени на <DenteVirtualTable> / список карточек из @/components/ui (Волна F2-C).",
 					);
+				} else if (tagName === "select") {
+					push(
+						"raw_select_outside_ui_kit",
+						opening.getStart(sf),
+						"<select>",
+						classValue || "<select>",
+						"Сырой HTML <select> вне UI Kit. Замени на <DenteSelect> из @/components/ui.",
+					);
+				} else if (tagName === "textarea") {
+					push(
+						"raw_textarea_outside_ui_kit",
+						opening.getStart(sf),
+						"<textarea>",
+						classValue || "<textarea>",
+						"Сырая HTML <textarea> вне UI Kit. Замени на <DenteTextarea> из @/components/ui.",
+					);
+				} else if (tagName === "input") {
+					const inputTypes = roleAttrs
+						.filter((a) => a.name === "type")
+						.map((a) => a.text.trim().toLowerCase())
+						.filter(Boolean);
+					const isHiddenOnly = inputTypes.length > 0 && inputTypes.every((t) => t === "hidden");
+					if (!isHiddenOnly) {
+						if (inputTypes.some((t) => t === "checkbox" || t === "radio")) {
+							push(
+								"raw_checkbox_radio_outside_ui_kit",
+								opening.getStart(sf),
+								`<input type="${inputTypes.join("|")}">`,
+								classValue || `<input type="${inputTypes.join("|")}">`,
+								"Сырой <input type='checkbox|radio'> вне UI Kit. Замени на <DenteCheckbox>/<DenteSwitch>/<DenteRadioGroup>.",
+							);
+						} else if (
+							inputTypes.some(
+								(t) =>
+									t === "range" ||
+									t === "date" ||
+									t === "datetime-local" ||
+									t === "time" ||
+									t === "file",
+							)
+						) {
+							push(
+								"raw_slider_date_file_outside_ui_kit",
+								opening.getStart(sf),
+								`<input type="${inputTypes.join("|")}">`,
+								classValue || `<input type="${inputTypes.join("|")}">`,
+								"Сырой <input type='range|date|time|file'> вне UI Kit. Замени на <DenteSlider>/<DenteDateInput>/<DenteFileDropzone>.",
+							);
+						} else {
+							push(
+								"raw_input_outside_ui_kit",
+								opening.getStart(sf),
+								`<input${inputTypes.length ? ` type="${inputTypes.join("|")}"` : ""}>`,
+								classValue || "<input>",
+								"Сырой <input> вне UI Kit. Замени на <DenteInput>/<DenteMaskedInput>.",
+							);
+						}
+					}
+				}
+
+				const hasFixedInset0 =
+					Boolean(classValue) && /\bfixed\b/.test(classValue) && /\binset-0\b/.test(classValue);
+				if (hasFixedInset0) {
+					const hasFullscreenAttr = (opening.attributes?.properties || []).some(
+						(p) =>
+							ts.isJsxAttribute(p) &&
+							ts.isIdentifier(p.name) &&
+							p.name.text === "data-fullscreen-backdrop",
+					);
+					const isAllowlistedFullscreen =
+						/(?:^|\/)(?:AuthArtBackground|DoctorPrivacyShield|DoctorPrivacyShieldContainer|GlobalToast)(?:\.|\/|$)/i.test(
+							normalizedPath,
+						);
+					if (!hasFullscreenAttr && !isAllowlistedFullscreen) {
+						push(
+							"raw_modal_overlay_outside_ui_kit",
+							opening.getStart(sf),
+							`<${tagName}>`,
+							classValue,
+							"Ручной оверлей fixed inset-0 вне ResponsiveModalSurface. Переведи на <ResponsiveModalSurface>/<DenteDrawer> или добавь data-fullscreen-backdrop='true' для фонового экрана.",
+						);
+					}
 				}
 			}
 

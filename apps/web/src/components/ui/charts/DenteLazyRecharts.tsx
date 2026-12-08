@@ -18,6 +18,7 @@ export type {
 	DenteComposedPnlChartProps,
 	DenteDonutChartProps,
 	DenteDonutDatum,
+	WaterfallConnectorSegment,
 } from "./DenteRechartsImpl";
 
 const LazyAreaChart = lazyWithRetry(() =>

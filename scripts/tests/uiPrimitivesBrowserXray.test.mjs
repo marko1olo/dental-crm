@@ -71,33 +71,117 @@ function buildHarnessSource() {
 	return `
 import React, { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Calendar, Plus, Search, ShieldAlert } from "lucide-react";
-import "@styles/layers/01-tokens.css";
-import "@styles/layers/02-base.css";
-import "@styles/tailwind.css";
+import { Calendar, CheckCircle2, FileText, MoreVertical, Plus, Search, ShieldAlert, TrendingUp } from "lucide-react";
+import "@styles/index.css";
 import {
+  CopyableValue,
   DenteBadge,
   DenteButton,
   DenteCard,
+  DenteCheckbox,
+  DenteDateInput,
   DenteDrawer,
+  DenteDropdownMenu,
   DenteEmptyState,
+  DenteFileDropzone,
+  DenteFormField,
+  DenteInlineConfirm,
   DenteInput,
+  DenteKeyValueRow,
+  DenteMaskedInput,
   DenteMoney,
   DentePopover,
+  DenteRadioGroup,
   DenteSegmented,
   DenteSelect,
   DenteSkeleton,
+  DenteSlider,
+  DenteStatTile,
   DenteStatusBanner,
+  DenteSwitch,
+  DenteTabs,
   DenteTextarea,
+  DenteTooltip,
   DenteVirtualTable,
   ResponsiveModalSurface,
 } from "@ui";
+import {
+  DenteAreaChart,
+  DenteBarChart,
+  DenteChartCard,
+  DenteDonutChart,
+  DenteFunnelChart,
+  DenteHeatmapGrid,
+  DenteSparkline,
+  DenteWaterfallChart,
+} from "@ui-charts";
+
+const WATERFALL_STEPS = [
+  { key: "rev", label: "Выручка", valueKopecks: 425000000, kind: "inflow" },
+  { key: "cogs", label: "Материалы", valueKopecks: 78000000, kind: "outflow" },
+  { key: "gross", label: "Вал. пр.", valueKopecks: 347000000, kind: "subtotal" },
+  { id: "opex", key: "opex", label: "Фонд оплаты", valueKopecks: 162000000, kind: "outflow" },
+  { key: "ebitda", label: "EBITDA", valueKopecks: 185000000, kind: "subtotal" },
+  { key: "tax", label: "Налоги", valueKopecks: 28000000, kind: "outflow" },
+  { key: "net", label: "Прибыль", valueKopecks: 157000000, kind: "result" },
+];
+
+const BAR_LOAD_DATA = [
+  { day: "Пн", loadPct: 68, planPct: 75 },
+  { day: "Вт", loadPct: 82, planPct: 75 },
+  { day: "Ср", loadPct: 74, planPct: 75 },
+  { day: "Чт", loadPct: 91, planPct: 80 },
+  { day: "Пт", loadPct: 79, planPct: 80 },
+  { day: "Сб", loadPct: 64, planPct: 70 },
+];
+
+const AREA_TREND_DATA = [
+  { period: "Нед 1", incomeKopecks: 82000000, expenseKopecks: 41000000 },
+  { period: "Нед 2", incomeKopecks: 96000000, expenseKopecks: 44000000 },
+  { period: "Нед 3", incomeKopecks: 118000000, expenseKopecks: 47000000 },
+  { period: "Нед 4", incomeKopecks: 129000000, expenseKopecks: 49000000 },
+];
+
+const DONUT_PAYMENT_DATA = [
+  { key: "card", label: "Эквайринг", valueKopecks: 245000000 },
+  { key: "sbp", label: "СБП", valueKopecks: 108000000 },
+  { key: "cash", label: "Наличные", valueKopecks: 72000000 },
+];
+
+const FUNNEL_STAGES = [
+  { key: "consult", label: "Первичный осмотр", count: 148, amountKopecks: 42000000 },
+  { key: "plan", label: "Составлен план", count: 112, amountKopecks: 318000000 },
+  { key: "started", label: "Начато лечение", count: 84, amountKopecks: 246000000 },
+  { key: "completed", label: "Завершено", count: 69, amountKopecks: 204000000 },
+];
+
+const HEATMAP_CELLS = [
+  { dayIndex: 0, hour: 9, valuePct: 62, occupiedCount: 5, capacityCount: 8 },
+  { dayIndex: 0, hour: 12, valuePct: 88, occupiedCount: 7, capacityCount: 8 },
+  { dayIndex: 1, hour: 9, valuePct: 75, occupiedCount: 6, capacityCount: 8 },
+  { dayIndex: 1, hour: 12, valuePct: 92, occupiedCount: 7, capacityCount: 8 },
+  { dayIndex: 2, hour: 9, valuePct: 50, occupiedCount: 4, capacityCount: 8 },
+  { dayIndex: 2, hour: 12, valuePct: 81, occupiedCount: 6, capacityCount: 8 },
+  { dayIndex: 3, hour: 9, valuePct: 94, occupiedCount: 7, capacityCount: 8 },
+  { dayIndex: 3, hour: 12, valuePct: 70, occupiedCount: 5, capacityCount: 8 },
+];
 
 function ShowcaseApp() {
+  const [viewTab, setViewTab] = useState("primitives");
+  const [innerTab, setInnerTab] = useState("clinical");
   const [segment, setSegment] = useState("optimum");
   const [search, setSearch] = useState("");
+  const [phone, setPhone] = useState("+7 (999) 123-45-67");
   const [notes, setNotes] = useState("Жалоб на момент осмотра нет");
   const [doctorId, setDoctorId] = useState("doc-1");
+  const [consentChecked, setConsentChecked] = useState(true);
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
+  const [planChoice, setPlanChoice] = useState("implant");
+  const [windowLevel, setWindowLevel] = useState(450);
+  const [visitDate, setVisitDate] = useState("2026-12-08");
+  const [uploadedFiles, setUploadedFiles] = useState([]);
+  const [confirmMessage, setConfirmMessage] = useState("Готово");
+  const [dropdownChoice, setDropdownChoice] = useState("Печать");
   const [modalOpen, setModalOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [autonomousClicks, setAutonomousClicks] = useState(0);
@@ -125,11 +209,20 @@ function ShowcaseApp() {
         { className: "flex items-center gap-2.5 min-w-0" },
         React.createElement(Calendar, { className: "w-5 h-5 shrink-0 text-[var(--primary)]", strokeWidth: 1.75 }),
         React.createElement("h1", { className: "m-0 text-xl font-semibold leading-snug text-[var(--ink)]" }, "Библиотека интерфейса"),
-        React.createElement(DenteBadge, { tone: "accent", dot: true }, "15 компонентов")
+        React.createElement(DenteBadge, { tone: "accent", dot: true }, "Система 2.0")
       ),
       React.createElement(
         "div",
         { className: "flex flex-wrap items-center gap-2 min-w-0" },
+        React.createElement(DenteTabs, {
+          variant: "pills",
+          value: viewTab,
+          onChange: setViewTab,
+          items: [
+            { value: "primitives", label: "Компоненты и формы", shortLabel: "Формы", testId: "showcase-tab-primitives" },
+            { value: "charts", label: "Аналитика и графики", shortLabel: "Графики", count: 7, testId: "showcase-tab-charts" },
+          ],
+        }),
         React.createElement(DenteButton, {
           variant: "secondary",
           size: "md",
@@ -155,158 +248,466 @@ function ShowcaseApp() {
       message: "Аллергия на лидокаин",
       detail: "Уточнить дозировку перед приёмом",
     }),
-    React.createElement(
-      "div",
-      { className: "grid grid-cols-1 lg:grid-cols-3 gap-4 min-w-0" },
-      React.createElement(
-        DenteCard,
-        {
-          title: "Действия и суммы",
-          subtitle: "Иерархия кнопок и копеечные суммы",
-          headerActions: React.createElement(DenteBadge, { tone: "success", dot: true }, "Активно"),
-        },
-        React.createElement(
+    viewTab === "primitives"
+      ? React.createElement(
           "div",
-          { className: "space-y-3 min-w-0" },
+          { className: "space-y-4 min-w-0", "data-testid": "primitives-view" },
           React.createElement(
             "div",
-            { className: "flex flex-wrap items-center gap-2" },
-            React.createElement(DenteButton, { variant: "secondary", size: "sm" }, "Вторичная"),
-            React.createElement(DenteButton, { variant: "ghost", size: "sm" }, "Скрытая"),
-            React.createElement(DenteButton, { variant: "destructive", size: "sm" }, "Удалить")
+            { className: "grid grid-cols-1 md:grid-cols-3 gap-3 min-w-0" },
+            React.createElement(DenteStatTile, {
+              label: "Выручка смены",
+              moneyKopecks: 15700000,
+              showKopecks: false,
+              delta: "+14,2%",
+              deltaTone: "positive",
+              hint: "18 завершённых приёмов",
+              icon: React.createElement(TrendingUp, { className: "w-4 h-4" }),
+              testId: "stat-tile-revenue",
+            }),
+            React.createElement(DenteStatTile, {
+              label: "Средний чек (USD)",
+              moneyKopecks: 18500,
+              currencyCode: "USD",
+              showKopecks: true,
+              delta: "Стабильно",
+              deltaTone: "neutral",
+              testId: "stat-tile-usd",
+            }),
+            React.createElement(DenteStatTile, {
+              label: "Загрузка кресел",
+              value: "84%",
+              delta: "+6%",
+              deltaTone: "positive",
+              hint: "Норма 65–85%",
+              icon: React.createElement(CheckCircle2, { className: "w-4 h-4" }),
+            })
           ),
           React.createElement(
             "div",
-            { className: "flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]" },
-            React.createElement("span", { className: "text-xs text-[var(--ink-muted)]" }, "Итог визита"),
-            React.createElement("span", { "data-testid": "money-exact" },
-              React.createElement(DenteMoney, { kopecks: 150050, showKopecks: true, size: "md" })
-            )
-          ),
-          React.createElement(
-            "div",
-            { className: "flex items-center justify-between gap-2" },
-            React.createElement("span", { className: "text-xs text-[var(--ink-muted)]" }, "Не указано"),
-            React.createElement("span", { "data-testid": "money-null" },
-              React.createElement(DenteMoney, { kopecks: null, size: "sm", emphasize: "muted" })
-            )
-          )
-        )
-      ),
-      React.createElement(
-        DenteCard,
-        {
-          title: "Формы и порталы",
-          subtitle: "Списки поверх контейнеров с overflow-hidden",
-        },
-        React.createElement(
-          "div",
-          { className: "space-y-3 overflow-hidden min-w-0", "data-testid": "clipped-toolbar-box" },
-          React.createElement(DenteSegmented, {
-            value: segment,
-            onChange: setSegment,
-            fullWidth: true,
-            options: [
-              { value: "economy", label: "Эконом" },
-              { value: "optimum", label: "Оптимум" },
-              { value: "premium", label: "Премиум" },
-            ],
-          }),
-          React.createElement(DenteInput, {
-            label: "Поиск пациента",
-            placeholder: "Введите фамилию или телефон",
-            value: search,
-            onChange: (e) => setSearch(e.target.value),
-            onClear: () => setSearch(""),
-            leftIcon: React.createElement(Search),
-            voiceContext: "showcase-search",
-            onVoiceTrigger: () => {},
-          }),
-          React.createElement(DenteSelect, {
-            label: "Лечащий врач",
-            value: doctorId,
-            onChange: setDoctorId,
-            options: [
-              { value: "doc-1", label: "Орлов Алексей Викторович" },
-              { value: "doc-2", label: "Соколова Елена Павловна" },
-              { value: "doc-3", label: "Воронов Дмитрий Сергеевич" },
-            ],
-          }),
-          React.createElement(
-            "div",
-            { className: "flex items-center justify-between gap-2" },
-            React.createElement(DentePopover, {
-              trigger: React.createElement(DenteButton, {
-                variant: "secondary",
-                size: "sm",
-                "data-testid": "popover-trigger-btn",
-              }, "Быстрые фильтры"),
-              children: (close) =>
+            { className: "grid grid-cols-1 lg:grid-cols-3 gap-4 min-w-0" },
+            React.createElement(
+              DenteCard,
+              {
+                title: "Действия и суммы",
+                subtitle: "Иерархия кнопок, меню и ключевые поля",
+                headerActions: React.createElement(DenteDropdownMenu, {
+                  title: "Действия карты",
+                  trigger: React.createElement(DenteButton, {
+                    variant: "secondary",
+                    size: "sm",
+                    leftIcon: React.createElement(MoreVertical),
+                    "data-testid": "dropdown-trigger-btn",
+                  }, "Меню"),
+                  items: [
+                    { id: "print", label: "Печать карты", shortcutHint: "Ctrl+P", onSelect: () => setDropdownChoice("Печать карты"), testId: "menu-item-print" },
+                    { id: "export", label: "Выгрузить выписку", onSelect: () => setDropdownChoice("Выгрузка"), testId: "menu-item-export" },
+                    { id: "archive", label: "Удалить черновик", destructive: true, dividerBefore: true, onSelect: () => setDropdownChoice("Удалено"), testId: "menu-item-delete" },
+                  ],
+                }),
+              },
+              React.createElement(
+                "div",
+                { className: "space-y-3 min-w-0" },
                 React.createElement(
                   "div",
-                  { className: "space-y-2", "data-testid": "popover-portal-content" },
-                  React.createElement("p", { className: "m-0 text-xs text-[var(--ink-muted)]" }, "Портал без обрезки границами"),
-                  React.createElement(DenteButton, { variant: "secondary", size: "sm", onClick: close }, "Применить")
+                  { className: "flex flex-wrap items-center gap-2" },
+                  React.createElement(DenteButton, { variant: "secondary", size: "sm" }, "Вторичная"),
+                  React.createElement(DenteButton, { variant: "ghost", size: "sm" }, "Скрытая"),
+                  React.createElement(DenteInlineConfirm, {
+                    triggerLabel: "Очистить план",
+                    question: "Удалить выбранные позиции?",
+                    confirmLabel: "Удалить",
+                    onConfirm: () => setConfirmMessage("Удалено"),
+                    mode: "inline",
+                    size: "sm",
+                    testId: "inline-confirm-widget",
+                  })
                 ),
-            }),
+                React.createElement("span", { className: "sr-only", "data-testid": "dropdown-choice" }, dropdownChoice),
+                React.createElement("span", { className: "sr-only", "data-testid": "inline-confirm-status" }, confirmMessage),
+                React.createElement(
+                  "div",
+                  { className: "flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]" },
+                  React.createElement("span", { className: "text-xs text-[var(--ink-muted)]" }, "Итог визита"),
+                  React.createElement("span", { "data-testid": "money-exact" },
+                    React.createElement(DenteMoney, { kopecks: 150050, showKopecks: true, size: "md" })
+                  )
+                ),
+                React.createElement(
+                  "div",
+                  { className: "flex items-center justify-between gap-2" },
+                  React.createElement("span", { className: "text-xs text-[var(--ink-muted)]" }, "Не указано"),
+                  React.createElement("span", { "data-testid": "money-null" },
+                    React.createElement(DenteMoney, { kopecks: null, size: "sm", emphasize: "muted" })
+                  )
+                ),
+                React.createElement(DenteKeyValueRow, {
+                  label: "Телефон пациента",
+                  value: "+7 (999) 123-45-67",
+                  copyText: "+79991234567",
+                  mono: true,
+                }),
+                React.createElement(DenteKeyValueRow, {
+                  label: "Полис ОМС",
+                  value: React.createElement(CopyableValue, { value: "7700 1234 5678 9012", mono: true, label: "Номер полиса" }),
+                  divider: false,
+                })
+              )
+            ),
             React.createElement(
-              DenteBadge,
-              { tone: "info" },
-              segment === "economy" ? "Эконом" : segment === "optimum" ? "Оптимум" : "Премиум"
+              DenteCard,
+              {
+                title: "Формы и порталы",
+                subtitle: "Списки и меню поверх обрезающих границ",
+              },
+              React.createElement(
+                "div",
+                { className: "space-y-3 overflow-hidden min-w-0", "data-testid": "clipped-toolbar-box" },
+                React.createElement(DenteSegmented, {
+                  value: segment,
+                  onChange: setSegment,
+                  fullWidth: true,
+                  options: [
+                    { value: "economy", label: "Эконом" },
+                    { value: "optimum", label: "Оптимум" },
+                    { value: "premium", label: "Премиум" },
+                  ],
+                }),
+                React.createElement(DenteInput, {
+                  label: "Поиск пациента",
+                  placeholder: "Введите фамилию или телефон",
+                  value: search,
+                  onChange: (e) => setSearch(e.target.value),
+                  onClear: () => setSearch(""),
+                  leftIcon: React.createElement(Search),
+                  voiceContext: "showcase-search",
+                  onVoiceTrigger: () => {},
+                }),
+                React.createElement(DenteMaskedInput, {
+                  label: "Контактный телефон",
+                  mask: "phone",
+                  value: phone,
+                  onValueChange: (formatted) => setPhone(formatted),
+                }),
+                React.createElement(DenteSelect, {
+                  label: "Лечащий врач",
+                  value: doctorId,
+                  onChange: setDoctorId,
+                  options: [
+                    { value: "doc-1", label: "Орлов Алексей Викторович" },
+                    { value: "doc-2", label: "Соколова Елена Павловна" },
+                    { value: "doc-3", label: "Воронов Дмитрий Сергеевич" },
+                  ],
+                }),
+                React.createElement(
+                  "div",
+                  { className: "flex items-center justify-between gap-2" },
+                  React.createElement(DentePopover, {
+                    trigger: React.createElement(DenteButton, {
+                      variant: "secondary",
+                      size: "sm",
+                      "data-testid": "popover-trigger-btn",
+                    }, "Быстрые фильтры"),
+                    children: (close) =>
+                      React.createElement(
+                        "div",
+                        { className: "space-y-2", "data-testid": "popover-portal-content" },
+                        React.createElement("p", { className: "m-0 text-xs text-[var(--ink-muted)]" }, "Портал без обрезки границами"),
+                        React.createElement(DenteButton, { variant: "secondary", size: "sm", onClick: close }, "Применить")
+                      ),
+                  }),
+                  React.createElement(
+                    DenteTooltip,
+                    { content: "План сохранён в карте", side: "top" },
+                    React.createElement(DenteButton, {
+                      variant: "ghost",
+                      size: "sm",
+                      "data-testid": "tooltip-trigger-btn",
+                    }, "Подсказка")
+                  )
+                )
+              )
+            ),
+            React.createElement(
+              DenteCard,
+              {
+                title: "Клинический ввод и контроль",
+                subtitle: "Переключатели, дата, ползунок и файлы",
+              },
+              React.createElement(
+                "div",
+                { className: "space-y-3 min-w-0" },
+                React.createElement(DenteTabs, {
+                  variant: "underline",
+                  value: innerTab,
+                  onChange: setInnerTab,
+                  items: [
+                    { value: "clinical", label: "Приём" },
+                    { value: "files", label: "Снимки", count: uploadedFiles.length },
+                    { value: "params", label: "Параметры" },
+                  ],
+                }),
+                React.createElement(DenteCheckbox, {
+                  label: "Согласие на план лечения получено",
+                  description: "Подпись пациента сохранена в карте",
+                  checked: consentChecked,
+                  onCheckedChange: setConsentChecked,
+                  "data-testid": "uk1-checkbox",
+                }),
+                React.createElement(DenteSwitch, {
+                  checked: autoSaveEnabled,
+                  onCheckedChange: setAutoSaveEnabled,
+                  label: "Автосохранение дневника",
+                  description: "Без потери несохранённых правок",
+                  testId: "uk1-switch",
+                }),
+                React.createElement(DenteRadioGroup, {
+                  label: "Выбор тактики",
+                  variant: "card",
+                  value: planChoice,
+                  onChange: setPlanChoice,
+                  options: [
+                    { value: "therapy", label: "Терапия", description: "Пломба по стандарту" },
+                    { value: "implant", label: "Имплантация", description: "Двухэтапный протокол", badge: "Часто" },
+                  ],
+                }),
+                React.createElement(DenteSlider, {
+                  label: "Яркость снимка",
+                  value: windowLevel,
+                  onChange: setWindowLevel,
+                  min: 100,
+                  max: 1200,
+                  step: 25,
+                  unit: " ед.",
+                  showMinMax: true,
+                  testId: "uk1-slider",
+                }),
+                React.createElement(DenteDateInput, {
+                  label: "Дата следующего визита",
+                  mode: "date",
+                  value: visitDate,
+                  onChange: setVisitDate,
+                  clinicTimezone: "Europe/Moscow",
+                  showQuickToday: true,
+                  "data-testid": "uk1-date-input",
+                }),
+                React.createElement(
+                  DenteFormField,
+                  {
+                    label: "Код МКБ-10",
+                    required: true,
+                    error: "Укажите корректный код диагноза",
+                  },
+                  React.createElement(DenteTextarea, {
+                    rows: 2,
+                    value: notes,
+                    onChange: (e) => setNotes(e.target.value),
+                    onVoiceInsert: (insert) => insert("Слизистая без патологии"),
+                  })
+                ),
+                React.createElement(DenteFileDropzone, {
+                  label: "Прикрепить снимок или PDF",
+                  accept: ".png,.jpg,.pdf",
+                  maxBytes: 10 * 1024 * 1024,
+                  files: uploadedFiles,
+                  onFilesSelected: (incoming) => setUploadedFiles((prev) => [...prev, ...incoming]),
+                  onRemoveFile: (idx) => setUploadedFiles((prev) => prev.filter((_, i) => i !== idx)),
+                  selectLabel: "Выбрать файл",
+                }),
+                React.createElement(DenteSkeleton, { variant: "row" })
+              )
+            )
+          ),
+          tableOpen
+            ? React.createElement(DenteVirtualTable, {
+                rows,
+                getRowKey: (r) => r.id,
+                rowHeightPx: 48,
+                containerHeightPx: 320,
+                columns: [
+                  { key: "name", header: "Пациент", render: (r) => r.name },
+                  { key: "service", header: "Услуга", render: (r) => r.service },
+                  {
+                    key: "amount",
+                    header: "Стоимость",
+                    align: "right",
+                    render: (r) => React.createElement(DenteMoney, { kopecks: r.amountKopecks, size: "sm" }),
+                  },
+                  {
+                    key: "action",
+                    header: "Действие",
+                    align: "right",
+                    render: () => React.createElement(DenteButton, { variant: "secondary", size: "sm" }, "Открыть"),
+                  },
+                ],
+              })
+            : React.createElement(DenteEmptyState, {
+                icon: React.createElement(ShieldAlert),
+                title: "Список пуст",
+                description: "Записи появятся после добавления первого приёма.",
+                actionLabel: "Показать список",
+                onAction: () => setTableOpen(true),
+              })
+        )
+      : React.createElement(
+          "div",
+          { className: "space-y-4 min-w-0", "data-testid": "charts-view" },
+          React.createElement(
+            "div",
+            { className: "grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0" },
+            React.createElement(
+              DenteChartCard,
+              {
+                title: "Финансовый поток клиники",
+                subtitle: "Мост выручки и операционной прибыли",
+                primaryMetricKopecks: 157000000,
+                delta: { valuePct: 11.8, comparisonLabel: "к прошлому месяцу" },
+              },
+              React.createElement(DenteWaterfallChart, {
+                steps: WATERFALL_STEPS,
+                height: 260,
+                showValueLabels: true,
+                showConnectors: true,
+                disableAnimation: true,
+              })
+            ),
+            React.createElement(
+              DenteChartCard,
+              {
+                title: "Загрузка кресел по дням",
+                subtitle: "Целевой коридор загрузки 65–85%",
+                primaryMetricFormatted: "76%",
+                delta: { valuePct: 4.2, comparisonLabel: "к прошлой неделе" },
+                legend: [
+                  { key: "loadPct", label: "Факт", colorVar: "var(--chart-series-1)" },
+                  { key: "planPct", label: "План", colorVar: "var(--chart-series-2)" },
+                ],
+              },
+              React.createElement(DenteBarChart, {
+                data: BAR_LOAD_DATA,
+                xKey: "day",
+                valueMode: "percent",
+                height: 260,
+                targetRange: [65, 85],
+                targetRangeLabel: "Норма 65–85%",
+                showValueLabels: true,
+                disableAnimation: true,
+                series: [
+                  { dataKey: "loadPct", label: "Факт", color: "var(--chart-series-1)" },
+                  { dataKey: "planPct", label: "План", color: "var(--chart-series-2)" },
+                ],
+              })
+            )
+          ),
+          React.createElement(
+            "div",
+            { className: "grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0" },
+            React.createElement(
+              DenteChartCard,
+              {
+                title: "Выручка и расходы по неделям",
+                subtitle: "Посуточное накопление за месяц",
+                primaryMetricKopecks: 425000000,
+                delta: { valuePct: 9.4, comparisonLabel: "к прошлому месяцу" },
+                legend: [
+                  { key: "incomeKopecks", label: "Выручка", colorVar: "var(--chart-series-1)" },
+                  { key: "expenseKopecks", label: "Расходы", colorVar: "var(--chart-series-3)" },
+                ],
+              },
+              React.createElement(DenteAreaChart, {
+                data: AREA_TREND_DATA,
+                xKey: "period",
+                valueMode: "kopecks",
+                height: 240,
+                disableAnimation: true,
+                series: [
+                  { dataKey: "incomeKopecks", label: "Выручка", color: "var(--chart-series-1)" },
+                  { dataKey: "expenseKopecks", label: "Расходы", color: "var(--chart-series-3)", dashed: true },
+                ],
+              })
+            ),
+            React.createElement(
+              DenteChartCard,
+              {
+                title: "Структура оплат",
+                subtitle: "Распределение по каналам кассы",
+                primaryMetricKopecks: 425000000,
+              },
+              React.createElement(DenteDonutChart, {
+                data: DONUT_PAYMENT_DATA,
+                centerLabel: "Всего",
+                centerKopecks: 425000000,
+                height: 240,
+                disableAnimation: true,
+              })
+            )
+          ),
+          React.createElement(
+            "div",
+            { className: "grid grid-cols-1 lg:grid-cols-3 gap-4 min-w-0" },
+            React.createElement(
+              DenteChartCard,
+              {
+                title: "Воронка планов лечения",
+                subtitle: "Конверсия от осмотра",
+                primaryMetricFormatted: "46,6%",
+              },
+              React.createElement(DenteFunnelChart, {
+                stages: FUNNEL_STAGES,
+              })
+            ),
+            React.createElement(
+              DenteChartCard,
+              {
+                title: "Тепловая карта записи",
+                subtitle: "Утренние и дневные окна",
+                primaryMetricFormatted: "79%",
+              },
+              React.createElement(DenteHeatmapGrid, {
+                cells: HEATMAP_CELLS,
+                dayLabels: ["Пн", "Вт", "Ср", "Чт"],
+                hours: [9, 12],
+              })
+            ),
+            React.createElement(
+              DenteChartCard,
+              {
+                title: "Динамика смен",
+                subtitle: "Линейный и столбчатый мини-графики",
+                primaryMetricFormatted: "14 смен",
+              },
+              React.createElement(
+                "div",
+                { className: "space-y-4 py-2" },
+                React.createElement(
+                  "div",
+                  { className: "flex items-center justify-between gap-3" },
+                  React.createElement("span", { className: "text-xs text-[var(--ink-muted)]" }, "Выручка по дням"),
+                  React.createElement(DenteSparkline, {
+                    variant: "bars",
+                    values: [0, 0, 14, 28, 22, 36, 42],
+                    width: 148,
+                    height: 36,
+                    ariaLabel: "Мини-столбцы выручки",
+                  })
+                ),
+                React.createElement(
+                  "div",
+                  { className: "flex items-center justify-between gap-3" },
+                  React.createElement("span", { className: "text-xs text-[var(--ink-muted)]" }, "Загрузка врачей"),
+                  React.createElement(DenteSparkline, {
+                    variant: "line",
+                    values: [64, 71, 69, 78, 84, 81, 88],
+                    width: 148,
+                    height: 36,
+                    ariaLabel: "Мини-линия загрузки",
+                  })
+                )
+              )
             )
           )
-        )
-      ),
-      React.createElement(
-        DenteCard,
-        {
-          title: "Дневник и загрузка",
-          subtitle: "Текстовое поле и спокойный скелетон",
-        },
-        React.createElement(
-          "div",
-          { className: "space-y-3 min-w-0" },
-          React.createElement(DenteTextarea, {
-            label: "Дневник осмотра",
-            rows: 2,
-            value: notes,
-            onChange: (e) => setNotes(e.target.value),
-            onVoiceInsert: (insert) => insert("Слизистая без патологии"),
-          }),
-          React.createElement(DenteSkeleton, { variant: "row" })
-        )
-      )
-    ),
-    tableOpen
-      ? React.createElement(DenteVirtualTable, {
-          rows,
-          getRowKey: (r) => r.id,
-          rowHeightPx: 48,
-          containerHeightPx: 320,
-          columns: [
-            { key: "name", header: "Пациент", render: (r) => r.name },
-            { key: "service", header: "Услуга", render: (r) => r.service },
-            {
-              key: "amount",
-              header: "Стоимость",
-              align: "right",
-              render: (r) => React.createElement(DenteMoney, { kopecks: r.amountKopecks, size: "sm" }),
-            },
-            {
-              key: "action",
-              header: "Действие",
-              align: "right",
-              render: () => React.createElement(DenteButton, { variant: "secondary", size: "sm" }, "Открыть"),
-            },
-          ],
-        })
-      : React.createElement(DenteEmptyState, {
-          icon: React.createElement(ShieldAlert),
-          title: "Список пуст",
-          description: "Записи появятся после добавления первого приёма.",
-          actionLabel: "Показать список",
-          onAction: () => setTableOpen(true),
-        }),
+        ),
     React.createElement(ResponsiveModalSurface, {
       open: modalOpen,
       onClose: () => setModalOpen(false),
@@ -389,12 +790,15 @@ test("Browser X-Ray 4-State Proof & interactive a11y/portal/virtualization suite
 		resolve: {
 			dedupe: ["react", "react-dom"],
 			alias: {
+				"@dental/shared/intl": path.join(repoRoot, "packages/shared/src/intl/index.ts"),
 				"@dental/shared": path.join(repoRoot, "packages/shared/src/index.ts"),
+				"@ui-charts": path.join(webRoot, "src/components/ui/charts/index.ts"),
 				"@ui": path.join(webRoot, "src/components/ui/index.ts"),
 				"@styles": path.join(webRoot, "src/styles"),
 				react: path.join(repoRoot, "node_modules/react"),
 				"react-dom": path.join(repoRoot, "node_modules/react-dom"),
 				"lucide-react": path.join(webRoot, "node_modules/lucide-react"),
+				recharts: path.join(repoRoot, "node_modules/recharts"),
 				zod: path.join(repoRoot, "node_modules/zod"),
 			},
 		},
@@ -402,11 +806,12 @@ test("Browser X-Ray 4-State Proof & interactive a11y/portal/virtualization suite
 			host: "127.0.0.1",
 			port: freePort,
 			strictPort: true,
+			watch: null,
 			fs: {
 				allow: [repoRoot, tmpDir],
 			},
 		},
-		logLevel: "silent",
+		logLevel: "error",
 	});
 
 	await viteServer.listen();
@@ -441,9 +846,9 @@ test("Browser X-Ray 4-State Proof & interactive a11y/portal/virtualization suite
 			}
 		});
 
-		await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+		await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
 		try {
-			await page.waitForSelector("main h1", { timeout: 20000 });
+			await page.waitForSelector("main h1", { timeout: 30000 });
 		} catch (err) {
 			const overlayText = await page.evaluate(() => {
 				const ov = document.querySelector("vite-error-overlay");
@@ -456,7 +861,7 @@ test("Browser X-Ray 4-State Proof & interactive a11y/portal/virtualization suite
 		await page.evaluate(() => document.fonts?.ready);
 
 		for (const state of states) {
-			if (state.id === "mobile_light") {
+			if (state.id !== "pc_light") {
 				await page.reload({ waitUntil: "domcontentloaded" });
 				await page.waitForSelector("main h1");
 			}
@@ -488,15 +893,77 @@ test("Browser X-Ray 4-State Proof & interactive a11y/portal/virtualization suite
 			);
 
 			const shotPath = path.join(PROOF_DIR, `${state.id}.png`);
-			await page.screenshot({ path: shotPath, fullPage: false });
+			await page.screenshot({ path: shotPath, fullPage: true });
 			const bytes = statSync(shotPath).size;
 			assert.ok(bytes >= 20480, `Screenshot ${shotPath} too small (${bytes} bytes < 20480)`);
+
+			// Switch to Chart System 2.0 showcase tab, verify DOM X-Ray + SVG gradients/connectors/labels/targetRange, and capture charts_<state>.png
+			await page.click('[data-testid="showcase-tab-charts"]');
+			await page.locator('[data-testid="charts-view"]').waitFor({ state: "visible" });
+			await page.waitForTimeout(420);
+
+			const chartMetrics = await page.evaluate(runDomXrayProbeInPage, {
+				isMobile: state.isMobile,
+				theme: state.theme,
+			});
+			const chartReport = evaluateDomXrayReport(chartMetrics, {
+				state: `${state.id}_charts`,
+				viewport: state.viewport,
+				theme: state.theme,
+				runtimeErrors,
+			});
+			assert.equal(
+				chartReport.passed,
+				true,
+				`Charts DOM X-Ray failed on ${state.id}:\n${formatDomXrayBlockers(chartReport)}`,
+			);
+
+			const chartDomAudit = await page.evaluate(() => {
+				const gradients = document.querySelectorAll('[data-testid="charts-view"] linearGradient').length;
+				const barShapes = document.querySelectorAll('[data-testid="charts-view"] path[fill^="url(#"]').length;
+				const sparkBars = document.querySelectorAll('[data-testid="charts-view"] svg[aria-label="Мини-столбцы выручки"] rect').length;
+				const svgs = document.querySelectorAll('[data-testid="charts-view"] svg').length;
+				return { gradients, barShapes, sparkBars, svgs };
+			});
+			assert.ok(chartDomAudit.gradients >= 4, `Expected SVG linearGradients in charts view, got ${JSON.stringify(chartDomAudit)}`);
+			assert.ok(chartDomAudit.barShapes >= 12, `Expected RoundedGradientBarShape paths in waterfall+bar charts, got ${JSON.stringify(chartDomAudit)}`);
+			assert.ok(chartDomAudit.sparkBars >= 5, `Expected DenteSparkline bars rect elements, got ${JSON.stringify(chartDomAudit)}`);
+
+			const chartShotPath = path.join(PROOF_DIR, `charts_${state.id}.png`);
+			await page.screenshot({ path: chartShotPath, fullPage: true });
+			const chartBytes = statSync(chartShotPath).size;
+			assert.ok(chartBytes >= 20480, `Screenshot ${chartShotPath} too small (${chartBytes} bytes < 20480)`);
+
+			// Switch back to primitives tab before interactive checks
+			await page.click('[data-testid="showcase-tab-primitives"]');
+			await page.locator('[data-testid="primitives-view"]').waitFor({ state: "visible" });
+			await page.waitForTimeout(180);
 
 			// Interactive assertions on PC Light and Mobile Light
 			if (state.id === "pc_light" || state.id === "mobile_light") {
 				// 1. DenteMoney formatting
 				assert.equal(await page.textContent('[data-testid="money-null"]'), "—");
 				assert.equal(await page.textContent('[data-testid="money-exact"]'), "1\u00a0500,50\u00a0₽");
+
+				// 1b. UK-1 interactive controls: DenteSwitch, DenteDropdownMenu portal, DenteInlineConfirm, DenteTooltip, DenteDateInput quick Today
+				const switchEl = page.locator('[data-testid="uk1-switch"]');
+				const beforeChecked = await switchEl.getAttribute("aria-checked");
+				await switchEl.click();
+				assert.notEqual(await switchEl.getAttribute("aria-checked"), beforeChecked, "DenteSwitch must toggle aria-checked");
+
+				await page.click('[data-testid="dropdown-trigger-btn"]');
+				const dropdownItem = page.locator('[data-testid="menu-item-export"]');
+				await dropdownItem.waitFor({ state: "visible" });
+				await dropdownItem.click();
+				assert.equal(await page.textContent('[data-testid="dropdown-choice"]'), "Выгрузка");
+
+				await page.click('[data-testid="inline-confirm-widget"]');
+				await page.click('[data-testid="inline-confirm-widget-confirm-bar"] button:has-text("Удалить")');
+				assert.equal(await page.textContent('[data-testid="inline-confirm-status"]'), "Удалено");
+
+				await page.locator('[data-testid="tooltip-trigger-btn"]').focus();
+				await page.locator('[role="tooltip"]').waitFor({ state: "visible" });
+				await page.keyboard.press("Escape");
 
 				// 2. DenteVirtualTable <= 35 <tr> for 10,000 items (at top + after scroll)
 				if (!state.isMobile) {
@@ -532,11 +999,12 @@ test("Browser X-Ray 4-State Proof & interactive a11y/portal/virtualization suite
 				await page.keyboard.press("Escape");
 				await popContent.waitFor({ state: "hidden" });
 
-				// 5. DenteSegmented ArrowRight keyboard switching
-				const firstTab = page.locator('[role="tab"]').first();
+				// 5. DenteSegmented ArrowRight keyboard switching (scoped inside clipped-toolbar-box)
+				const segmentedBox = page.locator('[data-testid="clipped-toolbar-box"] [role="tablist"]');
+				const firstTab = segmentedBox.locator('[role="tab"]').first();
 				await firstTab.focus();
 				await page.keyboard.press("ArrowRight");
-				const secondTabSelected = await page.locator('[role="tab"]').nth(1).getAttribute("aria-selected");
+				const secondTabSelected = await segmentedBox.locator('[role="tab"]').nth(1).getAttribute("aria-selected");
 				assert.equal(secondTabSelected, "true");
 
 				// 6. ResponsiveModalSurface: clinicalAutonomy click + focus trap + modal X-Ray invariants + Escape restores focus
@@ -614,10 +1082,17 @@ test("Browser X-Ray 4-State Proof & interactive a11y/portal/virtualization suite
 		}
 
 		await page.close();
+	} catch (err) {
+		console.error("XRAY SUITE ERROR:", err instanceof Error ? err.stack || err.message : String(err));
+		throw err;
 	} finally {
-		await browser.close();
+		await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 3000))]);
 		viteServer.httpServer?.closeAllConnections?.();
-		await viteServer.close();
-		rmSync(tmpDir, { recursive: true, force: true });
+		await Promise.race([viteServer.close(), new Promise((r) => setTimeout(r, 3000))]);
+		try {
+			rmSync(tmpDir, { recursive: true, force: true });
+		} catch {
+			// temp dir cleanup best-effort on Windows lock
+		}
 	}
 });

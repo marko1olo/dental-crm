@@ -18,6 +18,7 @@ import {
 	buildWaterfallChartModel,
 	formatAxisKopecks,
 	formatChartKopecks,
+	formatCompactBarKopecks,
 	readIsLowSpecChartMode,
 } from "../index";
 import {
@@ -25,9 +26,13 @@ import {
 	DenteBarChartInner,
 	DenteComposedPnlChartInner,
 	DenteDonutChartInner,
+	buildRoundedBarSvgPath,
 	computeBarChartAxisDomain,
+	formatBarValueLabel,
 	resolveBarCellFill,
 	resolveBarChartCategoryTickConfig,
+	resolveStandardBarRadii,
+	resolveWaterfallBarRadii,
 } from "../DenteRechartsImpl";
 
 function captureConsoleErrors(fn: () => void): string[] {
@@ -465,4 +470,92 @@ test("DenteSparkline clamps cubic Bezier control points so non-negative series n
 			);
 		}
 	}
+});
+
+test("Chart System 2.0: Waterfall grounds zero-based bars [6,6,0,0], emits step connectors, and formats compact labels", () => {
+	assert.equal(formatCompactBarKopecks(3_440_000), "34,4К");
+	assert.equal(formatCompactBarKopecks(-1_270_000), "−12,7К");
+	assert.equal(formatCompactBarKopecks(15_000_000), "150К");
+	assert.equal(formatBarValueLabel(3_440_000, "kopecks"), "34,4К");
+	assert.equal(formatBarValueLabel(0, "kopecks"), "");
+
+	const model = buildWaterfallChartModel([
+		{ key: "rev", label: "Выручка", kind: "inflow", valueKopecks: 3_440_000 },
+		{ key: "cogs", label: "Себест.", kind: "outflow", valueKopecks: 1_270_000 },
+		{ key: "gp", label: "Вал. пр.", kind: "subtotal", valueKopecks: 2_170_000 },
+		{ key: "net", label: "Прибыль", kind: "result", valueKopecks: 1_550_000 },
+	]);
+	assert.equal(model.connectors.length, 3);
+	assert.deepEqual(model.connectors[0], { fromX: "Выручка", toX: "Себест.", y: 3_440_000 });
+	assert.deepEqual(model.connectors[1], { fromX: "Себест.", toX: "Вал. пр.", y: 2_170_000 });
+
+	// Anchored bars on y=0 get [6,6,0,0], floating delta gets [6,6,6,6], negative from 0 gets [0,0,6,6]
+	assert.deepEqual(resolveWaterfallBarRadii(model.rows[0], "inflowKopecks"), [6, 6, 0, 0]);
+	assert.deepEqual(resolveWaterfallBarRadii(model.rows[1], "outflowKopecks"), [6, 6, 6, 6]);
+	assert.deepEqual(resolveWaterfallBarRadii(model.rows[2], "subtotalKopecks"), [6, 6, 0, 0]);
+	assert.deepEqual(resolveWaterfallBarRadii(model.rows[3], "resultPositiveKopecks"), [6, 6, 0, 0]);
+	assert.deepEqual(resolveWaterfallBarRadii({ wfOffsetKopecks: 0, deficitKopecks: -500_000 }, "deficitKopecks"), [0, 0, 6, 6]);
+
+	assert.deepEqual(resolveStandardBarRadii(120, "horizontal"), [6, 6, 0, 0]);
+	assert.deepEqual(resolveStandardBarRadii(-50, "horizontal"), [0, 0, 6, 6]);
+	assert.deepEqual(resolveStandardBarRadii(75, "vertical"), [0, 6, 6, 0]);
+	assert.deepEqual(resolveStandardBarRadii(-25, "vertical"), [6, 0, 0, 6]);
+
+	const svgPath = buildRoundedBarSvgPath(10, 20, 32, 80, [6, 6, 0, 0]);
+	assert.ok(svgPath.startsWith("M ") && svgPath.endsWith("Z"));
+	assert.equal(buildRoundedBarSvgPath(0, 0, 0, 10, [6, 6, 0, 0]), "");
+});
+
+test("Chart System 2.0: DenteBarChart targetRange & DenteSparkline bars/sparse mode render cleanly", () => {
+	const domainWithTarget = computeBarChartAxisDomain({
+		data: [{ chair: "Кресло 1", load: 42 }],
+		series: [{ dataKey: "load", label: "Загрузка" }],
+		targetRange: [65, 85],
+		valueMode: "percent",
+	});
+	assert.ok(domainWithTarget[1] >= 100, `Target range [65, 85] must expand domain: ${JSON.stringify(domainWithTarget)}`);
+
+	const barHtml = renderToStaticMarkup(
+		React.createElement(DenteBarChartInner, {
+			data: [
+				{ chair: "Кр. 1", load: 74 },
+				{ chair: "Кр. 2", load: 82 },
+			],
+			xKey: "chair",
+			valueMode: "percent",
+			targetRange: [65, 85],
+			targetRangeLabel: "Норма 65–85%",
+			showValueLabels: true,
+			disableAnimation: true,
+			series: [{ dataKey: "load", label: "Загрузка" }],
+		}),
+	);
+	assertCleanChartMarkup(barHtml, "DenteBarChart.targetRange");
+	assert.ok(barHtml.includes("recharts-wrapper"));
+
+	const sparkBarsHtml = renderToStaticMarkup(
+		React.createElement(DenteSparkline, {
+			variant: "bars",
+			values: [0, 0, 12, 0, 24, 0, 18],
+			width: 120,
+			height: 32,
+			ariaLabel: "Смены врача",
+		}),
+	);
+	assertCleanChartMarkup(sparkBarsHtml, "DenteSparkline.bars");
+	assert.ok(sparkBarsHtml.includes('data-sparkline-variant="bars"'));
+	const rectMatches = sparkBarsHtml.match(/<rect\b/g) ?? [];
+	assert.equal(rectMatches.length, 7, "Sparkline bars mode must render one rounded bar per data point");
+
+	const sparseLineHtml = renderToStaticMarkup(
+		React.createElement(DenteSparkline, {
+			variant: "line",
+			values: [0, 0, 0, 45, 0, 0, 0, 80, 0],
+			width: 120,
+			height: 32,
+		}),
+	);
+	assertCleanChartMarkup(sparseLineHtml, "DenteSparkline.sparseLine");
+	const circleMatches = sparseLineHtml.match(/<circle\b/g) ?? [];
+	assert.ok(circleMatches.length >= 2, "Sparse sparkline must highlight non-zero days with markers");
 });

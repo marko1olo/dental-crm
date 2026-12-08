@@ -4,16 +4,29 @@
  * Complies with Mandate 8s (SSOT), 8be (Zero Blind Casts), and 8bi (Fetch Response Integrity).
  */
 
-import type { Dashboard } from "@dental/shared";
+import type { ApiFieldIssue, Dashboard } from "@dental/shared";
 import { clientLogger } from "../services/logging/clientLogger.js";
+
+export interface HttpResponseErrorOptions {
+	readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
+	readonly issues?: readonly ApiFieldIssue[] | undefined;
+}
 
 export class HttpResponseError extends Error {
 	public readonly status: number;
+	public readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
+	public readonly issues?: readonly ApiFieldIssue[] | undefined;
 
-	constructor(message: string, status: number) {
+	constructor(message: string, status: number, options?: HttpResponseErrorOptions) {
 		super(message);
 		this.name = "HttpResponseError";
 		this.status = status;
+		if (options?.fieldErrors !== undefined) {
+			this.fieldErrors = options.fieldErrors;
+		}
+		if (options?.issues !== undefined) {
+			this.issues = options.issues;
+		}
 	}
 }
 
@@ -64,13 +77,87 @@ export function extractErrorMessageFromPayload(
 	return `${fallbackMessage} (HTTP ${status})`;
 }
 
+const FORBIDDEN_FIELD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+export function safeParseApiFieldIssues(payload: unknown): readonly ApiFieldIssue[] {
+	const root = unwrapApiEnvelope(payload);
+	const source = isPlainRecord(root) ? root : isPlainRecord(payload) ? payload : null;
+	if (!source) return [];
+	const rawIssues = source.issues;
+	if (!Array.isArray(rawIssues)) return [];
+
+	const parsed: ApiFieldIssue[] = [];
+	for (const item of rawIssues) {
+		if (!isPlainRecord(item)) continue;
+		const path = typeof item.path === "string" ? item.path.trim() : "";
+		const code = typeof item.code === "string" ? item.code.trim() : "custom";
+		const message = typeof item.message === "string" ? item.message.trim() : "";
+		if (!path || !message || FORBIDDEN_FIELD_KEYS.has(path)) continue;
+		parsed.push({ path, code: code || "custom", message });
+	}
+	return parsed;
+}
+
+export function safeParseApiFieldErrors(payload: unknown): Readonly<Record<string, string>> {
+	const root = unwrapApiEnvelope(payload);
+	const source = isPlainRecord(root) ? root : isPlainRecord(payload) ? payload : null;
+	if (!source) return {};
+
+	const result: Record<string, string> = {};
+	if (isPlainRecord(source.fieldErrors)) {
+		for (const [key, val] of Object.entries(source.fieldErrors)) {
+			if (FORBIDDEN_FIELD_KEYS.has(key)) continue;
+			if (typeof val === "string" && val.trim().length > 0) {
+				result[key] = val.trim();
+			}
+		}
+	}
+
+	if (Object.keys(result).length === 0) {
+		for (const issue of safeParseApiFieldIssues(source)) {
+			if (!Object.prototype.hasOwnProperty.call(result, issue.path)) {
+				result[issue.path] = issue.message;
+			}
+		}
+	}
+
+	return result;
+}
+
+export function extractApiFieldErrors(errorOrPayload: unknown): Readonly<Record<string, string>> {
+	if (errorOrPayload instanceof HttpResponseError) {
+		if (errorOrPayload.fieldErrors && Object.keys(errorOrPayload.fieldErrors).length > 0) {
+			return errorOrPayload.fieldErrors;
+		}
+		if (errorOrPayload.issues && errorOrPayload.issues.length > 0) {
+			return safeParseApiFieldErrors({ issues: errorOrPayload.issues });
+		}
+		return {};
+	}
+	return safeParseApiFieldErrors(errorOrPayload);
+}
+
+export function applyApiFieldErrors(
+	errorOrPayload: unknown,
+	setFieldErrors: (errors: Record<string, string>) => void,
+): boolean {
+	const extracted = extractApiFieldErrors(errorOrPayload);
+	const keys = Object.keys(extracted);
+	if (keys.length === 0) {
+		return false;
+	}
+	setFieldErrors({ ...extracted });
+	return true;
+}
+
 export async function readApiErrorPayload(res: Response): Promise<unknown> {
 	try {
 		const text = await res.text();
 		if (!text.trim()) {
 			return null;
 		}
-		return JSON.parse(text) as unknown;
+		const parsed: unknown = JSON.parse(text);
+		return parsed;
 	} catch (err: unknown) {
 		clientLogger.debug(
 			"[apiResponseHandler] Failed to parse HTTP error response body",
@@ -89,6 +176,17 @@ export async function readApiErrorMessage(
 	return extractErrorMessageFromPayload(payload, fallbackMessage, res.status);
 }
 
+async function buildHttpResponseError(res: Response, fallbackMessage: string): Promise<HttpResponseError> {
+	const payload = await readApiErrorPayload(res);
+	const errorText = extractErrorMessageFromPayload(payload, fallbackMessage, res.status);
+	const fieldErrors = safeParseApiFieldErrors(payload);
+	const issues = safeParseApiFieldIssues(payload);
+	return new HttpResponseError(errorText, res.status, {
+		...(Object.keys(fieldErrors).length > 0 ? { fieldErrors } : {}),
+		...(issues.length > 0 ? { issues } : {}),
+	});
+}
+
 export async function parseJsonResponse<T>(
 	res: Response,
 	validator: JsonValidator<T>,
@@ -96,8 +194,7 @@ export async function parseJsonResponse<T>(
 	options: { unwrapEnvelope?: boolean } = {},
 ): Promise<T> {
 	if (!res.ok) {
-		const errorText = await readApiErrorMessage(res, fallbackMessage);
-		throw new HttpResponseError(errorText, res.status);
+		throw await buildHttpResponseError(res, fallbackMessage);
 	}
 
 	let raw: unknown;
@@ -189,8 +286,7 @@ export async function handleApiResponse<T>(
 		return parseJsonEnvelope(res, validator, fallbackMessage);
 	}
 	if (!res.ok) {
-		const errorText = await readApiErrorMessage(res, fallbackMessage);
-		throw new HttpResponseError(errorText, res.status);
+		throw await buildHttpResponseError(res, fallbackMessage);
 	}
 	return res.json() as Promise<T>;
 }

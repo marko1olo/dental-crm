@@ -38,10 +38,116 @@ export {
 } from "./DenteTextarea";
 
 export {
+	DenteMaskedInput,
+	extractRfPhoneNationalDigits,
+	formatRfPhoneMask,
+	toRfPhoneE164,
+	formatDateMask,
+	formatSnilsMask,
+	formatInnMask,
+	formatOmsMask,
+	formatInternationalPhoneMask,
+	parseMoneyInputToKopecks,
+	formatMoneyMask,
+	applyInputMask,
+	type DenteMaskedInputProps,
+	type DenteInputMaskKind,
+} from "./DenteMaskedInput";
+
+export {
 	DenteSelect,
 	type DenteSelectProps,
 	type DenteSelectOption,
 } from "./DenteSelect";
+
+export {
+	DenteCheckbox,
+	type DenteCheckboxProps,
+} from "./DenteCheckbox";
+
+export {
+	DenteSwitch,
+	type DenteSwitchProps,
+} from "./DenteSwitch";
+
+export {
+	DenteRadioGroup,
+	type DenteRadioGroupProps,
+	type DenteRadioOption,
+} from "./DenteRadioGroup";
+
+export {
+	DenteTabs,
+	type DenteTabsProps,
+	type DenteTabItem,
+} from "./DenteTabs";
+
+export {
+	DenteDropdownMenu,
+	type DenteDropdownMenuProps,
+	type DenteDropdownMenuItem,
+} from "./DenteDropdownMenu";
+
+export {
+	DenteContextMenu,
+	useContextMenuTrigger,
+	computeContextMenuCoordinates,
+	type DenteContextMenuProps,
+	type DenteContextMenuItem,
+	type DenteContextMenuPoint,
+	type UseContextMenuTriggerResult,
+} from "./DenteContextMenu";
+
+export {
+	DenteTooltip,
+	type DenteTooltipProps,
+} from "./DenteTooltip";
+
+export {
+	DenteSlider,
+	type DenteSliderProps,
+} from "./DenteSlider";
+
+export {
+	DenteDateInput,
+	formatInstantForDateInput,
+	getTodayForDateInput,
+	type DenteDateInputProps,
+	type DenteDateInputMode,
+} from "./DenteDateInput";
+
+export {
+	DenteFileDropzone,
+	formatBytesReadable,
+	matchesAcceptFilter,
+	type DenteFileDropzoneProps,
+} from "./DenteFileDropzone";
+
+export {
+	DenteFormField,
+	type DenteFormFieldProps,
+} from "./DenteFormField";
+
+export {
+	DenteInlineConfirm,
+	type DenteInlineConfirmProps,
+} from "./DenteInlineConfirm";
+
+export {
+	DenteStatTile,
+	type DenteStatTileProps,
+} from "./DenteStatTile";
+
+export {
+	DenteKeyValueRow,
+	type DenteKeyValueRowProps,
+} from "./DenteKeyValueRow";
+
+export {
+	CopyableValue,
+	copyToClinicClipboard,
+	type CopyableValueProps,
+} from "./CopyableValue";
 
 export {
 	DentePopover,

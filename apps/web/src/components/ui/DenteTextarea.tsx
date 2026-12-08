@@ -8,6 +8,7 @@ export interface DenteTextareaProps
 	readonly hint?: string | undefined;
 	readonly error?: string | undefined;
 	readonly onVoiceInsert?: ((insertText: (text: string) => void) => void) | undefined;
+	readonly onValueChange?: ((value: string) => void) | undefined;
 	readonly isVoiceListening?: boolean | undefined;
 	readonly containerClassName?: string | undefined;
 }
@@ -22,6 +23,7 @@ export const DenteTextarea = React.forwardRef<HTMLTextAreaElement, DenteTextarea
 			hint,
 			error,
 			onVoiceInsert,
+			onValueChange,
 			isVoiceListening = false,
 			containerClassName = "",
 			className = "",
@@ -63,16 +65,12 @@ export const DenteTextarea = React.forwardRef<HTMLTextAreaElement, DenteTextarea
 					)?.set;
 					if (nativeSetter) {
 						nativeSetter.call(el, nextVal);
-						el.dispatchEvent(new Event("input", { bubbles: true }));
+					} else {
+						el.value = nextVal;
 					}
+					el.dispatchEvent(new Event("input", { bubbles: true }));
 				}
-				if (onChange && el) {
-					const synthetic = {
-						target: el,
-						currentTarget: el,
-					} as React.ChangeEvent<HTMLTextAreaElement>;
-					onChange(synthetic);
-				}
+				onValueChange?.(nextVal);
 			});
 		};
 

@@ -216,8 +216,8 @@ function main() {
 	}
 
 	if (totalDebt > 0) {
-		console.log(`\n🧹 BOY-SCOUT FRONTEND MANDATE: остался UI Kit миграционный долг (${totalDebt} ед. — сырые <button>/<table>).`);
-		console.log(`   Переноси кнопки и таблицы на @/components/ui (DenteButton / DenteVirtualTable) и закручивай потолок (--ratchet)!`);
+		console.log(`\n🧹 BOY-SCOUT FRONTEND MANDATE: остался UI Kit миграционный долг (${totalDebt} ед. — сырые контролы/модалки/заголовки).`);
+		console.log(`   Переноси контролы и модалки на @/components/ui и закручивай потолок (--ratchet)!`);
 		console.log(`   Детали по правилу: node scripts/check-ui-purity.mjs --list <rule>\n`);
 	} else {
 		console.log(`\n✅ [UI PURITY OK] 0 фронтенд-дефектов во всём дереве.\n`);

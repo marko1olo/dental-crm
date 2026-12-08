@@ -101,11 +101,11 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 							</div>
 						</div>
 
-						<div className="w-full h-2.5 rounded-full bg-[var(--paper-soft)] overflow-hidden">
+						<div className="w-full h-2.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)]/60 overflow-hidden">
 							<div
 								style={{
 									width: `${item.widthPct}%`,
-									backgroundColor: item.color,
+									background: `linear-gradient(90deg, ${item.color}, color-mix(in srgb, ${item.color} 78%, var(--ink) 22%))`,
 								}}
 								className="h-full rounded-full transition-[width] duration-200"
 							/>

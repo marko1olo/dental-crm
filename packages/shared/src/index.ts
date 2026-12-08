@@ -357,4 +357,5 @@ export {
 	formatPersonShortName,
 	type PersonNameParts,
 } from "./intl/personAndPhoneFormatters.js";
+export * from "./errors/index.js";
 

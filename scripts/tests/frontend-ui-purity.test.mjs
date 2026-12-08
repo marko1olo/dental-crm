@@ -223,3 +223,50 @@ test("Hardened UI purity catches inline style hex/zIndex/uppercase bypasses and 
 		.filter((h) => h.rule !== "raw_button_outside_ui_kit");
 	assert.deepEqual(cleanHits, [], `CSS var(--token, fallback) must produce 0 inline_style_token_bypass hits, got ${JSON.stringify(cleanHits)}`);
 });
+
+test("UI Kit migration ratchet tracks raw form/slider/date/file/modal primitives while honoring legitimate exclusions", () => {
+	const rawFormSrc = `
+		import React from "react";
+		export function LegacyFormSheet() {
+			return (
+				<div className="fixed inset-0 bg-black/50 flex items-center justify-center">
+					<input type="hidden" name="token" value="1" />
+					<input type="text" placeholder="ФИО" />
+					<input type="checkbox" checked={false} onChange={() => {}} />
+					<input type="radio" name="plan" />
+					<select><option value="1">Один</option></select>
+					<textarea rows={3} />
+					<input type="range" min={0} max={100} />
+					<input type="date" />
+					<input type="file" />
+					<div className="fixed inset-0" data-fullscreen-backdrop="true">Скан</div>
+				</div>
+			);
+		}
+	`;
+	const hits = scanTsxUiPurity("apps/web/src/components/patients/LegacyFormSheet.tsx", rawFormSrc);
+	const rules = hits.map((h) => h.rule);
+	assert.equal(rules.filter((r) => r === "raw_input_outside_ui_kit").length, 1, "Must count text input and skip type=hidden/checkbox/radio/range/date/file");
+	assert.equal(rules.filter((r) => r === "raw_checkbox_radio_outside_ui_kit").length, 2, "Must count raw checkbox & radio");
+	assert.equal(rules.filter((r) => r === "raw_select_outside_ui_kit").length, 1, "Must count raw select");
+	assert.equal(rules.filter((r) => r === "raw_textarea_outside_ui_kit").length, 1, "Must count raw textarea");
+	assert.equal(rules.filter((r) => r === "raw_slider_date_file_outside_ui_kit").length, 3, "Must count range, date, and file inputs");
+	assert.equal(rules.filter((r) => r === "raw_modal_overlay_outside_ui_kit").length, 1, "Must count raw fixed inset-0 overlay and spare data-fullscreen-backdrop");
+
+	const ignoredShieldHits = scanTsxUiPurity(
+		"apps/web/src/components/auth/DoctorPrivacyShield.tsx",
+		`<div className="fixed inset-0 bg-black/80" />`,
+	);
+	assert.equal(
+		ignoredShieldHits.filter((h) => h.rule === "raw_modal_overlay_outside_ui_kit").length,
+		0,
+		"Must spare DoctorPrivacyShield fullscreen overlay",
+	);
+
+	const insideUiKitHits = scanTsxUiPurity("apps/web/src/components/ui/DenteCheckbox.tsx", rawFormSrc);
+	assert.equal(
+		insideUiKitHits.filter((h) => h.rule.endsWith("_outside_ui_kit")).length,
+		0,
+		"Must ignore raw HTML primitives implemented inside components/ui/**",
+	);
+});

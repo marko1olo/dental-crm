@@ -1,9 +1,12 @@
 import React from "react";
 import {
+	findCurrencySpec,
 	formatKopecksRu,
 	formatKopecksToRub,
+	formatMinorMoney,
 	RU_MONEY_MINUS,
 	toExactKopecks,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import "./uiPrimitives.css";
 
@@ -11,8 +14,10 @@ export type DenteMoneySize = "xs" | "sm" | "md" | "hero";
 export type DenteMoneyEmphasize = "default" | "positive" | "debt" | "muted";
 
 export interface DenteMoneyProps {
-	/** Strictly integer kopecks (BIGINT/number). null/undefined renders "—", never "0 ₽". */
+	/** Strictly integer minor units / kopecks (BIGINT/number). null/undefined renders "—", never "0 ₽". */
 	readonly kopecks: number | bigint | null | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly showSign?: boolean | undefined;
 	readonly showKopecks?: boolean | undefined;
 	readonly emphasize?: DenteMoneyEmphasize | undefined;
@@ -39,6 +44,8 @@ function formatDisplayAmount(
 	kopecks: number | bigint | null | undefined,
 	showSign: boolean,
 	showKopecks: boolean,
+	currencyCode?: WorldCurrencyCode,
+	locale?: string,
 ): string {
 	if (kopecks === null || kopecks === undefined) {
 		return "—";
@@ -50,6 +57,34 @@ function formatDisplayAmount(
 
 	const isPositive = typeof kopecks === "bigint" ? kopecks > 0n : kopecks > 0;
 	const exact = typeof kopecks === "bigint" ? kopecks : toExactKopecks(Math.round(kopecks));
+
+	if (currencyCode && (currencyCode !== "RUB" || Boolean(locale))) {
+		const spec = findCurrencySpec(currencyCode);
+		if (spec) {
+			const minorBig = typeof exact === "bigint" ? exact : BigInt(Math.round(exact));
+			let displayFractionDigits = spec.defaultDisplayFractionDigits;
+			if (showKopecks) {
+				displayFractionDigits = spec.minorUnitDigits;
+			} else if (spec.minorUnitDigits === 0) {
+				displayFractionDigits = 0;
+			} else {
+				const divisor = spec.minorUnitDigits === 3 ? 1000n : 100n;
+				if (minorBig % divisor === 0n) {
+					displayFractionDigits = 0;
+				}
+			}
+			const formattedIntl = formatMinorMoney(minorBig, {
+				currencyCode: spec.code,
+				...(locale ? { locale } : {}),
+				displayFractionDigits,
+			});
+			if (showSign && isPositive && !formattedIntl.startsWith("+") && !formattedIntl.startsWith(RU_MONEY_MINUS) && !formattedIntl.startsWith("-")) {
+				return `+${formattedIntl}`;
+			}
+			return formattedIntl;
+		}
+	}
+
 	const formatted =
 		typeof exact === "bigint" ? formatKopecksToRub(exact) : formatKopecksRu(exact);
 
@@ -67,10 +102,12 @@ function formatDisplayAmount(
 /**
  * Canonical money renderer for DENTE CRM (Mandates 8bm & 8bi).
  * Formats integer kopecks strictly via @dental/shared money engine without float division,
- * and renders "—" for null/undefined instead of misleading "0 ₽".
+ * supports Horizon-I1 WorldCurrencyCode, and renders "—" for null/undefined instead of misleading "0 ₽".
  */
 export const DenteMoney: React.FC<DenteMoneyProps> = ({
 	kopecks,
+	currencyCode,
+	locale,
 	showSign = false,
 	showKopecks = false,
 	emphasize = "default",
@@ -78,7 +115,7 @@ export const DenteMoney: React.FC<DenteMoneyProps> = ({
 	align = "right",
 	className = "",
 }) => {
-	const display = formatDisplayAmount(kopecks, showSign, showKopecks);
+	const display = formatDisplayAmount(kopecks, showSign, showKopecks, currencyCode, locale);
 
 	return (
 		<span

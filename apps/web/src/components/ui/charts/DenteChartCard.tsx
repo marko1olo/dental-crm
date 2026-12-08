@@ -132,7 +132,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 
 	const headerControls =
 		headerRightSlot || (period !== undefined && onPeriodChange) ? (
-			<div className="flex flex-wrap items-center justify-end gap-2 max-w-full min-w-0">
+			<div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 max-w-full min-w-0">
 				{headerRightSlot}
 				{period !== undefined && onPeriodChange ? (
 					<DenteSegmented
@@ -221,7 +221,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 					</div>
 
 					{legend && legend.length > 0 ? (
-						<div className="flex flex-wrap items-center gap-1.5 min-w-0">
+						<div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
 							{legend.map((item) => {
 								const isHidden = hiddenSet.has(item.key);
 								if (onToggleSeries) {
@@ -232,7 +232,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 											aria-pressed={!isHidden}
 											onClick={() => onToggleSeries(item.key)}
 											className={[
-												"dente-ui-control appearance-none inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink-2)] cursor-pointer transition-opacity max-md:min-h-[44px] max-md:h-11",
+												"dente-ui-control appearance-none inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-[var(--line)] bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink-2)] cursor-pointer transition-opacity max-md:min-h-[44px] max-md:h-11",
 												isHidden ? "opacity-45 line-through" : "",
 											]
 												.filter(Boolean)
@@ -243,21 +243,21 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 												className="w-2 h-2 rounded-full shrink-0"
 												style={{ backgroundColor: item.colorVar }}
 											/>
-											<span>{item.label}</span>
+											<span className="truncate">{item.label}</span>
 										</button>
 									);
 								}
 								return (
 									<span
 										key={item.key}
-										className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-[var(--ink-2)]"
+										className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--paper-soft)]/70 border border-[var(--line)] text-xs font-medium text-[var(--ink-2)]"
 									>
 										<span
 											aria-hidden="true"
 											className="w-2 h-2 rounded-full shrink-0"
 											style={{ backgroundColor: item.colorVar }}
 										/>
-										<span>{item.label}</span>
+										<span className="truncate">{item.label}</span>
 									</span>
 								);
 							})}
