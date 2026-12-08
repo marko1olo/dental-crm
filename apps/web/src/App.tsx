@@ -13,6 +13,7 @@ import { useClinicBootstrapQuery } from "./lib/query/index";
 import { useAppLogic } from "./useAppLogic";
 import { useAppStore } from "./store/appStore";
 import { useModalOrchestratorStore } from "./store/modalOrchestratorStore";
+import { ClinicLocaleProvider } from "./i18n";
 import { primaryViewToAppView, resolveClinicRoute } from "./router/routeResolver";
 import {
 	scheduleClinicalHotModulesWarmup,
@@ -87,23 +88,25 @@ export function App() {
 	}
 
 	return (
-		<AppSessionProviders appLogic={appLogicValue} sessionAuth={sessionAuth}>
-			<ClinicalErrorBoundary workspaceName="Навигация приложения" workspaceKey="navigation">
-				<AppNavigationShell appLogic={appLogicValue} sessionAuth={sessionAuth} />
-			</ClinicalErrorBoundary>
-			<DoctorPrivacyShield
-				isOpen={Boolean(sessionAuth.isSessionLocked)}
-				doctor={sessionAuth.activeStaffUser}
-				onUnlock={(unlockedUser) => {
-					if (isStaffUserCandidate(unlockedUser)) {
-						sessionAuth.setActiveStaffUser(unlockedUser);
-					}
-					sessionAuth.setIsSessionLocked(false);
-					safeLocalStorageRemoveItem("dente_session_locked");
-				}}
-				onClinicLogout={sessionAuth.handleClinicLogout}
-				onFullLock={sessionAuth.handleFullStaffLock}
-			/>
-		</AppSessionProviders>
+		<ClinicLocaleProvider>
+			<AppSessionProviders appLogic={appLogicValue} sessionAuth={sessionAuth}>
+				<ClinicalErrorBoundary workspaceName="Навигация приложения" workspaceKey="navigation">
+					<AppNavigationShell appLogic={appLogicValue} sessionAuth={sessionAuth} />
+				</ClinicalErrorBoundary>
+				<DoctorPrivacyShield
+					isOpen={Boolean(sessionAuth.isSessionLocked)}
+					doctor={sessionAuth.activeStaffUser}
+					onUnlock={(unlockedUser) => {
+						if (isStaffUserCandidate(unlockedUser)) {
+							sessionAuth.setActiveStaffUser(unlockedUser);
+						}
+						sessionAuth.setIsSessionLocked(false);
+						safeLocalStorageRemoveItem("dente_session_locked");
+					}}
+					onClinicLogout={sessionAuth.handleClinicLogout}
+					onFullLock={sessionAuth.handleFullStaffLock}
+				/>
+			</AppSessionProviders>
+		</ClinicLocaleProvider>
 	);
 }

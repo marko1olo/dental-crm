@@ -1,0 +1,20 @@
+export const enUsBilling = {
+	title: "Checkout and billing",
+	checkoutPrimary: "Collect payment",
+	printEstimate: "Print estimate",
+	totalDue: "Total due",
+	paidAmount: "Paid",
+	debtBalance: "Remaining balance",
+	refundAction: "Issue refund",
+	statusDraft: "Draft",
+	statusIssued: "Issued",
+	statusPaid: "Paid",
+	statusRefunded: "Refunded",
+	paymentCash: "Cash",
+	paymentCard: "Card",
+	paymentTransfer: "Bank transfer",
+	paymentDeposit: "Patient credit",
+	proceduresCount:
+		"{count, plural, =0 {No procedures in estimate} one {# procedure} other {# procedures}}",
+	estimateForPatient: "Treatment estimate for {patientName}: {amount}",
+} as const;

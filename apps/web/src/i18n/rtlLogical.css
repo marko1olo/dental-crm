@@ -1,0 +1,65 @@
+/* ==========================================================================
+   DENTE CRM — RTL & Logical Properties Layer (`@layer components`)
+   - Strictly inside `@layer components` per 6-Layer CSS DAG (0 unlayered rules)
+   - Zero `!important`, zero `#2dd4bf`/`#1e293b`, zero `@media (pointer: coarse)`
+   - Protects clinical anatomy (Odontogram Wheeler 2.5D, CBCT/Radiographs) in LTR
+   ========================================================================== */
+
+@layer components {
+	.dente-rtl-shell {
+		text-align: start;
+	}
+
+	.dente-logical-sidebar {
+		border-inline-end: 1px solid var(--line);
+		padding-inline-start: 0.75rem;
+		padding-inline-end: 0.75rem;
+	}
+
+	.dente-logical-nav-item {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		padding-inline-start: 0.75rem;
+		padding-inline-end: 0.75rem;
+		text-align: start;
+	}
+
+	.dente-logical-inset-card {
+		padding-inline-start: 1rem;
+		padding-inline-end: 1rem;
+		border-inline-start: 3px solid var(--primary);
+	}
+
+	.dente-logical-badge-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-inline-start: 0;
+	}
+
+	/* Anatomical immunity: dental jaws, Wheeler arches, and CBCT slices never mirror in RTL */
+	.dente-clinical-ltr,
+	[data-clinical-ltr="true"] {
+		direction: ltr;
+		unicode-bidi: isolate;
+		text-align: left;
+	}
+
+	/* Strict character-order lock for tooth ranges (#1–#16, #32–#17) and lists (#3, #19) inside RTL */
+	.dente-bidi-ltr {
+		direction: ltr;
+		unicode-bidi: bidi-override;
+	}
+
+	/* Monetary signs and tabular alignment stay readable inside Arabic/Hebrew sentences */
+	[dir="rtl"] .dente-money {
+		direction: ltr;
+		unicode-bidi: isolate;
+	}
+
+	[dir="rtl"] .dente-rtl-mirror-icon {
+		transform: scaleX(-1);
+	}
+}

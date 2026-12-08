@@ -1,0 +1,20 @@
+export const deDeBilling = {
+	title: "Kasse und Abrechnung",
+	checkoutPrimary: "Zahlung erfassen",
+	printEstimate: "Kostenvoranschlag drucken",
+	totalDue: "Gesamtbetrag",
+	paidAmount: "Bezahlt",
+	debtBalance: "Offener Betrag",
+	refundAction: "Erstattung ausstellen",
+	statusDraft: "Entwurf",
+	statusIssued: "Ausgestellt",
+	statusPaid: "Bezahlt",
+	statusRefunded: "Erstattet",
+	paymentCash: "Bar",
+	paymentCard: "Karte",
+	paymentTransfer: "Überweisung",
+	paymentDeposit: "Guthaben",
+	proceduresCount:
+		"{count, plural, =0 {Keine Leistungen im Plan} one {# Leistung} other {# Leistungen}}",
+	estimateForPatient: "Kostenvoranschlag für {patientName}: {amount}",
+} as const;

@@ -1,0 +1,20 @@
+export const arAeBilling = {
+	title: "الصندوق والفواتير",
+	checkoutPrimary: "تحصيل الدفعة",
+	printEstimate: "طباعة التقدير المالي",
+	totalDue: "الإجمالي المستحق",
+	paidAmount: "المدفوع",
+	debtBalance: "الرصيد المتبقي",
+	refundAction: "إصدار استرداد",
+	statusDraft: "مسودة",
+	statusIssued: "صادرة",
+	statusPaid: "مدفوعة",
+	statusRefunded: "مستردة",
+	paymentCash: "نقدًا",
+	paymentCard: "بطاقة بنكية",
+	paymentTransfer: "تحويل بنكي",
+	paymentDeposit: "رصيد مسبق",
+	proceduresCount:
+		"{count, plural, =0 {لا توجد إجراءات في الخطة} one {إجراء واحد} two {إجراءان} few {# إجراءات} many {# إجراءً} other {# إجراء}}",
+	estimateForPatient: "التقدير العلاجي للمريض {patientName}: {amount}",
+} as const;

@@ -1,0 +1,20 @@
+export const kkKzBilling = {
+	title: "Касса және есеп айырысу",
+	checkoutPrimary: "Төлем қабылдау",
+	printEstimate: "Сметаны басып шығару",
+	totalDue: "Төлемге барлығы",
+	paidAmount: "Төленді",
+	debtBalance: "Қалдық берешек",
+	refundAction: "Қайтарым рәсімдеу",
+	statusDraft: "Жоба",
+	statusIssued: "Ұсынылды",
+	statusPaid: "Төленді",
+	statusRefunded: "Қайтарылды",
+	paymentCash: "Қолма-қол",
+	paymentCard: "Банк картасы",
+	paymentTransfer: "Аударым",
+	paymentDeposit: "Депозит",
+	proceduresCount:
+		"{count, plural, =0 {Сметада қызмет жоқ} other {# емшара}}",
+	estimateForPatient: "{patientName} пациентіне арналған смета: {amount}",
+} as const;

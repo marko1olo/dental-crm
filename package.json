@@ -39,6 +39,7 @@
     "check:buttons": "node --max-old-space-size=2048 scripts/check-button-styles.mjs",
     "check:ui-purity": "node --max-old-space-size=2048 scripts/check-ui-purity.mjs",
     "check:ui-xray": "node --max-old-space-size=2048 scripts/check-ui-xray.mjs",
+    "check:i18n": "node --max-old-space-size=2048 scripts/check-i18n.mjs",
     "check:backend-rot": "node --max-old-space-size=2048 scripts/check-backend-rot.mjs",
     "check:tracked-ignored": "node --max-old-space-size=2048 scripts/check-tracked-ignored.mjs",
     "check:dynamic-imports": "node --max-old-space-size=2048 scripts/check-dynamic-imports.mjs",

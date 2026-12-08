@@ -1,0 +1,20 @@
+export const ruRuBilling = {
+	title: "Касса и расчёты",
+	checkoutPrimary: "Принять оплату",
+	printEstimate: "Печать сметы",
+	totalDue: "Итого к оплате",
+	paidAmount: "Оплачено",
+	debtBalance: "Остаток долга",
+	refundAction: "Оформить возврат",
+	statusDraft: "Черновик",
+	statusIssued: "Выставлен",
+	statusPaid: "Оплачен",
+	statusRefunded: "Возврат оформлен",
+	paymentCash: "Наличные",
+	paymentCard: "Банковская карта",
+	paymentTransfer: "Перевод",
+	paymentDeposit: "Депозит",
+	proceduresCount:
+		"{count, plural, =0 {Нет услуг в смете} one {# процедура} few {# процедуры} many {# процедур} other {# процедур}}",
+	estimateForPatient: "Смета для пациента {patientName}: {amount}",
+} as const;

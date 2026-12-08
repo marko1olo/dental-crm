@@ -1,0 +1,20 @@
+export const uzLatnUzBilling = {
+	title: "Kassa va hisob-kitoblar",
+	checkoutPrimary: "Toʻlovni qabul qilish",
+	printEstimate: "Smetani chop etish",
+	totalDue: "Jami toʻlovga",
+	paidAmount: "Toʻlandi",
+	debtBalance: "Qolgan qarz",
+	refundAction: "Qaytarishni rasmiylashtirish",
+	statusDraft: "Qoralama",
+	statusIssued: "Taqdim etilgan",
+	statusPaid: "Toʻlangan",
+	statusRefunded: "Qaytarilgan",
+	paymentCash: "Naqd pul",
+	paymentCard: "Bank kartasi",
+	paymentTransfer: "Oʻtkazma",
+	paymentDeposit: "Depozit",
+	proceduresCount:
+		"{count, plural, =0 {Smetada muolaja yoʻq} other {# ta muolaja}}",
+	estimateForPatient: "{patientName} uchun davolash smetasi: {amount}",
+} as const;
