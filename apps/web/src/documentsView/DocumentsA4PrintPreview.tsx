@@ -6,7 +6,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import {
 	CheckCircle2,
 	ChevronLeft,
@@ -18,8 +18,10 @@ import {
 import { normalizedDocumentKind } from "../AppHelpers";
 import { DocumentFormSwitch } from "../components/documents/tabs/DocumentFormSwitch";
 import { DentePatientLocaleQuickSwitcher } from "../components/print/DentePatientLocaleQuickSwitcher.js";
+import { resolvePatientPreferredLocale } from "../components/print/patientLocalePersistence.js";
 import { resolvePrintI18nText } from "../components/print/printLocaleHelper.js";
 import { useClinicLocale } from "../i18n/ClinicLocaleContext.js";
+import { clientLogger } from "../services/logging/clientLogger.js";
 import type { DocumentsA4PrintPreviewProps } from "./types";
 
 export function DocumentsA4PrintPreview({
@@ -62,7 +64,35 @@ export function DocumentsA4PrintPreview({
 		draftLegalName ||
 		"Стоматологическая клиника DENTE";
 
-	const { patientPreferredLocale, patientDirection, tPatient } = useClinicLocale();
+	const {
+		clinicDefaultLocale,
+		patientPreferredLocale,
+		patientDirection,
+		setPatientPreferredLocale,
+		tPatient,
+	} = useClinicLocale();
+	const savedPatientLocale = resolvePatientPreferredLocale(patient);
+	const userTouchedLocaleRef = useRef(false);
+	const focusPatientId = patient?.id ?? null;
+
+	useEffect(() => {
+		userTouchedLocaleRef.current = false;
+	}, [focusPatientId]);
+
+	useEffect(() => {
+		if (!isEditingInFocus || userTouchedLocaleRef.current) return;
+		const targetLocale = savedPatientLocale ?? clinicDefaultLocale;
+		void setPatientPreferredLocale(targetLocale).catch((err: unknown) => {
+			clientLogger.warn("[DocumentsA4PrintPreview] Failed to hydrate patient preferredLocale:", err);
+		});
+	}, [
+		isEditingInFocus,
+		focusPatientId,
+		savedPatientLocale,
+		clinicDefaultLocale,
+		setPatientPreferredLocale,
+	]);
+
 	const patientFieldLabel = resolvePrintI18nText(tPatient, "print.patientLabel", "Пациент");
 	const doctorFieldLabel = resolvePrintI18nText(tPatient, "print.doctorLabel", "Врач");
 
@@ -151,6 +181,11 @@ export function DocumentsA4PrintPreview({
 			<div className="no-print mb-3 flex items-center justify-between gap-2 flex-wrap">
 				<DentePatientLocaleQuickSwitcher
 					compact
+					patientId={focusPatientId}
+					savedPreferredLocale={savedPatientLocale}
+					onLocaleChange={() => {
+						userTouchedLocaleRef.current = true;
+					}}
 					testIdPrefix="focus-preview-patient-locale"
 				/>
 			</div>

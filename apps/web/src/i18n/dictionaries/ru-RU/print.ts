@@ -1,5 +1,5 @@
 export const ruRuPrint = {
-	guestLanguageLabel: "Язык гостя",
+	guestLanguageLabel: "Язык бланка",
 	guestLanguageHint: "Меняет язык и направление печатного бланка пациента",
 	printPreviewTitle: "Печатный предпросмотр сметы",
 	rtlActiveBadge: "Справа налево",

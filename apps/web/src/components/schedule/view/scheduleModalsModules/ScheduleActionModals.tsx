@@ -12,11 +12,13 @@ import { fromDateTimeLocalValue as canonicalFromDateTimeLocalValue } from "../..
 import type { ScheduleViewModalsProps } from "./scheduleModalsTypes";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
+import { parseScheduleFreeSlotsHash } from "../../doctorFreeSlots/freeSlotsRouteParams";
 
 export function ScheduleActionModals(props: ScheduleViewModalsProps) {
   const {
     doctorFreeSlotsOpen,
     setDoctorFreeSlotsOpen,
+    freeSlotsDrilldownTarget,
     preventiveInspectionOpen,
     setPreventiveInspectionOpen,
     isPatientSearchOpen,
@@ -56,9 +58,24 @@ export function ScheduleActionModals(props: ScheduleViewModalsProps) {
           onClose={() => {
             setDoctorFreeSlotsOpen(false);
             useUiSurfaceStore.getState().closePrimaryModal("doctor_free_slots");
+            if (
+              typeof window !== "undefined" &&
+              parseScheduleFreeSlotsHash(window.location.hash) &&
+              window.history?.replaceState
+            ) {
+              window.history.replaceState(
+                null,
+                "",
+                `${window.location.pathname ?? "/"}#schedule`,
+              );
+            }
           }}
           dashboard={dashboard}
           initialDoctorId={scheduleDoctorFilterId}
+          initialDate={freeSlotsDrilldownTarget?.date}
+          initialChairId={freeSlotsDrilldownTarget?.chairId}
+          initialChairName={freeSlotsDrilldownTarget?.chairName}
+          drilldownNonce={freeSlotsDrilldownTarget?.nonce}
           onSelectSlot={(slot) => {
             setDoctorFreeSlotsOpen(false);
             useUiSurfaceStore

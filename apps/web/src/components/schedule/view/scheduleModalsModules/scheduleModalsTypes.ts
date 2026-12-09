@@ -12,6 +12,7 @@ import type {
 import type { QuickAddChairData } from "../../QuickAddChairModal";
 import type { ChairDoctorShiftAssignment } from "../../grid/gridTypes";
 import type { AppointmentScheduleDraft } from "../scheduleViewTypes";
+import type { FreeSlotsDrilldownTarget } from "../../doctorFreeSlots/freeSlotsRouteParams";
 import type { AppLogicContextType } from "../../../../contexts/AppLogicContext";
 
 export type {
@@ -50,6 +51,7 @@ export interface ScheduleViewModalsProps {
   setModalAppointment: (app: Appointment | null) => void;
   doctorFreeSlotsOpen: boolean;
   setDoctorFreeSlotsOpen: (open: boolean) => void;
+  freeSlotsDrilldownTarget?: FreeSlotsDrilldownTarget | null | undefined;
   preventiveInspectionOpen?: boolean | undefined;
   setPreventiveInspectionOpen?: ((open: boolean) => void) | undefined;
   isRosterModalOpen: boolean;

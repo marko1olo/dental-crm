@@ -9,10 +9,15 @@
  * Декомпозированный фасад: ~350 строк (Sweet Spot Mandate 8b, строго <= 420 строк).
  */
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import type { Patient } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
 import { readOptionalStringProp } from "../../utils/typeGuards";
+import { formatKopecksToRubles } from "../consents/consentCatalogData";
+import { resolvePatientPreferredLocale } from "../print/patientLocalePersistence.js";
 import { useTaxDeduction, useDocumentStudioSignAndIssue, useDocumentsStudioModel } from "./hooks";
 import {
 	type DocumentsStudioModalProps,
@@ -136,6 +141,48 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	} = useCanvasSigner(() => setHasSigned(false));
 
 	const effectivePatientId = patientContext?.id || directPatient?.id || directPatientId;
+	const storeMatchedPatient = useAppStore((state) => {
+		if (!effectivePatientId) return null;
+		return (
+			state.dashboard?.patients?.find((item) => item.id === effectivePatientId) ?? null
+		);
+	});
+	const savedPatientLocale =
+		resolvePatientPreferredLocale(patientContext) ??
+		resolvePatientPreferredLocale(directPatient) ??
+		resolvePatientPreferredLocale(storeMatchedPatient);
+	const {
+		clinicDefaultLocale,
+		patientPreferredLocale,
+		patientDirection,
+		currencyCode,
+		patientCurrencyCode,
+		setPatientPreferredLocale,
+		tPatient,
+		formatMoney,
+	} = useClinicLocale();
+	const userTouchedLocaleRef = useRef(false);
+
+	useEffect(() => {
+		userTouchedLocaleRef.current = false;
+	}, [effectivePatientId]);
+
+	useEffect(() => {
+		if (userTouchedLocaleRef.current) return;
+		const targetLocale = savedPatientLocale ?? clinicDefaultLocale;
+		void setPatientPreferredLocale(targetLocale).catch((err: unknown) => {
+			clientLogger.warn("[DocumentsStudioModal] Failed to hydrate patient preferredLocale:", err);
+		});
+	}, [
+		effectivePatientId,
+		savedPatientLocale,
+		clinicDefaultLocale,
+		setPatientPreferredLocale,
+	]);
+
+	const handleStudioLocaleChange = useCallback(() => {
+		userTouchedLocaleRef.current = true;
+	}, []);
 	const { data: backendTaxReceipts = [] } = useTaxDeduction(isOpen, activePackage, effectivePatientId, taxYear);
 	const { patientConsentsMap, recordConsentLocally } = usePatientConsents(isOpen, effectivePatientId);
 
@@ -208,6 +255,20 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		}, 3200);
 	}, []);
 
+	const activePrintCurrency = patientCurrencyCode || currencyCode;
+	const formattedPrimaryPrintTotal =
+		patientPreferredLocale === "ru-RU" && activePrintCurrency === "RUB"
+			? formatKopecksToRubles(
+					activePackage === "tax_certificate" ? taxTotalAmountKopecks : totalAmountKopecks,
+				)
+			: formatMoney(
+					activePackage === "tax_certificate" ? taxTotalAmountKopecks : totalAmountKopecks,
+					{
+						forPatient: true,
+						currencyCode: activePrintCurrency,
+					},
+				);
+
 	const {
 		handlePrimarySignAndPrint,
 		handleDownloadTxt,
@@ -247,6 +308,10 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		recordConsentLocally,
 		setHasSigned,
 		showToast,
+		patientLocale: patientPreferredLocale,
+		patientDirection,
+		translatePatient: tPatient,
+		formattedTotalAmount: formattedPrimaryPrintTotal,
 	});
 
 	if (!isOpen) return null;
@@ -288,6 +353,9 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 				{/* Каноническая шапка: 1 строка <= 52px */}
 				<DocumentsStudioHeader
 					patientFullName={patient.fullName || "Пациент не выбран"}
+					patientId={effectivePatientId}
+					savedPreferredLocale={savedPatientLocale}
+					onLocaleChange={handleStudioLocaleChange}
 					onDownloadTxt={handleDownloadTxt}
 					onSendMessenger={handleSendMessenger}
 					onClose={onClose}
@@ -353,6 +421,9 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 						renderedDocumentText={renderedDocumentText}
 						effectiveHasSigned={effectiveHasSigned}
 						signedAtTimeStr={signedAtTimeStr}
+						patientId={effectivePatientId}
+						savedPreferredLocale={savedPatientLocale}
+						onLocaleChange={handleStudioLocaleChange}
 					/>
 				</div>
 

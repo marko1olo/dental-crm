@@ -18,7 +18,7 @@ export function DoctorFreeSlotsResults({
 
   if (totalSlotsCount === 0) {
     return (
-      <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5 [scrollbar-width:thin]">
+      <div className="p-4 sm:p-5 md:overflow-y-auto md:flex-1 space-y-3.5 [scrollbar-width:thin]">
         <div className="py-12 text-center text-[var(--muted,#64748b)] space-y-2">
           <Sparkles className="w-8 h-8 mx-auto text-slate-400 opacity-60" />
           <p className="text-sm font-medium">Нет свободных окон по заданным критериям.</p>
@@ -29,7 +29,7 @@ export function DoctorFreeSlotsResults({
   }
 
   return (
-    <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5 [scrollbar-width:thin]">
+    <div className="p-4 sm:p-5 md:overflow-y-auto md:flex-1 space-y-3.5 [scrollbar-width:thin]">
       {freeSlotsByDay.map((day) => (
         <div
           key={day.date}
@@ -64,7 +64,7 @@ export function DoctorFreeSlotsResults({
               Все окна на этот день заняты
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
               {day.slots.map((slot, sIdx) => {
                 const slotDoc = staffDoctors.find((d) => d.id === slot.doctorId);
                 return (
@@ -75,18 +75,18 @@ export function DoctorFreeSlotsResults({
                       onSelectSlot(slot);
                       onClose();
                     }}
-                    className="p-2 rounded-xl border border-[var(--teal,var(--brand-primary))]/30 bg-[var(--paper,#ffffff)] hover:bg-[var(--teal-soft,var(--paper-soft))] hover:border-[var(--teal,var(--brand-primary))] text-[var(--teal-dark,var(--teal))] text-xs font-bold flex flex-col items-center justify-center transition-all cursor-pointer shadow-2xs group"
+                    className="min-h-[58px] max-md:min-h-[60px] px-2.5 py-2 rounded-xl border border-[var(--teal,var(--brand-primary))]/30 bg-[var(--paper,#ffffff)] hover:bg-[var(--teal-soft,var(--paper-soft))] hover:border-[var(--teal,var(--brand-primary))] text-[var(--teal-dark,var(--teal))] text-xs font-bold flex flex-col items-center justify-center text-center transition-all cursor-pointer shadow-2xs group"
                     title={`Записать на ${slot.timeDisplay} • ${slotDoc?.fullName || "Врач клиники"} (${slot.chairName})`}
                     data-testid={`free-slot-card-${slot.date}-${slot.startTime}`}
                   >
                     <span className="font-mono text-xs group-hover:scale-105 transition-transform text-[var(--ink)]">
                       {slot.timeDisplay}
                     </span>
-                    <span className="text-[10px] text-[var(--muted,#64748b)] font-normal truncate max-w-full mt-0.5">
+                    <span className="text-[11px] leading-snug text-[var(--muted,#64748b)] font-normal break-words w-full mt-0.5">
                       {slot.chairName}
                     </span>
                     {(!selectedDoctorId || !selectedDoctor) && slotDoc && (
-                      <span className="text-[9px] text-[var(--teal)] font-medium truncate max-w-full">
+                      <span className="text-[10px] leading-tight text-[var(--teal)] font-medium break-words w-full mt-0.5">
                         {slotDoc.fullName.split(" ")[0]}
                       </span>
                     )}

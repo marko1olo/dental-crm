@@ -295,6 +295,9 @@ export function patientAdministrativeProfileDraftFromPatient(
 		allergies: safeProfileString(profile?.allergies),
 		chronicConditions: safeProfileString(profile?.chronicConditions),
 		needsProfileCompletion: profile?.needsProfileCompletion ?? null,
+		...(profile?.preferredLocale !== undefined
+			? { preferredLocale: profile.preferredLocale }
+			: {}),
 	};
 }
 
@@ -407,6 +410,9 @@ export function buildPatientAdministrativeProfilePayload(
 			const raw = nullablePatientDraftValue(draft.insuranceContractId);
 			return raw && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw : null;
 		})(),
+		...(draft.preferredLocale !== undefined
+			? { preferredLocale: draft.preferredLocale }
+			: {}),
 	};
 }
 

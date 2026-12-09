@@ -13,6 +13,10 @@ import {
 } from "../../lib/query/index.js";
 import { DenteSegmented, type DenteSegmentedOption } from "../ui/index.js";
 import {
+	isChairBarUnderCorridor,
+	navigateToScheduleFreeSlots,
+} from "../analytics/chairScheduleDrilldown.js";
+import {
 	DenteBarChart,
 	DenteChartCard,
 	DenteHeatmapGrid,
@@ -163,6 +167,19 @@ export const ClinicKpiNormSettingsCard: React.FC<ClinicKpiNormSettingsCardProps>
 						kpiOverrides={overrides}
 						disableAnimation
 						height={114}
+						isBarClickable={(row) =>
+							isChairBarUnderCorridor(row, "pct", activeCorridor.minPct)
+						}
+						underCorridorTooltipHint="Нажмите, чтобы открыть свободные окна"
+						onBarClick={(row) => {
+							if (!isChairBarUnderCorridor(row, "pct", activeCorridor.minPct)) {
+								return;
+							}
+							navigateToScheduleFreeSlots({
+								chairId: typeof row.chairId === "string" ? row.chairId : null,
+								chairName: typeof row.name === "string" ? row.name : null,
+							});
+						}}
 						series={[{ dataKey: "pct", label: "Загрузка" }]}
 					/>
 				</DenteChartCard>

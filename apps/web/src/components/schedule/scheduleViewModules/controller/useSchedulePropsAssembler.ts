@@ -314,6 +314,7 @@ export function buildScheduleComponentProps(input: SchedulePropsAssemblerInput):
     setModalAppointment: modalStates.setModalAppointment,
     doctorFreeSlotsOpen: modalStates.doctorFreeSlotsOpen,
     setDoctorFreeSlotsOpen: modalStates.setDoctorFreeSlotsOpen,
+    freeSlotsDrilldownTarget: modalStates.freeSlotsDrilldownTarget,
     preventiveInspectionOpen: modalStates.preventiveInspectionOpen,
     setPreventiveInspectionOpen: modalStates.setPreventiveInspectionOpen,
     isRosterModalOpen: modalStates.isRosterModalOpen,

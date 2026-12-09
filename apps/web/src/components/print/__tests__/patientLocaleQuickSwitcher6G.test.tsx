@@ -97,7 +97,7 @@ test("DentePatientLocaleQuickSwitcher keeps staffUiLocale intact while switching
 	assert.ok(arHtml.includes('dir="rtl"'));
 	assert.ok(arHtml.includes('data-patient-dir="rtl"'));
 	assert.ok(arHtml.includes("الخطة والتقدير المالي للعلاج السني الشامل"));
-	assert.ok(arHtml.includes("Язык гостя"));
+	assert.ok(arHtml.includes("Язык бланка"));
 	assert.ok(arHtml.includes("العربية"), "Selected native Arabic label must render in select trigger");
 	assert.equal(/(?:043\/у|804н|54-ФЗ|\bUUID\b|\bAPI\b|1\s*клик)/i.test(arHtml), false);
 

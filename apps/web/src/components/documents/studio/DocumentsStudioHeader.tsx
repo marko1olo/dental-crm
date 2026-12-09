@@ -7,12 +7,16 @@
 
 import React from "react";
 import { CheckCircle2, Download, Send, ShieldCheck, X } from "lucide-react";
+import type { SupportedUiLocale } from "../../../i18n/types.js";
 import { DenteBadge, DenteButton } from "../../ui/index.js";
 import { DentePatientLocaleQuickSwitcher } from "../../print/DentePatientLocaleQuickSwitcher.js";
 import type { DocumentPackageKey } from "../../consents/consentCatalogData";
 
 export interface DocumentsStudioHeaderProps {
 	readonly patientFullName: string;
+	readonly patientId?: string | null | undefined;
+	readonly savedPreferredLocale?: SupportedUiLocale | null | undefined;
+	readonly onLocaleChange?: ((locale: SupportedUiLocale) => void) | undefined;
 	readonly onDownloadTxt: () => void;
 	readonly onSendMessenger: () => void;
 	readonly onClose: () => void;
@@ -22,6 +26,9 @@ export interface DocumentsStudioHeaderProps {
 
 export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 	patientFullName,
+	patientId = null,
+	savedPreferredLocale,
+	onLocaleChange,
 	onDownloadTxt,
 	onSendMessenger,
 	onClose,
@@ -62,6 +69,9 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 					<DentePatientLocaleQuickSwitcher
 						compact
 						showLabel={false}
+						patientId={patientId}
+						savedPreferredLocale={savedPreferredLocale}
+						onLocaleChange={onLocaleChange}
 						testIdPrefix="studio-header-patient-locale"
 					/>
 				</div>

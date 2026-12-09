@@ -41,3 +41,10 @@ export {
 	type DenteEstimatePrintPreviewProps,
 } from "./DenteEstimatePrintPreview.js";
 export { resolvePrintI18nText } from "./printLocaleHelper.js";
+export {
+	applySavedPatientToCaches,
+	resolvePatientPreferredLocale,
+	savePatientPreferredLocale,
+	type SavePatientPreferredLocaleParams,
+	type SavePatientPreferredLocaleResult,
+} from "./patientLocalePersistence.js";

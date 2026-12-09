@@ -10,18 +10,18 @@
  *    терапия/лечение -> перекус до анестезии, ортодонтия -> кейсы/каппы).
  */
 
+import type { ClinicLocaleCode } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	getLocalizedAppointmentMessageCopy,
+	resolveClinicLocaleCode,
+	type PrepInstructionCategory,
+} from "./appointmentReminderLocales";
 
-/**
- * Определяет клиническую рекомендацию по подготовке на основе повода приёма / диагноза.
- */
-export function getPreparationInstructionForReason(
-	reason?: string | null | undefined,
-): string | null {
+function detectPreparationCategory(reason?: string | null | undefined): PrepInstructionCategory | null {
 	if (!reason) return null;
 	const lower = reason.toLowerCase();
 
-	// 1. Детский прием (приоритет над общей терапией)
 	if (
 		lower.includes("детск") ||
 		lower.includes("ребен") ||
@@ -29,10 +29,8 @@ export function getPreparationInstructionForReason(
 		lower.includes("детя") ||
 		lower.includes("педиатри")
 	) {
-		return "Пожалуйста, убедитесь, что ребенок отдохнул и поел за 1 час до приема. Можно взять с собой любимую игрушку.";
+		return "pediatric";
 	}
-
-	// 2. Первичная консультация, осмотр, диагностика, КТ, ОПТГ, рентген (приоритет над специализацией)
 	if (
 		lower.includes("консульт") ||
 		lower.includes("осмотр") ||
@@ -43,10 +41,8 @@ export function getPreparationInstructionForReason(
 		lower.includes("рентген") ||
 		lower.includes("томограф")
 	) {
-		return "Если у вас есть результаты предыдущих исследований или рентгеновские снимки (КТ / ОПТГ), пожалуйста, возьмите их с собой.";
+		return "consult";
 	}
-
-	// 3. Хирургия, удаления, имплантация, синус-лифтинг, резекция, пластика, швы
 	if (
 		lower.includes("удал") ||
 		lower.includes("имплант") ||
@@ -57,10 +53,8 @@ export function getPreparationInstructionForReason(
 		lower.includes("швы") ||
 		lower.includes("костн")
 	) {
-		return "Пожалуйста, плотно перекусите перед приемом и воздержитесь от приема аспирина и кроворазжижающих препаратов за 24 часа до операции.";
+		return "surgery";
 	}
-
-	// 4. Профессиональная гигиена, чистка, отбеливание, Air Flow
 	if (
 		lower.includes("гигиен") ||
 		lower.includes("чистк") ||
@@ -71,10 +65,8 @@ export function getPreparationInstructionForReason(
 		lower.includes("налет") ||
 		lower.includes("камн")
 	) {
-		return "Пожалуйста, воздержитесь от курения и употребления красящих продуктов и напитков (кофе, чай, ягоды) за 2 часа до и после процедуры.";
+		return "hygiene";
 	}
-
-	// 5. Терапия, пломбирование, лечение каналов (эндодонтия), кариес, пульпит
 	if (
 		lower.includes("лечен") ||
 		lower.includes("пломб") ||
@@ -85,10 +77,8 @@ export function getPreparationInstructionForReason(
 		lower.includes("реставрац") ||
 		lower.includes("эндодонт")
 	) {
-		return "Рекомендуем перекусить за 1–1.5 часа до визита, так как после местной анестезии прием пищи будет ограничен на 2 часа.";
+		return "therapy";
 	}
-
-	// 6. Пародонтология, десны, вектор-терапия, кюретаж
 	if (
 		lower.includes("десн") ||
 		lower.includes("пародонт") ||
@@ -96,10 +86,8 @@ export function getPreparationInstructionForReason(
 		lower.includes("кюретаж") ||
 		lower.includes("гингивит")
 	) {
-		return "Рекомендуем провести мягкую гигиену полости рта и легко перекусить за 1 час до визита.";
+		return "perio";
 	}
-
-	// 7. Ортодонтия, брекеты, элайнеры, каппы, активация
 	if (
 		lower.includes("брекет") ||
 		lower.includes("элайнер") ||
@@ -108,10 +96,8 @@ export function getPreparationInstructionForReason(
 		lower.includes("капп") ||
 		lower.includes("ретейнер")
 	) {
-		return "Пожалуйста, тщательно почистите зубы перед визитом и обязательно возьмите с собой текущие каппы/элайнеры и защитный кейс.";
+		return "ortho";
 	}
-
-	// 8. Ортопедия, протезирование, коронки, виниры, мосты, слепки, сканирование
 	if (
 		lower.includes("коронк") ||
 		lower.includes("протез") ||
@@ -122,10 +108,46 @@ export function getPreparationInstructionForReason(
 		lower.includes("слепк") ||
 		lower.includes("сканирован")
 	) {
-		return "Пожалуйста, плотно перекусите перед визитом. Если вы пользуетесь съемными конструкциями или протезами, обязательно возьмите их с собой.";
+		return "prostho";
+	}
+	return null;
+}
+
+/**
+ * Определяет клиническую рекомендацию по подготовке на основе повода приёма / диагноза.
+ */
+export function getPreparationInstructionForReason(
+	reason?: string | null | undefined,
+	locale?: ClinicLocaleCode | string | null | undefined,
+): string | null {
+	const category = detectPreparationCategory(reason);
+	if (!category) return null;
+
+	const resolvedLocale = resolveClinicLocaleCode(locale);
+	const localizedCopy = getLocalizedAppointmentMessageCopy(resolvedLocale);
+	if (localizedCopy) {
+		return localizedCopy.prepByCategory[category];
 	}
 
-	return null;
+	const RU_INSTRUCTIONS: Record<PrepInstructionCategory, string> = {
+		pediatric:
+			"Пожалуйста, убедитесь, что ребенок отдохнул и поел за 1 час до приема. Можно взять с собой любимую игрушку.",
+		consult:
+			"Если у вас есть результаты предыдущих исследований или рентгеновские снимки (КТ / ОПТГ), пожалуйста, возьмите их с собой.",
+		surgery:
+			"Пожалуйста, плотно перекусите перед приемом и воздержитесь от приема аспирина и кроворазжижающих препаратов за 24 часа до операции.",
+		hygiene:
+			"Пожалуйста, воздержитесь от курения и употребления красящих продуктов и напитков (кофе, чай, ягоды) за 2 часа до и после процедуры.",
+		therapy:
+			"Рекомендуем перекусить за 1–1.5 часа до визита, так как после местной анестезии прием пищи будет ограничен на 2 часа.",
+		perio:
+			"Рекомендуем провести мягкую гигиену полости рта и легко перекусить за 1 час до визита.",
+		ortho:
+			"Пожалуйста, тщательно почистите зубы перед визитом и обязательно возьмите с собой текущие каппы/элайнеры и защитный кейс.",
+		prostho:
+			"Пожалуйста, плотно перекусите перед визитом. Если вы пользуетесь съемными конструкциями или протезами, обязательно возьмите их с собой.",
+	};
+	return RU_INSTRUCTIONS[category];
 }
 
 export type AppointmentMessageType =
@@ -149,6 +171,7 @@ export interface AppointmentWhatsAppMessageParams {
 	customTemplate?: string | undefined;
 	shiftedMinutes?: number | undefined;
 	newStartsAt?: string | undefined;
+	locale?: ClinicLocaleCode | string | null | undefined;
 }
 
 export interface AppointmentMessageTokens {
@@ -215,20 +238,25 @@ export function getAppointmentMessageTokens(
 		cabinetName,
 		shiftedMinutes,
 		newStartsAt,
+		locale,
 	} = params;
+
+	const resolvedLocale = resolveClinicLocaleCode(locale);
+	const localizedCopy = getLocalizedAppointmentMessageCopy(resolvedLocale);
+	const intlLocale = resolvedLocale;
 
 	const startIso = appointmentStartsAt || params.startsAt || "";
 	const dateObj = new Date(startIso);
 	const formattedDate = Number.isNaN(dateObj.getTime())
 		? startIso
-		: dateObj.toLocaleDateString("ru-RU", {
+		: dateObj.toLocaleDateString(intlLocale, {
 				day: "numeric",
 				month: "long",
 				weekday: "short",
 			});
 	const formattedTime = Number.isNaN(dateObj.getTime())
 		? ""
-		: dateObj.toLocaleTimeString("ru-RU", {
+		: dateObj.toLocaleTimeString(intlLocale, {
 				hour: "2-digit",
 				minute: "2-digit",
 			});
@@ -238,35 +266,57 @@ export function getAppointmentMessageTokens(
 		const newDateObj = new Date(newStartsAt);
 		newTimeFormatted = Number.isNaN(newDateObj.getTime())
 			? newStartsAt
-			: newDateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+			: newDateObj.toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit" });
 	} else if (shiftedMinutes && !Number.isNaN(dateObj.getTime())) {
 		const shiftedMs = dateObj.getTime() + shiftedMinutes * 60000;
 		const shiftedDateObj = new Date(shiftedMs);
-		newTimeFormatted = shiftedDateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+		newTimeFormatted = shiftedDateObj.toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit" });
 	}
 
-	const clinic = clinicName?.trim() || "стоматологическую клинику DENTE";
+	const clinic =
+		clinicName?.trim() ||
+		(localizedCopy ? localizedCopy.clinicFallback : "стоматологическую клинику DENTE");
 	const rawAddress = clinicAddress?.trim() || "";
-	const addressPart = rawAddress ? ` по адресу: ${rawAddress}` : "";
+	const addressPart = rawAddress
+		? localizedCopy
+			? `${localizedCopy.addressPrefix}${rawAddress}`
+			: ` по адресу: ${rawAddress}`
+		: "";
 
 	let doctorPart = "";
 	if (doctorName?.trim()) {
-		doctorPart = doctorSpecialty?.trim()
-			? ` к врачу (${doctorSpecialty.trim()}) ${doctorName.trim()}`
-			: ` к доктору ${doctorName.trim()}`;
+		if (localizedCopy) {
+			doctorPart = doctorSpecialty?.trim()
+				? localizedCopy.doctorWithSpec(doctorSpecialty.trim(), doctorName.trim())
+				: localizedCopy.doctorSimple(doctorName.trim());
+		} else {
+			doctorPart = doctorSpecialty?.trim()
+				? ` к врачу (${doctorSpecialty.trim()}) ${doctorName.trim()}`
+				: ` к доктору ${doctorName.trim()}`;
+		}
 	}
 
 	const rawCabinet = cabinetName?.trim() || "";
 	const cabinetPart = rawCabinet ? ` (${rawCabinet})` : "";
-	const prepInstruction = getPreparationInstructionForReason(treatmentReason);
-	const prepPart = prepInstruction ? `\n\n[Памятка] Памятка к приему: ${prepInstruction}` : "";
+	const prepInstruction = getPreparationInstructionForReason(treatmentReason, resolvedLocale);
+	const prepPart = prepInstruction
+		? localizedCopy
+			? localizedCopy.prepPrefix(prepInstruction)
+			: `\n\n[Памятка] Памятка к приему: ${prepInstruction}`
+		: "";
 	const rawPhone = clinicPhone?.trim() || "";
-	const phonePart = rawPhone ? ` или по телефону ${rawPhone}` : "";
+	const phonePart = rawPhone
+		? localizedCopy
+			? localizedCopy.phonePrefix(rawPhone)
+			: ` или по телефону ${rawPhone}`
+		: "";
 
 	return {
 		clinicName: clinic,
-		patientName: patientName?.trim() || "Пациент",
-		dateTime: `${formattedDate} в ${formattedTime}`,
+		patientName: patientName?.trim() || (localizedCopy ? localizedCopy.patientFallback : "Пациент"),
+		dateTime: localizedCopy
+			? `${formattedDate} ${localizedCopy.dateTimeJoiner} ${formattedTime}`
+			: `${formattedDate} в ${formattedTime}`,
 		date: formattedDate,
 		time: formattedTime,
 		doctorName: doctorName?.trim() || "",
@@ -281,24 +331,33 @@ export function getAppointmentMessageTokens(
 		prepInstruction: prepPart,
 		newTime: newTimeFormatted,
 		shiftedMinutes: shiftedMinutes !== undefined && shiftedMinutes !== null ? String(shiftedMinutes) : "",
-		shiftedMinutesLabel: shiftedMinutes !== undefined && shiftedMinutes !== null ? `(+${shiftedMinutes} мин)` : "",
+		shiftedMinutesLabel:
+			shiftedMinutes !== undefined && shiftedMinutes !== null
+				? localizedCopy
+					? localizedCopy.shiftedLabel(shiftedMinutes)
+					: `(+${shiftedMinutes} мин)`
+				: "",
 	};
 }
 
 /**
- * Генерирует русскоязычный текст сообщения для WhatsApp.
+ * Генерирует текст сообщения для WhatsApp (на языке карточки пациента или по умолчанию ru-RU).
  */
 export function generateAppointmentWhatsAppMessage(
 	params: AppointmentWhatsAppMessageParams,
 ): string {
-	const { messageType = "reminder_24h", customTemplate } = params;
+	const { messageType = "reminder_24h", customTemplate, locale } = params;
+	const resolvedLocale = resolveClinicLocaleCode(locale);
+	const localizedCopy = getLocalizedAppointmentMessageCopy(resolvedLocale);
 	const tokens = getAppointmentMessageTokens(params);
 
 	if (customTemplate && customTemplate.trim().length > 0) {
 		return renderAppointmentMessageTemplate(customTemplate, tokens);
 	}
 
-	const template = DEFAULT_APPOINTMENT_TEMPLATES[messageType] || DEFAULT_APPOINTMENT_TEMPLATES.reminder_24h;
+	const template = localizedCopy
+		? localizedCopy.templates[messageType] || localizedCopy.templates.reminder_24h
+		: DEFAULT_APPOINTMENT_TEMPLATES[messageType] || DEFAULT_APPOINTMENT_TEMPLATES.reminder_24h;
 	return renderAppointmentMessageTemplate(template, tokens);
 }
 

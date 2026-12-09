@@ -6,6 +6,7 @@
  */
 import React from "react";
 import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import type { SupportedUiLocale } from "../../../i18n/types.js";
 import { useAppSessionBridgeStore } from "../../../store/appSessionBridgeStore.js";
 import { useAppStore } from "../../../store/appStore.js";
 import { DentePatientLocaleQuickSwitcher } from "../../print/DentePatientLocaleQuickSwitcher.js";
@@ -30,6 +31,9 @@ export interface DocumentsA4PreviewProps {
 	readonly renderedDocumentText: string;
 	readonly effectiveHasSigned: boolean;
 	readonly signedAtTimeStr?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly savedPreferredLocale?: SupportedUiLocale | null | undefined;
+	readonly onLocaleChange?: ((locale: SupportedUiLocale) => void) | undefined;
 	readonly showLocaleSwitcher?: boolean | undefined;
 	readonly localeSwitcherMobileOnly?: boolean | undefined;
 	readonly className?: string | undefined;
@@ -60,6 +64,9 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 	renderedDocumentText,
 	effectiveHasSigned,
 	signedAtTimeStr,
+	patientId = null,
+	savedPreferredLocale,
+	onLocaleChange,
 	showLocaleSwitcher = true,
 	localeSwitcherMobileOnly = true,
 	className = "",
@@ -169,6 +176,9 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 				>
 					<DentePatientLocaleQuickSwitcher
 						compact
+						patientId={patientId}
+						savedPreferredLocale={savedPreferredLocale}
+						onLocaleChange={onLocaleChange}
 						testIdPrefix="studio-preview-patient-locale"
 					/>
 				</div>

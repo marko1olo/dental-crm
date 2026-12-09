@@ -1,5 +1,9 @@
 import type { Appointment, Patient, StaffMember, Chair } from "@dental/shared";
 import {
+	buildLocalizedInteractiveLinksBlock,
+	resolvePatientReminderLocale,
+} from "../appointmentReminderLocales";
+import {
 	buildAppointmentActionLinks,
 	buildSmsUrl,
 	buildTelegramUrl,
@@ -37,6 +41,7 @@ export function buildTomorrowReminderItem(
 
 	const patientName = patient?.fullName || "Пациент";
 	const patientPhone = patient?.phone || null;
+	const preferredLocale = resolvePatientReminderLocale(patient);
 	const telegramUsername =
 		readOptionalStringProp(patient, "telegramUsername") ||
 		readOptionalStringProp(patient, "telegram") ||
@@ -93,9 +98,14 @@ export function buildTomorrowReminderItem(
 		treatmentReason,
 		cabinetName: chairName,
 		messageType: "reminder_24h",
+		locale: preferredLocale,
 	});
 
-	const interactiveLinksBlock = `\n\nПодтвердите ваш визит:\n[Подтвердить]: ${actionLinks.confirmUrl}\n[Перенести]: ${actionLinks.rescheduleUrl}`;
+	const interactiveLinksBlock = buildLocalizedInteractiveLinksBlock(
+		preferredLocale,
+		actionLinks.confirmUrl,
+		actionLinks.rescheduleUrl,
+	);
 	const reminderText = `${baseReminderText}${interactiveLinksBlock}`;
 
 	const whatsAppUrl = patientPhone ? buildWhatsAppUrl(patientPhone, reminderText) : null;
@@ -113,6 +123,7 @@ export function buildTomorrowReminderItem(
 			patientName,
 			patientPhone,
 			telegramUsername,
+			preferredLocale,
 			startsAtIso: appt.startsAt,
 			timeFormatted,
 			dateFormatted,

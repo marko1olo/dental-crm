@@ -1,4 +1,4 @@
-import type { Appointment } from "@dental/shared";
+import type { Appointment, ClinicLocaleCode } from "@dental/shared";
 
 export type ReminderChannel = "telegram" | "whatsapp" | "sms";
 
@@ -8,6 +8,7 @@ export interface TomorrowReminderItem {
 	patientName: string;
 	patientPhone: string | null;
 	telegramUsername: string | null;
+	preferredLocale?: ClinicLocaleCode | undefined;
 	startsAtIso: string;
 	timeFormatted: string;
 	timeRangeFormatted?: string | undefined;

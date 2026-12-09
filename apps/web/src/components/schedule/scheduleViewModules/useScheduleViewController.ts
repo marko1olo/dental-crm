@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { z } from "zod";
 import type { Appointment, Dashboard } from "@dental/shared";
 import {
@@ -35,6 +35,10 @@ import { useScheduleGridNavigation } from "./controller/useScheduleGridNavigatio
 import { useScheduleAppointmentDragDrop } from "./controller/useScheduleAppointmentDragDrop";
 import { useScheduleModalStates } from "./controller/useScheduleModalStates";
 import { buildScheduleComponentProps } from "./controller/useSchedulePropsAssembler";
+import {
+  isValidIsoDateKey,
+  resolveFreeSlotsInitialChairId,
+} from "../doctorFreeSlots/freeSlotsRouteParams";
 import type { ScheduleViewProps } from "./types";
 import { useShallow } from "zustand/react/shallow";
 
@@ -143,6 +147,35 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
   const scheduleStore = useScheduleStore(useShallow((s) => s));
   const settingsStore = useSettingsStore(useShallow((s) => s));
   const modalStates = useScheduleModalStates();
+  const appliedFreeSlotsNonceRef = useRef<number>(0);
+
+  useEffect(() => {
+    const target = modalStates.freeSlotsDrilldownTarget;
+    if (!target || target.nonce === appliedFreeSlotsNonceRef.current) {
+      return;
+    }
+    appliedFreeSlotsNonceRef.current = target.nonce;
+
+    if (target.date && isValidIsoDateKey(target.date)) {
+      scheduleStore.setScheduleDateFilter(target.date);
+    }
+    const chairs = (effectiveDashboard?.clinicSettings?.chairs ?? []).filter(
+      (c) => c.active !== false,
+    );
+    const resolvedChairId = resolveFreeSlotsInitialChairId(
+      chairs,
+      target.chairId,
+      target.chairName,
+    );
+    if (resolvedChairId) {
+      scheduleStore.setScheduleChairFilterId(resolvedChairId);
+    }
+  }, [
+    modalStates.freeSlotsDrilldownTarget,
+    effectiveDashboard?.clinicSettings?.chairs,
+    scheduleStore.setScheduleDateFilter,
+    scheduleStore.setScheduleChairFilterId,
+  ]);
 
   const todayScheduleDate = useCallback(() => {
     const localNow = new Date();

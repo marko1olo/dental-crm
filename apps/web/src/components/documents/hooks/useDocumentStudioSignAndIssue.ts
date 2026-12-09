@@ -6,6 +6,8 @@
  */
 import { useCallback } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
+import type { IcuParams } from "@dental/shared/intl";
+import type { I18nKey, SupportedUiLocale } from "../../../i18n/types.js";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useOfflineStore } from "../../../store/offlineStore";
@@ -91,6 +93,10 @@ export interface UseDocumentStudioSignAndIssueOptions {
 	readonly recordConsentLocally: (key: string, grantedAtIso: string) => void;
 	readonly setHasSigned: (val: boolean) => void;
 	readonly showToast: (msg: string, type?: "success" | "error" | "info") => void;
+	readonly patientLocale?: SupportedUiLocale | undefined;
+	readonly patientDirection?: "ltr" | "rtl" | undefined;
+	readonly translatePatient?: ((key: I18nKey, params?: IcuParams) => string) | undefined;
+	readonly formattedTotalAmount?: string | undefined;
 }
 
 export interface IssueAndSignResult {
@@ -490,6 +496,10 @@ export async function executeDocumentIssueAndSign(
 			documentText: options.renderedDocumentText,
 			hasSigned: true,
 			signedAtTimeStr: nowStr,
+			locale: options.patientLocale,
+			direction: options.patientDirection,
+			translatePatient: options.translatePatient,
+			formattedTotalAmount: options.formattedTotalAmount,
 		});
 		printHtmlViaIframe(a4Html, "dente-docs-studio-print-iframe");
 		options.showToast("Комплект документов утвержден и отправлен на печать", "success");
@@ -653,6 +663,10 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				currentDate: options.currentDate,
 				totalAmountKopecks: options.totalAmountKopecks,
 				documentText: options.renderedDocumentText,
+				locale: options.patientLocale,
+				direction: options.patientDirection,
+				translatePatient: options.translatePatient,
+				formattedTotalAmount: options.formattedTotalAmount,
 			});
 			printHtmlViaIframe(a4Html, "dente-docs-studio-print-iframe");
 			options.showToast("Чистый бланк отправлен на печать", "success");

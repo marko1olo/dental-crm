@@ -158,6 +158,7 @@ export interface ClinicEventMap {
 	readonly "schedule:open-doctor-shift-drawer": ClinicEventDetail;
 	readonly "schedule:open-chair-range-modal": ClinicEventDetail;
 	readonly "schedule:open-cito-intake": ClinicEventDetail;
+	readonly "schedule:open-free-slots": ClinicEventDetail;
 
 	readonly "inventory:reload": ClinicEventDetail;
 	readonly "inventory:updated": ClinicEventDetail;

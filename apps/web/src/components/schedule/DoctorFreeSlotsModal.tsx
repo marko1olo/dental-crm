@@ -10,6 +10,10 @@ export interface DoctorFreeSlotsModalProps {
   readonly onClose: () => void;
   readonly dashboard: Dashboard;
   readonly initialDoctorId?: string | null | undefined;
+  readonly initialDate?: string | null | undefined;
+  readonly initialChairId?: string | null | undefined;
+  readonly initialChairName?: string | null | undefined;
+  readonly drilldownNonce?: number | undefined;
   readonly onSelectSlot: (slot: DoctorFreeSlot) => void;
 }
 
@@ -18,32 +22,52 @@ export const DoctorFreeSlotsModal: React.FC<DoctorFreeSlotsModalProps> = ({
   onClose,
   dashboard,
   initialDoctorId,
+  initialDate,
+  initialChairId,
+  initialChairName,
+  drilldownNonce,
   onSelectSlot,
 }) => {
-  const ctrl = useDoctorFreeSlotsController({ dashboard, initialDoctorId });
+  const ctrl = useDoctorFreeSlotsController({
+    dashboard,
+    isOpen,
+    initialDoctorId,
+    initialDate,
+    initialChairId,
+    initialChairName,
+    drilldownNonce,
+  });
 
   if (!isOpen) return null;
 
   return (
     <div
-      className="dente-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-[2px] select-none"
+      className="dente-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 max-md:items-end max-md:p-0 bg-black/60 backdrop-blur-[2px] select-none"
       data-testid="doctor-free-slots-modal"
       role="dialog"
       aria-modal="true"
       aria-label="Подбор свободных окон расписания"
     >
-      <div className="w-full max-w-4xl max-h-[92vh] rounded-3xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] shadow-2xl flex flex-col overflow-hidden text-[var(--ink,#0f172a)]">
+      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-h-[90dvh] max-md:pb-[env(safe-area-inset-bottom,0px)] bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] shadow-2xl flex flex-col overflow-hidden text-[var(--ink,#0f172a)]">
+        {/* Mobile swipe drag handle */}
+        <div
+          aria-hidden="true"
+          className="hidden max-md:flex justify-center pt-3 pb-1 shrink-0"
+        >
+          <div className="w-9 h-1.5 rounded-full bg-[var(--line-strong,var(--line))]" />
+        </div>
+
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-9 h-9 rounded-xl bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal,var(--brand-primary))] flex items-center justify-center border border-[var(--teal,var(--brand-primary))]/30 shrink-0">
               <Search className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-base font-bold m-0 flex items-center gap-2">
+            <div className="min-w-0">
+              <h2 className="text-base max-md:text-[15px] font-semibold m-0 leading-snug break-words">
                 Умный подбор времени и свободных окон
               </h2>
-              <p className="text-xs text-[var(--muted,#64748b)] m-0 mt-0.5">
+              <p className="text-xs text-[var(--muted,#64748b)] m-0 mt-0.5 break-words">
                 {ctrl.activeRangeLabel} ({ctrl.horizonDays} дн.) • Найдено вариантов: <strong>{ctrl.totalSlotsCount}</strong>
               </p>
             </div>
@@ -51,7 +75,7 @@ export const DoctorFreeSlotsModal: React.FC<DoctorFreeSlotsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="secondary-button h-8 w-8 min-h-[32px] !p-0 rounded-lg flex items-center justify-center cursor-pointer"
+            className="secondary-button h-8 w-8 min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] !p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
             aria-label="Закрыть окно подбора окон"
             data-testid="btn-close-free-slots-modal"
           >
@@ -59,28 +83,20 @@ export const DoctorFreeSlotsModal: React.FC<DoctorFreeSlotsModalProps> = ({
           </button>
         </div>
 
-        {/* Filters Section */}
-        <DoctorFreeSlotsFilters ctrl={ctrl} />
+        {/* Scrollable sheet body on mobile; split fixed-filters + scrollable-results on desktop */}
+        <div className="flex-1 min-h-0 flex flex-col max-md:overflow-y-auto overflow-hidden">
+          <DoctorFreeSlotsFilters ctrl={ctrl} />
 
-        {/* Results Body */}
-        <DoctorFreeSlotsResults
-          ctrl={ctrl}
-          onSelectSlot={onSelectSlot}
-          onClose={onClose}
-        />
+          <DoctorFreeSlotsResults
+            ctrl={ctrl}
+            onSelectSlot={onSelectSlot}
+            onClose={onClose}
+          />
+        </div>
 
-        {/* Footer */}
-        <div className="px-5 py-3 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex items-center justify-between text-xs">
-          <div className="text-[var(--muted,#64748b)]">
-            Врач: <strong>{ctrl.selectedDoctor?.fullName || "Любой врач"}</strong> • Кресло: <strong>{ctrl.selectedChair?.name || "Любое кресло"}</strong> • Длительность: <strong>{ctrl.durationMinutes} мин</strong>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="secondary-button h-9 min-h-[36px] px-4 rounded-xl cursor-pointer"
-          >
-            Закрыть
-          </button>
+        {/* Summary footer (single [X] in header — no duplicate Close button per Mandate 8d) */}
+        <div className="px-4 sm:px-6 py-2.5 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] text-xs text-[var(--muted,#64748b)] shrink-0">
+          Врач: <strong>{ctrl.selectedDoctor?.fullName || "Любой врач"}</strong> • Кресло: <strong>{ctrl.selectedChair?.name || "Любое кресло"}</strong> • Длительность: <strong>{ctrl.durationMinutes} мин</strong>
         </div>
       </div>
     </div>

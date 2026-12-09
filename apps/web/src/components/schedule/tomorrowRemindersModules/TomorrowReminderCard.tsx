@@ -26,6 +26,14 @@ export function TomorrowReminderCard({
 					<span className="text-sm font-bold text-[var(--ink,#0f172a)] truncate">
 						{reminder.patientName}
 					</span>
+					{reminder.preferredLocale && reminder.preferredLocale !== "ru-RU" && (
+						<span
+							className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0"
+							title={`Язык напоминания пациента: ${reminder.preferredLocale}`}
+						>
+							{reminder.preferredLocale.split("-")[0]?.toUpperCase()}
+						</span>
+					)}
 					{isSent && (
 						<span className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] flex items-center gap-1">
 							<Check className="w-3 h-3" /> Отправлено
@@ -45,7 +53,10 @@ export function TomorrowReminderCard({
 						</>
 					)}
 				</div>
-				<p className="text-xs text-[var(--ink,#0f172a)]/80 mt-1.5 bg-[var(--paper-soft,#f8fafc)] p-2 rounded-xl border border-[var(--line-subtle,#f1f5f9)] line-clamp-2 select-text">
+				<p
+					dir={reminder.preferredLocale === "ar-AE" ? "rtl" : undefined}
+					className="text-xs text-[var(--ink,#0f172a)]/80 mt-1.5 bg-[var(--paper-soft,#f8fafc)] p-2 rounded-xl border border-[var(--line-subtle,#f1f5f9)] line-clamp-2 select-text"
+				>
 					{reminder.reminderText}
 				</p>
 			</div>

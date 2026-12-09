@@ -5,9 +5,12 @@
  * Compliance: Mandates 8e, 8k, 8n, 8d (Apple HIG / Studio Clinical Invariants).
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { useMemoryLeakGuard } from "../../hooks/useMemoryLeakGuard.js";
+import { useAppStore } from "../../store/appStore.js";
+import { resolvePatientPreferredLocale } from "../print/patientLocalePersistence.js";
 import { InvoicesModalsLayer } from "./InvoicesModalsLayer.js";
 import { showToast } from "../GlobalToast.js";
 import type { BillingInvoice, InvoiceFilterTab, InvoiceLineItem, InvoicesViewProps } from "./invoiceTypes.js";
@@ -55,6 +58,42 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 	initialInvoices, patientId, patientName, currentDoctorName = "Врач-стоматолог", clinicLegalName = "ООО «ДЕНТЕ»", onClose,
 }) => {
 	const memoryGuard = useMemoryLeakGuard({ debugName: "InvoicesView" });
+	const matchedPatient = useAppStore((state) => {
+		if (!patientId) return null;
+		return state.dashboard?.patients?.find((p) => p.id === patientId) ?? null;
+	});
+	const savedPatientLocale = resolvePatientPreferredLocale(matchedPatient);
+	const {
+		clinicDefaultLocale,
+		patientPreferredLocale,
+		patientDirection,
+		currencyCode,
+		patientCurrencyCode,
+		setPatientPreferredLocale,
+		tPatient,
+		formatMoney,
+	} = useClinicLocale();
+
+	useEffect(() => {
+		if (!patientId) return;
+		const targetLocale = savedPatientLocale ?? clinicDefaultLocale;
+		void setPatientPreferredLocale(targetLocale).catch((err: unknown) => {
+			clientLogger.warn("[InvoicesView] Failed to hydrate patient preferredLocale:", err);
+		});
+	}, [patientId, savedPatientLocale, clinicDefaultLocale, setPatientPreferredLocale]);
+
+	const activePrintCurrency = patientCurrencyCode || currencyCode;
+	const invoicePrintOptions = {
+		locale: patientPreferredLocale,
+		direction: patientDirection,
+		translatePatient: tPatient,
+		formatAmount: (kopecks: number | bigint) =>
+			formatMoney(kopecks, {
+				forPatient: true,
+				currencyCode: activePrintCurrency,
+			}),
+	};
+
 	const { invoices, setInvoices } = useInvoicesData({ initialInvoices, patientId, patientName, currentDoctorName, memoryGuard });
 	const logic = useInvoicesViewLogic(invoices, setInvoices, memoryGuard);
 
@@ -200,8 +239,12 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 					activeMenuInvoiceId={logic.activeMenuInvoiceId}
 					setActiveMenuInvoiceId={logic.setActiveMenuInvoiceId}
 					onPayInvoice={setActivePaymentInvoice}
-					onPrintInvoice={handlePrintInvoice}
-					onPrintAct={handlePrintAct}
+					onPrintInvoice={(inv) =>
+						handlePrintInvoice(inv, clinicLegalName, invoicePrintOptions)
+					}
+					onPrintAct={(inv) =>
+						handlePrintAct(inv, clinicLegalName, invoicePrintOptions)
+					}
 					onOpenSplit={setActiveSplitInvoice}
 					onOpenReceipt={setReceiptToPrint}
 					onApplyWarranty100={logic.handleApplyWarranty100}

@@ -1,5 +1,6 @@
 import type {
 	Appointment,
+	ClinicLocaleCode,
 	PatientAdministrativeProfile,
 	StaffRole,
 	StaffWorkingHours,
@@ -111,6 +112,7 @@ export type PatientAdministrativeProfileDraft = {
 		| "allergies"
 		| "chronicConditions"
 		| "needsProfileCompletion"
+		| "preferredLocale"
 	>]: string;
 } & {
 	preferredAppointmentWeekdays: number[];
@@ -142,6 +144,7 @@ export type PatientAdministrativeProfileDraft = {
 	allergies?: string | null | undefined;
 	chronicConditions?: string | null | undefined;
 	needsProfileCompletion?: boolean | null | undefined;
+	preferredLocale?: ClinicLocaleCode | null | undefined;
 };
 
 export type PatientAdministrativeProfileSaveState =

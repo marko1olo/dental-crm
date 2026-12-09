@@ -17,7 +17,7 @@ export interface DenteChartTooltipProps {
 	readonly title?: string | undefined;
 	readonly subtitle?: string | undefined;
 	readonly items: readonly DenteChartTooltipSeriesItem[];
-	readonly footer?: string | undefined;
+	readonly footer?: React.ReactNode | undefined;
 	readonly showKopecks?: boolean | undefined;
 	readonly className?: string | undefined;
 }
@@ -152,6 +152,7 @@ export interface RechartsTooltipPayloadEntry {
 	readonly name?: string | number | undefined;
 	readonly value?: number | string | readonly (number | string)[] | undefined;
 	readonly color?: string | undefined;
+	readonly payload?: unknown;
 }
 
 export interface DenteRechartsTooltipAdapterProps {
@@ -162,6 +163,9 @@ export interface DenteRechartsTooltipAdapterProps {
 	readonly showKopecks?: boolean | undefined;
 	readonly hideZeroItems?: boolean | undefined;
 	readonly unit?: string | undefined;
+	readonly resolveFooter?:
+		| ((payload: readonly RechartsTooltipPayloadEntry[]) => React.ReactNode)
+		| undefined;
 }
 
 export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterProps> = ({
@@ -172,6 +176,7 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 	showKopecks = false,
 	hideZeroItems = false,
 	unit,
+	resolveFooter,
 }) => {
 	if (!active || !payload || payload.length === 0) {
 		return null;
@@ -226,10 +231,13 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 		};
 	});
 
+	const footerNode = resolveFooter ? resolveFooter(filteredPayload) : undefined;
+
 	return (
 		<DenteChartTooltip
 			title={label !== undefined && label !== null ? String(label) : undefined}
 			items={items}
+			footer={footerNode}
 			showKopecks={showKopecks}
 		/>
 	);

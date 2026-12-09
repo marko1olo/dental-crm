@@ -1,7 +1,9 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { Printer } from "lucide-react";
 import type { WorldCurrencyCode } from "@dental/shared/intl";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
+import type { SupportedUiLocale } from "../../i18n/types.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import { DenteBadge, DenteButton } from "../ui/index.js";
 import { DentePatientLocaleQuickSwitcher } from "./DentePatientLocaleQuickSwitcher.js";
 import { DentePrintDocument } from "./DentePrintDocument.js";
@@ -26,6 +28,9 @@ export interface DenteEstimatePrintPreviewProps {
 	readonly clinicLicense?: string | null | undefined;
 	readonly clinicSlogan?: string | null | undefined;
 	readonly patientName?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly savedPreferredLocale?: SupportedUiLocale | null | undefined;
+	readonly onLocaleChange?: ((locale: SupportedUiLocale) => void) | undefined;
 	readonly patientCardNumber?: string | null | undefined;
 	readonly patientBirthDate?: string | null | undefined;
 	readonly patientPhone?: string | null | undefined;
@@ -60,6 +65,9 @@ export const DenteEstimatePrintPreview: React.FC<DenteEstimatePrintPreviewProps>
 	clinicLicense,
 	clinicSlogan,
 	patientName,
+	patientId = null,
+	savedPreferredLocale,
+	onLocaleChange,
 	patientCardNumber,
 	patientBirthDate,
 	patientPhone,
@@ -83,13 +91,34 @@ export const DenteEstimatePrintPreview: React.FC<DenteEstimatePrintPreviewProps>
 }) => {
 	const {
 		staffUiLocale,
+		clinicDefaultLocale,
 		patientPreferredLocale,
 		patientCurrencyCode,
 		currencyCode: clinicCurrencyCode,
+		setPatientPreferredLocale,
 		formatMoney,
 		t,
 		tPatient,
 	} = useClinicLocale();
+	const userTouchedLocaleRef = useRef(false);
+
+	useEffect(() => {
+		userTouchedLocaleRef.current = false;
+	}, [patientId]);
+
+	useEffect(() => {
+		if (userTouchedLocaleRef.current) return;
+		if (!patientId && savedPreferredLocale === undefined) return;
+		const targetLocale = savedPreferredLocale ?? clinicDefaultLocale;
+		void setPatientPreferredLocale(targetLocale).catch((err: unknown) => {
+			clientLogger.warn("[DenteEstimatePrintPreview] Failed to hydrate patient preferredLocale:", err);
+		});
+	}, [
+		patientId,
+		savedPreferredLocale,
+		clinicDefaultLocale,
+		setPatientPreferredLocale,
+	]);
 
 	const effectiveCurrency = currencyCode ?? patientCurrencyCode ?? clinicCurrencyCode;
 
@@ -211,6 +240,12 @@ export const DenteEstimatePrintPreview: React.FC<DenteEstimatePrintPreviewProps>
 				<div className="flex flex-wrap items-center gap-2.5">
 					<DentePatientLocaleQuickSwitcher
 						compact
+						patientId={patientId}
+						savedPreferredLocale={savedPreferredLocale}
+						onLocaleChange={(nextLocale) => {
+							userTouchedLocaleRef.current = true;
+							onLocaleChange?.(nextLocale);
+						}}
 						testIdPrefix="estimate-preview-patient-locale"
 					/>
 					{showPrintAction ? (

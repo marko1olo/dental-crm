@@ -1,4 +1,7 @@
-import type { PatientAdministrativeProfile } from "@dental/shared";
+import {
+	clinicLocaleCodeSchema,
+	type PatientAdministrativeProfile,
+} from "@dental/shared";
 
 export type PatientAdministrativeProfilePatch = {
 	[K in keyof PatientAdministrativeProfile]?:
@@ -72,6 +75,9 @@ export function normalizePatientAdministrativeProfile(
 				? null
 				: null;
 
+	const parsedLocale = clinicLocaleCodeSchema.safeParse(input?.preferredLocale);
+	const preferredLocale = parsedLocale.success ? parsedLocale.data : null;
+
 	const profile: PatientAdministrativeProfile = {
 		identityDocument: nullableTrimmed(input?.identityDocument),
 		taxpayerInn: nullableTrimmed(input?.taxpayerInn),
@@ -103,6 +109,7 @@ export function normalizePatientAdministrativeProfile(
 		preferredDocumentRecipient: nullableTrimmed(
 			input?.preferredDocumentRecipient,
 		),
+		preferredLocale,
 		preferredAppointmentWeekdays: normalizeOptionalWeekdays(
 			input?.preferredAppointmentWeekdays,
 		),

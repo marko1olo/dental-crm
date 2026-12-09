@@ -87,6 +87,9 @@ export interface DenteBarChartProps {
 	readonly showValueLabels?: boolean | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
+	readonly onBarClick?: ((datum: ChartDataRow, index: number) => void) | undefined;
+	readonly isBarClickable?: ((datum: ChartDataRow, index: number) => boolean) | undefined;
+	readonly underCorridorTooltipHint?: string | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -316,6 +319,10 @@ interface RoundedGradientBarProps {
 	readonly fillUrl: string;
 	readonly strokeColor: string;
 	readonly radii: BarCornerRadii;
+	readonly clickable?: boolean | undefined;
+	readonly underCorridor?: boolean | undefined;
+	readonly ariaLabel?: string | undefined;
+	readonly onBarActivate?: (() => void) | undefined;
 }
 
 const RoundedGradientBarShape: React.FC<RoundedGradientBarProps> = ({
@@ -323,6 +330,10 @@ const RoundedGradientBarShape: React.FC<RoundedGradientBarProps> = ({
 	fillUrl,
 	strokeColor,
 	radii,
+	clickable = false,
+	underCorridor = false,
+	ariaLabel,
+	onBarActivate,
 }) => {
 	const rawX = Number(barProps.x);
 	const rawY = Number(barProps.y);
@@ -341,7 +352,32 @@ const RoundedGradientBarShape: React.FC<RoundedGradientBarProps> = ({
 	if (!pathD) return null;
 
 	return (
-		<g>
+		<g
+			role={clickable ? "button" : undefined}
+			tabIndex={clickable ? 0 : undefined}
+			aria-label={clickable ? ariaLabel : undefined}
+			data-bar-clickable={clickable ? "true" : undefined}
+			data-under-corridor={underCorridor ? "true" : undefined}
+			style={clickable ? { cursor: "pointer" } : undefined}
+			onClick={
+				clickable && onBarActivate
+					? (e) => {
+							e.stopPropagation();
+							onBarActivate();
+						}
+					: undefined
+			}
+			onKeyDown={
+				clickable && onBarActivate
+					? (e) => {
+							if (e.key === "Enter" || e.key === " ") {
+								e.preventDefault();
+								onBarActivate();
+							}
+						}
+					: undefined
+			}
+		>
 			<path d={pathD} fill="var(--paper)" />
 			<path
 				d={pathD}
@@ -448,6 +484,7 @@ function mapTooltipPayload(
 		readonly name?: string | number | undefined;
 		readonly value?: number | string | readonly (number | string)[] | undefined;
 		readonly color?: string | undefined;
+		readonly payload?: unknown;
 	}[] | undefined,
 ): readonly RechartsTooltipPayloadEntry[] | undefined {
 	if (!payload) return undefined;
@@ -459,6 +496,7 @@ function mapTooltipPayload(
 		name: entry.name,
 		value: entry.value,
 		color: entry.color,
+		payload: entry.payload,
 	}));
 }
 
@@ -598,6 +636,9 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 	showValueLabels,
 	disableAnimation = false,
 	hiddenKeys,
+	onBarClick,
+	isBarClickable,
+	underCorridorTooltipHint,
 	className = "",
 }) => {
 	const uid = useId().replace(/:/g, "");
@@ -744,6 +785,32 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 								payload={mapTooltipPayload(props.payload)}
 								valueMode={valueMode}
 								showKopecks={showKopecks}
+								resolveFooter={
+									underCorridorTooltipHint && effectiveTargetRange
+										? (entries) => {
+												const firstEntry = entries[0];
+												if (!firstEntry) return null;
+												const rawVal = Array.isArray(firstEntry.value)
+													? firstEntry.value[0]
+													: firstEntry.value;
+												const numVal =
+													typeof rawVal === "number"
+														? rawVal
+														: Number(rawVal ?? Number.NaN);
+												if (
+													!Number.isFinite(numVal) ||
+													numVal >= effectiveTargetRange[0]
+												) {
+													return null;
+												}
+												return (
+													<span className="font-medium text-[var(--primary)]">
+														{underCorridorTooltipHint}
+													</span>
+												);
+											}
+										: undefined
+								}
 							/>
 						)}
 					/>
@@ -801,16 +868,38 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 								isAnimationActive={!disableAnimation}
 								animationDuration={220}
 								shape={(barProps: BarShapeProps) => {
-									const row = readRowFromBarShapeProps(barProps);
+									const barIdx = typeof barProps.index === "number" ? barProps.index : 0;
+									const row = readRowFromBarShapeProps(barProps) ?? chartData[barIdx];
 									const rawVal = row ? row[s.dataKey] : barProps.value;
 									const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal ?? 0);
 									const isNegative = Number.isFinite(numVal) && numVal < 0;
+									const isUnderCorridor =
+										effectiveTargetRange !== undefined &&
+										Number.isFinite(numVal) &&
+										numVal < effectiveTargetRange[0];
+									const clickable =
+										Boolean(onBarClick) &&
+										row !== undefined &&
+										(isBarClickable ? isBarClickable(row, barIdx) : true);
+									const categoryLabel = row?.[xKey];
+									const ariaLabel =
+										clickable && categoryLabel !== undefined && categoryLabel !== null
+											? String(categoryLabel)
+											: undefined;
 									return (
 										<RoundedGradientBarShape
 											barProps={barProps}
 											fillUrl={isNegative ? negGradUrl : posGradUrl}
 											strokeColor={isNegative ? "var(--chart-negative)" : color}
 											radii={resolveStandardBarRadii(rawVal, layout)}
+											clickable={clickable}
+											underCorridor={isUnderCorridor}
+											ariaLabel={ariaLabel}
+											onBarActivate={
+												clickable && row && onBarClick
+													? () => onBarClick(row, barIdx)
+													: undefined
+											}
 										/>
 									);
 								}}

@@ -33,10 +33,15 @@ import {
 	DenteBarChart,
 	DenteChartCard,
 	DenteHeatmapGrid,
+	useClinicKpiTargetCorridor,
 	type ChartDataRow,
 	type HeatmapCellDatum,
 } from "../ui/charts";
 import { getOccupancyStatus } from "./analyticsCatalogData";
+import {
+	isChairBarUnderCorridor,
+	navigateToScheduleFreeSlots,
+} from "./chairScheduleDrilldown";
 import "./styles/analyticsStudio.css";
 
 export interface ChairLoadApiRow {
@@ -214,6 +219,7 @@ export function buildChairOccupancyHeatmapCells(
 
 export function buildChairComparisonBarData(chairs: readonly ChairLoadItem[]): ChartDataRow[] {
 	return chairs.map((chair) => ({
+		chairId: chair.chairId ?? "",
 		chairName: chair.chairName,
 		utilizationPercent: chair.utilizationPercent,
 	}));
@@ -457,12 +463,37 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 		void fetchChairs(activePeriod);
 	}, [activePeriod, fetchChairs]);
 
-	const totalPlanned = chairs.reduce((sum, c) => sum + c.plannedHours, 0);
-	const totalWorked = chairs.reduce((sum, c) => sum + c.workedHours, 0);
+	const targetCorridor = useClinicKpiTargetCorridor({
+		targetPreset: "chair_occupancy",
+	});
+	const corridorMinPct = targetCorridor.corridor?.minPct ?? 65;
+	const corridorMaxPct = targetCorridor.corridor?.maxPct ?? 85;
+	const corridorSpanLabel = `${corridorMinPct}–${corridorMaxPct}%`;
+	const effectiveChairs = useMemo<ChairLoadItem[]>(
+		() =>
+			chairs.map((chair) => ({
+				...chair,
+				status:
+					chair.utilizationPercent < corridorMinPct
+						? "low"
+						: chair.utilizationPercent > corridorMaxPct
+							? "high"
+							: "optimal",
+			})),
+		[chairs, corridorMinPct, corridorMaxPct],
+	);
+
+	const totalPlanned = effectiveChairs.reduce((sum, c) => sum + c.plannedHours, 0);
+	const totalWorked = effectiveChairs.reduce((sum, c) => sum + c.workedHours, 0);
 	const totalFree = Math.max(0, Math.round((totalPlanned - totalWorked) * 10) / 10);
 	const clinicAvgUtilization =
 		totalPlanned > 0 ? Math.round((totalWorked / totalPlanned) * 100) : 0;
-	const clinicStatus = getOccupancyStatus(clinicAvgUtilization);
+	const clinicStatus: "low" | "optimal" | "high" =
+		clinicAvgUtilization < corridorMinPct
+			? "low"
+			: clinicAvgUtilization > corridorMaxPct
+				? "high"
+				: "optimal";
 	const clinicStatusMeta = getStatusBadgeMeta(clinicStatus);
 
 	const appointmentsSource = useMemo<readonly AppointmentHeatmapInput[]>(() => {
@@ -545,7 +576,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			},
 			{
 				key: "status",
-				header: "Статус нормы (65–85%)",
+				header: `Статус нормы (${corridorSpanLabel})`,
 				render: (chair) => {
 					const meta = getStatusBadgeMeta(chair.status);
 					return (
@@ -557,14 +588,17 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			},
 			{
 				key: "bar",
-				header: "Шкала нормы 65–85%",
+				header: `Шкала нормы ${corridorSpanLabel}`,
 				widthClass: "w-40",
 				render: (chair) => (
 					<div className="relative w-full bg-[var(--line)] h-2.5 rounded-full overflow-hidden">
 						<div
 							aria-hidden="true"
 							className="absolute inset-y-0 bg-[var(--ok-bg)]/70 border-x border-[var(--ok-fg)]/40"
-							style={{ left: "65%", width: "20%" }}
+							style={{
+								left: `${corridorMinPct}%`,
+								width: `${Math.max(1, corridorMaxPct - corridorMinPct)}%`,
+							}}
 						/>
 						<div
 							className="relative h-full transition-all duration-300 rounded-full"
@@ -577,7 +611,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				),
 			},
 		],
-		[],
+		[corridorMinPct, corridorMaxPct, corridorSpanLabel],
 	);
 
 	return (
@@ -621,7 +655,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] mb-1">
 						<span>Средняя загрузка клиники</span>
 						<DenteBadge tone={clinicStatusMeta.tone}>
-							{clinicStatus === "optimal" ? "Норма 65–85%" : clinicStatusMeta.label}
+							{clinicStatus === "optimal" ? `Норма ${corridorSpanLabel}` : clinicStatusMeta.label}
 						</DenteBadge>
 					</div>
 					<div className="text-xl font-bold text-[var(--ink)] tabular-nums">
@@ -710,7 +744,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 
 				<DenteChartCard
 					title="Сравнение загрузки кресел"
-					subtitle="Фактическая занятость относительно целевой нормы 65–85%"
+					subtitle={`Фактическая занятость относительно целевой нормы ${corridorSpanLabel}`}
 					primaryMetricFormatted={`${clinicAvgUtilization}%`}
 					loading={loading}
 					isEmpty={!loading && comparisonBarData.length === 0}
@@ -726,9 +760,25 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 						xKey="chairName"
 						layout="vertical"
 						valueMode="percent"
-						referenceValue={75}
-						referenceLabel="Норма 65–85%"
-						height={Math.max(200, chairs.length * 46 + 44)}
+						targetPreset="chair_occupancy"
+						height={Math.max(200, effectiveChairs.length * 46 + 44)}
+						isBarClickable={(row) =>
+							isChairBarUnderCorridor(row, "utilizationPercent", corridorMinPct)
+						}
+						underCorridorTooltipHint="Нажмите, чтобы открыть свободные окна"
+						onBarClick={(row) => {
+							if (!isChairBarUnderCorridor(row, "utilizationPercent", corridorMinPct)) {
+								return;
+							}
+							navigateToScheduleFreeSlots({
+								chairId: typeof row.chairId === "string" ? row.chairId : null,
+								chairName: typeof row.chairName === "string" ? row.chairName : null,
+								clinicTimezone:
+									typeof appLogic?.clinicProfileDraft?.timezone === "string"
+										? appLogic.clinicProfileDraft.timezone
+										: null,
+							});
+						}}
 						series={[
 							{
 								dataKey: "utilizationPercent",
@@ -741,7 +791,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			</div>
 
 			<DenteVirtualTable
-				rows={chairs}
+				rows={effectiveChairs}
 				columns={columns}
 				getRowKey={(chair, idx) => chair.chairId || `chair-${idx}`}
 				rowHeightPx={48}
@@ -766,10 +816,10 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 					const meta = getStatusBadgeMeta(chair.status);
 					return (
 						<div className="space-y-2.5 min-w-0">
-							<div className="flex items-center justify-between gap-2">
-								<div className="font-semibold text-sm text-[var(--ink)] flex items-center gap-1.5 min-w-0">
-									<Armchair className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
-									<span className="truncate">{chair.chairName}</span>
+							<div className="flex flex-wrap items-start justify-between gap-2">
+								<div className="font-semibold text-sm text-[var(--ink)] flex items-start gap-1.5 min-w-0 flex-1">
+									<Armchair className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" strokeWidth={1.75} />
+									<span className="min-w-0 break-words leading-snug">{chair.chairName}</span>
 								</div>
 								<div className="flex items-center gap-1.5 shrink-0">
 									<DenteBadge tone={meta.tone} dot>
@@ -783,7 +833,10 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 								<div
 									aria-hidden="true"
 									className="absolute inset-y-0 bg-[var(--ok-bg)]/70 border-x border-[var(--ok-fg)]/40"
-									style={{ left: "65%", width: "20%" }}
+									style={{
+										left: `${corridorMinPct}%`,
+										width: `${Math.max(1, corridorMaxPct - corridorMinPct)}%`,
+									}}
 								/>
 								<div
 									className="relative h-full transition-all duration-300 rounded-full"

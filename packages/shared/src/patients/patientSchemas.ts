@@ -27,6 +27,18 @@ import { normalizePhone } from "../telephony/index.js";
 
 // ─── 1. STATUS & GENDER ──────────────────────────────────────────────────────
 
+export const CLINIC_LOCALE_CODES = [
+	"ru-RU",
+	"en-US",
+	"kk-KZ",
+	"uz-Latn-UZ",
+	"de-DE",
+	"ar-AE",
+] as const;
+
+export const clinicLocaleCodeSchema = z.enum(CLINIC_LOCALE_CODES);
+export type ClinicLocaleCode = z.infer<typeof clinicLocaleCodeSchema>;
+
 export const patientStatusSchema = z.enum(["active", "archived"]);
 export type PatientStatus = z.infer<typeof patientStatusSchema>;
 
@@ -113,6 +125,7 @@ export const patientAdministrativeProfileBaseSchema = z.object({
 		.max(240)
 		.nullable()
 		.default(null),
+	preferredLocale: clinicLocaleCodeSchema.nullable().optional(),
 	preferredAppointmentWeekdays: z.array(weekdayIndexSchema).max(7).default([]),
 	preferredAppointmentStart: clockTimeSchema.nullable().default(null),
 	preferredAppointmentEnd: clockTimeSchema.nullable().default(null),

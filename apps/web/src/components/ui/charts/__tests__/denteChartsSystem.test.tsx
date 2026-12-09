@@ -656,3 +656,51 @@ test("Clinic KPI targetPreset unifies 65-85% corridor and respects settings cach
 	assert.deepEqual(resolvedExplicit.range, [55, 75]);
 	assert.equal(resolvedExplicit.label, "Целевая норма: 55–75%");
 });
+
+test("DenteRechartsTooltipAdapter resolveFooter renders hint for under-corridor bar and hides above threshold", () => {
+	const underHtml = renderToStaticMarkup(
+		<DenteRechartsTooltipAdapter
+			active
+			label="Кресло 4"
+			valueMode="percent"
+			payload={[
+				{
+					dataKey: "utilizationPercent",
+					name: "Загрузка кресла",
+					value: 52,
+					color: "var(--chart-series-1)",
+				},
+			]}
+			resolveFooter={(entries) => {
+				const raw = entries[0]?.value;
+				const val = typeof raw === "number" ? raw : Number(raw ?? 0);
+				return val < 65 ? <span>Нажмите, чтобы открыть свободные окна</span> : null;
+			}}
+		/>,
+	);
+	assert.ok(underHtml.includes("52%"));
+	assert.ok(underHtml.includes("Нажмите, чтобы открыть свободные окна"));
+
+	const optimalHtml = renderToStaticMarkup(
+		<DenteRechartsTooltipAdapter
+			active
+			label="Кресло 1"
+			valueMode="percent"
+			payload={[
+				{
+					dataKey: "utilizationPercent",
+					name: "Загрузка кресла",
+					value: 78,
+					color: "var(--chart-series-1)",
+				},
+			]}
+			resolveFooter={(entries) => {
+				const raw = entries[0]?.value;
+				const val = typeof raw === "number" ? raw : Number(raw ?? 0);
+				return val < 65 ? <span>Нажмите, чтобы открыть свободные окна</span> : null;
+			}}
+		/>,
+	);
+	assert.ok(optimalHtml.includes("78%"));
+	assert.ok(!optimalHtml.includes("Нажмите, чтобы открыть свободные окна"));
+});
