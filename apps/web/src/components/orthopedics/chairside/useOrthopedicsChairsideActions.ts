@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { toExactKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -93,11 +93,11 @@ export function useOrthopedicsChairsideActions(
 			patientId: validPatientId,
 			patientName: props.patientName || undefined,
 			priceRub: state.isWarrantyRework ? 0 : state.grossPriceRub,
-			priceKopecks: state.isWarrantyRework ? 0 : rublesToKopecks(state.grossPriceRub),
-			patientPriceKopecks: state.isWarrantyRework ? 0 : rublesToKopecks(state.grossPriceRub),
-			amountKopecks: state.isWarrantyRework ? 0 : rublesToKopecks(state.grossPriceRub),
+			priceKopecks: state.isWarrantyRework ? 0 : toExactKopecks(state.grossPriceKopecks),
+			patientPriceKopecks: state.isWarrantyRework ? 0 : toExactKopecks(state.grossPriceKopecks),
+			amountKopecks: state.isWarrantyRework ? 0 : toExactKopecks(state.grossPriceKopecks),
 			costRub: state.isWarrantyRework && state.warrantyLiabilityType === "lab_defect" ? 0 : state.ztlCostRub,
-			labCostKopecks: state.isWarrantyRework && state.warrantyLiabilityType === "lab_defect" ? 0 : rublesToKopecks(state.ztlCostRub),
+			labCostKopecks: state.isWarrantyRework && state.warrantyLiabilityType === "lab_defect" ? 0 : toExactKopecks(state.ztlCostKopecks),
 			isWarrantyRework: state.isWarrantyRework,
 			isWarranty: state.isWarrantyRework,
 			warrantyLiabilityType: state.isWarrantyRework ? state.warrantyLiabilityType : undefined,

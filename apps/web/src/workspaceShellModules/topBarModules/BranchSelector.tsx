@@ -123,7 +123,7 @@ export function BranchContextSwitcher({
 						variant="secondary"
 						size="sm"
 						onClick={() => setIsOpen((prev) => !prev)}
-						className="h-8 px-2 sm:px-2.5 gap-1 sm:gap-2 text-xs max-w-full shrink-0 max-md:min-h-[44px]"
+						className="h-8 px-2 sm:px-2.5 gap-1 sm:gap-2 text-xs max-w-full shrink-0 max-[768px]:min-h-[44px] max-[768px]:h-11 max-[768px]:min-w-[44px]"
 						aria-expanded={isOpen}
 						aria-haspopup="true"
 						data-testid="branch-selector-button"
@@ -152,7 +152,7 @@ export function BranchContextSwitcher({
 								</span>
 							</>
 						) : (
-							<span className="max-w-[84px] sm:max-w-[240px] font-medium truncate">
+							<span className="font-medium whitespace-nowrap sm:max-w-[240px] sm:truncate">
 								{displayName}
 							</span>
 						)}
@@ -172,7 +172,7 @@ export function BranchContextSwitcher({
 								size="sm"
 								fullWidth
 								onClick={() => handleSelect(null)}
-								className={`h-auto min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
+								className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
 									isAllSelected
 										? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
 										: "text-[var(--ink)]"
@@ -207,7 +207,7 @@ export function BranchContextSwitcher({
 									size="sm"
 									fullWidth
 									onClick={() => handleSelect(branch.id)}
-									className={`h-auto min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
+									className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
 										isSelected
 											? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
 											: "text-[var(--ink)]"

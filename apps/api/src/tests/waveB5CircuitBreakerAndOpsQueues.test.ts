@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
+import type { FastifyBaseLogger } from "fastify";
 import { pool, requireDatabaseUrl } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
@@ -21,6 +22,7 @@ import {
 	outboundCircuitBreakerRegistry,
 } from "../lib/outboundCircuitBreaker.js";
 import { registerSystemRoutes } from "../routes/systemRoutes/index.js";
+import { bindServerLogger } from "../observability/logger.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
@@ -492,6 +494,58 @@ describe("Wave B5 — OutboundCircuitBreaker, BackgroundGovernor, ProactiveAlert
 			assert.equal(refreshed.audits.length, 1);
 		} finally {
 			await app.close();
+		}
+	});
+
+	it("6. OutboundCircuitBreaker redacts URL credentials, query secrets, and Telegram bot tokens in lastError and warn logs", async () => {
+		const registry = new OutboundCircuitBreakerRegistry(() => 1_700_000_000_000);
+		const prevFetch = globalThis.fetch;
+		const loggedWarnings: Array<{ obj: unknown; msg: unknown }> = [];
+		const noop = () => undefined;
+		const mockLogger: FastifyBaseLogger = {
+			level: "info",
+			fatal: noop,
+			error: noop,
+			warn: (obj: unknown, msg?: unknown) => {
+				loggedWarnings.push({ obj, msg });
+			},
+			info: noop,
+			debug: noop,
+			trace: noop,
+			silent: noop,
+			child: () => mockLogger,
+		};
+
+		bindServerLogger(mockLogger);
+		try {
+			const secretUrl =
+				"https://admin:TopSecretPass99@api.telegram.org/bot99887766:AAHSecretBotToken12345/sendMessage?api_key=KEY_SECRET_777&token=TOK_SECRET_888";
+			globalThis.fetch = async () => {
+				throw new Error(`Request to ${secretUrl} failed with Bearer eyJhbGciOiJIUzI1NiJ9.payload123456.sig123456`);
+			};
+
+			await assert.rejects(() =>
+				registry.fetchWithCircuit("telegram", secretUrl, { method: "POST" }, { failureThreshold: 1 }),
+			);
+
+			const snap = registry.getSnapshot("telegram");
+			assert.ok(snap?.lastError, "lastError must be recorded");
+			assert.equal(snap.lastError.includes("TopSecretPass99"), false, "Basic URL password must be redacted");
+			assert.equal(snap.lastError.includes("AAHSecretBotToken12345"), false, "Telegram bot token must be redacted");
+			assert.equal(snap.lastError.includes("KEY_SECRET_777"), false, "api_key query param must be redacted");
+			assert.equal(snap.lastError.includes("TOK_SECRET_888"), false, "token query param must be redacted");
+			assert.equal(snap.lastError.includes("payload123456"), false, "JWT token must be redacted");
+			assert.ok(snap.lastError.includes("api.telegram.org"), "Host context should remain for diagnostics");
+
+			assert.equal(loggedWarnings.length, 1, "Circuit trip must emit structured warn log");
+			const serializedLog = JSON.stringify(loggedWarnings[0]);
+			assert.equal(serializedLog.includes("TopSecretPass99"), false);
+			assert.equal(serializedLog.includes("AAHSecretBotToken12345"), false);
+			assert.equal(serializedLog.includes("KEY_SECRET_777"), false);
+			assert.equal(serializedLog.includes("TOK_SECRET_888"), false);
+		} finally {
+			bindServerLogger(null);
+			globalThis.fetch = prevFetch;
 		}
 	});
 });

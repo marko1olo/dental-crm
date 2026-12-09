@@ -1,4 +1,8 @@
-import { createApiLogger } from "../observability/logger.js";
+import {
+	createApiLogger,
+	redactInlineUrlSecrets,
+	safeLogError,
+} from "../observability/logger.js";
 import { BoundedTtlMap } from "./boundedTtlMap.js";
 
 const logger = createApiLogger("outboundCircuitBreaker");
@@ -213,9 +217,10 @@ export class OutboundCircuitBreakerRegistry {
 	): CircuitBreakerState {
 		const entry = this.getOrCreate(key, options);
 		const now = this.nowFn();
+		const sanitizedReason = redactInlineUrlSecrets(safeLogError(reason).message).slice(0, 500);
 		entry.failureCount += 1;
 		entry.totalFailures += 1;
-		entry.lastError = reason.slice(0, 500);
+		entry.lastError = sanitizedReason;
 		entry.lastStatusCode = statusCode;
 
 		if (
@@ -234,7 +239,7 @@ export class OutboundCircuitBreakerRegistry {
 						failureCount: entry.failureCount,
 						statusCode,
 						resetTimeoutMs: entry.resetTimeoutMs,
-						reason: entry.lastError,
+						reason: sanitizedReason,
 					},
 					"[OutboundCircuitBreaker] Circuit tripped -> OPEN",
 				);
@@ -277,8 +282,8 @@ export class OutboundCircuitBreakerRegistry {
 			}
 			return result;
 		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : String(err);
-			this.recordFailure(circuitKey, message, null, options);
+			const safeErr = safeLogError(err);
+			this.recordFailure(circuitKey, safeErr.message, null, options);
 			throw err;
 		} finally {
 			if (isHalfOpenProbe && entry.halfOpenInFlight > 0) {
@@ -331,8 +336,8 @@ export class OutboundCircuitBreakerRegistry {
 			if (isCircuitBreakerOpenError(err)) {
 				throw err;
 			}
-			const message = err instanceof Error ? err.message : String(err);
-			this.recordFailure(circuitKey, message, null, options);
+			const safeErr = safeLogError(err);
+			this.recordFailure(circuitKey, safeErr.message, null, options);
 			throw err;
 		} finally {
 			if (isHalfOpenProbe && entry.halfOpenInFlight > 0) {

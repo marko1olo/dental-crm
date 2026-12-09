@@ -10,6 +10,7 @@ import { ChevronDown, Stethoscope, Armchair } from "lucide-react";
 import { DenteButton } from "../../components/ui/index.js";
 import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import { BranchSelector } from "./BranchSelector";
+import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi.js";
 import {
 	formatDisplayClinicName,
 	type WorkspaceTopBarStatusAndSearchProps,
@@ -24,6 +25,9 @@ export function WorkspaceTopBarStatusAndSearch({
 	availableRoles,
 	onRoleChange,
 }: WorkspaceTopBarStatusAndSearchProps) {
+	const branchContext = useActiveBranchContext();
+	const hasBranchSelector = !branchContext.isSoloDoctor && branchContext.branches.length > 1;
+
 	return (
 		<div className="topbar-context flex-1 sm:flex-initial sm:shrink-0 min-w-0 flex items-center flex-nowrap overflow-visible gap-1.5 sm:gap-3 z-10">
 			{/* Бренд логотип DENTE */}
@@ -32,7 +36,9 @@ export function WorkspaceTopBarStatusAndSearch({
 			</div>
 
 			{/* Название клиники и дата */}
-			<div className="topbar-clinic flex flex-initial min-w-0 max-w-[108px] sm:max-w-[200px] xl:max-w-[280px] flex-col justify-center leading-tight">
+			<div
+				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex" : "flex"} flex-1 sm:flex-initial min-w-0 sm:max-w-[180px] lg:max-w-[210px] 2xl:max-w-[260px] flex-col justify-center leading-tight`}
+			>
 				<p className="eyebrow truncate leading-none text-xs m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
 					{formattedDate.replace(" г.", "").replace(",", " ·")}
 				</p>

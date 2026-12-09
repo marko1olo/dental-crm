@@ -84,5 +84,7 @@ describe("BranchContextSwitcher: Селектор филиала клиники 
 		assert.ok(html.includes("branch-selector-button"), "Есть кнопка переключателя");
 		assert.ok(html.includes("ДЕНТЕ Север"), "Показывает выбранный филиал врача");
 		assert.ok(!html.includes("Все филиалы (HQ)"), "Врач не получает режим Все филиалы (HQ)");
+		assert.ok(!html.includes("max-w-[84px]"), "Кнопка филиала не обрезает название до 84px на мобильной ширине");
+		assert.ok(html.includes("max-[768px]:min-h-[44px]"), "Тач-цель кнопки >=44px строго на <=768px");
 	});
 });

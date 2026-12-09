@@ -12,6 +12,10 @@ import {
 	ALL_VITA_AND_BLEACH_SHADES,
 	type OrthopedicProtocolPreset,
 } from "../orthopedicProtocols.js";
+import {
+	calculateOrthopedicEconomics,
+	VITA_CLASSIC_SHADES as CATALOG_VITA_CLASSIC_SHADES,
+} from "../orthopedicCatalogData.js";
 
 describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k, 8n)", () => {
 	test("Содержит 4 ключевых этапа протезирования и расширенные ортопедические протоколы (Мандаты 8e, 8k, 8n)", () => {
@@ -309,5 +313,29 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		assert.ok(serviceCodes.includes("A16.07.025"), "A16.07.025 (примерка каркаса)");
 		assert.ok(serviceCodes.includes("A16.07.004.002"), "A16.07.004.002 (постоянная цементировка)");
 		assert.ok(serviceCodes.includes("A06.07.007"), "A06.07.007 (рентген-контроль)");
+	});
+
+	test("calculateOrthopedicEconomics считает экономику нарядов строго в копейках без float-дрейфа", () => {
+		const single = calculateOrthopedicEconomics("zirconia", 1);
+		assert.equal(single.unitsCount, 1);
+		assert.equal(single.grossPriceKopecks, 2400000n);
+		assert.equal(single.ztlCostKopecks, 750000n);
+		assert.equal(single.materialsCostKopecks, 120000n);
+		assert.equal(single.netMarginKopecks, 1530000n);
+		assert.equal(single.marginPercent, 64);
+
+		const triple = calculateOrthopedicEconomics("zirconia", 3);
+		assert.equal(triple.unitsCount, 3);
+		assert.equal(triple.grossPriceKopecks, 7200000n);
+		assert.equal(triple.ztlCostKopecks, 2250000n);
+		assert.equal(triple.materialsCostKopecks, 360000n);
+		assert.equal(triple.netMarginKopecks, 4590000n);
+		assert.equal(triple.marginPercent, 64);
+
+		const fallback = calculateOrthopedicEconomics("non_existent_preset", 0);
+		assert.equal(fallback.unitsCount, 1);
+		assert.equal(fallback.grossPriceKopecks, 2400000n);
+
+		assert.equal(CATALOG_VITA_CLASSIC_SHADES.length, 20);
 	});
 });

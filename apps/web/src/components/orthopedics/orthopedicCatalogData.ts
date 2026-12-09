@@ -6,10 +6,13 @@
  */
 
 import {
+	calculateMarginPercentFromKopecks,
 	DENTAL_LAB_CONSTRUCTIONS,
 	formatKopecksToRub,
 	kopecksToRubles,
+	multiplyKopecks,
 	rublesToKopecks,
+	toExactKopecks,
 	VITA_CLASSICAL_PLUS_BLEACH_PALETTE,
 } from "@dental/shared";
 import { VITA_3D_MASTER_GROUPS } from "../lab/shades/vita3dMasterGroups";
@@ -175,11 +178,33 @@ export const STUMP_SHADE_PRESETS: readonly StumpShadeOption[] = [
 	{ code: "ND9", labelRu: "ND9 (Металлическая культя/вкладка)", colorHex: "#7d7f83" },
 ] as const;
 
-export const VITA_CLASSIC_SHADES: readonly VitaShadeItem[] = VITA_CLASSICAL_PLUS_BLEACH_PALETTE.map((item) => ({
-	code: item.code as VitaClassicShade,
-	colorHex: item.hex,
-	family: (item.group === "BL" ? "Bleach" : item.group) as "A" | "B" | "C" | "D" | "Bleach",
-}));
+const VITA_CLASSIC_SHADE_SET: ReadonlySet<string> = new Set<VitaClassicShade>([
+	"A1", "A2", "A3", "A3.5", "A4",
+	"B1", "B2", "B3", "B4",
+	"C1", "C2", "C3", "C4",
+	"D2", "D3", "D4",
+	"BL1", "BL2", "BL3", "BL4",
+]);
+
+function isVitaClassicShade(code: string): code is VitaClassicShade {
+	return VITA_CLASSIC_SHADE_SET.has(code);
+}
+
+function toVitaShadeFamily(group: string): VitaShadeItem["family"] {
+	if (group === "A" || group === "B" || group === "C" || group === "D") return group;
+	return "Bleach";
+}
+
+export const VITA_CLASSIC_SHADES: readonly VitaShadeItem[] = VITA_CLASSICAL_PLUS_BLEACH_PALETTE.flatMap(
+	(item): readonly VitaShadeItem[] => {
+		if (!isVitaClassicShade(item.code)) return [];
+		return [{
+			code: item.code,
+			colorHex: item.hex,
+			family: toVitaShadeFamily(item.group),
+		}];
+	},
+);
 
 export const VITA_3D_MASTER_SHADE_GROUPS: readonly Vita3dShadeGroup[] = [
 	{ group: "0M (Bleach)", labelRu: "0M Bleach", shades: ["0M1", "0M2", "0M3"] },
@@ -294,7 +319,7 @@ export function getZtlPresetById(id: string): StandardZtlPreset | undefined {
 }
 
 export function calculateOrthopedicEconomics(presetId: string, count: number = 1): OrthopedicEconomicsCalculation {
-	const safeCount = Math.max(1, count);
+	const safeCount = Math.max(1, Math.trunc(count));
 	const fallbackPreset = STANDARD_ZTL_ORDER_PRESETS[0] ?? {
 		id: "zirconia",
 		name: "Коронка диоксид циркония",
@@ -305,24 +330,31 @@ export function calculateOrthopedicEconomics(presetId: string, count: number = 1
 		costMaterialsRub: 1200,
 	};
 	const preset = getZtlPresetById(presetId) ?? fallbackPreset;
-	const unitPriceKopecks = BigInt(preset.pricePatientKopecks ?? rublesToKopecks(preset.pricePatientRub));
-	const unitZtlCostKopecks = BigInt(preset.amountKopecks ?? rublesToKopecks(preset.costZtlRub));
-	const unitMaterialsKopecks = BigInt(rublesToKopecks(preset.costMaterialsRub));
+	const unitPriceKopecks = toExactKopecks(
+		preset.pricePatientKopecks ?? rublesToKopecks(preset.pricePatientRub),
+	);
+	const unitZtlCostKopecks = toExactKopecks(
+		preset.amountKopecks ?? rublesToKopecks(preset.costZtlRub),
+	);
+	const unitMaterialsKopecks = rublesToKopecks(preset.costMaterialsRub);
 
-	const grossPriceKopecks = unitPriceKopecks * BigInt(safeCount);
-	const ztlCostKopecks = unitZtlCostKopecks * BigInt(safeCount);
-	const materialsCostKopecks = unitMaterialsKopecks * BigInt(safeCount);
-	const netMarginKopecks = grossPriceKopecks > (ztlCostKopecks + materialsCostKopecks)
-		? grossPriceKopecks - (ztlCostKopecks + materialsCostKopecks)
+	const grossPriceKopecks = BigInt(multiplyKopecks(unitPriceKopecks, safeCount));
+	const ztlCostKopecks = BigInt(multiplyKopecks(unitZtlCostKopecks, safeCount));
+	const materialsCostKopecks = BigInt(multiplyKopecks(unitMaterialsKopecks, safeCount));
+	const totalCostsKopecks = ztlCostKopecks + materialsCostKopecks;
+	const netMarginKopecks = grossPriceKopecks > totalCostsKopecks
+		? grossPriceKopecks - totalCostsKopecks
 		: 0n;
 
 	const grossPriceRub = kopecksToRubles(grossPriceKopecks);
 	const ztlCostRub = kopecksToRubles(ztlCostKopecks);
 	const materialsCostRub = kopecksToRubles(materialsCostKopecks);
 	const netMarginRub = kopecksToRubles(netMarginKopecks);
-	const marginPercent = grossPriceKopecks > 0n
-		? Math.round(Number((netMarginKopecks * 100n) / grossPriceKopecks))
-		: 0;
+	const marginPercent = calculateMarginPercentFromKopecks(
+		netMarginKopecks,
+		grossPriceKopecks,
+		0,
+	);
 
 	return {
 		unitsCount: safeCount,

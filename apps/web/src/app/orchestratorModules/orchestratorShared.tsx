@@ -153,7 +153,9 @@ export function buildModalOrchestratorContext(
 		loyaltyPayload: input.loyaltyPayload,
 		bridgedStaffUserId: input.bridgedSession?.sessionAuth?.activeStaffUser?.id ?? null,
 		bridgedStaffRole: input.bridgedSession?.sessionAuth?.activeStaffUser?.role,
-		bridgedClinicMode: input.bridgedSession?.appLogic?.dashboard?.clinicSettings?.profile?.mode,
+		bridgedClinicMode:
+			input.bridgedSession?.appLogic?.dashboard?.clinicSettings?.profile?.mode ??
+			input.dashboard?.clinicSettings?.profile?.mode,
 		bridgedStaffFullName: input.bridgedSession?.sessionAuth?.activeStaffUser?.fullName,
 		handleClose: input.handleClose,
 		openSurface: input.openSurface,
@@ -177,27 +179,44 @@ export interface HonestPatientPickerProps {
 	readonly onSelectPatient: (patientId: string) => void;
 }
 
+const EMPTY_PATIENTS: NonNullable<Dashboard["patients"]> = [];
+
 export const HonestStudioPatientPicker: React.FC<HonestPatientPickerProps> = ({
 	onClose,
 	onSelectPatient,
 }) => {
-	const patients = useAppStore((s) => s.dashboard?.patients ?? []);
+	const patients = useAppStore((s) => s.dashboard?.patients) ?? EMPTY_PATIENTS;
 	return (
 		<ResponsiveModalSurface
 			open={true}
 			onClose={onClose}
 			title="Выберите пациента"
 			size="sm"
-			cancelLabel="Отмена"
-			primaryAction={{
-				label: "Открыть пациентов",
-				onClick: () => {
-					onClose();
-					if (typeof window !== "undefined") {
-						window.location.hash = "#patients";
-					}
-				},
-			}}
+			footer={
+				<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 w-full">
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={onClose}
+						className="w-full sm:w-auto"
+					>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={() => {
+							onClose();
+							if (typeof window !== "undefined") {
+								window.location.hash = "#patients";
+							}
+						}}
+						className="w-full sm:w-auto"
+					>
+						Открыть пациентов
+					</DenteButton>
+				</div>
+			}
 			testId="orchestrator-patient-picker"
 		>
 			{patients.length === 0 ? (

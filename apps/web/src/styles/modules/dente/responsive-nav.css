@@ -77,7 +77,7 @@
 	}
 	.topbar-clinic {
 		min-width: 0 !important;
-		max-width: 140px !important;
+		max-width: none !important;
 	}
 	.compact-top-button,
 	.top-lock-button,

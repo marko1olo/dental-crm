@@ -1,0 +1,163 @@
+[
+  {
+    "state": "pc_light_1440x900",
+    "errors": [
+      "CONSOLE_ERROR: [Network] [Network Error] POST /api/shifts/auto-close-check failed after 171.9ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…ite/deps/react-dom_client.js?v=a9327fb9:11516:13)} AbortError: signal is aborted without reason\n    at http://127.0.0.1:5173/src/shiftViewModules/useShiftViewController.ts?t=1796855201670:164:18\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)\n    at commitPassiveUnmountEffectsInsideOfDeletedTree_begin (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11593:15)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11465:15)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11481:13)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)",
+      "CONSOLE_ERROR: [Network] [Network Error] GET http://127.0.0.1:5173/api/doctor/my-earnings?range=30d failed after 178ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…vite/deps/react-dom_client.js?v=a9327fb9:9468:60)} AbortError: signal is aborted without reason\n    at Object.onCancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1346:25)\n    at Object.cancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:839:56)\n    at _a5.removeObserver (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1236:42)\n    at _a6.destroy (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1594:39)\n    at _a6.onUnsubscribe (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1573:12)\n    at http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:27:12\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)"
+    ],
+    "topbarMetrics": {
+      "docScrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasDevJargonLine1": false,
+      "branchVisible": true,
+      "branchBox": {
+        "width": 140,
+        "height": 32
+      },
+      "branchText": "ДЕНТЕ Север",
+      "clippedInTopbar": [
+        {
+          "tag": "SPAN",
+          "text": "",
+          "scrollWidth": 12,
+          "clientWidth": 10
+        },
+        {
+          "tag": "SPAN",
+          "text": "",
+          "scrollWidth": 13,
+          "clientWidth": 10
+        },
+        {
+          "tag": "SPAN",
+          "text": "",
+          "scrollWidth": 12,
+          "clientWidth": 10
+        }
+      ],
+      "eyebrowFontSize": "12px"
+    },
+    "topbarXrayBlockers": [],
+    "pickerMetrics": {
+      "pickerVisible": true,
+      "docScrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "pickerXrayBlockers": []
+  },
+  {
+    "state": "pc_dark_1440x900",
+    "errors": [
+      "CONSOLE_ERROR: [Network] [Network Error] GET http://127.0.0.1:5173/api/patients?envelope=1&sortBy=updatedAt&limit=50 failed after 3063.76ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…vite/deps/react-dom_client.js?v=a9327fb9:9468:60)} AbortError: signal is aborted without reason\n    at Object.onCancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1346:25)\n    at Object.cancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:839:56)\n    at _a5.removeObserver (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1236:42)\n    at _a6.destroy (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1594:39)\n    at _a6.onUnsubscribe (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1573:12)\n    at http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:27:12\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)",
+      "CONSOLE_ERROR: [Network] [Network Error] POST /api/shifts/auto-close-check failed after 181.09ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…ite/deps/react-dom_client.js?v=a9327fb9:11516:13)} AbortError: signal is aborted without reason\n    at http://127.0.0.1:5173/src/shiftViewModules/useShiftViewController.ts?t=1796855201670:164:18\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)\n    at commitPassiveUnmountEffectsInsideOfDeletedTree_begin (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11593:15)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11465:15)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11481:13)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)",
+      "CONSOLE_ERROR: [Network] [Network Error] GET http://127.0.0.1:5173/api/doctor/my-earnings?range=30d failed after 185.66ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…vite/deps/react-dom_client.js?v=a9327fb9:9468:60)} AbortError: signal is aborted without reason\n    at Object.onCancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1346:25)\n    at Object.cancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:839:56)\n    at _a5.removeObserver (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1236:42)\n    at _a6.destroy (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1594:39)\n    at _a6.onUnsubscribe (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1573:12)\n    at http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:27:12\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)"
+    ],
+    "topbarMetrics": {
+      "docScrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasDevJargonLine1": false,
+      "branchVisible": true,
+      "branchBox": {
+        "width": 140,
+        "height": 32
+      },
+      "branchText": "ДЕНТЕ Север",
+      "clippedInTopbar": [
+        {
+          "tag": "SPAN",
+          "text": "",
+          "scrollWidth": 12,
+          "clientWidth": 10
+        },
+        {
+          "tag": "SPAN",
+          "text": "",
+          "scrollWidth": 13,
+          "clientWidth": 10
+        },
+        {
+          "tag": "SPAN",
+          "text": "",
+          "scrollWidth": 12,
+          "clientWidth": 10
+        }
+      ],
+      "eyebrowFontSize": "12px"
+    },
+    "topbarXrayBlockers": [],
+    "pickerMetrics": {
+      "pickerVisible": true,
+      "docScrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "pickerXrayBlockers": []
+  },
+  {
+    "state": "mobile_light_390x844",
+    "errors": [
+      "CONSOLE_ERROR: [Network] [Network Error] GET /api/clinical/804n failed after 533.81ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…apiCache/catalogWarmup.ts?t=1796854820986:215:58)} AbortError: signal is aborted without reason\n    at window.addEventListener.once (http://127.0.0.1:5173/src/lib/apiCache/catalogWarmup.ts?t=1796854820986:215:58)",
+      "CONSOLE_ERROR: [Network] [Network Error] POST /api/shifts/auto-close-check failed after 162.94ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…ite/deps/react-dom_client.js?v=a9327fb9:11516:13)} AbortError: signal is aborted without reason\n    at http://127.0.0.1:5173/src/shiftViewModules/useShiftViewController.ts?t=1796855201670:164:18\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)\n    at commitPassiveUnmountEffectsInsideOfDeletedTree_begin (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11593:15)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11465:15)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11481:13)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)",
+      "CONSOLE_ERROR: [Network] [Network Error] GET http://127.0.0.1:5173/api/doctor/my-earnings?range=30d failed after 228.38ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…vite/deps/react-dom_client.js?v=a9327fb9:9468:60)} AbortError: signal is aborted without reason\n    at Object.onCancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1346:25)\n    at Object.cancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:839:56)\n    at _a5.removeObserver (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1236:42)\n    at _a6.destroy (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1594:39)\n    at _a6.onUnsubscribe (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1573:12)\n    at http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:27:12\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)"
+    ],
+    "topbarMetrics": {
+      "docScrollWidth": 390,
+      "innerWidth": 390,
+      "hasDevJargonLine1": false,
+      "branchVisible": true,
+      "branchBox": {
+        "width": 156,
+        "height": 44
+      },
+      "branchText": "ДЕНТЕ Север",
+      "clippedInTopbar": [],
+      "eyebrowFontSize": "12px"
+    },
+    "topbarXrayBlockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[?x? light] Наезд кнопок/FAB друг на друга (1 пар): \"Расходники\" ∩ \"Ещё\" (57x44).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      }
+    ],
+    "pickerMetrics": {
+      "pickerVisible": true,
+      "docScrollWidth": 390,
+      "innerWidth": 390
+    },
+    "pickerXrayBlockers": []
+  },
+  {
+    "state": "mobile_dark_390x844",
+    "errors": [
+      "CONSOLE_ERROR: [Network] [Network Error] GET /api/clinical/804n failed after 681.12ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…apiCache/catalogWarmup.ts?t=1796854820986:215:58)} AbortError: signal is aborted without reason\n    at window.addEventListener.once (http://127.0.0.1:5173/src/lib/apiCache/catalogWarmup.ts?t=1796854820986:215:58)",
+      "CONSOLE_ERROR: [Network] [Network Error] POST /api/shifts/auto-close-check failed after 138.41ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…ite/deps/react-dom_client.js?v=a9327fb9:11516:13)} AbortError: signal is aborted without reason\n    at http://127.0.0.1:5173/src/shiftViewModules/useShiftViewController.ts?t=1796855201670:164:18\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)\n    at commitPassiveUnmountEffectsInsideOfDeletedTree_begin (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11593:15)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11465:15)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)\n    at recursivelyTraversePassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11481:13)\n    at commitPassiveUnmountOnFiber (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:11516:13)",
+      "CONSOLE_ERROR: [Network] [Network Error] GET http://127.0.0.1:5173/api/doctor/my-earnings?range=30d failed after 195.46ms: signal is aborted without reason {name: AbortError, message: signal is aborted without reason, stack: AbortError: signal is aborted without reason\n    a…vite/deps/react-dom_client.js?v=a9327fb9:9468:60)} AbortError: signal is aborted without reason\n    at Object.onCancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1346:25)\n    at Object.cancel (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:839:56)\n    at _a5.removeObserver (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1236:42)\n    at _a6.destroy (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1594:39)\n    at _a6.onUnsubscribe (http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:1573:12)\n    at http://127.0.0.1:5173/node_modules/.vite/deps/@tanstack_react-query.js?v=a9327fb9:27:12\n    at Object.react_stack_bottom_frame (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:18573:13)\n    at runWithFiberInDEV (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:997:72)\n    at commitHookEffectListUnmount (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9449:160)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=a9327fb9:9468:60)"
+    ],
+    "topbarMetrics": {
+      "docScrollWidth": 390,
+      "innerWidth": 390,
+      "hasDevJargonLine1": false,
+      "branchVisible": true,
+      "branchBox": {
+        "width": 156,
+        "height": 44
+      },
+      "branchText": "ДЕНТЕ Север",
+      "clippedInTopbar": [],
+      "eyebrowFontSize": "12px"
+    },
+    "topbarXrayBlockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[?x? dark] Наезд кнопок/FAB друг на друга (1 пар): \"Расходники\" ∩ \"Ещё\" (57x44).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      }
+    ],
+    "pickerMetrics": {
+      "pickerVisible": true,
+      "docScrollWidth": 390,
+      "innerWidth": 390
+    },
+    "pickerXrayBlockers": []
+  }
+]

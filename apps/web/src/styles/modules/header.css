@@ -365,7 +365,7 @@
 	}
 	.topbar .topbar-clinic {
 		min-width: 0;
-		max-width: 136px;
+		max-width: none;
 	}
 }
 

@@ -185,6 +185,32 @@ describe("ModalOrchestrator & clinicEventBus Behavioral Suite (Wave F1-B)", () =
 		assert.equal(/<button[^>]*\sdisabled(?=[\s>=])/i.test(pickerHtml), false);
 	});
 
+	it("5b. HonestStudioPatientPicker keeps referentially stable useSyncExternalStore snapshots when dashboard is null (#warranty loop regression)", () => {
+		useAppStore.setState({ dashboard: null });
+		const origUseSyncExternalStore = React.useSyncExternalStore;
+		const unstableChecks: Array<{ first: unknown; second: unknown }> = [];
+
+		React.useSyncExternalStore = (subscribe, getSnapshot, getServerSnapshot) => {
+			const first = getSnapshot();
+			const second = getSnapshot();
+			if (!Object.is(first, second)) {
+				unstableChecks.push({ first, second });
+			}
+			return origUseSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+		};
+
+		try {
+			const html = renderToStaticMarkup(
+				<ModalOrchestrator surfaceOverride={{ kind: "warranty" }} />,
+			);
+			assert.equal(unstableChecks.length, 0, "getSnapshot MUST return cached reference across consecutive calls");
+			assert.ok(html.includes('data-testid="orchestrator-patient-picker"'));
+			assert.ok(html.includes("Выберите пациента"));
+		} finally {
+			React.useSyncExternalStore = origUseSyncExternalStore;
+		}
+	});
+
 	it("6. Dispatches decomposed domain renderers cleanly across clinical, imaging, finance, and documents surfaces", () => {
 		const store = useModalOrchestratorStore.getState();
 

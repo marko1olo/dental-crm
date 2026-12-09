@@ -81,9 +81,10 @@
 }
 .topbar .eyebrow {
 	margin: 0 0 2px;
-	font-size: 10px;
-	font-weight: 700;
-	letter-spacing: 0.08em;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+	letter-spacing: 0.04em;
 	color: var(--muted, #64748b);
 	white-space: nowrap;
 	overflow: hidden;
@@ -109,6 +110,18 @@ html.dark .topbar .eyebrow,
 @media (max-width: 1480px) {
 	.workspace-perspective-switcher {
 		display: none !important;
+	}
+}
+@media (min-width: 769px) and (max-width: 1520px) {
+	.topbar {
+		gap: 8px;
+		padding: 0 12px;
+	}
+	.topbar-context {
+		gap: 8px;
+	}
+	.top-actions {
+		gap: 6px !important;
 	}
 }
 .top-actions {
@@ -215,8 +228,8 @@ html.dark .topbar .eyebrow,
 	}
 	.topbar-clinic {
 		min-width: 0 !important;
-		max-width: 140px !important;
-		flex-shrink: 1 !important;
+		max-width: none !important;
+		flex: 1 1 0% !important;
 	}
 	.topbar-command-hub {
 		max-width: 150px !important;
