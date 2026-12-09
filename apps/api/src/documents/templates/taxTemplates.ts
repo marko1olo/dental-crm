@@ -94,13 +94,12 @@ export function taxDeductionCertificate(
 			? rawRelationship
 			: "patient";
 
-	const items: TaxDeductionPaymentItem[] = taxPayments.map((p, idx) => {
-		const isCode2 = p.taxDeductionCode === "2" || (p as { deductionCode?: string }).deductionCode === "2";
+	const items: TaxDeductionPaymentItem[] = taxPayments.map((p) => {
+		const isCode2 =
+			p.taxDeductionCode === "2" || Reflect.get(p, "deductionCode") === "2";
 		const dateIso = p.fiscalReceiptIssuedAt || p.paidAt || (typeof document.issuedAt === "string" ? document.issuedAt : new Date().toISOString());
 		const receiptNumber = p.fiscalReceiptNumber?.trim() || (p.id ? `ПЛ-${p.id.slice(0, 8)}` : "—");
-		const rawKop = (
-			p as Payment & { amountKopecks?: number | bigint | null }
-		).amountKopecks;
+		const rawKop: unknown = Reflect.get(p, "amountKopecks");
 		const amountKopecks =
 			typeof rawKop === "bigint"
 				? Number(rawKop)
@@ -108,7 +107,7 @@ export function taxDeductionCertificate(
 					? Math.round(rawKop)
 					: rublesToKopecks(typeof p.amountRub === "number" ? p.amountRub : 0);
 		const amountRub = kopecksToRubles(amountKopecks);
-		const rawFiscalSign = (p as { fiscalSign?: string | null }).fiscalSign;
+		const rawFiscalSign: unknown = Reflect.get(p, "fiscalSign");
 		const fiscalSign = typeof rawFiscalSign === "string" && rawFiscalSign.trim() ? rawFiscalSign.trim() : "—";
 		const fiscalDocumentNumber = p.fiscalReceiptNumber?.trim() || "—";
 
@@ -131,9 +130,12 @@ export function taxDeductionCertificate(
 			? rawIssueDate
 			: new Date().toISOString();
 
-	const docTotalKopecks = (
-		document as GeneratedDocument & { totalAmountKopecks?: number | bigint | null }
-	).totalAmountKopecks;
+	const rawDocTotalKopecks: unknown = Reflect.get(document, "totalAmountKopecks");
+	const docTotalKopecks =
+		typeof rawDocTotalKopecks === "number" ||
+		typeof rawDocTotalKopecks === "bigint"
+			? rawDocTotalKopecks
+			: null;
 	if (
 		items.length === 0 &&
 		((docTotalKopecks != null && Number(docTotalKopecks) > 0) ||

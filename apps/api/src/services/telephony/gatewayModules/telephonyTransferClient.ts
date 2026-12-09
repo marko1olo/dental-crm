@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import * as net from "node:net";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { defaultStructuredLogger } from "./telephonyGatewayConfig.js";
@@ -24,7 +25,7 @@ async function safeReadJsonRecord(
 ): Promise<Record<string, unknown>> {
 	try {
 		const raw: unknown = await response.json();
-		return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+		return toPlainRecord(raw);
 	} catch (err: unknown) {
 		log.warn({ err: safeLogError(err), provider, status: response.status }, "Failed to parse telephony JSON response");
 		return {};

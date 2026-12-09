@@ -26,15 +26,17 @@ import {
 	clinicalToothRowsTable,
 } from "./baseRenderUtils.js";
 import { baseDocument } from "./baseDocument.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
-function stripNullProperties<T extends object>(obj: T): { [K in keyof T]: Exclude<T[K], null> } {
-	const result = { ...obj } as Record<string, unknown>;
-	for (const key of Object.keys(result)) {
-		if (result[key] === null) {
-			delete result[key];
+function stripNullFields<T extends object>(obj: T): Partial<T> {
+	const result: Partial<T> = {};
+	for (const key of Object.keys(obj)) {
+		const value: unknown = Reflect.get(obj, key);
+		if (value !== null) {
+			Reflect.set(result, key, value);
 		}
 	}
-	return result as { [K in keyof T]: Exclude<T[K], null> };
+	return result;
 }
 
 export function dentalMedicalCard043u(
@@ -42,7 +44,7 @@ export function dentalMedicalCard043u(
 	patient: Patient,
 ): string {
 	if (document.payload?.fullForm043u) {
-		return renderForm043uHtml(stripNullProperties(document.payload.fullForm043u));
+		return renderForm043uHtml(stripNullFields(document.payload.fullForm043u));
 	}
 	const payload = document.payload?.dentalMedicalCard043u;
 	const title = "Медицинская карта стоматологического пациента";
@@ -85,9 +87,10 @@ export function dentalMedicalCard043u(
 					: ""
 			}</p>`
 		: "";
+	const rawFormula: unknown = Reflect.get(payload, "dentalFormula");
 	const toothFormula = renderGraphicalDentalFormulaHtml({
 		clinicalToothRows: payload.clinicalToothRows,
-		dentalFormula: (payload as { dentalFormula?: Record<string, unknown> }).dentalFormula,
+		dentalFormula: isPlainRecord(rawFormula) ? rawFormula : undefined,
 		title: "Графическая зубная формула (FDI 11–48 / 51–85)",
 	});
 	const toothSection =
@@ -103,7 +106,7 @@ export function orthodonticMedicalCard043_1u(
 ): string {
 	const payload = document.payload?.orthodonticCard043_1u;
 	if (payload) {
-		return renderForm043_1uHtml(stripNullProperties(payload));
+		return renderForm043_1uHtml(stripNullFields(payload));
 	}
 	return `<section><h2>Медицинская карта ортодонтического пациента</h2><p>Пациент: ${escapeHtml(patient.fullName)}</p><p>Данные ортодонтической карты не заполнены.</p></section>`;
 }
@@ -114,7 +117,7 @@ export function radiationDoseSheet(
 ): string {
 	const payload = document.payload?.radiationDoseSheet;
 	if (payload) {
-		return renderRadiationDoseSheetHtml(stripNullProperties(payload));
+		return renderRadiationDoseSheetHtml(stripNullFields(payload));
 	}
 	return `<section><h2>Лист учета дозовых нагрузок при рентгенологических исследованиях</h2><p>Пациент: ${escapeHtml(patient.fullName)}</p><p>Данные лучевых нагрузок не заполнены.</p></section>`;
 }

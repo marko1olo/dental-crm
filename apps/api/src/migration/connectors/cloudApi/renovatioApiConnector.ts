@@ -138,11 +138,14 @@ function parseRenovatioEnvelope(payload: unknown): {
 		throw new RenovatioApiError("Renovatio API вернул error=true", 1);
 	}
 
-	const data = Reflect.get(payload, "data");
-	const itemsRaw = Array.isArray(data)
+	const data: unknown = Reflect.get(payload, "data");
+	const dataItems: unknown = isPlainObject(data)
+		? Reflect.get(data, "items")
+		: undefined;
+	const itemsRaw: unknown[] = Array.isArray(data)
 		? data
-		: isPlainObject(data) && Array.isArray(Reflect.get(data, "items"))
-			? (Reflect.get(data, "items") as unknown[])
+		: Array.isArray(dataItems)
+			? dataItems
 			: [];
 	const rows = itemsRaw.filter((r): r is Record<string, unknown> => isPlainObject(r));
 	const hasMoreRaw =

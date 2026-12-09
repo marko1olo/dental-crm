@@ -29,6 +29,7 @@ import {
 	patients,
 } from "../../db/schema.js";
 import { parseTimeToMinutes } from "@dental/shared";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { utcToLocalWallTime } from "../../routes/publicBooking/index.js";
 
 /** Насколько кандидат подходит под окно и почему. */
@@ -175,8 +176,8 @@ export function parsePreferredRanges(
 			if (pair) collected.push(pair);
 			continue;
 		}
-		if (item && typeof item === "object") {
-			const record = item as Record<string, unknown>;
+		if (isPlainRecord(item)) {
+			const record = item;
 
 			// Форма из zod-схемы POST /api/waitlist: {day, slot}.
 			if (typeof record.slot === "string") {
@@ -336,10 +337,8 @@ export function matchWaitlistRowsToSlot(
 			let hasValidDay = false;
 			for (let i = 0; i < rangesArray.length; i++) {
 				const item = rangesArray[i];
-				if (item && typeof item === "object") {
-					const day = parsePreferredWeekday(
-						(item as Record<string, unknown>).day,
-					);
+				if (isPlainRecord(item)) {
+					const day = parsePreferredWeekday(item.day);
 					if (day !== null) {
 						hasValidDay = true;
 						if (day === slotWeekday) {

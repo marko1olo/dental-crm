@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { defineTenantQuery } from "../../core/routeFactories.js";
+import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	appointments,
 	cashOperations,
@@ -217,9 +218,7 @@ function sumExpenseCategoryKopecks(
 			row.amountKopecks != null
 				? Number(row.amountKopecks)
 				: rublesToKopecks(Number(row.amountRub || 0));
-		const meta = row.metadata && typeof row.metadata === "object"
-			? (row.metadata as Record<string, unknown>)
-			: null;
+		const meta = toPlainRecordOrNull(row.metadata);
 		const category = typeof meta?.category === "string" ? meta.category : null;
 		const reasonCode = row.reasonCode;
 

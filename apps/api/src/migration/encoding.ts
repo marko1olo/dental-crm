@@ -1,4 +1,7 @@
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
+
+const encodingLog = createApiLogger("migrationEncoding");
 
 /**
  * Определение кодировки исходного файла.
@@ -260,8 +263,12 @@ function scoreRussianPlausibility(text: string): number {
 function decodeWith(buffer: Buffer, encoding: string): string | null {
 	try {
 		return new TextDecoder(encoding, { fatal: false }).decode(buffer);
-	} catch {
+	} catch (err: unknown) {
 		// Сборка Node без нужной таблицы ICU. Кандидат просто выбывает.
+		encodingLog.debug(
+			{ err: safeLogError(err), encoding },
+			"TextDecoder encoding is unavailable in this runtime",
+		);
 		return null;
 	}
 }
@@ -437,7 +444,11 @@ function repairCp1251DoubleEncoding(text: string): string {
 		return scoreRussianPlausibility(repaired) > scoreRussianPlausibility(text)
 			? repaired
 			: text;
-	} catch {
+	} catch (err: unknown) {
+		encodingLog.warn(
+			{ err: safeLogError(err) },
+			"Failed to reverse cp1251 double-encoding",
+		);
 		return text;
 	}
 }

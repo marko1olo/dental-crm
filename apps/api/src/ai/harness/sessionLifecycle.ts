@@ -207,7 +207,7 @@ function runContextCompactionPass(
 	const nextSummary = privacySession
 		? privacySession.sanitizeText(compactResult.summary)
 		: compactResult.summary;
-	const compactedMessages = compactResult.compactedMessages as AgentRouterChatMessage[];
+	const compactedMessages = compactResult.compactedMessages;
 	const nextHistory = privacySession
 		? compactedMessages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
 		: compactedMessages;

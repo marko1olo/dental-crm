@@ -1,5 +1,4 @@
-import type { PatientAdministrativeProfile } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { inMemoryBlacklist } from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { patientDuplicateDecisions } from "../../../db/patientsSchema.js";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
@@ -8,6 +7,7 @@ import {
 	patientArchiveReasonsAndBlacklists,
 	patients,
 } from "../../../db/schema.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	patientReferenceColumns,
 	rowCount,
@@ -44,6 +44,37 @@ export type MergePatientsInput = {
 	readonly reason?: string | null;
 };
 
+function extractPgErrorCode(err: unknown): string {
+	if (typeof err !== "object" || err === null) return "";
+	const directCode: unknown = Reflect.get(err, "code");
+	if (directCode !== undefined && directCode !== null) {
+		return String(directCode);
+	}
+	const cause: unknown = Reflect.get(err, "cause");
+	if (typeof cause === "object" && cause !== null) {
+		const causeCode: unknown = Reflect.get(cause, "code");
+		if (causeCode !== undefined && causeCode !== null) {
+			return String(causeCode);
+		}
+	}
+	return "";
+}
+
+function extractRowCtids(result: unknown): string[] {
+	const rawList = Array.isArray(result)
+		? result
+		: isPlainRecord(result) && Array.isArray(result.rows)
+			? result.rows
+			: [];
+	const ctids: string[] = [];
+	for (const item of rawList) {
+		if (isPlainRecord(item) && typeof item.row_ctid === "string") {
+			ctids.push(item.row_ctid);
+		}
+	}
+	return ctids;
+}
+
 /**
  * Атомарное выполнение слияния двух карточек пациентов в единой транзакции (ACID).
  */
@@ -75,33 +106,35 @@ export async function mergePatients(
 				};
 			}
 			// 1. Детерминированный порядок блокировки строк для предотвращения взаимных блокировок (deadlocks)
-			const [firstId, secondId] = [
+			const lockedPatientIds = [
 				input.primaryPatientId,
 				input.duplicatePatientId,
 			].sort();
 
 			// 2. Пессимистическая блокировка строк пациентов в порядке возрастания ID (SELECT FOR UPDATE)
-			const lockedRowsResult = await tx.execute(sql`
-				select 
-					id,
-					full_name as "fullName",
-					phone,
-					email,
-					birth_date as "birthDate",
-					notes,
-					status,
-					merged_into_patient_id as "mergedInto",
-					weight_kg as "weightKg",
-					family_group_id as "familyGroupId",
-					administrative_profile as "administrativeProfile"
-				from patients
-				where organization_id = ${input.organizationId}
-					and id in (${firstId}, ${secondId})
-				order by id asc
-				for update
-			`);
-
-			const lockedRows = (lockedRowsResult.rows ?? []) as Array<PatientRecord>;
+			const lockedRows = await tx
+				.select({
+					id: patients.id,
+					fullName: patients.fullName,
+					phone: patients.phone,
+					email: patients.email,
+					birthDate: patients.birthDate,
+					notes: patients.notes,
+					status: patients.status,
+					mergedInto: patients.mergedIntoPatientId,
+					weightKg: patients.weightKg,
+					familyGroupId: patients.familyGroupId,
+					administrativeProfile: patients.administrativeProfile,
+				})
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, input.organizationId),
+						inArray(patients.id, lockedPatientIds),
+					),
+				)
+				.orderBy(asc(patients.id))
+				.for("update");
 
 			const primary = lockedRows.find((row) => row.id === input.primaryPatientId);
 			const duplicate = lockedRows.find(
@@ -197,53 +230,34 @@ export async function mergePatients(
 						movedRows[refKey] = count;
 					}
 				} catch (colErr) {
-					const errObj =
-						typeof colErr === "object" && colErr !== null
-							? (colErr as Record<string, unknown>)
-							: null;
-					const errCause =
-						errObj?.cause && typeof errObj.cause === "object"
-							? (errObj.cause as Record<string, unknown>)
-							: null;
-					const pgCode = String(errObj?.code ?? errCause?.code ?? "");
-					if (pgCode !== "23505") throw colErr;
+					if (extractPgErrorCode(colErr) !== "23505") throw colErr;
 
 					const dupRowsResult = await tx.execute<{ row_ctid: string }>(sql`
 						select ctid::text as row_ctid
 						from ${sql.identifier(column.tableName)}
 						where ${sql.identifier(column.columnName)} = ${input.duplicatePatientId}
 					`);
-					const dupRows = Array.isArray(dupRowsResult)
-						? dupRowsResult
-						: ((dupRowsResult as { rows?: Array<{ row_ctid: string }> }).rows ?? []);
+					const dupCtids = extractRowCtids(dupRowsResult);
 					let moved = 0;
 					let dropped = 0;
-					for (const dupRow of dupRows) {
+					for (const rowCtid of dupCtids) {
 						try {
 							await withSavepoint(tx, async (sp) => {
 								await sp.execute(sql`
 									update ${sql.identifier(column.tableName)}
 									set ${sql.identifier(column.columnName)} = ${input.primaryPatientId}
-									where ctid = ${dupRow.row_ctid}::tid
+									where ctid = ${rowCtid}::tid
 								`);
 							});
 							moved += 1;
 						} catch (rowErr) {
-							const rObj =
-								typeof rowErr === "object" && rowErr !== null
-									? (rowErr as Record<string, unknown>)
-									: null;
-							const rCause =
-								rObj?.cause && typeof rObj.cause === "object"
-									? (rObj.cause as Record<string, unknown>)
-									: null;
-							if (String(rObj?.code ?? rCause?.code ?? "") !== "23505") {
+							if (extractPgErrorCode(rowErr) !== "23505") {
 								throw rowErr;
 							}
 							await withSavepoint(tx, async (sp) => {
 								await sp.execute(sql`
 									delete from ${sql.identifier(column.tableName)}
-									where ctid = ${dupRow.row_ctid}::tid
+									where ctid = ${rowCtid}::tid
 								`);
 							});
 							dropped += 1;

@@ -1,5 +1,9 @@
 import { createHmac, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const cryptoLog = createApiLogger("cryptoHelper");
 
 const ITERATIONS = 100_000;
 const KEYLEN = 64;
@@ -77,7 +81,8 @@ export async function verifyCredential(
 		const b = Buffer.from(hash, "utf8");
 		if (a.length !== b.length) return false;
 		return timingSafeEqual(a, b);
-	} catch {
+	} catch (err: unknown) {
+		cryptoLog.warn({ err: safeLogError(err) }, "Credential verification failed");
 		return false;
 	}
 }
@@ -122,18 +127,20 @@ export function verifyToken(
 		const b = Buffer.from(signature, "utf8");
 		if (a.length !== b.length) return null;
 		if (!timingSafeEqual(a, b)) return null;
-		const payload = JSON.parse(
+		const parsed: unknown = JSON.parse(
 			Buffer.from(data, "base64url").toString("utf8"),
-		) as Record<string, unknown>;
+		);
+		if (!isPlainRecord(parsed)) return null;
 		// Check expiry
 		if (
-			typeof payload.exp === "number" &&
-			payload.exp < Math.floor(Date.now() / 1000)
+			typeof parsed.exp === "number" &&
+			parsed.exp < Math.floor(Date.now() / 1000)
 		) {
 			return null;
 		}
-		return payload;
-	} catch {
+		return parsed;
+	} catch (err: unknown) {
+		cryptoLog.warn({ err: safeLogError(err) }, "Token verification failed");
 		return null;
 	}
 }

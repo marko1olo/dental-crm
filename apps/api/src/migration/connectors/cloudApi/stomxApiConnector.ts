@@ -140,13 +140,17 @@ function extractStomxList(payload: unknown): {
 		};
 	}
 	if (!isPlainObject(payload)) return { items: [], hasMore: false };
-	const data = Reflect.get(payload, "data");
-	const itemsRaw = Array.isArray(data)
+	const data: unknown = Reflect.get(payload, "data");
+	const dataItems: unknown = isPlainObject(data)
+		? Reflect.get(data, "items")
+		: undefined;
+	const payloadItems: unknown = Reflect.get(payload, "items");
+	const itemsRaw: unknown[] = Array.isArray(data)
 		? data
-		: isPlainObject(data) && Array.isArray(Reflect.get(data, "items"))
-			? (Reflect.get(data, "items") as unknown[])
-			: Array.isArray(Reflect.get(payload, "items"))
-				? (Reflect.get(payload, "items") as unknown[])
+		: Array.isArray(dataItems)
+			? dataItems
+			: Array.isArray(payloadItems)
+				? payloadItems
 				: [];
 	const items = itemsRaw.filter((r): r is Record<string, unknown> => isPlainObject(r));
 	const metaRaw = Reflect.get(payload, "meta");

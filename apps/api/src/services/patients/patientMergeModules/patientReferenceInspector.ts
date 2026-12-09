@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import type { TenantDb } from "../../../db/rls.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 
 /** Имя таблицы или колонки из каталога. Защита от подстановки в динамический SQL. */
 export const SAFE_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
@@ -52,11 +53,14 @@ export async function patientReferenceColumns(
 			)
 	`);
 
-	const rows: readonly SchemaColumnRow[] = Array.isArray(result)
+	const rawRows: unknown[] = Array.isArray(result)
 		? result
-		: ((result as { rows?: SchemaColumnRow[] }).rows ?? []);
+		: isPlainRecord(result) && Array.isArray(result.rows)
+			? result.rows
+			: [];
 	const columns: PatientReferenceColumn[] = [];
-	for (const row of rows) {
+	for (const row of rawRows) {
+		if (!isPlainRecord(row)) continue;
 		const tableName = String(row.table_name ?? "");
 		const columnName = String(row.column_name ?? "");
 		// Имена приходят из каталога, но проверка обязательна: значение попадёт в
@@ -109,13 +113,10 @@ export const UNIQUE_CONFLICT_TABLES: readonly {
 /** Число затронутых строк из ответа драйвера: форма отличается между вызовами. */
 export function rowCount(result: unknown): number {
 	if (!result) return 0;
-	const asRecord = result as {
-		rowCount?: number;
-		rows?: unknown[];
-		length?: number;
-	};
-	if (typeof asRecord.rowCount === "number") return asRecord.rowCount;
-	if (Array.isArray(asRecord.rows)) return asRecord.rows.length;
-	if (typeof asRecord.length === "number") return asRecord.length;
+	if (Array.isArray(result)) return result.length;
+	if (!isPlainRecord(result)) return 0;
+	if (typeof result.rowCount === "number") return result.rowCount;
+	if (Array.isArray(result.rows)) return result.rows.length;
+	if (typeof result.length === "number") return result.length;
 	return 0;
 }

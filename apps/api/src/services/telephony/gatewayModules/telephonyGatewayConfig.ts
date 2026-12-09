@@ -4,16 +4,13 @@ import { eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 
 export interface TelephonyStructuredLogger {
 	info(obj: unknown, msg?: string): void;
 	warn(obj: unknown, msg?: string): void;
 	error(obj: unknown, msg?: string): void;
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const gatewayLogger = createApiLogger("telephonyGatewayService");
@@ -28,6 +25,19 @@ export type TelephonyMode =
 	| "cloud_webhooks"
 	| "hybrid_active_fallback";
 export type CloudProviderType = "mango" | "zadarma" | "uis" | "asterisk";
+
+function parseCloudProvider(raw: string | undefined): CloudProviderType | null {
+	const normalized = raw?.trim();
+	if (
+		normalized === "mango" ||
+		normalized === "zadarma" ||
+		normalized === "uis" ||
+		normalized === "asterisk"
+	) {
+		return normalized;
+	}
+	return null;
+}
 
 export interface LocalAsteriskPbxConfig {
 	readonly host: string;
@@ -164,7 +174,7 @@ export async function evaluateTelephonyGatewayStatus(
 	const cfg = { ...getDefaultAsteriskConfig(), ...config };
 	const now = new Date().toISOString();
 	const resolvedFallbackProvider: CloudProviderType =
-		(process.env.TELEPHONY_PROVIDER as CloudProviderType) ||
+		parseCloudProvider(process.env.TELEPHONY_PROVIDER) ??
 		(process.env.MANGO_API_KEY || process.env.MANGO_VPBX_API_KEY
 			? "mango"
 			: process.env.ZADARMA_API_KEY

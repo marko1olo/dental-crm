@@ -61,7 +61,7 @@ export function expandToothRanges(text: string): string[] {
 		...text.matchAll(/(?:на|зуб|зубе)\s+([а-яё]+)\s+([а-яё]+)/gi),
 	];
 	for (const m of wordMatches) {
-		const dec = parseWordNumber(m[1] as string);
+		const dec = parseWordNumber(m[1] ?? "");
 		const unit = parseWordNumber(m[2] ?? "");
 		if (dec && unit && dec >= 10 && dec <= 80 && unit >= 1 && unit <= 8) {
 			allTeeth.add((dec + unit).toString());

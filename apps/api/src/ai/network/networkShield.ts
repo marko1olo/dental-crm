@@ -185,7 +185,7 @@ class NetworkShieldSocksAgent extends https.Agent {
 	): stream.Duplex | undefined {
 		const emitErr = (err: Error) => {
 			if (callback) {
-				(callback as (err: Error, stream?: stream.Duplex) => void)(err);
+				Reflect.apply(callback, undefined, [err]);
 			}
 		};
 		const targetHost = String(
@@ -276,7 +276,7 @@ class NetworkShieldHttpConnectAgent extends https.Agent {
 	): stream.Duplex | undefined {
 		const emitErr = (err: Error) => {
 			if (callback) {
-				(callback as (err: Error, stream?: stream.Duplex) => void)(err);
+				Reflect.apply(callback, undefined, [err]);
 			}
 		};
 		const targetHost = String(

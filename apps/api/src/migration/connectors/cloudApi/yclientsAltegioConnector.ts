@@ -121,10 +121,13 @@ function extractYclientsData(payload: unknown): {
 	if (!isPlainObject(payload)) return { items: [], totalCount: null };
 	const success = Reflect.get(payload, "success");
 	if (success === false) {
-		const meta = Reflect.get(payload, "meta");
+		const meta: unknown = Reflect.get(payload, "meta");
+		const rawMessage: unknown = isPlainObject(meta)
+			? Reflect.get(meta, "message")
+			: undefined;
 		const msg =
-			isPlainObject(meta) && typeof Reflect.get(meta, "message") === "string"
-				? (Reflect.get(meta, "message") as string)
+			typeof rawMessage === "string"
+				? rawMessage
 				: "YCLIENTS/Altegio API вернул success=false";
 		throw new Error(msg);
 	}

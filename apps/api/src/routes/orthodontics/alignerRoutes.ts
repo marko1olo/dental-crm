@@ -4,6 +4,7 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.js";
 import { patients } from "../../db/schema.js";
 import { treatmentPlans } from "../../db/schema/clinical/treatmentPlansSchema.js";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { calculateNextDate, createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
 import { linkOrthoServiceToBillingSafely } from "./orthoBillingService.js";
 import { resolveOrthoServicePrice } from "./orthoPricelistResolver.js";
@@ -35,7 +36,7 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 				return { error: "PatientNotFound", message: "Пациент не найден" };
 			}
 
-			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};
+			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const orthoProgress = parseOrthoData(adminProfile.orthodonticProgress);
 			if (!orthoProgress) {
 				return {
@@ -84,7 +85,7 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 				return { error: "PatientNotFound", message: "Пациент не найден" };
 			}
 
-			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};
+			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({
 				applianceCategory: "aligners",
 				totalAligners: body.totalAligners,

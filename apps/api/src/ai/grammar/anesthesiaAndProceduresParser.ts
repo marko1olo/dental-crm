@@ -16,6 +16,21 @@ interface AnestheticConfig {
 	readonly patterns: readonly string[];
 }
 
+const ULTRACAIN_DS_CONFIG: AnestheticConfig = {
+	drugKey: "ultracain_ds",
+	tradeName: "Ультракаин Д-С",
+	defaultVolumeMl: 1.7,
+	concentration: "4% с адреналином 1:200 000",
+	patterns: [
+		"ультракаин д-с",
+		"ультракаин д с",
+		"ультракаин дс",
+		"ультракаин",
+		"ultracain ds",
+		"ultracain",
+	],
+};
+
 const ANESTHETICS_CONFIG: readonly AnestheticConfig[] = [
 	{
 		drugKey: "ultracain_ds_forte",
@@ -30,20 +45,7 @@ const ANESTHETICS_CONFIG: readonly AnestheticConfig[] = [
 			"ultracain ds forte",
 		],
 	},
-	{
-		drugKey: "ultracain_ds",
-		tradeName: "Ультракаин Д-С",
-		defaultVolumeMl: 1.7,
-		concentration: "4% с адреналином 1:200 000",
-		patterns: [
-			"ультракаин д-с",
-			"ультракаин д с",
-			"ультракаин дс",
-			"ультракаин",
-			"ultracain ds",
-			"ultracain",
-		],
-	},
+	ULTRACAIN_DS_CONFIG,
 	{
 		drugKey: "ubistesin_forte",
 		tradeName: "Убистезин форте",
@@ -126,7 +128,9 @@ export function extractDentalAnesthesia(text: string): AnesthesiaResult | null {
 
 	if (!hasAnesthesia) return null;
 
-	const defaultCfg = (ANESTHETICS_CONFIG.find((c) => c.drugKey === "ultracain_ds") || ANESTHETICS_CONFIG[0]) as AnestheticConfig;
+	const defaultCfg =
+		ANESTHETICS_CONFIG.find((c) => c.drugKey === "ultracain_ds") ??
+		ULTRACAIN_DS_CONFIG;
 	let matchedConfig = defaultCfg;
 	let found = false;
 

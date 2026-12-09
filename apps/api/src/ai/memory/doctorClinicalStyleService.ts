@@ -11,19 +11,9 @@ import {
 	type DoctorPreferredTemplate,
 } from "../../db/schema/v2v5ClinicalAiBrain.js";
 import type { TenantDb } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 const MAX_STYLE_HINT_CHARS = 900;
-
-interface ComboRow {
-	diagnosis_code: string;
-	service_code: string;
-	service_title: string;
-	usage_count: number;
-}
-
-interface SampleCountRow {
-	visit_count: number;
-}
 
 export function formatDoctorStylePromptHint(profile: {
 	diaryTone: DoctorDiaryTone;
@@ -364,26 +354,27 @@ export async function recomputeDoctorClinicalStyleFromHistory(
 			)
 	`);
 
-	const comboRows = (comboResult.rows ?? []) as unknown[];
+	const comboRows = Array.isArray(comboResult.rows) ? comboResult.rows : [];
 	const topComboTriples: DoctorComboTriple[] = [];
 	for (const raw of comboRows) {
-		if (typeof raw !== "object" || raw === null) continue;
-		const row = raw as Partial<ComboRow>;
-		if (typeof row.service_title === "string") {
+		if (!isPlainRecord(raw)) continue;
+		if (typeof raw.service_title === "string") {
 			topComboTriples.push({
-				diagnosisCode: typeof row.diagnosis_code === "string" ? row.diagnosis_code : "K02.9",
-				serviceCode: typeof row.service_code === "string" ? row.service_code : "CUSTOM",
-				serviceTitle: row.service_title,
-				usageCount: typeof row.usage_count === "number" ? row.usage_count : Number(row.usage_count ?? 1),
+				diagnosisCode: typeof raw.diagnosis_code === "string" ? raw.diagnosis_code : "K02.9",
+				serviceCode: typeof raw.service_code === "string" ? raw.service_code : "CUSTOM",
+				serviceTitle: raw.service_title,
+				usageCount: typeof raw.usage_count === "number" ? raw.usage_count : Number(raw.usage_count ?? 1),
 			});
 		}
 	}
 
-	const countRow = ((visitCountResult.rows ?? [])[0] ?? {}) as Partial<SampleCountRow>;
+	const countRows = Array.isArray(visitCountResult.rows) ? visitCountResult.rows : [];
+	const firstCountRow = countRows[0];
+	const rawVisitCount = isPlainRecord(firstCountRow) ? firstCountRow.visit_count : undefined;
 	const sampleVisitsCount =
-		typeof countRow.visit_count === "number"
-			? countRow.visit_count
-			: Number(countRow.visit_count ?? 0);
+		typeof rawVisitCount === "number"
+			? rawVisitCount
+			: Number(rawVisitCount ?? 0);
 
 	const diaryTone: DoctorDiaryTone = existing?.diaryTone ?? "concise_clinical";
 	const diaryBrevity: DoctorDiaryBrevity = existing?.diaryBrevity ?? "standard";

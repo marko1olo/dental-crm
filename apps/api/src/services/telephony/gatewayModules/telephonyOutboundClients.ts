@@ -1,5 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import * as net from "node:net";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
+import { safeLogError } from "../../../observability/logger.js";
 import {
 	defaultStructuredLogger,
 	evaluateTelephonyGatewayStatus,
@@ -11,7 +13,7 @@ async function readTextSafely(response: Response, context: string): Promise<stri
 		return await response.text();
 	} catch (err) {
 		defaultStructuredLogger.warn(
-			{ err, context, status: response.status },
+			{ err: safeLogError(err), context, status: response.status },
 			`[Telephony] Failed to read response text (${context})`,
 		);
 		return "";
@@ -24,12 +26,10 @@ async function readJsonRecordSafely(
 ): Promise<Record<string, unknown>> {
 	try {
 		const parsed: unknown = await response.json();
-		return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-			? (parsed as Record<string, unknown>)
-			: {};
+		return toPlainRecord(parsed);
 	} catch (err) {
 		defaultStructuredLogger.warn(
-			{ err, context, status: response.status },
+			{ err: safeLogError(err), context, status: response.status },
 			`[Telephony] Failed to parse JSON response (${context})`,
 		);
 		return {};

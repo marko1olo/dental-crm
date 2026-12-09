@@ -33,7 +33,7 @@ function extractStreamFromConfig(
 	config: ReturnType<typeof getHddFastifyLoggerConfig>,
 ): DestinationStream | undefined {
 	if ("stream" in config && config.stream !== undefined && config.stream !== null) {
-		return config.stream as DestinationStream;
+		return config.stream;
 	}
 	return undefined;
 }
@@ -192,6 +192,12 @@ const SENSITIVE_QUERY_KEYS = new Set([
 	"secret",
 ]);
 
+const TELEGRAM_BOT_API_PATH_RE =
+	/(\bapi\.telegram\.org\/(?:file\/)?bot)([^/?#\s]+)/gi;
+const TELEGRAM_BOT_TOKEN_PATH_RE =
+	/(\/(?:file\/)?bot)\d+:[A-Za-z0-9_-]+/g;
+const TELEGRAM_BOT_PATHNAME_RE = /^(\/(?:file\/)?bot)([^/?#\s]+)/i;
+
 /**
  * Strips embedded credentials and sensitive query parameters from URLs before logging.
  */
@@ -207,21 +213,30 @@ export function sanitizeUrlCredentials(rawUrl: string): string {
 				parsed.searchParams.set(key, "***");
 			}
 		}
+		if (parsed.hostname.toLowerCase() === "api.telegram.org") {
+			parsed.pathname = parsed.pathname.replace(TELEGRAM_BOT_PATHNAME_RE, "$1***");
+		} else {
+			parsed.pathname = parsed.pathname.replace(TELEGRAM_BOT_TOKEN_PATH_RE, "$1***");
+		}
 		return parsed.toString();
 	} catch {
 		return sanitizeString(
-			trimmed.replace(/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/@\s]+)@/g, "$1***@"),
+			redactInlineUrlSecrets(
+				trimmed.replace(/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/@\s]+)@/g, "$1***@"),
+			),
 		);
 	}
 }
 
-function redactInlineUrlSecrets(text: string): string {
+export function redactInlineUrlSecrets(text: string): string {
 	return text
 		.replace(/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/@\s]+)@/g, "$1***@")
 		.replace(
 			/([?&](?:key|api_key|apikey|token|access_token|auth|password|secret)=)([^&\s]+)/gi,
 			"$1***",
-		);
+		)
+		.replace(TELEGRAM_BOT_API_PATH_RE, "$1***")
+		.replace(TELEGRAM_BOT_TOKEN_PATH_RE, "$1***");
 }
 
 export interface SafeLoggedError {
@@ -235,10 +250,8 @@ export interface SafeLoggedError {
  */
 export function safeLogError(err: unknown): SafeLoggedError {
 	if (err instanceof Error) {
-		const codeValue =
-			"code" in err && typeof (err as { code?: unknown }).code === "string"
-				? (err as { code: string }).code
-				: undefined;
+		const rawCode: unknown = Reflect.get(err, "code");
+		const codeValue = typeof rawCode === "string" ? rawCode : undefined;
 		return {
 			name: err.name,
 			message: sanitizeString(redactInlineUrlSecrets(err.message)),
@@ -246,11 +259,18 @@ export function safeLogError(err: unknown): SafeLoggedError {
 		};
 	}
 	if (typeof err === "object" && err !== null) {
-		const sanitized = sanitizePayload(err as Record<string, unknown>);
-		const msg =
+		const sanitized = sanitizePayload(err);
+		const sanitizedMessage =
+			typeof sanitized === "object" &&
+			sanitized !== null &&
+			"message" in sanitized &&
 			typeof sanitized.message === "string"
-				? redactInlineUrlSecrets(sanitized.message)
-				: JSON.stringify(sanitized);
+				? sanitized.message
+				: undefined;
+		const msg =
+			sanitizedMessage !== undefined
+				? redactInlineUrlSecrets(sanitizedMessage)
+				: redactInlineUrlSecrets(JSON.stringify(sanitized));
 		return {
 			message: sanitizeString(msg),
 		};

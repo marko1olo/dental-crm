@@ -471,10 +471,14 @@ export async function sendEmail(
 	}
 
 	let socket: SmtpSocket | null = null;
+	let plainSocket: Socket | null = null;
 	try {
-		socket = credentials.secure
-			? await connectSecure(credentials.host, credentials.port, timeoutMs)
-			: await connectPlain(credentials.host, credentials.port, timeoutMs);
+		if (credentials.secure) {
+			socket = await connectSecure(credentials.host, credentials.port, timeoutMs);
+		} else {
+			plainSocket = await connectPlain(credentials.host, credentials.port, timeoutMs);
+			socket = plainSocket;
+		}
 
 		const conversation = new SmtpConversation(socket);
 		const greeting = await conversation.read();
@@ -487,15 +491,16 @@ export async function sendEmail(
 		let capabilities = capabilitiesFrom(ehlo.lines);
 		let encrypted = credentials.secure;
 
-		if (!encrypted && capabilities.has("STARTTLS")) {
+		if (!encrypted && plainSocket && capabilities.has("STARTTLS")) {
 			await conversation.command("STARTTLS", [220]);
 			const secured = await upgradeToTls(
-				conversation.raw as Socket,
+				plainSocket,
 				credentials.host,
 				timeoutMs,
 			);
 			conversation.replaceSocket(secured);
 			socket = secured;
+			plainSocket = null;
 			encrypted = true;
 			// После STARTTLS список возможностей выдаётся заново.
 			ehlo = await conversation.command(`EHLO ${clientName}`, [250]);

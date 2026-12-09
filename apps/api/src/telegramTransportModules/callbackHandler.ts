@@ -5,12 +5,15 @@
 
 import { createHmac } from "node:crypto";
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	classifyTelegramError,
 	parseTelegramJsonResponse,
 	retryAfterSecondsFromPayload,
 } from "./httpClient.js";
 import type { AnswerTelegramCallbackQueryInput, TelegramTransportResult } from "./types.js";
+
+const logger = createApiLogger("telegramTransport");
 
 /**
  * Ответ на callback query в Telegram Bot API.
@@ -58,6 +61,10 @@ export async function answerTelegramCallbackQuery(
 			errorClass: null,
 		};
 	} catch (error) {
+		logger.warn(
+			{ err: safeLogError(error), callbackQueryId: input.callbackQueryId },
+			"[telegramTransport] answerCallbackQuery request failed",
+		);
 		return {
 			ok: false,
 			telegramMessageId: null,

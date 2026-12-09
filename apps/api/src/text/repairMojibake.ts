@@ -97,20 +97,29 @@ export function repairMojibakeText(value: string): string {
 	return value;
 }
 
-export function repairMojibakeDeep<T>(value: T): T {
+function isPlainObjectRecord(value: unknown): value is Record<string, unknown> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return false;
+	}
+	const proto: unknown = Object.getPrototypeOf(value);
+	return proto === Object.prototype || proto === null;
+}
+
+export function repairMojibakeDeep<T>(value: T): T;
+export function repairMojibakeDeep(value: unknown): unknown {
 	if (typeof value === "string") {
-		return repairMojibakeText(value) as T;
+		return repairMojibakeText(value);
 	}
 	if (Array.isArray(value)) {
-		return value.map((item) => repairMojibakeDeep(item)) as T;
+		return value.map((item) => repairMojibakeDeep(item));
 	}
-	if (value && typeof value === "object") {
+	if (isPlainObjectRecord(value)) {
 		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+			Object.entries(value).map(([key, entry]) => [
 				key,
 				repairMojibakeDeep(entry),
 			]),
-		) as T;
+		);
 	}
 	return value;
 }

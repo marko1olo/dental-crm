@@ -5,6 +5,8 @@
 
 import { MessageTemplateEngine } from "../services/communications/MessageTemplateEngine.js";
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { buildVisitReminderInlineKeyboard, buildVisitReminderText } from "./callbackHandler.js";
 import {
 	classifyTelegramError,
@@ -22,6 +24,8 @@ import type {
 	SendVisitReminderNotificationInput,
 	TelegramTransportResult,
 } from "./types.js";
+
+const logger = createApiLogger("telegramTransport");
 
 export async function sendTelegramTextMessage(
 	input: SendTelegramTextMessageInput,
@@ -82,6 +86,10 @@ export async function sendTelegramTextMessage(
 			errorClass: null,
 		};
 	} catch (error) {
+		logger.warn(
+			{ err: safeLogError(error), op: "sendMessage" },
+			"[telegramTransport] sendTelegramTextMessage failed",
+		);
 		return {
 			ok: false,
 			telegramMessageId: null,
@@ -156,6 +164,10 @@ export async function sendTelegramPhotoMessage(
 			errorClass: null,
 		};
 	} catch (error) {
+		logger.warn(
+			{ err: safeLogError(error), op: "sendPhoto" },
+			"[telegramTransport] sendTelegramPhotoMessage failed",
+		);
 		return {
 			ok: false,
 			telegramMessageId: null,
@@ -214,13 +226,13 @@ export async function editTelegramMessageText(
 			},
 			{ requestTimeoutMs: timeoutMs },
 		);
-		const payload = await parseTelegramJsonResponse<{
-			description?: string;
-			ok?: boolean;
-		}>(response, "editMessage");
+		const payload = await parseTelegramJsonResponse(response, "editMessage");
 
 		if (!response.ok) {
-			const desc = typeof payload?.description === "string" ? payload.description : "";
+			const desc =
+				isPlainRecord(payload) && typeof payload.description === "string"
+					? payload.description
+					: "";
 			// Telegram возвращает 400 Bad Request если контент не изменился (повторный клик)
 			if (desc.includes("message is not modified")) {
 				return {
@@ -250,6 +262,10 @@ export async function editTelegramMessageText(
 			errorClass: null,
 		};
 	} catch (error) {
+		logger.warn(
+			{ err: safeLogError(error), messageId: input.messageId, op: "editMessageText" },
+			"[telegramTransport] editTelegramMessageText failed",
+		);
 		return {
 			ok: false,
 			telegramMessageId: null,
@@ -292,13 +308,13 @@ export async function editTelegramMessageReplyMarkup(
 			},
 			{ requestTimeoutMs: timeoutMs },
 		);
-		const payload = await parseTelegramJsonResponse<{
-			description?: string;
-			ok?: boolean;
-		}>(response, "editMessage");
+		const payload = await parseTelegramJsonResponse(response, "editMessage");
 
 		if (!response.ok) {
-			const desc = typeof payload?.description === "string" ? payload.description : "";
+			const desc =
+				isPlainRecord(payload) && typeof payload.description === "string"
+					? payload.description
+					: "";
 			if (desc.includes("message is not modified")) {
 				return {
 					ok: true,
@@ -327,6 +343,10 @@ export async function editTelegramMessageReplyMarkup(
 			errorClass: null,
 		};
 	} catch (error) {
+		logger.warn(
+			{ err: safeLogError(error), messageId: input.messageId, op: "editMessageReplyMarkup" },
+			"[telegramTransport] editTelegramMessageReplyMarkup failed",
+		);
 		return {
 			ok: false,
 			telegramMessageId: null,

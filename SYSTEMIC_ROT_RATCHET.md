@@ -15,7 +15,6 @@
 - 🔒 `[UX-DefectLedger-ScheduleAnalyticsInventoryComms]` (`a98dd0f3`) — `components/{schedule,analytics,inventory,communications}/**`, `DEFECT_LEDGER.json` — Визуальный аудит и R4-правки — `08.12`
 - 🔒 `[UX-V3F10AB-OdontogramAndTreatmentPlanOverhaul]` (`541739a0`) — `apps/web/src/components/{odontogram,treatment-plans,treatmentPlan}/**`, `TreatmentPlansTab.tsx`, `features/treatment-plans/showcase/PatientShowcaseStudio.tsx`, `docs/screenshots/showcase/{chairside-odontogram,treatment-plans}.png` — Переработка Одонтограммы (`V3-F10A`) и Планов лечения (`V3-F10B`) — `07.12`
 - 🔒 `[Horizon-UK3-V3F1F2UiWiring-LeadsChartsAndForms]` (`35478333`) — `components/{cashbox,finance,leads,lab,sanpin}/**`, `patients/family/familyWalletModal/*`, `FinanceLedger.tsx`, `styles/modules/schedule-flow.css:530-538` — Живая встройка `V3-F1/F2`, Chart 2.0, UI Kit — `08.12`
-- 🔒 `[Horizon-Sapper-Batch14-ApiNonPeerDemining]` (`bfa41fcf`) — `apps/api/src/{documents/templates,routes/{analytics/utilizationRoutes.ts,documents/sharedDocUtils,orthodontics},services/{patients/patientMergeModules,revenue/gapFiller,schedule,telephony/gatewayModules},telegramTransportModules,migration/{encoding.ts,bundleInteractiveService.ts,connectors/cloudApi},utils,text,observability,ai/{dictationParser,grammar,harness/sessionLifecycle.ts,memory/doctorClinicalStyleService.ts,network/networkShield.ts}}` — Сапёрный демайнинг `record-cast`, `silent-catch`, `type-assertion` (0 `db/schema`, `routes/pricelist`, `services/{aesthetic,radiology3d}`, `periodontogram`) — `09.12`
 
 > 📦 *Все закрытые `✅ DONE` замки (`20.11–08.12.2026`, включая `Horizon-PrintGuestLocaleAndKpiNormPresets`, `Horizon-Sapper-Batch13 d054b8f7a2`) вынесены 1:1 в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 
@@ -131,7 +130,7 @@
 ## 🟡 SEV-3: ТЕХНИЧЕСКИЙ ДОЛГ
 
 ### ROT-010: Храповик `quality-ratchet` (касты, `!`, `silent-catch`, `6Г`)
-- Статус: 🔄 IN PROGRESS — по живому замеру `08.12` после `Horizon-Sapper-Batch13`: **`TOTAL DEBT = 5560`** (`apps/api/src` prod по `record-cast`/`type-assertion`/`non-null-assertion`/`empty-catch`/`silent-catch` = **`0`**, `any = 0`, `double-cast = 0`; остаток долга в `apps/web/src/**` и `apps/api/src/tests/**`).
+- Статус: 🔄 IN PROGRESS — по живому замеру `09.12` после `Horizon-Sapper-Batch14`: **`TOTAL DEBT = 5440`** (`as Record<string, unknown> = 94/158`, `type assertions = 2752/3070`, `non-null assertion = 443/538`, `empty catch = 72/87`, `test casts = 1031/1100`, `any = 0`, `double-cast = 0`; `12006` prod / `2709` test files / `20722` tests). Остаточные цели для следующих сапёров/аудитов: `apps/api/src/lib/outboundCircuitBreaker.ts:218,230-240,334-335` (сырой `reason` в логе без `redactInlineUrlSecrets`/`safeLogError`), `apps/web/src/components/orthopedics/orthopedicCatalogData.ts:335` (`audit:dice` `MANDATE_8bm_CONTEXT_RAW_MONEY_DIVISION` float `*Rub` / `/ 100`).
 
 ### ROT-011: Мусорные скрипты в `scripts/`
 - Статус: ❌ OPEN — подлежит гигиене в Эшелоне 5 (`F7/F8`).

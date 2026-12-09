@@ -4,6 +4,7 @@ import { defineTenantMutation } from "../../core/routeFactories.js";
 import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.js";
 import { patients } from "../../db/schema.js";
 import { treatmentPlans } from "../../db/schema/clinical/treatmentPlansSchema.js";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
 import { deductOrthoMaterialSafely } from "./materialDeduction.js";
 import { linkOrthoServiceToBillingSafely } from "./orthoBillingService.js";
@@ -61,7 +62,7 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 				return { error: "PatientNotFound", message: "Пациент не найден" };
 			}
 
-			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};
+			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord();
 
 			let upperArchwire = currentProgress.upperArchwire;
@@ -284,7 +285,7 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 				return { error: "PatientNotFound", message: "Пациент не найден" };
 			}
 
-			const adminProfile = (patient.administrativeProfile as Record<string, unknown>) ?? {};
+			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord();
 			const updatedProgress: OrthodonticProgressRecord = {
 				...currentProgress,

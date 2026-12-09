@@ -1,6 +1,17 @@
 import assert from "node:assert";
 import { afterEach, describe, mock, test } from "node:test";
-import { sendTelegramPhotoMessage, sendTelegramTextMessage } from "../telegramTransport.js";
+import type { FastifyBaseLogger } from "fastify";
+import {
+	bindServerLogger,
+	redactInlineUrlSecrets,
+	safeLogError,
+	sanitizeUrlCredentials,
+} from "../observability/logger.js";
+import {
+	editTelegramMessageText,
+	sendTelegramPhotoMessage,
+	sendTelegramTextMessage,
+} from "../telegramTransport.js";
 
 describe("sendTelegramTextMessage", () => {
 	const originalFetch = globalThis.fetch;
@@ -12,6 +23,7 @@ describe("sendTelegramTextMessage", () => {
 	}
 
 	afterEach(() => {
+		bindServerLogger(null);
 		globalThis.fetch = originalFetch;
 		mock.restoreAll();
 	});
@@ -150,5 +162,92 @@ describe("sendTelegramTextMessage", () => {
 		assert.strictEqual(result.ok, false);
 		assert.strictEqual(result.errorClass, "medical_secrecy_violation");
 		assert.strictEqual(result.errorCode, 422);
+	});
+
+	test("redacts Telegram botToken in error URLs and never logs chatId or encrypted chatTransportRef", async () => {
+		const warnLogs: Array<{ obj: unknown; msg?: string | undefined }> = [];
+		const makeLogger = (): FastifyBaseLogger => ({
+			level: "info",
+			fatal: () => undefined,
+			error: () => undefined,
+			warn: (obj: unknown, msg?: string) => {
+				warnLogs.push({ obj, msg });
+			},
+			info: () => undefined,
+			debug: () => undefined,
+			trace: () => undefined,
+			silent: () => undefined,
+			child: () => makeLogger(),
+		});
+		bindServerLogger(makeLogger());
+
+		const secretToken = "99887766:AAH_superSecretBotToken_42";
+		const secretChatRef = "v1.ivSecretPart.tagSecretPart.cipherChatPayload";
+
+		globalThis.fetch = makeFetchMock(async () => {
+			throw new Error(
+				`fetch failed for https://api.telegram.org/bot${secretToken}/sendMessage`,
+			);
+		});
+
+		const sendRes = await sendTelegramTextMessage({
+			botToken: secretToken,
+			chatId: secretChatRef,
+			text: "Напоминаем о визите завтра в 10:00.",
+		});
+		assert.strictEqual(sendRes.ok, false);
+		assert.strictEqual(sendRes.errorClass, "network");
+
+		const editRes = await editTelegramMessageText({
+			botToken: secretToken,
+			chatId: secretChatRef,
+			messageId: 77,
+			text: "Обновлённое время приёма: 11:00.",
+		});
+		assert.strictEqual(editRes.ok, false);
+		assert.strictEqual(editRes.errorClass, "network");
+
+		assert.strictEqual(warnLogs.length, 2);
+		const serialized = JSON.stringify(warnLogs);
+		assert.ok(serialized.includes("api.telegram.org/bot***/sendMessage"));
+		assert.ok(!serialized.includes(secretToken));
+		assert.ok(!serialized.includes("AAH_superSecretBotToken_42"));
+		assert.ok(!serialized.includes(secretChatRef));
+		assert.ok(!serialized.includes('"chatId"'));
+	});
+});
+
+describe("observability logger Telegram bot token redaction", () => {
+	test("redactInlineUrlSecrets, sanitizeUrlCredentials, and safeLogError mask /bot<token> and /file/bot<token> without false positives", () => {
+		const token = "123456789:BBG_testSecret_Token99";
+		const apiErr = new Error(
+			`ECONNRESET https://api.telegram.org/bot${token}/getFile?timeout=5`,
+		);
+		const loggedApiErr = safeLogError(apiErr);
+		assert.ok(loggedApiErr.message.includes("api.telegram.org/bot***/getFile"));
+		assert.ok(!loggedApiErr.message.includes(token));
+
+		const fileErr = new Error(
+			`stream aborted https://api.telegram.org/file/bot${token}/voice/msg.ogg`,
+		);
+		const loggedFileErr = safeLogError(fileErr);
+		assert.ok(loggedFileErr.message.includes("api.telegram.org/file/bot***/voice/msg.ogg"));
+		assert.ok(!loggedFileErr.message.includes(token));
+
+		const localBotApiErr = safeLogError({
+			url: `https://bot-proxy.clinic.local:8081/bot${token}/sendMessage`,
+		});
+		assert.ok(localBotApiErr.message.includes("bot-proxy.clinic.local:8081/bot***/sendMessage"));
+		assert.ok(!localBotApiErr.message.includes(token));
+
+		const sanitizedUrl = sanitizeUrlCredentials(
+			`https://api.telegram.org/bot${token}/sendMessage?key=abc`,
+		);
+		assert.strictEqual(sanitizedUrl, "https://api.telegram.org/bot***/sendMessage?key=***");
+
+		const unrelatedUrl = redactInlineUrlSecrets(
+			"https://example.com/botany/guide?page=2",
+		);
+		assert.strictEqual(unrelatedUrl, "https://example.com/botany/guide?page=2");
 	});
 });

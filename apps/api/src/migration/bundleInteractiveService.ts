@@ -8,19 +8,19 @@
  * - re-exports listBundleQuarantine / resolveBundleQuarantine from bundleQuarantineService
  */
 
-import type {
-	BundleClarifyResponse,
-	BundlePreviewColumnMapping,
-	BundlePreviewSource,
-	BundleProbeResponse,
-	BundleSpecUpdateBody,
-	ClarificationAnswerSubmission,
-	ClarificationSessionState,
-	MigrationBundleDetailResponse,
-	MigrationBundleSpec,
-	MigrationBundleStatus,
-	MigrationConfidenceRoute,
-	MigrationTargetField,
+import {
+	type BundleClarifyResponse,
+	type BundlePreviewColumnMapping,
+	type BundlePreviewSource,
+	type BundleProbeResponse,
+	type BundleSpecUpdateBody,
+	type ClarificationAnswerSubmission,
+	type ClarificationSessionState,
+	type MigrationBundleDetailResponse,
+	type MigrationBundleSpec,
+	type MigrationBundleStatus,
+	type MigrationConfidenceRoute,
+	migrationTargetFieldSchema,
 } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
@@ -308,13 +308,16 @@ export async function clarifyMigrationBundle(input: {
 		if (answeredCard?.sourceColumn && chosenOption) {
 			const targetFieldValue =
 				input.answer.customTargetField ?? chosenOption.effect.targetField;
-			if (targetFieldValue) {
+			const parsedTargetField = targetFieldValue
+				? migrationTargetFieldSchema.safeParse(targetFieldValue)
+				: null;
+			if (parsedTargetField?.success) {
 				const tableIdx = nextOverrides.findIndex(
 					(t) => t.sourceKey === answeredCard.sourceTable,
 				);
 				const colEntry = {
 					sourceColumn: answeredCard.sourceColumn,
-					targetField: targetFieldValue as MigrationTargetField,
+					targetField: parsedTargetField.data,
 				};
 				if (tableIdx >= 0 && nextOverrides[tableIdx]) {
 					const existing = nextOverrides[tableIdx];

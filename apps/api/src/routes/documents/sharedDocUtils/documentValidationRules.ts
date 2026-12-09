@@ -11,6 +11,7 @@ import { getAppointmentByIdInDb } from "../../../db/appointmentsQuery.js";
 import { getDocumentsByPatientId } from "../../../db/documentQuery.js";
 import { getVisitByIdInDb } from "../../../db/visitsQuery.js";
 import { taxPaymentsForDocumentScope } from "../../../documents/taxPaymentSnapshot.js";
+import { toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
 import {
 	normalizeTaxApplicationRelationship,
 	normalizedDocumentChainValue,
@@ -405,18 +406,12 @@ async function medicalRecordExtractSourcesAreValid(
 const documentCreateValidationMessage =
 	"Документ не создан: выберите пациента, тип документа и заполните обязательные поля формы.";
 
-function objectRecord(value: unknown): Record<string, unknown> | null {
-	return value && typeof value === "object" && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null;
-}
-
 export function documentCreateValidationMessageForRequest(
 	body: unknown,
 ): string {
-	const input = objectRecord(body);
-	const payload = objectRecord(input?.payload);
-	const application = objectRecord(payload?.taxDeductionApplication);
+	const input = toPlainRecordOrNull(body);
+	const payload = toPlainRecordOrNull(input?.payload);
+	const application = toPlainRecordOrNull(payload?.taxDeductionApplication);
 	const taxpayerInn =
 		typeof application?.taxpayerInn === "string"
 			? application.taxpayerInn.replace(/\D+/g, "")

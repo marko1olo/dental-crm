@@ -78,9 +78,7 @@ export function taxPaymentSumKopecks(payments: Payment[], code: "1" | "2"): numb
 		payments
 			.filter((payment) => taxPaymentCode(payment) === code)
 			.map((payment) => {
-				const rawKop = (
-					payment as Payment & { amountKopecks?: number | bigint | null }
-				).amountKopecks;
+				const rawKop: unknown = Reflect.get(payment, "amountKopecks");
 				if (typeof rawKop === "bigint") return Number(rawKop);
 				if (typeof rawKop === "number") return Math.round(rawKop);
 				return parseKopecks(payment.amountRub);

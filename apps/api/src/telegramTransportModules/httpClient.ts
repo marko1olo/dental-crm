@@ -3,7 +3,8 @@
  * @description HTTP fetch wrapper and file helpers for Telegram Bot API.
  */
 
-import { createApiLogger } from "../observability/logger.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 import type {
 	DownloadTelegramFileInput,
@@ -15,18 +16,18 @@ import type {
 
 const logger = createApiLogger("telegramTransport");
 
-export async function parseTelegramJsonResponse<T = unknown>(
+export async function parseTelegramJsonResponse(
 	response: Response,
 	method: string,
-): Promise<T> {
+): Promise<unknown> {
 	try {
-		return (await response.json()) as T;
+		return await response.json();
 	} catch (err: unknown) {
 		logger.warn(
-			{ err, method, status: response.status },
+			{ err: safeLogError(err), method, status: response.status },
 			`[telegramTransport] Failed to parse ${method} JSON response`,
 		);
-		return {} as T;
+		return null;
 	}
 }
 
@@ -40,11 +41,10 @@ export function classifyTelegramError(status: number): TelegramTransportErrorCla
 }
 
 export function retryAfterSecondsFromPayload(payload: unknown): number | null {
-	const retryAfter =
-		payload && typeof payload === "object" && "parameters" in payload
-			? (payload as { parameters?: { retry_after?: unknown } }).parameters
-					?.retry_after
-			: null;
+	if (!isPlainRecord(payload) || !isPlainRecord(payload.parameters)) {
+		return null;
+	}
+	const retryAfter = payload.parameters.retry_after;
 	return typeof retryAfter === "number" &&
 		Number.isFinite(retryAfter) &&
 		retryAfter >= 0
@@ -53,10 +53,10 @@ export function retryAfterSecondsFromPayload(payload: unknown): number | null {
 }
 
 export function telegramMessageIdFromPayload(payload: unknown): number | null {
-	const messageId =
-		payload && typeof payload === "object" && "result" in payload
-			? (payload as { result?: { message_id?: unknown } }).result?.message_id
-			: null;
+	if (!isPlainRecord(payload) || !isPlainRecord(payload.result)) {
+		return null;
+	}
+	const messageId = payload.result.message_id;
 	return typeof messageId === "number" &&
 		Number.isInteger(messageId) &&
 		messageId >= 0
@@ -84,32 +84,34 @@ export async function getTelegramFile(
 			},
 			{ requestTimeoutMs: timeoutMs },
 		);
-		const data = await parseTelegramJsonResponse<{
-			ok?: boolean;
-			result?: {
-				file_id: string;
-				file_unique_id: string;
-				file_size?: number;
-				file_path?: string;
-			};
-			description?: string;
-		}>(response, "getFile");
+		const rawPayload = await parseTelegramJsonResponse(response, "getFile");
+		const data = isPlainRecord(rawPayload) ? rawPayload : null;
+		const result = data && isPlainRecord(data.result) ? data.result : null;
+		const filePath =
+			result && typeof result.file_path === "string" ? result.file_path : null;
+		const description =
+			data && typeof data.description === "string" ? data.description : "";
 
-		if (!response.ok || !data.ok || !data.result?.file_path) {
+		if (!response.ok || data?.ok !== true || !result || !filePath) {
 			return {
 				ok: false,
-				error: data.description || `Не удалось получить файл: HTTP ${response.status}`,
+				error: description || `Не удалось получить файл: HTTP ${response.status}`,
 			};
 		}
 
 		return {
 			ok: true,
-			fileId: data.result.file_id,
-			fileUniqueId: data.result.file_unique_id,
-			fileSize: data.result.file_size,
-			filePath: data.result.file_path,
+			fileId: typeof result.file_id === "string" ? result.file_id : input.fileId,
+			fileUniqueId:
+				typeof result.file_unique_id === "string" ? result.file_unique_id : "",
+			fileSize: typeof result.file_size === "number" ? result.file_size : undefined,
+			filePath,
 		};
 	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), fileId: input.fileId },
+			"[telegramTransport] getTelegramFile request failed",
+		);
 		return {
 			ok: false,
 			error: err instanceof Error ? err.message : "Сетевая ошибка при получении файла",
@@ -157,6 +159,10 @@ export async function downloadTelegramFile(
 			contentType,
 		};
 	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), filePath: input.filePath },
+			"[telegramTransport] downloadTelegramFile request failed",
+		);
 		return {
 			ok: false,
 			error: err instanceof Error ? err.message : "Сетевая ошибка при скачивании файла",

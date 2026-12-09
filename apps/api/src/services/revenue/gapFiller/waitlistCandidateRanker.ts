@@ -12,6 +12,7 @@ import type { WaitlistCandidatePool } from "@dental/shared";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import { computePatientNoShowRisk } from "../../../db/patientNoShowRiskQuery.js";
+import { toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
 import {
 	appointments,
 	appointmentWaitlists,
@@ -46,10 +47,8 @@ const ACTIVE_LAB_BLOCKING_STATUSES = new Set([
 ]);
 
 function isPatientProfileBlocked(adminProfile: unknown): boolean {
-	if (typeof adminProfile !== "object" || adminProfile === null || Array.isArray(adminProfile)) {
-		return false;
-	}
-	const rec = adminProfile as Record<string, unknown>;
+	const rec = toPlainRecordOrNull(adminProfile);
+	if (!rec) return false;
 	return rec.isBlacklisted === true || rec.blacklisted === true;
 }
 

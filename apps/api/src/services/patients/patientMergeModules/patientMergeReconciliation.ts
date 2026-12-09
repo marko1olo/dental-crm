@@ -15,7 +15,7 @@ export interface PatientRecord {
 	mergedInto: string | null;
 	weightKg: string | null;
 	familyGroupId: string | null;
-	administrativeProfile: PatientAdministrativeProfile | null;
+	administrativeProfile: Partial<PatientAdministrativeProfile> | null;
 }
 
 export interface PatientFillPayload {
@@ -25,7 +25,7 @@ export interface PatientFillPayload {
 	birthDate?: string;
 	weightKg?: string;
 	familyGroupId?: string;
-	administrativeProfile?: PatientAdministrativeProfile | null;
+	administrativeProfile?: Partial<PatientAdministrativeProfile> | null;
 }
 
 /**
@@ -267,7 +267,7 @@ export function reconcilePatientProfiles(
 		filledFields.push("вес (кг)");
 	}
 
-	let nextAdminProfile: PatientAdministrativeProfile | null = primary.administrativeProfile
+	let nextAdminProfile: Partial<PatientAdministrativeProfile> | null = primary.administrativeProfile
 		? { ...primary.administrativeProfile }
 		: null;
 	const dupAdmin = duplicate.administrativeProfile;
@@ -284,12 +284,12 @@ export function reconcilePatientProfiles(
 			}
 		} else {
 			for (const [key, value] of Object.entries(dupAdmin)) {
-				const curVal = (nextAdminProfile as Record<string, unknown>)[key];
+				const curVal: unknown = Reflect.get(nextAdminProfile, key);
 				if (key === "somaticAlerts") {
 					if (Array.isArray(curVal) && Array.isArray(value)) {
 						const merged = Array.from(new Set([...curVal, ...value]));
 						if (merged.length > curVal.length) {
-							(nextAdminProfile as Record<string, unknown>)[key] = merged;
+							Reflect.set(nextAdminProfile, key, merged);
 							filledFields.push("аллергии и стоп-факторы");
 						}
 					} else if (
@@ -297,7 +297,7 @@ export function reconcilePatientProfiles(
 						Array.isArray(value) &&
 						value.length > 0
 					) {
-						(nextAdminProfile as Record<string, unknown>)[key] = Array.from(new Set(value));
+						Reflect.set(nextAdminProfile, key, Array.from(new Set(value)));
 						filledFields.push("аллергии и стоп-факторы");
 					}
 					continue;
@@ -311,7 +311,7 @@ export function reconcilePatientProfiles(
 					value !== undefined &&
 					(typeof value !== "string" || value.trim() !== "");
 				if (isCurEmpty && isValNonEmpty) {
-					(nextAdminProfile as Record<string, unknown>)[key] = value;
+					Reflect.set(nextAdminProfile, key, value);
 					if (key === "snils") filledFields.push("СНИЛС");
 					else if (key === "identityDocument") filledFields.push("документ / паспорт");
 					else if (key === "insurancePolicyNumber") filledFields.push("полис ОМС/ДМС");

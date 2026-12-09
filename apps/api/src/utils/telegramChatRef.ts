@@ -20,6 +20,9 @@ import {
 	createHash,
 	randomBytes,
 } from "node:crypto";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const telegramChatRefLog = createApiLogger("telegramChatRef");
 
 const CHAT_REF_VERSION = "v1";
 /** AES-GCM: 96-битный IV и полный 128-битный тег. Обе длины проверяются явно. */
@@ -96,8 +99,12 @@ export function decryptTelegramChatId(
 			decipher.update(Buffer.from(encryptedRaw, "base64url")),
 			decipher.final(),
 		]).toString("utf8");
-	} catch {
+	} catch (err: unknown) {
 		// Подменённый или испорченный шифртекст не проходит проверку тега.
+		telegramChatRefLog.warn(
+			{ err: safeLogError(err) },
+			"Telegram chat transport ref failed GCM authentication",
+		);
 		return null;
 	}
 }
