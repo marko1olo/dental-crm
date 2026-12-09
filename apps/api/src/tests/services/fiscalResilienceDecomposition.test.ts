@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	clinics,
 	fiscalReceiptQueue,
@@ -63,14 +63,13 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 					let reqUuid = "";
 					try {
 						const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-						if (parsed && typeof parsed === "object") {
-							const rec = parsed as Record<string, unknown>;
-							if (typeof rec.uuid === "string") reqUuid = rec.uuid;
-							const inner = rec.request;
-							if (inner && typeof inner === "object" && !Array.isArray(inner) && typeof (inner as Record<string, unknown>).type === "string") {
-								reqType = (inner as Record<string, unknown>).type as string;
-							} else if (typeof rec.type === "string") {
-								reqType = rec.type;
+						if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+							if ("uuid" in parsed && typeof parsed.uuid === "string") reqUuid = parsed.uuid;
+							const inner = "request" in parsed ? parsed.request : undefined;
+							if (inner && typeof inner === "object" && !Array.isArray(inner) && "type" in inner && typeof inner.type === "string") {
+								reqType = inner.type;
+							} else if ("type" in parsed && typeof parsed.type === "string") {
+								reqType = parsed.type;
 							}
 						}
 					} catch {
@@ -312,7 +311,7 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 		assert.equal(retry2.fiscalReceiptNumber, retry1.fiscalReceiptNumber);
 
 		// Verify only 1 payment record exists for this mutation
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantReadCtx(ORG_ID, async (tx) => {
 			const rows = await tx
 				.select()
 				.from(payments)

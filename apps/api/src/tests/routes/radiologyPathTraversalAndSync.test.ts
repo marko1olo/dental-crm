@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { createTenantTestApp, closeAllTenantTestApps } from "../support/tenantTestApp.js";
 import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { registerStudiesRoutes } from "../../routes/imaging/studiesRoutes.js";
@@ -214,7 +214,7 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 
 			const testScanId = randomUUID();
 
-			await withTenantCtx(orgId, async () => {
+			await withTenantWriteCtx(orgId, async () => {
 				await db.insert(schema.imagingStudies).values({
 					id: testScanId,
 					organizationId: orgId,
@@ -248,7 +248,7 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 
 			assert.strictEqual(deleteRes.statusCode, 204);
 
-			await withTenantCtx(orgId, async () => {
+			await withTenantReadCtx(orgId, async () => {
 				const [xray] = await db
 					.select()
 					.from(schema.xrayScans)
@@ -297,7 +297,7 @@ describe("Radiology Backend Engine: Security & Consistency SSOT Suite", () => {
 
 			assert.strictEqual(patchRes.statusCode, 200);
 
-			await withTenantCtx(orgId, async () => {
+			await withTenantReadCtx(orgId, async () => {
 				const [study] = await db
 					.select()
 					.from(schema.imagingStudies)

@@ -38,8 +38,7 @@ import { after, before, describe, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withSuperuserBypass } from "../db/rls.js";
 import { idempotencyKeys, organizations } from "../db/schema.js";
 import {
 	clearInMemoryIdempotencyCache,
@@ -70,7 +69,7 @@ describe("Totipotency & Idempotency Concurrency Stress Suite", () => {
 
 	before(async () => {
 		try {
-			await db.execute(sql`SELECT 1`);
+			await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
 			dbAvailable = true;
 
 			// Seed test fixture organizations under tenant context

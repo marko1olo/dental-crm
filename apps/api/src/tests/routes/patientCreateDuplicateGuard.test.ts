@@ -71,7 +71,7 @@ describe("создание карты пациента: запрет дубле�
 	before(async () => {
 		// Оба хука боевого server.ts: организация берётся из подписанного токена и
 		// кладётся в request.tenantId, а каждый обработчик оборачивается в
-		// withTenantCtx. Без второго маршрут под FORCE RLS читает ноль строк —
+		// withTenantReadCtx/withTenantWriteCtx. Без второго маршрут под FORCE RLS читает ноль строк —
 		// запрет дублей сравнивал бы новую карту с пустой картотекой.
 		app = createTenantTestApp();
 		await registerPatientRoutes(app);

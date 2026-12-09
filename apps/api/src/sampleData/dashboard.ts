@@ -23,6 +23,7 @@ import type {
 	Dashboard,
 	DocumentChainSummary,
 	GeneratedDocument,
+	PublicGeneratedDocument,
 	StaffRole,
 	UiPreferences,
 	UiPreferencesInput,
@@ -131,11 +132,23 @@ function buildDocumentChainSummary(
 	return null;
 }
 
-function buildDashboardDocuments(state: DomainState = inMemoryDomainState) {
-	return state.documents.map((document) => ({
-		...document,
-		chainSummary: buildDocumentChainSummary(document),
-	}));
+function buildDashboardDocuments(
+	state: DomainState = inMemoryDomainState,
+): PublicGeneratedDocument[] {
+	return state.documents.map((document) => {
+		const {
+			storagePath: _storagePath,
+			payload: _payload,
+			taxPaymentSnapshot: _taxPaymentSnapshot,
+			taxXmlSourceSnapshot: _taxXmlSourceSnapshot,
+			taxXmlSnapshot: _taxXmlSnapshot,
+			...publicDocument
+		} = document;
+		return {
+			...publicDocument,
+			chainSummary: buildDocumentChainSummary(document),
+		};
+	});
 }
 
 export function buildDashboard(

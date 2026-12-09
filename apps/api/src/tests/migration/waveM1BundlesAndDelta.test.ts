@@ -7,7 +7,7 @@ import { after, before, describe, test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import yazl from "yazl";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	migrationBundles,
 	migrationBundleSources,
@@ -315,7 +315,7 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 		}
 
 		// Под контекстом ORG_B и без bypass FORCE RLS обязан скрывать все записи ORG_A и запрещать INSERT от имени ORG_A
-		const crossRead = await withTenantCtx(ORG_B_ID, async (tx) => {
+		const crossRead = await withTenantReadCtx(ORG_B_ID, async (tx) => {
 			if (roleMeta.isPriv) {
 				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 			}
@@ -340,7 +340,7 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 
 		await assert.rejects(
 			async () =>
-				withTenantCtx(ORG_B_ID, async (tx) => {
+				withTenantWriteCtx(ORG_B_ID, async (tx) => {
 					if (roleMeta.isPriv) {
 						await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 					}
@@ -433,7 +433,7 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 		assert.equal(paySource.sourceAdvancesKopecks, "50000");
 		assert.equal(paySource.sourceDebtsKopecks, "25000");
 
-		const runRow = await withTenantCtx(ORG_A_ID, async (tx) => {
+		const runRow = await withTenantReadCtx(ORG_A_ID, async (tx) => {
 			const [found] = await tx
 				.select()
 				.from(migrationRuns)
@@ -534,7 +534,7 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 		assert.equal((execBody.executedRunIds as string[]).length, 2);
 
 		// Проверяем живые данные в PG18: пациенты, платежи, BigInt на run и сверка, watermarks и last_synced_hash
-		const dbCheck = await withTenantCtx(ORG_A_ID, async (tx) => {
+		const dbCheck = await withTenantReadCtx(ORG_A_ID, async (tx) => {
 			const patRows = await tx
 				.select()
 				.from(patients)
@@ -594,7 +594,7 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 		assert.equal(rbBody.status, "rolled_back");
 		assert.equal((rbBody.rolledBackRunIds as string[]).length, 2);
 
-		const afterRollback = await withTenantCtx(ORG_A_ID, async (tx) => {
+		const afterRollback = await withTenantReadCtx(ORG_A_ID, async (tx) => {
 			const payLeft = await tx
 				.select()
 				.from(payments)
@@ -645,7 +645,7 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 		});
 		assert.equal(run1Res.statusCode, 200, run1Res.body);
 
-		const initialLinks = await withTenantCtx(ORG_A_ID, async (tx) =>
+		const initialLinks = await withTenantReadCtx(ORG_A_ID, async (tx) =>
 			tx
 				.select()
 				.from(migrationEntityLinks)
@@ -717,7 +717,7 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 		const deltaBody = parseJsonObject(deltaExecRes.body);
 		const deltaRunId = (deltaBody.executedRunIds as string[])[0] ?? "";
 
-		const afterDelta = await withTenantCtx(ORG_A_ID, async (tx) => {
+		const afterDelta = await withTenantReadCtx(ORG_A_ID, async (tx) => {
 			const allPatients = await tx
 				.select()
 				.from(patients)

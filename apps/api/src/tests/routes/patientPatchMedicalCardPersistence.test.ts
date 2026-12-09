@@ -57,57 +57,109 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 
 		await withFixtureTenant(ORG_A_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_A_ID,
-				name: "Клиника Альфа Тест",
-				createdAt: new Date(),
-				updatedAt: new Date(),
-			});
-			await tx.insert(users).values({
-				id: DOCTOR_A_ID,
-				organizationId: ORG_A_ID,
-				email: "doctorA_patch@dente.ru",
-				fullName: "Д-р Тестов А.А.",
-				role: "doctor",
-				createdAt: new Date(),
-			});
-			await tx.insert(patients).values({
-				id: PATIENT_A_ID,
-				organizationId: ORG_A_ID,
-				fullName: "Пациент Альфа Изначальный",
-				phone: "+79001112233",
-				birthDate: "1988-03-15",
-				status: "active",
-				createdAt: new Date(),
-				updatedAt: new Date(),
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_A_ID,
+					name: "Клиника Альфа Тест",
+					createdAt: new Date(),
+					updatedAt: new Date(),
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_A_ID,
+					organizationId: ORG_A_ID,
+					email: "doctorA_patch@dente.ru",
+					fullName: "Д-р Тестов А.А.",
+					role: "doctor",
+					createdAt: new Date(),
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						email: "doctorA_patch@dente.ru",
+						fullName: "Д-р Тестов А.А.",
+						role: "doctor",
+					},
+				});
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_A_ID,
+					organizationId: ORG_A_ID,
+					fullName: "Пациент Альфа Изначальный",
+					phone: "+79001112233",
+					birthDate: "1988-03-15",
+					status: "active",
+					createdAt: new Date(),
+					updatedAt: new Date(),
+				})
+				.onConflictDoUpdate({
+					target: patients.id,
+					set: {
+						fullName: "Пациент Альфа Изначальный",
+						phone: "+79001112233",
+						birthDate: "1988-03-15",
+						status: "active",
+						administrativeProfile: null,
+						updatedAt: new Date(),
+					},
+				});
 		});
 
 		await withFixtureTenant(ORG_B_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_B_ID,
-				name: "Клиника Бета Тест",
-				createdAt: new Date(),
-				updatedAt: new Date(),
-			});
-			await tx.insert(users).values({
-				id: DOCTOR_B_ID,
-				organizationId: ORG_B_ID,
-				email: "doctorB_patch@dente.ru",
-				fullName: "Д-р Бетов Б.Б.",
-				role: "doctor",
-				createdAt: new Date(),
-			});
-			await tx.insert(patients).values({
-				id: PATIENT_B_ID,
-				organizationId: ORG_B_ID,
-				fullName: "Пациент Бета Чужой",
-				phone: "+79004445566",
-				birthDate: "1992-07-20",
-				status: "active",
-				createdAt: new Date(),
-				updatedAt: new Date(),
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_B_ID,
+					name: "Клиника Бета Тест",
+					createdAt: new Date(),
+					updatedAt: new Date(),
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_B_ID,
+					organizationId: ORG_B_ID,
+					email: "doctorB_patch@dente.ru",
+					fullName: "Д-р Бетов Б.Б.",
+					role: "doctor",
+					createdAt: new Date(),
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						email: "doctorB_patch@dente.ru",
+						fullName: "Д-р Бетов Б.Б.",
+						role: "doctor",
+					},
+				});
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_B_ID,
+					organizationId: ORG_B_ID,
+					fullName: "Пациент Бета Чужой",
+					phone: "+79004445566",
+					birthDate: "1992-07-20",
+					status: "active",
+					createdAt: new Date(),
+					updatedAt: new Date(),
+				})
+				.onConflictDoUpdate({
+					target: patients.id,
+					set: {
+						fullName: "Пациент Бета Чужой",
+						phone: "+79004445566",
+						birthDate: "1992-07-20",
+						status: "active",
+						administrativeProfile: null,
+						updatedAt: new Date(),
+					},
+				});
 		});
 
 		app = createTenantTestApp();
@@ -279,5 +331,92 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 		});
 
 		assert.strictEqual(res.statusCode, 400, "Invalid UUID must return 400");
+	});
+
+	it("5. preferredLocale persists in PG18 JSONB administrative_profile, survives partial updates, and rejects invalid locales", async (t) => {
+		if (!dbAvailable) return t.skip("Database unavailable");
+
+		const headers = {
+			authorization: `Bearer ${tokenDoctorA}`,
+			"x-dente-clinic-token": tokenDoctorA,
+			"x-dente-staff-token": tokenDoctorA,
+			"x-dente-tenant-id": ORG_A_ID,
+			"content-type": "application/json",
+		};
+
+		// 5a. Reject unsupported locale with 400
+		const badRes = await app.inject({
+			method: "PUT",
+			url: `/api/patients/${PATIENT_A_ID}/administrative-profile`,
+			headers,
+			payload: { preferredLocale: "fr-FR" },
+		});
+		assert.strictEqual(badRes.statusCode, 400, "Unsupported locale must return 400");
+
+		// 5b. Save ar-AE via PUT /administrative-profile
+		const putRes = await app.inject({
+			method: "PUT",
+			url: `/api/patients/${PATIENT_A_ID}/administrative-profile`,
+			headers,
+			payload: { preferredLocale: "ar-AE" },
+		});
+		assert.strictEqual(putRes.statusCode, 200, `Expected 200, got ${putRes.statusCode}: ${putRes.body}`);
+		const putBody = JSON.parse(putRes.body);
+		assert.strictEqual(putBody.administrativeProfile?.preferredLocale, "ar-AE");
+
+		// 5c. Partial update of another administrative field must NOT wipe preferredLocale
+		const partialRes = await app.inject({
+			method: "PUT",
+			url: `/api/patients/${PATIENT_A_ID}/administrative-profile`,
+			headers,
+			payload: { preferredAppointmentNote: "Утренние слоты" },
+		});
+		assert.strictEqual(partialRes.statusCode, 200);
+		const partialBody = JSON.parse(partialRes.body);
+		assert.strictEqual(partialBody.administrativeProfile?.preferredLocale, "ar-AE");
+		assert.strictEqual(partialBody.administrativeProfile?.preferredAppointmentNote, "Утренние слоты");
+
+		// 5d. GET /api/patients/:patientId & GET /api/patients return preferredLocale
+		const getOneRes = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_A_ID}`,
+			headers,
+		});
+		assert.strictEqual(getOneRes.statusCode, 200);
+		assert.strictEqual(JSON.parse(getOneRes.body).administrativeProfile?.preferredLocale, "ar-AE");
+
+		const getListRes = await app.inject({
+			method: "GET",
+			url: "/api/patients",
+			headers,
+		});
+		assert.strictEqual(getListRes.statusCode, 200);
+		const listRaw: unknown = JSON.parse(getListRes.body);
+		const found = Array.isArray(listRaw)
+			? listRaw.find(
+					(item): item is { id: string; administrativeProfile?: { preferredLocale?: string | null } | null } =>
+						typeof item === "object" && item !== null && "id" in item && item.id === PATIENT_A_ID,
+				)
+			: undefined;
+		assert.strictEqual(found?.administrativeProfile?.preferredLocale, "ar-AE");
+
+		// 5e. PATCH /api/patients/:patientId can update preferredLocale and clearing with null works
+		const patchRes = await app.inject({
+			method: "PATCH",
+			url: `/api/patients/${PATIENT_A_ID}`,
+			headers,
+			payload: { administrativeProfile: { preferredLocale: "en-US" } },
+		});
+		assert.strictEqual(patchRes.statusCode, 200);
+		assert.strictEqual(JSON.parse(patchRes.body).administrativeProfile?.preferredLocale, "en-US");
+
+		const clearRes = await app.inject({
+			method: "PUT",
+			url: `/api/patients/${PATIENT_A_ID}/administrative-profile`,
+			headers,
+			payload: { preferredLocale: null },
+		});
+		assert.strictEqual(clearRes.statusCode, 200);
+		assert.strictEqual(JSON.parse(clearRes.body).administrativeProfile?.preferredLocale, null);
 	});
 });

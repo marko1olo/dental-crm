@@ -98,7 +98,7 @@ describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () 
 		assert.equal(badRejectRes.statusCode, 400);
 	});
 
-	it("3. Executes nudges & pending queries inside withTenantCtx and returns 404 for unknown approvalId", async () => {
+	it("3. Executes nudges & pending queries inside tenant read context and returns 404 for unknown approvalId", async () => {
 		const nudgesRes = await app.inject({
 			method: "GET",
 			url: "/api/agent/nudges",

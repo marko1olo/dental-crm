@@ -5,7 +5,6 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import Fastify from "fastify";
 import { eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { registerDicomwebRoutes } from "../../routes/dicomweb/modules/dicomwebRegistration.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -133,13 +132,13 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 		}
 	});
 
-	it("binds wadoFramesRoute queries to withTenantCtx tx and blocks cross-tenant access", async () => {
+	it("binds wadoFramesRoute queries to withTenantReadCtx tx and blocks cross-tenant access", async () => {
 		const app = Fastify({ logger: false });
 		await registerDicomwebRoutes(app);
 		await app.ready();
 
 		try {
-			// Org B must NEVER resolve Org A's study/instance frame inside withTenantCtx RLS
+			// Org B must NEVER resolve Org A's study/instance frame inside withTenantReadCtx RLS
 			const crossTenantRes = await app.inject({
 				method: "GET",
 				url: `/api/dicomweb/studies/${studyUid}/series/${seriesUid}/instances/${instanceUid}/frames/1`,

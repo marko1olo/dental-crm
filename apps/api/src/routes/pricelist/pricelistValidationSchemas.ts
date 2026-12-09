@@ -19,6 +19,29 @@ export const batchRepriceBodySchema = z
 	.strict();
 export type BatchRepriceBody = z.infer<typeof batchRepriceBodySchema>;
 
+export const bulkPriceAdjustBodySchema = z
+	.object({
+		percentChange: z.number().min(-90).max(500).optional(),
+		fixedKopecksChange: z.number().int().min(-100_000_000).max(100_000_000).optional(),
+		roundMode: z.enum(["none", "round_10", "round_50", "round_100", "round_500"]).default("none"),
+		category: z.string().trim().min(1).optional(),
+		specialty: z.string().trim().min(1).optional(),
+		serviceIds: z.array(z.string().uuid()).min(1).max(2000).optional(),
+		dryRun: z.boolean().default(false),
+	})
+	.strict()
+	.refine(
+		(val) =>
+			val.percentChange !== undefined ||
+			val.fixedKopecksChange !== undefined ||
+			val.roundMode !== "none",
+		{
+			message:
+				"Укажите процент изменения, фиксированную корректировку в копейках или шаг округления.",
+		},
+	);
+export type BulkPriceAdjustBody = z.infer<typeof bulkPriceAdjustBodySchema>;
+
 export const pricelistExportQuerySchema = z
 	.object({
 		format: z.enum(["csv", "json"]).default("csv"),

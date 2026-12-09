@@ -18,6 +18,7 @@ import {
 import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.js";
 import { nameKey } from "../../services/patients/duplicateDetection.js";
 import { patientReferenceColumns } from "../../services/patients/patientMerge.js";
+import { withSuperuserBypass } from "../../db/rls.js";
 import { withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -95,7 +96,7 @@ describe("связи карточки пациента в базе", () => {
 	test("список ссылок берётся из каталога и не пуст", async (context) => {
 		let columns: Awaited<ReturnType<typeof patientReferenceColumns>>;
 		try {
-			columns = await patientReferenceColumns();
+			columns = await withSuperuserBypass((tx) => patientReferenceColumns(tx));
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
 			databaseAvailable = false;
@@ -174,7 +175,7 @@ describe("поиск и слияние дублей", () => {
 		process.env.NODE_ENV = "development";
 
 		// Оба хука боевого server.ts: организация из запроса кладётся в
-		// request.tenantId, а обработчик оборачивается в withTenantCtx. Без второго
+		// request.tenantId, а обработчик оборачивается в withTenantReadCtx/withTenantWriteCtx. Без второго
 		// маршрут под FORCE RLS не увидел бы ни одной карточки и списки дублей
 		// приходили бы пустыми.
 		app = createTenantTestApp();
@@ -317,7 +318,7 @@ describe("поиск и слияние дублей", () => {
 						organizationId: ORG_ID,
 						patientId: DUP_SECOND,
 						visitId,
-						amountRub: 5400,
+						amountKopecks: 540_000,
 						status: "paid",
 					})
 					.onConflictDoNothing();
@@ -489,7 +490,7 @@ describe("поиск и слияние дублей", () => {
 
 		const movedPayments = await withFixtureTenant(ORG_ID, async () =>
 			db
-				.select({ amountRub: payments.amountRub })
+				.select({ amountKopecks: payments.amountKopecks })
 				.from(payments)
 				.where(
 					and(
@@ -499,7 +500,7 @@ describe("поиск и слияние дублей", () => {
 				),
 		);
 		assert.equal(movedPayments.length, 1);
-		assert.equal(movedPayments[0]?.amountRub, 5400);
+		assert.equal(movedPayments[0]?.amountKopecks, 540_000);
 
 		const movedVisits = await withFixtureTenant(ORG_ID, async () =>
 			db

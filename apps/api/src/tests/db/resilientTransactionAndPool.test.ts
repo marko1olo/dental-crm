@@ -27,7 +27,7 @@ import {
 	isRetryablePgError,
 	withResilientTransaction,
 } from "../../db/resilientTransaction.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { idempotencyKeys, organizations } from "../../db/schema.js";
 import {
 	clearInMemoryIdempotencyCache,
@@ -60,7 +60,7 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 
 	before(async () => {
 		try {
-			await db.execute(sql`SELECT 1`);
+			await withSuperuserBypass(async (tx) => tx.execute(sql`SELECT 1`));
 			dbAvailable = true;
 
 			// Seed test fixture organization under tenant context
@@ -405,12 +405,12 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(recordedContexts[1].clinic, FIXTURE_CLINIC);
 		});
 
-		test("reentrant execution inside withTenantCtx reuses ambient transaction without deadlocking pool", async (t) => {
+		test("reentrant execution inside withTenantWriteCtx reuses ambient transaction without deadlocking pool", async (t) => {
 			if (!dbAvailable) return t.skip("Database is unavailable");
 
 			const initialWaiting = pool.waitingCount;
 
-			const result = await withTenantCtx(FIXTURE_ORG, async (_outerTx) => {
+			const result = await withTenantWriteCtx(FIXTURE_ORG, async (_outerTx) => {
 				return await withResilientTransaction(async (innerTx) => {
 					const tenantRes = await innerTx.execute(
 						sql`SELECT current_setting('app.current_tenant', true) AS tenant`,
@@ -933,7 +933,7 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 			assert.equal(res.statusCode, 201);
 
 			// Direct PostgreSQL inspection under tenant context
-			await withTenantCtx(FIXTURE_ORG, async (tx) => {
+			await withTenantReadCtx(FIXTURE_ORG, async (tx) => {
 				const [record] = await tx
 					.select()
 					.from(idempotencyKeys)

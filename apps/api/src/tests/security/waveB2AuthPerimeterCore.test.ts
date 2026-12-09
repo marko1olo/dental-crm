@@ -11,6 +11,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { db, runWithStrictUnscopedDbTrap, UnscopedTenantDbAccessError } from "../../db/client.js";
+import { withSuperuserBypass } from "../../db/rls.js";
 import { organizations, patients, users } from "../../db/schema.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { isDevelopmentSyntheticAdminSecret } from "../../security/bypass.js";
@@ -440,7 +441,7 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 		const sessionId2 = crypto.randomUUID();
 
 		try {
-			await db.execute(sql`SELECT 1`);
+			await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
 		} catch (err) {
 			if (isDatabaseUnavailable(err)) {
 				context.skip("PostgreSQL 18 недоступен");

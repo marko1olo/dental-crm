@@ -25,10 +25,16 @@ export {
 
 export {
 	batchRepriceServicesInDb,
+	bulkAdjustPricelistInDb,
+	computeBulkAdjustedKopecks,
 	computeRepricedAmount,
 	seedBaseline804nServicesInDb,
 	type BatchRepriceOptions,
 	type BatchRepriceResult,
+	type BulkPriceAdjustOptions,
+	type BulkPriceAdjustPreviewItem,
+	type BulkPriceAdjustResult,
+	type BulkPriceRoundingRule,
 	type PriceRoundingRule,
 } from "./pricelistModules/pricelistSeedAndReprice.js";
 

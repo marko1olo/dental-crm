@@ -7,7 +7,6 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { withTenantCtx } from "../../db/rls.js";
 import { createTenantTestApp, closeAllTenantTestApps } from "../support/tenantTestApp.js";
 import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { registerStudiesRoutes } from "../../routes/imaging/studiesRoutes.js";
@@ -128,7 +127,9 @@ describe("Domain 61: Radiology DICOM Anonymization, Path Traversal & Async I/O F
 	after(async () => {
 		await closeAllTenantTestApps();
 		if (fs.existsSync(tempDicomPath)) {
-			await fsp.unlink(tempDicomPath).catch(() => {});
+			await fsp.unlink(tempDicomPath).catch((err: unknown) => {
+				console.warn("[domain61RadiologyDicomFixer.test] cleanup unlink failed:", err);
+			});
 		}
 		await withFixtureTenant(orgId, async () => {
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));

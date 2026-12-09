@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
 import { handleAnalyzePricelist, handleIngestPricelist } from "./handlersAnalyzeAndIngest.js";
 import { handleBatchImport, handleSeedBaseline804n, handleSeedStandardCatalog } from "./handlersBatchImportAndSeed.js";
 import {
@@ -10,10 +10,11 @@ import {
 	handleUpdateCatalogItem,
 	handleUpdateServiceBom,
 } from "./handlersCatalogCrud.js";
-import { handleExportPricelist, handleBatchReprice } from "./handlersExportAndReprice.js";
+import { handleExportPricelist, handleBatchReprice, handleBulkAdjustPricelist } from "./handlersExportAndReprice.js";
 import { handleGetPricelists, handleGetCategories } from "./handlersGetAndCategories.js";
 import { handleParseFile } from "./handlersParseFile.js";
 import { handleScanAndImport } from "./handlersScanAndImport.js";
+import { bulkPriceAdjustBodySchema } from "./types.js";
 
 export {
 	handleGetPricelists,
@@ -33,6 +34,7 @@ export {
 	handleSeedStandardCatalog,
 	handleExportPricelist,
 	handleBatchReprice,
+	handleBulkAdjustPricelist,
 };
 
 const PRICELIST_READ_PERMISSION = {
@@ -257,5 +259,17 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
 		schema: pricelistMutationSchema,
 		handler: ({ organizationId, request, reply }) => handleBatchReprice(request, reply, organizationId),
+	});
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/pricelist/bulk-adjust",
+		permission: PRICELIST_WRITE_PERMISSION,
+		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		bodySchema: bulkPriceAdjustBodySchema,
+		idempotency: "required_header",
+		validationErrorCode: "PricelistValidationError",
+		validationErrorMessage: "Некорректные параметры массовой индексации цен.",
+		execute: async ({ tx, organizationId, body, request, reply }) =>
+			handleBulkAdjustPricelist(tx, organizationId, body, request, reply),
 	});
 }

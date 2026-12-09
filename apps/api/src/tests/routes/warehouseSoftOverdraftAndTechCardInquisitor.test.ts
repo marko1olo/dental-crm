@@ -27,7 +27,7 @@ import {
 	users,
 } from "../../db/schema.js";
 import { inventoryRoutes as warehouseRoutes } from "../../routes/inventory.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { FefoStockService } from "../../services/inventory/fefoStockService.js";
 import { TreatmentConsumablesService } from "../../services/treatmentConsumablesService.js";
 import { deductImplantScrew } from "../../routes/clinicalImplants/deductImplantScrew.js";
@@ -110,7 +110,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 					minQty: "5.000",
 					criticalThreshold: "5.000",
 					pricePerUnit: "95.00",
-					unitCostRub: "95.00",
+					unitCostKopecks: 9500,
 				});
 
 				// 2. Композит (остаток 0 — моделируем задержку накладной поставщика)
@@ -125,7 +125,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 					minQty: "1.000",
 					criticalThreshold: "1.000",
 					pricePerUnit: "1200.00",
-					unitCostRub: "1200.00",
+					unitCostKopecks: 120_000,
 				});
 
 				// 3. Иглы стоматологические (партии для FEFO)
@@ -140,7 +140,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 					minQty: "10.000",
 					criticalThreshold: "10.000",
 					pricePerUnit: "15.00",
-					unitCostRub: "15.00",
+					unitCostKopecks: 1500,
 				});
 
 				// Партия 1: ранняя дата (2026-06-01, остаток 3)
@@ -320,7 +320,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 		if (!databaseReady) return;
 
 		const bomVisitId = fixtureUuid("wh-inquisitor", 44);
-		const result = await withTenantCtx(ORG_ID, async (tx) => {
+		const result = await withTenantWriteCtx(ORG_ID, async (tx) => {
 			return TreatmentConsumablesService.deductForVisit(tx, {
 				organizationId: ORG_ID,
 				visitId: bomVisitId,
@@ -418,9 +418,8 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 				stockQuantity: "3",
 				currentQty: "3",
 				criticalThreshold: "1",
-				unitCostRub: "12000.00",
-				unitCostKopecks: 1200000n,
-				pricePerUnitKopecks: 1200000n,
+				unitCostKopecks: 1200000,
+				pricePerUnitKopecks: 1200000,
 			});
 
 			await deductImplantScrew(tx, ORG_ID, STAFF_ID, {
@@ -442,7 +441,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 			});
 		});
 
-		const bomRes = await withTenantCtx(ORG_ID, async (tx) =>
+		const bomRes = await withTenantWriteCtx(ORG_ID, async (tx) =>
 			TreatmentConsumablesService.deductForVisit(tx, {
 				organizationId: ORG_ID,
 				visitId: sharedVisitId,

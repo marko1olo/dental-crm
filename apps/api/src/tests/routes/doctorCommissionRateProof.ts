@@ -53,7 +53,7 @@ import {
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
 
 const now = new Date();
 const PERIOD_FROM = new Date(now.getTime() - 24 * 3600 * 1000).toISOString();
@@ -141,7 +141,7 @@ async function readPayoutRow(
 
 /** Строки ставок врача прямо из базы: сколько их и какие активны. */
 async function ratesInDb(organizationId: string, userId: string) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		return tx
 			.select({
 				commissionPct: doctorCommissions.commissionPct,
@@ -228,7 +228,7 @@ async function prove(app: FastifyInstance, created: string[]): Promise<void> {
 				organizationId,
 				patientId: patient.id,
 				visitId: visit.id,
-				amountRub: REVENUE_RUB,
+				amountKopecks: REVENUE_RUB * 100,
 				status: "paid",
 				paidAt: new Date(PAID_AT),
 			});

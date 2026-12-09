@@ -39,7 +39,7 @@ describe("ДМС договоры — Zod body (null → 400, не 500)", () => 
 
 	async function postContract(
 		opts: {
-			body?: unknown;
+			body?: Record<string, unknown>;
 			rawPayload?: string | Buffer | null;
 			withAuth?: boolean;
 		} = {},
@@ -55,8 +55,7 @@ describe("ДМС договоры — Zod body (null → 400, не 500)", () => 
 			method: "POST";
 			url: string;
 			headers: Record<string, string>;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			payload?: any;
+			payload?: string | Buffer | Record<string, unknown>;
 		} = {
 			method: "POST",
 			url: "/api/insurance/contracts",
@@ -84,7 +83,7 @@ describe("ДМС договоры — Zod body (null → 400, не 500)", () => 
 	async function putContract(
 		contractId: string,
 		opts: {
-			body?: unknown;
+			body?: Record<string, unknown>;
 			rawPayload?: string | Buffer | null;
 			withAuth?: boolean;
 		} = {},
@@ -100,8 +99,7 @@ describe("ДМС договоры — Zod body (null → 400, не 500)", () => 
 			method: "PUT";
 			url: string;
 			headers: Record<string, string>;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			payload?: any;
+			payload?: string | Buffer | Record<string, unknown>;
 		} = {
 			method: "PUT",
 			url: `/api/insurance/contracts/${contractId}`,
@@ -171,7 +169,7 @@ describe("ДМС договоры — Zod body (null → 400, не 500)", () => 
 			authTokenSecret(),
 		);
 
-		// Оба хука изоляции боевого server.ts: без обёртки `withTenantCtx` маршрут
+		// Оба хука изоляции боевого server.ts: без обёртки `withTenantReadCtx`/`withTenantWriteCtx` маршрут
 		// договоров не видит ни одной строки своей же клиники.
 		app = createTenantTestApp();
 		await app.register(idempotencyPlugin);

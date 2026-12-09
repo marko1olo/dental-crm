@@ -175,8 +175,8 @@ describe("церемония подписания дневника одинак�
 					organizationId,
 					code: `U5-${label}-${uniqueSuffix}`,
 					title: `Лечение кариеса (${label})`,
-					basePriceRub: 4500,
-					priceRub: 4500,
+					basePriceKopecks: 450_000,
+					priceKopecks: 450_000,
 				})
 				.returning({ id: serviceCatalogItems.id });
 			assert.ok(service);
@@ -188,7 +188,7 @@ describe("церемония подписания дневника одинак�
 					name: `Композит U5-${label}-${uniqueSuffix}`,
 					stockQuantity: stock,
 					currentQty: START_STOCK,
-					unitCostRub: "123.45",
+					unitCostKopecks: 12345,
 				})
 				.returning({ id: inventoryItems.id });
 			assert.ok(item);
@@ -216,8 +216,8 @@ describe("церемония подписания дневника одинак�
 					serviceId: service.id,
 					title: `Лечение кариеса (${label})`,
 					quantity: treatmentQuantity,
-					priceRub: 4500,
-					unitPriceRub: 4500,
+					priceKopecks: 450_000,
+					unitPriceKopecks: 450_000,
 					status: "approved",
 				})
 				.returning({ id: treatmentItems.id });
@@ -358,7 +358,7 @@ describe("церемония подписания дневника одинак�
 
 		// Оба хука изоляции боевого server.ts: первый наполняет request.user, из
 		// которого diary.ts берёт роль и идентификатор врача, второй оборачивает
-		// обработчик в `withTenantCtx` — без него церемония не видит ни визита, ни
+		// обработчик в `withTenantReadCtx`/`withTenantWriteCtx` — без него церемония не видит ни визита, ни
 		// склада своей же клиники и читает ноль строк без единой ошибки.
 		app = createTenantTestApp();
 		await registerDiaryRoutes(app);

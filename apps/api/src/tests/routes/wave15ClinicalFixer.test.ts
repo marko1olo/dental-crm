@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import { communicationCampaigns } from "../../db/communicationsSchema.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	clinics,
 	communicationOutbox,
@@ -119,7 +119,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 					patientId: PATIENT_A1,
 					doctorId: DOCTOR_A,
 					name: "План пациента A1",
-					totalPriceRub: "0",
+					totalPriceKopecks: 0,
 				})
 				.onConflictDoNothing();
 			await db
@@ -324,7 +324,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 		assert.equal(cancelled.ok, true);
 		assert.equal(cancelled.cancelledMessages, 1);
 
-		await withTenantCtx(ORG_A, async (tx) => {
+		await withTenantReadCtx(ORG_A, async (tx) => {
 			const [camp] = await tx
 				.select({ status: communicationCampaigns.status })
 				.from(communicationCampaigns)

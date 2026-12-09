@@ -90,7 +90,7 @@ export function isProxyProtocolSupported(protocol: string): boolean {
 }
 
 export const DEFAULT_FALLBACK_SOCKS5_PROXY =
-	"socks5://dente_proxy:DenteSecureSocks2026!@62.84.100.97:1080";
+	"socks5://dente_proxy:DenteSecureSocks2026!@80.85.247.137:1080";
 
 export function getGlobalProxyUrl(provider?: string): string | undefined {
 	const env = process.env;

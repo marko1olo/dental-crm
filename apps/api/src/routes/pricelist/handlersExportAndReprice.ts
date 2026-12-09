@@ -7,14 +7,17 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	batchRepriceServicesInDb,
+	bulkAdjustPricelistInDb,
 	getServiceCatalogBatchForOrganization,
 	ServiceCatalogStorageDisabledError,
 } from "../../db/pricelistQuery.js";
+import type { TenantDb } from "../../db/rls.js";
 import { requireOrganizationId } from "../../security/identity.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { formatPricelistCsvHeader, formatPricelistCsvRow } from "./spreadsheetImport.js";
 import {
 	batchRepriceBodySchema,
+	type BulkPriceAdjustBody,
 	pricelistExportQuerySchema,
 } from "./types.js";
 
@@ -90,6 +93,32 @@ export async function handleExportPricelist(
 	);
 
 	return reply.send(csvStream);
+}
+
+export async function handleBulkAdjustPricelist(
+	tx: TenantDb,
+	organizationId: string,
+	body: BulkPriceAdjustBody,
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
+	try {
+		const result = await bulkAdjustPricelistInDb(tx, organizationId, body);
+		return reply.code(200).send(result);
+	} catch (error) {
+		if (error instanceof ServiceCatalogStorageDisabledError) {
+			return reply.code(503).send({
+				error: "ServiceCatalogStorageDisabled",
+				message:
+					"Хранилище прейскуранта отключено: настройте базу данных для сохранения изменений.",
+			});
+		}
+		request.log.error({ err: error }, "Ошибка при массовой индексации прейскуранта");
+		return reply.code(500).send({
+			error: "PricelistBulkAdjustError",
+			message: "Не удалось выполнить массовую корректировку цен прейскуранта.",
+		});
+	}
 }
 
 export async function handleBatchReprice(

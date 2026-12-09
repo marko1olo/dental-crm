@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
 	cashBoxes,
@@ -86,7 +85,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 		assert.equal(seedResult.warehouseId, DEMO_WAREHOUSE_ID);
 
 		// Проверяем физическое наличие данных в БД под контекстом DEMO_SHOWCASE_ORG_ID
-		await withTenantCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+		await withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
 			// Организация
 			const [org] = await tx
 				.select()
@@ -308,7 +307,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 		assert.equal(secondRun.alreadyExisted, true, "Should report alreadyExisted on second call");
 
 		// Проверяем, что число строк не удвоилось
-		await withTenantCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+		await withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
 			const staff = await tx
 				.select()
 				.from(users)
@@ -334,28 +333,30 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 		const prodClinicId = "dce70000-7777-4000-8000-000000000002";
 
 		// Проверяем, является ли текущее соединение SUPERUSER/BYPASSRLS
-		const roleInfo = await db.execute(
-			sql`SELECT (rolsuper OR rolbypassrls) AS needs_role_switch FROM pg_roles WHERE rolname = current_user`,
-		);
-		const needsRoleSwitch = Boolean(
-			(roleInfo.rows[0] as { needs_role_switch?: boolean } | undefined)?.needs_role_switch,
-		);
-
-		if (needsRoleSwitch) {
-			await db.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-			`);
-		}
+		const needsRoleSwitch = await withSuperuserBypass(async (tx) => {
+			const roleInfo = await tx.execute(
+				sql`SELECT (rolsuper OR rolbypassrls) AS needs_role_switch FROM pg_roles WHERE rolname = current_user`,
+			);
+			const switchNeeded = Boolean(
+				(roleInfo.rows[0] as { needs_role_switch?: boolean } | undefined)?.needs_role_switch,
+			);
+			if (switchNeeded) {
+				await tx.execute(sql`
+					DO $$ BEGIN
+						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
+							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
+						END IF;
+					END $$;
+					GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
+					GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
+					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
+				`);
+			}
+			return switchNeeded;
+		});
 
 		// Создаем тестовую боевую организацию
-		await withTenantCtx(prodOrgId, async (tx) => {
+		await withTenantWriteCtx(prodOrgId, async (tx) => {
 			await tx
 				.insert(organizations)
 				.values({

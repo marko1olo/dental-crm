@@ -181,8 +181,8 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 					sku: "BLX-4010",
 					category: "implant_screw",
 					stockQuantity: "10.000",
-					pricePerUnitKopecks: 2200000n,
-					unitCostKopecks: 2200000n,
+					pricePerUnitKopecks: 2200000,
+					unitCostKopecks: 2200000,
 					lotNumber: "LOT-W16-01",
 					expirationDate: "2029-12-31",
 					unit: "шт",
@@ -447,7 +447,7 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 		assert.equal(rowInOrgA.status, "active", "Foreign org upsert must NOT overwrite Org A certificate");
 	});
 
-	it("W16-SPEC-05: visitPerioRoutes and periodontogram services reuse outer tx without nested withTenantCtx", async (t) => {
+	it("W16-SPEC-05: visitPerioRoutes and periodontogram services reuse outer tx without nested tenant context", async (t) => {
 		if (!dbAvailable) return t.skip();
 
 		const savedInsideOuterTx = await withFixtureTenant(ORG_A, async (tx) => {

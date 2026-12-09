@@ -3,7 +3,7 @@ import { after, before, describe, test } from "node:test";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	communicationOutbox,
 	organizations,
@@ -236,7 +236,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		assert.equal(reqCodeBody.smsSent, true);
 		assert.equal(reqCodeBody.timeoutSeconds, 60);
 
-		const [outboxSms] = await withTenantCtx(ORG_ID, async (tx) =>
+		const [outboxSms] = await withTenantReadCtx(ORG_ID, async (tx) =>
 			tx
 				.select({ body: communicationOutbox.body })
 				.from(communicationOutbox)
@@ -294,7 +294,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		assert.equal(listBody.success, true);
 		assert.ok(Array.isArray(listBody.plans));
 		assert.ok(listBody.plans.length >= 1);
-		assert.ok(listBody.plans.every((p: any) => p.patientId === PATIENT_ID));
+		assert.ok(listBody.plans.every((p: { patientId?: string }) => p.patientId === PATIENT_ID));
 	});
 
 	test("5. PATCH /api/treatment-plans/:id updates plan fields", async () => {

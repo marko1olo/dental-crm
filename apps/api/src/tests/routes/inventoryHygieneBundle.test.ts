@@ -6,13 +6,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { quickWriteoffVisitBundle } from "../../services/treatmentConsumables/bundleWriteoffService.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 
 describe("Inventory Hygiene Bundle Write-off with Soft Overdraft", () => {
 	it("успешно списывает бандл профгигиены (порошок, паста Cleanic, щетка, фторлак) с soft overdraft", async () => {
 		const testOrgId = "00000000-0000-0000-0000-000000000001";
 
-		await withTenantCtx(testOrgId, async (tx) => {
+		await withTenantWriteCtx(testOrgId, async (tx) => {
 			const result = await quickWriteoffVisitBundle(tx, {
 				organizationId: testOrgId,
 				visitType: "hygiene",

@@ -241,7 +241,7 @@ describe("рассылки пациентам", () => {
 		if (!databaseAvailable) return context.skip("база недоступна");
 
 		// В бою отбор вызывается из previewCampaign/launchCampaign, а те — из
-		// маршрута под `withTenantCtx`. Прямой вызов без контекста читал бы ноль
+		// маршрута под `withTenantReadCtx`. Прямой вызов без контекста читал бы ноль
 		// пациентов, и «отобран один» краснело бы на пустой выборке.
 		const audience = await withFixtureTenant(ORG_ID, async () =>
 			resolveAudience({

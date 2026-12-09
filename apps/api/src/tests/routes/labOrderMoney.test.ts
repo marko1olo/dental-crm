@@ -104,7 +104,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 			authTokenSecret(),
 		);
 
-		// Оба хука изоляции боевого server.ts: без обёртки `withTenantCtx` маршрут
+		// Оба хука изоляции боевого server.ts: без обёртки `withTenantReadCtx`/`withTenantWriteCtx` маршрут
 		// заказов ЗТЛ не видит ни пациента, ни врача своей же клиники.
 		app = createTenantTestApp();
 		await registerLabRoutes(app);

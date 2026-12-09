@@ -123,7 +123,9 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 		if (databaseReady) {
 			try {
 				await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-			} catch {}
+			} catch (err) {
+				console.warn("[telephonyCallerLookup] fixture cleanup failed:", err);
+			}
 		}
 	});
 

@@ -276,8 +276,8 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 				stockQuantity: "10",
 				minQty: "5",
 				criticalThreshold: "5",
-				unitCostKopecks: 1500n,
-				pricePerUnitKopecks: 1500n,
+				unitCostKopecks: 1500,
+				pricePerUnitKopecks: 1500,
 			});
 		});
 
@@ -520,7 +520,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 		assert.equal(certs.length, 1);
 	});
 
-	test("P1-4.2: imagingWorkbenchBundles shares caller TX without nested withTenantCtx", async () => {
+	test("P1-4.2: imagingWorkbenchBundles shares caller TX without nested tenant context", async () => {
 		const previewBody = await withTenantReadCtx(ORG_ID, () =>
 			parseDicomSeriesManifest(ORG_ID, {
 				sourceName: "Test CBCT Folder",

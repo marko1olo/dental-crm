@@ -77,12 +77,9 @@ describe("DEF-EXP-02: /api/export/{patients,leads} CSV BOM, Formula Safety, bala
 				patientId: PATIENT_A_ID,
 				title: "Консультация",
 				quantity: "1",
-				priceRub: 1500,
-				unitPriceRub: 1500,
-				discountRub: 0,
-				priceKopecks: 150000n,
-				unitPriceKopecks: 150000n,
-				discountKopecks: 0n,
+				priceKopecks: 150000,
+				unitPriceKopecks: 150000,
+				discountKopecks: 0,
 				status: "completed",
 			});
 			await tx.insert(crmLeads).values({
@@ -171,7 +168,7 @@ describe("DEF-EXP-02: /api/export/{patients,leads} CSV BOM, Formula Safety, bala
 		assert.ok(row.notes?.includes("[Сведения защищены 152-ФЗ]"));
 	});
 
-	it("exports leads CSV/JSON strictly isolated by withTenantCtx RLS with BOM and formula protection", async () => {
+	it("exports leads CSV/JSON strictly isolated by withTenantReadCtx RLS with BOM and formula protection", async () => {
 		const csvRes = await app.inject({
 			method: "GET",
 			url: "/api/export/leads?format=csv",

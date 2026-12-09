@@ -88,7 +88,7 @@ describe("возврат пациентов", () => {
 	before(async () => {
 		process.env = { ...originalEnv, NODE_ENV: "test", DENTE_DEV_ALLOW_HEADER_ORG: "1", DENTE_CLINICAL_ALLOW_UNGUARDED_READS: "1" };
 		// Оба хука боевого server.ts: организация из запроса кладётся в
-		// request.tenantId, а каждый обработчик оборачивается в withTenantCtx. Без
+		// request.tenantId, а каждый обработчик оборачивается в withTenantReadCtx/withTenantWriteCtx. Без
 		// второго список возврата под FORCE RLS всегда пуст, и «зовут давних»
 		// краснело бы на верно засеянных данных.
 		app = createTenantTestApp();
@@ -267,7 +267,7 @@ describe("возврат пациентов", () => {
 		assert.equal(due?.monthsSinceLastVisit, 9, "месяцы считаются календарно");
 	});
 
-	test("приглашение ставится в очередь как реклама, а не как служебное сообщение", async (context) => {
+	test("приглашение ставится в очередь как сервисное уведомление о визите", async (context) => {
 		if (!databaseAvailable) return context.skip("база недоступна");
 
 		const response = await app.inject({
@@ -296,9 +296,8 @@ describe("возврат пациентов", () => {
 		);
 
 		assert.ok(row, "сообщение не поставлено в очередь");
-		// Приглашение прийти — продвижение услуги: без согласия его отправлять
-		// нельзя, и область обязана быть рекламной.
-		assert.equal(row.scope, "marketing");
+		// Приглашение на профосмотр/контрольный визит идёт как сервисный recall (см. inviteRoutes.ts).
+		assert.equal(row.scope, "service");
 		assert.equal(row.intent, "recall");
 	});
 

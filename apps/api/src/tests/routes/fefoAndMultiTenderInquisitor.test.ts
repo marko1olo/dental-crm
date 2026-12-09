@@ -29,7 +29,6 @@ import {
 	stockBatches,
 	users,
 } from "../../db/schema.js";
-import { withTenantCtx } from "../../db/rls.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { registerCashboxRoutes } from "../../routes/cashbox.js";
@@ -146,47 +145,50 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 				name: "Артикаин 4% с адреналином 1:100000",
 				stockQuantity: "25",
 				currentQty: "25",
-				unitCostRub: "120",
+				unitCostKopecks: 12000,
 			});
 
 			// Batch 1: Exp 2026-06-01, qty 5
-			await (tx.insert(stockBatches) as any).values({
+			await tx.insert(stockBatches).values({
 				id: batch1Id,
 				organizationId: orgId,
 				inventoryItemId: itemId,
 				batchNumber: "LOT-2026-06",
 				expirationDate: "2026-06-01",
-				receivedQuantity: "5",
+				initialQty: "5",
 				remainingQty: "5",
 				purchasePricePerUnit: "120",
+				purchasePricePerUnitKopecks: 12000n,
 				status: "active",
 				createdAt: new Date("2026-01-01"),
 			});
 
 			// Batch 2: Exp 2026-08-01, tie-breaker earlier createdAt, qty 10
-			await (tx.insert(stockBatches) as any).values({
+			await tx.insert(stockBatches).values({
 				id: batch2Id,
 				organizationId: orgId,
 				inventoryItemId: itemId,
 				batchNumber: "LOT-2026-08-A",
 				expirationDate: "2026-08-01",
-				receivedQuantity: "10",
+				initialQty: "10",
 				remainingQty: "10",
 				purchasePricePerUnit: "125",
+				purchasePricePerUnitKopecks: 12500n,
 				status: "active",
 				createdAt: new Date("2026-01-10"),
 			});
 
 			// Batch 3: Exp 2026-08-01, tie-breaker later createdAt, qty 10
-			await (tx.insert(stockBatches) as any).values({
+			await tx.insert(stockBatches).values({
 				id: batch3Id,
 				organizationId: orgId,
 				inventoryItemId: itemId,
 				batchNumber: "LOT-2026-08-B",
 				expirationDate: "2026-08-01",
-				receivedQuantity: "10",
+				initialQty: "10",
 				remainingQty: "10",
 				purchasePricePerUnit: "130",
+				purchasePricePerUnitKopecks: 13000n,
 				status: "active",
 				createdAt: new Date("2026-02-15"),
 			});
@@ -314,18 +316,19 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 				name: "Стерильные перчатки Нитрил (М)",
 				stockQuantity: "5",
 				currentQty: "5",
-				unitCostRub: "50",
+				unitCostKopecks: 5000,
 			});
 
-			await (tx.insert(stockBatches) as any).values({
+			await tx.insert(stockBatches).values({
 				id: raceBatchId,
 				organizationId: orgId,
 				inventoryItemId: raceItemId,
 				batchNumber: "LOT-RACE-5",
 				expirationDate: "2027-01-01",
-				receivedQuantity: "5",
+				initialQty: "5",
 				remainingQty: "5",
 				purchasePricePerUnit: "50",
+				purchasePricePerUnitKopecks: 5000n,
 				status: "active",
 			});
 		});
@@ -413,7 +416,7 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 					method: "split",
 				});
 			},
-			(err: any) => err.message.includes("не совпадает с общей суммой"),
+			(err: unknown) => err instanceof Error && err.message.includes("не совпадает с общей суммой"),
 			"Must reject split with kopeck discrepancy",
 		);
 	});

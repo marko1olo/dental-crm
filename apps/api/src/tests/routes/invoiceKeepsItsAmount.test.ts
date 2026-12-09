@@ -253,7 +253,7 @@ describe("сумма счёта не теряется по дороге в ба�
 		};
 
 		// Оба хука изоляции боевого server.ts: он наполняет request.user и
-		// оборачивает обработчик в `withTenantCtx`, без которого маршрут документов
+		// оборачивает обработчик в `withTenantReadCtx`/`withTenantWriteCtx`, без которого маршрут документов
 		// не видит ни клинику, ни план лечения.
 		app = createTenantTestApp();
 		await registerSettingsRoutes(app);

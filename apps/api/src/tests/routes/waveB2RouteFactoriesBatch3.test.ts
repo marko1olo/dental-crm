@@ -21,7 +21,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { z } from "zod";
-import { db } from "../../db/client.js";
+import { db, dbRaw } from "../../db/client.js";
 import {
 	appointments,
 	chairs,
@@ -65,7 +65,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
 const NS = `wave-b2-batch3-${randomUUID()}`;
@@ -686,8 +686,10 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 	});
 
 	test("8. Direct PG18 SET LOCAL ROLE + FORCE RLS filters out ORG_A rows under ORG_B and empty tenant", async () => {
-		const roleMeta = await db.execute(
-			sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
+		const roleMeta = await withSuperuserBypass((tx) =>
+			tx.execute(
+				sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
+			),
 		);
 		const firstMeta = roleMeta.rows[0];
 		const isPrivileged = Boolean(
@@ -700,19 +702,21 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 
 		// If running as superuser/bypassrls in local environment, ensure a non-bypass role exists for SET LOCAL ROLE check
 		if (isPrivileged) {
-			await db.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-			`);
+			await withSuperuserBypass((tx) =>
+				tx.execute(sql`
+					DO $$ BEGIN
+						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
+							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
+						END IF;
+					END $$;
+					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
+					GRANT SELECT ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
+				`),
+			);
 		}
 
 		// Under ORG_B tenant context + non-bypass role, direct SQL SELECT sees 0 ORG_A patients and 0 ORG_A reservations
-		await withTenantCtx(ORG_B_ID, async (tx) => {
+		await withTenantReadCtx(ORG_B_ID, async (tx) => {
 			if (isPrivileged) {
 				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 			} else {
@@ -733,7 +737,7 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 		});
 
 		// Without app.current_tenant in a non-bypass transaction, FORCE RLS returns 0 rows
-		await db.transaction(async (tx) => {
+		await dbRaw.transaction(async (tx) => {
 			if (isPrivileged) {
 				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 			} else {

@@ -8,7 +8,7 @@ import {
 import { db } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { registerStudiesRoutes } from "../../routes/imaging/studiesRoutes.js";
@@ -42,7 +42,7 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 
 	it("saves and retrieves calibrated millimeter measurements from PostgreSQL", async () => {
 		// 1. Create a transient test study row
-		await withTenantCtx(orgId, async () => {
+		await withTenantWriteCtx(orgId, async () => {
 			await db.insert(schema.imagingStudies).values({
 				id: studyId,
 				organizationId: orgId,
@@ -107,15 +107,30 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		assert.equal(saved.length, 2);
 		assert.equal(saved[0]?.toothCode, "46");
 		assert.equal(saved[0]?.toothNumber, "46");
-		assert.equal((saved[0]?.measurements as any)?.lengthMm, 10.5);
+		assert.equal(
+			typeof saved[0]?.measurements === "object" && saved[0].measurements !== null && "lengthMm" in saved[0].measurements
+				? saved[0].measurements.lengthMm
+				: undefined,
+			10.5,
+		);
 
 		// 3. Retrieve measurements
 		const loaded = await getImagingAnnotationsForStudy(orgId, studyId);
 		assert.equal(loaded.length, 2);
 		assert.equal(loaded[0]?.studyId, studyId);
 		assert.equal(loaded[0]?.toothCode, "46");
-		assert.equal((loaded[0]?.coordinates as any)?.startX, 120);
-		assert.equal((loaded[1]?.measurements as any)?.lengthMm, 7.2);
+		assert.equal(
+			typeof loaded[0]?.coordinates === "object" && loaded[0].coordinates !== null && "startX" in loaded[0].coordinates
+				? loaded[0].coordinates.startX
+				: undefined,
+			120,
+		);
+		assert.equal(
+			typeof loaded[1]?.measurements === "object" && loaded[1].measurements !== null && "lengthMm" in loaded[1].measurements
+				? loaded[1].measurements.lengthMm
+				: undefined,
+			7.2,
+		);
 
 		// 4. Atomic replace test: update with 1 new measurement
 		const updatedMeasurements = [
@@ -147,10 +162,15 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		assert.equal(replaced.length, 1);
 		const reloaded = await getImagingAnnotationsForStudy(orgId, studyId);
 		assert.equal(reloaded.length, 1);
-		assert.equal((reloaded[0]?.measurements as any)?.lengthMm, 12.0);
+		assert.equal(
+			typeof reloaded[0]?.measurements === "object" && reloaded[0].measurements !== null && "lengthMm" in reloaded[0].measurements
+				? reloaded[0].measurements.lengthMm
+				: undefined,
+			12.0,
+		);
 
 		// 5. Clean up test study and cascading annotations
-		await withTenantCtx(orgId, async () => {
+		await withTenantWriteCtx(orgId, async () => {
 			await db
 				.delete(schema.imagingStudies)
 				.where(
@@ -163,15 +183,19 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 	});
 
 	it("verifies radiology_studies view aliasing tooth_number", async () => {
-		const result = await db.execute(
-			`SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'radiology_studies' AND column_name IN ('tooth_code', 'tooth_number') ORDER BY column_name;`
+		const result = await withSuperuserBypass((tx) =>
+			tx.execute(
+				`SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'radiology_studies' AND column_name IN ('tooth_code', 'tooth_number') ORDER BY column_name;`
+			),
 		);
 		assert.ok(result.rows.length >= 2, "radiology_studies view should expose both tooth_code and tooth_number");
 	});
 
 	it("verifies imaging_measurements view aliasing tooth_number and annotations", async () => {
-		const result = await db.execute(
-			`SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'imaging_measurements' AND column_name IN ('tooth_code', 'tooth_number', 'coordinates', 'measurements') ORDER BY column_name;`
+		const result = await withSuperuserBypass((tx) =>
+			tx.execute(
+				`SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'imaging_measurements' AND column_name IN ('tooth_code', 'tooth_number', 'coordinates', 'measurements') ORDER BY column_name;`
+			),
 		);
 		assert.ok(result.rows.length >= 4, "imaging_measurements view should expose tooth_number, tooth_code, coordinates, measurements");
 	});
@@ -313,7 +337,7 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 		assert.equal(patched.toothCode, "37");
 
 		// Clean up
-		await withTenantCtx(orgId, async () => {
+		await withTenantWriteCtx(orgId, async () => {
 			await db
 				.delete(schema.imagingViewerSessions)
 				.where(

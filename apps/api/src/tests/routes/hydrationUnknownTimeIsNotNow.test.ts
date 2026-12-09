@@ -239,7 +239,7 @@ before(async () => {
 	});
 
 	// Оба хука изоляции боевого server.ts: он наполняет личность запроса и
-	// оборачивает обработчик в `withTenantCtx`, без которого сводка читает ноль строк.
+	// оборачивает обработчик в `withTenantReadCtx`/`withTenantWriteCtx`, без которого сводка читает ноль строк.
 	app = createTenantTestApp();
 	await registerDashboardRoutes(app);
 	await app.ready();

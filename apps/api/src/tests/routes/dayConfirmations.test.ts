@@ -264,9 +264,11 @@ describe("список подтверждений на день", () => {
 	const [moscowYear, moscowMonth, moscowDay] = moscowToday
 		.split("-")
 		.map((value) => Number.parseInt(value, 10));
+	if (moscowYear === undefined || moscowMonth === undefined || moscowDay === undefined) {
+		throw new Error(`Invalid formatted Moscow date: ${moscowToday}`);
+	}
 	const isoDate = new Date(
-		// biome-ignore lint/style/noNonNullAssertion: automated suppression
-		Date.UTC(moscowYear!, moscowMonth! - 1, moscowDay! + 1),
+		Date.UTC(moscowYear, moscowMonth - 1, moscowDay + 1),
 	)
 		.toISOString()
 		.slice(0, 10);
@@ -278,7 +280,7 @@ describe("список подтверждений на день", () => {
 
 		/*
 		 * Приложение собирается с теми же двумя хуками изоляции, что вешает боевой
-		 * server.ts: без обёртки `withTenantCtx` вокруг обработчика запрос к базе
+		 * server.ts: без обёртки `withTenantReadCtx`/`withTenantWriteCtx` вокруг обработчика запрос к базе
 		 * под принудительным RLS возвращает НОЛЬ строк без ошибки, и обзвон отвечал
 		 * бы пустым списком на засеянный день.
 		 */

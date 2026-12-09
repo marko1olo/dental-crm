@@ -370,7 +370,7 @@ describe("картотека отдаёт настоящее сальдо пац
 		);
 
 		// Оба хука боевого server.ts: onRequest кладёт организацию из подписанного
-		// токена в request.tenantId, onRoute оборачивает обработчик в withTenantCtx.
+		// токена в request.tenantId, onRoute оборачивает обработчик в withTenantReadCtx/withTenantWriteCtx.
 		// Без второго маршрут под FORCE RLS читает ноль строк, и картотека приходит
 		// пустой на только что засеянной клинике.
 		app = createTenantTestApp();

@@ -13,15 +13,14 @@
  * 2. Fastify schema decoration for Idempotency-Key and organizationId across all SanPiN mutation routes.
  * 3. Idempotency-Key validation (UUID RFC 9562).
  * 4. Canonical Medical Waste Shift Triad (Class A + Class B Soft + Class B Sharps).
- * 5. Multi-tenant RLS isolation with withTenantCtx across SanPiN logs.
+ * 5. Multi-tenant RLS isolation with withTenantReadCtx across SanPiN logs.
  */
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance, type InjectOptions } from "fastify";
 import { eq } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import {
 	medicalWasteLogs,
 	organizations,
@@ -372,7 +371,7 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			assert.equal(Number(saved.waste), 3, "Must insert exactly 3 medical waste records for shift");
 
 			// Проверка в базе данных под контекстом арендатора
-			const dbWaste = await withTenantCtx(ORG_ID_MINE, async (tx) => {
+			const dbWaste = await withTenantReadCtx(ORG_ID_MINE, async (tx) => {
 				return tx
 					.select()
 					.from(medicalWasteLogs)
@@ -386,9 +385,9 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 		});
 	});
 
-	// ── 4. MULTI-TENANT RLS ISOLATION WITH WITH_TENANT_CTX (DEF-2) ───────────
+	// ── 4. MULTI-TENANT RLS ISOLATION WITH WITH_TENANT_READ_CTX (DEF-2) ──────
 
-	describe("4. Multi-Tenant RLS Isolation (withTenantCtx & DEF-2)", () => {
+	describe("4. Multi-Tenant RLS Isolation (withTenantReadCtx & DEF-2)", () => {
 		test("isolates sterilization logs between organizations", async () => {
 			if (!databaseReady) return;
 
@@ -425,8 +424,9 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			const alienData = (alienGetRes.json?.data || alienGetRes.json) as unknown[];
 			assert.ok(Array.isArray(alienData));
 			// Чужая клиника не должна видеть цикл с номером 42
-			// biome-ignore lint/suspicious/noExplicitAny: test payload introspection
-			const foundAlien = alienData.find((log: any) => log.cycleNumber === 42);
+			const foundAlien = alienData.find(
+				(log) => typeof log === "object" && log !== null && "cycleNumber" in log && log.cycleNumber === 42,
+			);
 			assert.equal(foundAlien, undefined, "Alien clinic must NOT see Mine clinic's sterilization log");
 
 			// 3. Запрашиваем записи от имени Своей клиники (ORG_ID_MINE)
@@ -434,8 +434,9 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			assert.equal(mineGetRes.status, 200);
 			const mineData = (mineGetRes.json?.data || mineGetRes.json) as unknown[];
 			assert.ok(Array.isArray(mineData));
-			// biome-ignore lint/suspicious/noExplicitAny: test payload introspection
-			const foundMine = mineData.find((log: any) => log.cycleNumber === 42);
+			const foundMine = mineData.find(
+				(log) => typeof log === "object" && log !== null && "cycleNumber" in log && log.cycleNumber === 42,
+			);
 			assert.ok(foundMine, "Mine clinic must see its own sterilization log");
 		});
 

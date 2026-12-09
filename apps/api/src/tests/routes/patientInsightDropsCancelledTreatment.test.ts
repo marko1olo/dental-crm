@@ -311,7 +311,7 @@ describe("подсказка администратору не считает о
 		);
 
 		// Оба хука боевого server.ts: onRequest кладёт организацию из подписанного
-		// токена в request.tenantId, onRoute оборачивает обработчик в withTenantCtx.
+		// токена в request.tenantId, onRoute оборачивает обработчик в withTenantReadCtx/withTenantWriteCtx.
 		// Без второго сводка под FORCE RLS читает ноль строк и подсказок по
 		// пациентам в ответе нет вовсе.
 		app = createTenantTestApp();

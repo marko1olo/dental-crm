@@ -6,7 +6,6 @@ import {
 	createPaymentInDb,
 	IdempotencyKeyRequiredError,
 } from "../../db/billing/cashboxPaymentAdapter.js";
-import { db } from "../../db/client.js";
 import {
 	ClinicalTaskOwnershipError,
 	getClinicalTasksFromDb,
@@ -22,7 +21,7 @@ import {
 	updatePatientInDb,
 } from "../../db/patientsQueryModules/patientSearchCore.js";
 import { getServiceCatalogForOrganization } from "../../db/pricelistModules/pricelistReadQueries.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../db/seeds/seed_cash_and_reasons.js";
 import { updateStaffCredentialsInDb } from "../../db/settings/staffQueries.js";
@@ -151,7 +150,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 	});
 
 	it("1. imagingMeasurementsQuery safely normalizes corrupted non-object coordinates/measurements JSONB from PG18", async () => {
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.execute(sql`
 				INSERT INTO imaging_annotations (
 					id, organization_id, study_id, patient_id, tooth_code, annotation_type, coordinates, measurements, notes
@@ -196,7 +195,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 	});
 
 	it("2. pricelistReadQueries drops invalid tierPrices entries without rejecting valid PG18 service rows", async () => {
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.execute(sql`
 				INSERT INTO service_catalog_items (
 					id, organization_id, code, title, category, specialty,
@@ -244,7 +243,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 	});
 
 	it("3. staffQueries.updateStaffCredentialsInDb recovers from corrupted ui_preferences JSONB in PG18", async () => {
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.execute(sql`
 				UPDATE users
 				SET ui_preferences = '"corrupted-string-value"'::jsonb
@@ -254,7 +253,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 
 		await updateStaffCredentialsInDb(ORG_ID, STAFF_ID, { passwordEntropyBits: 72 });
 
-		const afterCorrupt = await withTenantCtx(ORG_ID, async (tx) => {
+		const afterCorrupt = await withTenantReadCtx(ORG_ID, async (tx) => {
 			const [row] = await tx
 				.select({ uiPreferences: schema.users.uiPreferences })
 				.from(schema.users)
@@ -265,7 +264,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 		assert.ok(isPlainRecord(afterCorrupt.uiPreferences.hrProfile));
 		assert.equal(afterCorrupt.uiPreferences.hrProfile.passwordEntropyBits, 72);
 
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.execute(sql`
 				UPDATE users
 				SET ui_preferences = '{"uiLanguage": "ru", "hrProfile": "corrupted-hr"}'::jsonb
@@ -275,7 +274,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 
 		await updateStaffCredentialsInDb(ORG_ID, STAFF_ID, { passwordEntropyBits: 96 });
 
-		const afterNestedCorrupt = await withTenantCtx(ORG_ID, async (tx) => {
+		const afterNestedCorrupt = await withTenantReadCtx(ORG_ID, async (tx) => {
 			const [row] = await tx
 				.select({ uiPreferences: schema.users.uiPreferences })
 				.from(schema.users)
@@ -289,7 +288,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 	});
 
 	it("4. patientsQueryModules handles corrupted nested clinicalSafetyProfile and array JSONB safely in PG18", async () => {
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.execute(sql`
 				UPDATE patients
 				SET administrative_profile = '{"snils": "111-222-333 44", "clinicalSafetyProfile": ["corrupted-array"]}'::jsonb
@@ -297,7 +296,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 			`);
 		});
 
-		const candidates = await withTenantCtx(ORG_ID, (tx) =>
+		const candidates = await withTenantReadCtx(ORG_ID, (tx) =>
 			queryPatientDuplicateCandidates(
 				ORG_ID,
 				{
@@ -327,22 +326,26 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 		assert.equal(candidates.length, 1);
 		assert.equal(candidates[0]?.id, PATIENT_ID);
 
-		const loaded = await getPatientByIdFromDb(ORG_ID, PATIENT_ID);
+		const loaded = await withTenantReadCtx(ORG_ID, () => getPatientByIdFromDb(ORG_ID, PATIENT_ID));
 		assert.ok(loaded, "Patient with corrupted nested clinicalSafetyProfile must still load");
 		assert.equal(loaded.allergies, null);
 		assert.equal(loaded.somaticNotes, null);
 
-		const updated = await updatePatientInDb(ORG_ID, PATIENT_ID, {
-			somaticNotes: "Стабильное АД 120/80",
-			allergies: ["Лидокаин"],
-		});
+		const updated = await withTenantWriteCtx(ORG_ID, () =>
+			updatePatientInDb(ORG_ID, PATIENT_ID, {
+				somaticNotes: "Стабильное АД 120/80",
+				allergies: ["Лидокаин"],
+			}),
+		);
 		assert.ok(updated);
 		assert.equal(updated.somaticNotes, "Стабильное АД 120/80");
 		assert.equal(updated.allergies, "Лидокаин");
 
-		const updatedAdmin = await updatePatientAdministrativeProfileInDb(ORG_ID, PATIENT_ID, {
-			registrationAddress: "г. Самара, ул. Полевая, 1",
-		});
+		const updatedAdmin = await withTenantWriteCtx(ORG_ID, () =>
+			updatePatientAdministrativeProfileInDb(ORG_ID, PATIENT_ID, {
+				registrationAddress: "г. Самара, ул. Полевая, 1",
+			}),
+		);
 		assert.ok(updatedAdmin);
 		assert.equal(
 			updatedAdmin.administrativeProfile?.registrationAddress,
@@ -350,7 +353,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 		);
 
 		// Verify rowToPatient gracefully handles non-object clinicalSafetyProfile without crashing
-		const rawDbRow = await withTenantCtx(ORG_ID, async (tx) => {
+		const rawDbRow = await withTenantReadCtx(ORG_ID, async (tx) => {
 			const [row] = await tx
 				.select()
 				.from(schema.patients)
@@ -437,7 +440,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 	});
 
 	it("7. visitsProjection and visitSoapQueries safely ignore corrupted JSONB in draft_autosave and hygiene_indices", async () => {
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.execute(sql`
 				UPDATE visits
 				SET draft_autosave = '"corrupted-draft"'::jsonb,
@@ -446,7 +449,7 @@ describe("PG18 DB JSONB & Type-Guard Boundary Suite (6G)", () => {
 			`);
 		});
 
-		const visitRow = await withTenantCtx(ORG_ID, async (tx) => {
+		const visitRow = await withTenantReadCtx(ORG_ID, async (tx) => {
 			const [row] = await tx
 				.select()
 				.from(schema.visits)

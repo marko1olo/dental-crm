@@ -134,7 +134,7 @@ describe("Backend Services, DB & Security Rot 6G Suite", () => {
 		await purgeFixtureOrganizations([ORG_PRIMARY, ORG_OTHER]);
 	});
 
-	test("staffChat queries: read/write ctx без legacy withTenantCtx и строгая RLS-изоляция", async () => {
+	test("staffChat queries: явные read/write ctx и строгая RLS-изоляция", async () => {
 		await ensureDefaultStaffChannels(ORG_PRIMARY);
 		// Повторный вызов попадает в early-exit без лишнего INSERT
 		await ensureDefaultStaffChannels(ORG_PRIMARY);

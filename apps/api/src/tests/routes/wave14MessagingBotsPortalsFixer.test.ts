@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import Fastify from "fastify";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	familyGroups,
@@ -157,8 +157,8 @@ describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () =>
 				clinicName: "Клиника Волна 14",
 				doctorName: "Доктор Волна 14",
 				patientFirstName: "Глава",
-				totalPriceRub: "5000.00",
-				netTotalRub: "5000.00",
+				totalPriceKopecks: 500_000,
+				netTotalKopecks: 500_000,
 				items: [{ title: "Гигиена", priceRub: 5000 }],
 			}).onConflictDoNothing();
 		});
@@ -371,7 +371,7 @@ describe("Wave 14 Messaging, Bots, Portals & Auth Fixer Regression Suite", () =>
 		});
 		assert.equal(saveRes.statusCode, 200);
 
-		const [updatedStaff] = await withTenantCtx(ORG_ID, (tx) =>
+		const [updatedStaff] = await withTenantReadCtx(ORG_ID, (tx) =>
 			tx
 				.select({ yandexCalendarToken: users.yandexCalendarToken })
 				.from(users)

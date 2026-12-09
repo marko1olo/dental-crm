@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	organizations,
 	patients,
@@ -48,8 +47,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 			return;
 		}
 
-		await withFixtureTenant(ORG_ID, async () => {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.insert(organizations)
 				.values({
 					id: ORG_ID,
@@ -57,7 +56,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(users)
 				.values({
 					id: DOCTOR_ID,
@@ -69,7 +68,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(patients)
 				.values({
 					id: PATIENT_ID,
@@ -79,7 +78,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(visits)
 				.values({
 					id: VISIT_ID,
@@ -90,8 +89,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				.onConflictDoNothing();
 		});
 
-		await withFixtureTenant(OTHER_ORG_ID, async () => {
-			await db
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
 				.insert(organizations)
 				.values({
 					id: OTHER_ORG_ID,
@@ -99,7 +98,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(users)
 				.values({
 					id: OTHER_DOCTOR_ID,
@@ -142,18 +141,18 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		const itemId2 = fixtureUuid(FIXTURE, 12);
 		const itemId3 = fixtureUuid(FIXTURE, 13);
 
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(treatmentPlans).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(treatmentPlans).values({
 				id: planId,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				name: "Комплексный 2-этапный план",
 				status: "Draft",
 				totalPrice: "15000",
-				planDiscountRub: 0,
+				planDiscountKopecks: 0,
 			});
 
-			await db.insert(treatmentPlanItemsNew).values([
+			await tx.insert(treatmentPlanItemsNew).values([
 				{
 					id: itemId1,
 					planId,
@@ -212,8 +211,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		assert.equal(body.completedItemIds.length, 2);
 
 		// Проверяем, что статус плана стал Active
-		const [updatedPlan] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [updatedPlan] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(treatmentPlans)
 				.where(eq(treatmentPlans.id, planId)),
@@ -222,8 +221,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		assert.equal(updatedPlan.status, "Active");
 
 		// Проверяем, что в treatment_items созданы записи со статусом completed
-		const ledgerRows = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const ledgerRows = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(treatmentItems)
 				.where(eq(treatmentItems.patientId, PATIENT_ID)),
@@ -246,15 +245,18 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 			},
 		});
 		assert.equal(listRes.statusCode, 200);
-		const plansList = listRes.json().plans;
-		const currentPlan = plansList.find((p: any) => p.id === planId);
+		const plansList = listRes.json().plans as Array<{
+			id: string;
+			items: Array<{ isCompleted?: boolean; status?: string }>;
+		}>;
+		const currentPlan = plansList.find((p) => p.id === planId);
 		assert.ok(currentPlan);
-		assert.equal(currentPlan.items[0].isCompleted, true);
-		assert.equal(currentPlan.items[0].status, "completed");
-		assert.equal(currentPlan.items[1].isCompleted, true);
-		assert.equal(currentPlan.items[1].status, "completed");
-		assert.equal(currentPlan.items[2].isCompleted, false);
-		assert.equal(currentPlan.items[2].status, "planned");
+		assert.equal(currentPlan.items[0]?.isCompleted, true);
+		assert.equal(currentPlan.items[0]?.status, "completed");
+		assert.equal(currentPlan.items[1]?.isCompleted, true);
+		assert.equal(currentPlan.items[1]?.status, "completed");
+		assert.equal(currentPlan.items[2]?.isCompleted, false);
+		assert.equal(currentPlan.items[2]?.status, "planned");
 	});
 
 	test("POST complete-items completes remaining items, updates stage percentages in batch, preserves existing visitId and rejects cross-org/invalid inputs", async (t) => {
@@ -271,18 +273,18 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 			authTokenSecret(),
 		);
 
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(treatmentPlans).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(treatmentPlans).values({
 				id: planId,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				name: "Двухэтапный план профгигиены и терапии",
 				status: "Active",
 				totalPrice: "9000",
-				planDiscountRub: 0,
+				planDiscountKopecks: 0,
 			});
 
-			await db.insert(treatmentPlanStages).values([
+			await tx.insert(treatmentPlanStages).values([
 				{
 					id: stage1Id,
 					planId,
@@ -301,7 +303,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				},
 			]);
 
-			await db.insert(treatmentPlanItemsNew).values([
+			await tx.insert(treatmentPlanItemsNew).values([
 				{
 					id: itemId1,
 					planId,
@@ -325,7 +327,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 			]);
 
 			// Предсуществующая строка леджера с привязанным visitId: завершение без visitId обязано сохранить visitId.
-			await db.insert(treatmentItems).values({
+			await tx.insert(treatmentItems).values({
 				id: ledgerId1,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
@@ -334,10 +336,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 				treatmentPlanItemId: itemId1,
 				title: "Комплексная гигиена",
 				quantity: "1",
-				priceRub: 4000,
-				unitPriceRub: 4000,
-				priceKopecks: 400000n,
-				unitPriceKopecks: 400000n,
+				priceKopecks: 400_000,
+				unitPriceKopecks: 400_000,
 				status: "in_progress",
 			});
 		});
@@ -434,8 +434,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		assert.equal(stage1Body.success, true);
 		assert.equal(stage1Body.isFullyCompleted, false);
 
-		const [preservedItem] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [preservedItem] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(treatmentItems)
 				.where(eq(treatmentItems.id, ledgerId1)),
@@ -443,8 +443,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		assert.equal(preservedItem?.status, "completed");
 		assert.equal(preservedItem?.visitId, VISIT_ID);
 
-		const stagesAfter1 = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const stagesAfter1 = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(treatmentPlanStages)
 				.where(eq(treatmentPlanStages.planId, planId)),
@@ -478,8 +478,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		assert.equal(stage2Body.isFullyCompleted, true);
 
 		// Проверяем статус плана и этапов в БД
-		const [planInDb] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [planInDb] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(treatmentPlans)
 				.where(eq(treatmentPlans.id, planId)),
@@ -487,8 +487,8 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		assert.ok(planInDb);
 		assert.equal(planInDb.status, "Completed");
 
-		const stagesAfter2 = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const stagesAfter2 = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(treatmentPlanStages)
 				.where(eq(treatmentPlanStages.planId, planId)),

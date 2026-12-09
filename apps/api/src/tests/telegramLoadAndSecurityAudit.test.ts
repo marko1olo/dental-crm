@@ -17,7 +17,7 @@ import {
 } from "../services/telegram/TelegramTokenVault.js";
 import { TelegramStaffCockpitService } from "../services/telegram/TelegramStaffCockpitService.js";
 import { validateTelegramWebAppData } from "../routes/portal/index.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 
 /**
  * ══════════════════════════════════════════════════════════════════════════════
@@ -436,9 +436,9 @@ describe("High-Density Multi-Tenant Telegram Bot Load & Security Audit Suite", (
 				await supervisor.shutdown();
 			});
 
-			it("enforces fail-closed tenant isolation in database queries (withTenantCtx)", async (context) => {
+			it("enforces fail-closed tenant isolation in database queries (withTenantReadCtx)", async (context) => {
 				try {
-					const rows = await withTenantCtx(clinicA_OrgId, async (tx) => {
+					const rows = await withTenantReadCtx(clinicA_OrgId, async (tx) => {
 						return await tx.execute(
 							sql`SELECT current_setting('app.current_tenant', true) AS current_tenant`,
 						);

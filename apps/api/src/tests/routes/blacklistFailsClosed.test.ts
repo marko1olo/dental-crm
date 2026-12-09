@@ -134,7 +134,7 @@ describe("чёрный список отвечает в безопасную с�
 	test("внесённый в чёрный список пациент остаётся запрещённым", async (context) => {
 		if (!databaseAvailable) return context.skip("база недоступна");
 		// В бою эта проверка вызывается из createAppointmentInDb уже под
-		// `withTenantCtx`. Прямой вызов без контекста читал бы ноль строк и молча
+		// тенант-контекстом (`withTenantWriteCtx`). Прямой вызов без контекста читал бы ноль строк и молча
 		// отвечал «не запрещён» — то самое, от чего файл и сторожит.
 		assert.equal(
 			await withFixtureTenant(ORG_ID, async () =>

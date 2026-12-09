@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
 import {
 	communicationOutbox,
 	invoiceItems,
@@ -11,7 +10,6 @@ import {
 	patientInvoices,
 	patients,
 	serviceCatalogItems,
-	treatmentPlanItemsNew,
 	treatmentPlans,
 	users,
 } from "../../db/schema.js";
@@ -19,7 +17,7 @@ import { registerInvoiceRoutes } from "../../routes/invoiceRoutes/index.js";
 import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import { fixtureUuid, purgeFixtureOrganizations, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const FIXTURE = "cashierGen";
@@ -35,13 +33,15 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 
 	before(async () => {
 		try {
-			await db.execute("SELECT 1;");
+			await withSuperuserBypass((tx) => tx.execute("SELECT 1;"));
 			databaseReady = true;
 		} catch {
 			return;
 		}
 
-		await db.transaction(async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника ДЕНТЕ Касса-ПЭП Интеграция",
@@ -67,8 +67,8 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 				organizationId: ORG_ID,
 				code: "A16.07.051",
 				title: "Комплексная профессиональная гигиена полости рта",
-				priceRub: 5000,
-				basePriceRub: 5000,
+				priceKopecks: 500_000,
+				basePriceKopecks: 500_000,
 				order804nCode: "A16.07.051",
 				category: "hygiene",
 			}).onConflictDoNothing();
@@ -148,7 +148,7 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 		});
 		assert.equal(reqCodeRes.statusCode, 200);
 
-		const [outboxSms] = await withTenantCtx(ORG_ID, async (tx) =>
+		const [outboxSms] = await withTenantReadCtx(ORG_ID, async (tx) =>
 			tx
 				.select({ body: communicationOutbox.body })
 				.from(communicationOutbox)
@@ -191,19 +191,23 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 		assert.equal(inv.totalAmountRub, 5000);
 
 		// Проверяем наличие в БД таблицы patient_invoices
-		const [dbInvoice] = await db
-			.select()
-			.from(patientInvoices)
-			.where(eq(patientInvoices.id, inv.id));
+		const [dbInvoice] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientInvoices)
+				.where(eq(patientInvoices.id, inv.id)),
+		);
 		assert.ok(dbInvoice, "Invoice record must exist in patient_invoices");
 		assert.equal(dbInvoice.treatmentPlanId, planId);
 		assert.equal(dbInvoice.status, "draft");
 
 		// Проверяем наличие позиций в invoice_items
-		const items = await db
-			.select()
-			.from(invoiceItems)
-			.where(eq(invoiceItems.invoiceId, inv.id));
+		const items = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(invoiceItems)
+				.where(eq(invoiceItems.invoiceId, inv.id)),
+		);
 		assert.ok(items.length >= 1, "Invoice items must be persisted");
 		assert.equal(items[0]?.name, "Комплексная профессиональная гигиена");
 	});
@@ -299,10 +303,12 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 		assert.equal(patchBody.plan.curatorNotes, "Пациент выбрал тариф Оптимум, ждет подтверждения графика");
 
 		// Проверяем прямое чтение из БД
-		const [dbPlan] = await db
-			.select()
-			.from(treatmentPlans)
-			.where(eq(treatmentPlans.id, planId));
+		const [dbPlan] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(treatmentPlans)
+				.where(eq(treatmentPlans.id, planId)),
+		);
 		assert.ok(dbPlan);
 		assert.equal(dbPlan.curatorName, "Координатор Елена");
 		assert.equal(dbPlan.curatorFunnelStage, "tier_selected");

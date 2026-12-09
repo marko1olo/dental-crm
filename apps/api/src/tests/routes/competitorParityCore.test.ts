@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { and, eq, inArray } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	egiszBlankPermissions,
 	egiszOutbox,
@@ -23,7 +22,7 @@ import { registerInvoiceRoutes } from "../../routes/invoiceRoutes/index.js";
 import { registerStatusRoutes } from "../../routes/odontogram/statusRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import { fixtureUuid, purgeFixtureOrganizations, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const FIXTURE = "parityCore";
@@ -44,7 +43,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 
 	before(async () => {
 		try {
-			await db.execute("SELECT 1;");
+			await withSuperuserBypass(async (tx) => tx.execute("SELECT 1;"));
 			databaseReady = true;
 		} catch {
 			return;
@@ -52,7 +51,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 
 		await purgeFixtureOrganizations([ORG_ID]);
 
-		await db.transaction(async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника Паритета Конкурентов",
@@ -82,8 +81,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 				id: VISIT_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				doctorId: DOCTOR_ID,
-				chiefComplaint: "Боль при накусывании на 16 зуб",
+				complaint: "Боль при накусывании на 16 зуб",
 				diagnosis: "K02.1 Кариес дентина",
 				treatmentPlan: "Реставрация 16 зуба",
 			}).onConflictDoNothing();
@@ -127,8 +125,8 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 				code: "A16.07.002",
 				order804nCode: "A16.07.002",
 				title: "Восстановление зуба пломбой с фотополимером",
-				priceRub: 6500,
-				basePriceRub: 6500,
+				priceKopecks: 650_000,
+				basePriceKopecks: 650_000,
 				category: "therapy",
 			}).onConflictDoNothing();
 
@@ -234,7 +232,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 		assert.equal(body.twoLevelWriteoff.hasOverdraft, true);
 		assert.equal(body.twoLevelWriteoff.overheadItems.length, 1);
 
-		const stockRows = await withTenantCtx(ORG_ID, async (tx) =>
+		const stockRows = await withTenantReadCtx(ORG_ID, async (tx) =>
 			tx
 				.select({ id: inventoryItems.id, stockQuantity: inventoryItems.stockQuantity })
 				.from(inventoryItems)
@@ -286,7 +284,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 		assert.equal(juRow?.clinicalData?.presetId, "ju_norm");
 
 		// Cleanup toothStates row explicitly
-		await withTenantCtx(ORG_ID, async (tx) =>
+		await withTenantWriteCtx(ORG_ID, async (tx) =>
 			tx.delete(toothStates).where(and(eq(toothStates.organizationId, ORG_ID), eq(toothStates.patientId, PATIENT_ID))),
 		);
 	});
@@ -336,7 +334,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 			t.skip("PostgreSQL unavailable");
 			return;
 		}
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.insert(egiszBlankPermissions).values({
 				organizationId: ORG_ID,
 				doctorId: DOCTOR_ID,
@@ -357,7 +355,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 		assert.equal((blockedRes.json() as { error: string }).error, "EgiszBlankExportForbidden");
 
 		// Allow blank export, then set patient opt-out consent
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx
 				.update(egiszBlankPermissions)
 				.set({ isAllowed: true, patientOptOutRespect: true })
@@ -379,7 +377,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 		assert.equal(optOutRes.statusCode, 403, optOutRes.body);
 		assert.equal((optOutRes.json() as { error: string }).error, "PatientEgiszOptOut");
 
-		const outboxRows = await withTenantCtx(ORG_ID, async (tx) =>
+		const outboxRows = await withTenantReadCtx(ORG_ID, async (tx) =>
 			tx.select().from(egiszOutbox).where(eq(egiszOutbox.organizationId, ORG_ID)),
 		);
 		assert.equal(outboxRows.length, 0, "Blocked sends must never enqueue into egisz_outbox");

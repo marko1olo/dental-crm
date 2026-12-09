@@ -87,17 +87,25 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 
 	after(async () => {
 		if (dbAvailable) {
-			await withSuperuserBypass(async (tx) => {
-				await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
-				await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
-				await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-				await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				await tx.delete(users).where(eq(users.organizationId, ORG_ID));
-				await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
-			}).catch(() => {});
+			try {
+				await withSuperuserBypass(async (tx) => {
+					await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
+					await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
+					await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
+					await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
+					await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+					await tx.delete(users).where(eq(users.organizationId, ORG_ID));
+					await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
+				});
+			} catch (err) {
+				console.warn("[refundSplitBrainRegression] cleanup warning:", err);
+			}
 		}
-		await endPool().catch(() => {});
+		try {
+			await endPool();
+		} catch (err) {
+			console.warn("[refundSplitBrainRegression] endPool warning:", err);
+		}
 	});
 
 	async function runFormatScenario(
@@ -139,7 +147,6 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 				organizationId: ORG_ID,
 				appointmentId: apptId,
 				patientId,
-				doctorUserId: DOC_ID,
 				status: "signed",
 				createdAt: now,
 			});

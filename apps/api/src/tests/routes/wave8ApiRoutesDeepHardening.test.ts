@@ -251,7 +251,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		assert.equal(badDelete.statusCode, 400);
 		assert.equal(badDelete.json().error, "SettingsRouteValidationError");
 
-		// Verify DB write under withTenantCtx directly via protocolTemplateQuery
+		// Verify DB write under withTenantWriteCtx directly via protocolTemplateQuery
 		const {
 			createProtocolTemplateInDb,
 			updateProtocolTemplateInDb,

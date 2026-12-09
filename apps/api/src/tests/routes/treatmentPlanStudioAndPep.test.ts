@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	communicationOutbox,
 	organizations,
@@ -440,7 +440,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		assert.equal(reqCodeData.smsSent, true);
 		assert.equal(reqCodeData.timeoutSeconds, 60);
 
-		const [outboxSms] = await withTenantCtx(ORG_ID, async (tx) =>
+		const [outboxSms] = await withTenantReadCtx(ORG_ID, async (tx) =>
 			tx
 				.select({ body: communicationOutbox.body })
 				.from(communicationOutbox)
@@ -505,11 +505,13 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		assert.equal(confirmData.treatmentPlan.status, "Approved");
 
 		// Проверяем неизменяемость в БД: статус сохранён как Approved и patientSignature заполнена
-		const [savedPlan] = await db
-			.select()
-			.from(treatmentPlans)
-			.where(and(eq(treatmentPlans.id, planId), eq(treatmentPlans.organizationId, ORG_ID)))
-			.limit(1);
+		const [savedPlan] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(treatmentPlans)
+				.where(and(eq(treatmentPlans.id, planId), eq(treatmentPlans.organizationId, ORG_ID)))
+				.limit(1),
+		);
 
 		assert.ok(savedPlan);
 		assert.equal(savedPlan.status, "Approved");
@@ -591,10 +593,12 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		assert.equal(JSON.parse(invalidStatusRes.body).error, "ValidationError");
 
 		// 6. Проверяем запись в журнал аудита
-		const auditLogs = await db
-			.select()
-			.from(auditEvents)
-			.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.entityId, planId)));
+		const auditLogs = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(auditEvents)
+				.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.entityId, planId))),
+		);
 		assert.ok(auditLogs.length >= 1, "Перемещение плана лечения обязано фиксироваться в журнале аудита");
 	});
 });
