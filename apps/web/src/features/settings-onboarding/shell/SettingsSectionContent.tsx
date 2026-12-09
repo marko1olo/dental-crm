@@ -145,7 +145,12 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 
 			case "hardware":
 				if (resolvedSubTab === "sources") {
-					return <SettingsSourcesTab />;
+					return (
+						<SettingsSourcesTab
+							getEffectiveSettingValue={(key) => getEffectiveEntry(key).value}
+							onChangeRegistryValue={onChangeRegistryValue}
+						/>
+					);
 				}
 				return (
 					<ErrorBoundary moduleName="Оборудование и рентген">

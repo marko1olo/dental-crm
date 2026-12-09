@@ -556,7 +556,7 @@
 > **Методология:** Инструментальная сверка живого `HEAD = c4edc6c5bf` (`2026-12-09`) — без «бумажных закрытий».
 
 ### 7.1. Реальный статус `MINE-01..27` в живом `HEAD` (`2026-12-09`)
-- **✅ DEFUSED IN HEAD (`16` мин закрыты в коде):**
+- **✅ DEFUSED IN HEAD (`20` мин закрыты в коде, включая 4 мины в `Neon-Pilot0` `09.12`):**
   - `MINE-01` (DDL `0315..0335` + `0340` линейны, `check:migration-drift = 0`, `315` табл.)
   - `MINE-02` (`ALLOWED_RELAY_ROUTES` расширен в `apps/cloud-relay/src/chunkProtocol.ts:379-430`, `dente_control_plane` отделён в `0332`)
   - `MINE-04` (`revenue_autopilot` подключена в `serverModules/index.ts:234`; `GET /api/p/:code` строго read-only → `POST /api/p/:code` в `publicAppointmentActions.ts:514,656-663`)
@@ -564,18 +564,18 @@
   - `MINE-06` (`HARD_LOCK_TOOLS` внедрён в `apps/api/src/ai/harness/toolDispatcher.ts:59,206`, `calculate_anesthesia` снесён из `systemPromptBuilder.ts`, `totalRub` снесён из `mcpRegistry.ts`)
   - `MINE-07` / `MINE-08` (`budgetTokens > 0` снесён, model-aware цены, BYOK fail-closed, `ModelManifestV2` Ed25519 sync `d7fb4e24a3`)
   - `MINE-09` (`hookDepth <= 1`, `pending_doctor_review` в `0327/0328`)
+  - `MINE-10` (**`✅ DEFUSED 09.12`** `Neon-Pilot0`: `diagnosisOrFinding → visualRegionNote` во всём контуре Vision/Imaging + `npm run check:med-device-redlines = EXIT 0` по `691` файлу)
+  - `MINE-11` (**`✅ DEFUSED 09.12`** `Neon-Pilot0`: физически снесены `abychkov_fdi.onnx` и `liodon_best.onnx` (`134.8 МБ` AGPL-3.0/Non-Commercial) + `MODEL_LICENSE_MANIFEST.json` + `npm run check:model-licenses = EXIT 0`, Реестр ПО Минцифры разблокирован!)
   - `MINE-12` (табло холла переведено на `resolveBillboardPatientDisplay` в `BillboardCabinetRow.tsx:4`; `isRfOrLocalUrl` в `aiPrivacyFirewall.ts:215-232` переведён с `.ru` TLD на явный `ALLOWED_RF_PROVIDER_HOSTS`)
+  - `MINE-13` (**`✅ LLM Commentary SPOF DEFUSED 09.12`** `Neon-Pilot0`: `neuralCommentaryCascade.ts` и `treatmentPlanSuite.ts` переведены на РФ-каскад `GigaChat`/`YandexGPT` + `OutboundCircuitBreaker` + `rf_only` `3/3 PASS`; релизное зеркало S3/RuStore — при деплое `A3`)
   - `MINE-14` (`127.0.0.1` снесён из `ChairsidePhotoQrBridgeModal.tsx`, дуальный фотомост `0329`)
+  - `MINE-15` (**`✅ DEFUSED 09.12`** `Neon-Pilot0`: `embeddedServerSupervisor.cjs` и `pg18ProcessManager.cjs` переведены на динамический `MemoryTier` по `os.totalmem()` [`640/1024/1536 МБ` + PG18 `128MB/15/32MB`] + `ElectronResourceLeaseArbitrator` + `checkDiskFreeSpaceGuard` + `zeroBrickFleetGuard.cjs`, `4/4 + 11/11 PASS`)
   - `MINE-16` (`API_HOST: resolvedApiHost` в `embeddedServerSupervisor.cjs:507`)
   - `MINE-17` / `MINE-19` / `MINE-20` / `MINE-22` / `MINE-24` / `MINE-25` / `MINE-26` / `MINE-27` (реализованы в коде `0320`, `0329`, `0333`, `0334`, `0335`, `d7fb4e24a3`; физический HIL-прогон и деплой `relay` — в `PILOT-0`)
 
-- **🔴 STILL ARMED IN HEAD (`6` старых мин НЕ добиты до конца!):**
-  1. **`MINE-11` (`CRITICAL`):** [`apps/api/data/models/opg/abychkov_fdi.onnx`](file:///C:/Clinic_MVP/dental-crm/apps/api/data/models/opg/abychkov_fdi.onnx) и `liodon_best.onnx` (`134.8 МБ`, `AGPL-3.0`/Non-Commercial) **ВСЁ ЕЩЁ ЛЕЖАТ В РЕПОЗИТОРИИ** (даже при `403` в `publicAssetsRoutes.ts:192` это прямой блок Реестра российского ПО Минцифры!).
-  2. **`MINE-15` (`CRITICAL`):** [`electron/src/embeddedServerSupervisor.cjs:539`](file:///C:/Clinic_MVP/dental-crm/electron/src/embeddedServerSupervisor.cjs#L539) **ВСЁ ЕЩЁ ХАРДКОДИТ `["--max-old-space-size=1536", apiEntryPath]`** вместо динамического `MemoryTier` (`640 МБ` на 4 ГБ ПК)!
-  3. **`MINE-13` (`HIGH`):** [`apps/api/src/ai/treatmentPlan/neuralCommentaryCascade.ts:40-89`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/treatmentPlan/neuralCommentaryCascade.ts#L40-L89) прибит исключительно к `api.groq.com` и `generativelanguage.googleapis.com` — **0 РФ-фолбэка (`YandexGPT`/`GigaChat`)**!
-  4. **`MINE-10` (`HIGH`):** [`apps/api/src/routes/imaging/aiAnalysisRoutes.ts:259`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/aiAnalysisRoutes.ts#L259) всё ещё отдаёт поле **`diagnosisOrFinding`** (переименовать в `visualRegionNote` + добавить CI-гейт `check-med-device-redlines.mjs`).
-  5. **`MINE-18` (`HIGH`):** `SettingsSourcesTab.tsx:17` пишет `dente_dicomweb_endpoint` в `localStorage` вместо PG18; `useClinicQuery` в 24 файлах vs сотни `fetch()`; `ui-purity` UI Kit backlog = `2 776` контролов (вкл. `41` `clinical_admin_secret_leak` и `20` `inline_style_token_bypass`); `framer-motion` в `10` файлах.
-  6. **`MINE-23` (`CRITICAL Pre-Launch`):** юридические гейты (ФИПС 42/44 класс ТЗ, РКН, Реестр ПО Минцифры) не пройдены физически.
+- **🔴 STILL ARMED IN HEAD (`2` старые мины — остатки до `PILOT-0`):**
+  1. **`MINE-18` (`HIGH`, прогресс `09.12`):** `SettingsSourcesTab.tsx:17` уже переведён на PG18 `clinic_settings_v2` (`0` хитов `dente_dicomweb_endpoint`); остаются `useClinicQuery` в 24 файлах vs сотни `fetch()`, `ui-purity` UI Kit backlog (`UK-2/4/5`) и `framer-motion` (`10` файлов).
+  2. **`MINE-23` (`CRITICAL Pre-Launch`):** юридические гейты (ФИПС 42/44 класс ТЗ, РКН, Реестр ПО Минцифры) не пройдены физически.
 
 ### 7.2. Новые Системные Мины `2026–2027` (`MINE-28` .. `MINE-35`)
 

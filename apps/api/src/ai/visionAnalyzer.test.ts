@@ -23,7 +23,7 @@ import {
 interface ToothUpdateFinding {
 	code: string;
 	state: string;
-	diagnosisOrFinding?: string;
+	visualRegionNote?: string;
 }
 
 function isToothUpdateArray(val: unknown): val is ToothUpdateFinding[] {
@@ -48,7 +48,7 @@ describe("Vision Subsystem Decomposition (Mandate 8b)", () => {
 	});
 
 	it("2. ImagePreprocessor: Gracefully falls back if sharp receives invalid buffer", async () => {
-		const invalidBase64 = "data:image/png;base64,not-a-real-image";
+		const invalidBase64 = `data:image/png;base64,${Buffer.from("not-a-real-image").toString("base64")}`;
 		const result = await enhanceVisioGraphImage(invalidBase64);
 		assert.equal(result, invalidBase64);
 	});
@@ -60,7 +60,11 @@ describe("Vision Subsystem Decomposition (Mandate 8b)", () => {
 		assert.ok(PASS1_PROMPT.includes("Пришеечное выгорание"));
 		assert.ok(PASS1_PROMPT.includes("ИЕРОГЛИФОВ"));
 
-		assert.ok(PASS2_PROMPT.includes("главный редактор медицинских заключений"));
+		assert.equal(PASS1_PROMPT.includes("diagnosisOrFinding"), false, "PASS1_PROMPT must emit visualRegionNote, not diagnosisOrFinding");
+		assert.ok(PASS1_PROMPT.includes("visualRegionNote"));
+		assert.equal(PASS2_PROMPT.includes("diagnosisOrFinding"), false, "PASS2_PROMPT must emit visualRegionNote, not diagnosisOrFinding");
+		assert.ok(PASS2_PROMPT.includes("visualRegionNote"));
+		assert.ok(PASS2_PROMPT.includes("редактор визуальных описаний"));
 		assert.ok(PASS2_PROMPT.includes("summary"));
 		assert.ok(PASS2_PROMPT.includes("toothUpdates"));
 	});
@@ -76,7 +80,7 @@ describe("Vision Subsystem Decomposition (Mandate 8b)", () => {
     {
       "code": "36",
       "state": "caries",
-      "diagnosisOrFinding": "Глубокий кариес"
+      "visualRegionNote": "Область просветления дентина"
     }
   ]
 }

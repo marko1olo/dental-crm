@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { resolveCostKopecks } from "@dental/shared";
-import { db } from "../../db/client.js";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -33,12 +32,12 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 	before(async () => {
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-			await db
-				.insert(organizations)
-				.values({ id: ORG_ID, name: "FEFO Honest Test Clinic" })
-				.onConflictDoNothing();
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(inventoryItems).values({
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: ORG_ID, name: "FEFO Honest Test Clinic" })
+					.onConflictDoNothing();
+				await tx.insert(inventoryItems).values({
 					id: ITEM_ID,
 					organizationId: ORG_ID,
 					name: "Артикаин 1:100 000",
@@ -50,7 +49,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 					unitCostKopecks: 0,
 					pricePerUnitKopecks: 0,
 				});
-				await db.insert(stockBatches).values([
+				await tx.insert(stockBatches).values([
 					{
 						id: fixtureUuid(NS, 10),
 						organizationId: ORG_ID,
@@ -114,7 +113,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 	});
 
 	it("deductFefo allocates across batches in FEFO order, resolves 0n fallback cost, and fires WS post-commit", async () => {
-		if (!dbReady) return;
+		assert.equal(dbReady, true, "PostgreSQL 18 must be available for FEFO stock integration test");
 
 		const broadcasts: Array<{ orgId: string; type: string }> = [];
 		const originalBroadcast = wsBroker.broadcastToOrganization.bind(wsBroker);
@@ -165,8 +164,8 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 			assert.equal(broadcasts.length, 1, "WS alert must fire once after COMMIT");
 			assert.equal(broadcasts[0]?.type, "INVENTORY_DEFICIT_ALERT");
 
-			await withFixtureTenant(ORG_ID, async () => {
-				const txs = await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				const txs = await tx
 					.select()
 					.from(inventoryTransactions)
 					.where(

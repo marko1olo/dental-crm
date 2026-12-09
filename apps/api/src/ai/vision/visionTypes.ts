@@ -43,7 +43,7 @@ export interface RadiographAnalysisOptions {
 export interface ToothFindingUpdate {
 	code: string;
 	state: string;
-	diagnosisOrFinding: string;
+	visualRegionNote: string;
 	notes?: string | undefined;
 	bbox?: NormalizedVisionBox | undefined;
 	zoneBox?: NormalizedVisionBox | undefined;

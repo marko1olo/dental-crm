@@ -131,8 +131,8 @@ describe("Wave B1: streamingSnapshotRestorer migrationHead guard & fsync backup"
 		}
 	});
 
-	test("rejects archive with future migrationHead BEFORE BEGIN and BEFORE DELETE of existing tenant data", async (t) => {
-		if (!dbAvailable) return t.skip("Database is unavailable");
+	test("rejects archive with future migrationHead BEFORE BEGIN and BEFORE DELETE of existing tenant data", async () => {
+		assert.equal(dbAvailable, true, "PostgreSQL 18 must be available for streaming snapshot migrationHead test");
 
 		const keyInfo = resolveOrProvisionTestKey();
 		const futureArchivePath = path.join(tempDir, "future_migration.dentalbackup");
@@ -216,8 +216,8 @@ describe("Wave B1: streamingSnapshotRestorer migrationHead guard & fsync backup"
 		}
 	});
 
-	test("createTenantEncryptedBackup (fh.sync) + restoreTenantSnapshotStreaming round-trips and disables statement_timeout in restore TX", async (t) => {
-		if (!dbAvailable) return t.skip("Database is unavailable");
+	test("createTenantEncryptedBackup (fh.sync) + restoreTenantSnapshotStreaming round-trips and disables statement_timeout in restore TX", async () => {
+		assert.equal(dbAvailable, true, "PostgreSQL 18 must be available for streaming snapshot round-trip test");
 
 		const keyInfo = resolveOrProvisionTestKey();
 		const backupDir = path.join(tempDir, "backups");

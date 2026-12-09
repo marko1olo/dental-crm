@@ -90,7 +90,7 @@ describe("V6 30s 3-Tier Treatment Plan Synthesizer & Route (PG18)", () => {
 					JSON.stringify({
 						summary: "По данным снимка требуется эндодонтическое лечение 36 и восстановление 25.",
 						toothUpdates: [
-							{ code: "36", state: "periodontitis", diagnosisOrFinding: "Периапикальное разрежение у зуба 36" },
+							{ code: "36", state: "periodontitis", visualRegionNote: "Периапикальное разрежение у зуба 36" },
 							{ code: "25", state: "missing", diagnosisOrFinding: "Отсутствует зуб 25 — показана имплантация" },
 						],
 					}),

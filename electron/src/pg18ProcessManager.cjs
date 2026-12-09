@@ -177,32 +177,49 @@ function resolvePg18BinPaths(options = {}) {
 	};
 }
 
-function buildHddPostgresConfigText({ port = 5432, host = "127.0.0.1" } = {}) {
+function buildHddPostgresConfigText({
+	port = 5432,
+	host = "127.0.0.1",
+	memoryTier = "standard",
+	sharedBuffers = "256MB",
+	maxConnections = 25,
+	maintenanceWorkMem = "64MB",
+	workMem = "4MB",
+	effectiveCacheSize = "1GB",
+	walBuffers = "8MB",
+} = {}) {
 	const safePort = Number.parseInt(String(port), 10) || 5432;
 	const safeHost = String(host || "127.0.0.1").replace(/'/g, "");
+	const safeMaxConn = Math.max(5, Number.parseInt(String(maxConnections), 10) || 25);
+	const safeSharedBuffers = String(sharedBuffers || "256MB").replace(/[^0-9A-Za-z]/g, "");
+	const safeMaintenanceWorkMem = String(maintenanceWorkMem || "64MB").replace(/[^0-9A-Za-z]/g, "");
+	const safeWorkMem = String(workMem || "4MB").replace(/[^0-9A-Za-z]/g, "");
+	const safeEffectiveCacheSize = String(effectiveCacheSize || "1GB").replace(/[^0-9A-Za-z]/g, "");
+	const safeWalBuffers = String(walBuffers || "8MB").replace(/[^0-9A-Za-z]/g, "");
+	const safeTier = String(memoryTier || "standard").replace(/[^a-z0-9_-]/gi, "");
 	return [
-		"# DENTE CRM — PostgreSQL 18 4GB RAM / 5400 RPM HDD Profile (Wave B6)",
+		`# DENTE CRM — PostgreSQL 18 Hardware-Aware Profile (tier=${safeTier}, Wave B6 / MINE-15)`,
 		`listen_addresses = '${safeHost}'`,
 		`port = ${safePort}`,
-		"max_connections = 25",
-		"shared_buffers = 256MB",
-		"work_mem = 4MB",
-		"maintenance_work_mem = 64MB",
-		"effective_cache_size = 1GB",
+		`max_connections = ${safeMaxConn}`,
+		`shared_buffers = ${safeSharedBuffers}`,
+		`work_mem = ${safeWorkMem}`,
+		`maintenance_work_mem = ${safeMaintenanceWorkMem}`,
+		`effective_cache_size = ${safeEffectiveCacheSize}`,
 		"synchronous_commit = on",
 		"checkpoint_completion_target = 0.9",
-		"wal_buffers = 8MB",
+		`wal_buffers = ${safeWalBuffers}`,
 		"random_page_cost = 4.0",
 		"logging_collector = off",
 		"",
 	].join("\n");
 }
 
-function applyHddPostgresConfig(pgDataDir, { port = 5432, host = "127.0.0.1" } = {}) {
+function applyHddPostgresConfig(pgDataDir, options = {}) {
 	if (!pgDataDir) throw new Error("pgDataDir is required to apply PostgreSQL config");
 	fs.mkdirSync(pgDataDir, { recursive: true });
 	const hddConfPath = path.join(pgDataDir, HDD_CONF_FILE_NAME);
-	fs.writeFileSync(hddConfPath, buildHddPostgresConfigText({ port, host }), "utf8");
+	fs.writeFileSync(hddConfPath, buildHddPostgresConfigText(options), "utf8");
 
 	const mainConfPath = path.join(pgDataDir, "postgresql.conf");
 	if (fs.existsSync(mainConfPath)) {
@@ -287,11 +304,23 @@ async function startPg18Cluster({
 	pgHost = "127.0.0.1",
 	pgCtlPath,
 	logFilePath,
+	memoryProfile = null,
 	execFn = defaultExecFile,
 }) {
 	const logPath = logFilePath || path.join(path.dirname(pgDataDir), "logs", "pg18.log");
 	fs.mkdirSync(path.dirname(logPath), { recursive: true });
-	applyHddPostgresConfig(pgDataDir, { port: pgPort, host: pgHost });
+	const pgTuning = memoryProfile?.pg || {};
+	applyHddPostgresConfig(pgDataDir, {
+		port: pgPort,
+		host: pgHost,
+		memoryTier: memoryProfile?.tier || "standard",
+		...(pgTuning.sharedBuffers ? { sharedBuffers: pgTuning.sharedBuffers } : {}),
+		...(pgTuning.maxConnections ? { maxConnections: pgTuning.maxConnections } : {}),
+		...(pgTuning.maintenanceWorkMem ? { maintenanceWorkMem: pgTuning.maintenanceWorkMem } : {}),
+		...(pgTuning.workMem ? { workMem: pgTuning.workMem } : {}),
+		...(pgTuning.effectiveCacheSize ? { effectiveCacheSize: pgTuning.effectiveCacheSize } : {}),
+		...(pgTuning.walBuffers ? { walBuffers: pgTuning.walBuffers } : {}),
+	});
 
 	await execFn(
 		pgCtlPath,

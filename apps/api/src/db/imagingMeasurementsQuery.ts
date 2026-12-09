@@ -133,6 +133,7 @@ export async function saveImagingAiAnnotationsForStudy(
 	toothUpdates: Array<{
 		code: string;
 		state: string;
+		visualRegionNote?: string | undefined;
 		diagnosisOrFinding?: string | undefined;
 		notes?: string | undefined;
 		bbox?: NormalizedVisionBox | undefined;
@@ -160,6 +161,7 @@ export async function saveImagingAiAnnotationsForStudy(
 			.values(
 				toothUpdates.map((u) => {
 					const box = normalizeVisionBox(u.bbox ?? u.zoneBox);
+					const regionNote = u.visualRegionNote ?? u.diagnosisOrFinding;
 					return {
 						id: randomUUID(),
 						organizationId,
@@ -172,9 +174,9 @@ export async function saveImagingAiAnnotationsForStudy(
 							toothCode: u.code,
 							...(box ? { bbox: box, zoneBox: box } : {}),
 						},
-						measurements: { state: u.state, finding: u.diagnosisOrFinding ?? u.state },
-						notes: u.diagnosisOrFinding
-							? `${u.diagnosisOrFinding}${u.notes ? ` (${u.notes})` : ""}`
+						measurements: { state: u.state, visualRegionNote: regionNote ?? u.state },
+						notes: regionNote
+							? `${regionNote}${u.notes ? ` (${u.notes})` : ""}`
 							: (u.notes ?? null),
 						createdAt: now,
 						updatedAt: now,
@@ -201,6 +203,7 @@ export async function saveRadiologyAiFindingsForStudy(
 		toothUpdates: Array<{
 			code: string;
 			state: string;
+			visualRegionNote?: string | undefined;
 			diagnosisOrFinding?: string | undefined;
 			notes?: string | undefined;
 			bbox?: NormalizedVisionBox | undefined;
@@ -221,13 +224,25 @@ export async function saveRadiologyAiFindingsForStudy(
 				),
 			);
 
+		const normalizedUpdates = input.toothUpdates.map((u) => {
+			const regionNote = u.visualRegionNote ?? u.diagnosisOrFinding;
+			return {
+				code: u.code,
+				state: u.state,
+				...(regionNote !== undefined ? { visualRegionNote: regionNote } : {}),
+				...(u.notes !== undefined ? { notes: u.notes } : {}),
+				...(u.bbox !== undefined ? { bbox: u.bbox } : {}),
+				...(u.zoneBox !== undefined ? { zoneBox: u.zoneBox } : {}),
+			};
+		});
+
 		await tx.insert(schema.radiologyAiFindings).values({
 			organizationId: input.organizationId,
 			imagingStudyId: input.studyId,
 			patientId: input.patientId ?? null,
 			findingsJson: {
 				summary: input.summary,
-				toothUpdates: input.toothUpdates,
+				toothUpdates: normalizedUpdates,
 				attentionZones: input.attentionZones ?? [],
 			},
 			confidenceScore: input.confidenceScore ?? "0.850",

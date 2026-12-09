@@ -575,7 +575,7 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 											{
 												code: "36",
 												state: "caries",
-												diagnosisOrFinding: "Кариес дентина дистальной поверхности",
+												visualRegionNote: "Область просветления дентина дистальной поверхности",
 												bbox: { x: 0.42, y: 0.35, width: 0.14, height: 0.22 },
 											},
 										],
@@ -606,6 +606,8 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 					() => analyzeImagingStudy(tinyPng, { toothCode: "36" }),
 				);
 				assert.ok(calledUrls[0]?.includes("generativelanguage.googleapis.com"));
+				assert.equal(analysis.toothUpdates[0]?.visualRegionNote, "Область просветления дентина дистальной поверхности");
+				assert.equal("diagnosisOrFinding" in (analysis.toothUpdates[0] ?? {}), false);
 				assert.equal(analysis.attentionZones?.length, 1);
 				assert.deepEqual(analysis.attentionZones?.[0]?.box, {
 					x: 0.42,
@@ -631,7 +633,7 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 				{
 					code: "36",
 					state: "caries",
-					diagnosisOrFinding: "Кариес дентина 36 зуба",
+					visualRegionNote: "Область просветления дентина 36 зуба",
 					bbox: { x: 0.42, y: 0.35, width: 0.14, height: 0.22 },
 				},
 			],
@@ -653,7 +655,7 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 				{
 					code: "36",
 					state: "caries",
-					diagnosisOrFinding: "Кариес 36 зуба",
+					visualRegionNote: "Область внимания 36 зуба",
 					bbox: { x: 0.42, y: 0.35, width: 0.14, height: 0.22 },
 				},
 			],

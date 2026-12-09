@@ -91,8 +91,8 @@ export function ClinicalXrayProtocolPanel({
 							{updates.map((u, i) => (
 								<div key={`${u.code}-${i}`} className="px-2 py-1 rounded bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs">
 									<span className="font-mono font-bold text-[var(--primary)]">Зуб #{u.code}</span>
-									<span className="text-[var(--ink)] text-right truncate max-w-[200px]" title={u.diagnosisOrFinding}>
-										{u.diagnosisOrFinding}
+									<span className="text-[var(--ink)] text-right truncate max-w-[200px]" title={u.visualRegionNote}>
+										{u.visualRegionNote}
 									</span>
 								</div>
 							))}

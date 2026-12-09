@@ -4,6 +4,7 @@
 
 const fs = require("node:fs");
 const net = require("node:net");
+const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
@@ -24,11 +25,130 @@ const {
 	startPg18Cluster,
 	stopPg18Cluster,
 } = require("./pg18ProcessManager.cjs");
+const {
+	ElectronResourceLeaseArbitrator,
+	checkDiskFreeSpaceGuard,
+	initOrReadBootSlotState,
+	verifyAndCommitOrRollbackBoot,
+} = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("EmbeddedServerSupervisor");
 
 const VALID_LOCAL_DB_MODES = new Set(["embedded-postgres", "postgres_native", "lan_client"]);
 const DEFAULT_API_STARTUP_TIMEOUT_MS = 45_000;
+const GIB = 1024 * 1024 * 1024;
+const MEMORY_TIER_THRESHOLDS_BYTES = {
+	potatoMaxBytes: Math.round(4.5 * GIB),
+	standardMaxBytes: 10 * GIB,
+};
+const VALID_MEMORY_TIERS = new Set(["potato", "standard", "pro"]);
+
+const MEMORY_GOVERNOR_PROFILES = {
+	potato: {
+		tier: "potato",
+		apiMaxOldSpaceMb: 640,
+		pg: {
+			sharedBuffers: "128MB",
+			maxConnections: 15,
+			maintenanceWorkMem: "32MB",
+			workMem: "2MB",
+			effectiveCacheSize: "512MB",
+			walBuffers: "4MB",
+			poolMax: 5,
+		},
+		resourcePoolBudgetMb: 448,
+		hddThrottleBps: 15 * 1024 * 1024,
+		cbctMaxVolumeDim: 256,
+		allowResidentMlWorkers: false,
+		mlIdleUnloadMs: 30_000,
+		lowSpecMode: true,
+	},
+	standard: {
+		tier: "standard",
+		apiMaxOldSpaceMb: 1024,
+		pg: {
+			sharedBuffers: "256MB",
+			maxConnections: 25,
+			maintenanceWorkMem: "64MB",
+			workMem: "4MB",
+			effectiveCacheSize: "1GB",
+			walBuffers: "8MB",
+			poolMax: 8,
+		},
+		resourcePoolBudgetMb: 768,
+		hddThrottleBps: 25 * 1024 * 1024,
+		cbctMaxVolumeDim: 384,
+		allowResidentMlWorkers: false,
+		mlIdleUnloadMs: 60_000,
+		lowSpecMode: false,
+	},
+	pro: {
+		tier: "pro",
+		apiMaxOldSpaceMb: 1536,
+		pg: {
+			sharedBuffers: "256MB",
+			maxConnections: 25,
+			maintenanceWorkMem: "64MB",
+			workMem: "4MB",
+			effectiveCacheSize: "2GB",
+			walBuffers: "16MB",
+			poolMax: 10,
+		},
+		resourcePoolBudgetMb: 1536,
+		hddThrottleBps: 50 * 1024 * 1024,
+		cbctMaxVolumeDim: 512,
+		allowResidentMlWorkers: true,
+		mlIdleUnloadMs: 300_000,
+		lowSpecMode: false,
+	},
+};
+
+function resolveMemoryGovernorProfile({
+	totalMemoryBytes = os.totalmem(),
+	env = process.env,
+	explicitTier = null,
+} = {}) {
+	const safeBytes = Number.isFinite(Number(totalMemoryBytes)) && Number(totalMemoryBytes) > 0
+		? Number(totalMemoryBytes)
+		: os.totalmem();
+	const rawOverride = String(explicitTier || env?.DENTE_MEMORY_TIER || "").trim().toLowerCase();
+	let tier;
+	let overridden = false;
+	if (VALID_MEMORY_TIERS.has(rawOverride)) {
+		tier = rawOverride;
+		overridden = true;
+	} else if (safeBytes <= MEMORY_TIER_THRESHOLDS_BYTES.potatoMaxBytes) {
+		tier = "potato";
+	} else if (safeBytes <= MEMORY_TIER_THRESHOLDS_BYTES.standardMaxBytes) {
+		tier = "standard";
+	} else {
+		tier = "pro";
+	}
+	const spec = MEMORY_GOVERNOR_PROFILES[tier];
+	return {
+		tier: spec.tier,
+		overridden,
+		totalMemoryBytes: safeBytes,
+		totalMemoryGb: Number((safeBytes / GIB).toFixed(2)),
+		apiMaxOldSpaceMb: spec.apiMaxOldSpaceMb,
+		pg: { ...spec.pg },
+		resourcePoolBudgetMb: spec.resourcePoolBudgetMb,
+		hddThrottleBps: spec.hddThrottleBps,
+		cbctMaxVolumeDim: spec.cbctMaxVolumeDim,
+		allowResidentMlWorkers: spec.allowResidentMlWorkers,
+		mlIdleUnloadMs: spec.mlIdleUnloadMs,
+		lowSpecMode: spec.lowSpecMode,
+		env: {
+			DENTE_MEMORY_TIER: spec.tier,
+			DENTE_LOW_SPEC_MODE: spec.lowSpecMode ? "1" : "0",
+			DENTE_PG_POOL_MAX: String(spec.pg.poolMax),
+			DENTE_ML_IDLE_UNLOAD_MS: String(spec.mlIdleUnloadMs),
+			DENTE_CBCT_MAX_DIM: String(spec.cbctMaxVolumeDim),
+			DENTE_RESOURCE_POOL_BUDGET_MB: String(spec.resourcePoolBudgetMb),
+		},
+	};
+}
+
 let activeLocalDbMode = "embedded-postgres";
 
 const supervisorState = {
@@ -42,6 +162,9 @@ const supervisorState = {
 	apiChildProcess: null,
 	pgDataDir: null,
 	embeddedStatus: null,
+	memoryProfile: null,
+	resourceGovernor: null,
+	bootSlotState: null,
 	lastStartupProgress: {
 		stage: "idle",
 		progress: 0,
@@ -50,6 +173,73 @@ const supervisorState = {
 	},
 	progressListener: null,
 };
+
+function configureMemoryGovernor(options = {}) {
+	const profile = options.memoryProfile || resolveMemoryGovernorProfile({
+		totalMemoryBytes: options.totalMemoryBytes,
+		env: options.env || process.env,
+		explicitTier: options.memoryTier,
+	});
+	const needsNewArbitrator =
+		!supervisorState.resourceGovernor ||
+		supervisorState.resourceGovernor.poolBudgetMb !== profile.resourcePoolBudgetMb;
+	if (needsNewArbitrator) {
+		supervisorState.resourceGovernor = new ElectronResourceLeaseArbitrator(
+			profile.resourcePoolBudgetMb,
+		);
+	}
+	supervisorState.memoryProfile = profile;
+	return {
+		memoryProfile: profile,
+		resourceGovernor: supervisorState.resourceGovernor,
+	};
+}
+
+function getResourceGovernor() {
+	if (!supervisorState.resourceGovernor) {
+		configureMemoryGovernor();
+	}
+	return supervisorState.resourceGovernor;
+}
+
+function acquireResourceLease(params) {
+	return getResourceGovernor().acquire(params);
+}
+
+function releaseResourceLease(leaseId) {
+	return getResourceGovernor().release(leaseId);
+}
+
+function getMemoryGovernorSnapshot() {
+	const profile = supervisorState.memoryProfile || resolveMemoryGovernorProfile();
+	const governor = getResourceGovernor();
+	let usedRamMb = 0;
+	const activeLeases = [];
+	for (const lease of governor.leases.values()) {
+		usedRamMb += lease.grantedRamMb;
+		activeLeases.push({
+			leaseId: lease.leaseId,
+			workload: lease.workload,
+			holderId: lease.holderId,
+			priority: lease.priority,
+			grantedRamMb: lease.grantedRamMb,
+			expiresAtMs: lease.expiresAtMs,
+		});
+	}
+	return {
+		tier: profile.tier,
+		totalMemoryGb: profile.totalMemoryGb,
+		apiMaxOldSpaceMb: profile.apiMaxOldSpaceMb,
+		pgSharedBuffers: profile.pg.sharedBuffers,
+		pgMaxConnections: profile.pg.maxConnections,
+		poolBudgetMb: governor.poolBudgetMb,
+		usedRamMb,
+		availableRamMb: Math.max(0, governor.poolBudgetMb - usedRamMb),
+		allowResidentMlWorkers: profile.allowResidentMlWorkers,
+		cbctMaxVolumeDim: profile.cbctMaxVolumeDim,
+		activeLeases,
+	};
+}
 
 function setStartupProgressListener(listener) {
 	supervisorState.progressListener = typeof listener === "function" ? listener : null;
@@ -381,6 +571,8 @@ async function ensureManagedPostgresStarted(options = {}) {
 		};
 	}
 
+	const { memoryProfile } = configureMemoryGovernor(options);
+
 	try {
 		const isFreshCluster = !fs.existsSync(path.join(pgDataDir, "PG_VERSION"));
 		if (isFreshCluster) {
@@ -394,13 +586,19 @@ async function ensureManagedPostgresStarted(options = {}) {
 			});
 		}
 
-		emitStartupProgress("pg_start", 45, "Запуск PostgreSQL 18 (профиль HDD / 4 ГБ ОЗУ)...", options);
+		emitStartupProgress(
+			"pg_start",
+			45,
+			`Запуск PostgreSQL 18 (профиль ${memoryProfile.tier} / ${memoryProfile.pg.sharedBuffers}, max_conn=${memoryProfile.pg.maxConnections})...`,
+			options,
+		);
 		await startPg18Cluster({
 			pgDataDir,
 			pgPort,
 			pgHost,
 			pgCtlPath: pgBins.pgCtlPath,
 			logFilePath: options.pgLogFilePath,
+			memoryProfile,
 			execFn: options.execFn,
 		});
 
@@ -434,6 +632,8 @@ async function ensureManagedPostgresStarted(options = {}) {
 			host: pgHost,
 			pgDataDir,
 			pgBinDir: pgBins.binDir,
+			memoryTier: memoryProfile.tier,
+			pgProfile: memoryProfile.pg,
 		};
 	} catch (err) {
 		logger.warn("Managed PostgreSQL 18 start failed", {
@@ -501,6 +701,7 @@ async function ensureManagedApiStarted(options = {}) {
 			})
 		: {};
 
+	const { memoryProfile } = configureMemoryGovernor(options);
 	const childEnv = {
 		...process.env,
 		ELECTRON_RUN_AS_NODE: "1",
@@ -508,6 +709,7 @@ async function ensureManagedApiStarted(options = {}) {
 		API_PORT: String(apiPort),
 		DENTE_PG_PORT: String(pgPort),
 		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
+		...memoryProfile.env,
 		...(appDataDir ? { DENTE_DATA_DIR: appDataDir } : {}),
 		...(sttModelsDir ? { DENTE_ON_DEVICE_STT_DIR: sttModelsDir } : {}),
 		...sealedAiEnv,
@@ -531,12 +733,17 @@ async function ensureManagedApiStarted(options = {}) {
 
 	const spawnFn = typeof options.spawnFn === "function" ? options.spawnFn : spawn;
 	let earlyExitInfo = null;
-	emitStartupProgress("api_start", 70, "Запуск локального сервера и проверка схемы БД...", options);
+	emitStartupProgress(
+		"api_start",
+		70,
+		`Запуск локального сервера (профиль ${memoryProfile.tier}, лимит V8 ${memoryProfile.apiMaxOldSpaceMb} МБ)...`,
+		options,
+	);
 
 	try {
 		const child = spawnFn(
 			options.nodeExecPath || process.execPath,
-			["--max-old-space-size=1536", apiEntryPath],
+			[`--max-old-space-size=${memoryProfile.apiMaxOldSpaceMb}`, apiEntryPath],
 			{
 				env: childEnv,
 				cwd: path.dirname(apiEntryPath),
@@ -577,7 +784,14 @@ async function ensureManagedApiStarted(options = {}) {
 			const health = await probeApiHealth(apiBaseUrl, 300);
 			if (health.reachable) {
 				emitStartupProgress("ready", 100, "Локальный сервер DENTE готов к работе", options);
-				return { started: true, external: false, pid: child.pid ?? null, apiBaseUrl };
+				return {
+					started: true,
+					external: false,
+					pid: child.pid ?? null,
+					apiBaseUrl,
+					memoryTier: memoryProfile.tier,
+					apiMaxOldSpaceMb: memoryProfile.apiMaxOldSpaceMb,
+				};
 			}
 			if (Date.now() >= deadline) break;
 			await delay(200, undefined, { ref: false });
@@ -645,6 +859,39 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 		}
 	}
 
+	const { memoryProfile } = configureMemoryGovernor(options);
+	let bootSlotState = null;
+	let bootSlotPath = null;
+	if (options.userDataDir) {
+		bootSlotPath = path.join(options.userDataDir, "boot-slot-state.json");
+		try {
+			bootSlotState = initOrReadBootSlotState(bootSlotPath, options.appVersion || "1.0.0");
+			supervisorState.bootSlotState = bootSlotState;
+		} catch (slotErr) {
+			logger.warn("Failed to read Zero-Brick boot slot state", {
+				error: slotErr instanceof Error ? slotErr.message : String(slotErr),
+			});
+		}
+	}
+
+	let diskGuard = null;
+	if (options.userDataDir && !options.skipDiskGuard) {
+		try {
+			diskGuard = await checkDiskFreeSpaceGuard({
+				targetDir: options.userDataDir,
+				pgdataSizeBytes: Number(options.pgdataSizeBytes) || 0,
+				statfsFn: options.statfsFn || null,
+			});
+			if (!diskGuard.ok) {
+				logger.warn("Zero-Brick disk free space floor breached during startup", diskGuard);
+			}
+		} catch (diskErr) {
+			logger.debug("Disk headroom probe skipped", {
+				error: diskErr instanceof Error ? diskErr.message : String(diskErr),
+			});
+		}
+	}
+
 	const pgResult = await ensureManagedPostgresStarted({
 		userDataDir: options.userDataDir,
 		pgDataDir: options.pgDataDir,
@@ -658,6 +905,7 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 		execFn: options.execFn,
 		skipEnsureDatabase: options.skipEnsureDatabase,
 		vaultSecrets,
+		memoryProfile,
 		onProgress: options.onProgress,
 	});
 
@@ -669,6 +917,7 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 			runtimeConfig,
 			apiBaseUrl,
 			vaultSecrets,
+			memoryProfile,
 		});
 	} else {
 		const health = await probeApiHealth(apiBaseUrl, 300);
@@ -680,6 +929,24 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 					apiBaseUrl,
 					reason: pgResult.error || pgResult.reason || "postgres_unavailable",
 				};
+	}
+
+	if (bootSlotPath && bootSlotState?.pendingVersion) {
+		try {
+			const bootVerification = await verifyAndCommitOrRollbackBoot({
+				statePath: bootSlotPath,
+				probeHealthReadyFn: async () => Boolean(apiResult.started),
+				restorePgdataFn: options.restorePgdataFn || null,
+				timeoutMs: Number.isFinite(options.bootVerifyTimeoutMs) ? options.bootVerifyTimeoutMs : 2_000,
+				pollIntervalMs: 250,
+			});
+			bootSlotState = bootVerification.state;
+			supervisorState.bootSlotState = bootSlotState;
+		} catch (verifyErr) {
+			logger.warn("Zero-Brick boot slot commit/rollback check failed", {
+				error: verifyErr instanceof Error ? verifyErr.message : String(verifyErr),
+			});
+		}
 	}
 
 	if (!apiResult.started) {
@@ -694,6 +961,10 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 	const status = {
 		mode: "standalone",
 		reason: "standalone",
+		memoryProfile,
+		resourceGovernor: getMemoryGovernorSnapshot(),
+		bootSlot: bootSlotState,
+		diskGuard,
 		pg: pgResult,
 		api: apiResult,
 	};
@@ -737,6 +1008,9 @@ async function stopManagedServices() {
 			logger.warn("Failed to stop managed PostgreSQL 18 cleanly", err);
 		}
 	}
+	if (supervisorState.resourceGovernor) {
+		supervisorState.resourceGovernor.leases.clear();
+	}
 	supervisorState.embeddedStatus = null;
 }
 
@@ -779,6 +1053,8 @@ async function getLocalServerStatus(options = {}) {
 		pgVersion: pgDirInfo.pgVersion,
 		managedPgRunning: Boolean(supervisorState.managedPg),
 		managedApiPid: supervisorState.apiChildProcess?.pid ?? null,
+		memoryGovernor: getMemoryGovernorSnapshot(),
+		bootSlot: supervisorState.bootSlotState,
 		embeddedBackend: supervisorState.embeddedStatus,
 		startupProgress: getStartupProgress(),
 	};
@@ -807,6 +1083,14 @@ async function switchLocalDatabaseMode(mode, options = {}) {
 module.exports = {
 	VALID_LOCAL_DB_MODES,
 	DEFAULT_API_STARTUP_TIMEOUT_MS,
+	MEMORY_TIER_THRESHOLDS_BYTES,
+	MEMORY_GOVERNOR_PROFILES,
+	resolveMemoryGovernorProfile,
+	configureMemoryGovernor,
+	getResourceGovernor,
+	acquireResourceLease,
+	releaseResourceLease,
+	getMemoryGovernorSnapshot,
 	readRuntimeConfig,
 	writeRuntimeConfig,
 	resolveDefaultWebDistDir,

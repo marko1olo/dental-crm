@@ -8,23 +8,14 @@ import {
 	type TreatmentPlanValidateAndCommentResponse,
 	treatmentPlanValidateAndCommentResponseSchema,
 } from "@dental/shared";
-import { selectProviderKey } from "../../speech/keyPool.js";
 import { runDeterministicClinicalValidation } from "./clinicalValidator.js";
 import { calculateDeterministicFinancialArgumentation } from "./financialArgumentation.js";
 import {
-	AI_MODEL_CASCADE,
 	buildTreatmentPlanPrompt,
-	callLlmJson,
+	runNeuralCommentaryCascade,
+	type callLlmJson,
 } from "./neuralCommentaryCascade.js";
-import {
-	AiPrivacyBlockedError,
-	AiQuotaExceededError,
-	getActiveAiPrivacyContext,
-} from "../privacy/index.js";
-import { resolveConfiguredRfFallbackTarget } from "../router/rfProviderAdapters.js";
-import { createApiLogger, safeLogError } from "../../observability/logger.js";
-
-const logger = createApiLogger("aiTreatmentPlanSuite");
+import { getActiveAiPrivacyContext } from "../privacy/index.js";
 
 export async function validateAndCommentTreatmentPlan(
 	request: TreatmentPlanValidateAndCommentRequest,
@@ -304,85 +295,18 @@ export async function validateAndCommentTreatmentPlan(
 		return treatmentPlanValidateAndCommentResponseSchema.parse(responseObj);
 	};
 
-	if (getActiveAiPrivacyContext()?.privacyMode === "rf_only") {
-		const rfTarget = resolveConfiguredRfFallbackTarget();
-		if (rfTarget) {
-			try {
-				const parsedJson = await callLlmJson(
-					system,
-					user,
-					rfTarget,
-					rfTarget.apiKey,
-					knownPiiNames,
-				);
-				return mergeNeuralResponse(parsedJson, rfTarget.model, rfTarget.provider);
-			} catch (rfError) {
-				if (
-					rfError instanceof AiPrivacyBlockedError ||
-					rfError instanceof AiQuotaExceededError
-				) {
-					throw rfError;
-				}
-				logger.warn(
-					{ err: safeLogError(rfError), provider: rfTarget.provider, model: rfTarget.model },
-					"TreatmentPlan RF/Local AI Validator Error",
-				);
-			}
-		}
-	}
-
-	// Try Cascade across LLM providers
-	for (const cascadeItem of AI_MODEL_CASCADE) {
-		try {
-			let candidateApiKey: string | null = null;
-			if (cascadeItem.provider === "groq" && process.env.GROQ_API_KEY) {
-				candidateApiKey = process.env.GROQ_API_KEY;
-			} else if (
-				cascadeItem.provider === "gemini" &&
-				(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)
-			) {
-				candidateApiKey =
-					process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || null;
-			}
-
-			if (!candidateApiKey) {
-				const keyCandidate = selectProviderKey(
-					cascadeItem.keyProviderId,
-					new Set(),
-				);
-				if (keyCandidate) {
-					candidateApiKey = keyCandidate.value;
-				}
-			}
-
-			if (!candidateApiKey) continue;
-
-			const parsedJson = await callLlmJson(
-				system,
-				user,
-				cascadeItem,
-				candidateApiKey,
-				knownPiiNames,
-			);
-			if (parsedJson && typeof parsedJson === "object") {
-				return mergeNeuralResponse(
-					parsedJson,
-					cascadeItem.model,
-					cascadeItem.provider,
-				);
-			}
-		} catch (llmError) {
-			if (
-				llmError instanceof AiPrivacyBlockedError ||
-				llmError instanceof AiQuotaExceededError
-			) {
-				throw llmError;
-			}
-			logger.warn(
-				{ err: safeLogError(llmError), provider: cascadeItem.provider, model: cascadeItem.model },
-				"TreatmentPlan AI Validator Cascade Error",
-			);
-		}
+	const cascadeOutcome = await runNeuralCommentaryCascade({
+		systemPrompt: system,
+		userPrompt: user,
+		knownPiiNames,
+		privacyMode: getActiveAiPrivacyContext()?.privacyMode,
+	});
+	if (cascadeOutcome) {
+		return mergeNeuralResponse(
+			cascadeOutcome.response,
+			cascadeOutcome.modelUsed,
+			cascadeOutcome.providerUsed,
+		);
 	}
 
 	return treatmentPlanValidateAndCommentResponseSchema.parse(defaultResult);

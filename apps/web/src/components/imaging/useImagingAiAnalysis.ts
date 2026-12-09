@@ -37,6 +37,7 @@ function normalizeAttentionZones(rawList: unknown): VisionAttentionZoneItem[] {
 		const state = readOptionalStringProp(raw, "state") ?? "attention";
 		const label =
 			readOptionalStringProp(raw, "label") ??
+			readOptionalStringProp(raw, "visualRegionNote") ??
 			readOptionalStringProp(raw, "diagnosisOrFinding") ??
 			"Область внимания";
 		const confidence =
@@ -61,7 +62,8 @@ function normalizeToothUpdatesList(rawList: unknown): ToothUpdate[] {
 	return rawList.filter(isPlainRecord).map((item) => ({
 		code: typeof item.code === "string" || typeof item.code === "number" ? String(item.code) : "",
 		state: readOptionalStringProp(item, "state") ?? "",
-		diagnosisOrFinding:
+		visualRegionNote:
+			readOptionalStringProp(item, "visualRegionNote") ??
 			readOptionalStringProp(item, "diagnosisOrFinding") ??
 			readOptionalStringProp(item, "diagnosis") ??
 			"",
@@ -83,6 +85,7 @@ interface ImagingAiAnalysisPayload {
 		toothUpdates?: Array<{
 			code?: string | number;
 			state?: string;
+			visualRegionNote?: string;
 			diagnosisOrFinding?: string;
 			diagnosis?: string;
 		}>;

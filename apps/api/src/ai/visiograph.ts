@@ -191,13 +191,13 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 			const toothCode = String(item.toothCode ?? item.code ?? "unknown");
 			const state = String(item.state ?? toothStates[toothCode] ?? "watch");
 			const label = sanitizeVisionClinicalText(
-				String(item.label ?? item.diagnosisOrFinding ?? `Зуб ${toothCode}`),
+				String(item.label ?? item.visualRegionNote ?? item.diagnosisOrFinding ?? `Зуб ${toothCode}`),
 			);
 			attentionZones.push({ toothCode, state, label, box });
 			toothUpdates.push({
 				code: toothCode,
 				state,
-				diagnosisOrFinding: label,
+				visualRegionNote: label,
 				bbox: box,
 				zoneBox: box,
 			});

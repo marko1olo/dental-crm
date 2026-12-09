@@ -173,11 +173,8 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 		}
 	});
 
-	test("50k patients pg_trgm search uses Bitmap Index Scan in < 15ms without Seq Scan", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL is unavailable");
-			return;
-		}
+	test("50k patients pg_trgm search uses Bitmap Index Scan in < 15ms without Seq Scan", async () => {
+		assert.equal(dbAvailable, true, "PostgreSQL 18 must be available for Wave B7A pg_trgm search test");
 
 		const targetPhoneLast4 = "7788";
 		const targetNameNeedle = "Петров-Уникальный";
@@ -318,11 +315,8 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 		}
 	});
 
-	test("PG18 partitions, pg_trgm, redundant index cleanup, SHA-256 hash-chain, 0161 append-only & patient merge compatibility", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL is unavailable");
-			return;
-		}
+	test("PG18 partitions, pg_trgm, redundant index cleanup, SHA-256 hash-chain, 0161 append-only & patient merge compatibility", async () => {
+		assert.equal(dbAvailable, true, "PostgreSQL 18 must be available for Wave B7A partitions test");
 
 		// 1. Live PG18 catalog verification: pg_trgm + partitioned audit tables + cleaned indexes
 		const extRes = await pool.query<{ extname: string }>(
@@ -577,11 +571,8 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 		assert.equal(sawAuditOrg, true, "forEachActiveOrganization must iterate active orgs under tenant RLS");
 	});
 
-	test("Keyset tie-breakers on identical created_at prevent duplicates/skips in patients & export CSV", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL is unavailable");
-			return;
-		}
+	test("Keyset tie-breakers on identical created_at prevent duplicates/skips in patients & export CSV", async () => {
+		assert.equal(dbAvailable, true, "PostgreSQL 18 must be available for Wave B7A keyset tie-breaker test");
 
 		const identicalTs = new Date("2026-10-15T12:00:00.000Z");
 		const patientIds = Array.from({ length: 5 }, () => generateUuidV7());
@@ -709,11 +700,8 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 		}
 	});
 
-	test("requestLoggingPlugin tracks request.dbQueryCount and Slow Query Logger redacts PII", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL is unavailable");
-			return;
-		}
+	test("requestLoggingPlugin tracks request.dbQueryCount and Slow Query Logger redacts PII", async () => {
+		assert.equal(dbAvailable, true, "PostgreSQL 18 must be available for Wave B7A telemetry test");
 
 		const observedSlowEvents: SlowQueryLogEvent[] = [];
 		const prevSlowThreshold = process.env.DENTE_SLOW_QUERY_MS;

@@ -6,7 +6,7 @@
 export interface ToothUpdate {
 	code: string;
 	state: string;
-	diagnosisOrFinding: string;
+	visualRegionNote: string;
 }
 
 export interface ClinicalXrayProtocolPanelProps {

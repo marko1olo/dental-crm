@@ -92,11 +92,11 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 				summary?: string;
 				report?: string;
 				toothStates?: Record<string, string>;
-				toothUpdates?: Array<{ code: string; state: string; diagnosisOrFinding?: string }>;
+				toothUpdates?: Array<{ code: string; state: string; visualRegionNote?: string }>;
 			};
 
-			const conclusionText = data.summary?.trim() || data.report?.trim() || `Зуб #${primaryTooth}: анализ выполнен успешно.`;
-			const aiSummary = `[ИИ-заключение]: Зуб #${primaryTooth}. ${conclusionText}`;
+			const conclusionText = data.summary?.trim() || data.report?.trim() || `Зуб #${primaryTooth}: визуальный разбор выполнен.`;
+			const aiSummary = `[Визуальное описание]: Зуб #${primaryTooth}. ${conclusionText}`;
 			setClinicalNotes((prev) => (prev.trim() ? `${prev.trim()}\n${aiSummary}` : aiSummary));
 			showToast("ИИ-анализ снимка успешно выполнен", "success");
 		} catch (err: unknown) {

@@ -256,7 +256,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 										toothUpdates.push({
 											code,
 											state,
-											diagnosisOrFinding:
+											visualRegionNote:
 												state === "sound" ? "Без визуальных особенностей" : `Зона визуального внимания: ${state}`,
 										});
 									}

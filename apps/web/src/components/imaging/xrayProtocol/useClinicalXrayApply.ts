@@ -71,7 +71,7 @@ export function useClinicalXrayApply({
 			const diaryLines = [`[Рентгенодиагностика · Протокол исследования]`, summary];
 			if (updates.length > 0) {
 				diaryLines.push("Описание состояния зубов:");
-				for (const u of updates) diaryLines.push(`• Зуб ${u.code}: ${u.diagnosisOrFinding}`);
+				for (const u of updates) diaryLines.push(`• Зуб ${u.code}: ${u.visualRegionNote}`);
 			}
 			const diaryText = diaryLines.join("\n");
 

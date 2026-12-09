@@ -1,0 +1,173 @@
+#!/usr/bin/env node
+/**
+ * scripts/check-med-device-redlines.mjs
+ *
+ * MINE-10 Machine Gate: Roszdravnadzor / SaMD (СППВР) Legal Redline Guard
+ *
+ * Prevents unregistered medical-device / diagnostic claims from re-entering:
+ *   - apps/api/src/routes/imaging
+ *   - apps/web/src/components/radiology
+ *   - apps/website
+ *
+ * Blocks prohibited phrases & legacy diagnostic identifiers:
+ *   - "Клиническое заключение ИИ"
+ *   - "sinusLiftRecommendation"
+ *   - "требует синус-лифтинга"
+ *   - "ИИ-диагностика"
+ *   - "EDENTULOUS_REFERENCE_PROFILES"
+ *   - "diagnosisOrFinding"
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const DEFAULT_SCAN_ROOTS = [
+	"apps/api/src/routes/imaging",
+	"apps/web/src/components/radiology",
+	"apps/website",
+];
+
+export const MED_DEVICE_REDLINE_RULES = [
+	{
+		id: "redline-ai-clinical-conclusion",
+		pattern: /Клиническое\s+заключение\s+ИИ/i,
+		message: "Запрещённый СППВР-заголовок «Клиническое заключение ИИ» (MINE-10 / ч. 1 ст. 38 323-ФЗ).",
+	},
+	{
+		id: "redline-sinus-lift-recommendation",
+		pattern: /\bsinusLiftRecommendation\b/,
+		message: "Запрещённый хирургический прескриптор «sinusLiftRecommendation» до получения РУ РЗН (MINE-10).",
+	},
+	{
+		id: "redline-requires-sinus-lift",
+		pattern: /требует\s+синус-лифтинга/i,
+		message: "Запрещённое хирургическое предписание «требует синус-лифтинга» (MINE-10).",
+	},
+	{
+		id: "redline-ai-diagnostics-marketing",
+		pattern: /ИИ-диагностик[аиеуой]/i,
+		message: "Запрещённая формулировка «ИИ-диагностика» — признак медизделия без РУ (MINE-10).",
+	},
+	{
+		id: "redline-edentulous-fake-reference",
+		pattern: /\bEDENTULOUS_REFERENCE_PROFILES\b/,
+		message: "Запрещённый фиктивный эталон костной ткани EDENTULOUS_REFERENCE_PROFILES (MINE-10).",
+	},
+	{
+		id: "redline-diagnosis-or-finding-imaging",
+		pattern: /\bdiagnosisOrFinding\b/,
+		message: "Запрещённое поле «diagnosisOrFinding» в рентген/радиологии — используйте «visualRegionNote» (MINE-10).",
+	},
+];
+
+const SOURCE_EXTENSIONS = new Set([
+	".ts",
+	".tsx",
+	".js",
+	".jsx",
+	".mjs",
+	".cjs",
+	".astro",
+	".md",
+	".mdx",
+	".html",
+	".json",
+]);
+
+const SKIP_DIRS = new Set([
+	"node_modules",
+	"dist",
+	"build",
+	".astro",
+	".next",
+	"__tests__",
+	"coverage",
+]);
+
+function isTestFile(fileName) {
+	return /\.(test|spec)\.[a-z]+$/i.test(fileName);
+}
+
+function collectSourceFiles(absDir, out = []) {
+	if (!fs.existsSync(absDir)) return out;
+	const stat = fs.statSync(absDir);
+	if (stat.isFile()) {
+		if (!isTestFile(path.basename(absDir)) && SOURCE_EXTENSIONS.has(path.extname(absDir).toLowerCase())) {
+			out.push(absDir);
+		}
+		return out;
+	}
+	for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+		if (entry.isDirectory()) {
+			if (SKIP_DIRS.has(entry.name)) continue;
+			collectSourceFiles(path.join(absDir, entry.name), out);
+			continue;
+		}
+		if (!entry.isFile() || isTestFile(entry.name)) continue;
+		const ext = path.extname(entry.name).toLowerCase();
+		if (SOURCE_EXTENSIONS.has(ext)) {
+			out.push(path.join(absDir, entry.name));
+		}
+	}
+	return out;
+}
+
+export function auditMedDeviceRedlines({
+	rootDir = process.cwd(),
+	scanRoots = DEFAULT_SCAN_ROOTS,
+} = {}) {
+	const resolvedRoot = path.resolve(rootDir);
+	const files = [];
+	for (const relRoot of scanRoots) {
+		collectSourceFiles(path.resolve(resolvedRoot, relRoot), files);
+	}
+
+	const violations = [];
+	for (const absFile of files) {
+		const relPath = path.relative(resolvedRoot, absFile).split(path.sep).join("/");
+		const text = fs.readFileSync(absFile, "utf8");
+		const lines = text.split(/\r?\n/);
+		for (let i = 0; i < lines.length; i++) {
+			const line = lines[i] ?? "";
+			for (const rule of MED_DEVICE_REDLINE_RULES) {
+				if (rule.pattern.test(line)) {
+					violations.push({
+						ruleId: rule.id,
+						path: relPath,
+						line: i + 1,
+						snippet: line.trim().slice(0, 140),
+						message: rule.message,
+					});
+				}
+			}
+		}
+	}
+
+	return {
+		ok: violations.length === 0,
+		scannedFiles: files.length,
+		violations,
+	};
+}
+
+const isDirectCli =
+	process.argv[1] &&
+	path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectCli) {
+	const result = auditMedDeviceRedlines();
+	if (!result.ok) {
+		console.error(
+			`[check:med-device-redlines] FAIL: ${result.violations.length} redline violation(s) across ${result.scannedFiles} scanned files:`,
+		);
+		for (const v of result.violations) {
+			console.error(`  - [${v.ruleId}] ${v.path}:${v.line} -> ${v.message}`);
+			console.error(`      ${v.snippet}`);
+		}
+		process.exit(1);
+	}
+	console.log(
+		`[check:med-device-redlines] PASS: 0 redline violations across ${result.scannedFiles} files (imaging + radiology + website).`,
+	);
+}

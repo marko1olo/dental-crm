@@ -9,16 +9,24 @@ import type {
 import {
 	numberFromEnv,
 	providerHttpError,
+	selectProviderKey,
 } from "../../speech/keyPool.js";
 import type { DeterministicClinicalValidationResult } from "./clinicalValidator.js";
 import type { calculateDeterministicFinancialArgumentation } from "./financialArgumentation.js";
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
+	getActiveAiPrivacyContext,
+	type AiPrivacyMode,
 } from "../privacy/index.js";
 import { agentRouterClient } from "../agentRouterClient.js";
 import { extractHttpStatusFromError } from "../router/rfProviderAdapters.js";
-import { createApiLogger } from "../../observability/logger.js";
+import {
+	isCircuitBreakerOpenError,
+	outboundCircuitBreakerRegistry,
+	type OutboundCircuitBreakerRegistry,
+} from "../../lib/outboundCircuitBreaker.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	isPlainRecord,
 	parseJsonStringSafe,
@@ -26,18 +34,31 @@ import {
 
 const logger = createApiLogger("neuralCommentaryCascade");
 
-export const AI_MODEL_CASCADE: Array<{
-	provider: "groq" | "gemini";
+export type NeuralCommentaryProvider =
+	| "groq"
+	| "gemini"
+	| "gigachat"
+	| "yandexgpt"
+	| "ollama";
+
+export interface NeuralCommentaryCascadeEntry {
+	provider: NeuralCommentaryProvider;
 	model: string;
-	keyProviderId: SpeechGatewayProvider;
+	keyProviderId?: SpeechGatewayProvider | undefined;
 	baseUrl: string;
-}> = [
+	isRfCompliant: boolean;
+	circuitKey: string;
+}
+
+export const GLOBAL_AI_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] = [
 	// 1. Primary: Qwen 3.6 27B on Groq
 	{
 		provider: "groq",
 		model: "qwen/qwen3.6-27b",
 		keyProviderId: "groq_whisper",
 		baseUrl: "https://api.groq.com/openai/v1",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:groq",
 	},
 	// 2. High-speed Fallback 1: Gemini 3.5 Flash-Lite
 	{
@@ -45,6 +66,8 @@ export const AI_MODEL_CASCADE: Array<{
 		model: "gemini-3.5-flash-lite",
 		keyProviderId: "google_speech",
 		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:gemini",
 	},
 	// 3. High-speed Fallback 2: Gemini 3.1 Flash-Lite
 	{
@@ -52,6 +75,8 @@ export const AI_MODEL_CASCADE: Array<{
 		model: "gemini-3.1-flash-lite",
 		keyProviderId: "google_speech",
 		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:gemini",
 	},
 	// 4. Gemini 3.8 Flash
 	{
@@ -59,6 +84,8 @@ export const AI_MODEL_CASCADE: Array<{
 		model: "gemini-3.8-flash",
 		keyProviderId: "google_speech",
 		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:gemini",
 	},
 	// 5. Gemini 3.7 Flash
 	{
@@ -66,6 +93,8 @@ export const AI_MODEL_CASCADE: Array<{
 		model: "gemini-3.7-flash",
 		keyProviderId: "google_speech",
 		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:gemini",
 	},
 	// 6. Gemini 3.5 Flash
 	{
@@ -73,6 +102,8 @@ export const AI_MODEL_CASCADE: Array<{
 		model: "gemini-3.5-flash",
 		keyProviderId: "google_speech",
 		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:gemini",
 	},
 	// 7. Gemini 3.6 Flash
 	{
@@ -80,6 +111,8 @@ export const AI_MODEL_CASCADE: Array<{
 		model: "gemini-3.6-flash",
 		keyProviderId: "google_speech",
 		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:gemini",
 	},
 	// 8. Llama 3.3 70B Versatile on Groq
 	{
@@ -87,8 +120,115 @@ export const AI_MODEL_CASCADE: Array<{
 		model: "llama-3.3-70b-versatile",
 		keyProviderId: "groq_whisper",
 		baseUrl: "https://api.groq.com/openai/v1",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:groq",
 	},
 ];
+
+export const RF_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] = [
+	{
+		provider: "gigachat",
+		model: "GigaChat-Pro",
+		baseUrl: "https://gigachat.devices.sberbank.ru/api/v1",
+		isRfCompliant: true,
+		circuitKey: "ai_commentary:gigachat",
+	},
+	{
+		provider: "yandexgpt",
+		model: "yandexgpt",
+		baseUrl: "https://llm.api.cloud.yandex.net/foundationModels/v1",
+		isRfCompliant: true,
+		circuitKey: "ai_commentary:yandexgpt",
+	},
+];
+
+export const AI_MODEL_CASCADE: NeuralCommentaryCascadeEntry[] = [
+	...GLOBAL_AI_MODEL_CASCADE,
+	...RF_MODEL_CASCADE,
+];
+
+export function buildRfCommentaryEntries(
+	env: NodeJS.ProcessEnv = process.env,
+): NeuralCommentaryCascadeEntry[] {
+	const entries: NeuralCommentaryCascadeEntry[] = [];
+	const localUrl = env.LOCAL_LLM_BASE_URL?.trim();
+	if (localUrl) {
+		entries.push({
+			provider: "ollama",
+			model: env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b",
+			baseUrl: localUrl,
+			isRfCompliant: true,
+			circuitKey: "ai_commentary:ollama",
+		});
+	}
+	entries.push(
+		{
+			provider: "gigachat",
+			model: env.GIGACHAT_MODEL?.trim() || "GigaChat-Pro",
+			baseUrl:
+				env.GIGACHAT_BASE_URL?.trim() ||
+				"https://gigachat.devices.sberbank.ru/api/v1",
+			isRfCompliant: true,
+			circuitKey: "ai_commentary:gigachat",
+		},
+		{
+			provider: "yandexgpt",
+			model: env.YANDEX_GPT_MODEL?.trim() || "yandexgpt",
+			baseUrl:
+				env.YANDEX_GPT_BASE_URL?.trim() ||
+				"https://llm.api.cloud.yandex.net/foundationModels/v1",
+			isRfCompliant: true,
+			circuitKey: "ai_commentary:yandexgpt",
+		},
+	);
+	return entries;
+}
+
+/**
+ * Resolves the effective commentary provider cascade respecting 152-ФЗ `rf_only`
+ * and RKN/TSPU resilience (global Groq/Gemini -> RF GigaChat/YandexGPT/Ollama).
+ */
+export function resolveNeuralCommentaryCascade(options?: {
+	privacyMode?: AiPrivacyMode | undefined;
+	env?: NodeJS.ProcessEnv | undefined;
+}): NeuralCommentaryCascadeEntry[] {
+	const env = options?.env ?? process.env;
+	const privacyMode =
+		options?.privacyMode ?? getActiveAiPrivacyContext()?.privacyMode;
+	const rfEntries = buildRfCommentaryEntries(env);
+	if (privacyMode === "rf_only") {
+		return rfEntries;
+	}
+	return [...GLOBAL_AI_MODEL_CASCADE, ...rfEntries];
+}
+
+export function resolveCascadeEntryApiKey(
+	entry: NeuralCommentaryCascadeEntry,
+	env: NodeJS.ProcessEnv = process.env,
+): string | null {
+	if (entry.provider === "ollama") {
+		if (!env.LOCAL_LLM_BASE_URL?.trim()) return null;
+		return env.LOCAL_LLM_API_KEY?.trim() || "ollama";
+	}
+	if (entry.provider === "gigachat") {
+		return env.GIGACHAT_API_KEY?.trim() || null;
+	}
+	if (entry.provider === "yandexgpt") {
+		return env.YANDEX_GPT_API_KEY?.trim() || null;
+	}
+	if (entry.provider === "groq") {
+		const direct = env.GROQ_API_KEY?.trim();
+		if (direct) return direct;
+	} else if (entry.provider === "gemini") {
+		const direct = env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim();
+		if (direct) return direct;
+	}
+	if (entry.keyProviderId) {
+		const pooled = selectProviderKey(entry.keyProviderId, new Set());
+		if (pooled?.value) return pooled.value;
+	}
+	return null;
+}
 
 export function buildTreatmentPlanPrompt(
 	request: TreatmentPlanValidateAndCommentRequest,
@@ -274,6 +414,12 @@ function toNeuralTreatmentPlanLlmResponse(
 	return result;
 }
 
+export interface CallLlmJsonOptions {
+	circuitBreaker?: OutboundCircuitBreakerRegistry | undefined;
+	circuitKey?: string | undefined;
+	completionExecutor?: typeof agentRouterClient.createChatCompletion | undefined;
+}
+
 export async function callLlmJson(
 	systemPrompt: string,
 	userPrompt: string,
@@ -282,32 +428,76 @@ export async function callLlmJson(
 		model: string;
 		baseUrl?: string | undefined;
 		keyProviderId?: SpeechGatewayProvider | undefined;
+		circuitKey?: string | undefined;
 	},
 	apiKey: string,
 	knownPiiNames?: readonly (string | null | undefined)[] | undefined,
+	options?: CallLlmJsonOptions | undefined,
 ): Promise<NeuralTreatmentPlanLlmResponse> {
+	const breaker = options?.circuitBreaker ?? outboundCircuitBreakerRegistry;
+	const circuitKey =
+		options?.circuitKey ??
+		providerInfo.circuitKey ??
+		`ai_commentary:${providerInfo.provider}`;
+	const executeCompletion =
+		options?.completionExecutor ??
+		agentRouterClient.createChatCompletion.bind(agentRouterClient);
+	const timeoutMs = numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000);
+
 	let content = "";
 	try {
-		const completion = await agentRouterClient.createChatCompletion({
-			model: providerInfo.model,
-			provider: providerInfo.provider,
-			baseUrl: providerInfo.baseUrl,
-			apiKey,
-			temperature: 0.2,
-			response_format: { type: "json_object" },
-			feature: "treatment_plan_commentary",
-			knownPiiNames,
-			timeoutMs: numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000),
-			messages: [
-				{ role: "system", content: systemPrompt },
-				{ role: "user", content: userPrompt },
-			],
-		});
-		content = completion.choices[0]?.message?.content ?? "";
+		const outcome = await breaker.execute<
+			| { kind: "ok"; content: string }
+			| { kind: "policy_error"; error: AiPrivacyBlockedError | AiQuotaExceededError }
+		>(
+			circuitKey,
+			async () => {
+				try {
+					const completion = await executeCompletion({
+						model: providerInfo.model,
+						provider: providerInfo.provider,
+						baseUrl: providerInfo.baseUrl,
+						apiKey,
+						temperature: 0.2,
+						response_format: { type: "json_object" },
+						feature: "treatment_plan_commentary",
+						knownPiiNames,
+						timeoutMs,
+						messages: [
+							{ role: "system", content: systemPrompt },
+							{ role: "user", content: userPrompt },
+						],
+					});
+					return {
+						kind: "ok",
+						content: completion.choices[0]?.message?.content ?? "",
+					};
+				} catch (innerErr: unknown) {
+					if (
+						innerErr instanceof AiPrivacyBlockedError ||
+						innerErr instanceof AiQuotaExceededError
+					) {
+						return { kind: "policy_error", error: innerErr };
+					}
+					throw innerErr;
+				}
+			},
+			{
+				failureThreshold: 2,
+				resetTimeoutMs: 30_000,
+				requestTimeoutMs: timeoutMs,
+			},
+		);
+
+		if (outcome.kind === "policy_error") {
+			throw outcome.error;
+		}
+		content = outcome.content;
 	} catch (err: unknown) {
 		if (
 			err instanceof AiPrivacyBlockedError ||
-			err instanceof AiQuotaExceededError
+			err instanceof AiQuotaExceededError ||
+			isCircuitBreakerOpenError(err)
 		) {
 			throw err;
 		}
@@ -381,4 +571,93 @@ export async function callLlmJson(
 	}
 
 	return toNeuralTreatmentPlanLlmResponse(parsedValue);
+}
+
+export interface RunNeuralCommentaryCascadeResult {
+	response: NeuralTreatmentPlanLlmResponse;
+	modelUsed: string;
+	providerUsed: NeuralCommentaryProvider;
+	isRfCompliant: boolean;
+	attemptedProviders: NeuralCommentaryProvider[];
+}
+
+/**
+ * Executes the multi-provider commentary cascade with OutboundCircuitBreaker protection
+ * and automatic failover to RF providers (GigaChat / YandexGPT / Ollama).
+ * In `rf_only` mode, foreign providers (Groq / Gemini) are never attempted.
+ */
+export async function runNeuralCommentaryCascade(input: {
+	systemPrompt: string;
+	userPrompt: string;
+	knownPiiNames?: readonly (string | null | undefined)[] | undefined;
+	privacyMode?: AiPrivacyMode | undefined;
+	env?: NodeJS.ProcessEnv | undefined;
+	circuitBreaker?: OutboundCircuitBreakerRegistry | undefined;
+	completionExecutor?: typeof agentRouterClient.createChatCompletion | undefined;
+}): Promise<RunNeuralCommentaryCascadeResult | null> {
+	const env = input.env ?? process.env;
+	const cascade = resolveNeuralCommentaryCascade({
+		privacyMode: input.privacyMode,
+		env,
+	});
+	const attemptedProviders: NeuralCommentaryProvider[] = [];
+	const breaker = input.circuitBreaker ?? outboundCircuitBreakerRegistry;
+
+	for (const entry of cascade) {
+		const candidateApiKey = resolveCascadeEntryApiKey(entry, env);
+		if (!candidateApiKey) continue;
+
+		if (breaker.getState(entry.circuitKey) === "OPEN") {
+			logger.warn(
+				{
+					provider: entry.provider,
+					model: entry.model,
+					circuitKey: entry.circuitKey,
+				},
+				"Skipping commentary provider because OutboundCircuitBreaker is OPEN",
+			);
+			continue;
+		}
+
+		attemptedProviders.push(entry.provider);
+		try {
+			const parsedJson = await callLlmJson(
+				input.systemPrompt,
+				input.userPrompt,
+				entry,
+				candidateApiKey,
+				input.knownPiiNames,
+				{
+					circuitBreaker: breaker,
+					circuitKey: entry.circuitKey,
+					completionExecutor: input.completionExecutor,
+				},
+			);
+			return {
+				response: parsedJson,
+				modelUsed: entry.model,
+				providerUsed: entry.provider,
+				isRfCompliant: entry.isRfCompliant,
+				attemptedProviders,
+			};
+		} catch (llmError: unknown) {
+			if (
+				llmError instanceof AiPrivacyBlockedError ||
+				llmError instanceof AiQuotaExceededError
+			) {
+				throw llmError;
+			}
+			logger.warn(
+				{
+					err: safeLogError(llmError),
+					provider: entry.provider,
+					model: entry.model,
+					circuitKey: entry.circuitKey,
+				},
+				"TreatmentPlan AI Validator Cascade Error — failing over to next provider",
+			);
+		}
+	}
+
+	return null;
 }

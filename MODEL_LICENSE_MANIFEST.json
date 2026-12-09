@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.0.0",
+  "updatedAt": "2026-12-09",
+  "policy": "MINE-11 License Detox — Strictly permissive OSS model weights for Russian Software Registry (Минцифры РФ) compliance.",
+  "allowedLicenses": [
+    "Apache-2.0",
+    "MIT",
+    "BSD-3-Clause"
+  ],
+  "blockedLicenses": [
+    "AGPL-3.0",
+    "AGPL-3.0-only",
+    "AGPL-3.0-or-later",
+    "GPL-2.0",
+    "GPL-3.0",
+    "Non-Commercial",
+    "Proprietary",
+    "CC-BY-NC-4.0"
+  ],
+  "trackedExtensions": [
+    ".onnx",
+    ".gguf",
+    ".bin"
+  ],
+  "models": [],
+  "detoxedArtifacts": [
+    {
+      "path": "apps/api/data/models/opg/abychkov_fdi.onnx",
+      "previousLicense": "Proprietary / Non-Commercial",
+      "removedAt": "2026-12-09",
+      "reason": "Blocked commercial SaaS distribution and Russian Software Registry inclusion (MINE-11)."
+    },
+    {
+      "path": "apps/api/data/models/opg/liodon_best.onnx",
+      "previousLicense": "AGPL-3.0 (Ultralytics YOLO)",
+      "removedAt": "2026-12-09",
+      "reason": "AGPL-3.0 copyleft incompatible with proprietary commercial distribution and Russian Software Registry (MINE-11)."
+    }
+  ]
+}

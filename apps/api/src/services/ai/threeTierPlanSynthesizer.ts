@@ -161,6 +161,7 @@ const findingUpdateEntrySchema = z
 		code: z.union([z.string(), z.number()]).optional(),
 		toothNumber: z.number().int().min(11).max(85).optional(),
 		state: z.string().optional(),
+		visualRegionNote: z.string().optional(),
 		diagnosisOrFinding: z.string().optional(),
 		notes: z.string().optional(),
 		confidence: z.number().min(0).max(1).optional(),
@@ -201,7 +202,10 @@ function extractVisionReferences(
 			}
 			const findingType = stateLower || "finding";
 			const label = sanitize8zgClinicalText(
-				item.diagnosisOrFinding || item.notes || "Область внимания на снимке",
+				item.visualRegionNote ||
+					item.diagnosisOrFinding ||
+					item.notes ||
+					"Область внимания на снимке",
 			);
 			const confidence =
 				item.confidence ?? (Number.isFinite(baseConf) ? baseConf : 0.85);

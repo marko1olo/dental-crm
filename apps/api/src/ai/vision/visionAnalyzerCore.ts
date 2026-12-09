@@ -172,14 +172,14 @@ export async function analyzeImagingStudy(
 			const u = isPlainRecord(item) ? item : {};
 			const code = String(u.code ?? "unknown");
 			const state = String(u.state ?? "watch");
-			const diagnosisOrFinding = sanitizeVisionClinicalText(
-				String(u.diagnosisOrFinding ?? ""),
+			const visualRegionNote = sanitizeVisionClinicalText(
+				String(u.visualRegionNote ?? u.diagnosisOrFinding ?? ""),
 			);
 			const box = normalizeVisionBox(u.bbox ?? u.zoneBox ?? u.box);
 			const finding: ToothFindingUpdate = {
 				code,
 				state,
-				diagnosisOrFinding,
+				visualRegionNote,
 				...(box ? { bbox: box, zoneBox: box } : {}),
 			};
 			if (typeof u.notes === "string" && u.notes.trim()) {
@@ -189,7 +189,7 @@ export async function analyzeImagingStudy(
 				attentionZones.push({
 					toothCode: code,
 					state,
-					label: diagnosisOrFinding || `Зуб ${code}`,
+					label: visualRegionNote || `Зуб ${code}`,
 					box,
 				});
 			}
