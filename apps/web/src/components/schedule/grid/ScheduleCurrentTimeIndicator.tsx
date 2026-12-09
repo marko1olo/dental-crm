@@ -107,7 +107,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
 
   return (
     <div
-      className="schedule-current-time-indicator pointer-events-none z-30 relative w-full flex items-center select-none"
+      className="schedule-current-time-indicator pointer-events-none z-0 relative w-full flex items-center select-none"
       style={{
         gridColumn: "1 / -1",
         gridRow: indicatorLayout.rowIndex,
@@ -119,10 +119,13 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
       role="presentation"
       aria-hidden="true"
     >
-      {/* 1. Red Time Pill on the left time axis */}
-      <div className="absolute left-1 flex items-center gap-1 -translate-y-1/2 z-40 pointer-events-auto">
+      {/* 1. Red Time Pill inside left time-axis gutter (never overlaps Chair 1 cards) */}
+      <div
+        className="absolute flex items-center justify-end -translate-y-1/2 z-[6] pointer-events-auto"
+        style={{ left: "4px", width: `calc(${leftOffset} - 12px)` }}
+      >
         <span
-          className="bg-rose-500 hover:bg-rose-600 text-white font-mono font-bold text-[10px] px-1.5 py-0.5 rounded-full shadow-md flex items-center gap-1 transition-all"
+          className="bg-rose-500 hover:bg-rose-600 text-white font-mono font-bold text-[11px] px-1.5 py-0.5 rounded-full shadow-md flex items-center gap-1 transition-all"
           title={`Текущее время в клинике: ${indicatorLayout.timeFormatted}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-white" />
@@ -132,7 +135,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
 
       {/* 2. Red Axis Intersection Dot */}
       <div
-        className="absolute -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-[var(--paper)] shadow-md z-40"
+        className="absolute -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-[var(--paper)] shadow-md z-[6]"
         style={{ left: leftOffset }}
       />
 

@@ -75,7 +75,7 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 		);
 
 		assert.ok(html.includes("quick-booking-drawer"), "Drawer overlay must render");
-		assert.ok(html.includes("Быстрая запись на прием"), "Header must be present");
+		assert.ok(html.includes("Быстрая запись на приём"), "Header must be present");
 		assert.ok(html.includes("quick-drawer-save-btn"), "Save CTA button must exist");
 		assert.ok(!html.includes('disabled=""'), "Buttons must not be disabled");
 	});

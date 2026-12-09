@@ -1,5 +1,5 @@
 import {
-	AlertTriangle, CheckCircle2, Clock, Layers, Minus, Package, ShieldCheck, Sparkles, Syringe, Target,
+	AlertTriangle, Clock, Layers, Minus, Package, ShieldCheck, Sparkles, Syringe, Target,
 } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../../ui/index.js";
@@ -38,7 +38,9 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 
 	return (
 		<div className="mobile-inventory-item-row" onClick={onClick} data-testid={`mobile-inventory-item-${item.id}`}>
-			<div className={`mobile-inventory-stock-strip ${stripClass}`} aria-hidden="true" />
+			{stripClass !== "in-stock" && (
+				<div className={`mobile-inventory-stock-strip ${stripClass}`} aria-hidden="true" />
+			)}
 			<div className={`mobile-inventory-icon-box ${catType}`}>
 				<IconComponent size={20} aria-hidden="true" />
 			</div>
@@ -74,12 +76,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 							<AlertTriangle size={11} aria-hidden="true" />
 							<span>Заканчивается: осталось {item.stockQuantity} {item.unit || "шт."}</span>
 						</span>
-					) : (
-						<span className="mobile-inventory-badge fefo-ok" data-testid="badge-in-stock">
-							<CheckCircle2 size={11} aria-hidden="true" />
-							<span>В наличии: {item.stockQuantity} {item.unit || "шт."}</span>
-						</span>
-					)}
+					) : null}
 
 					{trafficLight.status === "expired" ? (
 						<span className="mobile-inventory-badge fefo-expired">
@@ -101,7 +98,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 				size="sm"
 				className="mobile-inventory-quick-deduct-btn shrink-0"
 				loading={isDeducting}
-				leftIcon={<Minus className="w-3.5 h-3.5 shrink-0 text-[var(--danger)]" strokeWidth={1.75} aria-hidden="true" />}
+				leftIcon={<Minus className="w-3.5 h-3.5 shrink-0 text-current" strokeWidth={1.75} aria-hidden="true" />}
 				onClick={(e) => {
 					e.stopPropagation();
 					if (!isDeducting) {
@@ -112,7 +109,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 				title={`Быстро списать 1 ${item.unit || "шт."} прямо у кресла`}
 				data-testid={`btn-quick-deduct-${item.id}`}
 			>
-				−1 {item.unit || "шт."}
+				Списать
 			</DenteButton>
 		</div>
 	);

@@ -1,4 +1,5 @@
 import { logger } from "../../../utils/logger";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { staffRoleLabels } from "../../../workspaceUiLabels";
 
 export const WIDGET_LOAD_ERROR_MESSAGE =
@@ -14,9 +15,7 @@ export type WidgetListResult<T> =
 	| { readonly ok: false; readonly message: string };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null;
+	return isPlainRecord(value) ? value : null;
 }
 
 export function parseWidgetListPayload<T>(
@@ -38,10 +37,10 @@ export function parseWidgetListPayload<T>(
 		return { ok: false, message: WIDGET_LOAD_ERROR_MESSAGE };
 	}
 	const envelope = asRecord(payload);
-	const list = Array.isArray(payload)
+	const list: readonly unknown[] | null = Array.isArray(payload)
 		? payload
 		: envelope && Array.isArray(envelope.data)
-			? (envelope.data as unknown[])
+			? envelope.data
 			: null;
 	if (!list) {
 		return { ok: false, message: WIDGET_LOAD_ERROR_MESSAGE };

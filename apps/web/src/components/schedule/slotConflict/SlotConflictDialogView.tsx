@@ -21,7 +21,7 @@ export const SlotConflictDialogView: React.FC<SlotConflictDialogViewProps> = ({
 }) => {
 	const modalContent = (
 		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
+			className="dente-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px] animate-fade-in"
 			data-testid="slot-conflict-modal"
 			role="dialog"
 			aria-modal="true"

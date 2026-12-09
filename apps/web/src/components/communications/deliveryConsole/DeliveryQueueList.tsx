@@ -1,8 +1,8 @@
 import React from "react";
 import { Send } from "lucide-react";
-import { DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
+import { DenteEmptyState, DenteSegmented, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import { formatMoment } from "../deliveryReportNotice.js";
-import { channelLabels, statusLabels } from "./constants";
+import { channelLabels } from "./constants";
 import { DeliveryQueueRow } from "./DeliveryQueueRow";
 import { DeliveryStatusBadge } from "./DeliveryStatusBadge";
 import type { OutboxItem } from "./types";
@@ -68,40 +68,33 @@ export function DeliveryQueueList({
 
 	return (
 		<>
-			<h3 className="ops-section-title">Журнал отправки</h3>
-			<fieldset className="quick-chips-row p-0 m-0 border-0 flex flex-wrap gap-1.5">
-				<legend className="sr-only">Фильтр по состоянию</legend>
-				<DenteButton
-					type="button"
-					variant={statusFilter === "" ? "secondary" : "ghost"}
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<h3 className="ops-section-title m-0">Журнал отправки</h3>
+				<DenteSegmented
 					size="sm"
-					className={statusFilter === "" ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
-					aria-pressed={statusFilter === ""}
-					onClick={() => setStatusFilter("")}
-				>
-					Все
-				</DenteButton>
-				{Object.entries(statusLabels).map(([code, label]) => (
-					<DenteButton
-						key={code}
-						type="button"
-						variant={statusFilter === code ? "secondary" : "ghost"}
-						size="sm"
-						className={statusFilter === code ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)]" : ""}
-						aria-pressed={statusFilter === code}
-						onClick={() => setStatusFilter(code)}
-					>
-						{label}
-						{summary?.[code] ? ` · ${summary[code]}` : ""}
-					</DenteButton>
-				))}
-			</fieldset>
+					ariaLabel="Фильтр по состоянию"
+					value={statusFilter}
+					onChange={setStatusFilter}
+					className="max-w-full overflow-x-auto"
+					options={[
+						{ value: "", label: "Все" },
+						{ value: "queued", label: summary?.queued ? `В очереди (${summary.queued})` : "В очереди" },
+						{ value: "sent", label: summary?.sent ? `Отправлено (${summary.sent})` : "Отправлено" },
+						{ value: "delivered", label: summary?.delivered ? `Доставлено (${summary.delivered})` : "Доставлено" },
+						{ value: "failed", label: summary?.failed ? `Ошибка (${summary.failed})` : "Ошибка" },
+					]}
+				/>
+			</div>
 
 			{rows.length === 0 ? (
 				<DenteEmptyState
 					icon={<Send className="w-10 h-10 stroke-1" />}
-					title="Сообщений с такими условиями нет"
-					description="Попробуйте выбрать другой статус фильтрации."
+					title={statusFilter ? "Сообщений с такими условиями нет" : "Отправленных сообщений пока нет"}
+					description={
+						statusFilter
+							? "Попробуйте выбрать другой статус фильтрации."
+							: "Здесь появятся отправленные подтверждения, напоминания и статусы доставки."
+					}
 				/>
 			) : (
 				<DenteVirtualTable

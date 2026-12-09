@@ -83,6 +83,7 @@ export interface QuickBookingServiceSectionProps {
   chairDoctorAssignments?: Record<string, ChairDoctorShiftAssignment> | undefined;
   dashboard?: Dashboard | null | undefined;
   initialSlot?: QuickBookingSlotInfo | null | undefined;
+  sectionGroup?: "all" | "primary" | "details" | undefined;
 }
 
 export interface QuickPresetChipsBarProps {

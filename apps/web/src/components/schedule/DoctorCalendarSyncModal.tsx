@@ -61,7 +61,7 @@ export const DoctorCalendarSyncModal: React.FC<
 
 	return (
 		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+			className="dente-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]"
 			data-testid="doctor-calendar-sync-modal"
 			role="dialog"
 			aria-modal="true"

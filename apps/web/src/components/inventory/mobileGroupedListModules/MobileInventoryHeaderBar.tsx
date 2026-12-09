@@ -32,18 +32,6 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 				)}
 
 				<div className="flex items-center gap-1.5 shrink-0">
-					{onOpenMdlpScanning && (
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							onClick={onOpenMdlpScanning}
-							className="max-md:min-h-[44px] max-md:h-11 rounded-full"
-							data-testid="mobile-header-btn-mdlp"
-							title="Маркированные медикаменты и Честный Знак"
-						>
-							Маркировка
-						</DenteButton>
-					)}
 					<DenteBadge tone="neutral" className="mobile-inventory-kpi-badge">
 						<span data-testid="mobile-inventory-total-badge">Поз: {totalCount}</span>
 					</DenteBadge>
@@ -64,7 +52,7 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
 						onClear={onClearSearch}
-						placeholder="Поиск материала или кода"
+						placeholder="Поиск материала…"
 						aria-label="Поиск по складу"
 						data-testid="mobile-inventory-search-input"
 					/>

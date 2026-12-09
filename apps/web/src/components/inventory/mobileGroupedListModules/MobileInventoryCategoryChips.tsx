@@ -19,14 +19,19 @@ export const MobileInventoryCategoryChips: React.FC<MobileInventoryCategoryChips
 	onSelectCategory,
 	triggerHaptic,
 }) => {
+	const visibleCategories = MOBILE_INVENTORY_CATEGORIES.filter((cat) => {
+		if (cat.id === "all" || cat.id === selectedCategory) return true;
+		return (categoryCounts[cat.id] || 0) > 0;
+	});
+
 	return (
 		<div
-			className="mobile-inventory-chips-scroller flex flex-wrap gap-1.5 shrink-0 w-full"
+			className="mobile-inventory-chips-scroller flex flex-nowrap gap-1.5 shrink-0 w-full max-w-full overflow-x-auto no-scrollbar box-border px-1 pr-3"
 			role="tablist"
 			aria-label="Фильтр категорий материалов"
 			data-testid="mobile-inventory-category-chips"
 		>
-			{MOBILE_INVENTORY_CATEGORIES.map((cat) => {
+			{visibleCategories.map((cat) => {
 				const Icon = cat.icon;
 				const isActive = selectedCategory === cat.id;
 				const count = categoryCounts[cat.id] || 0;

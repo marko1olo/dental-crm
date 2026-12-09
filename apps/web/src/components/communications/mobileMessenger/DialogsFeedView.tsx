@@ -45,28 +45,34 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 				</div>
 			)}
 
-			<div className="mobile-channels-filter-strip" role="toolbar" aria-label="Фильтр каналов">
-				<DenteButton
-					type="button"
-					variant={channelFilter === "all" ? "secondary" : "ghost"}
-					size="sm"
-					className={`mobile-filter-chip ${channelFilter === "all" ? "active" : ""}`}
-					onClick={() => setChannelFilter("all")}
-				>
-					Все каналы
-				</DenteButton>
-				{(["whatsapp", "telegram", "sms"] as const).map((ch) => (
-					<DenteButton
-						key={ch}
-						type="button"
-						variant={channelFilter === ch ? "secondary" : "ghost"}
-						size="sm"
-						className={`mobile-filter-chip ${channelFilter === ch ? "active" : ""}`}
-						onClick={() => setChannelFilter(ch)}
-					>
-						<span>{ch === "whatsapp" ? "WhatsApp" : ch === "telegram" ? "Telegram" : "SMS"}</span>
-					</DenteButton>
-				))}
+			<div className="mobile-channels-filter-strip" role="tablist" aria-label="Фильтр каналов">
+				{(["all", "whatsapp", "telegram", "sms"] as const).map((ch) => {
+					const isActive = channelFilter === ch;
+					const label =
+						ch === "all"
+							? "Все каналы"
+							: ch === "whatsapp"
+								? "WhatsApp"
+								: ch === "telegram"
+									? "Telegram"
+									: "SMS";
+					return (
+						<button
+							key={ch}
+							type="button"
+							role="tab"
+							aria-selected={isActive}
+							className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center justify-center transition-colors border cursor-pointer ${
+								isActive
+									? "bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)] shadow-xs"
+									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
+							}`}
+							onClick={() => setChannelFilter(ch)}
+						>
+							{label}
+						</button>
+					);
+				})}
 			</div>
 
 			<main className="mobile-dialogs-container">
@@ -77,12 +83,32 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 						))}
 					</div>
 				) : (
-					<div className="p-8 text-center text-[var(--muted)] bg-[var(--paper)] rounded-2xl border border-[var(--line)] my-4">
-						<MessageSquare size={36} className="mx-auto mb-2 text-teal-600/60" />
-						<div className="font-semibold text-[var(--ink)]">Нет диалогов по фильтру</div>
-						<div className="text-xs mt-1">
-							{searchQuery ? "Попробуйте изменить поисковый запрос" : "Сообщения от пациентов в WhatsApp, Telegram и SMS появятся здесь автоматически"}
+					<div className="p-6 text-center text-[var(--muted)] bg-[var(--paper)] rounded-2xl border border-[var(--line)] my-4 space-y-2">
+						<MessageSquare size={36} className="mx-auto text-[var(--primary)]/70" strokeWidth={1.5} />
+						<div className="font-semibold text-[var(--ink)]">
+							{searchQuery || channelFilter !== "all" ? "Нет диалогов по фильтру" : "Диалогов пока нет"}
 						</div>
+						<div className="text-xs text-[var(--ink-muted)]">
+							{searchQuery
+								? "Попробуйте изменить поисковый запрос."
+								: channelFilter !== "all"
+									? "В выбранном канале пока нет сообщений."
+									: "Подключите Telegram или WhatsApp в настройках клиники, чтобы получать сообщения здесь."}
+						</div>
+						{!searchQuery && channelFilter === "all" && (
+							<div className="pt-1">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => {
+										window.location.hash = "settings/telegram";
+									}}
+								>
+									Подключить каналы
+								</DenteButton>
+							</div>
+						)}
 					</div>
 				)}
 			</main>

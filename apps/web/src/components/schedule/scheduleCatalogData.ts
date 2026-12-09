@@ -294,7 +294,11 @@ export function formatSlotRange(startsAtLocal: string, durationMinutes: number):
   const endH = Math.floor(endTotal / 60) % 24;
   const endM = endTotal % 60;
   const endTimeStr = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
-  return `${datePart ?? ""} · ${timeSub} – ${endTimeStr} (${durationMinutes} мин)`;
+  const formattedDate =
+    datePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart)
+      ? `${datePart.slice(8, 10)}.${datePart.slice(5, 7)}.${datePart.slice(0, 4)}`
+      : (datePart ?? "");
+  return `${formattedDate} · ${timeSub} – ${endTimeStr} (${durationMinutes} мин)`;
 }
 
 // --- 6. ZERO OVERLAP COLLISION GUARD & ГЕНЕРАТОР ОКОН ---

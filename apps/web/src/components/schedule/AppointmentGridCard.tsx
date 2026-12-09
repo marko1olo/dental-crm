@@ -328,7 +328,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			data-density={densityMode || (durationMin <= 20 ? "micro" : durationMin <= 30 ? "compact" : "expanded")}
 			data-hovered={isHovered || isMenuOpen || isStatusPickerOpen ? "true" : undefined}
 			className={`appointment-card m-0 mb-0 w-full h-full text-left rounded-xl border border-[var(--line)] text-xs font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] flex flex-col justify-between gap-1 transition-all cursor-grab active:cursor-grabbing relative transform-gpu ${
-				isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible z-50" : "overflow-hidden"
+				isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible z-50" : "overflow-hidden z-10"
 			} ${densityMode === "compact" || (!densityMode && durationMin <= 20) ? "p-1.5 px-2" : "p-2"} ${getGridAppointmentCardContainerClasses(
 				a.status, { collision: Boolean(collision), isCito, docTheme },
 			)}`}
@@ -433,7 +433,13 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 						data-testid={`appointment-card-patient-row-${a.id}`}
 					>
 						<span className="text-[13.5px] font-bold text-[var(--ink)] truncate min-w-0 flex-1 pl-0.5 tracking-tight" title={pName}>
-							{pName}
+							{(() => {
+								const parts = pName.trim().split(/\s+/);
+								if (parts.length >= 3 && pName.length > 18) {
+									return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
+								}
+								return pName;
+							})()}
 						</span>
 						{patientAgeLabel && (
 							<span className="text-[11px] text-[var(--muted)] shrink-0 opacity-75">

@@ -18,21 +18,18 @@ export function QuickDurationPresetsRow({
     : "";
 
   return (
-    <div className="sm:col-span-2">
+    <div className="sm:col-span-8">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold text-[var(--muted)]">
+        <span className="text-xs font-semibold text-[var(--muted)] truncate">
           Длительность: <strong className="text-[var(--ink)]">{durationMinutes} мин</strong>
           {currentHint ? (
             <span className="text-[var(--muted)] font-normal ml-1.5">({currentHint})</span>
           ) : null}
         </span>
       </div>
-      <div data-testid="quick-booking-duration-presets" className="mt-1">
-        <span className="text-xs font-bold text-[var(--muted)] block mb-1.5">
-          Быстрый выбор длительности:
-        </span>
+      <div data-testid="quick-booking-duration-presets">
         <div
-          className="dente-segmented-bar w-full grid grid-cols-3 sm:grid-cols-6 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-1"
+          className="w-full grid grid-cols-3 sm:grid-cols-6 p-1.5 sm:p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-2 sm:gap-1"
           role="group"
           aria-label="Быстрый выбор длительности"
         >
@@ -49,10 +46,10 @@ export function QuickDurationPresetsRow({
                 key={preset.minutes}
                 type="button"
                 onClick={() => handleSelectDuration(preset.minutes)}
-                className={`dente-segmented-item w-full min-h-[44px] sm:min-h-[36px] sm:h-9 px-1 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center cursor-pointer select-none active:scale-95 border ${
+                className={`w-full min-w-0 min-h-[44px] h-11 sm:min-h-[28px] sm:h-7 px-1 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center cursor-pointer select-none active:scale-95 border ${
                   isSelected
-                    ? "active bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] shadow-2xs font-bold"
-                    : "border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
+                    ? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] shadow-2xs font-bold"
+                    : "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
                 }`}
                 data-testid={`duration-preset-${preset.minutes}`}
                 data-active={isSelected}

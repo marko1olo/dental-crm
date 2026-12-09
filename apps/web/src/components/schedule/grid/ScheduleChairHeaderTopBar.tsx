@@ -65,7 +65,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
               activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
             );
           }}
-          className="min-h-[44px] min-w-[44px] px-2 py-1 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-[var(--ink)] flex items-center justify-center gap-1 text-xs font-medium cursor-pointer transition-colors touch-manipulation"
+          className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-7 md:min-h-[28px] md:min-w-[28px] px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-[var(--ink)] flex items-center justify-center gap-1 text-xs font-medium cursor-pointer transition-colors touch-manipulation"
           title={`Быстрый выбор врача для ${chair.name}`}
           aria-label={`Быстрый выбор врача для ${chair.name}`}
           data-testid={`btn-chair-doctor-popover-${chair.id}`}

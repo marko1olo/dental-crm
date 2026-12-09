@@ -5,11 +5,13 @@ import { DenteEmptyState } from "../../ui/index.js";
 export interface MobileInventoryEmptyStateProps {
 	readonly searchQuery: string;
 	readonly onClearSearch: () => void;
+	readonly onOpenInbound?: (() => void) | undefined;
 }
 
 export const MobileInventoryEmptyState: React.FC<MobileInventoryEmptyStateProps> = ({
 	searchQuery,
 	onClearSearch,
+	onOpenInbound,
 }) => {
 	const isSearching = Boolean(searchQuery.trim());
 
@@ -19,15 +21,21 @@ export const MobileInventoryEmptyState: React.FC<MobileInventoryEmptyStateProps>
 			title={
 				isSearching
 					? `По запросу «${searchQuery}» ничего не найдено`
-					: "В выбранной категории нет материалов"
+					: "Склад пока пуст"
 			}
 			description={
 				isSearching
 					? "Проверьте правильность написания или сбросьте фильтры поиска."
-					: "Нажмите кнопку ниже, чтобы оприходовать новую партию расходников."
+					: "Добавьте первую приходную накладную или партию материалов."
 			}
-			actionLabel={isSearching ? "Сбросить поиск" : undefined}
-			onAction={isSearching ? onClearSearch : undefined}
+			actionLabel={
+				isSearching
+					? "Сбросить поиск"
+					: onOpenInbound
+						? "Оприходовать партию"
+						: undefined
+			}
+			onAction={isSearching ? onClearSearch : onOpenInbound}
 		/>
 	);
 };

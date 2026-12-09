@@ -56,7 +56,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 	};
 
 	return (
-		<div className="w-full h-full flex flex-col overflow-hidden bg-[var(--paper)] text-[var(--ink)]">
+		<div className="w-full flex-1 min-h-0 flex flex-col overflow-y-auto bg-[var(--paper)] text-[var(--ink)]">
 			<MobileInventoryGroupedList
 				items={items} organizationId={organizationId} searchQuery={searchQuery}
 				onSearchChange={setSearchQuery} onClearSearch={() => setSearchQuery("")}

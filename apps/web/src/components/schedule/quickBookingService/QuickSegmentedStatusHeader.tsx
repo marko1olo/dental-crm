@@ -19,15 +19,15 @@ export function QuickSegmentedStatusHeader({
   | "setReason"
 >) {
   return (
-    <div className="space-y-1.5" data-testid="expo26-segmented-status-container">
+    <div className="space-y-1" data-testid="expo26-segmented-status-container">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
+        <span className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-1.5">
           <CheckCircle2 size={13} className="text-[var(--primary)]" />
-          <span>Статус записи</span>
+          <span>Приоритет записи</span>
         </span>
         {appointmentType === "emergency" && (
           <span
-            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1"
+            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1"
             data-testid="cito-slot-priority-badge"
           >
             <Zap size={11} className="shrink-0" aria-hidden="true" />
@@ -47,10 +47,10 @@ export function QuickSegmentedStatusHeader({
               handleSelectAppointmentType("secondary");
             }
           }}
-          className={`dente-segmented-item w-full min-h-[44px] rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
+          className={`dente-segmented-item w-full min-h-[44px] sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
             status === "planned" && appointmentType !== "emergency"
-              ? "active !bg-[var(--paper)] !text-[var(--ink)] border border-[var(--line)] font-semibold shadow-xs"
-              : "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
+              ? "active bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] font-semibold shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
           }`}
           data-testid="expo26-status-planned"
         >
@@ -69,7 +69,7 @@ export function QuickSegmentedStatusHeader({
               );
             }
           }}
-          className={`dente-segmented-item w-full min-h-[44px] rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
+          className={`dente-segmented-item w-full min-h-[44px] sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
             appointmentType === "emergency"
               ? "active !bg-rose-600 !text-white font-semibold shadow-xs"
               : "text-rose-700 dark:text-rose-300 hover:text-rose-800 dark:hover:text-rose-200"
@@ -91,7 +91,7 @@ export function QuickSegmentedStatusHeader({
           onClick={() => {
             setStatus("confirmed");
           }}
-          className={`dente-segmented-item w-full min-h-[44px] rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
+          className={`dente-segmented-item w-full min-h-[44px] sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
             status === "confirmed"
               ? "active !bg-[var(--paper)] !text-[var(--ink)] border border-[var(--line)] font-semibold shadow-xs"
               : "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"

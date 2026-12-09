@@ -80,7 +80,7 @@ describe("Executive SSOT Analytics Screens", () => {
 
 		assert.ok(html.includes("executive-dashboard-root"), "Содержит корневой контейнер");
 		assert.ok(html.includes("Финансовый пульт"), "Содержит таб Финансовый пульт");
-		assert.ok(html.includes("Зарплаты врачей (Net)"), "Содержит таб Зарплаты врачей");
+		assert.ok(html.includes("Зарплаты врачей (к выплате)"), "Содержит таб Зарплаты врачей");
 		assert.ok(html.includes("Загрузка кресел"), "Содержит таб Загрузка кресел");
 	});
 

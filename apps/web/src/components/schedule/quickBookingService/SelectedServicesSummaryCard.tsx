@@ -45,7 +45,7 @@ export function SelectedServicesSummaryCard({
             <Layers size={15} />
           </span>
           <div>
-            <span className="text-[10px] font-bold text-[var(--primary)] block">
+            <span className="text-xs font-bold text-[var(--primary)] block">
               Привязка к плану лечения
             </span>
             <h4

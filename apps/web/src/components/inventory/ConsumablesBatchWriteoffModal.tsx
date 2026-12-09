@@ -144,7 +144,7 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 
 	const content = (
 		<div
-			className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150"
+			className="dente-modal-backdrop fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-[2px] overflow-y-auto animate-in fade-in duration-150"
 			role="dialog"
 			aria-modal="true"
 			data-testid={isClinicalMode ? "clinical-writeoff-modal" : "consumables-batch-writeoff-modal"}

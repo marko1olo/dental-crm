@@ -12,9 +12,10 @@
 ## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ
 
 - 🔒 `[Horizon-V3A1A4-PerioVoiceDsdOrthoCockpitAndGnatho]` (`21a0b982`) — `DDL 0340`, `v3AestheticOrthoPerio.ts`, `services/aesthetic/**`, `routes/aestheticOrthoPerioRoutes.ts`, `packages/shared/src/{perio,aesthetic}/**`, `apps/web/src/components/{perio,orthodontics,dsd,gnathology}/**`, `perioDictionary.ts` — Перио-голос, DSD 2.0, Орто-кокпит, ВНЧС — `08.12`
-- 🔒 `[UX-DefectLedger-ScheduleAnalyticsInventoryComms]` (`a98dd0f3`) — `components/{schedule,analytics,inventory,communications}/**`, `DEFECT_LEDGER.json` — Визуальный аудит и R4-правки — `08.12`
 - 🔒 `[UX-V3F10AB-OdontogramAndTreatmentPlanOverhaul]` (`541739a0`) — `apps/web/src/components/{odontogram,treatment-plans,treatmentPlan}/**`, `TreatmentPlansTab.tsx`, `features/treatment-plans/showcase/PatientShowcaseStudio.tsx`, `docs/screenshots/showcase/{chairside-odontogram,treatment-plans}.png` — Переработка Одонтограммы (`V3-F10A`) и Планов лечения (`V3-F10B`) — `07.12`
 - 🔒 `[Horizon-UK3-V3F1F2UiWiring-LeadsChartsAndForms]` (`35478333`) — `components/{cashbox,finance,leads,lab,sanpin}/**`, `patients/family/familyWalletModal/*`, `FinanceLedger.tsx`, `styles/modules/schedule-flow.css:530-538` — Живая встройка `V3-F1/F2`, Chart 2.0, UI Kit — `08.12`
+- 🔒 `[Horizon-UxLocaleMemoryAndKpiDrilldown]` (`bde4432d`) — `packages/shared/src/patients/patientSchemas.ts`, `DocumentsStudioHeader.tsx`, `useDocumentsStudioModel.ts`, `DentePatientLocaleQuickSwitcher.tsx`, `DenteRechartsImpl.tsx`, `ChairOccupancyReport.tsx`, `ClinicKpiNormSettingsCard.tsx` (Phase 2: `components/schedule/**` после `a98dd0f3`) — `patient.preferredLocale` & KPI drill-down — `09.12`
+- 🔒 `[Horizon-FoundationTopBarPickerAndRotFixes]` (`0a6f7d58`) — `workspaceShellModules/topBarModules/{BranchSelector,WorkspaceTopBarStatusAndSearch}.tsx`, `app/orchestratorModules/orchestratorShared.tsx`, `components/orthopedics/orthopedicCatalogData.ts`, `apps/api/src/lib/outboundCircuitBreaker.ts` — TopBar `390px` клиппинг/дев-понты, `HonestStudioPatientPicker` loop, Boy-Scout URL/money — `09.12`
 
 > 📦 *Все закрытые `✅ DONE` замки (`20.11–08.12.2026`, включая `Horizon-PrintGuestLocaleAndKpiNormPresets`, `Horizon-Sapper-Batch13 d054b8f7a2`) вынесены 1:1 в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 

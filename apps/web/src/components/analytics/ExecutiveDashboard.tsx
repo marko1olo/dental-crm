@@ -38,7 +38,7 @@ import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { showToast } from "../GlobalToast";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
-import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../ui";
+import { DenteButton, DenteSegmented, DenteSelect, type DenteSegmentedOption } from "../ui";
 import {
 	generateManagerReportsCsv,
 	type ManagerReportsDataBundle,
@@ -92,12 +92,117 @@ export function resolveExecutiveDashboardVisibility(params: {
 }
 
 const exportSummaryEnvelopeSchema = z.object({
-	period: z.object({ from: z.string().optional(), to: z.string().optional() }).optional(),
-	revenue: z.unknown().optional(),
-	appointments: z.unknown().optional(),
-	doctors: z.unknown().optional(),
-	chairs: z.unknown().optional(),
+	period: z.object({ from: z.string().default(""), to: z.string().default("") }).optional(),
+	revenue: z
+		.object({
+			totalRub: z.number().default(0),
+			points: z
+				.array(
+					z.object({
+						bucket: z.string(),
+						revenueRub: z.number(),
+						paymentCount: z.number(),
+						payingPatients: z.number(),
+					}),
+				)
+				.default([]),
+		})
+		.default({ totalRub: 0, points: [] }),
+	appointments: z
+		.object({
+			total: z.number().default(0),
+			completionRate: z.number().nullable().default(null),
+			noShowRate: z.number().nullable().default(null),
+		})
+		.default({ total: 0, completionRate: null, noShowRate: null }),
+	doctors: z
+		.object({
+			rows: z
+				.array(
+					z.object({
+						doctorName: z.string(),
+						revenueRub: z.number(),
+						appointmentsTotal: z.number(),
+						appointmentsCompleted: z.number(),
+						appointmentsCancelled: z.number(),
+						appointmentsNoShow: z.number(),
+						completionRate: z.number().nullable().default(null),
+						averageTicketRub: z.number().nullable().default(null),
+					}),
+				)
+				.default([]),
+			unattributedRevenueRub: z.number().default(0),
+		})
+		.default({ rows: [], unattributedRevenueRub: 0 }),
+	chairs: z
+		.object({
+			rows: z
+				.array(
+					z.object({
+						chairName: z.string(),
+						appointments: z.number(),
+						bookedMinutes: z.number(),
+						utilization: z.number().nullable().default(null),
+					}),
+				)
+				.default([]),
+		})
+		.default({ rows: [] }),
 });
+
+const exportServicesEnvelopeSchema = z.object({
+	rows: z
+		.array(
+			z.object({
+				title: z.string(),
+				quantity: z.number(),
+				plannedRub: z.number(),
+				averagePriceRub: z.number(),
+				discountRub: z.number(),
+			}),
+		)
+		.default([]),
+	plannedTotalRub: z.number().default(0),
+	discountTotalRub: z.number().default(0),
+});
+
+const exportReceivablesEnvelopeSchema = z.object({
+	rows: z
+		.array(
+			z.object({
+				patientName: z.string(),
+				debtRub: z.number(),
+				bucket: z.string(),
+				oldestChargeAt: z.string().nullable().default(null),
+			}),
+		)
+		.default([]),
+	totalDebtRub: z.number().default(0),
+	prepayments: z
+		.array(
+			z.object({
+				patientName: z.string(),
+				prepaidRub: z.number(),
+			}),
+		)
+		.default([]),
+	totalPrepaidRub: z.number().default(0),
+});
+
+function toMobileAnalyticsPeriod(p: string): MobileAnalyticsPeriod {
+	switch (p) {
+		case "day":
+		case "yesterday":
+		case "week":
+		case "month":
+		case "quarter":
+		case "year":
+		case "custom":
+			return p;
+		default:
+			return "month";
+	}
+}
 
 export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => {
 	const {
@@ -170,7 +275,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	const handlePeriodSelect = useCallback(
 		(p: string) => {
 			setCurrentPeriod(p);
-			if (onPeriodChange) onPeriodChange(p as MobileAnalyticsPeriod);
+			if (onPeriodChange) onPeriodChange(toMobileAnalyticsPeriod(p));
 		},
 		[onPeriodChange],
 	);
@@ -193,35 +298,60 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				}),
 			]);
 
-			const unwrapJson = async (res: Response): Promise<unknown> => {
-				if (!res.ok) return null;
-				return parseJsonEnvelope(
-					res,
-					(u): u is unknown => u !== undefined,
-					"Ошибка разбора отчёта руководителя",
+			if (!sumRes.ok) {
+				throw new Error(`Ошибка загрузки сводного отчёта (${sumRes.status})`);
+			}
+
+			const sumPayload = await parseJsonEnvelope(
+				sumRes,
+				exportSummaryEnvelopeSchema,
+				"Ошибка разбора сводного отчёта",
+			);
+
+			let recPayload: ManagerReportsDataBundle["receivables"] = null;
+			if (recRes.ok) {
+				const parsedRec = await parseJsonEnvelope(
+					recRes,
+					exportReceivablesEnvelopeSchema,
+					"Ошибка разбора отчёта дебиторки",
 				);
-			};
+				recPayload = parsedRec;
+			} else {
+				clientLogger.warn("Receivables report unavailable for CSV export", {
+					module: "ExecutiveDashboard",
+					status: recRes.status,
+				});
+			}
 
-			const [sumPayload, recPayload, svcPayload] = await Promise.all([
-				unwrapJson(sumRes),
-				unwrapJson(recRes),
-				unwrapJson(svcRes),
-			]);
+			let svcPayload: ManagerReportsDataBundle["services"] = null;
+			if (svcRes.ok) {
+				const parsedSvc = await parseJsonEnvelope(
+					svcRes,
+					exportServicesEnvelopeSchema,
+					"Ошибка разбора отчёта услуг",
+				);
+				svcPayload = parsedSvc;
+			} else {
+				clientLogger.warn("Services report unavailable for CSV export", {
+					module: "ExecutiveDashboard",
+					status: svcRes.status,
+				});
+			}
 
-			const parsedSum = exportSummaryEnvelopeSchema.safeParse(sumPayload);
-			const todayIso = new Date().toISOString().slice(0, 10);
-			const fromIso = parsedSum.success && parsedSum.data.period?.from
-				? parsedSum.data.period.from.slice(0, 10)
+			const now = new Date();
+			const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+			const fromIso = sumPayload.period?.from
+				? sumPayload.period.from.slice(0, 10)
 				: todayIso;
-			const toIso = parsedSum.success && parsedSum.data.period?.to
-				? parsedSum.data.period.to.slice(0, 10)
+			const toIso = sumPayload.period?.to
+				? sumPayload.period.to.slice(0, 10)
 				: todayIso;
 
 			const bundle: ManagerReportsDataBundle = {
 				period: { from: fromIso, to: toIso },
-				summary: (parsedSum.success ? parsedSum.data : null) as ManagerReportsDataBundle["summary"],
-				services: (svcPayload ?? null) as ManagerReportsDataBundle["services"],
-				receivables: (recPayload ?? null) as ManagerReportsDataBundle["receivables"],
+				summary: sumPayload,
+				services: svcPayload,
+				receivables: recPayload,
 				scheduleLoad: null,
 			};
 			const csv = generateManagerReportsCsv(bundle);
@@ -249,7 +379,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			? [
 					{
 						value: "payroll" as const,
-						label: "Зарплаты врачей (Net)",
+						label: "Зарплаты врачей (к выплате)",
 						shortLabel: "Зарплаты",
 						icon: <Users className="w-4 h-4" />,
 						testId: "executive-tab-payroll",
@@ -296,42 +426,82 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 
 	return (
 		<div
-			className="executive-dashboard-container space-y-4"
+			className="executive-dashboard-container space-y-2 sm:space-y-4"
 			data-testid="executive-dashboard-root"
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm max-w-full">
-				<DenteSegmented
-					options={tabOptions}
-					value={activeTab}
-					onChange={setActiveTab}
-					size="sm"
-					ariaLabel="Вкладки финансового пульта"
-					className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full"
-				/>
-
-				<div className="flex items-center justify-end gap-2 shrink-0 ml-auto">
-					<DenteButton
-						variant="secondary"
+			<div className="flex flex-wrap items-center justify-between gap-2 max-w-full">
+				<div className="hidden md:block">
+					<DenteSegmented
+						options={tabOptions}
+						value={activeTab}
+						onChange={setActiveTab}
 						size="sm"
-						onClick={() => void handleExportCsv()}
-						data-testid="executive-export-csv-btn"
-						clinicalAutonomy
-						leftIcon={<Download className="w-3.5 h-3.5" />}
-						title="Выгрузить сводный отчёт в CSV (Excel)"
-					>
-						<span className="hidden sm:inline">CSV</span>
-					</DenteButton>
+						ariaLabel="Вкладки финансового пульта"
+					/>
+				</div>
+				<div className="md:hidden grid grid-cols-2 gap-2 w-full">
+					<DenteSelect
+						ariaLabel="Раздел финансового пульта"
+						value={activeTab}
+						onChange={(val) => {
+							const matched = tabOptions.find((t) => t.value === val);
+							if (matched) setActiveTab(matched.value);
+						}}
+						options={tabOptions.map((o) => ({ value: o.value, label: o.shortLabel ?? o.label }))}
+					/>
+					<DenteSelect
+						ariaLabel="Период сводки"
+						value={currentPeriod}
+						onChange={handlePeriodSelect}
+						options={[
+							{ value: "day", label: "Сегодня" },
+							{ value: "week", label: "Неделя" },
+							{ value: "month", label: "Месяц" },
+							{ value: "quarter", label: "Квартал" },
+							{ value: "year", label: "Год" },
+						]}
+					/>
+				</div>
 
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						onClick={handlePrint}
-						clinicalAutonomy
-						leftIcon={<Printer className="w-3.5 h-3.5" />}
-						title="Распечатать отчёт"
-					>
-						<span className="hidden sm:inline">Печать</span>
-					</DenteButton>
+				<div className="hidden md:flex items-center justify-end gap-2 shrink-0 ml-auto">
+					<div className="w-28">
+						<DenteSelect
+							ariaLabel="Период сводки"
+							value={currentPeriod}
+							onChange={handlePeriodSelect}
+							options={[
+								{ value: "day", label: "Сегодня" },
+								{ value: "week", label: "Неделя" },
+								{ value: "month", label: "Месяц" },
+								{ value: "quarter", label: "Квартал" },
+								{ value: "year", label: "Год" },
+							]}
+						/>
+					</div>
+					<div className="flex items-center gap-2">
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => void handleExportCsv()}
+							data-testid="executive-export-csv-btn"
+							clinicalAutonomy
+							leftIcon={<Download className="w-3.5 h-3.5" />}
+							title="Выгрузить сводный отчёт в CSV (Excel)"
+						>
+							<span>CSV</span>
+						</DenteButton>
+
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={handlePrint}
+							clinicalAutonomy
+							leftIcon={<Printer className="w-3.5 h-3.5" />}
+							title="Распечатать отчёт"
+						>
+							<span>Печать</span>
+						</DenteButton>
+					</div>
 
 					{showPnlButton && (
 						<DenteButton
@@ -357,6 +527,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					<ExecutiveFinancialSummary
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
+						hidePeriodSelector
 					/>
 				)}
 

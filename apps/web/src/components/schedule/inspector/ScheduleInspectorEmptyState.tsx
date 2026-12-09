@@ -123,31 +123,29 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
                 <div
                   key={a.id}
                   onClick={() => onSelectAppointment(a)}
-                  className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-sky-500/[0.06] hover:border-sky-400/50 cursor-pointer transition-all flex items-center justify-between gap-1.5 text-xs shadow-2xs"
+                  className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-sky-500/[0.06] hover:border-sky-400/50 cursor-pointer transition-all flex flex-col gap-1 text-xs shadow-2xs"
                   title="Выбрать приём для детального просмотра"
                 >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0 w-full">
                     <span className="font-mono font-bold text-xs text-[var(--ink)] shrink-0">
                       {aTime}
                     </span>
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-bold text-xs text-[var(--ink)] truncate">
-                        {formatPatientDisplayFio(pName)}
-                      </span>
-                      {docName && (
-                        <span className="text-xs leading-snug text-[var(--muted)] truncate">
-                          {formatDoctorShortName(docName)}
-                        </span>
-                      )}
-                    </div>
+                    <span className="font-bold text-xs text-[var(--ink)] leading-snug break-words min-w-0">
+                      {formatPatientDisplayFio(pName)}
+                    </span>
                   </div>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-xs leading-snug font-bold shrink-0 ${getAppointmentStatusBadgeClasses(
-                      a.status,
-                    )}`}
-                  >
-                    {statusLabel}
-                  </span>
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="text-xs leading-snug text-[var(--muted)] truncate min-w-0">
+                      {docName ? formatDoctorShortName(docName) : "Врач не назначен"}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs leading-snug font-semibold shrink-0 ${getAppointmentStatusBadgeClasses(
+                        a.status,
+                      )}`}
+                    >
+                      {statusLabel}
+                    </span>
+                  </div>
                 </div>
               );
             })}

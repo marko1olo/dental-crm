@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-	DollarSign,
+	Banknote,
 	FileText,
 	Receipt,
 	RefreshCw,
@@ -16,13 +16,13 @@ import {
 	Wallet,
 } from "lucide-react";
 import { z } from "zod";
-import { rublesToKopecks } from "@dental/shared";
+import { formatKopecksRu, rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
-import { DenteButton, DenteCard, DenteMoney, DenteSegmented } from "../ui";
+import { DenteButton, DenteCard, DenteMoney, DenteSegmented, DenteSelect } from "../ui";
 import {
 	DenteAreaChart,
 	DenteChartCard,
@@ -81,6 +81,7 @@ export interface ExecutiveFinancialSummaryProps {
 	readonly period?: string | undefined;
 	readonly onPeriodChange?: ((period: string) => void) | undefined;
 	readonly onPrint?: (() => void) | undefined;
+	readonly hidePeriodSelector?: boolean | undefined;
 }
 
 const paymentBreakdownItemSchema = z.object({
@@ -287,6 +288,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	period = "month",
 	onPeriodChange,
 	onPrint,
+	hidePeriodSelector = false,
 }) => {
 	const [activePeriod, setActivePeriod] = useState<string>(period);
 	const [loading, setLoading] = useState<boolean>(true);
@@ -362,49 +364,63 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const chartModel = useMemo(() => buildExecutiveFinancialChartModel(data), [data]);
 
 	return (
-		<div className="space-y-5" data-testid="executive-financial-summary">
-			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
-				<DenteSegmented
-					options={[...PERIOD_OPTIONS]}
-					value={activePeriod}
-					onChange={handlePeriodSelect}
-					size="sm"
-					ariaLabel="Период финансовой сводки"
-					className="w-full sm:w-auto"
-				/>
+		<div className="space-y-2.5 sm:space-y-5 max-md:pb-24" data-testid="executive-financial-summary">
+			{!hidePeriodSelector && (
+				<div className="flex items-center justify-between gap-1.5 sm:gap-2 max-w-full">
+					<div className="hidden sm:block">
+						<DenteSegmented
+							options={[...PERIOD_OPTIONS]}
+							value={activePeriod}
+							onChange={handlePeriodSelect}
+							size="sm"
+							ariaLabel="Период финансовой сводки"
+						/>
+					</div>
+					<div className="sm:hidden flex-1 min-w-[140px]">
+						<DenteSelect
+							ariaLabel="Период финансовой сводки"
+							value={activePeriod}
+							onChange={(val) => {
+								const matched = PERIOD_OPTIONS.find((p) => p.value === val);
+								if (matched) handlePeriodSelect(matched.value);
+							}}
+							options={PERIOD_OPTIONS.map((p) => ({ value: p.value, label: p.label }))}
+						/>
+					</div>
 
-				<div className="flex items-center justify-end gap-2 shrink-0">
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						onClick={() => void fetchSummary(activePeriod)}
-						clinicalAutonomy
-						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
-						title="Обновить данные"
-						aria-label="Обновить данные"
-					/>
-
-					{onPrint ? (
+					<div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							onClick={onPrint}
+							onClick={() => void fetchSummary(activePeriod)}
 							clinicalAutonomy
-							leftIcon={<Receipt className="w-3.5 h-3.5" />}
-						>
-							<span>Распечатать сводку</span>
-						</DenteButton>
-					) : null}
-				</div>
-			</div>
+							leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
+							title="Обновить данные"
+							aria-label="Обновить данные"
+						/>
 
-			<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-				<DenteCard padding="md">
-					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-1">
-						<span>Выручка кассы</span>
-						<DollarSign className="w-4 h-4 text-[var(--primary)]" />
+						{onPrint ? (
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={onPrint}
+								clinicalAutonomy
+								leftIcon={<Receipt className="w-3.5 h-3.5" />}
+							>
+								<span>Распечатать сводку</span>
+							</DenteButton>
+						) : null}
 					</div>
-					<div className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
+				</div>
+			)}
+
+			<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4">
+				<DenteCard padding="sm">
+					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1">
+						<span>Выручка кассы</span>
+						<Banknote className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					</div>
+					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
 						{loading ? (
 							"..."
 						) : (
@@ -415,49 +431,49 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 							/>
 						)}
 					</div>
-					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
-						Фактически поступило за {PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}
+					<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
+						За {PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}
 					</div>
 				</DenteCard>
 
-				<DenteCard padding="md">
-					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-1">
+				<DenteCard padding="sm">
+					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1">
 						<span>Оформлено нарядов</span>
-						<FileText className="w-4 h-4 text-[var(--primary)]" />
+						<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					</div>
-					<div className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight font-mono tabular-nums">
+					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight font-mono tabular-nums">
 						{loading ? "..." : (data?.invoicesCount || 0).toLocaleString("ru-RU")}
 					</div>
-					<div className="text-[11px] text-[var(--ink-muted)] mt-1 flex items-center gap-1 flex-wrap">
-						<span>Всего выставлено на сумму</span>
-						<DenteMoney
-							kopecks={resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub)}
-							size="xs"
-							align="left"
-						/>
+					<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1 flex items-center gap-1 flex-wrap">
+						<span>На сумму</span>
+						<span className="font-semibold text-[var(--ink)] tabular-nums">
+							{formatKopecksRu(resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub))}
+						</span>
 					</div>
 				</DenteCard>
 
-				<DenteCard padding="md">
-					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-1">
-						<span>Средний чек</span>
-						<TrendingUp className="w-4 h-4 text-[var(--primary)]" />
-					</div>
-					<div className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-						{loading ? (
-							"..."
-						) : (
-							<DenteMoney
-								kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
-								size="hero"
-								align="left"
-							/>
-						)}
-					</div>
-					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
-						Выручка на один завершённый наряд
-					</div>
-				</DenteCard>
+				<div className="col-span-2 sm:col-span-1">
+					<DenteCard padding="sm">
+						<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1">
+							<span>Средний чек</span>
+							<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						</div>
+						<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
+							{loading ? (
+								"..."
+							) : (
+								<DenteMoney
+									kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
+									size="hero"
+									align="left"
+								/>
+							)}
+						</div>
+						<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
+							Выручка на один завершённый наряд
+						</div>
+					</DenteCard>
+				</div>
 			</div>
 
 			<DenteChartCard

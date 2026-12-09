@@ -4,7 +4,7 @@ import {
   safeLocalStorageGetItem,
   safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
-import { ScheduleDayZeroBanner, ScheduleGridCompatibilityTriggers } from "./ScheduleGridToolbar";
+import { ScheduleGridCompatibilityTriggers } from "./ScheduleGridToolbar";
 import { ScheduleGridChairsHeaderRow } from "./ScheduleGridChairsHeaderRow";
 import { ScheduleAppointmentTrack } from "./ScheduleAppointmentTrack";
 import { ScheduleGridFooter } from "./ScheduleGridFooter";
@@ -146,7 +146,6 @@ export function ScheduleGridDesktopLayout({
 
   return (
     <div className="space-y-1.5 sm:space-y-2">
-      <ScheduleDayZeroBanner dayAppointmentsCount={gridData.dayAppointments.length} />
       <ScheduleGridCompatibilityTriggers
         handleOpenAddChair={duty.handleOpenAddChair}
         setIsQuickAddDoctorOpen={duty.setIsQuickAddDoctorOpen}

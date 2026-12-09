@@ -63,7 +63,7 @@ export function CommunicationsConversationsList({
 					) : (
 						<EmptyState
 							title="Очередь связи пуста"
-							description="Когда появятся подтверждения, запросы документов или инструкции после приема, они отобразятся здесь."
+							description="Когда появятся подтверждения, запросы документов или инструкции после приёма, они отобразятся здесь."
 							action={
 								<DenteButton variant="primary" type="button" onClick={onGoToSchedule}>
 									Открыть расписание

@@ -1,5 +1,6 @@
 import React from "react";
 import { Search } from "lucide-react";
+import { DenteSegmented } from "../../ui";
 import type { ReminderChannel } from "../tomorrowRemindersEngine";
 
 interface TomorrowRemindersFilterBarProps {
@@ -23,37 +24,26 @@ export function TomorrowRemindersFilterBar({
 	];
 
 	return (
-		<div className="p-3 sm:p-4 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+		<div className="p-3 sm:p-4 border-b border-[var(--line)] bg-[var(--paper)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
 			<div className="relative w-full sm:w-72">
-				<Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted,#64748b)]" />
+				<Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
 				<input
 					type="text"
 					value={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
 					placeholder="Поиск по пациенту, телефону, врачу..."
-					className="w-full h-9 pl-9 pr-3 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] text-xs text-[var(--ink,#0f172a)] focus:outline-none focus:ring-2 focus:ring-[var(--teal,#0d9488)]"
+					className="w-full h-9 max-md:h-11 max-md:min-h-[44px] pl-9 pr-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs max-md:text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
 				/>
 			</div>
 
-			<div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto">
-				{channels.map((ch) => {
-					const isActive = selectedChannel === ch.id;
-					return (
-						<button
-							key={ch.id}
-							type="button"
-							onClick={() => setSelectedChannel(ch.id)}
-							className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-								isActive
-									? "bg-[var(--teal,#0d9488)] text-white shadow-xs"
-									: "bg-[var(--paper-soft,#f8fafc)] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)]"
-							}`}
-						>
-							{ch.label}
-						</button>
-					);
-				})}
-			</div>
+			<DenteSegmented<"all" | ReminderChannel>
+				size="sm"
+				ariaLabel="Фильтр по каналам"
+				value={selectedChannel}
+				onChange={setSelectedChannel}
+				className="w-full sm:w-auto max-w-full overflow-x-auto max-md:[&_[role=tablist]]:w-full max-md:[&_[role=tab]]:flex-1 max-md:[&_[role=tab]]:min-h-[44px] max-md:[&_[role=tab]]:h-11 max-md:[&_[role=tab]]:px-1.5"
+				options={channels.map((ch) => ({ value: ch.id, label: ch.label }))}
+			/>
 		</div>
 	);
 }

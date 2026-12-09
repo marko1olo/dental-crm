@@ -24,6 +24,7 @@ import {
 } from "./useQuickBookingDrawerState";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { DenteSegmented } from "../ui";
 import { QuickBookingDrawerPatientPart } from "./quickBookingDrawer/QuickBookingDrawerPatientPart";
 import { QuickBookingServiceSection } from "./QuickBookingServiceSection";
 import { AppointmentModalLabSection, type ActiveLabOrderInput } from "./AppointmentModalLabSection";
@@ -59,7 +60,11 @@ export function formatSlotRange(startsAtLocal: string, durationMinutes: number) 
   const endH = Math.floor(endTotal / 60) % 24;
   const endM = endTotal % 60;
   const endTimeStr = `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
-  return `${datePart ?? ""} · ${timeSub} – ${endTimeStr} (${durationMinutes} мин)`;
+  const formattedDate =
+    datePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart)
+      ? `${datePart.slice(8, 10)}.${datePart.slice(5, 7)}.${datePart.slice(0, 4)}`
+      : (datePart ?? "");
+  return `${formattedDate} · ${timeSub} – ${endTimeStr} (${durationMinutes} мин)`;
 }
 
 export function QuickBookingDrawerHeader({
@@ -72,10 +77,10 @@ export function QuickBookingDrawerHeader({
 }: QuickBookingDrawerHeaderProps) {
   return (
     <div
-      className={`p-4 sm:p-5 border-b flex items-center justify-between gap-3 transition-colors ${
+      className={`px-3.5 py-2 sm:px-5 sm:py-2 border-b flex items-center justify-between gap-3 transition-colors ${
         isEmergencyMode
           ? "bg-rose-500/15 dark:bg-rose-950/50 border-rose-500/40 text-rose-900 dark:text-rose-100"
-          : "bg-[var(--paper-soft)] border-[var(--line)]"
+          : "bg-[var(--paper)] border-[var(--line)]"
       }`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -99,11 +104,11 @@ export function QuickBookingDrawerHeader({
                 ? "Срочная запись: острая боль"
                 : isEditing
                   ? "Редактирование приёма"
-                  : "Быстрая запись на прием"}
+                  : "Быстрая запись на приём"}
             </h3>
             {isEmergencyMode && (
               <span
-                className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold tracking-normal shadow-xs shrink-0"
+                className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold tracking-normal shadow-xs shrink-0"
                 data-testid="cito-header-badge"
               >
                 Острая боль
@@ -123,11 +128,11 @@ export function QuickBookingDrawerHeader({
       <button
         type="button"
         onClick={onClose}
-        className="min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
+        className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ink)] bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
         aria-label="Закрыть"
         data-testid="quick-booking-close-btn"
       >
-        <X size={20} />
+        <X size={18} />
       </button>
     </div>
   );
@@ -139,6 +144,7 @@ export interface QuickBookingDrawerFooterProps {
   isSubmitting: boolean;
   hasCollision: boolean;
   isDirty: boolean;
+  isMobile?: boolean | undefined;
   onSubmit: () => void;
   onRequestClose: () => void;
   onDiscardDraft: () => void;
@@ -149,6 +155,7 @@ export function QuickBookingDrawerFooter({
   isSubmitting,
   hasCollision,
   isDirty,
+  isMobile = false,
   onSubmit,
   onRequestClose,
   onDiscardDraft,
@@ -156,8 +163,8 @@ export function QuickBookingDrawerFooter({
 }: QuickBookingDrawerFooterProps) {
   return (
     <div
-      className="sticky bottom-0 z-20 p-4 sm:p-5 border-t border-[var(--line)] bg-[var(--paper-soft)]/95 backdrop-blur-md flex flex-col gap-2 shrink-0 shadow-lg"
-      style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom, 12px))" }}
+      className="sticky bottom-0 z-20 px-4 py-2.5 sm:px-5 sm:h-14 sm:py-0 border-t border-[var(--line)] bg-[var(--paper-soft)]/95 backdrop-blur-md flex flex-col sm:flex-row-reverse sm:items-center sm:justify-between gap-1.5 sm:gap-2 shrink-0 shadow-lg"
+      style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom, 10px))" }}
     >
       <button
         type="button"
@@ -165,7 +172,7 @@ export function QuickBookingDrawerFooter({
         onClick={onSubmit}
         aria-busy={isSubmitting}
         data-testid="quick-drawer-save-btn"
-        className="primary-button dente-btn dente-btn-primary w-full h-[52px] min-h-[44px] font-semibold text-sm transition-all cursor-pointer select-none active:scale-[0.99] inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs"
+        className="primary-button dente-btn dente-btn-primary w-full sm:w-auto h-[52px] sm:h-9 min-h-[44px] sm:min-h-[36px] sm:px-4 font-semibold text-sm transition-all cursor-pointer select-none active:scale-[0.99] inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs shrink-0"
       >
         <Plus size={16} className="shrink-0 stroke-[2.5]" />
         <span className="whitespace-nowrap font-bold">
@@ -176,44 +183,45 @@ export function QuickBookingDrawerFooter({
           ) : (
             <>
               Записать на приём
-              <span className="hidden sm:inline font-normal opacity-90"> (Ctrl+Enter)</span>
             </>
           )}
         </span>
       </button>
 
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2 w-full">
+      <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 w-full sm:w-auto">
         <button
           type="button"
           onClick={onRequestClose}
           aria-busy={isSubmitting}
           data-testid="quick-booking-cancel-btn"
-          className="secondary-button min-h-[44px] px-2.5 sm:px-3 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm shrink-0"
+          className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm whitespace-nowrap shrink-0"
         >
-          Отмена (Esc)
+          Отмена
         </button>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {isDirty && (
-            <button
-              type="button"
-              onClick={onDiscardDraft}
-              aria-busy={isSubmitting}
-              className="danger-button min-h-[44px] px-2.5 sm:px-3 text-xs shrink-0"
-              title="Сбросить все введенные данные без сохранения черновика"
-              data-testid="quick-booking-discard-draft-btn"
-            >
-              Сбросить
-            </button>
+            <span className="hidden sm:inline-flex">
+              <button
+                type="button"
+                onClick={onDiscardDraft}
+                aria-busy={isSubmitting}
+                className="danger-button inline-flex min-h-[36px] h-9 px-3 text-xs shrink-0"
+                title="Сбросить все введенные данные без сохранения черновика"
+                data-testid="quick-booking-discard-draft-btn"
+              >
+                Сбросить
+              </button>
+            </span>
           )}
           <button
             type="button"
             onClick={onCopyConfirmation}
             data-testid="quick-booking-copy-confirmation-btn"
-            className="secondary-button min-h-[44px] px-2.5 sm:px-3 inline-flex items-center gap-1.5 text-xs shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+            className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-2.5 sm:px-3 inline-flex items-center gap-1.5 text-xs shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
             title="Скопировать детали записи для отправки пациенту в WhatsApp/Telegram"
           >
             <Copy size={14} className="text-[var(--primary)] shrink-0" />
-            <span>Скопировать<span className="hidden sm:inline"> для пациента</span></span>
+            <span>Памятка</span>
           </button>
         </div>
       </div>
@@ -226,9 +234,11 @@ export function QuickBookingDrawerFooter({
 export interface QuickBookingDrawerBodyProps {
   state: QuickBookingDrawerState;
   props: QuickBookingDrawerProps;
+  isMobile?: boolean | undefined;
 }
 
-export function QuickBookingDrawerBody({ state, props }: QuickBookingDrawerBodyProps) {
+export function QuickBookingDrawerBody({ state, props, isMobile = false }: QuickBookingDrawerBodyProps) {
+  const [mobileSectionTab, setMobileSectionTab] = React.useState<"primary" | "details">("primary");
   const { dashboard, initialSlot, chairDoctorAssignments } = props;
   const {
     appointmentType,
@@ -357,9 +367,40 @@ export function QuickBookingDrawerBody({ state, props }: QuickBookingDrawerBodyP
     }
   }, [selectedPatient?.id, activeLabOrders.length, dashboard?.labOrders]);
 
+  React.useEffect(() => {
+    if (isMobile && (slotConflict || submitError)) {
+      setMobileSectionTab("details");
+    }
+  }, [isMobile, slotConflict, submitError]);
+
+  const showPatientAndPrimary = !isMobile || mobileSectionTab === "primary";
+  const showDetailsAndLab = !isMobile || mobileSectionTab === "details";
+
   return (
-    <div className="flex-1 overflow-y-auto p-5 pb-8 space-y-4" data-testid="quick-booking-scroll-body">
-      <QuickBookingDrawerPatientPart state={state} props={props} />
+    <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-2 sm:px-4 sm:pt-1 sm:pb-3 space-y-1.5 sm:space-y-1" data-testid="quick-booking-scroll-body">
+      {isMobile && (
+        <DenteSegmented<"primary" | "details">
+          size="md"
+          ariaLabel="Разделы быстрой записи"
+          value={mobileSectionTab}
+          onChange={setMobileSectionTab}
+          className="w-full"
+          options={[
+            {
+              value: "primary",
+              label: "Пациент и время",
+              testId: "quick-booking-tab-primary",
+            },
+            {
+              value: "details",
+              label: "Врач и детали",
+              testId: "quick-booking-tab-details",
+            },
+          ]}
+        />
+      )}
+
+      {showPatientAndPrimary && <QuickBookingDrawerPatientPart state={state} props={props} />}
 
       {/* Мягкий бейдж/алерт коллизии расписания со сроком готовности ЗТЛ (Мандат 8e) */}
       {state.collision?.labCollision?.hasCollision && (
@@ -431,17 +472,19 @@ export function QuickBookingDrawerBody({ state, props }: QuickBookingDrawerBodyP
         chairDoctorAssignments={chairDoctorAssignments}
         dashboard={dashboard}
         initialSlot={initialSlot}
+        sectionGroup={isMobile ? mobileSectionTab : "all"}
       />
 
       {/* Сворачиваемый блок «Зуботехническая лаборатория (ЗТЛ)» (Мандат 8aq — исключение компонентов-сирот) */}
-      <div
-        className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 space-y-2 shadow-2xs"
-        data-testid="quick-booking-lab-collapsible"
-      >
+      {showDetailsAndLab && (
+        <div
+          className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:px-3 sm:py-1.5 space-y-1.5 shadow-2xs"
+          data-testid="quick-booking-lab-collapsible"
+        >
         <button
           type="button"
           onClick={() => setIsLabSectionOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] transition-colors cursor-pointer py-0.5 select-none"
+          className="w-full flex items-center justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] bg-transparent transition-colors cursor-pointer py-0.5 select-none"
           data-testid="btn-toggle-quick-booking-lab-section"
         >
           <span className="flex items-center gap-2">
@@ -473,7 +516,8 @@ export function QuickBookingDrawerBody({ state, props }: QuickBookingDrawerBodyP
             />
           </div>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -513,26 +557,24 @@ export function QuickBookingDrawer(props: QuickBookingDrawerProps) {
 
   const drawerElement = (
     <div
-      className={`fixed inset-0 z-[50] flex ${isMobile ? "flex-col justify-end" : "justify-end"} bg-black/25 transition-opacity quick-booking-drawer-overlay`}
+      className={`dente-modal-backdrop fixed inset-0 z-[50] flex ${isMobile ? "flex-col justify-end" : "justify-end"} bg-black/45 backdrop-blur-[2px] transition-opacity quick-booking-drawer-overlay`}
       data-testid="quick-booking-drawer"
-      style={{ backgroundColor: "rgba(0, 0, 0, 0.25)" }}
       onKeyDown={handleKeyDown}
       role="dialog"
       aria-modal="true"
-      aria-label="Быстрая запись на прием"
+      aria-label="Быстрая запись на приём"
     >
-      <button
-        type="button"
+      <div
         className="absolute inset-0 cursor-default"
         onClick={state.handleRequestClose}
-        aria-label="Закрыть быструю запись"
+        aria-hidden="true"
       />
 
       <div
         className={`relative w-full max-w-[100vw] overflow-x-clip bg-[var(--paper)] flex flex-col z-10 text-[var(--ink)] overflow-hidden ${
           isMobile
             ? "max-h-[92dvh] rounded-t-[24px] border-t border-[var(--line)] shadow-[0_-12px_40px_rgba(0,0,0,0.25)] animate-slide-up"
-            : "sm:w-[480px] sm:max-w-[480px] h-full border-l border-[var(--line)] shadow-2xl animate-slide-in"
+            : "sm:w-[700px] sm:max-w-[700px] h-full border-l border-[var(--line)] shadow-2xl animate-slide-in"
         }`}
       >
         {isMobile && (
@@ -553,12 +595,13 @@ export function QuickBookingDrawer(props: QuickBookingDrawerProps) {
           onClose={state.handleRequestClose}
         />
 
-        <QuickBookingDrawerBody state={state} props={props} />
+        <QuickBookingDrawerBody state={state} props={props} isMobile={isMobile} />
 
         <QuickBookingDrawerFooter
           isSubmitting={state.isSubmitting}
           hasCollision={state.collision.hasCollision}
           isDirty={state.isDirty}
+          isMobile={isMobile}
           onSubmit={() =>
             void state.handleSubmitBooking(
               undefined,

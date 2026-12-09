@@ -1,3 +1,4 @@
+import { MessageSquare } from "lucide-react";
 import type { Dashboard } from "@dental/shared";
 import React, { useEffect } from "react";
 import { showToast } from "../GlobalToast";
@@ -79,18 +80,23 @@ export function TomorrowRemindersModal({
 
 	return (
 		<div
-			className="tomorrow-reminders-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+			className="tomorrow-reminders-backdrop dente-modal-backdrop fixed inset-0 z-[100] flex items-end md:items-center justify-center p-0 md:p-4 bg-black/50 backdrop-blur-[2px] animate-in fade-in duration-150"
 			onClick={(e) => {
 				if (e.target === e.currentTarget) onClose();
 			}}
-			role="dialog"
-			aria-modal="true"
+			role="presentation"
 		>
 			<div
 				data-testid="tomorrow-reminders-modal"
-				className="tomorrow-reminders-modal w-full max-w-2xl rounded-2xl sm:rounded-3xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-[var(--ink,#0f172a)] animate-in zoom-in-95 duration-150"
+				role="dialog"
+				aria-modal="true"
+				aria-label="Напоминания на завтра"
+				className="tomorrow-reminders-modal w-full max-w-2xl rounded-t-[24px] md:rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] text-[var(--ink)] animate-in zoom-in-95 duration-150"
 				onClick={(e) => e.stopPropagation()}
 			>
+				<div className="md:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+					<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong,var(--line))]" />
+				</div>
 				<TomorrowRemindersHeader
 					summary={logic.summary}
 					onCopyAll={logic.handleCopyAll}
@@ -104,8 +110,18 @@ export function TomorrowRemindersModal({
 				/>
 				<div className="p-4 sm:p-6 overflow-y-auto space-y-2.5 flex-1">
 					{logic.filteredReminders.length === 0 ? (
-						<div className="py-12 text-center text-xs text-[var(--muted,#64748b)]">
-							Нет записей, соответствующих критериям поиска
+						<div className="py-12 flex flex-col items-center text-center gap-2.5 text-sm text-[var(--ink-muted)]">
+							<MessageSquare className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+							<span className="font-medium text-[var(--ink)]">
+								{logic.summary.reminders.length === 0 && !logic.searchQuery.trim()
+									? "На завтра записей для напоминаний нет"
+									: "Нет записей, соответствующих критериям поиска"}
+							</span>
+							<span className="text-xs text-[var(--ink-muted)] max-w-xs">
+								{logic.summary.reminders.length === 0 && !logic.searchQuery.trim()
+									? "Когда появятся записи на завтра, здесь отобразится список для отправки."
+									: "Попробуйте изменить строку поиска или фильтр каналов."}
+							</span>
 						</div>
 					) : (
 						logic.filteredReminders.map((reminder) => (

@@ -4,7 +4,7 @@ import { OnlineBookingConversionPanel } from "./OnlineBookingConversionPanel";
 import { MarketingRomiTable } from "../marketing/MarketingRomiTable";
 import { MarketingAttributionHeader } from "./marketingModules/MarketingAttributionHeader";
 import { PatientFieldRequirementsSettings } from "./marketingModules/PatientFieldRequirementsSettings";
-import { DenteBadge, DenteButton, DenteMoney } from "../ui";
+import { DenteButton, DenteMoney, DenteSelect } from "../ui";
 import { hasAuthenticatedSession } from "../../lib/denteRequestHeaders";
 import {
 	RevenueAutopilotView,
@@ -59,54 +59,60 @@ export function MarketingAttributionDashboard() {
 	}
 
 	return (
-		<div className="space-y-6" data-testid="marketing-attribution-dashboard">
-			<MarketingAttributionHeader activeSection={activeSection} onSelectSection={setActiveSection} />
-
-			<div
-				className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--paper)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-				data-testid="marketing-autopilot-own-base-card"
-			>
-				<div className="space-y-1 min-w-0">
-					<div className="flex items-center gap-2 flex-wrap">
-						<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<span className="text-sm font-semibold text-[var(--ink)]">
-							Автопилот по собственной базе
-						</span>
-						<DenteBadge tone="info">Привлечение: 0 ₽</DenteBadge>
-					</div>
-					<p className="m-0 text-xs text-[var(--ink-muted)]">
-						{ownBaseError
-							? ownBaseError
-							: ownBaseReport
-								? `Подтверждённых оплат за 30 дней: ${ownBaseReport.items.length}`
-								: "Фактическая выручка по возвратам, планам лечения и отменённым окнам"}
-					</p>
-				</div>
-
-				<div className="flex items-center gap-3 shrink-0 flex-wrap">
-					{ownBaseReport ? (
-						<DenteMoney
-							kopecks={ownBaseReport.summary.netAttributedKopecks}
-							size="md"
-							align="right"
-							emphasize={
-								ownBaseReport.summary.netAttributedKopecks > 0 ? "positive" : "default"
-							}
-						/>
-					) : null}
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						type="button"
-						onClick={() => setShowAutopilotCockpit(true)}
-						data-testid="open-autopilot-from-marketing-btn"
+		<div className="space-y-3 sm:space-y-4" data-testid="marketing-attribution-dashboard">
+			<MarketingAttributionHeader
+				activeSection={activeSection}
+				onSelectSection={setActiveSection}
+				hideMobileSelect={activeSection === "attribution"}
+				rightAction={
+					<div
+						className="flex items-center gap-2 shrink-0"
+						data-testid="marketing-autopilot-own-base-card"
 					>
-						Открыть автопилот
-					</DenteButton>
-				</div>
-			</div>
+						{ownBaseError ? (
+							<span className="text-xs text-[var(--bad-fg)]">{ownBaseError}</span>
+						) : ownBaseReport && ownBaseReport.summary.netAttributedKopecks > 0 ? (
+							<DenteMoney
+								kopecks={ownBaseReport.summary.netAttributedKopecks}
+								size="sm"
+								align="right"
+								emphasize="positive"
+							/>
+						) : null}
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							type="button"
+							leftIcon={<Zap className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+							onClick={() => setShowAutopilotCockpit(true)}
+							data-testid="open-autopilot-from-marketing-btn"
+						>
+							Автопилот по базе
+						</DenteButton>
+					</div>
+				}
+			/>
 
-			{activeSection === "attribution" && <OnlineBookingConversionPanel />}
+			{activeSection === "attribution" && (
+				<OnlineBookingConversionPanel
+					mobileHeaderPrefix={
+						<DenteSelect
+							ariaLabel="Раздел маркетинга"
+							value={activeSection}
+							onChange={(val) => {
+								if (val === "attribution" || val === "romi" || val === "field_settings") {
+									setActiveSection(val);
+								}
+							}}
+							options={[
+								{ value: "attribution", label: "Онлайн-запись" },
+								{ value: "romi", label: "Окупаемость" },
+								{ value: "field_settings", label: "Поля записи" },
+							]}
+						/>
+					}
+				/>
+			)}
 			{activeSection === "romi" && <MarketingRomiTable />}
 			{activeSection === "field_settings" && <PatientFieldRequirementsSettings />}
 		</div>

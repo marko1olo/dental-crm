@@ -13,10 +13,15 @@ export function CommunicationsJournalAside({
 }: CommunicationsJournalAsideProps) {
 	return (
 		<aside className="communication-side">
-			<section aria-label="Журнал связи">
+			<section
+				aria-label="Журнал связи"
+				className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4"
+			>
 				<div className="panel-heading">
 					<h3>Журнал связи</h3>
-					<span className={journal.totalPillClass}>{journal.totalLabel}</span>
+					{(journal.total > 0 || journal.phase === "failed") && (
+						<span className={journal.totalPillClass}>{journal.totalLabel}</span>
+					)}
 				</div>
 				{journal.undeliveredLabel && (
 					<p className="text-xs font-semibold text-[var(--bad-fg,#b42318)] mb-2" role="alert">
@@ -32,7 +37,12 @@ export function CommunicationsJournalAside({
 						<div className="mt-0.5">{journal.hint}</div>
 					</div>
 				) : journal.phase === "empty" ? (
-					<EmptyState title={journal.title} description={journal.hint} className="my-2 py-6" />
+					<EmptyState
+						title={journal.title}
+						description={journal.hint}
+						className="my-2 py-6"
+						style={{ border: "none", boxShadow: "none", background: "transparent" }}
+					/>
 				) : (
 					<div className="template-list">
 						{journalSlice.visibleItems?.map((event: CommunicationEvent) => (

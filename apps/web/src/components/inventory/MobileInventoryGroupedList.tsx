@@ -92,7 +92,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 			/>
 
 			{logic.displayItems.length > 0 ? (
-				<div className="mobile-inventory-grouped-inset" data-testid="mobile-inventory-grouped-card">
+				<div className="mobile-inventory-grouped-inset shrink-0" data-testid="mobile-inventory-grouped-card">
 					{logic.displayItems.map((item) => (
 						<MobileInventoryItemCard
 							key={item.id} item={item} isDeducting={Boolean(logic.deductingItemIds[item.id])}
@@ -107,7 +107,11 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 					))}
 				</div>
 			) : (
-				<MobileInventoryEmptyState searchQuery={searchQuery} onClearSearch={onClearSearch} />
+				<MobileInventoryEmptyState
+					searchQuery={searchQuery}
+					onClearSearch={onClearSearch}
+					onOpenInbound={() => logic.handleOpenInboundDrawer()}
+				/>
 			)}
 
 			<MobileInventoryInboundDrawer

@@ -1,6 +1,6 @@
 import React from "react";
 import { Calendar, Search } from "lucide-react";
-import { DenteBadge, DenteButton, DenteSegmented } from "../../ui";
+import { DenteButton, DenteSegmented } from "../../ui";
 import type { ActiveSection } from "./types";
 
 export interface MessengerHeaderBarProps {
@@ -29,11 +29,6 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 			<div className="mobile-messenger-header-top">
 				<div className="mobile-messenger-title-group">
 					<h1 className="mobile-messenger-title">Связь с пациентами</h1>
-					<span title="Шлюзы WhatsApp, Telegram и SMS активны">
-						<DenteBadge tone="success" dot>
-							На связи
-						</DenteBadge>
-					</span>
 				</div>
 
 				<div className="mobile-messenger-header-actions">
@@ -71,10 +66,10 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 			{/* ─── Apple Segmented Bar ─── */}
 			<DenteSegmented<ActiveSection>
 				size="sm"
-				fullWidth
 				value={activeSection}
 				onChange={setActiveSection}
 				ariaLabel="Разделы коммуникаций"
+				className="w-full [&_[role=tablist]]:w-full [&_[role=tab]]:flex-1 [&_[role=tab]]:px-1.5 [&_[role=tab]]:text-xs"
 				options={[
 					{
 						value: "dialogs",

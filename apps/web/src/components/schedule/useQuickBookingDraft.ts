@@ -26,12 +26,10 @@ export function useQuickBookingDraft({
   const isDirty = useMemo(() => {
     if (comment.trim().length > 0) return true;
     if (patientSearch.newPatientFullName.trim().length > 0 || patientSearch.newPatientPhone.trim().length > 0) return true;
-    if (patientSearch.patientId && patientSearch.patientId !== (initialSlot?.patientId || "")) return true;
-    if (patientSearch.searchQuery.trim().length > 0 && patientSearch.searchQuery.trim() !== (initialSlot?.patientName || initialSlot?.patientPhone || "")) return true;
     if (initialSlot?.patientPhone && patientSearch.newPatientPhone.trim().length > 0) return true;
-    const initialReason = initialSlot?.reason || (initialSlot?.isCitoEmergency ? "Срочно! Острая боль" : "Первичный осмотр");
+    const initialReason = initialSlot?.reason ?? (initialSlot?.isCitoEmergency ? "Срочно! Острая боль" : "");
     return reason.trim() !== initialReason.trim();
-  }, [comment, patientSearch.newPatientFullName, patientSearch.newPatientPhone, patientSearch.patientId, patientSearch.searchQuery, initialSlot, reason]);
+  }, [comment, patientSearch.newPatientFullName, patientSearch.newPatientPhone, initialSlot, reason]);
 
   // Mandate 8bn / 8zq (Zero-Leak Draft & Stale Draft Purge):
   // При закрытии шторки по Escape/Отмена/Backdrop — обязательный сброс локального черновика,

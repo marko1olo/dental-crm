@@ -4,7 +4,7 @@
  * Layer 3: Управление состояниями открытия/закрытия модальных окон и служебных панелей расписания.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Appointment } from "@dental/shared";
 import type { QuickAddChairData } from "../../QuickAddChairModal";
 
@@ -12,7 +12,22 @@ export function useScheduleModalStates() {
   const [showShiftAnalytics, setShowShiftAnalytics] = useState(false);
   const [isRosterModalOpen, setIsRosterModalOpen] = useState(false);
   const [isCalendarSyncModalOpen, setIsCalendarSyncModalOpen] = useState(false);
-  const [isTomorrowRemindersOpen, setIsTomorrowRemindersOpen] = useState(false);
+  const [isTomorrowRemindersOpen, setIsTomorrowRemindersOpen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.location.hash.includes("modal=tomorrow-reminders");
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncModalFromHash = () => {
+      if (window.location.hash.includes("modal=tomorrow-reminders")) {
+        setIsTomorrowRemindersOpen(true);
+      }
+    };
+    syncModalFromHash();
+    window.addEventListener("hashchange", syncModalFromHash);
+    return () => window.removeEventListener("hashchange", syncModalFromHash);
+  }, []);
   const [isSmartAiOpen, setIsSmartAiOpen] = useState(false);
   const [showConfirmationsPanel, setShowConfirmationsPanel] = useState(false);
   const [showFreedSlotsPanel, setShowFreedSlotsPanel] = useState(false);

@@ -48,7 +48,7 @@ export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (
 					onChange={(e) => setSearchQuery(e.target.value)}
 					onClear={() => setSearchQuery("")}
 					leftIcon={<Search strokeWidth={1.75} />}
-					placeholder="Поиск материала или кода..."
+					placeholder="Поиск материала…"
 					data-testid="inventory-search-input"
 				/>
 			</div>

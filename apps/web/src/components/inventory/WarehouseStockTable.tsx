@@ -8,7 +8,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { formatKopecksRu, rublesToKopecks } from "@dental/shared";
 import {
 	AlertTriangle,
 	Edit2,
@@ -234,7 +234,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 			},
 			{
 				key: "name",
-				header: "Наименование (Срок годности • Партия / FEFO)",
+				header: "Наименование",
 				render: (item) => {
 					const traffic = getExpiryTrafficLight(item.expirationDate);
 					return (
@@ -293,7 +293,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					return (
 						<span
 							className={`font-mono font-bold tabular-nums ${
-								isOverdraft || isLow ? "text-[var(--warn-fg)]" : "text-[var(--ok-fg)]"
+								isOverdraft || isLow ? "text-[var(--warn-fg)]" : "text-[var(--ink)]"
 							}`}
 						>
 							{qty}
@@ -339,7 +339,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					const unitCostKopecks = item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null;
 
 					return (
-						<div className="inline-flex items-center gap-2 justify-center flex-wrap">
+						<div className="inline-flex items-center gap-2 justify-end whitespace-nowrap">
 							<span title="Себестоимость за единицу">
 								<DenteMoney kopecks={unitCostKopecks} size="xs" />
 							</span>
@@ -354,9 +354,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								</span>
 							) : isLow ? (
 								<DenteBadge tone="warning">Мало</DenteBadge>
-							) : (
-								<DenteBadge tone="success">В норме</DenteBadge>
-							)}
+							) : null}
 							<DenteButton
 								variant="secondary"
 								size="sm"
@@ -381,7 +379,9 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								}}
 								title={isOverdraft || qty === 0 ? "Списать (с дефицитом)" : "Списать расходник"}
 								aria-label={isOverdraft || qty === 0 ? `Списать ${item.name} (с дефицитом)` : `Списать ${item.name}`}
-							/>
+							>
+								Списать
+							</DenteButton>
 						</div>
 					);
 				},
@@ -421,7 +421,9 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				</div>
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-col">
 					<span className="text-xs font-medium text-[var(--ink-muted)]">Оценка остатка</span>
-					<DenteMoney kopecks={stats.totalKopecks} size="md" align="left" className="text-xl font-bold" />
+					<span className="text-xl font-bold text-[var(--ink)] tabular-nums">
+						{formatKopecksRu(stats.totalKopecks)}
+					</span>
 				</div>
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-col">
 					<span className="text-xs font-medium text-[var(--ink-muted)]">Мало на складе</span>
@@ -430,9 +432,9 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					</span>
 				</div>
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-col">
-					<span className="text-xs font-medium text-[var(--ink-muted)]">Мягкий овердрафт</span>
+					<span className="text-xs font-medium text-[var(--ink-muted)]">Отрицательный остаток</span>
 					<span className={`text-xl font-bold tabular-nums ${stats.overdraft > 0 ? "text-[var(--warn-fg)]" : "text-[var(--ink-muted)]"}`}>
-						{stats.overdraft > 0 ? `${stats.overdraft} поз.` : "0 (дефицита нет)"}
+						{stats.overdraft} поз.
 					</span>
 				</div>
 			</div>
@@ -468,9 +470,9 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								setBatchTrackingModalOpen(true);
 							}}
 							data-testid="btn-warehouse-batch-tracking-toolbar"
-							title="Партионный учёт и контроль сроков FEFO"
+							title="Партионный учёт и контроль сроков годности"
 						>
-							Партии FEFO
+							Партии и сроки
 						</DenteButton>
 						{onOpenShiftDeduction && (
 							<DenteButton
@@ -530,13 +532,27 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				onRowClick={onSelectItem}
 				ariaLabel="Складские остатки и материалы"
 				emptyState={
-					<DenteEmptyState
-						icon={<Package className="w-10 h-10" strokeWidth={1.5} />}
-						title="Материалов по заданным критериям не найдено"
-						description="Попробуйте изменить фильтр или оприходовать первую накладную поставщика."
-						actionLabel={onOpenWaybills ? "Оприходовать накладную" : undefined}
-						onAction={onOpenWaybills}
-					/>
+					items.length === 0 && !localSearch.trim() && activeCategory === "all" ? (
+						<DenteEmptyState
+							icon={<Package className="w-10 h-10" strokeWidth={1.5} />}
+							title="Склад пока пуст"
+							description="Добавьте первую приходную накладную или позицию материала для учёта остатков."
+							actionLabel={
+								onOpenWaybills
+									? "Оприходовать накладную"
+									: onOpenAddModal
+										? "+ Добавить позицию"
+										: undefined
+							}
+							onAction={onOpenWaybills || onOpenAddModal}
+						/>
+					) : (
+						<DenteEmptyState
+							icon={<Package className="w-10 h-10" strokeWidth={1.5} />}
+							title="Материалов по заданным критериям не найдено"
+							description="Попробуйте изменить фильтр или строку поиска."
+						/>
+					)
 				}
 				renderMobileCard={(item) => {
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
@@ -566,12 +582,18 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 										) : null}
 									</div>
 								</div>
-								<DenteBadge
-									tone={isOverdraft || isLow ? "warning" : "success"}
-									icon={isOverdraft ? <AlertTriangle strokeWidth={1.75} /> : undefined}
-								>
-									{isOverdraft ? `${qty} ${unit}` : isLow ? `Мало (${qty})` : `В норме (${qty})`}
-								</DenteBadge>
+								{isOverdraft || isLow ? (
+									<DenteBadge
+										tone="warning"
+										icon={isOverdraft ? <AlertTriangle strokeWidth={1.75} /> : undefined}
+									>
+										{isOverdraft ? `${qty} ${unit}` : `Мало (${qty})`}
+									</DenteBadge>
+								) : (
+									<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)] shrink-0">
+										{qty} {unit}
+									</span>
+								)}
 							</div>
 
 							<div className="min-h-[48px] flex items-center justify-between text-xs pt-2 border-t border-[var(--line)] gap-2">

@@ -57,9 +57,9 @@ export function OnlineBookingChannelsTable({
 				key: "channel",
 				header: "Канал самозаписи",
 				render: (ch) => (
-					<div className="flex items-center gap-2 font-semibold text-[var(--ink)] min-w-0 max-w-[240px]">
+					<div className="flex items-center gap-2 font-semibold text-[var(--ink)] min-w-0">
 						<OnlineBookingChannelIcon type={ch.iconType} />
-						<span className="truncate" title={ch.nameRu}>
+						<span className="whitespace-normal leading-snug" title={ch.nameRu}>
 							{ch.nameRu}
 						</span>
 					</div>
@@ -124,7 +124,9 @@ export function OnlineBookingChannelsTable({
 				header: "Неявки",
 				align: "right",
 				render: (ch) => (
-					<span className="font-medium text-[var(--bad-fg)] tabular-nums">{ch.noShowCount}</span>
+					<span className={`font-medium tabular-nums ${ch.noShowCount > 0 ? "text-[var(--bad-fg)]" : "text-[var(--ink-muted)]"}`}>
+						{ch.noShowCount}
+					</span>
 				),
 			},
 			{
@@ -152,11 +154,11 @@ export function OnlineBookingChannelsTable({
 
 	return (
 		<DenteCard
-			title="Эффективность каналов автоматической самозаписи"
-			subtitle={`Сэкономлено времени администраторов: ${savedHours} ч.`}
+			title="Каналы самозаписи"
+			subtitle={savedHours > 0 ? `Сэкономлено времени: ${savedHours} ч.` : undefined}
 			headerActions={
 				channels.length > 0 ? (
-					<div className="w-52 max-w-full">
+					<div className="hidden sm:block w-52 max-w-full">
 						<DenteSelect
 							ariaLabel="Фильтр по каналу записи"
 							value={selectedChannelKey}
@@ -168,6 +170,16 @@ export function OnlineBookingChannelsTable({
 			}
 		>
 			<div className="space-y-3">
+				{channels.length > 0 && (
+					<div className="sm:hidden w-full">
+						<DenteSelect
+							ariaLabel="Фильтр по каналу записи"
+							value={selectedChannelKey}
+							onChange={onSelectChannelKey}
+							options={selectOptions}
+						/>
+					</div>
+				)}
 				<DenteVirtualTable
 					rows={visibleChannels}
 					columns={columns}
@@ -191,11 +203,15 @@ export function OnlineBookingChannelsTable({
 									<div className="flex items-center gap-2 min-w-0 flex-1">
 										<OnlineBookingChannelIcon type={ch.iconType} />
 										<div className="min-w-0">
-											<div className="text-sm font-semibold text-[var(--ink)] truncate">{ch.nameRu}</div>
-											<div className="text-xs text-[var(--ink-muted)] truncate">{ch.categoryRu}</div>
+											<div className="text-sm font-semibold text-[var(--ink)] whitespace-normal leading-snug">{ch.nameRu}</div>
+											<div className="text-xs text-[var(--ink-muted)] whitespace-normal">{ch.categoryRu}</div>
 										</div>
 									</div>
-									<DenteMoney kopecks={ch.revenueKopecks} size="sm" emphasize="positive" />
+									<DenteMoney
+										kopecks={ch.revenueKopecks}
+										size="sm"
+										emphasize={ch.revenueKopecks > 0 ? "positive" : "default"}
+									/>
 								</div>
 								<div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--line-subtle)] text-xs">
 									<div>
@@ -207,7 +223,7 @@ export function OnlineBookingChannelsTable({
 									<div>
 										<span className="text-[11px] text-[var(--ink-muted)] block">Явка / Неявки</span>
 										<span className="tabular-nums">
-											{ch.attendedCount} / <span className="text-[var(--bad-fg)]">{ch.noShowCount}</span>
+											{ch.attendedCount} / <span className={ch.noShowCount > 0 ? "text-[var(--bad-fg)] font-semibold" : "text-[var(--ink-muted)]"}>{ch.noShowCount}</span>
 										</span>
 									</div>
 									<div className="text-right">

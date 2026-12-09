@@ -20,7 +20,7 @@ export function MessageDeliveryConsole(props?: MessageDeliveryConsoleProps) {
 
 	if (consoleState.loadError) {
 		return (
-			<section className="panel ops-panel" data-testid="message-delivery-console">
+			<section className="ops-panel" data-testid="message-delivery-console">
 				<div className="panel-heading"><h2>Отправка сообщений</h2></div>
 				<p className="ops-notice ops-notice--error" role="alert">
 					Не удалось получить данные: {consoleState.loadError}
@@ -33,7 +33,7 @@ export function MessageDeliveryConsole(props?: MessageDeliveryConsoleProps) {
 	}
 
 	return (
-		<section className="panel ops-panel" data-testid="message-delivery-console">
+		<section className="ops-panel" data-testid="message-delivery-console">
 			<DeliveryRetryPanel
 				busy={consoleState.busy} notice={consoleState.notice}
 				runDispatch={consoleState.runDispatch} runReminders={consoleState.runReminders}

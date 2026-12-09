@@ -323,7 +323,7 @@ export function ScheduleTimeReservationModal({
 
 	const modalNode = (
 		<div
-			className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-black/50 backdrop-blur-[2px] md:p-4 overflow-x-clip max-w-[100vw]"
+			className="dente-modal-backdrop fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-black/50 backdrop-blur-[2px] md:p-4 overflow-x-clip max-w-[100vw]"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby={titleId}

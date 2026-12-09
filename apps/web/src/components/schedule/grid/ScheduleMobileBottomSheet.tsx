@@ -41,7 +41,7 @@ export function ScheduleMobileBottomSheet(
 
 	return (
 		<div
-			className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-200"
+			className="dente-modal-backdrop fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-200"
 			onClick={onClose}
 			onKeyDown={(e) => {
 				if (e.key === "Escape") onClose();

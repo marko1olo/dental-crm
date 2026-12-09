@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Check, ClipboardList, Loader2, Zap, AlertCircle } from "lucide-react";
+import { Check, ChevronRight, ClipboardList, Loader2, Zap } from "lucide-react";
 import type { Appointment, StaffMember, Chair } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { showToast } from "../../GlobalToast";
@@ -17,6 +17,7 @@ import {
   filterWaitlistCandidates,
 } from "./waitlistTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export interface WaitlistMatchesBlockProps {
   appointmentId?: string;
@@ -47,6 +48,45 @@ interface BackendMatchReport {
   matches: BackendMatchItem[];
   examinedEntries: number;
   note?: string;
+}
+
+function parseBackendMatchReport(raw: unknown): BackendMatchReport | null {
+  if (!isPlainRecord(raw)) return null;
+  const payload = isPlainRecord(raw.data) ? raw.data : raw;
+  if (!Array.isArray(payload.matches)) return null;
+  const matches: BackendMatchItem[] = [];
+  for (const item of payload.matches) {
+    if (!isPlainRecord(item)) continue;
+    const entryId = typeof item.entryId === "string" ? item.entryId : "";
+    const patientId = typeof item.patientId === "string" ? item.patientId : "";
+    const patientName = typeof item.patientName === "string" ? item.patientName : "";
+    if (!entryId || !patientId) continue;
+    matches.push({
+      entryId,
+      patientId,
+      patientName,
+      phone: typeof item.phone === "string" ? item.phone : null,
+      patientPhone: typeof item.patientPhone === "string" ? item.patientPhone : null,
+      priorityLevel: typeof item.priorityLevel === "string" ? item.priorityLevel : "normal",
+      waitingDays: typeof item.waitingDays === "number" ? item.waitingDays : 0,
+      sameDoctor: Boolean(item.sameDoctor),
+      timeFits: Boolean(item.timeFits),
+      reason: typeof item.reason === "string" ? item.reason : "",
+      alreadyBooked: Boolean(item.alreadyBooked),
+    });
+  }
+  return {
+    ...(typeof payload.appointmentId === "string" ? { appointmentId: payload.appointmentId } : {}),
+    matches,
+    examinedEntries: typeof payload.examinedEntries === "number" ? payload.examinedEntries : matches.length,
+    ...(typeof payload.note === "string" ? { note: payload.note } : {}),
+  };
+}
+
+function parseWaitlistCandidatesArray(raw: unknown): WaitlistCandidateItem[] | null {
+  const payload = isPlainRecord(raw) && "data" in raw ? raw.data : raw;
+  if (!Array.isArray(payload)) return null;
+  return payload.filter((item): item is WaitlistCandidateItem => isPlainRecord(item) && typeof item.id === "string");
 }
 
 export function WaitlistMatchesBlock({
@@ -109,9 +149,10 @@ export function WaitlistMatchesBlock({
         if (effectiveApptId && effectiveApptId !== "freed-slot" && !effectiveApptId.startsWith("demo-")) {
           const res = await fetch(`/api/appointments/${encodeURIComponent(effectiveApptId)}/waitlist-matches`, { headers });
           if (res.ok) {
-            const data: BackendMatchReport = await res.json();
-            if (isMounted) {
-              setReport(data);
+            const raw: unknown = await res.json();
+            const parsed = parseBackendMatchReport(raw);
+            if (isMounted && parsed) {
+              setReport(parsed);
               setLoading(false);
               return;
             }
@@ -121,9 +162,10 @@ export function WaitlistMatchesBlock({
         // 2. Fallback: загрузка общего листа ожидания GET /api/waitlist при отсутствии appointmentId в БД
         const resFallback = await fetch("/api/waitlist", { headers });
         if (resFallback.ok) {
-          const data = await resFallback.json();
-          if (isMounted && Array.isArray(data)) {
-            setFallbackCandidates(data);
+          const rawFallback: unknown = await resFallback.json();
+          const parsedCandidates = parseWaitlistCandidatesArray(rawFallback);
+          if (isMounted && parsedCandidates) {
+            setFallbackCandidates(parsedCandidates);
             setReport(null);
           }
         }
@@ -228,9 +270,10 @@ export function WaitlistMatchesBlock({
         <button
           type="button"
           onClick={handleOpenList}
-          className="text-xs text-[var(--primary)] hover:underline font-medium cursor-pointer"
+          className="text-xs text-[var(--primary)] hover:underline font-medium cursor-pointer inline-flex items-center gap-0.5"
         >
-          Все ({candidateRows.length}) →
+          <span>Все ({candidateRows.length})</span>
+          <ChevronRight size={13} className="shrink-0" aria-hidden="true" />
         </button>
       </div>
 
@@ -255,7 +298,7 @@ export function WaitlistMatchesBlock({
                     {candidate.patientName}
                   </span>
                   {alreadyBooked && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)] shrink-0">
+                    <span className="px-1.5 py-0.5 text-xs font-medium rounded bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)] shrink-0">
                       Уже записан на будущее
                     </span>
                   )}
@@ -287,12 +330,20 @@ export function WaitlistMatchesBlock({
                   type="button"
                   title="Скопировать текст предложения"
                   onClick={() => {
-                    if (navigator.clipboard) {
-                      navigator.clipboard.writeText(offerText);
-                      setCopiedId(candidate.id);
-                      setTimeout(() => setCopiedId(null), 2000);
-                    }
+                    if (!navigator.clipboard) return;
+                    void navigator.clipboard
+                      .writeText(offerText)
+                      .then(() => {
+                        setCopiedId(candidate.id);
+                        showToast("Текст предложения скопирован", "success");
+                      })
+                      .catch((err: unknown) => {
+                        clientLogger.warn("Waitlist offer copy failed", err, {
+                          module: "WaitlistMatchesBlock",
+                        });
+                      });
                   }}
+                  onBlur={() => setCopiedId((prev) => (prev === candidate.id ? null : prev))}
                   className="h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] inline-flex items-center justify-center transition-colors cursor-pointer"
                 >
                   {copiedId === candidate.id ? (

@@ -52,7 +52,7 @@ export function QuickAddDoctorModal({
 
 	return (
 		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+			className="dente-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-[2px] animate-in fade-in duration-150"
 			role="dialog" aria-modal="true" aria-labelledby="quick-add-doctor-modal-title"
 			data-testid="quick-doctor-modal"
 		>

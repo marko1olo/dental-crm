@@ -23,7 +23,7 @@ export function QuickAssistantSelector({
       <select
         value={assistantUserId || ""}
         onChange={(e) => setAssistantUserId(e.target.value || null)}
-        className="w-full px-3 py-2 h-11 min-h-[44px] leading-normal rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--teal)] cursor-pointer"
+        className="w-full px-3 py-1.5 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] leading-normal rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer"
         data-testid="select-booking-assistant"
       >
         <option value="">-- Без ассистента (соло-приём) --</option>

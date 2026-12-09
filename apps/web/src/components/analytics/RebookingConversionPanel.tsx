@@ -478,19 +478,19 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 
 								<div className="grid grid-cols-3 gap-2 pt-1 border-t border-[var(--line)] text-center">
 									<div>
-										<div className="text-[10px] text-[var(--ink-muted)]">Приёмов</div>
+										<div className="text-xs text-[var(--ink-muted)]">Приёмов</div>
 										<div className="font-mono tabular-nums font-semibold text-xs text-[var(--ink)]">
 											{staff.completedVisitsCount}
 										</div>
 									</div>
 									<div>
-										<div className="text-[10px] text-[var(--ink-muted)]">У кресла</div>
+										<div className="text-xs text-[var(--ink-muted)]">У кресла</div>
 										<div className="font-mono tabular-nums font-bold text-xs text-[var(--success)]">
 											{staff.chairsideResolved}
 										</div>
 									</div>
 									<div>
-										<div className="text-[10px] text-[var(--ink-muted)]">Конверсия</div>
+										<div className="text-xs text-[var(--ink-muted)]">Конверсия</div>
 										<div
 											className={`font-mono tabular-nums font-bold text-xs ${
 												isTargetMet ? "text-[var(--success)]" : "text-[var(--warning)]"
@@ -557,7 +557,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 									<DenteBadge tone={ev.creditedRole === "doctor" ? "success" : "info"}>
 										<span>{ev.creditedRole === "doctor" ? "У кресла" : "Ресепшен"}</span>
 										{ev.timeDeltaMinutes !== null && (
-											<span className="font-mono text-[10px]">(Δt = {ev.timeDeltaMinutes} мин)</span>
+											<span className="font-mono text-xs">(Δt = {ev.timeDeltaMinutes} мин)</span>
 										)}
 									</DenteBadge>
 								</div>

@@ -114,7 +114,13 @@ export const ScheduleMobileTimelineRow: React.FC<
 		dashboard?.patients ?? [],
 		appt.patientId,
 	);
-	const pName = formatPatientDisplayFio(fullPatientName);
+	const pName = (() => {
+		const formatted = formatPatientDisplayFio(fullPatientName);
+		if (formatted.length > 18 && fullPatientName.trim().split(/\s+/).length >= 3) {
+			return formatDoctorShortName(fullPatientName);
+		}
+		return formatted;
+	})();
 	const doc = dashboard?.clinicSettings?.staff?.find(
 		(s) => s.id === appt.doctorUserId,
 	);

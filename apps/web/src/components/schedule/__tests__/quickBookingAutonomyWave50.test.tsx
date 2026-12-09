@@ -332,7 +332,7 @@ describe("Feature 234 (Wave 50): QuickBookingDrawer Autonomy & 1-Click Messenger
 		// Submit booking button
 		const submitButtons = findAllNodesByTag(mockDomEnv.doc.body, "BUTTON").filter(
 			(n) =>
-				n.textContent?.includes("Создать запись") || n.textContent?.includes("Ctrl+Enter"),
+				n.textContent?.includes("Создать запись") || n.textContent?.includes("Записать на приём"),
 		);
 
 		assert.ok(submitButtons.length > 0, "Submit button must exist");

@@ -29,7 +29,7 @@ export function QuickDoctorSelector({
           <button
             type="button"
             onClick={() => setDoctorUserId(dutyDoc.id)}
-            className="text-[10px] text-[var(--teal)] font-bold hover:underline cursor-pointer"
+            className="text-xs min-h-[28px] px-1.5 inline-flex items-center text-[var(--primary)] font-bold hover:underline cursor-pointer"
             title="Выбрать дежурного врача по расписанию кресла"
           >
             Дежурный: {formatDoctorShortName(dutyDoc.fullName)}
@@ -39,11 +39,11 @@ export function QuickDoctorSelector({
       <select
         value={doctorUserId}
         onChange={(e) => setDoctorUserId(e.target.value)}
-        className="w-full px-3 py-2 h-11 min-h-[44px] leading-normal rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--teal)] cursor-pointer"
+        className="w-full px-3 py-1.5 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] leading-normal rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer"
         data-testid="select-booking-doctor"
         data-legacy-testid="select-appointment-doctor"
       >
-        <option value="">-- Выберите врача --</option>
+        <option value="">Выберите врача</option>
         {doctors.map((d) => {
           const specKey = d.specialties?.[0];
           const parsedSpec = specKey ? dentalSpecialtySchema.safeParse(specKey) : null;

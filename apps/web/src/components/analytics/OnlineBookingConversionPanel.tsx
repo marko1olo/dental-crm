@@ -15,7 +15,11 @@ export type {
 	SelfBookingChannelMetric,
 } from "./onlineBookingModules/onlineBookingTypes";
 
-export function OnlineBookingConversionPanel() {
+export function OnlineBookingConversionPanel({
+	mobileHeaderPrefix,
+}: {
+	readonly mobileHeaderPrefix?: React.ReactNode | undefined;
+} = {}) {
 	const {
 		period,
 		setPeriod,
@@ -30,8 +34,12 @@ export function OnlineBookingConversionPanel() {
 	} = useOnlineBookingData();
 
 	return (
-		<div className="space-y-4 max-md:pb-24" data-testid="online-booking-conversion-panel">
-			<OnlineBookingHeader period={period} onPeriodChange={setPeriod} />
+		<div className="space-y-2 sm:space-y-4 max-md:pb-24" data-testid="online-booking-conversion-panel">
+			<OnlineBookingHeader
+				period={period}
+				onPeriodChange={setPeriod}
+				mobilePrefix={mobileHeaderPrefix}
+			/>
 
 			<OnlineBookingKpiCards onlineSummary={onlineSummary} comparison={comparison} />
 
@@ -39,24 +47,24 @@ export function OnlineBookingConversionPanel() {
 				options={[
 					{
 						value: "self_booking",
-						label: `Каналы онлайн-самозаписи (${channels.length})`,
+						label: `Каналы (${channels.length})`,
 						shortLabel: `Каналы (${channels.length})`,
 					},
 					{
 						value: "admin_comparison",
-						label: "Онлайн и Администраторы (АТС)",
-						shortLabel: "Онлайн и АТС",
+						label: "Администраторы",
+						shortLabel: "Администраторы",
 					},
 					{
 						value: "funnel",
-						label: "Воронка конверсии виджета",
+						label: "Воронка виджета",
 						shortLabel: "Воронка",
 					},
 				]}
 				value={activeTab}
 				onChange={setActiveTab}
 				size="sm"
-				className="max-md:flex-wrap max-md:w-full"
+				className="w-full md:w-auto [&_[role=tablist]]:w-full md:[&_[role=tablist]]:w-auto [&_[role=tablist]]:gap-1.5 [&_[role=tab]]:flex-1 md:[&_[role=tab]]:flex-none [&_[role=tab]]:px-3"
 				ariaLabel="Разделы онлайн-записи"
 			/>
 

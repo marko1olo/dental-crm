@@ -41,7 +41,7 @@ export function CampaignPanel(props: CampaignPanelProps = {}) {
 
 	if (loadError) {
 		return (
-			<section className="panel ops-panel" data-testid="campaign-panel">
+			<section className="ops-panel" data-testid="campaign-panel">
 				<div className="panel-heading">
 					<h2>Рассылки</h2>
 				</div>
@@ -65,7 +65,7 @@ export function CampaignPanel(props: CampaignPanelProps = {}) {
 		campaigns.find((c) => c.id === progressFor)?.status === "running";
 
 	return (
-		<section className="panel ops-panel" data-testid="campaign-panel">
+		<section className="ops-panel" data-testid="campaign-panel">
 			<div className="panel-heading">
 				<h2>Рассылки</h2>
 			</div>

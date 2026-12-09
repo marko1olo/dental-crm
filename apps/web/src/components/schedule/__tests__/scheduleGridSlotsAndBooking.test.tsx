@@ -232,7 +232,7 @@ describe("Schedule Grid Slots & Quick Booking Drawer Suite (Mandates 8d, 8e, 8k)
 
 		// MANDATE 8e AUDIT: Verify submit button is NOT disabled
 		const submitButtons = findAllNodesByTag(document.body, "BUTTON").filter(
-			(n) => n.textContent?.includes("Создать запись") || n.textContent?.includes("Ctrl+Enter"),
+			(n) => n.textContent?.includes("Создать запись") || n.textContent?.includes("Записать на приём"),
 		);
 
 		assert.ok(submitButtons.length > 0, "Submit booking button must exist");
@@ -275,7 +275,7 @@ describe("Schedule Grid Slots & Quick Booking Drawer Suite (Mandates 8d, 8e, 8k)
 		// 3. Main footer buttons: min-h-[44px]
 		const buttons = findAllNodesByTag(document.body, "BUTTON");
 
-		const cancelBtn = buttons.find((b) => b.textContent?.includes("Отмена (Esc)"));
+		const cancelBtn = buttons.find((b) => b.textContent?.includes("Отмена"));
 		assert.ok(cancelBtn, "Cancel button must exist");
 		assert.ok(cancelBtn.className?.includes("min-h-[44px]"), "Cancel button must have min-h-[44px]");
 

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "lastRound": 2,
-  "updatedAt": "2026-12-02T05:55:02.698Z",
+  "updatedAt": "2026-12-08T13:03:21.529Z",
   "protectedCleanTargets": [],
   "defects": [
     {
@@ -827,8 +827,8 @@
       "observation": "На 390x844 Light/Dark переключатель «Лента | Сетка» всё ещё рендерится как две кнопки с тяжёлыми отдельными контурными рамками вместо каноничного Apple Segmented Control.",
       "designerProposal": "Обернуть сегменты в общую ванночку p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] и выделить активный сегмент мягким фоном bg-[var(--paper)] shadow-xs без внешней обводки кнопок.",
       "domEvidence": "Повторный осмотр Mobile PNG R2: толстые контрастные рамки вокруг обеих кнопок вместо единой подложки Segmented Control",
-      "screenshotRef": "artifacts/visual-audit/round_2/shots/002_schedule_ScheduleView_390x844_light.png",
-      "status": "REOPENED",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/002_schedule_ScheduleView_390x844_light.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
@@ -840,9 +840,14 @@
           "round": 2,
           "event": "REOPENED",
           "note": "На 390x844 Light/Dark переключатель «Лента | Сетка» всё ещё рендерится как две кнопки с тяжёлыми отдельными контурными рамками вместо каноничного Apple Segmented Control."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: ScheduleMobileMonthNav использует DenteSegmented ('Лента | Сетка'), 0 клиппинга и 0 замечаний критика."
         }
       ],
-      "fixedRound": 1
+      "fixedRound": 3
     },
     {
       "id": "VAP-R1-0026",
@@ -864,8 +869,8 @@
       "observation": "В десктопной раскладке расписания сохраняется 4 уровня вложенных рамок с бордюрами (workspace -> page-grid -> inspector/grid -> карточки слотов).",
       "designerProposal": "Снять лишние внешние рамки у контейнеров-обёрток, оставив границу 1px только у реальных панелей сетки и карточек.",
       "domEvidence": "styleBloatCount=2: NESTED_BORDER_SOUP (nested bordered depth 4)",
-      "screenshotRef": "artifacts/visual-audit/round_2/shots/002_schedule_ScheduleView_1440x900_dark.png",
-      "status": "REOPENED",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/002_schedule_ScheduleView_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
@@ -877,9 +882,14 @@
           "round": 2,
           "event": "REOPENED",
           "note": "В десктопной раскладке расписания сохраняется 4 уровня вложенных рамок с бордюрами (workspace -> page-grid -> inspector/grid -> карточки слотов)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: styleBloatCount=0 во всех 4 состояниях 002 (ScheduleView), критик ACCEPT."
         }
       ],
-      "fixedRound": 1
+      "fixedRound": 3
     },
     {
       "id": "VAP-R1-0027",
@@ -3585,16 +3595,22 @@
       "observation": "Три кнопки переключения режима («Лента», «Сетка», «Кабинеты») в десктопном тулбаре имеют высоту 26px, не дотягивая до стандарта >=28–32px.",
       "designerProposal": "Заменить h-7 (28px/26px внутри p-1) на h-8 (32px) внутри единого Segmented Bar.",
       "domEvidence": "undersizedTargetsCount=3: h=26px (<28px) для кнопок .schedule-view-mode-btn.h-7",
-      "screenshotRef": "artifacts/visual-audit/round_2/shots/002_schedule_ScheduleView_1440x900_light.png",
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/002_schedule_ScheduleView_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED",
           "note": "Три кнопки переключения режима («Лента», «Сетка», «Кабинеты») в десктопном тулбаре имеют высоту 26px, не дотягивая до стандарта >=28–32px."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: ScheduleViewModeSwitch h-8 (32px >= 28-32px), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-R2-0107",
@@ -3616,16 +3632,22 @@
       "observation": "В правой панели «Приёмы на дату (1)» на 1440px имя пациента «Смирнова Екатери...» обрезается многоточием рядом с широким зелёным бейджем.",
       "designerProposal": "Форматировать ФИО в компактном инспекторе как «Смирнова Е. В.» или вынести статус над/под строкой имени без обрезки.",
       "domEvidence": "Визуальный осмотр Desktop Light PNG: имя пациента в блоке «Приёмы на дату (1)» обрезано вплотную к бейджу «Подтверждён»",
-      "screenshotRef": "artifacts/visual-audit/round_2/shots/002_schedule_ScheduleView_1440x900_light.png",
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/002_schedule_ScheduleView_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED",
           "note": "В правой панели «Приёмы на дату (1)» на 1440px имя пациента «Смирнова Екатери...» обрезается многоточием рядом с широким зелёным бейджем."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: в правой панели 002 ФИО 'Смирнова Екатерина В.' отображается полностью без усечения, критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-R2-0108",
@@ -4298,16 +4320,22 @@
       "observation": "На 390x844 чип «Эндодонтия 0» выходит за правую границу экрана (390..535px), а плейсхолдер инпута поиска «Поиск материала или код» обрезается в узком поле.",
       "designerProposal": "Добавить скролл-контейнер overflow-x-auto с маской правого края для чипов и сократить плейсхолдер на мобильном до «Поиск материала...».",
       "domEvidence": "viewportClippedControlsCount=1 на 390x844 Light/Dark: mobile-chip-endo rectLeft=390, rectRight=535; плейсхолдер 'Поиск материала или код' упирается в кнопку сканера",
-      "screenshotRef": "artifacts/visual-audit/round_2/shots/007_warehouse_InventoryView_390x844_light.png",
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/007_warehouse_InventoryView_390x844_light.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED",
           "note": "На 390x844 чип «Эндодонтия 0» выходит за правую границу экрана (390..535px), а плейсхолдер инпута поиска «Поиск материала или код» обрезается в узком поле."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: чипы категорий и поиск ('Поиск материала…') в InventoryView 390x844 без клиппинга (clip=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-R2-0130",
@@ -4585,16 +4613,22 @@
       "observation": "[011 CommunicationsView 390x844 dark] Низкий контраст (<4.5:1) или неон на кнопках/чипах: \"Все каналы\" (LOW_WCAG_CONTRAST, bg=rgb(15,118,110), fg=rgb(17,25,24), CR=3.26); \"Все каналы\" (LOW_PILL_CONTRAST, bg=rgb(15,118,110), fg=rgb(17,25,24), CR=3.26).",
       "designerProposal": "Вырвиглазный неон #2dd4bf (часто от bg-[var(--teal)] в Dark Mode!) или контраст текста ниже 4.5:1. Для Primary используй строго bg-[var(--primary)] text-white, для бейджей — var(--teal-surface) + var(--ink).",
       "domEvidence": "Зафиксировано в живом X-Ray на 1 кадрах (mobile/dark): [011 CommunicationsView 390x844 dark] Низкий контраст (<4.5:1) или неон на кнопках/чипах: \"Все каналы\" (LOW_WCAG_CONTRAST, bg=rgb(15,118,110), fg=rgb(17,25,24), CR=3.26); \"Все каналы\" (LOW_PILL_CONTRAST, bg=rgb(15,118,110), fg=rgb(17,25,24), CR=3.26).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/011_communications_CommunicationsView_390x844_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[011 CommunicationsView 390x844 dark] Низкий контраст (<4.5:1) или неон на кнопках/чипах: \"Все каналы\" (LOW_WCAG_CONTRAST, bg=rgb(15,118,110), fg=rgb(17,25,24), CR=3.26); \"Все каналы\" (LOW_PILL_CONTRAST, bg=rgb(15,118,110), fg=rgb(17,25,24), CR=3.26)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: контраст в CommunicationsView 390x844 dark (DenteSegmented + --bad-soft/--bad-line), cntr=0, критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0005",
@@ -4618,16 +4652,22 @@
       "observation": "[011 CommunicationsView 1440x900 dark] Нагромождение стилей / радужное конфетти в карточках (2 шт.): section#workspace-content.workspace.view-communications (NESTED_BORDER_SOUP: nested bordered depth 4), section.work-grid.page-grid (NESTED_BORDER_SOUP: nested bordered depth 4).",
       "designerProposal": "Нагромождение стилей («style cancer»): 3+ вложенных рамок в одной карточке (карточка в карточке в рамке) или радужное конфетти >=4 ярких фоновых оттенков иконок/плашек в одном блоке. Вычисти вложенные бордеры, используй 1 чистый контур карточки + монохромные иконки currentColor.",
       "domEvidence": "Зафиксировано в живом X-Ray на 2 кадрах (desktop/dark, desktop/light): [011 CommunicationsView 1440x900 dark] Нагромождение стилей / радужное конфетти в карточках (2 шт.): section#workspace-content.workspace.view-communications (NESTED_BORDER_SOUP: nested bordered depth 4), section.work-grid.page-grid (NESTED_BORDER_SOUP: nested bordered depth 4). | [011 CommunicationsView 1440x900 light] Нагромождение стилей / радужное конфетти в карточках (2 шт.): section#workspace-content.workspace.view-communications (NESTED_BORDER_SOUP: nested bordered depth 4), section.work-grid.page-grid (NESTED_BORDER_SOUP: nested bordered depth 4).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/011_communications_CommunicationsView_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[011 CommunicationsView 1440x900 dark] Нагромождение стилей / радужное конфетти в карточках (2 шт.): section#workspace-content.workspace.view-communications (NESTED_BORDER_SOUP: nested bordered depth 4), section.work-grid.page-grid (NESTED_BORDER_SOUP: nested bordered depth 4)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: убран дублирующий класс .panel на MessageDeliveryConsole/CampaignPanel и рамка EmptyState в журнале, styleBloatCount=0 на 011 1440x900 dark, критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0006",
@@ -4717,16 +4757,22 @@
       "observation": "[013 AnalyticsDashboardView 1440x900 dark] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error).",
       "designerProposal": "Во время рендера живого экрана браузер поймал JS исключение (pageerror/console.error) или API ответил HTTP 5xx! Нельзя прятать рантайм-падение за красивой картинкой.",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [013 AnalyticsDashboardView 1440x900 dark] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error). | [013 AnalyticsDashboardView 1440x900 light] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/013_analytics_AnalyticsDashboardView_390x844_light.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[013 AnalyticsDashboardView 1440x900 dark] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: ExecutiveDashboard.tsx грузится без HTTP 500 и ошибок консоли (0 X-Ray блокеров), мобильная KPI-сетка 2+1 и >=44px тач-цели на 390x844, критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0009",
@@ -4783,16 +4829,22 @@
       "observation": "[014 MarketingView 1440x900 dark] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error).",
       "designerProposal": "Во время рендера живого экрана браузер поймал JS исключение (pageerror/console.error) или API ответил HTTP 5xx! Нельзя прятать рантайм-падение за красивой картинкой.",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [014 MarketingView 1440x900 dark] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error). | [014 MarketingView 1440x900 light] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/014_analytics_MarketingView_390x844_light.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[014 MarketingView 1440x900 dark] Рантайм-сбой в браузере/API (18 шт.): HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error) | HTTP 500 http://127.0.0.1:5173/src/components/analytics/ExecutiveDashboard.tsx | console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: MarketingView/MarketingAttributionDashboard грузится без HTTP 500, устранён наезд на .mobile-bottom-nav (ovlp=0, coll=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0011",
@@ -6565,16 +6617,22 @@
       "observation": "[033 QuickBookingDrawer 1440x900 dark] Внутри модалки 2 залитых Primary CTA (допускается строго 1!).",
       "designerProposal": "В одной модалке больше одной залитой Primary CTA — врач не понимает, что главное. Оставь СТРОГО 1 Primary CTA (справа от «Отмена»).",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [033 QuickBookingDrawer 1440x900 dark] Внутри модалки 2 залитых Primary CTA (допускается строго 1!). | [033 QuickBookingDrawer 1440x900 light] Внутри модалки 2 залитых Primary CTA (допускается строго 1!).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/033_schedule_QuickBookingDrawer_390x844_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[033 QuickBookingDrawer 1440x900 dark] Внутри модалки 2 залитых Primary CTA (допускается строго 1!)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: в QuickBookingDrawer ровно 1 Primary CTA (2cta=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0065",
@@ -6598,16 +6656,22 @@
       "observation": "[033 QuickBookingDrawer 1440x900 dark] Наезд кнопок/FAB друг на друга (15 пар): \"Закрыть быструю запись\" ∩ \"Закрыть\" (44x44), \"Закрыть быструю запись\" ∩ \"+ Новый пациент\" (217x44), \"Закрыть быструю запись\" ∩ \"+ Срочный пациент (острая боль)\" (217x44).",
       "designerProposal": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке.",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [033 QuickBookingDrawer 1440x900 dark] Наезд кнопок/FAB друг на друга (15 пар): \"Закрыть быструю запись\" ∩ \"Закрыть\" (44x44), \"Закрыть быструю запись\" ∩ \"+ Новый пациент\" (217x44), \"Закрыть быструю запись\" ∩ \"+ Срочный пациент (острая боль)\" (217x44). | [033 QuickBookingDrawer 1440x900 light] Наезд кнопок/FAB друг на друга (15 пар): \"Закрыть быструю запись\" ∩ \"Закрыть\" (44x44), \"Закрыть быструю запись\" ∩ \"+ Новый пациент\" (217x44), \"Закрыть быструю запись\" ∩ \"+ Срочный пациент (острая боль)\" (217x44).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/033_schedule_QuickBookingDrawer_390x844_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[033 QuickBookingDrawer 1440x900 dark] Наезд кнопок/FAB друг на друга (15 пар): \"Закрыть быструю запись\" ∩ \"Закрыть\" (44x44), \"Закрыть быструю запись\" ∩ \"+ Новый пациент\" (217x44), \"Закрыть быструю запись\" ∩ \"+ Срочный пациент (острая боль)\" (217x44)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: убрано наложение контролов и дублирующийся [X] ('Сменить' вместо второго X) в QuickBookingDrawer (ovlp=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0066",
@@ -6631,16 +6695,22 @@
       "observation": "[033 QuickBookingDrawer 1440x900 dark] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Статус записи\" ∩ \"Отмена (Esc)\" (70x13).",
       "designerProposal": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px.",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [033 QuickBookingDrawer 1440x900 dark] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Статус записи\" ∩ \"Отмена (Esc)\" (70x13). | [033 QuickBookingDrawer 1440x900 light] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Статус записи\" ∩ \"Отмена (Esc)\" (70x13).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/033_schedule_QuickBookingDrawer_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[033 QuickBookingDrawer 1440x900 dark] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Статус записи\" ∩ \"Отмена (Esc)\" (70x13)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: убраны (Esc)/(Ctrl+Enter) и коллизии текста в QuickBookingDrawer (coll=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0067",
@@ -6664,16 +6734,22 @@
       "observation": "[033 QuickBookingDrawer 1440x900 dark] Избыточный/слипшийся шрифт (1 шт.): \"Консультация\" (MICRO_FONT: 10px, lh=1.25).",
       "designerProposal": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px.",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [033 QuickBookingDrawer 1440x900 dark] Избыточный/слипшийся шрифт (1 шт.): \"Консультация\" (MICRO_FONT: 10px, lh=1.25). | [033 QuickBookingDrawer 1440x900 light] Избыточный/слипшийся шрифт (1 шт.): \"Консультация\" (MICRO_FONT: 10px, lh=1.25).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/033_schedule_QuickBookingDrawer_1440x900_light.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[033 QuickBookingDrawer 1440x900 dark] Избыточный/слипшийся шрифт (1 шт.): \"Консультация\" (MICRO_FONT: 10px, lh=1.25)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: чипы причин QuickPresetChipsBar приведены к >=12px (typo=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0068",
@@ -10624,16 +10700,22 @@
       "observation": "[060 WaitlistMatchesBlock 1440x900 dark] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!",
       "designerProposal": "Ты сфотографировал экран загрузки вместо реального интерфейса. Так делать — прямое враньё в пруфе: жди гидратации контента и исчезновения .boot-state/спиннера до screenshot().",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [060 WaitlistMatchesBlock 1440x900 dark] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса! | [060 WaitlistMatchesBlock 1440x900 light] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/060_schedule_WaitlistMatchesBlock_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[060 WaitlistMatchesBlock 1440x900 dark] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!"
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: WaitlistMatchesBlock рендерит живую модалку без splash-экрана (splash=false), убран setTimeout(2000), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0188",
@@ -10657,16 +10739,22 @@
       "observation": "[060 WaitlistMatchesBlock 1440x900 light] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Загрузка рабочего места…\" ∩ \"В листе ожидания нет подходящих пациенто\" (175x9).",
       "designerProposal": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px.",
       "domEvidence": "Зафиксировано в живом X-Ray на 1 кадрах (desktop/light): [060 WaitlistMatchesBlock 1440x900 light] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Загрузка рабочего места…\" ∩ \"В листе ожидания нет подходящих пациенто\" (175x9).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/060_schedule_WaitlistMatchesBlock_1440x900_light.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[060 WaitlistMatchesBlock 1440x900 light] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Загрузка рабочего места…\" ∩ \"В листе ожидания нет подходящих пациенто\" (175x9)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: в WaitlistMatchesBlock 0 текстовых коллизий (coll=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0189",
@@ -10690,16 +10778,22 @@
       "observation": "[061 TomorrowRemindersModal 390x844 dark] На мобильном 390x844 мелкие кнопки <44x44px (4 шт.): \"Все каналы\" (92x32 < 44x44), \"WhatsApp\" (83x32 < 44x44), \"Telegram\" (76x32 < 44x44), \"SMS\" (50x32 < 44x44).",
       "designerProposal": "На 390x844 кнопки/табы меньше 44x44px — врач в перчатках промахнётся! Поставь min-h-[44px] h-11 / w-11 строго для <=768px (max-md:*), не трогая ПК!",
       "domEvidence": "Зафиксировано в живом X-Ray на 2 кадрах (mobile/dark, mobile/light): [061 TomorrowRemindersModal 390x844 dark] На мобильном 390x844 мелкие кнопки <44x44px (4 шт.): \"Все каналы\" (92x32 < 44x44), \"WhatsApp\" (83x32 < 44x44), \"Telegram\" (76x32 < 44x44), \"SMS\" (50x32 < 44x44). | [061 TomorrowRemindersModal 390x844 light] На мобильном 390x844 мелкие кнопки <44x44px (4 шт.): \"Все каналы\" (92x32 < 44x44), \"WhatsApp\" (83x32 < 44x44), \"Telegram\" (76x32 < 44x44), \"SMS\" (50x32 < 44x44).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/061_schedule_TomorrowRemindersModal_390x844_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[061 TomorrowRemindersModal 390x844 dark] На мобильном 390x844 мелкие кнопки <44x44px (4 шт.): \"Все каналы\" (92x32 < 44x44), \"WhatsApp\" (83x32 < 44x44), \"Telegram\" (76x32 < 44x44), \"SMS\" (50x32 < 44x44)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: табы каналов в TomorrowRemindersModal переведены на DenteSegmented с тач-целью >=44px на 390x844 (small=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0190",
@@ -10723,16 +10817,22 @@
       "observation": "[061 TomorrowRemindersModal 1440x900 dark] Внутри модалки 2 залитых Primary CTA (допускается строго 1!).",
       "designerProposal": "В одной модалке больше одной залитой Primary CTA — врач не понимает, что главное. Оставь СТРОГО 1 Primary CTA (справа от «Отмена»).",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (desktop/dark, desktop/light, mobile/dark, mobile/light): [061 TomorrowRemindersModal 1440x900 dark] Внутри модалки 2 залитых Primary CTA (допускается строго 1!). | [061 TomorrowRemindersModal 1440x900 light] Внутри модалки 2 залитых Primary CTA (допускается строго 1!).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/061_schedule_TomorrowRemindersModal_390x844_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[061 TomorrowRemindersModal 1440x900 dark] Внутри модалки 2 залитых Primary CTA (допускается строго 1!)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: в TomorrowRemindersModal ровно 1 Primary CTA (2cta=0) без артефакта бордера, критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0191",
@@ -12043,16 +12143,22 @@
       "observation": "[090 ScheduleView_Empty 1440x900 dark] Нагромождение стилей / радужное конфетти в карточках (2 шт.): section#workspace-content.workspace.view-schedule (NESTED_BORDER_SOUP: nested bordered depth 4), section.work-grid.page-grid (NESTED_BORDER_SOUP: nested bordered depth 4).",
       "designerProposal": "Нагромождение стилей («style cancer»): 3+ вложенных рамок в одной карточке (карточка в карточке в рамке) или радужное конфетти >=4 ярких фоновых оттенков иконок/плашек в одном блоке. Вычисти вложенные бордеры, используй 1 чистый контур карточки + монохромные иконки currentColor.",
       "domEvidence": "Зафиксировано в живом X-Ray на 1 кадрах (desktop/dark): [090 ScheduleView_Empty 1440x900 dark] Нагромождение стилей / радужное конфетти в карточках (2 шт.): section#workspace-content.workspace.view-schedule (NESTED_BORDER_SOUP: nested bordered depth 4), section.work-grid.page-grid (NESTED_BORDER_SOUP: nested bordered depth 4).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/090_schedule_ScheduleView_Empty_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[090 ScheduleView_Empty 1440x900 dark] Нагромождение стилей / радужное конфетти в карточках (2 шт.): section#workspace-content.workspace.view-schedule (NESTED_BORDER_SOUP: nested bordered depth 4), section.work-grid.page-grid (NESTED_BORDER_SOUP: nested bordered depth 4)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: на 090 ScheduleView_Empty styleBloatCount=0 во всех 4 состояниях, критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0231",
@@ -12076,16 +12182,22 @@
       "observation": "[090 ScheduleView_Empty 1440x900 dark] Избыточный/слипшийся шрифт (2 шт.): \"среда · 2 декабря 2026\" (MICRO_FONT: 10px, lh=1), \"09:37\" (MICRO_FONT: 10px, lh=1.25).",
       "designerProposal": "Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px.",
       "domEvidence": "Зафиксировано в живом X-Ray на 2 кадрах (desktop/dark, desktop/light): [090 ScheduleView_Empty 1440x900 dark] Избыточный/слипшийся шрифт (2 шт.): \"среда · 2 декабря 2026\" (MICRO_FONT: 10px, lh=1), \"09:37\" (MICRO_FONT: 10px, lh=1.25). | [090 ScheduleView_Empty 1440x900 light] Избыточный/слипшийся шрифт (2 шт.): \"среда · 2 декабря 2026\" (MICRO_FONT: 10px, lh=1), \"09:37\" (MICRO_FONT: 10px, lh=1.25).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/090_schedule_ScheduleView_Empty_1440x900_dark.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[090 ScheduleView_Empty 1440x900 dark] Избыточный/слипшийся шрифт (2 шт.): \"среда · 2 декабря 2026\" (MICRO_FONT: 10px, lh=1), \"09:37\" (MICRO_FONT: 10px, lh=1.25)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: микрошрифт индикатора времени в ScheduleCurrentTimeIndicator повышен до 11px (typo=0 на 090), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     },
     {
       "id": "VAP-XRAY-0232",
@@ -12241,16 +12353,22 @@
       "observation": "[093 InventoryView_Empty 390x844 dark] Кнопки/табы обрезаны краем экрана (1 шт.): \"Терапия0\" (right=406px > vw=390px).",
       "designerProposal": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу.",
       "domEvidence": "Зафиксировано в живом X-Ray на 4 кадрах (mobile/dark, mobile/dark, mobile/light, mobile/light): [093 InventoryView_Empty 390x844 dark] Кнопки/табы обрезаны краем экрана (1 шт.): \"Терапия0\" (right=406px > vw=390px). | [093 InventoryView_Empty 390x844 dark] Обрезан текст кнопок/табов/заголовков (4 шт.): \"Приход\" (span.truncate, scrollW=57>clientW=43), \"Скан\" (span.truncate, scrollW=36>clientW=26), \"Смена\" (span.truncate, scrollW=48>clientW=26).",
-      "screenshotRef": null,
-      "status": "OPEN",
+      "screenshotRef": "docs/proofs/ux-ledger-sched-analytics-inv-comms/093_warehouse_InventoryView_Empty_390x844_light.png",
+      "status": "FIXED",
       "fixedInCommit": null,
       "history": [
         {
           "round": 2,
           "event": "OPENED_XRAY_70",
           "note": "[093 InventoryView_Empty 390x844 dark] Кнопки/табы обрезаны краем экрана (1 шт.): \"Терапия0\" (right=406px > vw=390px)."
+        },
+        {
+          "round": 3,
+          "event": "FIXED",
+          "note": "Верифицировано в Round 3: на 093 InventoryView_Empty 390x844 все чипы помещаются без обрезки (clip=0), критик ACCEPT."
         }
-      ]
+      ],
+      "fixedRound": 3
     }
   ],
   "xray70Sweep": {

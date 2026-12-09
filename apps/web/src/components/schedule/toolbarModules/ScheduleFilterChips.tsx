@@ -1,5 +1,5 @@
 import React from "react";
-import { Users, Armchair, PhoneCall } from "lucide-react";
+import { Users, Armchair } from "lucide-react";
 import { formatChairSpecialtyLabel } from "./toolbarConstants";
 import { formatDoctorShortName } from "../rosterMath/timeSlotGeometry";
 import type { ScheduleChair } from "./toolbarTypes";
@@ -44,7 +44,7 @@ export function ScheduleFilterChips({
 	myChair,
 	isMyChairActive,
 	onSelectMyChair,
-	onToggleConfirmations,
+	onToggleConfirmations: _onToggleConfirmations,
 	onOpenAddChair,
 	activeFilterSummary,
 }: ScheduleFilterChipsProps) {
@@ -148,18 +148,6 @@ export function ScheduleFilterChips({
 					</button>
 				);
 			})()}
-
-			{/* Автодозвон (тихий инструмент) */}
-			<button
-				type="button"
-				className="secondary-button quick-chip dente-filter-chip h-[30px] min-h-[30px] max-h-[30px] rounded-full px-2.5 text-[12px] border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] shrink-0 flex-shrink-0 cursor-pointer inline-flex items-center gap-1 select-none whitespace-nowrap transition-all"
-				title="Автодозвон до пациентов с подтверждением"
-				aria-label="Автодозвон"
-				onClick={() => onToggleConfirmations?.()}
-			>
-				<PhoneCall size={12} className="shrink-0 opacity-70" />
-				<span className="whitespace-nowrap">Автодозвон</span>
-			</button>
 
 			{/* Кнопка быстрого добавления кресла «+ Кресло» */}
 			{hasMultipleChairs && (

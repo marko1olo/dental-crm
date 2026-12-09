@@ -71,7 +71,7 @@ describe("QuickBookingDrawer", () => {
 			}),
 		);
 
-		assert.ok(html.includes("Быстрая запись на прием"), "должен быть заголовок быстрой записи");
+		assert.ok(html.includes("Быстрая запись на приём"), "должен быть заголовок быстрой записи");
 		assert.ok(html.includes("data-testid=\"quick-booking-drawer\""), "должен быть testid");
 		assert.ok(html.includes("30 мин"), "должна быть кнопка длительности 30 мин");
 		assert.ok(html.includes("60 мин"), "должна быть кнопка длительности 60 мин");

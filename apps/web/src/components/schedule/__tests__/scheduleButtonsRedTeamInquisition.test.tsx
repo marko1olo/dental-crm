@@ -33,7 +33,7 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
     // Cancel button
     expect(html).toContain('data-testid="quick-booking-cancel-btn"');
     expect(html).toContain("secondary-button");
-    expect(html).toContain("Отмена (Esc)");
+    expect(html).toContain("Отмена");
 
     // Discard button
     expect(html).toContain('data-testid="quick-booking-discard-draft-btn"');

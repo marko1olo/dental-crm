@@ -9,7 +9,6 @@ import {
 } from "./scheduleMobileAgendaTypes";
 import { ScheduleMobileMonthNav } from "./ScheduleMobileMonthNav";
 import { ScheduleMobileWeekStrip } from "./ScheduleMobileWeekStrip";
-import { ScheduleMobileFilterChips } from "./ScheduleMobileFilterChips";
 import { ScheduleMobileTimeline } from "./ScheduleMobileTimeline";
 import { ScheduleMobileGridMode } from "./ScheduleMobileGridMode";
 import { ScheduleMobileBottomBar } from "./ScheduleMobileBottomBar";
@@ -88,20 +87,6 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 						useScheduleStore.getState().setScheduleDateFilter(iso);
 						onDateChange(iso);
 					}}
-				/>
-
-				{/* 3. Horizontal Filter Chips for Doctors and Chairs */}
-				<ScheduleMobileFilterChips
-					selectedDoctorId={selectedDoctorId}
-					selectedChairId={selectedChairId}
-					doctors={doctors}
-					chairs={chairs}
-					isSoloDoctor={
-						props.dashboard?.clinicSettings?.profile?.mode === "solo_doctor" ||
-						props.dashboard?.clinicSettings?.profile?.mode === "one_chair"
-					}
-					onSelectDoctor={onSelectDoctor}
-					onSelectChair={onSelectChair}
 				/>
 
 				{/* 4. Display Area: Grid vs Agenda */}

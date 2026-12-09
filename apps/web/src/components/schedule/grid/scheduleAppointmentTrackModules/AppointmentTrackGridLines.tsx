@@ -47,7 +47,7 @@ export function AppointmentTrackGridLines({
                 <Sun size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>1-я смена / Утро (08:00 — 14:00)</span>
               </span>
-              <span className="text-[10px] text-[var(--muted)] font-medium">
+              <span className="text-[11px] text-[var(--muted)] font-medium">
                 {morningSlots.length} слотов · {props.gridStep} мин
               </span>
             </div>
@@ -109,7 +109,7 @@ export function AppointmentTrackGridLines({
                 <Moon size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
                 <span>2-я смена / Вечер (14:00 — 20:00)</span>
               </span>
-              <span className="text-[10px] text-[var(--muted)] font-medium">
+              <span className="text-[11px] text-[var(--muted)] font-medium">
                 {eveningSlots.length} слотов · {props.gridStep} мин
               </span>
             </div>
