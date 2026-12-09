@@ -1,124 +1,246 @@
-# 📗 Том 08C — Эшелоны V и VI: Боевой Деплой РФ, Полевое Железо и Коммерческое Ядро `Horizon v3 ROI` (`W27 → W37`)
+# 📘 Том 08C — Эшелоны V и VI: Деплой РФ/РК, Zero-Brick Инсталлятор, 70-Screen E2E, Пилот и ROI-Модули Horizon v3 (`W27 → W37`)
 
 > **Навигация:** [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) | **Тома:** [`08A (W01–W14)`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md) · [`08B (W15–W26)`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) · **08C (`W27–W37`)** · [`08D (W38–W42)`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08D_RELEASE_WAVES_ECHELON_7_HORIZON_V4_ECOSYSTEM.md)
+> **Инженерный стандарт тома:** Каждая волна расписана как **полноценный автономный архитектурный контракт** для субагентов Hydrogen (`Medium`) и Neon (`High`): реальные пути инфраструктуры, кода и БД, точные протоколы деплоя РФ (`152-ФЗ` + РКН-резистентность), гибридный инсталлятор `Zero-Brick A/B`, полный 70-Screen E2E матричный прогон, все `V3-B*/V3-F*` коммерческие модули (`HQ`, `ЗТЛ`, `UDI/ЗоЗПП`, `Агрегаторы/ДМС`, `Казахстан WebKassa`) и жёсткие предохранители **«🚨 Где НЕЛЬЗЯ косячить»**.
 
 ---
 
-## ЭШЕЛОН V — Боевой Деплой РФ, Подписанный `.exe` / `.apk` и Полевое Железо (`W27–W30`)
-
-### `W27` · `DB-07 + Electron Service`: `DiskSpaceSentinel`, Служба `DenteClinicServerSvc` и Распил `electron/` Монолитов
-1. **Физическая проблема в реальной клинике (`MINE-16`, `DB-07`):**
-   - Когда клиника импортирует 400–500 КЛКТ-томов (по ~300 МБ каждый = ~150 ГБ), диск `C:` на локальном `.exe` заполняется до отказа. При `0` свободных байт PostgreSQL 18 не может записать WAL-сегмент, падает в **`PANIC`**, и база всей клиники останавливается посреди рабочего дня.
-   - При перезагрузке Windows после ночного обновления главный ПК клиники (`server_host`) остаётся на экране входа в систему. Если DENTE запущен как пользовательский Electron-процесс, в 08:30 утра ни один кабинет не может открыть CRM, пока администратор не подойдёт к серверу и не введёт пароль Windows.
-   - После обновления Windows 10/11 сбрасывает сетевой профиль Ethernet/Wi-Fi из `Private` в `Public`, из-за чего правила Firewall `DENTE-CRM-*` перестают пропускать соседние кабинеты, а файлы `electron/src/embeddedServerSupervisor.cjs` (`1 116L`) и `imagingExchangeProtocols.cjs` (`933L`) уже раздулись сверх нормы.
-2. **Точный скоуп файлов:** `electron/src/embeddedServerSupervisor.cjs` (`1 116L`), `electron/src/imagingExchangeProtocols.cjs` (`933L`), `electron/src/pg18ProcessManager.cjs`, новый `electron/src/diskSpaceSentinel.cjs`, новый `electron/src/windowsServiceManager.cjs`, `electron/src/ipcHandlers.cjs`, `electron/src/__tests__/diskSpaceSentinel.test.ts`.
-3. **Инженерный контракт:**
-   - **`DiskSpaceSentinel`:** периодическая проверка `fs.promises.statfs(dataDir)` каждые 5 минут (`.unref()`): `< 15 GiB` → статус `warn` (мягкий баннер владельцу), `< 5 GiB` → статус `critical` (`507 InsufficientStorageDiskGuard` на новые тяжелые DICOM/STL импорты и локальные копии `DENTETB2`, при этом **касса, приёмы и PG18 WAL не блокируются!**), `< 2 GiB` → `emergency` (авто-очистка временного кэша `scratch/` / `.trash/` / старых логов >7 дней). Экспозиция через `GET /api/system/disk-health` и IPC `dente:disk-health`.
-   - **Служба Windows (`DenteClinicServerSvc`):** для роли `server_host` разделение `Session 0` (фоновая служба запускает `PG18 + Fastify API + DICOM SCP` до входа пользователя!) и обычного GUI-окна Electron, плюс периодическая проверка сетевого профиля Firewall `Public → Private`.
-   - **Декомпозиция:** вынести логику `MemoryTier`/`ResourceGovernor`/`DiskSpaceSentinel` из `embeddedServerSupervisor.cjs` (`1 116L → <= 450L`) и парсеры из `imagingExchangeProtocols.cjs` (`933L → <= 450L`).
-4. **DoD и тесты:** `diskSpaceSentinel.test.ts` (DI `statfsFn` по всем 4 порогам) + `desktopSupervisorRecovery.test.ts` (`PASS`), `npm run check:encoding`, `node scripts/check-staged-safety.mjs`.
+## ЭШЕЛОН V — Боевой Деплой РФ <= 25к ₽/мес, Инсталлятор Windows/Android, `HYB`, 70-Screen E2E и Пилот (`W27–W31`)
 
 ---
 
-### `W28` · Производственная Инфраструктура РФ (`IaC`: Selectel / Yandex Cloud, `<= 25 000 ₽/мес`, 6 Доменов)
-1. **Бизнес-задача:** Поднять воспроизводимую инфраструктуру в РФ (`152-ФЗ` УЗ-2/УЗ-3), которая стоит **`~21 500 ₽/мес`** на первые 50 клиник, масштабируется в `Cell-Shards` (`P1`) и строго разделяет Zero-PHI Control Plane и PHI-данные пациентов (`MINE-02`).
-2. **Точный скоуп файлов:** `infra/terraform/**` (или `infra/docker-compose.prod.yml`), `infra/caddy/Caddyfile`, `infra/coredns/Corefile`, `infra/pg/pgbouncer.ini`, `infra/backup/walg-s3-sync.sh`, `apps/website/`, `apps/cloud-relay/`.
-3. **Инженерный контракт:**
-   - **Узел 1 (`Edge + Control Plane`, 4 vCPU / 8 ГБ, `0 PHI at rest`):** `Caddy` (auto TLS + `flush_interval -1` для SSE/WS), `apps/website` (`dentecrm.ru`), `apps/cloud-relay` (`relay.dentecrm.ru` + `Sealed AI Gateway Relay` + `ModelManifestV2` CDN), `dente_control_plane` PG18, `CoreDNS` (`*.lan.dentecrm.ru` для Plex-Direct LAN HTTPS `MINE-14` с ACME DNS-01).
-   - **Узел 2 (`Cell #1 Cloud SaaS`, 4–8 vCPU / 16 ГБ, приватная VPC):** `PostgreSQL 18` (`FORCE RLS`), `PgBouncer` (transaction mode), `Valkey`, `apps/api` (2 воркера) + изолированный `demo.dentecrm.ru` (сброс каждые 2 часа, `<= 500 ₽/день` LLM cap).
-   - **Бэкапы 3-2-1:** 2 бакета в Selectel/YC S3 (`dente-releases-public` для `.exe`/`.apk`/STT-весов и `dente-backups-encrypted` для `DENTETB2` и WAL-G с репликацией в 2-й ДЦ РФ).
-4. **DoD и проверки:** Живой smoke всех 6 доменов (`dentecrm.ru`, `app.`, `demo.`, `relay.`, `releases.`, `*.lan.`), тест восстановления `DENTETB2` с нуля на чистом инстансе.
+### `W27` · Боевой Деплой в РФ `<= 25 000 ₽/мес`: Dual-DB, Zero-PHI Control Plane, S3 & Резерв Без РКН (`06_DEPLOYMENT_RUNBOOK`)
+**Приоритет:** 🔴 P0 (юридический и технический фундамент продакшена в РФ по 152-ФЗ) | **DDL:** Нет (IaC / Compose / Caddy / Control-Plane)
+
+1. **Реальная проблема на диске:** По `06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md` и `00_MASTER_EXECUTION_ORDER.md` в репозитории уже есть код `apps/api`, `apps/cloud-relay`, `apps/web`, но отсутствует воспроизводимый, бюджетный (`<= 25 000 ₽/мес` на первые 100+ клиник!) производственный контур деплоя в юрисдикции РФ (Selectel / Timeweb Cloud / Yandex Cloud `ru-central1`), строго изолирующий медицинские ПДн (`FORCE RLS` тенантная БД `dente_tenant_med`) от Zero-PHI управляющей плоскости (`dente_control_plane`), защищённый от блокировок РКН/Cloudflare (`MINE-09`, `MINE-10`), с автопродлением TLS, Prometheus/VictoriaMetrics алертами и зашифрованным оффсайт-бэкапом в S3.
+2. **Жёсткое разделение двух БД (`dente_tenant_med` vs `dente_control_plane`):**
+   - **`dente_tenant_med` (PG18, 152-ФЗ ФСТЭК-контур):** Хранит все медицинские карты, ФИО, телефоны, снимки, оплаты и расписания с включённым `FORCE ROW LEVEL SECURITY` на каждой таблице. Сетевой доступ разрешён только из закрытой VPC-подсети контейнера `dente-api` по TLS + `scram-sha-256`.
+   - **`dente_control_plane` (PG18 Zero-PHI БД):** Хранит строго обезличенные метаданные лицензий, тарифы, биллинг SaaS, статус `branch_leases`, хеши ревизий `ModelManifestV2`, счётчики квот AI-релея и реестр подключённых устройств `.exe` (`machine_fingerprint_hash`, без ФИО пациентов и врачей!). Это позволяет выносить `cloud-relay` на внешний периметр или масштабировать биллинг без риска утечки медтайны!
+3. **Экономика инфраструктуры `<= 25 000 ₽/мес` (Реальная спецификация):**
+   - Узел 1 (Core App + Tenant PG18, Selectel/Timeweb RU): `8 vCPU / 32 GB RAM / 320 GB NVMe RAID10` (~`11 500 ₽/мес`) — крутит Docker Compose / K3s: `caddy` (авто-TLS Let's Encrypt / ZeroSSL с резервным DNS-01 через Timeweb/Selectel API!), `dente-api` (2 реплики), `pg18-tenant` (с `pg_stat_statements` и `wal-g` в S3), `redis/valkey` (только эфемерные кэши/очереди).
+   - Узел 2 (Control Plane + `cloud-relay`, 4 vCPU / 8 GB RAM / 80 GB NVMe, ~`4 200 ₽/мес`) — держит `dente_control_plane` PG18 + `apps/cloud-relay` (`Sealed AI Gateway` + `ModelManifestV2`).
+   - Object Storage S3 Selectel/YC (`ru-central1`, ~`3 000 ₽/мес` за 1 ТБ) — хранит зашифрованные `DENTETB2` бэкапы, WAL-архивы PG18 и зашифрованные КЛКТ-тома.
+   - Узел 3 (Мониторинг + Резервный Bastion, 2 vCPU / 4 GB RAM, ~`1 800 ₽/мес`) — VictoriaMetrics + Grafana + Loki (с жёстким redaction filter, запрещающим логировать токены и ФИО!) + Uptime Kuma + Telegram-алерты. Итого: `~20 500 ₽/мес` с запасом под `<= 25 000 ₽/мес`!
+4. **РКН-резистентность (`MINE-09`, `MINE-10`):** Никаких зависимостей от Cloudflare CDN/Proxy, `fonts.googleapis.com`, `unpkg.com`, `cdn.jsdelivr.net`, `github.com/releases` на рантайме клиник РФ! Статика, шрифты (локальные `.woff2` в `apps/web/public/fonts/`), релей ИИ и обновления `.exe` обслуживаются строго с российских IP и доменов (`app.dentecrm.ru`, `relay.dentecrm.ru`, `updates.dentecrm.ru`) через российские NS (Selectel/DNS-хостинг РФ).
+5. **Точный скоуп файлов:** `deploy/rf-prod/` (`docker-compose.prod.yml`, `Caddyfile`, `postgres/postgresql.conf`, `backup/walg-cron.sh`, `monitoring/alerts.yml`, `scripts/bootstrap-rf-vps.sh`, `scripts/preflight-env-check.mjs`), `.github/workflows/deploy-rf.yml`, `apps/api/src/db/controlPlane/**`, `apps/cloud-relay/Dockerfile`.
+6. **Пошаговый план Шага 1 — Конфигурация Docker Compose и `Caddyfile` (HTTP/3, Brotli, Security Headers):** Описать production `docker-compose.prod.yml` с healthchecks, лимитами памяти (`mem_limit`), `read_only: true` корневой ФС контейнеров, не-root пользователем и `Caddyfile` с HSTS, `X-Frame-Options: SAMEORIGIN`, проксированием `/api/*` и SSE (`/api/agent/*`, `/api/speech/*` с отключённым буферизованием `flush_interval -1`!).
+7. **Пошаговый план Шага 2 — Настройка PG18 (`postgresql.conf`) и WAL-архивации (`wal-g`):** Настроить `shared_buffers = 8GB`, `effective_cache_size = 24GB`, `work_mem = 32MB`, `max_connections = 100` (под пулы реплик API `max: 10`), `log_min_duration_statement = 500`, шифрование WAL-сегментов в S3 Selectel с автоматическим ежедневным тестом `pg_basebackup / wal-fetch` на стейдж-контейнере.
+8. **Пошаговый план Шага 3 — `preflight-env-check.mjs` (Zero-Default-Secrets Gate):** Перед запуском прод-контейнера скрипт обязан проверить наличие и криптостойкость `DENTE_MASTER_KEK`, `JWT_ED25519_PRIVATE_KEY`, `RELAY_SIGNING_KEY`, `S3_SECRET_KEY`, отсутствие дев-заглушек (`changeme`, `dev-secret`, `localhost` в CORS) и верность часового пояса/NTP синхронизации на хосте (`chronyc`).
+9. **Пошаговый план Шага 4 — Интеграция `dente_control_plane` и `apps/cloud-relay`:** Убедиться, что при деплое `cloud-relay` видит только `dente_control_plane` БД и не имеет сетевого маршрута (ни в Docker network, ни в firewall `ufw`) к `dente_tenant_med`!
+10. **Пошаговый план Шага 5 — Тестовый прогон на локальном/стейдж Docker Compose и проверка РКН-независимости:** Поднять весь стек через `docker compose -f deploy/rf-prod/docker-compose.prod.yml up`, убедиться, что `apps/web` не делает ни единого HTTP-запроса на зарубежные CDN (`fonts.gstatic`, `cloudflare`, `google-analytics`), а SSE-поток диктовки/агента проходит через Caddy без буферизации.
+11. **🚨 Где НЕЛЬЗЯ косячить:**
+    - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** хранить секреты, `.env.prod` или приватные ключи Ed25519 в Git — в репозитории только `.env.prod.example` и IaC-шаблоны, а реальные секреты инжектятся через Ansible Vault / GitHub Environments / SOPS!
+    - **Запрещено** разрешать `cloud-relay` прямой доступ к таблице `patients` или `emr_records` — строгий Zero-PHI периметр между `dente_control_plane` и `dente_tenant_med`.
+    - **Запрещено** в `Caddyfile` или Nginx оставлять дефолтную буферизацию `proxy_buffering on` для `/api/speech/*` и `/api/ai/*` — это убьёт потоковые ответы агента и диктовки в реальном времени!
+    - **Запрещено** использовать внешние CDN-скрипты/шрифты в `index.html` — любая блокировка CDN Роскомнадзором или таймаут превратит вход в клинику в белый экран!
+12. **6Г-Тестирование:** Сборка всех образов (`api`, `web`, `cloud-relay`) с нуля без кэша, проверка `preflight-env-check.mjs` (падает при слабом/дефолтном ключе!), smoke-тест `docker compose` (healthcheck `200 OK`, проксирование SSE без задержки, проверка отсутствия внешних доменов в сетевом трейсе Playwright).
+13. **Машинный DoD:** `deploy/rf-prod/**` готов и валидируется `docker compose config`; `preflight-env-check` тесты `PASS`; `check:external-cdn-dependencies` = `0` внешних CDN; документация runbook обновлена точными командами разворачивания.
 
 ---
 
-### `W29` · Release Supply Chain: EV-Подписанный `.exe`, Canary Rollout и RuStore `.apk` (`MINE-13 / MINE-32`)
-1. **Проблема:** Неподписанный EV-сертификатом `.exe` блокируется красным экраном Windows SmartScreen (`MINE-32`), отпугивая ~60% клиник на установке; загрузка обновлений с GitHub ломается при замедлении/блокировке РКН (`MINE-13`).
-2. **Точный скоуп файлов:** `electron/electron-builder.json`, `.github/workflows/release-desktop.yml`, `.github/workflows/release-android.yml`, `android/app/build.gradle`, `apps/cloud-relay` / `dente_control_plane` (Canary release manifest).
-3. **Инженерный контракт:**
-   - Сборочный пайплайн запускает `typecheck = 0`, `check:migration-drift = 0`, `check:model-licenses = 0`, `check:med-device-redlines = 0`, `openapi:generate --check = 0`.
-   - Подпись NSIS/WiX установщика EV Code Signing сертификатом, публикация в `releases.dentecrm.ru` (Selectel S3) с `sha512` и Ed25519 подписью, канареечная раздача `Ring 0 → 1% → 10% → 100%` через `zeroBrickFleetGuard.cjs` (`slot_a` / `slot_b`).
-   - Release Android `.apk` (`<= 12 МБ`) с keystore и `RuStore Push SDK` (primary) + `FCM` (fallback) для публикации в RuStore.
-4. **DoD:** Установка `.exe` на чистой Windows 10/11 без SmartScreen-предупреждений, тест автоапдейта и принудительного отката `slot_b → slot_a`.
+### `W28` · `Zero-Brick` Инсталлятор Windows `.exe` (EV Code Signing, A/B Slots `slot_a`/`slot_b`) & Android `.apk` (`MINE-13 / HYB`)
+**Приоритет:** 🔴 P0 (нулевой риск превратить рабочий ПК клиники в «кирпич» при автообновлении + доверие Windows SmartScreen) | **DDL:** Нет
+
+1. **Реальная проблема на диске:** По `FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md` (`Zero-Brick Fleet Upgrade`) и `GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md` (`MINE-13`): (А) Обычное обновление Electron (`electron-updater`) заменяет исполняемые файлы в активной папке — если в момент патча отключится электричество, антивирус Касперского заблокирует `.dll` или в новом релизе сломается миграция, вся клиника встаёт колом без отката; (Б) Неподписанный `.exe` блокируется Windows Defender SmartScreen с пугающим синим экраном «Система Windows защитила ваш компьютер»; (В) Android APK (Capacitor) требует проверки на реальном Android 12/13/14, корректного `windowSoftInputMode=adjustResize` и полного запрета на десктопные IPC-вызовы (`android_capacitor` runtimeMode).
+2. **Архитектура `Zero-Brick A/B Slot Upgrade` (`slot_a` / `slot_b` + Rollback Watchdog):**
+   - Установленная клиника хранит данные и конфигурации в неизменяемом каталоге `%PROGRAMDATA%\DenteCRM\data\` (`pgdata`, `app_data/models/stt/`, `backups`, `logs`, `active_slot.json`), полностью отделённом от бинарных слотов `slot_a/` и `slot_b/`.
+   - **Обновление:** Скачивание новой версии идёт в неактивный слот (`slot_b`, если активен `slot_a`) с проверкой **Ed25519 подписи + SHA-256 манифеста** (не доверяя одному лишь TLS!). До переключения слота снимается моментальный пред-апдейтный `DENTETB2` снапшот базы данных (`pre_upgrade_<ver>.dt2`).
+   - **Watchdog отката:** После перезапуска в новый слот (`slot_b`) запускается **30-секундный Health Watchdog** (`GET /api/health` + проверка успешности DDL-миграции PG18 + проверка целостности старта UI). Если за 2 попытки старта `slot_b` не ответил `ready`, лаунчер-загрузчик автоматически переключает `active_slot.json` обратно на проверенный `slot_a` и при необходимости восстанавливает pre-upgrade дамп!
+3. **Пайплайн EV Code Signing & Antivirus Hygiene:** Настройка CI-сборки (`electron-builder`) под подпись сертификатом ГОСТ/EV (или облачный HSM Token/SignTool), генерация `latest.yml` + `manifest.sig` (Ed25519) с публикацией на российский `updates.dentecrm.ru` (никакого GitHub Releases для клиник РФ!), плюс строгий `asar` + чистый мета-описание PE-заголовков (`CompanyName`, `ProductName`, `FileVersion`) для минимизации ложных срабатываний Defender/Kaspersky.
+4. **Контракт Android Capacitor `.apk` (`android_capacitor`):** Сборка APK с `interactive-widget=resizes-content`, проверкой runtime-прав на микрофон (сквозная диктовка Gemini Live) и камеру (фотопротокол пациента), локальным кэшем и жёсткой изоляцией от десктоп-инструментов ИИ (при попытке вызова `desktop_*` инструмента с Android бэкенд/харнесс жёстко возвращает `DESKTOP_DENIED`).
+5. **Точный скоуп файлов:** `electron/updater/` (`abSlotManager.cjs`, `upgradeWatchdog.cjs`, `manifestVerifier.cjs`), `electron-builder.yml`, `android/app/src/main/AndroidManifest.xml`, `capacitor.config.ts`, `scripts/build-installer-manifest.mjs`, `.github/workflows/release-desktop-android.yml`, `electron/__tests__/abSlotUpgrade.test.cjs`.
+6. **Пошаговый план Шага 1 — Реализация `abSlotManager.cjs` и `upgradeWatchdog.cjs`:** Написать управляющий бутстраппер: чтение `active_slot.json` (`{ active: "a", pendingVerification: false, previous: "b", failedAttempts: 0 }`), переключение слота только после полной проверки Ed25519 подписи архива и снятия `DENTETB2` чекпоинта, автоматический rollback при `failedAttempts >= 2`.
+7. **Пошаговый план Шага 2 — Защита ККТ/Приёма от внезапной перезагрузки (Quiet Upgrade Window):** Апдейтер **никогда** не перезагружает приложение посреди открытого визита, активной записи диктовки или незавершённой `PaymentFiscalSaga`! Применяет патч только по кнопке «Обновить и перезапустить (займёт 10 сек)» или ночью при простое.
+8. **Пошаговый план Шага 3 — Настройка сборки `electron-builder` (NSIS + Portable + Ed25519 манифест):** Убедиться, что `app_data/models/stt/` и пользовательская БД **никогда** не лежат внутри `resources/` обновляемого слота и не удаляются при uninstall/reinstall без явной галочки пользователя «Удалить базу данных пациентов».
+9. **Пошаговый план Шага 4 — Финализация `capacitor.config.ts` и Android UX-адаптации:** Проверить сборку Android-бандла Vite (`VITE_RUNTIME_MODE=android_capacitor`), убедиться что мобильный UI использует `BottomSheetSurface`, тач-таргеты `>= 44px`, корректную клавиатуру при вводе телефона/суммы и рабочую камеру фотопротокола.
+10. **🚨 Где НЕЛЬЗЯ косячить:**
+    - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** хранить `pgdata` (БД пациентов!) внутри папки конкретного слота `slot_a` или `app-1.2.3/` — обновление сотрёт клинику! Только единый внешний `%PROGRAMDATA%\DenteCRM\data\`.
+    - **Запрещено** переходить на новый слот без автоматического `pre_upgrade` бэкапа — если новая версия накатила необратимую DDL-миграцию, один лишь откат бинарника без восстановления БД не запустится на старой схеме!
+    - **Запрещено** пропускать проверку Ed25519 подписи манифеста обновления (TLS может быть скомпрометирован корпоративным прокси в клинике).
+    - **Запрещено** на Android отдавать вебвью доступ к произвольному `file://` или `127.0.0.1` без токена сессии.
+11. **6Г-Тестирование:** Симуляционный тест `abSlotUpgrade.test.cjs`: (а) успешное обновление `slot_a -> slot_b` с подтверждением Watchdog; (б) «отравленный» `slot_b` (имитация падения API на старте) -> автоматический откат за 2 попытки обратно на `slot_a` с проверкой сохранности данных; (в) отклонение поддельного манифеста с изменённой Ed25519 подписью; (г) тест запрета `DESKTOP_DENIED` для `android_capacitor`.
+12. **Машинный DoD:** `abSlotUpgrade.test.cjs` `PASS`; `electron-builder` dry-run / упаковка без ошибок; `capacitor sync` & `vite build` `PASS`; `check:backend-rot` = `0`.
 
 ---
 
-### `W30` · Полевой HIL-Полигон, Юридика РФ и Первые 5 Живых Клиник (`PILOT-0 EXIT`)
-1. **Цель:** Снять «синдром лабораторного кода» и пройти реальную проверку физическим железом, законом РФ и живыми врачами до начала массового маркетинга.
-2. **Обязательный чеклист `W30`:**
-   - **HIL-полигон («Картофельный ноутбук + Суббота»):** физический прогон `.exe` на `4 ГБ RAM / 5400 RPM HDD / Win 10 Home` с реальным USB АТОЛ (смена COM-порта, просроченная 24ч смена, сага оплаты), реальным POS-терминалом Сбер/СБП, реальной флешкой КЛКТ (`> 400` срезов Vatech/Planmeca) и реальным iPhone Safari (QR фотомост).
-   - **Юридический щит (`MINE-23`):** проверка ФИПС по 42/44 классу МКТУ + заявка на ТЗ `DENTE`, уведомление РКН, подача пакета в **Единый реестр российского ПО Минцифры** (НДС `0%`), публикация Оферты и Поручения ПДн (`152-ФЗ ч. 3 ст. 6`) в `dente_control_plane.legal_dpa_acceptances`.
-   - **5 пилотных клиник (2 соло-врача + 3 клиники 3–6 кресел):** миграция баз через `Omni-Migrator 2.0`, 14–30 дней боевой работы с замером `Time-to-First-Receipt <= 15 мин` и ежедневным разбором логов.
+### `W29` · Завершение `HYB-01..04`: Топология «Облако vs Локальный Сервер», LAN TLS (`dente.local`) и Warm Standby (`MINE-09`)
+**Приоритет:** 🔴 P0 (многокресельная клиника 2–5 ПК в локальной сети без потери данных при падении интернета) | **DDL:** Нет (если поля `topology_mode` в `settings` / `control_plane`)
+
+1. **Реальная проблема на диске:** Слот `29f2c65a` (сейчас остановлен по `429`) начал реализацию `HYB-01..04`, но эту цепочку нужно довести до полного боевого состояния: (1) экран выбора топологии до логина («Облако», «Этот ПК — Главный сервер клиники», «Подключиться к серверу в локальной сети», «Независимый одиночный ПК»); (2) автоматический LAN mDNS/Bonjour (`dente.local`) + локальный доверенный Root CA / самоподписанный TLS-сертификат с простым QR-онбордингом планшетов регистратуры и кабинетов; (3) режим **Warm Standby** (тёплый резерв БД на втором ПК клиники: если главный сервер регистратуры сгорел или завис, резервный ПК принимает роль мастера с минимальной потерей < 5 мин, не допуская Split-Brain одновременных двух мастеров!).
+2. **Точный скоуп файлов:** `electron/src/hybrid/**` (`topologyConfig.cjs`, `lanTlsAuthority.cjs`, `mdnsBroadcaster.cjs`, `warmStandbyReplicator.cjs`), `apps/api/src/services/hybrid/**` (`branchLeaseFencing.ts`, `standbyHeartbeatService.ts`), `apps/web/src/components/auth/PreLoginTopologyWizard.tsx`, `apps/web/src/components/settings/TopologyAndLanPanel.tsx`.
+3. **Пошаговый план Шага 1 — Аудит уже сделанного в worktree/коммитах по `HYB`:** Проверить статус `29f2c65a` (прочитать его `transcript.jsonl` / `git diff` при возобновлении) и достроить недостающие звенья цепочки.
+4. **Пошаговый план Шага 2 — Pre-Login Topology Selector (`PreLoginTopologyWizard.tsx`):** Чистый, понятный экран без дев-жаргона (`8zg`!): администратор при первом запуске выбирает: «Работа через интернет (Облако)» или «Локальная сеть клиники (Главный компьютер / Рабочее место врача)». При выборе «Рабочее место врача» — автообнаружение `dente.local` в LAN или сканирование QR-кода подключения без ручного ввода IP и портов!
+5. **Пошаговый план Шага 3 — LAN TLS и Защита Origin (`dente.local:8443` против `MINE-09`):** Генерация локального CA клиники в Electron с безопасной установкой в хранилище доверенных сертификатов (или локальным прокси внутри Electron-клиентов по pinned fingerprint), чтобы микрофон `getUserMedia` (который в Chrome/WebView заблокирован на голом `http://192.168...` без HTTPS!) и `IndexedDB` работали безотказно на всех креслах клиники.
+6. **Пошаговый план Шага 4 — Fencing Token против Split-Brain в `Warm Standby`:** Никогда не допускать одновременного существования двух активных мастеров в одной клинике! Переключение Standby -> Master требует монотонно растущего `fencingEpoch` (подтверждаемого либо облачным `dente_control_plane`, либо кворумом/ручным подтверждением директора с физическим отключением старого мастера от записи).
+7. **🚨 Где НЕЛЬЗЯ косячить:**
+    - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** использовать обычный `http://192.168.x.x` для планшетов/рабочих мест с голосовой диктовкой — браузеры блокируют доступ к микрофону на небезопасных HTTP-оригинах (кроме `localhost`)! Только HTTPS (`dente.local`) или Electron pinned TLS!
+    - **Запрещено** автопереключение Standby -> Master при коротком разрыве Wi-Fi на 5 секунд — это гарантированный Split-Brain и потеря платежей! Минимум: подтверждённая недоступность + fencing lock!
+    - **Запрещено** в UI показывать пользователю термины `mDNS`, `Split-Brain`, `Fencing Epoch`, `Origin` — только человеческий язык: «Главный компьютер клиники», «Резервный компьютер», «Защищённое подключение кабинета».
+8. **6Г-Тестирование + 4-State Proof:** Тест `branchLeaseFencing` (отклонение мутаций от «зомби-мастера» с устаревшим `fencingEpoch`), тест генерации и валидации TLS-цепочки `dente.local`, тест `PreLoginTopologyWizard` + `4-State PNG` + `flash` `ACCEPT`.
+9. **Машинный DoD:** Все `HYB-01..04` тесты `PASS`; `4-State PNG` `PreLoginTopologyWizard` и `TopologyAndLanPanel` = `ACCEPT`; `check:ui-purity` и `check:backend-rot` = `0`.
 
 ---
 
-## ЭШЕЛОН VI — Коммерческий Рост `Horizon v3 ROI` (`W31–W37`)
+### `W30` · Тотальный ~70-Screen E2E, `check:ui-xray --all` и 4-State Proof Всего Продукта (`F7 / F8`)
+**Приоритет:** 🔴 P0 (машинное доказательство, что ни один из ~70 экранов не сломан, не клиппит и не имеет 4xx/5xx в консоли) | **DDL:** Нет
 
-### `W31` · `HYB-05`: Retention `sync_change_log`, `lz4` TOAST и Cold Media Offload (`DDL 0344`)
-1. **Опора:** [`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md) (пробелы `G-07/G-08`).
-2. **DDL `0344_hyb05_sync_retention_lz4_and_cold_media.sql`:**
-   - Водяные знаки устройств `sync_device_watermarks` + квартальное партиционирование / автоочистка `sync_change_log`, `sync_idempotency_records` и `communication_outbox` (`DB-04` — защита HDD от раздувания на 20–30 ГБ!).
-   - `ALTER TABLE ... SET (COMPRESSION lz4)` для длинных JSON/текстовых полей аудита и протоколов.
-   - Поля `cold_offloaded_at`, `cold_storage_key`, `scout_preview_key` на таблицах медиа/DICOM.
-3. **Сервис и UI:** Ночной `TableRetentionSweeper` + `ColdMediaOffloadWorker` под `HddIoSemaphore(1)` (уносит старые КТ/фото в Selectel S3, оставляя лёгкое превью и 1-клик прозрачное дотягивание при открытии врачом).
-4. **DoD:** `check:migration-drift = 0`, PG18 тесты retention (не удаляет записи, пока хотя бы одно активное устройство отстаёт по watermark!), тесты Cold Offload/Restore.
-
----
-
-### `W32` · `MA-3`: Зональная Фоновая Музыка Клиники, Дакинг и `Mic-Lock` (`DDL 0346`)
-1. **Опора:** [`AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md) (ядро `MA-1/2` `HTTP 206` стриминга уже в `HEAD`!).
-2. **DDL `0346_ambient_music_zones_and_playlists.sql`:** `ambient_music_playlists`, `ambient_music_tracks`, `workstation_audio_zone_configs` (все `ENABLE + FORCE RLS`, `dente_rls_tester`).
-3. **Контракт Бэкенда и Клиента:**
-   - Роуты `POST /api/audio/tracks` (потоковая загрузка + пережатие в `-18 LUFS` MP3/Opus вне TX), `POST /api/audio/zone-command` (play/pause/volume/next по зоне `lounge | reception | cabinet_N`).
-   - Автоматический **дакинг (`-14 dB`)** при вызове пациента на табло холла или входящем звонке телефонии, и **`Mic-Lock`** (мгновенная пауза музыки в кабинете при старте голосовой диктовки `useUnifiedDictation.ts`).
-   - Спокойный UI в Настройках и `WaitingLoungeSignage` (0 дев-понта, `UI Toolkit 2.0`).
-4. **DoD:** `check:migration-drift = 0`, `openapi:generate --check = 0`, тест `Mic-Lock` + 4-State PNG `flash`-критик `ACCEPT`.
-
----
-
-### `W33` · `O1–O2`: Живая Нервная Система Кресла + Юнит-Экономика `₽/кресло-час` и 60д Cashflow (`DDL 0336..0337`)
-1. **Опора:** [`CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT.md). Разбить на **`W33A` (Backend `0336..0337`)** и **`W33B` (Frontend)**.
-2. **DDL `0336` (`O1`):** `chair_live_states`, `chair_intercom_signals`, `appointment_delay_ripples`, поля `appointments.{actual_started_at,actual_ended_at,delay_notified_at}`.
-3. **DDL `0337` (`O2`):** расширение `visit_unit_economics` (`allocated_overhead_kopecks`, `true_net_profit_kopecks`, `net_profit_per_chair_hour_kopecks`), `clinic_fixed_cost_allocations`, `cashflow_scheduled_obligations`, `supplier_pricebook_quotes` (`FORCE RLS`, `*Kopecks BIGINT`).
-4. **Клинико-бизнесовая логика:**
-   - Врач в кресле в 1 тап (или голосом) вызывает ассистента/рентген (`chair_intercom_signals`); при задержке приёма `> 15 мин` ресепшен и следующий пациент получают предупреждение `Delay Ripple`.
-   - Аллокация аренды/ФОТ/коммуналки клиники по минутам кресла даёт владельцу реальную маржу **`₽/кресло-час`** (у какого врача 200к оборота дают убыток из-за дорогих материалов/переделок!) + **`60-дневный платёжный календарь (Cashflow)`** против кассовых разрывов.
-5. **DoD:** `0px` шума в `solo_doctor` (`8n`), `0` float `/ 100`, `check:migration-drift = 0`, PG18 + UI тесты, 4-State PNG `ACCEPT`.
+1. **Реальная проблема на диске:** По `03_FRONTEND_ONBOARDING_LIVE_AUDIT_AND_V3_HORIZONS.md` и `FRONTEND_GLOBAL_AUDIT_AND_ROADMAP.md` (`F7`, `F8`) отдельные домены (Одонтограмма, Лиды, Настройки, КЛКТ) уже проходили локальную съёмку, но сквозного единого прогона **всех ~70 экранов, вкладок, студий и порталов** в 4 состояниях (PC 1440×900 Light/Dark + Mobile 390×844 Light/Dark) с проверкой живого DOM X-Ray (`overflow-x`, `text-overflow` клиппинг кнопок/табов, контраст WCAG >= 4.5:1, высота модалок, отсутствие `console.error`, `pageerror`, `4xx/5xx`, отсутствие дев-жаргона и старых токенов) ещё не было.
+2. **Архитектура матричного X-Ray конвейера (`scripts/check-ui-xray.mjs --all` + `visualProofEngine`):**
+   - Матрица маршрутов разбивается на 6 доменных пакетов (`~12` экранов в каждом), чтобы прогон и разбор дефектов шёл быстро и параллельно:
+     1. **Auth, Онбординг и Навигация:** Логин, `PreLoginTopologyWizard`, `ClinicLaunchWizard` (все 6 шагов), TopBar, Command Palette (`Ctrl+K`), Все 12 ролевых туров.
+     2. **Расписание и Пациенты:** Расписание (Неделя/День/Лента/Мобильная полоса), Карточка пациента, Лист ожидания, Новая запись, Поиск/Фильтры.
+     3. **Клиника и ЭМК:** Приём пациента (все вкладки `VisitTabNav`), Зубная формула 2.5D Wheeler, Пародонтограмма, План лечения (Эконом/Оптимум/Премиум), Назначения/Рецепты, Фотопротокол, Ортодонтия, Гнатология/DSD.
+     4. **Радиология Darkroom:** КЛКТ (MPR 3D, Панорама, Эндодонтия, Имплантация 4-ОПТГ сетка, 3D Объём), Прицельные RVG, Сравнение снимков.
+     5. **Финансы, Документы и Аналитика:** Касса (оплата/возврат/аванс/смешанный чек), 3-филиальный клиринг, Сверка эквайринга, Студия документов A4 (`DocumentsStudio`), Справки 3-НДФЛ, 6 графиков дашборда, Склад и ЗТЛ, Расчёт ЗП врачей.
+     6. **Настройки, ИИ и Порталы:** Все разделы Настроек (`SETTINGS_REGISTRY`), ИИ-центр / Ассистент (`<DentaAssistantDrawer>`, `<AmbientVisitBar>`), `IT-Admin Console` (скрытая), Портал врача (`my-earnings`), Портал пациента, Табло холла `WaitingLoungeSignage`.
+3. **Строгие телеметрические фильтры X-Ray (Нулевая терпимость к браку):** Для каждого из ~70 экранов в 4 вьюпортах скрипт `check-ui-xray.mjs` проверяет автоматически в браузере:
+   - `horizontalOverflowPx === 0` (`document.documentElement.scrollWidth <= window.innerWidth`);
+   - `clippedControlsCount === 0` (ни одна кнопка, таб или чип не имеет `scrollWidth > clientWidth + 2` с обрезанием `...`);
+   - `touchTargetsBelow44px === 0` на `390x844` для всех интерактивных кнопок/ссылок/инпутов;
+   - `consoleErrors === 0`, `pageErrors === 0`, `failedNetwork5xx === 0`, `unexpected4xx === 0`;
+   - `forbiddenDevJargonHits === 0` (`UUID`, `ReAct`, `BiDi`, `LLM`, `RAG`, `WebSocket`, `indexeddb`, `1 клик` в видимом `innerText`);
+   - `modalDepthMax <= 1` и наличие ровно одной кнопки закрытия `[X]`.
+4. **Точный скоуп файлов:** `scripts/check-ui-xray.mjs`, `scripts/visual-harness.mjs`, `apps/web/e2e/full70ScreenMatrix.spec.ts`, `docs/proofs/xray-all/DEFECT_LEDGER.json`, и точечные фиксы найденных дефектов в `apps/web/src/**`.
+5. **Пошаговый план Шага 1 — Актуализация карты ~70 экранов в `check-ui-xray.mjs`:** Сверить список маршрутов/модалок/табов с `routeResolver.ts` и `WorkspaceStudioOverlayHost.tsx` — ни один новый экран (`V3`, `HYB`, `Settings`, `TaxDeduction`) не должен быть пропущен!
+6. **Пошаговый план Шага 2 — Подготовка эталонных сидов (`seed:e2e`):** Убедиться, что сид-база наполнена реалистичными данными (пациенты с длинными ФИО, долги, авансы, 3 филиала, планы с 15 позициями, снимки КЛКТ, уведомления), чтобы X-Ray тестировал не пустые экраны «Нет данных», а плотный боевой UI!
+7. **Пошаговый план Шага 3 — Прогон 6 пакетов X-Ray и запись `DEFECT_LEDGER.json`:** Запустить `check-ui-xray --all` на живом `http://127.0.0.1:5173/` + реальном Fastify API + PG18; собрать все найденные нарушения геометрии/сети/консоли в единый `DEFECT_LEDGER.json`.
+8. **Пошаговый план Шага 4 — Устранение дефектов (Foundation -> Domain Local) и пересъёмка:** Распределить дефекты из леджера по слоям CSS/UI-компонентов (без костылей `!important`), починить каждый экран, переснять пакет и прогнать **обязательную проверку PNG через лёгких `flash`-критиков** (помня правило: при контексте `>= 150k` L1 НЕ открывает десятки PNG сам, а отправляет лёгким `flash`-критикам!).
+9. **🚨 Где НЕЛЬЗЯ косячить:**
+    - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** подгонять скриншот-тест путём скрытия сломанных элементов через `display: none` или исключения экрана из матрицы X-Ray!
+    - **Запрещено** в E2E-тестах подменять API моками (`page.route('**/api/**', fulfill(...))`) — весь 70-Screen X-Ray обязан бить по живому Fastify + PG18!
+    - **Запрещено** при фиксах мобильного вида `390x844` ломать десктоп `1440x900` (обязательна перепроверка обоих!) или использовать глобальный `@media (pointer: coarse)`.
+10. **Машинный DoD:** `node scripts/check-ui-xray.mjs --all` → **`0` P0/P1 дефектов на всех ~70 экранах**, `0` ошибок консоли/5xx, `0` клиппинга, `0px` горизонтального скролла; все финальные галереи приняты `2× flash`-критиками (`ACCEPT`).
 
 ---
 
-### `W34` · `O3–O6`: Off-Peak Yield, Радар Ухода Врача, Семейный Паспорт Улыбки и Локальный Ковчег (`DDL 0338..0339`)
-1. **DDL `0338` (`O3 + O4`):** `off_peak_yield_rules`, `off_peak_yield_applications`, `doctor_retention_drift_snapshots`.
-2. **DDL `0339` (`O5 + O6`):** `pediatric_eruption_milestones`, `chief_doctor_morning_briefs`, `communication_channel_failover_policies`, `local_ark_outage_sessions`.
-3. **Контракты:**
-   - `O3` заполняет пустые дневные окна со скидкой, жёстко блокируя прайм-тайм (`HARD_PROTECT_PRIME_TIME`) и не пробивая пол маржи (`Margin Floor`).
-   - `O4` отслеживает ранние сигналы выгорания/ухода ведущего врача (снижение загрузки/возврата пациентов), сцеплено с `0324 SEC-6` DLP (`0px` в `solo_doctor`).
-   - `O5` — календарь прорезывания зубов и Семейный Паспорт Улыбки в PWA (с жёстким барьером **`15 лет`** `323-ФЗ`!).
-   - `O6` — 3-минутный утренний бриф главврача и кнопка «Локальный Ковчег» при массовых блокировках РКН.
-4. **DoD:** `check:migration-drift = 0`, 6Г-тесты барьеров `15 лет` / `Margin Floor`, 4-State PNG `ACCEPT`.
+### `W31` · Региональный Пилот, Хаос-Тестирование 4 ГБ ОЗУ и Финальные Ворота Релиза v1.0 (`DoD 1–15`)
+**Приоритет:** 🔴 P0 (финальный сертификационный прогон перед установкой в первой боевой клинике) | **DDL:** Нет
+
+1. **Реальная проблема на диске:** Даже при зелёных unit-тестах реальная клиника в день открытия сталкивается с хаотическими сбоями: врач закрыл крышку ноутбука посреди приёма, уборщица выдернула шнур питания из ПК с кассой, пропал интернет на 4 часа, на ресепшене открыли 12 вкладок Chrome на машине с 4 ГБ ОЗУ и КЛКТ. Перед пилотным запуском в 1–3 реальных клиниках необходимо провести сквозной **Game Day / Хаос-прогон** и проверить все **15 ворот DoD из `GEMINI.md`**.
+2. **Сценарии Хаос-Тестирования (6 обязательных боевых репетиций):**
+   - **Сценарий 1 (Внезапное отключение питания / SIGKILL во время записи ЭМК + Оплаты):** Убить процессы Electron/API/PG жёстким `SIGKILL` (через Job Object) в момент активной работы, поднять заново через `embeddedServerSupervisor` -> убедиться в 0 битых таблицах PG18, восстановлении незавершённой `PaymentFiscalSaga` и целостности локальных черновиков.
+   - **Сценарий 2 (4-часовой Блэкаут Интернета в Клинике):** Отключить внешний шлюз сети -> провести 10 приёмов (с диктовкой через локальный STT, заполнением зубной формулы, печатью наряда и проведением оплаты в локальную сеть `dente.local`) -> вернуть интернет -> убедиться в чистой синхронизации без дублей чеков и без потери записей.
+   - **Сценарий 3 (4 ГБ ОЗУ Стресс-профиль `LOW_SPEC`):** Ограничить стенд до 4 ГБ RAM (`--max-old-space-size=640`, `pg.Pool max: 5`), открыть КЛКТ-том + диктовку + печать чека -> убедиться, что `ElectronResourceLeaseArbitrator` плавно ставит тяжёлый слайсер на паузу, касса печатает чек `< 2s`, процесс не падает с OOM.
+   - **Сценарий 4 (Миграция боевой базы реальной клиники из Ident / Dental4Windows):** Прогнать полный `Omni-Migrator` (`M1–M7`) + сверку `Trojan Revenue Audit PDF` на обезличенном дампе 15 000+ пациентов и 80 000+ визитов с проверкой скорости (`< 5 мин`), точности копеек до `0` и отсутствия утечек токенов.
+   - **Сценарий 5 (Cross-Tenant Pen-Test):** Автоматическая проверка 100% роутов на попытку доступа к `patientId / invoiceId / dicomId` соседней клиники под токеном врача/ресепшена/пациента — строго `404/403`, `0` утечек.
+   - **Сценарий 6 (DR Restore Drill на холодном сервере):** Развернуть резервный архив `DENTETB2` с S3 на чистую машину с нуля, засечь RTO (время восстановления `< 15 мин`) и проверить логин + ККТ-итоги.
+3. **Точный скоуп файлов:** `scripts/run-pilot-certification.mjs`, `scripts/check-15-dod-gates.mjs`, `docs/release/PILOT_CERTIFICATION_REPORT.md`, `00_MASTER_EXECUTION_ORDER.md`, `01_EXISTING_PLANS_PROGRESS_AUDIT.md`.
+4. **Пошаговый план Шага 1 — Сборка единого скрипта `check-15-dod-gates.mjs`:** Объединить в один машинный прогон все гейты (`typecheck` по всем пакетам, `openapi --check`, `check:ratchet`, `check:ui-purity`, `check:backend-rot`, `check:doors`, `check:encoding`, `check:model-licenses`, `check:med-device-redlines`, `audit:dice`, `DENTE_STRICT_TENANT_DB_TRAP=1` test suite, `Restore Drill`, `check:ui-xray`).
+5. **Пошаговый план Шага 2 — Проведение 6 Хаос-репетиций и фиксация метрик RTO/RAM/Latency:** Сохранить фактические тайминги, пики ОЗУ и результаты проверки в `docs/release/PILOT_CERTIFICATION_REPORT.md` без приукрашивания (честный T.A.R.S. отчёт).
+6. **Пошаговый план Шага 3 — Устранение любых найденных регрессий на месте:** Любой провал на гейте или хаос-сценарии фиксируется, исправляется до прохождения и перепрогоняется.
+7. **🚨 Где НЕЛЬЗЯ косячить:**
+    - **Запрещено** подписывать сертификат пилота с любым `P0/P1` открытым долгом или пропущенным (`skipped`) гейтом!
+    - **Запрещено** тестировать хаос-сценарии только в in-memory моках — минимум Docker/локальный PG18 + настоящий Electron/браузер!
+8. **Машинный DoD:** `node scripts/check-15-dod-gates.mjs` → **`15/15 PASS` (`EXIT 0`)**; `PILOT_CERTIFICATION_REPORT.md` с реальными замерами подписан и закоммичен.
 
 ---
 
-### `W35` · `V3-LAB` (`DDL 0341`) + `V3-FRANCHISE` (`DDL 0342`): Вирусная ЗТЛ-Биржа и Федерация Франшиз
-1. **Опора:** [`DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md). Разбить строго на 2 независимые волны:
-2. **`W35A` (`V3-LAB`, `DDL 0341` поверх `0318`):** режим организации `dental_lab`, таблицы `lab_b2b_client_clinics`, `lab_production_cases`/`stage_runs`, `lab_technician_rates`/`payroll_entries` (`ст. 138 ТК`), `lab_nesting_disks` (учёт дисков ZrO2), `lab_cad_inspection_reports`, `lab_box_shipments` (Box QR курьера без ПДн + удаление QR после приёмки!), УПД `5.03`. Одна ЗТЛ бесплатно подключает `20–100` стоматологий (вирусный рост `CAC → 0`).
-3. **`W35B` (`V3-FRANCHISE`, `DDL 0342` поверх `0317`):** Multi-INN Федерация (без смешивания ПДн/54-ФЗ), `franchise_local_memberships`, `franchise_telemetry_snapshots` (Zero-PHI роялти и 8 KPI лиги), `franchise_inbound_lead_handoffs` (`8-800` + CPA), `cross_org_emr_transfer_packets` (E2E передача ЭМК между юрлицами с проверкой `revoked_at IS NULL`).
-4. **DoD:** `check:migration-drift = 0`, `openapi:generate --check = 0`, 0-PHI изоляция в `dente_control_plane`, `0px` в `solo_doctor`, 4-State PNG `ACCEPT`.
+## ЭШЕЛОН VI — Коммерческие ROI-Модули Horizon v3 & Экспансия РФ/СНГ (`W32–W37`)
 
 ---
 
-### `W36` · `P1–P5`: Масштаб `500 → 5 000` Клиник (`Cell-Shards`, `DENTE Academy`, `Chaos SRE`, `Embedded Fintech`, `DDL 0343`)
-1. **Опора:** [`PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md). Разбить на 3 подволны:
-   - **`W36A` (`P1–P2` Infra Scale):** полная совместимость с `PgBouncer` transaction mode (`SET LOCAL` таймаутов в `rls.ts`), замена `PG LISTEN` на `Valkey Streams/PubSub` в облачном кластере (`websocketBroker.ts`), WFQ-очереди `dente:wfq:*` против Noisy Neighbor в `TaskQueueService.ts`, таблицы `cell_shards` / `tenant_cell_directory` в `dente_control_plane` и `Live Tenant Cell Migration < 30с`.
-   - **`W36B` (`P3–P4` Academy & SRE):** `DDL 0343` (`academy_simulation_attempts`, `academy_certifications`, `self_heal_runs`) — 5 интерактивных кейсов обучения персонала `< 3 ₽` поверх `Training Sandbox` + 12-пробный Zero-Touch Self-Heal + `npm run chaos-inquisition`.
-   - **`W36C` (`P5` Embedded Fintech):** `clinic_fintech_enrollments`, `patient_installment_applications`, `clinic_comms_wallet_ledger` (под `advisory_lock`) с `0px` рекламного шума на экране врача.
-2. **DoD:** `check:migration-drift = 0`, нагрузочный тест 500 тенантов без просадки `p95`, `chaos-inquisition = PASS`.
+### `W32` · Сеть Клиник HQ & Франшиза: Сквозной P&L, Межфилиальный Роутинг и Единая Позиция Пациента (`V3-B1 / V3-F1`)
+**Приоритет:** 🟡 P2 (средний чек сети x3–x10, главный аргумент продажи сетевым клиникам) | **DDL:** Нет (использует `organizations` / `branches` + `interbranch_clearing_entries` из `0344`)
+
+1. **Реальная проблема на диске:** Сейчас клиника в DENTE CRM работает в парадигме одного филиала или базового переключателя филиалов без полноценного **Штаб-кабинета Владельца Сети (`Network HQ`)**: (а) собственник 5–15 клиник не видит на одном экране консолидированный P&L, загрузку кресел и конверсию планов лечения в разрезе филиалов без скачивания 5 Excel-выгрузок; (б) при обращении пациента в Филиал Б врач не видит в едином таймлайне историю его снимков и аллергий из Филиала А (если в клинике разрешён сетевой шеринг ЭМК) или не может записать его к узкому специалисту (гнатологу/микроскописту) в соседний филиал с учётом единого баланса и 3-филиального клиринга (`W18`).
+2. **Архитектура Изоляции «Штаб Сети (`HQ`) vs Контур Филиала» (`FORCE RLS`):** Ни в коем случае нельзя ломать строгую `clinic_id` изоляцию! Сеть строится как явная сущность `organization_id` (сеть/франшиза), объединяющая N `clinics` (`branches`): (1) обычный врач/админ Филиала А работает строго под своим `clinic_id` (и видит только те данные Филиала Б, которые явно разрешены политикой `crossBranchEmrSharing` организации); (2) владелец сети (`network_owner` / `hq_analyst` с проверенным `organization_id` в сессии!) получает доступ к безопасным **агрегированным HQ-витринам** (`READ ONLY`, с лимитом пагинации и явным переключением контекста филиала).
+3. **Точный скоуп файлов:** `apps/api/src/services/hq/` (`networkAnalyticsService.ts`, `crossBranchPatientService.ts`, `franchiseRoyaltyReport.ts`), `apps/api/src/routes/hq/**`, `apps/web/src/components/hq/` (`NetworkHqDashboard.tsx`, `BranchComparisonMatrix.tsx`, `CrossBranchPatientBanner.tsx`), `apps/web/src/components/schedule/**`.
+4. **Пошаговый план Шага 1 — Консолидированный P&L и Роялти-отчёт Франшизы (`networkAnalyticsService.ts`):** Агрегация выручки (начисленной и кассовой), возвратов, себестоимости расходников, ФОТ врачей и незакрытого клиринга по всем филиалам сети в единой валюте или с чётким разделением по валютам (`currencyCode`), с возможностью расчёта роялти-базы (% от выручки или фиксированный платёж). Все суммы строго в `bigint`, ноль `float`!
+5. **Пошаговый план Шага 2 — Сквозная Карта Пациента и Быстрая Запись в Другой Филиал:** При поиске пациента по телефону в Филиале Б система мягко подсказывает: «Пациент обслуживается в филиале «На Ленина» (баланс аванса: 12 000 ₽)» и при наличии прав сети позволяет одним кликом открыть единую зубную формулу / КЛКТ-архив или записать в другой филиал (с автоматическим формированием `interbranch_clearing_entries` при списании аванса!).
+6. **Пошаговый план Шага 3 — UI `NetworkHqDashboard.tsx` и Клик-Дриллдаун до Кресла (`V3-F1`):** Чистый экран руководителя сети: 4 главных KPI-метрики, сравнительная таблица филиалов (Загрузка кресел %, Выручка, Ср. чек, Конверсия КТ->План, Долг/Клиринг), и быстрый переход из проблемного филиала сразу в его расписание.
+7. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** обходить `FORCE RLS` через `SET app.is_platform_admin = 'true'` для владельца одной сети — иначе владелец Сети А увидит отчёты Сети Б! Только явная проверка `clinic_id IN (SELECT id FROM clinics WHERE organization_id = $userOrgId)` с обязательным `FORCE RLS` по `organization_id`!
+   - **Запрещено** смешивать выручку филиалов в разных валютах (`RUB` + `KZT`) в один бессмысленный `SUM()` — группировка всегда `(organization_id, currency_code)`.
+   - **Запрещено** в франчайзинговой модели с независимыми юрлицами (где не включён `crossBranchEmrSharing`) автоматически показывать медкарту без явного согласия пациента!
+8. **6Г-Тестирование + 4-State Proof:** Cross-org isolation тест (Владелец Сети А не видит Сеть Б), тест расчёта P&L 3 филиалов с взаимозачётом авансов до копейки, тест `4-State PNG` `NetworkHqDashboard` + `flash` `ACCEPT`.
+9. **Машинный DoD:** HQ API и UI тесты `PASS`; `DENTE_STRICT_TENANT_DB_TRAP=1` `PASS`; `4-State PNG` `ACCEPT`.
 
 ---
 
-### `W37` · `I3–I5`: Глобальная Экспансия — **`KZ за 30 дней`**, затем `UZ / MENA / EU` (`DDL 0345 INTL-01`)
-1. **Опора:** [`GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md) + `05_DEEP_SLIPPERY_EDGES` (`I18N-01..12`) + `06_...` (Контракт `P0-6`).
-2. **Подволна `W37A` (`I3-KZ` — первый экспорт):**
-   - `DDL 0345`: `organizations.{country_code,default_locale,tooth_notation,name_order_style,date_format_style,time_format_style}`, `organization_tax_identities`, `service_catalog_coding_mappings`, колонка `i18n_json JSONB` на справочниках (`service_catalog_items`, `clinical_protocol_templates`, `message_templates`, `document_templates`), `patients.search_folded_text` + `ICU Collation`.
-   - Адаптер `CountryCompliancePack("KZ")`: валидация `ИИН/БИН`, интеграция `Webkassa` / `ОФД Казахтелеком`, `Kaspi Pay / Kaspi QR`, скрытие РФ-вкладок (ЕГИСЗ/МДЛП/КНД-1151156) в `0px`, 100% перевод пациент-фейсинга + 5 экранов Первого Дня на `kk`/`en`, кнопка 1-клик перевода прайса в `i18n_json`.
-3. **Подволна `W37B` (`I4–I5` MENA/EU/US):** адаптеры `ZATCA Phase 2` (ОАЭ/КСА), `MinorUnits=3` (`KWD/BHD`) + двухвалютный расчёт (`fx_rate_micros` для стомат-туризма), `GDPR` крипто-шредирование (`legal_hold_archived` при сохранении 10-летнего медархива), `HIPAA` Read Audit, `HL7 FHIR R4` / `ADA CDT` / `GOZ`.
-4. **DoD:** Сквозной E2E-кейс «Астана: врач в `ru`, смета пациенту в `kk`, чек `Webkassa`, оплата `Kaspi QR`» + RTL проверка `ar` (`LTR Island` одонтограммы).
+### `W33` · Биржа ЗТЛ (Зуботехническая Лаборатория) + `stlHeaderScrubber` (`152-ФЗ`) & Сквозной Наряд (`V3-B2 / V3-F2 / MINE-19`)
+**Приоритет:** 🟡 P2 (замыкает цикл ортопедии/имплантации и экономит до 30% переделок с техниками) | **DDL:** Да (`DDL 0346`)
+
+1. **Реальная проблема на диске:** По `02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md` и `GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md` (`MINE-19`): (А) Заказ-наряды в зуботехническую лабораторию (коронки диоксид циркония, виниры E-max, элайнеры, хирургические шаблоны) сейчас ведутся в отрыве от внешнего ЗТЛ-портала — техник не видит точный цвет по шкале VITA, фотопротокол и дедлайн примерки, а врач не знает статус готовности до прихода пациента в кресло!; (Б) **Критическая мина `152-ФЗ` (`MINE-19`):** При отправке 3D-сканов (`.stl`, `.ply`, `.obj`) и DICOM в стороннюю ЗТЛ в текстовом заголовке STL-файла (первые 80 байт бинарного STL или `solid <PatientName>` в ASCII STL!) и в тегах DICOM (`(0010,0010) PatientName`, `(0010,0030) PatientBirthDate`) зашиты открытые персональные данные пациента! Отправка таких файлов во внешнюю лабораторию без обезличивания — прямое нарушение ст. 7, 10 152-ФЗ (штраф до 18 млн ₽)!
+2. **Архитектура `stlHeaderScrubber.ts` + Обезличенного ЗТЛ-Шлюза:**
+   - **Обезличивание на лету:** Любой `.stl` (ASCII и Binary), `.ply` (комментарии `comment`), `.obj` (`#` заголовки) и `.dcm` перед отдачей во внешнюю ЗТЛ или экспортом проходит обязательный фильтр `stlHeaderScrubber`: бинарные 80 байт заголовка затираются строгим `DENTE-ANONYMIZED-LAB-ORDER-<orderShortCode>`, ASCII-заголовок заменяется на безопасный идентификатор заказа (без ФИО, телефона и даты рождения!), а в БД хранится локальная связка `labOrderId <-> patientId` исключительно внутри защищённого периметра клиники!
+   - **Одноразовый/Ролевый Портал Техника (`ZtlPortal`):** Внешний техник заходит по защищённой ссылке или токену ЗТЛ-партнёра, видит только номер заказа (`#ZTL-4082`), цвет зуба/культи, фотопротокол без лица (или с размытием глаз, если включён 152-ФЗ фильтр!), дедлайн, чат замечаний с врачом и кнопки этапов («В работе → Каркас/Примерка → Готово → Отправлено курьером»), что автоматически двигает статус и предупреждает регистратуру, если коронка не приехала за 24 часа до записи пациента!
+3. **Точный скоуп файлов:** `apps/api/drizzle/0346_v3_ztl_udi_aggregators_signage_kz.sql` (единая консолидированная миграция V3-модулей Эшелона VI!), `apps/api/src/services/lab/` (`ztlExchangeService.ts`, `stlHeaderScrubber.ts`, `labSlaMonitorService.ts`), `apps/api/src/routes/lab/**`, `apps/web/src/components/lab/` (`LabOrdersBoard.tsx`, `LabOrderDrawer.tsx`, `ExternalZtlPortalView.tsx`).
+4. **Пошаговый план Шага 1 — Реализация `stlHeaderScrubber.ts` (Binary + ASCII STL / PLY / OBJ):** Написать высокопроизводительный потоковый скраббер (работает с первым блоком 4 КБ/буфером без полного пересчёта 100 МБ треугольников в Binary STL!). Проверить на реальных STL-выгрузках из 3Shape, Medit и Exocad (там часто в 80-байтном заголовке пишется `Patient: Ivanov Ivan 1985-04-12`).
+5. **Пошаговый план Шага 2 — Бизнес-цикл Наряда и Контроль Дедлайнов (`labSlaMonitorService.ts`):** Наряд привязан к визиту примерки/фиксации в расписании и позиции плана лечения (`costKop BIGINT`, себестоимость лаборатории для корректного вычета из маржи/базы ЗП врача!). Если за `24h` до приёма статус наряда не `ready_at_clinic`, расписание тихо подсвечивает карточку приёма жёлтым бейджем «Коронка ещё в лаборатории — уточнить доставку».
+6. **Пошаговый план Шага 3 — Чистый UI `LabOrdersBoard.tsx` + `ExternalZtlPortalView.tsx` (`8zg`):** Канбан-доска / список нарядов для клиники + лёгкий мобильно-адаптивный портал для техника без перегруза кнопок.
+7. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** отдавать сырой `.stl` / `.ply` / `.dcm` внешнему ЗТЛ без прохождения через `stlHeaderScrubber` — утечка ФИО в заголовках STL проверяется тестом на реальных бинарных/ASCII фикстурах!
+   - **Запрещено** в `stlHeaderScrubber` портить 4-байтный `uint32` счётчик треугольников (байты `80..83` в Binary STL!) и треугольные грани (байты `84+`) — меняется ровно 80-байтный заголовок `0..79`!
+   - **Запрещено** разрешать внешнему технику видеть телефон, адрес, баланс или историю болезней пациента!
+8. **6Г-Тестирование + 4-State Proof:** Побитовый тест `stlHeaderScrubber` на Binary STL, ASCII STL, PLY и OBJ (ФИО в заголовке стёрто, количество треугольников и геометрия 100% идентичны!), тест SLA-алерта за 24ч до визита, тест изоляции токена ЗТЛ (техник А не видит заказы клиники для ЗТЛ Б), `4-State PNG` + `flash` `ACCEPT`.
+9. **Машинный DoD:** `stlHeaderScrubber` тесты `PASS`; `LabOrdersBoard` + `ExternalZtlPortalView` `4-State PNG` `ACCEPT`; `0` утечек ПДн в экспортируемом STL.
+
+---
+
+### `W34` · Имплант-Паспорт (UDI / GS1 DataMatrix), Честный Знак и Ортодонтическая Эволюция (ЗоЗПП) (`V3-B3 / V3-F3`)
+**Приоритет:** 🟡 P2 (регуляторная защита имплантации/ортодонтии, скан маркировки за 1 сек и защита от споров по ЗоЗПП) | **DDL:** Внутри `0346`
+
+1. **Реальная проблема на диске:** По `02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md` (`V3-B3`) и `GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`: (А) При установке имплантата (Straumann, Nobel, Osstem, Astra Tech, Dentium) ассистент вручную переписывает бренд, диаметр, длину, серийный номер и номер партии (LOT) — частые опечатки, нет печати красивого «Паспорта имплантата» для пациента и нет автоматического списания со склада по GS1 DataMatrix / UDI; (Б) В ортодонтии (брекеты, элайнеры, дуги) лечение длится 12–24 месяца с помесячной/пакетной оплатой — при досрочном расторжении договора по ст. 32 ЗоЗПП клиника без чёткого разделения «пройденные этапы / фиксированные материалы vs неотработанный остаток» теряет сотни тысяч рублей в судах!
+2. **Архитектура GS1 UDI Сканера и Пакета Имплантата (`1 Idempotency-Key`):**
+   - Парсер GS1 DataMatrix (`parseGs1UdiBarcode.ts`) в `@dental/shared`: мгновенно раскладывает строку сканера штрих-кода (`(01) GTIN`, `(17) Expiry YYMMDD`, `(10) LOT`, `(21) Serial`) с проверкой срока годности (мягкое предупреждение `⚠️ Срок годности истёк`, без блокировки экстренного ввода по `8e`!).
+   - Пакетное проведение имплантации в 1 транзакцию под 1 `Idempotency-Key`: списание 1 единицы имплантата со склада по `LOT/Serial`, привязка UDI к зубу `toothCode` в зубной формуле и в `implant_passports`, генерация печатного A4/A5 «Паспорта имплантата» в `DocumentsStudio`.
+3. **Архитектура Ортодонтии с Этапным Леджером (Защита от ст. 32 ЗоЗПП):** В ортодонтической карте (`OrthoBracketsTab` / `OrthoAlignersTab` из `W22`) ведётся прозрачный граф этапов (Диагностика/Слепки → Покупка и фиксация брекет-системы/кап → Ежемесячные активации `1..18` → Снятие и ретейнеры) с весовым распределением суммы договора в `BIGINT` (`hamiltonAllocator`!). Если пациент расторгает договор на 8-м месяце, система в 1 клик формирует точный акт фактически понесённых расходов и возврата без ручной калькуляции!
+4. **Точный скоуп файлов:** Таблицы `implant_passports` и `ortho_stage_ledgers` в `0346`, `packages/shared/src/inventory/gs1UdiParser.ts`, `apps/api/src/services/clinical/implantPassportService.ts`, `apps/api/src/services/clinical/orthoZozppLedgerService.ts`, `apps/web/src/components/emr/ImplantPassportCard.tsx`, `apps/web/src/components/orthodontics/OrthoZozppSettlementModal.tsx`.
+5. **Пошаговый план Шага 1 — Реализация `gs1UdiParser.ts`:** Поддержка стандартных FNC1 разделителей (ASCII 29 `\x1D`) и скобочных форматов `(01)...(17)...(10)...(21)...`, таблица известных GTIN производителей (Osstem, Straumann, Nobel, Dentium) с автоподстановкой диаметра/длины при наличии в каталоге.
+6. **Пошаговый план Шага 2 — Сквозная связка «Сканер -> Склад -> ЭМК -> Печать Паспорта»:** При сканировании коробки имплантата в кабинете карточка зуба заполняется автоматически, со склада списывается конкретный LOT, а в документах пациента сразу появляется готовый паспорт с QR-кодом клиники.
+7. **Пошаговый план Шага 3 — Реализация `orthoZozppLedgerService.ts`:** Учёт фактически выполненных этапов ортодонтии и автоматический расчёт справедливого остатка при досрочном прекращении лечения (с фиксацией акта в леджере и связкой с возвратом `PaymentFiscalSaga`).
+8. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** наглухо блокировать сохранение протокола операции (`8e`), если ассистент не успел отсканировать штрих-код или имплантат числится с нулевым остатком на складе (Soft Negative Stock!).
+   - **Запрещено** в `parseGs1UdiBarcode` падать на кириллической раскладке сканера (в Windows USB-сканер при русской раскладке печатает `01...` с русскими буквами вместо латинских префиксов или теряет `\x1D` — парсер обязан учитывать и нормализовать раскладку!).
+   - **Запрещено** считать этапы ортодонтии во float — сумма всех этапов должна строго сходиться с суммой договора до 1 копейки!
+9. **6Г-Тестирование + 4-State Proof:** Unit-тесты `gs1UdiParser` на 15 реальных кодах GS1 (включая просроченные и с кривой раскладкой), интеграционный тест пакетной имплантации под 1 `Idempotency-Key`, тест расчёта расторжения ортодонтии на 8-м месяце + `4-State PNG` + `flash` `ACCEPT`.
+10. **Машинный DoD:** Тесты UDI + ЗоЗПП ортодонтии `PASS`; `4-State PNG` `ACCEPT`; `check:ui-purity` = `0`.
+
+---
+
+### `W35` · Агрегаторы (ПроДокторов / СберЗдоровье / НаПоправку), ДМС-Акты и Telegram WebApp (`V3-B4 / V3-F4`)
+**Приоритет:** 🟡 P2 (бесплатный приток первичных пациентов без ручного переноса заявок администратором + ДМС) | **DDL:** Внутри `0346`
+
+1. **Реальная проблема на диске:** По `02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md` (`V3-B4`): (А) Клиники теряют до 25% первичных заявок с агрегаторов ПроДокторов, СберЗдоровье и НаПоправку, потому что администратор не успевает перезванивать, а расписание в CRM не отдаёт актуальные свободные слоты по формату YML/JSON-API агрегаторов; (Б) Страховые ДМС (СОГАЗ, АльфаСтрахование, Ингосстрах, Ренессанс) требуют разделения счёта на «покрыто гарантийным письмом ДМС» и «доплата пациента» + ежемесячный сводный реестр счетов (акт ДМС); (В) Пациентам удобнее записываться, смотреть напоминания и оплачивать по СБП внутри **Telegram Mini App** без установки отдельного приложения!
+2. **Точный скоуп файлов:** `apps/api/src/services/integrations/` (`aggregatorsFeedService.ts`, `aggregatorsWebhookHandler.ts`, `dmsPolicyAndBillingService.ts`), `apps/api/src/routes/integrations/**`, `apps/api/src/routes/telegramMiniApp/**`, `apps/web/src/components/settings/AggregatorsAndDmsPanel.tsx`, `apps/web/src/components/portal/TelegramMiniAppShell.tsx`.
+3. **Пошаговый план Шага 1 — Экспорт свободных окон (ПроДокторов / СберЗдоровье API) и приём бронирований:** Построение кэшируемого фида врачей/специальностей/окон с жёсткой проверкой `clinicTimezone`, `cabinets` и отсутствием ПДн в публичном фиде слотов! При входящем вебхуке записи — проверка HMAC/подписи агрегатора (`defineWebhookRoute`), проверка `Idempotency-Key`, создание лида/записи с уведомлением администратора.
+4. **Пошаговый план Шага 2 — Раздельный Биллинг ДМС (Гарантийное письмо + Доплата пациента):** Привязать к счёту/плану лечения флаг `payerKind: 'patient' | 'dms_company' | 'split'`, лимит суммы гарантийного письма ДМС и автогенерацию сводного реестра оказанных услуг по ДМС-пациентам за месяц в XLSX/PDF A4 (`Swiss Print Kit`) для отправки в страховую.
+5. **Пошаговый план Шага 3 — Безопасный Telegram Mini App (`initData` HMAC-SHA256 Validation):** Реализовать верификацию `Telegram.WebApp.initData` на сервере (с проверкой `auth_date` не старше 300 сек, без хранения ботовских секретов на клиенте!), дающую пациенту просмотр ближайших визитов, перенос записи, СБП-оплату и историю снимков/рекомендаций в мобильном стиле `BottomSheetSurface`.
+6. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** отдавать в публичном фиде агрегаторов имена/телефоны уже записанных пациентов (только занятые/свободные интервалы времени `09:00..09:30`!).
+   - **Запрещено** доверять `telegramUserId` из тела запроса Mini App без криптографической проверки HMAC-SHA256 подписи `initData` токеном бота!
+   - **Запрещено** пробивать фискальный чек ККТ физлица на ту часть суммы, которую по безналичному расчёту юрлиц оплачивает страховая компания ДМС (это двойная фискализация и нарушение 54-ФЗ — по ККТ бьётся только доплата пациента!).
+7. **6Г-Тестирование + 4-State Proof:** Тест генерации YML/JSON слотов с учётом отпусков/занятых кресел и `clinicTimezone`, тест сплита ДМС+Пациент (проверка, что в ККТ пошла только сумма доплаты!), тест подделанного `Telegram initData` (`401`), `4-State PNG` для `TelegramMiniAppShell` и настроек агрегаторов + `flash` `ACCEPT`.
+8. **Машинный DoD:** Тесты агрегаторов, ДМС-сплита и Telegram `initData` `PASS`; `4-State PNG` `ACCEPT`; `check:backend-rot` = `0`.
+
+---
+
+### `W36` · Табло Холла `WaitingLoungeSignage` (152-ФЗ) & Пациентская Лояльность / Семейные Депозиты (`V3-F7 / V3-F8`)
+**Приоритет:** 🟡 P2 (премиум-сервис в холле без утечек ФИО и удержание семейных пациентов) | **DDL:** Внутри `0346`
+
+1. **Реальная проблема на диске:** По `03_FRONTEND_ONBOARDING_LIVE_AUDIT_AND_V3_HORIZONS.md`: (А) В холле крупных клиник висит телевизор с очередью пациентов, но вывод на большой экран полных «Иванов Иван Иванович — Кабинет 3 — Удаление зуба» — это прямое нарушение врачебной тайны (ст. 13 323-ФЗ) и 152-ФЗ!; (Б) Семейные депозиты (мама положила 100 000 ₽ на семью из 4 человек) и бонусно-реферальная программа сейчас либо не поддерживаются, либо требуют ручного перекидывания копеек в примечаниях.
+2. **Архитектура `WaitingLoungeSignage` (Zero-PHI Публичный Киоск):** Экран холла подключается по отдельному киоск-токену с узким scope (`signage_kiosk`, **запрещено** читать базу пациентов и карточки!) и показывает только **обезличенный талон вызова** (`А-14 → Кабинет 2`, либо по явному OPT-IN клиники/пациента `Иван И. → Кабинет 2`) + плавный рекламный слайдер услуг/памятки клиники в фирменных цветах витрины (`F10-B`) без звукового спама и без утечки специализации процедуры.
+3. **Архитектура Семейных Депозитов и Бонусов (Строгий Леджер в `BIGINT`):** В таблице `patient_family_groups` объединяются связанные родственники с явным разрешением плательщика; при оплате приёма ребёнка кассир видит вкладку «Списать с семейного депозита (Мама Анна: 45 000 ₽)», а в леджере фиксируется прозрачная проводка `family_deposit_transfer` с соблюдением 54-ФЗ (зачёт аванса тег `1215`). Бонусные баллы не смешиваются с реальными рублями в кассе (отдельная колонка `bonus_points_balance`, скидка на чек через `hamiltonAllocator`).
+4. **Точный скоуп файлов:** `apps/web/src/components/signage/WaitingLoungeSignage.tsx`, `apps/api/src/routes/signage/**`, `apps/api/src/services/patients/familyDepositService.ts`, `apps/web/src/components/billing/FamilyDepositSelector.tsx`.
+5. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Абсолютный бан** на вывод полного ФИО, диагноза, названия операции («Удаление кисты», «Протезирование») или телефона на публичный ТВ-экран холла!
+   - **Запрещено** смешивать виртуальные бонусы с фиатным балансом кассы в Z-отчёте!
+6. **6Г-Тестирование + 4-State Proof:** Тест изоляции `signage_kiosk` токена (при попытке запроса `/api/patients` -> `403 FORBIDDEN`), тест семейного депозита с 3 членами семьи и частичным возвратом, `4-State PNG` `WaitingLoungeSignage` (TV 16:9 + dark/light тема клиники) + `flash` `ACCEPT`.
+7. **Машинный DoD:** Тесты signage и familyDeposit `PASS`; `4-State PNG` `ACCEPT`.
+
+---
+
+### `W37` · Боевой Адаптер Казахстана (`KZ`): БИН/ИИН, WebKassa / ОФД РК, ЭСФ & Damumed/1С-Мост (`06_DEPLOYMENT_RUNBOOK` / V3-B4)
+**Приоритет:** 🟡 P2 (открытие продаж по всему Казахстану: Алматы, Астана, Шымкент) | **DDL:** Внутри `0346`
+
+1. **Реальная проблема на диске:** После закладки базового `CountryFiscalProfile('KZ')` в `W17` клиникам Казахстана нужен реальный рабочий коннектор: фискализация чеков в **облачную WebKassa (ОФД Транстелеком / Казахтелеком)** вместо российского ФФД 1.2 Атола, двуязычные (RU + KK) печатные формы договоров/актов/ЭСФ (Электронная счёт-фактура для юрлиц и корпоративного ДМС), валидация 12-значного ИИН/БИН по весовому модулю 11 (официальный алгоритм контрольного разряда РК!) и экспорт в формат Damumed / 1С:Бухгалтерия для Казахстана.
+2. **Точный скоуп файлов:** `packages/shared/src/cis/kzIinBinValidator.ts`, `apps/api/src/services/kkt/providers/kzWebkassaAdapter.ts`, `apps/api/src/services/reports/kzEsfExporter.ts`, `apps/web/src/components/settings/KzFiscalSettingsCard.tsx`, `apps/web/src/components/documents/templates/kz/`.
+3. **Пошаговый план Шага 1 — Официальный валидатор ИИН/БИН (`kzIinBinValidator.ts`):** Проверка 12 цифр + 2 прохода весовых коэффициентов `(1..11) mod 11` (исключая ложные срабатывания только при ручном вводе юрлиц/ДМС, а для физлиц по-прежнему **не обязателен** при записи по `8n`!).
+4. **Пошаговый план Шага 2 — Реализация `kzWebkassaAdapter.ts` поверх `PaymentFiscalSaga` (`W18`):** Реализация авторизации WebKassa, открытия/закрытия смены, пробития `CheckOperation` (продажа, возврат, аванс) в тенге (`KZT`, `НДС 12%` или `Без НДС` по ст. 394 НК РК) с получением ссылки QR-чека ОФД РК и защитой от двойного пробития тем же `idempotencyKey`.
+5. **Пошаговый план Шага 3 — Двуязычные (Қазақша / Русский) бланки A4 и интеграция ЭСФ:** Шаблоны договора, согласия, акта выполненных работ (`Форма Р-1` РК!) и счёта в `DocumentsStudio` с корректными реквизитами `БИН / ИИК (IBAN KZ...) / БИК / КБе`.
+6. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** требовать российский КПП, ОГРН или СНИЛС в интерфейсе и на печатных бланках, если `clinic.countryCode === 'KZ'`!
+   - **Запрещено** отправлять в WebKassa копейки сверх `minorUnitDecimals = 2` (тиыны) или использовать российские ставки НДС `5%/7%/20%` — в РК базовая ставка НДС `12%` (или освобождение от НДС для медуслуг)!
+   - **Запрещено** хардкодить токен WebKassa — хранить строго в `ClinicSecretVault` с маскировкой.
+7. **6Г-Тестирование + 4-State Proof:** Unit-тест `kzIinBinValidator` на реальных тестовых ИИН/БИН, тест `kzWebkassaAdapter` с mock HTTP-сервером WebKassa (проверка JSON-схемы чека, смены и возврата), рендер казахских A4-бланков (`Форма Р-1`, согласие `kk`) + `4-State PNG` настроек РК + `flash` `ACCEPT`.
+8. **Машинный DoD:** `kzIinBinValidator` и `kzWebkassaAdapter` тесты `PASS`; `4-State PNG` `ACCEPT`; `check:backend-rot` и `check:ui-purity` = `0`.

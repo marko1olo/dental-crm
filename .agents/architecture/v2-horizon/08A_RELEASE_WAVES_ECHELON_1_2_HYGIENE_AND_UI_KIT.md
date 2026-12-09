@@ -1,142 +1,253 @@
 # 📘 Том 08A — Эшелоны I и II: Гигиена Репозитория, Живой ИИ-Контур, UI Kit 2.0 до Нуля и 5 Экранов Первого Дня (`W01 → W14`)
 
 > **Навигация:** [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) | **Тома:** **08A (`W01–W14`)** · [`08B (W15–W26)`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) · [`08C (W27–W37)`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08C_RELEASE_WAVES_ECHELON_5_6_DEPLOY_PILOT_AND_V3_ROI.md) · [`08D (W38–W42)`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08D_RELEASE_WAVES_ECHELON_7_HORIZON_V4_ECOSYSTEM.md)
-> **Стандарт глубины:** Каждая волна расписана так, чтобы субагент уровня **Hydrogen (`Medium`)** мог взять её и выполнить на `100% DONE` без архитектурных догадок, с точными файлами, контрактами, защитой от типовых граблей и машинным DoD.
+> **Инженерный стандарт тома:** Каждая волна расписана как **полноценный автономный архитектурный контракт** для субагентов Hydrogen (`Medium`) и Neon (`High`): реальная телеметрия проблемы, пошаговая сквозная механика `UI ⇄ API ⇄ Shared ⇄ PG18`, точные Zod/TS/SQL контракты, граничные кейсы, полный перечень **«🚨 Где НЕЛЬЗЯ косячить»**, 6Г-тесты и машинный DoD.
 
 ---
 
 ## ЭШЕЛОН I — Гигиена Репозитория, CI-Контракты и Живой ИИ-Контур (`W01–W06`)
 
+---
+
 ### `W01` · OpenAPI 3.1 SDK Sync & CI Contract Lock (`MINE-30`)
-1. **Клинико-инженерная проблема сейчас:** По прямому замеру `2026-12-09` команда `node scripts/generate-openapi.mjs --check` завершается с **`EXIT 1`** (`apps/api/openapi.generated.json` и `packages/shared/src/apiClient/generatedClient.ts` отстали от роутов `HEAD` и не включают `DDL 0340` и последние правки `routeRegistrar.ts`). В результате веб-клиент, будущий Android-клиент и внешние партнёры (`V3-B5`) не имеют актуального сгенерированного SDK, а дрейф контрактов остаётся незамеченным до ручного запуска.
-2. **Точный скоуп файлов:** `scripts/generate-openapi.mjs`, `apps/api/openapi.generated.json`, `packages/shared/src/apiClient/generatedClient.ts`, `packages/shared/package.json`, `package.json`, `scripts/hooks/pre-commit` (либо `.github/workflows/*.yml`). Стоп-зона: **не менять** сами бизнес-роуты в `apps/api/src/routes/**`, если только какой-то роут не падает на генерации схемы (в таком случае чинить Zod-схему строго в том же роуте или сдавать досье L1).
-3. **Пошаговый план исполнения:**
-   - **Шаг 1 (Запуск генератора):** дождаться коммита `0340` (`V3-A1..A4`), затем выполнить `node --max-old-space-size=2048 scripts/generate-openapi.mjs` и изучить diff в `openapi.generated.json` и `generatedClient.ts`.
-   - **Шаг 2 (Устранение предупреждений):** проверить вывод генератора на `0 warnings` (отсутствующие `responseSchema`, некорректные `z.any()` или дублирующиеся `operationId`). Каждое предупреждение устранить в соответствующем роуте через явные Zod-схемы.
-   - **Шаг 3 (Сборка и сквозной typecheck):** выполнить `npm run build -w @dental/shared`, затем `npm run typecheck -w @dental/api` и `npm run typecheck -w @dental/web` — убедиться, что обновление `generatedClient.ts` не сломало ни одного потребителя.
-   - **Шаг 4 (Замок в CI):** подключить `node --max-old-space-size=2048 scripts/generate-openapi.mjs --check` в CI-пайплайн (и в pre-commit при изменении `apps/api/src/routes/**`).
-4. **Подводные камни для Гидрогена:** не запускать генерацию с дефолтным лимитом памяти Node (на Windows нужно `--max-old-space-size=2048`); не править `generatedClient.ts` вручную — только через генератор!
-5. **DoD и верификация:** `node scripts/generate-openapi.mjs --check` → **`EXIT 0` (`0 warnings`)**, `@dental/shared build = 0`, `api/web tsc = 0`, `check:diff = PASS`.
+**Приоритет:** 🔴 P0 (немедленно после коммита `0340` `V3-A1..A4`) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** По прямому замеру `node scripts/generate-openapi.mjs --check` завершается с **`EXIT 1`**. Артефакты `apps/api/openapi.generated.json` и `packages/shared/src/apiClient/generatedClient.ts` отстали от фактических Fastify-роутов (включая новые маршруты из `DDL 0340`, `settings`, `copilot`, `medlegal`). Пока OpenAPI-спецификация и сгенерированный TypeScript SDK находятся в рассинхроне, фронтенд-компоненты и внешние интеграторы (`W41`) используют устаревшие сигнатуры запросов, а поля ответов БД (`bigint`, вложенные JSONB) могут молча менять форму без ошибки компиляции `tsc`.
+2. **Механика дрейфа и почему «ручные патчи generatedClient.ts» запрещены:** Генератор `scripts/generate-openapi.mjs` интроспектирует зарегистрированные маршруты Fastify через `routeRegistrar.ts` и конвертирует их Zod-схемы в OpenAPI 3.1 + клиентские функции. Если агент правит `generatedClient.ts` руками, следующая перегенерация затирает правки, а `openapi.generated.json` остаётся битым. Единственный чистый путь: лечить исходные Zod-схемы в `apps/api/src/routes/**` и `packages/shared/src/schemas/**`, затем перегенерировать SDK и скомпилировать `@dental/shared`.
+3. **Проблема `bigint` и `z.any()` на границе OpenAPI:** В OpenAPI 3.1 JSON Schema не существует нативного JSON-типа `bigint` — в JSON он передаётся как `string` (для точных сумм в копейках) или безопасный `integer`. Если в Fastify response-схеме стоит `z.any()`, `z.unknown()` или `z.bigint()` без JSON-представления, генератор выдаёт предупреждение и порождает `any` в клиентском SDK, открывая дыру для утечек лишних колонок БД и падений сериализации.
+4. **Точный скоуп файлов:** `scripts/generate-openapi.mjs`, `apps/api/openapi.generated.json`, `packages/shared/src/apiClient/generatedClient.ts`, `packages/shared/src/apiClient/index.ts`, `apps/api/src/routes/**` (только роуты с предупреждениями генератора), `package.json`, `scripts/hooks/pre-commit`, `.github/workflows/*.yml`.
+5. **Пошаговый план Шага 1 — Генерация и полный разбор лога предупреждений:** Запустить `node --max-old-space-size=2048 scripts/generate-openapi.mjs` (строго с `2048+` MB под Windows, иначе V8 на большом графе роутов упирается в лимит кучи!). Собрать 100% предупреждений: отсутствующие `response` схемы, дублирующиеся `operationId`, `z.any()`, невалидные `Date`/`BigInt` схемы.
+6. **Пошаговый план Шага 2 — Лечение схем в источнике (`routes/**`):** Для каждого предупреждения прочитать файл роута целиком через `read_file`, заменить `z.any()` на строгий `z.object(...).strict()` (или явный union), добавить отсутствующий `operationId` по единому стандарту `<domain><Action>` и привести денежные поля ответа к `zMoneyKopecksOutput` (`string` / `integer`).
+7. **Пошаговый план Шага 3 — Пересборка `@dental/shared` и сквозной `typecheck`:** Выполнить `npm run build -w @dental/shared`, затем `npm run typecheck -w @dental/api` и `npm run typecheck -w @dental/web`. Все места на фронтенде, где раньше опирались на старое поле или `any` из SDK, поправить строго по новому контракту.
+8. **Пошаговый план Шага 4 — Блокировка будущего дрейфа в Git-хуках и CI:** В `scripts/hooks/pre-commit` добавить условную проверку (если в `git diff --cached` есть `apps/api/src/routes/**` или `packages/shared/src/schemas/**` -> обязательно запускать `generate-openapi.mjs --check`), а в CI-пайплайн поставить безусловный шаг `npm run openapi:check`.
+9. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** редактировать `openapi.generated.json` или `generatedClient.ts` вручную в обход `generate-openapi.mjs`!
+   - **Запрещено** подавлять warnings генератора через `ignoreRoutes` или заглушки в `generate-openapi.mjs`.
+   - **Запрещено** забывать `npm run build -w @dental/shared` после генерации — без него `api` и `web` будут компилироваться против старого `packages/shared/dist/`!
+   - **Запрещено** добавлять в схемы ответа публичных роутов внутренние поля вроде `passwordHash`, `secretKey`, `internalNotes`.
+10. **6Г-Тестирование:** Интеграционный smoke-тест `scripts/tests/generate-openapi.test.mjs` — проверка, что `openapi.generated.json` валиден как OpenAPI 3.1, не содержит дублей `operationId`, а `generatedClient` экспортирует все новые V3-эндпоинты.
+11. **Машинный DoD:** `node --max-old-space-size=2048 scripts/generate-openapi.mjs --check` → **`EXIT 0 (0 warnings)`**; `npm run build -w @dental/shared && npm run typecheck -w @dental/api && npm run typecheck -w @dental/web` → **`0` ошибок**; `check:diff` & `check:encoding` → `PASS`.
 
 ---
 
 ### `W02` · Тотальная Санация `scripts/` (`1 713 → <= 75` Канонических Скриптов, `MINE-28`)
-1. **Проблема сейчас:** В корневой папке `scripts/` на `2026-12-10` накопилось **`1 713` файлов**, из которых **`1 084` — одноразовые захватчики скриншотов** (`capture-*`, `proof-*`, `shot-*`, `xray-*`) и **`257` ad-hoc smoke/test скриптов**, оставшихся от десятков прошлых спринтов. Это в 20 раз превышает реальную потребность репозитория (`30` `check-*`, `23` `audit-*`, `12` `db/seed`, `visual-harness.mjs`) и замедляет поиск, индексацию и работу агентов.
-2. **Точный скоуп файлов:** `scripts/**`, `package.json`, `.github/workflows/**`, `scripts/hooks/**`, `.agents/COMMANDS_AND_TESTS.md`.
-3. **Пошаговый план исполнения:**
-   - **Шаг 1 (Инвентаризация живых ссылок):** собрать полный список скриптов, на которые ссылаются `package.json`, `.github/workflows/**`, `scripts/hooks/**`, `scripts/tests/**`, `.agents/**` и тесты через `batch_search`. Эти файлы помечаются как **`KEEP_CANONICAL`**.
-   - **Шаг 2 (Консолидация захвата PNG):** проверить все уникальные пресеты маршрутов из `capture-*` скриптов — убедиться, что единый `scripts/visual-harness.mjs` (и `scripts/check-ui-xray.mjs`) поддерживает захват любого экрана/модалки через параметры `--target` / `--route` / `--modal`. Недостающие 2–3 пресета перенести в `visual-harness.mjs`.
-   - **Шаг 3 (Проверка зависимостей между скриптами):** через `batch_search` убедиться, что ни один `KEEP_CANONICAL` скрипт не импортирует удаляемые утилиты из `scripts/lib/` или `scripts/helpers/`.
-   - **Шаг 4 (Очистка и обновление документации):** удалить одноразовые скрипты (или сформировать точный проверенный manifest удаления для L1 `git rm`), обновить `COMMANDS_AND_TESTS.md`.
-4. **Подводные камни для Гидрогена:** **НЕ удалять** ни один скрипт из `scripts/check-*`, `scripts/quality-ratchet.mjs`, `scripts/dice-audit.mjs`, `scripts/generate-openapi.mjs`, `scripts/visual-harness.mjs`, `scripts/db-*`, `scripts/seed-*` или любой скрипт, упомянутый в `package.json`! Проверять через `batch_search` строго на диске, а не только `git grep`.
-5. **DoD и верификация:** `scripts/` содержит `<= 80` файлов; все команды `package.json` (`check:ratchet`, `check:ui-purity`, `check:backend-rot`, `check:doors`, `check:encoding`, `audit:dice`, `check:ui-xray`) отрабатывают с **`EXIT 0`**.
+**Приоритет:** 🟠 P1 (ускорение индексации, поиска и устранение фантомных зависимостей) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** По замеру `release_waves_census.cjs` (`2026-12-10`) в папке `scripts/` лежит **`1 713` файлов**: **`1 084`** одноразовых скриптов съёмки/пруфов (`capture-*`, `proof-*`, `shot-*`, `xray-*`), **`257`** разовых `smoke/test` файлов и **`307`** разовых патчей/утилит времён ранней разработки. Полезного системного ядра всего **`65` файлов** (`30` `check-*`, `23` `audit-*`, `12` `db/seed`, `visual-harness.mjs`, `quality-ratchet.mjs`, `dice-audit.mjs`, `generate-openapi.mjs`). Эта свалка на 1 600+ файлов замедляет любой поиск (`rg`/`batch_search`), сбивает агентов с толку дубликатами вроде `capture-settings-v2.mjs` vs `capture-settings-final.mjs` и раздувает время сканирования линтеров.
+2. **Механика безопасной консолидации без поломки CI и тестов:** Нельзя сносить файлы по маске имени `rm scripts/capture-*` вслепую! Некоторые `package.json` скрипты, GitHub Actions, `.test.ts` файлы или `check-*.mjs` могут ссылаться на конкретные вспомогательные библиотеки в `scripts/lib/` или тестовые хелперы. Сначала строится граф всех живых ссылок из корня, затем уникальные маршруты съёмки переносятся в единый конфиг `scripts/visual-harness.mjs`, и только потом мусор удаляется батчами.
+3. **Точный скоуп файлов:** `scripts/**`, `package.json`, `.github/workflows/**`, `scripts/hooks/**`, `.agents/COMMANDS_AND_TESTS.md`.
+4. **Пошаговый план Шага 1 — Построение `KEEP_CANONICAL` белого списка:** Запустить `batch_search` по `package.json`, `.github/workflows/`, `scripts/hooks/`, `scripts/tests/`, `apps/**/__tests__/**` и `.agents/` на все упоминания `scripts/...`. Сформировать детерминированный JSON-реестр канонических скриптов (каждый `check-*`, `audit-*`, `db-*`, `seed-*`, `visual-harness.mjs`, `quality-ratchet.mjs`, `dice-audit.mjs`, `generate-openapi.mjs` и их прямые импорты).
+5. **Пошаговый план Шага 2 — Перенос уникальных пресетов съёмки в `visual-harness.mjs`:** Проверить, какие экраны снимались самыми свежими `capture-*` скриптами (КЛКТ Darkroom, Одонтограмма, Настройки, Касса, Портал), убедиться, что `visual-harness.mjs` + `check-ui-xray.mjs` поддерживают их через `--target=<name>` / `--suite=<domain>`.
+6. **Пошаговый план Шага 3 — Рекурсивная проверка транзитивных импортов:** Пройти по AST/импортам всех файлов из `KEEP_CANONICAL` и добавить в белый список все локальные утилиты (`scripts/lib/*`), которые реально импортируются.
+7. **Пошаговый план Шага 4 — Пакетное удаление хлама и обновление `.agents/COMMANDS_AND_TESTS.md`:** Удалить `~1 635` мёртвых одноразовых файлов (в 6-слотовом пуле воркер передаёт L1 точный список или удаляет в изолированном scope, L1 проверяет `git diff --stat`), убрать мёртвые алиасы из `package.json` и обновить справочник рабочих команд.
+8. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** удалять любой `check-*.mjs`, `audit-*.mjs`, `quality-ratchet.mjs`, `dice-audit.mjs`, `generate-openapi.mjs`, `visual-harness.mjs`, `db-*`, `seed-*` или любой файл из `scripts/tests/*`!
+   - **Запрещено** оставлять в `package.json` команды, указывающие на удалённый скрипт!
+   - **Запрещено** удалять файлы без проверки `rg` по всему монорепо на случай, если их вызывает Playwright или Vitest тест!
+9. **6Г-Тестирование:** Полный последовательный прогон всех оставшихся `check:*`, `audit:*`, `scripts/tests/*` и `visual-harness.mjs --help` сразу после чистки.
+10. **Машинный DoD:** Число файлов в `scripts/` **`<= 75`**; `100%` системных чекеров (`check:ratchet`, `check:ui-purity`, `check:backend-rot`, `check:doors`, `check:encoding`, `check:fetch-response`, `check:dynamic-imports`, `check:model-licenses`, `check:med-device-redlines`, `audit:dice`) = **`EXIT 0`**.
 
 ---
 
-### `W03` · Вынос `1.76 ГБ` `docs/proofs/` из Git и Внешнее Хранилище Пруфов (`MINE-28`)
-1. **Проблема сейчас:** Папка `docs/proofs/` содержит **`9 219` файлов суммарным весом `1 761.5 МБ`**. Хранение временных скриншотов регресса в git раздувает `.git`, тормозит `git status` / `git diff` и мешает будущей передаче репозитория команде.
-2. **Точный скоуп файлов:** `.gitignore`, `docs/proofs/**`, `docs/screenshots/showcase/**`, новый `scripts/upload-proofs-s3.mjs`, `scripts/visual-harness.mjs`.
-3. **Пошаговый план исполнения:**
-   - **Шаг 1 (Отбор эталонов):** оставить под версионным контролем только **`<= 30` эталонных showcase-PNG** в `docs/screenshots/showcase/` (для документации, сайта и README) и компактные текстовые/JSON-отчёты (`xray-summary.json`, `DEFECT_LEDGER.json`).
-   - **Шаг 2 (Игнорирование тяжёлых PNG):** добавить `docs/proofs/**/*.png` и `docs/proofs/**/*.jpg` в `.gitignore` (после снятия с индекса через `git rm --cached -r docs/proofs/**/*.png` на стороне L1).
-   - **Шаг 3 (S3-аплоадер пруфов):** написать `scripts/upload-proofs-s3.mjs` (использует S3-совместимый клиент с Selectel/Yandex Object Storage, группирует PNG по `YYYY-MM-DD/<commit_short_sha>/<domain>/` и выводит компактную markdown-таблицу ссылок для PR/коммита).
-   - **Шаг 4 (Интеграция в `visual-harness.mjs`):** добавить флаг `--upload` и локальную автоочистку старых локальных прогонов `docs/proofs/` старше `7` дней.
-4. **Подводные камни:** не удалять `docs/screenshots/showcase/*.png` и не ломать текущие ссылки в `README.md`; S3-загрузка должна работать строго через env-переменные без зашитых ключей (`0` секретов в репо).
-5. **DoD и верификация:** `git status` не подхватывает новые PNG из `docs/proofs/`, `check:encoding` ускоряется, `upload-proofs-s3.mjs` покрыт unit-тестом на мок-транспорте.
+### `W03` · Вынос `1.76 ГБ` `docs/proofs/` из Git и Внешнее Хранилище Пруфов S3 (`MINE-28`)
+**Приоритет:** 🟠 P1 (ускорение `git status`/`clone`/CI в 10x и очистка репозитория от 9 219 бинарников) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** По замеру `2026-12-09` директория `docs/proofs/` содержит **`9 219` файлов общим весом `1 761.5 МБ`** (~95% объёма всего рабочего дерева!). Каждый UI-коммит добавляет десятки мегабайт PNG-скриншотов, раздувая `.git/objects`, замедляя `check:encoding` / `batch_search` и приводя к регулярным сбоям `git push` на медленном канале.
+2. **Архитектурное разделение «Эталоны в Git vs Временные Пруфы в S3»:** В Git-репозитории должны храниться только: (а) компактная галерея эталонов `docs/screenshots/showcase/*.png` (строго `<= 30` ключевых экранов, оптимизированных PNG); (б) текстовые/JSON артефакты проверок (`xray-summary.json`, `DEFECT_LEDGER.json`, `audit-summary.json`). Все массовые временные 4-State прогоны `docs/proofs/**` игнорируются в `.gitignore` и по желанию загружаются в S3-бакет (`Selectel/YC S3`) скриптом `upload-proofs-s3.mjs` с автоудалением локальных PNG старше `7` дней.
+3. **Точный скоуп файлов:** `.gitignore`, `docs/proofs/**`, `docs/screenshots/showcase/**`, `scripts/upload-proofs-s3.mjs`, `scripts/visual-harness.mjs`, `scripts/tests/upload-proofs-s3.test.mjs`.
+4. **Пошаговый план Шага 1 — Консервация эталонов в `docs/screenshots/showcase/`:** Отобрать до 30 лучших актуальных 4-State скриншотов ключевых студий (Расписание, Одонтограмма, КЛКТ Darkroom, Касса, Настройки, Мобильный вид) и перенести/оставить их в `showcase/`.
+5. **Пошаговый план Шага 2 — Настройка `.gitignore`:** Добавить правила `docs/proofs/**/*.png`, `docs/proofs/**/*.jpg`, `docs/proofs/**/*.webp`, при этом оставив видимыми `!docs/proofs/**/DEFECT_LEDGER.json`, `!docs/proofs/**/xray-summary.json` и `!docs/proofs/**/*.md`.
+6. **Пошаговый план Шага 3 — Реализация `scripts/upload-proofs-s3.mjs`:** Написать CLI-скрипт (с конфигурацией исключительно через `process.env.DENTE_PROOFS_S3_*`, используя стандартный AWS SigV4 поверх встроенного `fetch` без тяжелых зависимостей или через имеющийся S3-клиент): загрузка в `<YYYY-MM-DD>/<short_sha>/<domain>/`, генерация компактного Markdown-списка ссылок для отчёта L1/PR, и корректная ошибка при отсутствии ENV.
+7. **Пошаговый план Шага 4 — Авторотация в `visual-harness.mjs`:** Добавить флаг `--upload` и автоматическую очистку локальных PNG в `docs/proofs/` старше 7 дней после успешной проверки. (Примечание: чистку уже закоммиченных PNG из Git-индекса `git rm -r --cached docs/proofs/*.png` выполняет исключительно L1 в согласованном коммите!).
+8. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** вшивать реальные S3-ключи, бакет-токены или приватные URL в код `upload-proofs-s3.mjs`!
+   - **Запрещено** удалять `DEFECT_LEDGER.json` и `docs/screenshots/showcase/`!
+   - **Запрещено** субагенту запускать `git filter-repo` или переписывать историю коммитов — история `main` остаётся нетронутой, удаляются только бинарные пути в `.gitignore` и текущем индексе L1.
+9. **6Г-Тестирование:** Unit-тест `scripts/tests/upload-proofs-s3.test.mjs` с временной папкой и DI-транспортом S3 (проверка фильтрации только изображений, формирования SigV4 заголовков, отказа при пустых ENV, и удаления старых файлов при `--prune`).
+10. **Машинный DoD:** `upload-proofs-s3.test.mjs` `PASS`; новые PNG в `docs/proofs/` игнорируются `git status`; `check:encoding` ускорен и даёт `EXIT 0`; `check:diff` = `PASS`.
 
 ---
 
-### `W04` · Живой `Sealed AI Gateway Relay` & `ModelManifestV2` CDN (`MINE-08 / MINE-34`)
-1. **Проблема сейчас:** В `HEAD` (`d7fb4e24a3`) клиентская логика синхронизации `ModelManifestV2` и `GET /api/ai/models/availability` уже реализована, но сам серверный шлюз в `apps/cloud-relay` ещё не отдаёт подписанный манифест и не проксирует запросы к LLM/Audio с проверкой аппаратной лицензии. Без этого `.exe`/`.apk` не могут работать «из коробки» на платформенных ключах без риска их вытаскивания из RAM.
-2. **Точный скоуп файлов:** `apps/cloud-relay/src/**`, `apps/api/src/ai/modelManifestV2.ts`, `packages/shared/src/ai/`, `apps/cloud-relay/src/__tests__/`.
-3. **Пошаговый план исполнения:**
-   - **Шаг 1 (Подписанный Manifest Endpoint):** добавить в `apps/cloud-relay` маршрут `GET /manifests/model-manifest-v2.json` с кэшированием `ETag`, инкрементальным `manifestSeq`, списком актуальных моделей (`gpt-*`, `gemini-*`, `yandexgpt`, `gigachat`, `whisper/sherpa-onnx` веса + SHA-256), `serverNowIso` (защита от CMOS clock skew `MINE-24`) и Ed25519 подписью.
-   - **Шаг 2 (Sealed AI Proxy):** реализовать `POST /ai-gateway/chat/completions` и `POST /ai-gateway/audio/transcriptions` в `apps/cloud-relay`:
-     - проверяет Ed25519 лицензию клиники + `HMAC-nonce` (с окном допуска `serverNowIso` ± 5 мин);
-     - проверяет 4-уровневую квоту/rate-limit (в т.ч. жёсткий cap для `demo`);
-     - подставляет платформенный API-ключ из ENV сервера РФ **строго в оперативке релея** (`0` байт ключа возвращается клиенту!) и стримит ответ (SSE / JSON) с `flush_interval` без буферизации.
-   - **Шаг 3 (Анти-утечка логов):** гарантировать `redactInlineUrlSecrets` и запрет логирования ПДн-текстов сообщений на релее (`0 PHI at rest`).
-4. **Подводные камни:** не использовать `withSuperuserBypass` и не хранить историю переписок пациентов на `cloud-relay`; обязательно ставить `AbortSignal.timeout` на исходящий `fetch` к LLM-провайдеру.
-5. **DoD и верификация:** `npm run typecheck` в `apps/cloud-relay` = `0`, 6Г-тест проксирования + проверки Ed25519 подписи манифеста + `401` при невалидной лицензии + отклонение устаревшего `manifestSeq` = `PASS`.
+### `W04` · Живой `Sealed AI Gateway Relay` & `ModelManifestV2` CDN (`MINE-08 / MINE-24 / MINE-34`)
+**Приоритет:** 🔴 P0 (ключевой предохранитель от утечки платформенных LLM-ключей из `.exe`/`.apk` и сбоя на ПК со сбитой CMOS-батарейкой) | **DDL:** Нет (`apps/cloud-relay`)
+
+1. **Реальная телеметрия проблемы на диске:** В основном API (`d7fb4e24a3`) клиентский валидатор `apps/api/src/ai/modelManifestV2.ts` и роут `GET /api/ai/models/availability` уже умеют проверять Ed25519 подпись манифеста и вычислять `clockOffsetMs` (`MINE-24`), однако в `apps/cloud-relay` ещё нет живых серверных эндпоинтов отдачи подписанного `ModelManifestV2` и защищённого проксирования AI-вызовов. Без этого клиники с локальным `.exe` не могут пользоваться облачным ИИ по платформенной подписке без риска декомпиляции ключей, а при сбитых часах на материнской плате клиники HMAC-подпись запросов к релею всегда даёт `401 Unauthorized`.
+2. **Архитектура `Zero-PHI Sealed AI Relay`:** Сервер `apps/cloud-relay` — **строго транзитный шлюз** без сохранения персональных данных пациентов (`0 PHI at rest`!): (а) Клиника подписывает запрос своим приватным ключом лицензии / `clinicRelayToken` + `HMAC-nonce` + `clientTimestamp`; (б) Релей проверяет подпись и при смещении часов клиента возвращает свежий `serverNowIso` (`MINE-24`), чтобы `ModelManifestV2` откалибровал `clockOffsetMs`; (в) Релей проверяет лимит стоимости и тир лицензии, подставляет платформенный API-ключ провайдера (`OpenAI / Gemini / YandexGPT / GigaChat / SaluteSpeech`) из своих серверных ENV и стримит ответ обратно в клинику по SSE; (г) При включённой политике `rf_only` релей физически блокирует вызов зарубежных моделей (возвращая `403 RF_ONLY_POLICY_VIOLATION`).
+3. **Точный скоуп файлов:** `apps/cloud-relay/src/**` (`routes/manifest.ts`, `routes/aiGateway.ts`, `services/manifestSigner.ts`, `services/licenseAuthGuard.ts`, `services/rfPolicyRouter.ts`, `services/rateLimitBuckets.ts`), `apps/api/src/ai/modelManifestV2.ts`, `packages/shared/src/ai/modelManifestTypes.ts`, `apps/cloud-relay/src/__tests__/`.
+4. **Пошаговый план Шага 1 — `GET /manifests/model-manifest-v2.json` с Anti-Rollback (`manifestSeq`):** Генерация и кэширование JSON-манифеста, подписанного Ed25519 приватным ключом релея: содержит `manifestSeq` (монотонно растущий номер), `serverNowIso`, `models[]` (актуальные ID моделей без хардкода устаревших!), `sttPackages[]` (URL на российском CDN + реальный `sha256` и `sizeBytes`). Отдача с `ETag` и `Cache-Control: public, max-age=300`.
+5. **Пошаговый план Шага 2 — `POST /ai-gateway/chat/completions` и `/audio/transcriptions`:** Проверка Ed25519 лицензии клиники и HMAC-nonce с допуском `serverNowIso ± 300s` (плюс специальный заголовок `X-Dente-Server-Time` в ответе `401`, чтобы клиент мог разово пересинхронизировать `clockOffsetMs` и повторить запрос!). Внедрение раздельных лимитов (`demo`: жесткий дневной кап в копейках/токенах, `clinic_pro`: высокий лимит).
+6. **Пошаговый план Шага 3 — `rf_only` Enforcement & Log Redaction:** Жёсткая маршрутизация при `rf_only = true` только на `YandexGPT / GigaChat / SaluteSpeech`, плюс Fastify `pino` redactor, гарантирующий, что в логах `cloud-relay` никогда не окажется ни `Authorization`, ни `messages[].content`, ни аудио-буфера!
+7. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **АБСОЛЮТНЫЙ БАН** на запись текстов жалоб/диагнозов пациентов или аудиофайлов диктовки в БД/логи/кэш на сервере `cloud-relay` (`0 PHI at rest`)!
+   - **Запрещено** пересылать клиентские BYOK-ключи на релей — BYOK-клиники ходят напрямую из своего Fastify через `ClinicSecretVaultService`.
+   - **Запрещено** принимать `ModelManifestV2` с меньшим `manifestSeq`, чем уже сохранён на клиенте (anti-rollback защита от подсовывания старого скомпрометированного манифеста).
+8. **6Г-Тестирование:** Тест Ed25519 подписи манифеста и отказа при уменьшении `manifestSeq`; тест `MINE-24` (имитация часов клиента `-2 часа` -> автокалибровка через `serverNowIso` -> успешный повторный запрос); тест `rf_only` (отклонение `gemini` с `403`, пропуск `yandexgpt`); тест проверки отсутствия `PHI` и ключей в логах релея.
+9. **Машинный DoD:** `apps/cloud-relay` `tsc = 0`; все unit + integration тесты `apps/cloud-relay` `PASS`; `check:backend-rot = 0`.
 
 ---
 
 ### `W05` · Нативный On-Device STT Бинарник + UI Диагностики & `photo_triage_vision` (`V2–V5` Финал)
-1. **Проблема сейчас:** В `d7fb4e24a3` заложены TS WAV-ресемплер, DPAPI-карантин `app_data/models/stt/` и `photo_triage_vision` на бэке, но (а) в каталоге весов `sha256: null`, т.к. нет реальной обвязки скачивания/запуска нативного `sherpa-onnx` / `whisper-cli`, (б) в UI Настроек ИИ нет панели скачивания/проверки офлайн-голоса, и (в) в фотопротоколе не выведен чип авто-триажа качества кадра (`photo_triage_vision`).
-2. **Точный скоуп файлов:** `electron/src/stt/**`, `apps/api/src/speech/**`, `apps/web/src/features/settings-onboarding/sections/ai/**`, `apps/web/src/components/photography/`.
-3. **Пошаговый план исполнения:**
-   - **Шаг 1 (On-Demand Downloader + SHA-256 Verifier):** реализовать потоковую загрузку выбранного STT-пакета из `ModelManifestV2` (`sherpa-onnx-ru` / `whisper-base` / `gigaam-int8`) в `app_data/models/stt/` (строго ВНЕ `slot_a/slot_b` и `DENTETB2`!) с проверкой `SHA-256` до активации и кнопкой удаления.
-   - **Шаг 2 (Process Runner под `MemoryTier`):** запускать бинарник с `Job Object` / `timeoutMs`, проверкой `ElectronResourceLeaseArbitrator` (`MINE-15` на 4 ГБ ПК выгружает конфликтующий ML-воркер!) и честным fallback на облако РФ при отсутствии бинарника.
-   - **Шаг 3 (UI в Настройках ИИ — строго `8zg` без дев-понта):** спокойная карточка «Голосовая диктовка без интернета» (выбор пакета, размер в МБ, кнопка «Скачать» / «Удалить» / «Проверить микрофон», **0** упоминаний `ONNX`, `INT8`, `BiDi`, `<50мс`).
-   - **Шаг 4 (UI Фотомоста):** подключить бейдж `photo_triage_vision` в фотопротоколе («Снимок чёткий» / «Смазан, лучше переснять»).
-4. **DoD и верификация:** Electron + API + Web тесты PASS, `4-State PNG` панели ИИ и фотопротокола + `flash`-критик `ACCEPT`.
+**Приоритет:** 🟠 P1 (рабочий офлайн-голос на Windows + спокойный UI качества фотопротокола) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** В `d7fb4e24a3` заложены TS WAV-ресемплер, DPAPI-карантин `app_data/models/stt/`, менеджер весов и backend-эндпоинт `photo_triage_vision`, но остались 3 незакрытых звена: (а) в каталоге моделей отсутствуют реальные загружаемые пакеты и связка запуска `sherpa-onnx` / `whisper-cli` в Electron; (б) в Настройках ИИ (`apps/web/src/features/settings-onboarding/sections/ai/`) нет панели управления локальными голосовыми пакетами в стиле Telegram; (в) в UI фотопротокола (`components/photography/`) не рендерится спокойный результат оценки снимка `photo_triage_vision`.
+2. **Точный скоуп файлов:** `electron/src/stt/**` (`sttDownloader.cjs`, `sttRunner.cjs`, `sttCatalog.cjs`), `apps/api/src/speech/**`, `apps/web/src/features/settings-onboarding/sections/ai/OfflineVoiceSettingsCard.tsx`, `apps/web/src/components/photography/PhotoTriageBadge.tsx`.
+3. **Пошаговый план Шага 1 — Потоковый загрузчик весов с SHA-256 и атомарной заменой:** Загрузка выбранного пакета (при наличии URL и `sha256` в `ModelManifestV2`) в `app_data/models/stt/.tmp/<id>`, проверка контрольной суммы `SHA-256` потоково, затем атомарный `fs.rename` в целевую папку. Поддержка паузы/отмены и кнопки «Удалить пакет (освободить диск)».
+4. **Пошаговый план Шага 2 — Запуск `sherpa-onnx` через `Job Object` + `ElectronResourceLeaseArbitrator` (`MINE-15`):** При старте диктовки в офлайне запрашивается слот у арбитража памяти (`W24`). На 4 ГБ ПК арбитр сначала просит КЛКТ/бэкфилл освободить память, затем запускает бинарник с `windowsHide: true` и выгружает процесс по `idleUnloadMs = 30_000` после окончания диктовки. При отсутствии скачанного пакета — честный fallback на облачный Gemini Live / РФ STT.
+5. **Пошаговый план Шага 3 — Клинический UI без дев-жаргона (`8zg`):** В Настройках ИИ карточка «Голосовой помощник без интернета»: простые варианты «Компактный (~75 МБ)» и «Повышенной точности (~240 МБ)», статус скачивания, кнопка «Проверить микрофон». **Ноль** слов `ONNX`, `INT8`, `sherpa`, `whisper`, `BiDi`, `<50мс`! В фотопротоколе — мягкий бейдж «Чёткий снимок» / «Немного размыто — при желании переснимите» (Primary CTA «Сохранить» никогда не блокируется!).
+6. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** класть веса моделей внутрь `slot_a`/`slot_b` или включать их в архив `DENTETB2`!
+   - **Запрещено** держать STT-модель в оперативной памяти постоянно на 4 ГБ ПК!
+   - **Запрещено** блокировать диктовку или сохранение фото из-за `photo_triage_vision` предупреждения (`8e`)!
+7. **6Г-Тестирование + 4-State Proof:** Тест потокового скачивания и отклонения битого `SHA-256` в `sttDownloader.test.cjs`, тест `idleUnloadMs` выгрузки, тест UI `OfflineVoiceSettingsCard` и `PhotoTriageBadge` + `4-State PNG` + `flash` `ACCEPT`.
+8. **Машинный DoD:** Electron/API/Web тесты `PASS`; `4-State PNG` `ACCEPT`; `check:ui-purity` = `0`.
 
 ---
 
 ### `W06` · Массовый Сапёрный Прожиг `quality-ratchet` (`TOTAL DEBT 5 420 → < 2 500`)
-1. **Проблема сейчас:** После `fa9d015d0d` `TOTAL DEBT = 5 420` (`as T = 2 752`, `test casts = 1 030`, `x! = 443`, `as Record = 94`, `empty catch = 72`, `test-early-return-guard = 963`).
-2. **Нарезка на 4 параллельных батча (строго Disjoint File Scopes для Гидрогенов):**
-   - `W06A` (`apps/api/src/services/**`): выжечь все `empty-catch`, `as Record` и `as T` через Zod `safeParse` и `isPlainRecord`.
-   - `W06B` (`apps/web/src/services/**` + `apps/web/src/hooks/**`): выжечь `as T` на ответах API через `unwrapApiEnvelope` + type guards + `clientLogger.warn`.
-   - `W06C` (`packages/shared/src/**`): зачистить оставшиеся `x!` и `as T` (оставить только `0` на I/O и парсерах).
-   - `W06D` (`tests/**`): переписать `test-unsafe-double-cast` и `test-early-return-guard` (`963 → <= 450`) на строгие `assert.ok` и реальные фикстуры.
-3. **Закон Двойного Счётчика:** при сносе кастов число ошибок `tsc` обязано падать (либо оставаться `0`). После каждого батча L1 прогоняет `npm run check:ratchet` (с ужесточением `sanitary-baseline.json`).
+**Приоритет:** 🟡 P2 (4 параллельных Disjoint-пакета, идеально под Hydrogen) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** По замеру `fa9d015d0d` в храповике `check:ratchet` зафиксировано **`5 420` единиц технического долга**: `as T = 2 752`, `test casts = 1 030`, `x! = 443`, `as Record = 94`, `empty catch = 72`, `test-early-return-guard = 963`. Эти паттерны маскируют реальные падения в рантайме (тихие `catch {}`), пропускают мусор на I/O-границах (`JSON.parse(...) as Payload`) и делают часть тестов нечувствительными к ошибкам (`if (!res.ok) return;`).
+2. **Строгое разделение на 4 непересекающихся пакета (`Disjoint File Scopes`):**
+   - **`W06A` (`apps/api/src/services/**`):** Выжечь все `empty-catch`, `as Record` и `as T` на БД/JSON/внешнем I/O через `isPlainRecord`, Zod `safeParse`, явные `logger.warn` и правильную обработку ошибок.
+   - **`W06B` (`apps/api/src/routes/**` и `apps/api/tests/**`):** Снять все `as T` в контроллерах, добить `test-early-return-guard` и `test casts` в API-тестах (подставляя реальные assert вместо `return`).
+   - **`W06C` (`apps/web/src/components/**` и `apps/web/src/services/**`):** Зачистить не-null assertions (`x!`), `empty-catch` в UI-обработчиках и слепые касты в `fetch`/store-адаптерах.
+   - **`W06D` (`apps/web/src/features/**`, `packages/shared/**` и Web-тесты):** Добить касты и `early-return` в тестовых спеках фронта и общих библиотеках.
+3. **Инженерная методика замены (без «косметического обхода»):** (1) `empty catch {}` → либо логирование ошибки + перевод UI/сервиса в честное состояние ошибки, либо явный проброс; (2) `x as MyType` на внешнем вводе → `const parsed = MySchema.safeParse(x); if (!parsed.success) throw ...` или типовой предикат `isMyType(x)`; (3) `arr.find(...)!` → `const found = arr.find(...); if (!found) throw new Error(...)` или корректная ветка отсутствия; (4) `if (!res.ok) return;` в тесте → `expect(res.ok).toBe(true);`!
+4. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** менять `as T` на `as unknown as T` (это двойной каст, он всё равно не валидирует данные!).
+   - **Запрещено** ослаблять правила `scripts/quality-ratchet.mjs` или добавлять `// @ts-ignore` / `// eslint-disable`.
+   - **Запрещено** в 4-воркерной работе пересекаться по файлам между `W06A..W06D` — строгие пути директорий; обновление общих счётчиков в `SYSTEMIC_ROT_RATCHET.md` делает только L1 после приёмки всех 4 пакетов!
+5. **Машинный DoD:** `node scripts/quality-ratchet.mjs` → **`TOTAL DEBT < 2 500`** (`EXIT 0` с пережатием потолков!); `typecheck` across all workspaces = `0`; полный прогон изменённых тестов = `PASS`.
 
 ---
 
-## ЭШЕЛОН II — Тотальный UI Kit 2.0 (`2 776 → 0`) и 5 Экранов Первого Дня (`W07–W14`)
+## ЭШЕЛОН II — Тотальный UI Kit 2.0 до Нуля и 5 Экранов Первого Дня (`W07–W14`)
 
-> **Единые правила для всех волн `W07–W12` (UI Kit 2.0):**
-> - Заменять сырые `<button>`, `<input>`, `<select>`, `<textarea>`, `<input type="checkbox|radio|range|date|file">` и самописные модалки `fixed inset-0` строго на канонические примитивы из `apps/web/src/components/ui/` (`DenteButton`, `DenteInput`, `DenteSelect`, `DenteTextarea`, `DenteCheckbox`, `ResponsiveModalSurface`, `DenteBadge`, `DenteMoney`).
-> - Внутри таблиц и повторяющихся карточек — **ТОЛЬКО `variant="secondary"` или `"ghost"`**, ровно **1 `variant="primary"` (`#0d9488`)** на весь экран/модалку (`8am`).
-> - На `<= 768px` все тач-таргеты `>= 44×44px`, `0px` горизонтального скролла (`scrollWidth <= innerWidth`), `0` обрезаний `...` на кнопках и табах.
-> - **Обязательная двойная приёмка:** каждый домен снимает 4-State PNG (`1440×900` Light/Dark + `390×844` Light/Dark внутри живого `AppShell` на `http://127.0.0.1:5173/`), прогоняет своего `flash`-критика до `ACCEPT` и сдаёт L1 на финального критика.
+> **Единый дизайн-контракт Эшелона II:** Все волны `W07–W14` обязаны соблюдать 8 осей UI, `MOBILE_DESIGN_APPLE_HIG.md` (`BottomSheetSurface` на `<= 768px`, тач-таргеты `>= 44px` строго внутри `@media (max-width: 768px)` / `html.mobile-touch-shell`, ноль глобального `(pointer: coarse)`), `DenteSelect`/`DenteButton`/`DenteInput`/`DenteModal`, ноль дев-жаргона (`8zg`) и завершаться **4-State Proof (PC Light/Dark + Mobile Light/Dark) + проверкой 2× `flash`-критиков**.
 
-### `W07` · `UK-2A`: Расписание (`components/schedule/**` — `513` raw контролов + `5` `adminSecret`)
-1. **Живой срез `10.12`:** `502` файла, **`420` `<button>`, `40` `<input>`, `39` `<select>`, `14` `fixed inset-0`**, **`5` `denteAdminSecretRequestHeaders`** (`clinical_admin_secret_leak`) и **`44` прямых `fetch()`**! Это самый крупный очаг технического долга на фронте.
-2. **План работ:**
-   - Разбить внутренне на подгруппы (`scheduleGrid/`, `appointmentModal/`, `doctorFreeSlots/`, `scheduleViewModules/`, `mobile/`), пошагово переведя все кнопки/инпуты/селекты/модалки на `@/components/ui`.
-   - Выжечь все `5` `denteAdminSecretRequestHeaders` в `schedule/` → `denteClinicalReadHeaders` / `denteClinicalMutationHeaders` + UUIDv7 `Idempotency-Key`.
-   - Убедиться, что на `390×844` в `ScheduleMobileAgendaView` сверху строго `<= 2` полосы (`48px` шапка + `ScheduleMobileWeekStrip`), `0` дублирующих полос `Сегодня | Завтра`, и sticky CTA «Новая запись» в Thumb Zone.
-3. **DoD:** `node scripts/check-ui-purity.mjs --list ...` по `components/schedule` = **`0`**, `4-State PNG` расписания (Лента, Сетка, Модалка записи, Свободные окна) `ACCEPT`, `schedule` тесты PASS.
+---
 
-### `W08` · `UK-2B`: Приём, ЭМК, Диагностика, Copilot, Анестезия и Экстренные (`177` raw контролов)
-1. **Живой срез `10.12`:** `components/visit` (`45` raw, `30` `fetch`), `components/emr` (`51`), `components/diagnostics` (`80`), `components/copilot` (`37`, `48` `fetch`), `components/anesthesia` (`41`), `components/emergency` (`44`). *(Стоп-зона пока работает `cae5aee1`: не трогать `VisitTabNav.tsx` до его коммита!)*
-2. **План работ:**
-   - Перевести кнопки, формы и модалки всех 6 модулей на UI Kit 2.0 (`ResponsiveModalSurface`, `DenteButton`, `DenteInput`, `DenteSelect`).
-   - В `components/diagnostics/` и `components/emr/` проверить отсутствие дублей кнопки «Норма» и отсутствие блокировки (`disabled`) кнопок «Сохранить / Печать» (`8e`).
-   - В `components/anesthesia/` убедиться, что соблюдается табу `8y` (никаких калькуляторов токсичности — только справочный выбор препарата и дозы из проведённой процедуры).
-3. **DoD:** `check:ui-purity` по всем 6 папкам = **`0`**, `4-State PNG` приёма, ЭМК и шторки Copilot `ACCEPT`.
+### `W07` · Искоренение Сырого UI в `schedule/` (`513` raw-элементов + `44` сырых `fetch` + `5` `adminSecret`, `F3`)
+**Приоритет:** 🔴 P0 (главный экран регистратуры и врача, 80% рабочего времени клиники) | **DDL:** Нет
 
-### `W09` · `UK-2C`: Настройки и Онбординг (`components/settings` `289` + `features/settings-onboarding` `34`)
-1. **Живой срез `10.12`:** `400 + 73` файла, **`233 + 15` `<input>`, `46 + 3` `<select>`, `5 + 16` `<button>`, `5` `fixed inset-0`**.
-2. **План работ:** Заменить все сырые поля форм настроек на `DenteFormField` + `DenteInput` + `DenteSelect` + `DenteButton` (с поддержкой серверных `fieldErrors` из Zod `UK-1`), унифицировать отступы и `ResponsiveModalSurface` на `390×844` (`>= 44px`).
-3. **DoD:** `check:ui-purity` в обоих каталогах = **`0`**, `4-State PNG` ключевых вкладок Настроек и `ClinicLaunchWizard` `ACCEPT`.
+1. **Реальная телеметрия проблемы на диске:** По замеру `release_waves_census.cjs` папка `apps/web/src/components/schedule/**` является абсолютным антирекордом техдолга UI: **`513` сырых `<button>/<input>/<select>`** вместо унифицированного UI Kit 2.0, **`44` прямых `fetch`** в обход типизированного клиента с `Idempotency-Key` и проверкой `res.ok`, и **`5` утечек `adminSecret` заголовков**! Это порождает рассинхрон стиля кнопок, обрезание табов на мобильных, потерю черновика при 500-й ошибке и риск утечки админ-секрета на клиенте.
+2. **Точный скоуп файлов:** `apps/web/src/components/schedule/**`, `apps/web/src/services/scheduleApi.ts`, `apps/web/src/hooks/useSchedule*.ts`.
+3. **Пошаговый план Шага 1 — Полный снос 5 `adminSecret` заголовков и перевод 44 `fetch` на `scheduleApi.ts`:** Заменить все прямые `fetch` и админ-секреты на вызовы через `apiClient` (`staffToken || clinicToken` + `Idempotency-Key` UUIDv7 на создании/переносе/отмене записи + честная обработка `409 SLOT_CONFLICT` и `4xx/5xx` без закрытия модалки при сбое!).
+4. **Пошаговый план Шага 2 — Замена 513 сырых контролов на UI Kit 2.0 (`DenteButton`, `DenteSelect`, `DenteInput`, `SegmentedControl`):** Привести все тулбары, фильтры врачей/кресел, слоты и поповеры записи к единым токенам (`var(--primary)` ровно 1 раз для главной CTA «Новая запись», в карточках и таблицах только Secondary/Ghost, меню/поповеры через `createPortal`).
+5. **Пошаговый план Шага 3 — Полировка Apple HIG для `<= 768px` и `solo_doctor` (`8n`):** На мобильном `390x844` расписание должно иметь строго `<= 2` полосы сверху (Полоса 1: месяц + `Лента | Сетка`, Полоса 2: `ScheduleMobileWeekStrip` БЕЗ дубля «Сегодня | Завтра»), фильтр ассистентов скрыт для `solo_doctor`, кнопка «Новая запись» sticky в Thumb Zone (`>= 44px`).
+6. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** сбрасывать форму записи пациента при фоновом обновлении расписания или 4xx ошибке сервера (`<Modal key={...}>` + сохранение черновика!).
+   - **Запрещено** вешать `disabled` на кнопку «Записать» из-за необязательных полей вроде отчества, email или выбора ассистента (`8e`, `8n`).
+   - **Запрещено** закрывать модалку новой записи, если `POST /appointments` вернул `409/500`!
+7. **6Г-Тестирование + 4-State Proof:** Интеграционные тесты создания/переноса/конфликта записи (модалка остаётся открытой с введёнными данными при 409/500!), проверка `check:ui-purity` на `components/schedule`, `4-State PNG` (День, Неделя, Модалка записи, Лист ожидания) + `2× flash` `ACCEPT`.
+8. **Машинный DoD:** `components/schedule/**`: raw controls `<= 15` (только специализированные ячейки сетки с `role="gridcell"`), сырых `fetch` = **`0`**, `adminSecret` = **`0`**; `4-State PNG` `ACCEPT`.
 
-### `W10` · `UK-4A`: Документы, ЕГИСЗ, Портал, Коммуникации и Маркетинг (`358` raw контролов)
-1. **Живой срез `10.12`:** `components/documents` (`288` raw — `256` инпутов в редакторах бланков!), `egisz` (`24`), `portal` (`23`), `communications` (`23`), `marketing` (`23`).
-2. **План работ:** В `documents/` вынести повторяющиеся текстовые поля бланков в компактный `<DenteInput>` без поломки превью A4 (`@media print` в `DentePrintEngine` должен оставаться строго чёрным по белому `#ffffff / #111827`!). Дожать 23 инпута в `portal`, `communications`, `marketing` и 24 в `egisz`.
-3. **DoD:** `check:ui-purity` = **`0`** по этим 5 доменам, `DentePrintEngine` и портал пациента `4-State PNG ACCEPT`.
+---
 
-### `W11` · `UK-4B`: Радиология, PACS и Фотопротокол (`imaging` `179` + `radiology` `133` + `photography` `22`)
-1. **Живой срез `10.12`:** `components/imaging` (`146` `<button>`, `21` `<input>`, `6` `<select>`, `6` модалок), `components/radiology` (`81` `<input>`, `22` `fixed inset-0`, `17` `<select>`, `13` `<button>`), `components/photography` (`22` raw).
-2. **План работ:** Перевести панели на `@/components/ui` с тёмными Darkroom-токенами (`8zg` — **никакой светлой темы на КЛКТ!**), убрать лишнее нагромождение кнопок на 1-м слое в свёрнутые блоки или `<DenteSelect>`, починить возможную утечку скролла в модалках.
-3. **DoD:** `check:ui-purity` = **`0`**, Darkroom `Tab-by-Tab` PNG (`MPR`, `Панорама`, `Эндо`, `Имплант`, `3D`) + `photography` `4-State PNG` `flash`-критик `ACCEPT`.
+### `W08` · Искоренение Сырого UI в `settings/` и `features/settings-onboarding/` (`323` raw + `80` `fetch`, `F3 / S4 / S6`)
+**Приоритет:** 🟠 P1 (первое впечатление директора при настройке клиники и ИИ-центра) | **DDL:** Нет
 
-### `W12` · `UK-5`: Финальный Дожиг `check:ui-purity = 0` (`patients` `117` + Хвосты)
-1. **Живой срез `10.12`:** `components/patients` (`117` raw, `51` `fetch`), `components/headerModules` (`25`), `components/workspace` (`27`), `components/doctor-portal` (`24`), `components/ui` (`32` — проверить внутренние примитивы), `components/treatment-plans` (`20`), `components/orthodontics` (`27`).
-2. **План работ:** Добить остатки по `node scripts/check-ui-purity.mjs --list ...` до **абсолютного нуля** по каждому из 34 правил, обновить `scripts/config/ui-purity-baseline.json` (закрепить все потолки = `0`!).
-3. **DoD:** `npm run check:ui-purity` → **`0 / 0`** (ни одного сырого контрола или inline-стиля во всём `apps/web/src`!).
+1. **Реальная телеметрия проблемы на диске:** По замеру `release_waves_census.cjs` в `components/settings/` и `features/settings-onboarding/` накоплено **`323` сырых контрола (`289 + 34`)** и **`80` прямых `fetch`** (в обход единого API-клиента и `SETTINGS_REGISTRY`). Часть вкладок до сих пор использует разнородные `<select>`, мелкие `px`-инпуты без `var(--line)` фокуса, не сохраняет изменения при переключении таба без предупреждения и допускает попадание технического жаргона в пользовательский интерфейс.
+2. **Точный скоуп файлов:** `apps/web/src/components/settings/**`, `apps/web/src/features/settings-onboarding/**`, `apps/web/src/services/settingsApi.ts`.
+3. **Пошаговый план Шага 1 — Перевод 80 прямых `fetch` на `settingsApi.ts`:** Единый типизированный транспорт (поддержка 4 скоупов настроек `Clinic / Branch / Staff / ItAdmin` из `SETTINGS_REGISTRY`), `Idempotency-Key` на мутациях, честный разбор `4xx/5xx` с отображением точной ошибки поля.
+4. **Пошаговый план Шага 2 — Унификация 323 контролов под UI Kit 2.0 и `SETTINGS_REGISTRY`:** Замена всех `<select>` на `<DenteSelect>` (рендер выпадающих меню через `createPortal`), кнопок на `<DenteButton>`, переключателей на единый `<DenteSwitch>` / `<SegmentedControl>`. Скрытые тех-разделы (MCP Hub, DLP, системные релеи) строго изолируются внутри `ItAdmin Console` (недоступны врачу/админу).
+5. **Пошаговый план Шага 3 — Изгнание двойных баров сохранения и мобильная адаптация:** Единый чистый паттерн сохранения (либо авто-сохранение с тихим индикатором «Сохранено», либо 1 sticky-бар при наличии несохранённых правок `isDirty` — но никогда 2 конкурирующие кнопки «Сохранить» сверху и снизу!).
+6. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** показывать врачу или администратору в обычных настройках слова `MCP`, `RAG`, `Webhook`, `JSONB`, `DLP`, `Ed25519` (`8zg`) — технические настройки живут строго в скрытом `IT-Admin` контуре!
+   - **Запрещено** сбрасывать введённые ключи или реквизиты клиники при получении `409/422` от сервера!
+7. **6Г-Тестирование + 4-State Proof:** Тест сохранения 4 скоупов настроек и защиты от потери `isDirty`, `check:ui-purity` = `0`, `4-State PNG` ключевых вкладок настроек + `2× flash` `ACCEPT`.
+8. **Машинный DoD:** Raw controls в `settings/` + `settings-onboarding/` **`<= 10`**, сырых `fetch` = **`0`**; `4-State PNG` `ACCEPT`.
 
-### `W13` · `F1-D Final`: Перевод 5 Главных Экранов на `useClinicQuery` + `/api/bootstrap` (`MINE-18`)
-1. **Проблема сейчас:** Движок `useClinicQuery` (`apps/web/src/lib/query/`) написан и работает в 24 файлах, но главные экраны (`schedule`, `patients`, `visit`, `copilot`, `settings`) всё ещё делают `250+` прямых `fetch()` мимо кэша.
-2. **План работ:**
-   - Внедрить `useClinicQuery` + `ETag /api/catalogs/*` для справочников (прейскурант, врачи, кресла, шаблоны) и `useClinicBootstrapQuery` при старте оболочки.
-   - Перевести `PatientsView`, `ScheduleView`, `VisitView`, `ExecutiveDashboard` и `InvoicesView` на канонические Query-хуки + `useClinicMutation` с автоматической инвалидацией ключей после записи (`8zq`).
-3. **DoD:** Количество прямых `fetch()` в `apps/web/src` снижено на `>= 75%`, переключение между 5 главными экранами не показывает лишних спиннеров и не теряет свежесозданные записи без `F5`.
+---
 
-### `W14` · `framer-motion` Purge + Аудит «Соло-Врач: Первые 15 Минут» (`MINE-29 / 8n`)
-1. **План работ:**
-   - Убрать `framer-motion` из оставшихся файлов `apps/web/src/components/leads/**` (`LeadCard`, `LeadConvertModal`, `LeadFormModal`, `LeadMobileFeedCard`, `LeadKanbanColumn`, `leadCardStyles`, `leadsFunnelAnalyticsModules/types`), заменить на `02-motion.css` + `.low-spec-mode` guard, удалить `framer-motion` из `apps/web/package.json`.
-   - Пройти сквозной пользовательский путь роли `solo_doctor` (1–2 кресла): Регистрация/Запуск (`ClinicLaunchWizard`) → Расписание → Карта пациента → Приём/Одонтограмма/План → Касса (без ИНН физлиц) → Печать A4. Вычистить любые лишние попапы, подтверждения и корпоративные элементы (`0px` HQ/ЗТЛ/кураторов/ЗП-сеток).
-2. **DoD:** `batch_search("framer-motion", "apps/web/src") = 0`, bundle size уменьшен, `4-State PNG` 5 экранов соло-врача `ACCEPT`.
+### `W09` · Искоренение Сырого UI в `documents/` & Swiss Print Kit A4 (`288` raw, `F10-A / F10-B`)
+**Приоритет:** 🟠 P1 (договоры, ИДС, акты 3-НДФЛ, наряды и брендинг клиники на печати A4) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** В `components/documents/**` лежит **`288` сырых контролов**. Студия документов — лицо клиники в руках пациента (договор, ИДС по Приказу Минздрава, план лечения, счёт, справка на налоговый вычет, памятка после удаления). Сейчас интерфейс конструктора бланков перегружен разномастными контролами, а часть печатных форм при экспорте/печати A4 съезжает по полям, рвёт таблицы посреди строки или игнорирует логотип/штамп клиники (`F10-B`).
+2. **Точный скоуп файлов:** `apps/web/src/components/documents/**`, `apps/web/src/components/print/swissPrintKit/**`, `apps/web/src/styles/print.css`.
+3. **Пошаговый план Шага 1 — Рефакторинг 288 контролов на UI Kit 2.0 + `DocumentsStudioHeader`:** Вычистить тулбар студии документов, оставить в `<DenteSelect>` выбор языка бланка (`patient.preferredLocale` из `W17`), выбор шаблона и 1 Primary CTA «Печать / PDF».
+4. **Пошаговый план Шага 2 — Швейцарская сетка печати `Swiss Print Kit A4` (`@media print`):** Жёсткие отступы A4 (`15mm / 12mm`), `break-inside: avoid` для подписей, QR-оплаты и строк сметы, повторяющийся `thead` при многостраничной смете, автоматическая подстановка логотипа, реквизитов клиники из `CountryFiscalProfile` (`RU`/`KZ`/`UZ`) и факсимиле/печати (при разрешённом типе документа).
+5. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** в печатных бланках ИДС или договора терять обязательные юридические поля (ФИО врача, дата, № лицензии клиники, перечень рисков вмешательства)!
+   - **Запрещено** при печати в PDF выводить фоновые тёмные цвета Dark Theme — `@media print` обязан принудительно переключаться в чистый белый лист `#ffffff` + чёрный чёткий текст `#000000`!
+6. **6Г-Тестирование + 4-State Proof:** Проверка генерации PDF/Print Preview для договора, ИДС, сметы на 40 позиций (перенос страниц без разрыва строк!) + `4-State PNG` `DocumentsStudio` + `flash` `ACCEPT`.
+7. **Машинный DoD:** Raw controls в `documents/` **`<= 10`**; Print Preview тест 5 типов документов `PASS`; `4-State PNG` `ACCEPT`.
+
+---
+
+### `W10` · Искоренение Сырого UI в `patients/` (`117` raw + `51` `fetch`) и Ликвидация Дублей Поиска (`F3`)
+**Приоритет:** 🔴 P0 (карта пациента — центральный хаб клиники) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** В `components/patients/**` зафиксировано **`117` сырых контролов** и **`51` прямой `fetch`**. В карточке пациента не должно быть каши из разных кнопок, утечки `adminSecret` или сброса редактируемых полей (жалобы/анамнез/контакты) при фоновом refetch!
+2. **Точный скоуп файлов:** `apps/web/src/components/patients/**`, `apps/web/src/services/patientsApi.ts`.
+3. **Пошаговый план Шага 1 — Перевод 51 `fetch` на `patientsApi.ts`:** Единые заголовки `staffToken || clinicToken`, `Idempotency-Key` на карточку и аллергии, мгновенный вывод `⚠️` аллергий спокойной строкой (0 блокировок по `8y`).
+4. **Пошаговый план Шага 2 — Унификация 117 контролов и `<Modal key={patientId} />` + `resetDraft()`:** Убрать inline-стили, перевести табы на единый `SegmentedControl`, обеспечить стабильную шапку карточки пациента `<= 110px` высоты (`MINE-33`) и отсутствие `0px` горизонтального скролла на `390x844`.
+5. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** удалять или скрывать красную/янтарную строку аллергий и хронических заболеваний (`⚠️ Аллергия: Лидокаин`) при прокрутке карточки!
+   - **Запрещено** терять введённые заметки администратора при переключении вкладок внутри карточки пациента!
+6. **6Г-Тестирование + 4-State Proof:** Тест сохранения и фонового обновления карточки пациента без потери черновика, `check:ui-purity` = `0`, `4-State PNG` (Профиль, Финансы, Документы, Мобильная шторка) + `flash` `ACCEPT`.
+7. **Машинный DoD:** Raw controls **`<= 5`**, сырых `fetch` = **`0`**; `4-State PNG` `ACCEPT`.
+
+---
+
+### `W11` · Искоренение Сырого UI в `imaging/`, `radiology/`, `diagnostics/` & `photography/` (`414` raw, `F3 / F11`)
+**Приоритет:** 🟠 P1 (единый Darkroom стиль для рентгена и фотопротокола, 0 белых «вырвиглаз» пятен) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** Суммарно в визуальной диагностике лежит **`414` сырых контролов** (`imaging: 179`, `radiology: 133`, `diagnostics: 80`, `photography: 22`).
+2. **Точный скоуп файлов:** `apps/web/src/components/imaging/**`, `apps/web/src/components/radiology/**`, `apps/web/src/components/diagnostics/**`, `apps/web/src/components/photography/**`.
+3. **Пошаговый план Шага 1 — Перевод 414 контролов на UI Kit 2.0 Darkroom Preset:** Везде вьюпорт рентгена/КЛКТ строго тёмный (`#090d11`), все кнопки инструментов выровнены в боковую панель без съедания высоты сверху, редкие настройки внутри `<DenteSelect>` / поповера, 0 прямых `fetch`.
+4. **Пошаговый план Шага 2 — Обязательная интеграция `check:med-device-redlines`:** Проверить все подписи в `diagnostics/` и `radiology/` — ни одного диагноза от лица ИИ, только объективные измерения (плотность, углы, расстояния, визуальные заметки).
+5. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** добавлять светлые белые карточки или длинные верхние тулбары в Darkroom (рентгенологический вьюпорт требует максимума тёмного пространства для контраста снимка!).
+   - **Запрещено** забывать `ObjectURL.revokeObjectURL` при размонтировании фотопротокола/вьюпорта снимков!
+6. **6Г-Тестирование + 4-State Proof:** Тесты загрузки и очистки памяти фотопротокола/рентгена, `check:med-device-redlines` = `EXIT 0`, `Tab-by-Tab` Darkroom PNG + `4-State PNG` + `2× flash` `ACCEPT`.
+7. **Машинный DoD:** Raw controls в 4 папках **`<= 12`**, сырых `fetch` = **`0`**; `4-State` & `Darkroom PNG` `ACCEPT`.
+
+---
+
+### `W12` · Остаточный Хвост UI Kit 2.0: `emr/`, `visit/`, `emergency/`, `anesthesia/`, `copilot/`, `marketing/`, `portal/` (`370` raw)
+**Приоритет:** 🟠 P1 (финальная зачистка оставшихся доменов UI до нуля) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** По замеру `release_waves_census.cjs` в оставшихся доменах (`emr: 51`, `visit: 45`, `emergency: 44`, `anesthesia: 41`, `copilot: 37`, `ui: 32`, `orthodontics: 27`, `workspace: 27`, `headerModules: 25`, `doctor-portal: 24`, `egisz: 24`, `communications: 23`, `marketing: 23`, `portal: 23`, `treatment-plans: 20`) распределены **`~370` сырых контролов**.
+2. **Разбиение на 3 параллельных Disjoint-пакета для ускорения:**
+   - **`W12A` (Клиническое ядро):** `emr/`, `visit/`, `emergency/`, `anesthesia/`, `orthodontics/`, `treatment-plans/` (`~228` контролов) — особое внимание отсутствию калькуляторов токсичности анестезии и блокировок (`8y`), единому `<AmbientVisitBar>` `44px` и отсутствию дубля кнопки «Норма».
+   - **`W12B` (Ассистент, Шапка и База UI):** `copilot/`, `ui/`, `workspace/`, `headerModules/`, `doctor-portal/` (`~145` контролов) — доведение `<DentaAssistantDrawer>` (по умолчанию Режим Агента, ноль дев-понтов!), проверка `my-earnings` в портале врача.
+   - **`W12C` (Коммуникации, ЕГИСЗ и Портал Пациента):** `egisz/`, `communications/`, `marketing/`, `portal/` (`~93` контролов) — особое внимание мобильному виду портала пациента (`BottomSheetSurface`, `>= 44px`).
+3. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** в `anesthesia/` и `emergency/` добавлять модальные блокираторы времени при острой боли (`8e`/`8y`) — врач должен сохранить протокол мгновенно!
+   - **Запрещено** оставлять в `copilot/` слова `ReAct`, `BiDi`, `LLM`, `RAG`, `Token` на экране врача (`8zg`)!
+4. **6Г-Тестирование + 4-State Proof:** Прогон `check:ui-purity` на весь `apps/web/src/components/**` + `4-State PNG` по каждому из 3 пакетов + `flash` `ACCEPT`.
+5. **Машинный DoD:** Общее число нелегитимных сырых `<button>/<input>/<select>` в продуктовых компонентах `apps/web/src` → **`0`** (`check:ui-purity = EXIT 0`); `4-State PNG` `ACCEPT`.
+
+---
+
+### `W13` · Режим «5 Экранов Первого Дня» & Бесшовный Онбординг Соло-Врача (`S1 / S2 / 8n`)
+**Приоритет:** 🔴 P0 (ключ к конверсии 1-го дня: врач скачал/открыл CRM и за 3 минуты принял первого пациента без обучения на 2 недели!) | **DDL:** Нет
+
+1. **Реальная проблема на диске:** По `ONBOARDING_AND_SETTINGS_GLOBAL_BLUEPRINT.md` (`S1`, `S2`) и конкурентному атласу клиники чаще всего бросают новую CRM в первый же день из-за «синдрома пустого комбайна»: пользователю сразу вываливают 30 пунктов меню (ЗТЛ, Склад, 3-филиальный клиринг, М&A, ЕГИСЗ, Рекламные интеграции), хотя частнопрактикующему врачу или новой клинике на 1–3 кресла в первый день нужны ровно **5 понятных экранов**: (1) **Быстрый Старт (`ClinicLaunchWizard`)**; (2) **Расписание**; (3) **Пациент и ЭМК (Зубная формула + Диктовка)**; (4) **План и Касса**; (5) **Документы и Итоги дня**.
+2. **Архитектура Прогрессивного Раскрытия (`Progressive Workspace Profile`):**
+   - В `ClinicLaunchWizard` добавляется выбор профиля: «Частный кабинет / 1–3 кресла (Соло-режим)», «Клиника 4–15 кресел», «Сеть клиник».
+   - В **Соло-режиме / Первого дня** боковое/верхнее меню показывает 5 главных разделов, скрывая редкие разделы (`HQ`, `Биржа ЗТЛ`, `IT-Admin`, `DLP`, `ЕГИСЗ` и сложную аналитику) под аккуратную кнопку «Все модули» (включается в любой момент без потери данных!).
+   - Реализуются **интерактивные ролевые подсказки для всех 12 ролей (`S2`)** — не навязчивые блокирующие поп-апы на каждом клике, а ненавязчивый чек-лист «Первые шаги (3 из 5)» с возможностью закрыть в 1 клик.
+3. **Точный скоуп файлов:** `apps/web/src/features/settings-onboarding/ClinicLaunchWizard.tsx`, `apps/web/src/features/settings-onboarding/tours/` (`roleTours12.ts`), `apps/web/src/components/navigation/WorkspaceNavShell.tsx`, `apps/web/src/stores/workspaceComplexityStore.ts`.
+4. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** в `ClinicLaunchWizard` требовать на 1-м шаге загрузки сканов лицензии, ИНН всех врачей или настройки ККТ, чтобы пустить врача в расписание (`8e`: быстрый старт -> всё остальное можно донастроить позже)!
+   - **Запрещено** при переключении из «5 экранов» в «Полный режим» перезагружать страницу или терять открытый визит!
+5. **6Г-Тестирование + 4-State Proof:** E2E сценарий «Новый пользователь проходит `ClinicLaunchWizard` (Соло) -> создаёт пациента -> ставит зубную формулу -> принимает оплату -> печатает счёт» < 10 кликов; проверка всех 12 ролевых конфигураций меню; `4-State PNG` + `flash` `ACCEPT`.
+6. **Машинный DoD:** `ClinicLaunchWizard` и `roleTours12` тесты `PASS`; `4-State PNG` (PC + Mobile) `ACCEPT`.
+
+---
+
+### `W14` · Финальный Адаптивный Аудит `Apple HIG` & Консолидация CSS-Слоёв (`F2 / F5`)
+**Приоритет:** 🟠 P1 (0 багов CSS-специфичности, 0 горизонтального скролла и идеальный тач на планшетах/iPhone) | **DDL:** Нет
+
+1. **Реальная телеметрия проблемы на диске:** По `GEMINI.md` и `MOBILE_DESIGN_APPLE_HIG.md` даже мелкие нарушения CSS DAG (неслойные классы в `styles/index.css` против Tailwind v4 `@layer utilities`, случайный `@media (pointer: coarse)` на десктопных моноблоках `>= 1024px`, старые цвета `#2dd4bf`/`#1e293b`/`#334155`, непортальные тултипы, обрезаемые `overflow: hidden` контейнером) мгновенно вылезают визуальным браком на отдельных экранах.
+2. **Точный скоуп файлов:** `apps/web/src/styles/**` (`index.css`, `tokens.css`, `dark-theme.css`, `mobile-hig.css`), `scripts/check-ui-purity.mjs`, `apps/web/src/components/ui/**`.
+3. **Пошаговый план Шага 1 — Жёсткий аудит 6-слойного CSS DAG (`styles/index.css`):** Проверить, что ни один кастомный класс (вроде `.flex-1`, `.p-4`, `.btn`) не объявлен вне `@layer`, перебивая `sm:flex-none` / `max-sm:flex-1`. Проверить специфичность `:root[data-theme="dark"]` (`0,2,0`) vs `--palette-*`.
+4. **Пошаговый план Шага 2 — Бан на глобальный `(pointer: coarse)` и старые HEX-цвета:** Вычистить из CSS и TSX все вхождения `@media (pointer: coarse)` без `max-width: 768px` (или `html.mobile-touch-shell`) и все захардкоженные `#2dd4bf`, `#1e293b`, `#334155`, переведя на токены `var(--primary)`, `var(--paper-soft)`, `var(--ink)`.
+5. **Пошаговый план Шага 3 — Проверка `BottomSheetSurface` + Клавиатура (`resizes-content`) + Safe Area:** Проверить все модалки на `390x844` (свайп-закрытие, drag handle, `env(safe-area-inset-bottom)`, `sticky bottom-0` Primary CTA).
+6. **🚨 Где НЕЛЬЗЯ косячить:**
+   - **Запрещено** использовать `z-[9999]` / `z-[10000]` — строго шкала `z-20..z-200`!
+   - **Запрещено** отключать `.low-spec-mode` защиту (на `.low-spec-mode` все GPU `backdrop-filter: blur(...)` обязаны отключаться!).
+7. **6Г-Тестирование + 4-State Proof:** Расширение `check:ui-purity` проверками CSS DAG / запрещённых HEX / глобального `pointer: coarse` → **`EXIT 0`**, `4-State PNG` выборки из 10 экранов (PC 1440×900, PC Dark, Mobile 390×844 Light/Dark, Планшет 1024×768 touch) + `flash` `ACCEPT`.
+8. **Машинный DoD:** `check:ui-purity` = **`EXIT 0`**; `0` неслойных конфликтов CSS; `4-State PNG` `ACCEPT`.
