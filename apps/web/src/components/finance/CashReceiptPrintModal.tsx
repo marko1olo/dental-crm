@@ -4,10 +4,10 @@
  */
 
 import React from "react";
+import { DenteSegmented, ResponsiveModalSurface } from "../ui";
 import { ServiceReceiptPrintDocument } from "./ServiceReceiptPrintDocument.js";
 import {
 	type CashReceiptPrintModalProps,
-	CashReceiptModalHeader,
 	CashReceiptA4Document,
 	CashReceiptModalFooter,
 	useCashReceiptPrintState,
@@ -30,34 +30,30 @@ export const CashReceiptPrintModal: React.FC<CashReceiptPrintModalProps> = (prop
 	if (!isOpen) return null;
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="cash-receipt-modal-title"
-			data-testid="cash-receipt-print-modal"
-		>
-			<div className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
-				<CashReceiptModalHeader
-					effectiveReceipt={effectiveReceipt}
-					format={format}
-					onSetFormat={setFormat}
-					onClose={onClose}
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={
+				effectiveReceipt.isWarrantyZeroAct
+					? "Гарантийный акт (0 ₽)"
+					: "Кассовый чек и слип"
+			}
+			subtitle={`${effectiveReceipt.isWarrantyZeroAct ? "Акт" : "Чек"} №${effectiveReceipt.receiptNumber} · ${effectiveReceipt.receiptDateRu}`}
+			size="lg"
+			testId="cash-receipt-print-modal"
+			headerActions={
+				<DenteSegmented
+					size="sm"
+					value={format}
+					onChange={setFormat}
+					ariaLabel="Формат чека"
+					options={[
+						{ value: "80mm", label: "Лента 80мм", testId: "format-80mm-btn" },
+						{ value: "a4", label: "А4 Товарный чек", testId: "format-a4-btn" },
+					]}
 				/>
-
-				<div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[var(--paper-soft)] flex justify-center">
-					{format === "80mm" ? (
-						<div className="w-full max-w-sm">
-							<ServiceReceiptPrintDocument receipt={effectiveReceipt} />
-						</div>
-					) : (
-						<CashReceiptA4Document
-							effectiveReceipt={effectiveReceipt}
-							attendingDoctorName={attendingDoctorName}
-						/>
-					)}
-				</div>
-
+			}
+			footer={
 				<CashReceiptModalFooter
 					effectiveReceipt={effectiveReceipt}
 					isCopied={isCopied}
@@ -65,8 +61,21 @@ export const CashReceiptPrintModal: React.FC<CashReceiptPrintModalProps> = (prop
 					onCopyText={handleCopyText}
 					onClose={onClose}
 				/>
+			}
+		>
+			<div className="p-4 sm:p-6 bg-[var(--paper-soft)] rounded-xl flex justify-center">
+				{format === "80mm" ? (
+					<div className="w-full max-w-sm">
+						<ServiceReceiptPrintDocument receipt={effectiveReceipt} />
+					</div>
+				) : (
+					<CashReceiptA4Document
+						effectiveReceipt={effectiveReceipt}
+						attendingDoctorName={attendingDoctorName}
+					/>
+				)}
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
 

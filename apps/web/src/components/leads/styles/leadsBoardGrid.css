@@ -74,7 +74,8 @@
 .lead-kanban-card {
 	position: relative;
 	background: var(--paper);
-	border: 1px solid var(--line);
+	border: none;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 	border-radius: 10px;
 	padding: 12px 14px;
 	cursor: grab;

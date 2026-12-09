@@ -1,5 +1,6 @@
 import { Calculator } from "lucide-react";
 import React from "react";
+import { DenteSelect } from "../../ui";
 import {
 	STATUTORY_DISINFECTANTS_CATALOG,
 	type DisinfectantBrandPreset,
@@ -26,39 +27,25 @@ export function GeneralCleaningSolutionFields({
 	return (
 		<>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)]">
-				<div>
-					<label className="text-xs font-bold text-[var(--muted,#64748b)] block mb-1">
-						Торговое наименование дезсредства
-					</label>
-					<select
-						value={selectedBrandId}
-						onChange={(e) => onBrandChange(e.target.value)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm font-bold"
-					>
-						{STATUTORY_DISINFECTANTS_CATALOG.map((b) => (
-							<option key={b.id} value={b.id}>
-								{b.nameRu} ({b.activeIngredientRu.split("(")[0]})
-							</option>
-						))}
-					</select>
-				</div>
+				<DenteSelect
+					label="Торговое наименование дезсредства"
+					value={selectedBrandId}
+					onChange={onBrandChange}
+					options={STATUTORY_DISINFECTANTS_CATALOG.map((b) => ({
+						value: b.id,
+						label: `${b.nameRu} (${b.activeIngredientRu.split("(")[0]})`,
+					}))}
+				/>
 
-				<div>
-					<label className="text-xs font-bold text-[var(--muted,#64748b)] block mb-1">
-						Концентрация рабочего раствора (%)
-					</label>
-					<select
-						value={concentrationPercent}
-						onChange={(e) => setConcentrationPercent(parseFloat(e.target.value) || 1.0)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm font-extrabold"
-					>
-						{selectedBrand.availableConcentrations.map((c) => (
-							<option key={c.percent} value={c.percent}>
-								{c.percent}% — {c.targetRegimeRu} ({c.exposureMinutes} мин)
-							</option>
-						))}
-					</select>
-				</div>
+				<DenteSelect
+					label="Концентрация рабочего раствора (%)"
+					value={String(concentrationPercent)}
+					onChange={(val) => setConcentrationPercent(parseFloat(val) || 1.0)}
+					options={selectedBrand.availableConcentrations.map((c) => ({
+						value: String(c.percent),
+						label: `${c.percent}% — ${c.targetRegimeRu} (${c.exposureMinutes} мин)`,
+					}))}
+				/>
 			</div>
 
 			<div className="p-4 rounded-xl border border-[var(--primary)] bg-[var(--paper-soft)] flex flex-col gap-2">

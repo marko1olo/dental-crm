@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox } from "../../ui/index.js";
 
 export interface DentalLabCharacterizationCheckboxesProps {
 	readonly mamelons?: boolean | undefined;
@@ -19,37 +20,31 @@ export function DentalLabCharacterizationCheckboxes({
 }: DentalLabCharacterizationCheckboxesProps): React.JSX.Element {
 	return (
 		<div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
-			<label className="min-h-[44px] inline-flex items-center gap-2 p-2 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] cursor-pointer">
-				<input
-					type="checkbox"
+			<div className="min-h-[44px] flex items-center px-2 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)]">
+				<DenteCheckbox
 					checked={Boolean(mamelons)}
-					onChange={(e) => onMamelonsChange?.(e.target.checked)}
-					className="w-4 h-4 accent-[var(--primary)] rounded"
+					onCheckedChange={(checked) => onMamelonsChange?.(checked)}
+					label="Мамелоны края"
 					data-testid="mamelons-checkbox"
 				/>
-				<span className="font-semibold text-[11px]">Мамелоны края</span>
-			</label>
-			<label className="min-h-[44px] inline-flex items-center gap-2 p-2 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] cursor-pointer">
-				<input
-					type="checkbox"
+			</div>
+			<div className="min-h-[44px] flex items-center px-2 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)]">
+				<DenteCheckbox
 					checked={Boolean(calcifications)}
-					onChange={(e) => onCalcificationsChange?.(e.target.checked)}
-					className="w-4 h-4 accent-[var(--primary)] rounded"
+					onCheckedChange={(checked) => onCalcificationsChange?.(checked)}
+					label="Кальцификаты"
 					data-testid="calcifications-checkbox"
 				/>
-				<span className="font-semibold text-[11px]">Кальцификаты</span>
-			</label>
+			</div>
 			{onOpalescenceChange && (
-				<label className="min-h-[44px] inline-flex items-center gap-2 p-2 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] cursor-pointer">
-					<input
-						type="checkbox"
+				<div className="min-h-[44px] flex items-center px-2 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)]">
+					<DenteCheckbox
 						checked={Boolean(opalescence)}
-						onChange={(e) => onOpalescenceChange(e.target.checked)}
-						className="w-4 h-4 accent-[var(--primary)] rounded"
+						onCheckedChange={(checked) => onOpalescenceChange(checked)}
+						label="Опалесценция"
 						data-testid="opalescence-checkbox"
 					/>
-					<span className="font-semibold text-[11px]">Опалесценция</span>
-				</label>
+				</div>
 			)}
 		</div>
 	);

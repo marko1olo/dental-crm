@@ -43,7 +43,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 	onCopyTape,
 }) => {
 	return (
-		<div className="p-2.5 sm:p-4 border-t border-[var(--line)] bg-[var(--paper)] shrink-0 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 pb-[max(10px,env(safe-area-inset-bottom))]">
+		<div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 pb-[env(safe-area-inset-bottom)] sm:pb-0">
 			<div className="text-xs text-[var(--ink-muted)] font-mono tabular-nums hidden sm:block">
 				{activeTab === "checkout" && `К оплате: ${formatKopecksToRub(effectiveTotalKopecks)}`}
 				{activeTab === "shift" && `Выручка смены: ${formatKopecksToRub(calculatedNetRevenueKopecks)}`}
@@ -98,11 +98,16 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 						{activeTab === "checkout" ? (
 							<>
 								<span className="whitespace-nowrap font-mono tabular-nums">
-									{isWarranty
-										? "Оформить по гарантии (0 ₽)"
-										: effectiveTotalKopecks === 0n
-											? "Принять оплату"
-											: `Принять оплату ${formatKopecksToRub(effectiveTotalKopecks)}`}
+									{isWarranty ? (
+										"Оформить по гарантии (0 ₽)"
+									) : effectiveTotalKopecks === 0n ? (
+										"Принять оплату"
+									) : (
+										<>
+											<span className="sm:hidden">{`Оплата ${formatKopecksToRub(effectiveTotalKopecks)}`}</span>
+											<span className="hidden sm:inline">{`Принять оплату ${formatKopecksToRub(effectiveTotalKopecks)}`}</span>
+										</>
+									)}
 								</span>
 								<span className="sr-only">Провести оплату и напечатать чек</span>
 								<span data-testid="btn-submit-checkout-54fz" className="sr-only" aria-hidden="true" />

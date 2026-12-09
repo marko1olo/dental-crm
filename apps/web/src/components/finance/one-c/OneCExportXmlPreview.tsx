@@ -33,7 +33,7 @@ export const OneCExportXmlPreview: React.FC<OneCExportXmlPreviewProps> = ({
 					<span>{isXmlCopied ? "Скопировано" : "Скопировать XML"}</span>
 				</DenteButton>
 			</div>
-			<pre className="p-3.5 rounded-2xl bg-slate-950 text-slate-200 font-mono text-xs leading-relaxed overflow-x-auto max-h-[50vh] border border-slate-800 selection:bg-teal-800">
+			<pre className="p-3.5 rounded-2xl bg-[var(--paper-soft)] text-[var(--ink)] font-mono text-xs leading-relaxed overflow-x-auto max-h-[50vh] border border-[var(--line)] selection:bg-[var(--primary-soft)]">
 				<code>{generatedXml}</code>
 			</pre>
 		</div>

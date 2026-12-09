@@ -1,7 +1,7 @@
 import React from "react";
 import { rublesToKopecks } from "@dental/shared";
 import { Calendar, Sparkles, User } from "lucide-react";
-import { DenteButton, DenteMoney } from "../../ui";
+import { DenteButton, DenteInput, DenteMoney } from "../../ui";
 import type { DoctorPayoutRow } from "./types.js";
 
 export interface DoctorWalletBalanceHeaderProps {
@@ -40,7 +40,7 @@ export function DoctorWalletBalanceHeader({
 				<label htmlFor={monthInputId} className="doctor-wallet-month-badge" title="Сменить зарплатный месяц">
 					<Calendar size={16} />
 					<span>{monthLabel}</span>
-					<input
+					<DenteInput
 						id={monthInputId}
 						type="month"
 						className="doctor-wallet-month-input"

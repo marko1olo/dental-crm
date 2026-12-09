@@ -11,6 +11,7 @@ interface LeadMobileSwipeBackgroundProps {
 }
 
 export const LeadMobileSwipeBackground: React.FC<LeadMobileSwipeBackgroundProps> = ({ dragOffset }) => {
+	if (Math.abs(dragOffset) <= 10) return null;
 	return (
 		<div className="leads-mobile-card-swipe-background" aria-hidden="true">
 			<div

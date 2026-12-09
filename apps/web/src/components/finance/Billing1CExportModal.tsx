@@ -3,7 +3,7 @@
  * Decomposed into atomic components <= 120 lines (Mandate 8b).
  */
 import React from "react";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteDateInput, ResponsiveModalSurface } from "../ui";
 import type { Billing1CExportModalProps } from "./one-c/types";
 import { useOneCExportModalState } from "./one-c/useOneCExportModalState";
 import { OneCExportHeader } from "./one-c/OneCExportHeader";
@@ -44,51 +44,54 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 	if (!props.isOpen) return null;
 
 	return (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in"
-			onClick={props.onClose}
-			role="dialog"
-			aria-modal="true"
-			data-testid="billing-1c-export-modal"
+		<ResponsiveModalSurface
+			open={props.isOpen}
+			onClose={props.onClose}
+			title="1С:Предприятие 8.3 / Экспорт в CommerceML 2.09"
+			subtitle={`Пациент: ${patientName} · Итого: ${state.calculatedTotalRub.toLocaleString("ru-RU")} ₽`}
+			size="xl"
+			testId="billing-1c-export-modal"
+			footer={
+				<OneCExportFooter
+					handleCopyAccountantSummary={state.handleCopyAccountantSummary}
+					handleCopyXml={state.handleCopyXml}
+					handleDownloadXml={state.handleDownloadXml}
+					onClose={props.onClose}
+				/>
+			}
 		>
-			<div
-				className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-[var(--paper,#ffffff)] rounded-3xl border border-[var(--border,#cbd5e1)] shadow-2xl overflow-hidden animate-in zoom-in-95"
-				onClick={(e) => e.stopPropagation()}
-			>
+			<div className="space-y-3 sm:space-y-4">
 				<OneCExportHeader
 					patientName={patientName}
 					calculatedTotalRub={state.calculatedTotalRub}
 					activeSubTab={state.activeSubTab}
 					setActiveSubTab={state.setActiveSubTab}
 					itemsCount={state.effectiveItems.length}
-					onClose={props.onClose}
 				/>
 
-				<div className="flex-[1_1_auto] min-h-0 overflow-y-auto [overscroll-behavior:contain] p-3 sm:p-6 pb-6 space-y-3 sm:space-y-4">
+				<div className="space-y-3 sm:space-y-4">
 					{props.items.length === 0 && (
 						<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-2 text-xs">
 							<div className="flex flex-wrap items-center gap-2">
 								<span className="font-medium text-[var(--ink)]">Период 1С CommerceML:</span>
-								<input
-									type="date"
+								<DenteDateInput
 									value={state.startDateIso}
-									onChange={(e) => state.setStartDateIso(e.target.value)}
+									onChange={state.setStartDateIso}
 									aria-label="Дата начала периода 1С"
-									className="h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+									containerClassName="w-40"
 								/>
 								<span className="text-[var(--ink-muted)]">—</span>
-								<input
-									type="date"
+								<DenteDateInput
 									value={state.endDateIso}
-									onChange={(e) => state.setEndDateIso(e.target.value)}
+									onChange={state.setEndDateIso}
 									aria-label="Дата окончания периода 1С"
-									className="h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+									containerClassName="w-40"
 								/>
 							</div>
 							<div className="flex items-center gap-2">
 								{state.serverSha256 && (
 									<span className="text-[11px] font-mono text-[var(--ink-muted)]" title={state.serverSha256}>
-										SHA-256: {state.serverSha256.slice(0, 10)}...
+										Контроль: {state.serverSha256.slice(0, 10)}...
 									</span>
 								)}
 								<DenteButton
@@ -151,14 +154,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 						/>
 					)}
 				</div>
-
-				<OneCExportFooter
-					handleCopyAccountantSummary={state.handleCopyAccountantSummary}
-					handleCopyXml={state.handleCopyXml}
-					handleDownloadXml={state.handleDownloadXml}
-					onClose={props.onClose}
-				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 }

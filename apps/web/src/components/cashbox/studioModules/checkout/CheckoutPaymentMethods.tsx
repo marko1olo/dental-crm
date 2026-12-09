@@ -5,10 +5,11 @@
  * Strictly integer kopecks (BigInt) without float drift (Mandates 8e, 8n, 8am, 8ap, 8bm).
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { CreditCard, Gift, ShieldCheck, Wallet } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
 import { DenteButton } from "../../../ui/DenteButton.js";
+import { DenteInput } from "../../../ui/DenteInput.js";
 import {
 	type CashboxTenderType,
 	type CashChangeResult,
@@ -77,13 +78,61 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 }) => {
 	const availableBalanceKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
 	const cashReceivedDisplay = kopecksToRubles(Number(cashReceivedKopecks));
+	const isSecondaryMethod = method !== "cash" && method !== "card" && method !== "sbp";
+	const [showMoreMethods, setShowMoreMethods] = useState(() => isSecondaryMethod);
+	const primaryMethods = CASHBOX_TENDER_PRESETS.filter(
+		(t) => t.id === "cash" || t.id === "card" || t.id === "sbp",
+	);
+	const secondaryMethods = CASHBOX_TENDER_PRESETS.filter(
+		(t) => t.id !== "cash" && t.id !== "card" && t.id !== "sbp",
+	);
+
+	const renderMethodButton = (t: (typeof CASHBOX_TENDER_PRESETS)[number]) => (
+		<DenteButton
+			key={t.id}
+			variant="secondary"
+			size="md"
+			data-testid={`btn-tender-${t.id}`}
+			onClick={() => {
+				setMethod(t.id);
+				if (t.id === "warranty") {
+					setIsWarranty(true);
+					setDiscountPercent(100);
+					setCashReceivedKopecks(0n);
+				} else {
+					if (isWarranty || discountPercent === 100) {
+						setIsWarranty(false);
+						setDiscountPercent(0);
+					}
+					if (t.id === "cash") {
+						setCashReceivedKopecks(baseDueKopecks);
+					}
+					if (t.id === "split") {
+						setSplitCardKopecks(baseDueKopecks);
+						setSplitCashKopecks(0n);
+						setSplitSbpKopecks(0n);
+						setSplitDepositKopecks(0n);
+						onOpenSplitPayment?.();
+					}
+				}
+			}}
+			className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
+				method === t.id
+					? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]"
+					: ""
+			}`}
+		>
+			<span className="sm:hidden">{t.shortLabel || t.label}</span>
+			<span className="hidden sm:inline">{t.label}</span>
+		</DenteButton>
+	);
 
 	return (
 		<>
-			<div className="space-y-1">
+			<div className="space-y-1.5">
 				<div className="flex items-center justify-between">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
-						Способ оплаты:
+						Способ оплаты
 					</span>
 					{onOpenSplitPayment && (
 						<DenteButton
@@ -91,99 +140,41 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							size="sm"
 							data-testid="link-open-split-payment"
 							onClick={onOpenSplitPayment}
-							className="text-xs text-[var(--primary)] hover:underline font-semibold h-auto min-h-0 px-1 py-0.5"
+							className="text-xs text-[var(--primary)] font-semibold h-auto min-h-0 px-1.5 py-0.5"
 						>
 							Разделить платёж
 						</DenteButton>
 					)}
 				</div>
-				<div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2">
-					{CASHBOX_TENDER_PRESETS.slice(0, 5).map((t) => (
-						<DenteButton
-							key={t.id}
-							variant="secondary"
-							size="lg"
-							data-testid={`btn-tender-${t.id}`}
-							onClick={() => {
-								setMethod(t.id);
-								if (t.id === "warranty") {
-									setIsWarranty(true);
-									setDiscountPercent(100);
-									setCashReceivedKopecks(0n);
-								} else {
-									if (isWarranty || discountPercent === 100) {
-										setIsWarranty(false);
-										setDiscountPercent(0);
-									}
-									if (t.id === "cash") {
-										setCashReceivedKopecks(baseDueKopecks);
-									}
-								}
-							}}
-							className={`!h-auto p-1.5 sm:p-2 rounded-xl flex-col items-center justify-center text-center gap-0.5 min-h-[44px] whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:gap-0.5 [&>span]:overflow-visible [&>span]:w-full ${
-								method === t.id
-									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
-									: ""
-							}`}
-						>
-							<span className="text-xs sm:text-sm font-semibold whitespace-normal leading-tight sm:hidden">{t.shortLabel || t.label}</span>
-							<span className="hidden sm:inline text-sm font-semibold whitespace-normal leading-tight">{t.label}</span>
-							{t.shortLabel && t.shortLabel !== t.label ? (
-								<span className="hidden sm:inline text-[11px] text-[var(--ink-muted)]">{t.shortLabel}</span>
-							) : null}
-						</DenteButton>
-					))}
+				<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+					{primaryMethods.map(renderMethodButton)}
+					<DenteButton
+						variant="secondary"
+						size="md"
+						data-testid="btn-toggle-more-tenders"
+						onClick={() => setShowMoreMethods((prev) => !prev)}
+						className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
+							showMoreMethods || isSecondaryMethod
+								? "border-[var(--primary)]/50 text-[var(--primary)]"
+								: "text-[var(--ink-muted)]"
+						}`}
+					>
+						<span className="sm:hidden">{showMoreMethods ? "Скрыть" : "Сплит / ещё"}</span>
+						<span className="hidden sm:inline">{showMoreMethods ? "Скрыть способы" : "Сплит, депозит, ещё"}</span>
+					</DenteButton>
 				</div>
 
-				<div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-0.5">
-					{CASHBOX_TENDER_PRESETS.slice(5).map((t) => (
-						<DenteButton
-							key={t.id}
-							variant="secondary"
-							size="lg"
-							data-testid={`btn-tender-${t.id}`}
-							onClick={() => {
-								setMethod(t.id);
-								if (isWarranty || discountPercent === 100) {
-									setIsWarranty(false);
-									setDiscountPercent(0);
-								}
-								if (t.id === "split") {
-									setSplitCardKopecks(baseDueKopecks);
-									setSplitCashKopecks(0n);
-									setSplitSbpKopecks(0n);
-									setSplitDepositKopecks(0n);
-									onOpenSplitPayment?.();
-								}
-							}}
-							className={`px-2 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[38px] h-auto rounded-xl justify-center sm:justify-between gap-1.5 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-center sm:[&>span]:justify-between [&>span]:gap-2 [&>span]:overflow-visible ${
-								method === t.id
-									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
-									: ""
-							}`}
-						>
-							<span className="text-xs font-semibold sm:hidden">{t.shortLabel || t.label}</span>
-							<span className="hidden sm:inline text-xs font-semibold">{t.label}</span>
-							<span className="hidden sm:inline text-[11px] text-[var(--ink-muted)]">{t.shortLabel || t.description}</span>
-						</DenteButton>
-					))}
-				</div>
+				{showMoreMethods && (
+					<div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2 pt-0.5">
+						{secondaryMethods.map(renderMethodButton)}
+					</div>
+				)}
 			</div>
 
 			{method === "card" && (
-				<div className="p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2" data-testid="card-pos-panel">
-					<div className="flex items-center justify-between gap-2">
-						<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-2">
-							<CreditCard className="w-4 h-4 text-[var(--primary)] shrink-0" />
-							<span>Оплата банковской картой через POS-терминал</span>
-						</span>
-						<span className="text-sm font-semibold font-mono tabular-nums text-right text-[var(--ink)]">
-							{formatKopecksToRub(effectiveTotalKopecks)}
-						</span>
-					</div>
-					<p className="text-xs text-[var(--ink-muted)]">
-						Приложите карту, смартфон с Mir Pay или платёжный стикер к терминалу клиники. Чек распечатается автоматически.
-					</p>
+				<div className="py-1.5 px-3 rounded-xl border border-[var(--line-subtle)] bg-[var(--paper-soft)] flex items-center gap-2 text-xs text-[var(--ink-muted)]" data-testid="card-pos-panel">
+					<CreditCard className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<span>Оплата картой через POS-терминал</span>
 				</div>
 			)}
 
@@ -286,14 +277,15 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						Введите 16-значный номер сертификата (алгоритм Луна). Сумма зачёта списывается с номинала сертификата.
 					</p>
 					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-						<input
+						<DenteInput
 							type="text"
 							data-testid="input-cashbox-certificate-number"
 							value={certificateNumber || ""}
 							onChange={(e) => setCertificateNumber?.(e.target.value)}
 							placeholder="7701-XXXX-XXXX-XXXX"
 							maxLength={19}
-							className="flex-1 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-mono text-sm tracking-wide text-[var(--ink)] min-h-[44px] focus:outline-none focus:border-[var(--primary)]"
+							className="font-mono tracking-wide"
+							aria-label="Номер подарочного сертификата"
 						/>
 					</div>
 				</div>
@@ -328,13 +320,15 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						</div>
 					</div>
 					<div className="flex items-center gap-3">
-						<input
+						<DenteInput
 							type="number"
 							data-testid="input-cash-received"
 							value={cashReceivedDisplay}
 							onChange={(e) => setCashReceivedKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
-							className="w-36 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-base font-bold min-h-[44px]"
+							containerClassName="!w-36"
+							className="font-mono tabular-nums text-base font-bold"
 							placeholder="Внесено"
+							aria-label="Сумма внесённых наличных"
 						/>
 						<div className="text-sm font-mono tabular-nums">
 							{changeResult.isSurplus && (

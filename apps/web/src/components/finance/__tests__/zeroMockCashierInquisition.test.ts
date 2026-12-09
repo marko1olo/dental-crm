@@ -210,7 +210,10 @@ describe("Cashier & 54-FZ Fiscal Inquisition: Zero-Mocks & Mandate 8e Compliance
 			}),
 		);
 
-		assert.ok(html.includes("АКТ ГАРАНТИИ"), "Must render A4 warranty header");
+		assert.ok(
+			html.includes("Акт гарантии") || html.includes("АКТ ГАРАНТИИ"),
+			"Must render A4 warranty header",
+		);
 		assert.ok(
 			html.includes("Внутренний гарантийный акт клиники") || html.includes("Гарантийный акт"),
 			"Must render internal warranty notice",

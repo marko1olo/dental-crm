@@ -6,10 +6,11 @@
  * native Mobile Bottom Sheet Apple HIG, single Primary CTA var(--primary).
  */
 
-import React, { useId } from "react";
-import { createPortal } from "react-dom";
+import React from "react";
 import { X, AlertTriangle } from "lucide-react";
+import type { MixedReceiptLineInputSchemaType } from "@dental/shared";
 import { DenteButton } from "../ui/DenteButton.js";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface.js";
 import type { CashboxTenderType, CashRegisterStudioTab } from "./cashRegisterCatalogData.js";
 import {
 	useCashRegisterStudioState,
@@ -66,6 +67,8 @@ export interface CashRegisterStudioModalProps {
 	readonly invoiceId?: string | undefined;
 	readonly orderId?: string | undefined;
 	readonly visitId?: string | undefined;
+	readonly clinicId?: string | undefined;
+	readonly receiptItems?: readonly MixedReceiptLineInputSchemaType[] | undefined;
 	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly patientPhone?: string | undefined;
@@ -100,151 +103,18 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 		title = "Студия кассы и чеков",
 	} = props;
 
-	const modalTitleId = useId();
 	const state = useCashRegisterStudioState(props);
 
-	if (!isOpen) return null;
-
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-[100] flex flex-col justify-end md:items-center md:justify-center bg-black/60 backdrop-blur-xs p-0 md:p-4 overflow-x-clip max-w-[100vw] animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby={modalTitleId}
-			data-testid={containerTestId}
-			onClick={(e) => {
-				if (e.target === e.currentTarget) state.handleClose();
-			}}
-		>
-			<div className="w-full max-w-full md:max-w-4xl lg:max-w-5xl rounded-t-[24px] md:rounded-2xl bg-[var(--paper)] border-t md:border border-[var(--line)] text-[var(--ink)] shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] md:max-h-[90vh]">
-				<CashRegisterStudioHeader
-					modalTitleId={modalTitleId}
-					title={title}
-					isShiftActive={state.isShiftActive}
-					shiftNumber={shiftNumber}
-					cashierFullName={cashierFullName}
-					activeTab={state.activeTab}
-					onTabChange={state.setActiveTab}
-					onClose={state.handleClose}
-				/>
-
-				<div className="p-2.5 sm:p-4 overflow-y-auto space-y-2 sm:space-y-2.5 flex-1 min-h-0 bg-[var(--paper)]">
-					{state.errorMessage && (
-						<div
-							className="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-150"
-							style={{
-								backgroundColor: "var(--danger-soft, rgba(239, 68, 68, 0.1))",
-								borderColor: "var(--danger, #ef4444)",
-								color: "var(--danger, #ef4444)",
-							}}
-							role="alert"
-							data-testid="cashbox-payment-error-alert"
-						>
-							<div className="flex items-center gap-2 min-w-0">
-								<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--danger,#ef4444)]" />
-								<span className="font-bold shrink-0">Ошибка кассы:</span>
-								<span className="truncate">{state.errorMessage}</span>
-							</div>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => state.setErrorMessage(null)}
-								className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger,#ef4444)]"
-								aria-label="Закрыть ошибку"
-							>
-								<X className="w-4 h-4" />
-							</DenteButton>
-						</div>
-					)}
-
-					{state.activeTab === "checkout" && (
-						<CashRegisterCheckoutSection
-							patientName={patientName}
-							patientPhone={patientPhone}
-							patientAllergies={patientAllergies}
-							doctorFullName={doctorFullName}
-							serviceTitle={serviceTitle}
-							patientDepositKopecks={state.patientDepositKopecks}
-							patientFamilyBalanceKopecks={state.patientFamilyBalanceKopecks}
-							effectiveTotalKopecks={state.effectiveTotalKopecks}
-							baseDueKopecks={state.baseDueKopecks}
-							isWarranty={state.isWarranty}
-							setIsWarranty={state.setIsWarranty}
-							discountPercent={state.discountPercent}
-							setDiscountPercent={state.setDiscountPercent}
-							payerType={state.payerType}
-							setPayerType={state.setPayerType}
-							buyerInn={state.buyerInn}
-							setBuyerInn={state.setBuyerInn}
-							method={state.method}
-							setMethod={state.setMethod}
-							onOpenSplitPayment={props.onOpenSplitPayment}
-							cashReceivedKopecks={state.cashReceivedKopecks}
-							setCashReceivedKopecks={state.setCashReceivedKopecks}
-							changeResult={state.changeResult}
-							isSplitBalanced={state.isSplitBalanced}
-							splitDiffKopecks={state.splitDiffKopecks}
-							splitCardKopecks={state.splitCardKopecks}
-							setSplitCardKopecks={state.setSplitCardKopecks}
-							splitCashKopecks={state.splitCashKopecks}
-							setSplitCashKopecks={state.setSplitCashKopecks}
-							splitSbpKopecks={state.splitSbpKopecks}
-							setSplitSbpKopecks={state.setSplitSbpKopecks}
-							splitDepositKopecks={state.splitDepositKopecks}
-							setSplitDepositKopecks={state.setSplitDepositKopecks}
-							splitBonusKopecks={state.splitBonusKopecks}
-							setSplitBonusKopecks={state.setSplitBonusKopecks}
-							splitCertKopecks={state.splitCertKopecks}
-							setSplitCertKopecks={state.setSplitCertKopecks}
-							patientBonusPoints={props.patientBonusPoints}
-							splitCashReceivedKopecks={state.splitCashReceivedKopecks}
-							setSplitCashReceivedKopecks={state.setSplitCashReceivedKopecks}
-							splitCashChange={state.splitCashChange}
-							handleBalanceSplit={state.handleBalanceSplit}
-							installmentMonths={state.installmentMonths}
-							setInstallmentMonths={state.setInstallmentMonths}
-							fiscalize={state.fiscalize}
-							setFiscalize={state.setFiscalize}
-							printFormat={state.printFormat}
-							setPrintFormat={state.setPrintFormat}
-							certificateNumber={state.certificateNumber}
-							setCertificateNumber={state.setCertificateNumber}
-							onExecutePayment={state.handleExecutePayment}
-							appliedDmsSplit={state.appliedDmsSplit}
-							invoiceId={props.invoiceId}
-							orderId={props.orderId}
-						/>
-					)}
-
-					{state.activeTab === "shift" && (
-						<CashRegisterShiftSection
-							shiftNumber={shiftNumber}
-							kktRegNumber={state.effectiveKktRegNumber}
-							ofdName={state.effectiveOfdName}
-							cashierFullName={cashierFullName}
-							isShiftActive={state.isShiftActive}
-							isSubmitting={state.isSubmitting}
-							calculatedNetRevenueKopecks={state.calculatedNetRevenueKopecks}
-							initialCashDrawerKopecks={state.initialCashDrawerKopecks}
-							initialCardSumKopecks={state.initialCardSumKopecks}
-							initialSbpSumKopecks={state.initialSbpSumKopecks}
-							initialAdvanceSumKopecks={state.initialAdvanceSumKopecks}
-							countedCashInput={state.countedCashInput}
-							setCountedCashInput={state.setCountedCashInput}
-							onToggleShift={state.handleToggleShift}
-						/>
-					)}
-
-					{state.activeTab === "tape" && (
-						<CashRegisterTapeSection
-							tapeText={state.tapeText}
-							isCopied={state.isCopied}
-							onCopyTape={state.handleCopyTape}
-						/>
-					)}
-				</div>
-
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={state.handleClose}
+			title={title}
+			subtitle={state.isShiftActive ? `Смена №${shiftNumber} · ${cashierFullName}` : `Смена закрыта · ${cashierFullName}`}
+			size="xl"
+			mobilePresentation="bottom-sheet"
+			testId={containerTestId}
+			footer={
 				<CashRegisterStudioFooter
 					activeTab={state.activeTab}
 					isShiftActive={state.isShiftActive}
@@ -260,11 +130,138 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 					onPrintXReport={state.handlePrintXReport}
 					onCopyTape={state.handleCopyTape}
 				/>
-			</div>
-		</div>
-	);
+			}
+		>
+			<div className="space-y-2">
+				<div tabIndex={-1} autoFocus className="sr-only outline-none" aria-hidden="true" />
+				<CashRegisterStudioHeader
+					isShiftActive={state.isShiftActive}
+					shiftNumber={shiftNumber}
+					cashierFullName={cashierFullName}
+					activeTab={state.activeTab}
+					onTabChange={state.setActiveTab}
+				/>
 
-	return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
+				{state.errorMessage && (
+					<div
+						className="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-150"
+						style={{
+							backgroundColor: "var(--danger-soft, rgba(239, 68, 68, 0.1))",
+							borderColor: "var(--danger, #ef4444)",
+							color: "var(--danger, #ef4444)",
+						}}
+						role="alert"
+						data-testid="cashbox-payment-error-alert"
+					>
+						<div className="flex items-center gap-2 min-w-0">
+							<AlertTriangle className="w-4 h-4 shrink-0 text-[var(--danger,#ef4444)]" />
+							<span className="font-bold shrink-0">Ошибка кассы:</span>
+							<span className="truncate">{state.errorMessage}</span>
+						</div>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => state.setErrorMessage(null)}
+							className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger,#ef4444)]"
+							aria-label="Закрыть ошибку"
+						>
+							<X className="w-4 h-4" />
+						</DenteButton>
+					</div>
+				)}
+
+				{state.activeTab === "checkout" && (
+					<CashRegisterCheckoutSection
+						patientName={patientName}
+						patientPhone={patientPhone}
+						patientAllergies={patientAllergies}
+						doctorFullName={doctorFullName}
+						serviceTitle={serviceTitle}
+						patientDepositKopecks={state.patientDepositKopecks}
+						patientFamilyBalanceKopecks={state.patientFamilyBalanceKopecks}
+						effectiveTotalKopecks={state.effectiveTotalKopecks}
+						baseDueKopecks={state.baseDueKopecks}
+						isWarranty={state.isWarranty}
+						setIsWarranty={state.setIsWarranty}
+						discountPercent={state.discountPercent}
+						setDiscountPercent={state.setDiscountPercent}
+						payerType={state.payerType}
+						setPayerType={state.setPayerType}
+						buyerInn={state.buyerInn}
+						setBuyerInn={state.setBuyerInn}
+						method={state.method}
+						setMethod={state.setMethod}
+						onOpenSplitPayment={props.onOpenSplitPayment}
+						cashReceivedKopecks={state.cashReceivedKopecks}
+						setCashReceivedKopecks={state.setCashReceivedKopecks}
+						changeResult={state.changeResult}
+						isSplitBalanced={state.isSplitBalanced}
+						splitDiffKopecks={state.splitDiffKopecks}
+						splitCardKopecks={state.splitCardKopecks}
+						setSplitCardKopecks={state.setSplitCardKopecks}
+						splitCashKopecks={state.splitCashKopecks}
+						setSplitCashKopecks={state.setSplitCashKopecks}
+						splitSbpKopecks={state.splitSbpKopecks}
+						setSplitSbpKopecks={state.setSplitSbpKopecks}
+						splitDepositKopecks={state.splitDepositKopecks}
+						setSplitDepositKopecks={state.setSplitDepositKopecks}
+						splitBonusKopecks={state.splitBonusKopecks}
+						setSplitBonusKopecks={state.setSplitBonusKopecks}
+						splitCertKopecks={state.splitCertKopecks}
+						setSplitCertKopecks={state.setSplitCertKopecks}
+						patientBonusPoints={props.patientBonusPoints}
+						splitCashReceivedKopecks={state.splitCashReceivedKopecks}
+						setSplitCashReceivedKopecks={state.setSplitCashReceivedKopecks}
+						splitCashChange={state.splitCashChange}
+						handleBalanceSplit={state.handleBalanceSplit}
+						installmentMonths={state.installmentMonths}
+						setInstallmentMonths={state.setInstallmentMonths}
+						fiscalize={state.fiscalize}
+						setFiscalize={state.setFiscalize}
+						printFormat={state.printFormat}
+						setPrintFormat={state.setPrintFormat}
+						certificateNumber={state.certificateNumber}
+						setCertificateNumber={state.setCertificateNumber}
+						onExecutePayment={state.handleExecutePayment}
+						appliedDmsSplit={state.appliedDmsSplit}
+						invoiceId={props.invoiceId}
+						orderId={props.orderId}
+						clinicId={props.clinicId}
+						receiptItems={props.receiptItems}
+					/>
+				)}
+
+				{state.activeTab === "shift" && (
+					<CashRegisterShiftSection
+						shiftNumber={shiftNumber}
+						kktRegNumber={state.effectiveKktRegNumber}
+						ofdName={state.effectiveOfdName}
+						cashierFullName={cashierFullName}
+						isShiftActive={state.isShiftActive}
+						isSubmitting={state.isSubmitting}
+						calculatedNetRevenueKopecks={state.calculatedNetRevenueKopecks}
+						initialCashDrawerKopecks={state.initialCashDrawerKopecks}
+						initialCardSumKopecks={state.initialCardSumKopecks}
+						initialSbpSumKopecks={state.initialSbpSumKopecks}
+						initialAdvanceSumKopecks={state.initialAdvanceSumKopecks}
+						countedCashInput={state.countedCashInput}
+						setCountedCashInput={state.setCountedCashInput}
+						onToggleShift={state.handleToggleShift}
+						clinicId={props.clinicId}
+					/>
+				)}
+
+				{state.activeTab === "tape" && (
+					<CashRegisterTapeSection
+						tapeText={state.tapeText}
+						isCopied={state.isCopied}
+						onCopyTape={state.handleCopyTape}
+					/>
+				)}
+			</div>
+		</ResponsiveModalSurface>
+	);
 };
 
 export default CashRegisterStudioModal;

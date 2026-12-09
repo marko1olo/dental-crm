@@ -9,6 +9,7 @@ import React from "react";
 import type { Lead, LeadStatus } from "../../../store/leadsStore";
 import { COLUMNS, isLeadInKanbanColumn } from "../leadsKanbanTypes";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteTextarea } from "../../ui/DenteTextarea";
 
 interface LeadMobileSheetStagesAndNotesProps {
 	lead: Lead;
@@ -46,12 +47,11 @@ export const LeadMobileSheetStagesAndNotes: React.FC<
 						{isSavingNotes ? "Сохранение..." : "Сохранить"}
 					</DenteButton>
 				</div>
-				<textarea
+				<DenteTextarea
 					rows={3}
 					value={notesText}
 					onChange={(e) => setNotesText(e.target.value)}
 					placeholder="Заметки по пациенту, жалобы, удобное время визита..."
-					className="w-full p-2.5 rounded-[10px] bg-[var(--paper)] border border-[var(--line)] text-[13px] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)] resize-y"
 				/>
 			</div>
 

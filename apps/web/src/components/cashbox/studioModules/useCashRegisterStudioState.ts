@@ -96,7 +96,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const baseDueKopecks = customBaseDueKopecks ?? rawBaseDueKopecks;
 
 	const normalizedTab: CashRegisterStudioTab =
-		mode === "shift" || initialTab === "reconciliation" || initialTab === "drawer"
+		mode === "shift" || initialTab === "shift" || initialTab === "reconciliation" || initialTab === "drawer"
 			? "shift"
 			: initialTab === "tape" || initialTab === "history"
 				? "tape"

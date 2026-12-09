@@ -10,6 +10,7 @@ import { isStringUnionValue } from "../../../utils/typeGuards";
 import { ColumnFocusBatchDoctorAssign } from "./ColumnFocusBatchDoctorAssign";
 import type { ColumnFocusBulkActionBarProps } from "./filterTypes";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 export const ColumnFocusBulkActionBar: React.FC<
 	ColumnFocusBulkActionBarProps
@@ -64,28 +65,24 @@ export const ColumnFocusBulkActionBar: React.FC<
 					</DenteButton>
 				)}
 
-				<select
-					onChange={(e) => {
-						const val = e.target.value;
+				<DenteSelect
+					value=""
+					placeholder="Перенести пачку в этап..."
+					onChange={(val) => {
 						if (isStringUnionValue(val, LEAD_STATUS_VALUES)) {
 							onBatchMoveToStage(val);
-							e.target.value = "";
 						}
 					}}
-					defaultValue=""
-					aria-busy={isProcessingBatch}
 					className="expanded-focus-bulk-select"
-				>
-					<option value="" disabled>
-						Перенести пачку в этап...
-					</option>
-					<option value="new">1. Новые</option>
-					<option value="contacted">2. Квалифицированные</option>
-					<option value="consult_booked">3. Консультация</option>
-					<option value="showed_up">4. Дошли</option>
-					<option value="no_answer">Недозвон</option>
-					<option value="trash">Отказ</option>
-				</select>
+					options={[
+						{ value: "new", label: "1. Новые" },
+						{ value: "contacted", label: "2. Квалифицированные" },
+						{ value: "consult_booked", label: "3. Консультация" },
+						{ value: "showed_up", label: "4. Дошли" },
+						{ value: "no_answer", label: "Недозвон" },
+						{ value: "trash", label: "Отказ" },
+					]}
+				/>
 
 				<ColumnFocusBatchDoctorAssign
 					staff={staff}

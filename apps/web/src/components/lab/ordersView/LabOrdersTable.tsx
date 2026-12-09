@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { Truck, Printer, X, CheckSquare, Loader2, CheckCircle2, FlaskConical } from "lucide-react";
 import { escapeHtml, parseKopecks, rublesToKopecks, toExactKopecks } from "@dental/shared";
-import { DenteButton, DenteCard, DenteEmptyState, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui/index.js";
+import { DenteButton, DenteCard, DenteCheckbox, DenteEmptyState, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui/index.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
 import { SHADE_SWATCH_MAP, type DentalLabOrderData } from "../labMath";
@@ -137,13 +137,6 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 		});
 	}, [orders, selectedIds]);
 
-	const checkboxRef = React.useRef<HTMLInputElement>(null);
-	React.useEffect(() => {
-		if (checkboxRef.current) {
-			checkboxRef.current.indeterminate = isSomeSelected && !isAllSelected;
-		}
-	}, [isSomeSelected, isAllSelected]);
-
 	const columns = useMemo<DenteVirtualColumn<DentalLabOrderData>[]>(
 		() => [
 			{
@@ -154,12 +147,11 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 				render: (order) =>
 					order.id ? (
 						<div onClick={(e) => e.stopPropagation()}>
-							<input
-								type="checkbox"
+							<DenteCheckbox
 								checked={selectedIds.has(order.id)}
-								onChange={() => handleToggleSelect(order.id ?? "")}
+								onCheckedChange={() => handleToggleSelect(order.id ?? "")}
 								aria-label={`Выбрать наряд ${formatLabOrderDisplayNumber(order)}`}
-								className="rounded border-[var(--line)] accent-[var(--primary)] cursor-pointer w-3.5 h-3.5"
+								containerClassName="justify-center"
 							/>
 						</div>
 					) : null,
@@ -318,17 +310,13 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 		<div className="relative w-full space-y-2" data-testid="lab-orders-table-container">
 			{validOrderIds.length > 0 && (
 				<div className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs">
-					<label className="inline-flex items-center gap-2 cursor-pointer font-medium text-[var(--ink)]">
-						<input
-							ref={checkboxRef}
-							type="checkbox"
-							checked={isAllSelected}
-							onChange={handleToggleSelectAll}
-							aria-label="Выбрать все наряды"
-							className="rounded border-[var(--line)] accent-[var(--primary)] cursor-pointer w-3.5 h-3.5"
-						/>
-						<span>Выбрать все наряды ({validOrderIds.length})</span>
-					</label>
+					<DenteCheckbox
+						checked={isAllSelected}
+						indeterminate={isSomeSelected && !isAllSelected}
+						onCheckedChange={handleToggleSelectAll}
+						aria-label="Выбрать все наряды"
+						label={`Выбрать все наряды (${validOrderIds.length})`}
+					/>
 					{selectedIds.size > 0 && (
 						<span className="text-[var(--primary)] font-semibold">Выбрано: {selectedIds.size}</span>
 					)}
@@ -371,12 +359,10 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 										<div className="flex items-center gap-2 min-w-0">
 											{order.id && (
 												<div onClick={(e) => e.stopPropagation()}>
-													<input
-														type="checkbox"
+													<DenteCheckbox
 														checked={selectedIds.has(order.id)}
-														onChange={() => handleToggleSelect(order.id ?? "")}
+														onCheckedChange={() => handleToggleSelect(order.id ?? "")}
 														aria-label={`Выбрать наряд ${num}`}
-														className="rounded border-[var(--line)] accent-[var(--primary)] cursor-pointer w-4 h-4"
 													/>
 												</div>
 											)}

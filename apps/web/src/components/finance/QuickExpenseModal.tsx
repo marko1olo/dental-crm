@@ -1,14 +1,8 @@
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import {
-	Building,
-	Calendar,
 	CheckCircle,
-	CreditCard,
-	Receipt,
 	Tag,
-	X,
 } from "lucide-react";
 import {
 	EXPENSE_CATEGORY_LABELS_RU,
@@ -20,7 +14,15 @@ import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { createExpense } from "../../lib/expensesApi";
 import { isRecordKey, isStringUnionValue } from "../../utils/typeGuards";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import {
+	DenteButton,
+	DenteDateInput,
+	DenteInput,
+	DenteSelect,
+	DenteStatusBanner,
+	DenteTextarea,
+	ResponsiveModalSurface,
+} from "../ui";
 import "./QuickExpenseModal.css";
 
 export interface QuickExpenseModalProps {
@@ -154,212 +156,152 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 
 	if (!isOpen) return null;
 
-	const modalContent = (
-		<div className="quick-expense-overlay" role="dialog" aria-modal="true">
-			<div className="quick-expense-dialog">
-				{/* Шапка */}
-				<div className="quick-expense-header">
-					<h2 className="quick-expense-title">
-						<Receipt size={18} className="text-rose-600" />
-						Внесение расхода клиники
-					</h2>
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Внесение расхода клиники"
+			subtitle="Операционные расходы, закупки и оплата поставщикам"
+			size="md"
+			testId="quick-expense-modal"
+			footer={
+				<div className="flex items-center justify-end gap-2.5 w-full">
 					<DenteButton
 						type="button"
-						variant="ghost"
-						size="sm"
-						className="quick-expense-close-btn !w-8 !h-8 !p-0"
+						variant="secondary"
 						onClick={onClose}
 						aria-busy={isSubmitting}
-						title="Закрыть"
-						aria-label="Закрыть"
 					>
-						<X className="w-4 h-4 shrink-0" aria-hidden="true" />
+						Отмена
+					</DenteButton>
+					<DenteButton
+						type="submit"
+						form="quick-expense-form"
+						variant="primary"
+						loading={isSubmitting}
+						leftIcon={<CheckCircle className="w-4 h-4 shrink-0" />}
+					>
+						{isSubmitting ? "Сохранение..." : "Провести расход"}
 					</DenteButton>
 				</div>
+			}
+		>
+			<form id="quick-expense-form" onSubmit={handleSubmit} className="space-y-4">
+				{errorMessage && (
+					<DenteStatusBanner tone="warning" message="Не удалось провести расход" detail={errorMessage} />
+				)}
 
-				<form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-					<div className="quick-expense-body">
-						{errorMessage && (
-							<div className="quick-expense-error" role="alert">
-								{errorMessage}
-							</div>
-						)}
-
-						{/* Быстрые шаблоны частых расходов для соло-врача (Мандат 8n) */}
-						<div className="quick-expense-field">
-							<span className="quick-expense-label">
-								<Tag size={13} />
-								Быстрые шаблоны:
-							</span>
-							<div className="quick-expense-presets-bar">
-								{COMMON_PRESETS.map((p) => (
-									<DenteButton
-										key={p.label}
-										type="button"
-										variant="secondary"
-										size="sm"
-										className="quick-expense-preset-tag"
-										onClick={() => applyPreset(p)}
-									>
-										{p.label}
-									</DenteButton>
-								))}
-							</div>
-						</div>
-
-						{/* Сумма в рублях с чипами быстрого выбора */}
-						<div className="quick-expense-field">
-							<label htmlFor="quick-expense-amount" className="quick-expense-label">
-								Сумма расхода (₽) *
-							</label>
-							<input
-								id="quick-expense-amount"
-								type="text"
-								inputMode="decimal"
-								required
-								autoFocus
-								placeholder="0.00"
-								value={amountRubStr}
-								onChange={(e) => setAmountRubStr(e.target.value)}
-								className="quick-expense-input quick-expense-amount-input"
-							/>
-							<div className="quick-expense-amount-presets">
-								{AMOUNT_PRESETS.map((val) => (
-									<DenteButton
-										key={val}
-										type="button"
-										variant="secondary"
-										size="sm"
-										className="quick-expense-amount-chip"
-										onClick={() => setAmountRubStr(String(val))}
-									>
-										+{val.toLocaleString("ru-RU")} ₽
-									</DenteButton>
-								))}
-							</div>
-						</div>
-
-						{/* Статья и способ оплаты */}
-						<div className="quick-expense-field-row">
-							<div className="quick-expense-field">
-								<label htmlFor="quick-expense-category" className="quick-expense-label">
-									Статья расхода *
-								</label>
-								<select
-									id="quick-expense-category"
-									value={category}
-									onChange={(e) => {
-										if (isRecordKey(e.target.value, EXPENSE_CATEGORY_LABELS_RU)) {
-											setCategory(e.target.value);
-										}
-									}}
-									className="quick-expense-select"
-								>
-									{Object.entries(EXPENSE_CATEGORY_LABELS_RU).map(([key, label]) => (
-										<option key={key} value={key}>
-											{label}
-										</option>
-									))}
-								</select>
-							</div>
-
-							<div className="quick-expense-field">
-								<label htmlFor="quick-expense-payment-method" className="quick-expense-label">
-									<CreditCard size={13} />
-									Источник списания *
-								</label>
-								<select
-									id="quick-expense-payment-method"
-									value={paymentMethod}
-									onChange={(e) => {
-										if (isStringUnionValue(e.target.value, EXPENSE_PAYMENT_METHODS)) {
-											setPaymentMethod(e.target.value);
-										}
-									}}
-									className="quick-expense-select"
-								>
-									<option value="cashless_invoice">Безналичный расчет (по счету)</option>
-									<option value="cash">Наличные из кассы клиники</option>
-									<option value="corporate_card">Корпоративная карта</option>
-									<option value="bank_transfer">Банковский перевод</option>
-								</select>
-							</div>
-						</div>
-
-						{/* Дата и Контрагент */}
-						<div className="quick-expense-field-row">
-							<div className="quick-expense-field">
-								<label htmlFor="quick-expense-date" className="quick-expense-label">
-									<Calendar size={13} />
-									Дата расхода *
-								</label>
-								<input
-									id="quick-expense-date"
-									type="date"
-									required
-									value={expenseDate}
-									onChange={(e) => setExpenseDate(e.target.value)}
-									className="quick-expense-input"
-								/>
-							</div>
-
-							<div className="quick-expense-field">
-								<label htmlFor="quick-expense-vendor" className="quick-expense-label">
-									<Building size={13} />
-									Поставщик / Контрагент
-								</label>
-								<input
-									id="quick-expense-vendor"
-									type="text"
-									placeholder="Например: ООО Дентал Маркет"
-									value={vendorName}
-									onChange={(e) => setVendorName(e.target.value)}
-									className="quick-expense-input"
-								/>
-							</div>
-						</div>
-
-						{/* Назначение платежа / Комментарий */}
-						<div className="quick-expense-field">
-							<label htmlFor="quick-expense-desc" className="quick-expense-label">
-								Назначение платежа / Примечание
-							</label>
-							<textarea
-								id="quick-expense-desc"
-								placeholder="Краткое описание закупки или счета..."
-								value={description}
-								onChange={(e) => setDescription(e.target.value)}
-								className="quick-expense-textarea"
-								rows={2}
-							/>
-						</div>
+				<div className="space-y-1.5">
+					<span className="text-xs font-medium text-[var(--ink-muted)] inline-flex items-center gap-1.5">
+						<Tag size={13} />
+						Быстрые шаблоны:
+					</span>
+					<div className="flex flex-wrap gap-1.5">
+						{COMMON_PRESETS.map((p) => (
+							<DenteButton
+								key={p.label}
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => applyPreset(p)}
+							>
+								{p.label}
+							</DenteButton>
+						))}
 					</div>
+				</div>
 
-					{/* Подвал с кнопками */}
-					<div className="quick-expense-footer">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							className="quick-expense-cancel-btn"
-							onClick={onClose}
-							disabled={isSubmitting}
-						>
-							Отмена
-						</DenteButton>
-						<DenteButton
-							type="submit"
-							variant="primary"
-							className="quick-expense-submit-btn"
-							loading={isSubmitting}
-						>
-							<CheckCircle size={14} className="w-4 h-4 shrink-0" />
-							{isSubmitting ? "Сохранение..." : "Провести расход"}
-						</DenteButton>
+				<div className="space-y-2">
+					<DenteInput
+						id="quick-expense-amount"
+						label="Сумма расхода (₽) *"
+						type="text"
+						inputMode="decimal"
+						required
+						autoFocus
+						placeholder="0.00"
+						value={amountRubStr}
+						onChange={(e) => setAmountRubStr(e.target.value)}
+						rightSlot={<span className="text-xs font-semibold text-[var(--ink-muted)]">₽</span>}
+						className="font-mono font-semibold"
+					/>
+					<div className="flex flex-wrap gap-1.5">
+						{AMOUNT_PRESETS.map((val) => (
+							<DenteButton
+								key={val}
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setAmountRubStr(String(val))}
+							>
+								+{val.toLocaleString("ru-RU")} ₽
+							</DenteButton>
+						))}
 					</div>
-				</form>
-			</div>
-		</div>
+				</div>
+
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<DenteSelect
+						id="quick-expense-category"
+						label="Статья расхода *"
+						value={category}
+						onChange={(val) => {
+							if (isRecordKey(val, EXPENSE_CATEGORY_LABELS_RU)) {
+								setCategory(val);
+							}
+						}}
+						options={Object.entries(EXPENSE_CATEGORY_LABELS_RU).map(([key, label]) => ({
+							value: key,
+							label,
+						}))}
+					/>
+
+					<DenteSelect
+						id="quick-expense-payment-method"
+						label="Источник списания *"
+						value={paymentMethod}
+						onChange={(val) => {
+							if (isStringUnionValue(val, EXPENSE_PAYMENT_METHODS)) {
+								setPaymentMethod(val);
+							}
+						}}
+						options={[
+							{ value: "cashless_invoice", label: "Безналичный расчет (по счету)" },
+							{ value: "cash", label: "Наличные из кассы клиники" },
+							{ value: "corporate_card", label: "Корпоративная карта" },
+							{ value: "bank_transfer", label: "Банковский перевод" },
+						]}
+					/>
+				</div>
+
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<DenteDateInput
+						id="quick-expense-date"
+						label="Дата расхода *"
+						required
+						value={expenseDate}
+						onChange={setExpenseDate}
+					/>
+
+					<DenteInput
+						id="quick-expense-vendor"
+						label="Поставщик / Контрагент"
+						type="text"
+						placeholder="Например: ООО Дентал Маркет"
+						value={vendorName}
+						onChange={(e) => setVendorName(e.target.value)}
+					/>
+				</div>
+
+				<DenteTextarea
+					id="quick-expense-desc"
+					label="Назначение платежа / Примечание"
+					placeholder="Краткое описание закупки или счета..."
+					value={description}
+					onChange={(e) => setDescription(e.target.value)}
+					rows={2}
+				/>
+			</form>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 };

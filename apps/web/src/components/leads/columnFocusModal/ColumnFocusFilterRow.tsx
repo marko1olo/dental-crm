@@ -17,7 +17,9 @@ const LEAD_SORT_OPTIONS: readonly LeadSortOption[] = [
 ];
 import type { ColumnFocusFilterRowProps } from "./filterTypes";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 import { DenteSegmented } from "../../ui/DenteSegmented";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 	searchQuery,
@@ -40,28 +42,28 @@ export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 
 	return (
 		<div className="expanded-focus-toolbar">
-			<div className="dente-search-wrap expanded-focus-search-box min-w-[260px] max-w-[340px] flex-1">
-				<Search size={14} className="dente-search-icon" />
-				<input
-					type="text"
-					placeholder="Поиск по имени, телефону, жалобе..."
-					value={searchQuery}
-					onChange={(e) => onSearchQueryChange(e.target.value)}
-					className="dente-search-input"
-					aria-label="Поиск по имени, телефону или жалобе"
-				/>
-				{searchQuery && (
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={() => onSearchQueryChange("")}
-						className="dente-search-clear !w-6 !h-6 !min-h-0 !px-0"
-						aria-label="Очистить поиск"
-					>
-						<X className="w-3 h-3" />
-					</DenteButton>
-				)}
-			</div>
+			<DenteInput
+				type="text"
+				placeholder="Поиск по имени, телефону, жалобе..."
+				value={searchQuery}
+				onChange={(e) => onSearchQueryChange(e.target.value)}
+				containerClassName="min-w-[260px] max-w-[340px] flex-1"
+				leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
+				rightSlot={
+					searchQuery ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => onSearchQueryChange("")}
+							className="w-6 h-6 min-h-0 px-0"
+							aria-label="Очистить поиск"
+						>
+							<X className="w-3 h-3" />
+						</DenteButton>
+					) : undefined
+				}
+				aria-label="Поиск по имени, телефону или жалобе"
+			/>
 
 			<DenteSegmented
 				size="sm"
@@ -76,21 +78,22 @@ export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 				<span className="text-[11.5px] text-[var(--muted)] font-medium">
 					Сортировка:
 				</span>
-				<select
+				<DenteSelect
 					value={sortOption}
-					onChange={(e) => {
-						if (isStringUnionValue(e.target.value, LEAD_SORT_OPTIONS)) {
-							onSortOptionChange(e.target.value);
+					onChange={(val) => {
+						if (isStringUnionValue(val, LEAD_SORT_OPTIONS)) {
+							onSortOptionChange(val);
 						}
 					}}
 					className="expanded-focus-select"
-				>
-					<option value="sla_urgent">Срочные по SLA</option>
-					<option value="created_desc">Сначала новые</option>
-					<option value="created_asc">Сначала старые</option>
-					<option value="revenue_desc">По выручке (макс)</option>
-					<option value="name_asc">По имени (А-Я)</option>
-				</select>
+					options={[
+						{ value: "sla_urgent", label: "Срочные по SLA" },
+						{ value: "created_desc", label: "Сначала новые" },
+						{ value: "created_asc", label: "Сначала старые" },
+						{ value: "revenue_desc", label: "По выручке (макс)" },
+						{ value: "name_asc", label: "По имени (А-Я)" },
+					]}
+				/>
 			</div>
 
 			<DenteButton

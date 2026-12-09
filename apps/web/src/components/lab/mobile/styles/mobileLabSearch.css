@@ -54,7 +54,10 @@
 
 .mobile-lab-chips-scroller {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
 	align-items: center;
 	gap: 6px;
 	padding: 4px 12px 6px;
@@ -70,7 +73,7 @@
 .mobile-lab-chip {
 	height: 44px;
 	min-height: 44px;
-	padding: 0 12px;
+	padding: 0 8px;
 	border-radius: 10px;
 	background: var(--paper);
 	border: 1px solid var(--line);
@@ -79,7 +82,7 @@
 	font-weight: 600;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	white-space: nowrap;
 	cursor: pointer;
 	flex-shrink: 0;

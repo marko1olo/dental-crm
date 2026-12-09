@@ -58,7 +58,7 @@ export const LeadsMobileCardsSection: React.FC<
 					? "По вашему поисковому запросу ничего не найдено."
 					: activeTab === "all"
 						? "Список входящих обращений пока пуст."
-						: `В этапе «${STAGE_DISPLAY_LABELS[activeTab] || activeTab}» нет активных лидов.`}
+						: `В этапе ${STAGE_DISPLAY_LABELS[activeTab] || activeTab} нет активных лидов.`}
 			</p>
 		</div>
 	);

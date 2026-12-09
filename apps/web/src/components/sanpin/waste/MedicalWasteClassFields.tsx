@@ -1,5 +1,20 @@
 import type { MedicalWasteClass, MedicalWasteOperationType } from "@dental/shared";
 import React from "react";
+import { isStringUnionValue } from "../../../utils/typeGuards";
+import { DenteInput, DenteSelect } from "../../ui";
+
+const WASTE_OP_TYPES: readonly MedicalWasteOperationType[] = [
+	"accumulation",
+	"disinfection_on_site",
+	"transfer_to_disposal_company",
+];
+
+const WASTE_CLASSES: readonly MedicalWasteClass[] = [
+	"class_A",
+	"class_B",
+	"class_G",
+	"class_V",
+];
 
 export interface WasteClassFieldsProps {
 	formOpType: MedicalWasteOperationType;
@@ -14,44 +29,45 @@ export function MedicalWasteClassFields(p: WasteClassFieldsProps) {
 	return (
 		<>
 			<div className="sanpin-form-row">
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Тип операции</label>
-					<select
-						value={p.formOpType}
-						onChange={(e) => p.setFormOpType(e.target.value as MedicalWasteOperationType)}
-						className="sanpin-select"
-					>
-						<option value="accumulation">Накопление / Образование отходов в кабинете</option>
-						<option value="disinfection_on_site">Обеззараживание на месте в клинике</option>
-						<option value="transfer_to_disposal_company">Вывоз специализированной компанией</option>
-					</select>
-				</div>
+				<DenteSelect
+					label="Тип операции"
+					value={p.formOpType}
+					onChange={(val) => {
+						if (isStringUnionValue(val, WASTE_OP_TYPES)) {
+							p.setFormOpType(val);
+						}
+					}}
+					options={[
+						{ value: "accumulation", label: "Накопление / Образование отходов в кабинете" },
+						{ value: "disinfection_on_site", label: "Обеззараживание на месте в клинике" },
+						{ value: "transfer_to_disposal_company", label: "Вывоз специализированной компанией" },
+					]}
+				/>
 
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Класс отходов</label>
-					<select
-						value={p.formWasteClass}
-						onChange={(e) => p.onWasteClassChange(e.target.value as MedicalWasteClass)}
-						className="sanpin-select"
-					>
-						<option value="class_B">Класс Б — Эпидемически опасные (Желтый цвет)</option>
-						<option value="class_A">Класс А — Безопасные (Белый цвет)</option>
-						<option value="class_G">Класс Г — Токсичные (Ртутные лампы, дезсредства)</option>
-						<option value="class_V">Класс В — Чрезвычайно опасные (Красный цвет)</option>
-					</select>
-				</div>
-			</div>
-
-			<div className="sanpin-form-group">
-				<label className="sanpin-form-label">Описание состава отходов</label>
-				<input
-					type="text"
-					required
-					value={p.formDescription}
-					onChange={(e) => p.setFormDescription(e.target.value)}
-					className="sanpin-input"
+				<DenteSelect
+					label="Класс отходов"
+					value={p.formWasteClass}
+					onChange={(val) => {
+						if (isStringUnionValue(val, WASTE_CLASSES)) {
+							p.onWasteClassChange(val);
+						}
+					}}
+					options={[
+						{ value: "class_B", label: "Класс Б — Эпидемически опасные (Желтый цвет)" },
+						{ value: "class_A", label: "Класс А — Безопасные (Белый цвет)" },
+						{ value: "class_G", label: "Класс Г — Токсичные (Ртутные лампы, дезсредства)" },
+						{ value: "class_V", label: "Класс В — Чрезвычайно опасные (Красный цвет)" },
+					]}
 				/>
 			</div>
+
+			<DenteInput
+				label="Описание состава отходов"
+				type="text"
+				required
+				value={p.formDescription}
+				onChange={(e) => p.setFormDescription(e.target.value)}
+			/>
 		</>
 	);
 }

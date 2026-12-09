@@ -16,7 +16,6 @@ export function useLabAttachScanState(
 	const [filePath, setFilePath] = useState("");
 	const [fileSizeInfo, setFileSizeInfo] = useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const inputRef = useRef<HTMLInputElement | null>(null);
 
 	useEffect(() => {
@@ -35,8 +34,8 @@ export function useLabAttachScanState(
 		}
 	}, [isOpen, order, initialType]);
 
-	const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const handleFilesSelected = async (files: File[]) => {
+		const file = files[0];
 		if (!file) return;
 		setFileSizeInfo(`${(file.size / (1024 * 1024)).toFixed(1)} МБ`);
 		const name = file.name;
@@ -88,9 +87,8 @@ export function useLabAttachScanState(
 		setFilePath,
 		fileSizeInfo,
 		isSubmitting,
-		fileInputRef,
 		inputRef,
-		handleFileSelect,
+		handleFilesSelected,
 		handleSubmit,
 	};
 }

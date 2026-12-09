@@ -1,7 +1,6 @@
 import { Check, Clock } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
-import { DenteButton } from "../ui/index.js";
+import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 import { DentalLabPriceMatrixHeader } from "./priceMatrixModules/DentalLabPriceMatrixHeader";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
@@ -90,17 +89,23 @@ export function DentalLabPriceMatrixModal({
 		return matchCat && matchQuery;
 	});
 
-	const modalContent = (
-		<div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-			<div className="w-full max-w-2xl bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-2xl p-5 flex flex-col max-h-[85vh]">
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Прайс-лист зуботехнических работ (ЗТЛ)"
+			subtitle="Рекомендованные цены, себестоимость и клинические сроки"
+			size="lg"
+			testId="dental-lab-price-matrix-modal"
+		>
+			<div className="space-y-3">
 				<DentalLabPriceMatrixHeader
 					searchQuery={searchQuery}
 					setSearchQuery={setSearchQuery}
 					categoryFilter={categoryFilter}
 					setCategoryFilter={setCategoryFilter}
-					onClose={onClose}
 				/>
-				<div className="flex-1 overflow-y-auto py-2 space-y-2">
+				<div className="space-y-2">
 					{filteredItems.map((item) => (
 						<DenteButton
 							key={item.id}
@@ -142,12 +147,8 @@ export function DentalLabPriceMatrixModal({
 					))}
 				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined"
-		? createPortal(modalContent, document.body)
-		: modalContent;
 }
 
 export default DentalLabPriceMatrixModal;

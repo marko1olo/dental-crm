@@ -5,7 +5,7 @@
 import React, { useId } from "react";
 import { Calendar, FileSpreadsheet, RefreshCw, Wallet } from "lucide-react";
 import "../../../styles/modules/mobile-doctor-payout.css";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import { formatMonthLabel } from "./dateUtils.js";
 import { DoctorEarningsBreakdownCard } from "./DoctorEarningsBreakdownCard.js";
 import { DoctorPayoutHistoryList } from "./DoctorPayoutHistoryList.js";
@@ -37,7 +37,7 @@ export function DoctorPayoutMobileWallet({
 					<label htmlFor={monthInputId} className="doctor-wallet-month-badge">
 						<Calendar size={16} />
 						<span>{monthLabel}</span>
-						<input
+						<DenteInput
 							id={monthInputId}
 							type="month"
 							className="doctor-wallet-month-input"

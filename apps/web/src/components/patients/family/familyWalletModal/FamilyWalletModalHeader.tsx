@@ -11,6 +11,7 @@ import type { FamilyGroupDetails } from "./types";
 export interface FamilyWalletModalHeaderProps {
 	readonly familyData: FamilyGroupDetails | null;
 	readonly patientName?: string | null | undefined;
+	readonly inline?: boolean | undefined;
 	readonly onClose: () => void;
 }
 
@@ -18,6 +19,7 @@ export const FamilyWalletModalHeader: React.FC<FamilyWalletModalHeaderProps> =
 	React.memo(function FamilyWalletModalHeader({
 		familyData,
 		patientName,
+		inline = false,
 		onClose,
 	}) {
 		const title = familyData?.name?.trim() || "Семейный депозит";
@@ -44,15 +46,17 @@ export const FamilyWalletModalHeader: React.FC<FamilyWalletModalHeaderProps> =
 					</div>
 				</div>
 
-				<button
-					type="button"
-					data-testid="family-wallet-close-btn"
-					onClick={onClose}
-					className="border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] min-h-[44px] sm:min-h-[36px] h-9 w-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
-					aria-label="Закрыть окно"
-				>
-					<X className="w-4 h-4" />
-				</button>
+				{!inline && (
+					<button
+						type="button"
+						data-testid="family-wallet-close-btn"
+						onClick={onClose}
+						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] min-h-[44px] sm:min-h-[36px] h-9 w-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
+						aria-label="Закрыть окно"
+					>
+						<X className="w-4 h-4" />
+					</button>
+				)}
 			</div>
 		);
 	});

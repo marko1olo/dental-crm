@@ -189,7 +189,7 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
             ? <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
             : <FileCode2 className="w-4 h-4 shrink-0" aria-hidden="true" />
         }
-        className={className}
+        className={`gap-1.5 ${className}`.trim()}
       >
         <span className="whitespace-nowrap">{isExported ? '1C XML Скачан' : label}</span>
       </DenteButton>

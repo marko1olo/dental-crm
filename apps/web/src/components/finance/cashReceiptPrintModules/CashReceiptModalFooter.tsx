@@ -20,7 +20,7 @@ export const CashReceiptModalFooter: React.FC<CashReceiptModalFooterProps> = ({
 	onClose,
 }) => {
 	return (
-		<div className="flex items-center justify-between px-5 py-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] shrink-0 gap-3 flex-wrap">
+		<div className="flex items-center justify-between w-full gap-3 flex-wrap">
 			<div className="text-xs text-[var(--muted)] flex items-center gap-1.5 font-mono">
 				<span>Итого:</span>
 				<DenteMoney kopecks={rublesToKopecks(effectiveReceipt.totalRub)} size="sm" />
@@ -33,7 +33,7 @@ export const CashReceiptModalFooter: React.FC<CashReceiptModalFooterProps> = ({
 					size="sm"
 					onClick={onClose}
 				>
-					Закрыть
+					Отмена
 				</DenteButton>
 
 				<DenteButton

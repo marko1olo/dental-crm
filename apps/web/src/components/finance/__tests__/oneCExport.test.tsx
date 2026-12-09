@@ -144,15 +144,15 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
 
     assert.ok(html.includes('data-testid="billing-1c-export-modal"'));
     assert.ok(
-      html.includes('1С:Предприятие 8.3 / Экспорт в CommerceML 2.09 и кассовые чеки')
+      html.includes('1С:Предприятие 8.3 / Экспорт в CommerceML 2.09')
     );
     assert.ok(html.includes('CommerceML 2.09'));
-    assert.ok(html.includes('Кассовый чек'));
+    assert.ok(html.includes('Реквизиты'));
     assert.ok(html.includes('Смирнова Екатерина Васильевна'));
     assert.ok(html.includes('Экспорт в 1С (XML)'));
     assert.ok(html.includes('Сводка для бухгалтерии'));
     assert.ok(html.includes('Скопировать XML'));
-    assert.ok(html.includes('Закрыть'));
+    assert.ok(html.includes('Отмена'));
   });
 
   it('Billing1CExportModal dynamically computes kopeck-exact totals from line items (price * qty - discount)', () => {
@@ -187,8 +187,7 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
 
     assert.ok(html.includes('4 951,00 ₽') || html.includes('4 951,00 ₽') || html.includes('4 951 ₽') || html.includes('4 951 ₽'));
     assert.ok(html.includes('Петров П.П.'));
-    // Ensure footer has 2-column adaptive grid layout
-    assert.ok(html.includes('grid grid-cols-2'));
+    assert.ok(html.includes('data-testid="billing-1c-download-xml-button"'));
   });
 });
 

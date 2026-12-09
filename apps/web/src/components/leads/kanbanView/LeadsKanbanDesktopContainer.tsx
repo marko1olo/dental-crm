@@ -37,7 +37,7 @@ interface LeadsKanbanDesktopContainerProps {
 	onDragStart: (e: React.DragEvent, id: string) => void;
 	onEditLead: (lead: Lead) => void;
 	onStatusChange: (
-		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement>,
+		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement> | undefined,
 		id: string,
 		status: Lead["status"],
 		options?: { reason?: string; dropReason?: string },

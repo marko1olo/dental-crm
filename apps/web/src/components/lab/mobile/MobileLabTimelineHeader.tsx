@@ -1,6 +1,6 @@
 import React from "react";
 import { FlaskConical, Layers, RefreshCw, Search, X } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 
 export interface MobileLabTimelineHeaderProps {
 	readonly searchQuery: string;
@@ -33,29 +33,29 @@ export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): Re
 				</div>
 				{showOrdersControls ? (
 					<div className="mobile-lab-search-container">
-						<div className="mobile-lab-search-box">
-							<Search size={15} className="mobile-lab-search-icon" />
-							<input
-								type="text"
-								placeholder="Поиск наряда"
-								value={searchQuery}
-								onChange={(e) => setSearchQuery(e.target.value)}
-								className="mobile-lab-search-input"
-								aria-label="Поиск по нарядам лаборатории"
-								data-testid="mobile-lab-search-input"
-							/>
-							{searchQuery && (
-								<DenteButton
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={() => setSearchQuery("")}
-									className="mobile-lab-search-clear px-0"
-									aria-label="Очистить поиск"
-									leftIcon={<X className="w-3.5 h-3.5" />}
-								/>
-							)}
-						</div>
+						<DenteInput
+							type="text"
+							placeholder="Поиск..."
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							containerClassName="w-full"
+							leftIcon={<Search className="w-4 h-4 shrink-0" />}
+							rightSlot={
+								searchQuery ? (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={() => setSearchQuery("")}
+										className="w-7 h-7 min-h-0 px-0"
+										aria-label="Очистить поиск"
+										leftIcon={<X className="w-3.5 h-3.5" />}
+									/>
+								) : undefined
+							}
+							aria-label="Поиск по нарядам лаборатории"
+							data-testid="mobile-lab-search-input"
+						/>
 					</div>
 				) : (
 					<div className="flex-1" />

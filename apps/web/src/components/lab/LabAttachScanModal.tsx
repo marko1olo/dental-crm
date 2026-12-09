@@ -1,6 +1,6 @@
 import React from "react";
-import { Box, Camera, CheckCircle2, Loader2, Upload } from "lucide-react";
-import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
+import { Box, Camera, CheckCircle2, Loader2 } from "lucide-react";
+import { DenteButton, DenteFileDropzone, DenteInput, ResponsiveModalSurface } from "../ui/index.js";
 import { is3DScanUrl } from "./attachScanModules/labScanUrlUtils";
 import { useLabAttachScanState } from "./attachScanModules/useLabAttachScanState";
 import type { DentalLabOrderData } from "./labMath";
@@ -73,63 +73,50 @@ export function LabAttachFooter({
 
 export interface LabAttachPathInputProps {
 	readonly inputRef: React.RefObject<HTMLInputElement | null>;
-	readonly fileInputRef: React.RefObject<HTMLInputElement | null>;
 	readonly filePath: string;
 	readonly setFilePath: (p: string) => void;
 	readonly fileSizeInfo: string | null;
-	readonly onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	readonly isSubmitting: boolean;
+	readonly onFilesSelected: (files: File[]) => void;
 }
 
 export function LabAttachPathInput({
 	inputRef,
-	fileInputRef,
 	filePath,
 	setFilePath,
 	fileSizeInfo,
-	onFileSelect,
+	isSubmitting,
+	onFilesSelected,
 }: LabAttachPathInputProps) {
 	return (
-		<div className="space-y-1.5">
-			<label
-				htmlFor="lab-attach-path-input"
-				className="text-xs font-semibold text-[var(--ink)] flex items-center justify-between"
-			>
-				<span>Путь к файлу скана или URL:</span>
-				{fileSizeInfo && (
-					<span className="text-[11px] font-mono text-[var(--primary)] font-bold">
-						Размер: {fileSizeInfo}
-					</span>
-				)}
-			</label>
-			<div className="flex gap-2">
-				<input
+		<div className="space-y-3">
+			<div className="space-y-1.5">
+				<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink)]">
+					<label htmlFor="lab-attach-path-input">Путь к файлу скана или URL:</label>
+					{fileSizeInfo && (
+						<span className="text-[11px] font-mono text-[var(--primary)] font-bold">
+							Размер: {fileSizeInfo}
+						</span>
+					)}
+				</div>
+				<DenteInput
 					id="lab-attach-path-input"
 					ref={inputRef}
 					type="text"
 					value={filePath}
 					onChange={(e) => setFilePath(e.target.value)}
-					placeholder="https://... или выберите файл через «Обзор...»"
-					className="flex-1 h-9 min-h-[36px] max-sm:min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none font-mono"
+					placeholder="https://... или выберите файл ниже"
+					className="font-mono"
 					data-testid="lab-attach-scan-path-input"
 				/>
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="md"
-					onClick={() => fileInputRef.current?.click()}
-					title="Выбрать файл"
-					leftIcon={<Upload className="w-3.5 h-3.5" />}
-				>
-					Обзор...
-				</DenteButton>
-				<input
-					ref={fileInputRef}
-					type="file"
-					accept=".stl,.ply,.obj,.3mf,image/*"
-					className="hidden"
-					onChange={onFileSelect}
-				/>
 			</div>
+			<DenteFileDropzone
+				accept=".stl,.ply,.obj,.3mf,image/*"
+				disabled={isSubmitting}
+				label="Перетащите файл 3D-скана или фото прикуса"
+				selectLabel="Обзор..."
+				onFilesSelected={onFilesSelected}
+			/>
 		</div>
 	);
 }
@@ -243,11 +230,11 @@ export function LabAttachScanModal({
 				/>
 				<LabAttachPathInput
 					inputRef={state.inputRef}
-					fileInputRef={state.fileInputRef}
 					filePath={state.filePath}
 					setFilePath={state.setFilePath}
 					fileSizeInfo={state.fileSizeInfo}
-					onFileSelect={state.handleFileSelect}
+					isSubmitting={state.isSubmitting}
+					onFilesSelected={(files) => void state.handleFilesSelected(files)}
 				/>
 				<LabAttachFooter
 					onClose={onClose}

@@ -6,6 +6,8 @@
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
+import { DenteTextarea } from "../../ui/DenteTextarea";
 
 interface LeadFormDetailsFieldsProps {
 	editForm: Partial<Lead>;
@@ -27,9 +29,7 @@ const QUICK_SERVICES = [
 export const LeadFormDetailsFields: React.FC<LeadFormDetailsFieldsProps> = ({
 	editForm,
 	setEditForm,
-	fieldStyle,
 	rowStyle,
-	borderColor,
 }) => {
 	const handleAddService = (service: string) => {
 		setEditForm((prev) => {
@@ -46,29 +46,23 @@ export const LeadFormDetailsFields: React.FC<LeadFormDetailsFieldsProps> = ({
 	return (
 		<>
 			<div style={rowStyle}>
-				<label htmlFor="edit-lead-revenue" style={{ fontSize: 13, color: "var(--muted)" }}>
-					Ожидаемая выручка (₽)
-				</label>
-				<input
+				<DenteInput
 					id="edit-lead-revenue"
+					label="Ожидаемая выручка (₽)"
 					type="text"
 					value={editForm.expectedRevenue || ""}
 					onChange={(e) => setEditForm({ ...editForm, expectedRevenue: e.target.value })}
 					placeholder="15000"
-					style={fieldStyle}
 				/>
 			</div>
 			<div style={rowStyle}>
-				<label htmlFor="edit-lead-notes" style={{ fontSize: 13, color: "var(--muted)" }}>
-					Желаемая услуга / Жалобы / Примечания
-				</label>
-				<textarea
+				<DenteTextarea
 					id="edit-lead-notes"
+					label="Желаемая услуга / Жалобы / Примечания"
 					rows={2}
 					value={editForm.notes || ""}
 					onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
 					placeholder="Например: острая боль, интересует имплантация, запись после 18:00..."
-					style={{ ...fieldStyle, resize: "vertical", fontSize: 13 }}
 				/>
 				<div className="flex gap-1.5 flex-wrap mt-0.5">
 					{QUICK_SERVICES.map((service) => (

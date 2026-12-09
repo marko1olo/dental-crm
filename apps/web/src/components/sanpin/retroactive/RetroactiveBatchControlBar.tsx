@@ -1,6 +1,6 @@
 import React from "react";
 import { Download, Printer, Save, Search } from "lucide-react";
-import { DenteButton, DenteInput } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput } from "../../ui/index.js";
 
 export interface RetroactiveBatchControlBarProps {
 	readonly searchQuery: string;
@@ -34,15 +34,11 @@ export function RetroactiveBatchControlBar({
 					containerClassName="min-w-[220px]"
 				/>
 
-				<label className="flex items-center gap-1.5 text-sm cursor-pointer select-none font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={filterOnlyWorkdays}
-						onChange={(e) => setFilterOnlyWorkdays(e.target.checked)}
-						className="w-4 h-4 cursor-pointer accent-[var(--primary)]"
-					/>
-					Только рабочие смены
-				</label>
+				<DenteCheckbox
+					checked={filterOnlyWorkdays}
+					onCheckedChange={setFilterOnlyWorkdays}
+					label="Только рабочие смены"
+				/>
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">

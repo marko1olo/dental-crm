@@ -61,7 +61,7 @@ export const ColumnFocusTableContactCells: React.FC<
 			<td>
 				<div className="expanded-focus-table-notes" title={lead.notes || ""}>
 					{lead.status === "trash" && dropReasonMatch && (
-						<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-500 border border-rose-500/30 mr-1 shrink-0">
+						<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-500 border border-rose-500/30 mr-1 shrink-0">
 							Срыв: {dropReasonMatch}
 						</span>
 					)}

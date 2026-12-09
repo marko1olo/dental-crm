@@ -15,7 +15,7 @@ export interface LeadCardProps {
 	onDragStart: (e: React.DragEvent, id: string) => void;
 	onEdit: (lead: Lead) => void;
 	onStatusChange: (
-		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement>,
+		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement> | undefined,
 		leadId: string,
 		nextStatus: Lead["status"],
 		options?: { reason?: string; dropReason?: string },

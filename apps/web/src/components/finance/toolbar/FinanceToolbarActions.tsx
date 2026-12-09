@@ -48,11 +48,11 @@ export function FinanceToolbarActions({
 				size="sm"
 				type="button"
 				onClick={onOpenInvoices}
+				leftIcon={<ReceiptText className="w-3.5 h-3.5 shrink-0" />}
 				aria-label="Счета и акты"
 				data-testid="btn-finance-open-invoices"
 				title="Счета и акты"
 			>
-				<ReceiptText className="w-3.5 h-3.5 shrink-0" />
 				<span className="truncate hidden sm:inline">Счета и акты</span>
 			</DenteButton>
 			{onOpenQuickExpense && (
@@ -62,11 +62,11 @@ export function FinanceToolbarActions({
 					className="hidden sm:inline-flex"
 					type="button"
 					onClick={onOpenQuickExpense}
+					leftIcon={<PlusCircle className="w-3.5 h-3.5 shrink-0" />}
 					aria-label="Внести расход"
 					data-testid="btn-finance-open-quick-expense"
 					title="Внесение чека расхода (аренда, материалы, коммуналка)"
 				>
-					<PlusCircle className="w-3.5 h-3.5 shrink-0" />
 					<span className="truncate">Расход</span>
 				</DenteButton>
 			)}

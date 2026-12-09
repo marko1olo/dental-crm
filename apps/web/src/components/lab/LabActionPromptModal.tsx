@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
+import { DenteButton, DenteInput, DenteTextarea, ResponsiveModalSurface } from "../ui/index.js";
 
 export interface LabPromptHeaderProps {
 	readonly title: string;
@@ -109,7 +109,7 @@ export function LabPromptInput({
 	return (
 		<div className="space-y-1">
 			{multiline ? (
-				<textarea
+				<DenteTextarea
 					ref={(el) => { inputRef.current = el; }}
 					value={value}
 					onChange={(e) => onChange(e.target.value)}
@@ -124,10 +124,9 @@ export function LabPromptInput({
 					}}
 					rows={4}
 					placeholder={placeholder}
-					className="w-full p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none resize-y leading-relaxed"
 				/>
 			) : (
-				<input
+				<DenteInput
 					ref={(el) => { inputRef.current = el; }}
 					type="text"
 					value={value}
@@ -142,7 +141,6 @@ export function LabPromptInput({
 						}
 					}}
 					placeholder={placeholder}
-					className="w-full h-9 min-h-[36px] max-sm:min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none"
 				/>
 			)}
 

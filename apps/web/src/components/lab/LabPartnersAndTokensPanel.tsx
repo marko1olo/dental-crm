@@ -8,6 +8,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteEmptyState,
 	DenteInput,
 	DenteSkeleton,
@@ -119,15 +120,11 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 						onChange={(e) => setContactPerson(e.target.value)}
 					/>
 					<div className="flex items-center justify-between gap-2">
-						<label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer select-none min-h-[36px]">
-							<input
-								type="checkbox"
-								checked={anonymizePatientFio}
-								onChange={(e) => setAnonymizePatientFio(e.target.checked)}
-								className="rounded border-[var(--line)]"
-							/>
-							<span>Скрывать ФИО</span>
-						</label>
+						<DenteCheckbox
+							checked={anonymizePatientFio}
+							onCheckedChange={setAnonymizePatientFio}
+							label="Скрывать ФИО"
+						/>
 						<DenteButton
 							type="submit"
 							variant="secondary"

@@ -8,6 +8,8 @@
 import React from "react";
 import { ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteInput } from "../../ui/DenteInput.js";
+import { CashRegisterFiscalSagaPanel } from "./CashRegisterFiscalSagaPanel.js";
 import {
 	OFD_UNCONFIGURED_LABEL,
 	KKT_UNCONFIGURED_LABEL,
@@ -31,6 +33,7 @@ export interface CashRegisterShiftSectionProps {
 	readonly countedCashInput: string;
 	readonly setCountedCashInput: (val: string) => void;
 	readonly onToggleShift: () => void;
+	readonly clinicId?: string | undefined;
 }
 
 export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> = ({
@@ -46,18 +49,19 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	initialAdvanceSumKopecks,
 	countedCashInput,
 	setCountedCashInput,
+	clinicId,
 }) => {
 	const parsedCountedKopecks = rubToKopecks(Number(countedCashInput) || 0);
 	const drawerDiffKopecks = parsedCountedKopecks - initialCashDrawerKopecks;
 	const absDrawerDiffKopecks = drawerDiffKopecks < 0n ? -drawerDiffKopecks : drawerDiffKopecks;
 
 	return (
-		<div className="space-y-4">
-			<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+		<div className="space-y-1.5 sm:space-y-3">
+			<div className="py-1.5 px-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
 				<div>
 					<div className="text-xs font-semibold text-[var(--ink-muted)]">Кассовая смена</div>
-					<div className="text-xl font-semibold text-[var(--ink)] tracking-tight mt-0.5">Смена №{shiftNumber}</div>
-					<div className="text-xs text-[var(--ink-muted)] mt-1" data-testid="shift-kkt-ofd-status">
+					<div className="text-base sm:text-xl font-semibold text-[var(--ink)] tracking-tight">Смена №{shiftNumber}</div>
+					<div className="text-xs text-[var(--ink-muted)]" data-testid="shift-kkt-ofd-status">
 						Касса: {kktRegNumber} · ОФД: {ofdName}
 					</div>
 				</div>
@@ -79,87 +83,90 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 				</div>
 			) : (
 				<>
-					<div className="space-y-2">
+					<div className="space-y-1.5">
 						<div className="flex items-center justify-between">
 							<span className="text-xs font-semibold text-[var(--ink-muted)]">
 								Выручка смены:
 							</span>
 							<span
-								className="text-2xl font-bold font-mono tabular-nums tracking-tight text-right text-[var(--ink)]"
+								className="text-xl sm:text-2xl font-bold font-mono tabular-nums tracking-tight text-right text-[var(--ink)]"
 								data-testid="shift-closing-net-revenue"
 							>
 								{formatKopecksToRub(calculatedNetRevenueKopecks)}
 							</span>
 						</div>
-						<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+						<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
 							<div
-								className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
+								className="py-1.5 px-2.5 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
 								data-testid="kpi-cash-in-drawer"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Наличные</div>
-								<div className="text-base font-semibold font-mono tabular-nums text-[var(--ink)] mt-0.5">
+								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialCashDrawerKopecks)}
 								</div>
 							</div>
 							<div
-								className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
+								className="py-1.5 px-2.5 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
 								data-testid="kpi-electronic"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Безнал / карта</div>
-								<div className="text-base font-semibold font-mono tabular-nums text-[var(--ink)] mt-0.5">
+								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialCardSumKopecks)}
 								</div>
 							</div>
 							<div
-								className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
+								className="py-1.5 px-2.5 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
 								data-testid="kpi-net-revenue"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">QR СБП</div>
-								<div className="text-base font-semibold font-mono tabular-nums text-[var(--ink)] mt-0.5">
+								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialSbpSumKopecks)}
 								</div>
 							</div>
 							<div
-								className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
+								className="py-1.5 px-2.5 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]"
 								data-testid="kpi-advance-offset"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Зачёт аванса</div>
-								<div className="text-base font-semibold font-mono tabular-nums text-[var(--ink)] mt-0.5">
+								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialAdvanceSumKopecks)}
 								</div>
 							</div>
 						</div>
 					</div>
 
-					<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
-						<div className="flex items-center justify-between gap-2">
-							<span className="text-xs font-bold text-[var(--ink)]">Сверка фактической наличности</span>
-							<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
-								В ящике должно быть: {formatKopecksToRub(initialCashDrawerKopecks)}
+					<div className="py-1.5 px-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1.5 sm:space-y-2">
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<span className="text-xs font-bold text-[var(--ink)]">Сверка наличности</span>
+							<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums whitespace-nowrap">
+								В ящике: {formatKopecksToRub(initialCashDrawerKopecks)}
 							</span>
 						</div>
-						<div className="flex flex-wrap items-center gap-2.5">
-							<input
+						<div className="flex flex-wrap items-center gap-2">
+							<DenteInput
 								type="number"
 								data-testid="input-actual-drawer-cash"
 								value={countedCashInput}
 								onChange={(e) => setCountedCashInput(e.target.value)}
-								className="w-36 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold min-h-[44px]"
-								placeholder="Факт в ящике"
+								containerClassName="flex-1 min-w-[96px] sm:flex-none sm:w-36"
+								className="font-mono tabular-nums text-sm font-bold"
+								placeholder="Факт"
+								aria-label="Фактическая наличность в ящике"
 							/>
 							<DenteButton
 								variant="secondary"
-								size="lg"
+								size="md"
 								data-testid="btn-match-drawer-cash"
 								onClick={() => setCountedCashInput(String(kopecksToRubles(Number(initialCashDrawerKopecks))))}
-								className="dente-btn dente-btn-secondary px-3 rounded-xl text-xs font-semibold"
+								className="px-3 rounded-xl text-xs font-semibold shrink-0"
 							>
-								Совпадает с кассой
+								<span className="sm:hidden">Совпадает</span>
+								<span className="hidden sm:inline">Совпадает с кассой</span>
 							</DenteButton>
 							{drawerDiffKopecks === 0n ? (
-								<span className="text-[var(--success-ink)] text-xs font-bold">Сходится ✓</span>
+								<span className="text-[var(--success-ink)] text-xs font-bold shrink-0">Сходится ✓</span>
 							) : (
-								<span className="text-[var(--warning-ink)] text-xs font-medium font-mono tabular-nums">
+								<span className="text-[var(--warning-ink)] text-xs font-medium font-mono tabular-nums shrink-0">
 									Расхождение: {drawerDiffKopecks < 0n ? "-" : "+"}{formatKopecksToRub(absDrawerDiffKopecks)}
 								</span>
 							)}
@@ -167,6 +174,11 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 					</div>
 				</>
 			)}
+
+			<CashRegisterFiscalSagaPanel
+				isShiftActive={isShiftActive}
+				clinicId={clinicId}
+			/>
 		</div>
 	);
 };

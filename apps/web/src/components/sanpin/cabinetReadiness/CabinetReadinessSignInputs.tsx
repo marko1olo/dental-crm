@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteInput } from "../../ui";
 
 export interface CabinetReadinessSignInputsProps {
 	readonly nurseName: string;
@@ -16,30 +17,22 @@ export function CabinetReadinessSignInputs({
 	return (
 		<>
 			<div style={{ flex: "1 1 220px", minWidth: 0 }}>
-				<label style={{ fontSize: "0.78rem", color: "var(--muted, #64748b)", display: "block", marginBottom: "0.25rem" }}>
-					ФИО ассистента / медсестры (опционально):
-				</label>
-				<input
+				<DenteInput
+					label="ФИО ассистента / медсестры (опционально)"
 					type="text"
 					value={nurseName}
 					onChange={(e) => setNurseName(e.target.value)}
 					placeholder="Персонал клиники"
-					className="sanpin-input"
-					style={{ minHeight: "44px", fontSize: "0.85rem", width: "100%" }}
 				/>
 			</div>
 
 			<div style={{ flex: "1.2 1 240px", minWidth: 0 }}>
-				<label style={{ fontSize: "0.78rem", color: "var(--muted, #64748b)", display: "block", marginBottom: "0.25rem" }}>
-					Примечания / Особые указания:
-				</label>
-				<input
+				<DenteInput
+					label="Примечания / Особые указания"
 					type="text"
 					value={notes}
 					onChange={(e) => setNotes(e.target.value)}
 					placeholder="например: стерильный набор имплантации"
-					className="sanpin-input"
-					style={{ minHeight: "44px", fontSize: "0.85rem", width: "100%" }}
 				/>
 			</div>
 		</>

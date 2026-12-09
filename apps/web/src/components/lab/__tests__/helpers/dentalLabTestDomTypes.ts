@@ -26,6 +26,12 @@ export interface MockDomNode {
 	children: MockDomNode[];
 	childNodes: MockDomNode[];
 	attributes: { name: string; value: string }[];
+	classList: {
+		contains: (cls: string) => boolean;
+		add: (...cls: string[]) => void;
+		remove: (...cls: string[]) => void;
+		toggle: (cls: string, force?: boolean) => boolean;
+	};
 	ownerDocument: unknown;
 	parentNode: MockDomNode | null;
 	textContent: string;

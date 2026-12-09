@@ -6,7 +6,14 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Printer, Truck } from "lucide-react";
-import { DenteButton } from "../ui/index.js";
+import {
+	DenteButton,
+	DenteCheckbox,
+	DenteDateInput,
+	DenteInput,
+	DenteSelect,
+	DenteTextarea,
+} from "../ui/index.js";
 import {
 	CANONICAL_LAB_MATERIALS,
 	LOWER_JAW_TEETH,
@@ -139,17 +146,14 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 
 				{/* Пациент */}
 				<div className="space-y-1">
-					<label htmlFor="lab-patient-input" className="text-xs font-semibold text-[var(--ink)] block">
-						Пациент
-					</label>
-					<input
+					<DenteInput
 						id="lab-patient-input"
+						label="Пациент"
 						data-testid="lab-patient-input"
 						list="lab-patients-datalist"
 						value={patientInput}
 						onChange={(e) => setPatientInput(e.target.value)}
 						placeholder="ФИО пациента..."
-						className="w-full h-9 text-sm px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
 					/>
 					<datalist id="lab-patients-datalist">
 						{availablePatients.map((p) => (
@@ -271,24 +275,17 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 				</div>
 
 				{/* Конструкция */}
-				<div className="space-y-1">
-					<label htmlFor="lab-material-select" className="text-xs font-semibold text-[var(--ink)] block">
-						Вид конструкции
-					</label>
-					<select
-						id="lab-material-select"
-						data-testid="lab-material-select"
-						value={selectedMaterialId}
-						onChange={(e) => setSelectedMaterialId(e.target.value)}
-						className="w-full h-9 text-xs font-medium px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
-					>
-						{CANONICAL_LAB_MATERIALS.map((mat) => (
-							<option key={mat.id} value={mat.id} data-testid={`quick-construction-${mat.id}`}>
-								{mat.titleRu.split(" (")[0]} ({mat.defaultDurationDays} раб. дн.)
-							</option>
-						))}
-					</select>
-				</div>
+				<DenteSelect
+					id="lab-material-select"
+					label="Вид конструкции"
+					testId="lab-material-select"
+					value={selectedMaterialId}
+					onChange={setSelectedMaterialId}
+					options={CANONICAL_LAB_MATERIALS.map((mat) => ({
+						value: mat.id,
+						label: `${mat.titleRu.split(" (")[0]} (${mat.defaultDurationDays} раб. дн.)`,
+					}))}
+				/>
 
 				{/* Оттенок VITA: 5 ходовых оттенков в 1 строку + раскрытие только VitaShadePicker */}
 				<div className="space-y-1.5">
@@ -376,13 +373,13 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 					</div>
 					{isAddingCustomLab ? (
 						<div className="flex gap-1.5 items-center">
-							<input
+							<DenteInput
 								type="text"
 								data-testid="lab-custom-name-input"
 								value={customLabInput}
 								onChange={(e) => setCustomLabInput(e.target.value)}
 								placeholder="Название лаборатории или техника..."
-								className="flex-1 h-9 text-xs font-medium px-2.5 rounded-lg border border-[var(--primary)] bg-[var(--paper-strong)] text-[var(--ink)]"
+								containerClassName="flex-1"
 							/>
 							<DenteButton
 								type="button"
@@ -412,38 +409,44 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 							</DenteButton>
 						</div>
 					) : (
-						<select
+						<DenteSelect
 							id="lab-partner-select"
-							data-testid="lab-partner-select"
+							testId="lab-partner-select"
 							value={selectedLab}
-							onChange={(e) => {
-								if (e.target.value === "__custom__") {
+							onChange={(val) => {
+								if (val === "__custom__") {
 									setIsAddingCustomLab(true);
 								} else {
-									setSelectedLab(e.target.value);
+									setSelectedLab(val);
 								}
 							}}
-							className="w-full h-9 text-xs font-medium px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
-						>
-							{allLaboratories.map((lab) => (
-								<option key={lab} value={lab}>
-									{lab}
-								</option>
-							))}
-							<option value="__custom__">+ Добавить свою лабораторию...</option>
-						</select>
+							options={[
+								...allLaboratories.map((lab) => ({ value: lab, label: lab })),
+								{ value: "__custom__", label: "+ Добавить свою лабораторию..." },
+							]}
+						/>
 					)}
 				</div>
 
 				{/* Спойлер дополнительных параметров (свёрнут по умолчанию для работы без прокрутки) */}
 				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] overflow-hidden">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
+						fullWidth
 						data-testid="toggle-lab-order-extras-btn"
 						onClick={() => setShowExtras((prev) => !prev)}
-						className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[var(--paper-soft)] transition-colors"
+						className="justify-between px-3 py-2 h-auto text-left rounded-none"
+						rightIcon={
+							showExtras ? (
+								<ChevronUp className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+							) : (
+								<ChevronDown className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+							)
+						}
 					>
-						<div className="min-w-0">
+						<div className="min-w-0 text-left">
 							<div className="text-xs font-semibold text-[var(--ink)]">
 								Дополнительно (срок, скан, заметка)
 							</div>
@@ -451,12 +454,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 								{extrasSummaryParts.join(" · ")}
 							</div>
 						</div>
-						{showExtras ? (
-							<ChevronUp className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
-						) : (
-							<ChevronDown className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
-						)}
-					</button>
+					</DenteButton>
 
 					{showExtras && (
 						<div
@@ -464,39 +462,25 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 							data-testid="lab-order-extras-content"
 						>
 							<div className="grid grid-cols-2 gap-2 items-end">
-								<div>
-									<label htmlFor="lab-due-date-input" className="text-xs font-medium text-[var(--ink-muted)] block mb-1">
-										Срок сдачи
-									</label>
-									<input
-										id="lab-due-date-input"
-										type="date"
-										value={effectiveDueDate}
-										onChange={(e) => setCustomDueDate(e.target.value)}
-										className="w-full h-9 text-xs px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-									/>
-								</div>
+								<DenteDateInput
+									id="lab-due-date-input"
+									label="Срок сдачи"
+									value={effectiveDueDate}
+									onChange={setCustomDueDate}
+								/>
 								<div className="flex flex-col justify-center gap-1.5">
-									<label className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)] cursor-pointer">
-										<input
-											type="checkbox"
-											checked={isUrgent}
-											onChange={(e) => setIsUrgent(e.target.checked)}
-											className="rounded text-[var(--primary)]"
-										/>
-										<span>Срочный наряд</span>
-									</label>
+									<DenteCheckbox
+										checked={isUrgent}
+										onCheckedChange={setIsUrgent}
+										label="Срочный наряд"
+									/>
 									{setIsWarrantyRework && (
-										<label className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)] cursor-pointer">
-											<input
-												type="checkbox"
-												data-testid="lab-warranty-rework-checkbox"
-												checked={isWarrantyRework}
-												onChange={(e) => setIsWarrantyRework(e.target.checked)}
-												className="rounded text-[var(--primary)]"
-											/>
-											<span className="text-[var(--warning-ink,#b45309)]">Гарантия (0 ₽)</span>
-										</label>
+										<DenteCheckbox
+											data-testid="lab-warranty-rework-checkbox"
+											checked={isWarrantyRework}
+											onCheckedChange={setIsWarrantyRework}
+											label={<span className="text-[var(--warning-ink,#b45309)]">Гарантия (0 ₽)</span>}
+										/>
 									)}
 								</div>
 							</div>
@@ -514,19 +498,14 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 								</DenteButton>
 							)}
 
-							<div className="space-y-1">
-								<label htmlFor="lab-notes-input" className="text-xs font-medium text-[var(--ink-muted)] block">
-									Указания технику
-								</label>
-								<textarea
-									id="lab-notes-input"
-									rows={2}
-									value={notes}
-									onChange={(e) => setNotes(e.target.value)}
-									placeholder="Уступ круговой 0.8 мм, плотные контакты..."
-									className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] resize-none"
-								/>
-							</div>
+							<DenteTextarea
+								id="lab-notes-input"
+								label="Указания технику"
+								rows={2}
+								value={notes}
+								onChange={(e) => setNotes(e.target.value)}
+								placeholder="Уступ круговой 0.8 мм, плотные контакты..."
+							/>
 
 							<div className="bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg p-2.5 space-y-1 text-xs">
 								<div className="flex justify-between text-[var(--ink-muted)]">

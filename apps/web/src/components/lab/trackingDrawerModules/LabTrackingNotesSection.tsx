@@ -1,6 +1,6 @@
 import React from "react";
 import { ExternalLink, Loader2, Send } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 
 export interface LabTrackingNotesSectionProps {
 	readonly stageNote: string;
@@ -31,12 +31,12 @@ export function LabTrackingNotesSection({
 					Заметки зубного техника / врача к текущему этапу
 				</label>
 				<div className="flex gap-2">
-					<input
+					<DenteInput
 						type="text"
 						placeholder="Напр. Каркас отфрезерован, требуется коррекция окклюзионного контакта на 16..."
 						value={stageNote}
 						onChange={(e) => setStageNote(e.target.value)}
-						className="flex-1 h-10 px-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] outline-none"
+						containerClassName="flex-1"
 					/>
 					<DenteButton
 						type="button"

@@ -22,7 +22,9 @@ describe("ДОМЕН 2: САНПИН, СТЕРИЛИЗАЦИЯ И ЖУРНАЛЫ
 				<SterilizationBatchCycleModal isOpen={true} onClose={() => {}} />,
 			);
 
-			assert.ok(html.includes("Запустить цикл стерилизации"));
+			assert.ok(html.includes("Запуск цикла стерилизации"));
+			assert.ok(html.includes("Утвердить цикл стерилизации"));
+			assert.equal(html.includes("Запустить цикл стерилизации смены"), false, "Нельзя дублировать кнопку запуска цикла");
 			assert.ok(html.includes("Основной автоклав клиники"));
 			assert.ok(html.includes("134°C • Стандартная"));
 			assert.ok(html.includes("121°C • Бережная"));

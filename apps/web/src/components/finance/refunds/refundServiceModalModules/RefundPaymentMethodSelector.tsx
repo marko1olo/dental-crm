@@ -1,7 +1,8 @@
 import React from "react";
-import { Coins, CreditCard, QrCode, Wallet } from "lucide-react";
+import { DenteSelect } from "../../../ui";
 import { REFUND_REASON_LABELS, type RefundReasonCategory } from "@dental/shared";
 import { isRecordKey } from "../../../../utils/typeGuards";
+import { Coins, CreditCard, QrCode, Wallet } from "lucide-react";
 import { DenteButton } from "../../../ui";
 import type { RefundPaymentMethod } from "./types";
 
@@ -32,24 +33,19 @@ export const RefundPaymentMethodSelector: React.FC<RefundPaymentMethodSelectorPr
 	return (
 		<div className="space-y-3">
 			<div>
-				<label className="block text-xs font-bold text-[var(--muted,#64748b)] mb-1.5">
-					2. Причина возврата:
-				</label>
-				<select
+				<DenteSelect
+					label="2. Причина возврата:"
 					value={reasonCategory}
-					onChange={(e) => {
-						if (isRecordKey(e.target.value, REFUND_REASON_LABELS)) {
-							setReasonCategory(e.target.value);
+					onChange={(val) => {
+						if (isRecordKey(val, REFUND_REASON_LABELS)) {
+							setReasonCategory(val);
 						}
 					}}
-					className="w-full h-9 max-md:h-11 max-md:min-h-[44px] px-3 rounded-xl border border-[var(--border,#e2e8f0)] bg-[var(--paper,#ffffff)] text-xs font-medium text-[var(--ink,#0f172a)] focus:ring-2 focus:ring-amber-500 outline-none"
-				>
-					{Object.entries(REFUND_REASON_LABELS).map(([cat, label]) => (
-						<option key={cat} value={cat}>
-							{label}
-						</option>
-					))}
-				</select>
+					options={Object.entries(REFUND_REASON_LABELS).map(([cat, label]) => ({
+						value: cat,
+						label,
+					}))}
+				/>
 			</div>
 
 			<div>

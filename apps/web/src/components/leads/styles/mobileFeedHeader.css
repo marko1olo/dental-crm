@@ -9,22 +9,22 @@
 .leads-mobile-segmented-wrap {
 	display: flex;
 	width: 100%;
-	padding: 3px;
-	border-radius: 14px;
-	background: var(--paper-soft);
-	border: 1px solid var(--line);
 	box-sizing: border-box;
 }
 
+@media (max-width: 768px) {
+	.leads-mobile-segmented-wrap .leads-mobile-segmented-scroller {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		width: 100%;
+		gap: 4px;
+		overflow: visible;
+	}
+}
+
 .leads-mobile-segmented-scroller {
-	display: flex;
-	overflow-x: auto;
-	overscroll-behavior-x: contain;
-	-webkit-overflow-scrolling: touch;
-	scrollbar-width: none;
-	gap: 2px;
 	width: 100%;
-	padding: 2px 16px 2px 2px;
+	gap: 4px;
 }
 
 .leads-mobile-segmented-scroller [role="tab"] {

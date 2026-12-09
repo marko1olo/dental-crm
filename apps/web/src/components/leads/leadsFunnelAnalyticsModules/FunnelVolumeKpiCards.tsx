@@ -5,14 +5,13 @@ import React from "react";
  */
 
 import { Award, CheckCircle2, Users } from "lucide-react";
-import { resolveShowUpToneColor } from "./funnelAnalyticsUtils";
 import type { FunnelSummaryMetrics } from "./types";
 
 const cardStyle: React.CSSProperties = {
 	background: "var(--paper)",
 	border: "1px solid var(--line)",
 	borderRadius: 12,
-	padding: "14px",
+	padding: "10px 12px",
 };
 
 const titleStyle: React.CSSProperties = {
@@ -30,7 +29,7 @@ export function FunnelVolumeKpiCards({ summary }: { summary: FunnelSummaryMetric
 		<>
 			<div style={cardStyle}>
 				<div style={titleStyle}>
-					<Users size={13} color="var(--brand-500)" /> Всего лидов
+					<Users size={13} /> Всего лидов
 				</div>
 				<div style={{ fontSize: 22, fontWeight: 700, color: "var(--ink)" }}>
 					{summary.totalLeads}
@@ -42,28 +41,21 @@ export function FunnelVolumeKpiCards({ summary }: { summary: FunnelSummaryMetric
 
 			<div style={cardStyle}>
 				<div style={titleStyle}>
-					<CheckCircle2 size={13} color="var(--warn-fg)" /> Дошли (Show-up)
+					<CheckCircle2 size={13} /> Дошли на визит
 				</div>
 				<div style={{ fontSize: 22, fontWeight: 700, color: "var(--ink)" }}>
 					{summary.showUpLeads}
 				</div>
-				<div
-					style={{
-						fontSize: 11,
-						fontWeight: 600,
-						color: resolveShowUpToneColor(summary.showUpRatePercent),
-						marginTop: 2,
-					}}
-				>
+				<div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
 					Доходимость: {summary.showUpRatePercent}%
 				</div>
 			</div>
 
 			<div style={cardStyle}>
 				<div style={titleStyle}>
-					<Award size={13} color="var(--ok-fg)" /> Оплатили
+					<Award size={13} /> Оплатили
 				</div>
-				<div style={{ fontSize: 22, fontWeight: 700, color: "var(--ok-fg)" }}>
+				<div style={{ fontSize: 22, fontWeight: 700, color: "var(--ink)" }}>
 					{summary.paidLeads}
 				</div>
 				<div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>

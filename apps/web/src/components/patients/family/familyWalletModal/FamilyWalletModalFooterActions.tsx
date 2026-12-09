@@ -11,6 +11,7 @@ import type { FamilyWalletTab } from "./types";
 export interface FamilyWalletModalFooterActionsProps {
 	readonly activeTab: FamilyWalletTab;
 	readonly savingPermissions?: boolean | undefined;
+	readonly inline?: boolean | undefined;
 	readonly onNavigateTab: (tab: FamilyWalletTab) => void;
 	readonly onSavePermissions: () => void;
 	readonly onClose: () => void;
@@ -20,6 +21,7 @@ export const FamilyWalletModalFooterActions: React.FC<FamilyWalletModalFooterAct
 	React.memo(function FamilyWalletModalFooterActions({
 		activeTab,
 		savingPermissions = false,
+		inline = false,
 		onNavigateTab,
 		onSavePermissions,
 		onClose,
@@ -31,14 +33,16 @@ export const FamilyWalletModalFooterActions: React.FC<FamilyWalletModalFooterAct
 				</span>
 
 				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto justify-end shrink-0">
-					<button
-						type="button"
-						onClick={onClose}
-						className="min-h-[44px] sm:min-h-[36px] h-9 px-3.5 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold rounded-xl cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 shadow-2xs w-full sm:w-auto whitespace-nowrap"
-					>
-						<X className="w-3.5 h-3.5 shrink-0" />
-						<span>Закрыть</span>
-					</button>
+					{!inline && (
+						<button
+							type="button"
+							onClick={onClose}
+							className="min-h-[44px] sm:min-h-[36px] h-9 px-3.5 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold rounded-xl cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 shadow-2xs w-full sm:w-auto whitespace-nowrap"
+						>
+							<X className="w-3.5 h-3.5 shrink-0" />
+							<span>Закрыть</span>
+						</button>
+					)}
 
 					{(activeTab === "info" || activeTab === "overview") && (
 						<div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">

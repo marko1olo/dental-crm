@@ -22,7 +22,7 @@ import {
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
-import { DenteBadge, DenteButton, DenteSelect } from "../ui";
+import { DenteBadge, DenteButton, DenteFileDropzone, DenteSelect } from "../ui";
 
 const parsedCycleSchema = z.object({
 	cycleNumber: z.number(),
@@ -96,8 +96,8 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 	const [selectedFileName, setSelectedFileName] = useState<string>("");
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-	const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const handleFilesSelected = async (files: File[]) => {
+		const file = files[0];
 		if (!file) return;
 
 		setSelectedFileName(file.name);
@@ -168,7 +168,6 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 			setImportError(msg);
 		} finally {
 			setIsImporting(false);
-			if (fileInputRef.current) fileInputRef.current.value = "";
 		}
 	};
 
@@ -177,14 +176,6 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 			className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-4 flex flex-col gap-3 shadow-2xs"
 			data-testid="autoclave-log-import-card"
 		>
-			<input
-				ref={fileInputRef}
-				type="file"
-				accept=".pro,.str,.log,.txt,.xml,.csv,.dat"
-				onChange={(e) => void handleFileChange(e)}
-				className="hidden"
-				data-testid="autoclave-log-file-input"
-			/>
 
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2.5 min-w-0">
@@ -202,7 +193,7 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 				</div>
 
 				<div className="flex items-center gap-2 shrink-0">
-					{defaultCollapsed ? (
+					{defaultCollapsed && (
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -220,56 +211,29 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 						>
 							{isExpanded ? "Скрыть" : "Загрузить файл"}
 						</DenteButton>
-					) : (
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							loading={isImporting}
-							onClick={() => fileInputRef.current?.click()}
-							className="max-md:min-h-[44px]"
-							leftIcon={
-								isImporting ? (
-									<RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
-								) : (
-									<FileUp className="w-3.5 h-3.5 shrink-0" />
-								)
-							}
-							data-testid="btn-select-autoclave-log-file"
-						>
-							{isImporting ? "Загрузка..." : "Выбрать файл с флешки"}
-						</DenteButton>
 					)}
 				</div>
 			</div>
 
 			{isExpanded && (
 				<div className="flex flex-col gap-3 pt-2 border-t border-[var(--line)]">
-					<div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
-						<DenteSelect
-							label="Модель автоклава"
-							value={vendorChoice}
-							onChange={(val) => setVendorChoice(val)}
-							options={VENDOR_OPTIONS.map((opt) => ({
-								value: opt.value,
-								label: opt.label,
-							}))}
-						/>
-						{defaultCollapsed && (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="md"
-								loading={isImporting}
-								onClick={() => fileInputRef.current?.click()}
-								className="max-md:min-h-[44px]"
-								leftIcon={<FileUp className="w-4 h-4 shrink-0" />}
-								data-testid="btn-select-autoclave-log-file"
-							>
-								{isImporting ? "Загрузка..." : "Выбрать файл"}
-							</DenteButton>
-						)}
-					</div>
+					<DenteSelect
+						label="Модель автоклава"
+						value={vendorChoice}
+						onChange={(val) => setVendorChoice(val)}
+						options={VENDOR_OPTIONS.map((opt) => ({
+							value: opt.value,
+							label: opt.label,
+						}))}
+					/>
+					<DenteFileDropzone
+						accept=".pro,.str,.log,.txt,.xml,.csv,.dat"
+						disabled={isImporting}
+						label="Выберите или перетащите файл журнала автоклава (.pro, .str, .log, .txt, .xml, .csv, .dat)"
+						selectLabel={isImporting ? "Загрузка..." : "Выбрать файл с флешки"}
+						testId="autoclave-log-file-input"
+						onFilesSelected={(files) => void handleFilesSelected(files)}
+					/>
 
 					{selectedFileName && !importError && !lastResult && (
 						<div className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">

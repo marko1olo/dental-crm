@@ -19,7 +19,7 @@ export const CashFlowModalFooter: React.FC<CashFlowModalFooterProps> = ({
 	const isCashIn = cashFlowMode === "cash_in";
 	const isTransfer = cashFlowMode === "transfer";
 	return (
-		<div className="flex items-center justify-end gap-3 min-h-16 py-3 px-4 sm:px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 shrink-0">
+		<div className="flex items-center justify-end gap-3 w-full">
 			<DenteButton
 				type="button"
 				variant="secondary"

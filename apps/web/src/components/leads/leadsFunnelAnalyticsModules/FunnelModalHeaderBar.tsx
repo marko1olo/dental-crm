@@ -20,34 +20,25 @@ export interface FunnelModalHeaderBarProps {
 	readonly onOpenLeakDetector?: (() => void) | undefined;
 }
 
-const headerStyle: React.CSSProperties = {
-	padding: "18px 24px",
-	borderBottom: "1px solid var(--line)",
-	display: "flex",
-	alignItems: "center",
-	justifyContent: "space-between",
-	flexWrap: "wrap",
-	gap: "12px",
-	background: "var(--paper-soft)",
-};
 const iconBoxStyle: React.CSSProperties = {
-	width: 40,
-	height: 40,
+	width: 36,
+	height: 36,
 	borderRadius: 10,
 	background: "var(--primary-soft)",
 	color: "var(--primary)",
 	display: "flex",
 	alignItems: "center",
 	justifyContent: "center",
+	flexShrink: 0,
 };
 const titleBadgeStyle: React.CSSProperties = {
-	fontSize: 10,
-	fontWeight: 700,
+	fontSize: 12,
+	fontWeight: 600,
 	padding: "2px 8px",
 	borderRadius: 12,
-	background: "var(--primary)",
-	color: "#fff",
-	letterSpacing: "0.02em",
+	background: "var(--paper)",
+	color: "var(--ink-2)",
+	border: "1px solid var(--line)",
 };
 
 export function FunnelModalHeaderBar({
@@ -62,25 +53,17 @@ export function FunnelModalHeaderBar({
 }: FunnelModalHeaderBarProps) {
 	return (
 		<>
-			{/* 1. HEADER & ACTIONS */}
-			<header style={headerStyle}>
-				<div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+			{/* 1. COMPACT TOOLBAR & ACTIONS (title already in ResponsiveModalSurface header) */}
+			<div
+				className="p-2 sm:px-4 sm:py-2.5 border-b border-[var(--line)] flex items-center justify-between flex-wrap gap-2 bg-[var(--paper-soft)] rounded-xl min-w-0 max-w-full"
+			>
+				<div className="hidden sm:flex items-center gap-2 min-w-0">
 					<div style={iconBoxStyle}>
-						<BarChart3 size={22} />
+						<BarChart3 size={18} />
 					</div>
-					<div>
-						<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-							<h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--ink)", letterSpacing: "-0.01em" }}>
-								Сквозная воронка и маркетинг
-							</h2>
-							<span style={titleBadgeStyle}>
-								CRM Intelligence
-							</span>
-						</div>
-						<p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--muted)" }}>
-							Первичные обращения и запись • Эффективность рекламы и выручка • Каналы привлечения
-						</p>
-					</div>
+					<span style={titleBadgeStyle}>
+						Аналитика лидов
+					</span>
 				</div>
 
 				<FunnelModalHeaderActions
@@ -89,7 +72,7 @@ export function FunnelModalHeaderBar({
 					onExportCsv={onExportCsv}
 					onClose={onClose}
 				/>
-			</header>
+			</div>
 
 			{/* 2. 0-CLICK PERIOD SELECTOR & QUICK STATS */}
 			<FunnelModalPeriodBar

@@ -6,6 +6,7 @@
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 interface LeadFormContactFieldsProps {
 	editForm: Partial<Lead>;
@@ -20,50 +21,39 @@ const QUICK_SOURCES = ["Яндекс Карты", "2ГИС", "Сайт", "Рек
 export const LeadFormContactFields: React.FC<LeadFormContactFieldsProps> = ({
 	editForm,
 	setEditForm,
-	fieldStyle,
 	rowStyle,
-	borderColor,
 }) => {
 	return (
 		<>
 			<div style={rowStyle}>
-				<label htmlFor="edit-lead-name" style={{ fontSize: 13, color: "var(--muted)" }}>
-					Имя пациента / лида
-				</label>
-				<input
+				<DenteInput
 					id="edit-lead-name"
+					label="Имя пациента / лида"
 					type="text"
 					value={editForm.name || ""}
 					onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
 					placeholder="Иван Иванов"
-					style={fieldStyle}
 					required
 				/>
 			</div>
 			<div style={rowStyle}>
-				<label htmlFor="edit-lead-phone" style={{ fontSize: 13, color: "var(--muted)" }}>
-					Телефон
-				</label>
-				<input
+				<DenteInput
 					id="edit-lead-phone"
+					label="Телефон"
 					type="tel"
 					value={editForm.phone || ""}
 					onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
 					placeholder="+7 (999) 123-45-67"
-					style={fieldStyle}
 				/>
 			</div>
 			<div style={rowStyle}>
-				<label htmlFor="edit-lead-source" style={{ fontSize: 13, color: "var(--muted)" }}>
-					Источник (Откуда пришел)
-				</label>
-				<input
+				<DenteInput
 					id="edit-lead-source"
+					label="Источник (Откуда пришел)"
 					type="text"
 					value={editForm.source || ""}
 					onChange={(e) => setEditForm({ ...editForm, source: e.target.value })}
 					placeholder="Яндекс Карты, 2ГИС, Сайт, Рекомендация..."
-					style={fieldStyle}
 				/>
 				<div className="flex gap-1.5 flex-wrap mt-0.5">
 					{QUICK_SOURCES.map((src) => {

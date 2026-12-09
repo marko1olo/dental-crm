@@ -51,12 +51,12 @@ export function useLeadDragAndDrop(
 	};
 
 	const handleQuickStatusChange = async (
-		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement>,
+		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement> | undefined,
 		leadId: string,
 		nextStatus: Lead["status"],
 		options?: { reason?: string; dropReason?: string },
 	) => {
-		e.stopPropagation();
+		e?.stopPropagation();
 		try {
 			await updateLeadStatus(leadId, nextStatus, options);
 			showToast(

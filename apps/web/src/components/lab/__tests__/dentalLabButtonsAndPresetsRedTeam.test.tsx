@@ -27,7 +27,8 @@ describe("Red Team — Dental Lab Buttons, Presets & Action Bar Invariants", () 
 		assert.equal(html.includes("amber-500"), false);
 		assert.equal(html.includes("amber-900"), false);
 		assert.equal(html.includes('data-testid="lab-material-select"'), true);
-		assert.equal(html.includes('data-testid="quick-construction-zirconia_multilayer"'), true);
+		assert.equal(html.includes('data-testid="lab-preset-btn-zirconia_crown_express"'), true);
+		assert.equal(html.includes("border-[var(--primary)]"), true);
 	});
 
 	it("3. Studio action bar has exactly ONE Primary CTA (canonical primary), other buttons are neutral outline", () => {

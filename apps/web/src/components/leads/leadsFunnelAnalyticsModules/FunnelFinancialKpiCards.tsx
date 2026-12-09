@@ -7,14 +7,13 @@ import React from "react";
 import { Flame, TrendingUp, Wallet } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { DenteMoney } from "../../ui/DenteMoney";
-import { resolveRomiToneColor } from "./funnelAnalyticsUtils";
 import type { FunnelSummaryMetrics } from "./types";
 
 const cardStyle: React.CSSProperties = {
 	background: "var(--paper)",
 	border: "1px solid var(--line)",
 	borderRadius: 12,
-	padding: "14px",
+	padding: "10px 12px",
 };
 
 const titleStyle: React.CSSProperties = {
@@ -32,7 +31,7 @@ export function FunnelFinancialKpiCards({ summary }: { summary: FunnelSummaryMet
 		<>
 			<div style={cardStyle}>
 				<div style={titleStyle}>
-					<Wallet size={13} color="var(--teal)" /> Выручка
+					<Wallet size={13} /> Выручка
 				</div>
 				<div style={{ fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
 					<DenteMoney kopecks={rublesToKopecks(summary.totalRevenueRub)} size="md" align="left" />
@@ -45,7 +44,7 @@ export function FunnelFinancialKpiCards({ summary }: { summary: FunnelSummaryMet
 
 			<div style={cardStyle}>
 				<div style={titleStyle}>
-					<TrendingUp size={13} color="var(--accent)" /> Стоимость привлечения (CAC)
+					<TrendingUp size={13} /> Стоимость привлечения (CAC)
 				</div>
 				<div style={{ fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
 					<DenteMoney kopecks={rublesToKopecks(summary.cacRub)} size="md" align="left" />
@@ -60,13 +59,13 @@ export function FunnelFinancialKpiCards({ summary }: { summary: FunnelSummaryMet
 
 			<div style={cardStyle}>
 				<div style={titleStyle}>
-					<Flame size={13} color="var(--teal)" /> Окупаемость рекламы (ROMI)
+					<Flame size={13} /> Окупаемость рекламы (ROMI)
 				</div>
 				<div
 					style={{
 						fontSize: 20,
 						fontWeight: 700,
-						color: resolveRomiToneColor(summary.romiPercent),
+						color: "var(--ink)",
 					}}
 				>
 					{summary.romiPercent}%

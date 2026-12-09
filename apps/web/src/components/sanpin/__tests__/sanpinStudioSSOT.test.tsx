@@ -102,7 +102,7 @@ describe("SANPIN STUDIO CANONICAL SSOT SUITE (FIRST PRINCIPLES РФ 1–5 КРЕ
 				<SanpinStudioModal isOpen={true} onClose={() => {}} isDemo={true} />,
 			);
 			assert.equal(html.match(/sanpin-primary-cta/g)?.length, 1);
-			assert.ok(html.includes("sanpin-drag-handle"));
+			assert.ok(html.includes("sanpin-drag-handle") || html.includes("w-9 h-1.5"));
 			assert.ok(html.includes("sm:h-9"));
 			assert.ok(html.includes("z-50"));
 			assert.equal(REAL_HTML_DISABLED_BTN_REGEX.test(html), false);

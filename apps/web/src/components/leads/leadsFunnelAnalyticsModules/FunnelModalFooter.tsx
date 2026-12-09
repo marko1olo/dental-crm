@@ -10,19 +10,8 @@ export interface FunnelModalFooterProps {
 
 export function FunnelModalFooter(_props: FunnelModalFooterProps) {
 	return (
-		<footer
-			style={{
-				padding: "12px 24px",
-				background: "var(--paper-soft)",
-				borderTop: "1px solid var(--line)",
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "space-between",
-			}}
-		>
-			<div style={{ fontSize: 11, color: "var(--muted)" }}>
-				Сквозная воронка ДЕНТЕ CRM • Расчёт в реальном времени
-			</div>
-		</footer>
+		<div className="w-full flex items-center justify-between text-xs text-[var(--ink-muted)]">
+			<span>Сквозная воронка ДЕНТЕ CRM • Расчёт в реальном времени</span>
+		</div>
 	);
 }

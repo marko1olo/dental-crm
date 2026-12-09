@@ -28,15 +28,19 @@ export function FunnelStagesOverviewSection({
 	onToggleWaterfall,
 }: FunnelStagesOverviewSectionProps) {
 	return (
-		<>
-			<FunnelKpiCardsGrid summary={summary} />
+		<div className="flex flex-col gap-3 min-w-0">
+			<div className="order-2 sm:order-1 min-w-0">
+				<FunnelKpiCardsGrid summary={summary} />
+			</div>
 
-			<FunnelWaterfallSection
-				stages={stages}
-				totalLeads={summary.totalLeads}
-				isOpen={isWaterfallOpen}
-				onToggle={onToggleWaterfall}
-			/>
-		</>
+			<div className="order-1 sm:order-2 min-w-0">
+				<FunnelWaterfallSection
+					stages={stages}
+					totalLeads={summary.totalLeads}
+					isOpen={isWaterfallOpen}
+					onToggle={onToggleWaterfall}
+				/>
+			</div>
+		</div>
 	);
 }

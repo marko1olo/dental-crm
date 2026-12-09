@@ -6,7 +6,7 @@
 
 import React from "react";
 import { FlaskConical, Search } from "lucide-react";
-import { DenteButton, DenteEmptyState } from "../../ui/index.js";
+import { DenteButton, DenteEmptyState, DenteInput } from "../../ui/index.js";
 import type { DentalLabOrderEntry, DentalLabStage } from "../dentalLabCatalogData";
 import { DentalLabRegistryOrderCard } from "../ordersView/DentalLabRegistryOrderCard";
 import type { LabFilterTab } from "./useDentalLabStudioState";
@@ -75,15 +75,14 @@ export const DentalLabRegistryPanel: React.FC<DentalLabRegistryPanelProps> = ({
 					);
 				})}
 			</div>
-			<div className="relative w-full lg:w-64 shrink-0">
-				<Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)] pointer-events-none" aria-hidden="true" />
-				<input
+			<div className="w-full lg:w-64 shrink-0">
+				<DenteInput
 					type="search"
 					data-testid="lab-orders-search-input"
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
 					placeholder="Поиск по ФИО или номеру..."
-					className="dental-lab-search-input w-full h-9 text-xs py-2 pl-10 pr-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+					leftIcon={<Search className="w-4 h-4 shrink-0" />}
 				/>
 			</div>
 		</div>

@@ -34,7 +34,7 @@ export const ColumnFocusTableNameCell: React.FC<
 			</span>
 			{lead.existingPatient && (
 				<span
-					className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 shrink-0 cursor-pointer"
+					className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 shrink-0 cursor-pointer"
 					onClick={(e) => {
 						e.stopPropagation();
 						handleOpenPatient();

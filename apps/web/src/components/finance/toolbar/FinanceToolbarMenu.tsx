@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useState } from "react";
 import { generateUuidV7, type StaffRole } from "@dental/shared";
 import { MoreHorizontal } from "lucide-react";
 import {
@@ -9,7 +9,7 @@ import {
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone, ResponsiveModalSurface } from "../../ui";
 import { FinanceToolbarMenuItems } from "./FinanceToolbarMenuItems.js";
 
 export interface FinanceToolbarMenuProps {
@@ -34,11 +34,13 @@ export interface FinanceToolbarMenuProps {
 }
 
 export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Element {
-	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+	const [isUploading, setIsUploading] = useState(false);
 
-	const handleUploadBankStatementFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const handleUploadBankStatementFiles = async (files: File[]) => {
+		const file = files[0];
 		if (!file) return;
+		setIsUploading(true);
 
 		try {
 			const content = await file.text();
@@ -66,32 +68,25 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 				`Выписка 1С загружена: ${count} платежей на сумму ${totalReceivedRub} ₽`,
 				"success",
 			);
+			setIsUploadModalOpen(false);
 		} catch (err: unknown) {
 			clientLogger.warn("[FinanceToolbarMenu] Bank statement upload failed", err);
 			const msg = err instanceof Error ? err.message : "Не удалось разобрать файл выписки 1С";
 			showToast(msg, "error");
 		} finally {
-			if (e.target) e.target.value = "";
+			setIsUploading(false);
 		}
 	};
 
 	return (
 		<div className="relative shrink-0">
-			<input
-				type="file"
-				ref={fileInputRef}
-				accept=".txt,.csv"
-				className="hidden"
-				aria-hidden="true"
-				onChange={handleUploadBankStatementFile}
-			/>
 			<DenteButton
 				type="button"
 				variant="secondary"
 				size="sm"
 				onClick={p.onToggleFinanceOptions}
 				data-testid="finance-toolbar-options-btn"
-				className="!px-2"
+				className="px-2"
 				title="Дополнительные финансовые отчёты и документы"
 				aria-label="Дополнительные действия"
 				aria-expanded={p.isFinanceOptionsOpen}
@@ -105,10 +100,26 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 				>
 					<FinanceToolbarMenuItems
 						{...p}
-						onTriggerBankStatementUpload={() => fileInputRef.current?.click()}
+						onTriggerBankStatementUpload={() => setIsUploadModalOpen(true)}
 					/>
 				</div>
 			)}
+			<ResponsiveModalSurface
+				open={isUploadModalOpen}
+				onClose={() => setIsUploadModalOpen(false)}
+				title="Загрузка банковской выписки 1С"
+				subtitle="Выберите файл выписки в формате .txt или .csv"
+				size="sm"
+				testId="bank-statement-upload-modal"
+			>
+				<DenteFileDropzone
+					accept=".txt,.csv"
+					disabled={isUploading}
+					label={isUploading ? "Обработка файла выписки..." : "Перетащите файл выписки 1С (.txt, .csv) или нажмите для выбора"}
+					hint="Платежи автоматически сопоставятся по счетам клиники"
+					onFilesSelected={(files) => void handleUploadBankStatementFiles(files)}
+				/>
+			</ResponsiveModalSurface>
 		</div>
 	);
 }

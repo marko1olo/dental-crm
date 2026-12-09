@@ -64,7 +64,7 @@ export function FinanceLedger({
 				<div className="panel-heading flex justify-between items-center">
 					<div className="flex items-center gap-2">
 						<h3 className="m-0">План лечения</h3>
-						<span className="status-pill status-arrived shrink-0 w-fit">
+						<span className={`status-pill shrink-0 w-fit ${safeTreatmentItems.length > 0 ? "status-arrived" : "bg-[var(--paper-soft)] text-[var(--ink-2)] border border-[var(--line)]"}`}>
 							{safeTreatmentItems.length}
 						</span>
 					</div>
@@ -101,7 +101,7 @@ export function FinanceLedger({
 						}}
 					/>
 				) : (
-					<article className="finance-empty-state">
+					<article className="finance-empty-state max-md:pb-16">
 						<ClipboardList aria-hidden="true" />
 						<p>
 							{canGoToVisit
@@ -121,7 +121,7 @@ export function FinanceLedger({
 				<div className="panel-heading flex justify-between items-center">
 					<div className="flex items-center gap-2">
 						<h3 className="m-0">Платежи</h3>
-						<span className="status-pill status-confirmed">
+						<span className={`status-pill shrink-0 w-fit ${safePayments.length > 0 ? "status-confirmed" : "bg-[var(--paper-soft)] text-[var(--ink-2)] border border-[var(--line)]"}`}>
 							{safePayments.length}
 						</span>
 					</div>

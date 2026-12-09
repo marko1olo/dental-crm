@@ -19,7 +19,7 @@ export type LeadsKanbanViewMode = "funnel" | "all";
 export type LeadViewMode = LeadsKanbanViewMode;
 
 export type LeadQuickStatusChangeHandler = (
-	e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement>,
+	e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement> | undefined,
 	leadId: string,
 	nextStatus: Lead["status"],
 	options?: { reason?: string; dropReason?: string },

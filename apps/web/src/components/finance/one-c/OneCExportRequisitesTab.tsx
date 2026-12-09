@@ -1,5 +1,5 @@
 import React from "react";
-import type { OneCDocumentType } from "@dental/shared";
+import { DenteDateInput, DenteInput } from "../../ui";
 
 export interface OneCExportRequisitesTabProps {
 	readonly clinicName: string;
@@ -73,24 +73,18 @@ export const OneCExportRequisitesTab: React.FC<OneCExportRequisitesTabProps> = (
 					</div>
 				</div>
 				<div className="grid grid-cols-2 gap-2">
-					<div>
-						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block mb-1">Номер договора:</label>
-						<input
-							type="text"
-							value={selectedContract}
-							onChange={(e) => setSelectedContract(e.target.value)}
-							className="w-full h-8 px-2.5 rounded-lg border border-[var(--border,#cbd5e1)] bg-[var(--paper)] dark:bg-[var(--paper-soft)] text-[var(--ink,#0f172a)] font-semibold font-mono outline-none focus:border-[var(--teal,#0d9488)]"
-						/>
-					</div>
-					<div>
-						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block mb-1">Дата договора:</label>
-						<input
-							type="date"
-							value={selectedContractDate}
-							onChange={(e) => setSelectedContractDate(e.target.value)}
-							className="w-full h-8 px-2.5 rounded-lg border border-[var(--border,#cbd5e1)] bg-[var(--paper)] dark:bg-[var(--paper-soft)] text-[var(--ink,#0f172a)] font-semibold outline-none focus:border-[var(--teal,#0d9488)]"
-						/>
-					</div>
+					<DenteInput
+						label="Номер договора"
+						type="text"
+						value={selectedContract}
+						onChange={(e) => setSelectedContract(e.target.value)}
+						className="font-mono font-semibold"
+					/>
+					<DenteDateInput
+						label="Дата договора"
+						value={selectedContractDate}
+						onChange={setSelectedContractDate}
+					/>
 				</div>
 			</div>
 		</div>

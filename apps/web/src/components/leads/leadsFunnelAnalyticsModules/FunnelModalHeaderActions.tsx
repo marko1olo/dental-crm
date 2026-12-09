@@ -4,36 +4,36 @@ import React from "react";
  * Mandate 8b (<= 120 lines)
  */
 
-import { Clock, Copy, Download, X } from "lucide-react";
+import { Clock, Copy, Download } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 
 export interface FunnelModalHeaderActionsProps {
 	readonly onOpenLeakDetector?: (() => void) | undefined;
 	readonly onCopySummary: () => void;
 	readonly onExportCsv: () => void;
-	readonly onClose: () => void;
+	readonly onClose?: (() => void) | undefined;
 }
 
 export function FunnelModalHeaderActions({
 	onOpenLeakDetector,
 	onCopySummary,
 	onExportCsv,
-	onClose,
 }: FunnelModalHeaderActionsProps) {
 	return (
-		<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+		<div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto">
 			{onOpenLeakDetector && (
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={onOpenLeakDetector}
 					leftIcon={<Clock className="w-3.5 h-3.5" />}
-					className="!text-[var(--primary)] !border-[var(--primary)]/40"
+					className="!border-[var(--primary)]/40 shrink-0 whitespace-nowrap"
 					data-testid="btn-analytics-open-leak-detector"
-					title="Детектор клинических утечек CRM (210+ дней)"
+					title="Детектор клинических утечек (210+ дней)"
 					aria-label="Детектор утечек"
 				>
-					Детектор утечек
+					<span className="hidden sm:inline">Детектор утечек</span>
+					<span className="sm:hidden">Утечки</span>
 				</DenteButton>
 			)}
 
@@ -42,10 +42,12 @@ export function FunnelModalHeaderActions({
 				size="sm"
 				onClick={onCopySummary}
 				leftIcon={<Copy className="w-3.5 h-3.5" />}
-				title="Скопировать текстовую сводку для руководителя / Telegram"
+				className="shrink-0 whitespace-nowrap"
+				title="Скопировать текстовую сводку для руководителя"
 				aria-label="Скопировать сводку"
 			>
-				Скопировать дайджест
+				<span className="hidden sm:inline">Скопировать дайджест</span>
+				<span className="sm:hidden">Сводка</span>
 			</DenteButton>
 
 			<DenteButton
@@ -53,20 +55,12 @@ export function FunnelModalHeaderActions({
 				size="sm"
 				onClick={onExportCsv}
 				leftIcon={<Download className="w-3.5 h-3.5" />}
-				title="Выгрузить полный отчёт в формате CSV (Excel)"
+				className="shrink-0 whitespace-nowrap"
+				title="Выгрузить полный отчёт в формате CSV"
 				aria-label="Экспорт в CSV"
 			>
-				Экспорт CSV
-			</DenteButton>
-
-			<DenteButton
-				variant="ghost"
-				size="sm"
-				onClick={onClose}
-				className="!w-8 !h-8 !px-0"
-				aria-label="Закрыть окно"
-			>
-				<X className="w-5 h-5" />
+				<span className="hidden sm:inline">Экспорт CSV</span>
+				<span className="sm:hidden">CSV</span>
 			</DenteButton>
 		</div>
 	);

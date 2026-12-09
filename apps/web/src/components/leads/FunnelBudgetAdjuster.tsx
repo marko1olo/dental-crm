@@ -12,6 +12,7 @@ import type {
 	ChannelSpendMap,
 } from "./leadsFunnelTypes";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface FunnelBudgetAdjusterProps {
 	readonly isOpen: boolean;
@@ -75,20 +76,16 @@ export const FunnelBudgetAdjuster: React.FC<FunnelBudgetAdjusterProps> = ({
 								/>
 								<span className="truncate">{ch.label}</span>
 							</label>
-							<div className="relative">
-								<input
-									id={`budget-${ch.key}`}
-									type="text"
-									inputMode="numeric"
-									value={spend > 0 ? spend.toLocaleString("ru-RU") : "0"}
-									onChange={(e) => onBudgetChange(ch.key, e.target.value)}
-									className="w-full h-8 pl-2 pr-6 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold focus:outline-none focus:border-[var(--primary)]"
-									placeholder="0"
-								/>
-								<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-[var(--ink-muted)] pointer-events-none">
-									₽
-								</span>
-							</div>
+							<DenteInput
+								id={`budget-${ch.key}`}
+								type="text"
+								inputMode="numeric"
+								value={spend > 0 ? spend.toLocaleString("ru-RU") : "0"}
+								onChange={(e) => onBudgetChange(ch.key, e.target.value)}
+								rightSlot={<span className="text-[11px] text-[var(--ink-muted)]">₽</span>}
+								placeholder="0"
+								className="font-semibold"
+							/>
 						</div>
 					);
 				})}

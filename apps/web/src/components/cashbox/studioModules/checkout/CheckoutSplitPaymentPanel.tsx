@@ -9,6 +9,7 @@ import React from "react";
 import { CreditCard, QrCode, Split, Banknote, Wallet, Gift, Sparkles } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
 import { DenteButton } from "../../../ui/DenteButton.js";
+import { DenteInput } from "../../../ui/DenteInput.js";
 import {
 	type CashChangeResult,
 	rubToKopecks,
@@ -187,13 +188,14 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							Остаток
 						</DenteButton>
 					</div>
-					<input
+					<DenteInput
 						type="number"
 						data-testid="split-input-card"
 						value={splitCardDisplay}
 						onChange={(e) => setSplitCardKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
-						className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold"
+						aria-label="Сумма оплаты картой"
+						className="font-mono tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -212,7 +214,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							Остаток
 						</DenteButton>
 					</div>
-					<input
+					<DenteInput
 						type="number"
 						data-testid="split-input-cash"
 						value={splitCashDisplay}
@@ -222,7 +224,8 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							setSplitCashReceivedKopecks(nextKop);
 						}}
 						placeholder="0 ₽"
-						className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold"
+						aria-label="Сумма оплаты наличными"
+						className="font-mono tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -241,13 +244,14 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							Остаток
 						</DenteButton>
 					</div>
-					<input
+					<DenteInput
 						type="number"
 						data-testid="split-input-sbp"
 						value={splitSbpDisplay}
 						onChange={(e) => setSplitSbpKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
-						className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold"
+						aria-label="Сумма оплаты по СБП"
+						className="font-mono tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -270,13 +274,14 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							Макс
 						</DenteButton>
 					</div>
-					<input
+					<DenteInput
 						type="number"
 						data-testid="split-input-deposit"
 						value={splitDepositDisplay}
 						onChange={(e) => setSplitDepositKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
-						className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold"
+						aria-label="Сумма списания с депозита"
+						className="font-mono tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -298,22 +303,24 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					</div>
 					<div className="space-y-1.5">
 						{setCertificateNumber && (
-							<input
+							<DenteInput
 								type="text"
 								data-testid="split-input-cert-number"
 								value={certificateNumber || ""}
 								onChange={(e) => setCertificateNumber(e.target.value)}
 								placeholder="№ сертификата"
-								className="w-full px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] font-mono text-xs"
+								aria-label="Номер сертификата"
+								className="font-mono text-xs"
 							/>
 						)}
-						<input
+						<DenteInput
 							type="number"
 							data-testid="split-input-certificate"
 							value={splitCertDisplay}
 							onChange={(e) => setSplitCertificateKopecks?.(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 							placeholder="0 ₽"
-							className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold"
+							aria-label="Сумма оплаты сертификатом"
+							className="font-mono tabular-nums text-sm font-bold"
 						/>
 					</div>
 				</div>
@@ -343,26 +350,29 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							{patientBonusPoints > 0 ? "Макс" : "Остаток"}
 						</DenteButton>
 					</div>
-					<input
+					<DenteInput
 						type="number"
 						data-testid="split-input-bonus"
 						value={splitBonusDisplay}
 						onChange={(e) => setSplitBonusKopecks?.(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
 						placeholder="0 ₽"
-						className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold"
+						aria-label="Сумма списания бонусами"
+						className="font-mono tabular-nums text-sm font-bold"
 					/>
 				</div>
 			</div>
 
 			{splitCashKopecks > 0n && (
 				<div className="pt-2 border-t border-[var(--line)] flex items-center gap-3">
-					<span className="text-xs text-[var(--ink-muted)]">Внесено наличными:</span>
-					<input
+					<span className="text-xs text-[var(--ink-muted)] shrink-0">Внесено наличными:</span>
+					<DenteInput
 						type="number"
 						data-testid="split-input-cash-received"
 						value={kopecksToRubles(Number(splitCashReceivedKopecks))}
 						onChange={(e) => setSplitCashReceivedKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
-						className="w-28 px-2 py-1 rounded border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-xs font-bold"
+						containerClassName="!w-28"
+						aria-label="Внесено наличными при сплите"
+						className="font-mono tabular-nums text-xs font-bold"
 					/>
 					{splitCashChange && (
 						<span className="text-xs font-mono tabular-nums">

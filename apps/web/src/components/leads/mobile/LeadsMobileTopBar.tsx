@@ -7,6 +7,7 @@ import { Search, X } from "lucide-react";
 import React from "react";
 import { LeadsMobileMenuDropdown } from "./LeadsMobileMenuDropdown";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 interface LeadsMobileTopBarProps {
 	isSearchOpen: boolean;
@@ -58,28 +59,28 @@ export const LeadsMobileTopBar: React.FC<LeadsMobileTopBarProps> = ({
 
 			{isSearchOpen && (
 				<div className="leads-mobile-search-bar">
-					<div className="dente-search-wrap leads-mobile-search-input-wrap">
-						<Search size={16} className="dente-search-icon" />
-						<input
-							type="text"
-							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder="Поиск по имени, телефону или жалобе..."
-							className="dente-search-input leads-mobile-search-input"
-							data-testid="mobile-leads-search-input"
-						/>
-						{searchQuery && (
-							<DenteButton
-								variant="ghost"
-								size="sm"
-								onClick={() => setSearchQuery("")}
-								className="dente-search-clear !w-7 !h-7 !min-h-0 !px-0"
-								aria-label="Очистить поиск"
-							>
-								<X className="w-3.5 h-3.5" />
-							</DenteButton>
-						)}
-					</div>
+					<DenteInput
+						type="text"
+						value={searchQuery}
+						onChange={(e) => setSearchQuery(e.target.value)}
+						placeholder="Поиск по имени, телефону или жалобе..."
+						containerClassName="w-full"
+						leftIcon={<Search className="w-4 h-4 shrink-0" />}
+						rightSlot={
+							searchQuery ? (
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									onClick={() => setSearchQuery("")}
+									className="w-7 h-7 min-h-0 px-0"
+									aria-label="Очистить поиск"
+								>
+									<X className="w-3.5 h-3.5" />
+								</DenteButton>
+							) : undefined
+						}
+						data-testid="mobile-leads-search-input"
+					/>
 				</div>
 			)}
 		</>

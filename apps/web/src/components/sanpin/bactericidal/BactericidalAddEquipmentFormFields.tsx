@@ -1,5 +1,13 @@
 import type { BactericidalDeviceType } from "@dental/shared";
 import React from "react";
+import { isStringUnionValue } from "../../../utils/typeGuards";
+import { DenteInput, DenteSelect } from "../../ui";
+
+const BACTERICIDAL_DEVICE_TYPES: readonly BactericidalDeviceType[] = [
+	"recirculator_closed",
+	"irradiator_open",
+	"combined",
+];
 
 export interface BactericidalAddEquipmentFormFieldsProps {
 	readonly newRoomName: string;
@@ -31,88 +39,69 @@ export function BactericidalAddEquipmentFormFields({
 	setNewMaxHours,
 }: BactericidalAddEquipmentFormFieldsProps) {
 	return (
-		<div className="sanpin-modal-body">
-			<div className="sanpin-form-group">
-				<label className="sanpin-form-label">Помещение / Кабинет</label>
-				<input
+		<div className="sanpin-modal-body space-y-3">
+			<DenteInput
+				label="Помещение / Кабинет"
+				type="text"
+				required
+				value={newRoomName}
+				onChange={(e) => setNewRoomName(e.target.value)}
+				placeholder="Кабинет хирургии / Стерилизационная"
+			/>
+
+			<div className="sanpin-form-row">
+				<DenteInput
+					label="Объем помещения (V, м³)"
+					type="number"
+					step="0.1"
+					required
+					value={newRoomVolume}
+					onChange={(e) => setNewRoomVolume(parseFloat(e.target.value) || 0)}
+				/>
+
+				<DenteSelect
+					label="Тип облучателя"
+					value={newDeviceType}
+					onChange={(val) => {
+						if (isStringUnionValue(val, BACTERICIDAL_DEVICE_TYPES)) {
+							setNewDeviceType(val);
+						}
+					}}
+					options={[
+						{ value: "recirculator_closed", label: "Рециркулятор закрытого типа (в присутствии людей)" },
+						{ value: "irradiator_open", label: "Облучатель открытого типа (только без людей)" },
+						{ value: "combined", label: "Комбинированный" },
+					]}
+				/>
+			</div>
+
+			<div className="sanpin-form-row">
+				<DenteInput
+					label="Марка / модель аппарата"
 					type="text"
 					required
-					value={newRoomName}
-					onChange={(e) => setNewRoomName(e.target.value)}
-					className="sanpin-input"
-					placeholder="Кабинет хирургии / Стерилизационная"
-					style={{ minHeight: "44px" }}
+					value={newDeviceBrand}
+					onChange={(e) => setNewDeviceBrand(e.target.value)}
+					placeholder="Дезар-4 / Кронт / Сибэст"
 				/>
-			</div>
 
-			<div className="sanpin-form-row">
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Объем помещения (V, м³)</label>
-					<input
-						type="number"
-						step="0.1"
-						required
-						value={newRoomVolume}
-						onChange={(e) => setNewRoomVolume(parseFloat(e.target.value) || 0)}
-						className="sanpin-input"
-						style={{ minHeight: "44px" }}
-					/>
-				</div>
-
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Тип облучателя</label>
-					<select
-						value={newDeviceType}
-						onChange={(e) => setNewDeviceType(e.target.value as BactericidalDeviceType)}
-						className="sanpin-select"
-						style={{ minHeight: "44px" }}
-					>
-						<option value="recirculator_closed">Рециркулятор закрытого типа (в присутствии людей)</option>
-						<option value="irradiator_open">Облучатель открытого типа (только без людей)</option>
-						<option value="combined">Комбинированный</option>
-					</select>
-				</div>
-			</div>
-
-			<div className="sanpin-form-row">
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Марка / модель аппарата</label>
-					<input
-						type="text"
-						required
-						value={newDeviceBrand}
-						onChange={(e) => setNewDeviceBrand(e.target.value)}
-						className="sanpin-input"
-						placeholder="Дезар-4 / Кронт / Сибэст"
-						style={{ minHeight: "44px" }}
-					/>
-				</div>
-
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Заводской номер</label>
-					<input
-						type="text"
-						required
-						value={newSerialNumber}
-						onChange={(e) => setNewSerialNumber(e.target.value)}
-						className="sanpin-input"
-						style={{ minHeight: "44px" }}
-					/>
-				</div>
-			</div>
-
-			<div className="sanpin-form-group">
-				<label className="sanpin-form-label">Паспортный ресурс ламп (ч)</label>
-				<input
-					type="number"
+				<DenteInput
+					label="Заводской номер"
+					type="text"
 					required
-					value={newMaxHours}
-					onChange={(e) => setNewMaxHours(parseInt(e.target.value) || 8000)}
-					className="sanpin-input"
-					style={{ minHeight: "44px" }}
+					value={newSerialNumber}
+					onChange={(e) => setNewSerialNumber(e.target.value)}
 				/>
-				<span className="sanpin-form-hint">Стандарт для безозоновых ламп Philips TUV / Osram: 8000-9000 часов</span>
 			</div>
+
+			<DenteInput
+				label="Паспортный ресурс ламп (ч)"
+				type="number"
+				required
+				value={newMaxHours}
+				onChange={(e) => setNewMaxHours(parseInt(e.target.value) || 8000)}
+				hint="Стандарт для безозоновых ламп Philips TUV / Osram: 8000-9000 часов"
+			/>
 		</div>
 	);
 }

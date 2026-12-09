@@ -1,6 +1,6 @@
 import React from "react";
 import { Camera, CheckCircle2, Trash2 } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteFileDropzone } from "../../ui/index.js";
 import { ToothShadeGuide } from "../../icons/DentalIcons";
 
 interface DentalLabPhotoReferenceProps {
@@ -62,24 +62,26 @@ export function DentalLabPhotoReference({
 					</div>
 				</div>
 			) : (
-				<div className="flex items-center justify-between gap-2 p-2 rounded-lg border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/40">
-					<span className="text-[11px] text-[var(--ink-muted)] truncate">Снимок расцветки VITA {selectedShade} у зуба</span>
-					<div className="flex items-center gap-1.5 shrink-0">
-						<label className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-bold text-xs flex items-center gap-1 shadow-2xs transition cursor-pointer">
-							<Camera size={12} />
-							<span>Фото</span>
-							<input
-								type="file" accept="image/jpeg,image/png,image/webp" className="hidden" data-testid="shade-selector-file-input"
-								onChange={(e) => {
-									const file = e.target.files?.[0];
-									if (!file) return;
-									const reader = new FileReader();
-									reader.onload = (ev) => { if (typeof ev.target?.result === "string") onShadePhotoChange?.(ev.target.result); };
-									reader.readAsDataURL(file);
-								}}
-							/>
-						</label>
-						{onShadePhotoChange && (
+				<div className="space-y-2">
+					<DenteFileDropzone
+						accept="image/jpeg,image/png,image/webp"
+						label={`Снимок расцветки VITA ${selectedShade} у зуба`}
+						selectLabel="Загрузить фото"
+						testId="shade-selector-file-input"
+						onFilesSelected={(files) => {
+							const file = files[0];
+							if (!file) return;
+							const reader = new FileReader();
+							reader.onload = (ev) => {
+								if (typeof ev.target?.result === "string") {
+									onShadePhotoChange?.(ev.target.result);
+								}
+							};
+							reader.readAsDataURL(file);
+						}}
+					/>
+					{onShadePhotoChange && (
+						<div className="flex justify-end">
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -89,8 +91,8 @@ export function DentalLabPhotoReference({
 							>
 								Образец
 							</DenteButton>
-						)}
-					</div>
+						</div>
+					)}
 				</div>
 			)}
 		</div>

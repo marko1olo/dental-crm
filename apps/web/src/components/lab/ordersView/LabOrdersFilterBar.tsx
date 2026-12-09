@@ -7,7 +7,7 @@ import {
 	RussianRuble,
 	Search,
 } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../ui/index.js";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import type { LabOrdersFilterBarProps } from "./types";
 
 export function LabOrdersFilterBar({
@@ -46,16 +46,14 @@ export function LabOrdersFilterBar({
 
 			{/* Center: Search & Filter */}
 			<div className="flex items-center gap-1.5 flex-1 min-w-0">
-				<div className="dente-search-wrap relative flex-1 min-w-[140px] max-w-[260px]">
-					<Search className="dente-search-icon w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-					<input
-						type="text"
-						placeholder="Поиск по пациенту, наряду, зубу..."
-						value={searchQuery}
-						onChange={(e) => onSearchChange(e.target.value)}
-						className="w-full h-9 min-h-[36px] pl-[38px] pr-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:ring-1 focus:ring-[var(--primary)] focus:outline-none transition-colors"
-					/>
-				</div>
+				<DenteInput
+					type="text"
+					placeholder="Поиск наряда или пациента..."
+					value={searchQuery}
+					onChange={(e) => onSearchChange(e.target.value)}
+					containerClassName="flex-1 min-w-[140px] max-w-[280px]"
+					leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
+				/>
 				<div className="hidden lg:block min-w-[116px] max-w-[160px] shrink">
 					<DenteSelect
 						value={doctorFilter}

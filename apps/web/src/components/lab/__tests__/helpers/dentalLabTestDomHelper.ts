@@ -42,9 +42,20 @@ export function setupMockDom(defaultUrl = "http://localhost:5173/#/lab-orders") 
 		const children: MockDomNode[] = [];
 		const listeners: Record<string, EventListener[]> = {};
 		const attrs: Record<string, string> = {};
+		const classes = new Set<string>();
 		const el: MockDomNode = {
 			nodeType: 1, tagName: tag.toUpperCase(), nodeName: tag.toUpperCase(),
 			style: {}, dataset: {}, children, childNodes: children, attributes: [],
+			classList: {
+				contains: (cls: string) => classes.has(cls),
+				add: (...cls: string[]) => { for (const c of cls) classes.add(c); },
+				remove: (...cls: string[]) => { for (const c of cls) classes.delete(c); },
+				toggle: (cls: string, force?: boolean) => {
+					const next = force !== undefined ? force : !classes.has(cls);
+					if (next) classes.add(cls); else classes.delete(cls);
+					return next;
+				},
+			},
 			ownerDocument: doc, parentNode: null, textContent: "", multiple: false, selectedIndex: 0, value: "",
 			get options() { return children.filter((c) => c.tagName === "OPTION"); },
 			appendChild: (child: MockDomNode) => { children.push(child); child.parentNode = el; return child; },

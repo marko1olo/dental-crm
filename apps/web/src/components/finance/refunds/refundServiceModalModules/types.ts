@@ -5,6 +5,7 @@ export type RefundTabMode = "form" | "receipt";
 
 export interface RefundServiceItem {
 	readonly id: string;
+	readonly allocationId?: string | undefined;
 	readonly name: string;
 	readonly code?: string | undefined;
 	readonly code804n?: string | undefined;

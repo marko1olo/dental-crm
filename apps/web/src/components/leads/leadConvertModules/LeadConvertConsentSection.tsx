@@ -5,6 +5,7 @@
 
 import { ShieldCheck } from "lucide-react";
 import React from "react";
+import { DenteCheckbox } from "../../ui/DenteCheckbox";
 
 interface LeadConvertConsentSectionProps {
 	borderColor: string;
@@ -50,63 +51,27 @@ export const LeadConvertConsentSection: React.FC<
 				<span>Согласия и уведомления пациента</span>
 			</div>
 
-			<label
-				style={{
-					display: "flex",
-					alignItems: "flex-start",
-					gap: 8,
-					fontSize: 11.5,
-					color: "var(--ink)",
-					cursor: "pointer",
-				}}
-				data-testid="consent-medical-label"
-			>
-				<input
-					type="checkbox"
-					checked={consentMedical}
-					onChange={(e) => setConsentMedical(e.target.checked)}
-					style={{ marginTop: 2, accentColor: "var(--teal)" }}
-					data-testid="consent-medical-checkbox"
-				/>
-				<div>
-					<span style={{ fontWeight: 600 }}>
-						Согласие на ведение медицинской карты и обработку данных
-					</span>
-					<p className="m-0 text-[10.5px] leading-tight text-[var(--muted)]">
-						Оформление амбулаторной карты приёма и согласия на осмотр.
-					</p>
-				</div>
-			</label>
+			<DenteCheckbox
+				checked={consentMedical}
+				onCheckedChange={setConsentMedical}
+				label="Согласие на ведение медицинской карты и обработку данных"
+				description="Оформление амбулаторной карты приёма и согласия на осмотр."
+				data-testid="consent-medical-checkbox"
+				containerClassName="items-start"
+			/>
 
-			<label
-				style={{
-					display: "flex",
-					alignItems: "flex-start",
-					gap: 8,
-					fontSize: 11.5,
-					color: "var(--ink)",
-					cursor: "pointer",
-				}}
-				data-testid="consent-marketing-label"
-			>
-				<input
-					type="checkbox"
-					checked={consentMarketing}
-					onChange={(e) => setConsentMarketing(e.target.checked)}
-					style={{ marginTop: 2, accentColor: "var(--teal)" }}
-					data-testid="consent-marketing-checkbox"
-				/>
-				<div>
-					<span style={{ fontWeight: 600 }}>
-						Сервисные напоминания о визитах
-					</span>
-					<p className="m-0 text-[10.5px] leading-tight text-[var(--muted)]">
-						{consentMarketing
-							? "Пациент согласен получать напоминания о записи и информацию о визитах."
-							: "Отключено: отправляются только сервисные напоминания о времени приёма."}
-					</p>
-				</div>
-			</label>
+			<DenteCheckbox
+				checked={consentMarketing}
+				onCheckedChange={setConsentMarketing}
+				label="Сервисные напоминания о визитах"
+				description={
+					consentMarketing
+						? "Пациент согласен получать напоминания о записи и информацию о визитах."
+						: "Отключено: отправляются только сервисные напоминания о времени приёма."
+				}
+				data-testid="consent-marketing-checkbox"
+				containerClassName="items-start"
+			/>
 		</div>
 	);
 };

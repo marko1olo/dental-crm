@@ -6,9 +6,9 @@
 import { BarChart3, ChevronDown, ChevronUp } from "lucide-react";
 import React from "react";
 import { FunnelWaterfallCompactStrip } from "./FunnelWaterfallCompactStrip";
-import { FunnelWaterfallStageItem } from "./FunnelWaterfallStageItem";
 import type { FunnelStageMetric } from "./leadsFunnelTypes";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteFunnelChart } from "../ui/charts";
 
 export interface FunnelWaterfallSectionProps {
 	readonly stages: readonly FunnelStageMetric[];
@@ -29,20 +29,22 @@ export const FunnelWaterfallSection: React.FC<FunnelWaterfallSectionProps> = ({
 				background: "var(--paper)",
 				border: "1px solid var(--line)",
 				borderRadius: 14,
-				padding: "20px",
+				padding: "16px",
+				minWidth: 0,
+				maxWidth: "100%",
 			}}
 		>
-			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
-				<div>
+			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+				<div style={{ minWidth: 0 }}>
 					<h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ink)", display: "flex", alignItems: "center", gap: 6 }}>
 						<BarChart3 size={18} color="var(--brand-500)" />
-						Клиническая Сквозная Воронка Пациентов
+						Клиническая сквозная воронка пациентов
 					</h3>
 					<p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--muted)" }}>
 						Абсолютное количество и пошаговая конверсия между этапами
 					</p>
 				</div>
-				<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+				<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", maxWidth: "100%" }}>
 					<div
 						style={{
 							fontSize: 12,
@@ -61,7 +63,7 @@ export const FunnelWaterfallSection: React.FC<FunnelWaterfallSectionProps> = ({
 						size="sm"
 						onClick={onToggle}
 						leftIcon={isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-						className={isOpen ? "!bg-[var(--primary-soft)] !text-[var(--primary)]" : ""}
+						className={isOpen ? "border-[var(--primary)] text-[var(--teal-text,var(--primary))]" : ""}
 						aria-expanded={isOpen}
 						data-testid="toggle-leads-waterfall-btn"
 					>
@@ -75,19 +77,16 @@ export const FunnelWaterfallSection: React.FC<FunnelWaterfallSectionProps> = ({
 			)}
 
 			{isOpen && (
-				<div
-					style={{ display: "flex", flexDirection: "column", gap: "10px" }}
-					data-testid="leads-waterfall-expanded"
-				>
-					{stages.map((st, idx) => (
-						<FunnelWaterfallStageItem
-							key={st.key}
-							st={st}
-							idx={idx}
-							totalLeads={totalLeads}
-							stagesLength={stages.length}
-						/>
-					))}
+				<div data-testid="leads-waterfall-expanded">
+					<DenteFunnelChart
+						stages={stages.map((st) => ({
+							key: st.key,
+							label: st.label,
+							count: st.count,
+							colorVar: st.color,
+						}))}
+						ariaLabel="Клиническая сквозная воронка пациентов"
+					/>
 				</div>
 			)}
 		</div>

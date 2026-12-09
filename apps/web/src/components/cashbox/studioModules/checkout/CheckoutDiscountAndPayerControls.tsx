@@ -5,9 +5,9 @@
  * Governed by Mandates 8e, 8n, 8am, 8ap, 8bm.
  */
 
-import React from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import React, { useState } from "react";
 import { DenteButton } from "../../../ui/DenteButton.js";
+import { DenteInput } from "../../../ui/DenteInput.js";
 import {
 	type CashboxTenderType,
 	type ClientPayerType,
@@ -52,12 +52,20 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 	buyerInn,
 	setBuyerInn,
 }) => {
+	const [showExtraDiscounts, setShowExtraDiscounts] = useState(
+		() => discountPercent === 5 || discountPercent === 15 || discountPercent === 50,
+	);
+	const primaryDiscounts = DOCTOR_DISCOUNT_PRESETS.filter(
+		(d) => d.percent === 0 || d.percent === 10 || d.percent === 20 || Boolean(d.isWarranty),
+	);
+	const visibleDiscounts = showExtraDiscounts ? DOCTOR_DISCOUNT_PRESETS : primaryDiscounts;
+
 	return (
 		<>
-			<div className="space-y-1.5" data-testid="payment-modal-presets-bar">
+			<div className="space-y-1" data-testid="payment-modal-presets-bar">
 				<div className="flex items-center justify-between">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
-						Скидки врача:
+						Скидка врача
 					</span>
 					{discountPercent > 0 && !isWarranty && (
 						<span className="text-xs font-semibold text-[var(--primary)]" data-testid="badge-discount-active">
@@ -70,12 +78,12 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 						</span>
 					)}
 				</div>
-				<div className="flex flex-wrap gap-1.5">
-					{DOCTOR_DISCOUNT_PRESETS.map((d) => (
+				<div className="flex flex-wrap items-center gap-1 sm:gap-1.5 w-full">
+					{visibleDiscounts.map((d) => (
 						<DenteButton
 							key={d.label}
 							variant="secondary"
-							size="md"
+							size="sm"
 							data-testid={d.isWarranty ? "preset-warranty-100" : `preset-discount-${d.percent}`}
 							onClick={() => {
 								setIsWarranty(Boolean(d.isWarranty));
@@ -90,18 +98,32 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 									setMethod("warranty");
 								}
 							}}
-							className={`px-2.5 sm:px-3 min-h-[44px] sm:min-h-[34px] h-auto rounded-xl text-xs font-semibold [&>span]:overflow-visible ${
+							className={`px-2 sm:px-3 max-md:min-h-[44px] max-md:h-11 sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium [&>span]:overflow-visible ${
 								discountPercent === d.percent
 									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 									: ""
 							}`}
 						>
-							<span className="hidden sm:inline">{d.label}</span>
+							<span className="hidden sm:inline">{d.percent === 0 ? "Без скидки" : d.isWarranty ? "Гарантия 100%" : `${d.percent}%`}</span>
 							<span className="sm:hidden">
-								{d.percent === 0 ? "0%" : d.isWarranty ? "100% Гарантия" : `${d.percent}%`}
+								{d.percent === 0 ? "0%" : d.isWarranty ? "Гарантия" : `${d.percent}%`}
 							</span>
 						</DenteButton>
 					))}
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => setShowExtraDiscounts((prev) => !prev)}
+						className={`px-2 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium ${
+							showExtraDiscounts
+								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+								: ""
+						}`}
+						data-testid="toggle-extra-discounts-btn"
+					>
+						<span className="sm:hidden">{showExtraDiscounts ? "Скрыть" : "Ещё"}</span>
+						<span className="hidden sm:inline">{showExtraDiscounts ? "Скрыть" : "Другая"}</span>
+					</DenteButton>
 				</div>
 				<input
 					type="hidden"
@@ -111,18 +133,21 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 				/>
 			</div>
 
-			<div className="space-y-1.5" data-testid="payer-selection-section">
-				<div className="flex items-center justify-between min-h-[32px]">
+			<div className="space-y-1" data-testid="payer-selection-section">
+				<div className="flex items-center justify-between min-h-[24px] sm:min-h-[28px]">
 					<div className="flex items-center gap-2">
 						<span className="text-xs font-semibold text-[var(--ink-muted)]">
 							Плательщик:
 						</span>
 						<span className="text-xs font-semibold text-[var(--ink)]">
-							{payerType === "physical_person"
-								? "Пациент (физлицо)"
-								: payerType === "legal_entity"
-									? "Юридическое лицо"
-									: "Индивидуальный предприниматель"}
+							{payerType === "physical_person" ? (
+								<>
+									<span className="sm:hidden">Физлицо</span>
+									<span className="hidden sm:inline">Пациент (физлицо)</span>
+								</>
+							) : payerType === "legal_entity"
+								? "Юридическое лицо"
+								: "Индивидуальный предприниматель"}
 						</span>
 					</div>
 
@@ -131,8 +156,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							variant="secondary"
 							size="sm"
 							onClick={() => setPayerType("legal_entity")}
-							rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-							className="text-xs font-medium text-[var(--primary)] bg-[var(--primary-soft)] hover:opacity-90 border-[var(--primary)]/25 shrink-0"
+							className="text-xs font-medium shrink-0"
 							data-testid="toggle-corporate-payer"
 						>
 							Организация / ИП
@@ -142,8 +166,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							variant="secondary"
 							size="sm"
 							onClick={() => setPayerType("physical_person")}
-							leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
-							className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] bg-[var(--paper-soft)] shrink-0"
+							className="text-xs font-medium shrink-0"
 							data-testid="toggle-physical-payer"
 						>
 							Пациент (физлицо)
@@ -180,23 +203,21 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							</DenteButton>
 						</div>
 
-						<div>
-							<label className="text-xs font-medium text-[var(--ink-muted)] mb-1 block">
-								{payerType === "legal_entity"
+						<DenteInput
+							type="text"
+							inputMode="numeric"
+							label={
+								payerType === "legal_entity"
 									? "ИНН организации (10 цифр для безналичного расчёта):"
-									: "ИНН индивидуального предпринимателя (12 цифр):"}
-							</label>
-							<input
-								type="text"
-								inputMode="numeric"
-								value={buyerInn}
-								onChange={(e) => setBuyerInn(e.target.value.replace(/\D/g, ""))}
-								maxLength={payerType === "legal_entity" ? 10 : 12}
-								placeholder={payerType === "legal_entity" ? "Введите 10 цифр ИНН" : "Введите 12 цифр ИНН"}
-								className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm min-h-[44px] outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all font-mono"
-								autoFocus
-							/>
-						</div>
+									: "ИНН индивидуального предпринимателя (12 цифр):"
+							}
+							value={buyerInn}
+							onChange={(e) => setBuyerInn(e.target.value.replace(/\D/g, ""))}
+							maxLength={payerType === "legal_entity" ? 10 : 12}
+							placeholder={payerType === "legal_entity" ? "Введите 10 цифр ИНН" : "Введите 12 цифр ИНН"}
+							className="font-mono"
+							autoFocus
+						/>
 					</div>
 				) : (
 					<input

@@ -6,6 +6,7 @@
 import React from "react";
 import type { BookableDoctor } from "../leadsKanbanBooking";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 interface ColumnFocusBatchDoctorAssignProps {
 	staff: BookableDoctor[];
@@ -26,19 +27,18 @@ export const ColumnFocusBatchDoctorAssign: React.FC<ColumnFocusBatchDoctorAssign
 
 	return (
 		<div className="flex items-center gap-1.5">
-			<select
+			<DenteSelect
 				value={batchTargetDoctorId}
-				onChange={(e) => onBatchTargetDoctorIdChange(e.target.value)}
-				aria-busy={isProcessingBatch}
+				onChange={onBatchTargetDoctorIdChange}
 				className="expanded-focus-bulk-select"
-			>
-				<option value="">Назначить врача...</option>
-				{staff.map((doc) => (
-					<option key={doc.id} value={doc.id}>
-						{doc.fullName || doc.name}
-					</option>
-				))}
-			</select>
+				options={[
+					{ value: "", label: "Назначить врача..." },
+					...staff.map((doc) => ({
+						value: doc.id,
+						label: doc.fullName || doc.name || doc.id,
+					})),
+				]}
+			/>
 			{batchTargetDoctorId && (
 				<DenteButton
 					variant="secondary"

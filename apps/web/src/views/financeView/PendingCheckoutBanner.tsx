@@ -15,6 +15,7 @@ export function PendingCheckoutBanner({
 	onResetPendingCheckout,
 	onOpenSplitPayment,
 }: PendingCheckoutBannerProps): React.JSX.Element {
+	const patientLabel = pendingCheckout.patientName?.trim() || "";
 	const list = (pendingCheckout.services || [])
 		.map((s: PendingCheckoutService) => s.name || s.title)
 		.filter(Boolean);
@@ -35,7 +36,7 @@ export function PendingCheckoutBanner({
 				<div className="w-2.5 h-2.5 rounded-full bg-[var(--ok-fg)] animate-pulse shrink-0" />
 				<div className="flex items-center gap-1.5 min-w-0">
 					<span className="font-bold text-[var(--ink)] shrink-0">
-						Счёт по приёму ({pendingCheckout.patientName}):
+						{patientLabel ? `Счёт по приёму (${patientLabel}):` : "Счёт по приёму:"}
 					</span>
 					<span className="text-[var(--ink-muted)] font-medium truncate">{serviceText}</span>
 				</div>

@@ -9,6 +9,8 @@ import { LeadsKanbanMoreMenu } from "./LeadsKanbanMoreMenu";
 import { LeadsKanbanToolbarLeft } from "./LeadsKanbanToolbarLeft";
 import type { LeadsKanbanHeaderToolbarProps } from "./types";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 export const LeadsKanbanHeaderToolbar: React.FC<
 	LeadsKanbanHeaderToolbarProps
@@ -36,47 +38,44 @@ export const LeadsKanbanHeaderToolbar: React.FC<
 			/>
 
 			<div className="leads-toolbar-right flex items-center gap-2">
-				<div className="dente-search-wrap w-64 h-9 min-h-[36px] rounded-xl">
-					<Search size={14} className="dente-search-icon" />
-					<input
-						type="text"
-						placeholder="Имя или телефон..."
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
-						className="dente-search-input h-9 min-h-[36px] !pl-[38px] rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)]"
-						aria-label="Поиск по имени или телефону"
-					/>
-					{searchQuery && (
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							className="dente-search-clear !w-6 !h-6 !min-h-0 !px-0"
-							onClick={() => setSearchQuery("")}
-							aria-label="Очистить поиск"
-						>
-							<X className="w-3.5 h-3.5" />
-						</DenteButton>
-					)}
-				</div>
+				<DenteInput
+					type="text"
+					placeholder="Имя или телефон..."
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					containerClassName="w-64"
+					leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
+					rightSlot={
+						searchQuery ? (
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								className="w-6 h-6 min-h-0 px-0"
+								onClick={() => setSearchQuery("")}
+								aria-label="Очистить поиск"
+							>
+								<X className="w-3.5 h-3.5" />
+							</DenteButton>
+						) : undefined
+					}
+					aria-label="Поиск по имени или телефону"
+				/>
 
 				<div className="relative inline-flex items-center shrink-0">
 					<Filter
 						size={13}
-						className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--ink-muted)]"
+						className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--ink-muted)] z-10"
 					/>
-					<select
+					<DenteSelect
 						value={sourceFilter}
-						onChange={(e) => setSourceFilter(e.target.value)}
-						className="h-9 min-h-[36px] min-w-[136px] text-xs sm:text-sm font-medium rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] pl-8 pr-3 outline-none cursor-pointer hover:border-[var(--line-strong,var(--line))] transition-colors"
-						aria-label="Фильтр по каналу обращения"
-					>
-						<option value="">Все каналы</option>
-						{uniqueSources.map((s) => (
-							<option key={s} value={s}>
-								{s}
-							</option>
-						))}
-					</select>
+						onChange={setSourceFilter}
+						className="min-w-[136px] pl-8"
+						ariaLabel="Фильтр по каналу обращения"
+						options={[
+							{ value: "", label: "Все каналы" },
+							...uniqueSources.map((s) => ({ value: s, label: s })),
+						]}
+					/>
 				</div>
 
 				<DenteButton

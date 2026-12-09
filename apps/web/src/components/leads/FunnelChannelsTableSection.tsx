@@ -29,11 +29,13 @@ export const FunnelChannelsTableSection: React.FC<
 				background: "var(--paper)",
 				border: "1px solid var(--line)",
 				borderRadius: 14,
-				padding: "20px",
+				padding: "16px",
+				minWidth: 0,
+				maxWidth: "100%",
 			}}
 		>
-			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
-				<div>
+			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+				<div style={{ minWidth: 0 }}>
 					<h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ink)", display: "flex", alignItems: "center", gap: 6 }}>
 						<Globe size={18} color="var(--brand-500)" />
 						Эффективность Рекламных Каналов
@@ -42,7 +44,7 @@ export const FunnelChannelsTableSection: React.FC<
 						Сравнение CPL, CAC, среднего чека и окупаемости инвестиций (ROMI)
 					</p>
 				</div>
-				<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+				<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", maxWidth: "100%" }}>
 					<div
 						style={{
 							fontSize: 12,

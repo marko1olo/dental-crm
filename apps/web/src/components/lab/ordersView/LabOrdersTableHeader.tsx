@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox } from "../../ui/index.js";
 
 export interface LabOrdersTableHeaderProps {
 	readonly isAllSelected?: boolean;
@@ -11,26 +12,17 @@ export function LabOrdersTableHeader({
 	isSomeSelected = false,
 	onToggleSelectAll,
 }: LabOrdersTableHeaderProps = {}): React.JSX.Element {
-	const checkboxRef = React.useRef<HTMLInputElement>(null);
-
-	React.useEffect(() => {
-		if (checkboxRef.current) {
-			checkboxRef.current.indeterminate = isSomeSelected && !isAllSelected;
-		}
-	}, [isSomeSelected, isAllSelected]);
-
 	return (
 		<thead>
 			<tr className="h-8 min-h-[32px] max-h-[32px] bg-[var(--paper-soft)] border-b border-[var(--line)] text-[11px] font-semibold text-[var(--muted)] select-none">
 				<th className="px-1 py-0 whitespace-nowrap w-[30px] text-center" onClick={(e) => e.stopPropagation()}>
 					{onToggleSelectAll ? (
-						<input
-							ref={checkboxRef}
-							type="checkbox"
+						<DenteCheckbox
 							checked={isAllSelected}
-							onChange={onToggleSelectAll}
+							indeterminate={isSomeSelected && !isAllSelected}
+							onCheckedChange={() => onToggleSelectAll()}
 							aria-label="Выбрать все наряды"
-							className="rounded border-[var(--line)] accent-[var(--primary)] text-[var(--primary)] focus:ring-[var(--primary)] cursor-pointer w-3.5 h-3.5"
+							containerClassName="justify-center"
 						/>
 					) : null}
 				</th>

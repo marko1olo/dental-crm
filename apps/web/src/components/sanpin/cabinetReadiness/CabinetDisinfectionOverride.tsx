@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 import React from "react";
+import { DenteCheckbox, DenteInput } from "../../ui";
 
 interface CabinetDisinfectionOverrideProps {
 	disinfectionCompleted: boolean;
@@ -35,53 +36,29 @@ export function CabinetDisinfectionOverride(p: CabinetDisinfectionOverrideProps)
 				<Sparkles size={16} /> Параметры дезинфекции поверхностей:
 			</h4>
 
-			<label
-				style={{
-					display: "flex",
-					alignItems: "center",
-					gap: "0.6rem",
-					fontSize: "0.85rem",
-					marginBottom: "0.6rem",
-					cursor: "pointer",
-					minHeight: "40px",
-				}}
-			>
-				<input
-					type="checkbox"
+			<div className="mb-2.5">
+				<DenteCheckbox
 					checked={p.disinfectionCompleted}
-					onChange={(e) => p.setDisinfectionCompleted(e.target.checked)}
-					style={{ width: "18px", height: "18px" }}
+					onCheckedChange={p.setDisinfectionCompleted}
+					label="Санитарная дезинфекция поверхностей (СанПиН 3.3686-21)"
 				/>
-				<span>Санитарная дезинфекция поверхностей (СанПиН 3.3686-21)</span>
-			</label>
+			</div>
 
-			<div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: "0.5rem" }}>
-				<div>
-					<label style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)", display: "block", marginBottom: "0.2rem" }}>
-						Дезсредство:
-					</label>
-					<input
-						type="text"
-						value={p.disinfectantBrand}
-						onChange={(e) => p.setDisinfectantBrand(e.target.value)}
-						className="sanpin-input"
-						style={{ minHeight: "40px", fontSize: "0.85rem" }}
-					/>
-				</div>
-				<div>
-					<label style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)", display: "block", marginBottom: "0.2rem" }}>
-						Экспозиция (мин):
-					</label>
-					<input
-						type="number"
-						min={1}
-						max={30}
-						value={p.exposureMinutes}
-						onChange={(e) => p.setExposureMinutes(Number(e.target.value))}
-						className="sanpin-input"
-						style={{ minHeight: "40px", fontSize: "0.85rem" }}
-					/>
-				</div>
+			<div className="grid grid-cols-1 sm:grid-cols-[1.5fr_1fr] gap-2">
+				<DenteInput
+					label="Дезсредство"
+					type="text"
+					value={p.disinfectantBrand}
+					onChange={(e) => p.setDisinfectantBrand(e.target.value)}
+				/>
+				<DenteInput
+					label="Экспозиция (мин)"
+					type="number"
+					min={1}
+					max={30}
+					value={p.exposureMinutes}
+					onChange={(e) => p.setExposureMinutes(Number(e.target.value))}
+				/>
 			</div>
 			{p.exposureMinutes < p.minExposureMinutes && (
 				<div style={{ color: "var(--bad-fg, #ef4444)", fontSize: "0.75rem", marginTop: "0.3rem", fontWeight: 600 }}>

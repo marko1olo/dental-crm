@@ -4,12 +4,11 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import type { LeadStatus } from "../../store/leadsStore";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import { LeadMobileSheetBottomBar } from "./mobile/LeadMobileSheetBottomBar";
 import { LeadMobileSheetClinicalCard } from "./mobile/LeadMobileSheetClinicalCard";
 import { LeadMobileSheetContactCard } from "./mobile/LeadMobileSheetContactCard";
-import { LeadMobileSheetHeader } from "./mobile/LeadMobileSheetHeader";
 import { LeadMobileSheetStagesAndNotes } from "./mobile/LeadMobileSheetStagesAndNotes";
 import type { LeadMobileBottomSheetProps } from "./mobile/mobileSheetTypes";
 import { useMobileSheetLeadData } from "./mobile/useMobileSheetLeadData";
@@ -42,7 +41,7 @@ export const LeadMobileBottomSheet = ({
 
 	if (!isOpen || !lead) return null;
 
-	const { sla, channelBadge, channelLabel, rawPhone, currentColumn } = useMobileSheetLeadData(lead);
+	const { sla, channelBadge, channelLabel, rawPhone } = useMobileSheetLeadData(lead);
 
 	const handleSaveNotes = async () => {
 		if (!onUpdateNotes || notesText === (lead.notes || "")) return;
@@ -60,34 +59,15 @@ export const LeadMobileBottomSheet = ({
 		onStatusChange(e, lead.id, targetStatus, dropReason ? { dropReason } : undefined);
 	};
 
-	const sheet = (
-		<div
-			className="fixed inset-0 z-[50] flex flex-col justify-end"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="lead-bottom-sheet-title"
-			data-testid="lead-mobile-bottom-sheet"
-		>
-			<div
-				className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-200"
-				onClick={onClose}
-				aria-hidden="true"
-				data-testid="lead-bottom-sheet-backdrop"
-			/>
-			<div className="relative z-10 w-full max-h-[90dvh] flex flex-col rounded-t-[24px] bg-[var(--paper)] border-t border-[var(--line)] shadow-2xl text-[var(--ink)] overflow-hidden">
-				<LeadMobileSheetHeader name={lead.name} stageColor={currentColumn?.color} onClose={onClose} />
-				<div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 overscroll-contain">
-					<LeadMobileSheetContactCard name={lead.name} phone={lead.phone} rawPhone={rawPhone} expectedRevenue={lead.expectedRevenue} />
-					<LeadMobileSheetClinicalCard lead={lead} sla={sla} channelBadge={channelBadge} channelLabel={channelLabel} onOpenPatientCard={onOpenPatientCard} />
-					<LeadMobileSheetStagesAndNotes
-						lead={lead}
-						notesText={notesText}
-						setNotesText={setNotesText}
-						isSavingNotes={isSavingNotes}
-						onSaveNotes={handleSaveNotes}
-						onStageClick={handleStageClick}
-					/>
-				</div>
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={lead.name}
+			subtitle={`${channelLabel} · ${sla.label}`}
+			size="md"
+			testId="lead-mobile-bottom-sheet"
+			footer={
 				<LeadMobileSheetBottomBar
 					lead={lead}
 					onClose={onClose}
@@ -96,9 +76,20 @@ export const LeadMobileBottomSheet = ({
 					onCreatePatient={onCreatePatient}
 					creatingPatientLeadId={creatingPatientLeadId}
 				/>
+			}
+		>
+			<div className="space-y-3">
+				<LeadMobileSheetContactCard name={lead.name} phone={lead.phone} rawPhone={rawPhone} expectedRevenue={lead.expectedRevenue} />
+				<LeadMobileSheetClinicalCard lead={lead} sla={sla} channelBadge={channelBadge} channelLabel={channelLabel} onOpenPatientCard={onOpenPatientCard} />
+				<LeadMobileSheetStagesAndNotes
+					lead={lead}
+					notesText={notesText}
+					setNotesText={setNotesText}
+					isSavingNotes={isSavingNotes}
+					onSaveNotes={handleSaveNotes}
+					onStageClick={handleStageClick}
+				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(sheet, document.body) : sheet;
 };

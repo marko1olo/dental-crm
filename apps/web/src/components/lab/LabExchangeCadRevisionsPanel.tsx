@@ -6,11 +6,12 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Box, CheckCircle2, RotateCcw, Shield, Upload } from "lucide-react";
+import { Box, CheckCircle2, RotateCcw, Shield } from "lucide-react";
 import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteFileDropzone,
 	DenteInput,
 	DenteSelect,
 	DenteSkeleton,
@@ -49,7 +50,6 @@ export interface LabExchangeCadRevisionsPanelProps {
 export const LabExchangeCadRevisionsPanel: React.FC<
 	LabExchangeCadRevisionsPanelProps
 > = ({ orderId, orderNumber, currentPartnerId, onPreviewCadObjectUrl }) => {
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const createdUrlsRef = useRef<string[]>([]);
 
 	const partnersQuery = useLabPartnersQuery("active", true);
@@ -104,9 +104,8 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 		}
 	};
 
-	const handleUploadCad = async (event: React.ChangeEvent<HTMLInputElement>) => {
-		const file = event.target.files?.[0];
-		event.target.value = "";
+	const handleUploadCad = async (files: File[]) => {
+		const file = files[0];
 		if (!file) return;
 		setErrorMessage(null);
 		setStatusMessage(null);
@@ -213,28 +212,7 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 					</div>
 				)}
 
-				<input
-					ref={fileInputRef}
-					type="file"
-					accept=".stl,.ply,.obj"
-					className="hidden"
-					onChange={(e) => void handleUploadCad(e)}
-				/>
-
 				<div className="flex flex-wrap items-center gap-2">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						loading={isUploadingCad}
-						leftIcon={<Upload className="w-3.5 h-3.5" />}
-						onClick={() => fileInputRef.current?.click()}
-						data-testid="btn-upload-scrubbed-cad"
-						className="max-md:min-h-[44px]"
-					>
-						3D-скан
-					</DenteButton>
-
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -261,6 +239,15 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 					</DenteButton>
 				</div>
 			</div>
+
+			<DenteFileDropzone
+				accept=".stl,.ply,.obj"
+				disabled={isUploadingCad}
+				label={isUploadingCad ? "Обезличивание и отправка 3D-скана..." : "Загрузить обезличенный 3D-скан (.stl, .ply, .obj)"}
+				selectLabel="3D-скан"
+				testId="btn-upload-scrubbed-cad"
+				onFilesSelected={(files) => void handleUploadCad(files)}
+			/>
 
 			{/* Скрытый по умолчанию блок причины доработки */}
 			{isReworkOpen && (

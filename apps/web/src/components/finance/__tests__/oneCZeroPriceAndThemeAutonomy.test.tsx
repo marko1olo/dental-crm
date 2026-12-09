@@ -180,12 +180,17 @@ describe('1C CommerceML Zero-Price Autonomy & Theme Tokens', () => {
       'Modal must not contain hardcoded "border-slate-300 dark:border-slate-700"'
     );
 
+    assert.ok(
+      !html.includes('bg-slate-950') && !html.includes('border-slate-800'),
+      'Modal must not contain hardcoded "bg-slate-950" or "border-slate-800"'
+    );
+
     // Verify adaptive design tokens are used
-    assert.ok(html.includes('var(--paper,'), 'Modal must use --paper token');
-    assert.ok(html.includes('var(--paper-soft,'), 'Modal must use --paper-soft token');
-    assert.ok(html.includes('var(--line,'), 'Modal must use --line token');
-    assert.ok(html.includes('var(--ink,'), 'Modal must use --ink token');
-    assert.ok(html.includes('var(--muted,'), 'Modal must use --muted token');
+    assert.ok(html.includes('var(--paper)') || html.includes('var(--paper,'), 'Modal must use --paper token');
+    assert.ok(html.includes('var(--paper-soft)') || html.includes('var(--paper-soft,'), 'Modal must use --paper-soft token');
+    assert.ok(html.includes('var(--line)') || html.includes('var(--line,'), 'Modal must use --line token');
+    assert.ok(html.includes('var(--ink)') || html.includes('var(--ink,'), 'Modal must use --ink token');
+    assert.ok(html.includes('var(--muted)') || html.includes('var(--muted,'), 'Modal must use --muted token');
   });
 
   it('verifies zero cartoon emojis in Billing1CExportModal and OneCExportButton (Mandate 8d p. 7)', () => {

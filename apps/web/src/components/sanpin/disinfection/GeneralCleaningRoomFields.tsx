@@ -1,5 +1,20 @@
 import React from "react";
+import { isStringUnionValue } from "../../../utils/typeGuards";
+import { DenteDateInput, DenteInput, DenteSelect } from "../../ui";
 import type { DisinfectionApplicationMethod, DisinfectionRoomType } from "./disinfectionTypes.js";
+
+const ROOM_TYPES: readonly DisinfectionRoomType[] = [
+	"surgical",
+	"therapeutic",
+	"orthopedic",
+	"sterilization_cso",
+	"xray",
+];
+
+const APPLICATION_METHODS: readonly DisinfectionApplicationMethod[] = [
+	"wiping",
+	"spraying",
+];
 
 interface GeneralCleaningRoomFieldsProps {
 	roomType: DisinfectionRoomType;
@@ -18,80 +33,65 @@ export function GeneralCleaningRoomFields(p: GeneralCleaningRoomFieldsProps) {
 	return (
 		<>
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-				<div>
-					<label className="text-xs font-bold text-[var(--muted,#64748b)] block mb-1">
-						Тип кабинета
-					</label>
-					<select
-						value={p.roomType}
-						onChange={(e) => p.onRoomChange(e.target.value as DisinfectionRoomType)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm font-semibold"
-					>
-						<option value="surgical">Хирургия / Операционная</option>
-						<option value="therapeutic">Терапевтический кабинет</option>
-						<option value="orthopedic">Ортопедический кабинет</option>
-						<option value="sterilization_cso">ЦСО (Стерилизационная)</option>
-						<option value="xray">Рентген-кабинет</option>
-					</select>
-				</div>
+				<DenteSelect
+					label="Тип кабинета"
+					value={p.roomType}
+					onChange={(val) => {
+						if (isStringUnionValue(val, ROOM_TYPES)) {
+							p.onRoomChange(val);
+						}
+					}}
+					options={[
+						{ value: "surgical", label: "Хирургия / Операционная" },
+						{ value: "therapeutic", label: "Терапевтический кабинет" },
+						{ value: "orthopedic", label: "Ортопедический кабинет" },
+						{ value: "sterilization_cso", label: "ЦСО (Стерилизационная)" },
+						{ value: "xray", label: "Рентген-кабинет" },
+					]}
+				/>
 
-				<div>
-					<label className="text-xs font-bold text-[var(--muted,#64748b)] block mb-1">
-						Наименование кабинета
-					</label>
-					<input
-						type="text"
-						value={p.roomName}
-						onChange={(e) => p.setRoomName(e.target.value)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm"
-						required
-					/>
-				</div>
+				<DenteInput
+					label="Наименование кабинета"
+					type="text"
+					value={p.roomName}
+					onChange={(e) => p.setRoomName(e.target.value)}
+					required
+				/>
 
-				<div>
-					<label className="text-xs font-bold text-[var(--muted,#64748b)] block mb-1">
-						Дата проведения
-					</label>
-					<input
-						type="date"
-						value={p.logDate}
-						onChange={(e) => p.setLogDate(e.target.value)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm font-bold"
-						required
-					/>
-				</div>
+				<DenteDateInput
+					label="Дата проведения"
+					value={p.logDate}
+					onChange={p.setLogDate}
+					required
+				/>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div>
-					<label className="text-xs font-bold text-[var(--muted,#64748b)] block mb-1">
-						Обрабатываемая площадь пола и стен (м²)
-					</label>
-					<input
-						type="number"
-						step="0.1"
-						min="1"
-						max="200"
-						value={p.treatedAreaM2}
-						onChange={(e) => p.setTreatedAreaM2(parseFloat(e.target.value) || 0)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm font-extrabold"
-						required
-					/>
-				</div>
+				<DenteInput
+					label="Обрабатываемая площадь пола и стен (м²)"
+					type="number"
+					step="0.1"
+					min={1}
+					max={200}
+					value={p.treatedAreaM2}
+					onChange={(e) => p.setTreatedAreaM2(parseFloat(e.target.value) || 0)}
+					className="font-extrabold"
+					required
+				/>
 
-				<div>
-					<label className="text-xs font-bold text-[var(--muted,#64748b)] block mb-1">
-						Способ применения
-					</label>
-					<select
-						value={p.applicationMethod}
-						onChange={(e) => p.setApplicationMethod(e.target.value as DisinfectionApplicationMethod)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm font-semibold"
-					>
-						<option value="wiping">Двукратное протирание ветошью (100 мл/м²)</option>
-						<option value="spraying">Орошение гидропультом / распылителем (200 мл/м²)</option>
-					</select>
-				</div>
+				<DenteSelect
+					label="Способ применения"
+					value={p.applicationMethod}
+					onChange={(val) => {
+						if (isStringUnionValue(val, APPLICATION_METHODS)) {
+							p.setApplicationMethod(val);
+						}
+					}}
+					options={[
+						{ value: "wiping", label: "Двукратное протирание ветошью (100 мл/м²)" },
+						{ value: "spraying", label: "Орошение гидропультом / распылителем (200 мл/м²)" },
+					]}
+				/>
 			</div>
 		</>
 	);

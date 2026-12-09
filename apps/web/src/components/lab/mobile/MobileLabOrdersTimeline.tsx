@@ -36,13 +36,17 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 		const [mobileSection, setMobileSection] = useState<"orders" | "settlements" | "partners">("orders");
 		const [selectedOrderForSheet, setSelectedOrderForSheet] = useState<DentalLabOrderData | null>(null);
 
-		const filterTabs = useMemo(() => [
-			{ id: "all", label: "Все", count: orders.length },
-			{ id: "in_progress", label: "В работе", count: orders.filter((o) => ["sent", "sent_to_lab", "impression_scan", "draft", "in_progress", "framework_fitting", "cad_modeling", "milling_casting", "milling_framework"].includes((o.status || "").toLowerCase())).length },
-			{ id: "fitting", label: "Примерка", count: orders.filter((o) => ["fitting", "fitting_scheduled", "refitting", "ceramic_layering", "try_in"].includes((o.status || "").toLowerCase())).length },
-			{ id: "ready", label: "В клинике", count: orders.filter((o) => ["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes((o.status || "").toLowerCase())).length },
-			{ id: "completed", label: "Сдано", count: orders.filter((o) => ["completed", "patient_fixation", "delivered_completed", "delivered_to_patient", "installed_completed", "fitted", "seated", "installed"].includes((o.status || "").toLowerCase())).length },
-		], [orders]);
+		const filterTabs = useMemo(() => {
+			const fittingCount = orders.filter((o) => ["fitting", "fitting_scheduled", "refitting", "ceramic_layering", "try_in"].includes((o.status || "").toLowerCase())).length;
+			const baseTabs = [
+				{ id: "all", label: "Все", count: orders.length },
+				{ id: "in_progress", label: "В работе", count: orders.filter((o) => ["sent", "sent_to_lab", "impression_scan", "draft", "in_progress", "framework_fitting", "cad_modeling", "milling_casting", "milling_framework"].includes((o.status || "").toLowerCase())).length },
+				...(fittingCount > 0 ? [{ id: "fitting", label: "Примерка", count: fittingCount }] : []),
+				{ id: "ready", label: "В клинике", count: orders.filter((o) => ["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes((o.status || "").toLowerCase())).length },
+				{ id: "completed", label: "Сдано", count: orders.filter((o) => ["completed", "patient_fixation", "delivered_completed", "delivered_to_patient", "installed_completed", "fitted", "seated", "installed"].includes((o.status || "").toLowerCase())).length },
+			];
+			return baseTabs;
+		}, [orders]);
 
 		const filteredOrders = useMemo(() => {
 			return orders.filter((o) => {
@@ -105,10 +109,10 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 					) : error && orders.length === 0 ? (
 						<div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">{error}</div>
 					) : filteredOrders.length === 0 ? (
-						<div className="p-8 text-center rounded-2xl border border-dashed border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] text-xs space-y-2 mt-4">
-							<FlaskConical size={32} className="mx-auto text-teal-600 dark:text-teal-400" />
+						<div className="py-10 px-6 text-center rounded-2xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] text-xs space-y-2 mt-2">
+							<FlaskConical size={32} className="mx-auto text-[var(--primary)]" />
 							<div className="font-bold text-sm text-[var(--ink)]">Нет активных заказов в лабораторию</div>
-							<div className="text-[11px]">Попробуйте изменить поисковый запрос или фильтр</div>
+							<div className="text-xs">Оформите новый наряд для передачи в зуботехническую лабораторию</div>
 						</div>
 					) : (
 						filteredOrders.map((order) => (

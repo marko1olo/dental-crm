@@ -16,7 +16,7 @@ export const OneCExportFooter: React.FC<OneCExportFooterProps> = ({
 	onClose,
 }) => {
 	return (
-		<div className="sticky bottom-0 z-50 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3.5 bg-[var(--paper,#ffffff)] border-t border-[var(--line,#e2e8f0)] shrink-0 shadow-lg">
+		<div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 w-full">
 			<div className="contents sm:flex sm:items-center sm:gap-2">
 				<DenteButton
 					type="button"

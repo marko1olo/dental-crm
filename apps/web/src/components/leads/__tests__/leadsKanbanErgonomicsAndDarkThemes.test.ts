@@ -232,7 +232,7 @@ describe("Leads Kanban Ergonomics, Dark Themes & Conversion Verification", () =>
 	});
 
 	describe("5. Mandate 8am — Unified Design-System & Anti-Cowboy-Buttons Geometry", () => {
-		it("Renders LeadsKanbanHeaderToolbar with 36px/rounded-xl controls, 32px/rounded-lg segmented toggle, !pl-[38px] search input, and zero inline styles", () => {
+		it("Renders LeadsKanbanHeaderToolbar with 36px/rounded-xl controls, 32px/rounded-lg segmented toggle, pl-10 DenteInput search input, and zero inline styles", () => {
 			const html = renderToStaticMarkup(
 				createElement(LeadsKanbanHeaderToolbar, {
 					searchQuery: "",
@@ -251,7 +251,7 @@ describe("Leads Kanban Ergonomics, Dark Themes & Conversion Verification", () =>
 			);
 
 			assert.equal(html.includes("style="), false);
-			assert.ok(html.includes("!pl-[38px]"));
+			assert.ok(html.includes("pl-10"));
 			assert.ok(html.includes("h-9 min-h-[36px] rounded-xl"));
 			assert.ok(html.includes("h-8 rounded-lg"));
 			assert.ok(html.includes("bg-[var(--primary)]"));

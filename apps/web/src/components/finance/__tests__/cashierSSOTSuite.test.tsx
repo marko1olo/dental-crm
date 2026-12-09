@@ -312,7 +312,7 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 			/>,
 		);
 
-		assert.doesNotMatch(html, /<button[^>]*\bdisabled\b/i, "No disabled buttons allowed per Mandate 8e");
+		assert.doesNotMatch(html, /<button\b[^>]*(?:\sdisabled(?:\s*=[^>]*)?|\saria-disabled="true")(?=[\s>])/i, "No disabled buttons allowed per Mandate 8e");
 	});
 
 	// ТЕСТ 15: Чистый живой русский язык: отсутствие «ФФД 1.2», «ФЗ-54», «Тег 1054»
@@ -359,6 +359,6 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 		const card = CASHBOX_TENDER_PRESETS.find((m) => m.id === "card");
 		assert.equal(card?.label, "Терминал (Карта)");
 		const sbp = CASHBOX_TENDER_PRESETS.find((m) => m.id === "sbp");
-		assert.equal(sbp?.shortLabel, "СБП QR");
+		assert.equal(sbp?.shortLabel, "СБП по QR");
 	});
 });

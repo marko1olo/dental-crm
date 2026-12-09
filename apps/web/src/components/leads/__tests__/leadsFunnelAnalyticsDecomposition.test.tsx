@@ -164,11 +164,11 @@ describe("LeadsFunnelAnalyticsModal & leadsFunnelAnalyticsModules (Live 6G SUT)"
 		assert.ok(openHtml.includes('aria-label="Детектор утечек"'));
 		assert.ok(openHtml.includes('aria-label="Скопировать сводку"'));
 		assert.ok(openHtml.includes('aria-label="Экспорт в CSV"'));
-		assert.ok(openHtml.includes('aria-label="Закрыть окно"'));
+		assert.ok(openHtml.includes('aria-label="Закрыть"'));
 		assert.ok(
 			openHtml.includes("Сквозная воронка и маркетинг") ||
 				openHtml.includes("Сквозная Воронка и Маркетинг"),
 		);
-		assert.ok(openHtml.includes("CRM Intelligence"));
+		assert.ok(openHtml.includes("Аналитика лидов"));
 	});
 });

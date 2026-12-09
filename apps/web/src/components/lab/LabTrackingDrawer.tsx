@@ -1,9 +1,9 @@
 import React from "react";
 import { showToast } from "../GlobalToast";
 import { rublesToKopecks } from "@dental/shared";
+import { DenteDrawer } from "../ui/index.js";
 import { BankInstallmentQrModal } from "../payments/BankInstallmentQrModal";
-import type { LabTrackingDrawerProps } from "./labMath";
-import { LabTrackingDrawerHeader } from "./trackingDrawerModules/LabTrackingDrawerHeader";
+import { formatGostOrderNumber, type LabTrackingDrawerProps } from "./labMath";
 import { LabTrackingRestorationSummary } from "./trackingDrawerModules/LabTrackingRestorationSummary";
 import { LabTrackingPipelineStages } from "./trackingDrawerModules/LabTrackingPipelineStages";
 import { LabTrackingFittingDates } from "./trackingDrawerModules/LabTrackingFittingDates";
@@ -36,28 +36,14 @@ export function LabTrackingDrawer({
 	const portalUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/#/portal/lab-order/${secureToken}`;
 
 	return (
-		<div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-sm flex justify-end transition-opacity">
-			<div className="w-full max-w-2xl bg-[var(--paper)] h-full shadow-2xl flex flex-col border-l border-[var(--line)] overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="lab-drawer-title">
-				<LabTrackingDrawerHeader order={order} onClose={onClose} />
-				<div className="flex-1 overflow-y-auto p-6 space-y-6">
-					<LabTrackingRestorationSummary
-						order={order} financialSplit={state.financialSplit} financialGateResult={state.financialGateResult}
-						gateOverride={state.gateOverride} onConfirmOverride={(o) => { state.setGateOverride(o); showToast(`Автономия: ${o.doctorName}`, "success"); }}
-						onOpenInstallmentModal={() => state.setIsInstallmentModalOpen(true)}
-					/>
-					{/* grid-cols-2 sm:grid-cols-5 min-h-[44px] sm:min-h-[38px] */}
-					<LabTrackingPipelineStages activeStage={state.activeStage} currentStageIndex={state.currentStageIndex} handleAdvanceStage={state.handleAdvanceStage} />
-					<LabTrackingFittingDates
-						frameworkTrialDate={state.frameworkTrialDate} setFrameworkTrialDate={state.setFrameworkTrialDate}
-						ceramicTrialDate={state.ceramicTrialDate} setCeramicTrialDate={state.setCeramicTrialDate}
-						deliveryDate={state.deliveryDate} setDeliveryDate={state.setDeliveryDate}
-						handleSaveFittingDates={state.handleSaveFittingDates} isUpdating={state.isUpdating}
-					/>
-					<LabTrackingNotesSection
-						stageNote={state.stageNote} setStageNote={state.setStageNote} handleAdvanceStage={state.handleAdvanceStage}
-						isUpdating={state.isUpdating} secureToken={secureToken} portalUrl={portalUrl}
-					/>
-				</div>
+		<DenteDrawer
+			open={isOpen}
+			onClose={onClose}
+			title={formatGostOrderNumber(order.secureToken)}
+			subtitle={`Пациент: ${order.patientName || "Пациент"} · Врач: ${order.doctorName || "Лечащий врач"}`}
+			widthPx={640}
+			testId="lab-tracking-drawer"
+			footer={
 				<LabTrackingDrawerFooter
 					onClose={onClose}
 					onOpenPassport={onOpenWarrantyPassport ? () => onOpenWarrantyPassport(order) : undefined}
@@ -68,7 +54,26 @@ export function LabTrackingDrawer({
 						order.currentStage === "completed"
 					)}
 				/>
+			}
+		>
+			<div className="space-y-6">
+				<LabTrackingRestorationSummary
+					order={order} financialSplit={state.financialSplit} financialGateResult={state.financialGateResult}
+					gateOverride={state.gateOverride} onConfirmOverride={(o) => { state.setGateOverride(o); showToast(`Автономия: ${o.doctorName}`, "success"); }}
+					onOpenInstallmentModal={() => state.setIsInstallmentModalOpen(true)}
+				/>
+				<LabTrackingPipelineStages activeStage={state.activeStage} currentStageIndex={state.currentStageIndex} handleAdvanceStage={state.handleAdvanceStage} />
+				<LabTrackingFittingDates
+					frameworkTrialDate={state.frameworkTrialDate} setFrameworkTrialDate={state.setFrameworkTrialDate}
+					ceramicTrialDate={state.ceramicTrialDate} setCeramicTrialDate={state.setCeramicTrialDate}
+					deliveryDate={state.deliveryDate} setDeliveryDate={state.setDeliveryDate}
+					handleSaveFittingDates={state.handleSaveFittingDates} isUpdating={state.isUpdating}
+				/>
+				<LabTrackingNotesSection
+					stageNote={state.stageNote} setStageNote={state.setStageNote} handleAdvanceStage={state.handleAdvanceStage}
+					isUpdating={state.isUpdating} secureToken={secureToken} portalUrl={portalUrl}
+				/>
 			</div>
-		</div>
+		</DenteDrawer>
 	);
 }

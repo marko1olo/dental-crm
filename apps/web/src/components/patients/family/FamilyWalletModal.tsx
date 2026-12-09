@@ -49,6 +49,7 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 						logic={logic}
 						patientId={patientId}
 						patientName={patientName}
+						inline={true}
 						className="!max-h-none !border-0 !rounded-none !shadow-none"
 					/>
 				</div>

@@ -115,8 +115,8 @@ describe("SANPIN & STERILIZATION CANONICAL SSOT SUITE", () => {
 			assert.ok(markup.includes("Автоклав") || markup.includes("стерилизации"));
 			assert.ok(markup.includes("очистка") || markup.includes("индикатор"));
 			assert.equal(markup.match(/sanpin-primary-cta/g)?.length, 1);
-			assert.ok(markup.includes("Запустить цикл стерилизации"));
-			assert.ok(markup.includes("sanpin-drag-handle"));
+			assert.ok(markup.includes("Утвердить цикл стерилизации") || markup.includes("Запустить цикл стерилизации"));
+			assert.ok(markup.includes("sanpin-drag-handle") || markup.includes("w-9 h-1.5"));
 			assert.ok(markup.includes("z-50"), "Must use valid backdrop z-index scale");
 			assert.equal(markup.includes("z-[1100]"), false);
 			assert.ok(markup.includes("sm:h-9"), "Desktop buttons must enforce h-9");

@@ -1,12 +1,17 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	calculatePartialRefund,
 	generate54FzIncomeReturnQrPayload,
+	rublesToKopecks,
 	type PartialRefundCalculationResult,
 	type RefundableInvoiceItem,
 	type RefundReasonCategory,
 } from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared";
+import {
+	previewRefundByItems,
+	type RefundByItemsPreviewResponse,
+} from "../../../cashbox/v3F1F2CashboxApi.js";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -211,6 +216,77 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 	const [completedResult, setCompletedResult] = useState<PartialRefundCalculationResult | null>(null);
 	const [fiscalInfo, setFiscalInfo] = useState<RefundFiscalInfo | null>(null);
 	const [activeTab, setActiveTab] = useState<RefundTabMode>("form");
+	const [itemPreview, setItemPreview] = useState<RefundByItemsPreviewResponse | null>(null);
+	const [itemPreviewLoading, setItemPreviewLoading] = useState(false);
+	const [itemPreviewError, setItemPreviewError] = useState<string | null>(null);
+	const [previewRetryTick, setPreviewRetryTick] = useState(0);
+
+	const effectivePaymentId = props.originalPaymentId || props.paymentId || "";
+	const selectedAllocationItems = useMemo(() => {
+		const list: Array<{ allocationId: string; refundAmountKopecks: number }> = [];
+		for (const srv of rawServices) {
+			if (!selectedItemIds.has(srv.id)) continue;
+			const allocId = srv.allocationId ?? (UUID_REGEX.test(srv.id) ? srv.id : "");
+			if (!UUID_REGEX.test(allocId)) continue;
+			const amountKop = rublesToKopecks(Math.max(0, srv.priceRub * Math.max(1, srv.quantity || 1)));
+			if (amountKop > 0) {
+				list.push({ allocationId: allocId, refundAmountKopecks: amountKop });
+			}
+		}
+		return list;
+	}, [rawServices, selectedItemIds]);
+
+	const allocationRequestKey = selectedAllocationItems
+		.map((i) => `${i.allocationId}:${i.refundAmountKopecks}`)
+		.join("|");
+
+	const retryItemPreview = useCallback(() => {
+		setPreviewRetryTick((t) => t + 1);
+	}, []);
+
+	useEffect(() => {
+		if (
+			typeof fetch !== "function" ||
+			!props.isOpen ||
+			!UUID_REGEX.test(effectivePaymentId) ||
+			selectedAllocationItems.length === 0
+		) {
+			setItemPreview(null);
+			setItemPreviewError(null);
+			setItemPreviewLoading(false);
+			return;
+		}
+		let cancelled = false;
+		const timer = window.setTimeout(async () => {
+			setItemPreviewLoading(true);
+			setItemPreviewError(null);
+			try {
+				const previewRes = await previewRefundByItems({
+					paymentId: effectivePaymentId,
+					items: selectedAllocationItems,
+				});
+				if (!cancelled) {
+					setItemPreview(previewRes);
+				}
+			} catch (err: unknown) {
+				if (!cancelled) {
+					setItemPreviewError(
+						err instanceof Error
+							? err.message
+							: "Не удалось получить предметный расчёт возврата",
+					);
+				}
+			} finally {
+				if (!cancelled) {
+					setItemPreviewLoading(false);
+				}
+			}
+		}, 120);
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [props.isOpen, effectivePaymentId, allocationRequestKey, previewRetryTick, selectedAllocationItems]);
 
 	const refundableItems: RefundableInvoiceItem[] = useMemo(() => {
 		return mapServicesToRefundableItems(rawServices, doctorName, doctorCommissionPct);
@@ -405,6 +481,10 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		setActiveTab,
 		refundableItems,
 		calculation,
+		itemPreview,
+		itemPreviewLoading,
+		itemPreviewError,
+		retryItemPreview,
 		toggleSelectItem,
 		handleExecuteRefund,
 		clinicInfo,

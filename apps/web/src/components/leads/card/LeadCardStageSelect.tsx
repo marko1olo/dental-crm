@@ -9,12 +9,13 @@ import { LEAD_STATUS_VALUES, type Lead } from "../../../store/leadsStore";
 import { isStringUnionValue } from "../../../utils/typeGuards";
 import { NEXT_STAGE_MAP } from "../leadsKanbanConstants";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 interface LeadCardStageSelectProps {
 	lead: Lead;
 	borderColor: string;
 	onStatusChange: (
-		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement>,
+		e: React.MouseEvent | React.ChangeEvent<HTMLSelectElement> | undefined,
 		leadId: string,
 		nextStatus: Lead["status"],
 		options?: { reason?: string; dropReason?: string },
@@ -50,30 +51,30 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 			}}
 			onClick={(e) => e.stopPropagation()}
 		>
-			<select
-				value={currentSelectValue}
-				onClick={(e) => e.stopPropagation()}
-				onChange={(e) => {
-					const val = e.target.value;
-					if (!isStringUnionValue(val, LEAD_STATUS_VALUES)) return;
-					if (val === "trash") {
-						onStatusChange(e, lead.id, val, {
-							dropReason: lead.dropReason || "Отказ / Неактуально",
-						});
-					} else {
-						onStatusChange(e, lead.id, val);
-					}
-				}}
-				className="h-8 min-h-[32px] text-[12px] font-medium px-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer outline-none flex-1 min-w-0 hover:border-[var(--line-strong,var(--line))]"
-				title="Сменить статус обращения"
-				aria-label="Выбрать статус обращения"
-			>
-				<option value="new">Новые обращения</option>
-				<option value="contacted">В работе</option>
-				<option value="consult_booked">Записан на приём</option>
-				<option value="showed_up">Дошел до клиники</option>
-				<option value="trash">Архив / Неактуально</option>
-			</select>
+			<div className="flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+				<DenteSelect
+					value={currentSelectValue}
+					onChange={(val) => {
+						if (!isStringUnionValue(val, LEAD_STATUS_VALUES)) return;
+						if (val === "trash") {
+							onStatusChange(undefined, lead.id, val, {
+								dropReason: lead.dropReason || "Отказ / Неактуально",
+							});
+						} else {
+							onStatusChange(undefined, lead.id, val);
+						}
+					}}
+					className="text-xs font-medium"
+					ariaLabel="Выбрать статус обращения"
+					options={[
+						{ value: "new", label: "Новые обращения" },
+						{ value: "contacted", label: "В работе" },
+						{ value: "consult_booked", label: "Записан на приём" },
+						{ value: "showed_up", label: "Дошел до клиники" },
+						{ value: "trash", label: "Архив / Неактуально" },
+					]}
+				/>
+			</div>
 
 			{NEXT_STAGE_MAP[lead.status] ? (
 				<DenteButton

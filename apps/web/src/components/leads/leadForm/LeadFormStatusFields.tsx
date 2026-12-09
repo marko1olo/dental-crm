@@ -6,6 +6,7 @@
 import React from "react";
 import { LEAD_STATUS_VALUES, type Lead } from "../../../store/leadsStore";
 import { isStringUnionValue } from "../../../utils/typeGuards";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 interface LeadFormStatusFieldsProps {
 	editForm: Partial<Lead>;
@@ -17,54 +18,49 @@ interface LeadFormStatusFieldsProps {
 export const LeadFormStatusFields: React.FC<LeadFormStatusFieldsProps> = ({
 	editForm,
 	setEditForm,
-	fieldStyle,
 	rowStyle,
 }) => {
 	return (
 		<>
 			<div style={rowStyle}>
-				<label htmlFor="edit-lead-status" style={{ fontSize: 13, color: "var(--muted)" }}>
-					Статус в воронке
-				</label>
-				<select
+				<DenteSelect
 					id="edit-lead-status"
+					label="Статус в воронке"
 					value={editForm.status || "new"}
-					onChange={(e) => {
-						if (!isStringUnionValue(e.target.value, LEAD_STATUS_VALUES)) return;
+					onChange={(val) => {
+						if (!isStringUnionValue(val, LEAD_STATUS_VALUES)) return;
 						setEditForm({
 							...editForm,
-							status: e.target.value,
+							status: val,
 						});
 					}}
-					style={{ ...fieldStyle, cursor: "pointer" }}
-				>
-					<option value="new">Новые заявки</option>
-					<option value="contacted">В обработке / Звонок</option>
-					<option value="consult_booked">Записаны на приём</option>
-					<option value="showed_up">Дошли до клиники</option>
-					<option value="no_answer">Недозвон</option>
-					<option value="trash">Архив / Нецелевой</option>
-				</select>
+					options={[
+						{ value: "new", label: "Новые заявки" },
+						{ value: "contacted", label: "В обработке / Звонок" },
+						{ value: "consult_booked", label: "Записаны на приём" },
+						{ value: "showed_up", label: "Дошли до клиники" },
+						{ value: "no_answer", label: "Недозвон" },
+						{ value: "trash", label: "Архив / Нецелевой" },
+					]}
+				/>
 			</div>
 			{editForm.status === "trash" && (
 				<div style={rowStyle}>
-					<label htmlFor="edit-lead-drop-reason" style={{ fontSize: 13, color: "var(--muted)" }}>
-						Причина срыва / отказа
-					</label>
-					<select
+					<DenteSelect
 						id="edit-lead-drop-reason"
+						label="Причина срыва / отказа"
 						value={editForm.dropReason || "Дорого"}
-						onChange={(e) =>
-							setEditForm({ ...editForm, dropReason: e.target.value })
+						onChange={(val) =>
+							setEditForm({ ...editForm, dropReason: val })
 						}
-						style={{ ...fieldStyle, cursor: "pointer" }}
-					>
-						<option value="Дорого">Дорого</option>
-						<option value="Далеко / Неудобная локация">Далеко / Неудобная локация</option>
-						<option value="Передумал / Неактуально">Передумал / Неактуально</option>
-						<option value="Дубль обращения">Дубль обращения</option>
-						<option value="Другое">Другое</option>
-					</select>
+						options={[
+							{ value: "Дорого", label: "Дорого" },
+							{ value: "Далеко / Неудобная локация", label: "Далеко / Неудобная локация" },
+							{ value: "Передумал / Неактуально", label: "Передумал / Неактуально" },
+							{ value: "Дубль обращения", label: "Дубль обращения" },
+							{ value: "Другое", label: "Другое" },
+						]}
+					/>
 				</div>
 			)}
 		</>

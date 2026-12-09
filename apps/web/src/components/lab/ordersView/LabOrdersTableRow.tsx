@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import { money } from "../../../AppHelpers";
+import { DenteCheckbox } from "../../ui/index.js";
 import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
 import { SHADE_SWATCH_MAP } from "../labMath";
 import type { DentalLabOrderData } from "../labMath";
@@ -43,12 +44,11 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 		>
 			<td className="px-1 py-1.5 whitespace-nowrap align-middle w-[30px] text-center" onClick={(e) => e.stopPropagation()}>
 				{onToggleSelect && orderId ? (
-					<input
-						type="checkbox"
+					<DenteCheckbox
 						checked={isSelected}
-						onChange={() => onToggleSelect(orderId)}
+						onCheckedChange={() => onToggleSelect(orderId)}
 						aria-label={`Выбрать наряд ${num}`}
-						className="rounded border-[var(--line)] accent-[var(--primary)] text-[var(--primary)] focus:ring-[var(--primary)] cursor-pointer w-3.5 h-3.5"
+						containerClassName="justify-center"
 					/>
 				) : null}
 			</td>

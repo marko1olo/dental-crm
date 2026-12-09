@@ -80,6 +80,6 @@
 	.ztl-kanban-board[data-mobile-active="fitting_scheduled"] .ztl-kanban-column:not([data-testid="kanban-column-fitting_scheduled"]),
 	.ztl-kanban-board[data-mobile-active="ready_in_clinic"] .ztl-kanban-column:not([data-testid="kanban-column-ready_in_clinic"]),
 	.ztl-kanban-board[data-mobile-active="installed_completed"] .ztl-kanban-column:not([data-testid="kanban-column-installed_completed"]) {
-		display: none !important;
+		display: none;
 	}
 }

@@ -33,13 +33,14 @@ export const LeadsMobileSegmentedBar: React.FC<
 > = ({ activeTab, setActiveTab, counts, breachedCount }) => {
 	return (
 		<>
-			<div className="leads-mobile-segmented-wrap overflow-x-auto scrollbar-none max-w-full">
+			<div className="leads-mobile-segmented-wrap max-w-full">
 				<DenteSegmented
 					size="sm"
+					mobileLayout="grid2"
 					ariaLabel="Статусы воронки"
 					value={activeTab}
 					onChange={setActiveTab}
-					className="leads-mobile-segmented-scroller w-max min-w-full pr-6"
+					className="leads-mobile-segmented-scroller w-full md:flex [&_[role=tab]]:justify-center [&_[role=tab]]:px-1.5 [&_[role=tab]]:text-xs"
 					options={TABS.map((t) => ({
 						value: t.id,
 						label: t.label,

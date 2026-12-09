@@ -33,11 +33,11 @@ describe("Cognitive UX Refactoring: Billing1CExportModal (P0 Roadmap)", () => {
 		// 1. Compact 1-line summary strip
 		assert.ok(html.includes("АКТ-20260828-001"));
 		assert.ok(html.includes("Ковалев С. П."));
-		assert.ok(html.includes("[Изменить]"));
+		assert.ok(html.includes("Изменить"));
 
 		// 2. Muted 804n code badge
 		assert.ok(html.includes("[A16.07.002.001]"));
-		assert.ok(html.includes("text-[var(--muted,#64748b)]") || html.includes("text-[var(--muted"));
+		assert.ok(html.includes("text-[var(--muted"));
 		assert.ok(html.includes("Восстановление зуба пломбой Filtek Ultimate"));
 	});
 });

@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { formatKopecksToRub } from "@dental/shared";
+import { formatKopecksToRub, type MixedReceiptLineInputSchemaType } from "@dental/shared";
 import type {
 	CashboxTenderType,
 	ClientPayerType,
@@ -18,6 +18,7 @@ import {
 	CheckoutPaymentMethods,
 	CheckoutSplitPaymentPanel,
 	CheckoutFiscalReceiptOptions,
+	CheckoutMixedVatPreviewPanel,
 } from "./checkout/index.js";
 import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui/DenteButton";
@@ -77,6 +78,8 @@ export interface CashRegisterCheckoutSectionProps {
 	readonly appliedDmsSplit?: AppliedDmsSplitKopecks | null | undefined;
 	readonly invoiceId?: string | undefined;
 	readonly orderId?: string | undefined;
+	readonly clinicId?: string | undefined;
+	readonly receiptItems?: readonly MixedReceiptLineInputSchemaType[] | undefined;
 }
 
 export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionProps> = ({
@@ -134,7 +137,30 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 	appliedDmsSplit,
 	invoiceId,
 	orderId,
+	clinicId,
+	receiptItems,
 }) => {
+	const previewTenders = React.useMemo(() => {
+		if (method === "split") {
+			return {
+				cashKopecks: splitCashKopecks,
+				cardKopecks: splitCardKopecks,
+				sbpKopecks: splitSbpKopecks,
+				advanceKopecks: splitDepositKopecks + splitCertKopecks,
+				creditKopecks: 0n,
+			};
+		}
+		if (method === "cash") {
+			return { cashKopecks: effectiveTotalKopecks, cardKopecks: 0n, sbpKopecks: 0n, advanceKopecks: 0n, creditKopecks: 0n };
+		}
+		if (method === "sbp") {
+			return { cashKopecks: 0n, cardKopecks: 0n, sbpKopecks: effectiveTotalKopecks, advanceKopecks: 0n, creditKopecks: 0n };
+		}
+		if (method === "deposit" || method === "certificate") {
+			return { cashKopecks: 0n, cardKopecks: 0n, sbpKopecks: 0n, advanceKopecks: effectiveTotalKopecks, creditKopecks: 0n };
+		}
+		return { cashKopecks: 0n, cardKopecks: effectiveTotalKopecks, sbpKopecks: 0n, advanceKopecks: 0n, creditKopecks: 0n };
+	}, [method, effectiveTotalKopecks, splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks, splitCertKopecks]);
 	const allergiesList = Array.isArray(patientAllergies)
 		? patientAllergies.filter(Boolean)
 		: patientAllergies
@@ -142,7 +168,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			: [];
 
 	return (
-		<div className="space-y-2 sm:space-y-2.5">
+		<div className="space-y-1 sm:space-y-1">
 			{appliedDmsSplit && (
 				<div
 					className="p-3 rounded-xl border flex items-center justify-between gap-3 text-xs"
@@ -175,7 +201,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			)}
 
 			{patientName ? (
-				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+				<div className="py-1 px-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
 					<div>
 						<div className="font-semibold text-sm text-[var(--ink)] flex items-center gap-2">
 							<span>{patientName}</span>
@@ -204,7 +230,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				</div>
 			) : (
 				<div
-					className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-dashed border-[var(--line)] flex items-center justify-between gap-2 text-xs"
+					className="py-1 px-2.5 rounded-xl bg-[var(--paper-soft)] border border-dashed border-[var(--line)] flex items-center justify-between gap-2 text-xs"
 					data-testid="cashbox-empty-patient-state"
 				>
 					<div className="flex items-center gap-2 text-[var(--ink-muted)]">
@@ -218,33 +244,33 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								useAppStore.getState().setOmnibarOpen(true);
 							}
 						}}
-						className="dente-btn dente-btn-secondary text-xs font-medium shrink-0"
+						className="text-xs font-medium max-md:min-h-[44px] max-md:h-11 shrink-0"
 					>
 						Выбрать пациента
 					</DenteButton>
 				</div>
 			)}
 
-			<div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center">
+			<div className="py-1 px-2 sm:py-1 sm:px-2.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center">
 				<span className="text-xs font-semibold text-[var(--ink-muted)]">
 					Сумма счёта к оплате
 				</span>
 				<div
-					className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink)] tracking-tight leading-none mt-1"
+					className="text-lg sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink)] tracking-tight leading-none mt-0.5"
 					data-testid="checkout-total-amount"
 				>
 					<span data-testid="display-total-amount-due">{formatKopecksToRub(effectiveTotalKopecks)}</span>
 				</div>
 				{isWarranty ? (
-					<div className="mt-1.5 px-3 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
+					<div className="mt-1 px-3 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
 						100% Гарантийный расчёт врача (0 ₽) · Чек не фискализируется
 					</div>
 				) : effectiveTotalKopecks === 0n ? (
-					<div className="text-xs text-[var(--ink-muted)] mt-1">
+					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-1">
 						Свободный чек кассы · Без скрытых комиссий
 					</div>
 				) : (
-					<div className="text-xs text-[var(--ink-muted)] mt-1">
+					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5">
 						Кассовый чек с фискализацией · Без скрытых комиссий
 					</div>
 				)}
@@ -322,6 +348,15 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
 				/>
 			)}
+
+			<CheckoutMixedVatPreviewPanel
+				effectiveTotalKopecks={effectiveTotalKopecks}
+				fiscalize={fiscalize && !isWarranty}
+				serviceTitle={serviceTitle}
+				clinicId={clinicId}
+				receiptItems={receiptItems}
+				tenders={previewTenders}
+			/>
 
 			<CheckoutFiscalReceiptOptions
 				fiscalize={fiscalize}

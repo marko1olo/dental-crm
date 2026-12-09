@@ -14,7 +14,7 @@ export function LabTrackingDrawerFooter({
 	isInstalled,
 }: LabTrackingDrawerFooterProps): React.JSX.Element {
 	return (
-		<div className="px-6 py-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-3">
+		<div className="flex items-center justify-between gap-3 w-full">
 			{isInstalled && onOpenPassport ? (
 				<DenteButton
 					type="button"
@@ -36,7 +36,7 @@ export function LabTrackingDrawerFooter({
 				size="md"
 				onClick={onClose}
 			>
-				Закрыть
+				Отмена
 			</DenteButton>
 		</div>
 	);

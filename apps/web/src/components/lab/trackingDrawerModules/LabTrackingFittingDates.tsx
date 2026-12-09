@@ -1,6 +1,6 @@
 import React from "react";
 import { Calendar, Check, Loader2 } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteDateInput } from "../../ui/index.js";
 
 export interface LabTrackingFittingDatesProps {
 	frameworkTrialDate: string;
@@ -35,41 +35,23 @@ export function LabTrackingFittingDates({
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-				<div className="space-y-1.5">
-					<label className="block text-xs font-bold text-[var(--ink)]">
-						1. Примерка каркаса
-					</label>
-					<input
-						type="date"
-						value={frameworkTrialDate}
-						onChange={(e) => setFrameworkTrialDate(e.target.value)}
-						className="w-full h-9 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-bold text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)]"
-					/>
-				</div>
+				<DenteDateInput
+					label="1. Примерка каркаса"
+					value={frameworkTrialDate}
+					onChange={setFrameworkTrialDate}
+				/>
 
-				<div className="space-y-1.5">
-					<label className="block text-xs font-bold text-[var(--ink)]">
-						2. Примерка керамики
-					</label>
-					<input
-						type="date"
-						value={ceramicTrialDate}
-						onChange={(e) => setCeramicTrialDate(e.target.value)}
-						className="w-full h-9 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-bold text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)]"
-					/>
-				</div>
+				<DenteDateInput
+					label="2. Примерка керамики"
+					value={ceramicTrialDate}
+					onChange={setCeramicTrialDate}
+				/>
 
-				<div className="space-y-1.5">
-					<label className="block text-xs font-bold text-[var(--ink)]">
-						3. Финальная сдача
-					</label>
-					<input
-						type="date"
-						value={deliveryDate}
-						onChange={(e) => setDeliveryDate(e.target.value)}
-						className="w-full h-9 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-bold text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)]"
-					/>
-				</div>
+				<DenteDateInput
+					label="3. Финальная сдача"
+					value={deliveryDate}
+					onChange={setDeliveryDate}
+				/>
 			</div>
 
 			<div className="flex justify-end">

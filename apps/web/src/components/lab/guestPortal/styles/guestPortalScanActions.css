@@ -18,7 +18,7 @@
 	border-radius: 8px;
 	text-decoration: none;
 	background: var(--teal);
-	color: var(--on-teal, var(--paper)) !important;
+	color: var(--on-teal, var(--paper));
 	border: 1px solid var(--teal);
 	cursor: pointer;
 	min-height: 36px;
