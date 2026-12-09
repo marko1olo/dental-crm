@@ -112,6 +112,13 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 						className="absolute inset-0 w-full h-full object-contain z-10 touch-none"
 					/>
 					{props.renderViewportOverlays(type as CbctViewportType)}
+					{type === "panoramic" && volume && (!archCurve || volume.isProgressivePreview) && (
+						<div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">
+							<div className="rounded-lg border border-white/15 bg-black/70 px-3 py-2 text-center text-xs text-slate-200 max-w-xs">
+								Панорамная реконструкция формируется после загрузки полного 3D-объёма
+							</div>
+						</div>
+					)}
 				</div>
 			</div>
 		);
@@ -149,6 +156,8 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				crosshairMm={props.crosshairMm}
 				archCurve={archCurve}
 				colorMap={props.colorMap}
+				implant3DWorld={props.implant3DWorld}
+				implants3DWorld={props.implants3DWorld}
 				initialPreset={options?.initialPreset}
 				hideImplants={options?.hideImplants}
 				initialClipping={options?.initialClipping}

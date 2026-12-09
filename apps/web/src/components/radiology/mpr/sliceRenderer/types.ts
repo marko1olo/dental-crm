@@ -66,6 +66,7 @@ export interface UseCbctSliceRendererParams {
 	hoveredMeasurementHandle: { id: string; handleIndex: number } | null;
 	draggingMeasurementHandle: { id: string; handleIndex: number } | null;
 	implant3DWorld: Implant3DWorldProjection | null;
+	implants3DWorld?: readonly Implant3DWorldProjection[] | undefined;
 	currentImplantPose: CrossSectionImplantPose;
 	nerveAuditResult: NerveSafetyAuditResult;
 	interpolatedNerve3D: Point3D[];
@@ -85,7 +86,7 @@ export interface UseCbctSliceRendererParams {
 	panoramicData: PanoramicReconstructionResult | null;
 	crossSections: CrossSectionSliceData[];
 	activeCrossSectionIdx: number;
-	currentCanal: MandibularCanalCrossSection;
+	currentCanal: MandibularCanalCrossSection | null;
 	hoveredImplantPart: string | null;
 	dragImplantPart: string | null;
 	hoveredViewport?: CbctViewportType | null;

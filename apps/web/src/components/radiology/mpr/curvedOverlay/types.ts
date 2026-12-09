@@ -32,6 +32,7 @@ export interface PanoramicOverlayParams {
 	studioMode: StudioMode;
 	activeCrossSection: CrossSectionSliceData | null;
 	implant3DWorld: Implant3DWorldProjection | null;
+	implants3DWorld?: readonly Implant3DWorldProjection[] | undefined;
 	nerveAuditResult: {
 		isDangerous: boolean;
 		isWarning: boolean;
@@ -66,7 +67,7 @@ export interface CrossSectionOverlayParams {
 	activeCrossSection: CrossSectionSliceData;
 	transform: ViewportTransform;
 	studioMode: StudioMode;
-	currentCanal: MandibularCanalCrossSection;
+	currentCanal: MandibularCanalCrossSection | null;
 	currentImplantPose: CrossSectionImplantPose;
 	currentImplantSpec: VirtualImplantSpec;
 	nerveAuditResult: {

@@ -141,9 +141,9 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 			{/* 4 Surgical Sliders: Offset X, Depth, Bucco-Lingual ±45°, Mesio-Distal ±45° */}
 			<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
 				<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-					<div className="flex items-center justify-between text-[var(--ink-muted)]">
+					<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
 						<span>Смещение</span>
-						<span className="font-mono font-semibold text-[var(--ink)]">
+						<span className="font-mono font-semibold text-[var(--ink)] shrink-0">
 							{currentXOffsetMm > 0 ? `+${currentXOffsetMm.toFixed(1)}` : currentXOffsetMm.toFixed(1)} мм
 						</span>
 					</div>
@@ -160,9 +160,9 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 				</div>
 
 				<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-					<div className="flex items-center justify-between text-[var(--ink-muted)]">
-						<span>Погружение</span>
-						<span className="font-mono font-semibold text-[var(--ink)]">{currentDepthMm.toFixed(1)} мм</span>
+					<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
+						<span>Глубина</span>
+						<span className="font-mono font-semibold text-[var(--ink)] shrink-0">{currentDepthMm.toFixed(1)} мм</span>
 					</div>
 					<input
 						type="range"
@@ -177,9 +177,9 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 				</div>
 
 				<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-					<div className="flex items-center justify-between text-[var(--ink-muted)]">
+					<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
 						<span>Вест-яз (°)</span>
-						<span className="font-mono font-semibold text-[var(--ink)]">
+						<span className="font-mono font-semibold text-[var(--ink)] shrink-0">
 							{currentAngulationDeg > 0 ? `+${currentAngulationDeg}°` : `${currentAngulationDeg}°`}
 						</span>
 					</div>
@@ -197,9 +197,9 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 
 				{onChangeMesioDistalDeg && (
 					<div className="flex flex-col gap-0.5 bg-[var(--paper)] p-1.5 rounded-lg border border-[var(--line)]">
-						<div className="flex items-center justify-between text-[var(--ink-muted)]">
+						<div className="flex items-center justify-between gap-1 text-[var(--ink-muted)]">
 							<span>Мезио-дист (°)</span>
-							<span className="font-mono font-semibold text-[var(--ink)]">
+							<span className="font-mono font-semibold text-[var(--ink)] shrink-0">
 								{mesioDistalDeg > 0 ? `+${mesioDistalDeg}°` : `${mesioDistalDeg}°`}
 							</span>
 						</div>

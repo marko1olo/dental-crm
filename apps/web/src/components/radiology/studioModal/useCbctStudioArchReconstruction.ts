@@ -33,7 +33,7 @@ export function useCbctStudioArchReconstruction({
 			return;
 		}
 		try {
-			const detected = autoDetectDentalArch(state.volume, state.jawType);
+			const detected = autoDetectDentalArch(state.volume, state.jawType, 12.0, 10.0);
 			state.setArchCurve(detected);
 			if (state.studioMode !== "panoramic") onSelectStudioMode("panoramic");
 			state.setShowDentalArch(true);
@@ -55,7 +55,7 @@ export function useCbctStudioArchReconstruction({
 			return;
 		}
 		try {
-			const detected = autoDetectDentalArch(state.volume, newJaw);
+			const detected = autoDetectDentalArch(state.volume, newJaw, 12.0, 10.0);
 			state.setArchCurve(detected);
 			if (state.studioMode === "panoramic") state.setShowDentalArch(true);
 			const occlusalZMm = detected.planeZMm ?? findOcclusalZPlane(state.volume, newJaw);

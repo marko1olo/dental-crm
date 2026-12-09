@@ -2,7 +2,8 @@
  * CbctSidebarToothSelector.tsx — Селектор зубов формулы FDI для мгновенного фокуса (Мандаты 8e, 8b).
  */
 
-import React from "react";
+import React, { useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 const UPPER_JAW_TEETH = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28] as const;
 const LOWER_JAW_TEETH = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38] as const;
@@ -16,7 +17,8 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 	onSelectTooth,
 	activeToothFdi,
 }) => {
-	const activeNum = activeToothFdi ? Number(activeToothFdi) : null;
+	const [isExpanded, setIsExpanded] = useState(false);
+	const activeNum = activeToothFdi ? Number(activeToothFdi) : 36;
 
 	const renderToothBtn = (fdi: number) => {
 		const isSelected = activeNum === fdi;
@@ -26,7 +28,7 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 				type="button"
 				onClick={() => onSelectTooth(fdi)}
 				aria-pressed={isSelected}
-				className={`appearance-none w-full h-7 max-md:min-h-[44px] max-md:h-11 px-0 inline-flex items-center justify-center text-[11px] max-md:text-xs font-mono font-semibold rounded border transition-colors cursor-pointer ${
+				className={`appearance-none shrink-0 md:w-full min-w-[44px] md:min-w-0 h-11 md:h-7 px-1 md:px-0 inline-flex items-center justify-center text-xs md:text-[11px] font-mono font-semibold rounded-md border transition-colors cursor-pointer ${
 					isSelected
 						? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold shadow-xs"
 						: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-strong)]"
@@ -39,22 +41,48 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 	};
 
 	return (
-		<div className="flex flex-col gap-1.5 p-2 bg-[var(--paper)] rounded-lg border border-[var(--line)]">
-			<div className="flex justify-between items-center text-[10px] text-[var(--ink-muted)] font-medium">
-				<span>Верхняя челюсть</span>
-				<span>18 - 28</span>
-			</div>
-			<div className="grid grid-cols-8 gap-1">
-				{UPPER_JAW_TEETH.map(renderToothBtn)}
-			</div>
+		<div
+			className="rounded-lg bg-[var(--paper)] border border-[var(--line)] overflow-hidden"
+			data-testid="cbct-sidebar-tooth-selector"
+		>
+			<button
+				type="button"
+				onClick={() => setIsExpanded((v) => !v)}
+				aria-expanded={isExpanded}
+				data-testid="cbct-tooth-formula-toggle"
+				className="w-full border-0 appearance-none flex items-center justify-between px-2.5 py-2 max-md:min-h-[44px] text-xs bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+			>
+				<span className="flex items-center gap-2 min-w-0">
+					<span className="font-medium text-[var(--ink-muted)]">Зуб</span>
+					<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono font-semibold">
+						#{activeNum}
+					</span>
+				</span>
+				<span className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)] shrink-0">
+					<span>Формула (32)</span>
+					<ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+				</span>
+			</button>
 
-			<div className="flex justify-between items-center text-[10px] text-[var(--ink-muted)] font-medium mt-1">
-				<span>Нижняя челюсть</span>
-				<span>48 - 38</span>
-			</div>
-			<div className="grid grid-cols-8 gap-1">
-				{LOWER_JAW_TEETH.map(renderToothBtn)}
-			</div>
+			{isExpanded && (
+				<div className="p-2 border-t border-[var(--line)] flex flex-col gap-1.5">
+					<div className="flex justify-between items-center text-[10px] text-[var(--ink-muted)] font-medium">
+						<span>Верхняя челюсть</span>
+						<span>18 - 28</span>
+					</div>
+					<div className="flex md:grid md:grid-cols-8 overflow-x-auto no-scrollbar gap-1 pb-0.5">
+						{UPPER_JAW_TEETH.map(renderToothBtn)}
+					</div>
+
+					<div className="flex justify-between items-center text-[10px] text-[var(--ink-muted)] font-medium mt-0.5">
+						<span>Нижняя челюсть</span>
+						<span>48 - 38</span>
+					</div>
+					<div className="flex md:grid md:grid-cols-8 overflow-x-auto no-scrollbar gap-1 pb-0.5">
+						{LOWER_JAW_TEETH.map(renderToothBtn)}
+					</div>
+				</div>
+			)}
 		</div>
 	);
 };

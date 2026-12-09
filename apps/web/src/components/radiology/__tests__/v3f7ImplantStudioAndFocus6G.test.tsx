@@ -467,7 +467,7 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 				onCopySnapshotToClipboard: () => {},
 			}),
 		);
-		assert.ok(panoHeaderHtml.includes("bg-[var(--primary)]"), "Отчет A4 remains primary on panoramic tab");
+		assert.equal(panoHeaderHtml.includes("bg-[var(--primary)]"), false, "Отчет A4 stays secondary across studio tabs so Primary CTA is never duplicated");
 		assert.ok(panoHeaderHtml.includes("В смету"));
 		assert.ok(panoHeaderHtml.includes("В карту"));
 

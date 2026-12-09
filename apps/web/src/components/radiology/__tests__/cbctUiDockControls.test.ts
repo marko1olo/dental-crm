@@ -100,56 +100,29 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 	// 2. CBCT LEFT TOOL DOCK COMPONENT RENDERING
 	// ─────────────────────────────────────────────────────────────────────────
 	describe("2. CbctLeftToolDock Desktop Density & Hardware Buttons", () => {
-		it("renders colormap button and sharpen button with 32px desktop ergonomics", () => {
+		it("renders full sleek side dock buttons with honest Russian labels and 32px ergonomics", () => {
 			const html = renderToStaticMarkup(
 				React.createElement(CbctLeftToolDock, {
 					activeTool: "crosshair",
 					onSelectTool: () => {},
 					colorMap: "grayscale",
 					sharpenAmount: 0.0,
+					onToggleInvertColors: () => {},
+					onOpenSettings: () => {},
+					onResetView: () => {},
 				}),
 			);
 
-			// Checks tool buttons existence
 			assert.ok(html.includes('data-testid="cbct-tool-colormap"'), "Must render colormap tool button");
 			assert.ok(html.includes('data-testid="cbct-tool-sharpen"'), "Must render sharpen tool button");
-
-			// Mandate 8k: 32px density check
-			assert.ok(html.includes("min-w-[32px]"), "Colormap and sharpen buttons must enforce min-w-[32px]");
-			assert.ok(html.includes("min-h-[32px]"), "Colormap and sharpen buttons must enforce min-h-[32px]");
-
-			// Initial label badges
-			assert.ok(html.includes("Цвет"), "Grayscale colormap displays Цвет badge");
-			assert.ok(html.includes("0%"), "0.0 sharpen amount displays 0% badge");
-		});
-
-		it("displays active badges for Misch D1-D4 and 100% sharpening", () => {
-			const html = renderToStaticMarkup(
-				React.createElement(CbctLeftToolDock, {
-					activeTool: "crosshair",
-					onSelectTool: () => {},
-					colorMap: "bone_density",
-					sharpenAmount: 1.0,
-				}),
-			);
-
-			assert.ok(html.includes("МИШ"), "Displays МИШ badge when bone_density is active");
-			assert.ok(html.includes("100%"), "Displays 100% badge when sharpenAmount is 1.0");
-			assert.ok(html.includes("bg-[var(--primary)]/15"), "Sharpen button uses canonical primary highlight when active");
-		});
-
-		it("displays active badges for Endo and 50% sharpening", () => {
-			const html = renderToStaticMarkup(
-				React.createElement(CbctLeftToolDock, {
-					activeTool: "crosshair",
-					onSelectTool: () => {},
-					colorMap: "endo",
-					sharpenAmount: 0.5,
-				}),
-			);
-
-			assert.ok(html.includes("ЭНД"), "Displays ЭНД badge when endo mode is active");
-			assert.ok(html.includes("50%"), "Displays 50% badge when sharpenAmount is 0.5");
+			assert.ok(html.includes('data-testid="cbct-tool-slab"'), "Must render slab tool button");
+			assert.ok(html.includes('data-testid="cbct-tool-invert"'), "Must render invert button");
+			assert.ok(html.includes('data-testid="cbct-tool-settings"'), "Must render settings button");
+			assert.ok(html.includes("min-w-[32px]"), "Dock buttons must enforce min-w-[32px]");
+			assert.ok(html.includes("min-h-[32px]"), "Dock buttons must enforce min-h-[32px]");
+			assert.ok(html.includes("Цвет"), "Grayscale colormap displays Цвет");
+			assert.ok(html.includes("Резк."), "Sharpen off displays honest Резк.");
+			assert.equal(html.includes("25%"), false, "Must not display confusing 25% badge");
 		});
 
 		it("renders CbctColormapFlyout with all 4 option buttons and color swatches", () => {

@@ -64,6 +64,7 @@ export interface RenderAllSliceOverlaysParams {
 	readonly activeTool: CbctToolMode;
 	readonly studioMode: StudioMode;
 	readonly implant3DWorld: Implant3DWorldProjection | null;
+	readonly implants3DWorld?: readonly Implant3DWorldProjection[] | undefined;
 	readonly currentImplantPose: CrossSectionImplantPose;
 	readonly currentImplantSpec: VirtualImplantSpec;
 	readonly nerveAuditResult: NerveSafetyAuditResult;
@@ -80,7 +81,7 @@ export interface RenderAllSliceOverlaysParams {
 	readonly activeCrossSection: CrossSectionSliceData | null;
 	readonly crossSections: CrossSectionSliceData[];
 	readonly activeCrossSectionIdx: number;
-	readonly currentCanal: MandibularCanalCrossSection;
+	readonly currentCanal: MandibularCanalCrossSection | null;
 	readonly selectedArchAnchorIdx: number | null;
 	readonly hoveredArchAnchorIdx: number | null;
 	readonly isDraggingArchAnchor: number | null;

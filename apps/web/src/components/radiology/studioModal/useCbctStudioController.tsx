@@ -403,6 +403,7 @@ export function useCbctStudioController({
 		hoveredMeasurementHandle: state.hoveredMeasurementHandle,
 		draggingMeasurementHandle: state.draggingMeasurementHandle,
 		implant3DWorld: state.implant3DWorld,
+		implants3DWorld: state.implants3DWorld,
 		currentImplantPose: state.currentImplantPose,
 		nerveAuditResult: state.nerveAuditResult,
 		interpolatedNerve3D: state.interpolatedNerve3D,

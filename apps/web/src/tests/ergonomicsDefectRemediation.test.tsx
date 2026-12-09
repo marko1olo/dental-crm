@@ -15,6 +15,7 @@ describe("Frontend Ergonomics & Layout Defects Remediation", () => {
     const html = renderToStaticMarkup(
       createElement(CbctHotkeysStatusBar, {
         activeViewport: "axial",
+        isHelpOpen: true,
         onToggleHelp: () => {},
       }),
     );
@@ -28,8 +29,8 @@ describe("Frontend Ergonomics & Layout Defects Remediation", () => {
       "Status bar must contain both 'Shift+ЛКМ' and 'Вращение'",
     );
     assert.ok(
-      html.includes("inline-flex items-center gap-1.5"),
-      "Status bar badges must use inline-flex items-center gap-1.5 for clear physical spacing",
+      html.includes("justify-between"),
+      "Hotkey rows must separate key badges from action labels cleanly",
     );
   });
 

@@ -39,6 +39,7 @@ export function drawAxialMprOverlay(
 		activeTool,
 		studioMode,
 		implant3DWorld,
+		implants3DWorld,
 		nerveAuditResult,
 		interpolatedNerve3D,
 		nervePoints,
@@ -130,94 +131,103 @@ export function drawAxialMprOverlay(
 		ctx.stroke();
 	}
 
-	if (studioMode === "implant" && implant3DWorld) {
-		const axialIntersection = calculateAxialImplantIntersection(
-			implant3DWorld,
-			crosshairMm.z,
-			2.0,
-		);
-		const statusColor = nerveAuditResult.isDangerous
-			? "#ef4444"
-			: nerveAuditResult.isWarning
-				? "#f59e0b"
-				: "#10b981";
-		const statusFill = nerveAuditResult.isDangerous
-			? "rgba(239, 68, 68, 0.45)"
-			: nerveAuditResult.isWarning
-				? "rgba(245, 158, 11, 0.4)"
-				: "rgba(16, 185, 129, 0.35)";
+	const axialImplants =
+		implants3DWorld && implants3DWorld.length > 0
+			? implants3DWorld
+			: implant3DWorld
+				? [implant3DWorld]
+				: [];
 
-		const centerVox = worldMmToVoxel(axialIntersection.centerMm, volume);
-		const spX = volume.spacingMm.x || 0.4;
-		const spY = volume.spacingMm.y || 0.4;
-		const bodyMajorPx = axialIntersection.semiMajorMm / spX;
-		const bodyMinorPx = axialIntersection.semiMinorMm / spY;
-		const haloMajorPx = axialIntersection.safetyHaloSemiMajorMm / spX;
-		const haloMinorPx = axialIntersection.safetyHaloSemiMinorMm / spY;
-
-		ctx.save();
-		ctx.translate(centerVox.x, centerVox.y);
-		ctx.rotate(axialIntersection.rotationRad);
-
-		if (axialIntersection.isInsideSpan) {
-			ctx.strokeStyle = statusColor;
-			ctx.lineWidth = 1.5;
-			ctx.setLineDash([3, 2]);
-			ctx.beginPath();
-			ctx.ellipse(
-				0,
-				0,
-				Math.max(1, haloMajorPx),
-				Math.max(1, haloMinorPx),
-				0,
-				0,
-				Math.PI * 2,
+	if (studioMode === "implant" && axialImplants.length > 0) {
+		for (const curImplant of axialImplants) {
+			const axialIntersection = calculateAxialImplantIntersection(
+				curImplant,
+				crosshairMm.z,
+				2.0,
 			);
-			ctx.stroke();
-			ctx.setLineDash([]);
+			const statusColor = nerveAuditResult.isDangerous
+				? "#ef4444"
+				: nerveAuditResult.isWarning
+					? "#f59e0b"
+					: "#10b981";
+			const statusFill = nerveAuditResult.isDangerous
+				? "rgba(239, 68, 68, 0.45)"
+				: nerveAuditResult.isWarning
+					? "rgba(245, 158, 11, 0.4)"
+					: "rgba(16, 185, 129, 0.35)";
 
-			ctx.fillStyle = statusFill;
-			ctx.strokeStyle = statusColor;
-			ctx.lineWidth = 2.0;
-			ctx.beginPath();
-			ctx.ellipse(
-				0,
-				0,
-				Math.max(1, bodyMajorPx),
-				Math.max(1, bodyMinorPx),
-				0,
-				0,
-				Math.PI * 2,
-			);
-			ctx.fill();
-			ctx.stroke();
+			const centerVox = worldMmToVoxel(axialIntersection.centerMm, volume);
+			const spX = volume.spacingMm.x || 0.4;
+			const spY = volume.spacingMm.y || 0.4;
+			const bodyMajorPx = axialIntersection.semiMajorMm / spX;
+			const bodyMinorPx = axialIntersection.semiMinorMm / spY;
+			const haloMajorPx = axialIntersection.safetyHaloSemiMajorMm / spX;
+			const haloMinorPx = axialIntersection.safetyHaloSemiMinorMm / spY;
 
-			ctx.strokeStyle = "#ffffff";
-			ctx.lineWidth = 1.0;
-			ctx.beginPath();
-			ctx.moveTo(-3, 0);
-			ctx.lineTo(3, 0);
-			ctx.moveTo(0, -3);
-			ctx.lineTo(0, 3);
-			ctx.stroke();
-		} else if (Math.abs(axialIntersection.signedDistanceToZMm) <= 8.0) {
-			ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
-			ctx.lineWidth = 1.0;
-			ctx.setLineDash([2, 2]);
-			ctx.beginPath();
-			ctx.ellipse(
-				0,
-				0,
-				Math.max(1, bodyMajorPx),
-				Math.max(1, bodyMinorPx),
-				0,
-				0,
-				Math.PI * 2,
-			);
-			ctx.stroke();
-			ctx.setLineDash([]);
+			ctx.save();
+			ctx.translate(centerVox.x, centerVox.y);
+			ctx.rotate(axialIntersection.rotationRad);
+
+			if (axialIntersection.isInsideSpan) {
+				ctx.strokeStyle = statusColor;
+				ctx.lineWidth = 1.5;
+				ctx.setLineDash([3, 2]);
+				ctx.beginPath();
+				ctx.ellipse(
+					0,
+					0,
+					Math.max(1, haloMajorPx),
+					Math.max(1, haloMinorPx),
+					0,
+					0,
+					Math.PI * 2,
+				);
+				ctx.stroke();
+				ctx.setLineDash([]);
+
+				ctx.fillStyle = statusFill;
+				ctx.strokeStyle = statusColor;
+				ctx.lineWidth = 2.0;
+				ctx.beginPath();
+				ctx.ellipse(
+					0,
+					0,
+					Math.max(1, bodyMajorPx),
+					Math.max(1, bodyMinorPx),
+					0,
+					0,
+					Math.PI * 2,
+				);
+				ctx.fill();
+				ctx.stroke();
+
+				ctx.strokeStyle = "#ffffff";
+				ctx.lineWidth = 1.0;
+				ctx.beginPath();
+				ctx.moveTo(-3, 0);
+				ctx.lineTo(3, 0);
+				ctx.moveTo(0, -3);
+				ctx.lineTo(0, 3);
+				ctx.stroke();
+			} else if (Math.abs(axialIntersection.signedDistanceToZMm) <= 8.0) {
+				ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+				ctx.lineWidth = 1.0;
+				ctx.setLineDash([2, 2]);
+				ctx.beginPath();
+				ctx.ellipse(
+					0,
+					0,
+					Math.max(1, bodyMajorPx),
+					Math.max(1, bodyMinorPx),
+					0,
+					0,
+					Math.PI * 2,
+				);
+				ctx.stroke();
+				ctx.setLineDash([]);
+			}
+			ctx.restore();
 		}
-		ctx.restore();
 	}
 
 	if (slabMode !== "single" && slabThicknessMm > 1.0) {

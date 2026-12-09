@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Box, Layers, Copy, Compass, Check, FilePlus } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSelect } from "../../../ui";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { EndoFileCanal } from "../../../icons/DentalIcons";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
@@ -207,8 +207,8 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 		const w = Math.max(0.2, Math.min(0.8, (wz - volume.originMm.z) / spZ / Math.max(1, volume.dimensions.depth)));
 
 		return {
-			clipMin: [Math.max(0, u - 0.14), Math.max(0, v - 0.14), Math.max(0, w - 0.24)] as [number, number, number],
-			clipMax: [Math.min(1, u + 0.14), Math.min(1, v + 0.14), Math.min(1, w + 0.24)] as [number, number, number],
+			clipMin: [Math.max(0, u - 0.09), Math.max(0, v - 0.09), Math.max(0, w - 0.16)] as [number, number, number],
+			clipMax: [Math.min(1, u + 0.09), Math.min(1, v + 0.09), Math.min(1, w + 0.16)] as [number, number, number],
 		};
 	}, [volume, archCurve, selectedTooth, crosshairMm]);
 
@@ -254,69 +254,66 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 		>
 			{/* Top Toolstrip: Full Patient FDI Tooth Selector, Working Length Depth Slider & Actions */}
 			<div className="flex flex-wrap items-center justify-between px-2.5 py-1.5 bg-[var(--paper)] border border-[var(--line)] rounded-lg shrink-0 gap-2 shadow-xs">
-				<div className="flex max-md:flex-col max-md:items-stretch md:flex-row md:items-center gap-2 min-w-0 w-full md:w-auto">
-					<div className="flex items-center justify-between gap-2 shrink-0">
-						<div className="flex items-center gap-1.5 text-[var(--ink-muted)] font-medium text-xs shrink-0">
-							<EndoFileCanal className="w-3.5 h-3.5 text-[var(--primary)]" />
-							<span className="px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)] font-mono text-[11px] border border-[var(--line)]">
-								Зуб #{selectedTooth}
-							</span>
-						</div>
-
-						{/* Jaw Filter Toggle (Upper 18-28 / Lower 48-38) */}
-						<div className="flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] shrink-0">
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setEndoJawFilter("upper")}
-								className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "upper" ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
-							>
-								В/Ч
-							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setEndoJawFilter("lower")}
-								className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "lower" ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
-							>
-								Н/Ч
-							</DenteButton>
-						</div>
+				<div className="flex flex-wrap items-center gap-2 min-w-0 w-full md:w-auto">
+					<div className="flex items-center gap-1.5 text-[var(--ink-muted)] font-medium text-xs shrink-0">
+						<EndoFileCanal className="w-3.5 h-3.5 text-[var(--primary)]" />
 					</div>
 
-					{/* Full FDI Tooth Switcher (8+8 grid on mobile so nothing clips, inline strip on desktop) */}
-					<div className="max-md:grid max-md:grid-cols-8 md:flex md:items-center gap-1 md:gap-0.5 md:overflow-x-auto no-scrollbar">
-						{visibleEndoTeeth.map((tooth) => {
-							const isSel = tooth === selectedTooth;
-							const inArch = availableArchFdis.has(tooth);
-							return (
-								<DenteButton
-									key={tooth}
-									variant="ghost"
-									size="sm"
-									multiline
-									onClick={() => {
-										setSelectedTooth(tooth);
-										onFocusEndoTooth?.(tooth);
-										handleSelectTooth?.(tooth);
-									}}
-									style={{ paddingInline: 2 }}
-									className={`h-6 max-md:h-8 max-md:min-h-[32px] max-md:text-[11px] min-w-[26px] min-h-0 py-0.5 rounded text-[11px] font-mono ${
-										isSel
-											? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/60 shadow-xs"
-											: inArch
-												? "bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--primary)]/50 border border-[var(--line)]"
-												: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)]/60"
-									}`}
-									title={`Фокус и 3× зум на зуб #${tooth}`}
-									data-testid={`cbct-endo-tooth-btn-${tooth}`}
-								>
-									{tooth}
-								</DenteButton>
-							);
-						})}
+					{/* Jaw Filter Toggle (Upper 18-28 / Lower 48-38) */}
+					<div className="flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] shrink-0">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								setEndoJawFilter("upper");
+								if (selectedTooth >= 31) {
+									setSelectedTooth(16);
+									onFocusEndoTooth?.(16);
+									handleSelectTooth?.(16);
+								}
+							}}
+							className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "upper" ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
+						>
+							В/Ч
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								setEndoJawFilter("lower");
+								if (selectedTooth < 31) {
+									setSelectedTooth(46);
+									onFocusEndoTooth?.(46);
+									handleSelectTooth?.(46);
+								}
+							}}
+							className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "lower" ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
+						>
+							Н/Ч
+						</DenteButton>
+					</div>
+
+					<div className="w-[104px] shrink-0">
+						<DenteSelect
+							ariaLabel="Исследуемый зуб"
+							testId="cbct-endo-tooth-select"
+							value={String(selectedTooth)}
+							onChange={(val) => {
+								const parsed = Number.parseInt(val, 10);
+								if (Number.isFinite(parsed)) {
+									setSelectedTooth(parsed);
+									onFocusEndoTooth?.(parsed);
+									handleSelectTooth?.(parsed);
+								}
+							}}
+							className="md:[&>button]:h-7 md:[&>button]:min-h-[28px] md:[&>button]:px-2 md:[&>button]:text-xs md:[&>button]:font-mono"
+							options={visibleEndoTeeth.map((tooth) => ({
+								value: String(tooth),
+								label: `Зуб #${tooth}${availableArchFdis.has(tooth) ? "" : " ·"}`,
+							}))}
+						/>
 					</div>
 				</div>
 
@@ -377,7 +374,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={handleExportEmrAction}
-						className="h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5 bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
+						className="md:hidden h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5 bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
 						title="Перенести данные срезов эндодонтии в медицинскую карту приёма"
 						data-testid="cbct-endo-copy-emr-btn"
 						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" /> : <Copy className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}

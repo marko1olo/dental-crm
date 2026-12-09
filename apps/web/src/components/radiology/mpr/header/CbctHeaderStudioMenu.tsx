@@ -42,7 +42,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={() => setIsStudioMenuOpen((prev) => !prev)}
-				className="w-8 h-8 shrink-0 shadow-none"
+				className="w-8 h-8 max-md:w-11 max-md:h-11 shrink-0 shadow-none"
 				title="Дополнительные опции"
 				aria-label="Дополнительные опции"
 				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}

@@ -1,9 +1,9 @@
 /**
- * CbctLeftDockMeasureGroup.tsx — Кнопки измерений: линейка, угломер, нерв, зонд (Мандат 8b).
+ * CbctLeftDockMeasureGroup.tsx — Кнопки измерений: линейка, угол, нерв, плотность HU.
  */
 
 import React from "react";
-import { CircleDot, Compass, Ruler } from "lucide-react";
+import { Crosshair, Ruler, TriangleRight } from "lucide-react";
 import { NerveCanal } from "../../icons/DentalIcons";
 import { DockTooltip, getToolBtnClass, type CbctToolMode } from "../CbctColormapFlyout";
 import { DenteButton } from "../../ui";
@@ -18,7 +18,7 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 	onSelectTool,
 }) => {
 	return (
-		<div className="flex flex-col gap-1 items-center">
+		<div className="flex flex-col gap-0.5 items-center">
 			<DockTooltip text="Линейка (M)">
 				<DenteButton
 					type="button"
@@ -44,10 +44,10 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 					multiline
 					onClick={() => onSelectTool("angle")}
 					className={getToolBtnClass(activeTool === "angle")}
-					title="Угломер"
+					title="Измерение углов"
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
-						<Compass className="w-3.5 h-3.5 shrink-0" />
+						<TriangleRight className="w-3.5 h-3.5 shrink-0" />
 						<span className="text-[9px] leading-none font-medium">Угол</span>
 					</span>
 				</DenteButton>
@@ -78,11 +78,11 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 					multiline
 					onClick={() => onSelectTool("probe")}
 					className={getToolBtnClass(activeTool === "probe")}
-					title="Замер плотности ткани HU"
+					title="Измерение плотности кости HU"
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
-						<CircleDot className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[9px] leading-none font-medium">HU</span>
+						<Crosshair className="w-3.5 h-3.5 shrink-0" />
+						<span className="text-[9px] leading-none font-mono font-semibold">HU</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>

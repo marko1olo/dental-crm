@@ -30,7 +30,7 @@ export const CbctSidebarImplantSafetyPanel: React.FC<CbctSidebarImplantSafetyPan
 	return (
 		<div className="flex flex-col gap-2 p-2.5 bg-[var(--paper)] rounded-lg border border-[var(--line)] text-xs">
 			<div className="flex justify-between items-center">
-				<span className="font-semibold text-[var(--text)]">Безопасность имплантации</span>
+				<span className="font-semibold text-[var(--ink)]">Безопасность имплантации</span>
 				<div className="flex items-center gap-1">
 					{isDangerous ? (
 						<span className="flex items-center gap-1 text-[10px] text-[var(--danger)] font-bold">
@@ -38,22 +38,24 @@ export const CbctSidebarImplantSafetyPanel: React.FC<CbctSidebarImplantSafetyPan
 						</span>
 					) : (
 						<span className="flex items-center gap-1 text-[10px] text-[var(--primary)] font-bold">
-							<ShieldCheck className="w-3.5 h-3.5" /> Безопасно
+							<ShieldCheck className="w-3.5 h-3.5" /> {clinicalMessageRu === "Канал не размечен" ? "Без разметки" : "Безопасно"}
 						</span>
 					)}
 				</div>
 			</div>
 
-			<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)] flex items-center justify-between">
+			<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)] flex items-center justify-between gap-2">
 				<div>
-					<div className="text-[10px] text-[var(--text-muted)]">Зазор до канала нерва</div>
-					<div className={`text-sm font-bold ${isDangerous ? "text-[var(--danger)]" : isWarning ? "text-[var(--warning)]" : "text-[var(--primary)]"}`}>
-						{netClearanceToCanalWallMm.toFixed(1)} мм (буфер 2.0 мм)
+					<div className="text-[10px] text-[var(--ink-muted)]">Зазор до канала нерва</div>
+					<div className={`text-xs font-bold ${isDangerous ? "text-[var(--danger)]" : isWarning ? "text-[var(--warning)]" : "text-[var(--ink)]"}`}>
+						{clinicalMessageRu === "Канал не размечен"
+							? "Канал не размечен"
+							: `${netClearanceToCanalWallMm.toFixed(1)} мм (буфер 2.0 мм)`}
 					</div>
 				</div>
 				<div className="text-right">
-					<div className="text-[10px] text-[var(--text-muted)]">Кость / Торк</div>
-					<div className="text-xs font-semibold text-[var(--text)]">
+					<div className="text-[10px] text-[var(--ink-muted)]">Кость / Торк</div>
+					<div className="text-xs font-semibold text-[var(--ink)]">
 						{displayBoneClass} ({displayMeanHU ?? 480} HU) · {displayTorque}
 					</div>
 				</div>

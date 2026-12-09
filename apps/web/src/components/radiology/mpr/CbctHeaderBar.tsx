@@ -39,7 +39,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 
 			<div className="ml-auto shrink-0 flex items-center justify-end gap-1.5">
 				{onChangeWindowWidth && onChangeWindowLevel && (
-					<div className="relative">
+					<div className="relative md:hidden">
 						<DenteButton
 							type="button"
 							variant="secondary"

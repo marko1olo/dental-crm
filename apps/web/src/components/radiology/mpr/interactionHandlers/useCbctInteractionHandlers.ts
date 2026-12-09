@@ -161,6 +161,25 @@ export function useCbctInteractionHandlers(
 		setActiveRuler,
 	]);
 
+	const pendingToothAfterJawSwitchRef = useRef<number | string | null>(null);
+
+	useEffect(() => {
+		const pending = pendingToothAfterJawSwitchRef.current;
+		if (pending === null) return;
+		const nav = calculateToothNavigationTarget(
+			pending,
+			crossSections,
+			archCurve,
+			crosshairMm.z,
+			jawType,
+		);
+		if (!nav.switchedJaw && nav.target) {
+			pendingToothAfterJawSwitchRef.current = null;
+			setActiveCrossSectionIdx(nav.target.crossSectionIdx);
+			setCrosshairMm(nav.target.positionMm);
+		}
+	}, [crossSections, archCurve, jawType, crosshairMm.z, setActiveCrossSectionIdx, setCrosshairMm]);
+
 	const handleSelectTooth = useCallback(
 		(toothFdi: number | string) => {
 			const nav = calculateToothNavigationTarget(
@@ -171,9 +190,11 @@ export function useCbctInteractionHandlers(
 				jawType,
 			);
 			if (nav.switchedJaw && onSwitchJaw) {
+				pendingToothAfterJawSwitchRef.current = toothFdi;
 				onSwitchJaw(nav.switchedJaw);
 				return;
 			}
+			pendingToothAfterJawSwitchRef.current = null;
 			if (nav.target) {
 				setActiveCrossSectionIdx(nav.target.crossSectionIdx);
 				setCrosshairMm(nav.target.positionMm);

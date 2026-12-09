@@ -40,7 +40,7 @@ export interface UseCbctStudioExportsProps {
 	readonly ridgeWidthMm?: number | null | undefined;
 	readonly currentImplantSpec: VirtualImplantSpec;
 	readonly currentImplantPose: CrossSectionImplantPose;
-	readonly currentCanal: MandibularCanalCrossSection;
+	readonly currentCanal: MandibularCanalCrossSection | null;
 	readonly implantAngulationDeg: number;
 	readonly displayBoneClass: string;
 	readonly displayMeanHU: number | null;

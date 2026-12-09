@@ -93,7 +93,7 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 			id: activeImplantId ?? `imp-${toothFdi}`,
 			toothFdi,
 			specId: currentImplantSpec.id,
-			label: `${currentImplantSpec.brand.toUpperCase()} ${currentImplantSpec.diameterMm.toFixed(1)}×${currentImplantSpec.lengthMm.toFixed(1)}`,
+			label: `#${toothFdi} · Ø${currentImplantSpec.diameterMm.toFixed(1)}×${currentImplantSpec.lengthMm.toFixed(1)}`,
 			diameterMm: currentImplantSpec.diameterMm,
 			lengthMm: currentImplantSpec.lengthMm,
 			platformWorldMm,
@@ -205,6 +205,28 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 			setShowVirtualCrown(target.prosthetic.showVirtualCrown);
 		},
 		[plannedImplants, setImplantAngulationDeg],
+	);
+
+	const removePlannedImplant = useCallback(
+		(id: string) => {
+			const next = plannedImplants.filter((imp) => imp.id !== id);
+			setPlannedImplants(next);
+			if (activeImplantId === id) {
+				setActiveImplantId(next[0]?.id ?? null);
+			}
+			commitHistorySnapshot(next, activeImplantId === id ? (next[0]?.id ?? null) : activeImplantId);
+		},
+		[plannedImplants, activeImplantId, commitHistorySnapshot],
+	);
+
+	const replacePlannedImplants = useCallback(
+		(next: PlannedImplant3D[]) => {
+			setPlannedImplants(next);
+			const nextActiveId = next[0]?.id ?? null;
+			setActiveImplantId(nextActiveId);
+			commitHistorySnapshot(next, nextActiveId);
+		},
+		[commitHistorySnapshot],
 	);
 
 	const alignPlannedImplantsParallel = useCallback(() => {
@@ -368,6 +390,8 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 		activePlannedImplant,
 		safetyHaloResult,
 		addPlannedImplantAtSite,
+		removePlannedImplant,
+		replacePlannedImplants,
 		selectPlannedImplant,
 		alignPlannedImplantsParallel,
 		positionCriticReport,

@@ -9,6 +9,7 @@ import { ImplantSurgeonStationPanel, type ImplantSurgeonStationPanelProps } from
 
 export interface ImplantWorkspaceViewportLayoutProps {
 	readonly viewMode: "mpr_mode" | "pano_cross_mode" | "pano_grid_mode";
+	readonly onChangeViewMode?: ((mode: "mpr_mode" | "pano_cross_mode" | "pano_grid_mode") => void) | undefined;
 	readonly mobileActiveTab?: string | undefined;
 	readonly renderers: WorkspaceCommonProps["renderers"];
 	readonly crossSections?: WorkspaceCommonProps["crossSections"];
@@ -28,7 +29,7 @@ export interface ImplantWorkspaceViewportLayoutProps {
 
 export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLayoutProps> = (props) => {
 	const {
-		viewMode, mobileActiveTab, renderers, crossSections = [], activeCrossSectionIdx = 0,
+		viewMode, onChangeViewMode, mobileActiveTab, renderers, crossSections = [], activeCrossSectionIdx = 0,
 		onChangeCrossSectionIdx, crossSectionStepMm = 2.0, onChangeCrossSectionStepMm,
 		clinicalImplant, clinicalPose, jawType, handleSelectTooth, resolvedPatient,
 		windowWidth = 4025, windowLevel = 525, surgeonStationProps,
@@ -37,12 +38,12 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 	return (
 		<div className="flex-1 max-lg:flex max-lg:flex-col lg:grid lg:grid-cols-2 lg:grid-rows-2 gap-1 min-h-0 overflow-hidden" data-testid="cbct-mpr-quad-grid">
 			{/* Top-Left Quadrant */}
-			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-lg overflow-hidden border border-[var(--line)] bg-black ${mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-left-viewport">
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-lg overflow-hidden border border-[var(--line)] bg-black lg:col-start-1 lg:row-start-1 ${mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-left-viewport">
 				{viewMode === "mpr_mode" ? renderers.renderAxial("flex-1 flex flex-col w-full h-full") : renderers.renderPanoramic("flex-1 flex flex-col w-full h-full")}
 			</div>
 
-			{/* Top-Right Quadrant: CrossSectionGrid vs Single Cross vs Coronal */}
-			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-lg overflow-hidden border border-[var(--line)] bg-[var(--paper)] ${mobileActiveTab === "axial" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-right-viewport">
+			{/* Right Half (Full Height on Desktop): 2x2 Large CrossSectionGrid vs Single Cross vs Coronal */}
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-lg overflow-hidden border border-[var(--line)] bg-[var(--paper)] lg:col-start-2 lg:row-start-1 lg:row-span-2 ${mobileActiveTab === "axial" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-top-right-viewport">
 				{viewMode === "pano_grid_mode" ? (
 					<div className="flex-1 flex flex-col min-h-0 w-full h-full" data-testid="cbct-implant-cross-section-grid-container">
 						<ImplantCrossSectionGrid
@@ -51,6 +52,7 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 							selectedImplant={clinicalImplant} implantPose={clinicalPose} jawType={jawType} onSelectTooth={handleSelectTooth}
 							patientDisplayName={resolvedPatient} windowWidth={windowWidth} windowLevel={windowLevel} gamma={1.50}
 							airCutoffHU={-500} softKnee={false} slabThicknessMm={1.0} className="flex-1 w-full h-full"
+							viewMode={viewMode} onChangeViewMode={onChangeViewMode}
 						/>
 					</div>
 				) : viewMode === "pano_cross_mode" ? (
@@ -61,12 +63,12 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 			</div>
 
 			{/* Bottom-Left Quadrant */}
-			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-lg overflow-hidden border border-[var(--line)] bg-black ${mobileActiveTab === "coronal" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-bottom-left-viewport">
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full relative rounded-lg overflow-hidden border border-[var(--line)] bg-black lg:col-start-1 lg:row-start-2 ${mobileActiveTab === "coronal" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-bottom-left-viewport">
 				{viewMode === "mpr_mode" ? renderers.renderSagittal("flex-1 flex flex-col w-full h-full") : renderers.renderAxial("flex-1 flex flex-col w-full h-full")}
 			</div>
 
-			{/* Bottom-Right Quadrant: Surgeon Planning Station + Mobile Live Cross-Section Preview + Fixed Thumb-Zone CTA */}
-			<div className={`flex-col min-h-0 min-w-0 w-full h-full max-lg:flex-1 ${mobileActiveTab === "planner" ? "flex" : "hidden lg:flex"}`} data-testid="cbct-implant-planner-column">
+			{/* Mobile Planner Column (hidden on Desktop lg+ so 2x2 cross-sections fill entire right half) */}
+			<div className={`flex-col min-h-0 min-w-0 w-full h-full max-lg:flex-1 lg:hidden ${mobileActiveTab === "planner" ? "flex" : "hidden"}`} data-testid="cbct-implant-planner-column">
 				<div className="flex-1 min-h-0 flex flex-col max-lg:overflow-y-auto max-lg:gap-2 max-lg:pb-4">
 					{(() => {
 						const resolvedCrossIdx = activeCrossSectionIdx < crossSections.length ? activeCrossSectionIdx : 0;

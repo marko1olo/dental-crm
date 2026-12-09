@@ -66,7 +66,7 @@ export interface QuickScheduleDraftPayload {
 export interface ExportPdfReportParams {
 	readonly targetTooth: number;
 	readonly currentImplantPose: CrossSectionImplantPose;
-	readonly currentCanal: MandibularCanalCrossSection;
+	readonly currentCanal: MandibularCanalCrossSection | null;
 	readonly huSamplingResult: HUZoneSampling;
 	readonly patientDisplayName: string;
 	readonly study?: RadiologyStudy | null | undefined;

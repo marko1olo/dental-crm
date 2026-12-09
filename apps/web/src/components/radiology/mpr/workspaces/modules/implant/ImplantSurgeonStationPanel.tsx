@@ -5,7 +5,6 @@ import type { ClinicalImplantSpec } from "../../implant/implantCatalog";
 import type { ImplantBrandKey } from "../../../../implantSafetyEngine";
 import type { EdentulousToothFdi, AlveolarRidgeMeasurement } from "../../../../alveolarRidgeMorphometry.js";
 import { ImplantBrandSelector } from "./ImplantBrandSelector";
-import { IMPLANT_BRANDS } from "./implantWorkspaceTypes";
 import { ImplantDimensionsSelector } from "./ImplantDimensionsSelector";
 import { ImplantPoseControls, type ImplantPoseControlsProps } from "./ImplantPoseControls";
 import { ImplantActionButtons } from "./ImplantActionButtons";
@@ -62,8 +61,6 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 		setIsEditing043, edited043Text, setEdited043Text, edentulousData, resolvedPatient,
 	} = props;
 
-	const resolvedBrandLabel = IMPLANT_BRANDS.find((b) => b.key === selectedBrand)?.label
-		?? (selectedBrand.charAt(0).toUpperCase() + selectedBrand.slice(1));
 	const activeToothLabel = activeCrossSection?.nearestToothFdi || edentulousTooth;
 
 	return (
@@ -73,37 +70,53 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 					<DentalImplant className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					<h3 className="text-xs font-semibold text-[var(--ink)] leading-tight">Станция хирурга-имплантолога</h3>
 				</div>
-				<div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--ink-muted)] font-mono shrink-0">
+				<div className="flex items-center gap-1.5 text-[10px] text-[var(--ink-muted)] font-mono shrink-0">
 					<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-semibold">
 						#{activeToothLabel}
 					</span>
 					<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: platformColor }} />
-					<span className="text-[var(--ink)] font-semibold whitespace-nowrap">{resolvedBrandLabel}</span>
-					<span className="text-[var(--ink-muted)] whitespace-nowrap">Ø{selectedDiameterMm.toFixed(1)} × L{selectedLengthMm.toFixed(1)} мм</span>
 					{displayNerveClearanceMm !== null && (
-						<span className={`whitespace-nowrap px-1.5 py-0.5 rounded ${isNerveDanger ? "bg-[var(--bad-bg)] text-[var(--bad-fg)] font-semibold" : isNerveWarning ? "bg-[var(--warn-bg)] text-[var(--warn-fg)] font-semibold" : "bg-[var(--paper-soft)] text-[var(--ink-muted)]"}`}>
+						<span className={`whitespace-nowrap px-1.5 py-0.5 rounded border ${isNerveDanger ? "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/35 font-semibold" : isNerveWarning ? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/35 font-semibold" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"}`}>
 							Нерв {displayNerveClearanceMm.toFixed(1)} мм
 						</span>
 					)}
 				</div>
 			</div>
 
-			<div className="flex-1 min-h-0 flex flex-col gap-2 max-lg:overflow-visible lg:overflow-y-auto pr-0.5">
-				<ImplantBrandSelector selectedBrand={selectedBrand} onSelectBrand={onSelectBrand} articleNumber={clinicalImplant.articleNumber} />
-				<ImplantDimensionsSelector selectedDiameterMm={selectedDiameterMm} onSelectDiameterMm={onSelectDiameterMm} selectedLengthMm={selectedLengthMm} onSelectLengthMm={onSelectLengthMm} platformColor={platformColor} />
-				<ImplantPoseControls
-					currentXOffsetMm={currentXOffsetMm}
-					currentDepthMm={currentDepthMm}
-					currentAngulationDeg={currentAngulationDeg}
-					handleUpdateXOffset={handleUpdateXOffset}
-					handleUpdateDepth={handleUpdateDepth}
-					handleUpdateAngulation={handleUpdateAngulation}
-					handleResetPose={handleResetPose}
-					{...(props.axisProControls ?? {})}
-				/>
+			<div className="flex-1 min-h-0 flex flex-col gap-2 max-lg:overflow-visible lg:overflow-y-auto pr-0.5 pb-2">
+				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+					<ImplantBrandSelector selectedBrand={selectedBrand} onSelectBrand={onSelectBrand} articleNumber={clinicalImplant.articleNumber} />
+					<div className="sm:col-span-2">
+						<ImplantDimensionsSelector selectedDiameterMm={selectedDiameterMm} onSelectDiameterMm={onSelectDiameterMm} selectedLengthMm={selectedLengthMm} onSelectLengthMm={onSelectLengthMm} platformColor={platformColor} />
+					</div>
+				</div>
 
-				<details className="group rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs transition-all overflow-hidden mt-1" data-testid="cbct-implant-ai-assistant-accordion">
-					<summary className="flex items-center justify-between p-2 cursor-pointer select-none hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] list-none">
+				<details className="group rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs transition-all overflow-hidden" data-testid="cbct-implant-pose-accordion">
+					<summary className="flex items-center justify-between px-2.5 py-2 cursor-pointer select-none hover:bg-[var(--paper)] text-[var(--ink)] list-none">
+						<span className="font-medium">Точная настройка позиции и углов</span>
+						<div className="flex items-center gap-2">
+							<span className="text-[10px] font-mono text-[var(--ink-muted)]">
+								{currentXOffsetMm.toFixed(1)} мм · гл. {currentDepthMm.toFixed(1)} · {currentAngulationDeg}°
+							</span>
+							<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] group-open:rotate-180 transition-transform shrink-0" />
+						</div>
+					</summary>
+					<div className="p-2 pt-1.5 border-t border-[var(--line)]">
+						<ImplantPoseControls
+							currentXOffsetMm={currentXOffsetMm}
+							currentDepthMm={currentDepthMm}
+							currentAngulationDeg={currentAngulationDeg}
+							handleUpdateXOffset={handleUpdateXOffset}
+							handleUpdateDepth={handleUpdateDepth}
+							handleUpdateAngulation={handleUpdateAngulation}
+							handleResetPose={handleResetPose}
+							{...(props.axisProControls ?? {})}
+						/>
+					</div>
+				</details>
+
+				<details className="group rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs transition-all overflow-hidden" data-testid="cbct-implant-ai-assistant-accordion">
+					<summary className="flex items-center justify-between px-2.5 py-2 cursor-pointer select-none hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] list-none">
 						<div className="flex items-center gap-1.5 font-medium">
 							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Ассистент и морфометрия</span>
@@ -115,14 +128,14 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 						</div>
 					</summary>
 
-					<div className="p-2 pt-1 flex flex-col gap-2 border-t border-[var(--line)]">
+					<div className="p-2 pt-1.5 flex flex-col gap-2 border-t border-[var(--line)]">
 						<ImplantNerveAndBoneHud isNerveDanger={isNerveDanger} isNerveWarning={isNerveWarning} displayNerveClearanceMm={displayNerveClearanceMm} displayBoneClass={displayBoneClass} displayMeanHU={displayMeanHU} displayTorque={displayTorque} displayDrillingProtocol={displayDrillingProtocol} />
 						<ImplantRidgeMorphometryCard ridgeWidths={ridgeWidths} selectedDiameterMm={selectedDiameterMm} selectedLengthMm={selectedLengthMm} edentulousTooth={edentulousTooth} setEdentulousTooth={setEdentulousTooth} activeCrossSection={activeCrossSection} isEditing043={isEditing043} setIsEditing043={setIsEditing043} edited043Text={edited043Text} setEdited043Text={setEdited043Text} edentulousData={edentulousData} resolvedPatient={resolvedPatient} handleExportToEmr={handleExportToEmr} />
 					</div>
 				</details>
 			</div>
 
-			<div className={`${hideMobileActionButtons ? "hidden lg:block " : ""}shrink-0 bg-[var(--paper)] pt-1.5 border-t border-[var(--line)] z-20`}>
+			<div className={`${hideMobileActionButtons ? "hidden lg:block " : ""}shrink-0 bg-[var(--paper)] mt-1 pt-2 border-t border-[var(--line)] z-20`}>
 				<ImplantActionButtons handleExportToPlan={handleExportToPlan} handleExportToEmr={handleExportToEmr} />
 			</div>
 		</div>

@@ -2,6 +2,7 @@
  * realDicomVoxelIngestion.ts — Построение воксельного 3D-объема из буферов DICOM (Мандат 8b <= 120 строк).
  */
 
+import { solveDicomAffineGeometry } from "@dental/shared/radiology";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import { buildVolumeFromMultiFrameDicom, isMultiFrameDicom } from "../dicomMultiFrameLoader";
 import { decodeSliceVoxels, parseDicomSliceHeader, isEncapsulatedTransferSyntax, type DicomSliceEntry } from "../dicomSliceHeaderParser";
@@ -86,6 +87,20 @@ export async function buildVolumeFromDicomBuffers(
 		}
 	}
 
+	const affine = solveDicomAffineGeometry(
+		validSlices.map((entry, idx) => ({
+			sliceIndex: idx,
+			imageOrientationPatient: entry.header.imageOrientationPatient,
+			imagePositionPatient: entry.header.imagePositionPatient,
+			pixelSpacingMm: [entry.header.pixelSpacing.x, entry.header.pixelSpacing.y],
+			sliceThicknessMm: entry.header.sliceThickness,
+			gantryTiltDeg: entry.header.gantryTiltDeg,
+			rows: entry.header.rows,
+			columns: entry.header.cols,
+		})),
+		{ width, height, depth },
+	);
+
 	onProgress?.(100, "КЛКТ исследование готово к 3D MPR просмотру");
 	const pw = width * ref.pixelSpacing.x; const ph = height * ref.pixelSpacing.y; const pd = depth * computedSpacingZ;
 	return {
@@ -98,6 +113,9 @@ export async function buildVolumeFromDicomBuffers(
 		defaultWindowWidth: ref.windowWidth > 0 ? ref.windowWidth : 4400,
 		defaultWindowLevel: ref.windowCenter !== 0 ? ref.windowCenter : 1300,
 		imageOrientationPatient: ref.imageOrientationPatient,
+		gantryTiltDeg: affine.gantryTiltDeg,
+		...(affine.isNonOrthogonalIop ? { affineWorldToUvwMatrix4x4: affine.worldToUvwMatrix4x4 } : {}),
+		hasMissingSlices: affine.hasMissingSlices,
 		isFlippedX: flipX, isFlippedY: flipY, patientName: ref.patientName, isDisposed: false,
 	};
 }

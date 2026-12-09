@@ -93,7 +93,9 @@ export function useCbctStudioModalState({
 	patientId,
 }: UseCbctStudioModalStateProps) {
 	const [studioMode, setStudioMode] = useState<StudioMode>(initialStudioMode ?? "diagnostic");
-	const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(initialSidebarOpen ?? false);
+	const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
+		initialSidebarOpen ?? (typeof window !== "undefined" ? window.innerWidth >= 768 : false),
+	);
 	const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 	const [activeCaliper, setActiveCaliper] = useState<AlveolarRidgeCaliperMeasurement | null>(initialCaliper ?? null);
 	const [viewLayout, setViewLayout] = useState<ViewLayoutMode>(initialViewLayout ?? "quad_view");
@@ -270,13 +272,31 @@ export function useCbctStudioModalState({
 
 	const implant3DWorld: Implant3DWorldProjection | null = useMemo(() => {
 		if (!activeCrossSection) return null;
-		const topCrestMarginMm = activeRidgeMorphometry?.isDetected
-			? activeRidgeMorphometry.crestApexMm.y
+		const isMaxilla = jawType === "maxilla";
+		const fallbackCrest = isMaxilla
+			? activeCrossSection.heightMm * 0.62
 			: Math.max(4.0, activeCrossSection.heightMm * 0.35);
-		return calculateImplant3DWorldPose(currentImplantPose, activeCrossSection.centerPointMm, activeCrossSection.normalVector2D, activeCrossSection.heightMm, topCrestMarginMm);
-	}, [currentImplantPose, activeCrossSection, activeRidgeMorphometry]);
+		const rawCrestY = activeRidgeMorphometry?.isDetected
+			? activeRidgeMorphometry.crestApexMm.y
+			: fallbackCrest;
+		const minMaxillaCrestY = currentImplantPose.implantSpec.lengthMm + 4.2;
+		const topCrestMarginMm = isMaxilla
+			? Math.min(
+					Math.max(minMaxillaCrestY, rawCrestY < activeCrossSection.heightMm * 0.42 ? fallbackCrest : rawCrestY),
+					Math.max(minMaxillaCrestY, activeCrossSection.heightMm - 5.0),
+				)
+			: rawCrestY;
+		return calculateImplant3DWorldPose(
+			currentImplantPose,
+			activeCrossSection.centerPointMm,
+			activeCrossSection.normalVector2D,
+			activeCrossSection.heightMm,
+			topCrestMarginMm,
+			jawType,
+		);
+	}, [currentImplantPose, activeCrossSection, activeRidgeMorphometry, jawType]);
 
-	const currentCanal: MandibularCanalCrossSection = useMemo(() => {
+	const currentCanal: MandibularCanalCrossSection | null = useMemo(() => {
 		if (activeCrossSection && interpolatedNerve3D.length >= 2) {
 			const proj = project3DNerveToCrossSection(
 				interpolatedNerve3D, activeCrossSection.centerPointMm, activeCrossSection.normalVector2D,
@@ -284,8 +304,8 @@ export function useCbctStudioModalState({
 			);
 			if (proj) return { center: { x: proj.xOffsetMm, y: proj.yDepthMm }, radiusMm: 1.4, safetyMarginMm: 2.0 };
 		}
-		return { center: { x: canalXOffsetMm, y: canalYDepthMm }, radiusMm: 1.4, safetyMarginMm: 2.0 };
-	}, [activeCrossSection, interpolatedNerve3D, canalXOffsetMm, canalYDepthMm]);
+		return null;
+	}, [activeCrossSection, interpolatedNerve3D]);
 
 	const nerveAuditResult = useMemo(() => auditNerveSafetyMargin(currentImplantPose, currentCanal), [currentImplantPose, currentCanal]);
 	const huSamplingResult: HUZoneSampling = useMemo(() => sampleCrossSectionHUProfile(volume, currentImplantPose, implant3DWorld), [volume, currentImplantPose, implant3DWorld]);
@@ -294,7 +314,7 @@ export function useCbctStudioModalState({
 	const liveImplantTelemetry: LiveImplantTelemetry | null = useMemo(() => {
 		if (!implant3DWorld && !currentImplantPose) return null;
 		const implantTarget = implant3DWorld ?? currentImplantPose;
-		const markers = interpolatedNerve3D.length > 0
+		const markers = interpolatedNerve3D.length >= 2
 			? [{ id: "ian-nerve-spline", type: "nerve" as const, radius: 1.4, points: interpolatedNerve3D.map((p) => [p.x, p.y, p.z] as Vec3) }]
 			: [];
 		return computeLiveImplantTelemetry(implantTarget, volume, markers, []);
@@ -305,7 +325,10 @@ export function useCbctStudioModalState({
 	const displayTorque = liveImplantTelemetry?.recommendedTorqueNcm && liveImplantTelemetry.recommendedTorqueNcm !== "—"
 		? liveImplantTelemetry.recommendedTorqueNcm
 		: `${mischClassification.estimatedInsertionTorqueNcm.expectedNcm} Н·см`;
-	const displayNerveClearanceMm = liveImplantTelemetry?.nerveClearanceMm ?? (nerveAuditResult.safetyStatus !== "unmeasured" ? nerveAuditResult.netClearanceToCanalWallMm : null);
+	// Never display a fabricated nerve clearance when the mandibular canal has not been traced
+	const displayNerveClearanceMm = interpolatedNerve3D.length >= 2
+		? (liveImplantTelemetry?.nerveClearanceMm ?? (nerveAuditResult.safetyStatus !== "unmeasured" ? nerveAuditResult.netClearanceToCanalWallMm : null))
+		: null;
 	const displayDrillingProtocol = liveImplantTelemetry?.drillingProtocol ?? mischClassification.recommendedDrillingRpm;
 
 	// Switching focal trough thickness preserves pan & zoom (preserveViewportTransform: true)
@@ -331,6 +354,35 @@ export function useCbctStudioModalState({
 		displayMeanHU,
 		setObliqueAngles,
 	});
+
+	const implants3DWorld: Implant3DWorldProjection[] = useMemo(() => {
+		const list: Implant3DWorldProjection[] = implantAxisPro.plannedImplants.map((imp) => {
+			const entry3D = { x: imp.platformWorldMm[0], y: imp.platformWorldMm[1], z: imp.platformWorldMm[2] };
+			const apex3D = {
+				x: imp.platformWorldMm[0] + imp.axisUnit3D[0] * imp.lengthMm,
+				y: imp.platformWorldMm[1] + imp.axisUnit3D[1] * imp.lengthMm,
+				z: imp.platformWorldMm[2] + imp.axisUnit3D[2] * imp.lengthMm,
+			};
+			const matchingSlice = crossSections.find((cs) => Number.parseInt(cs.nearestToothFdi, 10) === imp.toothFdi);
+			const normal2D = matchingSlice?.normalVector2D ?? { x: 0, y: -1 };
+			return {
+				entry3D,
+				apex3D,
+				axisUnit3D: { x: imp.axisUnit3D[0], y: imp.axisUnit3D[1], z: imp.axisUnit3D[2] },
+				lengthMm: imp.lengthMm,
+				diameterMm: imp.diameterMm,
+				platformDiameterMm: imp.diameterMm,
+				apexDiameterMm: Number(Math.max(2.6, imp.diameterMm * 0.8).toFixed(2)),
+				angulationDeg: imp.buccoLingualDeg,
+				targetToothFdi: imp.toothFdi,
+				normal2D,
+			};
+		});
+		if (implant3DWorld && !list.some((item) => item.targetToothFdi === implant3DWorld.targetToothFdi)) {
+			list.push(implant3DWorld);
+		}
+		return list;
+	}, [implantAxisPro.plannedImplants, implant3DWorld, crossSections]);
 
 	return {
 		studioMode, setStudioMode,
@@ -407,7 +459,7 @@ export function useCbctStudioModalState({
 		currentVoxel, sampledVoxelHU,
 		interpolatedNerve3D, nerveTotalLengthMm,
 		currentImplantSpec, activeCrossSection,
-		currentImplantPose, implant3DWorld,
+		currentImplantPose, implant3DWorld, implants3DWorld,
 		currentCanal, nerveAuditResult,
 		huSamplingResult, mischClassification,
 		liveImplantTelemetry, displayBoneClass,

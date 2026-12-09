@@ -58,14 +58,36 @@ export function drawPanoramicWorldPass(
 	let panoImplantYEntry: number | null = null;
 	let panoImplantStatusColor = "#10b981";
 
-	if (studioMode === "implant" && activeCrossSection && implant3DWorld) {
-		const res = renderImplantProjection(
-			ctx, activeCrossSection, implant3DWorld, activePano, archCurve, nerveAuditResult,
-			params.prosthetic, params.ghostCorrection,
-		);
-		panoImplantX = res.panoX;
-		panoImplantYEntry = res.yEntryPx;
-		panoImplantStatusColor = res.statusColor;
+	const implantsList =
+		params.implants3DWorld && params.implants3DWorld.length > 0
+			? params.implants3DWorld
+			: implant3DWorld
+				? [implant3DWorld]
+				: [];
+	const isUpperFdi = (fdi: number) => (fdi >= 11 && fdi <= 28) || (fdi >= 51 && fdi <= 65);
+	const jawImplants = implantsList.filter((imp) => isUpperFdi(imp.targetToothFdi) === (archCurve.jawType === "maxilla"));
+	const visibleImplants = jawImplants.length > 0 ? jawImplants : (implant3DWorld ? [implant3DWorld] : []);
+
+	if (studioMode === "implant" && activeCrossSection && visibleImplants.length > 0) {
+		for (const imp of visibleImplants) {
+			const isPrimary =
+				!implant3DWorld || imp.targetToothFdi === implant3DWorld.targetToothFdi;
+			const res = renderImplantProjection(
+				ctx,
+				activeCrossSection,
+				imp,
+				activePano,
+				archCurve,
+				nerveAuditResult,
+				isPrimary ? params.prosthetic : undefined,
+				isPrimary ? params.ghostCorrection : undefined,
+			);
+			if (isPrimary) {
+				panoImplantX = res.panoX;
+				panoImplantYEntry = res.yEntryPx;
+				panoImplantStatusColor = res.statusColor;
+			}
+		}
 	}
 
 	if (crossSections.length > 0) {

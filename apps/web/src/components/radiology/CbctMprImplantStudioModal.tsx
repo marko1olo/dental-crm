@@ -12,18 +12,22 @@ import {
 	ROTATE_CURSOR,
 } from "./mpr/cbctStudioTypes";
 import { CbctHeaderBar } from "./mpr/CbctHeaderBar";
-import { CbctBalanceAndColorBar } from "./mpr/CbctBalanceAndColorBar";
 import { CbctSettingsDrawer } from "./mpr/CbctSettingsDrawer";
 import { CbctRightSidebar } from "./mpr/CbctRightSidebar";
 import { CbctMprViewportsGrid } from "./mpr/CbctMprViewportsGrid";
 import { RadiologyConsultationSplit } from "./RadiologyConsultationSplit";
 import { DentalLabStudioModal } from "../lab/DentalLabStudioModal";
+import { DenteButton } from "../ui";
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import type { RadiologyStudy } from "./types.js";
 import { useCbctStudioModalState } from "./studioModal/useCbctStudioModalState";
 import { useCbctStudioController } from "./studioModal/useCbctStudioController";
 import { useCbctDicomLoader } from "./mpr/useCbctDicomLoader";
 import { CbctEmptyVolumeDropzone } from "./mpr/CbctEmptyVolumeDropzone";
+import {
+	sliceStlMeshOnMprPlane,
+	type RegisteredStlMeshOverlay,
+} from "./stlRegistrationWorkerBridge";
 import "./tuner/cbctTunerStyles.css";
 
 export type { StudioMode, ViewLayoutMode, CbctMprImplantStudioModalProps };
@@ -69,6 +73,55 @@ export const CbctMprImplantStudioModal: React.FC<
 	const { studioMode } = state;
 	const { handleSelectStudioMode } = ctrl;
 	const [isHelpOpen, setIsHelpOpen] = useState(false);
+	const [stlOverlay, setStlOverlay] = useState<RegisteredStlMeshOverlay | null>(null);
+
+	const renderViewportOverlaysWithStl = (viewport: Parameters<typeof ctrl.renderViewportOverlays>[0]) => {
+		const baseOverlay = ctrl.renderViewportOverlays(viewport);
+		if (!stlOverlay || !state.volume) return baseOverlay;
+		if (viewport !== "axial" && viewport !== "coronal" && viewport !== "sagittal") {
+			return baseOverlay;
+		}
+		const normal: [number, number, number] =
+			viewport === "axial" ? [0, 0, 1] : viewport === "coronal" ? [0, 1, 0] : [1, 0, 0];
+		const segs = sliceStlMeshOnMprPlane({
+			overlay: stlOverlay,
+			planeNormal: normal,
+			planePoint: [state.crosshairMm.x, state.crosshairMm.y, state.crosshairMm.z],
+		});
+		if (segs.length === 0) return baseOverlay;
+		const halfW = Math.max(20, state.volume.physicalSizeMm.x * 0.5);
+		const halfH = Math.max(20, (viewport === "axial" ? state.volume.physicalSizeMm.y : state.volume.physicalSizeMm.z) * 0.5);
+		return (
+			<>
+				{baseOverlay}
+				<svg
+					viewBox={`${-halfW} ${-halfH} ${halfW * 2} ${halfH * 2}`}
+					className="absolute inset-0 w-full h-full pointer-events-none z-20"
+					preserveAspectRatio="xMidYMid meet"
+					data-testid={`cbct-stl-contour-overlay-${viewport}`}
+				>
+					{segs.slice(0, 600).map((s, idx) => {
+						const x1 = viewport === "sagittal" ? s.a[1] : s.a[0];
+						const y1 = viewport === "axial" ? s.a[1] : -s.a[2];
+						const x2 = viewport === "sagittal" ? s.b[1] : s.b[0];
+						const y2 = viewport === "axial" ? s.b[1] : -s.b[2];
+						return (
+							<line
+								key={idx}
+								x1={x1}
+								y1={y1}
+								x2={x2}
+								y2={y2}
+								stroke="#14b8a6"
+								strokeWidth={0.45}
+								strokeLinecap="round"
+							/>
+						);
+					})}
+				</svg>
+			</>
+		);
+	};
 
 	if (!isOpen) return null;
 
@@ -89,10 +142,43 @@ export const CbctMprImplantStudioModal: React.FC<
 		return typeof document !== "undefined" && document.body ? createPortal(standaloneLab, document.body) : standaloneLab;
 	}
 
+	const implantAxisProControls = {
+		mesioDistalDeg: state.implantMesioDistalDeg,
+		onChangeMesioDistalDeg: state.setImplantMesioDistalDeg,
+		abutmentAngleDeg: state.abutmentAngleDeg,
+		onChangeAbutmentAngleDeg: state.setAbutmentAngleDeg,
+		showVirtualCrown: state.showVirtualCrown,
+		onToggleVirtualCrown: () => state.setShowVirtualCrown((v) => !v),
+		implantViewFocusMode: state.implantViewFocusMode,
+		onToggleImplantCentricLock: state.toggleImplantCentricLock,
+		radialSpinDeg: state.radialSpinDeg,
+		onChangeRadialSpinDeg: state.updateRadialSpinDeg,
+		plannedImplants: state.plannedImplants,
+		activeImplantId: state.activeImplantId,
+		onAddPlannedImplant: () => { state.addPlannedImplantAtSite(); },
+		onRemovePlannedImplant: (id: string) => { state.removePlannedImplant(id); },
+		onReplacePlannedImplants: (next: import("@dental/shared/radiology").PlannedImplant3D[]) => { state.replacePlannedImplants(next); },
+		onSelectPlannedImplant: state.selectPlannedImplant,
+		onAlignImplantsParallel: () => { state.alignPlannedImplantsParallel(); },
+		canUndo: state.canUndoImplant,
+		canRedo: state.canRedoImplant,
+		onUndo: () => { state.undoImplantAction(); },
+		onRedo: () => { state.redoImplantAction(); },
+		safetyHalo: state.safetyHaloResult,
+		positionCriticReport: state.positionCriticReport,
+		onRunPositionCritic: () => { state.runImplantPositionCritic(); },
+		onApplyGhostCorrection: () => { state.applyGhostPositionCorrection(); },
+	};
+
 	const modalContent = (
 		<div
 			id={`cbct-modal-${modalId}`}
+			role="dialog"
+			aria-modal="true"
+			aria-label="3D-студия КЛКТ"
+			data-dente-modal-surface="true"
 			data-testid="cbct-studio-modal"
+			data-radiology-darkroom="true"
 			className={`fixed inset-0 z-50 flex flex-col bg-[var(--paper)] text-[var(--ink)] font-sans select-none overflow-hidden ${
 				state.isFullscreen ? "p-0" : "p-0 sm:p-2 bg-[var(--paper-soft)]/80 backdrop-blur-sm"
 			}`}
@@ -166,22 +252,6 @@ export const CbctMprImplantStudioModal: React.FC<
 					onOpenComparisonSplit={() => state.setIsComparisonSplitOpen(true)}
 				/>
 
-				<CbctBalanceAndColorBar
-					windowWidth={state.windowWidth}
-					windowLevel={state.windowLevel}
-					onChangeWindowWidth={state.setWindowWidth}
-					onChangeWindowLevel={state.setWindowLevel}
-					sharpenAmount={state.sharpenAmount}
-					onChangeSharpenAmount={ctrl.handleChangeSharpenAmount}
-					colorMap={state.colorMap}
-					onChangeColorMap={ctrl.handleChangeColorMap}
-					activePresetId={state.activePreset}
-					onSelectPreset={ctrl.handleSelectPreset}
-					invertColors={state.invertColors}
-					onToggleInvertColors={() => state.setInvertColors((prev) => !prev)}
-					onOpenSettings={() => state.setIsSettingsOpen(true)}
-				/>
-
 				<main className="flex-1 flex min-h-0 w-full overflow-hidden relative">
 					<CbctLeftToolDock
 						activeTool={state.activeTool}
@@ -198,6 +268,12 @@ export const CbctMprImplantStudioModal: React.FC<
 						onChangeSlabThicknessMm={state.setSlabThicknessMm}
 						invertColors={state.invertColors}
 						onToggleInvertColors={() => state.setInvertColors((prev) => !prev)}
+						windowWidth={state.windowWidth}
+						windowLevel={state.windowLevel}
+						onChangeWindowWidth={state.setWindowWidth}
+						onChangeWindowLevel={state.setWindowLevel}
+						onOpenSettings={() => state.setIsSettingsOpen(true)}
+						onOpenDicomFolder={() => ctrl.dicomLoader.folderInputRef.current?.click()}
 						onResetAll={ctrl.handleResetAll}
 						onResetView={ctrl.handleResetAll}
 						showDentalArch={state.showDentalArch}
@@ -280,7 +356,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						transforms={state.transforms}
 						windowWidth={state.windowWidth}
 						windowLevel={state.windowLevel}
-						renderViewportOverlays={ctrl.renderViewportOverlays}
+						renderViewportOverlays={renderViewportOverlaysWithStl}
 						handlePanoMouseDown={ctrl.interactions.handlePanoMouseDown}
 						handlePanoMouseMove={ctrl.interactions.handlePanoMouseMove}
 						handlePanoMouseUp={ctrl.interactions.handlePanoMouseUp}
@@ -323,6 +399,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						nervePoints={state.nervePoints}
 						interpolatedNerve3D={state.interpolatedNerve3D}
 						implant3DWorld={state.implant3DWorld}
+						implants3DWorld={state.implants3DWorld}
 						nerveAuditResult={state.nerveAuditResult}
 						handleExportToEmr={ctrl.handleExportToEmr}
 						handleExportToPlan={ctrl.handleExportToPlan}
@@ -349,31 +426,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						onAlignOcclusalHorizon={ctrl.handleAlignOcclusalHorizon}
 						panoTroughPreset={state.panoTroughPreset}
 						onSelectPanoTroughPreset={state.selectPanoTroughPreset}
-						implantAxisProControls={{
-							mesioDistalDeg: state.implantMesioDistalDeg,
-							onChangeMesioDistalDeg: state.setImplantMesioDistalDeg,
-							abutmentAngleDeg: state.abutmentAngleDeg,
-							onChangeAbutmentAngleDeg: state.setAbutmentAngleDeg,
-							showVirtualCrown: state.showVirtualCrown,
-							onToggleVirtualCrown: () => state.setShowVirtualCrown((v) => !v),
-							implantViewFocusMode: state.implantViewFocusMode,
-							onToggleImplantCentricLock: state.toggleImplantCentricLock,
-							radialSpinDeg: state.radialSpinDeg,
-							onChangeRadialSpinDeg: state.updateRadialSpinDeg,
-							plannedImplants: state.plannedImplants,
-							activeImplantId: state.activeImplantId,
-							onAddPlannedImplant: () => { state.addPlannedImplantAtSite(); },
-							onSelectPlannedImplant: state.selectPlannedImplant,
-							onAlignImplantsParallel: () => { state.alignPlannedImplantsParallel(); },
-							canUndo: state.canUndoImplant,
-							canRedo: state.canRedoImplant,
-							onUndo: () => { state.undoImplantAction(); },
-							onRedo: () => { state.redoImplantAction(); },
-							safetyHalo: state.safetyHaloResult,
-							positionCriticReport: state.positionCriticReport,
-							onRunPositionCritic: () => { state.runImplantPositionCritic(); },
-							onApplyGhostCorrection: () => { state.applyGhostPositionCorrection(); },
-						}}
+						implantAxisProControls={implantAxisProControls}
 					/>
 
 					<CbctRightSidebar
@@ -401,7 +454,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						maximizedViewport={state.maximizedViewport}
 						windowWidth={state.windowWidth}
 						windowLevel={state.windowLevel}
-						renderViewportOverlays={ctrl.renderViewportOverlays}
+						renderViewportOverlays={renderViewportOverlaysWithStl}
 						sampledVoxelHU={state.sampledVoxelHU}
 						handleSelectTooth={ctrl.interactions.handleSelectTooth}
 						implant3DWorld={state.implant3DWorld}
@@ -428,7 +481,16 @@ export const CbctMprImplantStudioModal: React.FC<
 						setSelectedLengthMm={state.setSelectedLengthMm}
 						implantEntryXOffsetMm={state.implantEntryXOffsetMm}
 						setImplantEntryXOffsetMm={state.setImplantEntryXOffsetMm}
+						implantEntryDepthMm={state.implantEntryDepthMm}
 						setImplantEntryDepthMm={state.setImplantEntryDepthMm}
+						onChangeImplantAngulationDeg={state.setImplantAngulationDeg}
+						onResetPose={() => {
+							state.setImplantEntryXOffsetMm(0);
+							state.setImplantEntryDepthMm(2.0);
+							state.setImplantAngulationDeg(0);
+						}}
+						interpolatedNerve3DCount={state.interpolatedNerve3D.length}
+						implantAxisProControls={implantAxisProControls}
 						activeCaliper={state.activeCaliper}
 						handleExportToEmr={ctrl.handleExportToEmr}
 						handleExportPdfReport={() => { void ctrl.handleExportPdfReport(); }}
@@ -439,9 +501,55 @@ export const CbctMprImplantStudioModal: React.FC<
 						patientId={patientId ?? undefined}
 						archCurve={state.archCurve}
 						jawType={state.jawType}
+						onSwitchJaw={ctrl.handleSwitchJaw}
 						onApplyArchCurve={state.setArchCurve}
+						crosshairMm={state.crosshairMm}
+						onChangeCrosshairMm={state.setCrosshairMm}
+						onStlOverlayReady={setStlOverlay}
 					/>
 				</main>
+
+				<div
+					className="md:hidden shrink-0 h-14 px-3 border-t border-[var(--line)] bg-[var(--paper-strong)] flex items-center justify-between gap-2"
+					data-testid="cbct-mobile-bottom-bar"
+				>
+					<div className="min-w-0 flex flex-col leading-tight">
+						<span className="text-xs font-semibold text-[var(--ink)] truncate">
+							{studioMode === "endo"
+								? `Зуб #${state.activeCrossSection?.nearestToothFdi || "36"} · Эндо`
+								: `Зуб #${state.activeCrossSection?.nearestToothFdi || "48"} · Ø${state.selectedDiameterMm.toFixed(1)}×${state.selectedLengthMm.toFixed(1)}`}
+						</span>
+						<span className="text-[11px] text-[var(--ink-muted)] truncate">
+							{studioMode === "endo"
+								? "Разбор корневых каналов"
+								: state.plannedImplants.length >= 2
+									? `${state.plannedImplants.length} опоры · ${state.displayBoneClass}`
+									: `${state.displayBoneClass} · ${state.displayTorque.split(" (")[0]}`}
+						</span>
+					</div>
+					<div className="flex items-center gap-2 shrink-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => state.setIsSidebarOpen(true)}
+							className="h-11 min-h-[44px] px-3"
+							data-testid="cbct-mobile-open-panel-btn"
+						>
+							<span>Настроить</span>
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="sm"
+							onClick={studioMode === "endo" ? ctrl.handleExportToEmr : (ctrl.handleExportCbctToFinance ?? ctrl.handleExportToPlan)}
+							className="h-11 min-h-[44px] px-3.5"
+							data-testid="cbct-mobile-save-btn"
+						>
+							<span>{studioMode === "endo" ? "В карту" : "В смету"}</span>
+						</DenteButton>
+					</div>
+				</div>
 
 				<CbctHotkeysStatusBar
 					activeViewport={state.activeViewport}

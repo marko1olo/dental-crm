@@ -1,0 +1,11 @@
+/* Scoped mobile sheet cap so top ~45% of CBCT viewport remains visible above the drawer */
+[data-testid="cbct-mobile-analysis-sheet"] > .mobile-bottom-sheet-surface {
+	max-height: 55dvh;
+}
+
+@media (max-width: 767px) {
+	[data-testid="cbct-v33d-tab-list"] > button {
+		min-height: 44px;
+		height: 44px;
+	}
+}

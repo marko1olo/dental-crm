@@ -2,6 +2,7 @@ import React from "react";
 import { Grid2X2, Layers } from "lucide-react";
 import { DentalImplant } from "../../../../../icons/DentalIcons";
 import { DenteSegmented } from "../../../../../ui";
+import { IMPLANT_BRANDS } from "./implantWorkspaceTypes";
 
 export interface ImplantWorkspaceTopBarProps {
 	readonly selectedBrand: string;
@@ -24,7 +25,7 @@ export const ImplantWorkspaceTopBar: React.FC<ImplantWorkspaceTopBarProps> = ({
 				<span className="text-xs font-bold text-[var(--ink)] truncate">Хирургическое планирование имплантации</span>
 				<div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] font-mono text-xs shrink-0">
 					<span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: platformColor }} />
-					<span className="font-bold text-[var(--ink)]">{selectedBrand.charAt(0).toUpperCase() + selectedBrand.slice(1)}</span>
+					<span className="font-bold text-[var(--ink)]">{IMPLANT_BRANDS.find((b) => b.key === selectedBrand)?.label ?? "Универсал O3"}</span>
 					<span className="text-[var(--ink-muted)]">Ø{selectedDiameterMm.toFixed(1)} × L{selectedLengthMm.toFixed(1)} мм</span>
 				</div>
 			</div>

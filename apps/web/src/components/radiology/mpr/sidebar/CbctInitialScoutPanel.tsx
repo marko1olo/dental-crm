@@ -112,9 +112,9 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 
 	const parsedToothFdi = (() => {
 		const fallbackAnchor = archCurve?.anchors?.[Math.floor((archCurve.anchors.length || 1) / 2)]?.toothFdi;
-		const fallbackFdi = fallbackAnchor ?? String(doctorDefaults.defaultToothFdi ?? 11);
-		const raw = typeof activeToothFdi === "number" ? activeToothFdi : Number.parseInt(String(activeToothFdi ?? fallbackFdi), 10);
-		return Number.isFinite(raw) && raw >= 11 && raw <= 85 ? raw : 11;
+		const fallbackFdi = activeToothFdi ? String(activeToothFdi) : (fallbackAnchor ?? String(doctorDefaults.defaultToothFdi ?? 36));
+		const raw = typeof activeToothFdi === "number" ? activeToothFdi : Number.parseInt(String(fallbackFdi), 10);
+		return Number.isFinite(raw) && raw >= 11 && raw <= 85 ? raw : 36;
 	})();
 
 	const handleRunInitialScout = useCallback(async () => {

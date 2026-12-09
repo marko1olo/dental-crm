@@ -443,6 +443,14 @@ export * from "./toothOrientedBoundingBox.js";
 export * from "./cbctAutoArchV2Contracts.js";
 export * from "./implantAxisContracts.js";
 export * from "./cbctInitialScoutContracts.js";
+export * from "./v33dContracts.js";
+export * from "./stlHeaderScrubber.js";
+export * from "./stlRegistrationEngine.js";
+export * from "./multiImplantBiomechanicsEngine.js";
+export * from "./cbctSinusGbrMath.js";
+export * from "./cbctEndoCriticMath.js";
+export * from "./dicomAffineGeometry.js";
+export * from "./surgicalGuideBuilder.js";
 
 
 

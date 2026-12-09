@@ -24,6 +24,11 @@
 	color-scheme: dark;
 }
 
+[data-testid="cbct-studio-modal"] {
+	--text: #f1f5f9;
+	--text-muted: #94a3b8;
+}
+
 @layer base {
 	.cbct-dark-cockpit button:not(.dente-ui-btn),
 	[data-cbct-cockpit="true"] button:not(.dente-ui-btn) {

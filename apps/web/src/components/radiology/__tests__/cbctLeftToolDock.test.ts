@@ -11,16 +11,16 @@ import { CbctSlabFlyout } from "../CbctSlabFlyout";
 
 describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 	describe("1. Tool Mode Registry & Cursor Navigation Invariants", () => {
-		it("renders CbctLeftToolDock with all essential Romexis/Ez3D-i tool buttons and active highlight", () => {
+		it("renders CbctLeftToolDock with complete sleek left-side tool dock and active highlight", () => {
 			const expectedTools: CbctToolMode[] = [
 				"crosshair",
+				"window_level",
 				"pan",
 				"zoom",
-				"window_level",
 				"ruler",
 				"angle",
-				"probe",
 				"nerve",
+				"probe",
 			];
 			assert.equal(expectedTools.length, 8);
 
@@ -28,6 +28,8 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 				React.createElement(CbctLeftToolDock, {
 					activeTool: "crosshair",
 					onSelectTool: () => {},
+					onResetView: () => {},
+					onOpenSettings: () => {},
 				}),
 			);
 			assert.equal(crosshairHtml.includes("Перекрестие срезов (C)"), true);
@@ -38,12 +40,15 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 			assert.equal(crosshairHtml.includes("Угломер (A)"), true);
 			assert.equal(crosshairHtml.includes("Трассировка нерва (N)"), true);
 			assert.equal(crosshairHtml.includes("Плотность кости HU (P)"), true);
+			assert.equal(crosshairHtml.includes("Настр."), true);
+			assert.equal(crosshairHtml.includes("Сброс"), true);
 			assert.equal(crosshairHtml.includes("bg-[var(--primary)]/15"), true);
 
 			const nerveHtml = renderToStaticMarkup(
 				React.createElement(CbctLeftToolDock, {
 					activeTool: "nerve",
 					onSelectTool: () => {},
+					onResetView: () => {},
 				}),
 			);
 			assert.notEqual(nerveHtml, crosshairHtml);

@@ -100,7 +100,9 @@ export interface CbctMprViewportsGridProps {
 	readonly displayBoneClass?: string | undefined; readonly displayMeanHU?: number | null | undefined; readonly displayTorque?: string | undefined;
 	readonly displayNerveClearanceMm?: number | null | undefined; readonly displayDrillingProtocol?: string | undefined;
 	readonly nerveSafetyStatus?: string | undefined; readonly nervePoints?: readonly Point3D[] | undefined; readonly interpolatedNerve3D?: readonly Point3D[] | undefined;
-	readonly implant3DWorld?: Implant3DWorldProjection | null | undefined; readonly nerveAuditResult?: NerveSafetyAuditResult | null | undefined;
+	readonly implant3DWorld?: Implant3DWorldProjection | null | undefined;
+	readonly implants3DWorld?: readonly Implant3DWorldProjection[] | undefined;
+	readonly nerveAuditResult?: NerveSafetyAuditResult | null | undefined;
 	readonly handleExportToEmr?: (() => void) | undefined; readonly handleExportToPlan?: (() => void) | undefined;
 	readonly onChangeWindowWidth?: ((w: number) => void) | undefined; readonly onChangeWindowLevel?: ((l: number) => void) | undefined;
 	readonly onChangeSlabThicknessMm?: ((t: number) => void) | undefined; readonly onChangeSlabMode?: ((m: SlabProjectionMode) => void) | undefined;

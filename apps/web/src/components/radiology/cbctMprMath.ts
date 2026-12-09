@@ -93,6 +93,9 @@ export interface CbctVoxelVolume {
 	readonly isProgressivePreview?: boolean | undefined;
 	readonly lodLevel?: number | undefined;
 	readonly imageOrientationPatient?: readonly number[] | undefined;
+	readonly gantryTiltDeg?: number | undefined;
+	readonly affineWorldToUvwMatrix4x4?: readonly number[] | undefined;
+	readonly hasMissingSlices?: boolean | undefined;
 	readonly patientName?: string | undefined;
 	readonly isFlippedX?: boolean | undefined;
 	readonly isFlippedY?: boolean | undefined;

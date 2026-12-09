@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useMemo, useCallback } from "react";
+import { Layers } from "lucide-react";
 import type { CrossSectionSliceData } from "../../../dentalCurveEngine";
 import type { ClinicalImplantSpec, ClinicalImplantPose } from "./implantCatalog";
 import { ImplantGridToolbar } from "./grid/ImplantGridToolbar";
@@ -29,6 +30,8 @@ export interface ImplantCrossSectionGridProps {
 	readonly softKnee?: boolean | undefined;
 	readonly slabThicknessMm?: number | undefined;
 	readonly className?: string | undefined;
+	readonly viewMode?: "mpr_mode" | "pano_cross_mode" | "pano_grid_mode" | undefined;
+	readonly onChangeViewMode?: ((mode: "mpr_mode" | "pano_cross_mode" | "pano_grid_mode") => void) | undefined;
 }
 
 export const ImplantCrossSectionGrid: React.FC<ImplantCrossSectionGridProps> = ({
@@ -36,8 +39,9 @@ export const ImplantCrossSectionGrid: React.FC<ImplantCrossSectionGridProps> = (
 	onChangeCrossSectionStepMm, selectedImplant, implantPose, jawType = "mandible",
 	onToggleMaximize, isMaximized = false, windowWidth = 4025, windowLevel = 525,
 	gamma = 1.50, airCutoffHU = -500, softKnee = false, slabThicknessMm = 1.0, className = "",
+	viewMode, onChangeViewMode,
 }) => {
-	const [gridCount, setGridCount] = useState<number>(6);
+	const [gridCount, setGridCount] = useState<number>(4);
 	const [showMorphometryLines, setShowMorphometryLines] = useState<boolean>(true);
 	const totalSlices = crossSections.length;
 
@@ -68,6 +72,7 @@ export const ImplantCrossSectionGrid: React.FC<ImplantCrossSectionGridProps> = (
 				showMorphometryLines={showMorphometryLines} onToggleMorphometry={() => setShowMorphometryLines((p) => !p)}
 				onNavigate={handleNavigate} gridCount={gridCount} onSetGridCount={setGridCount}
 				onToggleMaximize={onToggleMaximize} isMaximized={isMaximized}
+				viewMode={viewMode} onChangeViewMode={onChangeViewMode}
 			/>
 
 			<div
@@ -81,19 +86,27 @@ export const ImplantCrossSectionGrid: React.FC<ImplantCrossSectionGridProps> = (
 				}}
 				data-testid="cbct-cross-section-cards-container"
 			>
-				{visibleSliceIndices.map((sliceIdx) => {
-					const slice = crossSections[sliceIdx];
-					if (!slice) return null;
-					return (
-						<CrossSectionCard
-							key={`cs-${sliceIdx}-${slice.distanceAlongArchMm}`} slice={slice} sliceIdx={sliceIdx}
-							isActive={sliceIdx === activeCrossSectionIdx} onClick={() => onChangeCrossSectionIdx?.(sliceIdx)}
-							selectedImplant={selectedImplant} implantPose={implantPose} jawType={jawType}
-							showMorphometry={showMorphometryLines} showGrid={true} windowWidth={windowWidth}
-							windowLevel={windowLevel} gamma={gamma} airCutoffHU={airCutoffHU} softKnee={softKnee}
-						/>
-					);
-				})}
+				{visibleSliceIndices.length === 0 ? (
+					<div className="col-span-full flex flex-col items-center justify-center text-center py-8 px-4 gap-2 text-xs text-[var(--ink-muted)]">
+						<Layers className="w-8 h-8 text-[var(--ink-muted)]/60 shrink-0" />
+						<span className="font-medium text-[var(--ink)]">Срезы гребня ещё не сформированы</span>
+						<span className="max-w-xs text-[11px]">Поперечные срезы появятся после загрузки полного 3D-исследования и разметки дуги челюсти.</span>
+					</div>
+				) : (
+					visibleSliceIndices.map((sliceIdx) => {
+						const slice = crossSections[sliceIdx];
+						if (!slice) return null;
+						return (
+							<CrossSectionCard
+								key={`cs-${sliceIdx}-${slice.distanceAlongArchMm}`} slice={slice} sliceIdx={sliceIdx}
+								isActive={sliceIdx === activeCrossSectionIdx} onClick={() => onChangeCrossSectionIdx?.(sliceIdx)}
+								selectedImplant={selectedImplant} implantPose={implantPose} jawType={jawType}
+								showMorphometry={showMorphometryLines} showGrid={true} windowWidth={windowWidth}
+								windowLevel={windowLevel} gamma={gamma} airCutoffHU={airCutoffHU} softKnee={softKnee}
+							/>
+						);
+					})
+				)}
 			</div>
 		</div>
 	);

@@ -528,6 +528,10 @@ html[data-theme="light"] .mobile-radiology-empty-card,
 	html body:has(.mobile-radiology-container) .dnt-bottom-nav {
 		display: none !important;
 	}
+
+	[data-testid="cbct-mobile-analysis-sheet"] .mobile-bottom-sheet-surface {
+		max-height: 66dvh;
+	}
 }
 
 

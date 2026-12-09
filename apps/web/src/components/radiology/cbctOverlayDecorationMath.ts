@@ -259,9 +259,10 @@ export function drawCalibratedMillimeterRulers(
 				ctx.lineWidth = 1.0;
 				ctx.lineTo(x, 8);
 				ctx.stroke();
-				// Avoid collision with center anatomical orientation badge 'A'/'S' at x ~ widthPx / 2
+				// Avoid collision with center anatomical orientation badge 'A'/'S' and right canvas edge clipping (e.g. '140')
 				const isNearCenter = Math.abs(x - widthPx / 2) < 18;
-				if (mm > 0 && x + 14 < widthPx && !isNearCenter) {
+				const estLabelW = mm >= 100 ? 24 : 18;
+				if (mm > 0 && x + estLabelW + 2 < widthPx && !isNearCenter) {
 					if (invertColors && typeof ctx.strokeText === "function") {
 						ctx.strokeStyle = haloColor;
 						ctx.lineWidth = 2.0;

@@ -42,7 +42,7 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 				variant="secondary"
 				size="sm"
 				onClick={handleExportToEmr}
-				className="w-full bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] gap-2 shadow-none"
+				className="w-full bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--line)] gap-2 shadow-none"
 				title="Внести замеры и протокол в карту обследования"
 				leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
@@ -55,7 +55,7 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 					variant="secondary"
 					size="sm"
 					onClick={handleExportPdfReport}
-					className="px-2 bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] shadow-none"
+					className="px-2 bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--line)] shadow-none"
 					title="Печать отчета исследования"
 					leftIcon={<Printer className="w-3.5 h-3.5" />}
 				>
@@ -68,7 +68,7 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 						variant="secondary"
 						size="sm"
 						onClick={handleExport300DpiSnapshot}
-						className="px-2 bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] shadow-none"
+						className="px-2 bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--line)] shadow-none"
 						title="Экспорт HD снимка 300 DPI"
 						leftIcon={<Download className="w-3.5 h-3.5" />}
 					>
@@ -80,7 +80,7 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 						variant="secondary"
 						size="sm"
 						onClick={handleExportToPlan}
-						className="px-2 bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] shadow-none"
+						className="px-2 bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--line)] shadow-none"
 						title="Перенести в план лечения"
 						leftIcon={<FileText className="w-3.5 h-3.5" />}
 					>

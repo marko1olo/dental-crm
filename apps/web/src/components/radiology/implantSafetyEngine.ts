@@ -228,25 +228,29 @@ export function calculateImplant3DWorldPose(
 	normal2D: { readonly x: number; readonly y: number },
 	sliceHeightMm = 32.0,
 	topCrestMarginMm = 4.0,
+	jawType?: "mandible" | "maxilla" | undefined,
 ): Implant3DWorldProjection {
 	const apex2D = calculateApexCoordinates(
 		implantPose.entryPoint,
 		implantPose.angulationDeg,
 		implantPose.implantSpec.lengthMm,
 	);
+	const fdi = implantPose.targetToothFdi ?? 46;
+	const isMaxilla = jawType ? jawType === "maxilla" : (fdi >= 11 && fdi <= 28) || (fdi >= 51 && fdi <= 65);
+	const zDir = isMaxilla ? 1 : -1;
 
 	const crestZ = sliceCenterMm.z + (sliceHeightMm / 2.0 - topCrestMarginMm);
 
 	const entry3D = {
 		x: Number((sliceCenterMm.x + normal2D.x * implantPose.entryPoint.x).toFixed(2)),
 		y: Number((sliceCenterMm.y + normal2D.y * implantPose.entryPoint.x).toFixed(2)),
-		z: Number((crestZ - implantPose.entryPoint.y).toFixed(2)),
+		z: Number((crestZ + zDir * implantPose.entryPoint.y).toFixed(2)),
 	};
 
 	const apex3D = {
 		x: Number((sliceCenterMm.x + normal2D.x * apex2D.x).toFixed(2)),
 		y: Number((sliceCenterMm.y + normal2D.y * apex2D.x).toFixed(2)),
-		z: Number((crestZ - apex2D.y).toFixed(2)),
+		z: Number((crestZ + zDir * apex2D.y).toFixed(2)),
 	};
 
 	const dx = apex3D.x - entry3D.x;

@@ -77,7 +77,7 @@ export function useImplantWorkspaceState(props: ImplantWorkspaceProps) {
 		depthMm: currentDepthMm, xOffsetMm: currentXOffsetMm, angulationDeg: currentAngulationDeg,
 	}), [currentDepthMm, currentXOffsetMm, currentAngulationDeg]);
 
-	const [edentulousTooth, setEdentulousTooth] = useState<EdentulousToothFdi>(26);
+	const [edentulousTooth, setEdentulousTooth] = useState<EdentulousToothFdi>(36);
 	const edentulousData = useMemo(() => getAlveolarRidgeMeasurement(edentulousTooth, volume ?? undefined, archCurve), [edentulousTooth, volume, archCurve]);
 	const resolvedPatient = patientDisplayName || "Пациент КЛКТ";
 

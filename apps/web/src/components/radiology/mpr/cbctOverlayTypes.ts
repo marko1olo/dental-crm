@@ -34,6 +34,7 @@ export interface MprOverlayParams {
 	activeTool: CbctToolMode;
 	studioMode: StudioMode;
 	implant3DWorld: Implant3DWorldProjection | null;
+	implants3DWorld?: readonly Implant3DWorldProjection[] | undefined;
 	nerveAuditResult: {
 		isDangerous: boolean;
 		isWarning: boolean;

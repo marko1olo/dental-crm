@@ -203,6 +203,14 @@ export interface CbctLeftToolDockProps {
 	/** Callback to toggle LUT inversion */
 	readonly onToggleInvertColors?: (() => void) | undefined;
 
+	/** Current Window Width / Level for compact W/L flyout */
+	readonly windowWidth?: number | undefined;
+	readonly windowLevel?: number | undefined;
+	readonly onChangeWindowWidth?: ((val: number) => void) | undefined;
+	readonly onChangeWindowLevel?: ((val: number) => void) | undefined;
+	/** Open CBCT Settings Drawer */
+	readonly onOpenSettings?: (() => void) | undefined;
+
 	/** Show / Hide Dental Arch (OPTT Spline) */
 	readonly showDentalArch?: boolean | undefined;
 	/** Callback to toggle Dental Arch visibility */
@@ -277,7 +285,7 @@ export const getToolBtnClass = (
 	isActive: boolean,
 	activeStyle = "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60 shadow-xs",
 ) =>
-	`w-[58px] min-w-[32px] min-h-[32px] px-0.5 py-1 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex flex-col items-center justify-center gap-0.5 transition-all duration-150 ${
+	`w-12 min-w-[32px] min-h-[32px] px-0.5 py-0.5 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex flex-col items-center justify-center gap-0.5 whitespace-nowrap transition-all duration-150 ${
 		isActive
 			? activeStyle
 			: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)]/50"

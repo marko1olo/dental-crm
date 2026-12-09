@@ -1,6 +1,6 @@
-import React from "react";
-import { Grid2X2, Sparkles, Ruler, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
-import { DenteButton } from "../../../../../ui";
+import React, { useMemo } from "react";
+import { Ruler, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
+import { DenteButton, DenteSegmented, DenteSelect } from "../../../../../ui";
 
 export const STEP_OPTIONS = [
 	{ step: 1.0, label: "1.0 мм", desc: "Высокая точность (шаг 1 мм)" },
@@ -9,7 +9,9 @@ export const STEP_OPTIONS = [
 	{ step: 3.0, label: "3.0 мм", desc: "Обзорный шаг (3 мм)" },
 ] as const;
 
-export const GRID_SIZE_OPTIONS = [4, 6, 9, 12, 16] as const;
+export const GRID_SIZE_OPTIONS = [2, 4, 6, 9] as const;
+
+export type ImplantGridViewMode = "mpr_mode" | "pano_cross_mode" | "pano_grid_mode";
 
 export interface ImplantGridToolbarProps {
 	readonly totalSlices: number;
@@ -28,68 +30,93 @@ export interface ImplantGridToolbarProps {
 	readonly onSetGridCount: (count: number) => void;
 	readonly onToggleMaximize?: (() => void) | undefined;
 	readonly isMaximized?: boolean | undefined;
+	readonly viewMode?: ImplantGridViewMode | undefined;
+	readonly onChangeViewMode?: ((mode: ImplantGridViewMode) => void) | undefined;
 }
 
 export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
-	totalSlices, activeCrossSectionIdx, nearestToothFdi, windowWidth, windowLevel, gamma, slabThicknessMm,
+	totalSlices, activeCrossSectionIdx, nearestToothFdi,
 	crossSectionStepMm, onChangeCrossSectionStepMm, showMorphometryLines, onToggleMorphometry,
 	onNavigate, gridCount, onSetGridCount, onToggleMaximize, isMaximized = false,
+	viewMode, onChangeViewMode,
 }) => {
+	const resolvedStep = useMemo(() => {
+		const cur = crossSectionStepMm ?? 2.0;
+		const matched = STEP_OPTIONS.find((opt) => Math.abs(cur - opt.step) < 0.2);
+		return String(matched ? matched.step : 2.0);
+	}, [crossSectionStepMm]);
+
 	return (
-		<div className="flex flex-wrap items-center justify-between px-2.5 py-1.5 bg-[var(--paper-strong)] border-b border-[var(--line)] shrink-0 gap-x-2 gap-y-1 text-xs">
-			<div className="flex items-center gap-1.5 shrink-0">
-				<div className="flex items-center gap-1 text-[var(--primary)] font-bold shrink-0">
-					<Grid2X2 className="w-3.5 h-3.5 shrink-0" /><span className="hidden 2xl:inline whitespace-nowrap">Срезы гребня</span>
-				</div>
+		<div className="flex items-center justify-between flex-nowrap px-1.5 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] shrink-0 gap-1 text-xs overflow-hidden">
+			<div className="flex items-center gap-1 min-w-0 shrink-0">
 				{totalSlices > 0 && (
 					<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold whitespace-nowrap shrink-0" data-testid="cbct-grid-active-indicator">
-						#{activeCrossSectionIdx + 1}/{totalSlices}{nearestToothFdi && ` · #${nearestToothFdi}`}
+						{activeCrossSectionIdx + 1}/{totalSlices}{nearestToothFdi ? `·#${nearestToothFdi}` : ""}
 					</span>
 				)}
-				<div className="hidden 2xl:flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[10px] font-mono text-[var(--ink-muted)] whitespace-nowrap" data-testid="cbct-grid-canonical-contrast-badge">
-					<Sparkles className="w-3 h-3 text-[var(--primary)] shrink-0" />
-					<span>W:{windowWidth} / L:{windowLevel} · {slabThicknessMm.toFixed(1)} мм</span>
-				</div>
-			</div>
-
-			<div className="flex items-center gap-0.5 bg-[var(--paper-soft)] p-0.5 rounded border border-[var(--line)] shrink-0" role="group" aria-label="Шаг срезов (мм)">
-				<span className="text-[10px] text-[var(--ink-muted)] px-1 font-semibold hidden 2xl:inline">Шаг:</span>
-				{STEP_OPTIONS.map((opt) => {
-					const isCur = Math.abs((crossSectionStepMm ?? 2.0) - opt.step) < 0.2;
-					return (
-						<DenteButton
-							key={opt.step}
-							variant="ghost"
-							size="sm"
-							onClick={() => onChangeCrossSectionStepMm?.(opt.step)}
-							style={{ paddingInline: 5 }}
-							className={`h-6 min-h-0 rounded text-[10px] font-mono font-bold whitespace-nowrap ${
-								isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-							}`}
-							title={opt.desc}
-							data-testid={`cbct-grid-step-${opt.step}`}
-						>
-							{opt.step.toFixed(1)} мм
-						</DenteButton>
-					);
-				})}
+				{viewMode && onChangeViewMode && (
+					<DenteSegmented<ImplantGridViewMode>
+						size="sm"
+						value={viewMode}
+						onChange={onChangeViewMode}
+						ariaLabel="Вид срезов"
+						className="hidden xl:inline-flex shrink-0 [&_button]:h-6 [&_button]:min-h-[24px] [&_button]:px-1.5 [&_button]:text-[10px]"
+						options={[
+							{ value: "pano_grid_mode", label: "Сетка" },
+							{ value: "pano_cross_mode", label: "ОПТГ" },
+							{ value: "mpr_mode", label: "MPR" },
+						]}
+					/>
+				)}
 			</div>
 
 			<div className="flex items-center gap-1 shrink-0">
+				<div className="w-[82px] shrink-0">
+					<DenteSelect
+						ariaLabel="Шаг срезов"
+						testId="cbct-grid-step-select"
+						value={resolvedStep}
+						onChange={(val) => {
+							const parsed = Number.parseFloat(val);
+							if (Number.isFinite(parsed)) onChangeCrossSectionStepMm?.(parsed);
+						}}
+						className="md:[&>button]:h-7 md:[&>button]:min-h-[28px] md:[&>button]:px-1.5 md:[&>button]:text-[11px]"
+						options={STEP_OPTIONS.map((opt) => ({
+							value: String(opt.step),
+							label: opt.label,
+						}))}
+					/>
+				</div>
+
+				<div className="hidden sm:block w-[72px] shrink-0">
+					<DenteSelect
+						ariaLabel="Сетка срезов"
+						testId="cbct-grid-count-select"
+						value={String(gridCount)}
+						onChange={(val) => {
+							const parsed = Number.parseInt(val, 10);
+							if (Number.isFinite(parsed)) onSetGridCount(parsed);
+						}}
+						className="md:[&>button]:h-7 md:[&>button]:min-h-[28px] md:[&>button]:px-1.5 md:[&>button]:text-[11px]"
+						options={GRID_SIZE_OPTIONS.map((num) => ({
+							value: String(num),
+							label: `${num} ср.`,
+						}))}
+					/>
+				</div>
+
 				<DenteButton
 					variant="ghost"
 					size="sm"
 					onClick={onToggleMorphometry}
-					style={{ paddingInline: 6 }}
-					className={`h-6 min-h-0 rounded text-[10px] font-bold border gap-1 ${
+					style={{ paddingInline: 7 }}
+					className={`h-7 min-h-0 rounded-lg text-[11px] font-medium border gap-1 ${
 						showMorphometryLines ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
 					}`}
-					title={showMorphometryLines ? "Скрыть замеры W2/W4/W6" : "Показать замеры гребня W2/W4/W6"}
+					title={showMorphometryLines ? "Скрыть замеры гребня" : "Показать замеры ширины гребня"}
 					data-testid="cbct-grid-toggle-calipers"
-					leftIcon={<Ruler className="w-3 h-3 shrink-0" />}
-				>
-					<span className="hidden lg:inline">W2/W4/W6</span>
-				</DenteButton>
+					leftIcon={<Ruler className="w-3.5 h-3.5 shrink-0" />}
+				/>
 
 				<div className="flex items-center gap-0.5">
 					<DenteButton
@@ -98,7 +125,7 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 						onClick={() => onNavigate(-1)}
 						disabled={activeCrossSectionIdx <= 0}
 						style={{ paddingInline: 0 }}
-						className="h-6 min-h-0 w-6 rounded shadow-none"
+						className="h-7 min-h-0 w-7 rounded-md shadow-none"
 						title="Предыдущий срез"
 						aria-label="Предыдущий срез"
 						data-testid="cbct-grid-nav-prev"
@@ -110,27 +137,12 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 						onClick={() => onNavigate(1)}
 						disabled={activeCrossSectionIdx >= totalSlices - 1}
 						style={{ paddingInline: 0 }}
-						className="h-6 min-h-0 w-6 rounded shadow-none"
+						className="h-7 min-h-0 w-7 rounded-md shadow-none"
 						title="Следующий срез"
 						aria-label="Следующий срез"
 						data-testid="cbct-grid-nav-next"
 						leftIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
 					/>
-				</div>
-
-				<div className="hidden sm:flex items-center gap-0.5 pl-1 border-l border-[var(--line)]">
-					{GRID_SIZE_OPTIONS.map((num) => (
-						<DenteButton
-							key={num}
-							variant="ghost"
-							size="sm"
-							onClick={() => onSetGridCount(num)}
-							style={{ paddingInline: 0 }}
-							className={`w-5 h-5 min-h-0 rounded text-[10px] font-bold font-mono ${gridCount === num ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"}`}
-						>
-							{num}
-						</DenteButton>
-					))}
 				</div>
 
 				{onToggleMaximize && (
@@ -139,7 +151,7 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 						size="sm"
 						onClick={onToggleMaximize}
 						style={{ paddingInline: 0 }}
-						className="h-6 min-h-0 w-6 rounded ml-1 shadow-none"
+						className="h-7 min-h-0 w-7 rounded-md shadow-none"
 						data-testid="cbct-grid-maximize-btn"
 						aria-label={isMaximized ? "Свернуть сетку" : "Развернуть сетку"}
 						leftIcon={isMaximized ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 shrink-0" />}

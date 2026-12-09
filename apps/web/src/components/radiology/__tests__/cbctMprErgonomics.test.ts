@@ -402,7 +402,7 @@ describe("CBCT Clinical UI/UX Ergonomics & Measurement HUD Suite", () => {
 			);
 
 			assert.ok(html.includes('data-testid="cbct-3d-fov-telemetry"'));
-			assert.ok(html.includes("FOV [54 × 80 мм]"));
+			assert.ok(html.includes("Область [54 × 80 мм]"));
 			assert.ok(html.includes('data-testid="cbct-3d-axis-telemetry"'));
 			assert.ok(html.includes("[1.2, -4.7, -7.7]"));
 		});

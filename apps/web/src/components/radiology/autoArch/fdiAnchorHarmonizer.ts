@@ -15,7 +15,7 @@ import { computeJawCenter, rayTraceRidgeRadiusDetailed } from "./polarRayTracer"
 import { traceSingleArcPointsMm } from "./singleArcPcaTracer";
 import type { CbctJawGeometryClass } from "@dental/shared/radiology";
 
-const ANGLE_DEGS = [-14, 0, 16, 30, 45, 60, 74, 87, 93, 106, 120, 135, 150, 164, 180, 194];
+const ANGLE_DEGS = [-26, -6, 12, 28, 44, 60, 74, 87, 93, 106, 120, 136, 152, 168, 186, 206];
 const MAND_FDI = ["48", "47", "46", "45", "44", "43", "42", "41", "31", "32", "33", "34", "35", "36", "37", "38"];
 const MAX_FDI = ["18", "17", "16", "15", "14", "13", "12", "11", "21", "22", "23", "24", "25", "26", "27", "28"];
 

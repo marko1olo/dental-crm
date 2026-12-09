@@ -1,9 +1,9 @@
 /**
- * CbctLeftDockFilterGroup.tsx — Фильтры, LUT-палитры и проекции срезов (Мандат 8b <= 120 строк).
+ * CbctLeftDockFilterGroup.tsx — Фильтры, цветовые карты, проекции среза и инверсия.
  */
 
 import React from "react";
-import { Layers, Palette, Sparkles, SunMoon } from "lucide-react";
+import { Contrast, Layers, Palette, SunMoon } from "lucide-react";
 import { CBCT_COLORMAP_PRESETS, DockTooltip, getToolBtnClass } from "../CbctColormapFlyout";
 import { DenteButton } from "../../ui";
 
@@ -20,17 +20,36 @@ export interface CbctLeftDockFilterGroupProps {
 }
 
 export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = ({
-	onToggleColormapMenu, isColormapOpen, colorMap, onToggleSlabMenu,
-	isSlabOpen, sharpenAmount = 0, onCycleSharpen, invertColors, onToggleInvertColors,
+	onToggleColormapMenu,
+	isColormapOpen,
+	colorMap,
+	onToggleSlabMenu,
+	isSlabOpen,
+	sharpenAmount = 0,
+	onCycleSharpen,
+	invertColors,
+	onToggleInvertColors,
 }) => {
-	const activeColorMapMode = typeof colorMap === "number" ? (CBCT_COLORMAP_PRESETS[colorMap]?.id ?? "grayscale") : (colorMap ?? "grayscale");
-	const colormapBadge = activeColorMapMode === "bone_density" ? "МИШ" : activeColorMapMode === "endo" ? "ЭНД" : activeColorMapMode === "inverted" ? "ИНВ" : "Цвет";
-	const sharpenPct = Math.round((sharpenAmount ?? 0) / 0.01);
-	const sharpenBadge = `${sharpenPct}%`;
-	const sharpenActiveCls = sharpenAmount > 0 ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/60 shadow-xs" : "";
+	const activeColorMapMode =
+		typeof colorMap === "number"
+			? (CBCT_COLORMAP_PRESETS[colorMap]?.id ?? "grayscale")
+			: (colorMap ?? "grayscale");
+	const colormapBadge =
+		activeColorMapMode === "bone_density"
+			? "МИШ"
+			: activeColorMapMode === "endo"
+				? "ЭНД"
+				: activeColorMapMode === "inverted"
+					? "ИНВ"
+					: "Цвет";
+	const sharpenActive = sharpenAmount > 0.05;
+	const sharpenLabel = sharpenAmount >= 0.75 ? "Резк.2" : sharpenActive ? "Резк.+" : "Резк.";
+	const sharpenActiveCls = sharpenActive
+		? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/60 shadow-xs"
+		: "";
 
 	return (
-		<div className="flex flex-col gap-1 items-center">
+		<div className="flex flex-col gap-0.5 items-center">
 			<DockTooltip text="Цветовые карты снимка">
 				<DenteButton
 					type="button"
@@ -44,7 +63,7 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Palette className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[8.5px] font-mono font-bold leading-none">{colormapBadge}</span>
+						<span className="text-[8.5px] font-medium leading-none">{colormapBadge}</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>
@@ -67,24 +86,6 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 				</DenteButton>
 			</DockTooltip>
 
-			<DockTooltip text={`Резкость контуров (сейчас: ${sharpenAmount > 0 ? `${sharpenPct}%` : "выкл"})`}>
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="sm"
-					multiline
-					onClick={onCycleSharpen}
-					className={`relative ${getToolBtnClass(sharpenAmount > 0)} ${sharpenActiveCls}`}
-					title="Фильтр резкости"
-					data-testid="cbct-tool-sharpen"
-				>
-					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
-						<Sparkles className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[8.5px] font-mono font-bold leading-none">{sharpenBadge}</span>
-					</span>
-				</DenteButton>
-			</DockTooltip>
-
 			{onToggleInvertColors && (
 				<DockTooltip text="Инвертировать цвета">
 					<DenteButton
@@ -95,6 +96,7 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 						onClick={onToggleInvertColors}
 						className={getToolBtnClass(Boolean(invertColors))}
 						title="Инверсия негатив/позитив"
+						data-testid="cbct-tool-invert"
 					>
 						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 							<SunMoon className="w-3.5 h-3.5 shrink-0" />
@@ -103,6 +105,24 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 					</DenteButton>
 				</DockTooltip>
 			)}
+
+			<DockTooltip text="Чёткость костных контуров">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					multiline
+					onClick={onCycleSharpen}
+					className={`relative ${getToolBtnClass(sharpenActive)} ${sharpenActiveCls}`}
+					title="Чёткость контуров"
+					data-testid="cbct-tool-sharpen"
+				>
+					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
+						<Contrast className="w-3.5 h-3.5 shrink-0" />
+						<span className="text-[8px] font-medium leading-none whitespace-nowrap">{sharpenLabel}</span>
+					</span>
+				</DenteButton>
+			</DockTooltip>
 		</div>
 	);
 };

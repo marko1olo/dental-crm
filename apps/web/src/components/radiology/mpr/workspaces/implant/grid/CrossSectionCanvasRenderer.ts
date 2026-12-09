@@ -16,6 +16,7 @@ export interface CrossSectionRenderOptions {
 	showGrid: boolean;
 	selectedImplant?: ClinicalImplantSpec | undefined;
 	implantPose?: ClinicalImplantPose | undefined;
+	jawType?: "mandible" | "maxilla" | undefined;
 	isActive: boolean;
 	windowWidth?: number | undefined;
 	windowLevel?: number | undefined;
@@ -93,15 +94,31 @@ export function renderCrossSectionToCanvas(canvas: HTMLCanvasElement, opts: Cros
 		ctx.save();
 		const spacingMm = slice.pixelSpacingMm || 0.25;
 		const heightMm = height * spacingMm;
-		const rawCrest = morphometry?.crestApexMm ?? { x: width * spacingMm * 0.5, y: heightMm * 0.28 };
-		const safetyMm = selectedImplant.safetyZoneMm ?? 2.0;
-		const maxAllowedEntryY = Math.max(1.2, heightMm - selectedImplant.lengthMm - safetyMm - 2.2);
-		const visualCrest = {
-			x: rawCrest.x,
-			y: Math.min(rawCrest.y, Math.max(1.2, maxAllowedEntryY - Math.max(0, implantPose.depthMm))),
+		const isMaxilla = opts.jawType === "maxilla";
+		const rawCrest = morphometry?.crestApexMm ?? {
+			x: width * spacingMm * 0.5,
+			y: isMaxilla ? heightMm * 0.62 : heightMm * 0.28,
 		};
+		const safetyMm = selectedImplant.safetyZoneMm ?? 2.0;
+		let visualCrest: { x: number; y: number };
+		if (isMaxilla) {
+			const minCrestY = selectedImplant.lengthMm + safetyMm + 2.2;
+			const maxCrestY = Math.max(minCrestY, heightMm - 5.0);
+			const baseY = rawCrest.y < heightMm * 0.42 ? heightMm * 0.62 : rawCrest.y;
+			visualCrest = {
+				x: rawCrest.x,
+				y: Math.min(maxCrestY, Math.max(minCrestY, baseY + Math.max(0, implantPose.depthMm))),
+			};
+		} else {
+			const maxAllowedEntryY = Math.max(1.2, heightMm - selectedImplant.lengthMm - safetyMm - 2.2);
+			visualCrest = {
+				x: rawCrest.x,
+				y: Math.min(rawCrest.y, Math.max(1.2, maxAllowedEntryY - Math.max(0, implantPose.depthMm))),
+			};
+		}
 		const geom = calculateImplantCrossSectionGeometry(selectedImplant, implantPose, visualCrest);
-		const toCx = (mm: number) => mm * pxPerMm, toCy = (mm: number) => mm * pxPerMm;
+		const toCx = (mm: number) => mm * pxPerMm;
+		const toCy = (mm: number) => (isMaxilla ? 2 * visualCrest.y - mm : mm) * pxPerMm;
 
 		// Subtle 2 mm amber safety margin outline
 		ctx.strokeStyle = isActive ? "rgba(245, 158, 11, 0.72)" : "rgba(245, 158, 11, 0.45)";
@@ -115,7 +132,7 @@ export function renderCrossSectionToCanvas(canvas: HTMLCanvasElement, opts: Cros
 		geom.implantPolygonMm.forEach((pt, i) => { const x = toCx(pt.x), y = toCy(pt.y); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
 		ctx.closePath(); ctx.fill(); ctx.stroke();
 
-		// Subtle virtual crown / abutment silhouette above implant platform
+		// Subtle virtual crown / abutment silhouette towards occlusal cavity
 		const p0 = geom.implantPolygonMm[0];
 		const p1 = geom.implantPolygonMm[1];
 		if (p0 && p1) {
@@ -125,13 +142,14 @@ export function renderCrossSectionToCanvas(canvas: HTMLCanvasElement, opts: Cros
 			const midY = (cy0 + cy1) * 0.5;
 			const crownH = 5.5 * pxPerMm;
 			const crownHalfW = Math.max(Math.abs(cx1 - cx0) * 0.78, 2.4 * pxPerMm);
+			const crownOuterY = isMaxilla ? Math.min(height - 2, midY + crownH) : Math.max(2, midY - crownH);
 			ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
 			ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
 			ctx.lineWidth = 1.0;
 			ctx.beginPath();
 			ctx.moveTo(cx0, cy0);
-			ctx.lineTo(midX - crownHalfW, Math.max(2, midY - crownH));
-			ctx.lineTo(midX + crownHalfW, Math.max(2, midY - crownH));
+			ctx.lineTo(midX - crownHalfW, crownOuterY);
+			ctx.lineTo(midX + crownHalfW, crownOuterY);
 			ctx.lineTo(cx1, cy1);
 			ctx.closePath();
 			ctx.fill();

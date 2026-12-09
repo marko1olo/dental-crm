@@ -1,18 +1,11 @@
 /**
- * CbctSidebarImplantSelector.tsx — Выбор бренда, диаметра и длины имплантата (Мандат 8b).
+ * CbctSidebarImplantSelector.tsx — Выбор системы, диаметра и длины имплантата (Мандат 8b).
  */
 
 import React from "react";
 import type { ImplantBrandKey } from "../../implantSafetyEngine";
-import { DenteButton } from "../../../ui";
-
-const IMPLANT_BRAND_OPTIONS: readonly { key: ImplantBrandKey; label: string }[] = [
-	{ key: "osstem", label: "Osstem" },
-	{ key: "straumann", label: "Straumann" },
-	{ key: "nobel_biocare", label: "Nobel" },
-	{ key: "dentium", label: "Dentium" },
-	{ key: "mis", label: "MIS" },
-];
+import { IMPLANT_BRANDS } from "../workspaces/modules/implant/implantWorkspaceTypes";
+import { DenteSelect } from "../../../ui";
 
 export interface CbctSidebarImplantSelectorProps {
 	readonly selectedBrand: ImplantBrandKey;
@@ -23,6 +16,9 @@ export interface CbctSidebarImplantSelectorProps {
 	readonly setSelectedLengthMm: (len: number) => void;
 }
 
+const SIDEBAR_DIAMETERS = [3.3, 3.5, 4.0, 4.5, 5.0] as const;
+const SIDEBAR_LENGTHS = [7.0, 8.5, 10.0, 11.5, 13.0] as const;
+
 export const CbctSidebarImplantSelector: React.FC<CbctSidebarImplantSelectorProps> = ({
 	selectedBrand,
 	setSelectedBrand,
@@ -31,60 +27,61 @@ export const CbctSidebarImplantSelector: React.FC<CbctSidebarImplantSelectorProp
 	selectedLengthMm,
 	setSelectedLengthMm,
 }) => {
-	const diameters = [3.3, 3.5, 4.0, 4.5, 5.0];
-	const lengths = [7.0, 8.5, 10.0, 11.5, 13.0];
+	const matchedBrand = IMPLANT_BRANDS.find((b) => b.key === selectedBrand)?.key ?? IMPLANT_BRANDS[0]?.key ?? "osstem";
+	const matchedDiam = SIDEBAR_DIAMETERS.find((d) => Math.abs(selectedDiameterMm - d) < 0.1) ?? 4.0;
+	const matchedLen = SIDEBAR_LENGTHS.find((l) => Math.abs(selectedLengthMm - l) < 0.1) ?? 10.0;
 
 	return (
 		<div className="flex flex-col gap-2 p-2.5 bg-[var(--paper)] rounded-lg border border-[var(--line)] text-xs">
 			<div className="flex justify-between items-center">
-				<span className="font-semibold text-[var(--text)]">Имплантационная система</span>
-				<span className="text-[10px] text-[var(--text-muted)]">Примерка на срезе</span>
+				<span className="font-semibold text-[var(--ink)]">Имплантационная система</span>
+				<span className="text-[10px] text-[var(--ink-muted)]">Примерка на срезе</span>
 			</div>
 
-			<div className="flex gap-1 overflow-x-auto pb-0.5">
-				{IMPLANT_BRAND_OPTIONS.map((b) => (
-					<DenteButton
-						key={b.key}
-						type="button"
-						variant={selectedBrand === b.key ? "primary" : "ghost"}
-						size="sm"
-						onClick={() => setSelectedBrand(b.key)}
-						className={`h-auto px-2 py-1 rounded text-[11px] font-medium ${
-							selectedBrand === b.key
-								? ""
-								: "bg-[var(--paper-strong)] text-[var(--text-muted)] hover:text-[var(--text)]"
-						}`}
-					>
-						{b.label}
-					</DenteButton>
-				))}
-			</div>
+			<DenteSelect
+				label="Система"
+				testId="cbct-sidebar-implant-brand-select"
+				value={matchedBrand}
+				onChange={(val) => {
+					const found = IMPLANT_BRANDS.find((b) => b.key === val);
+					if (found) setSelectedBrand(found.key);
+				}}
+				className="[&>button]:h-8 [&>button]:min-h-[32px] [&>button]:px-2.5 [&>button]:text-xs"
+				options={IMPLANT_BRANDS.map((b) => ({
+					value: b.key,
+					label: b.label,
+				}))}
+			/>
 
 			<div className="grid grid-cols-2 gap-2">
-				<div>
-					<span className="text-[10px] text-[var(--text-muted)]">Диаметр Ø</span>
-					<select
-						value={selectedDiameterMm}
-						onChange={(e) => setSelectedDiameterMm(Number(e.target.value))}
-						className="w-full mt-0.5 px-2 py-1 bg-[var(--paper-strong)] border border-[var(--line)] rounded text-xs text-[var(--text)]"
-					>
-						{diameters.map((d) => (
-							<option key={d} value={d}>Ø {d.toFixed(1)} мм</option>
-						))}
-					</select>
-				</div>
-				<div>
-					<span className="text-[10px] text-[var(--text-muted)]">Длина L</span>
-					<select
-						value={selectedLengthMm}
-						onChange={(e) => setSelectedLengthMm(Number(e.target.value))}
-						className="w-full mt-0.5 px-2 py-1 bg-[var(--paper-strong)] border border-[var(--line)] rounded text-xs text-[var(--text)]"
-					>
-						{lengths.map((l) => (
-							<option key={l} value={l}>L {l.toFixed(1)} мм</option>
-						))}
-					</select>
-				</div>
+				<DenteSelect
+					label="Диаметр Ø"
+					testId="cbct-sidebar-implant-diam-select"
+					value={String(matchedDiam)}
+					onChange={(val) => {
+						const parsed = Number.parseFloat(val);
+						if (Number.isFinite(parsed)) setSelectedDiameterMm(parsed);
+					}}
+					className="[&>button]:h-8 [&>button]:min-h-[32px] [&>button]:px-2.5 [&>button]:text-xs [&>button]:font-mono"
+					options={SIDEBAR_DIAMETERS.map((d) => ({
+						value: String(d),
+						label: `Ø ${d.toFixed(1)} мм`,
+					}))}
+				/>
+				<DenteSelect
+					label="Длина L"
+					testId="cbct-sidebar-implant-len-select"
+					value={String(matchedLen)}
+					onChange={(val) => {
+						const parsed = Number.parseFloat(val);
+						if (Number.isFinite(parsed)) setSelectedLengthMm(parsed);
+					}}
+					className="[&>button]:h-8 [&>button]:min-h-[32px] [&>button]:px-2.5 [&>button]:text-xs [&>button]:font-mono"
+					options={SIDEBAR_LENGTHS.map((l) => ({
+						value: String(l),
+						label: `L ${l.toFixed(1)} мм`,
+					}))}
+				/>
 			</div>
 		</div>
 	);

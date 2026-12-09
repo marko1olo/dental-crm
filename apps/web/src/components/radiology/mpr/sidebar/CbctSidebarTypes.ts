@@ -9,6 +9,7 @@ import type { Implant3DWorldProjection, ImplantBrandKey, VirtualImplantSpec } fr
 import type { AlveolarRidgeCaliperMeasurement } from "../../cbctCaliperNerveMath";
 import type { HUZoneSampling } from "../../boneDensityMischMath";
 import type { NerveCanalSide, StudioMode } from "../cbctStudioTypes";
+import type { RegisteredStlMeshOverlay } from "../../stlRegistrationWorkerBridge";
 
 export interface CbctRightSidebarProps {
 	readonly isSidebarOpen: boolean; readonly setIsSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -53,5 +54,21 @@ export interface CbctRightSidebarProps {
 	readonly patientId?: string | undefined;
 	readonly archCurve?: DentalArchCurve | undefined;
 	readonly jawType?: "maxilla" | "mandible" | undefined;
+	readonly onSwitchJaw?: ((jaw: "maxilla" | "mandible") => void) | undefined;
 	readonly onApplyArchCurve?: ((arch: DentalArchCurve) => void) | undefined;
+	readonly crosshairMm?: Point3D | undefined;
+	readonly onChangeCrosshairMm?: ((next: Point3D) => void) | undefined;
+	readonly onStlOverlayReady?:
+		| ((overlay: RegisteredStlMeshOverlay | null) => void)
+		| undefined;
+	readonly implantEntryDepthMm?: number | undefined;
+	readonly onChangeImplantAngulationDeg?: ((deg: number) => void) | undefined;
+	readonly onResetPose?: (() => void) | undefined;
+	readonly interpolatedNerve3DCount?: number | undefined;
+	readonly implantAxisProControls?: (
+		Partial<import("../workspaces/modules/implant/ImplantPoseControls.js").ImplantPoseControlsProps> & {
+			readonly onRemovePlannedImplant?: ((id: string) => void) | undefined;
+			readonly onReplacePlannedImplants?: ((next: import("@dental/shared/radiology").PlannedImplant3D[]) => void) | undefined;
+		}
+	) | undefined;
 }

@@ -183,7 +183,7 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 				<div className="hfi-hud-chip">
 					<HardDrive className="w-3.5 h-3.5 text-teal-400" />
 					<span>
-						{activeItem?.metadata.apparatusModel ?? "Vatech EzSensor HD"}
+						{activeItem?.metadata.apparatusModel ?? "Цифровой датчик РВГ"}
 						{activeItem?.metadata.sensorResolution ? ` · ${activeItem.metadata.sensorResolution}` : ""}
 					</span>
 				</div>

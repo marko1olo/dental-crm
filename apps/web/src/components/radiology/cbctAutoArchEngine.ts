@@ -204,8 +204,11 @@ export function autoDetectDentalArch(
 		enamelRatio < 0.04 ||
 		(distributedCrownStations <= 2 && enamelRatio < 0.22);
 
+	const effectiveExtendMm = jawCenter.isHemiJaw || geomClass.isSmallFov ? 0 : extendRetromolarMm;
 	const extraControlPoints =
-		extendRetromolarMm > 0 ? traceAdaptiveBoneRidgeTails(mipSlab, anchors, extendRetromolarMm) : undefined;
+		effectiveExtendMm > 0
+			? traceAdaptiveBoneRidgeTails(mipSlab, anchors, effectiveExtendMm, jawCenter.anteriorSignY)
+			: undefined;
 
 	const optimalTroughThicknessMm = computeOptimalTroughThicknessMm({
 		isEdentulous,

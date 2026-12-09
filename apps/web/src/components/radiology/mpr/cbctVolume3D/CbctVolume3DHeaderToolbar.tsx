@@ -12,7 +12,7 @@ import {
 	Minimize2,
 	RotateCcw,
 	Scissors,
-	Sparkles,
+	SlidersHorizontal,
 } from "lucide-react";
 import React from "react";
 import {
@@ -441,12 +441,8 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					}`}
 					data-testid="cbct-volume-3d-mar-toggle"
 					aria-label="Фильтр металла"
-					leftIcon={<Sparkles
-						className={`w-3.5 h-3.5 transition-colors ${
-							isMarActive
-								? "text-[var(--primary)]"
-								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
-						}`}
+					leftIcon={<SlidersHorizontal
+						className="w-3.5 h-3.5 text-current transition-colors"
 					/>}
 				>
 					<span

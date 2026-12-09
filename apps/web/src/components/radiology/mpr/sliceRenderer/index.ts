@@ -461,7 +461,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		volume, isOpen, crosshairMm, obliqueAngles, invertColors, slabMode, slabThicknessMm,
 		rulers, activeRuler, angles, activeAngle, probeMarkers, activeProbe,
 		selectedMeasurement, hoveredMeasurementHandle, draggingMeasurementHandle,
-		activeTool, studioMode, implant3DWorld, currentImplantPose, nerveAuditResult,
+		activeTool, studioMode, implant3DWorld, params.implants3DWorld, currentImplantPose, nerveAuditResult,
 		interpolatedNerve3D, nervePoints, nerveTotalLengthMm, selectedNerveNodeIdx,
 		activeRotationHandle, hoveredHandle, showDentalArch, params.showEdgeRulers,
 		params.hoveredViewport, archCurve, activeCrossSection, selectedArchAnchorIdx,

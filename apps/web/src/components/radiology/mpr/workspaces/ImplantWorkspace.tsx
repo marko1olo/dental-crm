@@ -2,7 +2,6 @@ import React from "react";
 import type { ImplantWorkspaceProps } from "./modules/implant/implantWorkspaceTypes";
 import { IMPLANT_PLATFORM_COLORS } from "./implant/implantCatalog";
 import { useImplantWorkspaceState } from "./modules/implant/useImplantWorkspaceState";
-import { ImplantWorkspaceTopBar } from "./modules/implant/ImplantWorkspaceTopBar";
 import { ImplantWorkspaceViewportLayout } from "./modules/implant/ImplantWorkspaceViewportLayout";
 
 export * from "./modules/implant/implantWorkspaceTypes";
@@ -14,7 +13,7 @@ export const ImplantWorkspace: React.FC<ImplantWorkspaceProps> = (props) => {
 		jawType = "mandible", handleSelectTooth, selectedBrand = "osstem", onSelectBrand,
 		selectedDiameterMm = 4.0, onSelectDiameterMm, selectedLengthMm = 10.0, onSelectLengthMm,
 		displayBoneClass = "D3", displayMeanHU = 480, displayTorque = "35 Н·см",
-		displayNerveClearanceMm = 4.2, displayDrillingProtocol = "Сверление 800 об/мин",
+		displayNerveClearanceMm = null, displayDrillingProtocol = "Сверление 800 об/мин",
 		nerveSafetyStatus = "safe", handleExportToEmr, handleExportToPlan,
 		windowWidth = 4025, windowLevel = 525, activeCrossSection,
 	} = props;
@@ -33,18 +32,16 @@ export const ImplantWorkspace: React.FC<ImplantWorkspaceProps> = (props) => {
 		);
 	}
 
-	const isNerveDanger = nerveSafetyStatus === "danger" || (displayNerveClearanceMm !== null && displayNerveClearanceMm < 0.5);
-	const isNerveWarning = !isNerveDanger && (nerveSafetyStatus === "warning" || (displayNerveClearanceMm !== null && displayNerveClearanceMm < 2.0));
+	const isNerveDanger = displayNerveClearanceMm !== null && (nerveSafetyStatus === "danger" || displayNerveClearanceMm < 0.5);
+	const isNerveWarning = !isNerveDanger && displayNerveClearanceMm !== null && (nerveSafetyStatus === "warning" || displayNerveClearanceMm < 2.0);
 	const platformColor = IMPLANT_PLATFORM_COLORS[selectedDiameterMm]?.hex ?? "#10b981";
 
 	return (
-		<div className="flex-1 flex flex-col min-h-0 min-w-0 w-full h-full gap-1 p-0.5 bg-[var(--paper-soft)]" data-testid="cbct-workspace-implant-root">
-			<ImplantWorkspaceTopBar
-				selectedBrand={selectedBrand} selectedDiameterMm={selectedDiameterMm} selectedLengthMm={selectedLengthMm}
-				platformColor={platformColor} viewMode={state.viewMode} setViewMode={state.setViewMode} crossSectionStepMm={crossSectionStepMm}
-			/>
+		<div className="flex-1 flex flex-col min-h-0 min-w-0 w-full h-full p-0.5 bg-[var(--paper-soft)]" data-testid="cbct-workspace-implant-root">
 			<ImplantWorkspaceViewportLayout
-				viewMode={state.viewMode} mobileActiveTab={mobileActiveTab} renderers={renderers} crossSections={crossSections}
+				viewMode={state.viewMode}
+				onChangeViewMode={state.setViewMode}
+				mobileActiveTab={mobileActiveTab} renderers={renderers} crossSections={crossSections}
 				activeCrossSectionIdx={activeCrossSectionIdx} onChangeCrossSectionIdx={onChangeCrossSectionIdx}
 				crossSectionStepMm={crossSectionStepMm} onChangeCrossSectionStepMm={onChangeCrossSectionStepMm}
 				clinicalImplant={state.clinicalImplant} clinicalPose={state.clinicalPose} jawType={jawType}

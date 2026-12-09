@@ -6,9 +6,9 @@ export interface ImplantWorkspaceProps extends WorkspaceCommonProps {
 }
 
 export const IMPLANT_BRANDS: readonly { key: ImplantBrandKey; label: string }[] = [
-	{ key: "straumann", label: "Straumann" },
-	{ key: "nobel_biocare", label: "Nobel Biocare" },
-	{ key: "osstem", label: "Osstem" },
-	{ key: "dentium", label: "Dentium" },
-	{ key: "mis", label: "MIS" },
+	{ key: "straumann", label: "Конус S1" },
+	{ key: "nobel_biocare", label: "Актив N2" },
+	{ key: "osstem", label: "Универсальный" },
+	{ key: "dentium", label: "Классик D4" },
+	{ key: "mis", label: "Гекс M5" },
 ];

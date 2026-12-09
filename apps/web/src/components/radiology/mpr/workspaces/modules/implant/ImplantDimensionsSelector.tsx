@@ -3,7 +3,7 @@ import {
 	STANDARD_CLINICAL_DIAMETERS,
 	STANDARD_CLINICAL_LENGTHS,
 } from "../../implant/implantCatalog";
-import { DenteButton } from "../../../../../ui";
+import { DenteSelect } from "../../../../../ui";
 
 export interface ImplantDimensionsSelectorProps {
 	readonly selectedDiameterMm: number;
@@ -14,84 +14,42 @@ export interface ImplantDimensionsSelectorProps {
 }
 
 export const ImplantDimensionsSelector: React.FC<ImplantDimensionsSelectorProps> = ({
-	selectedDiameterMm, onSelectDiameterMm, selectedLengthMm, onSelectLengthMm, platformColor,
+	selectedDiameterMm, onSelectDiameterMm, selectedLengthMm, onSelectLengthMm,
 }) => {
-	return (
-		<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-			{/* Diameters */}
-			<div className="flex flex-col gap-1">
-				<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
-					<span>Диаметр (Ø мм):</span>
-					<span className="w-2 h-2 rounded-full" style={{ backgroundColor: platformColor }} />
-				</div>
-				<div className="grid grid-cols-4 gap-1">
-					{STANDARD_CLINICAL_DIAMETERS.map((d) => {
-						const isActive = Math.abs(selectedDiameterMm - d) < 0.1;
-						return (
-							<DenteButton
-								key={d}
-								variant="secondary"
-								size="sm"
-								onClick={() => onSelectDiameterMm?.(d)}
-								style={
-									isActive
-										? {
-											paddingInline: 6,
-											backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)",
-											color: "var(--primary)",
-											borderColor: "var(--primary)",
-										}
-										: { paddingInline: 6 }
-								}
-								className={`min-h-[44px] sm:min-h-0 text-xs font-mono ${
-									isActive
-										? "font-bold shadow-xs"
-										: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
-								}`}
-								data-testid={`cbct-implant-diam-${d}`}
-							>
-								Ø{d.toFixed(1)}
-							</DenteButton>
-						);
-					})}
-				</div>
-			</div>
+	const resolvedDiameter = STANDARD_CLINICAL_DIAMETERS.find((d) => Math.abs(selectedDiameterMm - d) < 0.1) ?? STANDARD_CLINICAL_DIAMETERS[1] ?? 4.0;
+	const resolvedLength = STANDARD_CLINICAL_LENGTHS.find((l) => Math.abs(selectedLengthMm - l) < 0.1) ?? STANDARD_CLINICAL_LENGTHS[1] ?? 10.0;
 
-			{/* Lengths */}
-			<div className="flex flex-col gap-1">
-				<span className="text-xs font-semibold text-[var(--ink-muted)]">Длина (L мм):</span>
-				<div className="grid grid-cols-4 gap-1">
-					{STANDARD_CLINICAL_LENGTHS.map((l) => {
-						const isActive = Math.abs(selectedLengthMm - l) < 0.1;
-						return (
-							<DenteButton
-								key={l}
-								variant="secondary"
-								size="sm"
-								onClick={() => onSelectLengthMm?.(l)}
-								style={
-									isActive
-										? {
-											paddingInline: 6,
-											backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)",
-											color: "var(--primary)",
-											borderColor: "var(--primary)",
-										}
-										: { paddingInline: 6 }
-								}
-								className={`min-h-[44px] sm:min-h-0 text-xs font-mono ${
-									isActive
-										? "font-bold shadow-xs"
-										: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
-								}`}
-								data-testid={`cbct-implant-len-${l}`}
-							>
-								{l.toFixed(1)}
-							</DenteButton>
-						);
-					})}
-				</div>
-			</div>
+	return (
+		<div className="grid grid-cols-2 gap-2">
+			<DenteSelect
+				label="Диаметр"
+				testId="cbct-implant-diam-select"
+				value={String(resolvedDiameter)}
+				onChange={(val) => {
+					const parsed = Number.parseFloat(val);
+					if (Number.isFinite(parsed)) onSelectDiameterMm?.(parsed);
+				}}
+				className="[&>button]:h-8 [&>button]:min-h-[32px] [&>button]:px-2.5 [&>button]:text-xs [&>button]:font-mono"
+				options={STANDARD_CLINICAL_DIAMETERS.map((d) => ({
+					value: String(d),
+					label: `Ø${d.toFixed(1)} мм`,
+				}))}
+			/>
+
+			<DenteSelect
+				label="Длина"
+				testId="cbct-implant-len-select"
+				value={String(resolvedLength)}
+				onChange={(val) => {
+					const parsed = Number.parseFloat(val);
+					if (Number.isFinite(parsed)) onSelectLengthMm?.(parsed);
+				}}
+				className="[&>button]:h-8 [&>button]:min-h-[32px] [&>button]:px-2.5 [&>button]:text-xs [&>button]:font-mono"
+				options={STANDARD_CLINICAL_LENGTHS.map((l) => ({
+					value: String(l),
+					label: `${l.toFixed(1)} мм`,
+				}))}
+			/>
 		</div>
 	);
 };

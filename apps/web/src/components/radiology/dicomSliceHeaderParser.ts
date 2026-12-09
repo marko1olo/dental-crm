@@ -51,6 +51,7 @@ export interface ParsedDicomSliceHeader {
   pixelRepresentation: number; // 0 = unsigned, 1 = 2's complement signed
   pixelSpacing: { x: number; y: number };
   sliceThickness: number;
+  gantryTiltDeg?: number | undefined;
   sliceLocationZ: number;
   instanceNumber: number;
   rescaleSlope: number;
@@ -163,6 +164,7 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
   let pixelSpacingX = 0.20;
   let pixelSpacingY = 0.20;
   let sliceThickness = 0.20;
+  let gantryTiltDeg = 0.0;
   let sliceLocationZ = 0.0;
   let instanceNumber = 1;
   let rescaleSlope = 1.0;
@@ -291,6 +293,17 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
           const str = new TextDecoder("ascii").decode(new Uint8Array(buffer, tagValOff, tagLen)).trim();
           const num = Number.parseFloat(str);
           if (!Number.isNaN(num) && num > 0) sliceThickness = num;
+        } catch (err) {
+          logNonFatalDicomTagError(err);
+        }
+      }
+    } else if (group === 0x0018 && element === 0x1120) {
+      // GantryDetectorTilt
+      if (tagLen > 0 && tagValOff + tagLen <= byteLength) {
+        try {
+          const str = new TextDecoder("ascii").decode(new Uint8Array(buffer, tagValOff, tagLen)).trim();
+          const num = Number.parseFloat(str);
+          if (!Number.isNaN(num) && Math.abs(num) <= 60) gantryTiltDeg = num;
         } catch (err) {
           logNonFatalDicomTagError(err);
         }
@@ -476,6 +489,7 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
     pixelRepresentation,
     pixelSpacing: { x: pixelSpacingX, y: pixelSpacingY },
     sliceThickness,
+    ...(gantryTiltDeg !== 0 ? { gantryTiltDeg } : {}),
     sliceLocationZ,
     instanceNumber,
     rescaleSlope,

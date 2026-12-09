@@ -99,8 +99,9 @@ export function renderImplantProjection(
 		const effectiveDeg = Math.max(0, Math.abs(mdTiltDeg) - muaDeg);
 		const shaftAngleRad = ((mdTiltDeg >= 0 ? -effectiveDeg : effectiveDeg) * Math.PI) / 180;
 		const rayLenPx = 18 * pxPerMmY;
+		const crownDirY = dy >= 0 ? -1 : 1;
 		const rayEndX = panoXEntry + Math.sin(shaftAngleRad) * rayLenPx;
-		const rayEndY = yEntryPx - Math.cos(shaftAngleRad) * rayLenPx;
+		const rayEndY = yEntryPx + crownDirY * Math.cos(shaftAngleRad) * rayLenPx;
 		ctx.strokeStyle = effectiveDeg <= 15 ? "#10b981" : "#f59e0b";
 		ctx.lineWidth = 1.8;
 		ctx.setLineDash([4, 2]);

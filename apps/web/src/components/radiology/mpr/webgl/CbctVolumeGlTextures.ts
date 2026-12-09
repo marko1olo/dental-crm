@@ -339,21 +339,34 @@ export function computeGlSliceCoordinates(
 	const world00Z = crosshairMm.z - pivotPx.x * basis.u.z * pixelSpacingX - pivotPx.y * basis.v.z * pixelSpacingY;
 
 	const vox00X = (world00X - origin.x) / sp.x, vox00Y = (world00Y - origin.y) / sp.y, vox00Z = (world00Z - origin.z) / sp.z;
-	const sliceOrigin: [number, number, number] = [vox00X / maxCoordX, vox00Y / maxCoordY, vox00Z / maxCoordZ];
+	const affine = volume.affineWorldToUvwMatrix4x4;
+	const mapPoint = (wx: number, wy: number, wz: number): [number, number, number] => {
+		if (!affine || affine.length < 16) {
+			return [(wx - origin.x) / (sp.x * maxCoordX), (wy - origin.y) / (sp.y * maxCoordY), (wz - origin.z) / (sp.z * maxCoordZ)];
+		}
+		return [
+			(affine[0] ?? 0) * wx + (affine[1] ?? 0) * wy + (affine[2] ?? 0) * wz + (affine[3] ?? 0),
+			(affine[4] ?? 0) * wx + (affine[5] ?? 0) * wy + (affine[6] ?? 0) * wz + (affine[7] ?? 0),
+			(affine[8] ?? 0) * wx + (affine[9] ?? 0) * wy + (affine[10] ?? 0) * wz + (affine[11] ?? 0),
+		];
+	};
+	const mapVec = (vx: number, vy: number, vz: number): [number, number, number] => {
+		if (!affine || affine.length < 16) {
+			return [vx / (sp.x * maxCoordX), vy / (sp.y * maxCoordY), vz / (sp.z * maxCoordZ)];
+		}
+		return [
+			(affine[0] ?? 0) * vx + (affine[1] ?? 0) * vy + (affine[2] ?? 0) * vz,
+			(affine[4] ?? 0) * vx + (affine[5] ?? 0) * vy + (affine[6] ?? 0) * vz,
+			(affine[8] ?? 0) * vx + (affine[9] ?? 0) * vy + (affine[10] ?? 0) * vz,
+		];
+	};
+	const sliceOrigin: [number, number, number] = affine ? mapPoint(world00X, world00Y, world00Z) : [vox00X / maxCoordX, vox00Y / maxCoordY, vox00Z / maxCoordZ];
 
 	const totalSpanMmX = widthPx * pixelSpacingX;
-	const axisU: [number, number, number] = [
-		(basis.u.x * totalSpanMmX) / (sp.x * maxCoordX),
-		(basis.u.y * totalSpanMmX) / (sp.y * maxCoordY),
-		(basis.u.z * totalSpanMmX) / (sp.z * maxCoordZ),
-	];
+	const axisU: [number, number, number] = mapVec(basis.u.x * totalSpanMmX, basis.u.y * totalSpanMmX, basis.u.z * totalSpanMmX);
 
 	const totalSpanMmY = heightPx * pixelSpacingY;
-	const axisV: [number, number, number] = [
-		(basis.v.x * totalSpanMmY) / (sp.x * maxCoordX),
-		(basis.v.y * totalSpanMmY) / (sp.y * maxCoordY),
-		(basis.v.z * totalSpanMmY) / (sp.z * maxCoordZ),
-	];
+	const axisV: [number, number, number] = mapVec(basis.v.x * totalSpanMmY, basis.v.y * totalSpanMmY, basis.v.z * totalSpanMmY);
 
 	const normalStepMm = Math.min(sp.x, Math.min(sp.y, sp.z));
 	const slabMode = options?.slabMode ?? "single";

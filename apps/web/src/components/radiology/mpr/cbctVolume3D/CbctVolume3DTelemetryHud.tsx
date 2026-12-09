@@ -50,7 +50,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 							className="text-white/90 font-mono whitespace-nowrap truncate"
 							data-testid="cbct-3d-fov-telemetry"
 						>
-							FOV [{Math.round(volume.dimensions.width * volume.spacingMm.x)} × {Math.round(volume.dimensions.depth * volume.spacingMm.z)} мм]
+							Область [{Math.round(volume.dimensions.width * volume.spacingMm.x)} × {Math.round(volume.dimensions.depth * volume.spacingMm.z)} мм]
 						</span>
 						<span
 							className={`${isMaximized ? "hidden md:inline" : "hidden"} text-white/70 font-mono text-[8.5px] whitespace-nowrap shrink-0`}

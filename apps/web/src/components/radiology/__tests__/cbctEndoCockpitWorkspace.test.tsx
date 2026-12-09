@@ -76,17 +76,17 @@ describe("CBCT Endo 4-Quadrant Diagnostic Cockpit (Zero Mocks)", () => {
 
 		// Quadrant 1: Top-Left Paraxial Coronal
 		assert.ok(html.includes('data-testid="cbct-endo-paraxial-viewport"'));
-		assert.ok(html.includes("1. Продольная ось корня (Paraxial Coronal)"));
+		assert.ok(html.includes("Продольная ось корня"));
 		assert.ok(html.includes("CORONAL_SLICE"));
 
 		// Quadrant 2: Top-Right Cross-Axial
 		assert.ok(html.includes('data-testid="cbct-endo-crossaxial-viewport"'));
-		assert.ok(html.includes("2. Поперечный срез канала (Cross-Axial)"));
+		assert.ok(html.includes("Поперечный по корням"));
 		assert.ok(html.includes("AXIAL_SLICE"));
 
 		// Quadrant 3: Bottom-Left Sagittal
 		assert.ok(html.includes('data-testid="cbct-endo-sagittal-viewport"'));
-		assert.ok(html.includes("3. Сагиттальный срез корня (Sagittal)"));
+		assert.ok(html.includes("Сагиттальный щёчно-язычный"));
 		assert.ok(html.includes("SAGITTAL_SLICE"));
 
 		// Quadrant 4: Bottom-Right 3D Voxel Cube / Cross-Section
@@ -96,7 +96,7 @@ describe("CBCT Endo 4-Quadrant Diagnostic Cockpit (Zero Mocks)", () => {
 		assert.ok(html.includes("VOLUME_3D_CUBE"));
 	});
 
-	it("3. Features fast tooth switching FDI buttons and outpatient card copy toolbar control", () => {
+	it("3. Features compact FDI tooth selector and outpatient card copy toolbar control", () => {
 		const renderers = createMockRenderers();
 		const html = renderToStaticMarkup(
 			<EndoWorkspace
@@ -111,10 +111,11 @@ describe("CBCT Endo 4-Quadrant Diagnostic Cockpit (Zero Mocks)", () => {
 			/>,
 		);
 
-		// Tooth FDI buttons
-		assert.ok(html.includes('data-testid="cbct-endo-tooth-btn-16"'));
-		assert.ok(html.includes('data-testid="cbct-endo-tooth-btn-46"'));
-		assert.ok(html.includes('data-testid="cbct-endo-tooth-btn-26"'));
+		// Compact FDI tooth selector + jaw switcher (replaces 16-button clutter wall)
+		assert.ok(html.includes('data-testid="cbct-endo-tooth-select"'));
+		assert.ok(html.includes("Зуб #16"));
+		assert.ok(html.includes("В/Ч"));
+		assert.ok(html.includes("Н/Ч"));
 
 		// Outpatient medical record copy button
 		assert.ok(html.includes('data-testid="cbct-endo-copy-emr-btn"'));
@@ -164,7 +165,7 @@ describe("CBCT Endo 4-Quadrant Diagnostic Cockpit (Zero Mocks)", () => {
 		assert.ok(!html.includes('data-testid="cbct-endo-crossaxial-viewport"'));
 	});
 
-	it("6. Displays honest clinical safe slice inspection mode and isolated worker status", () => {
+	it("6. Keeps floating compass closed by default and avoids dev-jargon badges", () => {
 		const renderers = createMockRenderers();
 		const html = renderToStaticMarkup(
 			<EndoWorkspace
@@ -179,15 +180,12 @@ describe("CBCT Endo 4-Quadrant Diagnostic Cockpit (Zero Mocks)", () => {
 			/>,
 		);
 
-		// Verified honest safe slice mode badge
-		assert.ok(html.includes('data-testid="cbct-endo-safe-mode-badge"'));
-		assert.ok(html.includes("Безопасный режим просмотра срезов зуба"));
-
-		// Verified toggle button contains honest worker badge
+		assert.ok(html.includes('data-testid="cbct-endo-tooth-select"'));
+		assert.ok(html.includes("Зуб #36"));
 		assert.ok(html.includes('data-testid="cbct-endo-compass-toggle-btn"'));
-		assert.ok(html.includes("Воркер"));
-
-		// By default floating compass is closed to guarantee unobstructed view of cross-axial viewport
+		assert.ok(html.includes("Каналы"));
+		assert.ok(!html.includes("Воркер"), "Must NOT expose worker dev-jargon to clinicians");
+		assert.ok(!html.includes("Paraxial Coronal"), "Must NOT expose dev/english overlay jargon");
 		assert.ok(!html.includes('data-testid="cbct-endo-floating-compass"'));
 	});
 });

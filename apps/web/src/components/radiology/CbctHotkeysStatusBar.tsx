@@ -53,161 +53,33 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 	return (
 		<>
-			{/* Bottom compact status bar: desktop only (no desktop hotkeys on mobile) */}
+			{/* Bottom compact status bar: desktop only (24px clean, single ? Hotkeys trigger) */}
 			<footer
-				className="hidden md:flex h-7 px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[10px] text-[var(--ink-muted)] select-none w-full min-w-0 max-w-full leading-none"
+				className="hidden md:flex h-6 px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[10px] text-[var(--ink-muted)] select-none w-full min-w-0 max-w-full leading-none"
 				data-testid="cbct-hotkeys-status-bar"
 			>
-				{/* Left: Active Viewport Indicator Chip */}
+				{/* Left: Active Viewport Indicator */}
 				<div className="flex items-center gap-1.5 shrink-0">
-					<div
-						className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink)] leading-none shrink-0"
-						title={`Активное окно: ${displayPlaneName}. Нажмите Tab для смены.`}
-					>
-						<span
-							className="w-1.5 h-1.5 rounded-full shrink-0"
-							style={{ backgroundColor: isVolume3DActive ? "var(--primary)" : activeMeta.planeColor }}
-						/>
-						<span className="font-bold">{displayPlaneName}</span>
-						<span className="text-[var(--ink-muted)] text-[9px]">(Tab ↹)</span>
-					</div>
+					<span
+						className="w-1.5 h-1.5 rounded-full shrink-0"
+						style={{ backgroundColor: isVolume3DActive ? "var(--primary)" : activeMeta.planeColor }}
+					/>
+					<span className="font-semibold text-[var(--ink)]">{displayPlaneName}</span>
 				</div>
 
-				{/* Center: Mobile Touch Guide */}
-				<div className="md:hidden flex items-center text-[10px] text-[var(--ink-muted)] font-medium truncate px-1">
-					<span>1 палец: срезы · 2 пальца: зум</span>
-				</div>
-
-				{/* Center: Desktop Ergonomic Hints (strictly 1 compact line) */}
-				<div className="hidden md:flex items-center gap-1.5 overflow-hidden text-[10px] text-[var(--ink-muted)] font-mono leading-none min-w-0">
-					{/* Mouse: Wheel -> Slices */}
-					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="Колесо мыши: листание срезов активного окна"
-					>
-						<strong className="text-[var(--primary)] font-semibold">Колесо:</strong>
-						<span>срезы</span>
-					</span>
-
-					{/* Mouse: Ctrl+Wheel -> Zoom */}
-					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="Ctrl + Колесо мыши: зум в точку курсора"
-					>
-						<strong className="text-[var(--primary)] font-semibold">Ctrl+Колесо:</strong>
-						<span>зум</span>
-					</span>
-
-					{/* Mouse: Right Click -> W/L */}
-					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="ПКМ (Drag): W/L регулировка яркости и контраста HU"
-					>
-						<strong className="text-[var(--primary)] font-semibold">ПКМ:</strong>
-						<span>W/L</span>
-					</span>
-
-					{/* Mouse: Middle Click -> Pan */}
-					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="СКМ (Drag): панорамирование / перемещение проекции"
-					>
-						<strong className="text-[var(--primary)] font-semibold">СКМ:</strong>
-						<span>панорама</span>
-					</span>
-
-					{/* Keyboard: W/S Slices */}
-					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="Клавиши W / S или ↑ / ↓: срез активного окна (±1)"
-					>
-						<strong className="text-[var(--primary)] font-semibold">W/S:</strong>
-						<span>срез</span>
-					</span>
-
-					{/* Keyboard: 1..5 HU Presets */}
-					<span
-						className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="Клавиши 1..5: пресеты HU (1 — Кость, 2 — Эндо, 3 — Ткани, 4 — Металл, 5 — Пазухи)"
-					>
-						<strong className="text-[var(--primary)] font-semibold">1..5:</strong>
-						<span>HU пресеты</span>
-					</span>
-
-					{/* Mouse: Double Click -> Maximize / Reset Angle */}
-					<span
-						className="hidden 2xl:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="Двойной щелчок: развернуть на весь экран или сбросить наклон осей"
-					>
-						<strong className="text-[var(--primary)] font-semibold">2×ЛКМ:</strong>
-						<span>развернуть/сброс</span>
-					</span>
-
-					{/* Keyboard/Mouse: Shift+LMB Rotate */}
-					<span
-						className="hidden 2xl:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] whitespace-nowrap shrink-0"
-						title="Shift+ЛКМ: вращение осей косого среза (Oblique MPR)"
-					>
-						<strong className="text-[var(--primary)] font-semibold">Shift+ЛКМ</strong>
-						<span>Вращение</span>
-					</span>
-				</div>
-
-				{/* Right: Quick Action Controls & Help Button */}
+				{/* Right: Panel toggle + Single ? Hotkeys popover trigger */}
 				<div className="flex items-center gap-1.5 shrink-0">
-					{onToggleMaximize && (
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							onClick={onToggleMaximize}
-							style={{ paddingInline: 6 }}
-							className="h-5 min-h-0 rounded bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink)] hover:text-[var(--primary)] whitespace-nowrap shrink-0"
-							title="Развернуть активное окно на весь экран / свернуть в сетку (Space / F)"
-							data-testid="cbct-status-bar-maximize-btn"
-						>
-							<span className="inline-flex items-center gap-1 whitespace-nowrap">
-								<strong className="text-[var(--primary)] font-semibold">Space</strong>
-								<Maximize2 className="w-2.5 h-2.5 text-[var(--ink-muted)] shrink-0" />
-								<span>{isMaximized ? "2×2" : "100%"}</span>
-							</span>
-						</DenteButton>
-					)}
-
-					{onToggleClearView && (
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							onClick={onToggleClearView}
-							style={{ paddingInline: 6 }}
-							className={`hidden lg:inline-flex h-5 min-h-0 rounded border font-mono text-[10px] whitespace-nowrap shrink-0 ${
-								isClearView
-									? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/60"
-									: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] hover:text-[var(--primary)] border-[var(--line)]"
-							}`}
-							title="Временное скрытие всех оверлеев и сеток для осмотра тонких трещин кости (KeyH)"
-							data-testid="cbct-status-bar-clearview-btn"
-						>
-							<span className="inline-flex items-center gap-1 whitespace-nowrap">
-								<strong className={isClearView ? "text-[var(--warning)] font-semibold" : "text-[var(--primary)] font-semibold"}>H</strong>
-								<span>{isClearView ? "Без разметки" : "Чистый снимок"}</span>
-							</span>
-						</DenteButton>
-					)}
-
 					{onTogglePanel && (
 						<DenteButton
 							variant="ghost"
 							size="sm"
 							onClick={onTogglePanel}
 							style={{ paddingInline: 6 }}
-							className="hidden xl:inline-flex h-5 min-h-0 rounded bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink)] hover:text-[var(--primary)] whitespace-nowrap shrink-0"
-							title="Скрыть или показать правую панель планирования (KeyP)"
+							className="hidden xl:inline-flex h-5 min-h-0 rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[10px] text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
+							title="Скрыть или показать правую панель планирования (P)"
 							data-testid="cbct-status-bar-panel-btn"
 						>
-							<span className="inline-flex items-center gap-1 whitespace-nowrap">
-								<strong className="text-[var(--primary)] font-semibold">P</strong>
-								<span>{isPanelOpen ? "Скрыть" : "Панель"}</span>
-							</span>
+							<span>{isPanelOpen ? "Скрыть панель" : "Панель"}</span>
 						</DenteButton>
 					)}
 
@@ -216,12 +88,12 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						size="sm"
 						onClick={onToggleHelp}
 						style={{ paddingInline: 8 }}
-						className="h-5 min-h-0 rounded bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/50 font-mono text-[10px] font-bold gap-1 whitespace-nowrap shrink-0"
-						title="Показать полную справку горячих клавиш (? / F1)"
+						className="h-5 min-h-0 rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-[10px] font-medium gap-1 whitespace-nowrap shrink-0"
+						title="Показать справку горячих клавиш (? / F1)"
 						data-testid="cbct-status-bar-help-btn"
-						leftIcon={<HelpCircle className="w-3 h-3 shrink-0" />}
+						leftIcon={<HelpCircle className="w-3 h-3 text-[var(--primary)] shrink-0" />}
 					>
-						<span>Справка</span>
+						<span>Хоткеи</span>
 					</DenteButton>
 				</div>
 			</footer>
