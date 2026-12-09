@@ -1,7 +1,7 @@
 import type { PatientClinicalSafetyProfile } from "../safetyMath";
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "../safetyMath";
 import type { PatientGeneralInfo } from "../tabs/PatientGeneralInfoTab";
-import type { Dashboard, Patient } from "@dental/shared";
+import { generateUuidV7, type Dashboard, type Patient } from "@dental/shared";
 import type { UsePatientCreationFormOptions } from "../patientCreation/types";
 import type { PatientCoreDraft } from "../coreEditor/usePatientCoreDraftDebounce";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
@@ -9,7 +9,7 @@ import type { ClinicalVisitItem } from "../patientHistory/types";
 import type { PatientAdministrativeProfileDraft } from "../../../constants/onboardingConstants";
 import { usePatientStore } from "../../../store/patientStore";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { buildPatientAdministrativeProfilePayload } from "../../../utils/clinicProfileUtils";
 import { showToast } from "../../GlobalToast";
@@ -166,10 +166,10 @@ export async function createPatientCanonicalApiFallback(
 
 	const response = await fetchWithHandling("/api/patients", {
 		method: "POST",
-		headers: {
+		headers: denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
-			...denteAdminSecretRequestHeaders(),
-		},
+			"Idempotency-Key": generateUuidV7(),
+		}),
 		body: JSON.stringify(payload),
 	});
 

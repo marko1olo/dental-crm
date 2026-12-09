@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { clientLogger } from "../services/logging/clientLogger";
 import { onClinicEvent } from "../lib/clinicEventBus";
 import {
@@ -383,8 +382,14 @@ export function Omnibar() {
 				category: "Быстрые действия",
 				action: () => {
 					if (typeof window !== "undefined") {
-						if (window.__denteCopilot) {
-							window.__denteCopilot.open();
+						const copilotBridge: unknown = Reflect.get(window, "__denteCopilot");
+						if (
+							typeof copilotBridge === "object" &&
+							copilotBridge !== null &&
+							"open" in copilotBridge &&
+							typeof copilotBridge.open === "function"
+						) {
+							copilotBridge.open();
 						} else {
 							emitClinicEvent("copilot:toggle");
 						}
@@ -514,11 +519,13 @@ export function Omnibar() {
 			return [];
 		}
 		return searchPatientsQuick(mergedPatients, q, 10).map((res) => {
-			const candidate = res.patient as Record<string, unknown>;
+			const rawCardNum = Reflect.get(res.patient, "cardNumber");
+			const rawChartNum = Reflect.get(res.patient, "chartNumber");
+			const rawMedCardNum = Reflect.get(res.patient, "medicalCardNumber");
 			const cardNum =
-				(typeof candidate["cardNumber"] === "string" ? candidate["cardNumber"] : null) ||
-				(typeof candidate["chartNumber"] === "string" ? candidate["chartNumber"] : null) ||
-				(typeof candidate["medicalCardNumber"] === "string" ? candidate["medicalCardNumber"] : null);
+				(typeof rawCardNum === "string" ? rawCardNum : null) ||
+				(typeof rawChartNum === "string" ? rawChartNum : null) ||
+				(typeof rawMedCardNum === "string" ? rawMedCardNum : null);
 			return {
 				id: `patient-${res.patient.id}`,
 				title: `${res.patient.fullName || "Пациент"}${res.patient.phone ? ` (${res.patient.phone})` : ""}${cardNum ? ` [Карта: ${cardNum}]` : ""}`,
@@ -714,39 +721,31 @@ export function Omnibar() {
 				</button>
 			</WorkspaceActionsSlot>
 			{typeof document !== "undefined" &&
+				isOmnibarOpen &&
 				createPortal(
-					<AnimatePresence>
-					{isOmnibarOpen && (
-						<div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] px-4 pointer-events-auto">
-							{/* Backdrop */}
-							<motion.div
-								initial={{ opacity: 0 }}
-								animate={{ opacity: 1 }}
-								exit={{ opacity: 0 }}
-								transition={{ duration: 0.15 }}
-								className="absolute inset-0 bg-neutral-900/40 backdrop-blur-sm"
-								onClick={() => setOmnibarOpen(false)}
-							/>
+					<div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] px-4 pointer-events-auto">
+						{/* Backdrop */}
+						<div
+							className="dente-backdrop-enter absolute inset-0 bg-neutral-900/40 backdrop-blur-sm"
+							onClick={() => setOmnibarOpen(false)}
+						/>
 
-							{/* Omnibar Dialog */}
-							<motion.div
-								initial={{ opacity: 0, scale: 0.95, y: -10 }}
-								animate={{ opacity: 1, scale: 1, y: 0 }}
-								exit={{ opacity: 0, scale: 0.95, y: -10 }}
-								transition={{ duration: 0.15, ease: "easeOut" }}
-								role="dialog"
-								aria-modal="true"
-								aria-label="Быстрый поиск и команды"
-								className="relative w-full max-w-2xl bg-[var(--paper)] shadow-2xl rounded-2xl overflow-hidden border border-[var(--line)] flex flex-col text-[var(--ink)]"
-								style={{ maxHeight: "60vh" }}
-							>
-								{/* Header/Input with canonical Dente Search System and Voice Dictation */}
-								<div className="dente-search-wrap omnibar-search-wrap omnibar-header border-b border-[var(--line)] relative flex items-center">
-									<Search className="dente-search-icon omnibar-icon-search text-[var(--muted)]" aria-hidden="true" />
+						{/* Omnibar Dialog */}
+						<div
+							role="dialog"
+							aria-modal="true"
+							aria-label="Быстрый поиск и команды"
+							data-testid="omnibar-dialog"
+							className="dente-dialog-enter relative w-full max-w-2xl bg-[var(--paper)] shadow-2xl rounded-2xl overflow-hidden border border-[var(--line)] flex flex-col text-[var(--ink)]"
+							style={{ maxHeight: "60vh" }}
+						>
+								{/* Header/Input with clean Omnibar search styling and Voice Dictation */}
+								<div className="omnibar-search-wrap omnibar-header rounded-t-2xl overflow-hidden border-b border-[var(--line)] relative flex items-center">
+									<Search className="w-[18px] h-[18px] absolute left-4 pointer-events-none omnibar-icon-search text-[var(--muted)] shrink-0" aria-hidden="true" />
 									<input
 										ref={inputRef}
 										type="text"
-										className="dente-search-input omnibar-search-input omnibar-input !h-14 !min-h-[56px] !max-h-[56px] !pl-11 sm:!pl-12 !pr-28 !bg-transparent !border-none !outline-none !text-sm sm:!text-base !text-[var(--ink)] placeholder:!text-[var(--muted)]"
+										className="omnibar-search-input omnibar-input w-full h-14 min-h-[56px] max-h-[56px] pl-11 sm:pl-12 pr-28 bg-transparent border-0 outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:shadow-none rounded-none text-sm sm:text-base text-[var(--ink)] placeholder:text-[var(--muted)]"
 										placeholder={isRecording ? "Слушаю вас..." : "Поиск разделов и действий..."}
 										value={query}
 										id="omnibar-input"
@@ -881,12 +880,10 @@ export function Omnibar() {
 										<span>DENTE OS</span>
 									</div>
 								</div>
-							</motion.div>
-						</div>
-					)}
-				</AnimatePresence>,
-				document.body,
-			)}
+							</div>
+						</div>,
+					document.body,
+				)}
 		</>
 	);
 }

@@ -30,13 +30,13 @@ export const DicomWindowLevelPanel: React.FC<DicomWindowLevelPanelProps> = ({
 				top: "42px",
 				left: "12px",
 				width: "270px",
-				backgroundColor: "#0b1120",
-				border: "1px solid #334155",
+				backgroundColor: "var(--paper-strong)",
+				border: "1px solid var(--line)",
 				borderRadius: "8px",
-				boxShadow: "0 15px 35px rgba(0,0,0,0.75)",
-				zIndex: 10002,
+				boxShadow: "0 15px 35px rgba(0,0,0,0.45)",
+				zIndex: 50,
 				padding: "10px",
-				color: "#f8fafc",
+				color: "var(--ink)",
 				fontSize: "12px",
 			}}
 		>
@@ -45,13 +45,13 @@ export const DicomWindowLevelPanel: React.FC<DicomWindowLevelPanelProps> = ({
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "space-between",
-					borderBottom: "1px solid #1e293b",
+					borderBottom: "1px solid var(--line)",
 					paddingBottom: "6px",
 					marginBottom: "8px",
 				}}
 			>
-				<span style={{ fontWeight: 800, letterSpacing: "0.5px", color: "#e2e8f0" }}>
-					УПРАВЛЕНИЕ ОКНАМИ
+				<span style={{ fontWeight: 700, color: "var(--ink)" }}>
+					Управление окнами
 				</span>
 				<button
 					type="button"

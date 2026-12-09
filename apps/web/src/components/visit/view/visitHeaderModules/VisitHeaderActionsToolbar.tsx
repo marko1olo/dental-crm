@@ -100,8 +100,7 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				title="Завершить приём и сформировать чек"
 				leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />}
 			>
-				<span className="hidden 2xl:inline">Завершить приём и чек</span>
-				<span className="hidden sm:inline 2xl:hidden">Завершить приём</span>
+				<span>Завершить приём</span>
 			</DenteButton>
 
 			<VisitHeaderMoreActionsDropdown {...props} />

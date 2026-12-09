@@ -1,7 +1,10 @@
 import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { ChatChannel, MobileChatMessageItem, MobileCommunicationsMessengerProps } from "./types";
@@ -57,11 +60,10 @@ export function useMobileChatThread(
 		try {
 			const res = await fetch(`/api/bots/chats/${encodeURIComponent(selectedPatientId)}/takeover`, {
 				method: "POST",
-				headers: {
-					...denteAdminSecretRequestHeaders(),
+				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
 					"Idempotency-Key": generateUuidV7(),
-				},
+				}),
 				body: JSON.stringify({
 					channel: activeChannel,
 					operatorName: "Оператор клиники",
@@ -95,7 +97,7 @@ export function useMobileChatThread(
 		setIsFetchingChat(true);
 		try {
 			const res = await fetch(`/api/communications/inbox/${encodeURIComponent(pId)}`, {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
 				const data = (await res.json()) as

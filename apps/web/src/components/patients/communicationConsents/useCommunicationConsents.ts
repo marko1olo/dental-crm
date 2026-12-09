@@ -1,8 +1,12 @@
+import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -33,7 +37,7 @@ export function useCommunicationConsents(patientId?: string | null) {
 		if (!pid) { setMatrix({}); setBaseline({}); setLoaded(false); setError(null); return; }
 		setLoading(true); setError(null);
 		try {
-			const headers = auth && typeof auth.denteClinicalReadHeaders === "function" ? auth.denteClinicalReadHeaders() : denteAdminSecretRequestHeaders();
+			const headers = auth && typeof auth.denteClinicalReadHeaders === "function" ? auth.denteClinicalReadHeaders() : denteClinicalReadHeaders();
 			const res = await fetch(`/api/communications/consents/${encodeURIComponent(pid)}`, { method: "GET", headers });
 			const raw = await res.text();
 			const json = jsonObjectOrNull(raw);
@@ -87,7 +91,8 @@ export function useCommunicationConsents(patientId?: string | null) {
 		}
 		setSaving(true); setError(null);
 		try {
-			const headers = auth && typeof auth.denteClinicalMutationHeaders === "function" ? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json", ...denteAdminSecretRequestHeaders() };
+			const extraHeaders = { "Content-Type": "application/json", "Idempotency-Key": generateUuidV7() };
+			const headers = auth && typeof auth.denteClinicalMutationHeaders === "function" ? auth.denteClinicalMutationHeaders(extraHeaders) : denteClinicalMutationHeaders(extraHeaders);
 			const res = await fetch(`/api/communications/consents/${encodeURIComponent(pid)}`, { method: "PUT", headers, body: JSON.stringify({ entries }) });
 			const raw = await res.text();
 			const json = jsonObjectOrNull(raw);

@@ -1,8 +1,9 @@
+import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useMemo, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { openWhatsAppChat, resolvePatientUpcomingAppointment } from "../../../store/telephonyStore";
 import { logger } from "../../../utils/logger";
@@ -72,7 +73,10 @@ export function usePatientWhatsappSend({ patientId, patientPhone, patientName }:
 
 			const res = await fetch(endpoint, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }),
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify(payload),
 			});
 			const raw = await res.text();

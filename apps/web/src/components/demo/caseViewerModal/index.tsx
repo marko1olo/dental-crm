@@ -182,7 +182,6 @@ export const DemoCaseViewerModal: React.FC<DemoCaseViewerModalProps> = ({
 									margin: "0 0 6px",
 									fontSize: "20px",
 									fontWeight: 800,
-									textTransform: "uppercase",
 								}}
 							>
 								Диплом за храбрость

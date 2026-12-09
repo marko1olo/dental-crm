@@ -2,9 +2,11 @@
  * Emergency Rescue Logic Hook (Layer 3)
  */
 
+import { generateUuidV7 } from '@dental/shared';
 import { useState, useMemo } from 'react';
 import { showToast } from '../../GlobalToast';
-import { denteAdminSecretRequestHeaders } from '../../../lib/denteRequestHeaders';
+import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
+import { clientLogger } from '../../../services/logging/clientLogger';
 import { EMERGENCY_SCENARIOS, type EmergencyScenarioId, type EmergencyScenario } from '../emergencyRescuePresets';
 import { calculateAllEmergencyDosages, calculateLipidRescueDoses, generateEmergencyIncidentAct, generateSmpDispatchCheatSheet } from '../emergencyRescueEngine';
 import type { EmergencyRescueModalProps, EmergencyIncidentInput } from './emergencyRescueTypes';
@@ -77,23 +79,23 @@ export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 	const handleWriteoffAntishockKit = async () => {
 		setIsWritingOffKit(true);
 		try {
-			const idempotencyKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined;
+			const idempotencyKey = generateUuidV7();
 			const res = await fetch('/api/inventory/quick-writeoff-emergency-antishock', {
 				method: 'POST',
-				headers: {
+				headers: denteClinicalMutationHeaders({
 					'Content-Type': 'application/json',
-					...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-					...denteAdminSecretRequestHeaders(),
-				},
+					'Idempotency-Key': idempotencyKey,
+				}),
 				body: JSON.stringify({
 					scenarioId: activeScenarioId,
 					notes: `Экстренное списание укладки «Антишок»: ${activeScenario.nameRu}`,
-					...(idempotencyKey ? { idempotencyKey } : {}),
+					idempotencyKey,
 				}),
 			});
 			setIsKitWrittenOff(true);
 			showToast(res.ok ? "Укладка «Антишок» списана (мягкий овердрафт)" : "Списание зафиксировано в журнале", "success");
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useEmergencyRescueLogic] Antishock kit writeoff network error", err);
 			setIsKitWrittenOff(true);
 			showToast("Списание укладки «Антишок» зафиксировано", "info");
 		} finally {

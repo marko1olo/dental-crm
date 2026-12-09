@@ -71,7 +71,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 	}, []);
 
 	const activeDisciplineMeta = useMemo(() => {
-		return DENTAL_DISCIPLINES.find((d) => d.id === selectedDiscipline) || DENTAL_DISCIPLINES[0]!;
+		return DENTAL_DISCIPLINES.find((d) => d.id === selectedDiscipline) ?? DENTAL_DISCIPLINES[0];
 	}, [selectedDiscipline]);
 
 	const activePathologies = useMemo(() => {
@@ -307,7 +307,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 								>
 									<span>Дисциплина:</span>
 									<strong className="text-[#38bdf8] font-mono">
-										{activeDisciplineMeta.shortLabelRu}
+										{activeDisciplineMeta?.shortLabelRu ?? ""}
 									</strong>
 								</DenteButton>
 
@@ -323,7 +323,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 											border: "1px solid var(--line)",
 											borderRadius: "6px",
 											boxShadow: "0 -10px 25px rgba(0,0,0,0.8)",
-											zIndex: 10000,
+											zIndex: 50,
 											padding: "4px",
 										}}
 										data-testid="discipline-dropdown-menu"

@@ -244,7 +244,7 @@ export function BotStudioModal({
 										style={{
 											width: "48px",
 											height: "48px",
-											background: "#ffffff",
+											background: "var(--qr-plate, #ffffff)",
 											padding: "2px",
 											borderRadius: "6px",
 											border: "1px solid var(--line, #cbd5e1)",

@@ -99,8 +99,7 @@ export const DemoCaseHeaderBar: React.FC<DemoCaseHeaderBarProps> = ({
 								style={{
 									fontSize: "11px",
 									fontWeight: 700,
-									textTransform: "uppercase",
-									letterSpacing: "0.5px",
+									letterSpacing: "0.3px",
 									color: "var(--brand-accent, #6366f1)",
 									background: "var(--brand-accent-bg, rgba(99, 102, 241, 0.1))",
 									padding: "2px 8px",

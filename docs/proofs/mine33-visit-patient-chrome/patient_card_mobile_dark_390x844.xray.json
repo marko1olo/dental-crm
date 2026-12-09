@@ -1,0 +1,129 @@
+{
+  "customMetrics": {
+    "modalOpen": true,
+    "headerHeightPx": 113,
+    "tabsBarHeightPx": 53,
+    "combinedModalChromePx": 166,
+    "tabsRowCount": 0,
+    "balanceBadgeText": null,
+    "closeButtonsCount": 1
+  },
+  "metrics": {
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "isMobile": true
+    },
+    "theme": "dark",
+    "splashScreenDetected": false,
+    "horizontalOverflowPx": 0,
+    "topChromeHeightPx": 0,
+    "topChromeElements": [],
+    "primaryCtaCount": 1,
+    "modalPrimaryCtaCount": 1,
+    "workspacePrimaryCtaCount": 0,
+    "tableRowPrimaryButtonsCount": 0,
+    "tableRowPrimaryButtons": [],
+    "primaryCtas": [
+      {
+        "text": "Сохранить",
+        "rect": {
+          "x": 200,
+          "y": 789,
+          "w": 177,
+          "h": 44
+        },
+        "selector": "button[data-testid=\"btn-save-patient-card\"].dente-ui-btn.box-border.appearance-none",
+        "inTableRow": false,
+        "inModal": true
+      }
+    ],
+    "duplicatePrimaryLabelsCount": 0,
+    "duplicatePrimaryLabels": [],
+    "duplicateCloseButtonsCount": 0,
+    "viewportClippedControlsCount": 0,
+    "viewportClippedControls": [],
+    "containerOverflowControlsCount": 0,
+    "containerOverflowControls": [],
+    "textCollisionsCount": 0,
+    "textCollisions": [],
+    "distinctFontSizesCount": 4,
+    "typographyBloatCount": 0,
+    "typographyBloat": [],
+    "styleBloatCount": 0,
+    "styleBloat": [],
+    "iconButtonsMissingLabelCount": 0,
+    "iconButtonsMissingLabel": [],
+    "lowContrastControlsCount": 0,
+    "lowContrastControls": [],
+    "clippedTextsCount": 0,
+    "clippedTexts": [],
+    "undersizedTargetsCount": 0,
+    "undersizedTargets": [],
+    "allCapsViolationsCount": 0,
+    "allCapsViolations": [],
+    "inputIconOverlapsCount": 1,
+    "inputIconOverlaps": [
+      {
+        "placeholder": "Фамилия Имя Отчество",
+        "paddingLeftPx": 12,
+        "iconRightOffsetPx": 14,
+        "selector": "input[data-testid=\"input-patient-fullname\"].min-h-[44px].sm:min-h-[32px].h-8"
+      }
+    ],
+    "rawMachineLeaks": [],
+    "darkModeWhiteBlobsCount": 0,
+    "darkModeWhiteBlobs": [],
+    "blueDarkCardsCount": 0,
+    "blueDarkCards": [],
+    "washedOutDarkTabsCount": 0,
+    "washedOutDarkTabs": [],
+    "blankTopVoidPx": 0,
+    "disabledCriticalCtasCount": 0,
+    "disabledCriticalCtas": [],
+    "brokenImagesCount": 0,
+    "brokenImages": [],
+    "duplicateSvgIdsCount": 0,
+    "duplicateSvgIds": [],
+    "stackedModalsCount": 0,
+    "modalOccludedByNavCount": 0,
+    "modalOccludedByNav": [],
+    "toastCoveringControlsCount": 0,
+    "toastCoveringControls": [],
+    "duplicateCardCodesCount": 0,
+    "duplicateCardCodes": [],
+    "toolbarHeightMismatchesCount": 0,
+    "toolbarHeightMismatches": [],
+    "overlappingControlsCount": 3,
+    "overlappingControls": [
+      {
+        "first": "НПВП / Аспирин (Норма)",
+        "second": "Отмена",
+        "overlapPx": "162x28"
+      },
+      {
+        "first": "НПВП / Аспирин (Норма)",
+        "second": "Сохранить",
+        "overlapPx": "47x28"
+      },
+      {
+        "first": "Латекс (Норма)",
+        "second": "Отмена",
+        "overlapPx": "152x8"
+      }
+    ],
+    "fabOverlapsCount": 0,
+    "fabOverlaps": []
+  },
+  "report": {
+    "passed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[?x?] Наезд кнопок/FAB друг на друга (3 пар): \"НПВП / Аспирин (Норма)\" ∩ \"Отмена\" (162x28), \"НПВП / Аспирин (Норма)\" ∩ \"Сохранить\" (47x28), \"Латекс (Норма)\" ∩ \"Отмена\" (152x8).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      }
+    ],
+    "warnings": []
+  }
+}

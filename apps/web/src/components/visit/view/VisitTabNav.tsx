@@ -11,29 +11,48 @@ export const VISIT_VIEW_TABS: VisitTabItem[] = [
 	{ id: "anamnesis", testId: "visit-subtab-anamnesis", label: "6. Анамнез" },
 ];
 
-export function VisitTabNav({ activeTab, onTabChange }: VisitTabNavProps) {
+export function VisitTabNav({ activeTab, onTabChange, trailingSlot }: VisitTabNavProps) {
 	return (
-		<div className="relative border-t border-[var(--line)] bg-[var(--paper-soft)] rounded-b-xl min-h-[36px] h-9 max-w-full overflow-hidden">
-			<div className="flex items-center gap-1.5 px-2.5 h-9 min-h-[36px] overflow-x-auto scrollbar-none flex-nowrap shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x">
-				{VISIT_VIEW_TABS.map((tab) => (
-					<DenteButton
-						key={tab.id}
-						type="button"
-						variant={activeTab === tab.id ? "primary" : "ghost"}
-						size="sm"
-						data-testid={tab.testId}
-						className={`h-7 px-2.5 visit-subtab-btn whitespace-nowrap ${activeTab === tab.id ? "active" : ""}`}
-						onClick={() => onTabChange(tab.id)}
-					>
-						{tab.label}
-					</DenteButton>
-				))}
+		<div className="relative flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 border-t border-[var(--line)] bg-[var(--paper-soft)]/80 rounded-b-xl min-h-[36px] max-w-full">
+			<div className="relative flex-1 min-w-0 overflow-hidden">
+				<div
+					role="tablist"
+					aria-label="Разделы текущего приёма"
+					className="flex items-center gap-1 h-7 overflow-x-auto scrollbar-none flex-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x pr-5 sm:pr-0"
+				>
+					{VISIT_VIEW_TABS.map((tab) => {
+						const isActive = activeTab === tab.id;
+						return (
+							<DenteButton
+								key={tab.id}
+								type="button"
+								variant="ghost"
+								size="sm"
+								role="tab"
+								aria-selected={isActive}
+								data-testid={tab.testId}
+								className={`h-7 min-h-[28px] px-2.5 text-xs rounded-lg whitespace-nowrap shrink-0 border transition-colors visit-subtab-btn ${
+									isActive
+										? "active border-[var(--primary)]/35 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
+										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
+								}`}
+								onClick={() => onTabChange(tab.id)}
+							>
+								{tab.label}
+							</DenteButton>
+						);
+					})}
+				</div>
+				<div
+					className="sm:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-[var(--paper-soft)] to-transparent"
+					aria-hidden="true"
+				/>
 			</div>
-			{/* Плавный градиентный фейд по правому краю на мобильных экранах для индикации горизонтального скролла */}
-			<div
-				className="sm:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[var(--paper-soft)] to-transparent"
-				aria-hidden="true"
-			/>
+			{trailingSlot ? (
+				<div className="flex items-center gap-1.5 shrink-0 max-w-full">
+					{trailingSlot}
+				</div>
+			) : null}
 		</div>
 	);
 }

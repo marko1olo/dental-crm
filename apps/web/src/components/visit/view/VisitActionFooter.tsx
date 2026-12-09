@@ -164,7 +164,7 @@ export function VisitActionFooter({
 			>
 				<div className="flex items-center gap-3 flex-wrap">
 					<DenteButton
-						variant="primary"
+						variant="secondary"
 						className="visit-primary-action max-md:min-h-[44px]"
 						type="button"
 						onClick={safeVisitPrimaryAction.onClick}

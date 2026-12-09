@@ -3,16 +3,17 @@ import type {
 	OnboardingStep,
 } from "./types.js";
 import type { SettingsTabGroup } from "./clinicProfileHelpers.js";
-import type {
-	AiJobKind,
-	AiRecognitionTarget,
-	DocumentIngestionTarget,
-	ImagingSourceKind,
-	ImportSourceKind,
-	OdontogramViewMode,
-	SmartImportMode,
-	UiLanguage,
-	Dashboard,
+import {
+	generateUuidV7,
+	type AiJobKind,
+	type AiRecognitionTarget,
+	type DocumentIngestionTarget,
+	type ImagingSourceKind,
+	type ImportSourceKind,
+	type OdontogramViewMode,
+	type SmartImportMode,
+	type UiLanguage,
+	type Dashboard,
 } from "@dental/shared";
 import {
 	defaultUiPreferences,
@@ -28,7 +29,10 @@ import {
 	organizationScopedLocalStorageKey,
 } from "../utils/localStorageHelpers";
 import { isPlainRecord } from "../lib/apiResponseHandler";
-import { denteAdminSecretRequestHeaders } from "../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
 import { logger } from "../utils/logger";
 import {
 	isStaffRole,
@@ -506,10 +510,10 @@ export function persistUiPreferences(
 }
 
 export async function loadServerUiPreferences(
-	adminSecret?: string,
+	_adminSecret?: string,
 ): Promise<UiPreferences | null> {
 	const response = await fetch(uiPreferencesServerPath, {
-		headers: denteAdminSecretRequestHeaders({}, adminSecret),
+		headers: denteClinicalReadHeaders(),
 	});
 	if (!response.ok) return null;
 	const payload: unknown = await response.json();
@@ -519,14 +523,14 @@ export async function loadServerUiPreferences(
 
 export async function saveServerUiPreferences(
 	preferences: UiPreferences,
-	adminSecret?: string,
+	_adminSecret?: string,
 ): Promise<void> {
 	const response = await fetch(uiPreferencesServerPath, {
 		method: "PUT",
-		headers: denteAdminSecretRequestHeaders(
-			{ "Content-Type": "application/json" },
-			adminSecret,
-		),
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
 		body: JSON.stringify(preferences),
 	});
 	if (!response.ok) {

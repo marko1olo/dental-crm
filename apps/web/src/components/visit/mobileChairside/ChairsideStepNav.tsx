@@ -54,8 +54,9 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
             <DenteButton
               key={step.id}
               type="button"
-              variant={isActive ? "primary" : "secondary"}
+              variant="secondary"
               size="sm"
+              aria-current={isActive ? "step" : undefined}
               onClick={() => {
                 triggerHaptic("selection");
                 onStepSelect(step.id);

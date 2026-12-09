@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Check, CheckCircle2, X, Zap } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
@@ -70,7 +69,7 @@ export function SmartParsePreview({
 }: SmartParsePreviewProps) {
 	const { auth } = useAppLogicContext();
 	const [internalData, setInternalData] = useState<SmartParsedPayload | null>(
-		null,
+		parsedData,
 	);
 	const [isAiLoading, setIsAiLoading] = useState(false);
 	const [aiError, setAiError] = useState<string | null>(null);
@@ -412,15 +411,13 @@ export function SmartParsePreview({
 		}
 	};
 
+	if (!isVisible) return null;
+
 	return (
-		<AnimatePresence>
-			{isVisible && (
-				<motion.div
-					initial={{ opacity: 0, y: -10 }}
-					animate={{ opacity: 1, y: 0 }}
-					exit={{ opacity: 0, y: -10 }}
-					className="absolute left-0 top-full mt-2 w-[400px] bg-[var(--paper)] text-[var(--ink)] rounded-xl shadow-xl border border-[var(--line)] overflow-hidden z-50"
-				>
+		<div
+			data-testid="smart-parse-preview"
+			className="dente-popover-enter absolute left-0 top-full mt-2 w-[400px] bg-[var(--paper)] text-[var(--ink)] rounded-xl shadow-xl border border-[var(--line)] overflow-hidden z-50"
+		>
 					<div className="bg-[var(--paper-soft)] border-b border-[var(--line)] p-3 flex justify-between items-center">
 						<h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
 							<CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -477,8 +474,6 @@ export function SmartParsePreview({
 							Вручную
 						</button>
 					</div>
-				</motion.div>
-			)}
-		</AnimatePresence>
+				</div>
 	);
 }

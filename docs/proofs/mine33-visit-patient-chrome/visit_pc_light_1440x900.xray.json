@@ -1,0 +1,133 @@
+{
+  "customMetrics": {
+    "visitHeaderHeightPx": 87,
+    "visitHeaderBottomPx": 167,
+    "completeVisitCtaText": "Завершить приём",
+    "visitTabsRowCount": 1
+  },
+  "metrics": {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "isMobile": false
+    },
+    "theme": "light",
+    "splashScreenDetected": false,
+    "horizontalOverflowPx": 0,
+    "topChromeHeightPx": 167,
+    "topChromeElements": [
+      {
+        "selector": "header.topbar.h-11.min-h-[44px]",
+        "top": 20,
+        "height": 44
+      },
+      {
+        "selector": "header[data-testid=\"visit-header-monolith\"].visit-monolithic-header.rounded-xl.border",
+        "top": 80,
+        "height": 87
+      },
+      {
+        "selector": "div.flex.items-center.gap-1",
+        "top": 132,
+        "height": 28
+      }
+    ],
+    "primaryCtaCount": 1,
+    "modalPrimaryCtaCount": 0,
+    "workspacePrimaryCtaCount": 1,
+    "tableRowPrimaryButtonsCount": 0,
+    "tableRowPrimaryButtons": [],
+    "primaryCtas": [
+      {
+        "text": "Завершить приём",
+        "rect": {
+          "x": 1152,
+          "y": 85,
+          "w": 149,
+          "h": 36
+        },
+        "selector": "button[data-testid=\"btn-complete-visit-header\"].dente-ui-btn.box-border.appearance-none",
+        "inTableRow": false,
+        "inModal": false
+      }
+    ],
+    "duplicatePrimaryLabelsCount": 0,
+    "duplicatePrimaryLabels": [],
+    "duplicateCloseButtonsCount": 0,
+    "viewportClippedControlsCount": 0,
+    "viewportClippedControls": [],
+    "containerOverflowControlsCount": 0,
+    "containerOverflowControls": [],
+    "textCollisionsCount": 0,
+    "textCollisions": [],
+    "distinctFontSizesCount": 6,
+    "typographyBloatCount": 0,
+    "typographyBloat": [],
+    "styleBloatCount": 0,
+    "styleBloat": [],
+    "iconButtonsMissingLabelCount": 0,
+    "iconButtonsMissingLabel": [],
+    "lowContrastControlsCount": 0,
+    "lowContrastControls": [],
+    "clippedTextsCount": 1,
+    "clippedTexts": [
+      {
+        "text": "Автономный кабинет врача DENTE",
+        "scrollWidth": 226,
+        "clientWidth": 210,
+        "insideControl": false,
+        "rect": {
+          "x": 370,
+          "y": 40,
+          "w": 210,
+          "h": 18
+        },
+        "selector": "h1.truncate.whitespace-nowrap.text-ellipsis"
+      }
+    ],
+    "undersizedTargetsCount": 0,
+    "undersizedTargets": [],
+    "allCapsViolationsCount": 0,
+    "allCapsViolations": [],
+    "inputIconOverlapsCount": 0,
+    "inputIconOverlaps": [],
+    "rawMachineLeaks": [],
+    "darkModeWhiteBlobsCount": 0,
+    "darkModeWhiteBlobs": [],
+    "blueDarkCardsCount": 0,
+    "blueDarkCards": [],
+    "washedOutDarkTabsCount": 0,
+    "washedOutDarkTabs": [],
+    "blankTopVoidPx": 0,
+    "disabledCriticalCtasCount": 0,
+    "disabledCriticalCtas": [],
+    "brokenImagesCount": 0,
+    "brokenImages": [],
+    "duplicateSvgIdsCount": 0,
+    "duplicateSvgIds": [],
+    "stackedModalsCount": 0,
+    "modalOccludedByNavCount": 0,
+    "modalOccludedByNav": [],
+    "toastCoveringControlsCount": 0,
+    "toastCoveringControls": [],
+    "duplicateCardCodesCount": 0,
+    "duplicateCardCodes": [],
+    "toolbarHeightMismatchesCount": 0,
+    "toolbarHeightMismatches": [],
+    "overlappingControlsCount": 0,
+    "overlappingControls": [],
+    "fabOverlapsCount": 0,
+    "fabOverlaps": []
+  },
+  "report": {
+    "passed": false,
+    "blockers": [
+      {
+        "code": "VIEWPORT_CLIPPED_CONTROLS",
+        "message": "[?x?] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Автономный кабинет врача DENTE\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=226>clientW=210).",
+        "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+      }
+    ],
+    "warnings": []
+  }
+}

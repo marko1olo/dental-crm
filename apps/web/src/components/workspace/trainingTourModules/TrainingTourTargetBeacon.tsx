@@ -58,7 +58,7 @@ export const TrainingTourTargetBeacon: React.FC<TrainingTourTargetBeaconProps> =
 						? "0 0 30px rgba(13, 148, 136, 0.9), 0 0 0 6px rgba(13, 148, 136, 0.3)"
 						: "0 0 20px rgba(13, 148, 136, 0.5)",
 				pointerEvents: "none",
-				zIndex: 1049,
+				zIndex: 200,
 				transition: "all 0.2s ease-out",
 			}}
 			aria-hidden="true"

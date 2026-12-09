@@ -1,0 +1,113 @@
+{
+  "customMetrics": {
+    "modalOpen": true,
+    "headerHeightPx": 49,
+    "tabsBarHeightPx": 41,
+    "combinedModalChromePx": 90,
+    "tabsRowCount": 1,
+    "balanceBadgeText": null,
+    "closeButtonsCount": 1
+  },
+  "metrics": {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "isMobile": false
+    },
+    "theme": "dark",
+    "splashScreenDetected": false,
+    "horizontalOverflowPx": 0,
+    "topChromeHeightPx": 159,
+    "topChromeElements": [
+      {
+        "selector": "div.flex.items-center.flex-nowrap",
+        "top": 127,
+        "height": 32
+      }
+    ],
+    "primaryCtaCount": 1,
+    "modalPrimaryCtaCount": 1,
+    "workspacePrimaryCtaCount": 0,
+    "tableRowPrimaryButtonsCount": 0,
+    "tableRowPrimaryButtons": [],
+    "primaryCtas": [
+      {
+        "text": "Сохранить",
+        "rect": {
+          "x": 1149,
+          "y": 781,
+          "w": 130,
+          "h": 36
+        },
+        "selector": "button[data-testid=\"btn-save-patient-card\"].dente-ui-btn.box-border.appearance-none",
+        "inTableRow": false,
+        "inModal": true
+      }
+    ],
+    "duplicatePrimaryLabelsCount": 0,
+    "duplicatePrimaryLabels": [],
+    "duplicateCloseButtonsCount": 0,
+    "viewportClippedControlsCount": 0,
+    "viewportClippedControls": [],
+    "containerOverflowControlsCount": 0,
+    "containerOverflowControls": [],
+    "textCollisionsCount": 0,
+    "textCollisions": [],
+    "distinctFontSizesCount": 4,
+    "typographyBloatCount": 0,
+    "typographyBloat": [],
+    "styleBloatCount": 0,
+    "styleBloat": [],
+    "iconButtonsMissingLabelCount": 0,
+    "iconButtonsMissingLabel": [],
+    "lowContrastControlsCount": 0,
+    "lowContrastControls": [],
+    "clippedTextsCount": 0,
+    "clippedTexts": [],
+    "undersizedTargetsCount": 0,
+    "undersizedTargets": [],
+    "allCapsViolationsCount": 0,
+    "allCapsViolations": [],
+    "inputIconOverlapsCount": 1,
+    "inputIconOverlaps": [
+      {
+        "placeholder": "Фамилия Имя Отчество",
+        "paddingLeftPx": 12,
+        "iconRightOffsetPx": 14,
+        "selector": "input[data-testid=\"input-patient-fullname\"].min-h-[44px].sm:min-h-[32px].h-8"
+      }
+    ],
+    "rawMachineLeaks": [],
+    "darkModeWhiteBlobsCount": 0,
+    "darkModeWhiteBlobs": [],
+    "blueDarkCardsCount": 0,
+    "blueDarkCards": [],
+    "washedOutDarkTabsCount": 0,
+    "washedOutDarkTabs": [],
+    "blankTopVoidPx": 0,
+    "disabledCriticalCtasCount": 0,
+    "disabledCriticalCtas": [],
+    "brokenImagesCount": 0,
+    "brokenImages": [],
+    "duplicateSvgIdsCount": 0,
+    "duplicateSvgIds": [],
+    "stackedModalsCount": 0,
+    "modalOccludedByNavCount": 0,
+    "modalOccludedByNav": [],
+    "toastCoveringControlsCount": 0,
+    "toastCoveringControls": [],
+    "duplicateCardCodesCount": 0,
+    "duplicateCardCodes": [],
+    "toolbarHeightMismatchesCount": 0,
+    "toolbarHeightMismatches": [],
+    "overlappingControlsCount": 0,
+    "overlappingControls": [],
+    "fabOverlapsCount": 0,
+    "fabOverlaps": []
+  },
+  "report": {
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  }
+}

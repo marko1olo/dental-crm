@@ -1,13 +1,16 @@
-import type {
-	CommunicationTaskOutcome, Dashboard, GeneratedDocument, StaffRole,
+import {
+	generateUuidV7,
+	type CommunicationTaskOutcome,
+	type Dashboard,
+	type GeneratedDocument,
+	type StaffRole,
 } from "@dental/shared";
 import { FileText, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
-import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { useSettingsStore } from "../../store/settingsStore";
 import {
 	CommunicationOutcomeSelector,
 	communicationTaskOutcomeLabels,
@@ -33,8 +36,6 @@ function AppointmentConfirmWidget({
 	const [apptActionDone, setApptActionDone] = useState<"confirmed" | "cancelled" | null>(null);
 	const [apptActionError, setApptActionError] = useState<string | null>(null);
 
-	const scheduleAdminSecretSession = useSettingsStore((state) => state.scheduleAdminSecretSession);
-
 	async function handleConfirmAppointment(status: "confirmed" | "cancelled") {
 		setApptActionLoading(true);
 		setApptActionError(null);
@@ -42,7 +43,10 @@ function AppointmentConfirmWidget({
 			const res = await fetch(`/api/appointments/${appointmentId}`, {
 				method: "PATCH",
 				credentials: "include",
-				headers: denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }, scheduleAdminSecretSession),
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({ status }),
 			});
 			if (!res.ok) {

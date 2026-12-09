@@ -133,7 +133,7 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 			style={{
 				position: "fixed",
 				inset: 0,
-				zIndex: 999999,
+				zIndex: 100,
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",

@@ -54,9 +54,9 @@ export function PatientAvatarAndInfoSection({
 				size={22}
 				className="!w-5 !h-5 sm:!w-[26px] sm:!h-[26px] shrink-0"
 			/>
-			<span className="font-bold text-xs sm:text-sm text-[var(--ink)] min-w-0 shrink whitespace-nowrap truncate" title={fullName}>
+			<span className="font-bold text-xs sm:text-sm text-[var(--ink)] shrink-0 whitespace-nowrap" title={fullName}>
 				<span className="sm:hidden font-bold">{shortName}</span>
-				<span className="hidden sm:inline-block truncate max-w-[260px] align-bottom">{fullName}</span>
+				<span className="hidden sm:inline">{fullName}</span>
 			</span>
 			{patientAge && <span className="text-xs text-[var(--muted)] shrink-0 hidden xs:inline whitespace-nowrap">· {patientAge}</span>}
 			<span className="hidden sm:inline-flex shrink-0">
@@ -97,14 +97,14 @@ export function PatientAvatarAndInfoSection({
 			{/* 2. Суверенный бейдж соматического риска (АГ, ССЗ, ЭКС, СД, Астма, Беременность) */}
 			{somaticText && (
 				<span
-					className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-200 font-medium text-xs shadow-xs min-w-0 shrink whitespace-nowrap"
+					className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-200 font-medium text-xs shadow-xs shrink-0 whitespace-nowrap"
 					data-testid="visit-focus-somatic-alert"
 					role="alert"
 					title={somaticBadges.map((b) => b.title).join(" | ") || "Соматический статус"}
 				>
 					<HeartPulse size={13} className="text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
 					<span className="sm:hidden text-[10px] whitespace-nowrap truncate max-w-[90px]">{somaticText.replace(/^Риск:\s*/i, "")}</span>
-					<span className="hidden sm:inline-block whitespace-nowrap truncate max-w-[220px] align-bottom">{somaticText}</span>
+					<span className="hidden sm:inline whitespace-nowrap">{somaticText}</span>
 				</span>
 			)}
 

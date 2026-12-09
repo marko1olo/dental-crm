@@ -106,7 +106,7 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 			style={{
 				position: "fixed",
 				inset: 0,
-				zIndex: 1000,
+				zIndex: 100,
 				background: "rgba(0,0,0,0.5)",
 				backdropFilter: "blur(4px)",
 				display: "flex",

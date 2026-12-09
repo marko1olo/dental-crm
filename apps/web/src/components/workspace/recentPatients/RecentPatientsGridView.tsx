@@ -32,7 +32,7 @@ export function RecentPatientsGridView({
 							<Zap size={18} />
 						</div>
 						<div>
-							<div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", color: "var(--teal, #0d9488)", letterSpacing: "0.5px" }}>Быстрый возврат к приёму</div>
+							<div style={{ fontSize: "11px", fontWeight: 700, color: "var(--teal, #0d9488)", letterSpacing: "0.3px" }}>Быстрый возврат к приёму</div>
 							<div style={{ fontSize: "14px", fontWeight: 700, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeLastPatient.patientName}</div>
 						</div>
 					</div>

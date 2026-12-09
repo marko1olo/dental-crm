@@ -48,7 +48,7 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 					</div>
 					<div className="flex items-center gap-2.5 shrink-0 ml-2">
 						<span
-							className={`px-2.5 py-0.5 rounded-full text-xs font-semibold hidden sm:inline-block truncate max-w-[260px] md:max-w-xs transition-colors ${
+							className={`px-2.5 py-0.5 rounded-full text-xs font-semibold hidden sm:inline-block whitespace-normal text-right leading-snug max-w-[440px] transition-colors ${
 								summary === "Заметок нет"
 									? "bg-[var(--paper-soft)] border border-[var(--glass-border)] text-[var(--muted)]"
 									: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-bold"

@@ -42,6 +42,7 @@ export interface AmbientVisitBarProps {
 	readonly initialProposal?: AmbientClinicalProposal | null | undefined;
 	readonly initialEvidenceItems?: readonly AmbientEvidenceItemDto[] | undefined;
 	readonly compactMobile?: boolean | undefined;
+	readonly inlineHeader?: boolean | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -82,6 +83,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 	initialProposal = null,
 	initialEvidenceItems,
 	compactMobile = false,
+	inlineHeader = false,
 	className = "",
 }) => {
 	const [proposal, setProposal] = useState<AmbientClinicalProposal | null>(initialProposal);
@@ -320,6 +322,186 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 		spoolStatus.pendingCount > 0
 			? `Запись сохраняется локально (${spoolStatus.pendingCount})`
 			: "Запись сохраняется локально";
+
+	if (inlineHeader) {
+		return (
+			<section
+				className={[
+					"ambient-visit-bar inline-flex flex-col items-end gap-1 max-w-full",
+					className,
+				].join(" ")}
+				data-testid="ambient-visit-bar"
+				aria-label="Голосовой ассистент приёма"
+			>
+				<div className="flex items-center gap-1.5 min-h-[28px] flex-nowrap">
+					{isRecording && (
+						<span
+							className="inline-flex items-center gap-1.5 text-xs text-[var(--primary)] font-semibold max-w-[180px] truncate"
+							data-testid="ambient-recording-status"
+						>
+							<span
+								className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse shrink-0"
+								style={{
+									transform: `scale(${1 + Math.min(0.45, audioLevel * 0.4)})`,
+								}}
+							/>
+							<span className="truncate">{liveSnippet || "Запись приёма..."}</span>
+						</span>
+					)}
+					{!isRecording && lastAppliedSummary && (
+						<div className="flex items-center gap-1 text-xs min-w-0">
+							<span className="text-[var(--primary)] font-medium max-w-[160px] truncate">
+								{lastAppliedSummary}
+							</span>
+							{persistedEvidenceEntries.length > 0 && (
+								<AmbientLinkedEvidenceBadge
+									evidenceItems={persistedEvidenceEntries}
+									label="Источник"
+									testId="ambient-applied-evidence-badge"
+								/>
+							)}
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={handleUndoLast}
+								className="h-7 min-h-[28px] px-2 text-xs shrink-0 whitespace-nowrap"
+								leftIcon={<RotateCcw size={13} />}
+								data-testid="ambient-undo-btn"
+							>
+								Отменить
+							</DenteButton>
+						</div>
+					)}
+					{!isRecording && !lastAppliedSummary && persistedEvidenceEntries.length > 0 && (
+						<AmbientLinkedEvidenceBadge
+							evidenceItems={persistedEvidenceEntries}
+							label={`Источники (${persistedEvidenceEntries.length})`}
+							testId="ambient-persisted-evidence-badge"
+						/>
+					)}
+					{showLocalSpoolIndicator && (
+						<span data-testid="ambient-offline-spool-badge" className="inline-flex shrink-0">
+							<DenteBadge
+								tone="warning"
+								icon={<CloudOff className="w-3 h-3 shrink-0" />}
+							>
+								{localSpoolText}
+							</DenteBadge>
+						</span>
+					)}
+					<DenteButton
+						type="button"
+						variant={isRecording ? "destructive" : "secondary"}
+						size="sm"
+						onClick={() => void toggleDictation()}
+						className="h-7 min-h-[28px] px-2.5 text-xs shrink-0 whitespace-nowrap"
+						data-testid="ambient-voice-toggle-btn"
+						title={`${activeEngineLabel} — для формулы, дневника и сметы`}
+						leftIcon={isRecording ? <MicOff size={14} /> : <Mic size={14} />}
+					>
+						{isRecording ? "Стоп записи" : isConnecting ? "Подключение" : "Голос приёма"}
+					</DenteButton>
+				</div>
+
+				{proposal && (
+					<div
+						className="flex flex-wrap items-center justify-between gap-2 pt-1.5 pb-0.5 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs w-full"
+						data-testid="ambient-ghost-staging"
+					>
+						<div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+							<span className="text-xs font-semibold text-[var(--primary)] whitespace-nowrap">
+								Черновик приёма:
+							</span>
+							{proposal.teethUpdates.map((tooth) => (
+								<span
+									key={tooth.toothNumber}
+									className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--ink)] font-medium whitespace-nowrap"
+									data-testid={`ambient-chip-tooth-${tooth.toothNumber}`}
+								>
+									<span>{`Зуб ${tooth.toothNumber}: ${tooth.label}`}</span>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={() => removeToothFromProposal(tooth.toothNumber)}
+										className="h-5 w-5 min-h-0 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										aria-label={`Убрать зуб ${tooth.toothNumber}`}
+										leftIcon={<X size={12} />}
+									/>
+								</span>
+							))}
+							{odontogramEvidence.length > 0 && (
+								<AmbientLinkedEvidenceBadge
+									evidenceItems={odontogramEvidence}
+									label="Цитата (зубы)"
+									testId="ambient-evidence-odontogram"
+								/>
+							)}
+							{Object.keys(proposal.soapPatch).length > 0 && (
+								<span className="inline-flex items-center gap-1">
+									<span
+										className="inline-flex items-center px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap"
+										data-testid="ambient-chip-soap"
+									>
+										{`Дневник (${Object.keys(proposal.soapPatch).length})`}
+									</span>
+									{diaryEvidence.length > 0 && (
+										<AmbientLinkedEvidenceBadge
+											evidenceItems={diaryEvidence}
+											label="Цитата (дневник)"
+											testId="ambient-evidence-diary"
+										/>
+									)}
+								</span>
+							)}
+							{proposal.billingItems.length > 0 && (
+								<span className="inline-flex items-center gap-1">
+									<span
+										className="inline-flex items-center px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] whitespace-nowrap font-mono tabular-nums"
+										data-testid="ambient-chip-billing"
+									>
+										{`Смета: ${proposal.billingItems.length} усл.`}
+									</span>
+									{billingEvidence.length > 0 && (
+										<AmbientLinkedEvidenceBadge
+											evidenceItems={billingEvidence}
+											label="Цитата (смета)"
+											testId="ambient-evidence-billing"
+										/>
+									)}
+								</span>
+							)}
+						</div>
+
+						<div className="flex items-center gap-1.5 shrink-0">
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={handleDismissProposal}
+								className="shrink-0 whitespace-nowrap"
+								data-testid="ambient-dismiss-btn"
+							>
+								Сбросить
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={handleConfirmProposal}
+								className="shrink-0 whitespace-nowrap border-[var(--primary)]/40 text-[var(--primary)]"
+								leftIcon={<Check size={14} />}
+								data-testid="ambient-apply-proposal-btn"
+							>
+								Применить к приёму
+							</DenteButton>
+						</div>
+					</div>
+				)}
+			</section>
+		);
+	}
 
 	return (
 		<section

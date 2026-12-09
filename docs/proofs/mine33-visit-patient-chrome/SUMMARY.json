@@ -1,0 +1,329 @@
+[
+  {
+    "file": "visit_pc_light_1440x900.png",
+    "bytes": 291905,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "VIEWPORT_CLIPPED_CONTROLS",
+        "message": "[?x?] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Автономный кабинет врача DENTE\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=226>clientW=210).",
+        "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 167,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Завершить приём"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "visitHeaderHeightPx": 87,
+      "visitHeaderBottomPx": 167,
+      "completeVisitCtaText": "Завершить приём",
+      "visitTabsRowCount": 1
+    }
+  },
+  {
+    "file": "visit_pc_dark_1440x900.png",
+    "bytes": 294968,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "VIEWPORT_CLIPPED_CONTROLS",
+        "message": "[?x?] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Автономный кабинет врача DENTE\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=226>clientW=210).",
+        "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 168,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Завершить приём"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "visitHeaderHeightPx": 87,
+      "visitHeaderBottomPx": 168,
+      "completeVisitCtaText": "Завершить приём",
+      "visitTabsRowCount": 1
+    }
+  },
+  {
+    "file": "visit_pc_light_1366x768.png",
+    "bytes": 279374,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "VIEWPORT_CLIPPED_CONTROLS",
+        "message": "[?x?] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Автономный кабинет врача DENTE\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=226>clientW=210).",
+        "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 171,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Завершить приём"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "visitHeaderHeightPx": 91,
+      "visitHeaderBottomPx": 171,
+      "completeVisitCtaText": "Завершить приём",
+      "visitTabsRowCount": 1
+    }
+  },
+  {
+    "file": "visit_mobile_light_390x844.png",
+    "bytes": 146821,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "VIEWPORT_CLIPPED_CONTROLS",
+        "message": "[?x?] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Автономный кабинет врача DENTE\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=193>clientW=184).",
+        "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 221,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Далее: 2. Осмотр"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "visitHeaderHeightPx": null,
+      "visitHeaderBottomPx": null,
+      "completeVisitCtaText": null,
+      "visitTabsRowCount": 0
+    }
+  },
+  {
+    "file": "visit_mobile_dark_390x844.png",
+    "bytes": 144814,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "VIEWPORT_CLIPPED_CONTROLS",
+        "message": "[?x?] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Автономный кабинет врача DENTE\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=193>clientW=184).",
+        "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 221,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Далее: 2. Осмотр"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "visitHeaderHeightPx": null,
+      "visitHeaderBottomPx": null,
+      "completeVisitCtaText": null,
+      "visitTabsRowCount": 0
+    }
+  },
+  {
+    "file": "patient_card_pc_light_1440x900.png",
+    "bytes": 86802,
+    "okSize": true,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 160,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Сохранить"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "modalOpen": true,
+      "headerHeightPx": 52,
+      "tabsBarHeightPx": 41,
+      "combinedModalChromePx": 93,
+      "tabsRowCount": 1,
+      "balanceBadgeText": "15 000,00 ₽",
+      "closeButtonsCount": 1
+    }
+  },
+  {
+    "file": "patient_card_pc_dark_1440x900.png",
+    "bytes": 84540,
+    "okSize": true,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 159,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Сохранить"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "modalOpen": true,
+      "headerHeightPx": 49,
+      "tabsBarHeightPx": 41,
+      "combinedModalChromePx": 90,
+      "tabsRowCount": 1,
+      "balanceBadgeText": null,
+      "closeButtonsCount": 1
+    }
+  },
+  {
+    "file": "patient_card_pc_light_1366x768.png",
+    "bytes": 77461,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[?x?] Наезд кнопок/FAB друг на друга (2 пар): \"Заметки и особенности обслуживанияЗ\" ∩ \"Отмена\" (100x24), \"Заметки и особенности обслуживанияЗ\" ∩ \"Сохранить\" (130x24).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 117,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Сохранить"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "modalOpen": true,
+      "headerHeightPx": 49,
+      "tabsBarHeightPx": 41,
+      "combinedModalChromePx": 90,
+      "tabsRowCount": 1,
+      "balanceBadgeText": null,
+      "closeButtonsCount": 1
+    }
+  },
+  {
+    "file": "patient_card_mobile_light_390x844.png",
+    "bytes": 111930,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[?x?] Наезд кнопок/FAB друг на друга (3 пар): \"НПВП / Аспирин (Норма)\" ∩ \"Отмена\" (162x28), \"НПВП / Аспирин (Норма)\" ∩ \"Сохранить\" (47x28), \"Латекс (Норма)\" ∩ \"Отмена\" (152x8).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 0,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Сохранить"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "modalOpen": true,
+      "headerHeightPx": 113,
+      "tabsBarHeightPx": 53,
+      "combinedModalChromePx": 166,
+      "tabsRowCount": 0,
+      "balanceBadgeText": null,
+      "closeButtonsCount": 1
+    }
+  },
+  {
+    "file": "patient_card_mobile_dark_390x844.png",
+    "bytes": 112998,
+    "okSize": true,
+    "xrayPassed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[?x?] Наезд кнопок/FAB друг на друга (3 пар): \"НПВП / Аспирин (Норма)\" ∩ \"Отмена\" (162x28), \"НПВП / Аспирин (Норма)\" ∩ \"Сохранить\" (47x28), \"Латекс (Норма)\" ∩ \"Отмена\" (152x8).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      }
+    ],
+    "warnings": [],
+    "topChromeHeightPx": 0,
+    "primaryCtaCount": 1,
+    "primaryCtas": [
+      "Сохранить"
+    ],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "modalOpen": true,
+      "headerHeightPx": 113,
+      "tabsBarHeightPx": 53,
+      "combinedModalChromePx": 166,
+      "tabsRowCount": 0,
+      "balanceBadgeText": null,
+      "closeButtonsCount": 1
+    }
+  },
+  {
+    "file": "omnibar_pc_light_1440x900.png",
+    "bytes": 31703,
+    "okSize": true,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 0,
+    "primaryCtaCount": 0,
+    "primaryCtas": [],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "omnibarOpen": true,
+      "hasCssDialogMotionClass": true
+    }
+  },
+  {
+    "file": "omnibar_pc_dark_1440x900.png",
+    "bytes": 30644,
+    "okSize": true,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 0,
+    "primaryCtaCount": 0,
+    "primaryCtas": [],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "omnibarOpen": true,
+      "hasCssDialogMotionClass": true
+    }
+  },
+  {
+    "file": "omnibar_mobile_light_390x844.png",
+    "bytes": 56749,
+    "okSize": true,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 0,
+    "primaryCtaCount": 0,
+    "primaryCtas": [],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "omnibarOpen": true,
+      "hasCssDialogMotionClass": true
+    }
+  },
+  {
+    "file": "omnibar_mobile_dark_390x844.png",
+    "bytes": 55420,
+    "okSize": true,
+    "xrayPassed": true,
+    "blockers": [],
+    "warnings": [],
+    "topChromeHeightPx": 0,
+    "primaryCtaCount": 0,
+    "primaryCtas": [],
+    "horizontalOverflowPx": 0,
+    "customMetrics": {
+      "omnibarOpen": true,
+      "hasCssDialogMotionClass": true
+    }
+  }
+]

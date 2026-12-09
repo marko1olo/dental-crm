@@ -107,7 +107,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 			style={{
 				position: "fixed",
 				inset: 0,
-				zIndex: 9999,
+				zIndex: 100,
 				backgroundColor: "rgba(0, 0, 0, 0.8)",
 				backdropFilter: "blur(4px)",
 				display: "flex",

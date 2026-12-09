@@ -26,6 +26,18 @@
 		animation: apple-soft-fade-in var(--motion-normal, 220ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 	}
 
+	.dente-backdrop-enter {
+		animation: fade-in var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
+	}
+
+	.dente-dialog-enter {
+		animation: dente-dialog-in var(--motion-fast, 150ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+	}
+
+	.dente-popover-enter {
+		animation: dente-popover-in var(--motion-fast, 150ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+	}
+
 	.tap-feedback {
 		transition: transform var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1));
 	}
@@ -99,6 +111,9 @@
 
 	/* ── Instant Degradation for Low-Spec Hardware & Reduced Motion ───────── */
 	html.low-spec-mode .animate-soft-fade-in,
+	html.low-spec-mode .dente-backdrop-enter,
+	html.low-spec-mode .dente-dialog-enter,
+	html.low-spec-mode .dente-popover-enter,
 	html.low-spec-mode .tap-feedback,
 	html.low-spec-mode .card-lift,
 	html.low-spec-mode .dente-segmented-pill,
@@ -106,15 +121,24 @@
 	html.low-spec-mode .dente-accordion-content,
 	html.low-spec-mode .dente-atmosphere-drift,
 	.low-spec-mode .animate-soft-fade-in,
+	.low-spec-mode .dente-backdrop-enter,
+	.low-spec-mode .dente-dialog-enter,
+	.low-spec-mode .dente-popover-enter,
 	.low-spec-mode .tap-feedback,
 	.low-spec-mode .card-lift,
 	.low-spec-mode .dente-segmented-pill,
 	.low-spec-mode .dente-segmented-bar [role="tab"],
 	.low-spec-mode .dente-accordion-content,
 	.low-spec-mode .dente-atmosphere-drift,
+	[data-low-spec-tier="true"] .dente-backdrop-enter,
+	[data-low-spec-tier="true"] .dente-dialog-enter,
+	[data-low-spec-tier="true"] .dente-popover-enter,
 	[data-low-spec-tier="true"] .dente-segmented-pill,
 	[data-low-spec-tier="true"] .dente-accordion-content,
 	[data-low-spec-tier="true"] .dente-atmosphere-drift,
+	[data-low-spec="true"] .dente-backdrop-enter,
+	[data-low-spec="true"] .dente-dialog-enter,
+	[data-low-spec="true"] .dente-popover-enter,
 	[data-low-spec="true"] .dente-segmented-pill,
 	[data-low-spec="true"] .dente-accordion-content,
 	[data-low-spec="true"] .dente-atmosphere-drift {
@@ -135,6 +159,9 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.animate-soft-fade-in,
+		.dente-backdrop-enter,
+		.dente-dialog-enter,
+		.dente-popover-enter,
 		.tap-feedback,
 		.card-lift,
 		.dente-segmented-pill,
@@ -214,5 +241,27 @@
 	}
 	100% {
 		transform: translate3d(1.5%, 0, 0) scale(1.06);
+	}
+}
+
+@keyframes dente-dialog-in {
+	from {
+		opacity: 0;
+		transform: translateY(-10px) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes dente-popover-in {
+	from {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
 	}
 }

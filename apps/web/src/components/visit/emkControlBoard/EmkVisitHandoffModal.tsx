@@ -53,7 +53,7 @@ export function EmkVisitHandoffModal({
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				zIndex: 9999,
+				zIndex: 100,
 				padding: "16px",
 			}}
 		>

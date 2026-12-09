@@ -1,5 +1,6 @@
 import { generateUuidV7 } from "@dental/shared";
-import { denteAdminSecretRequestHeaders, type AppointmentScheduleDraft } from "../../../AppHelpers";
+import type { AppointmentScheduleDraft } from "../../../AppHelpers";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { type Canonical5LabStatus, buildLabAppointmentDraft } from "../../lab/labMath";
@@ -25,11 +26,10 @@ export async function transitionLabOrderStatus(orderId: string, targetStatus: Ca
 	try {
 		const res = await fetch(`/api/lab/orders/${orderId}/status`, {
 			method: "PATCH",
-			headers: {
+			headers: denteClinicalMutationHeaders({
 				"Content-Type": "application/json",
 				"Idempotency-Key": generateUuidV7(),
-				...denteAdminSecretRequestHeaders(),
-			},
+			}),
 			body: JSON.stringify({ status: targetStatus }),
 		});
 		if (res.ok) {
@@ -111,10 +111,9 @@ export async function deleteLabOrder(id: string, onDone: () => void) {
 	try {
 		const res = await fetch(`/api/lab/orders/${id}`, {
 			method: "DELETE",
-			headers: {
+			headers: denteClinicalMutationHeaders({
 				"Idempotency-Key": generateUuidV7(),
-				...denteAdminSecretRequestHeaders(),
-			},
+			}),
 		});
 		if (res.ok) {
 			showToast("Заказ ЗТЛ удален", "success");

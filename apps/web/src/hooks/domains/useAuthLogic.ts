@@ -1,11 +1,19 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
 	type AdminSecretUnlockDomain,
-	denteAdminSecretRequestHeaders,
 	operatorWorkflowFailureMessage,
 } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
+import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../lib/panelStateText";
+
+function readErrorStatus(error: unknown): number | null {
+	if (typeof error === "object" && error !== null && "status" in error) {
+		const status = error.status;
+		return typeof status === "number" ? status : null;
+	}
+	return null;
+}
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { useShallow } from "zustand/react/shallow";
@@ -270,7 +278,7 @@ export function useAuthLogic({
 					showToast(
 						actionFailureToast(
 							"Операция завершилась ошибкой",
-							(loadError as { status?: number })?.status ?? null,
+							readErrorStatus(loadError),
 						),
 						"error",
 					);
@@ -310,7 +318,7 @@ export function useAuthLogic({
 				showToast(
 					actionFailureToast(
 						"Операция завершилась ошибкой",
-						(loadError as { status?: number })?.status ?? null,
+						readErrorStatus(loadError),
 					),
 					"error",
 				);

@@ -4,13 +4,15 @@
  */
 
 import {
+	generateUuidV7,
 	type Dashboard,
 } from "@dental/shared";
 import {
 	isPlainRecord,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretRequestHeaders,
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
 import {
 	logger,
@@ -441,10 +443,10 @@ export function persistUiPreferences(
 }
 
 export async function loadServerUiPreferences(
-	adminSecret?: string,
+	_adminSecret?: string,
 ): Promise<UiPreferences | null> {
 	const response = await fetch(uiPreferencesServerPath, {
-		headers: denteAdminSecretRequestHeaders({}, adminSecret),
+		headers: denteClinicalReadHeaders(),
 	});
 	if (!response.ok) return null;
 	const payload: unknown = await response.json();
@@ -454,14 +456,14 @@ export async function loadServerUiPreferences(
 
 export async function saveServerUiPreferences(
 	preferences: UiPreferences,
-	adminSecret?: string,
+	_adminSecret?: string,
 ): Promise<void> {
 	const response = await fetch(uiPreferencesServerPath, {
 		method: "PUT",
-		headers: denteAdminSecretRequestHeaders(
-			{ "Content-Type": "application/json" },
-			adminSecret,
-		),
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
 		body: JSON.stringify(preferences),
 	});
 	if (!response.ok) {

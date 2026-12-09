@@ -1,8 +1,12 @@
+import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { AUTHED_API_FILE_FAILURE, fetchAuthedApiFileObjectUrl } from "../../../lib/authedApiFile";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -22,7 +26,7 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 		setError(null);
 		try {
 			const res = await fetch(`/api/patients/${encodeURIComponent(id)}/attachments`, {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			const raw = await res.text();
 			if (!res.ok) {
@@ -58,7 +62,7 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 			formData.append("file", file, file.name);
 			const res = await fetch(`/api/patients/${encodeURIComponent(id)}/attachments`, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalMutationHeaders({ "Idempotency-Key": generateUuidV7() }),
 				body: formData,
 			});
 			const raw = await res.text();

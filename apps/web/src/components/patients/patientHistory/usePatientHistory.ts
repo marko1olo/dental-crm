@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dashboard } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ClinicalSpecialty, ClinicalVisitItem } from "./types";
@@ -73,7 +73,7 @@ export function usePatientHistory({
 		async function fetchRecords() {
 			try {
 				const res = await fetch(`/api/patients/${encodeURIComponent(cleanId)}/records`, {
-					headers: denteAdminSecretRequestHeaders(),
+					headers: denteClinicalReadHeaders(),
 				});
 				if (!res.ok) {
 					if (isMounted) setServerVisits([]);

@@ -425,8 +425,7 @@ export function CephalometricPresetsBar({
 	if (variant === "tab1") {
 		return (
 			<div
-				className="mb-3.5 p-3 rounded-xl bg-slate-900/95 border border-slate-800 shrink-0 flex flex-col gap-2"
-				style={{ backgroundColor: "#0f172a", borderColor: "#1e293b" }}
+				className="mb-3.5 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shrink-0 flex flex-col gap-2"
 				data-testid="tab1-ceph-presets-toolbar"
 			>
 				<div className="flex items-center justify-between gap-2">

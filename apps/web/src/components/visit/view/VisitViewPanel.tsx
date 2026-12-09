@@ -58,14 +58,20 @@ export function VisitViewPanel({ s }: VisitViewPanelProps) {
 					onOpenVisiographComparison={() => s.setIsVisiographComparisonModalOpen(true)}
 					setIsVisiographComparisonModalOpen={s.setIsVisiographComparisonModalOpen}
 				/>
-				<AmbientVisitBar
-					patientId={s.activePatient?.id}
-					visitId={s.activeAppointment?.id}
-					specialty={s.activeDoctor?.specialty}
-					updateVisitNoteField={s.updateVisitNoteField}
-					setToothState={s.setToothState}
+				<VisitTabNav
+					activeTab={s.visitSubViewTab}
+					onTabChange={s.handleTabChange}
+					trailingSlot={
+						<AmbientVisitBar
+							inlineHeader
+							patientId={s.activePatient?.id}
+							visitId={s.activeAppointment?.id}
+							specialty={s.activeDoctor?.specialty}
+							updateVisitNoteField={s.updateVisitNoteField}
+							setToothState={s.setToothState}
+						/>
+					}
 				/>
-				<VisitTabNav activeTab={s.visitSubViewTab} onTabChange={s.handleTabChange} />
 			</header>
 
 			<VisitTabContent

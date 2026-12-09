@@ -94,12 +94,13 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 
 		return (
 			<div
-				className={`flex flex-wrap sm:flex-nowrap items-center justify-between px-4 sm:px-6 min-h-14 py-2.5 border-b border-[var(--line)] bg-[var(--paper)] gap-2.5 sm:gap-3 min-w-0 shrink-0 print:hidden ${
+				data-testid="patient-card-modal-header"
+				className={`flex flex-wrap sm:flex-nowrap items-center justify-between px-4 sm:px-5 min-h-[48px] py-2 sm:py-1.5 border-b border-[var(--line)] bg-[var(--paper)] gap-2 sm:gap-2.5 min-w-0 shrink-0 print:hidden ${
 					isAnySubModalOpen ? "max-sm:hidden" : ""
 				}`}
 			>
-				<div className="flex items-start sm:items-center gap-3 min-w-0 flex-1 order-1">
-					<div className="w-9 h-9 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center shrink-0">
+				<div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1 order-1">
+					<div className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center shrink-0">
 						<User className="w-4 h-4 shrink-0" />
 					</div>
 					<div className="min-w-0 flex-1">
@@ -120,22 +121,20 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 										: patientData.fullName || "Медицинская карта пациента"}
 								</span>
 							</h2>
-							{!isCreateMode && mode !== "create" && Boolean(patientData.id) && (
+							{!isCreateMode && mode !== "create" && Boolean(patientData.id) && rawBalanceKopecks !== 0 && (
 								<span
 									data-testid="patient-studio-balance"
 									className={`h-6 px-2 text-xs font-mono font-medium tracking-tight text-right tabular-nums rounded-full border inline-flex items-center shrink-0 ${
 										rawBalanceKopecks < 0
 											? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-line)]"
-											: rawBalanceKopecks > 0
-												? "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
-												: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
+											: "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
 									}`}
 								>
 									{formatKopecksToRub(rawBalanceKopecks)}
 								</span>
 							)}
 						</div>
-						<div className="text-xs text-[var(--ink-muted)] m-0 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-normal truncate">
+						<div className="text-xs text-[var(--ink-muted)] m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-tight truncate">
 							{isCreateMode ? (
 								<span>Быстрое оформление пациента без лишних полей</span>
 							) : (
@@ -183,7 +182,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								variant="secondary"
 								data-testid="btn-patient-open-emr-studio"
 								onClick={onOpenMedicalRecordStudio}
-								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0 shadow-xs"
+								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 shadow-xs"
 								title="Открыть электронную карту (ЭМК)"
 								leftIcon={<ClipboardList className="w-4 h-4 shrink-0" />}
 							>
@@ -195,12 +194,11 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								variant="secondary"
 								data-testid="patient-studio-new-btn"
 								onClick={() => onSetActiveMode("create")}
-								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
+								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
 								title="Регистрация нового пациента"
 								leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 							>
-								<span className="sm:hidden">Новый</span>
-								<span className="hidden sm:inline">Новый пациент</span>
+								<span>Новый пациент</span>
 							</DenteButton>
 
 							<div className="relative shrink-0" ref={moreRef}>

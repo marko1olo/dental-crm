@@ -14,7 +14,7 @@ import React, { useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { kopecksToRubles, rublesToKopecks, type WorkspaceOverlayStudio } from "@dental/shared";
 import {
-	Activity, Camera, ClipboardList, FileCheck, FileText, FlaskConical,
+	Activity, Camera, ChevronDown, ClipboardList, FileCheck, FileText, FlaskConical,
 	HeartPulse, History, Scan, ShieldAlert, ShieldCheck, Users, Wallet,
 } from "lucide-react";
 import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
@@ -27,7 +27,7 @@ import { deleteOfflineDraft } from "../../services/offline/storage/idbDraftOps";
 import { ToothMolar } from "../icons/DentalIcons";
 import { SomaticAnamnesisCard } from "../clinical/SomaticAnamnesisCard";
 import { PerioStudioModal } from "../perio/PerioStudioModal";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteDropdownMenu, DenteSelect } from "../ui";
 import { PatientGeneralInfoTab } from "./tabs/PatientGeneralInfoTab";
 import { PatientFinanceTab } from "./tabs/PatientFinanceTab";
 import { PatientRadiologyTab } from "./tabs/PatientRadiologyTab";
@@ -50,19 +50,19 @@ import type { PatientCardTab, PatientModalMode, PatientCardModalProps } from "./
 import { toCanonicalPatient, createPatientCreationOptions } from "./patientCardModalModules/patientCardModalTypes";
 
 const TABS = [
-	{ id: "general", testId: "tab-patient-general", label: "Паспортные данные", Icon: FileText },
-	{ id: "anamnesis", testId: "tab-patient-anamnesis", label: "Анамнез", Icon: HeartPulse },
-	{ id: "treatmentPlans", testId: "tab-patient-treatment-plans", label: "План лечения", Icon: ClipboardList },
-	{ id: "labOrders", testId: "tab-patient-lab-orders", label: "Лаборатория (ЗТЛ)", Icon: FlaskConical },
-	{ id: "visits", testId: "tab-patient-visits", label: "Визиты и файлы", Icon: History },
-	{ id: "finance", testId: "tab-patient-finance", label: "Счета и баланс", Icon: Wallet },
-	{ id: "radiology", testId: "tab-patient-radiology", label: "Снимки и КТ", Icon: Scan },
-	{ id: "photos", testId: "tab-patient-photos", label: "Фотопротокол", Icon: Camera },
-	{ id: "formula", testId: "tab-patient-formula", label: "Формула", Icon: ToothMolar },
-	{ id: "perio", testId: "tab-patient-perio", label: "Пародонтология", Icon: Activity },
-	{ id: "documents", testId: "tab-patient-documents", label: "Документы", Icon: FileCheck },
-	{ id: "reclamations", testId: "tab-patient-reclamations", label: "Рекламации", Icon: ShieldAlert },
-	{ id: "family", testId: "tab-patient-family", label: "Семья", Icon: Users },
+	{ id: "general", testId: "tab-patient-general", label: "Паспорт", fullLabel: "Паспортные данные", primary: true, Icon: FileText },
+	{ id: "anamnesis", testId: "tab-patient-anamnesis", label: "Анамнез", fullLabel: "Анамнез", primary: true, Icon: HeartPulse },
+	{ id: "treatmentPlans", testId: "tab-patient-treatment-plans", label: "План", fullLabel: "План лечения", primary: true, Icon: ClipboardList },
+	{ id: "visits", testId: "tab-patient-visits", label: "Визиты", fullLabel: "Визиты и файлы", primary: true, Icon: History },
+	{ id: "finance", testId: "tab-patient-finance", label: "Счета", fullLabel: "Счета и баланс", primary: true, Icon: Wallet },
+	{ id: "radiology", testId: "tab-patient-radiology", label: "Снимки", fullLabel: "Снимки и КТ", primary: true, Icon: Scan },
+	{ id: "documents", testId: "tab-patient-documents", label: "Документы", fullLabel: "Документы", primary: true, Icon: FileCheck },
+	{ id: "family", testId: "tab-patient-family", label: "Семья", fullLabel: "Семья", primary: true, Icon: Users },
+	{ id: "labOrders", testId: "tab-patient-lab-orders", label: "Лаборатория (ЗТЛ)", fullLabel: "Лаборатория (ЗТЛ)", primary: false, Icon: FlaskConical },
+	{ id: "photos", testId: "tab-patient-photos", label: "Фотопротокол", fullLabel: "Фотопротокол", primary: false, Icon: Camera },
+	{ id: "formula", testId: "tab-patient-formula", label: "Формула", fullLabel: "Зубная формула", primary: false, Icon: ToothMolar },
+	{ id: "perio", testId: "tab-patient-perio", label: "Пародонтология", fullLabel: "Пародонтология", primary: false, Icon: Activity },
+	{ id: "reclamations", testId: "tab-patient-reclamations", label: "Рекламации", fullLabel: "Рекламации", primary: false, Icon: ShieldAlert },
 ] as const;
 
 function toPatientCardTab(value: string): PatientCardTab | null {
@@ -259,11 +259,11 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		>
 			<div
 				data-testid="patient-card-modal"
-				className={`bg-[var(--paper-strong)] border border-[var(--glass-border)] rounded-t-[24px] sm:rounded-2xl shadow-2xl max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden text-[var(--ink)] print:border-none print:shadow-none print:max-h-none print:rounded-none ${className}`}
+				className={`bg-[var(--paper-strong)] border border-[var(--glass-border)] rounded-t-[24px] sm:rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90dvh] sm:max-h-[92vh] flex flex-col overflow-hidden text-[var(--ink)] print:border-none print:shadow-none print:max-h-none print:rounded-none ${className}`}
 				onClick={(e) => e.stopPropagation()}
 			>
 				{/* Алиас контейнера для канонической студии картотеки пациентов (SSOT) */}
-				<div data-testid="patient-studio-modal" style={{ display: "contents" }}>
+				<div data-testid="patient-studio-modal" className="flex flex-col flex-1 min-h-0 overflow-hidden">
 					{/* Мобильный хэндл шторки (Apple HIG Bottom Sheet: 36x4px / w-9 h-1) */}
 					<div className="sm:hidden w-9 h-1 bg-[var(--line-strong)] rounded-full mx-auto my-2 shrink-0" aria-hidden="true" />
 
@@ -297,58 +297,101 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 						<PatientCardSomaticAlert safetyEvaluation={safetyEvaluation} onOpenAnamnesis={setActiveTab} />
 					)}
 
-					{/* ── ТАБЫ НАВИГАЦИИ КАРТОЧКИ (ПК: табы в строку, Мобайл: компактный нативный select 44px) ── */}
+					{/* ── ТАБЫ НАВИГАЦИИ КАРТОЧКИ (ПК: 1 компактный горизонтальный ряд без переноса, Мобайл: DenteSelect 44px) ── */}
 					{!isCreateMode && (
-						<div className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--glass-border)] bg-[var(--paper-soft)]/60 print:hidden">
+						<div
+							data-testid="patient-card-tabs-bar"
+							className="flex items-center gap-2 px-3 sm:px-4 py-1 border-b border-[var(--glass-border)] bg-[var(--paper-soft)]/60 shrink-0 print:hidden"
+						>
 							<div className="sm:hidden flex-1 min-w-0">
-								<select
-									aria-label="Раздел карты пациента"
-									data-testid="patient-card-mobile-tab-select"
+								<DenteSelect
+									ariaLabel="Раздел карты пациента"
+									testId="patient-card-mobile-tab-select"
 									value={activeTab}
-									onChange={(e) => {
-										const nextTab = toPatientCardTab(e.target.value);
+									onChange={(val) => {
+										const nextTab = toPatientCardTab(val);
 										if (nextTab) setActiveTab(nextTab);
 									}}
-									className="w-full min-h-[44px] h-11 px-3 rounded-xl text-sm font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
-								>
-									{visibleTabs.map((tab) => (
-										<option key={tab.id} value={tab.id}>
-											{tab.label}
-										</option>
-									))}
-								</select>
+									options={visibleTabs.map((tab) => ({
+										value: tab.id,
+										label: tab.fullLabel,
+									}))}
+								/>
 							</div>
-							<div
-								role="tablist"
-								aria-label="Разделы карты пациента"
-								className="hidden sm:flex flex-1 min-w-0 items-center flex-wrap gap-1.5 py-0.5"
-							>
-								{visibleTabs.map((tab) => {
-									const isActive = activeTab === tab.id;
-									const Icon = tab.Icon;
+							<div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
+								<div
+									role="tablist"
+									aria-label="Разделы карты пациента"
+									className="flex items-center flex-nowrap gap-1 h-8 min-w-0"
+								>
+									{visibleTabs
+										.filter((tab) => tab.primary)
+										.map((tab) => {
+											const isActive = activeTab === tab.id;
+											const Icon = tab.Icon;
+											return (
+												<DenteButton
+													key={tab.id}
+													type="button"
+													variant="ghost"
+													size="sm"
+													role="tab"
+													aria-selected={isActive}
+													data-testid={tab.testId}
+													title={tab.fullLabel}
+													className={`min-h-[30px] h-[30px] px-2 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
+														isActive
+															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
+															: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
+													}`}
+													onClick={() => {
+														setActiveTab(tab.id);
+													}}
+													leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
+												>
+													<span>{tab.label}</span>
+												</DenteButton>
+											);
+										})}
+								</div>
+								{(() => {
+									const overflowTabs = visibleTabs.filter((tab) => !tab.primary);
+									if (overflowTabs.length === 0) return null;
+									const activeOverflow = overflowTabs.find((tab) => tab.id === activeTab);
 									return (
-										<DenteButton
-											key={tab.id}
-											type="button"
-											variant="ghost"
-											size="sm"
-											role="tab"
-											aria-selected={isActive}
-											data-testid={tab.testId}
-											className={`min-h-[32px] h-8 px-2.5 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
-												isActive
-													? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
-													: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
-											}`}
-											onClick={() => {
-												setActiveTab(tab.id);
-											}}
-											leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
-										>
-											<span>{tab.label}</span>
-										</DenteButton>
+										<DenteDropdownMenu
+											align="end"
+											title="Дополнительные разделы"
+											testId="patient-card-more-tabs-menu"
+											trigger={
+												<DenteButton
+													type="button"
+													variant="ghost"
+													size="sm"
+													data-testid="patient-card-more-tabs-btn"
+													className={`min-h-[30px] h-[30px] px-2 text-xs rounded-lg gap-1 shrink-0 whitespace-nowrap border ${
+														activeOverflow
+															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
+															: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
+													}`}
+													rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" />}
+												>
+													<span>{activeOverflow ? activeOverflow.label : "Ещё"}</span>
+												</DenteButton>
+											}
+											items={overflowTabs.map((tab) => {
+												const Icon = tab.Icon;
+												return {
+													id: tab.id,
+													label: tab.fullLabel,
+													testId: tab.testId,
+													icon: <Icon className="w-3.5 h-3.5 shrink-0" />,
+													onSelect: () => setActiveTab(tab.id),
+												};
+											})}
+										/>
 									);
-								})}
+								})()}
 							</div>
 
 							{/* Физиологическая норма */}
@@ -357,7 +400,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								variant="secondary"
 								size="sm"
 								data-testid="btn-somatic-healthy-norm"
-								className="px-2.5 shadow-2xs min-h-[44px] h-11 sm:min-h-[32px] sm:h-8 text-xs gap-1.5 shrink-0 whitespace-nowrap"
+								className="px-2.5 shadow-2xs min-h-[44px] h-11 sm:min-h-[30px] sm:h-[30px] text-xs gap-1.5 shrink-0 whitespace-nowrap"
 								onClick={handleApplyNorm}
 								title="Зафиксировать физиологическую норму: соматически здоров / интактные зубы"
 								leftIcon={<ShieldCheck className="w-4 h-4 text-current shrink-0" />}
@@ -370,7 +413,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 					{/* ── ТЕЛО МОДАЛКИ (ОСНОВНОЙ КОНТЕНТ) ── */}
 					<div
 						data-testid={isCreateMode ? "patient-express-registration-form" : "patient-studio-detail-view"}
-						className="p-3 sm:p-4 pb-[calc(100px+env(safe-area-inset-bottom,0px))] sm:pb-4 overflow-y-auto flex-1 min-h-0"
+						className="p-2.5 sm:p-3 overflow-y-auto overflow-x-hidden flex-1 min-h-0 overscroll-contain"
 					>
 						{isCreateMode ? (
 							<PatientCreationModalBody

@@ -205,7 +205,7 @@ export function WhatsappInstanceConnectionCard({
 									style={{
 										width: "220px",
 										height: "220px",
-										background: "#ffffff",
+										background: "var(--qr-plate, #ffffff)",
 										padding: "8px",
 										borderRadius: "8px",
 										border: "1px solid var(--line)",

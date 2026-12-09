@@ -35,7 +35,10 @@ import {
 } from "../utils/localStorageHelpers";
 import { money, moneyUnknownLabel } from "../utils/financeUtils";
 import { countLabel, pluralizeRu, pluralizeRussian } from "../lib/russianPlural.js";
-import { denteAdminSecretRequestHeaders } from "../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
 import { actionFailureToast } from "../lib/panelStateText";
 import {
 	readDenteClinicToken,
@@ -138,7 +141,7 @@ export function normalizeUiLanguageInput(value: unknown): UiLanguage {
 	return isUiLanguage(value) ? value : "ru";
 }
 
-export { denteAdminSecretRequestHeaders };
+export { denteClinicalMutationHeaders, denteClinicalReadHeaders };
 
 export function responseStatusFailureLabel(response: Response): string {
 	if (response.status === 0) return "нет ответа сервера";
@@ -309,25 +312,12 @@ export function loadImageFromDataUrl(
 export const auth = {
 	denteClinicalReadHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
-	): Record<string, string> => {
-		const token = readDenteClinicToken();
-		const headers: Record<string, string> = { ...customHeaders };
-		if (token) headers["x-dente-clinic-token"] = token;
-		if (adminSecret) headers["x-dente-admin-secret"] = adminSecret;
-		return headers;
-	},
+	): Record<string, string> => denteClinicalReadHeaders(customHeaders),
 	denteClinicalMutationHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
-	): Record<string, string> => {
-		const token = readDenteClinicToken();
-		const headers: Record<string, string> = {
+	): Record<string, string> =>
+		denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
 			...customHeaders,
-		};
-		if (token) headers["x-dente-clinic-token"] = token;
-		if (adminSecret) headers["x-dente-admin-secret"] = adminSecret;
-		return headers;
-	},
+		}),
 };

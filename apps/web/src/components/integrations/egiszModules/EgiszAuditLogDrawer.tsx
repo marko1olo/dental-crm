@@ -79,7 +79,7 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 			style={{
 				position: "fixed",
 				inset: 0,
-				zIndex: 9999,
+				zIndex: 100,
 				display: "flex",
 				justifyContent: "flex-end",
 				background: "rgba(0, 0, 0, 0.45)",

@@ -35,8 +35,8 @@ export const PrinterLabelPreviewBox: React.FC<Props> = ({
 			data-testid="label-preview-box"
 			style={{
 				padding: "10px",
-				background: "white",
-				color: "black",
+				background: "var(--paper-strong)",
+				color: "var(--ink)",
 				border: "1px dashed var(--line)",
 				borderRadius: "4px",
 				fontFamily: "monospace",
@@ -46,7 +46,7 @@ export const PrinterLabelPreviewBox: React.FC<Props> = ({
 				boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
 			}}
 		>
-			<div style={{ textAlign: "center", fontWeight: "bold", borderBottom: "1px solid black", paddingBottom: "2px", marginBottom: "4px" }}>
+			<div style={{ textAlign: "center", fontWeight: "bold", borderBottom: "1px solid var(--line-strong)", paddingBottom: "2px", marginBottom: "4px" }}>
 				{isSanpin ? "СТЕРИЛЬНО (СанПиН 3.3686-21)" : "БИОМАТЕРИАЛ PRP"}
 			</div>
 

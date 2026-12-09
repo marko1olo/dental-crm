@@ -132,7 +132,7 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 				<div
 					className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg"
 					style={{
-						background: "#0f172a",
+						background: "var(--paper-soft)",
 						border: "1px solid var(--line)",
 					}}
 				>

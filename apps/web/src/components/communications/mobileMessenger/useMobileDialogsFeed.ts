@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ChannelFilter, CommunicationEvent, MobileCommunicationsMessengerProps, MobilePatientDialogSummary } from "./types";
 
@@ -33,7 +33,7 @@ export function useMobileDialogsFeed(dashboard: MobileCommunicationsMessengerPro
 
 	const fetchServerDialogs = useCallback(async () => {
 		try {
-			const res = await fetch("/api/communications/inbox", { headers: denteAdminSecretRequestHeaders() });
+			const res = await fetch("/api/communications/inbox", { headers: denteClinicalReadHeaders() });
 			if (res.ok) {
 				const data = (await res.json()) as unknown;
 				if (Array.isArray(data) && data.length > 0) {
@@ -92,7 +92,8 @@ export function useMobileDialogsFeed(dashboard: MobileCommunicationsMessengerPro
 			];
 			(dashboard?.patients ?? []).slice(0, 5).forEach((p, idx) => {
 				if (!dialogsMap.has(p.id)) {
-					const preset = samplePresets[idx % samplePresets.length]!;
+					const preset = samplePresets[idx % samplePresets.length];
+					if (!preset) return;
 					dialogsMap.set(p.id, {
 						patientId: p.id, patientName: p.fullName, patientPhone: p.phone || "", lastMessage: preset.msg,
 						lastMessageAt: new Date(Date.now() - preset.offsetMins * 60000).toISOString(),

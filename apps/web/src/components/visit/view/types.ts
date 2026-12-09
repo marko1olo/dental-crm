@@ -72,6 +72,7 @@ export interface VisitTabItem {
 export interface VisitTabNavProps {
 	activeTab: string;
 	onTabChange: (tabId: string) => void;
+	trailingSlot?: React.ReactNode | undefined;
 }
 
 export interface VisitActionFooterProps {
