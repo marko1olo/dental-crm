@@ -1,0 +1,827 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+	AlertTriangle,
+	Calendar,
+	Check,
+	ChevronDown,
+	ChevronUp,
+	Clock,
+	Copy,
+	Eye,
+	PenTool,
+	Printer,
+	Send,
+	Settings,
+	ShieldCheck,
+} from "lucide-react";
+import {
+	kopecksToRubles,
+	rublesToKopecks,
+	toExactKopecks,
+	type Synthesize3TierPlanResponse,
+	type TreatmentPlanTierVariant,
+} from "@dental/shared";
+import { calculateInstallmentScheduleKopecks } from "../treatmentPlanPricingEngine";
+import { DenteBadge } from "../../ui/DenteBadge";
+import { DenteButton } from "../../ui/DenteButton";
+import { DenteEmptyState } from "../../ui/DenteEmptyState";
+import { DenteMoney } from "../../ui/DenteMoney";
+import { DenteSegmented, type DenteSegmentedOption } from "../../ui/DenteSegmented";
+import type { TreatmentPlanTier, TreatmentPlanTierId } from "../treatmentPlanTypes";
+import {
+	normalizeThreeTierComparisonInput,
+	type NormalizedThreeTierOption,
+} from "./threeTierMapper";
+
+export type PaymentDisplayMode = "installment" | "staged" | "discount";
+export type InstallmentTermMonths = 3 | 6 | 12 | 24;
+
+export interface ThreeTierComparisonPanelProps {
+	readonly data?: Synthesize3TierPlanResponse | null | undefined;
+	readonly tiers?: readonly TreatmentPlanTier[] | undefined;
+	readonly selectedTierId: TreatmentPlanTierId;
+	readonly highlightedTooth?: number | null | undefined;
+	readonly onHighlightTooth?: ((toothNumber: number | null) => void) | undefined;
+	readonly onSelectTier: (tierId: TreatmentPlanTierId) => void;
+	readonly onSelectVariant?: ((variant: TreatmentPlanTierVariant) => void) | undefined;
+	readonly onApproveAndSign?: ((tierId: TreatmentPlanTierId) => void) | undefined;
+	readonly onPrintContract?: ((tierId: TreatmentPlanTierId) => void) | undefined;
+	readonly onCopyMessenger?: ((tierId: TreatmentPlanTierId) => void) | undefined;
+	readonly onSendTelegramFollowup?: ((tierId: TreatmentPlanTierId) => void) | undefined;
+	readonly isSendingTelegram?: boolean | undefined;
+	readonly onOpenCatalogPicker?: (() => void) | undefined;
+	readonly onOpenComparatorStudio?: (() => void) | undefined;
+	readonly onOpenStagePaymentStudio?: (() => void) | undefined;
+	readonly onOpenPriceValidatorStudio?: (() => void) | undefined;
+	readonly planAgeDays?: number | undefined;
+	readonly hideMobileThumbBar?: boolean | undefined;
+	readonly primaryActionAllowed?: boolean | undefined;
+	readonly installmentMonths?: InstallmentTermMonths | undefined;
+	readonly onChangeInstallmentMonths?: ((months: InstallmentTermMonths) => void) | undefined;
+	readonly className?: string | undefined;
+}
+
+const PAYMENT_MODE_OPTIONS: readonly DenteSegmentedOption<PaymentDisplayMode>[] = [
+	{ value: "installment", label: "Рассрочка", shortLabel: "Рассрочка" },
+	{ value: "staged", label: "По этапам", shortLabel: "Этапы" },
+	{ value: "discount", label: "Сразу (-5%)", shortLabel: "Сразу (-5%)" },
+];
+
+function formatVisitsDurationRu(visitCount: number, durationLabelRu: string): string {
+	const mod10 = visitCount % 10;
+	const mod100 = visitCount % 100;
+	const word =
+		mod100 >= 11 && mod100 <= 19
+			? "визитов"
+			: mod10 === 1
+				? "визит"
+				: mod10 >= 2 && mod10 <= 4
+					? "визита"
+					: "визитов";
+	return `${visitCount} ${word} · ${durationLabelRu}`;
+}
+
+const INSTALLMENT_TERMS: readonly InstallmentTermMonths[] = [3, 6, 12, 24];
+const COPY_FEEDBACK_RESET_MS = 2200;
+
+export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> = ({
+	data,
+	tiers,
+	selectedTierId,
+	highlightedTooth = null,
+	onHighlightTooth,
+	onSelectTier,
+	onSelectVariant,
+	onApproveAndSign,
+	onPrintContract,
+	onCopyMessenger,
+	onSendTelegramFollowup,
+	isSendingTelegram = false,
+	onOpenCatalogPicker,
+	onOpenComparatorStudio,
+	onOpenStagePaymentStudio,
+	onOpenPriceValidatorStudio,
+	planAgeDays = 0,
+	hideMobileThumbBar = false,
+	primaryActionAllowed = true,
+	installmentMonths: controlledInstallmentMonths,
+	onChangeInstallmentMonths,
+	className = "",
+}) => {
+	const [paymentMode, setPaymentMode] = useState<PaymentDisplayMode>("installment");
+	const [internalInstallmentMonths, setInternalInstallmentMonths] = useState<InstallmentTermMonths>(12);
+	const installmentMonths = controlledInstallmentMonths ?? internalInstallmentMonths;
+	const setInstallmentMonths = (next: InstallmentTermMonths) => {
+		setInternalInstallmentMonths(next);
+		onChangeInstallmentMonths?.(next);
+	};
+	const [showNdflBreakdown, setShowNdflBreakdown] = useState<boolean>(true);
+	const [isParamsOpen, setIsParamsOpen] = useState<boolean>(false);
+	const [highlightedFindingId, setHighlightedFindingId] = useState<string | null>(null);
+	const [expandedDetails, setExpandedDetails] = useState<boolean>(false);
+	const [copiedTierId, setCopiedTierId] = useState<TreatmentPlanTierId | null>(null);
+	const [isMobilePaymentExpanded, setIsMobilePaymentExpanded] = useState<boolean>(false);
+
+	const normalizedTiers = useMemo(
+		() => normalizeThreeTierComparisonInput({ data, tiers }),
+		[data, tiers],
+	);
+
+	const activeOption = useMemo(
+		() =>
+			normalizedTiers.find((t) => t.tierId === selectedTierId) ??
+			normalizedTiers.find((t) => t.tierId === "optimum") ??
+			normalizedTiers[0] ??
+			null,
+		[normalizedTiers, selectedTierId],
+	);
+
+	const hasAnyPricedContent = useMemo(
+		() => normalizedTiers.some((t) => t.totalKopecks > 0 || t.itemsCount > 0),
+		[normalizedTiers],
+	);
+
+	const mobileTierOptions = useMemo<readonly DenteSegmentedOption<TreatmentPlanTierId>[]>(
+		() =>
+			normalizedTiers.map((t) => ({
+				value: t.tierId,
+				label: t.shortLabelRu,
+				testId: `segmented-tab-${t.tierId}`,
+			})),
+		[normalizedTiers],
+	);
+
+	const handleSelectOption = (option: NormalizedThreeTierOption) => {
+		onSelectTier(option.tierId);
+		if (option.rawVariant && onSelectVariant) {
+			onSelectVariant(option.rawVariant);
+		}
+	};
+
+	const handleToggleTooth = (tooth: number) => {
+		const next = highlightedTooth === tooth ? null : tooth;
+		setHighlightedFindingId(null);
+		onHighlightTooth?.(next);
+	};
+
+	useEffect(() => {
+		if (!copiedTierId || typeof window === "undefined") return;
+		const timerId = window.setTimeout(() => setCopiedTierId(null), COPY_FEEDBACK_RESET_MS);
+		return () => window.clearTimeout(timerId);
+	}, [copiedTierId]);
+
+	const handleCopy = (option: NormalizedThreeTierOption) => {
+		if (onCopyMessenger) {
+			onCopyMessenger(option.tierId);
+		}
+		setCopiedTierId(option.tierId);
+	};
+
+	if (normalizedTiers.length === 0 || !hasAnyPricedContent) {
+		return (
+			<section className={`space-y-3 ${className}`} data-testid="treatment-3tier-comparison">
+				<DenteEmptyState
+					illustration="generic"
+					testId="treatment-plan-empty-state"
+					className="border-dashed w-full"
+					title="План лечения ещё не составлен"
+					description="Добавьте услуги из активного прейскуранта клиники или опишите клинические задачи выше, чтобы рассчитать три варианта сметы."
+					actionLabel={onOpenCatalogPicker ? "Подобрать из прейскуранта" : undefined}
+					onAction={onOpenCatalogPicker}
+				/>
+			</section>
+		);
+	}
+
+	const renderTierCard = (variant: NormalizedThreeTierOption, testIdPrefix: string) => {
+		const isSelected = variant.tierId === activeOption?.tierId;
+		const isHighlightMatch =
+			highlightedTooth !== null && variant.highlightedTeeth.includes(highlightedTooth);
+		const rawMonthlyKopecks = calculateInstallmentScheduleKopecks(
+			toExactKopecks(variant.totalKopecks),
+			installmentMonths,
+		).monthlyPaymentKopecks;
+		const monthlyKopecks = rublesToKopecks(Math.round(kopecksToRubles(rawMonthlyKopecks)));
+
+		return (
+			<article
+				key={`${testIdPrefix}-${variant.tierId}`}
+				data-testid={`${testIdPrefix}-${variant.tierId}`}
+				onClick={() => handleSelectOption(variant)}
+				className={`flex flex-col justify-between rounded-2xl border p-2.5 sm:p-3 transition-colors bg-[var(--paper)] cursor-pointer ${
+					isSelected
+						? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30"
+						: isHighlightMatch
+							? "border-[var(--primary)]/60"
+							: "border-[var(--line)] hover:border-[var(--line-strong)]"
+				}`}
+			>
+				<div className="space-y-1 sm:space-y-1.5">
+					<div className="flex items-start justify-between gap-2">
+						<div className="min-w-0">
+							<h4 className="text-sm sm:text-base font-semibold text-[var(--ink)] m-0">
+								{variant.labelRu}
+							</h4>
+							{variant.materialFocusRu && (
+								<p className="text-xs text-[var(--ink-muted)] mt-0.5 m-0 leading-snug">
+									{variant.materialFocusRu}
+								</p>
+							)}
+						</div>
+						{variant.isRecommended && (
+							<DenteBadge tone="accent">Рекомендуемый</DenteBadge>
+						)}
+					</div>
+
+					<div className="rounded-xl bg-[var(--paper-soft)] px-2.5 py-2 sm:p-3 space-y-0.5 sm:space-y-1">
+						<div className="flex items-baseline justify-between gap-2">
+							<span className="text-xs text-[var(--ink-muted)]">
+								{paymentMode === "discount" ? "При оплате сразу (-5%)" : "Итого по смете"}
+							</span>
+							<DenteMoney
+								kopecks={
+									paymentMode === "discount"
+										? variant.discount5PayKopecks
+										: variant.totalKopecks
+								}
+								size="md"
+								className="text-lg font-bold text-[var(--ink)]"
+							/>
+						</div>
+
+						{paymentMode === "installment" && (
+							<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-2)]">
+								<span>Платёж в месяц ({installmentMonths} мес.)</span>
+								<DenteMoney kopecks={monthlyKopecks} size="xs" />
+							</div>
+						)}
+
+						{paymentMode === "staged" && (
+							<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-2)]">
+								<span>Первый этап (30%)</span>
+								<DenteMoney kopecks={variant.stagedStart30Kopecks} size="xs" />
+							</div>
+						)}
+
+						{showNdflBreakdown && variant.ndfl13DeductionKopecks > 0 && (
+							<div className="flex items-center justify-between gap-2 text-xs text-[var(--ok-fg)]">
+								<span>Вычет 13% НДФЛ</span>
+								<DenteMoney
+									kopecks={variant.ndfl13DeductionKopecks}
+									size="xs"
+									emphasize="positive"
+								/>
+							</div>
+						)}
+					</div>
+
+					<div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-[var(--ink-muted)]">
+						<span className="inline-flex items-center gap-1">
+							<Calendar className="w-3.5 h-3.5 shrink-0" />
+							{formatVisitsDurationRu(variant.visitCount, variant.durationLabelRu)}
+						</span>
+						<span className="inline-flex items-center gap-1">
+							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+							{variant.warrantyLabelRu}
+						</span>
+					</div>
+
+					<div className={`${variant.stages.length > 0 && !expandedDetails ? "hidden md:block" : "block"} space-y-1.5 border-t border-[var(--line)] pt-2`}>
+						{variant.stages.length === 0 ? (
+							<p className="text-xs text-[var(--ink-muted)] m-0">
+								В активном прейскуранте не найдены подходящие позиции для этого варианта.
+							</p>
+						) : (
+							<>
+								<div className={`${expandedDetails ? "block" : "hidden md:block"} space-y-1`}>
+									{variant.stages.map((stage) => {
+										const stageMatchesHighlight = stage.items.some(
+											(item) =>
+												(highlightedTooth !== null && item.toothNumber === highlightedTooth) ||
+												(highlightedFindingId !== null &&
+													item.sourceVisionFindingId === highlightedFindingId),
+										);
+										return (
+											<div
+												key={stage.stageOrder}
+												className={`rounded-lg px-2 py-1 text-xs transition-colors ${
+													stageMatchesHighlight
+														? "bg-[var(--teal-surface)] text-[var(--ink)] ring-1 ring-[var(--primary)]/40"
+														: "bg-[var(--paper-soft)]/50 text-[var(--ink-2)]"
+												}`}
+											>
+												<div className="flex items-center justify-between gap-2 font-medium">
+													<span className="min-w-0 leading-snug">
+														{stage.stageOrder}. {stage.specialtyRu} ({stage.items.length})
+													</span>
+													<DenteMoney
+														kopecks={stage.subtotalKopecks}
+														size="xs"
+														className="shrink-0"
+													/>
+												</div>
+
+												{(expandedDetails || stageMatchesHighlight) && (
+													<ul className="mt-1 space-y-1 m-0 p-0 list-none border-t border-[var(--line)]/60 pt-1">
+														{stage.items.map((item) => {
+															const isItemHighlighted =
+																(highlightedTooth !== null &&
+																	item.toothNumber === highlightedTooth) ||
+																(highlightedFindingId !== null &&
+																	item.sourceVisionFindingId === highlightedFindingId);
+															return (
+																<li
+																	key={item.key}
+																	className={`flex items-start justify-between gap-2 rounded px-1.5 py-0.5 text-xs ${
+																		isItemHighlighted
+																			? "bg-[var(--paper)] font-medium text-[var(--ink)]"
+																			: "text-[var(--ink-muted)]"
+																	}`}
+																>
+																	<div className="flex flex-col gap-0.5 min-w-0">
+																		<span className="leading-snug break-words text-[var(--ink-2)]">
+																			{item.title}
+																		</span>
+																		{item.toothNumber !== null && (
+																			<span className="text-[11px] leading-tight text-[var(--accent-text)] font-semibold">
+																				Зуб {item.toothNumber}
+																				{item.surfaces.length > 0
+																					? ` · ${item.surfaces.join("")}`
+																					: ""}
+																			</span>
+																		)}
+																	</div>
+																	<DenteMoney
+																		kopecks={item.totalKopecks}
+																		size="xs"
+																		className="shrink-0"
+																	/>
+																</li>
+															);
+														})}
+													</ul>
+												)}
+											</div>
+										);
+									})}
+								</div>
+
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={(e) => {
+										e.stopPropagation();
+										setExpandedDetails((prev) => !prev);
+									}}
+									className="!hidden md:!inline-flex !px-1 !h-7 !min-h-[28px] text-[var(--accent-text)]"
+									leftIcon={
+										expandedDetails ? (
+											<ChevronUp className="w-3.5 h-3.5 shrink-0" />
+										) : (
+											<ChevronDown className="w-3.5 h-3.5 shrink-0" />
+										)
+									}
+								>
+									<span>
+										{expandedDetails
+											? "Скрыть состав этапов"
+											: `Подробнее (${variant.stages.length} эт.)`}
+									</span>
+								</DenteButton>
+							</>
+						)}
+					</div>
+				</div>
+
+				<div className="pt-1.5 mt-1.5 border-t border-[var(--line)] flex items-center gap-2">
+					{variant.stages.length > 0 && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={(e) => {
+								e.stopPropagation();
+								setExpandedDetails((prev) => !prev);
+							}}
+							className="md:!hidden shrink-0 max-md:min-h-[44px] text-[var(--accent-text)]"
+							leftIcon={
+								expandedDetails ? (
+									<ChevronUp className="w-4 h-4 shrink-0" />
+								) : (
+									<ChevronDown className="w-4 h-4 shrink-0" />
+								)
+							}
+						>
+							<span>{expandedDetails ? "Скрыть" : `Этапы (${variant.stages.length})`}</span>
+						</DenteButton>
+					)}
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						fullWidth
+						onClick={(e) => {
+							e.stopPropagation();
+							handleSelectOption(variant);
+						}}
+						className={`flex-1 max-md:min-h-[44px] ${
+							isSelected
+								? "!bg-[var(--teal-surface)] !text-[var(--accent-text)] !border-[var(--primary)]/50"
+								: ""
+						}`}
+						data-testid={`select-tier-${variant.tierId}`}
+						leftIcon={isSelected ? <Check className="w-4 h-4 shrink-0" /> : undefined}
+					>
+						<span>{isSelected ? "Вариант выбран" : "Выбрать вариант"}</span>
+					</DenteButton>
+				</div>
+			</article>
+		);
+	};
+
+	const hasExtraTools = Boolean(
+		onOpenComparatorStudio || onOpenStagePaymentStudio || onOpenPriceValidatorStudio,
+	);
+
+	return (
+		<section
+			className={`space-y-2 sm:space-y-3 ${className}`}
+			data-testid="treatment-3tier-comparison"
+		>
+			{planAgeDays > 30 && (
+				<div
+					className="flex items-center gap-2.5 p-3 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning-line,#fde68a)] text-[var(--warning-ink,#92400e)] text-xs font-medium"
+					data-testid="comparison-expired-unblocked-badge"
+				>
+					<Clock size={15} className="text-[var(--warning,#d97706)] shrink-0" />
+					<span>
+						План составлен более 30 дней назад ({planAgeDays} дн.). Актуальная стоимость согласовывается с врачом без ограничений.
+					</span>
+				</div>
+			)}
+
+			{data &&
+				(data.extractedTeeth.length > 0 ||
+					data.visionReferences.length > 0 ||
+					data.styleNoteRu) && (
+					<div className="flex flex-wrap items-center justify-between gap-1.5">
+						<div className="flex flex-wrap items-center gap-1.5">
+							{data.extractedTeeth.map((tooth) => {
+								const active = highlightedTooth === tooth;
+								return (
+									<DenteButton
+										key={tooth}
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={() => handleToggleTooth(tooth)}
+										className={`rounded-lg max-md:min-h-[44px] ${
+											active
+												? "!bg-[var(--teal-surface)] !text-[var(--accent-text)] font-semibold"
+												: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										}`}
+									>
+										Зуб {tooth}
+									</DenteButton>
+								);
+							})}
+
+							{data.visionReferences.map((ref, idx) => {
+								const isRefActive =
+									highlightedFindingId === ref.findingId ||
+									(ref.toothNumber !== null && highlightedTooth === ref.toothNumber);
+								return (
+									<DenteButton
+										key={`${ref.findingId}-${ref.toothNumber ?? idx}`}
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={() => {
+											setHighlightedFindingId(
+												highlightedFindingId === ref.findingId ? null : ref.findingId,
+											);
+											if (ref.toothNumber !== null) {
+												onHighlightTooth?.(ref.toothNumber);
+											}
+										}}
+										className={`rounded-full max-md:min-h-[44px] ${
+											isRefActive
+												? "!bg-[var(--teal-surface)] !text-[var(--accent-text)] !border-[var(--primary)]"
+												: ""
+										}`}
+										leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+									>
+										<span>
+											{ref.toothNumber !== null ? `Снимок ${ref.toothNumber}: ` : "Снимок: "}
+											{ref.findingLabelRu}
+										</span>
+									</DenteButton>
+								);
+							})}
+						</div>
+
+						{data.styleNoteRu && (
+							<span className="text-xs text-[var(--ink-muted)]">{data.styleNoteRu}</span>
+						)}
+					</div>
+				)}
+
+			{/* Компактный переключатель условий оплаты на мобильных (<768px) */}
+			<div className="md:hidden">
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					fullWidth
+					onClick={() => setIsMobilePaymentExpanded((prev) => !prev)}
+					className="!justify-between"
+					rightIcon={
+						isMobilePaymentExpanded ? (
+							<ChevronUp className="w-4 h-4 shrink-0" />
+						) : (
+							<ChevronDown className="w-4 h-4 shrink-0" />
+						)
+					}
+				>
+					<span className="truncate">
+						{paymentMode === "installment"
+							? `Оплата: Рассрочка ${installmentMonths} мес${showNdflBreakdown ? " · НДФЛ 13%" : ""}`
+							: paymentMode === "staged"
+								? `Оплата: Этапы 30/40/30${showNdflBreakdown ? " · НДФЛ 13%" : ""}`
+								: `Оплата: Скидка 5%${showNdflBreakdown ? " · НДФЛ 13%" : ""}`}
+					</span>
+				</DenteButton>
+			</div>
+
+			{/* Единый спокойный тулбар условий оплаты и вычета НДФЛ */}
+			<div
+				className={`${isMobilePaymentExpanded ? "flex" : "hidden md:flex"} flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--paper-soft)]/70 border border-[var(--line)]`}
+			>
+				<div className="flex flex-wrap items-center gap-2 min-w-0">
+					<DenteSegmented<PaymentDisplayMode>
+						size="sm"
+						value={paymentMode}
+						onChange={setPaymentMode}
+						ariaLabel="Режим расчета оплаты"
+						options={PAYMENT_MODE_OPTIONS}
+					/>
+
+					{paymentMode === "installment" && (
+						<select
+							aria-label="Срок рассрочки"
+							value={installmentMonths}
+							onChange={(e) => {
+								const next = Number(e.target.value);
+								if (next === 3 || next === 6 || next === 12 || next === 24) {
+									setInstallmentMonths(next);
+								}
+							}}
+							className="h-8 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+						>
+							{INSTALLMENT_TERMS.map((m) => (
+								<option key={m} value={m}>
+									{m} мес
+								</option>
+							))}
+						</select>
+					)}
+				</div>
+
+				<div className="flex flex-wrap items-center gap-1.5 shrink-0 relative">
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => setShowNdflBreakdown((prev) => !prev)}
+						aria-pressed={showNdflBreakdown}
+						leftIcon={showNdflBreakdown ? <Check className="w-3.5 h-3.5 shrink-0 text-[var(--ok-fg)]" /> : undefined}
+						className={
+							showNdflBreakdown
+								? "text-[var(--ink)] font-medium"
+								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+						}
+					>
+						Вычет 13% НДФЛ
+					</DenteButton>
+
+					{activeOption && onCopyMessenger && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => handleCopy(activeOption)}
+							data-testid="top-copy-messenger-btn"
+							leftIcon={
+								copiedTierId === activeOption.tierId ? (
+									<Check className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+								) : (
+									<Copy className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+								)
+							}
+						>
+							{copiedTierId === activeOption.tierId ? "Скопировано" : "В мессенджер"}
+						</DenteButton>
+					)}
+
+					{activeOption && onSendTelegramFollowup && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							loading={isSendingTelegram}
+							onClick={() => onSendTelegramFollowup(activeOption.tierId)}
+							data-testid="top-send-telegram-followup-btn"
+							leftIcon={<Send className="w-3.5 h-3.5 text-[var(--accent-text)]" />}
+						>
+							Telegram
+						</DenteButton>
+					)}
+
+					{hasExtraTools && (
+						<div className="relative">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setIsParamsOpen((prev) => !prev)}
+								data-testid="tp-3tier-params-btn"
+								leftIcon={<Settings className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							>
+								Параметры сметы
+							</DenteButton>
+							{isParamsOpen && (
+								<div className="absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-1 p-1.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-lg min-w-[220px]">
+									{onOpenComparatorStudio && (
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											className="!justify-start"
+											onClick={() => {
+												setIsParamsOpen(false);
+												onOpenComparatorStudio();
+											}}
+										>
+											Студия сравнения планов
+										</DenteButton>
+									)}
+									{onOpenStagePaymentStudio && (
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											className="!justify-start"
+											onClick={() => {
+												setIsParamsOpen(false);
+												onOpenStagePaymentStudio();
+											}}
+										>
+											График поэтапных оплат
+										</DenteButton>
+									)}
+									{onOpenPriceValidatorStudio && (
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											className="!justify-start"
+											onClick={() => {
+												setIsParamsOpen(false);
+												onOpenPriceValidatorStudio();
+											}}
+										>
+											Проверка позиций прейскуранта
+										</DenteButton>
+									)}
+								</div>
+							)}
+						</div>
+					)}
+				</div>
+			</div>
+
+			{/* Мобильный Apple HIG Segmented Control: ровно 1 активная карточка */}
+			<div className="md:hidden space-y-2.5">
+				<div data-testid="treatment-3tier-segmented-control">
+					<DenteSegmented
+						options={mobileTierOptions}
+						value={activeOption?.tierId ?? "optimum"}
+						onChange={(nextId) => {
+							const match = normalizedTiers.find((t) => t.tierId === nextId);
+							if (match) handleSelectOption(match);
+						}}
+						fullWidth
+						ariaLabel="Выбор варианта плана лечения"
+					/>
+				</div>
+				{activeOption && renderTierCard(activeOption, "tier-card-mobile")}
+			</div>
+
+			{/* Десктоп: 3 варианта рядом */}
+			<div
+				className="hidden md:grid md:grid-cols-3 gap-3 items-stretch"
+				data-testid="three-tier-comparison-panel"
+			>
+				{normalizedTiers.map((variant) => renderTierCard(variant, "tier-card"))}
+			</div>
+
+			{/* Десктопная панель утверждения выбранного тарифа (ровно 1 Primary CTA #0d9488) */}
+			{activeOption && (onApproveAndSign || onPrintContract) && (
+				<div className="hidden md:flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+					<div className="flex items-center gap-3 text-xs">
+						<span className="text-[var(--ink-muted)]">Выбран вариант «{activeOption.shortLabelRu}»:</span>
+						<DenteMoney
+							kopecks={
+								paymentMode === "discount"
+									? activeOption.discount5PayKopecks
+									: activeOption.totalKopecks
+							}
+							size="md"
+							className="text-base font-bold text-[var(--ink)]"
+						/>
+					</div>
+					<div className="flex items-center gap-2 shrink-0">
+						{onPrintContract && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								onClick={() => onPrintContract(activeOption.tierId)}
+								leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+							>
+								Печать
+							</DenteButton>
+						)}
+						{onApproveAndSign && (
+							<DenteButton
+								type="button"
+								variant={primaryActionAllowed ? "primary" : "secondary"}
+								size="md"
+								onClick={() => onApproveAndSign(activeOption.tierId)}
+								data-testid="approve-tier-btn"
+								leftIcon={<PenTool className="w-4 h-4 shrink-0" />}
+							>
+								Утвердить план
+							</DenteButton>
+						)}
+					</div>
+				</div>
+			)}
+
+			{/* Мобильный Sticky Bottom Bar (Thumb Zone) */}
+			{!hideMobileThumbBar && activeOption && onApproveAndSign && (
+				<div
+					className="md:hidden sticky bottom-0 z-30 -mx-1 px-3 py-2.5 rounded-t-2xl bg-[var(--paper)]/95 backdrop-blur-md border-t border-[var(--line)] shadow-lg flex items-center justify-between gap-3"
+					data-testid="treatment-mobile-floating-thumb-bar"
+				>
+					<div className="min-w-0">
+						<div className="text-xs text-[var(--ink-muted)] truncate">
+							{activeOption.shortLabelRu}
+						</div>
+						<DenteMoney
+							kopecks={
+								paymentMode === "discount"
+									? activeOption.discount5PayKopecks
+									: activeOption.totalKopecks
+							}
+							size="md"
+							className="text-base font-bold text-[var(--accent-text)]"
+						/>
+					</div>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="lg"
+						onClick={() => onApproveAndSign(activeOption.tierId)}
+						className="min-h-[48px] shrink-0"
+						data-testid="mobile-primary-sign-btn"
+						leftIcon={<PenTool className="w-4 h-4 shrink-0" />}
+					>
+						Утвердить план
+					</DenteButton>
+				</div>
+			)}
+
+			{data && data.unmatchedRecommendations.length > 0 && (
+				<div
+					className="rounded-xl border border-[var(--warn-fg)]/25 bg-[var(--warn-bg)] px-3.5 py-2.5 text-xs text-[var(--warn-fg)] space-y-1"
+					data-testid="three-tier-unmatched-warning"
+				>
+					<div className="flex items-center gap-1.5 font-semibold">
+						<AlertTriangle className="w-4 h-4 shrink-0" />
+						<span>Не найдено в активном прейскуранте клиники:</span>
+					</div>
+					<ul className="m-0 pl-5 space-y-0.5">
+						{data.unmatchedRecommendations.map((u, idx) => (
+							<li key={`${u.intentKey}-${u.toothNumber ?? idx}`}>
+								{u.recommendationRu}
+								{u.toothNumber !== null ? ` (зуб ${u.toothNumber})` : ""} — {u.reasonRu}
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
+		</section>
+	);
+};

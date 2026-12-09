@@ -36,7 +36,7 @@ export const CANONICAL_CLINICAL_STAGES: readonly TreatmentPlanStage[] = [
 		estimatedWeeks: 1,
 		status: "draft",
 		items: [
-			{ id: "proc-1-1", code804n: "A16.07.051", name: "Комплексная профессиональная гигиена полости рта (Air-Flow + ультразвук)", priceRub: 4500, unitPriceRub: 4500, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
+			{ id: "proc-1-1", code804n: "A16.07.051", name: "Комплексная профессиональная гигиена полости рта (воздушно-абразивная чистка + ультразвук)", priceRub: 4500, unitPriceRub: 4500, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
 			{ id: "proc-1-2", code804n: "A16.07.053", name: "Глубокое фторирование эмали и реминерализующая терапия", priceRub: 3000, unitPriceRub: 3000, discountRub: 0, quantity: 1, stageKind: "stage_1_therapy", isCompleted: false },
 		],
 	},
@@ -319,12 +319,12 @@ export const INTACT_PREVENTION_STAGES_OPTIMUM: readonly TreatmentPlanStage[] = [
 		1,
 		"stage_1_therapy",
 		"Этап 1: Профилактика и гигиена",
-		"Комплексная гигиена AirFlow + глубокое фторирование",
-		"Ультразвук + воздушно-абразивная полировка AirFlow и реминерализирующая терапия",
+		"Комплексная гигиена + глубокое фторирование",
+		"Ультразвук + воздушно-абразивная полировка и реминерализирующая терапия",
 		6500,
 		650000,
 		[
-			mkItem("it-prev-opt-1", undefined, "A16.07.051.001", "Комплексная профессиональная гигиена полости рта (ультразвук + AirFlow)", 5500, 5500, 1, "stage_1_therapy", "Гигиена и профилактика"),
+			mkItem("it-prev-opt-1", undefined, "A16.07.051.001", "Комплексная профессиональная гигиена полости рта (ультразвук + воздушно-абразивная чистка)", 5500, 5500, 1, "stage_1_therapy", "Гигиена и профилактика"),
 			mkItem("it-prev-opt-2", undefined, "A11.07.024", "Глубокое фторирование и реминерализация эмали зубов", 1000, 1000, 1, "stage_1_therapy", "Гигиена и профилактика"),
 		],
 	),
@@ -369,7 +369,7 @@ export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 	{
 		tierId: "optimum",
 		title: "Оптимальный",
-		subtitle: "Комплексная гигиена AirFlow + глубокое фторирование",
+		subtitle: "Комплексная гигиена + глубокое фторирование",
 		badge: "Рекомендуемый",
 		isRecommended: true,
 		totalRub: 6500,
@@ -378,7 +378,7 @@ export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 		warrantyYears: 3,
 		keyAdvantages: [
 			"Ультразвуковое бережное удаление зубного камня",
-			"Мягкое снятие пигментированного налета AirFlow (глицин)",
+			"Мягкое снятие пигментированного налета глициновым порошком",
 			"Глубокое фторирование эмали реминерализующим гелем",
 			"Индивидуальный подбор средств гигиены",
 		],

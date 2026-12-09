@@ -285,11 +285,14 @@ export function differentiateStagesForTier(
  * buildCanonical3TierPlans — Сборка 3 канонических тарифов плана лечения.
  */
 export function buildCanonical3TierPlans(baseStages?: readonly TreatmentPlanStage[]): readonly TreatmentPlanTier[] {
-	if (baseStages === undefined || baseStages === CANONICAL_CLINICAL_STAGES) {
+	if (baseStages === CANONICAL_CLINICAL_STAGES) {
+		return DEFAULT_PRESENTER_TIERS;
+	}
+	if (baseStages === undefined && isDemoShowcaseMode()) {
 		return DEFAULT_PRESENTER_TIERS;
 	}
 
-	if (baseStages.length === 0) {
+	if (!baseStages || baseStages.length === 0) {
 		return CANONICAL_TIER_DEFINITIONS.map((def) => ({
 			tierId: def.id,
 			title: def.title,

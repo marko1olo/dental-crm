@@ -1,7 +1,9 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { panelStateText } from "../../lib/panelStateText";
 import { PanelLoadFailure } from "../PanelLoadFailure";
+import { DenteButton } from "../ui";
 import { OdontogramModuleMainView } from "./OdontogramModuleMainView";
 import { OdontogramModuleModalsBridge } from "./OdontogramModuleModalsBridge";
 import { TEETH_SUBJECT } from "./odontogramModuleConstants";
@@ -67,6 +69,18 @@ export const OdontogramModule = React.memo(
 			handleApplyToothState,
 		});
 		const containerRef = useRef<HTMLDivElement>(null);
+		const [isStandaloneModal, setIsStandaloneModal] = useState(false);
+
+		useEffect(() => {
+			if (!containerRef.current) return;
+			const inStandalone = Boolean(
+				containerRef.current.closest('[data-testid="odontogram-fullscreen-studio"]'),
+			);
+			const hasVisitCompleteBtn = Boolean(
+				document.querySelector('[data-testid="btn-complete-visit-header"]'),
+			);
+			setIsStandaloneModal(inStandalone && !hasVisitCompleteBtn);
+		}, []);
 
 		return (
 			<div className="flex flex-col gap-1.5 w-full text-[var(--odontogram-ink,#0f172a)]">
@@ -105,6 +119,30 @@ export const OdontogramModule = React.memo(
 						auth={auth}
 						odontogramUseSurfaces={odontogramUseSurfaces}
 					/>
+
+					{isStandaloneModal && (
+						<div className="flex items-center justify-end gap-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] bg-[var(--paper)] border-t border-[var(--line)]">
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="md"
+								data-testid="odontogram-modal-done-btn"
+								className="max-md:w-full max-md:min-h-[44px]"
+								leftIcon={<Check className="w-4 h-4 shrink-0" />}
+								onClick={() => {
+									if (typeof window !== "undefined") {
+										if (window.history.length > 1) {
+											window.history.back();
+										} else {
+											window.location.hash = "#visit";
+										}
+									}
+								}}
+							>
+								<span>Готово</span>
+							</DenteButton>
+						</div>
+					)}
 				</div>
 			</div>
 		);

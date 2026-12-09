@@ -10,28 +10,32 @@
  * 6. Мандат 8b/8zi: Золотой стандарт размера файла (200-300 строк). Декомпозирован по протоколу /decomposer.
  */
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect, useMemo } from "react";
 import {
 	Plus,
 	Printer,
 	Sparkles,
 	CheckCircle2,
-	ChevronRight,
 	Percent,
-	Calendar,
+	ChevronDown,
 	CreditCard,
 	Copy,
 	ClipboardList,
 	RefreshCw,
 	AlertCircle,
+	FileText,
+	Presentation,
 } from "lucide-react";
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks, kopecksToRubles, type Synthesize3TierPlanResponse } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import type { AnyTreatmentPlanItem } from "../plansList/treatmentPlansListTypes";
 import { TreatmentPlansList } from "../TreatmentPlansList";
 import type { TreatmentPlansListProps } from "../plansList/treatmentPlansListTypes";
 import type { PatientGeneralInfo } from "./PatientGeneralInfoTab";
-import { TreatmentPlan3TierComparison } from "../../treatment-plans/TreatmentPlan3TierComparison";
+import { ThreeTierComparisonPanel, synthesizeThreeTierPlanApi } from "../../treatment-plans/threeTier";
+import { useClinicBranding } from "../../../providers/ClinicBrandingProvider";
+import { useAppStore } from "../../../store/appStore";
 import { TreatmentPlanContractPrint } from "../../treatment-plans/TreatmentPlanContractPrint";
 import { TreatmentPlanCompletedActPrint } from "../../treatment-plans/completedActPrint";
 import {
@@ -118,21 +122,109 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 			tiers: propTiers,
 		});
 
+		const { branding } = useClinicBranding();
+		const activeDoctorName = useAppStore(
+			(s) => s.activeDoctorName ?? "",
+		);
+		const clinicDisplayName = branding.clinicName;
+
 		const [isDiscountsModalOpen, setIsDiscountsModalOpen] = useState<boolean>(false);
 		const [copiedFeedback, setCopiedFeedback] = useState<boolean>(false);
 		const [isContractPrintOpen, setIsContractPrintOpen] = useState<boolean>(false);
 		const [isActPrintOpen, setIsActPrintOpen] = useState<boolean>(false);
+		const [isProceduresListExpanded, setIsProceduresListExpanded] = useState<boolean>(false);
+		const [isActionsMenuOpen, setIsActionsMenuOpen] = useState<boolean>(false);
 		const [, setIsPrintDraft] = useState<boolean>(false);
+		const [synthesized3TierPlan, setSynthesized3TierPlan] = useState<Synthesize3TierPlanResponse | null>(null);
+		const isEmbeddedInPatientModal = Boolean(onOpenPlanPresenter && onSendToCheckout);
+
+		const tiersHaveIdenticalTotals = useMemo(() => {
+			if (canonicalTiers.length < 2) return false;
+			const first = canonicalTiers[0]?.totalRub ?? 0;
+			return canonicalTiers.every((t) => t.totalRub === first);
+		}, [canonicalTiers]);
+
+		useEffect(() => {
+			setSynthesized3TierPlan(null);
+			if (
+				typeof window === "undefined" ||
+				!effectivePatientId ||
+				(propTiers && propTiers.length > 0) ||
+				(propItems && propItems.length > 0) ||
+				!hasActivePlans ||
+				!tiersHaveIdenticalTotals
+			) {
+				return;
+			}
+			const controller = new AbortController();
+			const summaryParts = effectiveItems
+				.map((it) => it.name)
+				.filter((n): n is string => Boolean(n && n.trim()))
+				.slice(0, 6);
+			const voiceSummary =
+				summaryParts.length > 0
+					? summaryParts.join(", ")
+					: "профессиональная гигиена, лечение кариеса, эндодонтия, имплантация и коронка";
+
+			void synthesizeThreeTierPlanApi(
+				{
+					patientId: effectivePatientId,
+					voiceSummary,
+					installmentMonths: 12,
+				},
+				controller.signal,
+			)
+				.then((result) => {
+					const hasSynthesizedContent = Boolean(
+						result?.tiers?.some(
+							(tier) =>
+								Number(tier.totalKopecks) > 0 ||
+								tier.stages.some((stage) => stage.items.length > 0),
+						),
+					);
+					if (!controller.signal.aborted && hasSynthesizedContent) {
+						setSynthesized3TierPlan(result);
+					}
+				})
+				.catch((err: unknown) => {
+					if (err instanceof Error && err.name === "AbortError") return;
+					clientLogger.warn("[TreatmentPlansTab] 3-tier catalog synthesis skipped", err, {
+						module: "TreatmentPlansTab",
+					});
+				});
+
+			return () => {
+				controller.abort();
+			};
+		}, [effectivePatientId, selectedPlanId, propTiers, propItems, hasActivePlans, tiersHaveIdenticalTotals, effectiveItems]);
+
+		const activeSynthVariant = useMemo(
+			() => synthesized3TierPlan?.tiers.find((t) => t.tierId === selectedTier) ?? null,
+			[synthesized3TierPlan, selectedTier],
+		);
+		const displayPlanTitle = activeSynthVariant
+			? activeSynthVariant.labelRu.replace(/^★\s*/, "")
+			: (activeTierData?.title ?? "План лечения");
+		const displayTotalRub = useMemo(() => {
+			if (!activeSynthVariant || Number(activeSynthVariant.totalKopecks) <= 0) {
+				return discountedTotalRub;
+			}
+			const rawKopecks = Number(activeSynthVariant.totalKopecks);
+			const clamped = Math.min(100, Math.max(0, doctorDiscountPercent));
+			const afterDiscountKopecks = Math.max(0, Math.round(rawKopecks * (1 - clamped / 100)));
+			return kopecksToRubles(afterDiscountKopecks);
+		}, [activeSynthVariant, discountedTotalRub, doctorDiscountPercent]);
 
 		const handleCopyTierSummary = useCallback(() => {
 			if (!activeTierData) return;
-			const text = `План лечения: «${activeTierData.title}»\nСтоимость: ${discountedTotalRub.toLocaleString("ru-RU")} ₽\nГарантия: ${activeTierData.warrantyYears} года\nКлиника DENTE`;
+			const clinicLine = clinicDisplayName ? `\n${clinicDisplayName}` : "";
+			const text = `План лечения: «${displayPlanTitle}»\nСтоимость: ${displayTotalRub.toLocaleString("ru-RU")} ₽\nГарантия: ${activeTierData.warrantyYears} года${clinicLine}`;
 			if (navigator.clipboard) {
 				navigator.clipboard.writeText(text);
 				setCopiedFeedback(true);
 				setTimeout(() => setCopiedFeedback(false), 2000);
 			}
-		}, [activeTierData, discountedTotalRub]);
+		}, [activeTierData, displayPlanTitle, displayTotalRub, clinicDisplayName]);
 
 		const handlePrint = useCallback(
 			(isDraft: boolean) => {
@@ -246,7 +338,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 
 		return (
 			<div
-				className={`treatment-plans-tab flex flex-col gap-4 w-full text-[var(--ink)] ${className}`}
+				className={`treatment-plans-tab flex flex-col gap-2 w-full pb-2 text-[var(--ink)] ${className}`}
 				data-testid="treatment-plans-tab"
 			>
 				{/* 0. СЕЛЕКТОР СОХРАНЕННЫХ ПЛАНОВ ПАЦИЕНТА */}
@@ -257,191 +349,271 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					onNewPlan={() => handleOpenPresenter(undefined, selectedTier)}
 				/>
 
-				{/* 1. ВЕРХНИЙ БЛОК: 3-TIER ВЫБОР АЛЬТЕРНАТИВ В 1 КЛИК */}
+				{/* 1. ВЕРХНИЙ БЛОК: ИТОГОВАЯ СМЕТА, ДЕЙСТВИЯ И 3-TIER АЛЬТЕРНАТИВЫ (без лишней внешней рамки) */}
 				{activeTierData && (
-					<div className="bg-[var(--paper)] rounded-2xl border border-[var(--line)] p-4 shadow-sm space-y-3">
-						<div className="flex items-center justify-between flex-wrap gap-2">
-							<div className="flex items-center gap-2">
-								<div className="p-2 rounded-xl bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))]">
+					<div className="space-y-1.5 sm:space-y-2">
+						<div className="flex items-center justify-between gap-2 flex-nowrap">
+							<div className="flex items-center gap-2 min-w-0">
+								<div className="hidden sm:block p-2 rounded-xl bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] shrink-0">
 									<Sparkles className="w-4 h-4" />
 								</div>
-								<div>
-									<h3 className="text-sm font-bold m-0 text-[var(--ink)]">
-										{effectiveTiers.length > 1
-											? `Комплексные планы лечения (${effectiveTiers.length} альтернативы)`
-											: "План лечения пациента"}
+								<div className="min-w-0">
+									<h3 className="text-sm font-bold m-0 text-[var(--ink)] truncate">
+										{effectiveTiers.length > 1 ? (
+											<>
+												<span className="sm:hidden">Планы ({effectiveTiers.length})</span>
+												<span className="hidden sm:inline">{`Комплексные планы лечения (${effectiveTiers.length} альтернативы)`}</span>
+											</>
+										) : (
+											"План лечения пациента"
+										)}
 									</h3>
-									<p className="text-xs text-[var(--muted)] m-0">
-										{effectiveTiers.length > 1
-											? "Выбор варианта реабилитации для пациента у кресла"
-											: "Согласованная смета этапов лечения"}
+									<p className="hidden sm:block text-xs text-[var(--muted)] m-0">
+										Итоговая смета («{displayPlanTitle}»):{" "}
+										<strong className="text-[var(--ink)] font-bold whitespace-nowrap">
+											{`${displayTotalRub.toLocaleString("ru-RU")}\u00A0₽`}
+										</strong>
+										{doctorDiscountPercent > 0 && (
+											<span className="ml-1.5 text-[11px] font-bold text-[var(--success)]">
+												(-{doctorDiscountPercent}%)
+											</span>
+										)}
 									</p>
 								</div>
 							</div>
 
-							{/* Вспомогательные действия: скидки и копирование */}
-							<div className="flex items-center gap-2">
+							{/* Единая спокойная панель действий (uniform ghost + secondary для основных переходов) */}
+							<div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+
 								<DenteButton
 									type="button"
-									variant="secondary"
+									variant="ghost"
 									size="sm"
 									onClick={() => setIsDiscountsModalOpen(true)}
-									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
+									className="!hidden sm:!inline-flex"
 									data-testid="btn-open-doctor-discounts"
 									title="Скидка врача от 0% до 100%"
 									leftIcon={<Percent className="w-3.5 h-3.5 shrink-0 text-[var(--success)]" />}
 								>
-									<span>
-										{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка врача"}
-									</span>
+									<span>{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка"}</span>
 								</DenteButton>
 
 								<DenteButton
 									type="button"
-									variant="secondary"
+									variant="ghost"
 									size="sm"
-									onClick={handleCopyTierSummary}
-									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
-									data-testid="btn-copy-plan-summary"
-									title="Скопировать смету для мессенджера"
-									leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
-								>
-									<span>{copiedFeedback ? "Скопировано!" : "В мессенджер"}</span>
-								</DenteButton>
-							</div>
-						</div>
-
-						{/* Канонический 3-тарифный презентер планов лечения (Мандат 8bf: Единый SSOT) */}
-						{canonicalTiers.length > 0 && (
-							<div data-testid="tier-cards-selector" className="w-full">
-								<TreatmentPlan3TierComparison
-									tiers={canonicalTiers}
-									selectedTierId={selectedTier}
-									planId={activePlan?.id}
-									patientPhone={patient?.phone}
-									planCreatedAtIso={activePlan?.createdAt}
-									onSelectTier={(tier) => setSelectedTier(toTierCategory(tier.tierId))}
-									onApproveAndSign={() => handleOpenPresenter(activePlan?.id, selectedTier)}
-									onPrintContract={() => handlePrint(false)}
-									hideMobileThumbBar={true}
-								/>
-							</div>
-						)}
-
-						{/* ПАНЕЛЬ ВЫБРАННОГО ПЛАНА С 1 PRIMARY CTA КНОПКОЙ */}
-						<div className="flex items-center justify-between flex-wrap gap-3 pt-2 border-t border-[var(--line)]">
-							<div className="flex items-center gap-3">
-								<div className="text-xs">
-									<span className="text-[var(--muted)]">Итоговая смета («{activeTierData.title}»): </span>
-									<strong className="text-base text-[var(--ink)] font-black">
-										{discountedTotalRub.toLocaleString("ru-RU")} ₽
-									</strong>
-									{doctorDiscountPercent > 0 && (
-										<span className="ml-2 text-[11px] font-bold text-[var(--success)]">
-											(-{doctorDiscountPercent}%)
-										</span>
-									)}
-								</div>
-							</div>
-
-							{/* Кнопки действий: ровно 1 Primary CTA */}
-							<div className="flex items-center gap-2 flex-wrap">
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="md"
 									onClick={() => handlePrint(false)}
-									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
+									className="!hidden sm:!inline-flex"
 									data-testid="btn-print-treatment-plan"
 									title="Печать плана лечения и сметы"
-									leftIcon={<Printer className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
+									leftIcon={<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 								>
-									<span>Печать сметы</span>
+									<span>Печать</span>
 								</DenteButton>
 
 								<DenteButton
 									type="button"
-									variant="secondary"
-									size="md"
+									variant="ghost"
+									size="sm"
 									onClick={() => handlePrint(true)}
-									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+									className="!hidden sm:!inline-flex text-[var(--muted)] hover:text-[var(--ink)]"
 									data-testid="btn-print-draft-plan"
-									title="Печать со штампом ЧЕРНОВИК"
+									title="Печать со штампом Черновик"
+									leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 								>
 									<span>Черновик</span>
-								</DenteButton>
-
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="md"
-									onClick={() => setIsActPrintOpen(true)}
-									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
-									data-testid="btn-print-act"
-									title="Печать акта сдачи-приемки выполненных работ и списания материалов"
-									leftIcon={<ClipboardList className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
-								>
-									<span>Акт работ</span>
 								</DenteButton>
 
 								{onSendToCheckout && (
 									<DenteButton
 										type="button"
 										variant="secondary"
-										size="md"
-										onClick={() => onSendToCheckout(selectedTier, discountedTotalRub, rublesToKopecks(discountedTotalRub))}
-										className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
+										size="sm"
+										onClick={() => onSendToCheckout(selectedTier, displayTotalRub, rublesToKopecks(displayTotalRub))}
+										className="!hidden sm:!inline-flex rounded-xl"
 										data-testid="btn-send-to-checkout"
 										title="Передать смету в кассу для формирования чека"
-										leftIcon={<CreditCard className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
+										leftIcon={<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 									>
 										<span>В кассу</span>
 									</DenteButton>
 								)}
 
-								{/* ЕДИНСТВЕННЫЙ PRIMARY CTA НА ВИДИМЫЙ КОНТЕКСТ */}
 								<DenteButton
 									type="button"
-									variant="primary"
-									size="md"
+									variant={isEmbeddedInPatientModal ? "secondary" : "primary"}
+									size="sm"
 									onClick={() => handleOpenPresenter(activePlan?.id, selectedTier)}
-									className="max-sm:min-h-[44px] px-5 rounded-xl shadow-sm"
+									className={`max-sm:min-h-[44px] max-sm:!px-2.5 sm:px-3.5 rounded-xl ${!isEmbeddedInPatientModal ? "primary-button" : ""}`}
 									data-testid="btn-primary-plan-action"
-									leftIcon={<Calendar className="w-4 h-4 shrink-0" />}
-									rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />}
+									leftIcon={<Presentation className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />}
 								>
-									<span>Открыть презентацию</span>
+									<span className="hidden sm:inline">Открыть презентацию</span>
+									<span className="sm:hidden">Студия</span>
 								</DenteButton>
+
+								<div className="relative">
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={() => setIsActionsMenuOpen((prev) => !prev)}
+										aria-expanded={isActionsMenuOpen}
+										className="max-sm:min-h-[44px] max-sm:!px-2"
+										data-testid="btn-plan-more-actions"
+										rightIcon={<ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
+									>
+										<span>Ещё</span>
+									</DenteButton>
+									{isActionsMenuOpen && (
+										<div className="absolute right-0 top-full mt-1.5 z-50 min-w-[210px] p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-lg flex flex-col gap-0.5">
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsActionsMenuOpen(false);
+													setIsProceduresListExpanded((prev) => !prev);
+												}}
+												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
+												data-testid="btn-toggle-procedures-list-mobile"
+												leftIcon={<ChevronDown className={`w-3.5 h-3.5 shrink-0 text-[var(--muted)] transition-transform ${isProceduresListExpanded ? "rotate-180" : ""}`} />}
+											>
+												<span>{isProceduresListExpanded ? `Скрыть позиции (${effectiveItems.length})` : `Позиции (${effectiveItems.length})`}</span>
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsActionsMenuOpen(false);
+													setIsDiscountsModalOpen(true);
+												}}
+												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
+												leftIcon={<Percent className="w-3.5 h-3.5 shrink-0 text-[var(--success)]" />}
+											>
+												<span>{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка врача"}</span>
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsActionsMenuOpen(false);
+													handlePrint(false);
+												}}
+												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
+												leftIcon={<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
+											>
+												<span>Печать сметы</span>
+											</DenteButton>
+											{onSendToCheckout && (
+												<DenteButton
+													type="button"
+													variant="ghost"
+													size="sm"
+													onClick={() => {
+														setIsActionsMenuOpen(false);
+														onSendToCheckout(selectedTier, displayTotalRub, rublesToKopecks(displayTotalRub));
+													}}
+													className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
+													leftIcon={<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
+												>
+													<span>В кассу</span>
+												</DenteButton>
+											)}
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsActionsMenuOpen(false);
+													handlePrint(true);
+												}}
+												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
+												leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
+											>
+												<span>Печать черновика</span>
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsActionsMenuOpen(false);
+													setIsActPrintOpen(true);
+												}}
+												className="w-full !justify-start max-sm:min-h-[44px]"
+												data-testid="btn-print-act"
+												title="Печать акта выполненных работ"
+												leftIcon={<ClipboardList className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
+											>
+												<span>Акт работ</span>
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsActionsMenuOpen(false);
+													handleCopyTierSummary();
+												}}
+												className="w-full !justify-start max-sm:min-h-[44px]"
+												data-testid="btn-copy-plan-summary"
+												title="Скопировать смету для мессенджера"
+												leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
+											>
+												<span>{copiedFeedback ? "Скопировано!" : "В мессенджер"}</span>
+											</DenteButton>
+										</div>
+									)}
+								</div>
 							</div>
 						</div>
+
+						{/* 2. СВОДКА ПРОЦЕДУР ПЛАНА (на mobile раскрывается кнопкой в шапке, чтобы не теснить 3-tier) */}
+						<div className={`${isProceduresListExpanded ? "block" : "hidden sm:block"} pt-2 border-t border-[var(--line)]`}>
+							<div className="hidden sm:flex items-center justify-between flex-wrap gap-2">
+								<h4 className="text-xs font-semibold text-[var(--muted)] m-0">
+									Позиции процедур ({effectiveItems.length})
+								</h4>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setIsProceduresListExpanded((prev) => !prev)}
+									data-testid="btn-toggle-procedures-list"
+									rightIcon={<ChevronDown className={`w-3.5 h-3.5 text-[var(--muted)] shrink-0 transition-transform ${isProceduresListExpanded ? "rotate-180" : ""}`} />}
+								>
+									<span>{isProceduresListExpanded ? "Скрыть позиции" : "Показать позиции"}</span>
+								</DenteButton>
+							</div>
+							{isProceduresListExpanded && (
+								<div className="sm:mt-2.5">
+									<TreatmentPlansList
+										items={effectiveItems}
+										onOpenPlan={(planId) => handleOpenPresenter(planId, selectedTier)}
+										onNewPlanItem={() => handleOpenPresenter(activePlan?.id, selectedTier)}
+									/>
+								</div>
+							)}
+						</div>
+
+						{/* 3-тарифный презентер планов лечения */}
+						{(synthesized3TierPlan || canonicalTiers.length > 0) && (
+							<div data-testid="tier-cards-selector" className="w-full">
+								<ThreeTierComparisonPanel
+									data={synthesized3TierPlan}
+									tiers={canonicalTiers}
+									selectedTierId={selectedTier}
+									onSelectTier={(tierId) => setSelectedTier(toTierCategory(tierId))}
+									onOpenCatalogPicker={() => handleOpenPresenter(activePlan?.id, selectedTier)}
+									hideMobileThumbBar={true}
+								/>
+							</div>
+						)}
 					</div>
 				)}
-
-				{/* 2. НИЖНИЙ БЛОК: ДЕТАЛИЗАЦИЯ ПОЗИЦИЙ ПЛАНА ЛЕЧЕНИЯ */}
-				<div className="bg-[var(--paper)] rounded-2xl border border-[var(--line)] p-4 shadow-sm">
-					<div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-						<h4 className="text-xs font-semibold text-[var(--muted)] m-0">
-							Позиции процедур ({effectiveItems.length})
-						</h4>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => handleOpenPresenter(activePlan?.id, selectedTier)}
-							className="bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] hover:bg-[var(--teal)]/20"
-							data-testid="btn-open-interactive-presenter"
-							leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0" />}
-						>
-							<span>Интерактивная студия планов</span>
-						</DenteButton>
-					</div>
-
-					<TreatmentPlansList
-						items={effectiveItems}
-						onOpenPlan={(planId) => handleOpenPresenter(planId, selectedTier)}
-						onNewPlanItem={() => handleOpenPresenter(activePlan?.id, selectedTier)}
-					/>
-				</div>
 
 				{/* 3. МОДАЛКА СКИДОК ЛЕЧАЩЕГО ВРАЧА (0% - 100% ПО МАНДАТУ 8e) */}
 				<TreatmentPlansDoctorDiscountModal
@@ -460,8 +632,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					patientId={effectivePatientId || ""}
 					patientPhone={patient?.phone ?? undefined}
 					patientBirthDate={patient?.birthDate ?? undefined}
-					doctorFullName="Лечащий врач"
-					clinicName="Клиника DENTE"
+					doctorFullName={activeDoctorName || "Лечащий врач"}
+					clinicName={clinicDisplayName}
 					contractNumber={`D-${new Date().getFullYear()}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`}
 					discountPercent={doctorDiscountPercent}
 					onClose={() => setIsContractPrintOpen(false)}

@@ -16,20 +16,35 @@ import { DenteButton } from "../../ui/DenteButton";
 export interface StudioInstallmentTabProps {
 	readonly activeTier: TreatmentPlanTier;
 	readonly patientName?: string | undefined;
+	readonly selectedMonths?: number | undefined;
 	readonly onSelectInstallmentMonths?: ((months: number) => void) | undefined;
 }
 
 const INSTALLMENT_TERMS = [3, 6, 12, 24] as const;
 
+const formatWholeOrExactRub = (kopecks: number): string =>
+	formatKopecksToRub(kopecks).replace(/,00(?=\u00a0?₽)/, "");
+
+function formatMonthsLabel(months: number): string {
+	const mod10 = months % 10;
+	const mod100 = months % 100;
+	if (mod100 >= 11 && mod100 <= 19) return `${months} месяцев`;
+	if (mod10 === 1) return `${months} месяц`;
+	if (mod10 >= 2 && mod10 <= 4) return `${months} месяца`;
+	return `${months} месяцев`;
+}
+
 export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 	activeTier,
 	patientName: _patientName,
+	selectedMonths: controlledMonths,
 	onSelectInstallmentMonths,
 }) => {
-	const [selectedMonths, setSelectedMonths] = useState<number>(6);
+	const [internalSelectedMonths, setInternalSelectedMonths] = useState<number>(12);
+	const selectedMonths = controlledMonths ?? internalSelectedMonths;
 
 	const handleTermSelect = (m: number) => {
-		setSelectedMonths(m);
+		setInternalSelectedMonths(m);
 		if (onSelectInstallmentMonths) {
 			onSelectInstallmentMonths(m);
 		}
@@ -62,7 +77,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 						«{activeTier.title}» — {formatRubles(totalRub)}
 					</h3>
 				</div>
-				<span className="px-3 py-1 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] font-medium text-xs flex items-center gap-1.5">
+				<span className="px-3 py-1 rounded-full bg-[var(--primary-soft)] text-[var(--accent-text)] font-medium text-xs flex items-center gap-1.5">
 					<Sparkles className="w-3.5 h-3.5" />
 					0% переплат клинике
 				</span>
@@ -94,14 +109,14 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 								data-testid={`installment-term-${months}-btn`}
 							>
 								<div className="flex items-center justify-between w-full mb-1">
-									<span className="text-xs font-semibold text-[var(--ink)]">{months} месяцев</span>
-									{isSelected && <CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
+									<span className="text-xs font-semibold text-[var(--ink)]">{formatMonthsLabel(months)}</span>
+									{isSelected && <CheckCircle2 className="w-4 h-4 text-[var(--accent-text)]" />}
 								</div>
 								<div className="text-base sm:text-lg font-mono font-medium tracking-tight text-[var(--ink)]">
 									{formatRubles(monthlyRub)}
-									<span className="text-[10px] font-normal text-[var(--ink-muted)]">/мес</span>
+									<span className="text-xs font-normal text-[var(--ink-muted)]">/мес</span>
 								</div>
-								<span className="text-[10px] font-medium text-[var(--primary)] mt-1">0% взнос</span>
+								<span className="text-xs font-medium text-[var(--accent-text)] mt-1">0% взнос</span>
 							</DenteButton>
 						);
 					})}
@@ -115,18 +130,18 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 							График ({selectedMonths} мес.):{" "}
 							{hasRemainder ? (
 								<strong className="text-[var(--ink)] font-mono">
-									1-й платёж {formatKopecksToRub(firstPaymentKopecks)}, далее {selectedMonths - 1} по{" "}
-									{formatKopecksToRub(regularPaymentKopecks)}
+									1-й платёж {formatWholeOrExactRub(firstPaymentKopecks)}, далее {selectedMonths - 1} по{" "}
+									{formatWholeOrExactRub(regularPaymentKopecks)}
 								</strong>
 							) : (
 								<strong className="text-[var(--ink)] font-mono">
-									{selectedMonths} платежей по {formatKopecksToRub(firstPaymentKopecks)}
+									{selectedMonths} платежей по {formatWholeOrExactRub(firstPaymentKopecks)}
 								</strong>
 							)}
 						</span>
 					</div>
 					<span className="font-mono text-[var(--ink)] font-medium">
-						Итого: {formatKopecksToRub(totalKopecks)}
+						Итого: {formatWholeOrExactRub(totalKopecks)}
 					</span>
 				</div>
 			</div>
@@ -149,15 +164,15 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 					</div>
 					<div className="text-right">
 						<span className="text-xs text-[var(--ink-muted)] block">Возврат пациенту:</span>
-						<span className="text-base sm:text-lg font-semibold text-[var(--primary)] font-mono tracking-tight">
-							+{formatRubles(ndflRefundRub)}
+						<span className="text-base sm:text-lg font-semibold text-[var(--accent-text)] font-mono tracking-tight">
+							{formatRubles(ndflRefundRub)}
 						</span>
 					</div>
 				</div>
 
-				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between text-xs sm:text-sm">
+				<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between text-xs sm:text-sm">
 					<span className="font-medium text-[var(--ink)]">Фактическая стоимость лечения с учетом вычета:</span>
-					<strong className="font-semibold text-[var(--primary)] text-sm sm:text-base font-mono tracking-tight">
+					<strong className="font-semibold text-[var(--accent-text)] text-sm sm:text-base font-mono tracking-tight">
 						{formatRubles(netCostAfterNdfl)}
 					</strong>
 				</div>

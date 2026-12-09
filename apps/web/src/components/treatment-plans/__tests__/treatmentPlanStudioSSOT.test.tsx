@@ -62,7 +62,7 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 	});
 
 	it("3. Точные целочисленные копейки (amountKopecks: BIGINT) без ошибок округления float", () => {
-		const tiers = buildCanonical3TierPlans();
+		const tiers = buildCanonical3TierPlans(CANONICAL_CLINICAL_STAGES);
 		assert.equal(tiers.length, 3);
 
 		for (const tier of tiers) {
@@ -80,7 +80,7 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 	});
 
 	it("4. Автономия врача (Мандат 8e): скидки 0%, 10%, 20%, 50% без паролей и блокировок", () => {
-		const baseTiers = buildCanonical3TierPlans();
+		const baseTiers = buildCanonical3TierPlans(CANONICAL_CLINICAL_STAGES);
 
 		// 0%
 		const t0 = applyDoctorDiscountToTiers(baseTiers, 0);
@@ -113,7 +113,7 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 	});
 
 	it("5. Свобода гарантийной скидки 100%: итоговая сумма плана и всех этапов равна 0 ₽ и 0 коп.", () => {
-		const baseTiers = buildCanonical3TierPlans();
+		const baseTiers = buildCanonical3TierPlans(CANONICAL_CLINICAL_STAGES);
 		const discount100 = applyDoctorDiscountToTiers(baseTiers, 100);
 
 		for (const tier of discount100) {
@@ -286,7 +286,10 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 			/>
 		);
 
-		assert.ok(html.includes("tp-segmented-control"), "Должен присутствовать мобильный Segmented Control");
+		assert.ok(
+			html.includes('role="tablist"') && html.includes('data-testid="tab-tiers-stages"'),
+			"Должен присутствовать Segmented Control табов студии",
+		);
 		assert.ok(html.includes("tp-studio-drag-handle"), "Должен присутствовать тактильный Drag Handle");
 		assert.ok(html.includes("rounded-t-[24px]"), "Верхние углы шторки обязаны быть скруглены на 24px");
 	});
@@ -330,7 +333,8 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 		assert.ok(html.includes("Все пакеты"));
 		assert.ok(html.includes("Терапия"));
 		assert.ok(html.includes("Хирургия"));
-		assert.ok(html.includes("+ Включить в план"));
+		assert.ok(html.includes("Включить в план"), "Кнопка включения пакета должна отображаться");
+		assert.ok(!html.includes("+ Включить в план"), "Не должно быть дубля + при leftIcon Plus");
 	});
 
 	it("18. Рендеринг таба куратора StudioCuratorAssignmentTab: выбор куратора и этапы воронки", async () => {

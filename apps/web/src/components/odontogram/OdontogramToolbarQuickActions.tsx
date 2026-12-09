@@ -4,7 +4,7 @@
  * Consolidated SSOT under Mandate 8bd / 8bi / 8am (zero micro-shredder files).
  */
 
-import { ArrowLeftRight, ChevronDown, Layers, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Layers, Sparkles, X } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../ui";
 import { TOOTH_STATE_LABELS } from "./chart/toothChartTypes";
@@ -25,7 +25,7 @@ export interface QuickActionsBatchOpsProps {
 
 export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 	pediatricMode,
-	onSanitizeAll,
+	onSanitizeAll: _onSanitizeAll,
 	onWisdomMissing,
 	onInvert,
 	onClear,
@@ -41,25 +41,8 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 			<div className="text-xs font-bold text-[var(--odontogram-ink-muted,#64748b)] px-1 mb-1 select-none">
 				Пакетные операции
 			</div>
-			<div className="flex items-center gap-1.5 mb-1.5">
-				<DenteButton
-					type="button"
-					variant="secondary"
-					onClick={(e) => {
-						closeDetails(e);
-						onSanitizeAll();
-					}}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-black bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border-emerald-500/30 shadow-xs gap-1"
-					title="Физиологическая норма: вся челюсть помечается здоровой"
-					data-testid="mark-intact-dentition-dropdown-btn"
-					leftIcon={<ShieldCheck
-						size={13}
-						className="text-emerald-600 dark:text-emerald-400 shrink-0"
-					/>}
-				>
-					<span>Санирован</span>
-				</DenteButton>
-				{!pediatricMode && (
+			{!pediatricMode && (
+				<div className="mb-1.5">
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -67,15 +50,15 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 							closeDetails(e);
 							onWisdomMissing();
 						}}
-						className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-black bg-zinc-500/15 hover:bg-zinc-500/25 text-zinc-800 dark:text-zinc-200 border-zinc-500/30 shadow-xs gap-1"
+						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-semibold gap-1.5"
 						title="Первичная адентия третьих моляров (18, 28, 38, 48)"
 						data-testid="mark-wisdom-missing-btn"
-						leftIcon={<X size={13} className="text-zinc-500 shrink-0" />}
+						leftIcon={<X size={13} className="text-[var(--ink-muted)] shrink-0" />}
 					>
 						<span>Без 8-ок</span>
 					</DenteButton>
-				)}
-			</div>
+				</div>
+			)}
 			{onFrontalHygiene && (
 				<div className="mb-1.5">
 					<DenteButton
@@ -85,7 +68,7 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 							closeDetails(e);
 							onFrontalHygiene();
 						}}
-						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-black bg-teal-500/15 hover:bg-teal-500/25 text-teal-800 dark:text-teal-200 border-teal-500/30 shadow-xs gap-1.5 min-w-0"
+						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-semibold gap-1.5 min-w-0"
 						title={
 							pediatricMode
 								? "Пакетная профгигиена фронтального сектора (53–63, 83–73)"
@@ -94,7 +77,7 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 						data-testid="mark-frontal-hygiene-btn"
 						leftIcon={<Sparkles
 							size={13}
-							className="text-teal-600 dark:text-teal-400 shrink-0"
+							className="text-[var(--primary)] shrink-0"
 						/>}
 					>
 						<span className="truncate">Пакетная гигиена (13–23, 33–43)</span>
@@ -109,12 +92,12 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 						closeDetails(e);
 						onInvert();
 					}}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-bold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 border-indigo-500/25 shadow-xs gap-1"
+					className="flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 text-xs font-semibold gap-1"
 					title="Инвертировать выделение зубов"
 					data-testid="invert-selection-dropdown-btn"
 					leftIcon={<ArrowLeftRight
 						size={12}
-						className="text-indigo-600 dark:text-indigo-400 shrink-0"
+						className="text-[var(--ink-muted)] shrink-0"
 					/>}
 				>
 					<span>Инвертировать</span>
@@ -126,10 +109,10 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 						closeDetails(e);
 						onClear();
 					}}
-					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 text-xs font-bold bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-700 dark:text-zinc-300 border-zinc-500/20 shadow-xs gap-1"
+					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 text-xs font-semibold gap-1"
 					title="Снять выделение со всех зубов"
 					data-testid="clear-selection-btn"
-					leftIcon={<X size={12} className="text-zinc-500 shrink-0" />}
+					leftIcon={<X size={12} className="text-[var(--ink-muted)] shrink-0" />}
 				>
 					<span>Снять</span>
 				</DenteButton>
@@ -473,6 +456,7 @@ export const OdontogramToolbarQuickActions: React.FC<OdontogramToolbarQuickActio
 					data-testid="odontogram-quick-actions-menu"
 				>
 					<Layers size={14} className="shrink-0 text-[var(--muted,#64748b)]" />
+					<span className="sm:hidden font-bold">Выбор</span>
 					<span className="hidden sm:inline font-bold">Выделение</span>
 					<ChevronDown
 						size={13}

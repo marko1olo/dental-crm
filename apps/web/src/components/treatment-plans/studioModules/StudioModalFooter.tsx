@@ -14,6 +14,7 @@ export interface StudioModalFooterProps {
 	readonly activeTierTotalRub: number;
 	readonly handleSaveDraft: () => void;
 	readonly handleApprove: () => void;
+	readonly isCompactMobile?: boolean | undefined;
 }
 
 export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
@@ -21,9 +22,11 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 	activeTierTotalRub,
 	handleSaveDraft,
 	handleApprove,
+	isCompactMobile = false,
 }) => {
+
 	return (
-		<footer className="tp-studio-footer sticky bottom-0 z-10 flex items-center justify-between flex-wrap gap-3 px-4 sm:px-6 py-3 pb-[max(14px,env(safe-area-inset-bottom))] bg-[var(--paper)] text-[var(--ink)] border-t border-[var(--line)] shrink-0">
+		<footer className="tp-studio-footer relative z-10 flex items-center justify-between flex-wrap gap-2 sm:gap-3 px-3 sm:px-6 py-2 sm:py-2.5 pb-[max(10px,env(safe-area-inset-bottom))] bg-[var(--paper)] text-[var(--ink)] border-t border-[var(--line)] shrink-0">
 			<div className="flex flex-col min-w-0">
 				<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">Выбранный вариант:</span>
 				<span className="text-sm sm:text-lg font-black text-[var(--ink)] truncate">«{sanitizedActiveTitle}» — {formatRubles(activeTierTotalRub)}</span>
@@ -40,8 +43,7 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 					data-testid="save-draft-btn"
 					leftIcon={<Save className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 				>
-					<span className="hidden sm:inline">Сохранить черновик</span>
-					<span className="sm:hidden">Черновик</span>
+					<span>{isCompactMobile ? "Черновик" : "Сохранить черновик"}</span>
 				</DenteButton>
 
 				{/* ЕДИНСТВЕННЫЙ PRIMARY CTA КНОПКА ПО МАНДАТУ 8am (ВСЕГДА АКТИВНА, ДИЗАБЛИТЬ ЗАПРЕЩЕНО) */}
@@ -53,8 +55,11 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 					data-testid="approve-treatment-plan-btn"
 					leftIcon={<CheckCircle2 className="w-5 h-5 shrink-0" />}
 				>
-					<span className="hidden sm:inline">{`Утвердить выбранный план («${sanitizedActiveTitle}»)`}</span>
-					<span className="sm:hidden whitespace-nowrap">{`Утвердить · ${formatRubles(activeTierTotalRub)}`}</span>
+					<span>
+						{isCompactMobile
+							? `Утвердить · ${formatRubles(activeTierTotalRub)}`
+							: `Утвердить выбранный план («${sanitizedActiveTitle}»)`}
+					</span>
 				</DenteButton>
 			</div>
 		</footer>

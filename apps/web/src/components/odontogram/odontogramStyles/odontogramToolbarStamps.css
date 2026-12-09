@@ -89,8 +89,8 @@
 	max-height: 32px;
 	padding: 0 10px;
 	border-radius: 8px;
-	font-size: 11.5px;
-	font-weight: 700;
+	font-size: 12px;
+	font-weight: 500;
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -98,10 +98,10 @@
 	flex-shrink: 0;
 	cursor: pointer;
 	user-select: none;
-	border: 1.5px solid var(--line-strong, #cbd5e1);
+	border: 1px solid var(--line, #cbd5e1);
 	background: var(--paper, #ffffff);
 	color: var(--ink, #0f172a);
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 	transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* Neutral clinical stamp surface — dot carries semantic color without rainbow tile noise (VAP-R2-0117) */
@@ -231,42 +231,63 @@
 }
 @media (max-width: 768px) {
 	div.odontogram-toolbar {
-		flex-wrap: wrap !important;
+		flex-direction: column !important;
+		align-items: stretch !important;
+		flex-wrap: nowrap !important;
 		height: auto !important;
 		max-height: none !important;
 		min-height: 44px !important;
-		overflow-x: visible !important;
-		padding: 6px 8px !important;
+		overflow: visible !important;
+		padding: 6px 4px !important;
 		gap: 6px !important;
 	}
 	div.odontogram-toolbar > *,
 	div.odontogram-toolbar .odontogram-toolbar__island,
 	div.odontogram-toolbar .odontogram-toolbar__island--right {
-		flex-wrap: wrap !important;
+		flex-wrap: nowrap !important;
+		overflow-x: auto !important;
+		scrollbar-width: none !important;
+		-webkit-overflow-scrolling: touch !important;
+		touch-action: pan-x !important;
 		min-width: 0 !important;
-		flex-shrink: 1 !important;
+		flex-shrink: 0 !important;
 		width: 100% !important;
 		max-width: 100% !important;
-		white-space: normal !important;
+		white-space: nowrap !important;
 		margin-left: 0 !important;
 		justify-content: flex-start !important;
 		padding-right: 0 !important;
-		gap: 6px !important;
+		gap: 4px !important;
+	}
+	div.odontogram-toolbar .odontogram-toolbar__island--right:has(details[open]) {
+		overflow: visible !important;
 	}
 	div.odontogram-toolbar .odontogram-toolbar__segmented {
-		flex-wrap: wrap !important;
+		flex-wrap: nowrap !important;
 		height: auto !important;
-		max-width: 100% !important;
+		flex-shrink: 0 !important;
 		min-width: 0 !important;
-		overflow-x: visible !important;
+		overflow: visible !important;
+		padding: 1px !important;
+		gap: 1px !important;
 	}
-	div.odontogram-toolbar .odontogram-toolbar__segment-btn,
+	div.odontogram-toolbar .odontogram-toolbar__segment-btn {
+		min-height: 44px !important;
+		height: 44px !important;
+		max-height: none !important;
+		min-width: 44px !important;
+		padding: 0 3px !important;
+		font-size: 10.5px !important;
+		gap: 2px !important;
+	}
 	div.odontogram-toolbar .odontogram-toolbar__btn,
 	div.odontogram-toolbar .odontogram-tools-trigger-btn {
 		min-height: 44px !important;
 		height: 44px !important;
 		max-height: none !important;
 		min-width: 44px !important;
-		padding: 0 10px !important;
+		padding: 0 7px !important;
+		gap: 4px !important;
+		font-size: 11px !important;
 	}
 }

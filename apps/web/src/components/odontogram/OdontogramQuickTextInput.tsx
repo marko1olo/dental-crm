@@ -15,7 +15,7 @@
  * - Mandate 8b <= 250 lines.
  */
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { Keyboard, ArrowRight, X, Check, Sparkles } from "lucide-react";
 import {
 	parseDentalFormulaShorthand,
@@ -38,10 +38,25 @@ export interface OdontogramQuickTextInputProps {
 export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> = React.memo(({
 	onApplyBatch,
 	className = "",
-	placeholder = "Быстрый ввод: «16к 25п 36о», «47пт 14кр 26и» или «13-23зд»...",
+	placeholder = "Быстрый ввод: 16к 25п 36о",
 }) => {
 	const [text, setText] = useState("");
 	const [isFocused, setIsFocused] = useState(false);
+	const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+	useEffect(() => {
+		if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+		const mq = window.matchMedia("(max-width: 639px)");
+		const sync = () => setIsMobileViewport(mq.matches);
+		sync();
+		mq.addEventListener?.("change", sync);
+		return () => mq.removeEventListener?.("change", sync);
+	}, []);
+
+	const effectivePlaceholder =
+		isMobileViewport && placeholder === "Быстрый ввод: 16к 25п 36о"
+			? "Ввод: 16к 25п 36о"
+			: placeholder;
 
 	const parseResult = useMemo(() => {
 		return parseDentalFormulaShorthand(text);
@@ -92,7 +107,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 			} ${className}`}
 			data-testid="odontogram-quick-text-input"
 		>
-			<div className="flex items-center gap-1.5 w-full md:pr-44">
+			<div className="flex items-center gap-1.5 w-full">
 				<div className="relative flex-1 flex items-center min-w-0">
 					<div className="absolute left-3 pointer-events-none flex items-center justify-center text-[var(--ink-muted)]">
 						<Keyboard className="w-4 h-4 shrink-0" />
@@ -104,11 +119,10 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 						onFocus={() => setIsFocused(true)}
 						onBlur={() => setIsFocused(false)}
 						onKeyDown={handleKeyDown}
-						placeholder={placeholder}
+						placeholder={effectivePlaceholder}
 						data-testid="odontogram-quick-input-field"
 						id="odontogram-quick-formula-input"
-						style={{ paddingLeft: "42px", paddingRight: "36px" }}
-						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 pl-12 pr-8 rounded-xl bg-[var(--paper)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)] border border-[var(--line)] focus:outline-hidden focus:border-[var(--primary)] transition-all"
+						className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 pl-10 pr-8 rounded-xl bg-[var(--paper)] text-xs sm:text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)] border border-[var(--line)] focus:outline-hidden focus:border-[var(--primary)] transition-all"
 					/>
 					{text && (
 						<DenteButton
@@ -128,7 +142,9 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 				<DenteButton
 					type="button"
 					variant="secondary"
+					size="sm"
 					onClick={handleApply}
+					className="max-md:min-h-[44px] max-md:px-2.5 shrink-0"
 					data-testid="odontogram-quick-input-apply-btn"
 					title={
 						parseResult.items.length > 0
@@ -137,8 +153,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 					}
 					leftIcon={<Check className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 				>
-					<span className="hidden sm:inline">Применить к формуле</span>
-					<span className="sm:hidden">Применить</span>
+					<span>Применить</span>
 				</DenteButton>
 			</div>
 

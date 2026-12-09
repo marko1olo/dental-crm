@@ -14,6 +14,7 @@ import {
 	UNIFIED_PIPELINE_STAGE_OPTIONS,
 } from "../curatorStageMapping";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteDateInput } from "../../ui/DenteDateInput";
 
 export interface StudioCuratorAssignmentTabProps {
 	readonly doctorFullName?: string | undefined;
@@ -123,7 +124,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 	};
 
 	return (
-		<div className="space-y-4 max-w-2xl mx-auto" data-testid="studio-curator-assignment-tab">
+		<div className="space-y-4 max-w-4xl mx-auto" data-testid="studio-curator-assignment-tab">
 			{/* Уведомление об успешном сохранении */}
 			{saveSuccess && (
 				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
@@ -141,47 +142,46 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 			)}
 
 			<div className="p-4 sm:p-5 bg-[var(--paper-soft)] border border-[var(--line)] rounded-2xl space-y-4">
-				{/* 1. Выбор ответственного куратора */}
-				<div>
-					<label htmlFor="curator-select" className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 mb-1.5">
-						<UserCheck className="w-4 h-4 text-[var(--teal,#0d9488)]" />
-						Ответственный куратор плана:
-					</label>
-					<select
-						id="curator-select"
-						value={selectedCuratorId}
-						onChange={(e) => setSelectedCuratorId(e.target.value)}
-						className="w-full h-10 px-3 text-xs font-medium bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] cursor-pointer"
-					>
-						<option value="doctor_self">{`Веду сам (${doctorFullName})`}</option>
-						{staffList.map((member) => (
-							<option key={member.id} value={member.id}>
-								{member.name} ({member.role})
-							</option>
-						))}
-					</select>
-					<span className="text-[11px] text-[var(--muted)] mt-1 block">
-						В соло-практике курацию ведет лечащий врач; в командной клинике можно назначить координатора или администратора.
-					</span>
-				</div>
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+					{/* 1. Выбор ответственного куратора */}
+					<div>
+						<label htmlFor="curator-select" className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 mb-1.5">
+							<UserCheck className="w-4 h-4 text-[var(--teal,#0d9488)]" />
+							Ответственный куратор плана:
+						</label>
+						<select
+							id="curator-select"
+							value={selectedCuratorId}
+							onChange={(e) => setSelectedCuratorId(e.target.value)}
+							className="w-full h-10 px-3 text-xs font-medium bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] cursor-pointer"
+						>
+							<option value="doctor_self">{`Веду сам (${doctorFullName})`}</option>
+							{staffList.map((member) => (
+								<option key={member.id} value={member.id}>
+									{member.name} ({member.role})
+								</option>
+							))}
+						</select>
+					</div>
 
-				{/* 2. Этап воронки куратора */}
-				<div>
-					<label htmlFor="funnel-stage-select" className="text-xs font-bold text-[var(--ink)] block mb-1.5">
-						Текущий этап воронки принятия решения:
-					</label>
-					<select
-						id="funnel-stage-select"
-						value={funnelStage}
-						onChange={(e) => setFunnelStage(e.target.value)}
-						className="w-full h-10 px-3 text-xs font-medium bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] cursor-pointer"
-					>
-						{UNIFIED_PIPELINE_STAGE_OPTIONS.map((opt) => (
-							<option key={opt.stage} value={opt.stage}>
-								{opt.label}
-							</option>
-						))}
-					</select>
+					{/* 2. Этап воронки куратора */}
+					<div>
+						<label htmlFor="funnel-stage-select" className="text-xs font-bold text-[var(--ink)] block mb-1.5">
+							Текущий этап воронки принятия решения:
+						</label>
+						<select
+							id="funnel-stage-select"
+							value={funnelStage}
+							onChange={(e) => setFunnelStage(e.target.value)}
+							className="w-full h-10 px-3 text-xs font-medium bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] cursor-pointer"
+						>
+							{UNIFIED_PIPELINE_STAGE_OPTIONS.map((opt) => (
+								<option key={opt.stage} value={opt.stage}>
+									{opt.label}
+								</option>
+							))}
+						</select>
+					</div>
 				</div>
 
 				{/* 3. Дата следующего контакта */}
@@ -190,41 +190,42 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 						<Calendar className="w-4 h-4 text-[var(--teal,#0d9488)]" />
 						Дата следующего контакта / звонка куратора:
 					</label>
-					<input
+					<DenteDateInput
 						id="next-contact-date"
-						type="date"
+						mode="date"
+						lang="ru-RU"
 						value={nextContactDate}
-						onChange={(e) => setNextContactDate(e.target.value)}
-						className="w-full h-10 px-3 text-xs font-medium bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
+						onChange={setNextContactDate}
 					/>
 				</div>
 
 				{/* 4. Заметки куратора */}
 				<div>
-					<label htmlFor="curator-notes" className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 mb-1.5">
-						<FileText className="w-4 h-4 text-[var(--teal,#0d9488)]" />
-						Внутренние заметки куратора:
-					</label>
+					<div className="flex items-center justify-between gap-2 mb-1.5">
+						<label htmlFor="curator-notes" className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 m-0">
+							<FileText className="w-4 h-4 text-[var(--teal,#0d9488)]" />
+							Внутренние заметки куратора:
+						</label>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => {
+								if (!isSaving) void handleSave();
+							}}
+							aria-busy={isSaving}
+							className="max-md:min-h-[44px]"
+						>
+							{isSaving ? "Сохранение..." : "Обновить параметры"}
+						</DenteButton>
+					</div>
 					<textarea
 						id="curator-notes"
-						rows={3}
+						rows={4}
 						placeholder="Приоритеты пациента, финансовые договоренности, соображения по рассрочке..."
 						value={notes}
 						onChange={(e) => setNotes(e.target.value)}
 						className="w-full p-2.5 text-xs bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] resize-none"
 					/>
-				</div>
-
-				{/* Кнопка сохранения настроек куратора */}
-				<div className="pt-2 flex justify-end">
-					<DenteButton
-						variant="secondary"
-						size="md"
-						onClick={handleSave}
-						className="max-md:min-h-[44px]"
-					>
-						Сохранить параметры курации
-					</DenteButton>
 				</div>
 			</div>
 		</div>

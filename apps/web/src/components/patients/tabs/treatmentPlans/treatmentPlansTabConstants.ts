@@ -32,6 +32,7 @@ export interface PatientTreatmentPlanItemDto {
 	name?: string | undefined;
 	quantity?: number | undefined;
 	price?: number | undefined;
+	priceKopecks?: number | undefined;
 	discount?: number | undefined;
 	phase?: number | undefined;
 	status?: string | undefined;

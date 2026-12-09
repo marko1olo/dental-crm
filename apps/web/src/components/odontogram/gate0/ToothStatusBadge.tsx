@@ -36,14 +36,16 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 		len === 1
 			? r * 0.96
 			: len === 2
-				? r * 0.82
+				? r * 0.84
 				: len === 3
-					? r * 0.64
+					? r * 0.72
 					: len === 4
-						? r * 0.48
-						: r * 0.40;
+						? r * 0.58
+						: r * 0.48;
 	const strokeWidth = Math.max(1.0, Number((r * 0.12).toFixed(1)));
-	const letterSpacing = len >= 5 ? "-0.06em" : len >= 4 ? "-0.04em" : len >= 3 ? "-0.03em" : undefined;
+	const letterSpacing = len >= 5 ? "-0.05em" : len >= 4 ? "-0.03em" : len >= 3 ? "-0.02em" : undefined;
+	const pillHalfW = len >= 4 ? r * 1.48 : r * 1.28;
+	const pillHalfH = r * 0.96;
 
 	return (
 		<g
@@ -56,14 +58,27 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 			className={isHealthy ? "opacity-60 transition-opacity duration-150" : "opacity-100 transition-opacity duration-150"}
 		>
 			<title>{toothNumber ? `${badge.title} (Зуб ${toothNumber})` : badge.title}</title>
-			<circle
-				cx={cx}
-				cy={cy}
-				r={r}
-				fill={badge.bg}
-				stroke={badge.border}
-				strokeWidth={strokeWidth}
-			/>
+			{len >= 3 ? (
+				<rect
+					x={cx - pillHalfW}
+					y={cy - pillHalfH}
+					width={pillHalfW * 2}
+					height={pillHalfH * 2}
+					rx={pillHalfH}
+					fill={badge.bg}
+					stroke={badge.border}
+					strokeWidth={strokeWidth}
+				/>
+			) : (
+				<circle
+					cx={cx}
+					cy={cy}
+					r={r}
+					fill={badge.bg}
+					stroke={badge.border}
+					strokeWidth={strokeWidth}
+				/>
+			)}
 			<text
 				x={cx}
 				y={cy + 0.3}

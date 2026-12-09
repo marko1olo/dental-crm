@@ -77,7 +77,7 @@ describe("TreatmentPlansTab: 3-Tier Alternatives & Doctor Autonomy (Mandates 8e,
 		assert.ok(html.includes("Эконом"), "Должен присутствовать тариф Эконом");
 		assert.ok(html.includes("Оптимум"), "Должен присутствовать тариф Оптимум");
 		assert.ok(html.includes("Премиум"), "Должен присутствовать тариф Премиум");
-		assert.ok(html.includes("Выбор клиники"), "Оптимум должен иметь бейдж «Выбор клиники»");
+		assert.ok(html.includes("Рекомендуемый"), "Оптимум должен иметь бейдж «Рекомендуемый»");
 
 		// Проверка цен в рублях с пробелами (Apple typography: non-breaking space \u00A0)
 		assert.ok(html.includes("48\u00A0000") || html.includes("48 000") || html.includes("48&nbsp;000"), "Эконом: 48 000 ₽");

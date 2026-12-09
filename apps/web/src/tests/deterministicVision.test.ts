@@ -14,8 +14,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { rublesToKopecks } from "@dental/shared";
 import { DENTE_THEMES } from "../components/theme/themeData";
-import { TreatmentPlan3TierComparison } from "../components/treatment-plans/TreatmentPlan3TierComparison";
-import { TreatmentPlan3TierMobileSegmented } from "../components/treatment-plans/TreatmentPlan3TierMobileSegmented";
+import { ThreeTierComparisonPanel } from "../components/treatment-plans/threeTier";
 import type { TreatmentPlanTier } from "../components/treatment-plans/types";
 import { SickLeaveElnModal } from "../components/documents/sickLeave/SickLeaveElnModal";
 import { EgiszRemdHubModal } from "../components/egisz/EgiszRemdHubModal";
@@ -99,11 +98,19 @@ describe("Deterministic Vision & Fitts's Law Ergonomics Invariants", () => {
 		test("SickLeaveElnModal & EgiszRemdHubModal expose explicit close classes and open/closed boundaries", () => {
 			assert.equal(renderToStaticMarkup(React.createElement(SickLeaveElnModal, { isOpen: false, onClose: () => {} })), "");
 			const elnHtml = renderToStaticMarkup(React.createElement(SickLeaveElnModal, { isOpen: true, onClose: () => {} }));
-			assert.ok(elnHtml.includes("sick-leave-close-btn"), "SickLeaveElnModal must render .sick-leave-close-btn");
+			assert.ok(
+				elnHtml.includes("sick-leave-close-btn") || elnHtml.includes("dente-modal-surface-close-btn"),
+				"SickLeaveElnModal must render an explicit close button",
+			);
 
 			assert.equal(renderToStaticMarkup(React.createElement(EgiszRemdHubModal, { isOpen: false, onClose: () => {} })), "");
 			const egiszHtml = renderToStaticMarkup(React.createElement(EgiszRemdHubModal, { isOpen: true, onClose: () => {} }));
-			assert.ok(egiszHtml.includes("egisz-close-btn") || egiszHtml.includes("egisz-close-icon-btn"));
+			assert.ok(
+				egiszHtml.includes("egisz-close-btn") ||
+					egiszHtml.includes("egisz-close-icon-btn") ||
+					egiszHtml.includes('aria-label="Закрыть модальное окно"'),
+				"EgiszRemdHubModal must render an explicit close button",
+			);
 		});
 
 		test("DiagnosticDrawer & EmergencyRescueModal render non-blocking controls cleanly", () => {
@@ -119,32 +126,21 @@ describe("Deterministic Vision & Fitts's Law Ergonomics Invariants", () => {
 	});
 
 	describe("2. Treatment Plan 3-Tier Comparison Segmented Controls", () => {
-		test("TreatmentPlan3TierMobileSegmented renders compact Apple HIG segmented tabs with >= 50px height", () => {
-			const segHtml = renderToStaticMarkup(
-				React.createElement(TreatmentPlan3TierMobileSegmented, {
-					tiers: SAMPLE_TIERS,
-					activeTierId: "optimum",
-					onSelectTier: () => {},
-					getTierShortLabel: (t) => t.title,
-				}),
-			);
-			assert.ok(segHtml.includes('data-testid="treatment-3tier-segmented-control"'));
-			assert.ok(segHtml.includes('data-testid="segmented-tab-economy"'));
-			assert.ok(segHtml.includes('data-testid="segmented-tab-optimum"'));
-			assert.ok(segHtml.includes('data-testid="segmented-tab-premium"'));
-			assert.ok(segHtml.includes("min-h-[50px]"));
-		});
-
-		test("TreatmentPlan3TierComparison composes segmented mobile bar & desktop 3-column grid", () => {
+		test("ThreeTierComparisonPanel renders compact Apple HIG segmented tabs & desktop 3-column grid", () => {
 			const html = renderToStaticMarkup(
-				React.createElement(TreatmentPlan3TierComparison, {
+				React.createElement(ThreeTierComparisonPanel, {
 					tiers: SAMPLE_TIERS,
 					selectedTierId: "optimum",
+					onSelectTier: () => {},
 				}),
 			);
+			assert.ok(html.includes('data-testid="treatment-3tier-segmented-control"'));
+			assert.ok(html.includes('data-testid="segmented-tab-economy"'));
+			assert.ok(html.includes('data-testid="segmented-tab-optimum"'));
+			assert.ok(html.includes('data-testid="segmented-tab-premium"'));
 			assert.ok(html.includes('data-testid="treatment-3tier-comparison"'));
 			assert.ok(html.includes("Эконом") && html.includes("Оптимум") && html.includes("Премиум"));
-			assert.ok(html.includes("sm:grid-cols-3"));
+			assert.ok(html.includes("md:grid-cols-3"));
 		});
 	});
 

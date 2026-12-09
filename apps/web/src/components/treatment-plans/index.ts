@@ -18,8 +18,7 @@ export {
 export { calculateChairsideInstallments } from "./treatmentPlanPricingEngine";
 export * from "./treatmentPlanStagesEngine";
 export * from "./treatmentPlanMaterialEngine";
-export * from "./TreatmentPlan3TierComparison";
-export * from "./TreatmentPlan3TierMobileSegmented";
+export * from "./threeTier";
 export * from "./TreatmentPlanSignatureModal";
 export * from "./TreatmentPlanContractPrint";
 export * from "./completedActPrint";

@@ -57,8 +57,9 @@ describe("OdontogramModule & QuickActionsBatchOps (React 19)", () => {
 			</AppLogicProvider>,
 		);
 		assert.ok(html.length > 500, "OdontogramModule must render substantive clinical markup");
-		assert.ok(html.includes("mark-intact-dentition-dropdown-btn"), "OdontogramModule must render intact norm batch button");
-		assert.ok(html.includes("Санирован"), "OdontogramModule must display clinical sanitation norm button");
+		assert.ok(html.includes("mark-intact-dentition-btn"), "OdontogramModule must render single intact norm button");
+		assert.equal(html.includes("mark-intact-dentition-dropdown-btn"), false, "OdontogramModule must not duplicate intact norm button in dropdown");
+		assert.ok(html.includes("Физиологическая норма"), "OdontogramModule must display single physiological norm button");
 	});
 
 	it("2. renders QuickActionsBatchOps with 0 disabled buttons (Mandate 8e)", () => {
@@ -90,8 +91,7 @@ describe("OdontogramModule & QuickActionsBatchOps (React 19)", () => {
 			/>,
 		);
 
-		assert.ok(html.includes("mark-intact-dentition-dropdown-btn"), "Must contain intact norm batch button");
-		assert.ok(html.includes("Санирован"), "Must show 'Санирован' text");
+		assert.equal(html.includes("mark-intact-dentition-dropdown-btn"), false, "Must not render duplicate norm button inside dropdown");
 		assert.ok(html.includes("mark-frontal-hygiene-btn"), "Must have frontal hygiene button");
 		assert.ok(html.includes("mark-wisdom-missing-btn"), "Must have wisdom missing button");
 	});
@@ -194,10 +194,9 @@ describe("Odontogram Batch Operations Behavioral Tests (batchSanitationActions)"
 			/>,
 		);
 
-		assert.ok(html.includes("mark-intact-dentition-dropdown-btn"));
+		assert.equal(html.includes("mark-intact-dentition-dropdown-btn"), false);
 		assert.ok(html.includes("mark-frontal-hygiene-btn"));
 		assert.ok(html.includes("mark-wisdom-missing-btn"));
-		assert.ok(html.includes("Санирован"));
 		assert.ok(html.includes("Без 8-ок"));
 	});
 });

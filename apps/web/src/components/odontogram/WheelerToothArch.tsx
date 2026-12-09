@@ -63,7 +63,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	onQuickStateChange,
 	activeStamp,
 	isDark,
-	zoom = 0.52,
+	zoom = 0.76,
 	showWisdomTeeth = true,
 	dentitionMode = "adult",
 	isPediatric,
@@ -176,39 +176,46 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			<OdontogramIdPrefixContext.Provider value={archPrefix}>
 				<OdontogramSharedDefsContext.Provider value={true}>
 					<OdontogramGlobalSharedDefs idPrefix={archPrefix} />
-					<div className="w-full max-w-[1080px] flex flex-col items-center justify-center gap-1 mx-auto py-1 overflow-x-auto touch-pan-x">
-						<AnatomicalGate0Row
-							isUpper={true}
-							leftTeeth={q1}
-							rightTeeth={q2}
-							teethDataMap={map}
-							selectedTeeth={selectedTeeth}
-							isDark={dark}
-							zoom={zoom}
-							onToothClick={handleToothClickInternal}
-							archTitle={upperArchTitle}
-						/>
+					<div className="md:hidden w-full flex items-center justify-between px-2 py-0.5 text-[11px] text-[var(--ink-muted)]">
+						<span>← Листайте зубную дугу →</span>
+						<span className="font-medium">18–28 / 48–38</span>
+					</div>
+					<div className="relative w-full max-w-[1000px] mx-auto">
+						<div className="w-full flex flex-col items-center justify-center gap-0.5 py-0.5 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+							<AnatomicalGate0Row
+								isUpper={true}
+								leftTeeth={q1}
+								rightTeeth={q2}
+								teethDataMap={map}
+								selectedTeeth={selectedTeeth}
+								isDark={dark}
+								zoom={zoom}
+								onToothClick={handleToothClickInternal}
+								archTitle={upperArchTitle}
+							/>
 
-						{/* Окклюзионная плоскость смыкания */}
-						<div className="w-full max-w-4xl flex items-center justify-center gap-3 my-0.5 order-2" title="Окклюзионная плоскость смыкания">
-							<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
-							<span className="text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none">
-								Окклюзионная линия
-							</span>
-							<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
+							{/* Окклюзионная плоскость смыкания */}
+							<div className="w-full max-w-4xl flex items-center justify-center gap-3 my-0.5 order-2" title="Окклюзионная плоскость смыкания">
+								<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
+								<span className="text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none">
+									Окклюзионная линия
+								</span>
+								<div className="flex-1 h-px bg-[var(--line)] opacity-80" />
+							</div>
+
+							<AnatomicalGate0Row
+								isUpper={false}
+								leftTeeth={q4}
+								rightTeeth={q3}
+								teethDataMap={map}
+								selectedTeeth={selectedTeeth}
+								isDark={dark}
+								zoom={zoom}
+								onToothClick={handleToothClickInternal}
+								archTitle={lowerArchTitle}
+							/>
 						</div>
-
-						<AnatomicalGate0Row
-							isUpper={false}
-							leftTeeth={q4}
-							rightTeeth={q3}
-							teethDataMap={map}
-							selectedTeeth={selectedTeeth}
-							isDark={dark}
-							zoom={zoom}
-							onToothClick={handleToothClickInternal}
-							archTitle={lowerArchTitle}
-						/>
+						<div className="md:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-[var(--paper)]/85 to-transparent" aria-hidden="true" />
 					</div>
 				</OdontogramSharedDefsContext.Provider>
 			</OdontogramIdPrefixContext.Provider>

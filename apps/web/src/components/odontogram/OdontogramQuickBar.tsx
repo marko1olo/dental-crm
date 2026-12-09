@@ -7,7 +7,7 @@
  * - Island 2 (Right): Single Primary CTA «✓ Санирован» (#0d9488, 1-click Mandate 8e) + QuickActions & MoreMenu Dropdowns
  */
 
-import { Receipt, ShieldCheck } from "lucide-react";
+import { Calculator, ShieldCheck } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../ui";
 import { OdontogramToolbarMoreMenu } from "./OdontogramToolbarMoreMenu";
@@ -50,8 +50,8 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 									title={option.tooltip}
 									data-testid={`odontogram-mode-btn-${option.mode}`}
 									onClick={() => props.handleModeSwitch(option.mode)}
-									leftIcon={option.icon}
-									className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
+									leftIcon={<span className="max-md:hidden inline-flex items-center shrink-0">{option.icon}</span>}
+									className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
 								>
 									<span>{option.compactLabel || option.shortLabel}</span>
 								</DenteButton>
@@ -66,7 +66,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("adult")}
-								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${currentDentition === "adult" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${currentDentition === "adult" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Постоянный прикус взрослых (11–48, 32 зуба)"
 								data-testid="toolbar-dentition-adult"
 								aria-pressed={currentDentition === "adult"}
@@ -78,7 +78,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("pediatric")}
-								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${currentDentition === "pediatric" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${currentDentition === "pediatric" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Детский молочный прикус (51–85, 20 зубов)"
 								data-testid="toolbar-dentition-pediatric"
 								aria-pressed={currentDentition === "pediatric"}
@@ -90,7 +90,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("mixed")}
-								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${currentDentition === "mixed" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-1.5 text-xs max-md:text-[11px] ${currentDentition === "mixed" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Сменный прикус"
 								data-testid="toolbar-dentition-mixed"
 								aria-pressed={currentDentition === "mixed"}
@@ -110,12 +110,13 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 							variant="secondary"
 							size="sm"
 							onClick={props.handleMarkIntactDentition}
-							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-3 text-xs"
+							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-2.5 text-xs"
 							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 							title="Физиологическая норма: вся зубная формула отмечается интактной"
 							data-testid="mark-intact-dentition-btn"
 						>
-							<span>Физиологическая норма</span>
+							<span className="sm:hidden">Норма</span>
+							<span className="hidden sm:inline">Физиологическая норма</span>
 						</DenteButton>
 					)}
 
@@ -125,19 +126,19 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 						variant="secondary"
 						size="sm"
 						onClick={() => props.setIsLiveInvoiceOpen((prev) => !prev)}
-						className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-3 text-xs ${
+						className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-2 text-xs ${
 							props.isLiveInvoiceOpen
 								? "odontogram-tools-trigger-btn--active"
 								: ""
 						}`}
-						leftIcon={<Receipt className="w-3.5 h-3.5 shrink-0 text-[var(--muted,#64748b)]" aria-hidden="true" />}
+						leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--muted,#64748b)]" aria-hidden="true" />}
 						title="Смета приёма и расчёт услуг"
 						data-testid="toolbar-live-invoice-btn"
 						aria-pressed={props.isLiveInvoiceOpen}
 					>
-						<span className="hidden sm:inline font-bold">Смета</span>
+						<span className="font-bold">Смета</span>
 						{props.liveGrossTotalRub !== undefined && props.liveGrossTotalRub > 0 && (
-							<span className="font-mono text-xs px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text,var(--accent-text))]">
+							<span className="hidden sm:inline-flex font-mono text-xs px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text,var(--accent-text))]">
 								{props.liveGrossTotalRub.toLocaleString("ru-RU")} ₽
 							</span>
 						)}

@@ -17,7 +17,7 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	mapSynthesized3TierResponseToStudioTiers,
 	mapThreeTierVariantToStages,
-} from "../../treatmentPlan/threeTier";
+} from "../threeTier";
 
 async function safeReadPlanJson(res: Response): Promise<Record<string, unknown>> {
 	try {

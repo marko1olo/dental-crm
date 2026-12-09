@@ -26,12 +26,12 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 	return (
 		<section
 			data-testid="patient-visit-timeline-strip"
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-4 space-y-2.5 sm:space-y-3"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-2.5 space-y-1.5"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
 					<CalendarDays className="w-4 h-4 text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] shrink-0" />
-					<h3 className="text-base font-semibold text-[var(--ink)]">
+					<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
 						Понятный маршрут лечения
 					</h3>
 				</div>
@@ -43,7 +43,7 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 			</div>
 
 			<div
-				className={`grid grid-cols-1 gap-3 ${
+				className={`grid grid-cols-1 gap-2 ${
 					visits.length === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"
 				}`}
 			>
@@ -61,13 +61,13 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 								onSelectStage(selectedStageId === visit.stageId ? null : visit.stageId)
 							}
 							aria-pressed={isSelected}
-							className={`text-left rounded-xl p-2.5 sm:p-3 border transition-colors min-h-[44px] flex flex-col justify-between gap-1.5 ${
+							className={`text-left rounded-xl p-2 sm:p-2.5 border transition-colors min-h-[44px] flex flex-col justify-between gap-1 ${
 								isSelected
 									? "border-2 border-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] bg-[var(--paper-soft)]"
 									: "border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
 							}`}
 						>
-							<div className="space-y-1.5 w-full">
+							<div className="space-y-1 w-full">
 								<div className="flex items-center justify-between gap-2">
 									<span className="text-xs font-semibold text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] inline-flex items-center gap-1">
 										Визит {visit.visitNumber}
@@ -83,17 +83,17 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 								</div>
 
 								{visit.itemsSummary.length > 0 && (
-									<ul className="space-y-1 text-xs text-[var(--ink-muted)] list-none m-0 p-0">
+									<ul className="space-y-0.5 text-xs text-[var(--ink-muted)] list-none m-0 p-0">
 										{visit.itemsSummary.slice(0, 3).map((summary, i) => (
 											<li key={`${visit.stageId}-sum-${i}`} className="leading-snug break-words whitespace-normal">
-												• {summary}
+												• {summary.replace(/\s*\(E\.max\)/gi, "").replace(/\bE\.max\b/gi, "прессованная керамика")}
 											</li>
 										))}
 									</ul>
 								)}
 							</div>
 
-							<div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line-subtle)] w-full">
+							<div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-subtle)] w-full">
 								<div className="flex flex-wrap gap-1">
 									{visit.toothNumbers.slice(0, 4).map((t) => (
 										<span

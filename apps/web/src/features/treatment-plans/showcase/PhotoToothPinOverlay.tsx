@@ -149,6 +149,47 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 			</div>
 		) : null;
 
+	if (!hasDualSlider && !singlePhoto) {
+		return (
+			<section
+				data-testid="showcase-photo-tooth-overlay"
+				className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2"
+			>
+				<div className="flex flex-wrap items-center gap-2 min-w-0">
+					<span className="text-xs font-medium text-[var(--ink-muted)] inline-flex items-center gap-1.5 shrink-0">
+						<Eye className="w-3.5 h-3.5 text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))]" />
+						Зубы в плане лечения:
+					</span>
+					<div className="flex flex-wrap items-center gap-1.5">
+						{pins.map((pin) => {
+							const isActive = selectedTooth === pin.toothNumber;
+							return (
+								<DenteButton
+									key={`chip-${pin.id}`}
+									variant="secondary"
+									size="sm"
+									className={`rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums max-md:min-h-[44px] ${
+										isActive
+											? "!border-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] !bg-[var(--primary-soft)] !text-[var(--accent-text)] font-semibold"
+											: ""
+									}`}
+									onClick={() => onSelectTooth(isActive ? null : pin.toothNumber)}
+								>
+									{`Зуб ${pin.toothNumber}`}
+								</DenteButton>
+							);
+						})}
+					</div>
+				</div>
+				{selectedTooth && (
+					<DenteButton variant="ghost" size="sm" onClick={() => onSelectTooth(null)}>
+						Сбросить ({selectedTooth})
+					</DenteButton>
+				)}
+			</section>
+		);
+	}
+
 	return (
 		<section
 			data-testid="showcase-photo-tooth-overlay"
@@ -158,7 +199,7 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 				<div className="flex items-center gap-2 min-w-0">
 					<Eye className="w-4 h-4 text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] shrink-0" />
 					<h3 className="text-sm sm:text-base font-semibold text-[var(--ink)]">
-						{hasDualSlider || singlePhoto ? "Визуализация и карта зубов" : "Зубы в плане лечения"}
+						Визуализация и карта зубов
 					</h3>
 				</div>
 				{selectedTooth && (

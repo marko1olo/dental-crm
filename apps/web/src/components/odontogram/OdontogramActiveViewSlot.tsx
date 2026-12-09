@@ -220,88 +220,93 @@ export const OdontogramActiveViewSlot: React.FC<
 				{onQuickStateChange && (
 					<div
 						data-testid="odontogram-unified-console"
-						className="odontogram-unified-console w-full flex flex-col gap-2 p-2 sm:p-2.5 rounded-2xl bg-[var(--paper-soft,#f8fafc)] dark:bg-[var(--paper-soft)]/50"
+						className="odontogram-unified-console w-full flex flex-col gap-1.5 sm:gap-2.5 pt-2 sm:pt-3 border-t border-[var(--line)]"
 					>
-						<OdontogramBatchBar
-							selectedTeeth={selectedTeeth}
-							onSelectTeethGroup={onSelectTeethGroup ?? sharedSelectTeethGroup}
-							onClearSelection={onClearSelection ?? sharedClearSelection}
-							onInvertSelection={onInvertSelection ?? sharedInvertSelection}
-							onQuickStateChange={handleInterceptedQuickStateChange}
-							isPediatric={isPediatric ?? Boolean(sharedViewProps?.pediatricMode)}
-							isMixed={isMixed ?? Boolean(sharedViewProps?.mixedDentition)}
-							className="bg-transparent border-0 p-0 shadow-none"
-						/>
-						<div className="w-full h-px bg-[var(--line)]/60" />
-						<OdontogramStampPalette
-							activeStampTool={activeStampTool}
-							setActiveStampTool={setActiveStampTool}
-							onQuickStateChange={handleInterceptedQuickStateChange}
-							handleQuickTriggerState={(state) => {
-								if (selectedTeeth.length > 0) {
-									handleInterceptedQuickStateChange(selectedTeeth, state, []);
-									SoundFeedbackService.getInstance().playActionSuccess();
-									showToast(
-										`Статус «${state}» применён к ${selectedTeeth.length} зубам`,
-										"success",
-									);
-									return;
-								}
-								handleQuickTriggerState(state);
-							}}
-							onApplyCatalogDefect={(defect: CatalogDefectOption) => {
-								const procedure = resolveClinicProcedureForState(defect.mappedState, clinicServiceCatalog);
-								if (selectedTeeth.length > 0) {
-									setLiveEstimateToast({
-										toothNumbers: [...selectedTeeth],
-										state: defect.mappedState,
-										title: procedure?.title ? `${defect.name} — ${procedure.title}` : defect.name,
-										priceRub: (procedure?.price ?? 0) * selectedTeeth.length,
-									});
-								} else {
-									showToast(`Выбран штамп: ${defect.name} (${defect.alias})`, "info");
-								}
-							}}
-							selectedTeeth={selectedTeeth}
-							className="bg-transparent border-0 p-0 shadow-none"
-						/>
-						<div className="w-full h-px bg-[var(--line)]/60" />
-						<OdontogramQuickTextInput
-							className="bg-transparent border-0 p-0 shadow-none"
-							onApplyBatch={(
-								batchOrTargets: readonly { readonly toothNumber: number; readonly state: ToothState; readonly surfaces?: readonly string[] }[] | readonly number[],
-								maybeState?: ToothState,
-								maybeSurfaces?: readonly string[],
-							) => {
-								const isBatchObject = (
-									item: unknown,
-								): item is { readonly toothNumber: number; readonly state: ToothState; readonly surfaces?: readonly string[] } =>
-									isPlainRecord(item) && typeof item.toothNumber === "number" && typeof item.state === "string";
-								if (Array.isArray(batchOrTargets) && batchOrTargets.length > 0 && isBatchObject(batchOrTargets[0])) {
-									const grouped = new Map<string, { teeth: number[]; state: ToothState; surfaces?: readonly string[] }>();
-									for (const entry of batchOrTargets) {
-										if (!isBatchObject(entry)) continue;
-										const key = `${entry.state}::${(entry.surfaces ?? []).join(",")}`;
-										const existing = grouped.get(key);
-										if (existing) {
-											existing.teeth.push(entry.toothNumber);
-										} else {
-											grouped.set(key, {
-												teeth: [entry.toothNumber],
-												state: entry.state,
-												...(entry.surfaces ? { surfaces: entry.surfaces } : {}),
-											});
+						<div className="max-md:order-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full">
+							<OdontogramBatchBar
+								selectedTeeth={selectedTeeth}
+								onSelectTeethGroup={onSelectTeethGroup ?? sharedSelectTeethGroup}
+								onClearSelection={onClearSelection ?? sharedClearSelection}
+								onInvertSelection={onInvertSelection ?? sharedInvertSelection}
+								onQuickStateChange={handleInterceptedQuickStateChange}
+								isPediatric={isPediatric ?? Boolean(sharedViewProps?.pediatricMode)}
+								isMixed={isMixed ?? Boolean(sharedViewProps?.mixedDentition)}
+								compact={true}
+								className="bg-transparent border-0 p-0 shadow-none sm:w-auto shrink-0"
+							/>
+							<OdontogramQuickTextInput
+								className="bg-transparent border-0 p-0 shadow-none flex-1 min-w-[260px]"
+								onApplyBatch={(
+									batchOrTargets: readonly { readonly toothNumber: number; readonly state: ToothState; readonly surfaces?: readonly string[] }[] | readonly number[],
+									maybeState?: ToothState,
+									maybeSurfaces?: readonly string[],
+								) => {
+									const isBatchObject = (
+										item: unknown,
+									): item is { readonly toothNumber: number; readonly state: ToothState; readonly surfaces?: readonly string[] } =>
+										isPlainRecord(item) && typeof item.toothNumber === "number" && typeof item.state === "string";
+									if (Array.isArray(batchOrTargets) && batchOrTargets.length > 0 && isBatchObject(batchOrTargets[0])) {
+										const grouped = new Map<string, { teeth: number[]; state: ToothState; surfaces?: readonly string[] }>();
+										for (const entry of batchOrTargets) {
+											if (!isBatchObject(entry)) continue;
+											const key = `${entry.state}::${(entry.surfaces ?? []).join(",")}`;
+											const existing = grouped.get(key);
+											if (existing) {
+												existing.teeth.push(entry.toothNumber);
+											} else {
+												grouped.set(key, {
+													teeth: [entry.toothNumber],
+													state: entry.state,
+													...(entry.surfaces ? { surfaces: entry.surfaces } : {}),
+												});
+											}
 										}
+										grouped.forEach((group) => {
+											handleInterceptedQuickStateChange(group.teeth, group.state, group.surfaces);
+										});
+									} else if (Array.isArray(batchOrTargets) && maybeState) {
+										const numericTargets = batchOrTargets.filter((item): item is number => typeof item === "number");
+										handleInterceptedQuickStateChange(numericTargets, maybeState, maybeSurfaces);
 									}
-									grouped.forEach((group) => {
-										handleInterceptedQuickStateChange(group.teeth, group.state, group.surfaces);
-									});
-								} else if (Array.isArray(batchOrTargets) && maybeState) {
-									const numericTargets = batchOrTargets.filter((item): item is number => typeof item === "number");
-									handleInterceptedQuickStateChange(numericTargets, maybeState, maybeSurfaces);
-								}
-							}}
-						/>
+								}}
+							/>
+						</div>
+						<div className="hidden md:block w-full h-px bg-[var(--line)]/60" />
+						<div className="max-md:order-1 w-full">
+							<OdontogramStampPalette
+								activeStampTool={activeStampTool}
+								setActiveStampTool={setActiveStampTool}
+								onQuickStateChange={handleInterceptedQuickStateChange}
+								handleQuickTriggerState={(state) => {
+									if (selectedTeeth.length > 0) {
+										handleInterceptedQuickStateChange(selectedTeeth, state, []);
+										SoundFeedbackService.getInstance().playActionSuccess();
+										showToast(
+											`Статус «${state}» применён к ${selectedTeeth.length} зубам`,
+											"success",
+										);
+										return;
+									}
+									handleQuickTriggerState(state);
+								}}
+								onApplyCatalogDefect={(defect: CatalogDefectOption) => {
+									const procedure = resolveClinicProcedureForState(defect.mappedState, clinicServiceCatalog);
+									if (selectedTeeth.length > 0) {
+										setLiveEstimateToast({
+											toothNumbers: [...selectedTeeth],
+											state: defect.mappedState,
+											title: procedure?.title ? `${defect.name} — ${procedure.title}` : defect.name,
+											priceRub: (procedure?.price ?? 0) * selectedTeeth.length,
+										});
+									} else {
+										showToast(`Выбран штамп: ${defect.name} (${defect.alias})`, "info");
+									}
+								}}
+								selectedTeeth={selectedTeeth}
+								compact={true}
+								className="bg-transparent border-0 p-0 shadow-none"
+							/>
+						</div>
 					</div>
 				)}
 			</div>

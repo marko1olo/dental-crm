@@ -82,7 +82,7 @@ export function buildMissingSpanItems(
 		const defImp = DENTAL_SERVICES_CATALOG.DentalImplantation;
 		stage2.push(
 			createPlanItem("s2-implant-" + missingT, 2, "stage_2_surgery", defImp, missingT, catalog, validDiscountPct, {
-				customTitle: "Дентальная имплантация в области зуба №" + missingT + " (Osstem TS-III / Dentium)",
+				customTitle: "Дентальная имплантация в области зуба №" + missingT,
 				isDemoMode: isDemo,
 			}),
 		);

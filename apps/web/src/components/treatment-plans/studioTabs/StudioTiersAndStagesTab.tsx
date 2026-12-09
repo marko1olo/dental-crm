@@ -15,11 +15,7 @@ import { Check, Sparkles, Calendar, ChevronDown, ChevronUp, Plus, Trash2, FileTe
 import type { TreatmentPlanTier, TreatmentPlanTierId, TreatmentPlanItem, TreatmentPlanStage } from "../treatmentPlanTypes";
 import { formatRubles } from "../treatmentPlanTypes";
 import { isMicroConsumable } from "../treatmentPlanConsumables";
-import { TreatmentPlan3TierComparison } from "../TreatmentPlan3TierComparison";
-import {
-	ThreeTierComparisonPanel,
-	ThreeTierQuickSynthesizerBar,
-} from "../../treatmentPlan/threeTier";
+import { ThreeTierComparisonPanel, ThreeTierQuickSynthesizerBar } from "../threeTier";
 import { dispatchOpenLabOrderForStage } from "../../visit/visitPlanStageHandoffEvents";
 import { DenteButton } from "../../ui/DenteButton";
 
@@ -50,6 +46,8 @@ export interface StudioTiersAndStagesTabProps {
 	readonly onHighlightTooth?: ((toothNumber: number | null) => void) | undefined;
 	readonly onApplySynthesizedPlan?: ((result: Synthesize3TierPlanResponse) => void) | undefined;
 	readonly onSelectSynthesizedVariant?: ((variant: TreatmentPlanTierVariant) => void) | undefined;
+	readonly installmentMonths?: 3 | 6 | 12 | 24 | undefined;
+	readonly onChangeInstallmentMonths?: ((months: 3 | 6 | 12 | 24) => void) | undefined;
 }
 
 const formatStagesCount = (count: number): string => {
@@ -88,6 +86,8 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	onHighlightTooth,
 	onApplySynthesizedPlan,
 	onSelectSynthesizedVariant,
+	installmentMonths,
+	onChangeInstallmentMonths,
 }) => {
 	const sanitizedActiveTitle = activeTier.title.replace(/^[^a-zA-Zа-яА-Я0-9]+/, "");
 	const [addingToStageId, setAddingToStageId] = useState<string | null>(null);
@@ -116,7 +116,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	};
 
 	return (
-		<div className="space-y-3" data-testid="studio-tiers-stages-tab">
+		<div className="space-y-2 sm:space-y-3" data-testid="studio-tiers-stages-tab">
 			{/* Типовые сметы (скрыты выше при активном 3-тарифном подборе, чтобы карточки сразу помещались на экран) */}
 			{!synthesized3TierPlan && (
 				<div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs pb-1">
@@ -164,27 +164,20 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 				/>
 			)}
 
-			{/* Канонический 3-тарифный презентер или синтезированное сравнение */}
-			{synthesized3TierPlan && onSelectSynthesizedVariant ? (
+			{/* 3-тарифный презентер вариантов плана */}
+			{(synthesized3TierPlan || activeTier.stages.length > 0) && (
 				<ThreeTierComparisonPanel
 					data={synthesized3TierPlan}
-					selectedTierId={
-						selectedTierId === "economy" || selectedTierId === "premium"
-							? selectedTierId
-							: ("optimum" satisfies ThreeTierId)
-					}
-					highlightedTooth={highlightedTooth}
-					onHighlightTooth={onHighlightTooth}
-					onSelectTier={onSelectSynthesizedVariant}
-				/>
-			) : (
-				<TreatmentPlan3TierComparison
 					tiers={computedTiers}
 					selectedTierId={selectedTierId}
-					planId={treatmentPlanId ?? null}
-					patientPhone={patientPhone ?? null}
-					onSelectTier={(tier) => onSelectTierId(tier.tierId)}
+					highlightedTooth={highlightedTooth}
+					onHighlightTooth={onHighlightTooth}
+					onSelectTier={onSelectTierId}
+					onSelectVariant={onSelectSynthesizedVariant}
+					onOpenCatalogPicker={onAddCustomStage ?? onResetToCanonical}
 					hideMobileThumbBar={true}
+					installmentMonths={installmentMonths}
+					onChangeInstallmentMonths={onChangeInstallmentMonths}
 				/>
 			)}
 

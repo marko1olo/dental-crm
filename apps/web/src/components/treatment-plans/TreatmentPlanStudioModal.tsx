@@ -16,7 +16,7 @@ import {
 	ShieldCheck, Camera, Save, CreditCard, AlertCircle,
 	CheckCircle2, FileText, Presentation,
 } from "lucide-react";
-import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
+import { ClinicBrandingProvider, useClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { PatientShowcaseStudio } from "../../features/treatment-plans/showcase";
 import {
 	buildShowcasePayloadFromStudio,
@@ -101,16 +101,32 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	clinicName: propClinicName,
 }) => {
 	const isDemo = explicitDemoMode ?? isDemoShowcaseMode();
-	const patientName = propPatientName ?? (isDemo ? "Демо-пациент" : "");
+	const { branding } = useClinicBranding();
 	const patientId = propPatientId ?? undefined;
-	const storePatientPhone = useAppStore((s) =>
+	const storePatient = useAppStore((s) =>
 		patientId
-			? s.dashboard?.patients?.find((p) => p.id === patientId)?.phone
+			? s.dashboard?.patients?.find((p) => p.id === patientId)
 			: undefined,
 	);
-	const patientPhone = propPatientPhone ?? storePatientPhone ?? undefined;
-	const doctorFullName = propDoctorFullName ?? (isDemo ? "Дежурный врач" : "");
+	const patientName = propPatientName ?? storePatient?.fullName ?? (isDemo ? "Демо-пациент" : "");
+	const patientPhone = propPatientPhone ?? storePatient?.phone ?? undefined;
+	const storeDoctorFullName = useAppStore(
+		(s) => s.activeDoctorName ?? null,
+	);
+	const doctorFullName = propDoctorFullName ?? storeDoctorFullName ?? (isDemo ? "Дежурный врач" : "");
+	const storeClinicName = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.clinicName ?? null);
+	const effectiveClinicName = propClinicName ?? storeClinicName ?? branding.clinicName;
 	const mainRef = useRef<HTMLElement | null>(null);
+	const [isCompactMobileFooter, setIsCompactMobileFooter] = useState(false);
+
+	useEffect(() => {
+		if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+		const mq = window.matchMedia("(max-width: 639px)");
+		const sync = () => setIsCompactMobileFooter(mq.matches);
+		sync();
+		mq.addEventListener?.("change", sync);
+		return () => mq.removeEventListener?.("change", sync);
+	}, []);
 
 	const {
 		depthMode,
@@ -173,6 +189,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 	const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 	const [showcasePhotos, setShowcasePhotos] = useState<readonly PatientShowcasePhoto[]>([]);
+	const [installmentMonths, setInstallmentMonths] = useState<3 | 6 | 12 | 24>(12);
 
 	useEffect(() => {
 		if (typeof document !== "undefined" && document.body) {
@@ -197,15 +214,15 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 	const modalContent = (
 		<div
-			className={`tp-studio-overlay fixed inset-0 z-[100] flex flex-col justify-end sm:items-center sm:justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4 overflow-x-clip max-w-[100vw] h-full ${className}`}
+			className={`tp-studio-overlay fixed inset-0 z-[100] flex flex-col justify-end sm:items-center sm:justify-center overflow-x-clip max-w-[100vw] h-full ${className}`}
 			data-testid="treatment-plan-studio-modal"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="treatment-studio-title"
 		>
-			<div className="tp-studio-dialog flex flex-col w-full max-w-[1260px] bg-[var(--paper)] text-[var(--ink)] border-t sm:border border-[var(--line)] rounded-t-[24px] sm:rounded-2xl shadow-2xl overflow-hidden h-[94dvh] sm:h-auto sm:max-h-[92vh] mt-auto sm:my-auto">
+			<div className="tp-studio-dialog flex flex-col w-full max-w-[1152px] bg-[var(--paper)] text-[var(--ink)] border-t sm:border border-[var(--line)] rounded-t-[24px] sm:rounded-2xl shadow-2xl overflow-hidden h-[94dvh] sm:h-auto sm:max-h-[calc(100vh-84px)] mt-auto sm:my-auto">
 				{/* 0. Тактильный Drag Handle для смартфонов по Apple HIG */}
-				<div className="tp-studio-drag-handle-wrap sm:hidden flex justify-center pt-2.5 pb-1">
+				<div className="tp-studio-drag-handle-wrap sm:hidden flex justify-center pt-1.5 pb-0.5">
 					<div className="tp-studio-drag-handle w-9 h-1 rounded-full bg-[var(--line-strong,#94a3b8)] opacity-60" />
 				</div>
 
@@ -223,34 +240,34 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 					onClose={handleCloseWithReset}
 				/>
 
-				{/* 1.1. Вкладки студии (в режиме Эксперт — полная палитра; в Экспресс — всегда доступно) */}
-				<div className="px-3 sm:px-6 py-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0 overflow-x-clip">
+				{/* 1.1. Вкладки студии */}
+				<div className="px-2 sm:px-6 py-0 sm:py-1 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0 overflow-x-clip">
 					<DenteSegmented<StudioTab>
 						size="sm"
 						value={activeTab}
 						onChange={setActiveTab}
 						ariaLabel="Разделы студии планов лечения"
-						className="max-sm:flex-wrap max-sm:w-full"
+						className="max-sm:w-full max-sm:flex max-sm:justify-between max-sm:!p-0.5 max-sm:[&_button]:!px-1.5 max-sm:[&_button]:!flex-1"
 						options={([
 							{
 								value: "tiers",
 								label: "Тарифы и этапы",
 								shortLabel: "Тарифы",
-								icon: <BarChart3 className="w-3.5 h-3.5 shrink-0" />,
+								icon: <BarChart3 className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-tiers-stages",
 							},
 							{
 								value: "showcase",
 								label: "Витрина пациента",
 								shortLabel: "Витрина",
-								icon: <Presentation className="w-3.5 h-3.5 shrink-0" />,
+								icon: <Presentation className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-patient-showcase",
 							},
 							{
 								value: "installment",
 								label: "Рассрочка 0% и вычет",
-								shortLabel: "Рассрочка",
-								icon: <CreditCard className="w-3.5 h-3.5 shrink-0" />,
+								shortLabel: "Оплата",
+								icon: <CreditCard className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-installment-calculator",
 							},
 							...(depthMode === "expert"
@@ -259,14 +276,14 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 										value: "warranty" as const,
 										label: "Гарантийный паспорт",
 										shortLabel: "Гарантия",
-										icon: <ShieldCheck className="w-3.5 h-3.5 shrink-0" />,
+										icon: <ShieldCheck className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
 										testId: "tab-warranty-passport",
 									},
 									{
 										value: "photo" as const,
 										label: "Фотопротокол До/После",
 										shortLabel: "Фото",
-										icon: <Camera className="w-3.5 h-3.5 shrink-0" />,
+										icon: <Camera className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
 										testId: "tab-photo-protocol",
 									},
 								]
@@ -275,14 +292,14 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 								value: "bundles",
 								label: "Клинические пакеты",
 								shortLabel: "Пакеты",
-								icon: <Package className="w-3.5 h-3.5 shrink-0" />,
+								icon: <Package className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-clinical-bundles",
 							},
 							{
 								value: "curator",
 								label: "Куратор плана",
 								shortLabel: "Куратор",
-								icon: <UserCheck className="w-3.5 h-3.5 shrink-0" />,
+								icon: <UserCheck className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-curator-assignment",
 							},
 						]) satisfies readonly DenteSegmentedOption<StudioTab>[]}
@@ -290,7 +307,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				</div>
 
 				{/* 2. ОСНОВНОЕ ТЕЛО СТУДИИ */}
-				<main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 pb-24 sm:pb-5 space-y-2.5 sm:space-y-4">
+				<main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-2 sm:px-5 sm:py-2 space-y-2">
 					{/* Индикатор успеха утверждения */}
 					{approvedSuccessMessage && (
 						<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.15))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2">
@@ -370,13 +387,15 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							onHighlightTooth={setHighlightedTooth}
 							onApplySynthesizedPlan={handleApplySynthesizedPlan}
 							onSelectSynthesizedVariant={handleSelectSynthesizedVariant}
+							installmentMonths={installmentMonths}
+							onChangeInstallmentMonths={setInstallmentMonths}
 						/>
 					)}
 
 					{/* Вкладка 1.5: Витрина пациента (PatientShowcaseStudio) */}
 					{activeTab === "showcase" && (
 						<ClinicBrandingProvider
-							initialBranding={propClinicName ? { clinicName: propClinicName } : undefined}
+							initialBranding={effectiveClinicName ? { clinicName: effectiveClinicName } : undefined}
 							mode="staff"
 							scopeToContainer
 						>
@@ -387,7 +406,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 									stages: activeTier.stages,
 									patientName,
 									doctorFullName,
-									clinicName: propClinicName,
+									clinicName: effectiveClinicName,
 									photos: showcasePhotos,
 								})}
 								onSelectTier={(tierKey) => setSelectedTierId(tierKey)}
@@ -401,6 +420,12 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 						<StudioInstallmentTab
 							activeTier={activeTier}
 							patientName={patientName || undefined}
+							selectedMonths={installmentMonths}
+							onSelectInstallmentMonths={(months) => {
+								if (months === 3 || months === 6 || months === 12 || months === 24) {
+									setInstallmentMonths(months);
+								}
+							}}
 						/>
 					)}
 
@@ -411,7 +436,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							patientName={patientName || undefined}
 							doctorFullName={doctorFullName || undefined}
 							patientId={patientId || undefined}
-							clinicName={propClinicName || undefined}
+							clinicName={effectiveClinicName || undefined}
 						/>
 					)}
 
@@ -440,6 +465,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 					activeTierTotalRub={activeTier.totalRub}
 					handleSaveDraft={handleSaveDraft}
 					handleApprove={handleApprove}
+					isCompactMobile={isCompactMobileFooter}
 				/>
 			</div>
 		</div>

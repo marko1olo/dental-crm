@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { describe, it as test } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { StudioClinicalBundlesTab } from "../studioTabs/StudioClinicalBundlesTab";
+import { StudioClinicalBundlesTab, sanitizeClinicalBundleCopy } from "../studioTabs/StudioClinicalBundlesTab";
 import { CLINICAL_BUNDLES } from "../bundlesEngine";
 
 describe("StudioClinicalBundlesTab — Компонент пакетов комплексного лечения в студии", () => {
@@ -31,11 +31,15 @@ describe("StudioClinicalBundlesTab — Компонент пакетов ком�
 
 		// Проверка наличия пакетов из CLINICAL_BUNDLES в разметке
 		for (const bundle of CLINICAL_BUNDLES.slice(0, 5)) {
+			const cleanTitle = sanitizeClinicalBundleCopy(bundle.title);
 			assert.ok(
-				html.includes(bundle.title),
-				`Название пакета ${bundle.id} («${bundle.title}») должно быть в разметке`,
+				html.includes(cleanTitle),
+				`Название пакета ${bundle.id} («${cleanTitle}») должно быть в разметке`,
 			);
 		}
+		assert.ok(!html.includes("Estelite"), "Коммерческие бренды не должны отображаться в UI");
+		assert.ok(!html.includes("Vicryl"), "Коммерческие бренды шовного материала не должны отображаться в UI");
+		assert.ok(!html.includes("AirFlow"), "Коммерческие бренды гигиены не должны отображаться в UI");
 	});
 
 	test("содержит поле привязки к зубу FDI", () => {

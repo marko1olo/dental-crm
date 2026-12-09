@@ -9,13 +9,12 @@ import {
 	User,
 	X,
 } from "lucide-react";
-import { rublesToKopecks, percentageOfKopecks, splitKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks, percentageOfKopecks, splitKopecks } from "@dental/shared";
 import { DenteBadge } from "../../../components/ui/DenteBadge";
 import { DenteButton } from "../../../components/ui/DenteButton";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { DenteSegmented } from "../../../components/ui/DenteSegmented";
 import { broadcastPatientDisplayPayload } from "../../../components/photography/presentationSyncProtocol";
-import { AuthArtBackground } from "../../../components/auth/AuthArtBackground";
 import { useClinicBranding } from "../../../providers/ClinicBrandingProvider";
 import { PatientVisitTimelineStrip } from "./PatientVisitTimelineStrip";
 import { PhotoToothPinOverlay } from "./PhotoToothPinOverlay";
@@ -26,6 +25,9 @@ import type {
 } from "./types";
 
 const NDFL_ANNUAL_CAP_KOPECKS = rublesToKopecks(150000);
+
+const roundKopecksToWholeRubles = (kopecks: number): number =>
+	rublesToKopecks(Math.round(kopecksToRubles(kopecks)));
 
 type InstallmentPeriod = "0" | "3" | "6" | "12" | "24";
 
@@ -189,12 +191,13 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 	return (
 		<div
 			data-testid="patient-showcase-studio"
-			className="w-full max-w-5xl mx-auto space-y-1.5 sm:space-y-3 text-[var(--ink)]"
+			className="w-full max-w-5xl mx-auto space-y-1.5 text-[var(--ink)]"
 		>
-			{/* Фирменный заголовок клиники и приветствие пациента с атмосферным фоном */}
-			<header className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-4">
-				<AuthArtBackground surfaceVariant="showcase_hero" overlayAlpha={0.38} />
-				<div className="relative z-10 rounded-xl bg-[var(--glass-panel,var(--paper-strong))] border border-[var(--glass-border,var(--line))] backdrop-blur-md p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+			{/* Спокойный клинический заголовок клиники и пациента без градиентной рамки */}
+			<section
+				aria-label="Шапка витрины клиники"
+				className="rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)] p-2 sm:px-3 sm:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3"
+			>
 				<div className="flex items-center gap-3 min-w-0">
 					<div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border border-[var(--brand-accent-border,var(--line))] bg-[var(--brand-soft-bg,var(--paper-soft))] flex items-center justify-center shrink-0 overflow-hidden">
 						{branding.showClinicLogo && effectiveLogoUrl ? (
@@ -210,16 +213,16 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 						)}
 					</div>
 					<div className="min-w-0">
-						<h1 className="text-base sm:text-xl font-semibold text-[var(--ink)] leading-tight truncate">
+						<h1 className="text-base sm:text-lg font-semibold text-[var(--ink)] leading-tight truncate">
 							{effectiveClinicName}
 						</h1>
 						{effectiveSlogan && (
-							<p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-0.5 truncate">
+							<p className="text-xs text-[var(--ink-muted)] truncate">
 								{effectiveSlogan}
 							</p>
 						)}
 						{(payload.patientFirstName || payload.doctorName) && (
-							<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--ink-muted)] mt-1">
+							<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--ink-muted)] mt-0.5">
 								{payload.patientFirstName && (
 									<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)]">
 										<User className="w-3.5 h-3.5 shrink-0 text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))]" />
@@ -272,8 +275,7 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 						</DenteButton>
 					)}
 				</div>
-				</div>
-			</header>
+			</section>
 
 			{/* Защитный оверлей возврата планшета врачу (Depth = 1) */}
 			{showPinSheet && (
@@ -349,15 +351,15 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 			{payload.tiers.length > 0 && (
 				<section
 					data-testid="showcase-tiers-section"
-					className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 sm:p-6 space-y-4"
+					className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-1.5"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div>
-							<h2 className="text-base font-semibold text-[var(--ink)]">
+						<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+							<h2 className="text-sm sm:text-base font-semibold text-[var(--ink)] m-0">
 								Варианты вашего плана лечения
 							</h2>
-							<p className="text-xs text-[var(--ink-muted)] mt-0.5">
-								Выберите комфортный вариант — стоимость фиксируется на срок действия предложения
+							<p className="text-xs text-[var(--ink-muted)] m-0">
+								Стоимость фиксируется на срок действия предложения
 							</p>
 						</div>
 						{payload.priceFrozenUntil && (
@@ -381,7 +383,7 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 					</div>
 
 					{/* Карточки вариантов: 3 колонки на десктопе/планшете, 1 активная на мобильном */}
-					<div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+					<div className="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-2.5">
 						{payload.tiers.map((tier) => {
 							const isSelected = activeTier?.id === tier.id;
 							return (
@@ -391,15 +393,15 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 									onClick={() => handleSelectTier(tier.id)}
 									aria-pressed={isSelected}
 									data-testid={`showcase-tier-card-${tier.id}`}
-									className={`${isSelected ? "flex" : "hidden md:flex"} flex-col justify-between text-left rounded-2xl p-4 sm:p-5 transition-colors ${
+									className={`${isSelected ? "flex" : "hidden md:flex"} flex-col justify-between text-left rounded-2xl p-2.5 transition-colors ${
 										isSelected
 											? "border-2 border-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] bg-[var(--paper-soft)]"
 											: "border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
 									}`}
 								>
-									<div className="space-y-3 w-full">
+									<div className="space-y-1 w-full">
 										<div className="flex items-center justify-between gap-2">
-											<span className="text-base font-semibold text-[var(--ink)]">
+											<span className="text-sm sm:text-base font-semibold text-[var(--ink)]">
 												{tier.title}
 											</span>
 											{tier.isRecommended ? (
@@ -413,18 +415,18 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 											) : null}
 										</div>
 
-										<p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+										<p className="text-xs text-[var(--ink-muted)] leading-snug m-0">
 											{tier.description}
 										</p>
 
-										<div className="pt-1">
+										<div className="pt-0.5">
 											<DenteMoney
 												kopecks={tier.netTotalKopecks}
 												size="hero"
-												className="text-2xl sm:text-[26px] font-bold text-[var(--ink)]"
+												className="text-lg sm:text-xl font-bold text-[var(--ink)]"
 											/>
 											{tier.discountKopecks > 0 && (
-												<div className="text-xs text-[var(--ok-fg)] mt-1 inline-flex items-center gap-1">
+												<div className="text-xs text-[var(--ok-fg)] mt-0.5 inline-flex items-center gap-1">
 													<span>Выгода</span>
 													<DenteMoney kopecks={tier.discountKopecks} size="xs" emphasize="positive" />
 												</div>
@@ -432,10 +434,10 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 										</div>
 									</div>
 
-									<div className="pt-3 mt-4 border-t border-[var(--line-subtle)] w-full flex items-center justify-between text-xs text-[var(--ink-muted)]">
+									<div className="pt-1.5 mt-1.5 border-t border-[var(--line-subtle)] w-full flex items-center justify-between text-xs text-[var(--ink-muted)]">
 										<span>В рассрочку 12 мес</span>
 										<span className="font-semibold text-[var(--ink)] inline-flex items-center gap-1">
-											<DenteMoney kopecks={tier.monthly12mKopecks} size="xs" /> / мес
+											<DenteMoney kopecks={roundKopecksToWholeRubles(tier.monthly12mKopecks)} size="xs" /> / мес
 										</span>
 									</div>
 								</button>
@@ -445,10 +447,10 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 
 					{/* Калькулятор комфортной оплаты и налогового вычета 13% */}
 					{activeTier && (
-						<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-							<div className="lg:col-span-7 space-y-2.5">
-								<div className="text-xs font-medium text-[var(--ink-muted)]">
-									Комфортный график оплаты (без переплат)
+						<div className="rounded-xl bg-[var(--paper-soft)] px-3 py-1.5 grid grid-cols-1 lg:grid-cols-12 gap-2 items-center">
+							<div className="lg:col-span-7 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5">
+								<div className="text-xs font-medium text-[var(--ink-muted)] shrink-0">
+									График оплаты (0%):
 								</div>
 								<DenteSegmented
 									ariaLabel="Срок рассрочки"
@@ -466,13 +468,13 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 								/>
 							</div>
 
-							<div className="lg:col-span-5 flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-4 border-t lg:border-t-0 pt-3 lg:pt-0 border-[var(--line)]">
+							<div className="lg:col-span-5 flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-4 border-t lg:border-t-0 pt-2 lg:pt-0 border-[var(--line)]">
 								<div>
 									<div className="text-xs text-[var(--ink-muted)]">
 										{monthsCount > 0 ? `Платёж (${monthsCount} мес)` : "Итого к оплате"}
 									</div>
 									<DenteMoney
-										kopecks={monthsCount > 0 ? monthlyPaymentKopecks : activeTier.netTotalKopecks}
+										kopecks={monthsCount > 0 ? roundKopecksToWholeRubles(monthlyPaymentKopecks) : activeTier.netTotalKopecks}
 										size="md"
 										className="text-base font-bold text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))]"
 									/>

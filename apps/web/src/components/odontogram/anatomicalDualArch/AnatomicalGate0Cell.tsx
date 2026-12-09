@@ -23,17 +23,17 @@ function getWheelerToothWidthClass(toothNumber: number): string {
 	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
 	if (pos === 1 || pos === 2) {
 		if (isUpper) {
-			return pos === 1 ? "w-[58px] sm:w-[62px]" : "w-[48px] sm:w-[52px]";
+			return pos === 1 ? "w-[46px] sm:w-[42px]" : "w-[40px] sm:w-[38px]";
 		}
-		return "w-[44px] sm:w-[48px]";
+		return "w-[42px] sm:w-[32px]";
 	}
 	if (pos === 3) {
-		return isUpper ? "w-[52px] sm:w-[56px]" : "w-[50px] sm:w-[54px]";
+		return isUpper ? "w-[44px] sm:w-[40px]" : "w-[42px] sm:w-[40px]";
 	}
 	if (pos === 4 || pos === 5) {
-		return "w-[56px] sm:w-[60px]";
+		return "w-[50px] sm:w-[46px]";
 	}
-	return "w-[64px] sm:w-[68px]";
+	return "w-[56px] sm:w-[60px]";
 }
 
 function areAnatomicalGate0CellPropsEqual(
@@ -94,20 +94,22 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 			data-testid={`anatomical-tooth-cell-${toothNumber}`}
 			data-tooth-number={toothNumber}
 			onClick={handleClick}
-			className={`group relative flex flex-col items-center justify-start p-0.5 rounded-xl transition-all duration-150 cursor-pointer select-none shrink-0 ${widthClass} min-h-[104px] ${
+			className={`group relative flex flex-col items-center justify-start px-0 py-0.5 rounded-lg transition-all duration-150 cursor-pointer select-none shrink-0 ${widthClass} min-h-[116px] sm:min-h-[164px] ${
 				isSelected
-					? "ring-2 ring-[var(--primary)] bg-[var(--primary)]/10 shadow-md shadow-[var(--primary)]/15"
+					? "ring-2 ring-[var(--primary)] bg-[var(--primary)]/10 shadow-sm"
 					: "hover:bg-[var(--paper-soft)] active:scale-95"
 			}`}
 		>
-			<AnatomicalTooth
-				toothNumber={toothNumber}
-				layers={flags}
-				isDark={isDark}
-				zoom={zoom}
-				badgeRadius={13.5}
-				badgeCy={isUpper ? 16 : 176}
-			/>
+			<div className="pointer-events-none flex items-center justify-center overflow-visible">
+				<AnatomicalTooth
+					toothNumber={toothNumber}
+					layers={flags}
+					isDark={isDark}
+					zoom={zoom}
+					badgeRadius={13.5}
+					badgeCy={isUpper ? 16 : 176}
+				/>
+			</div>
 		</div>
 	);
 }, areAnatomicalGate0CellPropsEqual);

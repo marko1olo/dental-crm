@@ -207,15 +207,17 @@ describe("Treatment Plan Red Team Inquisition (8c, 8e, 8k, 8n)", () => {
 	});
 
 	describe("3. Zero Cartoon Emojis In Medical & Print Forms (UI Sanity)", () => {
-		it("renders TreatmentPlan3TierComparison cleanly without forbidden cartoon emojis", async () => {
+		it("renders ThreeTierComparisonPanel cleanly without forbidden cartoon emojis", async () => {
 			const React = (await import("react")).default;
 			const { renderToStaticMarkup } = await import("react-dom/server");
 			const { rublesToKopecks } = await import("@dental/shared");
-			const { TreatmentPlan3TierComparison } = await import(
-				"../components/treatment-plans/TreatmentPlan3TierComparison.js"
+			const { ThreeTierComparisonPanel } = await import(
+				"../components/treatment-plans/threeTier/index.js"
 			);
 			const html = renderToStaticMarkup(
-				React.createElement(TreatmentPlan3TierComparison, {
+				React.createElement(ThreeTierComparisonPanel, {
+					selectedTierId: "optimum",
+					onSelectTier: () => {},
 					tiers: [
 						{
 							tierId: "economy",

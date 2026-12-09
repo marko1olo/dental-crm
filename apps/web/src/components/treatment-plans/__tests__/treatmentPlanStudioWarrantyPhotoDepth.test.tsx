@@ -10,10 +10,10 @@ import { renderToString } from "react-dom/server";
 import { TreatmentPlanStudioModal } from "../TreatmentPlanStudioModal";
 import { StudioWarrantyPassportTab } from "../studioTabs/StudioWarrantyPassportTab";
 import { StudioPhotoProtocolTab } from "../studioTabs/StudioPhotoProtocolTab";
-import { buildCanonical3TierPlans } from "../treatmentPlanCatalogData";
+import { buildCanonical3TierPlans, CANONICAL_CLINICAL_STAGES } from "../treatmentPlanCatalogData";
 
 describe("TreatmentPlanStudioModal — Depth Modes, Warranty Passport & Photo Protocol", () => {
-	const tiers = buildCanonical3TierPlans();
+	const tiers = buildCanonical3TierPlans(CANONICAL_CLINICAL_STAGES);
 	const economyTier = tiers.find((t) => t.tierId === "economy")!;
 	const optimumTier = tiers.find((t) => t.tierId === "optimum")!;
 	const premiumTier = tiers.find((t) => t.tierId === "premium")!;

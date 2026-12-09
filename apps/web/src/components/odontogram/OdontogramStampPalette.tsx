@@ -15,7 +15,7 @@
 import React, { useEffect, useCallback, useState, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
-import { MousePointer, Sparkles, X, Check, ChevronDown, Search } from "lucide-react";
+import { MousePointer, X, Check, ChevronDown, Search } from "lucide-react";
 import { findClinicalDefectByAlias, CLINICAL_TOOTH_DEFECTS } from "@dental/shared";
 import { DenteButton, DenteSegmented } from "../ui";
 import { clinicQueryKeys, useClinicQuery } from "../../lib/query/index";
@@ -53,6 +53,7 @@ export interface OdontogramStampPaletteProps {
 	handleQuickTriggerState: (state: ToothState) => void;
 	onApplyCatalogDefect?: ((defect: CatalogDefectOption) => void) | undefined;
 	selectedTeeth?: number[] | undefined;
+	compact?: boolean | undefined;
 	className?: string;
 }
 
@@ -71,14 +72,21 @@ export const STAMP_CATEGORIES: readonly StampCategoryTab[] = [
 	{ id: "ortho_perio", label: "Ортопедия и паро", testId: "stamp-category-ortho-perio" },
 ];
 
+const CORE_QUICK_STAMP_STATES = new Set<ToothState>([
+	"Healthy",
+	"Caries",
+	"Filled",
+	"Pulpitis",
+	"Crown",
+	"Implant",
+	"Missing",
+]);
+
 export interface StampOption {
 	readonly state: ToothState;
 	readonly label: string;
-	readonly shortLabel: string;
-	readonly abbr: string;
 	readonly testId: string;
 	readonly colorDotClass: string;
-	readonly colorStyleClass: string;
 	readonly description: string;
 	readonly categories: readonly ("therapy" | "endo_surgery" | "ortho_perio")[];
 }
@@ -87,166 +95,121 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 	{
 		state: "Healthy",
 		label: "Здоров",
-		shortLabel: "Зд",
-		abbr: "Зд",
 		testId: "quick-trigger-healthy-btn",
 		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--healthy",
 		description: "Норма (Интактный)",
 		categories: ["therapy"],
 	},
 	{
 		state: "Caries",
 		label: "Кариес",
-		shortLabel: "К",
-		abbr: "К",
 		testId: "quick-trigger-caries-btn",
 		colorDotClass: "bg-[#d97706]",
-		colorStyleClass: "odontogram-stamp-tool-btn--caries",
 		description: "Кариозное поражение (C)",
 		categories: ["therapy"],
 	},
 	{
 		state: "Defective_Restoration",
 		label: "Дефект пломбы",
-		shortLabel: "Дп",
-		abbr: "Дп",
 		testId: "quick-trigger-defective-btn",
 		colorDotClass: "bg-[#d97706]",
-		colorStyleClass: "odontogram-stamp-tool-btn--defective",
-		description: "Дефект пломбы / краевое прилегание (Дп)",
+		description: "Дефект пломбы / краевое прилегание",
 		categories: ["therapy"],
 	},
 	{
 		state: "Filled",
 		label: "Пломба",
-		shortLabel: "П",
-		abbr: "П",
 		testId: "quick-trigger-filling-btn",
-		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--filled",
-		description: "Пломбированный зуб (Pl)",
+		colorDotClass: "ring-2 ring-[#0d9488] bg-transparent",
+		description: "Пломбированный зуб",
 		categories: ["therapy"],
 	},
 	{
 		state: "Pulpitis",
 		label: "Пульпит",
-		shortLabel: "Пт",
-		abbr: "Пт",
 		testId: "quick-trigger-pulpitis-btn",
 		colorDotClass: "bg-[#dc2626]",
-		colorStyleClass: "odontogram-stamp-tool-btn--pulpitis",
-		description: "Воспаление пульпы (P)",
+		description: "Воспаление пульпы",
 		categories: ["endo_surgery"],
 	},
 	{
 		state: "Periodontitis",
 		label: "Периодонтит",
-		shortLabel: "Пе",
-		abbr: "Пе",
 		testId: "quick-trigger-periodontitis-btn",
 		colorDotClass: "bg-[#dc2626]",
-		colorStyleClass: "odontogram-stamp-tool-btn--periodontitis",
-		description: "Периодонтит (Pt)",
+		description: "Периодонтит",
 		categories: ["endo_surgery"],
 	},
 	{
 		state: "Root_Canal_Treated",
 		label: "Каналы лечены",
-		shortLabel: "Кл",
-		abbr: "Кл",
 		testId: "quick-trigger-root-canal-btn",
 		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--root-canal",
-		description: "Лечены каналы (Endo)",
+		description: "Лечены каналы",
 		categories: ["endo_surgery"],
 	},
 	{
 		state: "Root",
 		label: "Корень",
-		shortLabel: "Кн",
-		abbr: "Кн",
 		testId: "quick-trigger-root-btn",
 		colorDotClass: "bg-[#dc2626]",
-		colorStyleClass: "odontogram-stamp-tool-btn--root",
-		description: "Разрушенный корень (R)",
+		description: "Разрушенный корень",
 		categories: ["endo_surgery"],
 	},
 	{
 		state: "Crown",
 		label: "Коронка",
-		shortLabel: "Кр",
-		abbr: "Кр",
 		testId: "quick-trigger-crown-btn",
 		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--crown",
-		description: "Ортопедическая коронка (K)",
+		description: "Ортопедическая коронка",
 		categories: ["ortho_perio"],
 	},
 	{
 		state: "Bridge",
 		label: "Мост",
-		shortLabel: "И",
-		abbr: "И",
 		testId: "quick-trigger-bridge-btn",
 		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--bridge",
-		description: "Мостовидный протез / Искусственный (И)",
+		description: "Мостовидный протез",
 		categories: ["ortho_perio"],
 	},
 	{
 		state: "Veneer",
 		label: "Винир",
-		shortLabel: "В",
-		abbr: "В",
 		testId: "quick-trigger-veneer-btn",
 		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--veneer",
-		description: "Керамический винир (В)",
+		description: "Керамический винир",
 		categories: ["ortho_perio"],
 	},
 	{
 		state: "Inlay",
 		label: "Вкладка",
-		shortLabel: "ВК",
-		abbr: "ВК",
 		testId: "quick-trigger-inlay-btn",
 		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--inlay",
-		description: "Культевая / керамическая вкладка (ВК)",
+		description: "Культевая / керамическая вкладка",
 		categories: ["ortho_perio"],
 	},
 	{
 		state: "Implant",
 		label: "Имплант",
-		shortLabel: "Им",
-		abbr: "Им",
 		testId: "quick-trigger-implant-btn",
-		colorDotClass: "bg-[#0d9488]",
-		colorStyleClass: "odontogram-stamp-tool-btn--implant",
-		description: "Дентальный имплантат (I)",
+		colorDotClass: "bg-[#64748b]",
+		description: "Дентальный имплантат",
 		categories: ["endo_surgery", "ortho_perio"],
 	},
 	{
 		state: "Missing",
-		label: "Удален",
-		shortLabel: "✕",
-		abbr: "✕",
+		label: "Удалён",
 		testId: "quick-trigger-extracted-btn",
 		colorDotClass: "bg-[var(--ink-muted)]",
-		colorStyleClass: "odontogram-stamp-tool-btn--missing",
-		description: "Отсутствует / Адентия (✕)",
+		description: "Отсутствует / Адентия",
 		categories: ["endo_surgery"],
 	},
 	{
 		state: "Calculus",
 		label: "Зубной камень",
-		shortLabel: "Зк",
-		abbr: "Зк",
 		testId: "quick-trigger-calculus-btn",
 		colorDotClass: "bg-[#d97706]",
-		colorStyleClass: "odontogram-stamp-tool-btn--calculus",
-		description: "Минерализованные зубные отложения (Зк)",
+		description: "Минерализованные зубные отложения",
 		categories: ["therapy", "ortho_perio"],
 	},
 ];
@@ -293,9 +256,11 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 	handleQuickTriggerState,
 	onApplyCatalogDefect,
 	selectedTeeth = [],
+	compact = false,
 	className = "",
 }) => {
 	const [activeCategory, setActiveCategory] = useState<StampCategory>("all");
+	const [showAllQuickStamps, setShowAllQuickStamps] = useState(false);
 	const [catalogDefects, setCatalogDefects] = useState<readonly CatalogDefectOption[]>(FALLBACK_CATALOG_DEFECTS);
 	const [isCatalogOpen, setIsCatalogOpen] = useState(false);
 	const [catalogSearch, setCatalogSearch] = useState("");
@@ -415,9 +380,14 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 	}, [activeStampTool, setActiveStampTool]);
 
 	const visibleStamps = useMemo(() => {
-		if (activeCategory === "all") return STAMP_OPTIONS;
+		if (activeCategory === "all") {
+			if (compact && !showAllQuickStamps) {
+				return STAMP_OPTIONS.filter((opt) => CORE_QUICK_STAMP_STATES.has(opt.state));
+			}
+			return STAMP_OPTIONS;
+		}
 		return STAMP_OPTIONS.filter((opt) => opt.categories.includes(activeCategory));
-	}, [activeCategory]);
+	}, [activeCategory, compact, showAllQuickStamps]);
 
 	const filteredCatalogDefects = useMemo(() => {
 		const q = catalogSearch.trim().toLowerCase();
@@ -433,82 +403,38 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 	return (
 		<div
-			className={`odontogram-stamp-palette w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none ${className}`.trim()}
+			className={`odontogram-stamp-palette w-full flex flex-col gap-2 px-2 py-1.5 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none md:pr-44 ${className}`.trim()}
 			role="toolbar"
 			aria-label="Панель клинических штампов патологий одонтограммы"
 			data-testid="odontogram-stamp-palette"
 		>
-			{/* Left section: Title + Category Segmented Tabs + Stamp Buttons */}
-			<div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-				<div className="flex items-center gap-1.5 text-xs font-semibold shrink-0">
-					<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
-					<span className="font-semibold text-xs text-[var(--ink)] hidden sm:inline">
-						Штамп:
+			{/* Header row: Category tabs (when expanded or non-compact) + Catalog / Inspection Mode */}
+			<div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+				{(!compact || showAllQuickStamps) ? (
+					<div className="flex flex-wrap items-center gap-2 min-w-0">
+						<span className="font-semibold text-xs text-[var(--ink-muted)] hidden sm:inline">
+							Штампы:
+						</span>
+						<DenteSegmented
+							size="sm"
+							value={activeCategory}
+							onChange={setActiveCategory}
+							ariaLabel="Категории клинических штампов"
+							className="max-md:flex-wrap max-w-full"
+							options={STAMP_CATEGORIES.map((cat) => ({
+								value: cat.id,
+								label: cat.id === "endo_surgery" ? "Эндо и хирургия" : cat.id === "ortho_perio" ? "Ортопедия и паро" : cat.label,
+								testId: cat.testId,
+							}))}
+						/>
+					</div>
+				) : (
+					<span className="text-xs font-medium text-[var(--ink-muted)]">
+						Быстрые статусы:
 					</span>
-				</div>
+				)}
 
-				{/* Segmented Category Filter Tabs */}
-				<DenteSegmented
-					size="sm"
-					value={activeCategory}
-					onChange={setActiveCategory}
-					ariaLabel="Категории клинических штампов"
-					className="max-md:flex-wrap max-w-full"
-					options={STAMP_CATEGORIES.map((cat) => ({
-						value: cat.id,
-						label: cat.id === "endo_surgery" ? "Эндо и хирургия" : cat.id === "ortho_perio" ? "Ортопедия и паро" : cat.label,
-						testId: cat.testId,
-					}))}
-				/>
-
-				<div className="hidden lg:block h-4 w-px bg-[var(--line)] shrink-0" aria-hidden="true" />
-
-				{/* Clinical Pathology Triggers — Neutral Clinical Chips with Colored Dot */}
-				<div
-					className="flex flex-wrap items-center gap-1.5"
-					role="group"
-					aria-label="Штампы патологий и состояний зубов"
-				>
-					{visibleStamps.map((opt) => {
-						const isActive = activeStampTool === opt.state;
-						return (
-							<DenteButton
-								key={opt.state}
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									setSelectedCatalogDefect(null);
-									handleQuickTriggerState(opt.state);
-								}}
-								className={`odontogram-stamp-tool-btn [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${opt.colorStyleClass} ${
-									isActive ? "odontogram-stamp-tool-btn--active" : ""
-								}`}
-								title={`${opt.label}: ${opt.description}${
-									hasSelection
-										? ` (Применить к выделенным зубам: ${selectedTeeth.length} шт.)`
-										: " (Включить штамп для клика по зубам)"
-								}`}
-								data-testid={opt.testId}
-								aria-pressed={isActive}
-								rightIcon={isActive ? <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0 ml-0.5" aria-hidden="true" /> : undefined}
-							>
-								{/* Pure CSS Circle Indicator with crisp border — Zero Rainbow Confetti */}
-								<span
-									className={`w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs ring-1 ring-black/10 dark:ring-white/20 ${opt.colorDotClass}`}
-								/>
-								<span className="text-xs font-mono font-semibold opacity-70 shrink-0 hidden md:inline">
-									{opt.abbr}
-								</span>
-								<span className="whitespace-nowrap font-semibold">
-									<span className="hidden md:inline">{opt.label}</span>
-									<span className="md:hidden">{opt.shortLabel}</span>
-								</span>
-							</DenteButton>
-						);
-					})}
-
-					{/* Full catalog defects selector (loaded from /api/catalogs/tooth-defects with shared fallback) */}
+				<div className="flex items-center gap-1.5 shrink-0">
 					<div className="relative">
 						<DenteButton
 							ref={triggerRef}
@@ -518,6 +444,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							data-testid="odontogram-all-defects-trigger"
 							aria-expanded={isCatalogOpen}
 							onClick={() => setIsCatalogOpen((prev) => !prev)}
+							className="max-md:!min-h-[44px] max-md:!h-11"
 							rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							title="Полный клинический классификатор дефектов зубного ряда"
 						>
@@ -589,51 +516,102 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 								: popoverNode;
 						})()}
 					</div>
+
+					{activeStampTool ? (
+						<div
+							className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md bg-[var(--primary-soft)] border border-[var(--primary)]/30 text-[var(--ink)] text-xs font-semibold shrink-0 whitespace-nowrap"
+							data-testid="odontogram-active-stamp-indicator"
+						>
+							<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
+							<span>
+								Штамп:{" "}
+								<strong className="font-semibold text-[var(--ink)]">
+									{selectedCatalogDefect && selectedCatalogDefect.mappedState === activeStampTool
+										? `${selectedCatalogDefect.name} (${selectedCatalogDefect.alias})`
+										: TOOTH_STATE_LABELS[activeStampTool] || activeStampTool}
+								</strong>
+							</span>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={handleResetStamp}
+								className="!h-7 !min-h-[28px] !px-2 ml-1 max-md:!min-h-[44px] max-md:!h-11"
+								leftIcon={<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+								title="Сбросить активный штамп и вернуться в режим осмотра"
+								aria-label="Сбросить активный штамп"
+								data-testid="clear-active-stamp-btn"
+							>
+								<span className="hidden sm:inline">Сбросить</span>
+							</DenteButton>
+						</div>
+					) : (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={handleResetStamp}
+							className="text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
+							leftIcon={<MousePointer className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text,var(--accent-text))]" aria-hidden="true" />}
+							title="Режим стандартного осмотра и выделения зубов"
+							data-testid="clear-active-stamp-btn"
+						>
+							<span className="whitespace-nowrap font-medium">Режим осмотра</span>
+						</DenteButton>
+					)}
 				</div>
 			</div>
 
-			{/* Right section: Active Stamp Indicator & Inspection Mode Reset */}
-			<div className="flex items-center gap-2 shrink-0">
-				{activeStampTool ? (
-					<div
-						className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-[var(--warning-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-semibold shrink-0 whitespace-nowrap"
-						data-testid="odontogram-active-stamp-indicator"
-					>
-						<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
-						<span>
-							Штамп:{" "}
-							<strong className="font-semibold text-[var(--ink)]">
-								{selectedCatalogDefect && selectedCatalogDefect.mappedState === activeStampTool
-									? `${selectedCatalogDefect.name} (${selectedCatalogDefect.alias})`
-									: TOOTH_STATE_LABELS[activeStampTool] || activeStampTool}
-							</strong>
-						</span>
+			{/* Neutral Secondary Stamps with 8px semantic dot — Zero Rainbow Confetti */}
+			<div
+				className="flex flex-wrap items-center gap-1.5"
+				role="group"
+				aria-label="Штампы патологий и состояний зубов"
+			>
+				{visibleStamps.map((opt) => {
+					const isActive = activeStampTool === opt.state;
+					return (
 						<DenteButton
+							key={opt.state}
 							type="button"
 							variant="secondary"
 							size="sm"
-							onClick={handleResetStamp}
-							className="!h-7 !min-h-[28px] !px-2 ml-1"
-							leftIcon={<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-							title="Сбросить активный штамп и вернуться в режим осмотра"
-							aria-label="Сбросить активный штамп"
-							data-testid="clear-active-stamp-btn"
+							onClick={() => {
+								setSelectedCatalogDefect(null);
+								handleQuickTriggerState(opt.state);
+							}}
+							className={`odontogram-stamp-tool-btn max-md:!min-h-[44px] max-md:!h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${
+								isActive ? "odontogram-stamp-tool-btn--active" : ""
+							}`}
+							title={`${opt.label}: ${opt.description}${
+								hasSelection
+									? ` (Применить к выделенным зубам: ${selectedTeeth.length} шт.)`
+									: " (Включить штамп для клика по зубам)"
+							}`}
+							data-testid={opt.testId}
+							aria-pressed={isActive}
+							rightIcon={isActive ? <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0 ml-0.5" aria-hidden="true" /> : undefined}
 						>
-							<span className="hidden sm:inline">Сбросить</span>
+							<span
+								className={`w-2 h-2 rounded-full shrink-0 ${opt.colorDotClass}`}
+								aria-hidden="true"
+							/>
+							<span className="whitespace-nowrap font-medium">
+								{opt.label}
+							</span>
 						</DenteButton>
-					</div>
-				) : (
+					);
+				})}
+				{compact && activeCategory === "all" && (
 					<DenteButton
 						type="button"
-						variant="secondary"
+						variant="ghost"
 						size="sm"
-						onClick={handleResetStamp}
-						className="odontogram-stamp-inspection-btn"
-						leftIcon={<MousePointer className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text,var(--accent-text))]" aria-hidden="true" />}
-						title="Режим стандартного осмотра и выделения зубов"
-						data-testid="clear-active-stamp-btn"
+						onClick={() => setShowAllQuickStamps((prev) => !prev)}
+						className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
+						data-testid="toggle-all-quick-stamps-btn"
 					>
-						<span className="whitespace-nowrap font-medium">Режим осмотра</span>
+						<span>{showAllQuickStamps ? "Свернуть" : `Ещё (+${STAMP_OPTIONS.length - CORE_QUICK_STAMP_STATES.size})`}</span>
 					</DenteButton>
 				)}
 			</div>

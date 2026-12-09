@@ -279,8 +279,8 @@ describe("4. OdontogramToolbarQuickActions: Batch Selection & Occlusion Launcher
 			/>,
 		);
 
-		// Batch action triggers
-		assert.ok(html.includes('data-testid="mark-intact-dentition-dropdown-btn"'), "Sanitize all in dropdown");
+		// Batch action triggers (strictly single Norm trigger in OdontogramQuickBar; no duplicate dropdown Norm button)
+		assert.equal(html.includes('data-testid="mark-intact-dentition-dropdown-btn"'), false, "No duplicate norm button in dropdown");
 		assert.ok(html.includes('data-testid="mark-wisdom-missing-btn"'), "Wisdom missing in dropdown");
 		assert.ok(html.includes('data-testid="clear-selection-btn"'), "Clear selection in dropdown");
 

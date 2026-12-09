@@ -31,7 +31,7 @@ export function generateTierPlanStages(
 
 	const hasPathology = (effectiveTeeth || []).some(hasToothDefect);
 	if (!hasPathology) {
-		if (options?.isDemoMode === false) {
+		if (!isDemo) {
 			return [
 				makeEmptyStage(1, "stage_1_therapy", "Этап I: Терапия и санация", "Санация полости рта"),
 				makeEmptyStage(2, "stage_2_surgery", "Этап II: Хирургия и имплантация", "Хирургический этап"),

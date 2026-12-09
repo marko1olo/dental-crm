@@ -102,8 +102,8 @@ export const AnatomicalTooth: React.FC<AnatomicalToothProps> = React.memo((props
 
 	const isFlipped = isFlippedProp ?? ((toothNumber >= 21 && toothNumber <= 38) || (toothNumber >= 61 && toothNumber <= 75));
 	const isUpper = toothNumber < 30 || (toothNumber >= 50 && toothNumber < 70);
-	const effectiveBadgeRadius = badgeRadius ?? 13.5;
-	const effectiveBadgeCy = badgeCy ?? (isUpper ? (effectiveBadgeRadius > 10 ? 16.0 : 14.0) : (effectiveBadgeRadius > 14 ? 194.5 : (effectiveBadgeRadius > 10 ? 176.0 : 160.0)));
+	const effectiveBadgeRadius = badgeRadius ?? 15.5;
+	const effectiveBadgeCy = badgeCy ?? (isUpper ? (effectiveBadgeRadius > 14 ? 17.5 : (effectiveBadgeRadius > 10 ? 16.0 : 14.0)) : (effectiveBadgeRadius > 14 ? 194.5 : (effectiveBadgeRadius > 10 ? 176.0 : 160.0)));
 	const handleClick = useCallback(
 		(e: React.MouseEvent<SVGSVGElement>) => {
 			onClick?.(e, toothNumber);

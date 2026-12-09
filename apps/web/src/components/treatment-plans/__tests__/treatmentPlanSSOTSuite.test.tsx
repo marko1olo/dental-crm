@@ -59,7 +59,7 @@ describe("Treatment Plan SSOT & 3-Tier Suite", () => {
 	});
 
 	it("3. Точные целочисленные копейки (amountKopecks: BIGINT) без ошибок с плавающей точкой", () => {
-		const tiers = buildCanonical3TierPlans();
+		const tiers = buildCanonical3TierPlans(CANONICAL_CLINICAL_STAGES);
 		assert.equal(tiers.length, 3);
 
 		for (const tier of tiers) {
@@ -77,7 +77,7 @@ describe("Treatment Plan SSOT & 3-Tier Suite", () => {
 	});
 
 	it("4. Мандат 8e: Свобода скидок врача до 100% (гарантийные переделки и лояльность)", () => {
-		const baseTiers = buildCanonical3TierPlans();
+		const baseTiers = buildCanonical3TierPlans(CANONICAL_CLINICAL_STAGES);
 
 		// Скидка 0%
 		const noDiscount = applyDoctorDiscountToTiers(baseTiers, 0);

@@ -22,7 +22,7 @@
  */
 
 import React, { useMemo, useCallback } from "react";
-import { Check, Layers, RotateCcw, X, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Layers, RotateCcw, X, ShieldCheck } from "lucide-react";
 import type { ToothState } from "./ToothChart";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { showToast } from "../GlobalToast";
@@ -42,6 +42,7 @@ export interface OdontogramBatchBarProps {
 		| undefined;
 	readonly isPediatric?: boolean | undefined;
 	readonly isMixed?: boolean | undefined;
+	readonly compact?: boolean | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -138,8 +139,10 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 	onQuickStateChange,
 	isPediatric = false,
 	isMixed = false,
+	compact = false,
 	className = "",
 }) => {
+	const [isGroupMenuOpen, setIsGroupMenuOpen] = React.useState(false);
 	const count = selectedTeeth.length;
 	const hasSelection = count > 0;
 
@@ -198,75 +201,166 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 			aria-label="Панель пакетного макро-выделения и групповых действий"
 			data-testid="odontogram-batch-bar"
 		>
-			{/* Left Island: Macro Selection Buttons & Status Badge */}
+			{/* Left Island: Macro Selection Controls & Status Badge */}
 			<div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-				<div className="flex items-center gap-1.5 text-xs font-bold shrink-0">
-					<Layers size={14} className="text-[var(--teal,#0d9488)] shrink-0 stroke-[2.5]" />
-					<span className="font-extrabold text-xs text-[var(--ink)]">
-						Макро-выбор:
-					</span>
-				</div>
-
-				{/* Macro Target Buttons */}
-				<div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Быстрый выбор групп зубов">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => handleSelectGroup(upperTeeth, "Верхняя челюсть")}
-						title={`Выделить верхнюю зубную дугу (${upperTeeth.length} зубов)`}
-						data-testid="batch-select-upper-jaw-btn"
-					>
-						{`ВЧ (${upperTeeth.length})`}
-					</DenteButton>
-
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => handleSelectGroup(lowerTeeth, "Нижняя челюсть")}
-						title={`Выделить нижнюю зубную дугу (${lowerTeeth.length} зубов)`}
-						data-testid="batch-select-lower-jaw-btn"
-					>
-						{`НЧ (${lowerTeeth.length})`}
-					</DenteButton>
-
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => handleSelectGroup(frontTeeth, "Фронтальный сектор")}
-						title={`Выделить фронтальный сектор гигиены (${frontTeeth.length} зубов)`}
-						data-testid="batch-select-front-sector-btn"
-					>
-						{`Фронт (${frontTeeth.length})`}
-					</DenteButton>
-
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => handleSelectGroup(allDentitionTeeth, "Все зубы")}
-						title={`Выделить всю зубную формулу (${allDentitionTeeth.length} зубов)`}
-						data-testid="batch-select-all-teeth-btn"
-					>
-						{`Все (${allDentitionTeeth.length})`}
-					</DenteButton>
-
-					{!isPediatric && (
+				{compact ? (
+					<div className="relative">
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="sm"
-							onClick={() => handleSelectGroup(WISDOM_ADULT, "Зубы мудрости (8-ки)")}
-							className="hidden md:inline-flex"
-							title="Выделить 18, 28, 38, 48"
-							data-testid="batch-select-wisdom-btn"
+							onClick={() => setIsGroupMenuOpen((prev) => !prev)}
+							aria-expanded={isGroupMenuOpen}
+							className="max-md:min-h-[44px]"
+							data-testid="batch-group-menu-trigger"
+							leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+							rightIcon={<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 						>
-							Зубы мудрости (8-ки)
+							<span>Группа зубов</span>
 						</DenteButton>
-					)}
-				</div>
+						{isGroupMenuOpen && (
+							<div className="absolute left-0 bottom-full mb-1.5 z-50 min-w-[210px] p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-lg flex flex-col gap-0.5">
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="!justify-start"
+									onClick={() => {
+										setIsGroupMenuOpen(false);
+										handleSelectGroup(upperTeeth, "Верхняя челюсть");
+									}}
+									data-testid="batch-select-upper-jaw-btn"
+								>
+									{`Верхняя челюсть (${upperTeeth.length})`}
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="!justify-start"
+									onClick={() => {
+										setIsGroupMenuOpen(false);
+										handleSelectGroup(lowerTeeth, "Нижняя челюсть");
+									}}
+									data-testid="batch-select-lower-jaw-btn"
+								>
+									{`Нижняя челюсть (${lowerTeeth.length})`}
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="!justify-start"
+									onClick={() => {
+										setIsGroupMenuOpen(false);
+										handleSelectGroup(frontTeeth, "Фронтальный сектор");
+									}}
+									data-testid="batch-select-front-sector-btn"
+								>
+									{`Фронтальные (${frontTeeth.length})`}
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="!justify-start"
+									onClick={() => {
+										setIsGroupMenuOpen(false);
+										handleSelectGroup(allDentitionTeeth, "Все зубы");
+									}}
+									data-testid="batch-select-all-teeth-btn"
+								>
+									{`Все зубы (${allDentitionTeeth.length})`}
+								</DenteButton>
+								{!isPediatric && (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										className="!justify-start"
+										onClick={() => {
+											setIsGroupMenuOpen(false);
+											handleSelectGroup(WISDOM_ADULT, "Зубы мудрости");
+										}}
+										data-testid="batch-select-wisdom-btn"
+									>
+										Зубы мудрости
+									</DenteButton>
+								)}
+							</div>
+						)}
+					</div>
+				) : (
+					<>
+						<div className="flex items-center gap-1.5 text-xs font-bold shrink-0">
+							<Layers size={14} className="text-[var(--teal,#0d9488)] shrink-0 stroke-[2.5]" />
+							<span className="font-extrabold text-xs text-[var(--ink)]">
+								Макро-выбор:
+							</span>
+						</div>
+
+						{/* Macro Target Buttons */}
+						<div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Быстрый выбор групп зубов">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => handleSelectGroup(upperTeeth, "Верхняя челюсть")}
+								title={`Выделить верхнюю зубную дугу (${upperTeeth.length} зубов)`}
+								data-testid="batch-select-upper-jaw-btn"
+							>
+								{`ВЧ (${upperTeeth.length})`}
+							</DenteButton>
+
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => handleSelectGroup(lowerTeeth, "Нижняя челюсть")}
+								title={`Выделить нижнюю зубную дугу (${lowerTeeth.length} зубов)`}
+								data-testid="batch-select-lower-jaw-btn"
+							>
+								{`НЧ (${lowerTeeth.length})`}
+							</DenteButton>
+
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => handleSelectGroup(frontTeeth, "Фронтальный сектор")}
+								title={`Выделить фронтальный сектор гигиены (${frontTeeth.length} зубов)`}
+								data-testid="batch-select-front-sector-btn"
+							>
+								{`Фронт (${frontTeeth.length})`}
+							</DenteButton>
+
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => handleSelectGroup(allDentitionTeeth, "Все зубы")}
+								title={`Выделить всю зубную формулу (${allDentitionTeeth.length} зубов)`}
+								data-testid="batch-select-all-teeth-btn"
+							>
+								{`Все (${allDentitionTeeth.length})`}
+							</DenteButton>
+
+							{!isPediatric && (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => handleSelectGroup(WISDOM_ADULT, "Зубы мудрости (8-ки)")}
+									className="hidden md:inline-flex"
+									title="Выделить 18, 28, 38, 48"
+									data-testid="batch-select-wisdom-btn"
+								>
+									Зубы мудрости (8-ки)
+								</DenteButton>
+							)}
+						</div>
+					</>
+				)}
 
 				{/* Selection Counter & Modifiers */}
 				{hasSelection && (
@@ -334,21 +428,14 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 							variant="secondary"
 							size="sm"
 							onClick={() => handleApplyBatchState(opt.state, opt.label)}
-							className={
-								opt.state === "Healthy"
-									? "[&.dente-ui-btn]:border-[var(--primary)]/40 [&.dente-ui-btn]:text-[var(--primary-text,var(--primary))] [&.dente-ui-btn]:bg-[var(--teal-surface)]"
-									: ""
-							}
 							title={`${opt.title} (применить к ${count} зубам)`}
 							data-testid={opt.testId}
 						>
 							<span
-								className={`w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs ring-1 ring-black/10 dark:ring-white/20 ${opt.dotColor}`}
+								className={`w-2 h-2 rounded-full shrink-0 ${opt.dotColor}`}
+								aria-hidden="true"
 							/>
-							<span className="text-[11px] font-mono font-bold opacity-60 shrink-0">
-								{opt.abbr}
-							</span>
-							<span className="whitespace-nowrap font-bold">
+							<span className="whitespace-nowrap font-medium">
 								{opt.label}
 							</span>
 						</DenteButton>

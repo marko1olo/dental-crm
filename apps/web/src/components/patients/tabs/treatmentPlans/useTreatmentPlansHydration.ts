@@ -78,6 +78,7 @@ function parsePlanItemDto(raw: unknown): PatientTreatmentPlanItemDto | null {
 		...(typeof raw.name === "string" ? { name: raw.name } : {}),
 		...(typeof raw.quantity === "number" ? { quantity: raw.quantity } : {}),
 		...(typeof raw.price === "number" ? { price: raw.price } : {}),
+		...(typeof raw.priceKopecks === "number" ? { priceKopecks: raw.priceKopecks } : {}),
 		...(typeof raw.discount === "number" ? { discount: raw.discount } : {}),
 		...(typeof raw.phase === "number" ? { phase: raw.phase } : {}),
 		...(typeof raw.status === "string" ? { status: raw.status } : {}),
@@ -303,7 +304,13 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 		if (!planItems || planItems.length === 0) return [];
 
 		return planItems.map((it) => {
-			const unitPrice = it.price !== undefined ? Number(it.price) : 0;
+			const rawPrice = it.price !== undefined ? Number(it.price) : 0;
+			const unitPrice =
+				rawPrice > 0
+					? rawPrice
+					: typeof it.priceKopecks === "number" && it.priceKopecks > 0
+						? kopecksToRubles(it.priceKopecks)
+						: rawPrice;
 			const discount = it.discount !== undefined ? Number(it.discount) : 0;
 			const quantity = it.quantity || 1;
 			const toothNum = it.toothNumber ? parseInt(String(it.toothNumber), 10) : undefined;
