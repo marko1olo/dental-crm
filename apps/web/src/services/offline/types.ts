@@ -47,12 +47,15 @@ export type MutationEntityType =
 
 export type MutationAction = SyncMutationAction | "sync";
 
-export type MutationStatus = "pending" | "syncing" | "synced" | "failed";
+export type MutationStatus = "pending" | "syncing" | "synced" | "failed" | "quarantined";
 
 export interface OfflineMutation<T = unknown> {
 	mutationId: string;
 	idempotencyKey?: string | undefined;
 	payloadHash?: string | undefined;
+	payloadSchemaVersion?: number | undefined;
+	clientAppVersion?: string | undefined;
+	baseEntityVersion?: number | undefined;
 	entityType: MutationEntityType;
 	entityId: string;
 	action: MutationAction;
@@ -82,6 +85,9 @@ export interface OfflineDraft<T = unknown> {
 export interface EnqueueMutationInput<T = unknown> {
 	mutationId?: string | undefined;
 	idempotencyKey?: string | undefined;
+	payloadSchemaVersion?: number | undefined;
+	clientAppVersion?: string | undefined;
+	baseEntityVersion?: number | undefined;
 	entityType: MutationEntityType;
 	entityId: string;
 	action?: MutationAction | undefined;

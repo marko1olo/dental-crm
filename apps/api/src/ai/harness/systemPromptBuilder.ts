@@ -326,6 +326,40 @@ ${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
 <<<SUGGESTIONS: ["Короткий вариант 1", "Короткий вариант 2"]>>>`;
 
 	const zone1Suffix = c1c4DynamicIndexSection ?? "";
+	const activeNotation = context?.toothNotation ?? "fdi";
+	const toothNotationDirective =
+		activeNotation === "universal"
+			? `\n\n=== НОТАЦИЯ ЗУБОВ КЛИНИКИ: UNIVERSAL (1–32 ПОСТОЯННЫЕ, A–T МОЛОЧНЫЕ) ===
+КРИТИЧЕСКОЕ ПРАВИЛО КЛИНИЧЕСКОЙ БЕЗОПАСНОСТИ (I18N-02):
+- Врач диктует и читает номера зубов в системе Universal (1–32 / A–T), например #14 = верхний левый первый моляр (FDI 26), а НЕ FDI 14.
+- База данных и инструмент 'update_tooth_status' хранят СТРОГО канонический ISO 3950 FDI (11–48, 51–85).
+- При вызове 'update_tooth_status' ОБЯЗАТЕЛЬНО передавай либо уже пересчитанный канонический FDI, либо явно указывай notation: "universal" — НИКОГДА не путай Universal #14 с FDI 14.
+- В ответе врачу рядом с номером указывай понятную метку в нотации клиники (напр. #14 / UL6).`
+			: activeNotation === "palmer"
+				? `\n\n=== НОТАЦИЯ ЗУБОВ КЛИНИКИ: PALMER (UR1–LR8 ПОСТОЯННЫЕ, URA–LRE МОЛОЧНЫЕ) ===
+КРИТИЧЕСКОЕ ПРАВИЛО КЛИНИЧЕСКОЙ БЕЗОПАСНОСТИ (I18N-02):
+- Врач использует нотацию Palmer (квадрант + позиция, напр. UL6 = верхний левый первый моляр = FDI 26, UR4 = FDI 14).
+- База данных хранит СТРОГО канонический ISO 3950 FDI (11–48, 51–85).
+- При вызове 'update_tooth_status' передавай канонический FDI либо toothLabel + notation: "palmer". НИКОГДА не путай входную нотацию врача с каноническим FDI.`
+				: `\n\n=== НОТАЦИЯ ЗУБОВ КЛИНИКИ: FDI / ISO 3950 (11–48, 51–85) ===
+Все номера зубов врача и записи в 'update_tooth_status' соответствуют каноническому стандарту FDI (11–48 постоянные, 51–85 молочные).`;
+
+	const localeLines: string[] = [];
+	if (context?.responseLocale?.trim()) {
+		localeLines.push(
+			`Язык ответа врачу (responseLocale): ${context.responseLocale.trim()}. Формулируй ответы врачу строго на этом языке, сохраняя профессиональную стоматологическую терминологию.`,
+		);
+	}
+	if (context?.patientOutputLocale?.trim()) {
+		localeLines.push(
+			`Язык пациентских документов и памяток (patientOutputLocale): ${context.patientOutputLocale.trim()}.`,
+		);
+	}
+	const localeDirective =
+		localeLines.length > 0
+			? `\n\n=== ЯЗЫКОВОЙ КОНТЕКСТ СЕАНСА (4-LOCALE CONTEXT) ===\n${localeLines.join("\n")}`
+			: "";
+
 	const dynamicContext = `=== СПЕЦИАЛИЗАЦИЯ И МАНДАТ ===
 ${roleDirective}
 ${trustLevelDirective}
@@ -333,7 +367,7 @@ ${trustLevelDirective}
 ${runtimeSpecificDirective}${interactionModeDirective}
 
 === КЛИНИЧЕСКИЙ КОНТЕКСТ ТЕКУЩЕГО СЕАНСА ===
-${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${procedureProtocolSection}${planSection}${doctorProfileSection}${zone1Suffix}`;
+${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${toothNotationDirective}${localeDirective}${procedureProtocolSection}${planSection}${doctorProfileSection}${zone1Suffix}`;
 
 	return {
 		staticPrefix,

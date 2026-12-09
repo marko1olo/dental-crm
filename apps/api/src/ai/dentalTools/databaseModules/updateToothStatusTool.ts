@@ -3,6 +3,7 @@
  * Мандаты: 8b (<= 120 строк), 8e (автономия врача и 2-фазный Guard подтверждения), 8x (живой клинический язык).
  */
 
+import { toCanonicalFdi } from "@dental/shared/intl";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { toothStateHistory, toothStates } from "../../../db/schema.js";
@@ -16,7 +17,9 @@ import { isValidFdiToothNumber, type ToolDbClient, withToolTenantDb } from "./db
 
 export const updateToothStatusSchema = z.object({
 	patientId: z.string().optional().describe("ID пациента (если опущен, берется из контекста открытой карты)"),
-	toothNumber: z.number().min(11).max(85).describe("Номер зуба по формуле FDI (11-48 постоянные, 51-85 молочные)"),
+	toothNumber: z.number().min(1).max(85).optional().describe("Номер зуба (в каноническом FDI 11-48/51-85 либо в указанной notation, например Universal 1-32)"),
+	toothLabel: z.union([z.number(), z.string()]).optional().describe("Строковая или числовая метка зуба (например Universal 'A'..'T', '#14', Palmer 'UL6')"),
+	notation: z.enum(["fdi", "universal", "palmer"]).optional().describe("Зубная нотация входного номера ('fdi' | 'universal' | 'palmer'). Перед записью в БД всегда конвертируется в канонический FDI."),
 	state: z
 		.enum([
 			"healthy", "caries", "pulpitis", "periodontitis", "filling", "crown", "implant", "extracted", "missing", "root", "mobility",
@@ -48,11 +51,19 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 	}
 
 	const orgId = context.organizationId;
-	const tooth = args.toothNumber;
+	const effectiveNotation = args.notation ?? context.toothNotation ?? "fdi";
+	const rawToothToken = args.toothLabel ?? args.toothNumber;
+	const resolvedFdi =
+		rawToothToken !== undefined
+			? toCanonicalFdi(rawToothToken, effectiveNotation)
+			: null;
 
-	if (!isValidFdiToothNumber(tooth)) {
-		throw new Error(`Недопустимый номер зуба ${tooth}. Разрешены постоянные зубы FDI 11-48 и молочные зубы FDI 51-85.`);
+	if (resolvedFdi === null || !isValidFdiToothNumber(resolvedFdi)) {
+		throw new Error(
+			`Недопустимый номер зуба ${String(rawToothToken ?? "")} (нотация: ${effectiveNotation}). Ожидается корректный зуб, конвертируемый в FDI 11-48 или 51-85.`,
+		);
 	}
+	const tooth = resolvedFdi;
 
 	const normalizedState = normalizeToothState(args.state);
 

@@ -1,4 +1,5 @@
 export * from "./types.js";
+export * from "./outboxEnvelope.js";
 export * from "./hashing.js";
 export * from "./hlc.js";
 export * from "./crdt.js";

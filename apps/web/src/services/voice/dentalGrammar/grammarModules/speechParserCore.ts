@@ -2,6 +2,7 @@
  * speechParserCore.ts — Главный процессор сборки клинического намерения DentalVoiceIntent
  */
 
+import type { ToothNotation } from "@dental/shared/intl";
 import type { DentalVoiceIntent } from "../types";
 import { extractFdiTeethNumbers } from "../toothNumberParser";
 import { extractQuadrantIntent } from "./toothFormulaGrammar";
@@ -14,7 +15,18 @@ import { enrichSoapWithProcedures } from "./speechSoapEnricher";
 
 let voiceIntentSeq = 0;
 
-export function parseDentalVoiceSpeech(rawTranscript: string): DentalVoiceIntent {
+export interface ParseDentalVoiceOptions {
+	readonly notation?: ToothNotation | undefined;
+}
+
+export function parseDentalVoiceSpeech(
+	rawTranscript: string,
+	notationOrOptions?: ToothNotation | ParseDentalVoiceOptions,
+): DentalVoiceIntent {
+	const notation: ToothNotation =
+		typeof notationOrOptions === "string"
+			? notationOrOptions
+			: notationOrOptions?.notation ?? "fdi";
 	const transcript = (rawTranscript || "").trim();
 	const now = new Date().toISOString();
 	const intentId = `dvi_${Date.now()}_${++voiceIntentSeq}`;
@@ -32,17 +44,18 @@ export function parseDentalVoiceSpeech(rawTranscript: string): DentalVoiceIntent
 			anesthesia: null,
 			procedures804n: [],
 			soapNotes: {},
+			inputNotation: notation,
 			summary: "Речь не распознана",
 		};
 	}
 
-	const allTeeth = extractFdiTeethNumbers(transcript);
+	const allTeeth = extractFdiTeethNumbers(transcript, notation);
 	const anesthesia = extractAnesthesiaIntent(transcript);
 	const primaryTooth = allTeeth[0];
 	const procedures804n = extractProcedures804n(transcript, primaryTooth);
 	const soapNotes = extractSoapNotes(transcript);
 
-	const { teethUpdates } = extractTeethUpdatesFromSpeech(transcript, allTeeth);
+	const { teethUpdates } = extractTeethUpdatesFromSpeech(transcript, allTeeth, notation);
 	const enrichedSoap = enrichSoapWithProcedures(soapNotes, teethUpdates, procedures804n, anesthesia);
 
 	const targetQuadrant = extractQuadrantIntent(transcript) || undefined;
@@ -90,6 +103,7 @@ export function parseDentalVoiceSpeech(rawTranscript: string): DentalVoiceIntent
 		...(endoCanalMeasurements.length > 0 ? { endoCanalMeasurements } : {}),
 		...(perioMeasurements.length > 0 ? { perioMeasurements } : {}),
 		...(cephLandmarks.length > 0 ? { cephLandmarks } : {}),
+		inputNotation: notation,
 		summary,
 	};
 }

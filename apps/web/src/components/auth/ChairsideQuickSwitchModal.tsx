@@ -10,22 +10,21 @@ import React, { useEffect, useState } from "react";
 import { AlertCircle, Check, Loader2, Lock, UserCheck, X } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { generateUuidV7, staffRoleSchema, type StaffRole } from "@dental/shared";
-import { setCachedAuthTokens } from "../../lib/apiAuthFetch";
 import {
 	isPlainRecord,
 	parseJsonEnvelope,
 	readApiErrorMessage,
 	unwrapApiEnvelope,
 } from "../../lib/apiResponseHandler";
+import { switchChairsideOperator } from "../../lib/chairsideSessionBarrier";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
-import { cacheActiveStaffUser, getCachedStaffList } from "../../lib/offlineStorage";
+import { getCachedStaffList } from "../../lib/offlineStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { staffRoleLabels } from "../../workspaceUiLabels";
-import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface ChairsideStaffMember {
 	readonly id: string;
@@ -236,20 +235,15 @@ export function ChairsideQuickSwitchModal({
 				"Некорректный ответ при смене сотрудника",
 			);
 
-			// Успешная смена: обновляем токен и активного пользователя
-			if (result.staffToken) {
-				setCachedAuthTokens({ staffToken: result.staffToken });
-			}
-			if (result.user) {
-				cacheActiveStaffUser(result.user);
-			}
+			// Успешная смена: атомарный барьер изоляции сессии (FE-01: парковка черновика ->
+			// смена токена -> сброс React Query и приватных Zustand-слайсов -> проверка маршрута)
+			const nextOperator = result.user ?? selectedStaff;
+			await switchChairsideOperator({
+				nextStaffToken: result.staffToken,
+				nextUser: nextOperator,
+			});
 
-			// Диспатч события для мгновенного обновления UI
-			if (typeof window !== "undefined") {
-				emitClinicEvent("staff:switched", result.user || selectedStaff);
-			}
-
-			onSuccess?.(result.user || selectedStaff);
+			onSuccess?.(nextOperator);
 			onClose();
 		} catch (err: unknown) {
 			clientLogger.warn(

@@ -1,4 +1,5 @@
 import {
+	DENTE_OUTBOX_CLIENT_APP_VERSION,
 	type SyncMutationEnvelope,
 	type SyncPushBatchRequest,
 	type SyncPushBatchResponse,
@@ -6,6 +7,7 @@ import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
 	generateUuidV7,
+	getCurrentOutboxSchemaVersion,
 	syncPushBatchResponseSchema,
 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
@@ -40,11 +42,15 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 		const payload: Record<string, unknown> = isPlainRecord(mut.payload)
 			? mut.payload
 			: { value: mut.payload };
+		const entityKind = mapToSyncEntityKind(mut.entityType);
+		const payloadSchemaVersion =
+			mut.payloadSchemaVersion ?? getCurrentOutboxSchemaVersion(entityKind);
+		const clientAppVersion = mut.clientAppVersion ?? DENTE_OUTBOX_CLIENT_APP_VERSION;
 		return {
 			mutationId: mut.mutationId,
 			idempotencyKey: mut.idempotencyKey || createCompositeIdempotencyKey(mut.mutationId, payload),
 			payloadHash: mut.payloadHash || computePayloadHash(payload),
-			entityKind: mapToSyncEntityKind(mut.entityType),
+			entityKind,
 			entityId: mut.entityId,
 			action: mapToSyncAction(mut.action),
 			payload,
@@ -52,6 +58,11 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 			mutationVector: mut.mutationVector,
 			clientId,
 			authorUserId: mut.authorUserId,
+			payloadSchemaVersion,
+			clientAppVersion,
+			...(mut.baseEntityVersion !== undefined
+				? { baseEntityVersion: mut.baseEntityVersion }
+				: {}),
 		};
 	});
 
@@ -126,6 +137,11 @@ async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: 
 					result.conflicts.push(...mutRes.conflictDetails);
 					emit("conflict", { mutationId: mut.mutationId, entityKind: mutRes.entityKind, entityId: mutRes.entityId, conflicts: mutRes.conflictDetails, appliedAt: mutRes.appliedAt });
 				}
+			} else if (mutRes.status === "quarantined") {
+				const errText = mutRes.error || "Mutation quarantined for manual schema resolution";
+				await updateOfflineMutationStatus(mut.mutationId, "quarantined", errText);
+				result.rejectedCount++;
+				result.errors.push({ mutationId: mut.mutationId, error: errText });
 			} else if (mutRes.status === "rejected") {
 				const errText = mutRes.error || "Mutation rejected by server";
 				await updateOfflineMutationStatus(mut.mutationId, "failed", errText);

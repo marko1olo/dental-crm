@@ -1,21 +1,198 @@
 /**
  * apiResponseHandler.ts — Canonical HTTP API Response & Error Parser (SSOT).
- * Ensures zero silent failures, safe envelope unwrapping, and runtime contract guards.
+ * Ensures zero silent failures, safe envelope unwrapping, Structured ApiError localization (I18N-03),
+ * and runtime contract guards.
  * Complies with Mandate 8s (SSOT), 8be (Zero Blind Casts), and 8bi (Fetch Response Integrity).
  */
 
 import type { ApiFieldIssue, Dashboard } from "@dental/shared";
+import {
+	parseStructuredApiError,
+	type ApiErrorRecoveryAction,
+	type StructuredApiErrorParams,
+} from "@dental/shared/errors";
+import { formatIcuMessage, type IcuParamValue } from "@dental/shared/intl";
+import { defaultClinicI18nStore } from "../i18n/i18nStore.js";
+import { resolveSupportedUiLocale, type SupportedUiLocale } from "../i18n/types.js";
 import { clientLogger } from "../services/logging/clientLogger.js";
+
+const BUILTIN_API_ERROR_TEMPLATES: Readonly<
+	Record<SupportedUiLocale, Readonly<Record<string, string>>>
+> = Object.freeze({
+	"ru-RU": Object.freeze({
+		APPOINTMENT_CONFLICT: "Время {time} уже занято",
+		UNAUTHORIZED: "Требуется авторизация. Войдите в систему повторно",
+		FORBIDDEN: "Недостаточно прав для выполнения этого действия",
+		INVALID_PIN: "Неверный PIN-код сотрудника",
+		SESSION_REVOKED: "Сессия завершена. Войдите снова",
+		NOT_FOUND: "Запрошенная запись не найдена",
+		VALIDATION_ERROR: "Проверьте корректность заполненных полей",
+		IDEMPOTENCY_CONFLICT: "Запрос с этим ключом уже был выполнен с другими данными",
+		VERSION_CONFLICT: "Запись была изменена другим сотрудником. Обновите данные",
+		KKT_SHIFT_EXPIRED: "Смена кассового аппарата истекла (24 часа). Закройте и откройте смену",
+		RATE_LIMITED: "Слишком много запросов. Повторите попытку позже",
+		INSUFFICIENT_STORAGE_DISK_GUARD: "На диске сервера осталось критически мало места",
+		OUTBOX_SCHEMA_QUARANTINED: "Офлайн-запись требует проверки перед отправкой",
+		INTERNAL_ERROR: "Внутренняя ошибка сервера. Повторите попытку",
+	}),
+	"en-US": Object.freeze({
+		APPOINTMENT_CONFLICT: "Time slot {time} is already booked",
+		UNAUTHORIZED: "Authentication required. Please sign in again",
+		FORBIDDEN: "You do not have permission to perform this action",
+		INVALID_PIN: "Invalid staff PIN code",
+		SESSION_REVOKED: "Your session has ended. Please sign in again",
+		NOT_FOUND: "Requested record was not found",
+		VALIDATION_ERROR: "Please check the entered fields",
+		IDEMPOTENCY_CONFLICT: "Request with this key was already submitted with different data",
+		VERSION_CONFLICT: "Record was modified by another user. Refresh and try again",
+		KKT_SHIFT_EXPIRED: "Fiscal shift has exceeded 24 hours. Close and reopen the shift",
+		RATE_LIMITED: "Too many requests. Please try again later",
+		INSUFFICIENT_STORAGE_DISK_GUARD: "Server disk space is critically low",
+		OUTBOX_SCHEMA_QUARANTINED: "Offline change requires manual review before syncing",
+		INTERNAL_ERROR: "Internal server error. Please try again",
+	}),
+	"kk-KZ": Object.freeze({
+		APPOINTMENT_CONFLICT: "{time} уақыты бос емес",
+		UNAUTHORIZED: "Авторизация қажет. Жүйеге қайта кіріңіз",
+		FORBIDDEN: "Бұл әрекетті орындауға құқығыңыз жоқ",
+		INVALID_PIN: "Қызметкердің PIN-коды қате",
+		SESSION_REVOKED: "Сессия аяқталды. Қайта кіріңіз",
+		NOT_FOUND: "Сұралған жазба табылмады",
+		VALIDATION_ERROR: "Енгізілген өрістердің дұрыстығын тексеріңіз",
+		IDEMPOTENCY_CONFLICT: "Бұл кілтпен сұраныс басқа деректермен орындалған",
+		VERSION_CONFLICT: "Жазбаны басқа қызметкер өзгертті. Деректерді жаңартыңыз",
+		KKT_SHIFT_EXPIRED: "Касса ауысымы 24 сағаттан асты. Ауысымды жауып, қайта ашыңыз",
+		RATE_LIMITED: "Сұраныстар тым көп. Кейінірек қайталаңыз",
+		INSUFFICIENT_STORAGE_DISK_GUARD: "Сервер дискісінде бос орын өте аз",
+		OUTBOX_SCHEMA_QUARANTINED: "Офлайн жазба жіберу алдында тексеруді қажет етеді",
+		INTERNAL_ERROR: "Сервердің ішкі қатесі. Қайталап көріңіз",
+	}),
+	"uz-Latn-UZ": Object.freeze({
+		APPOINTMENT_CONFLICT: "{time} vaqti allaqachon band",
+		UNAUTHORIZED: "Avtorizatsiya talab qilinadi. Qaytadan kiring",
+		FORBIDDEN: "Ushbu amalni bajarish uchun ruxsat yetarli emas",
+		INVALID_PIN: "Xodim PIN-kodi noto'g'ri",
+		SESSION_REVOKED: "Sessiya yakunlandi. Qaytadan kiring",
+		NOT_FOUND: "So'ralgan yozuv topilmadi",
+		VALIDATION_ERROR: "Kiritilgan maydonlarni tekshiring",
+		IDEMPOTENCY_CONFLICT: "Ushbu kalit bilan so'rov boshqa ma'lumotlar bilan yuborilgan",
+		VERSION_CONFLICT: "Yozuv boshqa xodim tomonidan o'zgartirilgan. Ma'lumotlarni yangilang",
+		KKT_SHIFT_EXPIRED: "Kassa smenasi 24 soatdan oshdi. Smenani yopib qaytadan oching",
+		RATE_LIMITED: "Juda ko'p so'rovlar. Keyinroq urinib ko'ring",
+		INSUFFICIENT_STORAGE_DISK_GUARD: "Server diskida bo'sh joy juda kam qoldi",
+		OUTBOX_SCHEMA_QUARANTINED: "Oflayn yozuv yuborishdan oldin tekshirishni talab qiladi",
+		INTERNAL_ERROR: "Server ichki xatosi. Qaytadan urinib ko'ring",
+	}),
+	"de-DE": Object.freeze({
+		APPOINTMENT_CONFLICT: "Der Termin um {time} ist bereits belegt",
+		UNAUTHORIZED: "Anmeldung erforderlich. Bitte melden Sie sich erneut an",
+		FORBIDDEN: "Keine Berechtigung für diese Aktion",
+		INVALID_PIN: "Ungültige Mitarbeiter-PIN",
+		SESSION_REVOKED: "Sitzung abgelaufen. Bitte melden Sie sich erneut an",
+		NOT_FOUND: "Der angeforderte Eintrag wurde nicht gefunden",
+		VALIDATION_ERROR: "Bitte überprüfen Sie Ihre Eingaben",
+		IDEMPOTENCY_CONFLICT: "Anfrage mit diesem Schlüssel wurde bereits mit anderen Daten gesendet",
+		VERSION_CONFLICT: "Der Datensatz wurde von jemand anderem geändert. Bitte aktualisieren",
+		KKT_SHIFT_EXPIRED: "Kassenschicht überschreitet 24 Stunden. Bitte Schicht neu öffnen",
+		RATE_LIMITED: "Zu viele Anfragen. Bitte versuchen Sie es später erneut",
+		INSUFFICIENT_STORAGE_DISK_GUARD: "Kritisch wenig Speicherplatz auf dem Server",
+		OUTBOX_SCHEMA_QUARANTINED: "Offline-Änderung erfordert manuelle Prüfung",
+		INTERNAL_ERROR: "Interner Serverfehler. Bitte versuchen Sie es erneut",
+	}),
+	"ar-AE": Object.freeze({
+		APPOINTMENT_CONFLICT: "الموعد في الساعة {time} محجوز بالفعل",
+		UNAUTHORIZED: "يلزم تسجيل الدخول. يرجى تسجيل الدخول مرة أخرى",
+		FORBIDDEN: "ليست لديك صلاحية لتنفيذ هذا الإجراء",
+		INVALID_PIN: "رمز PIN الخاص بالموظف غير صحيح",
+		SESSION_REVOKED: "انتهت الجلسة. يرجى تسجيل الدخول مجدداً",
+		NOT_FOUND: "لم يتم العثور على السجل المطلوب",
+		VALIDATION_ERROR: "يرجى التحقق من صحة البيانات المدخلة",
+		IDEMPOTENCY_CONFLICT: "تم إرسال طلب بهذا المفتاح مسبقاً ببيانات مختلفة",
+		VERSION_CONFLICT: "تم تعديل السجل بواسطة مستخدم آخر. يرجى التحديث",
+		KKT_SHIFT_EXPIRED: "تجاوزت وردية الصندوق 24 ساعة. يرجى إغلاقها وإعادة فتحها",
+		RATE_LIMITED: "طلبات كثيرة جداً. يرجى المحاولة لاحقاً",
+		INSUFFICIENT_STORAGE_DISK_GUARD: "مساحة القرص على الخادم منخفضة للغاية",
+		OUTBOX_SCHEMA_QUARANTINED: "التعديل غير المتصل يتطلب مراجعة يدوية قبل المزامنة",
+		INTERNAL_ERROR: "خطأ داخلي في الخادم. يرجى المحاولة مرة أخرى",
+	}),
+});
+
+const customApiErrorRegistry = new Map<SupportedUiLocale, Record<string, string>>();
+
+/**
+ * Registers additional localized templates for structured API error codes (e.g. from dynamic i18n bundles).
+ */
+export function registerApiErrorTranslations(
+	locale: SupportedUiLocale | string,
+	entries: Readonly<Record<string, string>>,
+): void {
+	const resolved = resolveSupportedUiLocale(locale);
+	const existing = customApiErrorRegistry.get(resolved) ?? {};
+	customApiErrorRegistry.set(resolved, { ...existing, ...entries });
+}
+
+/**
+ * Resolves a structured API error code (`error.code`) + interpolation `params` into a localized UI message.
+ * Returns `null` when the code has no registered translation so callers cleanly fall back to `error.message`.
+ */
+export function resolveLocalizedApiErrorMessage(
+	code: string,
+	params?: StructuredApiErrorParams | undefined,
+	overrideLocale?: SupportedUiLocale | string | undefined,
+): string | null {
+	const normalizedCode = code.trim().toUpperCase();
+	if (!normalizedCode) return null;
+
+	const activeLocale = resolveSupportedUiLocale(
+		overrideLocale ?? defaultClinicI18nStore.getSnapshot().staffUiLocale,
+	);
+	const lookupChain: SupportedUiLocale[] = [activeLocale, "en-US", "ru-RU"];
+
+	let template: string | undefined;
+	for (const candidate of lookupChain) {
+		const fromCustom = customApiErrorRegistry.get(candidate)?.[normalizedCode];
+		if (typeof fromCustom === "string" && fromCustom.trim().length > 0) {
+			template = fromCustom;
+			break;
+		}
+		const fromBuiltin = BUILTIN_API_ERROR_TEMPLATES[candidate]?.[normalizedCode];
+		if (typeof fromBuiltin === "string" && fromBuiltin.trim().length > 0) {
+			template = fromBuiltin;
+			break;
+		}
+	}
+
+	if (!template) {
+		return null;
+	}
+
+	const icuParams: Record<string, IcuParamValue> = {};
+	if (params) {
+		for (const [key, val] of Object.entries(params)) {
+			icuParams[key] = typeof val === "boolean" ? String(val) : val;
+		}
+	}
+
+	return formatIcuMessage(template, icuParams, activeLocale);
+}
 
 export interface HttpResponseErrorOptions {
 	readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
 	readonly issues?: readonly ApiFieldIssue[] | undefined;
+	readonly code?: string | undefined;
+	readonly params?: StructuredApiErrorParams | undefined;
+	readonly retryable?: boolean | undefined;
+	readonly recoveryAction?: ApiErrorRecoveryAction | undefined;
 }
 
 export class HttpResponseError extends Error {
 	public readonly status: number;
 	public readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
 	public readonly issues?: readonly ApiFieldIssue[] | undefined;
+	public readonly code?: string | undefined;
+	public readonly params?: StructuredApiErrorParams | undefined;
+	public readonly retryable?: boolean | undefined;
+	public readonly recoveryAction?: ApiErrorRecoveryAction | undefined;
 
 	constructor(message: string, status: number, options?: HttpResponseErrorOptions) {
 		super(message);
@@ -26,6 +203,18 @@ export class HttpResponseError extends Error {
 		}
 		if (options?.issues !== undefined) {
 			this.issues = options.issues;
+		}
+		if (options?.code !== undefined) {
+			this.code = options.code;
+		}
+		if (options?.params !== undefined) {
+			this.params = options.params;
+		}
+		if (options?.retryable !== undefined) {
+			this.retryable = options.retryable;
+		}
+		if (options?.recoveryAction !== undefined) {
+			this.recoveryAction = options.recoveryAction;
 		}
 	}
 }
@@ -58,11 +247,29 @@ export function unwrapApiEnvelope(raw: unknown): unknown {
 	return raw;
 }
 
+export interface ExtractErrorMessageOptions {
+	readonly locale?: SupportedUiLocale | string | undefined;
+}
+
 export function extractErrorMessageFromPayload(
 	payload: unknown,
 	fallbackMessage: string,
 	status: number,
+	options?: ExtractErrorMessageOptions,
 ): string {
+	const structured = parseStructuredApiError(payload);
+	if (structured) {
+		const localized = resolveLocalizedApiErrorMessage(
+			structured.code,
+			structured.params,
+			options?.locale,
+		);
+		if (localized) {
+			return localized;
+		}
+		return structured.message;
+	}
+
 	if (isPlainRecord(payload)) {
 		const msgCandidate =
 			typeof payload.message === "string" && payload.message.trim() !== ""
@@ -80,6 +287,13 @@ export function extractErrorMessageFromPayload(
 const FORBIDDEN_FIELD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export function safeParseApiFieldIssues(payload: unknown): readonly ApiFieldIssue[] {
+	const structured = parseStructuredApiError(payload);
+	if (structured?.issues && structured.issues.length > 0) {
+		return structured.issues.filter(
+			(item) => item.path && item.message && !FORBIDDEN_FIELD_KEYS.has(item.path),
+		);
+	}
+
 	const root = unwrapApiEnvelope(payload);
 	const source = isPlainRecord(root) ? root : isPlainRecord(payload) ? payload : null;
 	if (!source) return [];
@@ -99,6 +313,20 @@ export function safeParseApiFieldIssues(payload: unknown): readonly ApiFieldIssu
 }
 
 export function safeParseApiFieldErrors(payload: unknown): Readonly<Record<string, string>> {
+	const structured = parseStructuredApiError(payload);
+	if (structured?.fieldErrors && Object.keys(structured.fieldErrors).length > 0) {
+		const structuredResult: Record<string, string> = {};
+		for (const [key, val] of Object.entries(structured.fieldErrors)) {
+			if (FORBIDDEN_FIELD_KEYS.has(key)) continue;
+			if (typeof val === "string" && val.trim().length > 0) {
+				structuredResult[key] = val.trim();
+			}
+		}
+		if (Object.keys(structuredResult).length > 0) {
+			return structuredResult;
+		}
+	}
+
 	const root = unwrapApiEnvelope(payload);
 	const source = isPlainRecord(root) ? root : isPlainRecord(payload) ? payload : null;
 	if (!source) return {};
@@ -114,7 +342,7 @@ export function safeParseApiFieldErrors(payload: unknown): Readonly<Record<strin
 	}
 
 	if (Object.keys(result).length === 0) {
-		for (const issue of safeParseApiFieldIssues(source)) {
+		for (const issue of safeParseApiFieldIssues(payload)) {
 			if (!Object.prototype.hasOwnProperty.call(result, issue.path)) {
 				result[issue.path] = issue.message;
 			}
@@ -171,19 +399,27 @@ export async function readApiErrorPayload(res: Response): Promise<unknown> {
 export async function readApiErrorMessage(
 	res: Response,
 	fallbackMessage = "Ошибка выполнения запроса",
+	options?: ExtractErrorMessageOptions,
 ): Promise<string> {
 	const payload = await readApiErrorPayload(res);
-	return extractErrorMessageFromPayload(payload, fallbackMessage, res.status);
+	return extractErrorMessageFromPayload(payload, fallbackMessage, res.status, options);
 }
 
 async function buildHttpResponseError(res: Response, fallbackMessage: string): Promise<HttpResponseError> {
 	const payload = await readApiErrorPayload(res);
+	const structured = parseStructuredApiError(payload);
 	const errorText = extractErrorMessageFromPayload(payload, fallbackMessage, res.status);
 	const fieldErrors = safeParseApiFieldErrors(payload);
 	const issues = safeParseApiFieldIssues(payload);
 	return new HttpResponseError(errorText, res.status, {
 		...(Object.keys(fieldErrors).length > 0 ? { fieldErrors } : {}),
 		...(issues.length > 0 ? { issues } : {}),
+		...(structured?.code !== undefined ? { code: structured.code } : {}),
+		...(structured?.params !== undefined ? { params: structured.params } : {}),
+		...(structured?.retryable !== undefined ? { retryable: structured.retryable } : {}),
+		...(structured?.recoveryAction !== undefined
+			? { recoveryAction: structured.recoveryAction }
+			: {}),
 	});
 }
 

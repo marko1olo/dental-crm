@@ -50,6 +50,9 @@ export const syncMutationEnvelopeSchema = z.object({
 	clientId: z.string().min(1).max(128).optional(),
 	authorUserId: z.string().uuid().optional(),
 	baseVersion: z.number().int().nonnegative().optional(),
+	baseEntityVersion: z.number().int().nonnegative().optional(),
+	payloadSchemaVersion: z.number().int().positive().max(1000).optional(),
+	clientAppVersion: z.string().min(1).max(64).optional(),
 }).strict();
 export type SyncMutationEnvelope = z.infer<typeof syncMutationEnvelopeSchema>;
 
@@ -93,6 +96,7 @@ export const syncMutationStatusSchema = z.enum([
 	"merged",
 	"conflict_resolved",
 	"rejected",
+	"quarantined",
 ]);
 export type SyncMutationStatus = z.infer<typeof syncMutationStatusSchema>;
 
@@ -107,6 +111,9 @@ export const syncMutationResultSchema = z
 		mergedFields: z.array(z.string()).optional(),
 		conflictDetails: z.array(fieldConflictDetailSchema).optional(),
 		currentServerEntity: z.record(z.string(), z.unknown()).optional(),
+		upcastedFromVersion: z.number().int().positive().optional(),
+		upcastedToVersion: z.number().int().positive().optional(),
+		quarantineReasonCode: z.string().optional(),
 		error: z.string().optional(),
 	})
 	.strict();

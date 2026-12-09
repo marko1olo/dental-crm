@@ -13,6 +13,7 @@ import { SyncEntityHandlers } from "./syncEntityHandlers.js";
 import { SyncQueueManager } from "./syncQueueManager.js";
 import { SyncSecurityEnforcer } from "./syncSecurityEnforcer.js";
 import { SyncStreamTransport } from "./syncStreamTransport.js";
+import { defaultOutboxUpcasterRegistry } from "../outboxUpcasterRegistry.js";
 import type { SyncProcessOptions, SyncPullOptions, SyncPullResult } from "./types.js";
 
 export * from "./types.js";
@@ -115,11 +116,18 @@ export class SyncGatewayService {
 							},
 							`[SyncGateway] CRDT conflict merged/resolved: ${mutation.entityKind}/${mutation.entityId}`,
 						);
-					} else if (mutationResult.status === "rejected") {
+					} else if (
+						mutationResult.status === "rejected" ||
+						mutationResult.status === "quarantined"
+					) {
 						rejectedCount++;
 						logger?.warn(
-							{ mutationId: mutation.mutationId, error: mutationResult.error },
-							`[SyncGateway] Mutation rejected: ${mutationResult.error}`,
+							{
+								mutationId: mutation.mutationId,
+								status: mutationResult.status,
+								error: mutationResult.error,
+							},
+							`[SyncGateway] Mutation ${mutationResult.status}: ${mutationResult.error}`,
 						);
 					}
 				} catch (err: unknown) {
@@ -231,6 +239,42 @@ export class SyncGatewayService {
 			return cachedResult;
 		}
 
+		// 2.5 Outbox Schema Evolution Upcaster (BE-01): runs AFTER integrity hash check
+		// and BEFORE strict entity dispatch so legacy v1 tablets survive overnight server upgrades.
+		let effectiveMutation: SyncMutationEnvelope = mutation;
+		let upcastedFromVersion: number | undefined;
+		let upcastedToVersion: number | undefined;
+
+		if (mutation.action !== "delete") {
+			const upcastOutcome = defaultOutboxUpcasterRegistry.upcastMutationEnvelope(mutation);
+			if (!upcastOutcome.ok) {
+				logger?.warn(
+					{
+						mutationId: mutation.mutationId,
+						entityKind: mutation.entityKind,
+						errorCode: upcastOutcome.errorCode,
+						failedAtVersion: upcastOutcome.failedAtVersion,
+					},
+					`[SyncGateway] Outbox mutation quarantined by schema upcaster: ${upcastOutcome.errorMessage}`,
+				);
+				return {
+					mutationId: mutation.mutationId,
+					idempotencyKey: mutation.idempotencyKey,
+					status: "quarantined",
+					entityKind: mutation.entityKind,
+					entityId: mutation.entityId,
+					appliedAt: nowIso,
+					quarantineReasonCode: upcastOutcome.errorCode,
+					error: upcastOutcome.errorMessage,
+				};
+			}
+			effectiveMutation = upcastOutcome.mutation;
+			if (upcastOutcome.appliedSteps.length > 0) {
+				upcastedFromVersion = upcastOutcome.fromVersion;
+				upcastedToVersion = upcastOutcome.toVersion;
+			}
+		}
+
 		// 2a. Tombstone Guard: Never silently resurrect deleted/archived entities or children of deleted patients
 		if (mutation.action !== "delete") {
 			const entityTombstone = await SyncQueueManager.findActiveTombstone({
@@ -285,13 +329,13 @@ export class SyncGatewayService {
 		let conflictDetails: FieldConflictDetail[] = [];
 		let currentServerEntity: Record<string, unknown> | undefined;
 
-		const entityKindStr: string = mutation.entityKind;
-		if (mutation.action === "delete") {
+		const entityKindStr: string = effectiveMutation.entityKind;
+		if (effectiveMutation.action === "delete") {
 			const deleteResult = await SyncEntityHandlers.handleDeleteMutation(
 				tx,
 				organizationId,
-				mutation,
-				authorUserId || mutation.authorUserId,
+				effectiveMutation,
+				authorUserId || effectiveMutation.authorUserId,
 			);
 			mutationStatus = deleteResult.status;
 			currentServerEntity = deleteResult.entity;
@@ -299,7 +343,7 @@ export class SyncGatewayService {
 			const paymentResult = await SyncEntityHandlers.handlePaymentMutation(
 				tx,
 				organizationId,
-				mutation,
+				effectiveMutation,
 				logger,
 			);
 			mutationStatus = paymentResult.status;
@@ -312,7 +356,7 @@ export class SyncGatewayService {
 			const invoiceResult = await SyncEntityHandlers.handleInvoiceMutation(
 				tx,
 				organizationId,
-				mutation,
+				effectiveMutation,
 			);
 			mutationStatus = invoiceResult.status;
 			currentServerEntity = invoiceResult.entity;
@@ -320,7 +364,7 @@ export class SyncGatewayService {
 			const patientResult = await SyncEntityHandlers.handlePatientMutation(
 				tx,
 				organizationId,
-				mutation,
+				effectiveMutation,
 				clientId,
 				authorUserId,
 			);
@@ -335,7 +379,7 @@ export class SyncGatewayService {
 			const clinicalResult = await SyncEntityHandlers.handleClinicalMutation(
 				tx,
 				organizationId,
-				mutation,
+				effectiveMutation,
 				clientId,
 				authorUserId,
 			);
@@ -348,7 +392,7 @@ export class SyncGatewayService {
 				await SyncEntityHandlers.handleAppointmentMutation(
 					tx,
 					organizationId,
-					mutation,
+					effectiveMutation,
 					clientId,
 					authorUserId,
 				);
@@ -364,7 +408,7 @@ export class SyncGatewayService {
 				await SyncEntityHandlers.handleOdontogramMutation(
 					tx,
 					organizationId,
-					mutation,
+					effectiveMutation,
 					clientId,
 					authorUserId,
 				);
@@ -372,12 +416,12 @@ export class SyncGatewayService {
 			mergedFields = odontogramResult.mergedFields || [];
 			conflictDetails = odontogramResult.conflicts || [];
 			currentServerEntity = odontogramResult.entity;
-		} else if (mutation.entityKind === "treatment_item") {
+		} else if (effectiveMutation.entityKind === "treatment_item") {
 			const treatmentItemResult =
 				await SyncEntityHandlers.handleTreatmentItemMutation(
 					tx,
 					organizationId,
-					mutation,
+					effectiveMutation,
 					clientId,
 					authorUserId,
 				);
@@ -385,12 +429,12 @@ export class SyncGatewayService {
 			mergedFields = treatmentItemResult.mergedFields || [];
 			conflictDetails = treatmentItemResult.conflicts || [];
 			currentServerEntity = treatmentItemResult.entity;
-		} else if (mutation.entityKind === "clinical_task") {
+		} else if (effectiveMutation.entityKind === "clinical_task") {
 			const clinicalTaskResult =
 				await SyncEntityHandlers.handleClinicalTaskMutation(
 					tx,
 					organizationId,
-					mutation,
+					effectiveMutation,
 					clientId,
 					authorUserId,
 				);
@@ -398,12 +442,12 @@ export class SyncGatewayService {
 			mergedFields = clinicalTaskResult.mergedFields || [];
 			conflictDetails = clinicalTaskResult.conflicts || [];
 			currentServerEntity = clinicalTaskResult.entity;
-		} else if (mutation.entityKind === "patient_administrative_profile") {
+		} else if (effectiveMutation.entityKind === "patient_administrative_profile") {
 			const adminProfileResult =
 				await SyncEntityHandlers.handlePatientAdministrativeProfileMutation(
 					tx,
 					organizationId,
-					mutation,
+					effectiveMutation,
 					clientId,
 					authorUserId,
 				);
@@ -413,7 +457,7 @@ export class SyncGatewayService {
 			currentServerEntity = adminProfileResult.entity;
 		} else {
 			throw new Error(
-				`Unsupported sync entityKind: ${String(mutation.entityKind)}`,
+				`Unsupported sync entityKind: ${String(effectiveMutation.entityKind)}`,
 			);
 		}
 
@@ -440,6 +484,8 @@ export class SyncGatewayService {
 			...(mergedFields.length > 0 ? { mergedFields } : {}),
 			...(conflictDetails.length > 0 ? { conflictDetails } : {}),
 			...(currentServerEntity ? { currentServerEntity } : {}),
+			...(upcastedFromVersion !== undefined ? { upcastedFromVersion } : {}),
+			...(upcastedToVersion !== undefined ? { upcastedToVersion } : {}),
 		};
 	}
 

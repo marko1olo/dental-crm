@@ -1,8 +1,10 @@
 import {
+	DENTE_OUTBOX_CLIENT_APP_VERSION,
 	computePayloadHash,
 	createCompositeIdempotencyKey,
 	getAdjustedNowIso,
 	getAdjustedNowMs,
+	getCurrentOutboxSchemaVersion,
 } from "@dental/shared";
 import { generateMutationUuid } from "./idbQueueSchema";
 import type { EnqueueMutationInput, OfflineMutation } from "./types";
@@ -13,11 +15,19 @@ export function createMutationEnvelope<T>(input: EnqueueMutationInput<T>): Offli
 	const mutationId = input.mutationId || generateMutationUuid();
 	const payloadHash = computePayloadHash(input.payload);
 	const idempotencyKey = input.idempotencyKey || createCompositeIdempotencyKey(mutationId, input.payload);
+	const payloadSchemaVersion =
+		input.payloadSchemaVersion ?? getCurrentOutboxSchemaVersion(input.entityType);
+	const clientAppVersion = input.clientAppVersion ?? DENTE_OUTBOX_CLIENT_APP_VERSION;
 
 	return {
 		mutationId,
 		idempotencyKey,
 		payloadHash,
+		payloadSchemaVersion,
+		clientAppVersion,
+		...(input.baseEntityVersion !== undefined
+			? { baseEntityVersion: input.baseEntityVersion }
+			: {}),
 		entityType: input.entityType,
 		entityId: input.entityId,
 		action: input.action || "update",

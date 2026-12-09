@@ -2,6 +2,7 @@
  * types.ts — Layer 0: Контракты типов и интерфейсы голосового парсера DENTE
  */
 
+import type { ToothNotation } from "@dental/shared/intl";
 import type { ToothState, OdontogramQuadrantId } from "../../../components/odontogram/ToothChart";
 
 export type ClinicalToothStatus =
@@ -123,6 +124,7 @@ export interface DentalVoiceIntent {
 	readonly endoCanalMeasurements?: readonly EndoCanalVoiceItem[] | undefined;
 	readonly perioMeasurements?: readonly PerioToothVoiceItem[] | undefined;
 	readonly cephLandmarks?: readonly CephLandmarkVoiceItem[] | undefined;
+	readonly inputNotation?: ToothNotation | undefined;
 	readonly summary: string;
 }
 

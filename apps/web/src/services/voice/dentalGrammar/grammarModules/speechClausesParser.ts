@@ -2,6 +2,7 @@
  * speechClausesParser.ts — Сегментация речевого потока на фразы и извлечение обновлений зубов
  */
 
+import type { ToothNotation } from "@dental/shared/intl";
 import type { ToothUpdateVoiceItem } from "../types";
 import { extractFdiTeethNumbers } from "../toothNumberParser";
 import { extractToothSurfaces } from "../surfaceExtractor";
@@ -18,13 +19,14 @@ export function splitSpeechClauses(text: string): string[] {
 export function extractTeethUpdatesFromSpeech(
 	transcript: string,
 	allTeeth: number[],
+	notation: ToothNotation = "fdi",
 ): { teethUpdates: ToothUpdateVoiceItem[]; seenTeeth: Set<number> } {
 	const clauses = splitSpeechClauses(transcript);
 	const teethUpdates: ToothUpdateVoiceItem[] = [];
 	const seenTeeth = new Set<number>();
 
 	for (const clause of clauses) {
-		const clauseTeeth = extractFdiTeethNumbers(clause);
+		const clauseTeeth = extractFdiTeethNumbers(clause, notation);
 		const diagRule = matchDiagnosisRule(clause);
 		const surfaces = extractToothSurfaces(clause);
 

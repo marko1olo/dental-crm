@@ -244,3 +244,14 @@ export function parseToothLabelToFdi(
 	}
 	return palmerToFdi(trimmed);
 }
+
+/**
+ * Canonical alias for converting any raw tooth token (FDI | Universal | Palmer)
+ * into ISO 3950 FDI integer (11..48 permanent, 51..85 deciduous) before clinical storage.
+ */
+export function toCanonicalFdi(
+	rawToken: string | number,
+	notation: ToothNotation = "fdi",
+): number | null {
+	return parseToothLabelToFdi(rawToken, notation);
+}

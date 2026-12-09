@@ -7,6 +7,7 @@
  * - "android_capacitor": мобильное приложение Android (Capacitor; CRM/клиника и мобильные возможности, но без ФС/процессов ПК).
  */
 
+import type { ToothNotation } from "@dental/shared/intl";
 import { z } from "zod";
 import type { db } from "../../db/client.js";
 import type { TenantDb } from "../../db/rls.js";
@@ -45,6 +46,12 @@ export interface DentalToolContext {
 	db?: TenantDb | typeof db | undefined;
 	allowLocalExecution?: boolean | undefined;
 	requireConfirmation?: boolean | undefined;
+	/** Active clinic tooth numbering notation for doctor input/display ("fdi" | "universal" | "palmer"). DB always stores canonical FDI. */
+	toothNotation?: ToothNotation | undefined;
+	/** Preferred staff interface/response locale (e.g. "ru-RU", "en-US", "kk-KZ", "ar-AE"). */
+	responseLocale?: string | undefined;
+	/** Preferred patient output locale for estimates/memos/documents. */
+	patientOutputLocale?: string | undefined;
 }
 
 export type AnyDentalToolEntry = DentalToolEntry<z.ZodTypeAny, unknown>;
