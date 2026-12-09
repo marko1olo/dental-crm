@@ -8,9 +8,9 @@ import { autofillShiftSchema } from "../shiftAutofillSchemas.js";
 import { executeShiftAutofillTransaction } from "./executeShiftAutofillTransaction.js";
 
 export async function handleAutofillShift({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -25,44 +25,41 @@ export async function handleAutofillShift({
 	const explicitDate = body.shiftDate || body.date || null;
 	const resolvedUserId = principal?.userId ?? null;
 
-	const { insertedPso, insertedSteril, todayStr } = await runWriteTx(async (tx) => {
-		const effectiveToday =
-			explicitDate ??
-			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
-		const result = await executeShiftAutofillTransaction(tx, {
+	const todayStr =
+		explicitDate ??
+		todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
+	const result = await executeShiftAutofillTransaction(tx, {
+		organizationId,
+		body,
+		operatorId: body.operatorId || resolvedUserId,
+		todayStr,
+	});
+	const { insertedPso, insertedSteril } = result;
+
+	// Пакетное списание расходников стерилизации со склада клиники в единой транзакции (Мандаты 8e, 8n, 8bo)
+	for (const steril of insertedSteril) {
+		const cycleCount = steril.packagedItemsCount ?? body.packagedItemsCount ?? 1;
+		await executeSterilizationConsumablesDeduction({
 			organizationId,
-			body,
-			operatorId: body.operatorId || resolvedUserId,
-			todayStr: effectiveToday,
+			userId: resolvedUserId,
+			count: Math.max(1, cycleCount),
+			packagingType: steril.packagingType,
+			indicatorType: steril.indicatorType,
+			cycleNumber: steril.cycleNumber,
+			barcode: steril.barcode,
+			logger: req.log,
+		}, tx);
+	}
+
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_SHIFT_AUTOPILOT_COMPLETED",
+			payload: {
+				date: todayStr,
+				psoCount: insertedPso.length,
+				sterilCount: insertedSteril.length,
+			},
 		});
-
-		// Пакетное списание расходников стерилизации со склада клиники в единой транзакции (Мандаты 8e, 8n, 8bo)
-		for (const steril of result.insertedSteril) {
-			const cycleCount = steril.packagedItemsCount ?? body.packagedItemsCount ?? 1;
-			await executeSterilizationConsumablesDeduction({
-				organizationId,
-				userId: resolvedUserId,
-				count: Math.max(1, cycleCount),
-				packagingType: steril.packagingType,
-				indicatorType: steril.indicatorType,
-				cycleNumber: steril.cycleNumber,
-				barcode: steril.barcode,
-				logger: req.log,
-			}, tx);
-		}
-
-		onTenantTxCommit(() => {
-			wsBroker.broadcastToOrganization(organizationId, {
-				type: "SANPIN_SHIFT_AUTOPILOT_COMPLETED",
-				payload: {
-					date: effectiveToday,
-					psoCount: result.insertedPso.length,
-					sterilCount: result.insertedSteril.length,
-				},
-			});
-		});
-
-		return { ...result, todayStr: effectiveToday };
 	});
 
 	return reply.send({

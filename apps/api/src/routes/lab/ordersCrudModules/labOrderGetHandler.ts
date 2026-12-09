@@ -1,7 +1,7 @@
 import { DEMO_SHOWCASE_ORG_ID, isDemoOrganizationId } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
@@ -19,7 +19,13 @@ import { labOrdersQuerySchema } from "./labOrderValidationSchemas.js";
 export async function getLabOrdersHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runReadTx?: TenantTxRunner; runWriteTx?: TenantTxRunner },
+	ctx?: {
+		organizationId?: string;
+		tx?: TenantDb;
+		afterRead?: (fn: () => Promise<void>) => void;
+		runReadTx?: TenantTxRunner;
+		runWriteTx?: TenantTxRunner;
+	},
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -43,11 +49,17 @@ export async function getLabOrdersHandler(
 		});
 	}
 
-	await auditMedicalAccessFromRequest(request, {
-		organizationId: orgId,
-		action: "VIEW_LAB_ORDERS",
-		diagnosis: "Реестр наряд-заказов зуботехнической лаборатории",
-	});
+	const runAudit = () =>
+		auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			action: "VIEW_LAB_ORDERS",
+			diagnosis: "Реестр наряд-заказов зуботехнической лаборатории",
+		});
+	if (ctx?.afterRead) {
+		ctx.afterRead(runAudit);
+	} else {
+		await runAudit();
+	}
 
 	const parsedQuery = labOrdersQuerySchema.safeParse(request.query);
 	if (!parsedQuery.success) {
@@ -59,8 +71,10 @@ export async function getLabOrdersHandler(
 	}
 	const patientId = parsedQuery.data.patientId ?? undefined;
 
-	const readTx: TenantTxRunner =
-		ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn));
+	const externalTx = ctx?.tx;
+	const readTx: TenantTxRunner = externalTx
+		? (fn) => fn(externalTx)
+		: (ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn)));
 	const writeTx: TenantTxRunner =
 		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
 
@@ -68,15 +82,22 @@ export async function getLabOrdersHandler(
 		const initialOrders = await readTx(async (tx) =>
 			selectLabOrdersQuery(tx, orgId, patientId),
 		);
-		const orders =
-			initialOrders.length === 0 &&
-			!patientId &&
-			(orgId === DEMO_SHOWCASE_ORG_ID || isDemoOrganizationId(orgId))
-				? await writeTx(async (tx) => {
-						await seedDemoLabOrdersIfEmpty(tx, orgId);
-						return selectLabOrdersQuery(tx, orgId, patientId);
-					})
-				: initialOrders;
+		const isDemoOrg = orgId === DEMO_SHOWCASE_ORG_ID || isDemoOrganizationId(orgId);
+		let orders = initialOrders;
+		if (initialOrders.length === 0 && !patientId && isDemoOrg) {
+			if (ctx?.afterRead) {
+				ctx.afterRead(async () => {
+					await withTenantWriteCtx(orgId, (writeTxHandle) =>
+						seedDemoLabOrdersIfEmpty(writeTxHandle, orgId),
+					);
+				});
+			} else {
+				orders = await writeTx(async (tx) => {
+					await seedDemoLabOrdersIfEmpty(tx, orgId);
+					return selectLabOrdersQuery(tx, orgId, patientId);
+				});
+			}
+		}
 
 		return reply.code(200).send({ success: true, data: orders });
 	} catch (err: unknown) {

@@ -2,7 +2,10 @@ import { nonNegativeMoneyRubSchema } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import {
 	getActivePriceFreezeToken,
 	issuePriceFreezeToken,
@@ -91,12 +94,13 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 		"/api/patients/:patientId/treatment-plans/:planId/discount-mode";
 
 	if (!hasRegisteredRoute(app, "POST", freezeUrl)) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path: freezeUrl,
 			permission: "clinical.write",
 			authOptions: PRICE_FREEZE_AUTH,
-			handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+			idempotency: "optional_header",
+			handler: async ({ principal, organizationId, tx, request, reply }) => {
 				const staffRole = resolveStaffRole(principal?.role, request);
 				const evalAccess = evaluateClinicalAccess(staffRole);
 				if (!evalAccess.hasClinicalAccess) {
@@ -126,43 +130,35 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 				const actorUserId = principal?.userId ?? undefined;
 
 				try {
-					const txResult = await runWriteTx(async (tx) => {
-						if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-							return { kind: "patient_not_found" as const };
-						}
-						const tokenResult = await issuePriceFreezeToken(tx, {
-							organizationId,
-							patientId,
-							planId,
-							...(body.policyKind ? { policyKind: body.policyKind } : {}),
-							...(body.customValidityDays !== undefined
-								? { customValidityDays: body.customValidityDays }
-								: {}),
-							...(actorUserId ? { actorUserId } : {}),
-							...(body.notes ? { notes: body.notes } : {}),
-						});
-						onTenantTxCommit(() => {
-							wsBroker.broadcastToOrganization(organizationId, {
-								type: "PRICE_FREEZE_TOKEN_ISSUED",
-								organizationId,
-								payload: {
-									patientId,
-									planId,
-									token: tokenResult.token,
-									policyKind: tokenResult.policyKind,
-									validUntil: tokenResult.validUntil,
-								},
-							});
-						});
-						return { kind: "ok" as const, result: tokenResult };
-					});
-
-					if (txResult.kind === "patient_not_found") {
+					if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 						return reply.code(404).send({ error: "PatientNotFound" });
 					}
-					const { result } = txResult;
+					const tokenResult = await issuePriceFreezeToken(tx, {
+						organizationId,
+						patientId,
+						planId,
+						...(body.policyKind ? { policyKind: body.policyKind } : {}),
+						...(body.customValidityDays !== undefined
+							? { customValidityDays: body.customValidityDays }
+							: {}),
+						...(actorUserId ? { actorUserId } : {}),
+						...(body.notes ? { notes: body.notes } : {}),
+					});
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(organizationId, {
+							type: "PRICE_FREEZE_TOKEN_ISSUED",
+							organizationId,
+							payload: {
+								patientId,
+								planId,
+								token: tokenResult.token,
+								policyKind: tokenResult.policyKind,
+								validUntil: tokenResult.validUntil,
+							},
+						});
+					});
 
-					return reply.code(201).send({ success: true, ...result });
+					return reply.code(201).send({ success: true, ...tokenResult });
 				} catch (err: unknown) {
 					const httpErr = readHttpError(err);
 					if (typeof httpErr.statusCode === "number") {
@@ -178,12 +174,12 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 	}
 
 	if (!hasRegisteredRoute(app, "GET", freezeUrl)) {
-		defineStreamRoute(app, {
+		defineTenantQuery(app, {
 			method: "GET",
 			path: freezeUrl,
 			permission: "clinical.read",
 			authOptions: PRICE_FREEZE_AUTH,
-			handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
+			handler: async ({ principal, organizationId, tx, request, reply }) => {
 				const staffRole = resolveStaffRole(principal?.role, request);
 				const evalAccess = evaluateClinicalAccess(staffRole);
 				if (!evalAccess.hasClinicalAccess) {
@@ -201,43 +197,34 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 					return reply.code(400).send({ error: "InvalidRequestParameters" });
 				}
 
-				const freezeState = await runReadTx(async (tx) => {
-					if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-						return { kind: "patient_not_found" as const };
-					}
-					const [plan] = await tx
-						.select({ id: treatmentPlans.id })
-						.from(treatmentPlans)
-						.where(
-							and(
-								eq(treatmentPlans.id, planId),
-								eq(treatmentPlans.patientId, patientId),
-								eq(treatmentPlans.organizationId, organizationId),
-							),
-						)
-						.limit(1);
-
-					if (!plan) return { kind: "plan_not_found" as const };
-
-					const status = await getActivePriceFreezeToken(
-						tx,
-						organizationId,
-						planId,
-						patientId,
-					);
-					return { kind: "ok" as const, tokenStatus: status };
-				});
-
-				if (freezeState.kind === "patient_not_found") {
+				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 					return reply.code(404).send({ error: "PatientNotFound" });
 				}
-				if (freezeState.kind === "plan_not_found") {
+				const [plan] = await tx
+					.select({ id: treatmentPlans.id })
+					.from(treatmentPlans)
+					.where(
+						and(
+							eq(treatmentPlans.id, planId),
+							eq(treatmentPlans.patientId, patientId),
+							eq(treatmentPlans.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+
+				if (!plan) {
 					return reply.code(404).send({
 						error: "TreatmentPlanNotFound",
 						message: "План лечения не найден для указанного пациента",
 					});
 				}
-				const { tokenStatus } = freezeState;
+
+				const tokenStatus = await getActivePriceFreezeToken(
+					tx,
+					organizationId,
+					planId,
+					patientId,
+				);
 
 				return reply.send({
 					success: true,
@@ -249,12 +236,13 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 	}
 
 	if (!hasRegisteredRoute(app, "POST", discountUrl)) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path: discountUrl,
 			permission: "clinical.write",
 			authOptions: PRICE_FREEZE_AUTH,
-			handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+			idempotency: "optional_header",
+			handler: async ({ principal, organizationId, tx, request, reply }) => {
 				const staffRole = resolveStaffRole(principal?.role, request);
 				const evalAccess = evaluateClinicalAccess(staffRole);
 				if (!evalAccess.hasClinicalAccess) {
@@ -285,46 +273,38 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 				const actorUserId = principal?.userId ?? undefined;
 
 				try {
-					const txOutcome = await runWriteTx(async (tx) => {
-						if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-							return { kind: "patient_not_found" as const };
-						}
-						const discountResult = await setPlanDiscountMode(tx, {
-							organizationId,
-							patientId,
-							planId,
-							discountMode: body.discountMode,
-							...(body.planDiscountPercent !== undefined
-								? { planDiscountPercent: body.planDiscountPercent }
-								: {}),
-							...(body.planDiscountRub !== undefined
-								? { planDiscountRub: body.planDiscountRub }
-								: {}),
-							...(actorUserId ? { actorUserId } : {}),
-						});
-						onTenantTxCommit(() => {
-							wsBroker.broadcastToOrganization(organizationId, {
-								type: "TREATMENT_PLAN_DISCOUNT_MODE_CHANGED",
-								organizationId,
-								payload: {
-									patientId,
-									planId,
-									discountMode: discountResult.discountMode,
-									planDiscountPercent: discountResult.planDiscountPercent,
-									totalDiscountRub: discountResult.totalDiscountRub,
-									totalPriceRub: discountResult.totalPriceRub,
-								},
-							});
-						});
-						return { kind: "ok" as const, result: discountResult };
-					});
-
-					if (txOutcome.kind === "patient_not_found") {
+					if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 						return reply.code(404).send({ error: "PatientNotFound" });
 					}
-					const { result } = txOutcome;
+					const discountResult = await setPlanDiscountMode(tx, {
+						organizationId,
+						patientId,
+						planId,
+						discountMode: body.discountMode,
+						...(body.planDiscountPercent !== undefined
+							? { planDiscountPercent: body.planDiscountPercent }
+							: {}),
+						...(body.planDiscountRub !== undefined
+							? { planDiscountRub: body.planDiscountRub }
+							: {}),
+						...(actorUserId ? { actorUserId } : {}),
+					});
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(organizationId, {
+							type: "TREATMENT_PLAN_DISCOUNT_MODE_CHANGED",
+							organizationId,
+							payload: {
+								patientId,
+								planId,
+								discountMode: discountResult.discountMode,
+								planDiscountPercent: discountResult.planDiscountPercent,
+								totalDiscountRub: discountResult.totalDiscountRub,
+								totalPriceRub: discountResult.totalPriceRub,
+							},
+						});
+					});
 
-					return reply.send(result);
+					return reply.send(discountResult);
 				} catch (err: unknown) {
 					const httpErr = readHttpError(err);
 					if (typeof httpErr.statusCode === "number") {

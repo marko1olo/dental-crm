@@ -24,32 +24,44 @@ export interface StreamBotContext {
 	runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
 }
 
+export interface TenantBotContext {
+	tx: TenantDb;
+	organizationId: string;
+	principal: VerifiedPrincipal;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}
+
+function parseBotChannelSegment(raw: string | undefined): BotChannel {
+	if (raw === "vk" || raw === "whatsapp" || raw === "max" || raw === "telegram") {
+		return raw;
+	}
+	return "telegram";
+}
+
 /**
  * GET /api/bots/configs
  * Получение настроек всех ботов клиники (токены отдаются в замаскированном виде).
  */
-export async function getBotConfigsHandler({ organizationId: orgId, reply, runReadTx }: StreamBotContext) {
-	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await runReadTx(
-		async (tx) =>
-			Promise.all([
-				tx
-					.select()
-					.from(denteTelegramBotConfigs)
-					.where(eq(denteTelegramBotConfigs.organizationId, orgId)),
-				tx
-					.select()
-					.from(denteVkBotConfigs)
-					.where(eq(denteVkBotConfigs.organizationId, orgId)),
-				tx
-					.select()
-					.from(denteWhatsappBotConfigs)
-					.where(eq(denteWhatsappBotConfigs.organizationId, orgId)),
-				tx
-					.select()
-					.from(denteMaxBotConfigs)
-					.where(eq(denteMaxBotConfigs.organizationId, orgId)),
-			]),
-	);
+export async function getBotConfigsHandler({ tx, organizationId: orgId, reply }: TenantBotContext) {
+	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await Promise.all([
+		tx
+			.select()
+			.from(denteTelegramBotConfigs)
+			.where(eq(denteTelegramBotConfigs.organizationId, orgId)),
+		tx
+			.select()
+			.from(denteVkBotConfigs)
+			.where(eq(denteVkBotConfigs.organizationId, orgId)),
+		tx
+			.select()
+			.from(denteWhatsappBotConfigs)
+			.where(eq(denteWhatsappBotConfigs.organizationId, orgId)),
+		tx
+			.select()
+			.from(denteMaxBotConfigs)
+			.where(eq(denteMaxBotConfigs.organizationId, orgId)),
+	]);
 
 	const tg = tgConfigs[0];
 	const vk = vkConfigs[0];
@@ -108,7 +120,7 @@ export async function getBotConfigsHandler({ organizationId: orgId, reply, runRe
  * POST /api/bots/configs
  * Сохранение / обновление конфигурации бота любого канала в 2 клика с шифрованием AES-256-GCM.
  */
-export async function saveBotConfigHandler({ organizationId: orgId, principal, request, reply, runWriteTx }: StreamBotContext) {
+export async function saveBotConfigHandler({ tx, organizationId: orgId, principal, request, reply }: TenantBotContext) {
 	if (principal.role === "doctor") {
 		return reply.code(403).send({
 			error: "DoctorsNotAllowed",
@@ -150,8 +162,7 @@ export async function saveBotConfigHandler({ organizationId: orgId, principal, r
 			: OmnichannelTokenVault.encrypt(body.greenApiToken, orgId);
 	}
 
-	await runWriteTx(async (tx) => {
-		if (body.channel === "vk") {
+	if (body.channel === "vk") {
 			const existing = await tx
 				.select({ id: denteVkBotConfigs.id })
 				.from(denteVkBotConfigs)
@@ -315,7 +326,6 @@ export async function saveBotConfigHandler({ organizationId: orgId, principal, r
 				});
 			}
 		}
-	});
 
 	const runtimeToken =
 		body.token?.trim() ||
@@ -349,7 +359,7 @@ export async function saveBotConfigHandler({ organizationId: orgId, principal, r
  * GET /api/bots/:botId/status
  * Телеметрия, состояние задержек и счетчики сообщений рантайма бота.
  */
-export async function getBotStatusHandler({ organizationId: orgId, request, reply }: StreamBotContext) {
+export async function getBotStatusHandler({ organizationId: orgId, request, reply }: TenantBotContext) {
 	const rawParams = request.params;
 	const botId =
 		typeof rawParams === "object" &&
@@ -359,7 +369,7 @@ export async function getBotStatusHandler({ organizationId: orgId, request, repl
 			? rawParams.botId
 			: "";
 	const parts = botId.split(":");
-	const channel = (parts[0] || "telegram") as BotChannel;
+	const channel = parseBotChannelSegment(parts[0]);
 	const targetOrgId = parts.length >= 3 ? parts[1] : orgId;
 	const botConfigId = parts.length >= 3 ? parts[2] : "default";
 
@@ -412,7 +422,7 @@ export async function getBotStatusHandler({ organizationId: orgId, request, repl
  * GET /api/bots/metrics
  * Общие метрики движка ботов по всей системе.
  */
-export async function getEngineMetricsHandler({ reply }: StreamBotContext) {
+export async function getEngineMetricsHandler({ reply }: TenantBotContext) {
 	const metrics = omnichannelBotEngine.getEngineMetrics();
 	return reply.send(metrics);
 }
@@ -431,7 +441,7 @@ export async function exportZipHandler({ organizationId: orgId, request, reply, 
 			? rawParams.botId
 			: "";
 	const parts = botId.split(":");
-	const channel = (parts[0] || "telegram") as BotChannel;
+	const channel = parseBotChannelSegment(parts[0]);
 	const targetOrgId = parts.length >= 3 ? parts[1] : orgId;
 
 	if (targetOrgId !== orgId) {

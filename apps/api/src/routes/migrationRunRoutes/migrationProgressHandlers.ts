@@ -2,7 +2,7 @@ import { kopecksToRubles } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { migrationReconciliations } from "../../db/schema.js";
 import { listQuarantine } from "../../migration/engine.js";
 import { reconciliationReportCsv } from "../../migration/reconcile.js";
@@ -23,20 +23,20 @@ const runIdParamsSchema = z.object({ runId: z.string() }).strict();
  */
 export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 	/** Состояние прогона для опроса клиентом. */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/migration/:runId",
 		permission: "settings.read",
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		paramsSchema: runIdParamsSchema,
-		handler: async ({ organizationId, params, reply }) => {
+		handler: async ({ tx, organizationId, params, reply }) => {
 			if (!organizationId) {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
-			const run = await findRun(params.runId, organizationId);
+			const run = await findRun(params.runId, organizationId, tx);
 			if (!run) {
 				return fail(
 					reply,
@@ -45,27 +45,27 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 					"Прогон переноса не найден в этой организации.",
 				);
 			}
-			const staging = await countStagingByStatus(run.id, organizationId);
+			const staging = await countStagingByStatus(run.id, organizationId, tx);
 			reply.code(200);
 			return { run: runStatusPayload(run), staging, mapping: run.mappingJson };
 		},
 	});
 
 	/** Акт сверки: то, что передаётся клинике как доказательство переноса. */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/migration/:runId/reconciliation",
 		permission: "settings.read",
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		paramsSchema: runIdParamsSchema,
-		handler: async ({ organizationId, params, runReadTx, reply }) => {
+		handler: async ({ tx, organizationId, params, reply }) => {
 			if (!organizationId) {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
-			const run = await findRun(params.runId, organizationId);
+			const run = await findRun(params.runId, organizationId, tx);
 			if (!run) {
 				return fail(
 					reply,
@@ -75,19 +75,17 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 				);
 			}
 
-			const [reconciliation] = await runReadTx(async (tx) =>
-				tx
-					.select()
-					.from(migrationReconciliations)
-					.where(
-						and(
-							eq(migrationReconciliations.runId, run.id),
-							eq(migrationReconciliations.organizationId, organizationId),
-						),
-					)
-					.orderBy(desc(migrationReconciliations.generatedAt))
-					.limit(1),
-			);
+			const [reconciliation] = await tx
+				.select()
+				.from(migrationReconciliations)
+				.where(
+					and(
+						eq(migrationReconciliations.runId, run.id),
+						eq(migrationReconciliations.organizationId, organizationId),
+					),
+				)
+				.orderBy(desc(migrationReconciliations.generatedAt))
+				.limit(1);
 
 			if (!reconciliation) {
 				return fail(
@@ -103,6 +101,8 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 				organizationId,
 				run.id,
 				50,
+				undefined,
+				tx,
 			);
 
 			reply.code(200);
@@ -133,20 +133,20 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 	});
 
 	/** Акт сверки в CSV с BOM: без него русский Excel показывает вопросительные знаки. */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/migration/:runId/reconciliation.csv",
 		permission: "settings.read",
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		paramsSchema: runIdParamsSchema,
-		handler: async ({ organizationId, params, runReadTx, reply }) => {
+		handler: async ({ tx, organizationId, params, reply }) => {
 			if (!organizationId) {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
-			const run = await findRun(params.runId, organizationId);
+			const run = await findRun(params.runId, organizationId, tx);
 			if (!run) {
 				return fail(
 					reply,
@@ -156,19 +156,17 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 				);
 			}
 
-			const [reconciliation] = await runReadTx(async (tx) =>
-				tx
-					.select()
-					.from(migrationReconciliations)
-					.where(
-						and(
-							eq(migrationReconciliations.runId, run.id),
-							eq(migrationReconciliations.organizationId, organizationId),
-						),
-					)
-					.orderBy(desc(migrationReconciliations.generatedAt))
-					.limit(1),
-			);
+			const [reconciliation] = await tx
+				.select()
+				.from(migrationReconciliations)
+				.where(
+					and(
+						eq(migrationReconciliations.runId, run.id),
+						eq(migrationReconciliations.organizationId, organizationId),
+					),
+				)
+				.orderBy(desc(migrationReconciliations.generatedAt))
+				.limit(1);
 
 			if (!reconciliation) {
 				return fail(
@@ -210,7 +208,7 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 	});
 
 	/** Состояние фонового исполнителя — для диагностики и системной страницы. */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/migration/worker/status",
 		permission: "settings.read",

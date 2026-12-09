@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { withSuperuserBypass, withTenantWriteCtx } from "../db/rls.js";
+import { type TenantDb, withSuperuserBypass, withTenantWriteCtx } from "../db/rls.js";
 import { organizations, protocolTemplates, dentalSpecialty } from "../db/schema.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
@@ -482,8 +482,9 @@ export function getBuiltInProtocolTemplatesReadOnly(organizationId: string) {
 
 export async function ensureClinicalTemplatesSeeded(
 	organizationId: string,
+	externalTx?: TenantDb,
 ): Promise<void> {
-	const seededCount = await withTenantWriteCtx(organizationId, async (tx) => {
+	const runSeed = async (tx: TenantDb) => {
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'seed_clinical_templates', ${organizationId}::text)))`,
 		);
@@ -519,7 +520,10 @@ export async function ensureClinicalTemplatesSeeded(
 			})),
 		);
 		return toInsert.length;
-	});
+	};
+	const seededCount = externalTx
+		? await runSeed(externalTx)
+		: await withTenantWriteCtx(organizationId, runSeed);
 
 	if (seededCount === 0) {
 		templatesLogger.info("[Templates] All built-in templates already seeded.");

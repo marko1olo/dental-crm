@@ -5,7 +5,7 @@
  */
 
 import { and, eq, gte, sql } from "drizzle-orm";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
 	bactericidalEquipments,
 	emergencyBiohazardLogs,
@@ -16,19 +16,15 @@ import {
 	temperatureHumidityLogs,
 } from "../../../db/schema.js";
 
-export async function collectSanpinSummary(organizationId: string, todayStr: string) {
+export async function collectSanpinSummary(
+	organizationId: string,
+	todayStr: string,
+	existingTx?: TenantDb,
+) {
 	const startOfDay = new Date(todayStr);
 	const startOfMonth = new Date(todayStr.slice(0, 7) + "-01");
 
-	const {
-		psoStats,
-		sterilStats,
-		sterilizerFleetStats,
-		lampStats,
-		wasteStats,
-		tempStats,
-		emergencyStats,
-	} = await withTenantReadCtx(organizationId, async (tx) => {
+	const runSummaryQueries = async (tx: TenantDb) => {
 		const [pso] = await tx.select({
 			totalToday: sql<number>`count(*)::int`,
 			approvedToday: sql<number>`count(*) filter (where ${preSterilizationCleaningLogs.isBatchApproved} = true)::int`,
@@ -88,7 +84,19 @@ export async function collectSanpinSummary(organizationId: string, todayStr: str
 			tempStats: temp,
 			emergencyStats: emergency,
 		};
-	});
+	};
+
+	const {
+		psoStats,
+		sterilStats,
+		sterilizerFleetStats,
+		lampStats,
+		wasteStats,
+		tempStats,
+		emergencyStats,
+	} = existingTx
+		? await runSummaryQueries(existingTx)
+		: await withTenantReadCtx(organizationId, runSummaryQueries);
 
 	return {
 		date: todayStr,

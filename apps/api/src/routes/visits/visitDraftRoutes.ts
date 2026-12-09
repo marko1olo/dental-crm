@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
@@ -61,35 +60,38 @@ export function registerVisitDraftRoutes(app: FastifyInstance) {
 			handlePutVisitDraft(organizationId, tx, req, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/draft/accept",
 		permission: "clinical.write",
 		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: visitMutationRouteSchema,
 		handler: async ({ principal, organizationId, request, reply }) =>
 			handleAcceptVisitDraft(principal, organizationId, request, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/complete",
 		permission: "clinical.write",
 		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: visitMutationRouteSchema,
-		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) =>
-			handleCompleteVisit(principal, organizationId, runReadTx, runWriteTx, request, reply),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			handleCompleteVisit(principal, organizationId, tx, request, reply),
 	});
 	// Retained temporarily alongside /api/visits/:visitId/complete because apps/web
 	// (visitCompletionPipeline.ts) still calls both URLs sequentially.
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/v1/visits/:visitId/complete",
 		permission: "clinical.write",
 		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: visitMutationRouteSchema,
-		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) =>
-			handleCompleteVisit(principal, organizationId, runReadTx, runWriteTx, request, reply),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			handleCompleteVisit(principal, organizationId, tx, request, reply),
 	});
 
 	registerVisitHygieneRoutes(app);

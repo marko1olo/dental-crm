@@ -11,12 +11,13 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 
 const pipelineStageBodySchema = z.object({
 	stage: labPipelineStageKeySchema,
@@ -27,7 +28,7 @@ const pipelineStageBodySchema = z.object({
 export async function handleUpdatePipelineStage(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+	ctx?: { organizationId?: string; tx?: TenantDb; runWriteTx?: TenantTxRunner },
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -51,10 +52,7 @@ export async function handleUpdatePipelineStage(
 		});
 	}
 
-	const rawIdempotencyKey =
-		(request.headers?.["idempotency-key"] as string | undefined) ??
-		(request.headers?.["x-idempotency-key"] as string | undefined) ??
-		(request.headers?.["Idempotency-Key"] as string | undefined);
+	const rawIdempotencyKey = extractIdempotencyKey(request);
 
 	let idempotencyKey = rawIdempotencyKey?.trim();
 	if (!idempotencyKey) {
@@ -88,9 +86,7 @@ export async function handleUpdatePipelineStage(
 		(CANONICAL_5STAGE_LAB_PIPELINE as Record<string, { shortTitleRu: string; titleRu: string; id: string; step: number; descriptionRu: string; badgeClass: string; iconName: string }>)[stage] ||
 		{ id: stage, step: 1, titleRu: stage, shortTitleRu: stage, descriptionRu: "", badgeClass: "", iconName: "layers" };
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
-	const result = await writeTx(async (tx) => {
+	const runStageTx = async (tx: TenantDb) => {
 		const [existing] = await tx
 			.select()
 			.from(labOrders)
@@ -130,7 +126,10 @@ export async function handleUpdatePipelineStage(
 		});
 
 		return { kind: "ok" as const, updated };
-	});
+	};
+	const result = ctx?.tx
+		? await runStageTx(ctx.tx)
+		: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(runStageTx);
 
 	if (result.kind === "not_found") {
 		return reply.code(404).send({
@@ -139,9 +138,11 @@ export async function handleUpdatePipelineStage(
 		});
 	}
 
-	wsBroker.broadcastToOrganization(orgId, {
-		type: "LAB_ORDER_UPDATED",
-		payload: { orderId: id, stage },
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(orgId, {
+			type: "LAB_ORDER_UPDATED",
+			payload: { orderId: id, stage },
+		});
 	});
 
 	return reply.send({

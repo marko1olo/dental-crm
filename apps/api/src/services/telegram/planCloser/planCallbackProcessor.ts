@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import {
+	onTenantTxCommit,
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../../db/rls.js";
 import {
 	crmLeads,
 	denteTelegramChatLinks,
@@ -61,6 +66,7 @@ import type {
 export async function getPendingTreatmentPlansForPatient(
 	patientId: string,
 	organizationId?: string,
+	externalTx?: TenantDb,
 ): Promise<PendingTreatmentPlanSummary[]> {
 	try {
 		if (!organizationId) {
@@ -68,7 +74,7 @@ export async function getPendingTreatmentPlansForPatient(
 		}
 		const resolvedOrgId = organizationId;
 
-		return await withTenantReadCtx(resolvedOrgId, async (tx) => {
+		const runLoad = async (tx: TenantDb) => {
 			const [[patient], [orgRow], [chatLink]] = await Promise.all([
 				tx
 					.select({
@@ -310,7 +316,10 @@ export async function getPendingTreatmentPlansForPatient(
 			}
 
 			return summaries;
-		});
+		};
+		return externalTx
+			? await runLoad(externalTx)
+			: await withTenantReadCtx(resolvedOrgId, runLoad);
 	} catch (err) {
 		logger.error({ err: safeLogError(err), patientId, organizationId }, "getPendingTreatmentPlansForPatient error");
 		return [];
@@ -320,6 +329,7 @@ export async function getPendingTreatmentPlansForPatient(
 export async function getPendingPlanById(
 	planId: string,
 	organizationId?: string,
+	externalTx?: TenantDb,
 ): Promise<PendingTreatmentPlanSummary | null> {
 	try {
 		if (!organizationId) {
@@ -327,20 +337,23 @@ export async function getPendingPlanById(
 			return null;
 		}
 
-		const planRow = await withTenantReadCtx(organizationId, async (tx) => {
+		const loadPlanRow = async (tx: TenantDb) => {
 			const [row] = await tx
 				.select()
 				.from(treatmentPlans)
 				.where(and(eq(treatmentPlans.id, planId), eq(treatmentPlans.organizationId, organizationId)))
 				.limit(1);
 			return row;
-		});
+		};
+		const planRow = externalTx
+			? await loadPlanRow(externalTx)
+			: await withTenantReadCtx(organizationId, loadPlanRow);
 
 		if (!planRow) {
 			return null;
 		}
 
-		const list = await getPendingTreatmentPlansForPatient(planRow.patientId, organizationId);
+		const list = await getPendingTreatmentPlansForPatient(planRow.patientId, organizationId, externalTx);
 		const found = list.find((p) => p.planId === planId);
 		if (found) return found;
 

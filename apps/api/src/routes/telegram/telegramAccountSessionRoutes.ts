@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { TelegramAccountService } from "../../services/telegram/TelegramAccountService.js";
 
 const TELEGRAM_ACCOUNT_AUTH = {
@@ -22,29 +22,33 @@ const accountStatusQuerySchema = z
 	.passthrough();
 
 export function registerTelegramAccountSessionRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/telegram/account/status",
 		permission: { anyOf: ["settings.read", "communications.read", "clinical.read"] },
 		authOptions: TELEGRAM_ACCOUNT_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsedQuery = accountStatusQuerySchema.safeParse(request.query);
 			const phone = parsedQuery.success ? parsedQuery.data.phone : undefined;
-			const status = await TelegramAccountService.getAccountStatus({
-				organizationId: orgId,
-				phone: phone ?? null,
-			});
+			const status = await TelegramAccountService.getAccountStatus(
+				{
+					organizationId: orgId,
+					phone: phone ?? null,
+				},
+				tx,
+			);
 
 			return reply.code(200).send(status);
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/telegram/account/disconnect",
 		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
 		authOptions: TELEGRAM_ACCOUNT_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = disconnectAccountBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -54,10 +58,13 @@ export function registerTelegramAccountSessionRoutes(app: FastifyInstance) {
 				});
 			}
 
-			await TelegramAccountService.disconnectAccount({
-				organizationId: orgId,
-				phone: parsed.data.phone ?? null,
-			});
+			await TelegramAccountService.disconnectAccount(
+				{
+					organizationId: orgId,
+					phone: parsed.data.phone ?? null,
+				},
+				tx,
+			);
 
 			return reply.code(200).send({
 				ok: true,

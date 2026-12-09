@@ -5,7 +5,7 @@ import {
 	resolveValidIanaTimeZone,
 	verifyPrescriptionStatutoryValidity,
 } from "@dental/shared";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../core/routeFactories.js";
 import { electronicPrescriptionItems, electronicPrescriptions } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -35,12 +35,13 @@ function checkClinicalReadAccess(staffRole: string | null, reply: FastifyReply):
 
 /** 4. GET /api/prescriptions — List prescriptions for organization with filters */
 export async function handleListPrescriptions({
+	tx,
 	organizationId: orgId,
 	principal,
 	request,
 	reply,
-	runReadTx,
-}: StreamRouteContext) {
+	afterRead,
+}: TenantQueryContext) {
 	if (!checkClinicalReadAccess(principal.role ?? null, reply)) return;
 
 	const patientId = readStringField(request.query, "patientId");
@@ -57,25 +58,25 @@ export async function handleListPrescriptions({
 		});
 	}
 
-	const prescriptions = await runReadTx(async (tx) => {
-		const conditions = [eq(electronicPrescriptions.organizationId, orgId)];
-		if (patientId) conditions.push(eq(electronicPrescriptions.patientId, patientId));
-		if (visitId) conditions.push(eq(electronicPrescriptions.visitId, visitId));
-		if (formType) conditions.push(eq(electronicPrescriptions.formType, formType));
-		if (status) conditions.push(eq(electronicPrescriptions.status, status));
+	const conditions = [eq(electronicPrescriptions.organizationId, orgId)];
+	if (patientId) conditions.push(eq(electronicPrescriptions.patientId, patientId));
+	if (visitId) conditions.push(eq(electronicPrescriptions.visitId, visitId));
+	if (formType) conditions.push(eq(electronicPrescriptions.formType, formType));
+	if (status) conditions.push(eq(electronicPrescriptions.status, status));
 
-		return tx
-			.select()
-			.from(electronicPrescriptions)
-			.where(and(...conditions))
-			.orderBy(desc(electronicPrescriptions.createdAt))
-			.limit(100);
-	});
+	const prescriptions = await tx
+		.select()
+		.from(electronicPrescriptions)
+		.where(and(...conditions))
+		.orderBy(desc(electronicPrescriptions.createdAt))
+		.limit(100);
 
-	await auditMedicalAccessFromRequest(request, {
-		organizationId: orgId,
-		action: "VIEW_PRESCRIPTIONS",
-		diagnosis: "Реестр электронных рецептов",
+	afterRead(async () => {
+		await auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			action: "VIEW_PRESCRIPTIONS",
+			diagnosis: "Реестр электронных рецептов",
+		});
 	});
 
 	return reply.send({ success: true, prescriptions });
@@ -83,12 +84,13 @@ export async function handleListPrescriptions({
 
 /** 5. GET /api/prescriptions/:id — Get single prescription with drug items */
 export async function handleGetPrescriptionById({
+	tx,
 	organizationId: orgId,
 	principal,
 	request,
 	reply,
-	runReadTx,
-}: StreamRouteContext) {
+	afterRead,
+}: TenantQueryContext) {
 	if (!checkClinicalReadAccess(principal.role ?? null, reply)) return;
 
 	const id = readStringField(request.params, "id") ?? "";
@@ -99,44 +101,34 @@ export async function handleGetPrescriptionById({
 		});
 	}
 
-	const loaded = await runReadTx(async (tx) => {
-		const [prescription] = await tx
-			.select()
-			.from(electronicPrescriptions)
-			.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
-			.limit(1);
+	const [prescription] = await tx
+		.select()
+		.from(electronicPrescriptions)
+		.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
+		.limit(1);
 
-		if (!prescription) {
-			return null;
-		}
-
-		const [items, rawClinicTz] = await Promise.all([
-			tx
-				.select()
-				.from(electronicPrescriptionItems)
-				.where(and(eq(electronicPrescriptionItems.prescriptionId, prescription.id), eq(electronicPrescriptionItems.organizationId, orgId)))
-				.orderBy(electronicPrescriptionItems.itemIndex),
-			clinicTimeZone(orgId, tx),
-		]);
-
-		return {
-			prescription,
-			items,
-			clinicTimeZone: resolveValidIanaTimeZone(rawClinicTz),
-		};
-	});
-
-	if (!loaded) {
+	if (!prescription) {
 		return reply.code(404).send({ error: "PrescriptionNotFound", message: "Рецепт не найден." });
 	}
-	const { prescription, items, clinicTimeZone: resolvedTimeZone } = loaded;
 
-	await auditMedicalAccessFromRequest(request, {
-		organizationId: orgId,
-		patientId: prescription.patientId,
-		action: "VIEW_PRESCRIPTION_DETAILS",
-		diagnosis: prescription.clinicalDiagnosisMkb10 ?? "Электронный рецепт",
-		metadata: { prescriptionId: prescription.id },
+	const [items, rawClinicTz] = await Promise.all([
+		tx
+			.select()
+			.from(electronicPrescriptionItems)
+			.where(and(eq(electronicPrescriptionItems.prescriptionId, prescription.id), eq(electronicPrescriptionItems.organizationId, orgId)))
+			.orderBy(electronicPrescriptionItems.itemIndex),
+		clinicTimeZone(orgId, tx),
+	]);
+	const resolvedTimeZone = resolveValidIanaTimeZone(rawClinicTz);
+
+	afterRead(async () => {
+		await auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			patientId: prescription.patientId,
+			action: "VIEW_PRESCRIPTION_DETAILS",
+			diagnosis: prescription.clinicalDiagnosisMkb10 ?? "Электронный рецепт",
+			metadata: { prescriptionId: prescription.id },
+		});
 	});
 
 	const validityDaysNum =

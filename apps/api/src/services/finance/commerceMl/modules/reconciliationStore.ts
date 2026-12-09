@@ -139,8 +139,9 @@ export async function registerExportedPackage(
 export async function checkDoublePosting(
 	organizationId: string,
 	sha256Hash: string,
+	externalTx?: TenantDb,
 ): Promise<DoublePostingCheckResult> {
-	const [existing] = await withTenantReadCtx(organizationId, (tx) =>
+	const runCheck = (tx: TenantDb) =>
 		tx
 			.select({
 				packageId: commercemlExportedPackages.packageId,
@@ -153,8 +154,10 @@ export async function checkDoublePosting(
 					eq(commercemlExportedPackages.packageId, sha256Hash),
 				),
 			)
-			.limit(1),
-	);
+			.limit(1);
+	const [existing] = externalTx
+		? await runCheck(externalTx)
+		: await withTenantReadCtx(organizationId, runCheck);
 
 	if (existing) {
 		const previousExportDate = existing.exportedAt.toISOString();

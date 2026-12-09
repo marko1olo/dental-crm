@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7 } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -15,7 +15,7 @@ import { deleteLabOrderInDb } from "./labOrderDbOperations.js";
 export async function deleteLabOrderHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+	ctx?: { organizationId?: string; tx?: TenantDb; runWriteTx?: TenantTxRunner },
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -66,11 +66,11 @@ export async function deleteLabOrderHandler(
 	}
 	reply.header("Idempotency-Key", idempotencyKey);
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
-	const result = await writeTx(async (tx) => {
-		return deleteLabOrderInDb(tx, orgId, id);
-	});
+	const result = ctx?.tx
+		? await deleteLabOrderInDb(ctx.tx, orgId, id)
+		: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
+				deleteLabOrderInDb(tx, orgId, id),
+			);
 
 	if (result.kind === "not_found") {
 		return reply.code(404).send({ error: "LabOrderNotFound", message: "Заказ ЗТЛ не найден." });
@@ -88,12 +88,14 @@ export async function deleteLabOrderHandler(
 		return reply.code(404).send({ error: "LabOrderNotFound", message: "Заказ ЗТЛ не найден." });
 	}
 
-	wsBroker.broadcastToOrganization(orgId, {
-		type: "LAB_ORDER_DELETED",
-		payload: {
-			orderId: deleted.id,
-			patientId: deleted.patientId,
-		},
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(orgId, {
+			type: "LAB_ORDER_DELETED",
+			payload: {
+				orderId: deleted.id,
+				patientId: deleted.patientId,
+			},
+		});
 	});
 
 	return { success: true };

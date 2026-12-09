@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantDb } from "../../../db/rls.js";
 import {
 	type AsteriskAmiEventPayload,
 	TelephonyGatewayService,
@@ -13,6 +14,7 @@ export async function handleAsteriskAmiEvent(
 	}>,
 	reply: FastifyReply,
 	orgId: string,
+	tx?: TenantDb,
 ) {
 	const rawOrgId = request.params.organizationId;
 	if (rawOrgId && !UUID_REGEX.test(rawOrgId)) {
@@ -38,6 +40,6 @@ export async function handleAsteriskAmiEvent(
 		});
 	}
 
-	const result = await TelephonyGatewayService.processAsteriskAmiEvent(orgId, parsedBody.data);
+	const result = await TelephonyGatewayService.processAsteriskAmiEvent(orgId, parsedBody.data, tx);
 	return reply.status(200).send(result);
 }

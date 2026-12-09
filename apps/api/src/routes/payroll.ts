@@ -4,8 +4,10 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { isValidUuid } from "@dental/shared";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
 import { requirePayoutAccess } from "./billingRoutes/payoutAccessService.js";
 import { handleGetDoctorMyEarnings } from "./doctorMyEarningsHandler.js";
 import { handleGetDoctorTodaySummary } from "./doctorPortal/todaySummaryHandler.js";
@@ -25,7 +27,7 @@ import {
 export { payrollCalculationsQuerySchema, type PayrollCalculationsQuery };
 
 export async function registerPayrollRoutes(app: FastifyInstance): Promise<void> {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/doctors",
 		permission: { anyOf: ["payroll.read", "payroll.read.own", "schedule.read", "clinical.read"] },
@@ -41,7 +43,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		handler: ({ request, reply }) => handleGetDoctorsList(request, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/payroll/calculations",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
@@ -49,18 +51,20 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/v1/payroll/close-settlement",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
 		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/doctor/close-settlement-period",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
 		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
 	});
 
@@ -71,20 +75,13 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 	];
 	for (const routePath of reopenPaths) {
 		// door-validation: none — валидация тела запроса делегирована в канонический reopenSettlementHandler (reopenSettlementSchema.safeParse)
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path: routePath,
 			permission: "payroll.read",
 			authOptions: { requireStaffToken: true },
-			handler: async ({ request, reply }) => {
-				const rawKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"];
-				const idempotencyKey = typeof rawKey === "string" ? rawKey.trim() : null;
-				if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
-					});
-				}
+			idempotency: "optional_header",
+			handler: async ({ idempotencyKey, request, reply }) => {
 				const payoutAccess = await requirePayoutAccess(request, reply);
 				if (!payoutAccess) return;
 				const organizationId = payoutAccess.organizationId;
@@ -97,14 +94,14 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 	}
 
 	// Мобильный кошелек начислений врача (SSOT)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/doctor/my-earnings",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
 		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/my-earnings",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
@@ -113,7 +110,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 	});
 
 	// Живой счётчик заработка врача за смену (Doctor Today Earnings Hook)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/doctor-portal/today-summary",
 		permission: { anyOf: ["payroll.read", "payroll.read.own", "clinical.read"] },

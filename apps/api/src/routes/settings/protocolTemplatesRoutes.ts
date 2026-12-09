@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import {
 	createProtocolTemplateInDb,
 	deleteProtocolTemplateInDb,
@@ -60,13 +60,13 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 		) => Boolean(await requireSettingsMutationAccess(request, reply)),
 	} as const;
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/settings/protocols",
 		permission: protocolWritePermission,
 		authOptions: protocolWriteAuth,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			if (!orgId) return;
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const input = parseSettingsPayload<CreateProtocolTemplateInput>(
 				createProtocolTemplateSchema,
 				request.body,
@@ -79,7 +79,7 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 				};
 			}
 			try {
-				const created = await createProtocolTemplateInDb(orgId, input);
+				const created = await createProtocolTemplateInDb(orgId, input, tx);
 				reply.code(201);
 				return created;
 			} catch (error) {
@@ -94,13 +94,13 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/protocols/:templateId",
 		permission: protocolWritePermission,
 		authOptions: protocolWriteAuth,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			if (!orgId) return;
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const paramsParsed = protocolTemplateIdParamsSchema.safeParse(
 				request.params,
 			);
@@ -135,6 +135,7 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 					orgId,
 					templateId,
 					input,
+					tx,
 				);
 				return updated;
 			} catch (error) {
@@ -149,13 +150,13 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/settings/protocols/:templateId",
 		permission: protocolWritePermission,
 		authOptions: protocolWriteAuth,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			if (!orgId) return;
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const paramsParsed = protocolTemplateIdParamsSchema.safeParse(
 				request.params,
 			);
@@ -170,6 +171,7 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 				const deleted = await deleteProtocolTemplateInDb(
 					orgId,
 					paramsParsed.data.templateId,
+					tx,
 				);
 				return deleted;
 			} catch (error) {

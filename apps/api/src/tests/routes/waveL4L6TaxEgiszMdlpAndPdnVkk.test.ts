@@ -9,7 +9,7 @@ import {
 	generateUuidV7,
 	taxXmlSourceSnapshotSchema,
 } from "@dental/shared";
-import { db } from "../../db/client.js";
+import { dbRaw } from "../../db/client.js";
 import {
 	clinicEncryptedSecrets,
 	clinics,
@@ -554,11 +554,11 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 				.onConflictDoNothing();
 
 				const taxPaymentSnap = {
+					createdAt: "2026-04-01T10:00:00Z",
 					taxYear: 2026,
-					totalAmountKopecks: 3_500_000,
-					totalAmountRub: 35_000,
+					taxPayerInn: "770123456703",
 					paymentIds: [PAYMENT_TAX_1_A, PAYMENT_TAX_2_A],
-					receiptKeys: [PAYMENT_TAX_1_A, PAYMENT_TAX_2_A],
+					fiscalReceiptKeys: ["FD-1001", "FD-1002"],
 					payments: [
 						{
 							id: PAYMENT_TAX_1_A,
@@ -673,6 +673,10 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 								taxpayerIdentityDocument: "4510 123456",
 								relationshipToPatient: "self",
 								selectedPaymentIds: [PAYMENT_TAX_1_A, PAYMENT_TAX_2_A],
+								deliveryChannel: "pdf",
+								contactForReadyDocument: "+79995550011",
+								requestedAt: "2026-04-01",
+								duplicateWarningAccepted: true,
 							},
 						}),
 						issuedAt: new Date("2026-04-01T09:50:00Z"),
@@ -1790,7 +1794,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 	});
 
 	it("L6.2 enforces PostgreSQL 18 FORCE RLS cross-tenant isolation under dente_rls_tester on all 6 L4-L6 tables", async () => {
-		const countsInOrgB = await db.transaction(async (tx) => {
+		const countsInOrgB = await dbRaw.transaction(async (tx) => {
 			await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
 			await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
 			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
@@ -1809,7 +1813,7 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 
 		await assert.rejects(
 			() =>
-				db.transaction(async (tx) => {
+				dbRaw.transaction(async (tx) => {
 					await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
 					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
 					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);

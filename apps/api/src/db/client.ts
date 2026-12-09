@@ -3,7 +3,6 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { loadAdditionalServerEnv } from "../env/loadServerEnv.js";
-import { isAutomatedRun } from "../env/requiredEnv.js";
 import { getHddDbPoolConfig } from "../lib/hddPerformanceConfig.js";
 import { registerMoneyTypeParsers } from "./moneyTypeParsers.js";
 import * as schema from "./schema.js";
@@ -263,8 +262,7 @@ const DRIZZLE_DB_OPERATIONS = new Set<PropertyKey>([
 function handleUnscopedDbAccess(operation: string): void {
 	const isStrict =
 		strictUnscopedDbTrapStorage.getStore() === true ||
-		process.env.DENTE_STRICT_TENANT_DB_TRAP === "1" ||
-		(!isAutomatedRun() && process.env.DENTE_STRICT_TENANT_DB_TRAP !== "0");
+		process.env.DENTE_STRICT_TENANT_DB_TRAP !== "0";
 	if (isStrict) {
 		throw new UnscopedTenantDbAccessError(operation);
 	}
@@ -283,16 +281,25 @@ export const db = new Proxy(dbRaw, {
 		const currentTx = alsStore?.tx ?? transactionStorage.getStore();
 		const delegate = currentTx || target;
 		if (prop === "transaction") {
-			return (transactionFn: (tx: TenantDb) => Promise<unknown>, config?: unknown) => {
-				if (!currentTx) {
-					handleUnscopedDbAccess("transaction");
+			return (
+				transactionFn: (tx: TenantDb) => Promise<unknown>,
+				config?: Parameters<typeof dbRaw.transaction>[1],
+			) => {
+				if (currentTx) {
+					return currentTx.transaction(async (innerTx) => {
+						const nextAls = alsStore ? { ...alsStore, tx: innerTx } : undefined;
+						return await tenantAlsStorage.run(nextAls, () =>
+							transactionStorage.run(innerTx, () => transactionFn(innerTx)),
+						);
+					});
 				}
-				return (delegate as typeof dbRaw).transaction(async (innerTx) => {
+				handleUnscopedDbAccess("transaction");
+				return target.transaction(async (innerTx) => {
 					const nextAls = alsStore ? { ...alsStore, tx: innerTx } : undefined;
 					return await tenantAlsStorage.run(nextAls, () =>
 						transactionStorage.run(innerTx, () => transactionFn(innerTx)),
 					);
-				}, config as Parameters<typeof dbRaw.transaction>[1]);
+				}, config);
 			};
 		}
 		if (currentTx) {

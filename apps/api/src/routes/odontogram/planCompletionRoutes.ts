@@ -1,8 +1,8 @@
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { isValidUuid, multiplyKopecks, rublesToKopecks, toExactKopecks } from "@dental/shared";
+import { multiplyKopecks, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	treatmentItems,
@@ -13,7 +13,6 @@ import {
 import { rublesFromKopecks } from "../../money/patientDebt.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { wsBroker } from "../../services/websocketBroker.js";
-import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
 import {
 	batchCompleteTreatmentItems,
 	batchUpdateStageCompletion,
@@ -67,12 +66,13 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 	 * Завершение позиций плана лечения (или целого этапа) при проведении приема
 	 * (Closed Loop Lifecycle: useVisitCompletion -> complete-items -> TreatmentPlanRoadmap)
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/treatment-plans/:planId/complete-items",
 		permission: "clinical.write",
 		authOptions: PLAN_COMPLETION_AUTH,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
 			const staffRole = principal?.role ?? request.user?.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
@@ -95,18 +95,6 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 					: "";
 			if (!UUID_SHAPE.test(patientId) || !UUID_SHAPE.test(planId)) {
 				return reply.code(400).send({ error: "InvalidParameters" });
-			}
-
-			const rawIdempotencyKey = extractIdempotencyKey(request);
-			const idempotencyKey = rawIdempotencyKey?.trim() ? rawIdempotencyKey.trim() : null;
-			if (idempotencyKey) {
-				if (!isValidUuid(idempotencyKey)) {
-					return reply.code(400).send({
-						error: "InvalidIdempotencyKey",
-						message: "Заголовок Idempotency-Key должен быть валидным UUID.",
-					});
-				}
-				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
 			const completeItemsSchema = z.object({
@@ -134,7 +122,7 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 
 			const body = parsed.data;
 
-			const result = await runWriteTx(async (tx) => {
+			const result = await (async () => {
 				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 					return { patientNotFound: true as const };
 				}
@@ -501,7 +489,7 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 					totalCount: planItems.length,
 					updatedPlan: updatedPlans.find((p) => p.id === planId) ?? null,
 				};
-			});
+			})();
 
 			if ("patientNotFound" in result) {
 				return reply.code(404).send({ error: "PatientNotFound" });

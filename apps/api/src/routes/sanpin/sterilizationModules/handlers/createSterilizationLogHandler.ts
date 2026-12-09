@@ -5,6 +5,7 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import { sterilizationLogs } from "../../../../db/schema.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../../utils/httpIdempotency.js";
@@ -21,9 +22,9 @@ import {
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
 export async function handleCreateSterilizationLog({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -77,49 +78,47 @@ export async function handleCreateSterilizationLog({
 		Number(rawBody.packagesCount ?? rawBody.batchSize ?? 1),
 	);
 
-	const log = await runWriteTx(async (tx) => {
-		const [createdLog] = await tx
-			.insert(sterilizationLogs)
-			.values({
-				organizationId,
-				deviceName: data.deviceName,
-				autoclaveId:
-					data.autoclaveId ??
-					(typeof rawBody.serialNumber === "string" ? rawBody.serialNumber : data.deviceName),
-				cycleNumber: data.cycleNumber,
-				itemsDescription: combinedItemsDesc,
-				packagingType: data.packagingType,
-				temperatureCelsius: String(data.temperatureCelsius),
-				pressureBar:
-					data.pressureBar !== null && data.pressureBar !== undefined ? String(data.pressureBar) : null,
-				durationMin: data.durationMin,
-				indicatorType: data.indicatorType,
-				passedIndicator: data.passedIndicator,
-				status,
-				barcode: generatedBarcode,
-				expiresAt,
-				operatorId,
-				timestamp: now,
-			})
-			.returning();
-
-		await executeSterilizationConsumablesDeduction({
+	const [log] = await tx
+		.insert(sterilizationLogs)
+		.values({
 			organizationId,
-			userId: operatorId,
-			count: batchCount,
-			packagingType: data.packagingType,
-			indicatorType: data.indicatorType,
+			deviceName: data.deviceName,
+			autoclaveId:
+				data.autoclaveId ??
+				(typeof rawBody.serialNumber === "string" ? rawBody.serialNumber : data.deviceName),
 			cycleNumber: data.cycleNumber,
+			itemsDescription: combinedItemsDesc,
+			packagingType: data.packagingType,
+			temperatureCelsius: String(data.temperatureCelsius),
+			pressureBar:
+				data.pressureBar !== null && data.pressureBar !== undefined ? String(data.pressureBar) : null,
+			durationMin: data.durationMin,
+			indicatorType: data.indicatorType,
+			passedIndicator: data.passedIndicator,
+			status,
 			barcode: generatedBarcode,
-			logger: req.log,
-		}, tx);
+			expiresAt,
+			operatorId,
+			timestamp: now,
+		})
+		.returning();
 
-		return createdLog;
-	});
+	await executeSterilizationConsumablesDeduction({
+		organizationId,
+		userId: operatorId,
+		count: batchCount,
+		packagingType: data.packagingType,
+		indicatorType: data.indicatorType,
+		cycleNumber: data.cycleNumber,
+		barcode: generatedBarcode,
+		logger: req.log,
+	}, tx);
 
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_STERILIZATION_ADDED",
-		payload: log,
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_STERILIZATION_ADDED",
+			payload: log,
+		});
 	});
 
 	return reply.code(201).send(log);

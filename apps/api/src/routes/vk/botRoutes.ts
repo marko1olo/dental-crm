@@ -1,6 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { denteVkBotConfigs } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { VkApiClient } from "../../services/bots/VkApiClient.js";
@@ -17,20 +21,17 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 	 * GET /api/vk/bot/settings
 	 * Получение текущей конфигурации сообщества ВКонтакте (токены и секреты замаскированы).
 	 */
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "GET",
 		path: "/api/vk/bot/settings",
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: VK_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
-			const config = await runReadTx(async (tx) => {
-				const [cfg] = await tx
-					.select()
-					.from(denteVkBotConfigs)
-					.where(eq(denteVkBotConfigs.organizationId, orgId))
-					.limit(1);
-				return cfg || null;
-			});
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const [config] = await tx
+				.select()
+				.from(denteVkBotConfigs)
+				.where(eq(denteVkBotConfigs.organizationId, orgId))
+				.limit(1);
 
 			const reqHost = request.headers.host || "crm.dente.app";
 			const defaultWebhookUrl = VkApiClient.buildWebhookUrl(reqHost, orgId);
@@ -346,22 +347,21 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 	 * POST /api/vk/bot/disconnect
 	 * Отключение сообщества ВКонтакте.
 	 */
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "POST",
 		path: "/api/vk/bot/disconnect",
 		permission: { anyOf: ["settings.write", "communications.write"] },
 		authOptions: VK_AUTH,
-		handler: async ({ organizationId: orgId, reply, runWriteTx }) => {
-			await runWriteTx(async (tx) => {
-				await tx
-					.update(denteVkBotConfigs)
-					.set({
-						isEnabled: false,
-						isActive: false,
-						updatedAt: new Date(),
-					})
-					.where(eq(denteVkBotConfigs.organizationId, orgId));
-			});
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			await tx
+				.update(denteVkBotConfigs)
+				.set({
+					isEnabled: false,
+					isActive: false,
+					updatedAt: new Date(),
+				})
+				.where(eq(denteVkBotConfigs.organizationId, orgId));
 
 			return reply.send({ ok: true });
 		},

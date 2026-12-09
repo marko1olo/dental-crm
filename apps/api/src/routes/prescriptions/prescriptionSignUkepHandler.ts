@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantMutationContext } from "../../core/routeFactories.js";
 import { electronicPrescriptions } from "../../db/schema.js";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { signUkepBodySchema } from "./prescriptionSchemas.js";
 import { validateUkepSignaturePayload } from "./prescriptionUkepValidator.js";
@@ -12,12 +13,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * Apply Doctor Electronic Digital Signature (УКЭП)
  */
 export async function handleSignUkepPrescription({
+	tx,
 	organizationId: orgId,
 	principal,
 	request,
 	reply,
-	runWriteTx,
-}: StreamRouteContext) {
+}: TenantMutationContext) {
 	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
@@ -59,56 +60,37 @@ export async function handleSignUkepPrescription({
 		});
 	}
 
-	const outcome = await runWriteTx(async (tx) => {
-		const [doc] = await tx
-			.select()
-			.from(electronicPrescriptions)
-			.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
-			.limit(1);
+	const [doc] = await tx
+		.select()
+		.from(electronicPrescriptions)
+		.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
+		.limit(1);
 
-		if (!doc) {
-			return { kind: "not_found" as const };
-		}
-		if (doc.status === "cancelled") {
-			return { kind: "cancelled" as const };
-		}
-		if (doc.cryptoSignaturePkcs7) {
-			return { kind: "already_signed" as const };
-		}
-
-		const currentSnapshot =
-			doc.safetyAuditSnapshotJson && typeof doc.safetyAuditSnapshotJson === "object"
-				? (doc.safetyAuditSnapshotJson as Record<string, unknown>)
-				: {};
-		const [updated] = await tx
-			.update(electronicPrescriptions)
-			.set({
-				cryptoSignaturePkcs7: parsedBody.data.pkcs7Signature,
-				status: "signed",
-				safetyAuditSnapshotJson: { ...currentSnapshot, ukepSignature: validation.meta },
-				updatedAt: new Date(),
-			})
-			.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId), isNull(electronicPrescriptions.cryptoSignaturePkcs7)))
-			.returning();
-
-		if (!updated) {
-			return { kind: "already_signed_race" as const };
-		}
-		return { kind: "signed" as const, id: updated.id, status: updated.status };
-	});
-
-	if (outcome.kind === "not_found") {
+	if (!doc) {
 		return reply.code(404).send({ error: "PrescriptionNotFound", message: "Рецепт не найден." });
 	}
-	if (outcome.kind === "cancelled") {
+	if (doc.status === "cancelled") {
 		return reply.code(409).send({ error: "Conflict", message: "Подписание УКЭП невозможно: рецепт аннулирован." });
 	}
-	if (outcome.kind === "already_signed") {
+	if (doc.cryptoSignaturePkcs7) {
 		return reply.code(409).send({ error: "AlreadySigned", message: "Рецепт уже подписан УКЭП врача." });
 	}
-	if (outcome.kind === "already_signed_race") {
+
+	const currentSnapshot = toPlainRecord(doc.safetyAuditSnapshotJson);
+	const [updated] = await tx
+		.update(electronicPrescriptions)
+		.set({
+			cryptoSignaturePkcs7: parsedBody.data.pkcs7Signature,
+			status: "signed",
+			safetyAuditSnapshotJson: { ...currentSnapshot, ukepSignature: validation.meta },
+			updatedAt: new Date(),
+		})
+		.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId), isNull(electronicPrescriptions.cryptoSignaturePkcs7)))
+		.returning();
+
+	if (!updated) {
 		return reply.code(409).send({ error: "AlreadySigned", message: "Рецепт уже подписан УКЭП." });
 	}
 
-	return reply.send({ success: true, id: outcome.id, status: outcome.status, signedAt: new Date().toISOString() });
+	return reply.send({ success: true, id: updated.id, status: updated.status, signedAt: new Date().toISOString() });
 }

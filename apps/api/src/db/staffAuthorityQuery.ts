@@ -66,7 +66,7 @@ import {
 	type StaffAuthorityFlags,
 	staffAuthorityFlags,
 } from "../security/permissions.js";
-import { withTenantWriteCtx } from "./rls.js";
+import { type TenantDb, withTenantWriteCtx } from "./rls.js";
 import * as schema from "./schema.js";
 
 /**
@@ -158,11 +158,12 @@ export async function grantStaffAuthorityInDb(
 	organizationId: string,
 	staffId: string,
 	input: UpdateStaffAuthorityGrantsInput,
+	externalTx?: TenantDb | undefined,
 ): Promise<StaffAuthorityState> {
 	if (process.env.DENTAL_STATE_PERSISTENCE === "off")
 		throw new StaffAuthorityStorageDisabledError();
 
-	return withTenantWriteCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		const [current] = await tx
 			.select({
 				id: schema.users.id,
@@ -251,5 +252,6 @@ export async function grantStaffAuthorityInDb(
 			canManageMoney: written.canManageMoney,
 			canManageImports: written.canManageImports,
 		});
-	});
+	};
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }

@@ -2,6 +2,7 @@
  * DENTE Dental CRM — Telephony Gateway Service (WebRTC SIP Asterisk & Cloud Fallback Engine).
  * Фасад (SSOT), декомпозированный по доменным модулям `gatewayModules/`.
  */
+import type { TenantDb } from "../../db/rls.js";
 import { processAsteriskAmiEvent } from "./gatewayModules/telephonyAmiIngest.js";
 import {
 	clearForcedFailoverCache,
@@ -80,8 +81,9 @@ export class TelephonyGatewayService {
 	public static async processAsteriskAmiEvent(
 		organizationId: string,
 		payload: AsteriskAmiEventPayload,
+		externalTx?: TenantDb,
 	) {
-		return processAsteriskAmiEvent(organizationId, payload);
+		return processAsteriskAmiEvent(organizationId, payload, externalTx);
 	}
 
 	public static async dispatchAsteriskTransfer(params: {

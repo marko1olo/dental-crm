@@ -5,7 +5,8 @@ import { registerSettingsRoutes } from "../../routes/settings/index.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { db } from "../../db/client.js";
+import { dbRaw } from "../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { eq, and, inArray } from "drizzle-orm";
 import { withFixtureTenant } from "../support/fixtureOrganizations.js";
@@ -32,34 +33,39 @@ describe("Red Team Settings Autonomy & SSOT Proof (#settings)", () => {
 	let ownerToken: string;
 
 	before(async () => {
-		const [org] = await db
+		const [org] = await dbRaw
 			.select({ id: schema.organizations.id })
 			.from(schema.organizations)
 			.limit(1);
 		assert.ok(org, "Organization must exist in DB");
 		orgId = org.id;
 
-		const [doctor] = await db
-			.insert(schema.users)
-			.values({
-				organizationId: orgId,
-				fullName: "Тестовый Доктор Редтим",
-				role: "doctor",
-				isActive: true,
-			})
-			.returning({ id: schema.users.id });
-		doctorUserId = doctor!.id;
+		const { doctorId, ownerId } = await withTenantWriteCtx(orgId, async (tx) => {
+			const [doctor] = await tx
+				.insert(schema.users)
+				.values({
+					organizationId: orgId,
+					fullName: "Тестовый Доктор Редтим",
+					role: "doctor",
+					isActive: true,
+				})
+				.returning({ id: schema.users.id });
+			assert.ok(doctor, "Doctor user must be created");
 
-		const [owner] = await db
-			.insert(schema.users)
-			.values({
-				organizationId: orgId,
-				fullName: "Тестовый Владелец Редтим",
-				role: "owner",
-				isActive: true,
-			})
-			.returning({ id: schema.users.id });
-		ownerUserId = owner!.id;
+			const [owner] = await tx
+				.insert(schema.users)
+				.values({
+					organizationId: orgId,
+					fullName: "Тестовый Владелец Редтим",
+					role: "owner",
+					isActive: true,
+				})
+				.returning({ id: schema.users.id });
+			assert.ok(owner, "Owner user must be created");
+			return { doctorId: doctor.id, ownerId: owner.id };
+		});
+		doctorUserId = doctorId;
+		ownerUserId = ownerId;
 
 		const secret = authTokenSecret();
 		doctorToken = signToken(
@@ -91,13 +97,15 @@ describe("Red Team Settings Autonomy & SSOT Proof (#settings)", () => {
 
 	after(async () => {
 		await app.close();
-		await db
-			.delete(schema.doctorCommissions)
-			.where(eq(schema.doctorCommissions.userId, doctorUserId));
-		await db
-			.update(schema.users)
-			.set({ isActive: false })
-			.where(inArray(schema.users.id, [doctorUserId, ownerUserId]));
+		await withTenantWriteCtx(orgId, async (tx) => {
+			await tx
+				.delete(schema.doctorCommissions)
+				.where(eq(schema.doctorCommissions.userId, doctorUserId));
+			await tx
+				.update(schema.users)
+				.set({ isActive: false })
+				.where(inArray(schema.users.id, [doctorUserId, ownerUserId]));
+		});
 	});
 
 	test("0. Врач получает внятный отказ (403) на административных мутациях настроек", async () => {
@@ -180,9 +188,11 @@ describe("Red Team Settings Autonomy & SSOT Proof (#settings)", () => {
 			assert.equal(body.materialsCostRub, 850.5);
 
 			if (body.id) {
-				await db
-					.delete(schema.serviceCatalogItems)
-					.where(eq(schema.serviceCatalogItems.id, body.id));
+				await withTenantWriteCtx(orgId, (tx) =>
+					tx
+						.delete(schema.serviceCatalogItems)
+						.where(eq(schema.serviceCatalogItems.id, body.id)),
+				);
 			}
 		});
 	});
@@ -214,9 +224,11 @@ describe("Red Team Settings Autonomy & SSOT Proof (#settings)", () => {
 			assert.equal(res.statusCode, 201, `Service must be created: ${res.body}`);
 			const body = JSON.parse(res.body);
 			if (body.id) {
-				await db
-					.delete(schema.serviceCatalogItems)
-					.where(eq(schema.serviceCatalogItems.id, body.id));
+				await withTenantWriteCtx(orgId, (tx) =>
+					tx
+						.delete(schema.serviceCatalogItems)
+						.where(eq(schema.serviceCatalogItems.id, body.id)),
+				);
 			}
 		});
 	});
@@ -258,7 +270,9 @@ describe("Red Team Settings Autonomy & SSOT Proof (#settings)", () => {
 			const updatedChair = JSON.parse(updateRes.body);
 			assert.equal(updatedChair.name, "Кабинет №1 (Терапия VIP)");
 
-			await db.delete(schema.chairs).where(eq(schema.chairs.id, createdChair.id));
+			await withTenantWriteCtx(orgId, (tx) =>
+				tx.delete(schema.chairs).where(eq(schema.chairs.id, createdChair.id)),
+			);
 		});
 	});
 
@@ -293,17 +307,19 @@ describe("Red Team Settings Autonomy & SSOT Proof (#settings)", () => {
 			});
 			assert.equal(profileRes.statusCode, 200, `Profile update: ${profileRes.body}`);
 
-			const [activeComm] = await db
-				.select()
-				.from(schema.doctorCommissions)
-				.where(
-					and(
-						eq(schema.doctorCommissions.organizationId, orgId),
-						eq(schema.doctorCommissions.userId, doctorUserId),
-						eq(schema.doctorCommissions.isActive, true),
-					),
-				)
-				.limit(1);
+			const [activeComm] = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select()
+					.from(schema.doctorCommissions)
+					.where(
+						and(
+							eq(schema.doctorCommissions.organizationId, orgId),
+							eq(schema.doctorCommissions.userId, doctorUserId),
+							eq(schema.doctorCommissions.isActive, true),
+						),
+					)
+					.limit(1),
+			);
 
 			assert.ok(activeComm, "Active commission must exist");
 			assert.equal(Number(activeComm.commissionPct), 35, "Commission % must be preserved at 35");

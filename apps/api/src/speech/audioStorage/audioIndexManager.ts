@@ -116,9 +116,33 @@ export function speechDurableRestoreState(): SpeechDurableRestoreState {
 }
 
 export async function resolveSpeechChunkOrganizationId(scope: {
+	organizationId?: string | null | undefined;
 	patientId?: string | null;
 	visitId?: string | null;
 }): Promise<string> {
+	if (scope.organizationId) {
+		const orgId = scope.organizationId;
+		const matched = await withTenantReadCtx(orgId, async (tx) => {
+			if (scope.visitId) {
+				const [visit] = await tx
+					.select({ organizationId: visits.organizationId })
+					.from(visits)
+					.where(and(eq(visits.id, scope.visitId), eq(visits.organizationId, orgId)))
+					.limit(1);
+				if (visit?.organizationId) return visit.organizationId;
+			}
+			if (scope.patientId) {
+				const [patient] = await tx
+					.select({ organizationId: patients.organizationId })
+					.from(patients)
+					.where(and(eq(patients.id, scope.patientId), eq(patients.organizationId, orgId)))
+					.limit(1);
+				if (patient?.organizationId) return patient.organizationId;
+			}
+			return null;
+		});
+		if (matched) return matched;
+	}
 	if (scope.visitId) {
 		const visitId = scope.visitId;
 		const matchedOrgId = await findInActiveOrganizations(async (orgId, tx) => {
@@ -532,7 +556,9 @@ export async function withDurableSpeechRecording(
 }
 
 export async function recordSpeechTranscriptionChunk(
-	input: Omit<SpeechTranscriptionChunk, "id" | "organizationId" | "createdAt">,
+	input: Omit<SpeechTranscriptionChunk, "id" | "organizationId" | "createdAt"> & {
+		organizationId?: string | null | undefined;
+	},
 ): Promise<SpeechTranscriptionChunk> {
 	await ensureSpeechCacheRestoredOutsideCallerTransaction();
 
@@ -582,10 +608,10 @@ export async function recordSpeechTranscriptionChunk(
 	}
 
 	const chunk: SpeechTranscriptionChunk = {
+		...input,
 		id: randomUUID(),
 		organizationId,
 		createdAt: new Date().toISOString(),
-		...input,
 	};
 	chunksList.unshift(chunk);
 	const stored = await withDurableSpeechRecording(chunk, organizationId);

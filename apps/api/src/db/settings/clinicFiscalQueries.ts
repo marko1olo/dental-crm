@@ -254,6 +254,7 @@ export async function getClinicFiscalSettingsFromDb(
 export async function updateClinicFiscalSettingsInDb(
 	organizationId: string,
 	input: UpdateClinicFiscalSettingsInput,
+	externalTx?: TenantDb | undefined,
 ): Promise<ClinicFiscalSettingsDto> {
 	if (useInMemory()) {
 		const current = await getClinicFiscalSettingsFromDb(organizationId);
@@ -302,7 +303,7 @@ export async function updateClinicFiscalSettingsInDb(
 		return updated;
 	}
 
-	return await withTenantWriteCtx(organizationId, async (tx) => {
+	const runUpdate = async (tx: TenantDb) => {
 		const [org] = await tx
 			.select()
 			.from(schema.organizations)
@@ -397,5 +398,8 @@ export async function updateClinicFiscalSettingsInDb(
 		}
 
 		return getClinicFiscalSettingsFromDb(organizationId, tx);
-	});
+	};
+	return externalTx
+		? await runUpdate(externalTx)
+		: await withTenantWriteCtx(organizationId, runUpdate);
 }

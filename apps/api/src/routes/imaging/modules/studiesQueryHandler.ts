@@ -6,7 +6,7 @@ import { mapImagingStudy, mapXrayScanToImagingStudy } from "../../../db/imaging/
 import { imagingStudies, patients, xrayScans } from "../../../db/schema.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
-import { extractRouteIdParam, type StudiesReadContext } from "../imagingHelpers.js";
+import { extractRouteIdParam, type StudiesQueryContext } from "../imagingHelpers.js";
 
 const querySchema = z
 	.object({
@@ -21,7 +21,7 @@ const querySchema = z
 	})
 	.strict();
 
-export async function getStudiesHandler({ principal, organizationId: orgId, request, reply }: StudiesReadContext) {
+export async function getStudiesHandler({ principal, organizationId: orgId, request, reply }: StudiesQueryContext) {
 	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
 	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
@@ -61,7 +61,7 @@ export async function getStudiesHandler({ principal, organizationId: orgId, requ
 	return studies.map((study) => imagingStudySchema.parse(study));
 }
 
-export async function getStudyByIdHandler({ principal, organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+export async function getStudyByIdHandler({ tx, principal, organizationId: orgId, request, reply }: StudiesQueryContext) {
 	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
 	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
@@ -81,24 +81,21 @@ export async function getStudyByIdHandler({ principal, organizationId: orgId, ru
 		});
 	}
 
-	const resolvedStudy = await runReadTx(async (tx) => {
-		const [study] = await tx
-			.select({
-				study: imagingStudies,
-				patientFullName: patients.fullName,
-			})
-			.from(imagingStudies)
-			.leftJoin(
-				patients,
-				and(eq(patients.organizationId, orgId), eq(patients.id, imagingStudies.patientId)),
-			)
-			.where(and(eq(imagingStudies.id, id), eq(imagingStudies.organizationId, orgId)))
-			.limit(1);
+	const [study] = await tx
+		.select({
+			study: imagingStudies,
+			patientFullName: patients.fullName,
+		})
+		.from(imagingStudies)
+		.leftJoin(
+			patients,
+			and(eq(patients.organizationId, orgId), eq(patients.id, imagingStudies.patientId)),
+		)
+		.where(and(eq(imagingStudies.id, id), eq(imagingStudies.organizationId, orgId)))
+		.limit(1);
 
-		if (study) {
-			return mapImagingStudy(study.study, study.patientFullName);
-		}
-
+	let resolvedStudy = study ? mapImagingStudy(study.study, study.patientFullName) : null;
+	if (!resolvedStudy) {
 		const [xray] = await tx
 			.select({
 				scan: xrayScans,
@@ -112,8 +109,8 @@ export async function getStudyByIdHandler({ principal, organizationId: orgId, ru
 			.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)))
 			.limit(1);
 
-		return xray ? mapXrayScanToImagingStudy(xray.scan, xray.patientFullName) : null;
-	});
+		resolvedStudy = xray ? mapXrayScanToImagingStudy(xray.scan, xray.patientFullName) : null;
+	}
 
 	if (!resolvedStudy) {
 		return reply.code(404).send({ error: "ImagingStudyNotFound", message: "Исследование не найдено." });

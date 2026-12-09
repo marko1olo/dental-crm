@@ -10,7 +10,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
@@ -54,7 +54,7 @@ const batchStatusSchema = z
 export async function batchPatchLabOrdersHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+	ctx?: { organizationId?: string; tx?: TenantDb; runWriteTx?: TenantTxRunner },
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -107,11 +107,7 @@ export async function batchPatchLabOrdersHandler(
 	const sortedOrderIds = Array.from(new Set(orderIds)).sort();
 	const targetStatus = status as LabOrderStatus;
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
-
-	try {
-		const batchResult = await writeTx(async (tx) => {
+	const runBatchTx = async (tx: TenantDb) => {
 			const updatedOrders: Array<typeof labOrders.$inferSelect> = [];
 			const skippedOrders: Array<{ id: string; reason: string }> = [];
 
@@ -240,18 +236,25 @@ export async function batchPatchLabOrdersHandler(
 			};
 
 			return { kind: "ok" as const, updatedOrders, payload };
-		});
+		};
 
-		for (const order of batchResult.updatedOrders) {
-			wsBroker.broadcastToOrganization(orgId, {
-				type: "LAB_ORDER_UPDATED",
-				payload: {
-					patientId: order.patientId,
-					orderId: order.id,
-					status: order.status,
-				},
-			});
-		}
+	try {
+		const batchResult = ctx?.tx
+			? await runBatchTx(ctx.tx)
+			: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(runBatchTx);
+
+		onTenantTxCommit(() => {
+			for (const order of batchResult.updatedOrders) {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "LAB_ORDER_UPDATED",
+					payload: {
+						patientId: order.patientId,
+						orderId: order.id,
+						status: order.status,
+					},
+				});
+			}
+		});
 
 		return reply.send(batchResult.payload);
 	} catch (err: unknown) {

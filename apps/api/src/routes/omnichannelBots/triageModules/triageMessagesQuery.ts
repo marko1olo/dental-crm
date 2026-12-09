@@ -1,5 +1,5 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
 	denteTelegramChatLinks,
@@ -20,6 +20,25 @@ interface InboundMessageRawPayload {
 	[key: string]: unknown;
 }
 
+function readInboundSenderName(rawPayload: unknown, fallbackName: string): string {
+	if (typeof rawPayload === "object" && rawPayload !== null && !Array.isArray(rawPayload)) {
+		if ("user_name" in rawPayload && typeof rawPayload.user_name === "string" && rawPayload.user_name) {
+			return rawPayload.user_name;
+		}
+		if ("from" in rawPayload && typeof rawPayload.from === "object" && rawPayload.from !== null) {
+			const first = "first_name" in rawPayload.from && typeof rawPayload.from.first_name === "string"
+				? rawPayload.from.first_name
+				: "";
+			const last = "last_name" in rawPayload.from && typeof rawPayload.from.last_name === "string"
+				? rawPayload.from.last_name
+				: "";
+			const joined = [first, last].filter(Boolean).join(" ");
+			if (joined) return joined;
+		}
+	}
+	return fallbackName;
+}
+
 /**
  * Хронологическая история сообщений для выбранного контакта.
  */
@@ -27,12 +46,13 @@ export async function fetchInboxMessages(
 	orgId: string,
 	senderId: string,
 	channel: BotChannel = "telegram",
+	existingTx?: TenantDb,
 ): Promise<{
 	messages: ChatMessageItem[];
 	patient: { id: string; fullName: string; phone: string | null } | null;
 	intercept: { isIntercepted: boolean; interceptedBy: string | null; interceptedAt: string | null };
 }> {
-	const { inbounds, patient, outbounds } = await withTenantReadCtx(orgId, async (tx) => {
+	const loadMessages = async (tx: TenantDb) => {
 		// 1. Входящие сообщения
 		const inboundRows = await tx
 			.select()
@@ -124,18 +144,17 @@ export async function fetchInboxMessages(
 			patient: resolvedPatient,
 			outbounds: outboundRows,
 		};
-	});
+	};
+
+	const { inbounds, patient, outbounds } = existingTx
+		? await loadMessages(existingTx)
+		: await withTenantReadCtx(orgId, loadMessages);
 
 	// 3. Формируем единый упорядоченный таймлайн
 	const messages: ChatMessageItem[] = [];
 
 	for (const ib of inbounds) {
-		const raw = (ib.rawPayload as InboundMessageRawPayload | null) || {};
-		const name =
-			raw.user_name ||
-			[raw.from?.first_name, raw.from?.last_name].filter(Boolean).join(" ") ||
-			patient?.fullName ||
-			"Пациент";
+		const name = readInboundSenderName(ib.rawPayload, patient?.fullName || "Пациент");
 
 		messages.push({
 			id: ib.id,

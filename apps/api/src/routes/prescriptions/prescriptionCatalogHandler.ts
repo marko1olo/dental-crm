@@ -1,4 +1,4 @@
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../core/routeFactories.js";
 import { z } from "zod";
 import {
 	CONTROLLED_DRUG_PRESETS,
@@ -17,7 +17,7 @@ import {
  */
 export async function handlePrescriptionReferenceCatalog({
 	reply,
-}: StreamRouteContext) {
+}: TenantQueryContext) {
 	return reply.send({
 		success: true,
 		dosageForms: PRESCRIPTION_DOSAGE_FORMS_CATALOG,
@@ -39,7 +39,7 @@ const prescriptionPreviewBodySchema = z.object({}).passthrough();
 export async function handlePrescriptionPreviewHtml({
 	request,
 	reply,
-}: StreamRouteContext) {
+}: TenantQueryContext) {
 	const parsedBody = prescriptionPreviewBodySchema.safeParse(request.body);
 	if (!parsedBody.success) {
 		return reply.code(400).send({

@@ -1,6 +1,7 @@
 import { kopecksToNumericString, kopecksToRub, positiveMoneyRubSchema } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { TenantDb } from "../../../db/rls.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { executeLabOrderPayment } from "./labOrderPayDb.js";
@@ -21,6 +22,7 @@ export async function labOrderPayHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	preverifiedOrgId?: string,
+	externalTx?: TenantDb,
 ) {
 	let orgId = preverifiedOrgId;
 	if (!orgId) {
@@ -69,7 +71,7 @@ export async function labOrderPayHandler(
 	const result = await executeLabOrderPayment(orgId, paramsParsed.data.id, {
 		...payData,
 		...(idempotencyKey ? { idempotencyKey } : {}),
-	});
+	}, externalTx);
 
 	if (result.kind === "order_not_found") {
 		return reply.code(404).send({

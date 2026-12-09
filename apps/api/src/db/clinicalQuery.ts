@@ -14,7 +14,7 @@ import {
 	treatmentPlanItems as inMemoryTreatmentPlanItems,
 	updateClinicalRule as updateClinicalRuleInMemory,
 } from "../sampleData.js";
-import { db, dbRaw, type TenantDb, transactionStorage } from "./client.js";
+import { dbRaw, type TenantDb, transactionStorage } from "./client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 import * as schema from "./schema.js";
 
@@ -42,7 +42,7 @@ async function withClinicalTenantExecutor<T>(
 	if (tx) return fn(tx);
 	const activeTx = transactionStorage.getStore();
 	if (activeTx) return fn(activeTx);
-	if (hasDirectDbMocks()) return fn(db);
+	if (hasDirectDbMocks()) return fn(dbRaw);
 	return mode === "read"
 		? withTenantReadCtx(organizationId, fn)
 		: withTenantWriteCtx(organizationId, fn);

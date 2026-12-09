@@ -1,6 +1,10 @@
 import type { StaffMemberPresenceItem } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import {
 	getOrCreateDirectStaffChannel,
 	listClinicIntercomLocations,
@@ -56,12 +60,13 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	 * POST /api/staff-chat/channels/direct
 	 * Создать или открыть существующий личный чат (Direct Message) с сотрудником.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/staff-chat/channels/direct",
 		permission: STAFF_CHAT_PERMISSION,
 		authOptions: STAFF_CHAT_WRITE_AUTH,
-		handler: async ({ organizationId, principal, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, principal, request, reply }) => {
 			try {
 				if (!principal.userId) {
 					return reply.code(400).send({
@@ -82,6 +87,7 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 					organizationId,
 					principal.userId,
 					parsed.data.targetUserId,
+					tx,
 				);
 				return { channel };
 			} catch (error: unknown) {
@@ -99,14 +105,14 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	 * GET /api/staff-chat/locations
 	 * Список реальных стоматологических кресел и кабинетов клиники для интеркома.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/staff-chat/locations",
 		permission: STAFF_CHAT_PERMISSION,
 		authOptions: STAFF_CHAT_AUTH,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			try {
-				const locations = await listClinicIntercomLocations(organizationId);
+				const locations = await listClinicIntercomLocations(organizationId, tx);
 				return { locations };
 			} catch (error: unknown) {
 				request.log.error(error);
@@ -122,14 +128,14 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 	 * GET /api/staff-chat/members
 	 * Список сотрудников клиники с их текущим статусом присутствия (online / in_visit / offline).
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/staff-chat/members",
 		permission: STAFF_CHAT_PERMISSION,
 		authOptions: STAFF_CHAT_AUTH,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			try {
-				const dbUsers = await listStaffMembersForChat(organizationId);
+				const dbUsers = await listStaffMembersForChat(organizationId, tx);
 				const livePresence = wsBroker.getPresence(organizationId);
 				const presenceByStaffId = new Map(livePresence.map((p) => [p.staffId, p]));
 

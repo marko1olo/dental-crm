@@ -1,6 +1,6 @@
 import { kopecksToRub, rubToKopecks } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { cashBoxes, cashExpenseReasons, cashOperations, labOrders } from "../../../db/schema.js";
 import { ensureOrganizationExpenseReasons } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { resolveAmountToPayKopecks, resolveTargetCashBox } from "./labOrderCashBoxFinder.js";
@@ -31,8 +31,9 @@ export async function executeLabOrderPayment(
 	orgId: string,
 	orderId: string,
 	input: LabOrderPayInput,
+	existingTx?: TenantDb,
 ): Promise<LabOrderPayResult> {
-	return withTenantWriteCtx(orgId, async (tx) => {
+	const runInTx = async (tx: TenantDb): Promise<LabOrderPayResult> => {
 		const [order] = await tx
 			.select()
 			.from(labOrders)
@@ -141,5 +142,6 @@ export async function executeLabOrderPayment(
 			labOrder: updatedOrder,
 			amountKopecks: amountToPayKopecks,
 		};
-	});
+	};
+	return existingTx ? runInTx(existingTx) : withTenantWriteCtx(orgId, runInTx);
 }

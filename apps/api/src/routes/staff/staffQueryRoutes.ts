@@ -5,7 +5,7 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
 import { assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import { evaluatePasswordBodySchema, staffCandidateSchema } from "./staffSchemas.js";
@@ -197,7 +197,7 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 	/**
 	 * POST /api/staff/evaluate-password — Оценка энтропии и стойкости пароля
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/staff/evaluate-password",
 		permission: STAFF_QUERY_PERMISSION,

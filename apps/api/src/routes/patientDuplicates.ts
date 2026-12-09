@@ -16,7 +16,10 @@
 
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
 import {
 	duplicatesForPatient,
 	findDuplicateCandidates,
@@ -77,15 +80,12 @@ const duplicateAuthOptions = {
 
 export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 	/** Список вероятных дублей по всей картотеке. */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/duplicates",
 		permission: "patients.read",
 		authOptions: duplicateAuthOptions,
-		handler: async ({ organizationId, runReadTx, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
-			}
+		handler: async ({ organizationId, request, reply }) => {
 			const parsed = listQuerySchema.safeParse(request.query);
 			if (!parsed.success)
 				return validationError(
@@ -98,20 +98,17 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				options.minConfidence = parsed.data.minConfidence;
 			if (parsed.data.limit !== undefined) options.limit = parsed.data.limit;
 
-			return runReadTx(async () => findDuplicateCandidates(organizationId, options));
+			return findDuplicateCandidates(organizationId, options);
 		},
 	});
 
 	/** Дубли конкретной карточки — для показа в самой карточке пациента. */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/duplicates",
 		permission: "patients.read",
 		authOptions: duplicateAuthOptions,
-		handler: async ({ organizationId, runReadTx, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
-			}
+		handler: async ({ organizationId, request, reply }) => {
 			const rawPatientId =
 				typeof request.params === "object" && request.params !== null
 					? Reflect.get(request.params, "patientId")
@@ -120,9 +117,7 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 			if (!patientId || !PATIENT_DUPLICATES_UUID_PATTERN.test(patientId)) {
 				return validationError(reply, "Некорректный идентификатор пациента (ожидается формат UUID).");
 			}
-			const belongs = await runReadTx(async () =>
-				patientBelongsToOrganization(organizationId, patientId),
-			);
+			const belongs = await patientBelongsToOrganization(organizationId, patientId);
 			if (!belongs) {
 				return reply.code(404).send({
 					error: "PatientNotFound",
@@ -130,9 +125,7 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const candidates = await runReadTx(async () =>
-				duplicatesForPatient(organizationId, patientId),
-			);
+			const candidates = await duplicatesForPatient(organizationId, patientId);
 			return { patientId, candidates };
 		},
 	});
@@ -141,15 +134,13 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 	 * Слияние. Ответ перечисляет, что именно перенесено — по таблицам и числу
 	 * строк. Администратор должен видеть результат, а не «готово».
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/duplicates/merge",
 		permission: "patients.write",
 		authOptions: duplicateAuthOptions,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId || !principal) {
-				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
-			}
+		idempotency: "optional_header",
+		handler: async ({ principal, organizationId, request, reply }) => {
 			const parsed = mergeSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return validationError(
@@ -158,15 +149,13 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				);
 			}
 
-			const result = await runWriteTx(async () =>
-				mergePatients({
-					organizationId,
-					primaryPatientId: parsed.data.primaryPatientId,
-					duplicatePatientId: parsed.data.duplicatePatientId,
-					performedByUserId: principal.userId ?? null,
-					reason: parsed.data.reason ?? null,
-				}),
-			);
+			const result = await mergePatients({
+				organizationId,
+				primaryPatientId: parsed.data.primaryPatientId,
+				duplicatePatientId: parsed.data.duplicatePatientId,
+				performedByUserId: principal.userId ?? null,
+				reason: parsed.data.reason ?? null,
+			});
 
 			if (!result.ok)
 				return reply
@@ -195,29 +184,25 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 	} as const;
 
 	/** «Это разные люди» — пара больше не предлагается. */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/duplicates/dismiss",
 		permission: "patients.write",
 		authOptions: duplicateAuthOptions,
+		idempotency: "optional_header",
 		schema: duplicateMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId || !principal) {
-				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
-			}
+		handler: async ({ principal, organizationId, request, reply }) => {
 			const parsed = dismissSchema.safeParse(request.body);
 			if (!parsed.success)
 				return validationError(reply, "Укажите две разные карточки.");
 
-			const result = await runWriteTx(async () =>
-				dismissDuplicatePair({
-					organizationId,
-					leftPatientId: parsed.data.leftPatientId,
-					rightPatientId: parsed.data.rightPatientId,
-					performedByUserId: principal.userId ?? null,
-					reason: parsed.data.reason ?? null,
-				}),
-			);
+			const result = await dismissDuplicatePair({
+				organizationId,
+				leftPatientId: parsed.data.leftPatientId,
+				rightPatientId: parsed.data.rightPatientId,
+				performedByUserId: principal.userId ?? null,
+				reason: parsed.data.reason ?? null,
+			});
 
 			if (!result.ok)
 				return validationError(reply, result.reason ?? "Пара не сохранена.");

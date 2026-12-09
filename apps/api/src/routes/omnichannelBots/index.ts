@@ -1,6 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineWebhookRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+	defineWebhookRoute,
+} from "../../core/routeFactories.js";
 import type { BotChannel } from "../../services/bots/types.js";
 import {
 	exportZipHandler,
@@ -92,7 +97,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * GET /api/bots/configs
 	 * Получение настроек всех ботов клиники (токены отдаются в замаскированном виде).
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/bots/configs",
 		permission: "communications.read",
@@ -104,14 +109,14 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * GET /api/messengers/overview & GET /api/bots/overview
 	 * Обзорный статус всех каналов мессенджеров клиники.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/messengers/overview",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
 		handler: async (ctx) => getMessengersOverviewHandler(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/bots/overview",
 		permission: "communications.read",
@@ -135,11 +140,12 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * POST /api/bots/configs
 	 * Сохранение / обновление конфигурации бота любого канала с шифрованием AES-256-GCM.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/bots/configs",
 		permission: "communications.write",
 		authOptions: BOTS_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		handler: async (ctx) => saveBotConfigHandler(ctx),
 	});
 
@@ -147,7 +153,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * GET /api/bots/:botId/status
 	 * Телеметрия, состояние задержек и счетчики сообщений рантайма бота.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/bots/:botId/status",
 		permission: "communications.read",
@@ -159,7 +165,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * GET /api/bots/metrics
 	 * Общие метрики движка ботов по всей системе.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/bots/metrics",
 		permission: "communications.read",
@@ -270,16 +276,16 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * GET /api/bots/inbox
 	 * Список активных диалогов во всех мессенджерах (Telegram, VK, WhatsApp, MAX).
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/bots/inbox",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async ({ organizationId, reply }) => {
+		handler: async ({ tx, organizationId, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "AuthRequired" });
 			}
-			const result = await fetchInboxConversations(organizationId);
+			const result = await fetchInboxConversations(organizationId, tx);
 			return reply.send(result);
 		},
 	});
@@ -288,20 +294,20 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * GET /api/bots/inbox/:senderId/messages
 	 * Полная хронологическая история переписки для выбранного контакта.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/bots/inbox/:senderId/messages",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
 		paramsSchema: senderParamsSchema,
-		handler: async ({ organizationId, params, request, reply }) => {
+		handler: async ({ tx, organizationId, params, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "AuthRequired" });
 			}
 			const { senderId } = params;
 			const channel = parseBotChannel(readQueryStringField(request.query, "channel"));
 
-			const result = await fetchInboxMessages(organizationId, senderId, channel);
+			const result = await fetchInboxMessages(organizationId, senderId, channel, tx);
 			return reply.send(result);
 		},
 	});
@@ -327,11 +333,12 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * POST /api/bots/chats/:senderId/takeover
 	 * Перехват диалога оператором (ставит автоответчик бота на паузу).
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/bots/chats/:senderId/takeover",
 		permission: "communications.write",
 		authOptions: BOTS_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		paramsSchema: senderParamsSchema,
 		handler: async ({ organizationId, principal, params, request, reply }) => {
 			if (!organizationId) {
@@ -362,11 +369,12 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * POST /api/bots/chats/:senderId/release
 	 * Возврат диалога боту (снимает паузу с автоответчика).
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/bots/chats/:senderId/release",
 		permission: "communications.write",
 		authOptions: BOTS_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		paramsSchema: senderParamsSchema,
 		handler: async ({ organizationId, params, request, reply }) => {
 			if (!organizationId) {
@@ -418,13 +426,14 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 	 * POST /api/bots/chats/:senderId/link-patient
 	 * Привязка активного чата к существующей или новой карте пациента.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/bots/chats/:senderId/link-patient",
 		permission: "communications.write",
 		authOptions: BOTS_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		paramsSchema: senderParamsSchema,
-		handler: async ({ organizationId, params, request, reply }) => {
+		handler: async ({ tx, organizationId, params, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "AuthRequired" });
 			}
@@ -440,7 +449,7 @@ export async function registerOmnichannelBotRoutes(app: FastifyInstance): Promis
 			const { senderId } = params;
 			const { channel, patientId, createNew } = parsed.data;
 
-			const res = await handleLinkPatient(organizationId, senderId, channel, patientId, createNew);
+			const res = await handleLinkPatient(organizationId, senderId, channel, patientId, createNew, tx);
 			if (!res.ok) {
 				return reply.code(res.statusCode || 400).send({ error: res.error, message: res.message });
 			}

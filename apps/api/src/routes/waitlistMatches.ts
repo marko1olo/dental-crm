@@ -13,12 +13,10 @@
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
-import { withTenantReadCtx } from "../db/rls.js";
+import { defineTenantQuery } from "../core/routeFactories.js";
 import { appointments, clinics, users } from "../db/schema.js";
 import { replyBadRequest } from "./routeErrors.js";
 import {
-	findWaitlistMatches,
 	loadActiveWaitlistRows,
 	matchWaitlistRowsToSlot,
 	type WaitlistMatch,
@@ -164,7 +162,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 	 * запроса: время и врач должны быть настоящими, иначе подбор сделан под
 	 * выдуманное окно.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/appointments/:appointmentId/waitlist-matches",
 		permission: "schedule.read",
@@ -173,7 +171,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 			allowAdminSecretBypass: true,
 			allowUnverifiedHeaderRead: true,
 		},
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			try {
 				const parsedParams = waitlistMatchParamsSchema.safeParse(request.params);
 				if (!parsedParams.success) {
@@ -181,40 +179,32 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 				}
 				const { appointmentId } = parsedParams.data;
 
-				const { appointment, timeZone } = await withTenantReadCtx(
-					organizationId,
-					async (tx) => {
-						const [apptRow] = await tx
-							.select({
-								id: appointments.id,
-								startsAt: appointments.startsAt,
-								endsAt: appointments.endsAt,
-								status: appointments.status,
-								doctorUserId: appointments.doctorUserId,
-								doctorName: users.fullName,
-							})
-							.from(appointments)
-							.leftJoin(users, eq(users.id, appointments.doctorUserId))
-							.where(
-								and(
-									eq(appointments.id, appointmentId),
-									eq(appointments.organizationId, organizationId),
-								),
-							)
-							.limit(1);
+				const [appointment] = await tx
+					.select({
+						id: appointments.id,
+						startsAt: appointments.startsAt,
+						endsAt: appointments.endsAt,
+						status: appointments.status,
+						doctorUserId: appointments.doctorUserId,
+						doctorName: users.fullName,
+					})
+					.from(appointments)
+					.leftJoin(users, eq(users.id, appointments.doctorUserId))
+					.where(
+						and(
+							eq(appointments.id, appointmentId),
+							eq(appointments.organizationId, organizationId),
+						),
+					)
+					.limit(1);
 
-						const [clinic] = await tx
-							.select({ timezone: clinics.timezone })
-							.from(clinics)
-							.where(eq(clinics.organizationId, organizationId))
-							.limit(1);
+				const [clinic] = await tx
+					.select({ timezone: clinics.timezone })
+					.from(clinics)
+					.where(eq(clinics.organizationId, organizationId))
+					.limit(1);
 
-						return {
-							appointment: apptRow,
-							timeZone: clinic?.timezone ?? "Europe/Samara",
-						};
-					},
-				);
+				const timeZone = clinic?.timezone ?? "Europe/Samara";
 
 				if (!appointment) {
 					return reply.code(404).send({
@@ -245,7 +235,8 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 					);
 				}
 
-				const report = await findWaitlistMatches({
+				const waitlistRows = await loadActiveWaitlistRows(tx, organizationId);
+				const report = matchWaitlistRowsToSlot(waitlistRows, {
 					organizationId,
 					startsAt: appointment.startsAt,
 					endsAt: appointment.endsAt,

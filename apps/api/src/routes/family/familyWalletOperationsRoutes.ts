@@ -1,7 +1,7 @@
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../security/tenantContext.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import { enforcePermissionWhenStaffKnown } from "../../security/permissions.js";
 import {
 	FamilyWalletError,
@@ -19,11 +19,12 @@ function extractHeaderKey(rawHeader: string | string[] | undefined): string | un
 
 export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 	// POST /api/finance/family/topup — пополнение кошелька
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/finance/family/topup",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
+		idempotency: "domain_managed",
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family wallet topup");
 			if (!organizationId) return;
@@ -55,9 +56,11 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 				};
 				return { success: true, data: payload, ...payload };
 			} catch (err: unknown) {
+				const rawStatusCode =
+					typeof err === "object" && err !== null ? Reflect.get(err, "statusCode") : undefined;
 				const statusCode =
-					typeof err === "object" && err !== null && "statusCode" in err && typeof (err as { statusCode?: unknown }).statusCode === "number"
-						? ((err as { statusCode: number }).statusCode)
+					typeof rawStatusCode === "number"
+						? rawStatusCode
 						: err instanceof FamilyWalletError
 							? err.statusCode
 							: 500;

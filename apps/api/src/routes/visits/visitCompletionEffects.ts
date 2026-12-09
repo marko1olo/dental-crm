@@ -39,28 +39,30 @@ export async function executeVisitCompletionSideEffects({
 }: VisitCompletionPayload): Promise<void> {
 	try {
 		await withTenantWriteCtx(orgId, async (tx) => {
-			if (visit.appointmentId) {
-				await tx
-					.update(appointments)
-					.set({ status: "completed" })
-					.where(
-						and(
-							eq(appointments.id, visit.appointmentId),
-							eq(appointments.organizationId, orgId),
-						),
-					);
-				const appointmentId = visit.appointmentId;
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(orgId, {
-						type: "APPOINTMENT_UPDATED",
-						payload: {
-							appointmentId,
-							visitId: visit.id,
-							status: "completed",
-						},
+			await withSavepoint(tx, async (spTx) => {
+				if (visit.appointmentId) {
+					await spTx
+						.update(appointments)
+						.set({ status: "completed" })
+						.where(
+							and(
+								eq(appointments.id, visit.appointmentId),
+								eq(appointments.organizationId, orgId),
+							),
+						);
+					const appointmentId = visit.appointmentId;
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(orgId, {
+							type: "APPOINTMENT_UPDATED",
+							payload: {
+								appointmentId,
+								visitId: visit.id,
+								status: "completed",
+							},
+						});
 					});
-				});
-			}
+				}
+			});
 
 			// Каноническое списание расходных материалов по техкартам (BOM - Мандаты 8e, 8v, 8bo)
 			// Списание происходит строго 1 раз на сервере в транзакции с RLS (в SAVEPOINT, чтобы сбой BOM не отравил транзакцию)
@@ -92,6 +94,32 @@ export async function executeVisitCompletionSideEffects({
 				}
 			}
 
+			if (visit.patientId) {
+				const patientId = visit.patientId;
+				try {
+					await withSavepoint(tx, async () => {
+						await TelegramPostOpCarePipeline.schedulePostVisitSurveyIfNeeded({
+							organizationId: orgId,
+							clinicId: orgId,
+							visitId: visit.id,
+							patientId,
+							doctorId: doctorId ?? null,
+							appointmentId: visit.appointmentId,
+							diagnosis: visit.diagnosis,
+							treatmentPlan: visit.treatmentPlan,
+							complaint: visit.complaint,
+							objectiveStatus: visit.objectiveStatus,
+							doctorSummary: visit.doctorSummary,
+						});
+					});
+				} catch (postOpError) {
+					log.warn(
+						{ error: postOpError, visitId: visit.id },
+						"Не удалось автоматически поставить опрос после приёма (не блокирует подписание)",
+					);
+				}
+			}
+
 			onTenantTxCommit(() => {
 				void enqueueVisitUnitMarginRecompute(orgId, visit.id, "visit_completed");
 				void runDetachedInTenantCtx(orgId, async () => {
@@ -108,29 +136,6 @@ export async function executeVisitCompletionSideEffects({
 		log.warn(
 			{ error: txErr, visitId: visit.id },
 			"Побочный эффект обновления приёма при завершении визита завершился с предупреждением (не блокирует подписание)",
-		);
-	}
-
-	try {
-		if (visit.patientId) {
-			await TelegramPostOpCarePipeline.schedulePostVisitSurveyIfNeeded({
-				organizationId: orgId,
-				clinicId: orgId,
-				visitId: visit.id,
-				patientId: visit.patientId,
-				doctorId: doctorId ?? null,
-				appointmentId: visit.appointmentId,
-				diagnosis: visit.diagnosis,
-				treatmentPlan: visit.treatmentPlan,
-				complaint: visit.complaint,
-				objectiveStatus: visit.objectiveStatus,
-				doctorSummary: visit.doctorSummary,
-			});
-		}
-	} catch (postOpError) {
-		log.warn(
-			{ error: postOpError, visitId: visit.id },
-			"Не удалось автоматически поставить опрос после приёма (не блокирует подписание)",
 		);
 	}
 }

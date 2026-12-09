@@ -8,13 +8,12 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
 import {
 	confirmPaymentSagaTerminal,
 	initiatePaymentSaga,
 	reconcilePaymentSaga,
 } from "../../services/payments/paymentSagaEngine.js";
-import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 
 const PAYMENT_SAGA_AUTH = {
 	allowClinicTokenWithoutStaff: true,
@@ -22,19 +21,13 @@ const PAYMENT_SAGA_AUTH = {
 } as const;
 
 export function registerPaymentSagaRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sagas/initiate",
 		permission: "finance.write",
 		authOptions: PAYMENT_SAGA_AUTH,
-		handler: async ({ organizationId, request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.status(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный Idempotency-Key (ожидается UUID).",
-				});
-			}
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = initiatePaymentSagaInputSchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.status(400).send({
@@ -43,7 +36,7 @@ export function registerPaymentSagaRoutes(app: FastifyInstance): void {
 					issues: parsed.error.issues,
 				});
 			}
-			const result = await initiatePaymentSaga(organizationId, parsed.data);
+			const result = await initiatePaymentSaga(organizationId, parsed.data, tx);
 			return reply.status(200).send(result);
 		},
 	});

@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { db, dbRaw } from "../../db/client.js";
 import {
 	fiscalReceiptQueue,
 	generatedDocuments,
@@ -47,10 +47,14 @@ function generatePosChecksum(
 function isDbErr(err: unknown): boolean {
 	if (!err) return false;
 	const msg = err instanceof Error ? err.message : String(err);
+	const rawCause =
+		typeof err === "object" && err !== null && "cause" in err
+			? Reflect.get(err, "cause")
+			: undefined;
 	const causeMsg =
-		(err as { cause?: unknown })?.cause instanceof Error
-			? ((err as { cause: Error }).cause.message ?? "")
-			: String((err as { cause?: unknown })?.cause ?? "");
+		rawCause instanceof Error
+			? (rawCause.message ?? "")
+			: String(rawCause ?? "");
 	const combined = `${msg} ${causeMsg}`;
 	return (
 		/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT|getaddrinfo|Connection terminated|Client has encountered a connection error|password authentication failed/i.test(
@@ -108,13 +112,13 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		);
 
 		try {
-			await db.execute(
+			await dbRaw.execute(
 				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
 			);
-			await db.execute(
+			await dbRaw.execute(
 				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
 			);
-			await db.execute(
+			await dbRaw.execute(
 				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
 			);
 			await purgeFixtureOrganizations([ORG_ID]);

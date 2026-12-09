@@ -6,7 +6,7 @@
 
 import { createMedicalWasteLogDtoSchema } from "@dental/shared";
 import { desc, eq } from "drizzle-orm";
-import type { TenantDb } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import { medicalWasteLogs, users } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
@@ -53,8 +53,8 @@ export async function handleGetMedicalWaste({
 }
 
 export async function handlePostMedicalWaste({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -67,33 +67,33 @@ export async function handlePostMedicalWaste({
 	}
 	const data = parsed.data;
 
-	const [log] = await runWriteTx((tx) =>
-		tx
-			.insert(medicalWasteLogs)
-			.values({
-				organizationId,
-				operationType: data.operationType,
-				logDate: new Date(data.logDate),
-				wasteClass: data.wasteClass,
-				wasteDescription: data.wasteDescription,
-				packageType: data.packageType,
-				packageCount: data.packageCount,
-				weightKg: String(data.weightKg),
-				volumeLiters: data.volumeLiters ? String(data.volumeLiters) : null,
-				disinfectionMethod: data.disinfectionMethod,
-				disinfectantUsed: data.disinfectantUsed ?? null,
-				disposalCompany: data.disposalCompany ?? null,
-				contractNumber: data.contractNumber ?? null,
-				transferActNumber: data.transferActNumber ?? null,
-				responsibleStaffId: data.responsibleStaffId ?? null,
-				notes: data.notes ?? null,
-			})
-			.returning(),
-	);
+	const [log] = await tx
+		.insert(medicalWasteLogs)
+		.values({
+			organizationId,
+			operationType: data.operationType,
+			logDate: new Date(data.logDate),
+			wasteClass: data.wasteClass,
+			wasteDescription: data.wasteDescription,
+			packageType: data.packageType,
+			packageCount: data.packageCount,
+			weightKg: String(data.weightKg),
+			volumeLiters: data.volumeLiters ? String(data.volumeLiters) : null,
+			disinfectionMethod: data.disinfectionMethod,
+			disinfectantUsed: data.disinfectantUsed ?? null,
+			disposalCompany: data.disposalCompany ?? null,
+			contractNumber: data.contractNumber ?? null,
+			transferActNumber: data.transferActNumber ?? null,
+			responsibleStaffId: data.responsibleStaffId ?? null,
+			notes: data.notes ?? null,
+		})
+		.returning();
 
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_WASTE_LOG_ADDED",
-		payload: log,
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_WASTE_LOG_ADDED",
+			payload: log,
+		});
 	});
 
 	return reply.code(201).send(log);

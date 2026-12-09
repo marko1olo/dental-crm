@@ -1,7 +1,7 @@
 import { calculateDmsCoverage, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { insuranceContracts } from "../../../db/schema.js";
 import {
 	INSURANCE_CONTRACT_NOT_FOUND,
@@ -20,48 +20,44 @@ const INSURANCE_READ_AUTH = {
 
 export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 	// GET all insurance contracts for the organization
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/insurance/contracts",
 		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
 		authOptions: INSURANCE_READ_AUTH,
-		handler: async ({ organizationId: orgId, runReadTx }) => {
-			const contracts = await runReadTx((tx) =>
-				tx
-					.select()
-					.from(insuranceContracts)
-					.where(
-						and(
-							eq(insuranceContracts.organizationId, orgId),
-							eq(insuranceContracts.isActive, true),
-						),
-					)
-					.orderBy(insuranceContracts.companyName),
-			);
+		handler: async ({ tx, organizationId: orgId }) => {
+			const contracts = await tx
+				.select()
+				.from(insuranceContracts)
+				.where(
+					and(
+						eq(insuranceContracts.organizationId, orgId),
+						eq(insuranceContracts.isActive, true),
+					),
+				)
+				.orderBy(insuranceContracts.companyName);
 
 			return contracts.map(formatInsuranceContractResponse);
 		},
 	});
 
 	// GET all known statutory insurers and clinic's active contracts
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/insurance/insurers",
 		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
 		authOptions: INSURANCE_READ_AUTH,
-		handler: async ({ organizationId: orgId, reply, runReadTx }) => {
-			const activeContracts = await runReadTx((tx) =>
-				tx
-					.select()
-					.from(insuranceContracts)
-					.where(
-						and(
-							eq(insuranceContracts.organizationId, orgId),
-							eq(insuranceContracts.isActive, true),
-						),
-					)
-					.orderBy(insuranceContracts.companyName),
-			);
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			const activeContracts = await tx
+				.select()
+				.from(insuranceContracts)
+				.where(
+					and(
+						eq(insuranceContracts.organizationId, orgId),
+						eq(insuranceContracts.isActive, true),
+					),
+				)
+				.orderBy(insuranceContracts.companyName);
 
 			const statutoryList = Object.entries(INSURER_DIRECTORY).map(([key, info]) => ({
 				key,
@@ -95,12 +91,12 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 	});
 
 	// GET a single contract by id
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/insurance/contracts/:contractId",
 		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
 		authOptions: INSURANCE_READ_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const rawParams = request.params;
 			const contractId =
 				typeof rawParams === "object" &&
@@ -116,18 +112,16 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const [contract] = await runReadTx((tx) =>
-				tx
-					.select()
-					.from(insuranceContracts)
-					.where(
-						and(
-							eq(insuranceContracts.id, contractId),
-							eq(insuranceContracts.organizationId, orgId),
-						),
-					)
-					.limit(1),
-			);
+			const [contract] = await tx
+				.select()
+				.from(insuranceContracts)
+				.where(
+					and(
+						eq(insuranceContracts.id, contractId),
+						eq(insuranceContracts.organizationId, orgId),
+					),
+				)
+				.limit(1);
 
 			if (!contract)
 				return reply.code(404).send({
@@ -139,12 +133,12 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 	});
 
 	// POST calculate coverage and co-payment for an invoice or treatment plan
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/insurance/contracts/:contractId/calculate-coverage",
 		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
 		authOptions: INSURANCE_READ_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const rawParams = request.params;
 			const contractId =
 				typeof rawParams === "object" &&
@@ -160,18 +154,16 @@ export async function registerPolicyQueryRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const [contract] = await runReadTx((tx) =>
-				tx
-					.select()
-					.from(insuranceContracts)
-					.where(
-						and(
-							eq(insuranceContracts.id, contractId),
-							eq(insuranceContracts.organizationId, orgId),
-						),
-					)
-					.limit(1),
-			);
+			const [contract] = await tx
+				.select()
+				.from(insuranceContracts)
+				.where(
+					and(
+						eq(insuranceContracts.id, contractId),
+						eq(insuranceContracts.organizationId, orgId),
+					),
+				)
+				.limit(1);
 
 			if (!contract || !contract.isActive) {
 				return reply.code(404).send({

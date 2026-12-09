@@ -3,7 +3,10 @@ import { and, desc, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { calculateAge } from "@dental/shared";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { generatedDocuments, patientRelationships, patients } from "../../db/schema.js";
 import { ensurePatientInOrganization } from "../odontogram/planHelpers.js";
 
@@ -99,22 +102,21 @@ const syncLegalRepresentativeSchema = z.object({
 }).strict();
 
 export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/bravery-diploma",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: PEDIATRIC_AUTH,
-		handler: async ({ organizationId, request, reply, runReadTx }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
-			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
+			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
 			try {
-				const dbDocs = await runReadTx(async (tx) =>
-				tx.select().from(generatedDocuments)
+				const dbDocs = await tx.select().from(generatedDocuments)
 					.where(
 						and(
 							eq(generatedDocuments.organizationId, organizationId),
@@ -126,8 +128,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 							)
 						)
 					)
-					.orderBy(desc(generatedDocuments.createdAt)),
-			);
+					.orderBy(desc(generatedDocuments.createdAt));
 
 			const mappedFromDb: BraveryDiplomaRecord[] = dbDocs.map((doc) => {
 				let payload: Partial<BraveryDiplomaRecord> = {};
@@ -160,16 +161,17 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/bravery-diploma",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: PEDIATRIC_AUTH,
-		handler: async ({ organizationId, request, reply, runWriteTx }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
-			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
+			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
@@ -183,7 +185,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			const diplomaId = randomUUID();
 
 			try {
-				const responsePayload = await runWriteTx(async (tx) => {
 				const [patientRow] = await tx
 					.select({
 						fullName: patients.fullName,
@@ -230,10 +231,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					payloadJson: JSON.stringify(diplomaRecord),
 				});
 
-				return { success: true, diploma: diplomaRecord };
-			});
-
-			return reply.code(201).send(responsePayload);
+				return reply.code(201).send({ success: true, diploma: diplomaRecord });
 		} catch (error) {
 			request.log.error({ error, patientId, diplomaId }, "Failed to persist bravery diploma into PostgreSQL 18");
 			return reply.code(500).send({ error: "DatabaseError", message: "Не удалось сохранить диплом за храбрость в базу данных" });
@@ -241,22 +239,21 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/parent-memo",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: PEDIATRIC_AUTH,
-		handler: async ({ organizationId, request, reply, runReadTx }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
-			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
+			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
 			try {
-				const dbDocs = await runReadTx(async (tx) =>
-				tx.select().from(generatedDocuments)
+				const dbDocs = await tx.select().from(generatedDocuments)
 					.where(
 						and(
 							eq(generatedDocuments.organizationId, organizationId),
@@ -268,8 +265,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 							)
 						)
 					)
-					.orderBy(desc(generatedDocuments.createdAt)),
-			);
+					.orderBy(desc(generatedDocuments.createdAt));
 
 			const mappedFromDb: ParentMemoRecord[] = dbDocs.map((doc) => {
 				let payload: Partial<ParentMemoRecord> = {};
@@ -313,16 +309,17 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/parent-memo",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: PEDIATRIC_AUTH,
-		handler: async ({ organizationId, request, reply, runWriteTx }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
-			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
+			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
@@ -336,7 +333,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			const memoId = randomUUID();
 
 			try {
-				const responsePayload = await runWriteTx(async (tx) => {
 				const [patientRow] = await tx
 					.select({
 						fullName: patients.fullName,
@@ -400,10 +396,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					payloadJson: JSON.stringify(memoRecord),
 				});
 
-				return { success: true, memo: memoRecord };
-			});
-
-			return reply.code(201).send(responsePayload);
+				return reply.code(201).send({ success: true, memo: memoRecord });
 		} catch (error) {
 			request.log.error({ error, patientId, memoId }, "Failed to persist parent memo into PostgreSQL 18");
 			return reply.code(500).send({ error: "DatabaseError", message: "Не удалось сохранить памятку родителям в базу данных" });
@@ -411,21 +404,20 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/legal-representative",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: PEDIATRIC_AUTH,
-		handler: async ({ organizationId, request, reply, runReadTx }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
-			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
+			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
 			try {
-				const representative = await runReadTx(async (tx) => {
 				const rels = await tx
 					.select({
 						id: patientRelationships.id,
@@ -452,7 +444,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					.limit(1);
 
 				if (rels.length === 0 || !rels[0]) {
-					return null;
+					return reply.send({ success: true, representative: null });
 				}
 
 				const rel = rels[0];
@@ -479,7 +471,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				else if (rel.relationshipType === "guardian" || rel.relationshipType === "Опекун") roleRu = "Опекун";
 				else if (rel.relationshipType === "adopter" || rel.relationshipType === "Усыновитель") roleRu = "Усыновитель";
 
-				return {
+				const representative = {
 					id: rel.id,
 					patientId: rel.patientId,
 					relatedPatientId: rel.relatedPatientId,
@@ -490,9 +482,8 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					...(rel.documentProofNumber ? { statutoryDocument: rel.documentProofNumber } : {}),
 					...(rel.notes ? { notes: rel.notes } : {}),
 				};
-			});
 
-			return reply.send({ success: true, representative });
+				return reply.send({ success: true, representative });
 		} catch (error) {
 			request.log.error({ error, patientId }, "Failed to fetch legal representative from PostgreSQL 18");
 			return reply.code(500).send({ error: "DatabaseError", message: "Не удалось получить законного представителя" });
@@ -500,16 +491,17 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/legal-representative",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: PEDIATRIC_AUTH,
-		handler: async ({ organizationId, request, reply, runWriteTx }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
-			if (!(await ensurePatientInOrganization(patientId, organizationId))) {
+			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
@@ -531,7 +523,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					: "Законный представитель (родитель / опекун)");
 
 			try {
-				const responsePayload = await runWriteTx(async (tx) => {
 				const existingRels = await tx
 					.select()
 					.from(patientRelationships)
@@ -653,10 +644,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					isLegalRepresentative: true,
 				};
 
-				return { success: true, representative: representativeResult };
-			});
-
-			return reply.code(200).send(responsePayload);
+				return reply.code(200).send({ success: true, representative: representativeResult });
 		} catch (error) {
 			request.log.error({ error, patientId }, "Failed to sync legal representative into PostgreSQL 18");
 			return reply.code(500).send({ error: "DatabaseError", message: "Не удалось сохранить законного представителя в базу данных" });

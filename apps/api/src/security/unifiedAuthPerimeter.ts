@@ -642,7 +642,16 @@ export async function executeIdempotentMutationTx<TResult>(
 	const retryAfter = pluginConfig?.retryAfterSeconds ?? 1;
 	const rawKey = extractIdempotencyKey(request, pluginConfig?.headerName);
 
-	if (effectiveRequireHeader && (!rawKey || !isValidUuid(rawKey))) {
+	if (rawKey && !isValidUuid(rawKey)) {
+		reply.code(400).send({
+			error: "InvalidIdempotencyKey",
+			message:
+				"Заголовок Idempotency-Key должен содержать валидный UUID (рекомендуется UUIDv7).",
+		});
+		return undefined;
+	}
+
+	if (effectiveRequireHeader && !rawKey) {
 		reply.code(400).send({
 			error: "IdempotencyKeyRequired",
 			message:
@@ -651,7 +660,7 @@ export async function executeIdempotentMutationTx<TResult>(
 		return undefined;
 	}
 
-	if (!rawKey || !isValidUuid(rawKey)) {
+	if (!rawKey) {
 		return runDirectMutationWithoutIdempotency(organizationId, reply, execute);
 	}
 

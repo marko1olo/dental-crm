@@ -1,6 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { defineStreamRoute, type TenantTxRunner, type VerifiedPrincipal } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+	type TenantMutationContext,
+	type TenantQueryContext,
+} from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	toothStateHistory,
@@ -138,13 +143,14 @@ function parseEndoParams(rawParams: unknown) {
  */
 export function registerEndoRoutes(app: FastifyInstance): void {
 	// Хендлер чтения эндодонтии (GET)
-	const getEndoHandler = async (
-		principal: VerifiedPrincipal | null,
-		organizationId: string,
-		runReadTx: TenantTxRunner,
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
+	const getEndoHandler = async ({
+		tx,
+		principal,
+		organizationId,
+		request,
+		reply,
+		afterRead,
+	}: TenantQueryContext) => {
 		// 152-ФЗ / 323-ФЗ ст. 13: Врачебная тайна
 		const staffRole =
 			principal?.role ??
@@ -155,11 +161,13 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 
 		// Fail-closed для анонимов без токена сотрудника
 		if (!staffRole) {
-			await auditMedicalAccessFromRequest(request, {
-				organizationId,
-				patientId: params.patientId || "unknown",
-				action: "ACCESS_DENIED_ENDO",
-				diagnosis: "Попытка анонимного доступа к эндодонтической карте (152-ФЗ)",
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId: params.patientId || "unknown",
+					action: "ACCESS_DENIED_ENDO",
+					diagnosis: "Попытка анонимного доступа к эндодонтической карте (152-ФЗ)",
+				});
 			});
 			return reply.code(403).send({
 				error: "PermissionDenied",
@@ -171,11 +179,13 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 
 		const evalAccess = evaluateClinicalAccess(staffRole);
 		if (!evalAccess.hasClinicalAccess) {
-			await auditMedicalAccessFromRequest(request, {
-				organizationId,
-				patientId: params.patientId || "unknown",
-				action: "ACCESS_DENIED_ENDO",
-				diagnosis: "Попытка несанкционированного доступа к эндодонтической карте неклиническим персоналом",
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId: params.patientId || "unknown",
+					action: "ACCESS_DENIED_ENDO",
+					diagnosis: "Попытка несанкционированного доступа к эндодонтической карте неклиническим персоналом",
+				});
 			});
 			return reply.code(403).send({
 				error: "PermissionDenied",
@@ -211,15 +221,13 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			clinicalData: unknown;
 		} | undefined;
 		try {
-			const loaded = await runReadTx(async (tx) => {
-				const foundPatient = await ensurePatientInOrganization(
-					patientId,
-					organizationId,
-					tx,
-				);
-				if (!foundPatient) {
-					return { patientExists: null, firstRow: undefined };
-				}
+			const foundPatient = await ensurePatientInOrganization(
+				patientId,
+				organizationId,
+				tx,
+			);
+			patientExists = foundPatient;
+			if (foundPatient) {
 				const [row] = await tx
 					.select({
 						toothNumber: toothStates.toothNumber,
@@ -238,10 +246,8 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 						),
 					)
 					.limit(1);
-				return { patientExists: foundPatient, firstRow: row };
-			});
-			patientExists = loaded.patientExists;
-			firstRow = loaded.firstRow;
+				firstRow = row;
+			}
 		} catch (dbErr) {
 			if (isDbUnavailable(dbErr)) {
 				return reply.code(503).send({
@@ -280,11 +286,13 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			};
 		}
 
-		await auditMedicalAccessFromRequest(request, {
-			organizationId,
-			patientId,
-			action: "VIEW_ENDO_CHART",
-			diagnosis: `Просмотр параметров корневых каналов зуба #${toothNumber}`,
+		afterRead(async () => {
+			await auditMedicalAccessFromRequest(request, {
+				organizationId,
+				patientId,
+				action: "VIEW_ENDO_CHART",
+				diagnosis: `Просмотр параметров корневых каналов зуба #${toothNumber}`,
+			});
 		});
 
 		if (!tooth) {
@@ -338,13 +346,13 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 	};
 
 	// Хендлер записи эндодонтии (POST)
-	const postEndoHandler = async (
-		principal: VerifiedPrincipal | null,
-		organizationId: string,
-		runWriteTx: TenantTxRunner,
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
+	const postEndoHandler = async ({
+		tx,
+		principal,
+		organizationId,
+		request,
+		reply,
+	}: TenantMutationContext) => {
 		// 152-ФЗ / 323-ФЗ ст. 13: Врачебная тайна и запись
 		const staffRole =
 			principal?.role ??
@@ -501,77 +509,88 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 		};
 
 		try {
-			const txResult = await runWriteTx(async (tx) => {
-				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-					return { kind: "patient_not_found" as const };
-				}
-				const [existing] = await tx
-					.select({
-						state: toothStates.state,
-						surfaces: toothStates.surfaces,
-						notes: toothStates.notes,
-						canalMeasurements: toothStates.canalMeasurements,
-					})
-					.from(toothStates)
-					.where(
-						and(
-							eq(toothStates.organizationId, organizationId),
-							eq(toothStates.patientId, patientId),
-							eq(toothStates.toothNumber, toothNumber),
-						),
-					)
-					.limit(1);
+			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
+				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
+			}
+			const [existing] = await tx
+				.select({
+					state: toothStates.state,
+					surfaces: toothStates.surfaces,
+					notes: toothStates.notes,
+					canalMeasurements: toothStates.canalMeasurements,
+				})
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, organizationId),
+						eq(toothStates.patientId, patientId),
+						eq(toothStates.toothNumber, toothNumber),
+					),
+				)
+				.limit(1);
 
-				// Ликвидация подлога диагноза: если у пациента пульпит (K04.0), диагноз сохраняется!
-				// При наложении Ca(OH)2 не навязываем принудительно Periodontitis, если исходно был Pulpitis.
-				const isPulpitis = existing?.state === "Pulpitis" || (parsed.data.state && /pulpitis/i.test(parsed.data.state));
-				const defaultStateByStage = parsed.data.stageStamp === "TEMP_CAOH2"
-					? (isPulpitis ? "Pulpitis" : (existing?.state || "Pulpitis"))
-					: "Root_Canal_Treated";
+			// Ликвидация подлога диагноза: если у пациента пульпит (K04.0), диагноз сохраняется!
+			// При наложении Ca(OH)2 не навязываем принудительно Periodontitis, если исходно был Pulpitis.
+			const isPulpitis = existing?.state === "Pulpitis" || (parsed.data.state && /pulpitis/i.test(parsed.data.state));
+			const defaultStateByStage = parsed.data.stageStamp === "TEMP_CAOH2"
+				? (isPulpitis ? "Pulpitis" : (existing?.state || "Pulpitis"))
+				: "Root_Canal_Treated";
 
-				const targetState =
-					parsed.data.state ||
-					existing?.state ||
-					defaultStateByStage;
+			const targetState =
+				parsed.data.state ||
+				existing?.state ||
+				defaultStateByStage;
 
-				const targetSurfaces = parsed.data.surfaces || existing?.surfaces || null;
+			const targetSurfaces = parsed.data.surfaces || existing?.surfaces || null;
 
-				// Защита заметок врача: если notes не передан или пустой — сохраняем существующий existing.notes
-				const finalNotesText = clinicalNotesText.trim().length > 0 ? clinicalNotesText : (existing?.notes ?? "");
+			// Защита заметок врача: если notes не передан или пустой — сохраняем существующий existing.notes
+			const finalNotesText = clinicalNotesText.trim().length > 0 ? clinicalNotesText : (existing?.notes ?? "");
 
-				const canalSummary = sanitizedCanals
-					.map((c) => {
-						const obli = c.isObliterated ? " [облитерирован]" : "";
-						const apex = c.apexLocatorReading ? ` [Apex: ${c.apexLocatorReading}]` : "";
-						return `${c.canalName}: WL ${c.workingLengthMm || "—"} мм (${c.masterFile || c.masterApicalFile || "MAF"}/${c.taper || ""}, ${c.obturationTechnique || "обтурация"})${apex}${obli}`;
-					})
-					.join("; ");
+			const canalSummary = sanitizedCanals
+				.map((c) => {
+					const obli = c.isObliterated ? " [облитерирован]" : "";
+					const apex = c.apexLocatorReading ? ` [Apex: ${c.apexLocatorReading}]` : "";
+					return `${c.canalName}: WL ${c.workingLengthMm || "—"} мм (${c.masterFile || c.masterApicalFile || "MAF"}/${c.taper || ""}, ${c.obturationTechnique || "обтурация"})${apex}${obli}`;
+				})
+				.join("; ");
 
-				const endoReason = `Эндодонтия #${toothNumber} [${sanitizedCanals.length} к.]: ${canalSummary || "обработка и обтурация"}`;
+			const endoReason = `Эндодонтия #${toothNumber} [${sanitizedCanals.length} к.]: ${canalSummary || "обработка и обтурация"}`;
 
-				await tx.insert(toothStateHistory).values({
+			await tx.insert(toothStateHistory).values({
+				organizationId,
+				patientId,
+				visitId: parsed.data.visitId ?? null,
+				toothNumber,
+				previousState: existing?.state ?? null,
+				newState: targetState,
+				previousSurfaces: existing?.surfaces ?? null,
+				newSurfaces: targetSurfaces,
+				clinicalData: clinicalData,
+				canalMeasurements: enrichedCanals,
+				changedByUserId: actorUserId && UUID_SHAPE.test(actorUserId) ? actorUserId : null,
+				reason: endoReason,
+				changedAt: now,
+			});
+
+			// Атомарный Drizzle Upsert без деструктивного delete
+			const [upsertedRow] = await tx
+				.insert(toothStates)
+				.values({
 					organizationId,
 					patientId,
-					visitId: parsed.data.visitId ?? null,
 					toothNumber,
-					previousState: existing?.state ?? null,
-					newState: targetState,
-					previousSurfaces: existing?.surfaces ?? null,
-					newSurfaces: targetSurfaces,
+					state: targetState,
+					surfaces: targetSurfaces,
+					notes: finalNotesText,
 					clinicalData: clinicalData,
 					canalMeasurements: enrichedCanals,
-					changedByUserId: actorUserId && UUID_SHAPE.test(actorUserId) ? actorUserId : null,
-					reason: endoReason,
-					changedAt: now,
-				});
-
-				// Атомарный Drizzle Upsert без деструктивного delete (Мандат 8bk / SEV-1)
-				const [upsertedRow] = await tx
-					.insert(toothStates)
-					.values({
-						organizationId,
-						patientId,
-						toothNumber,
+					updatedAt: now,
+					isSynced: false,
+					version: 1,
+				})
+				.onConflictDoUpdate({
+					target: [toothStates.organizationId, toothStates.patientId, toothStates.toothNumber],
+					set: {
 						state: targetState,
 						surfaces: targetSurfaces,
 						notes: finalNotesText,
@@ -579,58 +598,38 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 						canalMeasurements: enrichedCanals,
 						updatedAt: now,
 						isSynced: false,
-						version: 1,
-					})
-					.onConflictDoUpdate({
-						target: [toothStates.organizationId, toothStates.patientId, toothStates.toothNumber],
-						set: {
-							state: targetState,
-							surfaces: targetSurfaces,
-							notes: finalNotesText,
-							clinicalData: clinicalData,
-							canalMeasurements: enrichedCanals,
-							updatedAt: now,
-							isSynced: false,
-							version: sql`${toothStates.version} + 1`,
-						},
-					})
-					.returning({
-						toothNumber: toothStates.toothNumber,
-						state: toothStates.state,
-						surfaces: toothStates.surfaces,
-						notes: toothStates.notes,
-						clinicalData: toothStates.clinicalData,
-						canalMeasurements: toothStates.canalMeasurements,
-					});
-
-				const resolvedClinicalData: EndoToothClinicalData = {
-					...clinicalData,
-					notes: finalNotesText,
-				};
-
-				const responsePayload = {
-					toothNumber: upsertedRow?.toothNumber ?? toothNumber,
-					state: upsertedRow?.state ?? targetState,
-					surfaces: upsertedRow?.surfaces ?? targetSurfaces,
-					notes: upsertedRow?.notes ?? finalNotesText,
-					canalMeasurements: upsertedRow?.canalMeasurements ?? sanitizedCanals,
-					clinicalData: resolvedClinicalData,
-				};
-
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(organizationId, {
-						type: "UPDATE_ODONTOGRAM",
-						payload: { patientId, states: [responsePayload] },
-					});
+						version: sql`${toothStates.version} + 1`,
+					},
+				})
+				.returning({
+					toothNumber: toothStates.toothNumber,
+					state: toothStates.state,
+					surfaces: toothStates.surfaces,
+					notes: toothStates.notes,
+					clinicalData: toothStates.clinicalData,
+					canalMeasurements: toothStates.canalMeasurements,
 				});
 
-				return { kind: "ok" as const, payload: responsePayload };
-			});
+			const resolvedClinicalData: EndoToothClinicalData = {
+				...clinicalData,
+				notes: finalNotesText,
+			};
 
-			if (txResult.kind === "patient_not_found") {
-				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
-			}
-			const updated = txResult.payload;
+			const updated = {
+				toothNumber: upsertedRow?.toothNumber ?? toothNumber,
+				state: upsertedRow?.state ?? targetState,
+				surfaces: upsertedRow?.surfaces ?? targetSurfaces,
+				notes: upsertedRow?.notes ?? finalNotesText,
+				canalMeasurements: upsertedRow?.canalMeasurements ?? sanitizedCanals,
+				clinicalData: resolvedClinicalData,
+			};
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "UPDATE_ODONTOGRAM",
+					payload: { patientId, states: [updated] },
+				});
+			});
 
 			return reply.send({ success: true, data: updated, ...updated });
 		} catch (dbErr) {
@@ -645,21 +644,20 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 	};
 
 	// Регистрация канонического пути (в хендлере поддержан алиас :tooth)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/tooth-states/:toothNumber/endo",
 		permission: "clinical.read",
 		authOptions: ENDO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runReadTx, request, reply }) =>
-			getEndoHandler(principal, organizationId, runReadTx, request, reply),
+		handler: getEndoHandler,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/tooth-states/:toothNumber/endo",
 		permission: "clinical.write",
 		authOptions: ENDO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			postEndoHandler(principal, organizationId, runWriteTx, request, reply),
+		idempotency: "optional_header",
+		handler: postEndoHandler,
 	});
 }
 

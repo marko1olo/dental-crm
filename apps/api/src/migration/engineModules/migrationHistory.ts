@@ -76,6 +76,7 @@ export async function listQuarantine(
 	runId: string,
 	limit = 200,
 	cursor?: string,
+	externalTx?: TenantDb,
 ): Promise<MigrationQuarantineItem[]> {
 	const parsedCursor = decodeBooleanTimestampIdCursor(cursor);
 	const baseConditions = [
@@ -103,7 +104,7 @@ export async function listQuarantine(
 		}
 	}
 
-	const rows = await withTenantReadCtx(organizationId, async (tx) =>
+	const loadRows = async (tx: TenantDb) =>
 		tx
 			.select({
 				id: migrationQuarantineRecords.id,
@@ -132,8 +133,10 @@ export async function listQuarantine(
 				asc(migrationQuarantineRecords.createdAt),
 				asc(migrationQuarantineRecords.id),
 			)
-			.limit(limit),
-	);
+			.limit(limit);
+	const rows = externalTx
+		? await loadRows(externalTx)
+		: await withTenantReadCtx(organizationId, loadRows);
 
 	return rows.map((row) => ({
 		id: row.id,
@@ -154,15 +157,18 @@ export async function listQuarantine(
 export async function listRuns(
 	organizationId: string,
 	limit = 50,
+	externalTx?: TenantDb,
 ): Promise<MigrationRunSummary[]> {
-	const rows = await withTenantReadCtx(organizationId, async (tx) =>
+	const loadRows = async (tx: TenantDb) =>
 		tx
 			.select()
 			.from(migrationRuns)
 			.where(eq(migrationRuns.organizationId, organizationId))
 			.orderBy(desc(migrationRuns.createdAt))
-			.limit(limit),
-	);
+			.limit(limit);
+	const rows = externalTx
+		? await loadRows(externalTx)
+		: await withTenantReadCtx(organizationId, loadRows);
 	return rows.map(summaryFrom);
 }
 

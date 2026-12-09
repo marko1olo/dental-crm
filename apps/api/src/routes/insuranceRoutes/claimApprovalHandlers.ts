@@ -9,7 +9,10 @@ import {
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { dmsGuaranteeLetters, insuranceContracts, patients } from "../../db/schema.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { INSURER_NAMES } from "./constants.js";
@@ -29,14 +32,42 @@ const INSURANCE_WRITE_AUTH = {
 	allowAdminSecretBypass: true,
 } as const;
 
+function toStringArray(value: unknown): string[] {
+	return Array.isArray(value)
+		? value.filter((item): item is string => typeof item === "string")
+		: [];
+}
+
+function parseFranchiseType(value: unknown): "percent" | "fixed_rub" {
+	return value === "fixed_rub" ? "fixed_rub" : "percent";
+}
+
+function parseGuaranteeLetterStatus(value: unknown): DmsGuaranteeLetter["status"] {
+	if (
+		value === "active" ||
+		value === "pending_approval" ||
+		value === "pending_letter" ||
+		value === "draft" ||
+		value === "approved" ||
+		value === "paid" ||
+		value === "billed" ||
+		value === "exhausted" ||
+		value === "expired" ||
+		value === "cancelled"
+	) {
+		return value;
+	}
+	return "active";
+}
+
 export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 	// POST /api/insurance/split-invoice: calculate exact split between DMS share and patient co-pay
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/insurance/split-invoice",
 		permission: { anyOf: ["patients.read", "finance.read", "clinical.read"] },
 		authOptions: INSURANCE_READ_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = splitInvoiceBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				const msg = parsed.error.issues[0]?.message ?? "Проверьте перечень услуг для разделения счёта.";
@@ -49,9 +80,8 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 
 			const { letterId, contractId, visitDate, items } = parsed.data;
 
-			const { letter, contract, clinicTz } = await runReadTx(async (tx) => {
-			const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-			let resolvedLetter: DmsGuaranteeLetter | null = null;
+			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+			let letter: DmsGuaranteeLetter | null = null;
 			if (letterId) {
 				const [foundLetter] = await tx
 					.select()
@@ -68,7 +98,9 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 					const maxCoverageKop = resolveDbKopecks(foundLetter.maxCoverageKopecks, null);
 					const usedAmountKop = resolveDbKopecks(foundLetter.usedAmountKopecks, null);
 					const franchiseFixedKop = resolveDbKopecks(foundLetter.franchiseFixedKopecks, null);
-					resolvedLetter = {
+					const approvedServiceCodes = toStringArray(foundLetter.approvedServiceCodes);
+					const approvedDiagnosisCodes = toStringArray(foundLetter.approvedDiagnosisCodes);
+					letter = {
 						id: foundLetter.id,
 						organizationId: foundLetter.organizationId,
 						contractId: foundLetter.contractId,
@@ -85,25 +117,25 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 						maxCoverageRub: kopecksToRubles(maxCoverageKop),
 						usedAmountRub: kopecksToRubles(usedAmountKop),
 						franchisePct: Number(foundLetter.franchisePct),
-						franchiseType: (foundLetter.franchiseType as "percent" | "fixed_rub") || "percent",
+						franchiseType: parseFranchiseType(foundLetter.franchiseType),
 						franchiseFixedRub: kopecksToRubles(franchiseFixedKop),
-						programExclusions: (foundLetter.programExclusions as string[]) || [],
-						approvedServiceCodes: (foundLetter.approvedServiceCodes as string[]) || [],
-						approvedServiceCodes804n: (foundLetter.approvedServiceCodes as string[]) || [],
-						approvedTeethFdi: (foundLetter.approvedTeethFdi as string[]) || [],
-						approvedDiagnosisCodes: (foundLetter.approvedDiagnosisCodes as string[]) || [],
-						approvedDiagnosisMkb10: (foundLetter.approvedDiagnosisCodes as string[]) || [],
+						programExclusions: toStringArray(foundLetter.programExclusions),
+						approvedServiceCodes,
+						approvedServiceCodes804n: approvedServiceCodes,
+						approvedTeethFdi: toStringArray(foundLetter.approvedTeethFdi),
+						approvedDiagnosisCodes,
+						approvedDiagnosisMkb10: approvedDiagnosisCodes,
 						curatorFullName: foundLetter.curatorFullName,
 						curatorPhone: foundLetter.curatorPhone,
 						notes: foundLetter.notes,
-						status: (foundLetter.status as DmsGuaranteeLetter["status"]) || "active",
+						status: parseGuaranteeLetterStatus(foundLetter.status),
 						createdAt: foundLetter.createdAt.toISOString(),
 						updatedAt: foundLetter.updatedAt.toISOString(),
 					};
 				}
 			}
 
-			let resolvedContract: {
+			let contract: {
 				coverageTherapyPct: number;
 				coverageSurgeryPct: number;
 				coverageOrthoPct: number;
@@ -125,7 +157,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 
 				if (found && found.isActive) {
 					const annualLimitKop = found.annualLimitKopecks != null ? Number(found.annualLimitKopecks) : null;
-					resolvedContract = {
+					contract = {
 						coverageTherapyPct: Number(found.coverageTherapyPct),
 						coverageSurgeryPct: Number(found.coverageSurgeryPct),
 						coverageOrthoPct: Number(found.coverageOrthoPct),
@@ -135,27 +167,25 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 				}
 			}
 
-			return { letter: resolvedLetter, contract: resolvedContract, clinicTz: resolvedClinicTz };
-		});
+			const splitResult = calculateDmsGuaranteeSplit(letter, items, {
+				visitDate: visitDate || todayDateKeyInTimeZone(clinicTz),
+				contract,
+				isEmergency: parsed.data.isEmergency,
+				hasAcutePain: parsed.data.hasAcutePain,
+			});
 
-		const splitResult = calculateDmsGuaranteeSplit(letter, items, {
-			visitDate: visitDate || todayDateKeyInTimeZone(clinicTz),
-			contract,
-			isEmergency: parsed.data.isEmergency,
-			hasAcutePain: parsed.data.hasAcutePain,
-		});
-
-		return reply.code(200).send(splitResult);
+			return reply.code(200).send(splitResult);
 		},
 	});
 
 	// POST /api/insurance/claims/transition-status: atomically transition guarantee letter state in PostgreSQL
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/claims/transition-status",
 		permission: { anyOf: ["patients.write", "finance.write", "clinical.write"] },
 		authOptions: INSURANCE_WRITE_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runWriteTx }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = transitionStatusBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				const msg = parsed.error.issues[0]?.message ?? "Проверьте параметры перехода статуса гарантийного письма.";
@@ -168,93 +198,77 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 
 			const { letterId, status, notes, resolutionReason } = parsed.data;
 
-			const txResult = await runWriteTx(async (tx) => {
-				const [letter] = await tx
-					.select()
-					.from(dmsGuaranteeLetters)
-					.where(
-						and(
-							eq(dmsGuaranteeLetters.id, letterId),
-							eq(dmsGuaranteeLetters.organizationId, orgId),
-						),
-					)
-					.orderBy(asc(dmsGuaranteeLetters.id))
-					.for("update")
-					.limit(1);
+			const [letter] = await tx
+				.select()
+				.from(dmsGuaranteeLetters)
+				.where(
+					and(
+						eq(dmsGuaranteeLetters.id, letterId),
+						eq(dmsGuaranteeLetters.organizationId, orgId),
+					),
+				)
+				.orderBy(asc(dmsGuaranteeLetters.id))
+				.for("update")
+				.limit(1);
 
-				if (!letter) {
-					return {
-						status: 404,
-						error: {
-							error: "LetterNotFound",
-							message: "Гарантийное письмо не найдено в вашей клинике.",
-						},
-					};
-				}
-
-				let updatedNotes = letter.notes || "";
-				if (resolutionReason) {
-					const timestamp = new Date().toLocaleString("ru-RU");
-					updatedNotes = updatedNotes
-						? `${updatedNotes}\n[${timestamp}] Смена статуса на "${status}": ${resolutionReason}`
-						: `[${timestamp}] Смена статуса на "${status}": ${resolutionReason}`;
-				}
-				if (notes) {
-					updatedNotes = updatedNotes ? `${updatedNotes}\n${notes}` : notes;
-				}
-
-				const [updated] = await tx
-					.update(dmsGuaranteeLetters)
-					.set({
-						status,
-						notes: updatedNotes,
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(dmsGuaranteeLetters.id, letterId),
-							eq(dmsGuaranteeLetters.organizationId, orgId),
-						),
-					)
-					.returning();
-
-				if (!updated) {
-					return {
-						status: 404,
-						error: {
-							error: "guarantee_letter_not_found",
-							message: "Гарантийное письмо не найдено или не принадлежит организации",
-						},
-					};
-				}
-
-				return {
-					status: 200,
-					data: {
-						success: true,
-						letterId: updated.id,
-						status: updated.status,
-						notes: updated.notes,
-						updatedAt: updated.updatedAt.toISOString(),
-					},
-				};
-			});
-
-			if (txResult.status !== 200 || !txResult.data) {
-				return reply.code(txResult.status).send(txResult.error);
+			if (!letter) {
+				return reply.code(404).send({
+					error: "LetterNotFound",
+					message: "Гарантийное письмо не найдено в вашей клинике.",
+				});
 			}
 
-			return reply.code(200).send(txResult.data);
+			let updatedNotes = letter.notes || "";
+			if (resolutionReason) {
+				const timestamp = new Date().toLocaleString("ru-RU");
+				updatedNotes = updatedNotes
+					? `${updatedNotes}\n[${timestamp}] Смена статуса на "${status}": ${resolutionReason}`
+					: `[${timestamp}] Смена статуса на "${status}": ${resolutionReason}`;
+			}
+			if (notes) {
+				updatedNotes = updatedNotes ? `${updatedNotes}\n${notes}` : notes;
+			}
+
+			const [updated] = await tx
+				.update(dmsGuaranteeLetters)
+				.set({
+					status,
+					notes: updatedNotes,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(dmsGuaranteeLetters.id, letterId),
+						eq(dmsGuaranteeLetters.organizationId, orgId),
+					),
+				)
+				.returning();
+
+			if (!updated) {
+				return reply.code(404).send({
+					error: "guarantee_letter_not_found",
+					message: "Гарантийное письмо не найдено или не принадлежит организации",
+				});
+			}
+
+			return reply.code(200).send({
+				success: true,
+				letterId: updated.id,
+				status: updated.status,
+				notes: updated.notes,
+				updatedAt: updated.updatedAt.toISOString(),
+			});
 		},
 	});
 
 	// POST /api/insurance/pre-auth/request: record or dispatch pre-authorization request to insurance curator
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/pre-auth/request",
 		permission: { anyOf: ["patients.write", "finance.write", "clinical.write"] },
 		authOptions: INSURANCE_WRITE_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runWriteTx }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = preAuthRequestBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				const msg = parsed.error.issues[0]?.message ?? "Проверьте данные запроса на предварительное согласование.";
@@ -269,215 +283,175 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 
 			if (d.letterId) {
 				const targetLetterId = d.letterId;
-				// Update existing letter to pending_approval in ACID transaction
-				const txResult = await runWriteTx(async (tx) => {
-					const [existing] = await tx
-						.select()
-						.from(dmsGuaranteeLetters)
-						.where(
-							and(
-								eq(dmsGuaranteeLetters.id, targetLetterId),
-								eq(dmsGuaranteeLetters.organizationId, orgId),
-							),
-						)
-						.orderBy(asc(dmsGuaranteeLetters.id))
-						.for("update")
-						.limit(1);
+				const [existing] = await tx
+					.select()
+					.from(dmsGuaranteeLetters)
+					.where(
+						and(
+							eq(dmsGuaranteeLetters.id, targetLetterId),
+							eq(dmsGuaranteeLetters.organizationId, orgId),
+						),
+					)
+					.orderBy(asc(dmsGuaranteeLetters.id))
+					.for("update")
+					.limit(1);
 
-					if (!existing) {
-						return {
-							status: 404,
-							error: {
-								error: "LetterNotFound",
-								message: "Гарантийное письмо для согласования не найдено.",
-							},
-						};
-					}
-
-					const updatePayload: Partial<typeof dmsGuaranteeLetters.$inferInsert> = {
-						status: "pending_approval",
-						updatedAt: new Date(),
-					};
-					if (d.curatorFullName) updatePayload.curatorFullName = d.curatorFullName.trim();
-					if (d.curatorPhone) updatePayload.curatorPhone = d.curatorPhone.trim();
-					if (d.serviceCodes && d.serviceCodes.length > 0) updatePayload.approvedServiceCodes = d.serviceCodes;
-					if (d.teethFdi && d.teethFdi.length > 0) updatePayload.approvedTeethFdi = d.teethFdi;
-					if (d.diagnosisCodes && d.diagnosisCodes.length > 0) updatePayload.approvedDiagnosisCodes = d.diagnosisCodes;
-					if (d.notes) {
-						const existingNotes = existing.notes ? `${existing.notes}\n` : "";
-						updatePayload.notes = `${existingNotes}[Запрос согласования] ${d.notes}`;
-					}
-
-					const [updated] = await tx
-						.update(dmsGuaranteeLetters)
-						.set(updatePayload)
-						.where(
-							and(
-								eq(dmsGuaranteeLetters.id, targetLetterId),
-								eq(dmsGuaranteeLetters.organizationId, orgId),
-							),
-						)
-						.returning();
-
-					if (!updated) {
-						return {
-							status: 404,
-							error: {
-								error: "guarantee_letter_not_found",
-								message: "Гарантийное письмо не найдено или не принадлежит организации",
-							},
-						};
-					}
-
-					return {
-						status: 200,
-						data: {
-							success: true,
-							letterId: updated.id,
-							status: updated.status,
-							curatorFullName: updated.curatorFullName,
-							curatorPhone: updated.curatorPhone,
-							message: "Запрос на предварительное согласование отправлен куратору страховой компании.",
-						},
-					};
-				});
-
-				if (txResult.status !== 200 || !txResult.data) {
-					return reply.code(txResult.status).send(txResult.error);
+				if (!existing) {
+					return reply.code(404).send({
+						error: "LetterNotFound",
+						message: "Гарантийное письмо для согласования не найдено.",
+					});
 				}
 
-				return reply.code(200).send(txResult.data);
-			} else {
-				// Create a draft pre-auth letter in pending_approval in ACID transaction
-				const txResult = await runWriteTx(async (tx) => {
-					const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-					const todayIso = todayDateKeyInTimeZone(clinicTz);
-					const nextMonthIso = shiftCalendarDay(todayIso, 30);
-
-					// Mandate 8z/8bd: BOLA/IDOR protection - verify patient belongs to current clinic organization
-					const [patientRecord] = await tx
-						.select({
-							id: patients.id,
-							fullName: patients.fullName,
-							birthDate: patients.birthDate,
-						})
-						.from(patients)
-						.where(
-							and(
-								eq(patients.id, d.patientId),
-								eq(patients.organizationId, orgId),
-							),
-						)
-						.limit(1);
-
-					if (!patientRecord) {
-						return {
-							status: 404,
-							error: {
-								error: "PatientNotFound",
-								message: "Пациент не найден в вашей клинике.",
-							},
-						};
-					}
-
-					let contractCompanyName = "";
-					if (d.contractId) {
-						const [contractRecord] = await tx
-							.select({
-								id: insuranceContracts.id,
-								companyName: insuranceContracts.companyName,
-							})
-							.from(insuranceContracts)
-							.where(
-								and(
-									eq(insuranceContracts.id, d.contractId),
-									eq(insuranceContracts.organizationId, orgId),
-								),
-							)
-							.limit(1);
-
-						if (!contractRecord) {
-							return {
-								status: 404,
-								error: {
-									error: "ContractNotFound",
-									message: "Договор ДМС не найден в вашей клинике.",
-								},
-							};
-						}
-						contractCompanyName = contractRecord.companyName;
-					}
-
-					const estimatedCostKop =
-						d.estimatedCostKopecks ??
-						(d.estimatedCostRub !== undefined ? rublesToKopecks(d.estimatedCostRub) : 0);
-					const estimatedCostRub = kopecksToRubles(estimatedCostKop);
-					const resolvedInsurerName =
-						d.insurerName?.trim() ||
-						(d.insurerKey ? INSURER_NAMES[d.insurerKey] || "" : "") ||
-						contractCompanyName;
-
-					const [created] = await tx
-						.insert(dmsGuaranteeLetters)
-						.values({
-							organizationId: orgId,
-							contractId: d.contractId ?? null,
-							patientId: d.patientId,
-							patientFullName: d.patientFullName?.trim() || patientRecord.fullName,
-							patientBirthDate: d.patientBirthDate ?? patientRecord.birthDate ?? null,
-							policyNumber: d.policyNumber?.trim() || "",
-							insurerKey: d.insurerKey || "custom",
-							insurerName: resolvedInsurerName,
-							letterNumber: `REQ-${Date.now().toString(36).toUpperCase()}`,
-							issueDate: todayIso,
-							validFrom: todayIso,
-							validUntil: nextMonthIso,
-							maxCoverageKopecks: Math.round(Number(estimatedCostKop)),
-							usedAmountKopecks: 0,
-							franchisePct: 0,
-							franchiseType: "percent",
-							franchiseFixedKopecks: 0,
-							programExclusions: [],
-							approvedServiceCodes: d.serviceCodes ?? [],
-							approvedTeethFdi: d.teethFdi ?? [],
-							approvedDiagnosisCodes: d.diagnosisCodes ?? [],
-							curatorFullName: d.curatorFullName?.trim() ?? null,
-							curatorPhone: d.curatorPhone?.trim() ?? null,
-							notes: d.notes ? `[Предварительное согласование] ${d.notes}` : "Запрос на предварительное согласование",
-							status: "pending_approval",
-						})
-						.returning();
-
-					if (!created) {
-						return {
-							status: 500,
-							error: {
-								error: "guarantee_letter_creation_failed",
-								message: "Не удалось создать гарантийное письмо",
-							},
-						};
-					}
-
-					return {
-						status: 201,
-						data: {
-							success: true,
-							letterId: created.id,
-							status: created.status,
-							estimatedCostKopecks: estimatedCostKop,
-							curatorFullName: created.curatorFullName,
-							curatorPhone: created.curatorPhone,
-							message: "Создан запрос на предварительное согласование со статусом ожидания ответа куратора.",
-						},
-					};
-				});
-
-				if (txResult.status !== 201 || !txResult.data) {
-					return reply.code(txResult.status).send(txResult.error);
+				const updatePayload: Partial<typeof dmsGuaranteeLetters.$inferInsert> = {
+					status: "pending_approval",
+					updatedAt: new Date(),
+				};
+				if (d.curatorFullName) updatePayload.curatorFullName = d.curatorFullName.trim();
+				if (d.curatorPhone) updatePayload.curatorPhone = d.curatorPhone.trim();
+				if (d.serviceCodes && d.serviceCodes.length > 0) updatePayload.approvedServiceCodes = d.serviceCodes;
+				if (d.teethFdi && d.teethFdi.length > 0) updatePayload.approvedTeethFdi = d.teethFdi;
+				if (d.diagnosisCodes && d.diagnosisCodes.length > 0) updatePayload.approvedDiagnosisCodes = d.diagnosisCodes;
+				if (d.notes) {
+					const existingNotes = existing.notes ? `${existing.notes}\n` : "";
+					updatePayload.notes = `${existingNotes}[Запрос согласования] ${d.notes}`;
 				}
 
-				return reply.code(201).send(txResult.data);
+				const [updated] = await tx
+					.update(dmsGuaranteeLetters)
+					.set(updatePayload)
+					.where(
+						and(
+							eq(dmsGuaranteeLetters.id, targetLetterId),
+							eq(dmsGuaranteeLetters.organizationId, orgId),
+						),
+					)
+					.returning();
+
+				if (!updated) {
+					return reply.code(404).send({
+						error: "guarantee_letter_not_found",
+						message: "Гарантийное письмо не найдено или не принадлежит организации",
+					});
+				}
+
+				return reply.code(200).send({
+					success: true,
+					letterId: updated.id,
+					status: updated.status,
+					curatorFullName: updated.curatorFullName,
+					curatorPhone: updated.curatorPhone,
+					message: "Запрос на предварительное согласование отправлен куратору страховой компании.",
+				});
 			}
+
+			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+			const todayIso = todayDateKeyInTimeZone(clinicTz);
+			const nextMonthIso = shiftCalendarDay(todayIso, 30);
+
+			// Mandate 8z/8bd: BOLA/IDOR protection - verify patient belongs to current clinic organization
+			const [patientRecord] = await tx
+				.select({
+					id: patients.id,
+					fullName: patients.fullName,
+					birthDate: patients.birthDate,
+				})
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, d.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.limit(1);
+
+			if (!patientRecord) {
+				return reply.code(404).send({
+					error: "PatientNotFound",
+					message: "Пациент не найден в вашей клинике.",
+				});
+			}
+
+			let contractCompanyName = "";
+			if (d.contractId) {
+				const [contractRecord] = await tx
+					.select({
+						id: insuranceContracts.id,
+						companyName: insuranceContracts.companyName,
+					})
+					.from(insuranceContracts)
+					.where(
+						and(
+							eq(insuranceContracts.id, d.contractId),
+							eq(insuranceContracts.organizationId, orgId),
+						),
+					)
+					.limit(1);
+
+				if (!contractRecord) {
+					return reply.code(404).send({
+						error: "ContractNotFound",
+						message: "Договор ДМС не найден в вашей клинике.",
+					});
+				}
+				contractCompanyName = contractRecord.companyName;
+			}
+
+			const estimatedCostKop =
+				d.estimatedCostKopecks ??
+				(d.estimatedCostRub !== undefined ? rublesToKopecks(d.estimatedCostRub) : 0);
+			const resolvedInsurerName =
+				d.insurerName?.trim() ||
+				(d.insurerKey ? INSURER_NAMES[d.insurerKey] || "" : "") ||
+				contractCompanyName;
+
+			const [created] = await tx
+				.insert(dmsGuaranteeLetters)
+				.values({
+					organizationId: orgId,
+					contractId: d.contractId ?? null,
+					patientId: d.patientId,
+					patientFullName: d.patientFullName?.trim() || patientRecord.fullName,
+					patientBirthDate: d.patientBirthDate ?? patientRecord.birthDate ?? null,
+					policyNumber: d.policyNumber?.trim() || "",
+					insurerKey: d.insurerKey || "custom",
+					insurerName: resolvedInsurerName,
+					letterNumber: `REQ-${Date.now().toString(36).toUpperCase()}`,
+					issueDate: todayIso,
+					validFrom: todayIso,
+					validUntil: nextMonthIso,
+					maxCoverageKopecks: Math.round(Number(estimatedCostKop)),
+					usedAmountKopecks: 0,
+					franchisePct: 0,
+					franchiseType: "percent",
+					franchiseFixedKopecks: 0,
+					programExclusions: [],
+					approvedServiceCodes: d.serviceCodes ?? [],
+					approvedTeethFdi: d.teethFdi ?? [],
+					approvedDiagnosisCodes: d.diagnosisCodes ?? [],
+					curatorFullName: d.curatorFullName?.trim() ?? null,
+					curatorPhone: d.curatorPhone?.trim() ?? null,
+					notes: d.notes ? `[Предварительное согласование] ${d.notes}` : "Запрос на предварительное согласование",
+					status: "pending_approval",
+				})
+				.returning();
+
+			if (!created) {
+				return reply.code(500).send({
+					error: "guarantee_letter_creation_failed",
+					message: "Не удалось создать гарантийное письмо",
+				});
+			}
+
+			return reply.code(201).send({
+				success: true,
+				letterId: created.id,
+				status: created.status,
+				estimatedCostKopecks: estimatedCostKop,
+				curatorFullName: created.curatorFullName,
+				curatorPhone: created.curatorPhone,
+				message: "Создан запрос на предварительное согласование со статусом ожидания ответа куратора.",
+			});
 		},
 	});
 }

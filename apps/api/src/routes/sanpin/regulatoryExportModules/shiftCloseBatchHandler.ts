@@ -6,6 +6,7 @@
 
 import crypto from "node:crypto";
 import { z } from "zod";
+import { onTenantTxCommit } from "../../../db/rls.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 import { saveShiftAutoclaveRecords } from "./shiftCloseAutoclaveSaver.js";
@@ -49,9 +50,9 @@ function isValidCalendarDateYmd(dateStr: string): boolean {
 }
 
 export async function handlePostSanpinShiftClose({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -78,48 +79,39 @@ export async function handlePostSanpinShiftClose({
 	const operatorId = principal?.userId || null;
 	const body: Record<string, unknown> = { ...bodyData };
 
-	try {
-		const result = await runWriteTx(async (tx) => {
-			const insertedPsoCount = await saveShiftPsoRecords(tx, organizationId, body, operatorId, operatorName);
-			const insertedSterilCount = await saveShiftAutoclaveRecords(tx, organizationId, body, operatorId, dateStr);
-			const insertedWasteCount = await saveShiftWasteRecords(tx, organizationId, body, operatorId, dateStr, operatorName);
-			const insertedMicroCount = await saveShiftMicroclimateRecords(tx, organizationId, body, operatorId, dateStr);
-			const insertedBactCount = await saveShiftBactericidalRecords(tx, organizationId, body, operatorId, dateStr, operatorName);
+	const insertedPsoCount = await saveShiftPsoRecords(tx, organizationId, body, operatorId, operatorName);
+	const insertedSterilCount = await saveShiftAutoclaveRecords(tx, organizationId, body, operatorId, dateStr);
+	const insertedWasteCount = await saveShiftWasteRecords(tx, organizationId, body, operatorId, dateStr, operatorName);
+	const insertedMicroCount = await saveShiftMicroclimateRecords(tx, organizationId, body, operatorId, dateStr);
+	const insertedBactCount = await saveShiftBactericidalRecords(tx, organizationId, body, operatorId, dateStr, operatorName);
+	const result = {
+		insertedPsoCount,
+		insertedSterilCount,
+		insertedWasteCount,
+		insertedMicroCount,
+		insertedBactCount,
+	};
 
-			return {
-				insertedPsoCount,
-				insertedSterilCount,
-				insertedWasteCount,
-				insertedMicroCount,
-				insertedBactCount,
-			};
-		});
-
+	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, {
 			type: "SANPIN_SHIFT_AUTO_CLOSED",
 			payload: { date: dateStr, digitalStampHash },
 		});
+	});
 
-		return reply.send({
-			success: true,
-			date: dateStr,
-			digitalStampHash,
-			counts: result,
-			savedRecords: {
-				form257: result.insertedSterilCount,
-				autoclaveCycles: result.insertedSterilCount,
-				pso: result.insertedPsoCount,
-				waste: result.insertedWasteCount,
-				microclimate: result.insertedMicroCount,
-				bactericidal: result.insertedBactCount,
-			},
-			messageRu: `Смена ${dateStr} успешно зафиксирована в журналах СанПиН.`,
-		});
-	} catch (err) {
-		req.log.error(err, "Failed to commit sanpin shift close");
-		return reply.status(500).send({
-			error: "InternalServerError",
-			message: err instanceof Error ? err.message : "Не удалось зафиксировать закрытие смены СанПиН",
-		});
-	}
+	return reply.send({
+		success: true,
+		date: dateStr,
+		digitalStampHash,
+		counts: result,
+		savedRecords: {
+			form257: result.insertedSterilCount,
+			autoclaveCycles: result.insertedSterilCount,
+			pso: result.insertedPsoCount,
+			waste: result.insertedWasteCount,
+			microclimate: result.insertedMicroCount,
+			bactericidal: result.insertedBactCount,
+		},
+		messageRu: `Смена ${dateStr} успешно зафиксирована в журналах СанПиН.`,
+	});
 }

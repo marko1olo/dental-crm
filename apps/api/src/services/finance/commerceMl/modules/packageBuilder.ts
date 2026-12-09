@@ -9,7 +9,7 @@ import {
 	generateCommerceMl209PackageXml,
 	validatePackageIntegrity,
 } from "@dental/shared";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../../db/rls.js";
 import { clinics, organizations, warehouses } from "../../../../db/schema.js";
 import { resolvePeriodDateBoundsInTimeZone } from "../../../../routes/payrollModules/payrollTypesAndQueries.js";
 import { exportCommerceMlParamsSchema, type CommerceMlPackageResult, type ExportCommerceMlParams } from "../types.js";
@@ -18,7 +18,10 @@ import { fetchAndReconcileMedicalServices } from "./medicalServicesReconciliatio
 import { fetchAndBuildPayrollDocument, fetchAndBuildWriteoffDocument } from "./materialsAndPayrollReconciliation.js";
 import { registerExportedPackageTx } from "./reconciliationStore.js";
 
-export async function buildCommerceMlPackage(params: ExportCommerceMlParams): Promise<CommerceMlPackageResult> {
+export async function buildCommerceMlPackage(
+	params: ExportCommerceMlParams,
+	externalTx?: TenantDb,
+): Promise<CommerceMlPackageResult> {
 	const parsed = exportCommerceMlParamsSchema.parse(params);
 	const orgId = parsed.organizationId;
 	const { startDateIso, endDateIso } = parsed;
@@ -43,7 +46,7 @@ export async function buildCommerceMlPackage(params: ExportCommerceMlParams): Pr
 		accountSocialTaxes: coaOverrides?.accountSocialTaxes ?? DEFAULT_1C_CHART_OF_ACCOUNTS.accountSocialTaxes,
 	};
 
-	return withTenantWriteCtx(orgId, async (tx) => {
+	const runBuild = async (tx: TenantDb) => {
 		const [orgRecord] = await tx
 			.select()
 			.from(organizations)
@@ -148,5 +151,6 @@ export async function buildCommerceMlPackage(params: ExportCommerceMlParams): Pr
 		});
 
 		return { package: pkg, xml, sha256, integrity };
-	});
+	};
+	return externalTx ? runBuild(externalTx) : withTenantWriteCtx(orgId, runBuild);
 }

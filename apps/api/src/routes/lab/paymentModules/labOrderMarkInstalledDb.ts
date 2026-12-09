@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import { generateUuidV7 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
-import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	labItems,
 	labOrderEvents,
@@ -29,8 +29,9 @@ export async function executeLabOrderMarkInstalled(
 	orgId: string,
 	orderId: string,
 	input: LabOrderMarkInstalledInput,
+	existingTx?: TenantDb,
 ): Promise<LabOrderMarkInstalledResult> {
-	return withTenantWriteCtx(orgId, async (tx) => {
+	const runInTx = async (tx: TenantDb): Promise<LabOrderMarkInstalledResult> => {
 		const [order] = await tx
 			.select()
 			.from(labOrders)
@@ -245,5 +246,6 @@ export async function executeLabOrderMarkInstalled(
 		}
 
 		return { kind: "ok" as const, labOrder: updated };
-	});
+	};
+	return existingTx ? runInTx(existingTx) : withTenantWriteCtx(orgId, runInTx);
 }

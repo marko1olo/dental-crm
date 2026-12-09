@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { safeJsonStringify } from "../../core/safeJson.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { getRequestIdentity } from "../../security/identity.js";
 
@@ -33,6 +34,10 @@ export async function closeAllTenantTestApps(): Promise<void> {
 
 export function createTenantTestApp(): FastifyInstance {
 	const app = Fastify();
+	app.setReplySerializer((payload) => {
+		if (typeof payload === "string") return payload;
+		return safeJsonStringify(payload);
+	});
 	activeTenantTestApps.add(app);
 	app.addHook("onClose", () => {
 		activeTenantTestApps.delete(app);
@@ -44,12 +49,11 @@ export function createTenantTestApp(): FastifyInstance {
 	// ничего не сделает.
 	app.addHook("onRequest", async (request) => {
 		const identity = getRequestIdentity(request);
-		const carrier = request as unknown as Record<string, unknown>;
 		if (identity?.organizationId) {
-			carrier.tenantId = identity.organizationId;
+			request.tenantId = identity.organizationId;
 		}
 		if (identity?.userId) {
-			carrier.user = {
+			request.user = {
 				id: identity.userId,
 				role: identity.role,
 				organizationId: identity.organizationId,

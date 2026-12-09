@@ -12,7 +12,7 @@ import {
 	computeCommerceMlSha256,
 	escapeXml,
 } from "@dental/shared";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { organizations, serviceCatalogItems, warehouses } from "../../../db/schema.js";
 import type { ExportCatalogParams, OneCCatalogXmlResult } from "./types.js";
 
@@ -55,11 +55,14 @@ function resolveNomenclatureGroupId(code?: string | null, title?: string | null)
 /**
  * Builds CommerceML 2.09 `import.xml` package with medical services nomenclature.
  */
-export async function buildCatalogXml(params: ExportCatalogParams): Promise<OneCCatalogXmlResult> {
+export async function buildCatalogXml(
+	params: ExportCatalogParams,
+	externalTx?: TenantDb,
+): Promise<OneCCatalogXmlResult> {
 	const orgId = params.organizationId;
 	const generatedAtIso = new Date().toISOString();
 
-	const { org, catalogItems, warehouseRows } = await withTenantReadCtx(orgId, async (tx) => {
+	const runLoad = async (tx: TenantDb) => {
 		const [foundOrg] = await tx
 			.select()
 			.from(organizations)
@@ -92,7 +95,10 @@ export async function buildCatalogXml(params: ExportCatalogParams): Promise<OneC
 			catalogItems: foundItems,
 			warehouseRows: foundWarehouses,
 		};
-	});
+	};
+	const { org, catalogItems, warehouseRows } = externalTx
+		? await runLoad(externalTx)
+		: await withTenantReadCtx(orgId, runLoad);
 
 	const orgName = org?.name || "";
 	const orgInn = org?.inn || "";

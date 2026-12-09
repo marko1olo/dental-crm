@@ -1,5 +1,6 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import {
 	bactericidalEquipments,
 	bactericidalIrradiatorLogs,
@@ -11,9 +12,9 @@ import { calculateBactericidalLampResource } from "../bactericidalHoursCalculato
 import { eveningShiftBodySchema } from "../bactericidalSchemas.js";
 
 export async function handleCloseEveningShift({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -32,93 +33,23 @@ export async function handleCloseEveningShift({
 	const targetEquipmentId = body.equipmentId ? String(body.equipmentId) : undefined;
 	const operatorId = principal?.userId ?? null;
 
-	const results = await runWriteTx(async (tx) => {
-		const dateStr =
-			explicitDate ??
-			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
-		const activeEquipments = await tx
-			.select()
-			.from(bactericidalEquipments)
-			.where(
-				and(
-					eq(bactericidalEquipments.organizationId, organizationId),
-					eq(bactericidalEquipments.isCommissioned, true),
-					targetEquipmentId ? eq(bactericidalEquipments.id, targetEquipmentId) : undefined,
-				),
-			)
-			.orderBy(asc(bactericidalEquipments.id))
-			.for("update");
+	const dateStr =
+		explicitDate ??
+		todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
+	const activeEquipments = await tx
+		.select()
+		.from(bactericidalEquipments)
+		.where(
+			and(
+				eq(bactericidalEquipments.organizationId, organizationId),
+				eq(bactericidalEquipments.isCommissioned, true),
+				targetEquipmentId ? eq(bactericidalEquipments.id, targetEquipmentId) : undefined,
+			),
+		)
+		.orderBy(asc(bactericidalEquipments.id))
+		.for("update");
 
-		if (activeEquipments.length === 0) {
-			return null;
-		}
-
-		const txResults: Array<{ equipmentId: string; deviceBrand: string; newTotalHours: number; status: string }> = [];
-
-		for (const eqItem of activeEquipments) {
-			const prevHours = Number(eqItem.totalOperatingHours);
-			const newTotalHours = Number((prevHours + totalSessionHours).toFixed(2));
-			const lampLife = calculateBactericidalLampResource(newTotalHours, eqItem.maxLampHours);
-
-			await tx
-				.update(bactericidalEquipments)
-				.set({
-					totalOperatingHours: String(newTotalHours),
-					lampStatus: lampLife.status,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(bactericidalEquipments.id, eqItem.id),
-						eq(bactericidalEquipments.organizationId, organizationId),
-					),
-				);
-
-			const shiftStart = new Date(`${dateStr}T08:00:00Z`);
-			const shiftEnd = new Date(shiftStart.getTime() + shiftHours * 60 * 60 * 1000);
-			const intermediateHours = Number((prevHours + shiftHours).toFixed(2));
-
-			await tx.insert(bactericidalIrradiatorLogs).values({
-				organizationId,
-				equipmentId: eqItem.id,
-				date: dateStr,
-				sessionStartTime: shiftStart,
-				sessionEndTime: shiftEnd,
-				durationMinutes: shiftHours * 60,
-				operatingMode: "continuous_presence",
-				cumulativeHoursAfterSession: String(intermediateHours),
-				operatorId,
-				notes: `Рабочая смена (${shiftHours} ч): непрерывное обеззараживание воздуха рециркулятором по СанПиН 3.3686-21`,
-			});
-
-			const finalStart = new Date(`${dateStr}T19:30:00Z`);
-			const finalEnd = new Date(`${dateStr}T20:00:00Z`);
-
-			await tx.insert(bactericidalIrradiatorLogs).values({
-				organizationId,
-				equipmentId: eqItem.id,
-				date: dateStr,
-				sessionStartTime: finalStart,
-				sessionEndTime: finalEnd,
-				durationMinutes: finalDisinfectionMinutes,
-				operatingMode: "post_cleaning",
-				cumulativeHoursAfterSession: String(newTotalHours),
-				operatorId,
-				notes: "Закрыть вечернюю смену: заключительное обеззараживание помещений перед закрытием клиники по СанПиН 3.3686-21",
-			});
-
-			txResults.push({
-				equipmentId: eqItem.id,
-				deviceBrand: eqItem.deviceBrand,
-				newTotalHours,
-				status: lampLife.status,
-			});
-		}
-
-		return txResults;
-	});
-
-	if (!results || results.length === 0) {
+	if (activeEquipments.length === 0) {
 		return reply.code(400).send({
 			error: "NoActiveEquipments",
 			message: targetEquipmentId
@@ -127,9 +58,73 @@ export async function handleCloseEveningShift({
 		});
 	}
 
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_BACTERICIDAL_BATCH_UPDATED",
-		payload: { results },
+	const results: Array<{ equipmentId: string; deviceBrand: string; newTotalHours: number; status: string }> = [];
+
+	for (const eqItem of activeEquipments) {
+		const prevHours = Number(eqItem.totalOperatingHours);
+		const newTotalHours = Number((prevHours + totalSessionHours).toFixed(2));
+		const lampLife = calculateBactericidalLampResource(newTotalHours, eqItem.maxLampHours);
+
+		await tx
+			.update(bactericidalEquipments)
+			.set({
+				totalOperatingHours: String(newTotalHours),
+				lampStatus: lampLife.status,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(bactericidalEquipments.id, eqItem.id),
+					eq(bactericidalEquipments.organizationId, organizationId),
+				),
+			);
+
+		const shiftStart = new Date(`${dateStr}T08:00:00Z`);
+		const shiftEnd = new Date(shiftStart.getTime() + shiftHours * 60 * 60 * 1000);
+		const intermediateHours = Number((prevHours + shiftHours).toFixed(2));
+
+		await tx.insert(bactericidalIrradiatorLogs).values({
+			organizationId,
+			equipmentId: eqItem.id,
+			date: dateStr,
+			sessionStartTime: shiftStart,
+			sessionEndTime: shiftEnd,
+			durationMinutes: shiftHours * 60,
+			operatingMode: "continuous_presence",
+			cumulativeHoursAfterSession: String(intermediateHours),
+			operatorId,
+			notes: `Рабочая смена (${shiftHours} ч): непрерывное обеззараживание воздуха рециркулятором по СанПиН 3.3686-21`,
+		});
+
+		const finalStart = new Date(`${dateStr}T19:30:00Z`);
+		const finalEnd = new Date(`${dateStr}T20:00:00Z`);
+
+		await tx.insert(bactericidalIrradiatorLogs).values({
+			organizationId,
+			equipmentId: eqItem.id,
+			date: dateStr,
+			sessionStartTime: finalStart,
+			sessionEndTime: finalEnd,
+			durationMinutes: finalDisinfectionMinutes,
+			operatingMode: "post_cleaning",
+			cumulativeHoursAfterSession: String(newTotalHours),
+			operatorId,
+			notes: "Закрыть вечернюю смену: заключительное обеззараживание помещений перед закрытием клиники по СанПиН 3.3686-21",
+		});
+
+		results.push({
+			equipmentId: eqItem.id,
+			deviceBrand: eqItem.deviceBrand,
+			newTotalHours,
+			status: lampLife.status,
+		});
+	}
+
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_BACTERICIDAL_BATCH_UPDATED",
+			payload: { results },
+		});
 	});
 
 	return reply.code(201).send({

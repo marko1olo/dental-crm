@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
 	requireResolvedOrganizationId,
 } from "../../../security/tenantContext.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { requirePermission } from "../../../security/permissions.js";
 import {
 	organizations,
@@ -55,16 +55,35 @@ const voidSberPosBodySchema = z
 	})
 	.strict();
 
-export const initiateSberPosPaymentHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-	const perm = await requirePermission(request, reply, "finance.write");
-	if (!perm) return;
+export interface SberPosRouteTxContext {
+	readonly organizationId: string;
+	readonly tx: TenantDb;
+}
 
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"sberbank pos initiate",
-	);
-	if (!orgId) return;
+function parseSberPosOperation(value: unknown): SberPosOperationType {
+	if (value === "refund" || value === "void" || value === "sale") {
+		return value;
+	}
+	return "sale";
+}
+
+export const initiateSberPosPaymentHandler = async (
+	request: FastifyRequest,
+	reply: FastifyReply,
+	txCtx?: SberPosRouteTxContext,
+) => {
+	let orgId: string | null = txCtx?.organizationId ?? null;
+	if (!orgId) {
+		const perm = await requirePermission(request, reply, "finance.write");
+		if (!perm) return;
+
+		orgId = await requireResolvedOrganizationId(
+			request,
+			reply,
+			"sberbank pos initiate",
+		);
+		if (!orgId) return;
+	}
 
 	const parsed = initiateSberPosPaymentSchema.safeParse(request.body);
 	if (!parsed.success) {
@@ -91,7 +110,7 @@ export const initiateSberPosPaymentHandler = async (request: FastifyRequest, rep
 		`POS-${crypto.randomUUID().slice(0, 18).toUpperCase()}`;
 	const idempotencyKey = orderId;
 
-	return await withTenantWriteCtx(orgId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		// Advisory transaction-level lock to prevent concurrent double-click races
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 
@@ -159,19 +178,27 @@ export const initiateSberPosPaymentHandler = async (request: FastifyRequest, rep
 			idempotencyKey,
 			message: "Терминал готов к приему карты или сканированию SberPay QR.",
 		});
-	});
+	};
+	return txCtx ? run(txCtx.tx) : withTenantWriteCtx(orgId, run);
 };
 
-export const getSberPosStatusHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-	const perm = await requirePermission(request, reply, "finance.write");
-	if (!perm) return;
+export const getSberPosStatusHandler = async (
+	request: FastifyRequest,
+	reply: FastifyReply,
+	txCtx?: SberPosRouteTxContext,
+) => {
+	let orgId: string | null = txCtx?.organizationId ?? null;
+	if (!orgId) {
+		const perm = await requirePermission(request, reply, "finance.write");
+		if (!perm) return;
 
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"sberbank pos status",
-	);
-	if (!orgId) return;
+		orgId = await requireResolvedOrganizationId(
+			request,
+			reply,
+			"sberbank pos status",
+		);
+		if (!orgId) return;
+	}
 
 	const paramsParsed = sberPosOrderIdParamSchema.safeParse(request.params);
 	if (!paramsParsed.success) {
@@ -182,7 +209,7 @@ export const getSberPosStatusHandler = async (request: FastifyRequest, reply: Fa
 	}
 	const { orderId } = paramsParsed.data;
 
-	return await withTenantReadCtx(orgId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 		if (lookup.kind === "ambiguous") {
 			return reply.code(409).send({
@@ -209,15 +236,23 @@ export const getSberPosStatusHandler = async (request: FastifyRequest, reply: Fa
 			documentId: txRow.documentId,
 			invoiceId: txRow.invoiceId,
 		});
-	});
+	};
+	return txCtx ? run(txCtx.tx) : withTenantReadCtx(orgId, run);
 };
 
-export const reconcileRrnHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-	const perm = await requirePermission(request, reply, "finance.write");
-	if (!perm) return;
+export const reconcileRrnHandler = async (
+	request: FastifyRequest,
+	reply: FastifyReply,
+	txCtx?: SberPosRouteTxContext,
+) => {
+	let orgId: string | null = txCtx?.organizationId ?? null;
+	if (!orgId) {
+		const perm = await requirePermission(request, reply, "finance.write");
+		if (!perm) return;
 
-	const orgId = await requireResolvedOrganizationId(request, reply, "sberbank pos reconcile");
-	if (!orgId) return;
+		orgId = await requireResolvedOrganizationId(request, reply, "sberbank pos reconcile");
+		if (!orgId) return;
+	}
 
 	const parsed = reconcileRrnBodySchema.safeParse(request.body ?? {});
 	if (!parsed.success) {
@@ -228,7 +263,7 @@ export const reconcileRrnHandler = async (request: FastifyRequest, reply: Fastif
 	}
 	const { rrn, orderId } = parsed.data;
 
-	return await withTenantReadCtx(orgId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 		if (lookup.kind === "ambiguous") {
 			return reply.code(409).send({
@@ -253,15 +288,23 @@ export const reconcileRrnHandler = async (request: FastifyRequest, reply: Fastif
 			error: "TransactionNotFound",
 			message: `Транзакция с RRN '${rrn}' и orderId '${orderId}' не найдена.`,
 		});
-	});
+	};
+	return txCtx ? run(txCtx.tx) : withTenantReadCtx(orgId, run);
 };
 
-export const voidSberPosHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-	const perm = await requirePermission(request, reply, "finance.write");
-	if (!perm) return;
+export const voidSberPosHandler = async (
+	request: FastifyRequest,
+	reply: FastifyReply,
+	txCtx?: SberPosRouteTxContext,
+) => {
+	let orgId: string | null = txCtx?.organizationId ?? null;
+	if (!orgId) {
+		const perm = await requirePermission(request, reply, "finance.write");
+		if (!perm) return;
 
-	const orgId = await requireResolvedOrganizationId(request, reply, "sberbank pos void");
-	if (!orgId) return;
+		orgId = await requireResolvedOrganizationId(request, reply, "sberbank pos void");
+		if (!orgId) return;
+	}
 
 	const parsed = voidSberPosBodySchema.safeParse(request.body ?? {});
 	if (!parsed.success) {
@@ -272,7 +315,7 @@ export const voidSberPosHandler = async (request: FastifyRequest, reply: Fastify
 	}
 	const { orderId, rrn = "" } = parsed.data;
 
-	return await withTenantWriteCtx(orgId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
 		if (lookup.kind === "ambiguous") {
@@ -411,19 +454,27 @@ export const voidSberPosHandler = async (request: FastifyRequest, reply: Fastify
 			orderId: lockedTx.orderId,
 			message: "Операция успешно отменена на терминале.",
 		});
-	});
+	};
+	return txCtx ? run(txCtx.tx) : withTenantWriteCtx(orgId, run);
 };
 
-export const sberPosTransactionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-	const perm = await requirePermission(request, reply, "finance.write");
-	if (!perm) return;
+export const sberPosTransactionHandler = async (
+	request: FastifyRequest,
+	reply: FastifyReply,
+	txCtx?: SberPosRouteTxContext,
+) => {
+	let orgId: string | null = txCtx?.organizationId ?? null;
+	if (!orgId) {
+		const perm = await requirePermission(request, reply, "finance.write");
+		if (!perm) return;
 
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"sberbank pos transaction",
-	);
-	if (!orgId) return;
+		orgId = await requireResolvedOrganizationId(
+			request,
+			reply,
+			"sberbank pos transaction",
+		);
+		if (!orgId) return;
+	}
 
 	const parsed = executeSberPosTransactionSchema.safeParse(request.body);
 	if (!parsed.success) {
@@ -453,9 +504,9 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 		input.orderId ||
 		`POS-${crypto.randomUUID().slice(0, 18).toUpperCase()}`;
 	const nowIso = new Date().toISOString();
-	const op = (input.operation || "sale") as SberPosOperationType;
+	const op = parseSberPosOperation(input.operation);
 
-	return await withTenantWriteCtx(orgId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
 		if (lookup.kind === "ambiguous") {
@@ -804,5 +855,6 @@ export const sberPosTransactionHandler = async (request: FastifyRequest, reply: 
 		};
 
 		return reply.code(200).send(responsePayload);
-	});
+	};
+	return txCtx ? run(txCtx.tx) : withTenantWriteCtx(orgId, run);
 };

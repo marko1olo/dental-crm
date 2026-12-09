@@ -25,9 +25,9 @@ const psoQuickNormBodySchema = z
 	.strict();
 
 export async function handlePostPsoQuickNorm({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -72,45 +72,41 @@ export async function handlePostPsoQuickNorm({
 	const bodyOperatorId = body.operatorId ?? null;
 	const actorUserId = principal?.userId ?? null;
 
-	const [log] = await runWriteTx(async (tx) => {
-		const [created] = await tx
-			.insert(preSterilizationCleaningLogs)
-			.values({
-				organizationId,
-				testType: "both",
-				batchItemCount,
-				testedSampleCount,
-				isAzopyramNegative: true,
-				isPhenolphthaleinNegative: true,
-				isBatchApproved: true,
-				detergentBrand,
-				rejectionReason: null,
-				operatorId: bodyOperatorId ?? actorUserId,
-				notes: `${instrumentName} | ${notesText}`,
-				timestamp: new Date(),
-			})
-			.returning();
+	const [log] = await tx
+		.insert(preSterilizationCleaningLogs)
+		.values({
+			organizationId,
+			testType: "both",
+			batchItemCount,
+			testedSampleCount,
+			isAzopyramNegative: true,
+			isPhenolphthaleinNegative: true,
+			isBatchApproved: true,
+			detergentBrand,
+			rejectionReason: null,
+			operatorId: bodyOperatorId ?? actorUserId,
+			notes: `${instrumentName} | ${notesText}`,
+			timestamp: new Date(),
+		})
+		.returning();
 
-		if (created) {
-			await recordAuditEvent({
-				organizationId,
-				actorUserId,
-				entityType: "sanpin_pso_log",
-				entityId: created.id,
-				action: "pso_quick_norm_created",
-				reason: `Физиологическая норма ПСО: ${created.notes}, партия: ${created.batchItemCount} шт`,
-				tx,
+	if (log) {
+		await recordAuditEvent({
+			organizationId,
+			actorUserId,
+			entityType: "sanpin_pso_log",
+			entityId: log.id,
+			action: "pso_quick_norm_created",
+			reason: `Физиологическая норма ПСО: ${log.notes}, партия: ${log.batchItemCount} шт`,
+			tx,
+		});
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(organizationId, {
+				type: "SANPIN_PSO_ADDED",
+				payload: log,
 			});
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(organizationId, {
-					type: "SANPIN_PSO_ADDED",
-					payload: created,
-				});
-			});
-		}
-
-		return [created];
-	});
+		});
+	}
 
 	return reply.code(201).send({
 		success: true,

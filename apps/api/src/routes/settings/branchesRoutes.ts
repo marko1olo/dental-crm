@@ -9,7 +9,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
@@ -168,17 +168,13 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 	});
 
 	// POST /api/branches — Создание нового филиала клиники
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/branches",
 		permission: branchWritePermission,
 		authOptions: branchAuthOptions,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			if (!orgId) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = createBranchSchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
@@ -192,18 +188,16 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 
 			const { name, address, phone, timezone } = parsed.data;
 
-			const [created] = await runWriteTx(async (tx) =>
-				tx
-					.insert(schema.clinics)
-					.values({
-						organizationId: orgId,
-						name,
-						address: address ?? null,
-						phone: phone ?? null,
-						timezone: timezone || "Europe/Samara",
-					})
-					.returning(),
-			);
+			const [created] = await tx
+				.insert(schema.clinics)
+				.values({
+					organizationId: orgId,
+					name,
+					address: address ?? null,
+					phone: phone ?? null,
+					timezone: timezone || "Europe/Samara",
+				})
+				.returning();
 
 			reply.code(201);
 			return {
@@ -214,17 +208,13 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 	});
 
 	// PATCH /api/branches/:id — Обновление филиала клиники
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/branches/:id",
 		permission: branchWritePermission,
 		authOptions: branchAuthOptions,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			if (!orgId) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsedParams = branchIdParamSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				reply.code(400);
@@ -263,18 +253,16 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 				};
 			}
 
-			const [updated] = await runWriteTx(async (tx) =>
-				tx
-					.update(schema.clinics)
-					.set(updateData)
-					.where(
-						and(
-							eq(schema.clinics.id, parsedParams.data.id),
-							eq(schema.clinics.organizationId, orgId),
-						),
-					)
-					.returning(),
-			);
+			const [updated] = await tx
+				.update(schema.clinics)
+				.set(updateData)
+				.where(
+					and(
+						eq(schema.clinics.id, parsedParams.data.id),
+						eq(schema.clinics.organizationId, orgId),
+					),
+				)
+				.returning();
 
 			if (!updated) {
 				reply.code(404);

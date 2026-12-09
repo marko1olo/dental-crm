@@ -6,7 +6,7 @@
 
 import { SanPiNRegulatoryEngine, createTemperatureHumidityLogDtoSchema, type TemperatureEquipmentType } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
-import type { TenantDb } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import { temperatureHumidityEquipments, temperatureHumidityLogs, users } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
@@ -56,9 +56,8 @@ export async function handleGetTemperatureLogs({
 }
 
 export async function handlePostTemperatureLog({
+	tx,
 	organizationId,
-	runReadTx,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -71,11 +70,13 @@ export async function handlePostTemperatureLog({
 	}
 	const data = parsed.data;
 
-	const [equipment] = await runReadTx(async (tx) => {
-		return tx.select().from(temperatureHumidityEquipments).where(
+	const [equipment] = await tx
+		.select()
+		.from(temperatureHumidityEquipments)
+		.where(
 			and(eq(temperatureHumidityEquipments.id, data.equipmentId), eq(temperatureHumidityEquipments.organizationId, organizationId)),
-		).limit(1);
-	});
+		)
+		.limit(1);
 
 	if (!equipment) {
 		return reply.code(404).send({ error: "NotFound", message: "Оборудование не найдено." });
@@ -91,8 +92,9 @@ export async function handlePostTemperatureLog({
 		actualHumidity: data.relativeHumidityPercent ?? null,
 	});
 
-	const [log] = await runWriteTx(async (tx) => {
-		return tx.insert(temperatureHumidityLogs).values({
+	const [log] = await tx
+		.insert(temperatureHumidityLogs)
+		.values({
 			organizationId,
 			equipmentId: data.equipmentId,
 			measurementDate: data.measurementDate,
@@ -104,9 +106,11 @@ export async function handlePostTemperatureLog({
 			correctiveAction: data.correctiveAction ?? null,
 			operatorId: data.operatorId ?? null,
 			notes: data.notes ?? null,
-		}).returning();
-	});
+		})
+		.returning();
 
-	wsBroker.broadcastToOrganization(organizationId, { type: "SANPIN_TEMPERATURE_LOG_ADDED", payload: { log, evalResult } });
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, { type: "SANPIN_TEMPERATURE_LOG_ADDED", payload: { log, evalResult } });
+	});
 	return reply.code(201).send({ success: true, log, evalResult });
 }

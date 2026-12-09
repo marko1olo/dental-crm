@@ -16,7 +16,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx } from "../db/rls.js";
 import { patients, visits } from "../db/schema.js";
@@ -417,7 +417,7 @@ async function handleSpeechTranscribeChunk(
 	};
 
 	try {
-		const result = await transcribeSpeechChunk(scopedInput);
+		const result = await transcribeSpeechChunk(scopedInput, { organizationId });
 		return reply
 			.code(result.chunk.status === "failed" ? 503 : 201)
 			.send(speechTranscriptionResponseSchema.parse(result));
@@ -469,28 +469,28 @@ const SPEECH_WRITE_PERMISSION = {
 const SPEECH_AUTH_OPTIONS = { allowClinicTokenWithoutStaff: true } as const;
 
 export async function registerSpeechRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/speech/status",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
 		handler: async () => handleSpeechStatus(),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/speech/gateway-health",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
 		handler: async () => handleSpeechGatewayHealth(),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/speech/providers/runtime",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
 		handler: async () => handleSpeechProvidersRuntime(),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/speech/recording-strategy",
 		permission: SPEECH_READ_PERMISSION,
@@ -498,47 +498,52 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 		handler: async ({ request, reply }) =>
 			handleSpeechRecordingStrategy(request.body, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/speech/chunks",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
-		handler: async ({ organizationId, runReadTx, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "Unauthorized" });
 			}
-			return handleSpeechChunks(organizationId, runReadTx, request.query, reply);
-		},
-	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/speech/recordings/recovery",
-		permission: SPEECH_READ_PERMISSION,
-		authOptions: SPEECH_AUTH_OPTIONS,
-		handler: async ({ organizationId, runReadTx, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "Unauthorized" });
-			}
-			return handleSpeechRecordingsRecovery(
+			return handleSpeechChunks(
 				organizationId,
-				runReadTx,
+				(fn) => fn(tx),
 				request.query,
 				reply,
 			);
 		},
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/speech/recordings/recovery",
+		permission: SPEECH_READ_PERMISSION,
+		authOptions: SPEECH_AUTH_OPTIONS,
+		handler: async ({ tx, organizationId, request, reply }) => {
+			if (!organizationId) {
+				return reply.code(401).send({ error: "Unauthorized" });
+			}
+			return handleSpeechRecordingsRecovery(
+				organizationId,
+				(fn) => fn(tx),
+				request.query,
+				reply,
+			);
+		},
+	});
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/speech/recordings/:recordingId/assemble",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
-		handler: async ({ organizationId, runReadTx, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "Unauthorized" });
 			}
 			return handleSpeechRecordingAssemble(
 				organizationId,
-				runReadTx,
+				(fn) => fn(tx),
 				request.params,
 				request.query,
 				reply,

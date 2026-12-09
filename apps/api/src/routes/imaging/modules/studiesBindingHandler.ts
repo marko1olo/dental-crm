@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { imagingStudySchema, isValidToothFdi } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { xrayScans } from "../../../db/schema.js";
 import {
 	bindPatientToStudyInDb,
@@ -22,13 +22,14 @@ import { autoBindUnassignedStudies } from "../patientFioBindingEngine.js";
 import {
 	getImagingOrganizationId,
 	sendImagingStudyNotFound,
+	type StudiesMutationContext,
+	type StudiesQueryContext,
 	type StudiesReadContext,
-	type StudiesWriteContext,
 } from "../imagingHelpers.js";
 import { parseDicomHeader, readFilePrefixAsync } from "../dicomParsing.js";
 import { isDemoOperationAllowed } from "../../demo/demoRoutes.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
-import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
 import { safeLogError } from "../../../observability/logger.js";
 
@@ -36,23 +37,12 @@ const studyIdParamSchema = z.object({
 	id: z.string().uuid("Некорректный идентификатор снимка (ожидается UUID)."),
 });
 
-export async function bindPatientHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
+export async function bindPatientHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-
-	const idempotencyKey = extractIdempotencyKey(request);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.code(400).send({
-			error: "InvalidIdempotencyKey",
-			message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
 
 	const bindBodySchema = z
 		.object({
@@ -65,70 +55,56 @@ export async function bindPatientHandler({ organizationId: orgId, runWriteTx, re
 	}
 
 	try {
-		const updated = await runWriteTx(async (tx) => {
-			const study = await bindPatientToStudyInDb(orgId, id, parsed.data.patientId, tx);
-			if (study) {
-				const [existingXray] = await tx
-					.select({ id: xrayScans.id })
-					.from(xrayScans)
-					.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)))
-					.limit(1);
+		const study = await bindPatientToStudyInDb(orgId, id, parsed.data.patientId, tx);
+		if (!study) return sendImagingStudyNotFound(reply);
 
-				if (existingXray) {
-					await tx
-						.update(xrayScans)
-						.set({ patientId: parsed.data.patientId, updatedAt: new Date() })
-						.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
-				} else if (["periapical", "bitewing", "opg", "other"].includes(study.kind)) {
-					await tx
-						.insert(xrayScans)
-						.values({
-							id: study.id,
-							organizationId: orgId,
-							patientId: parsed.data.patientId,
-							storagePath: study.storagePath ?? null,
-							fileUrl: `/api/imaging/studies/${study.id}/file`,
-							originalFilename: study.title,
-							mimeType: "image/jpeg",
-							kind: study.kind,
-							toothCode: study.toothCode ?? null,
-							notes: study.title,
-							status: "done",
-							capturedAt: study.capturedAt ? new Date(study.capturedAt) : new Date(),
-						})
-						.onConflictDoNothing();
-				}
+		const [existingXray] = await tx
+			.select({ id: xrayScans.id })
+			.from(xrayScans)
+			.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)))
+			.limit(1);
 
-				if (study && parsed.data.patientId) {
-					await recordStudySanpinDose(orgId, parsed.data.patientId, study, null, tx);
-				}
-			}
-			return study;
-		});
-		if (!updated) return sendImagingStudyNotFound(reply);
-		return reply.code(200).send(imagingStudySchema.parse(updated));
+		if (existingXray) {
+			await tx
+				.update(xrayScans)
+				.set({ patientId: parsed.data.patientId, updatedAt: new Date() })
+				.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
+		} else if (["periapical", "bitewing", "opg", "other"].includes(study.kind)) {
+			await tx
+				.insert(xrayScans)
+				.values({
+					id: study.id,
+					organizationId: orgId,
+					patientId: parsed.data.patientId,
+					storagePath: study.storagePath ?? null,
+					fileUrl: `/api/imaging/studies/${study.id}/file`,
+					originalFilename: study.title,
+					mimeType: "image/jpeg",
+					kind: study.kind,
+					toothCode: study.toothCode ?? null,
+					notes: study.title,
+					status: "done",
+					capturedAt: study.capturedAt ? new Date(study.capturedAt) : new Date(),
+				})
+				.onConflictDoNothing();
+		}
+
+		if (parsed.data.patientId) {
+			await recordStudySanpinDose(orgId, parsed.data.patientId, study, null, tx);
+		}
+
+		return reply.code(200).send(imagingStudySchema.parse(study));
 	} catch (err) {
 		return reply.code(400).send({ error: "BindingFailed", message: err instanceof Error ? err.message : "Ошибка при привязке исследования к пациенту." });
 	}
 }
 
-export async function bindToothHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
+export async function bindToothHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-
-	const idempotencyKey = extractIdempotencyKey(request);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.code(400).send({
-			error: "InvalidIdempotencyKey",
-			message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
 
 	const bindToothBodySchema = z.object({ toothCode: z.string().trim().max(16).nullable().optional() }).strict();
 	const parsed = bindToothBodySchema.safeParse(request.body ?? {});
@@ -147,38 +123,35 @@ export async function bindToothHandler({ organizationId: orgId, runWriteTx, requ
 		}
 	}
 
-	const updated = await runWriteTx(async (tx) => {
-		const study = await updateImagingStudyInDb(
-			orgId,
-			id,
-			{ toothCode: formatted, region: formatted ? `Зуб ${formatted}` : null },
-			tx,
-		);
-		if (study) {
-			await tx
-				.update(xrayScans)
-				.set({ toothCode: formatted, updatedAt: new Date() })
-				.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
-		}
-		return study;
-	});
+	const updated = await updateImagingStudyInDb(
+		orgId,
+		id,
+		{ toothCode: formatted, region: formatted ? `Зуб ${formatted}` : null },
+		tx,
+	);
 	if (!updated) return sendImagingStudyNotFound(reply);
+
+	await tx
+		.update(xrayScans)
+		.set({ toothCode: formatted, updatedAt: new Date() })
+		.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
+
 	return reply.code(200).send(imagingStudySchema.parse(updated));
 }
 
 function isDirectFastifyArgs(
-	ctxOrReq: StudiesWriteContext | FastifyRequest,
+	ctxOrReq: StudiesMutationContext | FastifyRequest,
 	maybeReply: FastifyReply | undefined,
 ): ctxOrReq is FastifyRequest {
 	return maybeReply !== undefined && !("organizationId" in ctxOrReq);
 }
 
 export async function bindVisitHandler(
-	ctxOrReq: StudiesWriteContext | FastifyRequest,
+	ctxOrReq: StudiesMutationContext | FastifyRequest,
 	maybeReply?: FastifyReply,
 ) {
 	let orgId: string;
-	let runWriteTx: StudiesWriteContext["runWriteTx"];
+	let runWithTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
 	let request: FastifyRequest;
 	let reply: FastifyReply;
 	if (isDirectFastifyArgs(ctxOrReq, maybeReply) && maybeReply) {
@@ -187,12 +160,13 @@ export async function bindVisitHandler(
 		const resolvedOrgId = getImagingOrganizationId(request, reply);
 		if (!resolvedOrgId) return;
 		orgId = resolvedOrgId;
-		runWriteTx = (fn) => withTenantWriteCtx(orgId, fn);
+		runWithTx = (fn) => withTenantWriteCtx(orgId, fn);
 	} else if (!("organizationId" in ctxOrReq)) {
 		return;
 	} else {
 		orgId = ctxOrReq.organizationId;
-		runWriteTx = ctxOrReq.runWriteTx;
+		const activeTx = ctxOrReq.tx;
+		runWithTx = (fn) => fn(activeTx);
 		request = ctxOrReq.request;
 		reply = ctxOrReq.reply;
 	}
@@ -201,17 +175,6 @@ export async function bindVisitHandler(
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
-
-	const idempotencyKey = extractIdempotencyKey(request);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.code(400).send({
-			error: "InvalidIdempotencyKey",
-			message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
 
 	const bindVisitBodySchema = z
 		.object({
@@ -242,7 +205,7 @@ export async function bindVisitHandler(
 	}
 
 	try {
-		const updated = await runWriteTx(async (tx) => {
+		const updated = await runWithTx(async (tx) => {
 			const updatePayload: {
 				visitId?: string | null | undefined;
 				toothCode?: string | null | undefined;
@@ -283,53 +246,26 @@ export async function bindVisitHandler(
 	}
 }
 
-export async function unbindPatientHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
+export async function unbindPatientHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 	const { id } = paramParsed.data;
 
-	const idempotencyKey = extractIdempotencyKey(request);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.code(400).send({
-			error: "InvalidIdempotencyKey",
-			message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
 	try {
-		const updated = await runWriteTx(async (tx) => {
-			const study = await unbindPatientFromStudyInDb(orgId, id, tx);
-			if (study) {
-				await tx
-					.delete(xrayScans)
-					.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
-			}
-			return study;
-		});
+		const updated = await unbindPatientFromStudyInDb(orgId, id, tx);
 		if (!updated) return sendImagingStudyNotFound(reply);
+		await tx
+			.delete(xrayScans)
+			.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
 		return reply.code(200).send(imagingStudySchema.parse(updated));
 	} catch (err) {
 		return reply.code(400).send({ error: "UnbindingFailed", message: err instanceof Error ? err.message : "Ошибка при отвязке исследования от пациента." });
 	}
 }
 
-export async function autoBindHandler({ organizationId: orgId, request, reply }: StudiesWriteContext) {
-	const idempotencyKey = extractIdempotencyKey(request);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.code(400).send({
-			error: "InvalidIdempotencyKey",
-			message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
+export async function autoBindHandler({ organizationId: orgId, reply }: StudiesMutationContext) {
 	const summary = await autoBindUnassignedStudies(orgId);
 	return reply.code(200).send(summary);
 }
@@ -339,7 +275,7 @@ const cbctTunerQuerySchema = z.object({
 	id: z.string().optional(),
 }).strict();
 
-export async function cbctTunerPatientsHandler({ principal, organizationId: orgId, request, reply }: StudiesReadContext) {
+export async function cbctTunerPatientsHandler({ principal, organizationId: orgId, request, reply }: StudiesQueryContext) {
 	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
 	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {

@@ -5,7 +5,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import {
 	handleGetEmergencyBiohazard,
@@ -40,19 +40,21 @@ export function registerSanpinWasteAndBiohazardRoutes(app: FastifyInstance) {
 		authOptions: SANPIN_AUTH_OPTIONS,
 		handler: ({ tx, organizationId }) => handleGetMedicalWaste({ tx, organizationId }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/medical-waste",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostMedicalWaste,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/medical-waste/quick-shift-bundle",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostMedicalWasteQuickShiftBundle,
 	});
@@ -65,11 +67,12 @@ export function registerSanpinWasteAndBiohazardRoutes(app: FastifyInstance) {
 		authOptions: SANPIN_AUTH_OPTIONS,
 		handler: ({ tx, organizationId }) => handleGetEmergencyBiohazard({ tx, organizationId }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/emergency-biohazard",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostEmergencyBiohazard,
 	});

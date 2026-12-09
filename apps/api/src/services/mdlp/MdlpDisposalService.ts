@@ -34,7 +34,7 @@ import {
 	buildDescTimestampIdKeysetCondition,
 	decodeTimestampIdCursor,
 } from "../../db/keysetPagination.js";
-import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems } from "../../db/schema.js";
 import { inventoryItems } from "../../db/schema/inventory.js";
 import { fefoStockService } from "../inventory/fefoStockService.js";
@@ -268,6 +268,7 @@ export class MdlpDisposalService {
 		orgId: string,
 		barcodeStr: string,
 		autoRegister = true,
+		externalTx?: TenantDb,
 	): Promise<MdlpScanResult> {
 		const parsed = parseMdlpDataMatrix(barcodeStr);
 		if (!parsed.isValid) {
@@ -277,9 +278,7 @@ export class MdlpDisposalService {
 			);
 		}
 
-		const itemRecord: Record<string, unknown> | null = await withTenantWriteCtx(
-			orgId,
-			async (tx) => {
+		const runScan = async (tx: TenantDb): Promise<Record<string, unknown> | null> => {
 				const [existing] = await tx
 					.select()
 					.from(mdlpItems)
@@ -329,8 +328,10 @@ export class MdlpDisposalService {
 					)
 					.limit(1);
 				return afterConflict ? toSerializableMdlpItem(afterConflict) : null;
-			},
-		);
+			};
+		const itemRecord: Record<string, unknown> | null = externalTx
+			? await runScan(externalTx)
+			: await withTenantWriteCtx(orgId, runScan);
 
 		const isRegistered = Boolean(itemRecord);
 		const isDisposed = itemRecord?.status === "disposed";
@@ -354,18 +355,23 @@ export class MdlpDisposalService {
 	public async disposeSingle(
 		orgId: string,
 		input: MdlpSingleDisposeInput,
+		externalTx?: TenantDb,
 	): Promise<MdlpDisposeResult> {
-		return this.disposeBatch(orgId, {
-			docNum: input.docNum,
-			docDate: input.docDate,
-			patientId: input.patientId,
-			patientName: input.patientName,
-			visitId: input.visitId,
-			doctorId: input.doctorId,
-			doctorName: input.doctorName,
-			reason: input.reason,
-			items: [input],
-		});
+		return this.disposeBatch(
+			orgId,
+			{
+				docNum: input.docNum,
+				docDate: input.docDate,
+				patientId: input.patientId,
+				patientName: input.patientName,
+				visitId: input.visitId,
+				doctorId: input.doctorId,
+				doctorName: input.doctorName,
+				reason: input.reason,
+				items: [input],
+			},
+			externalTx,
+		);
 	}
 
 	/**
@@ -374,6 +380,7 @@ export class MdlpDisposalService {
 	public async disposeBatch(
 		orgId: string,
 		input: MdlpBatchDisposeInput,
+		externalTx?: TenantDb,
 	): Promise<MdlpDisposeResult> {
 		if (!input.useQueue && (!input.items || input.items.length === 0)) {
 			throw new Error("Не указаны медикаменты для вывода из оборота.");
@@ -393,7 +400,7 @@ export class MdlpDisposalService {
 		let schemaDoc: MdlpSchema10560Document | null = null;
 
 		// Persist each item in PostgreSQL, lock queued items, and deduct from FEFO warehouse stock within an atomic transaction
-		await withTenantWriteCtx(orgId, async (tx) => {
+		const runDispose = async (tx: TenantDb) => {
 			if (!docDate) {
 				const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 				docDate = todayDateKeyInTimeZone(resolvedClinicTz, now);
@@ -672,7 +679,12 @@ export class MdlpDisposalService {
 					`Не удалось списать маркированные препараты со склада (SGTIN: ${failedSgtins.join(", ")}). Статус МДЛП не переведён в disposed.`,
 				);
 			}
-		});
+		};
+		if (externalTx) {
+			await runDispose(externalTx);
+		} else {
+			await withTenantWriteCtx(orgId, runDispose);
+		}
 
 		// Sync local session cache strictly for the SGTINs actually disposed in this transaction
 		if (input.useQueue && disposedSgtins.length > 0) {
@@ -698,11 +710,12 @@ export class MdlpDisposalService {
 	public async generateDisposalAct(
 		orgId: string,
 		input: MdlpActGenerateInput,
+		externalTx?: TenantDb,
 	): Promise<{ actData: SeniorNurseDisposalActData; html: string }> {
 		let queueItems: MdlpCarpuleQueueItem[] = [];
 
 		if (input.useQueue) {
-			const queue = await mdlpQueueService.getQueueAsync(orgId);
+			const queue = await mdlpQueueService.getQueueAsync(orgId, {}, externalTx);
 			queueItems = queue.items;
 		} else if (input.items && input.items.length > 0) {
 			queueItems = input.items;
@@ -750,6 +763,7 @@ export class MdlpDisposalService {
 			limit?: number | undefined;
 			cursor?: string | undefined;
 		} = {},
+		externalTx?: TenantDb,
 	): Promise<{ total: number; items: Record<string, unknown>[] }> {
 		const status = query.status ?? "all";
 		const limit = query.limit ?? 50;
@@ -788,7 +802,7 @@ export class MdlpDisposalService {
 		);
 		const pageConditions = cursorCond ? [...conditions, cursorCond] : conditions;
 
-		const { itemsList, totalCount } = await withTenantReadCtx(orgId, async (tx) => {
+		const runList = async (tx: TenantDb) => {
 			const rows = await tx
 				.select()
 				.from(mdlpItems)
@@ -805,7 +819,10 @@ export class MdlpDisposalService {
 				itemsList: rows,
 				totalCount: countRows[0]?.count ?? rows.length,
 			};
-		});
+		};
+		const { itemsList, totalCount } = externalTx
+			? await runList(externalTx)
+			: await withTenantReadCtx(orgId, runList);
 
 		return {
 			total: totalCount,

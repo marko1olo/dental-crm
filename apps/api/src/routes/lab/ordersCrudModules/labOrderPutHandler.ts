@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -16,7 +16,7 @@ import { updateLabOrderSchema } from "./labOrderValidationSchemas.js";
 export async function putLabOrderHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+	ctx?: { organizationId?: string; tx?: TenantDb; runWriteTx?: TenantTxRunner },
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -78,11 +78,11 @@ export async function putLabOrderHandler(
 
 	const updateData = parsed.data;
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
-	const result = await writeTx(async (tx) => {
-		return updateLabOrderInDb(tx, orgId, id, updateData);
-	});
+	const result = ctx?.tx
+		? await updateLabOrderInDb(ctx.tx, orgId, id, updateData)
+		: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
+				updateLabOrderInDb(tx, orgId, id, updateData),
+			);
 
 	if (result.kind === "not_found") {
 		return reply.code(404).send({ error: "LabOrderNotFound", message: "Заказ ЗТЛ не найден." });
@@ -107,13 +107,15 @@ export async function putLabOrderHandler(
 		return reply.code(404).send({ error: "LabOrderNotFound", message: "Заказ ЗТЛ не найден." });
 	}
 
-	wsBroker.broadcastToOrganization(orgId, {
-		type: "LAB_ORDER_UPDATED",
-		payload: {
-			patientId: updated.patientId,
-			orderId: updated.id,
-			status: updated.status,
-		},
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(orgId, {
+			type: "LAB_ORDER_UPDATED",
+			payload: {
+				patientId: updated.patientId,
+				orderId: updated.id,
+				status: updated.status,
+			},
+		});
 	});
 
 	return reply.code(200).send({

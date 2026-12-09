@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantMutationContext } from "../../core/routeFactories.js";
 import { outpatientVerifications, visits } from "../../db/schema.js";
 import {
 	updateOutpatientVerificationStatusSchema,
@@ -7,12 +7,12 @@ import {
 } from "./outpatientTypes.js";
 
 export async function updateVerificationStatusHandler({
+	tx,
 	organizationId: orgId,
 	principal,
 	request,
 	reply,
-	runWriteTx,
-}: StreamRouteContext) {
+}: TenantMutationContext) {
 	const paramsParsed = updateVerificationParamsSchema.safeParse(request.params);
 	if (!paramsParsed.success) {
 		return reply.code(400).send({
@@ -40,41 +40,33 @@ export async function updateVerificationStatusHandler({
 
 	const isFinished = bodyParsed.data.status === "approved" || bodyParsed.data.status === "rejected";
 
-	const updated = await runWriteTx(async (tx) => {
-		const [existing] = await tx
-			.select()
-			.from(outpatientVerifications)
-			.where(and(eq(outpatientVerifications.id, paramsParsed.data.id), eq(outpatientVerifications.organizationId, orgId)))
-			.orderBy(asc(outpatientVerifications.id))
-			.limit(1)
-			.for("update");
+	const [existing] = await tx
+		.select()
+		.from(outpatientVerifications)
+		.where(and(eq(outpatientVerifications.id, paramsParsed.data.id), eq(outpatientVerifications.organizationId, orgId)))
+		.orderBy(asc(outpatientVerifications.id))
+		.limit(1)
+		.for("update");
 
-		if (!existing) {
-			return null;
-		}
-
-		const [verRecord] = await tx
-			.update(outpatientVerifications)
-			.set({
-				status: bodyParsed.data.status,
-				rejectionReason: bodyParsed.data.rejectionReason || null,
-				cmoUserId: principal.userId || null,
-				verifiedAt: isFinished ? new Date() : null,
-			})
-			.where(and(eq(outpatientVerifications.id, existing.id), eq(outpatientVerifications.organizationId, orgId)))
-			.returning();
-
-		await tx
-			.update(visits)
-			.set({ qualityControlStatus: bodyParsed.data.status })
-			.where(and(eq(visits.id, existing.visitId), eq(visits.organizationId, orgId)));
-
-		return verRecord;
-	});
-
-	if (!updated) {
+	if (!existing) {
 		return reply.code(404).send({ error: "VerificationNotFound", message: "Запись верификации не найдена" });
 	}
+
+	const [updated] = await tx
+		.update(outpatientVerifications)
+		.set({
+			status: bodyParsed.data.status,
+			rejectionReason: bodyParsed.data.rejectionReason || null,
+			cmoUserId: principal.userId || null,
+			verifiedAt: isFinished ? new Date() : null,
+		})
+		.where(and(eq(outpatientVerifications.id, existing.id), eq(outpatientVerifications.organizationId, orgId)))
+		.returning();
+
+	await tx
+		.update(visits)
+		.set({ qualityControlStatus: bodyParsed.data.status })
+		.where(and(eq(visits.id, existing.visitId), eq(visits.organizationId, orgId)));
 
 	return reply.send({ success: true, verification: updated });
 }

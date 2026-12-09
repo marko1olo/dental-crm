@@ -21,7 +21,10 @@ import {
 } from "../security/tenantContext.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
 import { auditEvents, importBatches, patients } from "../db/schema.js";
 
 const headerAliases: Record<
@@ -205,6 +208,7 @@ function normalizeImportText(input: ImportPreviewRequest) {
 export async function buildPatientImportIntake(
 	orgId: string,
 	input: ImportPreviewRequest,
+	existingTx?: TenantDb,
 ): Promise<ImportIntakeResponse> {
 	const normalizedText = normalizeImportText(input);
 	const notes = [
@@ -221,10 +225,14 @@ export async function buildPatientImportIntake(
 			"Диктовка превращается в текст браузером или AI-worker, затем разбирается тем же безопасным preview.",
 		);
 	}
-	const preview = await buildPatientImportPreview(orgId, {
-		...input,
-		rawText: normalizedText,
-	});
+	const preview = await buildPatientImportPreview(
+		orgId,
+		{
+			...input,
+			rawText: normalizedText,
+		},
+		existingTx,
+	);
 
 	return importIntakeResponseSchema.parse({
 		sourceName: input.sourceName,
@@ -437,7 +445,7 @@ export async function buildPatientImportPreview(
  * из подписанного токена, и сами отвечают клиенту при отказе.
  */
 export async function registerImportRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imports/patients/intake",
 		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
@@ -445,7 +453,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalReadContext(
 				request,
 				reply,
@@ -460,11 +468,11 @@ export async function registerImportRoutes(app: FastifyInstance) {
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
 			const input = parsed.data;
-			return await buildPatientImportIntake(context.organizationId, input);
+			return await buildPatientImportIntake(organizationId, input, tx);
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imports/patients/preview",
 		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
@@ -472,7 +480,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalReadContext(
 				request,
 				reply,
@@ -487,11 +495,11 @@ export async function registerImportRoutes(app: FastifyInstance) {
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
 			const input = parsed.data;
-			return await buildPatientImportPreview(context.organizationId, input);
+			return await buildPatientImportPreview(organizationId, input, tx);
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imports/patients/commit",
 		permission: { anyOf: ["patients.write", "settings.write"] },
@@ -499,7 +507,8 @@ export async function registerImportRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalMutationContext(
 				request,
 				reply,
@@ -514,7 +523,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
 			const input = parsed.data;
-			return await commitPatientImport(context.organizationId, input);
+			return await commitPatientImport(organizationId, input, tx);
 		},
 	});
 }
@@ -522,8 +531,9 @@ export async function registerImportRoutes(app: FastifyInstance) {
 export async function commitPatientImport(
 	orgId: string,
 	input: ImportPreviewRequest,
+	existingTx?: TenantDb,
 ) {
-	const result = await withTenantWriteCtx(orgId, async (tx) => {
+	const runCommit = async (tx: TenantDb) => {
 		const preview = await buildPatientImportPreview(orgId, input, tx);
 		const importedPatientIds: string[] = [];
 		/**
@@ -592,7 +602,10 @@ export async function commitPatientImport(
 		}
 
 		return { importedPatientIds, preview };
-	});
+	};
+	const result = existingTx
+		? await runCommit(existingTx)
+		: await withTenantWriteCtx(orgId, runCommit);
 
 	return importCommitResponseSchema.parse({
 		preview: result.preview,

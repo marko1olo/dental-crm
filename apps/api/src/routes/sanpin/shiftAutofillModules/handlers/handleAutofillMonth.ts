@@ -5,9 +5,9 @@ import { autofillMonthSchema } from "../shiftAutofillSchemas.js";
 import { executeMonthAutofillTransaction } from "./executeMonthAutofillTransaction.js";
 
 export async function handleAutofillMonth({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -22,24 +22,21 @@ export async function handleAutofillMonth({
 
 	const operatorId = principal?.userId ?? null;
 
-	const result = await runWriteTx(async (tx) => {
-		const monthResult = await executeMonthAutofillTransaction(tx, {
-			organizationId,
-			body,
-			operatorId,
+	const result = await executeMonthAutofillTransaction(tx, {
+		organizationId,
+		body,
+		operatorId,
+	});
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_MONTH_AUTOPILOT_COMPLETED",
+			payload: {
+				monthLabelRu: result.monthLabelRu,
+				workingDaysCount: result.workingDaysCount,
+				sterilCount: result.insertedSterilCount,
+				psoCount: result.insertedPsoCount,
+			},
 		});
-		onTenantTxCommit(() => {
-			wsBroker.broadcastToOrganization(organizationId, {
-				type: "SANPIN_MONTH_AUTOPILOT_COMPLETED",
-				payload: {
-					monthLabelRu: monthResult.monthLabelRu,
-					workingDaysCount: monthResult.workingDaysCount,
-					sterilCount: monthResult.insertedSterilCount,
-					psoCount: monthResult.insertedPsoCount,
-				},
-			});
-		});
-		return monthResult;
 	});
 
 	return reply.send({

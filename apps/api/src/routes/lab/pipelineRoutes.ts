@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { labClinicalPermission } from "./ordersCrudRoutes.js";
 import {
 	handleCreateLabOrderEvent,
@@ -50,41 +50,43 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 			description: "Фиксация этапа наряда ЗТЛ с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/:id/events",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
+		idempotency: "optional_header",
 		schema: eventPostSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleCreateLabOrderEvent(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleCreateLabOrderEvent(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/events",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
+		idempotency: "optional_header",
 		schema: eventPostSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleCreateLabOrderEvent(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleCreateLabOrderEvent(request, reply, { organizationId, tx }),
 	});
 
 	// Официальный гарантийный паспорт ортопедической конструкции (строго READ ONLY на GET)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/lab-orders/:id/warranty-passport",
 		permission: LAB_PIPELINE_PASSPORT_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
-		handler: async ({ organizationId, runReadTx, request, reply }) =>
-			handleGetWarrantyPassport(request, reply, { organizationId, runReadTx }),
+		handler: async ({ tx, organizationId, request, reply, afterRead }) =>
+			handleGetWarrantyPassport(request, reply, { organizationId, tx, afterRead }),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/lab/orders/:id/warranty-passport",
 		permission: LAB_PIPELINE_PASSPORT_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
-		handler: async ({ organizationId, runReadTx, request, reply }) =>
-			handleGetWarrantyPassport(request, reply, { organizationId, runReadTx }),
+		handler: async ({ tx, organizationId, request, reply, afterRead }) =>
+			handleGetWarrantyPassport(request, reply, { organizationId, tx, afterRead }),
 	});
 
 	const issueWarrantyPassportSchema = {
@@ -93,23 +95,25 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 			description: "Оформление гарантийного паспорта ЗТЛ в PG18 с проверкой Idempotency-Key",
 		},
 	} as const;
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/:id/warranty-passport",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
+		idempotency: "optional_header",
 		schema: issueWarrantyPassportSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleIssueWarrantyPassport(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleIssueWarrantyPassport(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/warranty-passport",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
+		idempotency: "optional_header",
 		schema: issueWarrantyPassportSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleIssueWarrantyPassport(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleIssueWarrantyPassport(request, reply, { organizationId, tx }),
 	});
 
 	// Перевод заказа ЗТЛ по каноническому 5-этапному пайплайну
@@ -119,22 +123,24 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 			description: "Обновление этапа ЗТЛ с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/:id/pipeline-stage",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
+		idempotency: "optional_header",
 		schema: pipelineStageSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleUpdatePipelineStage(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleUpdatePipelineStage(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/pipeline-stage",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
+		idempotency: "optional_header",
 		schema: pipelineStageSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			handleUpdatePipelineStage(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleUpdatePipelineStage(request, reply, { organizationId, tx }),
 	});
 }

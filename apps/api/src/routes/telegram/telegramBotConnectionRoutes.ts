@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
 
 const TELEGRAM_BOT_AUTH = {
@@ -56,15 +56,19 @@ export function registerTelegramBotConnectionRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/telegram/bot/disconnect",
 		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
 		authOptions: TELEGRAM_BOT_AUTH,
-		handler: async ({ organizationId: orgId, reply }) => {
-			await TelegramBotHostingService.disconnectBot({
-				organizationId: orgId,
-			});
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			await TelegramBotHostingService.disconnectBot(
+				{
+					organizationId: orgId,
+				},
+				tx,
+			);
 
 			return reply.code(200).send({
 				ok: true,

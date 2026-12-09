@@ -9,8 +9,8 @@ import { executeLinkDiaryTransaction } from "./sterilizationLinkTransaction.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../../../services/reports/managerReports/timezone.js";
 
 export async function handleUnsealKraftPackage({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -28,82 +28,79 @@ export async function handleUnsealKraftPackage({
 		(data.barcode || "").trim() ||
 		(data.visitId ? `TRAY-VISIT-${data.visitId}` : "");
 
-	const effectiveBarcode = await runWriteTx(async (tx) => {
-		let resolvedBarcode = explicitOrVisitBarcode;
-		if (!resolvedBarcode) {
-			const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
-			const localDateCompact = new Intl.DateTimeFormat("en-CA", {
-				timeZone: tz,
-				year: "numeric",
-				month: "2-digit",
-				day: "2-digit",
-			})
-				.format(now)
-				.replace(/-/g, "");
-			resolvedBarcode = `BATCH-SHIFT-${localDateCompact}`;
-		}
-		if (data.barcode && data.barcode.trim()) {
-			const [existingLog] = await tx
-				.select()
-				.from(sterilizationLogs)
+	let effectiveBarcode = explicitOrVisitBarcode;
+	if (!effectiveBarcode) {
+		const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+		const localDateCompact = new Intl.DateTimeFormat("en-CA", {
+			timeZone: tz,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		})
+			.format(now)
+			.replace(/-/g, "");
+		effectiveBarcode = `BATCH-SHIFT-${localDateCompact}`;
+	}
+	if (data.barcode && data.barcode.trim()) {
+		const [existingLog] = await tx
+			.select()
+			.from(sterilizationLogs)
+			.where(
+				and(
+					eq(sterilizationLogs.organizationId, organizationId),
+					eq(sterilizationLogs.barcode, effectiveBarcode),
+				),
+			)
+			.orderBy(asc(sterilizationLogs.id))
+			.limit(1)
+			.for("update");
+
+		if (existingLog) {
+			await tx
+				.update(sterilizationLogs)
+				.set({
+					status: "unsealed",
+				})
 				.where(
 					and(
+						eq(sterilizationLogs.id, existingLog.id),
 						eq(sterilizationLogs.organizationId, organizationId),
-						eq(sterilizationLogs.barcode, resolvedBarcode),
 					),
-				)
-				.orderBy(asc(sterilizationLogs.id))
-				.limit(1)
-				.for("update");
-
-			if (existingLog) {
-				await tx
-					.update(sterilizationLogs)
-					.set({
-						status: "unsealed",
-					})
-					.where(
-						and(
-							eq(sterilizationLogs.id, existingLog.id),
-							eq(sterilizationLogs.organizationId, organizationId),
-						),
-					);
-			}
-		}
-
-		// Если передан visitId — привязываем стерильный лоток к визиту у кресла
-		if (data.visitId) {
-			try {
-				const visitId = data.visitId;
-				await withSavepoint(tx, (spTx) =>
-					executeLinkDiaryTransaction({
-						organizationId,
-						visitId,
-						trimmedBarcode: resolvedBarcode,
-						doctorUserId: data.operatorId || null,
-						isEmergencyAdmission: false,
-						emergencyAdmissionNote: "",
-						tx: spTx,
-					}),
 				);
-			} catch (linkErr) {
-				req.log.warn(
-					{ err: linkErr, visitId: data.visitId, barcode: resolvedBarcode },
-					"Не удалось привязать стерильный лоток к дневнику визита при вскрытии упаковки",
-				);
-			}
 		}
+	}
 
-		await executeSterilizationConsumablesDeduction({
-			organizationId,
-			userId: data.operatorId || null,
-			count: 1,
-			cycleNumber: 1,
-			barcode: resolvedBarcode,
-			logger: req.log,
-		}, tx);
-		return resolvedBarcode;
-	});
+	// Если передан visitId — привязываем стерильный лоток к визиту у кресла
+	if (data.visitId) {
+		try {
+			const visitId = data.visitId;
+			await withSavepoint(tx, (spTx) =>
+				executeLinkDiaryTransaction({
+					organizationId,
+					visitId,
+					trimmedBarcode: effectiveBarcode,
+					doctorUserId: data.operatorId || null,
+					isEmergencyAdmission: false,
+					emergencyAdmissionNote: "",
+					tx: spTx,
+				}),
+			);
+		} catch (linkErr) {
+			req.log.warn(
+				{ err: linkErr, visitId: data.visitId, barcode: effectiveBarcode },
+				"Не удалось привязать стерильный лоток к дневнику визита при вскрытии упаковки",
+			);
+		}
+	}
+
+	await executeSterilizationConsumablesDeduction({
+		organizationId,
+		userId: data.operatorId || null,
+		count: 1,
+		cycleNumber: 1,
+		barcode: effectiveBarcode,
+		logger: req.log,
+	}, tx);
 
 	return reply.send(
 		buildUnsealKraftPackageResponse({

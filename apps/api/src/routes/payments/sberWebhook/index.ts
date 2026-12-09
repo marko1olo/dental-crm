@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineWebhookRoute } from "../../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+	defineWebhookRoute,
+} from "../../../core/routeFactories.js";
 import {
 	initiateSberPosPaymentHandler,
 	getSberPosStatusHandler,
@@ -31,20 +35,23 @@ const sberPosAuthOptions = {
 } as const;
 
 export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promise<void> {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/initiate",
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
+		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
-		handler: async ({ request, reply }) => initiateSberPosPaymentHandler(request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			initiateSberPosPaymentHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/payments/sberbank/pos/status/:orderId",
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
-		handler: async ({ request, reply }) => getSberPosStatusHandler(request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			getSberPosStatusHandler(request, reply, { organizationId, tx }),
 	});
 	defineWebhookRoute(app, {
 		method: "POST",
@@ -61,36 +68,43 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 		path: "/api/payments/sberpos/webhook",
 		handler: async ({ request, reply }) => webhookHandler(request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/reconcile-rrn",
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
 		schema: sberPosMutationSchema,
-		handler: async ({ request, reply }) => reconcileRrnHandler(request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			reconcileRrnHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/void",
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
+		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
-		handler: async ({ request, reply }) => voidSberPosHandler(request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			voidSberPosHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/transaction",
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
+		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
-		handler: async ({ request, reply }) => sberPosTransactionHandler(request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			sberPosTransactionHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/reversal",
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
+		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
-		handler: async ({ request, reply }) => voidSberPosHandler(request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			voidSberPosHandler(request, reply, { organizationId, tx }),
 	});
 }

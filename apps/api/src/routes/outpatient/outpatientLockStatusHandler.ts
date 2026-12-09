@@ -1,15 +1,15 @@
 import { and, eq } from "drizzle-orm";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../core/routeFactories.js";
 import { outpatientVerifications } from "../../db/schema.js";
 import { checkLockParamsSchema } from "./outpatientTypes.js";
 
 export async function checkLockStatusHandler({
+	tx,
 	organizationId: orgId,
 	principal,
 	request,
 	reply,
-	runReadTx,
-}: StreamRouteContext) {
+}: TenantQueryContext) {
 	const paramsParsed = checkLockParamsSchema.safeParse(request.params);
 	if (!paramsParsed.success) {
 		return reply.code(400).send({
@@ -19,18 +19,16 @@ export async function checkLockStatusHandler({
 		});
 	}
 
-	const [verif] = await runReadTx(async (tx) =>
-		tx
-			.select()
-			.from(outpatientVerifications)
-			.where(
-				and(
-					eq(outpatientVerifications.visitId, paramsParsed.data.visitId),
-					eq(outpatientVerifications.organizationId, orgId),
-				),
-			)
-			.limit(1),
-	);
+	const [verif] = await tx
+		.select()
+		.from(outpatientVerifications)
+		.where(
+			and(
+				eq(outpatientVerifications.visitId, paramsParsed.data.visitId),
+				eq(outpatientVerifications.organizationId, orgId),
+			),
+		)
+		.limit(1);
 
 	const isDirectorOrCmo =
 		principal.role === "owner" ||

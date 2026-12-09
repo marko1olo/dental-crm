@@ -5,7 +5,11 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { definePublicRoute, defineStreamRoute } from "../core/routeFactories.js";
+import {
+	definePublicRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
 import { unguardedBypassAllowed } from "../security/bypass.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 import {
@@ -71,14 +75,14 @@ export async function registerOutpatientRoutes(app: FastifyInstance): Promise<vo
 	});
 
 	// 3. Клинический аудит качества и экспертиза ЭМК главным врачом (Мандат 8e)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/outpatient/verify",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: OUTPATIENT_READ_AUTH,
 		handler: async (ctx) => getVerifyQueueHandler(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/outpatient/verify/:id/status",
 		permission: {
@@ -107,9 +111,10 @@ export async function registerOutpatientRoutes(app: FastifyInstance): Promise<vo
 			},
 		},
 		authOptions: OUTPATIENT_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async (ctx) => updateVerificationStatusHandler(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/outpatient/verify/visit/:visitId/lock-status",
 		permission: { anyOf: ["clinical.read", "patients.read"] },

@@ -20,6 +20,13 @@ export interface StreamOverviewContext {
 	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
 }
 
+export interface TenantOverviewContext {
+	tx: TenantDb;
+	organizationId: string;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}
+
 const logger = createApiLogger("messengersOverview");
 const PROBE_TIMEOUT_MS = 8000;
 
@@ -398,27 +405,25 @@ async function runExternalConnectionProbe(
  * Обзорный статус всех каналов мессенджеров клиники.
  * Все токены гарантированно маскируются через OmnichannelTokenVault.
  */
-export async function getMessengersOverviewHandler({ organizationId: orgId, reply, runReadTx }: StreamOverviewContext) {
-	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await runReadTx(async (tx) =>
-		Promise.all([
-			tx
-				.select()
-				.from(denteTelegramBotConfigs)
-				.where(eq(denteTelegramBotConfigs.organizationId, orgId)),
-			tx
-				.select()
-				.from(denteVkBotConfigs)
-				.where(eq(denteVkBotConfigs.organizationId, orgId)),
-			tx
-				.select()
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, orgId)),
-			tx
-				.select()
-				.from(denteMaxBotConfigs)
-				.where(eq(denteMaxBotConfigs.organizationId, orgId)),
-		]),
-	);
+export async function getMessengersOverviewHandler({ tx, organizationId: orgId, reply }: TenantOverviewContext) {
+	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await Promise.all([
+		tx
+			.select()
+			.from(denteTelegramBotConfigs)
+			.where(eq(denteTelegramBotConfigs.organizationId, orgId)),
+		tx
+			.select()
+			.from(denteVkBotConfigs)
+			.where(eq(denteVkBotConfigs.organizationId, orgId)),
+		tx
+			.select()
+			.from(denteWhatsappBotConfigs)
+			.where(eq(denteWhatsappBotConfigs.organizationId, orgId)),
+		tx
+			.select()
+			.from(denteMaxBotConfigs)
+			.where(eq(denteMaxBotConfigs.organizationId, orgId)),
+	]);
 
 	const tgBot = tgConfigs.find((c) => c.botConfigId !== "tg_account" && c.botConfigId !== "account") || tgConfigs[0];
 	const tgAccount = tgConfigs.find((c) => c.botConfigId === "tg_account" || c.botConfigId === "account");

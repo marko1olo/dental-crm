@@ -4,7 +4,10 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { SyncStreamTransport } from "../../services/sync/syncGateway/syncStreamTransport.js";
 import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
 import { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
@@ -37,17 +40,14 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 	 * Главный шлюз синхронизации офлайн-очереди (Push Batch).
 	 * Принимает пачку изменений с клиентскими Idempotency-Key и векторами мутаций.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sync/gateway",
 		permission: SYNC_WRITE_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
+		idempotency: "domain_managed",
 		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ principal, organizationId, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "AuthRequired" });
-			}
-
 			const parsed = syncPushBatchRequestSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -73,17 +73,14 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 	/**
 	 * Альтернативный алиас для push синхронизации (/api/sync/push).
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sync/push",
 		permission: SYNC_WRITE_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
+		idempotency: "domain_managed",
 		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ principal, organizationId, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "AuthRequired" });
-			}
-
 			const parsed = syncPushBatchRequestSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -109,16 +106,12 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 	/**
 	 * Получение серверных изменений для догоняющей синхронизации офлайн-клиента (Pull).
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sync/pull",
 		permission: SYNC_READ_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "AuthRequired" });
-			}
-
 			const parsed = syncPullQuerySchema.safeParse(request.query ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -138,16 +131,12 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/sync/pull",
 		permission: SYNC_READ_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({ error: "AuthRequired" });
-			}
-
 			const parsed = syncPullQuerySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -169,55 +158,47 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 	/**
 	 * Административные маршруты управления очередью синхронизации и аудита коллизий.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sync/admin/queue/stats",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, reply }) =>
-			organizationId
-				? SyncAdministrativeHandlers.getQueueStats(organizationId, reply)
-				: reply.code(401).send({ error: "AuthRequired" }),
+			SyncAdministrativeHandlers.getQueueStats(organizationId, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sync/admin/dlq",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
-			organizationId
-				? SyncAdministrativeHandlers.getDeadLetterQueue(organizationId, request, reply)
-				: reply.code(401).send({ error: "AuthRequired" }),
+			SyncAdministrativeHandlers.getDeadLetterQueue(organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sync/admin/replay",
 		permission: "settings.write",
 		authOptions: SYNC_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		handler: async ({ organizationId, request, reply }) =>
-			organizationId
-				? SyncAdministrativeHandlers.replaySyncJob(organizationId, request, reply)
-				: reply.code(401).send({ error: "AuthRequired" }),
+			SyncAdministrativeHandlers.replaySyncJob(organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sync/admin/vectors",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
-			organizationId
-				? SyncAdministrativeHandlers.getEntityVectorsAudit(organizationId, request, reply)
-				: reply.code(401).send({ error: "AuthRequired" }),
+			SyncAdministrativeHandlers.getEntityVectorsAudit(organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sync/admin/recover-stale",
 		permission: "settings.write",
 		authOptions: SYNC_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		handler: async ({ organizationId, request, reply }) =>
-			organizationId
-				? SyncAdministrativeHandlers.recoverStaleTasks(organizationId, request, reply)
-				: reply.code(401).send({ error: "AuthRequired" }),
+			SyncAdministrativeHandlers.recoverStaleTasks(organizationId, request, reply),
 	});
 }
 

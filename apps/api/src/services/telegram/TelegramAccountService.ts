@@ -1,5 +1,10 @@
 import { and, desc, eq } from "drizzle-orm";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	onTenantTxCommit,
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../db/rls.js";
 import { denteTelegramAccountConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { wsBroker } from "../websocketBroker.js";
@@ -233,16 +238,19 @@ export class TelegramAccountService {
 	/**
 	 * Получение текущего статуса личного аккаунта Telegram клиники/сотрудника из БД.
 	 */
-	static async getAccountStatus(params: {
-		organizationId: string;
-		phone?: string | null | undefined;
-	}): Promise<{
+	static async getAccountStatus(
+		params: {
+			organizationId: string;
+			phone?: string | null | undefined;
+		},
+		externalTx?: TenantDb,
+	): Promise<{
 		ok: boolean;
 		connected: boolean;
 		configured: boolean;
 		account: TelegramAccountProfile | null;
 	}> {
-		return await withTenantReadCtx(params.organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			const conditions = [
 				eq(denteTelegramAccountConfigs.organizationId, params.organizationId),
 				eq(denteTelegramAccountConfigs.isActive, true),
@@ -282,23 +290,27 @@ export class TelegramAccountService {
 					lastName: record.lastName,
 					username: record.username,
 					avatarUrl: record.avatarUrl,
-					status: "online",
+					status: "online" as const,
 					is2faEnabled: record.is2faEnabled,
 					connectedAt: record.connectedAt ? record.connectedAt.toISOString() : null,
 					lastActiveAt: record.lastActiveAt ? record.lastActiveAt.toISOString() : null,
 				},
 			};
-		});
+		};
+		return externalTx ? run(externalTx) : withTenantReadCtx(params.organizationId, run);
 	}
 
 	/**
 	 * Отключение личного аккаунта Telegram.
 	 */
-	static async disconnectAccount(params: {
-		organizationId: string;
-		phone?: string | null | undefined;
-	}): Promise<{ ok: boolean }> {
-		await withTenantWriteCtx(params.organizationId, async (tx) => {
+	static async disconnectAccount(
+		params: {
+			organizationId: string;
+			phone?: string | null | undefined;
+		},
+		externalTx?: TenantDb,
+	): Promise<{ ok: boolean }> {
+		const run = async (tx: TenantDb) => {
 			const conditions = [
 				eq(denteTelegramAccountConfigs.organizationId, params.organizationId),
 			];
@@ -334,7 +346,12 @@ export class TelegramAccountService {
 					);
 				}
 			});
-		});
+		};
+		if (externalTx) {
+			await run(externalTx);
+		} else {
+			await withTenantWriteCtx(params.organizationId, run);
+		}
 
 		return { ok: true };
 	}

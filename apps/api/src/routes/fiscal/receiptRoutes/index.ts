@@ -17,7 +17,11 @@
 
 import { crptMarkingValidationRequestSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../../core/routeFactories.js";
 import { validateCrptMarkingCodes } from "../../../services/kkt/crptMarkingService.js";
 import { handleFiscalValidate } from "./receiptDraftHandlers.js";
 import { handleFiscalReceipt } from "./receiptFiscalizeHandlers.js";
@@ -96,7 +100,7 @@ export async function registerFiscalReceiptRoutes(
 	}
 
 	// Pre-flight validator
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/fiscal/validate",
 		permission: "finance.read",
@@ -177,12 +181,13 @@ export async function registerFiscalReceiptRoutes(
 	});
 
 	// Offline buffer queue management & retries
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/fiscal/queue",
 		permission: "finance.read",
 		authOptions: fiscalAuthOptions,
-		handler: async ({ request, reply }) => handleFiscalQueueList(request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleFiscalQueueList(request, reply, { organizationId, tx }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
@@ -200,19 +205,21 @@ export async function registerFiscalReceiptRoutes(
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalQueueRetryAll(request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/fiscal/queue/auto-retry/start",
 		permission: "finance.write",
 		authOptions: fiscalAuthOptions,
+		idempotency: "optional_header",
 		schema: fiscalTelemetrySchema,
 		handler: async ({ request, reply }) => handleFiscalQueueAutoRetryStart(request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/fiscal/queue/auto-retry/stop",
 		permission: "finance.write",
 		authOptions: fiscalAuthOptions,
+		idempotency: "optional_header",
 		schema: fiscalTelemetrySchema,
 		handler: async ({ request, reply }) => handleFiscalQueueAutoRetryStop(request, reply),
 	});

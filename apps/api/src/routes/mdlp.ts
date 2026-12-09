@@ -6,8 +6,12 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
-import { withTenantReadCtx } from "../db/rls.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
+import type { TenantDb } from "../db/rls.js";
 import { isTrainingSandboxRecordInTx } from "../services/finance/trainingSandboxIsolation.js";
 import { mdlpDisposalService, mdlpQueueService } from "../services/mdlp/index.js";
 
@@ -167,6 +171,7 @@ export async function registerMdlpRoutes(
 	 * Verify GS1 DataMatrix barcode, check checksum, registration, expiration, and recognize drug.
 	 */
 	const handleScan = async (
+		tx: TenantDb,
 		orgId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
@@ -184,7 +189,7 @@ export async function registerMdlpRoutes(
 		const { autoRegister } = parsedBody.data;
 
 		try {
-			const result = await mdlpDisposalService.scanBarcode(orgId, barcodeStr, autoRegister);
+			const result = await mdlpDisposalService.scanBarcode(orgId, barcodeStr, autoRegister, tx);
 			return reply.send({
 				success: true,
 				parsed: result.parsed,
@@ -208,6 +213,7 @@ export async function registerMdlpRoutes(
 	 * Record single medicine disposal under official MDLP Schema 10560.
 	 */
 	const handleDispose = async (
+		tx: TenantDb,
 		orgId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
@@ -222,12 +228,10 @@ export async function registerMdlpRoutes(
 		}
 
 		try {
-			const isSandbox = await withTenantReadCtx(orgId, (tx) =>
-				isTrainingSandboxRecordInTx(tx, orgId, {
-					patientId: parsedBody.data.patientId,
-					visitId: parsedBody.data.visitId,
-				}),
-			);
+			const isSandbox = await isTrainingSandboxRecordInTx(tx, orgId, {
+				patientId: parsedBody.data.patientId,
+				visitId: parsedBody.data.visitId,
+			});
 			if (isSandbox) {
 				return reply.status(403).send({
 					success: false,
@@ -241,7 +245,7 @@ export async function registerMdlpRoutes(
 				costRub: parsedBody.data.costRub ?? null,
 				costKopecks: parsedBody.data.costKopecks ?? null,
 			};
-			const result = await mdlpDisposalService.disposeSingle(orgId, disposePayload);
+			const result = await mdlpDisposalService.disposeSingle(orgId, disposePayload, tx);
 			return reply.send({
 				success: true,
 				message: result.message,
@@ -264,6 +268,7 @@ export async function registerMdlpRoutes(
 	 * Batch write-off under Schema 10560 (from explicit array or from current queue).
 	 */
 	const handleDisposeBatch = async (
+		tx: TenantDb,
 		orgId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
@@ -291,15 +296,14 @@ export async function registerMdlpRoutes(
 					visitId: item.visitId ?? parsedBody.data.visitId,
 				})),
 			];
-			const isSandbox = await withTenantReadCtx(orgId, async (tx) => {
-				for (const target of batchTargets) {
-					if (!target.patientId && !target.visitId) continue;
-					if (await isTrainingSandboxRecordInTx(tx, orgId, target)) {
-						return true;
-					}
+			let isSandbox = false;
+			for (const target of batchTargets) {
+				if (!target.patientId && !target.visitId) continue;
+				if (await isTrainingSandboxRecordInTx(tx, orgId, target)) {
+					isSandbox = true;
+					break;
 				}
-				return false;
-			});
+			}
 			if (isSandbox) {
 				return reply.status(403).send({
 					success: false,
@@ -316,7 +320,7 @@ export async function registerMdlpRoutes(
 					costKopecks: item.costKopecks ?? null,
 				})),
 			};
-			const result = await mdlpDisposalService.disposeBatch(orgId, batchPayload);
+			const result = await mdlpDisposalService.disposeBatch(orgId, batchPayload, tx);
 			return reply.send({
 				success: true,
 				message: result.message,
@@ -339,11 +343,12 @@ export async function registerMdlpRoutes(
 	 * Get current carpule disposal queue for organization.
 	 */
 	const handleGetQueue = async (
+		tx: TenantDb,
 		orgId: string,
 		_request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const result = await mdlpQueueService.getQueueAsync(orgId);
+		const result = await mdlpQueueService.getQueueAsync(orgId, {}, tx);
 		return reply.send({
 			success: true,
 			...result,
@@ -356,6 +361,7 @@ export async function registerMdlpRoutes(
 	 * Add scanned carpule to queue.
 	 */
 	const handleQueueAdd = async (
+		tx: TenantDb,
 		orgId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
@@ -369,11 +375,15 @@ export async function registerMdlpRoutes(
 			});
 		}
 
-		const result = await mdlpQueueService.addToQueueAsync(orgId, {
-			...parsedBody.data,
-			costRub: parsedBody.data.costRub ?? null,
-			costKopecks: parsedBody.data.costKopecks ?? null,
-		});
+		const result = await mdlpQueueService.addToQueueAsync(
+			orgId,
+			{
+				...parsedBody.data,
+				costRub: parsedBody.data.costRub ?? null,
+				costKopecks: parsedBody.data.costKopecks ?? null,
+			},
+			tx,
+		);
 		return reply.send(result);
 	};
 
@@ -382,6 +392,7 @@ export async function registerMdlpRoutes(
 	 * Remove carpule from queue.
 	 */
 	const handleQueueRemove = async (
+		tx: TenantDb,
 		orgId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
@@ -394,7 +405,7 @@ export async function registerMdlpRoutes(
 			});
 		}
 
-		const result = await mdlpQueueService.removeFromQueueAsync(orgId, parsedBody.data.itemId);
+		const result = await mdlpQueueService.removeFromQueueAsync(orgId, parsedBody.data.itemId, tx);
 		return reply.send(result);
 	};
 
@@ -403,11 +414,12 @@ export async function registerMdlpRoutes(
 	 * Clear entire queue for organization.
 	 */
 	const handleQueueClear = async (
+		tx: TenantDb,
 		orgId: string,
 		_request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const result = await mdlpQueueService.clearQueueAsync(orgId);
+		const result = await mdlpQueueService.clearQueueAsync(orgId, tx);
 		return reply.send(result);
 	};
 
@@ -431,6 +443,7 @@ export async function registerMdlpRoutes(
 	 * Generates printable Senior Nurse Medication Disposal Act HTML & structured data.
 	 */
 	const handleGenerateAct = async (
+		tx: TenantDb,
 		orgId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
@@ -461,10 +474,14 @@ export async function registerMdlpRoutes(
 			}),
 		);
 
-		const result = await mdlpDisposalService.generateDisposalAct(orgId, {
-			...parsedBody.data,
-			items: itemsMapped,
-		});
+		const result = await mdlpDisposalService.generateDisposalAct(
+			orgId,
+			{
+				...parsedBody.data,
+				items: itemsMapped,
+			},
+			tx,
+		);
 		return reply.send({
 			success: true,
 			actData: result.actData,
@@ -477,6 +494,7 @@ export async function registerMdlpRoutes(
 	 * List scanned and tracked medications from database.
 	 */
 	const handleItems = async (
+		tx: TenantDb,
 		orgId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
@@ -490,7 +508,7 @@ export async function registerMdlpRoutes(
 			});
 		}
 
-		const { total, items } = await mdlpDisposalService.listItems(orgId, queryParsed.data);
+		const { total, items } = await mdlpDisposalService.listItems(orgId, queryParsed.data, tx);
 		return reply.send({
 			success: true,
 			total,
@@ -536,82 +554,89 @@ export async function registerMdlpRoutes(
 		authOptions: mdlpReadAuthOptions,
 		handler: async ({ organizationId, request, reply }) => handleStatus(organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/scan",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleScan(organizationId, request, reply),
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => handleScan(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/dispose",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleDispose(organizationId, request, reply),
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => handleDispose(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/dispose-batch",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleDisposeBatch(organizationId, request, reply),
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => handleDisposeBatch(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/batch-disposal",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleDisposeBatch(organizationId, request, reply),
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => handleDisposeBatch(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/mdlp/queue",
 		permission: mdlpReadPermission,
 		authOptions: mdlpReadAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleGetQueue(organizationId, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) => handleGetQueue(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/queue/add",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleQueueAdd(organizationId, request, reply),
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => handleQueueAdd(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/queue/remove",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleQueueRemove(organizationId, request, reply),
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => handleQueueRemove(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/queue/clear",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleQueueClear(organizationId, request, reply),
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) => handleQueueClear(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/mdlp/catalog/anesthetics",
 		permission: mdlpReadPermission,
 		authOptions: mdlpReadAuthOptions,
 		handler: async ({ organizationId, request, reply }) => handleGetAnestheticsCatalog(organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/mdlp/disposal-act",
 		permission: mdlpWritePermission,
 		authOptions: mdlpWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleGenerateAct(organizationId, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) => handleGenerateAct(tx, organizationId, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/mdlp/items",
 		permission: mdlpReadPermission,
 		authOptions: mdlpReadAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleItems(organizationId, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) => handleItems(tx, organizationId, request, reply),
 	});
 }
 

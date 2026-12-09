@@ -17,7 +17,7 @@ import {
 	type PaymentSagaState,
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
 import type { KktLanConfig } from "../hardware/types.js";
@@ -103,11 +103,12 @@ export interface SagaExecutionOptions {
 export async function initiatePaymentSaga(
 	organizationId: string,
 	input: InitiatePaymentSagaInput,
+	externalTx?: TenantDb,
 ): Promise<{ readonly saga: PaymentExecutionSagaDto; readonly deduplicated: boolean }> {
 	const ttlSec = input.expiresInSeconds ?? 300;
 	const expiresAt = new Date(Date.now() + ttlSec * 1000);
 
-	return withTenantWriteCtx(organizationId, async (tx) => {
+	const runInit = async (tx: TenantDb) => {
 		const [existing] = await tx
 			.select()
 			.from(schema.paymentExecutionSagas)
@@ -147,7 +148,8 @@ export async function initiatePaymentSaga(
 			throw new Error("Не удалось создать запись платёжной саги");
 		}
 		return { saga: mapSagaRowToDto(inserted), deduplicated: false };
-	});
+	};
+	return externalTx ? runInit(externalTx) : withTenantWriteCtx(organizationId, runInit);
 }
 
 async function commitLedgerAndEnqueueFiscalInTx(

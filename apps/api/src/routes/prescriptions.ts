@@ -5,7 +5,10 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
 import {
 	handlePrescriptionPreviewHtml,
 	handlePrescriptionReferenceCatalog,
@@ -58,14 +61,14 @@ const prescriptionMutationSchema: Record<string, unknown> = {
 
 export async function registerPrescriptionRoutes(app: FastifyInstance) {
 	// 1. Reference catalog & preview
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/prescriptions/reference-catalog",
 		permission: PRESCRIPTION_READ_PERM,
 		authOptions: PRESCRIPTION_READ_AUTH,
 		handler: async (ctx) => handlePrescriptionReferenceCatalog(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/prescriptions/preview-html",
 		permission: PRESCRIPTION_READ_PERM,
@@ -75,7 +78,7 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 	});
 
 	// 2. Statutory validation & verification
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/prescriptions/validate",
 		permission: PRESCRIPTION_READ_PERM,
@@ -83,7 +86,7 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 		schema: prescriptionMutationSchema,
 		handler: async (ctx) => handleValidatePrescription(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/prescriptions/:id/verify",
 		permission: PRESCRIPTION_READ_PERM,
@@ -93,14 +96,14 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 	});
 
 	// 3. Clinical queries
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/prescriptions",
 		permission: PRESCRIPTION_READ_PERM,
 		authOptions: PRESCRIPTION_READ_AUTH,
 		handler: async (ctx) => handleListPrescriptions(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/prescriptions/:id",
 		permission: PRESCRIPTION_READ_PERM,
@@ -109,25 +112,27 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 	});
 
 	// 4. Clinical authoring & UKEP signing
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/prescriptions",
 		permission: PRESCRIPTION_WRITE_PERM,
 		authOptions: PRESCRIPTION_WRITE_AUTH,
+		idempotency: "optional_header",
 		schema: prescriptionMutationSchema,
 		handler: async (ctx) => handleCreatePrescription(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/prescriptions/:id/sign-ukep",
 		permission: PRESCRIPTION_WRITE_PERM,
 		authOptions: PRESCRIPTION_WRITE_AUTH,
+		idempotency: "optional_header",
 		schema: prescriptionMutationSchema,
 		handler: async (ctx) => handleSignUkepPrescription(ctx),
 	});
 
 	// 5. Official print-ready HTML
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/prescriptions/:id/print-html",
 		permission: PRESCRIPTION_READ_PERM,

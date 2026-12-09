@@ -72,6 +72,7 @@ export interface TenantQueryRouteSpec<
 	path: string;
 	permission: TenantPermissionRequirement;
 	authOptions?: PrincipalAuthOptions | undefined;
+	schema?: Record<string, unknown> | undefined;
 	paramsSchema?: TParams | undefined;
 	querySchema?: TQuery | undefined;
 	bodySchema?: TBody | undefined;
@@ -109,6 +110,7 @@ export interface TenantMutationRouteSpec<
 	permission: TenantPermissionRequirement;
 	authOptions?: PrincipalAuthOptions | undefined;
 	bodyLimit?: number | undefined;
+	schema?: Record<string, unknown> | undefined;
 	idempotency?:
 		| "required_header"
 		| "optional_header"
@@ -328,6 +330,7 @@ export function defineTenantQuery<
 	app.route({
 		method: spec.method ?? "GET",
 		url: spec.path,
+		...(spec.schema !== undefined ? { schema: spec.schema } : {}),
 		config: {
 			tenantTxSelfManaged: true,
 			routeFactoryKind: "tenant_query",
@@ -430,6 +433,7 @@ export function defineTenantMutation<
 		method: spec.method,
 		url: spec.path,
 		...(spec.bodyLimit !== undefined ? { bodyLimit: spec.bodyLimit } : {}),
+		...(spec.schema !== undefined ? { schema: spec.schema } : {}),
 		config: {
 			tenantTxSelfManaged: true,
 			routeFactoryKind: "tenant_mutation",

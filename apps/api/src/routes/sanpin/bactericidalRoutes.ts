@@ -6,7 +6,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import {
 	handleCreateBactericidalEquipment,
@@ -49,27 +49,30 @@ export function registerSanpinBactericidalRoutes(app: FastifyInstance): void {
 		authOptions: SANPIN_AUTH_OPTIONS,
 		handler: ({ tx, organizationId }) => handleGetBactericidalEquipments({ tx, organizationId }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/equipments",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: bactericidalMutationSchema,
 		handler: handleCreateBactericidalEquipment,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/registers/bactericidal/equipments/:id",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: bactericidalMutationSchema,
 		handler: handleUpdateBactericidalEquipment,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/registers/bactericidal/equipments/:id",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: bactericidalMutationSchema,
 		handler: handleDeleteBactericidalEquipment,
 	});
@@ -82,37 +85,41 @@ export function registerSanpinBactericidalRoutes(app: FastifyInstance): void {
 		authOptions: SANPIN_AUTH_OPTIONS,
 		handler: ({ tx, organizationId }) => handleGetBactericidalLogs({ tx, organizationId }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/logs",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: bactericidalMutationSchema,
 		handler: handleCreateBactericidalLog,
 	});
 
 	// Пакетные действия смены и автопилот наработки часов
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/shift-autopilot",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: bactericidalMutationSchema,
 		handler: handleBactericidalShiftAutopilot,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/open-morning-shift",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: bactericidalMutationSchema,
 		handler: handleOpenMorningShift,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/bactericidal/close-evening-shift",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: bactericidalMutationSchema,
 		handler: handleCloseEveningShift,
 	});

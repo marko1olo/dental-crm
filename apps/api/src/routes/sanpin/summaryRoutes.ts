@@ -6,22 +6,22 @@
 
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import { collectSanpinSummary } from "./summaryModules/sanpinSummaryCollector.js";
 
 export function registerSanpinSummaryRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/registers/summary",
 		permission: "inventory.read",
 		authOptions: SANPIN_AUTH_OPTIONS,
-		handler: async ({ organizationId, runReadTx }) => {
-			const tz = await runReadTx((tx) => clinicTimeZone(organizationId, tx));
+		handler: async ({ tx, organizationId }) => {
+			const tz = await clinicTimeZone(organizationId, tx);
 			const clinicTz = resolveValidIanaTimeZone(tz);
 			const todayStr = todayDateKeyInTimeZone(clinicTz);
-			return collectSanpinSummary(organizationId, todayStr);
+			return collectSanpinSummary(organizationId, todayStr, tx);
 		},
 	});
 }

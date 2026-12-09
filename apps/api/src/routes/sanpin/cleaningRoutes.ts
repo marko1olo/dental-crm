@@ -5,7 +5,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import { handlePostCleaningAutopilotMonth } from "./cleaningModules/cleaningAutopilotHandler.js";
 import {
@@ -37,29 +37,32 @@ export function registerSanpinCleaningRoutes(app: FastifyInstance) {
 		authOptions: SANPIN_AUTH_OPTIONS,
 		handler: ({ tx, organizationId }) => handleGetCleaning({ tx, organizationId }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/cleaning",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostCleaning,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/registers/cleaning/:id/verify",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: sanpinMutationSchema,
 		handler: handleVerifyCleaning,
 	});
 
 	// 2. Месячный график генеральных уборок (пакетное формирование)
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/cleaning/autopilot-month",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostCleaningAutopilotMonth,
 	});

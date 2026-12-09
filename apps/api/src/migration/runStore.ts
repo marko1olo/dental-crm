@@ -9,6 +9,7 @@ import type {
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
 	runDetachedInTenantCtx,
+	type TenantDb,
 	withSuperuserBypass,
 	withTenantReadCtx,
 	withTenantWriteCtx,
@@ -100,8 +101,9 @@ export type MigrationRunRow = typeof migrationRuns.$inferSelect;
 export async function findRun(
 	runId: string,
 	organizationId: string,
+	externalTx?: TenantDb,
 ): Promise<MigrationRunRow | null> {
-	return withTenantReadCtx(organizationId, async (tx) => {
+	const loadRun = async (tx: TenantDb) => {
 		const [run] = await tx
 			.select()
 			.from(migrationRuns)
@@ -112,7 +114,8 @@ export async function findRun(
 				),
 			);
 		return run ?? null;
-	});
+	};
+	return externalTx ? loadRun(externalTx) : withTenantReadCtx(organizationId, loadRun);
 }
 
 export interface CreateRunInput {
@@ -298,8 +301,9 @@ export async function enqueueRun(
 	runId: string,
 	organizationId: string,
 	dryRun: boolean,
+	externalTx?: TenantDb,
 ): Promise<boolean> {
-	return withTenantWriteCtx(organizationId, async (tx) => {
+	const runUpdate = async (tx: TenantDb) => {
 		const updated = await tx
 			.update(migrationRuns)
 			.set({
@@ -326,7 +330,8 @@ export async function enqueueRun(
 			)
 			.returning({ id: migrationRuns.id });
 		return updated.length > 0;
-	});
+	};
+	return externalTx ? runUpdate(externalTx) : withTenantWriteCtx(organizationId, runUpdate);
 }
 
 /**
@@ -655,8 +660,9 @@ export interface StagingCounts {
 export async function countStagingByStatus(
 	runId: string,
 	organizationId: string,
+	externalTx?: TenantDb,
 ): Promise<StagingCounts> {
-	const rows = await withTenantReadCtx(organizationId, async (tx) =>
+	const loadCounts = async (tx: TenantDb) =>
 		tx
 			.select({
 				status: migrationStagingRecords.status,
@@ -669,8 +675,10 @@ export async function countStagingByStatus(
 					eq(migrationStagingRecords.organizationId, organizationId),
 				),
 			)
-			.groupBy(migrationStagingRecords.status),
-	);
+			.groupBy(migrationStagingRecords.status);
+	const rows = externalTx
+		? await loadCounts(externalTx)
+		: await withTenantReadCtx(organizationId, loadCounts);
 
 	const counts: StagingCounts = {
 		total: 0,

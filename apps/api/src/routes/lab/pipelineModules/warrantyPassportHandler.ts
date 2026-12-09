@@ -354,7 +354,12 @@ export async function buildWarrantyPassportSnapshotInTx(
 export async function handleGetWarrantyPassport(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runReadTx?: TenantTxRunner },
+	ctx?: {
+		organizationId?: string;
+		tx?: TenantDb;
+		afterRead?: (fn: () => Promise<void>) => void;
+		runReadTx?: TenantTxRunner;
+	},
 ) {
 	const resolved = await resolvePassportRequestParams(
 		request,
@@ -366,13 +371,12 @@ export async function handleGetWarrantyPassport(
 	if (!resolved) return;
 	const { orgId, id } = resolved;
 
-	const readTx: TenantTxRunner =
-		ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn));
-
 	try {
-		const txResult = await readTx((tx) =>
-			buildWarrantyPassportSnapshotInTx(tx, orgId, id),
-		);
+		const txResult = ctx?.tx
+			? await buildWarrantyPassportSnapshotInTx(ctx.tx, orgId, id)
+			: await (ctx?.runReadTx ?? ((fn) => withTenantReadCtx(orgId, fn)))((tx) =>
+					buildWarrantyPassportSnapshotInTx(tx, orgId, id),
+				);
 
 		if (txResult.kind === "not_found") {
 			return reply.code(404).send({
@@ -381,12 +385,18 @@ export async function handleGetWarrantyPassport(
 			});
 		}
 
-		await auditMedicalAccessFromRequest(request, {
-			organizationId: orgId,
-			action: "VIEW_WARRANTY_PASSPORT",
-			diagnosis: "Гарантийный паспорт ортопедической конструкции (СтАР / Минздрав РФ)",
-			metadata: { labOrderId: txResult.orderId, toothFdi: txResult.toothFdi },
-		});
+		const runAudit = () =>
+			auditMedicalAccessFromRequest(request, {
+				organizationId: orgId,
+				action: "VIEW_WARRANTY_PASSPORT",
+				diagnosis: "Гарантийный паспорт ортопедической конструкции (СтАР / Минздрав РФ)",
+				metadata: { labOrderId: txResult.orderId, toothFdi: txResult.toothFdi },
+			});
+		if (ctx?.afterRead) {
+			ctx.afterRead(runAudit);
+		} else {
+			await runAudit();
+		}
 
 		return reply.send({
 			success: true,

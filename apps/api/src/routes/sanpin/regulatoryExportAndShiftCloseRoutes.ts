@@ -5,7 +5,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import { handleGetRegulatoryExport } from "./regulatoryExportModules/autoclaveRegulatoryExportHandler.js";
 import { handlePostSanpinShiftClose } from "./regulatoryExportModules/shiftCloseBatchHandler.js";
@@ -46,19 +46,21 @@ export function registerSanpinRegulatoryExportAndShiftCloseRoutes(app: FastifyIn
 	});
 
 	// 3. Закрытие смены и фиксация комплекта журналов
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/sanpin",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostSanpinShiftClose,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/sanpin/shift-close",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostSanpinShiftClose,
 	});

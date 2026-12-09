@@ -5,7 +5,7 @@
 
 import { renderPrescriptionUniversalHtml } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../core/routeFactories.js";
 import {
 	clinics,
 	electronicPrescriptionItems,
@@ -19,19 +19,23 @@ import { buildPrescriptionPrintPayload } from "./prescriptionPrintPayloadBuilder
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface PatientAddressProfile {
-	residentialAddress?: string | null;
-	passportAddress?: string | null;
-	address?: string | null;
+function extractPatientAddress(raw: unknown): string {
+	if (typeof raw !== "object" || raw === null) return "—";
+	for (const key of ["residentialAddress", "passportAddress", "address"] as const) {
+		const value = Reflect.get(raw, key);
+		if (typeof value === "string" && value.length > 0) return value;
+	}
+	return "—";
 }
 
 export async function handlePrescriptionPrintHtml({
+	tx,
 	organizationId: orgId,
 	principal,
 	request,
 	reply,
-	runReadTx,
-}: StreamRouteContext) {
+	afterRead,
+}: TenantQueryContext) {
 	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
@@ -56,69 +60,55 @@ export async function handlePrescriptionPrintHtml({
 		});
 	}
 
-	const loaded = await runReadTx(async (tx) => {
-		const [presc] = await tx
-			.select()
-			.from(electronicPrescriptions)
-			.where(
-				and(
-					eq(electronicPrescriptions.id, id),
-					eq(electronicPrescriptions.organizationId, orgId),
-				),
-			)
-			.limit(1);
+	const [presc] = await tx
+		.select()
+		.from(electronicPrescriptions)
+		.where(
+			and(
+				eq(electronicPrescriptions.id, id),
+				eq(electronicPrescriptions.organizationId, orgId),
+			),
+		)
+		.limit(1);
 
-		if (!presc) {
-			return null;
-		}
-
-		const [[org], [clinic], [patient], items] = await Promise.all([
-			tx.select().from(organizations).where(eq(organizations.id, orgId)).limit(1),
-			tx.select({ phone: clinics.phone }).from(clinics).where(eq(clinics.organizationId, orgId)).limit(1),
-			tx
-				.select({ administrativeProfile: patients.administrativeProfile })
-				.from(patients)
-				.where(and(eq(patients.id, presc.patientId), eq(patients.organizationId, orgId)))
-				.limit(1),
-			tx
-				.select()
-				.from(electronicPrescriptionItems)
-				.where(
-					and(
-						eq(electronicPrescriptionItems.prescriptionId, presc.id),
-						eq(electronicPrescriptionItems.organizationId, orgId),
-					),
-				)
-				.orderBy(electronicPrescriptionItems.itemIndex),
-		]);
-
-		return { presc, org, clinic, patient, items };
-	});
-
-	if (!loaded) {
+	if (!presc) {
 		return reply.code(404).send({
 			error: "PrescriptionNotFound",
 			message: "Рецепт не найден.",
 		});
 	}
-	const { presc, org, clinic, patient, items } = loaded;
 
-	await auditMedicalAccessFromRequest(request, {
-		organizationId: orgId,
-		patientId: presc.patientId,
-		action: "PRINT_PRESCRIPTION",
-		diagnosis: presc.clinicalDiagnosisMkb10 ?? "Печать рецептурного бланка",
-		metadata: { prescriptionId: presc.id },
+	const [[org], [clinic], [patient], items] = await Promise.all([
+		tx.select().from(organizations).where(eq(organizations.id, orgId)).limit(1),
+		tx.select({ phone: clinics.phone }).from(clinics).where(eq(clinics.organizationId, orgId)).limit(1),
+		tx
+			.select({ administrativeProfile: patients.administrativeProfile })
+			.from(patients)
+			.where(and(eq(patients.id, presc.patientId), eq(patients.organizationId, orgId)))
+			.limit(1),
+		tx
+			.select()
+			.from(electronicPrescriptionItems)
+			.where(
+				and(
+					eq(electronicPrescriptionItems.prescriptionId, presc.id),
+					eq(electronicPrescriptionItems.organizationId, orgId),
+				),
+			)
+			.orderBy(electronicPrescriptionItems.itemIndex),
+	]);
+
+	afterRead(async () => {
+		await auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			patientId: presc.patientId,
+			action: "PRINT_PRESCRIPTION",
+			diagnosis: presc.clinicalDiagnosisMkb10 ?? "Печать рецептурного бланка",
+			metadata: { prescriptionId: presc.id },
+		});
 	});
 
-	const rawAdminProfile = patient?.administrativeProfile;
-	const patientProfile: PatientAddressProfile | null =
-		rawAdminProfile && typeof rawAdminProfile === "object"
-			? (rawAdminProfile as PatientAddressProfile)
-			: null;
-
-	const resolvedPatientAddress =
-		patientProfile?.residentialAddress || patientProfile?.passportAddress || patientProfile?.address || "—";
+	const resolvedPatientAddress = extractPatientAddress(patient?.administrativeProfile);
 	const rawQuery = request.query;
 	const qWithStamp =
 		typeof rawQuery === "object" && rawQuery !== null && "withStamp" in rawQuery

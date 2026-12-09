@@ -3,7 +3,7 @@ import { after, before, describe, test } from "node:test";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
-import { db } from "../../db/client.js";
+import { db, dbRaw } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -57,7 +57,7 @@ describe("тестовое приложение с тенант-контекст
 		});
 
 		try {
-			await db.execute(sql`SELECT 1`);
+			await dbRaw.execute(sql`SELECT 1`);
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -147,7 +147,7 @@ describe("тестовое приложение с тенант-контекст
 		}
 	});
 
-	test("глобальный хук onRoute отключён: голый db-маршрут не получает tenant и падает при DENTE_STRICT_TENANT_DB_TRAP=1", async () => {
+	test("глобальный хук onRoute отключён: голый db-маршрут падает по умолчанию (strict trap) и не получает tenant при opt-out =0", async () => {
 		const tokenHeaders = {
 			"x-dente-clinic-token": signToken(
 				{ organizationId: ORGANIZATION_ID },
@@ -155,22 +155,8 @@ describe("тестовое приложение с тенант-контекст
 			),
 		};
 
-		if (databaseAvailable) {
-			const noOnRouteRes = await app.inject({
-				method: "GET",
-				url: "/probe/legacy-unscoped-no-onroute",
-				headers: tokenHeaders,
-			});
-			assert.equal(noOnRouteRes.statusCode, 200, noOnRouteRes.body);
-			const tenant = (JSON.parse(noOnRouteRes.body) as { tenant: string | null }).tenant;
-			assert.ok(
-				tenant === "" || tenant === null,
-				`onRoute всё ещё оборачивает голый маршрут: tenant=${tenant}`,
-			);
-		}
-
 		const prev = process.env.DENTE_STRICT_TENANT_DB_TRAP;
-		process.env.DENTE_STRICT_TENANT_DB_TRAP = "1";
+		delete process.env.DENTE_STRICT_TENANT_DB_TRAP;
 		try {
 			const strictRes = await app.inject({
 				method: "GET",
@@ -178,8 +164,23 @@ describe("тестовое приложение с тенант-контекст
 				headers: tokenHeaders,
 			});
 			assert.equal(strictRes.statusCode, 500, strictRes.body);
-			const payload = JSON.parse(strictRes.body) as { message?: string };
+			const payload: { message?: string } = JSON.parse(strictRes.body);
 			assert.match(payload.message ?? "", /Forbidden unscoped db\.execute\(\) call/);
+
+			if (databaseAvailable) {
+				process.env.DENTE_STRICT_TENANT_DB_TRAP = "0";
+				const noOnRouteRes = await app.inject({
+					method: "GET",
+					url: "/probe/legacy-unscoped-no-onroute",
+					headers: tokenHeaders,
+				});
+				assert.equal(noOnRouteRes.statusCode, 200, noOnRouteRes.body);
+				const parsed: { tenant?: string | null } = JSON.parse(noOnRouteRes.body);
+				assert.ok(
+					parsed.tenant === "" || parsed.tenant === null,
+					`onRoute всё ещё оборачивает голый маршрут: tenant=${parsed.tenant}`,
+				);
+			}
 		} finally {
 			if (prev === undefined) delete process.env.DENTE_STRICT_TENANT_DB_TRAP;
 			else process.env.DENTE_STRICT_TENANT_DB_TRAP = prev;

@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { setImmediate as yieldImmediate } from "node:timers/promises";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { unguardedBypassAllowed } from "../../security/bypass.js";
 import { requireOrganizationId } from "../../security/identity.js";
@@ -19,6 +20,22 @@ export interface StudiesWriteContext {
 	organizationId: string;
 	runReadTx: TenantTxRunner;
 	runWriteTx: TenantTxRunner;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}
+
+export interface StudiesQueryContext {
+	tx: TenantDb;
+	principal: VerifiedPrincipal | null;
+	organizationId: string;
+	request: FastifyRequest;
+	reply: FastifyReply;
+}
+
+export interface StudiesMutationContext {
+	tx: TenantDb;
+	principal: VerifiedPrincipal | null;
+	organizationId: string;
 	request: FastifyRequest;
 	reply: FastifyReply;
 }

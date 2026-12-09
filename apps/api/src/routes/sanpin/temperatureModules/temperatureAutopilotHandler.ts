@@ -6,7 +6,7 @@
 
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { eq } from "drizzle-orm";
-import type { TenantDb } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import {
 	temperatureHumidityEquipments,
 	temperatureHumidityLogs,
@@ -58,9 +58,9 @@ async function ensureDefaultEquipments(tx: TenantDb, organizationId: string) {
 }
 
 export async function handlePostTemperatureShiftAutopilot({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -72,36 +72,39 @@ export async function handlePostTemperatureShiftAutopilot({
 	const measurementPeriod: "morning" | "evening" = rawPeriod === "evening" ? "evening" : "morning";
 	const operatorId = principal?.userId ?? null;
 
-	const { createdLogs, measurementDate } = await runWriteTx(async (tx) => {
-		const resolvedMeasurementDate =
-			explicitDate ??
-			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
-		const equips = await ensureDefaultEquipments(tx, organizationId);
-		if (equips.length === 0) return { createdLogs: [], measurementDate: resolvedMeasurementDate };
+	const measurementDate =
+		explicitDate ??
+		todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
+	const equips = await ensureDefaultEquipments(tx, organizationId);
+	const createdLogs =
+		equips.length === 0
+			? []
+			: await tx
+					.insert(temperatureHumidityLogs)
+					.values(
+						equips.map((tEquip) => {
+							const isFridge = tEquip.equipmentType.includes("refrigerator");
+							return {
+								organizationId,
+								equipmentId: tEquip.id,
+								measurementDate,
+								measurementPeriod,
+								temperatureCelsius: String(isFridge ? 4.2 : 21.5),
+								relativeHumidityPercent: isFridge ? null : String(48),
+								isWithinNorm: true,
+								deviationReason: null,
+								operatorId,
+								notes: `Фиксация нормы смены (${measurementPeriod === "morning" ? "утро" : "вечер"}): санитарные нормы`,
+							};
+						}),
+					)
+					.returning();
 
-		const logsToInsert = equips.map((tEquip) => {
-			const isFridge = tEquip.equipmentType.includes("refrigerator");
-			return {
-				organizationId,
-				equipmentId: tEquip.id,
-				measurementDate: resolvedMeasurementDate,
-				measurementPeriod,
-				temperatureCelsius: String(isFridge ? 4.2 : 21.5),
-				relativeHumidityPercent: isFridge ? null : String(48),
-				isWithinNorm: true,
-				deviationReason: null,
-				operatorId,
-				notes: `Фиксация нормы смены (${measurementPeriod === "morning" ? "утро" : "вечер"}): санитарные нормы`,
-			};
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_TEMPERATURE_SHIFT_AUTOPILOT",
+			payload: { count: createdLogs.length, measurementDate, measurementPeriod },
 		});
-
-		const inserted = await tx.insert(temperatureHumidityLogs).values(logsToInsert).returning();
-		return { createdLogs: inserted, measurementDate: resolvedMeasurementDate };
-	});
-
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_TEMPERATURE_SHIFT_AUTOPILOT",
-		payload: { count: createdLogs.length, measurementDate, measurementPeriod },
 	});
 
 	return reply.send({ success: true, count: createdLogs.length, logs: createdLogs });

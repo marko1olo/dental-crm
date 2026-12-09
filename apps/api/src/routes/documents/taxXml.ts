@@ -4,7 +4,8 @@ import {
 	findUnencodableWindows1251Chars,
 } from "@dental/shared";
 import { z } from "zod";
-import { defineStreamRoute, type TenantTxRunner } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import {
 	getDocumentById,
@@ -50,7 +51,7 @@ const taxXmlQuerySchema = z
 	.strict();
 
 export async function register(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/documents/:id/tax-xml",
 		permission: { anyOf: ["clinical.read", "finance.read"] },
@@ -60,14 +61,14 @@ export async function register(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ organizationId, runReadTx, request, reply }) =>
-			handleGetTaxXml(organizationId, runReadTx, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleGetTaxXml(organizationId, tx, request, reply),
 	});
 }
 
 async function handleGetTaxXml(
 	orgId: string,
-	runReadTx: TenantTxRunner,
+	_tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -81,7 +82,7 @@ async function handleGetTaxXml(
 	}
 	const { id } = parsedParams.data;
 
-	const prep = await runReadTx(async () => {
+	const prep = await (async () => {
 		const document = await getDocumentById(orgId, id);
 		if (!document) {
 			return { kind: "error" as const, status: 404, body: apiError("Документ не найден") };
@@ -268,7 +269,7 @@ async function handleGetTaxXml(
 			xmlClinicProfile,
 			xmlPayments,
 		};
-	});
+	})();
 
 	if (prep.kind === "error") {
 		return reply.code(prep.status).send(prep.body);

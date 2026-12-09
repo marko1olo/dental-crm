@@ -4,7 +4,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import {
-	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import {
@@ -48,7 +48,7 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 	 * Сохранение настроек рабочего места. Отвечает тем, что ДЕЙСТВИТЕЛЬНО лежит в
 	 * хранилище, а не пересказом присланного тела.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/preferences",
 		permission: {
@@ -61,9 +61,8 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ principal, organizationId, request, reply }) => {
-			const orgId = organizationId;
-			if (!orgId) return;
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const input = parseSettingsPayload(uiPreferencesInputSchema, request.body);
 			if (!input) {
 				reply.code(400);
@@ -77,10 +76,10 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 				version: 1 as const,
 				savedAt: stampedUiPreferencesSavedAt(input.savedAt),
 			};
-			const userId = principal?.userId;
+			const userId = principal.userId;
 			let outcome: Awaited<ReturnType<typeof saveUiPreferencesInDb>>;
 			try {
-				outcome = await saveUiPreferencesInDb(orgId, updated, userId);
+				outcome = await saveUiPreferencesInDb(orgId, updated, userId, tx);
 			} catch (error) {
 				// Проигранная сверка прежнего значения — не ошибка оператора и не сбой
 				// базы: писали одновременно. Отвечать 500 значило бы отправить человека к

@@ -1,6 +1,10 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { denteVkUserAccounts } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { VkApiClient } from "../../services/bots/VkApiClient.js";
@@ -16,21 +20,19 @@ export function registerVkAccountRoutes(server: FastifyInstance): void {
 	 * GET /api/vk/account/status
 	 * Получение статуса подключенного личного аккаунта ВКонтакте.
 	 */
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "GET",
 		path: "/api/vk/account/status",
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: VK_AUTH,
-		handler: async ({ organizationId: orgId, reply, runReadTx }) => {
-			const account = await runReadTx(async (tx) => {
-				const accounts = await tx
-					.select()
-					.from(denteVkUserAccounts)
-					.where(eq(denteVkUserAccounts.organizationId, orgId))
-					.orderBy(desc(denteVkUserAccounts.createdAt))
-					.limit(1);
-				return accounts[0] || null;
-			});
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			const accounts = await tx
+				.select()
+				.from(denteVkUserAccounts)
+				.where(eq(denteVkUserAccounts.organizationId, orgId))
+				.orderBy(desc(denteVkUserAccounts.createdAt))
+				.limit(1);
+			const account = accounts[0] || null;
 
 			if (!account || !account.isActive || account.status === "disconnected") {
 				return reply.send({
@@ -165,22 +167,21 @@ export function registerVkAccountRoutes(server: FastifyInstance): void {
 	 * POST /api/vk/account/disconnect
 	 * Отключение личной страницы ВКонтакте.
 	 */
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "POST",
 		path: "/api/vk/account/disconnect",
 		permission: { anyOf: ["settings.write", "communications.write"] },
 		authOptions: VK_AUTH,
-		handler: async ({ organizationId: orgId, reply, runWriteTx }) => {
-			await runWriteTx(async (tx) => {
-				await tx
-					.update(denteVkUserAccounts)
-					.set({
-						status: "disconnected",
-						isActive: false,
-						updatedAt: new Date(),
-					})
-					.where(eq(denteVkUserAccounts.organizationId, orgId));
-			});
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			await tx
+				.update(denteVkUserAccounts)
+				.set({
+					status: "disconnected",
+					isActive: false,
+					updatedAt: new Date(),
+				})
+				.where(eq(denteVkUserAccounts.organizationId, orgId));
 
 			return reply.send({ ok: true });
 		},

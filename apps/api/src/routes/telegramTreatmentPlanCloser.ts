@@ -9,7 +9,7 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import { resolveTelegramRuntimeContextWithDb } from "./telegram/telegramRuntimeResolver.js";
 import {
 	TelegramTreatmentPlanCloserService,
@@ -57,7 +57,7 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 	 * GET /api/telegram/treatment-plans/pending/:patientId
 	 * Возвращает актуальные неподтвержденные планы лечения для дожима и рассрочки.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/telegram/treatment-plans/pending/:patientId",
 		permission: { anyOf: ["clinical.read", "communications.read"] },
@@ -66,7 +66,7 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 			allowAdminSecretBypass: true,
 			allowUnverifiedHeaderRead: true,
 		},
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 
 			const parsedParams = pendingPlansParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
@@ -81,6 +81,7 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 			const plans = await TelegramTreatmentPlanCloserService.getPendingTreatmentPlansForPatient(
 				patientId,
 				organizationId,
+				tx,
 			);
 
 			return reply.code(200).send({
@@ -95,7 +96,7 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 	 * POST /api/telegram/treatment-plans/:planId/installment-calc
 	 * Финансовый калькулятор рассрочки 0% (Т-Банк / Сбербанк) с расчетом платежа и вычета НДФЛ.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/telegram/treatment-plans/:planId/installment-calc",
 		permission: { anyOf: ["clinical.read", "communications.read", "finance.read"] },
@@ -103,7 +104,7 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 
 			const parsedParams = installmentCalcParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
@@ -129,6 +130,7 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 			const plan = await TelegramTreatmentPlanCloserService.getPendingPlanById(
 				planId,
 				organizationId,
+				tx,
 			);
 
 			if (!plan) {

@@ -4,8 +4,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import * as net from "node:net";
-import { db } from "../../db/client.js";
-import { communicationEvents, organizations, patients } from "../../db/schema.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { communicationEvents } from "../../db/schema.js";
 import {
 	cleanupStaleRingingCalls,
 	telephonyCallLifecycleRoutes,
@@ -88,15 +88,17 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 			assert.strictEqual(json.success, true);
 			assert.ok(json.callId);
 
-			const events = await db
-				.select()
-				.from(communicationEvents)
-				.where(
-					and(
-						eq(communicationEvents.organizationId, DEMO_SHOWCASE_ORG_ID),
-						eq(communicationEvents.providerCallId, json.callId),
+			const events = await withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, (tx) =>
+				tx
+					.select()
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, DEMO_SHOWCASE_ORG_ID),
+							eq(communicationEvents.providerCallId, json.callId),
+						),
 					),
-				);
+			);
 
 			assert.strictEqual(events.length, 1);
 			assert.strictEqual(events[0]?.providerCallId, json.callId);
@@ -124,52 +126,57 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 		const orgId = DEMO_SHOWCASE_ORG_ID;
 		const oldDate = new Date(Date.now() - 600 * 1000); // 10 minutes ago (>300s)
 
-		const [needsCallRow] = await db
-			.insert(communicationEvents)
-			.values({
-				organizationId: orgId,
-				providerCallId: `proof-needs-call-${Date.now()}`,
-				providerName: "telephony",
-				callerPhone: "+79992223344",
-				channel: "phone",
-				direction: "inbound",
-				status: "needs_call",
-				message: "Пропущенный звонок пациента, ожидающий перезвона",
-				createdAt: oldDate,
-			})
-			.returning();
+		const { needsCallRow, queuedRow } = await withTenantWriteCtx(orgId, async (tx) => {
+			const [needs] = await tx
+				.insert(communicationEvents)
+				.values({
+					organizationId: orgId,
+					providerCallId: `proof-needs-call-${Date.now()}`,
+					providerName: "telephony",
+					callerPhone: "+79992223344",
+					channel: "phone",
+					direction: "inbound",
+					status: "needs_call",
+					message: "Пропущенный звонок пациента, ожидающий перезвона",
+					createdAt: oldDate,
+				})
+				.returning();
 
-		const [queuedRow] = await db
-			.insert(communicationEvents)
-			.values({
-				organizationId: orgId,
-				providerCallId: `proof-queued-${Date.now()}`,
-				providerName: "telephony",
-				callerPhone: "+79993334455",
-				channel: "phone",
-				direction: "outbound",
-				status: "queued",
-				message: "Зависший исходящий звонок",
-				createdAt: oldDate,
-			})
-			.returning();
+			const [queued] = await tx
+				.insert(communicationEvents)
+				.values({
+					organizationId: orgId,
+					providerCallId: `proof-queued-${Date.now()}`,
+					providerName: "telephony",
+					callerPhone: "+79993334455",
+					channel: "phone",
+					direction: "outbound",
+					status: "queued",
+					message: "Зависший исходящий звонок",
+					createdAt: oldDate,
+				})
+				.returning();
+			return { needsCallRow: needs, queuedRow: queued };
+		});
+		assert.ok(needsCallRow, "needsCallRow must be inserted");
+		assert.ok(queuedRow, "queuedRow must be inserted");
 
 		const result = await cleanupStaleRingingCalls(orgId, 300);
 		assert.ok(result.cleanedCount >= 1);
 
-		// Verify needs_call remains untouched!
-		const [recheckedNeedsCall] = await db
-			.select()
-			.from(communicationEvents)
-			.where(eq(communicationEvents.id, needsCallRow!.id));
+		const { recheckedNeedsCall, recheckedQueued } = await withTenantReadCtx(orgId, async (tx) => {
+			const [needs] = await tx
+				.select()
+				.from(communicationEvents)
+				.where(eq(communicationEvents.id, needsCallRow.id));
+			const [queued] = await tx
+				.select()
+				.from(communicationEvents)
+				.where(eq(communicationEvents.id, queuedRow.id));
+			return { recheckedNeedsCall: needs, recheckedQueued: queued };
+		});
 		assert.strictEqual(recheckedNeedsCall?.status, "needs_call");
 		assert.ok(!recheckedNeedsCall?.message?.includes("[Авто-завершение"));
-
-		// Verify queued is transitioned to failed
-		const [recheckedQueued] = await db
-			.select()
-			.from(communicationEvents)
-			.where(eq(communicationEvents.id, queuedRow!.id));
 		assert.strictEqual(recheckedQueued?.status, "failed");
 		assert.ok(recheckedQueued?.message?.includes("[Авто-завершение: таймаут звонка >300с]"));
 	});
@@ -198,15 +205,17 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 		});
 		assert.strictEqual(result2.success, true);
 
-		const events = await db
-			.select()
-			.from(communicationEvents)
-			.where(
-				and(
-					eq(communicationEvents.organizationId, orgId),
-					eq(communicationEvents.providerCallId, callId),
+		const events = await withTenantReadCtx(orgId, (tx) =>
+			tx
+				.select()
+				.from(communicationEvents)
+				.where(
+					and(
+						eq(communicationEvents.organizationId, orgId),
+						eq(communicationEvents.providerCallId, callId),
+					),
 				),
-			);
+		);
 		assert.strictEqual(events.length, 1);
 	});
 
@@ -233,15 +242,17 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 		assert.strictEqual(endedResult.success, true);
 		assert.strictEqual(endedResult.event, "ended");
 
-		const events = await db
-			.select()
-			.from(communicationEvents)
-			.where(
-				and(
-					eq(communicationEvents.organizationId, orgId),
-					eq(communicationEvents.providerCallId, callId),
+		const events = await withTenantReadCtx(orgId, (tx) =>
+			tx
+				.select()
+				.from(communicationEvents)
+				.where(
+					and(
+						eq(communicationEvents.organizationId, orgId),
+						eq(communicationEvents.providerCallId, callId),
+					),
 				),
-			);
+		);
 		assert.strictEqual(events.length, 1);
 		assert.strictEqual(events[0]?.durationSeconds, 95);
 		assert.strictEqual(events[0]?.recordingUrl, "https://asterisk.clinic.lan/monitor/call-rec-95.wav");

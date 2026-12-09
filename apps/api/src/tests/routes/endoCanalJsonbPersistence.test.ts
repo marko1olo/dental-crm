@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { registerEndoRoutes } from "../../routes/odontogram/endoRoutes.js";
 import { registerStatusRoutes } from "../../routes/odontogram/statusRoutes.js";
-import { db } from "../../db/client.js";
+import { dbRaw } from "../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients, toothStates, toothStateHistory } from "../../db/schema.js";
 import { and, eq } from "drizzle-orm";
 
@@ -16,14 +17,14 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 
 	before(async () => {
 		// Регистрация аутентификационного хука для эмуляции авторизованного врача (152-ФЗ)
-		app.addHook("onRequest", async (req: any) => {
-			req.__denteIdentity = {
+		app.addHook("onRequest", async (req) => {
+			Reflect.set(req, "__denteIdentity", {
 				organizationId: testOrgId,
 				userId: testDoctorId,
 				role: "doctor",
 				verified: true,
 				fullName: "Доктор Эндодонтист",
-			};
+			});
 			req.user = {
 				organizationId: testOrgId,
 				role: "doctor",
@@ -37,52 +38,58 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 		await app.ready();
 
 		// Инициализация тестовой организации и пациента в БД
-		await db.insert(organizations).values({
+		await dbRaw.insert(organizations).values({
 			id: testOrgId,
 			name: "Клиника Эндодонтии Red Team",
 			createdAt: new Date(),
 			updatedAt: new Date(),
 		}).onConflictDoNothing();
 
-		await db.insert(patients).values({
-			id: testPatientId,
-			organizationId: testOrgId,
-			fullName: "Кузнецов Эндодонтический Пациент",
-			phone: "+79991112233",
-			birthDate: "1988-04-12",
-			administrativeProfile: {
-				gender: "male",
-			},
-			createdAt: new Date(),
-			updatedAt: new Date(),
-		}).onConflictDoNothing();
+		await withTenantWriteCtx(testOrgId, async (tx) => {
+			await tx.insert(patients).values({
+				id: testPatientId,
+				organizationId: testOrgId,
+				fullName: "Кузнецов Эндодонтический Пациент",
+				phone: "+79991112233",
+				birthDate: "1988-04-12",
+				administrativeProfile: {
+					gender: "male",
+				},
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			}).onConflictDoNothing();
 
-		// Очистка предыдущего состояния зуба
-		await db.delete(toothStates).where(
-			and(
-				eq(toothStates.organizationId, testOrgId),
-				eq(toothStates.patientId, testPatientId),
-				eq(toothStates.toothNumber, testToothNumber),
-			),
-		);
+			// Очистка предыдущего состояния зуба
+			await tx.delete(toothStates).where(
+				and(
+					eq(toothStates.organizationId, testOrgId),
+					eq(toothStates.patientId, testPatientId),
+					eq(toothStates.toothNumber, testToothNumber),
+				),
+			);
+		});
 	});
 
 	after(async () => {
 		// Очистка тестовых данных
 		try {
-			await db.delete(toothStates).where(
-				and(
-					eq(toothStates.organizationId, testOrgId),
-					eq(toothStates.patientId, testPatientId),
-				),
-			);
-			await db.delete(toothStateHistory).where(
-				and(
-					eq(toothStateHistory.organizationId, testOrgId),
-					eq(toothStateHistory.patientId, testPatientId),
-				),
-			);
-		} catch { /* safe */ }
+			await withTenantWriteCtx(testOrgId, async (tx) => {
+				await tx.delete(toothStates).where(
+					and(
+						eq(toothStates.organizationId, testOrgId),
+						eq(toothStates.patientId, testPatientId),
+					),
+				);
+				await tx.delete(toothStateHistory).where(
+					and(
+						eq(toothStateHistory.organizationId, testOrgId),
+						eq(toothStateHistory.patientId, testPatientId),
+					),
+				);
+			});
+		} catch (cleanupErr) {
+			console.warn("endoCanalJsonbPersistence cleanup warning:", cleanupErr);
+		}
 		await app.close();
 	});
 
@@ -128,29 +135,30 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 		assert.equal(getBody.canalMeasurements.length, 4);
 
 		// Проверка сохранности показаний апекслокатора по каждому каналу
-		const mb2 = getBody.canalMeasurements.find((c: any) => c.canalName === "MB2");
+		const mb2 = getBody.canalMeasurements.find((c: { canalName?: string }) => c.canalName === "MB2");
 		assert.ok(mb2);
 		assert.equal(mb2.workingLengthMm, 20.0);
 		assert.equal(mb2.apexLocatorReading, "-0.5 мм");
 		assert.equal(mb2.masterFile, "#20.04");
 
 		// Проверка физической записи в PostgreSQL 18
-		const [dbRow] = await db.select().from(toothStates).where(
-			and(
-				eq(toothStates.organizationId, testOrgId),
-				eq(toothStates.patientId, testPatientId),
-				eq(toothStates.toothNumber, testToothNumber),
+		const [dbRow] = await withTenantReadCtx(testOrgId, (tx) =>
+			tx.select().from(toothStates).where(
+				and(
+					eq(toothStates.organizationId, testOrgId),
+					eq(toothStates.patientId, testPatientId),
+					eq(toothStates.toothNumber, testToothNumber),
+				),
 			),
 		);
 		assert.ok(dbRow);
 		assert.equal(dbRow.notes, payload.notes);
 		assert.ok(Array.isArray(dbRow.canalMeasurements));
-		assert.equal((dbRow.canalMeasurements as any[]).length, 4);
-		assert.ok(dbRow.clinicalData, "Колонка clinical_data в tooth_states должна быть заполнена");
-		const clinicalDataDb = dbRow.clinicalData as any;
-		assert.equal(clinicalDataDb.irrigation, payload.irrigation);
-		assert.equal(clinicalDataDb.rotarySystem, payload.rotarySystem);
-		assert.equal(clinicalDataDb.stageStamp, payload.stageStamp);
+		assert.equal(dbRow.canalMeasurements.length, 4);
+		assert.ok(dbRow.clinicalData && typeof dbRow.clinicalData === "object", "Колонка clinical_data в tooth_states должна быть заполнена");
+		assert.equal(Reflect.get(dbRow.clinicalData, "irrigation"), payload.irrigation);
+		assert.equal(Reflect.get(dbRow.clinicalData, "rotarySystem"), payload.rotarySystem);
+		assert.equal(Reflect.get(dbRow.clinicalData, "stageStamp"), payload.stageStamp);
 	});
 
 	it("[DEF-ENDO-01] POST /api/odontogram/status сохраняет canalMeasurements в toothStates без потерь", async () => {
@@ -182,15 +190,17 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 		assert.equal(body.states[0]?.canalMeasurements.length, 3, "canalMeasurements сохранены в statusRoutes.ts");
 
 		// Проверка чтения из БД
-		const [dbRow46] = await db.select().from(toothStates).where(
-			and(
-				eq(toothStates.organizationId, testOrgId),
-				eq(toothStates.patientId, testPatientId),
-				eq(toothStates.toothNumber, 46),
+		const [dbRow46] = await withTenantReadCtx(testOrgId, (tx) =>
+			tx.select().from(toothStates).where(
+				and(
+					eq(toothStates.organizationId, testOrgId),
+					eq(toothStates.patientId, testPatientId),
+					eq(toothStates.toothNumber, 46),
+				),
 			),
 		);
 		assert.ok(dbRow46);
 		assert.ok(Array.isArray(dbRow46.canalMeasurements));
-		assert.equal((dbRow46.canalMeasurements as any[]).length, 3);
+		assert.equal(dbRow46.canalMeasurements.length, 3);
 	});
 });

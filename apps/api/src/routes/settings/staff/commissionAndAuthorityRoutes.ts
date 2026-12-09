@@ -7,11 +7,11 @@ import { asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
-import { withSavepoint, withTenantReadCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withSavepoint } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import {
 	listDoctorCommissionRatesInDb,
@@ -26,7 +26,7 @@ import {
 	invalidateRoleMatrixCache,
 	requirePermission,
 } from "../../../security/permissions.js";
-import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
 	extractRouteParam,
 	parseSettingsPayload,
@@ -112,45 +112,31 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/staff/:staffId/commission",
 		permission: staffWritePermission,
 		authOptions: staffSettingsAuth,
-		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
-		if (!orgId) return;
-
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			};
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-
-		const commissionStaffIdParam = extractRouteParam(request.params, "staffId");
-		if (!commissionStaffIdParam || !isValidUuid(commissionStaffIdParam)) {
-			reply.code(400);
-			return {
-				error: "SettingsRouteValidationError",
-				message: doctorCommissionRouteValidationMessage,
-			};
-		}
-		const staffId = commissionStaffIdParam;
-		const input = parseSettingsPayload(updateDoctorCommissionSchema, request.body);
-		if (!input) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message: doctorCommissionValidationMessage,
-			};
-		}
-		try {
-			const saved = await runWriteTx(async (tx) => {
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
+			const commissionStaffIdParam = extractRouteParam(request.params, "staffId");
+			if (!commissionStaffIdParam || !isValidUuid(commissionStaffIdParam)) {
+				reply.code(400);
+				return {
+					error: "SettingsRouteValidationError",
+					message: doctorCommissionRouteValidationMessage,
+				};
+			}
+			const staffId = commissionStaffIdParam;
+			const input = parseSettingsPayload(updateDoctorCommissionSchema, request.body);
+			if (!input) {
+				reply.code(400);
+				return {
+					error: "SettingsValidationError",
+					message: doctorCommissionValidationMessage,
+				};
+			}
+			try {
 				const rate = await setDoctorCommissionRateInDb(
 					orgId,
 					staffId,
@@ -169,7 +155,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 								entityType: "doctor_commission",
 								entityId: staffId,
 								action: "STAFF_COMMISSION_UPDATED",
-								actorUserId: principal?.userId ?? null,
+								actorUserId: principal.userId ?? null,
 							},
 							spTx,
 						),
@@ -181,105 +167,91 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					);
 				}
 				return rate;
-			});
-			return saved;
-		} catch (error) {
-			const message = settingsDomainMessage(error);
-			if (message.includes("DENTAL_STATE_PERSISTENCE")) {
-				reply.code(503);
-				return {
-					error: "DoctorCommissionStorageUnavailable",
-					reason: "state_persistence_off",
-					message,
-				};
+			} catch (error) {
+				const message = settingsDomainMessage(error);
+				if (message.includes("DENTAL_STATE_PERSISTENCE")) {
+					reply.code(503);
+					return {
+						error: "DoctorCommissionStorageUnavailable",
+						reason: "state_persistence_off",
+						message,
+					};
+				}
+				request.log.error({ err: error }, "[настройки] ставка врача не сохранена");
+				return staffMutationRejection(
+					reply,
+					error,
+					doctorCommissionNotFoundMessage,
+					doctorCommissionRejectedMessage,
+					"DoctorCommission",
+				);
 			}
-			request.log.error({ err: error }, "[настройки] ставка врача не сохранена");
-			return staffMutationRejection(
-				reply,
-				error,
-				doctorCommissionNotFoundMessage,
-				doctorCommissionRejectedMessage,
-				"DoctorCommission",
-			);
-		}
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/staff/:staffId/authority",
 		permission: "settings.write",
 		authOptions: staffSettingsAuth,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-		if (!orgId) return;
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: async ({ tx, request, reply }) => {
+			if (!getRequestIdentity(request).verified) {
+				reply.code(401);
+				return {
+					error: "VerifiedOrganizationRequired",
+					message: staffAuthorityUnverifiedMessage,
+				};
+			}
 
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			};
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
+			const granter = await requirePermission(tx, request, reply, "settings.write");
+			if (!granter) return;
 
-		if (!getRequestIdentity(request).verified) {
-			reply.code(401);
-			return {
-				error: "VerifiedOrganizationRequired",
-				message: staffAuthorityUnverifiedMessage,
-			};
-		}
-
-		const granter = await withTenantReadCtx(orgId, (tx) =>
-			requirePermission(tx, request, reply, "settings.write"),
-		);
-		if (!granter) return;
-
-		const authorityStaffIdParam = extractRouteParam(request.params, "staffId");
-		if (!authorityStaffIdParam || !isValidUuid(authorityStaffIdParam)) {
-			reply.code(400);
-			return {
-				error: "SettingsRouteValidationError",
-				message: staffAuthorityRouteValidationMessage,
-			};
-		}
-		if (authorityStaffIdParam === granter.userId) {
-			reply.code(403);
-			return {
-				error: "StaffAuthoritySelfGrantRejected",
-				reason: "self_grant",
-				message: staffAuthoritySelfMessage,
-			};
-		}
-		const input = parseSettingsPayload(updateStaffAuthorityGrantsSchema, request.body);
-		if (!input) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message: staffAuthorityValidationMessage,
-			};
-		}
-		if (Object.keys(input).length === 0) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message: staffAuthorityEmptyUpdateMessage,
-			};
-		}
-		try {
-			const state = await grantStaffAuthorityInDb(
-				granter.organizationId,
-				authorityStaffIdParam,
-				input,
-			);
-			invalidateStaffSessionCache(authorityStaffIdParam, granter.organizationId);
-			return staffAuthorityStateSchema.parse(state);
-		} catch (error) {
-			return staffAuthorityMutationRejection(reply, error);
-		}
+			const authorityStaffIdParam = extractRouteParam(request.params, "staffId");
+			if (!authorityStaffIdParam || !isValidUuid(authorityStaffIdParam)) {
+				reply.code(400);
+				return {
+					error: "SettingsRouteValidationError",
+					message: staffAuthorityRouteValidationMessage,
+				};
+			}
+			if (authorityStaffIdParam === granter.userId) {
+				reply.code(403);
+				return {
+					error: "StaffAuthoritySelfGrantRejected",
+					reason: "self_grant",
+					message: staffAuthoritySelfMessage,
+				};
+			}
+			const input = parseSettingsPayload(updateStaffAuthorityGrantsSchema, request.body);
+			if (!input) {
+				reply.code(400);
+				return {
+					error: "SettingsValidationError",
+					message: staffAuthorityValidationMessage,
+				};
+			}
+			if (Object.keys(input).length === 0) {
+				reply.code(400);
+				return {
+					error: "SettingsValidationError",
+					message: staffAuthorityEmptyUpdateMessage,
+				};
+			}
+			try {
+				const state = await grantStaffAuthorityInDb(
+					granter.organizationId,
+					authorityStaffIdParam,
+					input,
+					tx,
+				);
+				onTenantTxCommit(() => {
+					invalidateStaffSessionCache(authorityStaffIdParam, granter.organizationId);
+				});
+				return staffAuthorityStateSchema.parse(state);
+			} catch (error) {
+				return staffAuthorityMutationRejection(reply, error);
+			}
 		},
 	});
 
@@ -299,40 +271,26 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/role-matrix",
 		permission: staffWritePermission,
 		authOptions: staffSettingsAuth,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-		if (!orgId) return;
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsedMatrix = roleMatrixBodySchema.safeParse(request.body);
+			if (!parsedMatrix.success) {
+				reply.code(400);
+				return {
+					error: "SettingsValidationError",
+					message:
+						parsedMatrix.error.issues[0]?.message ||
+						"Некорректная структура матрицы прав ролей.",
+				};
+			}
 
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			};
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
+			const updatedOverrides = parsedMatrix.data.matrix;
 
-		const parsedMatrix = roleMatrixBodySchema.safeParse(request.body);
-		if (!parsedMatrix.success) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message:
-					parsedMatrix.error.issues[0]?.message ||
-					"Некорректная структура матрицы прав ролей.",
-			};
-		}
-
-		const updatedOverrides = parsedMatrix.data.matrix;
-
-		const updated = await runWriteTx(async (tx) => {
 			const [org] = await tx
 				.select()
 				.from(schema.organizations)
@@ -341,7 +299,8 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				.for("update")
 				.limit(1);
 			if (!org) {
-				return false;
+				reply.code(404);
+				return { error: "OrganizationNotFound", message: "Организация не найдена" };
 			}
 			const existingFlags = readFeatureFlagsRecord(org.workspaceFeatureFlags);
 			await tx
@@ -354,18 +313,13 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					updatedAt: new Date(),
 				})
 				.where(eq(schema.organizations.id, orgId));
-			return true;
-		});
 
-		if (!updated) {
-			reply.code(404);
-			return { error: "OrganizationNotFound", message: "Организация не найдена" };
-		}
+			onTenantTxCommit(() => {
+				invalidateRoleMatrixCache(orgId);
+				invalidateStaffSessionCache(undefined, orgId);
+			});
 
-		invalidateRoleMatrixCache(orgId);
-		invalidateStaffSessionCache(undefined, orgId);
-
-		return { ok: true, matrix: updatedOverrides };
+			return { ok: true, matrix: updatedOverrides };
 		},
 	});
 }

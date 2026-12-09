@@ -9,7 +9,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { isDemoShowcaseMode } from "../../accessGuard.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -365,7 +365,10 @@ export class WhatsappConnectionHubService {
 	 * Подключение WhatsApp Business Cloud API (WABA).
 	 * Сохраняет Phone Number ID, WABA Account ID, Access Token (зашифрованный) и Webhook Token.
 	 */
-	static async connectWaba(input: WabaConnectionInput): Promise<{ ok: boolean; id: string }> {
+	static async connectWaba(
+		input: WabaConnectionInput,
+		existingTx?: TenantDb,
+	): Promise<{ ok: boolean; id: string }> {
 		const { organizationId, phoneNumberId, wabaAccountId, accessToken, webhookVerifyToken } = input;
 		const now = new Date();
 
@@ -373,7 +376,7 @@ export class WhatsappConnectionHubService {
 			? accessToken
 			: OmnichannelTokenVault.encrypt(accessToken, organizationId);
 
-		return withTenantWriteCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			const [existing] = await tx
 				.select({ id: denteWhatsappBotConfigs.id })
 				.from(denteWhatsappBotConfigs)
@@ -424,7 +427,8 @@ export class WhatsappConnectionHubService {
 			}
 
 			return { ok: true, id: inserted.id };
-		});
+		};
+		return existingTx ? run(existingTx) : withTenantWriteCtx(organizationId, run);
 	}
 
 	/**
@@ -544,15 +548,22 @@ export class WhatsappConnectionHubService {
 	/**
 	 * Получение статуса WABA Cloud для организации.
 	 */
-	static async getWabaStatus(organizationId: string, serverOrigin = "http://127.0.0.1:3000"): Promise<WabaStatusResult> {
-		const config = await withTenantReadCtx(organizationId, async (tx) => {
+	static async getWabaStatus(
+		organizationId: string,
+		serverOrigin = "http://127.0.0.1:3000",
+		existingTx?: TenantDb,
+	): Promise<WabaStatusResult> {
+		const loadConfig = async (tx: TenantDb) => {
 			const [row] = await tx
 				.select()
 				.from(denteWhatsappBotConfigs)
 				.where(eq(denteWhatsappBotConfigs.organizationId, organizationId))
 				.limit(1);
 			return row ?? null;
-		});
+		};
+		const config = existingTx
+			? await loadConfig(existingTx)
+			: await withTenantReadCtx(organizationId, loadConfig);
 
 		const webhookUrl = `${serverOrigin}/api/whatsapp/webhook`;
 

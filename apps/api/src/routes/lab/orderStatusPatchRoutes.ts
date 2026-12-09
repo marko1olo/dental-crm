@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import { LAB_READ_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 import { patchLabOrderHandler } from "./patchModules/labOrderPatchHandler.js";
 import { batchPatchLabOrdersHandler } from "./patchModules/labOrderBatchPatchHandler.js";
@@ -18,32 +18,35 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		},
 	} as const;
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/lab/orders/batch-status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: batchStatusSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			batchPatchLabOrdersHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			batchPatchLabOrdersHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/clinical/lab-orders/batch-status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: batchStatusSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			batchPatchLabOrdersHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			batchPatchLabOrdersHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/batch-status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: batchStatusSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			batchPatchLabOrdersHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			batchPatchLabOrdersHandler(request, reply, { organizationId, tx }),
 	});
 
 	/**
@@ -69,60 +72,66 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		},
 	} as const;
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/lab/orders/:id",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: partialUpdateSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/lab/orders/:id/status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: statusUpdateSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/clinical/lab-orders/:id",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: partialUpdateSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/clinical/lab-orders/:id/status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: statusUpdateSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, tx }),
 	});
 
 	// PUT aliases for unified status updates
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/clinical/lab-orders/:id/status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: putStatusUpdateSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/lab/orders/:id/status",
 		permission: LAB_PATCH_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: putStatusUpdateSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			patchLabOrderHandler(request, reply, { organizationId, runWriteTx }),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			patchLabOrderHandler(request, reply, { organizationId, tx }),
 	});
 }

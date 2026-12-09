@@ -7,7 +7,7 @@
 import { createGeneralCleaningLogDtoSchema } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import type { TenantDb } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import { generalCleaningLogs, users } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
@@ -55,8 +55,8 @@ export async function handleGetCleaning({
 }
 
 export async function handlePostCleaning({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -69,42 +69,42 @@ export async function handlePostCleaning({
 	}
 	const data = parsed.data;
 
-	const [log] = await runWriteTx(async (tx) => {
-		return tx
-			.insert(generalCleaningLogs)
-			.values({
-				organizationId,
-				cleaningType: data.cleaningType,
-				scheduledDate: data.scheduledDate,
-				actualDateTime: new Date(data.actualDateTime),
-				roomName: data.roomName,
-				treatedAreaM2: String(data.treatedAreaM2),
-				disinfectantName: data.disinfectantName,
-				activeIngredient: data.activeIngredient ?? null,
-				solutionConcentrationPercent: String(data.solutionConcentrationPercent),
-				applicationMethod: data.applicationMethod,
-				exposureTimeMinutes: data.exposureTimeMinutes,
-				uvIrradiationMinutes: data.uvIrradiationMinutes,
-				ventilationMinutes: data.ventilationMinutes,
-				operatorId: data.operatorId ?? null,
-				inspectorId: data.inspectorId ?? null,
-				status: data.status,
-				notes: data.notes ?? null,
-			})
-			.returning();
-	});
+	const [log] = await tx
+		.insert(generalCleaningLogs)
+		.values({
+			organizationId,
+			cleaningType: data.cleaningType,
+			scheduledDate: data.scheduledDate,
+			actualDateTime: new Date(data.actualDateTime),
+			roomName: data.roomName,
+			treatedAreaM2: String(data.treatedAreaM2),
+			disinfectantName: data.disinfectantName,
+			activeIngredient: data.activeIngredient ?? null,
+			solutionConcentrationPercent: String(data.solutionConcentrationPercent),
+			applicationMethod: data.applicationMethod,
+			exposureTimeMinutes: data.exposureTimeMinutes,
+			uvIrradiationMinutes: data.uvIrradiationMinutes,
+			ventilationMinutes: data.ventilationMinutes,
+			operatorId: data.operatorId ?? null,
+			inspectorId: data.inspectorId ?? null,
+			status: data.status,
+			notes: data.notes ?? null,
+		})
+		.returning();
 
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_CLEANING_ADDED",
-		payload: log,
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_CLEANING_ADDED",
+			payload: log,
+		});
 	});
 
 	return reply.code(201).send(log);
 }
 
 export async function handleVerifyCleaning({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -120,18 +120,16 @@ export async function handleVerifyCleaning({
 		});
 	}
 	const id = idParsed.data;
-	const [updated] = await runWriteTx(async (tx) => {
-		return tx
-			.update(generalCleaningLogs)
-			.set({ status: "verified_by_inspector" })
-			.where(
-				and(
-					eq(generalCleaningLogs.id, id),
-					eq(generalCleaningLogs.organizationId, organizationId),
-				),
-			)
-			.returning();
-	});
+	const [updated] = await tx
+		.update(generalCleaningLogs)
+		.set({ status: "verified_by_inspector" })
+		.where(
+			and(
+				eq(generalCleaningLogs.id, id),
+				eq(generalCleaningLogs.organizationId, organizationId),
+			),
+		)
+		.returning();
 
 	if (!updated) {
 		return reply.code(404).send({

@@ -1,7 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import { executeLabOrderMarkInstalled } from "./labOrderMarkInstalledDb.js";
 
 const markInstalledParamsSchema = z.object({
@@ -17,11 +19,9 @@ export async function labOrderMarkInstalledHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	preverifiedOrgId?: string,
+	externalTx?: TenantDb,
 ) {
-	const rawIdempotencyKey =
-		(request.headers?.["idempotency-key"] as string | undefined) ??
-		(request.headers?.["x-idempotency-key"] as string | undefined) ??
-		(request.headers?.["Idempotency-Key"] as string | undefined);
+	const rawIdempotencyKey = extractIdempotencyKey(request);
 
 	const idempotencyKey = rawIdempotencyKey?.trim();
 	if (!idempotencyKey) {
@@ -80,7 +80,7 @@ export async function labOrderMarkInstalledHandler(
 		...data,
 		idempotencyKey,
 		logger: request.log,
-	});
+	}, externalTx);
 
 	if (result.kind === "order_not_found") {
 		return reply.code(404).send({
@@ -96,13 +96,15 @@ export async function labOrderMarkInstalledHandler(
 		});
 	}
 
-	wsBroker.broadcastToOrganization(orgId, {
-		type: "LAB_ORDER_UPDATED",
-		payload: {
-			orderId: result.labOrder.id,
-			status: "completed",
-			isLockedInstalled: true,
-		},
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(orgId, {
+			type: "LAB_ORDER_UPDATED",
+			payload: {
+				orderId: result.labOrder.id,
+				status: "completed",
+				isLockedInstalled: true,
+			},
+		});
 	});
 
 	return reply.send({

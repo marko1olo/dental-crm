@@ -1,6 +1,6 @@
 import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../../db/rls.js";
 import { sterilizerEquipments } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 
@@ -13,14 +13,18 @@ export async function executeEquipmentLifecycleAction(
 		decommissionReason?: string | null | undefined;
 		decommissioningDate?: string | null | undefined;
 	},
+	existingTx?: TenantDb,
 ) {
-	const today = todayDateKeyInTimeZone(
-		resolveValidIanaTimeZone(await clinicTimeZone(organizationId)),
-	);
+	const runInTx = async <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+		existingTx ? fn(existingTx) : withTenantWriteCtx(organizationId, fn);
 
-	if (body.action === "put_in_maintenance") {
-		const [updated] = await withTenantWriteCtx(organizationId, async (tx) => {
-			return tx
+	return runInTx(async (tx) => {
+		const today = todayDateKeyInTimeZone(
+			resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)),
+		);
+
+		if (body.action === "put_in_maintenance") {
+			const [updated] = await tx
 				.update(sterilizerEquipments)
 				.set({
 					status: "in_maintenance",
@@ -35,14 +39,12 @@ export async function executeEquipmentLifecycleAction(
 					),
 				)
 				.returning();
-		});
-		return updated || null;
-	}
+			return updated || null;
+		}
 
-	if (body.action === "return_to_service") {
-		const next6Months = shiftCalendarDay(today, 180);
-		const [updated] = await withTenantWriteCtx(organizationId, async (tx) => {
-			return tx
+		if (body.action === "return_to_service") {
+			const next6Months = shiftCalendarDay(today, 180);
+			const [updated] = await tx
 				.update(sterilizerEquipments)
 				.set({
 					status: "active",
@@ -58,13 +60,11 @@ export async function executeEquipmentLifecycleAction(
 					),
 				)
 				.returning();
-		});
-		return updated || null;
-	}
+			return updated || null;
+		}
 
-	if (body.action === "decommission") {
-		const [updated] = await withTenantWriteCtx(organizationId, async (tx) => {
-			return tx
+		if (body.action === "decommission") {
+			const [updated] = await tx
 				.update(sterilizerEquipments)
 				.set({
 					status: "decommissioned",
@@ -80,13 +80,11 @@ export async function executeEquipmentLifecycleAction(
 					),
 				)
 				.returning();
-		});
-		return updated || null;
-	}
+			return updated || null;
+		}
 
-	if (body.action === "recommission") {
-		const [updated] = await withTenantWriteCtx(organizationId, async (tx) => {
-			return tx
+		if (body.action === "recommission") {
+			const [updated] = await tx
 				.update(sterilizerEquipments)
 				.set({
 					status: "active",
@@ -101,9 +99,9 @@ export async function executeEquipmentLifecycleAction(
 					),
 				)
 				.returning();
-		});
-		return updated || null;
-	}
+			return updated || null;
+		}
 
-	return null;
+		return null;
+	});
 }

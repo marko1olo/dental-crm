@@ -8,6 +8,7 @@ import { labOrderEvents, labOrders } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import { createLabOrderEventSchema } from "../types.js";
 
 const labOrderIdParamSchema = z
@@ -71,7 +72,7 @@ export async function handleGetLabOrderEvents(
 export async function handleCreateLabOrderEvent(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+	ctx?: { organizationId?: string; tx?: TenantDb; runWriteTx?: TenantTxRunner },
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -95,10 +96,7 @@ export async function handleCreateLabOrderEvent(
 		});
 	}
 
-	const rawIdempotencyKey =
-		(request.headers?.["idempotency-key"] as string | undefined) ??
-		(request.headers?.["x-idempotency-key"] as string | undefined) ??
-		(request.headers?.["Idempotency-Key"] as string | undefined);
+	const rawIdempotencyKey = extractIdempotencyKey(request);
 
 	let idempotencyKey = rawIdempotencyKey?.trim();
 	if (!idempotencyKey) {
@@ -124,9 +122,7 @@ export async function handleCreateLabOrderEvent(
 	}
 	const body = parsed.data;
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
-	const result = await writeTx(async (tx) => {
+	const runEventTx = async (tx: TenantDb) => {
 		const [order] = await tx
 			.select({ id: labOrders.id })
 			.from(labOrders)
@@ -159,7 +155,10 @@ export async function handleCreateLabOrderEvent(
 			.returning();
 
 		return { kind: "ok" as const, event: ev };
-	});
+	};
+	const result = ctx?.tx
+		? await runEventTx(ctx.tx)
+		: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(runEventTx);
 
 	if (result.kind === "not_found") {
 		return reply.code(404).send({

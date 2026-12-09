@@ -6,8 +6,8 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import {
-	defineStreamRoute,
-	type StreamRouteContext,
+	defineTenantMutation,
+	type TenantMutationContext,
 } from "../../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import { withSavepoint } from "../../../db/rls.js";
@@ -21,7 +21,7 @@ import {
 } from "../../../db/settingsQuery.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { hashCredential } from "../../../utils/cryptoHelper.js";
-import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
 	extractRouteParam,
 	parseSettingsPayload,
@@ -66,30 +66,14 @@ const staffSettingsAuthOptions = {
 } as const;
 
 export function registerStaffMemberRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/settings/staff",
 		permission: "settings.write",
 		authOptions: staffSettingsAuthOptions,
+		idempotency: "optional_header",
 		schema: staffSettingsMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId || !principal) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-			const orgId = organizationId;
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "SettingsValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const input = parseSettingsPayload(createStaffMemberSchema, request.body);
 			if (!input) {
 				reply.code(400);
@@ -98,58 +82,39 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					message: staffCreateValidationMessage,
 				};
 			}
-			const created = await runWriteTx(async (tx) => {
-				const member = await createStaffMemberInDb(orgId, input, tx);
-				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "user",
-								entityId: member.id,
-								action: "STAFF_CREATED",
-								actorUserId: principal.userId,
-							},
-							spTx,
-						),
-					);
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит создания сотрудника",
-					);
-				}
-				return member;
-			});
+			const created = await createStaffMemberInDb(orgId, input, tx);
+			try {
+				await withSavepoint(tx, (spTx) =>
+					recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "user",
+							entityId: created.id,
+							action: "STAFF_CREATED",
+							actorUserId: principal.userId,
+						},
+						spTx,
+					),
+				);
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит создания сотрудника",
+				);
+			}
 			reply.code(201);
 			return staffMemberSchema.parse(created);
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/settings/staff/:staffId/credentials",
 		permission: "settings.write",
 		authOptions: staffSettingsAuthOptions,
+		idempotency: "optional_header",
 		schema: staffSettingsMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId || !principal) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-			const orgId = organizationId;
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "SettingsValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const staffIdParam = extractRouteParam(request.params, "staffId");
 			if (!staffIdParam || !isValidUuid(staffIdParam)) {
 				reply.code(400);
@@ -192,40 +157,38 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			if (pinCode) updates.pinCodeHash = await hashCredential(pinCode);
 
 			try {
-				await runWriteTx(async (tx) => {
-					await updateStaffCredentialsInDb(orgId, staffId, updates, tx);
-					if (password || pinCode) {
-						const { revokeAllStaffSessionsForUser } = await import(
-							"../../../security/staffSessionService.js"
-						);
-						await revokeAllStaffSessionsForUser({
-							organizationId: orgId,
-							userId: staffId,
-							reason: "credentials_updated",
-							actorUserId: principal.userId,
-							tx,
-						});
-					}
-					try {
-						await withSavepoint(tx, (spTx) =>
-							recordAuditEventInDb(
-								orgId,
-								{
-									entityType: "user",
-									entityId: staffId,
-									action: "STAFF_CREDENTIALS_UPDATED",
-									actorUserId: principal.userId,
-								},
-								spTx,
-							),
-						);
-					} catch (auditErr) {
-						request.log.warn(
-							{ error: auditErr },
-							"Не удалось записать аудит доступов сотрудника",
-						);
-					}
-				});
+				await updateStaffCredentialsInDb(orgId, staffId, updates, tx);
+				if (password || pinCode) {
+					const { revokeAllStaffSessionsForUser } = await import(
+						"../../../security/staffSessionService.js"
+					);
+					await revokeAllStaffSessionsForUser({
+						organizationId: orgId,
+						userId: staffId,
+						reason: "credentials_updated",
+						actorUserId: principal.userId,
+						tx,
+					});
+				}
+				try {
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "user",
+								entityId: staffId,
+								action: "STAFF_CREDENTIALS_UPDATED",
+								actorUserId: principal.userId,
+							},
+							spTx,
+						),
+					);
+				} catch (auditErr) {
+					request.log.warn(
+						{ error: auditErr },
+						"Не удалось записать аудит доступов сотрудника",
+					);
+				}
 				reply.code(200);
 				return { ok: true };
 			} catch (err: unknown) {
@@ -249,30 +212,14 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/staff/:staffId/working-hours",
 		permission: "settings.write",
 		authOptions: staffSettingsAuthOptions,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: staffSettingsMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId || !principal) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-			const orgId = organizationId;
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "SettingsValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const staffIdParam = extractRouteParam(request.params, "staffId");
 			if (!staffIdParam || !isValidUuid(staffIdParam)) {
 				reply.code(400);
@@ -291,63 +238,44 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				};
 			}
 			try {
-				const updated = await runWriteTx(async (tx) => {
-					await updateStaffWorkingHoursInDb(orgId, staffId, input, tx);
-					try {
-						await withSavepoint(tx, (spTx) =>
-							recordAuditEventInDb(
-								orgId,
-								{
-									entityType: "user",
-									entityId: staffId,
-									action: "STAFF_WORKING_HOURS_UPDATED",
-									actorUserId: principal.userId,
-								},
-								spTx,
-							),
-						);
-					} catch (auditErr) {
-						request.log.warn(
-							{ error: auditErr },
-							"Не удалось записать аудит графика сотрудника",
-						);
-					}
-					const settings = await getClinicSettingsFromDb(orgId, tx);
-					const found = settings.staff.find((s) => s.id === staffId);
-					if (!found) throw new Error("Сотрудник не найден.");
-					return found;
-				});
-				return staffMemberSchema.parse(updated);
+				await updateStaffWorkingHoursInDb(orgId, staffId, input, tx);
+				try {
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "user",
+								entityId: staffId,
+								action: "STAFF_WORKING_HOURS_UPDATED",
+								actorUserId: principal.userId,
+							},
+							spTx,
+						),
+					);
+				} catch (auditErr) {
+					request.log.warn(
+						{ error: auditErr },
+						"Не удалось записать аудит графика сотрудника",
+					);
+				}
+				const settings = await getClinicSettingsFromDb(orgId, tx);
+				const found = settings.staff.find((s) => s.id === staffId);
+				if (!found) throw new Error("Сотрудник не найден.");
+				return staffMemberSchema.parse(found);
 			} catch (error) {
 				return staffWorkingHoursRejection(reply, error);
 			}
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/settings/staff/:staffId",
 		permission: "settings.write",
 		authOptions: staffSettingsAuthOptions,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: staffSettingsMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId || !principal) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-			const orgId = organizationId;
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "SettingsValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const profileStaffIdParam = extractRouteParam(request.params, "staffId");
 			if (!profileStaffIdParam || !isValidUuid(profileStaffIdParam)) {
 				reply.code(400);
@@ -373,45 +301,42 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				};
 			}
 			try {
-				const updated = await runWriteTx(async (tx) => {
-					await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
-					if (input.role !== undefined || input.active === false) {
-						const { revokeAllStaffSessionsForUser } = await import(
-							"../../../security/staffSessionService.js"
-						);
-						await revokeAllStaffSessionsForUser({
-							organizationId: orgId,
-							userId: staffId,
-							reason: input.active === false ? "deactivated" : "role_changed",
-							actorUserId: principal.userId,
-							tx,
-						});
-					}
-					try {
-						await withSavepoint(tx, (spTx) =>
-							recordAuditEventInDb(
-								orgId,
-								{
-									entityType: "user",
-									entityId: staffId,
-									action: "STAFF_PROFILE_UPDATED",
-									actorUserId: principal.userId,
-								},
-								spTx,
-							),
-						);
-					} catch (auditErr) {
-						request.log.warn(
-							{ error: auditErr },
-							"Не удалось записать аудит профиля сотрудника",
-						);
-					}
-					const settings = await getClinicSettingsFromDb(orgId, tx);
-					const found = settings.staff.find((s) => s.id === staffId);
-					if (!found) throw new Error("Сотрудник не найден.");
-					return found;
-				});
-				return staffMemberSchema.parse(updated);
+				await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
+				if (input.role !== undefined || input.active === false) {
+					const { revokeAllStaffSessionsForUser } = await import(
+						"../../../security/staffSessionService.js"
+					);
+					await revokeAllStaffSessionsForUser({
+						organizationId: orgId,
+						userId: staffId,
+						reason: input.active === false ? "deactivated" : "role_changed",
+						actorUserId: principal.userId,
+						tx,
+					});
+				}
+				try {
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "user",
+								entityId: staffId,
+								action: "STAFF_PROFILE_UPDATED",
+								actorUserId: principal.userId,
+							},
+							spTx,
+						),
+					);
+				} catch (auditErr) {
+					request.log.warn(
+						{ error: auditErr },
+						"Не удалось записать аудит профиля сотрудника",
+					);
+				}
+				const settings = await getClinicSettingsFromDb(orgId, tx);
+				const found = settings.staff.find((s) => s.id === staffId);
+				if (!found) throw new Error("Сотрудник не найден.");
+				return staffMemberSchema.parse(found);
 			} catch (error) {
 				return staffMutationRejection(
 					reply,
@@ -424,18 +349,14 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/settings/staff/:staffId",
 		permission: "settings.write",
 		authOptions: staffSettingsAuthOptions,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: staffSettingsMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }: StreamRouteContext<undefined, undefined, undefined>) => {
-			if (!organizationId || !principal) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-			const orgId = organizationId;
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }: TenantMutationContext<undefined, undefined, undefined>) => {
 			const deactivateStaffIdParam = extractRouteParam(request.params, "staffId");
 			if (!deactivateStaffIdParam || !isValidUuid(deactivateStaffIdParam)) {
 				reply.code(400);
@@ -446,43 +367,40 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			}
 			const staffId = deactivateStaffIdParam;
 			try {
-				const updated = await runWriteTx(async (tx) => {
-					await deactivateStaffMemberInDb(orgId, staffId, tx);
-					const { revokeAllStaffSessionsForUser } = await import(
-						"../../../security/staffSessionService.js"
-					);
-					await revokeAllStaffSessionsForUser({
-						organizationId: orgId,
-						userId: staffId,
-						reason: "deactivated",
-						actorUserId: principal.userId,
-						tx,
-					});
-					try {
-						await withSavepoint(tx, (spTx) =>
-							recordAuditEventInDb(
-								orgId,
-								{
-									entityType: "user",
-									entityId: staffId,
-									action: "STAFF_DEACTIVATED",
-									actorUserId: principal.userId,
-								},
-								spTx,
-							),
-						);
-					} catch (auditErr) {
-						request.log.warn(
-							{ error: auditErr },
-							"Не удалось записать аудит деактивации сотрудника",
-						);
-					}
-					const settings = await getClinicSettingsFromDb(orgId, tx);
-					const found = settings.staff.find((s) => s.id === staffId);
-					if (!found) throw new Error("Сотрудник не найден.");
-					return found;
+				await deactivateStaffMemberInDb(orgId, staffId, tx);
+				const { revokeAllStaffSessionsForUser } = await import(
+					"../../../security/staffSessionService.js"
+				);
+				await revokeAllStaffSessionsForUser({
+					organizationId: orgId,
+					userId: staffId,
+					reason: "deactivated",
+					actorUserId: principal.userId,
+					tx,
 				});
-				return staffMemberSchema.parse(updated);
+				try {
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "user",
+								entityId: staffId,
+								action: "STAFF_DEACTIVATED",
+								actorUserId: principal.userId,
+							},
+							spTx,
+						),
+					);
+				} catch (auditErr) {
+					request.log.warn(
+						{ error: auditErr },
+						"Не удалось записать аудит деактивации сотрудника",
+					);
+				}
+				const settings = await getClinicSettingsFromDb(orgId, tx);
+				const found = settings.staff.find((s) => s.id === staffId);
+				if (!found) throw new Error("Сотрудник не найден.");
+				return staffMemberSchema.parse(found);
 			} catch (error) {
 				return staffMutationRejection(
 					reply,

@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { handleAnalyzePricelist, handleIngestPricelist } from "./handlersAnalyzeAndIngest.js";
 import { handleBatchImport, handleSeedBaseline804n, handleSeedStandardCatalog } from "./handlersBatchImportAndSeed.js";
 import {
@@ -14,7 +18,11 @@ import { handleExportPricelist, handleBatchReprice, handleBulkAdjustPricelist } 
 import { handleGetPricelists, handleGetCategories } from "./handlersGetAndCategories.js";
 import { handleParseFile } from "./handlersParseFile.js";
 import { handleScanAndImport } from "./handlersScanAndImport.js";
-import { bulkPriceAdjustBodySchema } from "./types.js";
+import {
+	batchRepriceBodySchema,
+	bulkPriceAdjustBodySchema,
+	seedBodySchema,
+} from "./types.js";
 
 export {
 	handleGetPricelists,
@@ -75,28 +83,28 @@ const pricelistMutationSchema = {
  * Регистрация маршрутов прейскуранта.
  */
 export async function registerPricelistRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/pricelists",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
 		handler: ({ organizationId, request, reply }) => handleGetPricelists(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/pricelist",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
 		handler: ({ organizationId, request, reply }) => handleGetPricelists(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/pricing/catalog",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
 		handler: ({ organizationId, request, reply }) => handleGetPricelists(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/pricelist/categories",
 		permission: PRICELIST_READ_PERMISSION,
@@ -105,65 +113,71 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 	});
 
 	// Канонический CRUD прейскуранта и техкарт расхода материалов (BOM)
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: pricelistMutationSchema,
 		handler: ({ organizationId, request, reply }) => handleCreateCatalogItem(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/items",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: pricelistMutationSchema,
 		handler: ({ organizationId, request, reply }) => handleCreateCatalogItem(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/pricelist/:serviceId",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
 		handler: ({ organizationId, request, reply }) => handleGetCatalogItem(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/pricelist/:serviceId",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		idempotency: "exempt_idempotent_put_or_delete",
 		handler: ({ organizationId, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/pricelist/:serviceId",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		handler: ({ organizationId, request, reply }) => handleUpdateCatalogItem(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/pricelist/:serviceId",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: pricelistMutationSchema,
 		handler: ({ organizationId, request, reply }) => handleDeactivateCatalogItem(request, reply, organizationId),
 	});
 
 	// BOM / Техкарты списания материалов (Мандаты 8b, 8aa)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/pricelist/:serviceId/bom",
 		permission: PRICELIST_READ_PERMISSION,
 		authOptions: PRICELIST_AUTH_OPTIONS,
 		handler: ({ organizationId, request, reply }) => handleGetServiceBom(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/pricelist/:serviceId/bom",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		idempotency: "exempt_idempotent_put_or_delete",
 		handler: ({ organizationId, request, reply }) => handleUpdateServiceBom(request, reply, organizationId),
 	});
 
@@ -199,41 +213,58 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		bodyLimit: 20 * 1024 * 1024,
 		handler: ({ organizationId, request, reply }) => handleScanAndImport(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/batch-import",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		bodyLimit: 15 * 1024 * 1024,
 		handler: ({ organizationId, request, reply }) => handleBatchImport(request, reply, organizationId),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/seed-standard-catalog",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		bodySchema: seedBodySchema,
+		validationErrorCode: "PricelistValidationError",
+		validationErrorMessage: "Некорректный формат параметров наполнения прейскуранта.",
+		idempotency: "optional_header",
 		handler: ({ organizationId, request, reply }) => handleSeedStandardCatalog(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/seed-baseline-804n",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		bodySchema: seedBodySchema,
+		validationErrorCode: "PricelistValidationError",
+		validationErrorMessage: "Некорректный формат параметров наполнения прейскуранта.",
+		idempotency: "optional_header",
 		handler: ({ organizationId, request, reply }) => handleSeedBaseline804n(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/seed-baseline",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		bodySchema: seedBodySchema,
+		validationErrorCode: "PricelistValidationError",
+		validationErrorMessage: "Некорректный формат параметров наполнения прейскуранта.",
+		idempotency: "optional_header",
 		handler: ({ organizationId, request, reply }) => handleSeedBaseline804n(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/seed",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		bodySchema: seedBodySchema,
+		validationErrorCode: "PricelistValidationError",
+		validationErrorMessage: "Некорректный формат параметров наполнения прейскуранта.",
+		idempotency: "optional_header",
 		handler: ({ organizationId, request, reply }) => handleSeedBaseline804n(request, reply, organizationId),
 	});
 
@@ -244,19 +275,27 @@ export async function registerPricelistRoutes(app: FastifyInstance) {
 		authOptions: PRICELIST_AUTH_OPTIONS,
 		handler: ({ organizationId, request, reply }) => handleExportPricelist(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/pricelist/batch-reprice",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		bodySchema: batchRepriceBodySchema,
+		validationErrorCode: "PricelistValidationError",
+		validationErrorMessage: "Некорректные параметры пакетной переоценки услуг.",
+		idempotency: "optional_header",
 		schema: pricelistMutationSchema,
 		handler: ({ organizationId, request, reply }) => handleBatchReprice(request, reply, organizationId),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/services/batch-reprice",
 		permission: PRICELIST_WRITE_PERMISSION,
 		authOptions: PRICELIST_WRITE_AUTH_OPTIONS,
+		bodySchema: batchRepriceBodySchema,
+		validationErrorCode: "PricelistValidationError",
+		validationErrorMessage: "Некорректные параметры пакетной переоценки услуг.",
+		idempotency: "optional_header",
 		schema: pricelistMutationSchema,
 		handler: ({ organizationId, request, reply }) => handleBatchReprice(request, reply, organizationId),
 	});

@@ -6,8 +6,8 @@ import { clinicTimeZone } from "../../../../services/reports/managerReports/time
 import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 
 export async function handleDeleteSterilizerEquipment({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -23,24 +23,22 @@ export async function handleDeleteSterilizerEquipment({
 		});
 	}
 	const id = idParsed.data;
-	await runWriteTx(async (tx) => {
-		const today = todayDateKeyInTimeZone(
-			resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)),
+	const today = todayDateKeyInTimeZone(
+		resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)),
+	);
+	await tx
+		.update(sterilizerEquipments)
+		.set({
+			status: "decommissioned",
+			isCommissioned: false,
+			decommissioningDate: today,
+			updatedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(sterilizerEquipments.id, id),
+				eq(sterilizerEquipments.organizationId, organizationId),
+			),
 		);
-		await tx
-			.update(sterilizerEquipments)
-			.set({
-				status: "decommissioned",
-				isCommissioned: false,
-				decommissioningDate: today,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(sterilizerEquipments.id, id),
-					eq(sterilizerEquipments.organizationId, organizationId),
-				),
-			);
-	});
 	return { success: true, id, status: "decommissioned" };
 }

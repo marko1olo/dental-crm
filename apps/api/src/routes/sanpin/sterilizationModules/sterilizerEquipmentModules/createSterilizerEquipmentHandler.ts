@@ -5,8 +5,8 @@ import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { createSterilizerEquipmentDtoSchema } from "../sterilizationSchemas.js";
 
 export async function handleCreateSterilizerEquipment({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -19,30 +19,28 @@ export async function handleCreateSterilizerEquipment({
 	}
 	const data = parsed.data;
 
-	const [created] = await runWriteTx(async (tx) => {
-		const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
-		return tx
-			.insert(sterilizerEquipments)
-			.values({
-				organizationId,
-				name: data.name,
-				brandModel: data.brandModel,
-				serialNumber: data.serialNumber,
-				inventoryNumber: data.inventoryNumber ?? null,
-				deviceType: data.deviceType,
-				deviceClass: data.deviceClass,
-				chamberVolumeLiters: String(data.chamberVolumeLiters),
-				locationRoom: data.locationRoom,
-				verificationExpiryDate: data.verificationExpiryDate ?? null,
-				lastMaintenanceDate: data.lastMaintenanceDate ?? null,
-				nextMaintenanceDate: data.nextMaintenanceDate ?? null,
-				commissioningDate: data.commissioningDate ?? todayDateKeyInTimeZone(resolvedClinicTz),
-				status: data.status ?? "active",
-				isCommissioned: data.status !== "decommissioned",
-				notes: data.notes ?? null,
-			})
-			.returning();
-	});
+	const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+	const [created] = await tx
+		.insert(sterilizerEquipments)
+		.values({
+			organizationId,
+			name: data.name,
+			brandModel: data.brandModel,
+			serialNumber: data.serialNumber,
+			inventoryNumber: data.inventoryNumber ?? null,
+			deviceType: data.deviceType,
+			deviceClass: data.deviceClass,
+			chamberVolumeLiters: String(data.chamberVolumeLiters),
+			locationRoom: data.locationRoom,
+			verificationExpiryDate: data.verificationExpiryDate ?? null,
+			lastMaintenanceDate: data.lastMaintenanceDate ?? null,
+			nextMaintenanceDate: data.nextMaintenanceDate ?? null,
+			commissioningDate: data.commissioningDate ?? todayDateKeyInTimeZone(resolvedClinicTz),
+			status: data.status ?? "active",
+			isCommissioned: data.status !== "decommissioned",
+			notes: data.notes ?? null,
+		})
+		.returning();
 
 	if (!created) {
 		return reply.code(500).send({

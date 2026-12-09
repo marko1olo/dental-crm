@@ -10,7 +10,7 @@ import type {
 	ParsedAutoclaveCycleSummary,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 
 function detectAutoclaveVendor(
@@ -188,6 +188,7 @@ export function parseAutoclaveLogContent(params: {
 export async function importAutoclaveLogBatch(
 	organizationId: string,
 	input: AutoclaveImportRequest,
+	existingTx?: TenantDb,
 ): Promise<AutoclaveImportResult> {
 	const rawBuf = Buffer.from(input.contentBase64, "base64");
 	const sha256 = crypto.createHash("sha256").update(rawBuf).digest("hex");
@@ -198,7 +199,7 @@ export async function importAutoclaveLogBatch(
 		vendor: input.vendor,
 	});
 
-	return withTenantWriteCtx(organizationId, async (tx) => {
+	const runInTx = async (tx: TenantDb): Promise<AutoclaveImportResult> => {
 		const [existingBatch] = await tx
 			.select()
 			.from(schema.autoclaveImportBatches)
@@ -311,5 +312,7 @@ export async function importAutoclaveLogBatch(
 			labelsPrintedCount: 0,
 			cycles: parsed.cycles,
 		};
-	});
+	};
+
+	return existingTx ? runInTx(existingTx) : withTenantWriteCtx(organizationId, runInTx);
 }

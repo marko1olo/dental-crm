@@ -1,5 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { handleAsteriskAmiEvent } from "./sip/handleAsteriskAmiEvent.js";
 import { handleSipCallTransfer } from "./sip/handleSipCallTransfer.js";
 import { handleSipCredentials } from "./sip/handleSipCredentials.js";
@@ -12,7 +16,7 @@ const SIP_AUTH = {
 
 export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 	// WebRTC SIP Credentials
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "POST",
 		path: "/:organizationId/sip/credentials",
 		permission: { anyOf: ["communications.read", "schedule.read", "clinical.read"] },
@@ -24,7 +28,7 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 				{ organizationId, userId: principal.userId },
 			),
 	});
-	defineStreamRoute(server, {
+	defineTenantQuery(server, {
 		method: "POST",
 		path: "/sip/credentials",
 		permission: { anyOf: ["communications.read", "schedule.read", "clinical.read"] },
@@ -74,28 +78,32 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 	});
 
 	// Asterisk AMI / ARI
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "POST",
 		path: "/:organizationId/asterisk/ami-event",
 		permission: { anyOf: ["communications.write", "schedule.write", "settings.write"] },
 		authOptions: SIP_AUTH,
-		handler: async ({ organizationId, request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) =>
 			handleAsteriskAmiEvent(
 				request as Parameters<typeof handleAsteriskAmiEvent>[0],
 				reply,
 				organizationId,
+				tx,
 			),
 	});
-	defineStreamRoute(server, {
+	defineTenantMutation(server, {
 		method: "POST",
 		path: "/asterisk/ami-event",
 		permission: { anyOf: ["communications.write", "schedule.write", "settings.write"] },
 		authOptions: SIP_AUTH,
-		handler: async ({ organizationId, request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId, request, reply }) =>
 			handleAsteriskAmiEvent(
 				request as Parameters<typeof handleAsteriskAmiEvent>[0],
 				reply,
 				organizationId,
+				tx,
 			),
 	});
 

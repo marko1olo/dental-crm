@@ -3,6 +3,7 @@
  */
 
 import { and, eq, lt, sql } from "drizzle-orm";
+import { safeJsonStringify } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/client.js";
 import {
 	withSuperuserBypass,
@@ -231,6 +232,17 @@ export async function acquireIdempotencyLockInTx(params: {
 	};
 }
 
+function sanitizeJsonRecordForStorage(
+	value: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+	if (value === null) return null;
+	const parsed: unknown = JSON.parse(safeJsonStringify(value));
+	if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+		return Object.fromEntries(Object.entries(parsed));
+	}
+	return null;
+}
+
 /**
  * Updates idempotency_keys to completed (or deletes transient error rows) inside the same PG transaction.
  */
@@ -255,11 +267,12 @@ export async function finalizeIdempotencyInTx(params: {
 		return { evicted: true };
 	}
 
+	const safeBody = sanitizeJsonRecordForStorage(parsedJson);
 	await tx
 		.update(idempotencyKeys)
 		.set({
 			responseCode: statusCode,
-			responseBody: parsedJson,
+			responseBody: safeBody,
 			status: "completed",
 			lockedAt: new Date(),
 		})
@@ -378,12 +391,13 @@ export async function recordCompletedToDatabase(
 	statusCode: number,
 	parsedJson: Record<string, unknown> | null,
 ): Promise<void> {
+	const safeBody = sanitizeJsonRecordForStorage(parsedJson);
 	await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.update(idempotencyKeys)
 			.set({
 				responseCode: statusCode,
-				responseBody: parsedJson,
+				responseBody: safeBody,
 				status: "completed",
 				lockedAt: new Date(),
 			})

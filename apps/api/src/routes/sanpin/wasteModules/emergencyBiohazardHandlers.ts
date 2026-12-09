@@ -10,7 +10,7 @@ import {
 	createEmergencyBiohazardLogDtoSchema,
 } from "@dental/shared";
 import { desc, eq } from "drizzle-orm";
-import type { TenantDb } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import { emergencyBiohazardLogs } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
@@ -30,8 +30,8 @@ export async function handleGetEmergencyBiohazard({
 }
 
 export async function handlePostEmergencyBiohazard({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -55,38 +55,38 @@ export async function handlePostEmergencyBiohazard({
 	const year = new Date().getFullYear();
 	const actNumber = data.actSanPiNNumber || `АКТ-ВБИ-${year}-${crypto.randomInt(100, 999)}`;
 
-	const [log] = await runWriteTx(async (tx) => {
-		return tx
-			.insert(emergencyBiohazardLogs)
-			.values({
-				organizationId,
-				incidentDateTime: new Date(data.incidentDateTime),
-				victimStaffId: data.victimStaffId ?? null,
-				victimFullName: data.victimFullName,
-				victimRole: data.victimRole,
-				patientId: data.patientId ?? null,
-				patientFullName: data.patientFullName ?? null,
-				patientCardNumber: data.patientCardNumber ?? null,
-				patientInfectiousStatus: data.patientInfectiousStatus ?? null,
-				injuryType: data.injuryType,
-				circumstances: data.circumstances,
-				firstAidMeasures: data.firstAidMeasures,
-				antiHivKitUsed: data.antiHivKitUsed,
-				bloodSampledForTesting: data.bloodSampledForTesting,
-				arvProphylaxisRecommended: data.arvProphylaxisRecommended,
-				arvProphylaxisStartedWithin72h: data.arvProphylaxisStartedWithin72h,
-				arvDrugsPrescribed: data.arvDrugsPrescribed ?? null,
-				chiefPhysicianNotified: data.chiefPhysicianNotified,
-				actSanPiNNumber: actNumber,
-				responsibleDoctorId: data.responsibleDoctorId ?? null,
-				notes: data.notes ?? null,
-			})
-			.returning();
-	});
+	const [log] = await tx
+		.insert(emergencyBiohazardLogs)
+		.values({
+			organizationId,
+			incidentDateTime: new Date(data.incidentDateTime),
+			victimStaffId: data.victimStaffId ?? null,
+			victimFullName: data.victimFullName,
+			victimRole: data.victimRole,
+			patientId: data.patientId ?? null,
+			patientFullName: data.patientFullName ?? null,
+			patientCardNumber: data.patientCardNumber ?? null,
+			patientInfectiousStatus: data.patientInfectiousStatus ?? null,
+			injuryType: data.injuryType,
+			circumstances: data.circumstances,
+			firstAidMeasures: data.firstAidMeasures,
+			antiHivKitUsed: data.antiHivKitUsed,
+			bloodSampledForTesting: data.bloodSampledForTesting,
+			arvProphylaxisRecommended: data.arvProphylaxisRecommended,
+			arvProphylaxisStartedWithin72h: data.arvProphylaxisStartedWithin72h,
+			arvDrugsPrescribed: data.arvDrugsPrescribed ?? null,
+			chiefPhysicianNotified: data.chiefPhysicianNotified,
+			actSanPiNNumber: actNumber,
+			responsibleDoctorId: data.responsibleDoctorId ?? null,
+			notes: data.notes ?? null,
+		})
+		.returning();
 
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_BIOHAZARD_LOG_ADDED",
-		payload: { log, protocolEval },
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_BIOHAZARD_LOG_ADDED",
+			payload: { log, protocolEval },
+		});
 	});
 
 	return reply.code(201).send({ success: true, log, protocolEval });

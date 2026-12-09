@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import {
 	autofillMonthSchema,
@@ -64,37 +64,41 @@ const sanpinAutofillMutationSchema = {
  */
 export function registerSanpinShiftAutofillRoutes(app: FastifyInstance) {
 	// 7. Автопилот смены журналов СанПиН
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/autofill-shift",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinAutofillMutationSchema,
 		handler: handleAutofillShift,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sanpin/shift-autofill",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinAutofillMutationSchema,
 		handler: handleAutofillShift,
 	});
 
 	// 8. Автопилот месяца журналов СанПиН
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/autofill-month",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinAutofillMutationSchema,
 		handler: handleAutofillMonth,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sanpin/month-autofill",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinAutofillMutationSchema,
 		handler: handleAutofillMonth,
 	});

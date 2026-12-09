@@ -2,12 +2,12 @@ import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
 import {
-	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
-	type TenantTxRunner,
 } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
 import { labItems, labOrders } from "../../db/schema.js";
+import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
 import { createLabItemSchema, updateLabItemSchema } from "./types.js";
 import {
 	deleteLabItemTx,
@@ -66,15 +66,11 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 
 	const postOrderItemHandler = async (
 		orgId: string,
-		runWriteTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const rawIdempotencyKey =
-			(request.headers?.["idempotency-key"] as string | undefined) ??
-			(request.headers?.["x-idempotency-key"] as string | undefined) ??
-			(request.headers?.["Idempotency-Key"] as string | undefined);
-
+		const rawIdempotencyKey = extractIdempotencyKey(request);
 		let idempotencyKey = rawIdempotencyKey?.trim();
 		if (!idempotencyKey) {
 			idempotencyKey = generateUuidV7();
@@ -101,36 +97,28 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		const labOrderId = readRouteParam(request.params, "id");
 		const body = parsed.data;
 
-		const result = await runWriteTx(async (tx) => {
-			const [order] = await tx
-				.select({ id: labOrders.id })
-				.from(labOrders)
-				.where(
-					and(
-						eq(labOrders.id, labOrderId),
-						eq(labOrders.organizationId, orgId),
-					),
-				)
-				.orderBy(asc(labOrders.id))
-				.for("update")
-				.limit(1);
+		const [order] = await tx
+			.select({ id: labOrders.id })
+			.from(labOrders)
+			.where(
+				and(
+					eq(labOrders.id, labOrderId),
+					eq(labOrders.organizationId, orgId),
+				),
+			)
+			.orderBy(asc(labOrders.id))
+			.for("update")
+			.limit(1);
 
-			if (!order) {
-				return { kind: "not_found" as const };
-			}
-
-			const createdItem = await insertLabItemTx(tx, orgId, labOrderId, body);
-			return { kind: "ok" as const, item: createdItem };
-		});
-
-		if (result.kind === "not_found") {
+		if (!order) {
 			return reply.code(404).send({
 				error: "LabOrderNotFound",
 				message: "Наряд зуботехнической лаборатории не найден в текущей клинике.",
 			});
 		}
 
-		return reply.status(201).send({ success: true, item: result.item });
+		const createdItem = await insertLabItemTx(tx, orgId, labOrderId, body);
+		return reply.status(201).send({ success: true, item: createdItem });
 	};
 
 	const postItemSchema = {
@@ -139,38 +127,36 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 			description: "Добавление единицы протезирования с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/lab-orders/:id/items",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: postItemSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			postOrderItemHandler(organizationId, runWriteTx, request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			postOrderItemHandler(organizationId, tx, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/items",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "optional_header",
 		schema: postItemSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			postOrderItemHandler(organizationId, runWriteTx, request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			postOrderItemHandler(organizationId, tx, request, reply),
 	});
 
 	// ─── PUT /items/:itemId: Обновление позиции с неделимой транзакцией и пересчетом родителя (SEV-3 / Мандат 8bo) ───
 
 	const putOrderItemHandler = async (
 		orgId: string,
-		runWriteTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const rawIdempotencyKey =
-			(request.headers?.["idempotency-key"] as string | undefined) ??
-			(request.headers?.["x-idempotency-key"] as string | undefined) ??
-			(request.headers?.["Idempotency-Key"] as string | undefined);
-
+		const rawIdempotencyKey = extractIdempotencyKey(request);
 		let idempotencyKey = rawIdempotencyKey?.trim();
 		if (!idempotencyKey) {
 			idempotencyKey = generateUuidV7();
@@ -198,41 +184,30 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		const itemId = readRouteParam(request.params, "itemId");
 		const body = parsed.data;
 
-		const result = await runWriteTx(async (tx) => {
-			const [order] = await tx
-				.select({ id: labOrders.id })
-				.from(labOrders)
-				.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
-				.orderBy(asc(labOrders.id))
-				.for("update")
-				.limit(1);
+		const [order] = await tx
+			.select({ id: labOrders.id })
+			.from(labOrders)
+			.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
+			.orderBy(asc(labOrders.id))
+			.for("update")
+			.limit(1);
 
-			if (!order) {
-				return { kind: "order_not_found" as const };
-			}
-
-			const updatedItem = await updateLabItemTx(tx, orgId, labOrderId, itemId, body);
-			if (!updatedItem) {
-				return { kind: "item_not_found" as const };
-			}
-
-			return { kind: "ok" as const, item: updatedItem };
-		});
-
-		if (result.kind === "order_not_found") {
+		if (!order) {
 			return reply.code(404).send({
 				error: "LabOrderNotFound",
 				message: "Наряд зуботехнической лаборатории не найден в текущей клинике.",
 			});
 		}
-		if (result.kind === "item_not_found") {
+
+		const updatedItem = await updateLabItemTx(tx, orgId, labOrderId, itemId, body);
+		if (!updatedItem) {
 			return reply.code(404).send({
 				error: "LabItemNotFound",
 				message: "Позиция изделия ЗТЛ не найдена в указанном наряде.",
 			});
 		}
 
-		return reply.send({ success: true, item: result.item });
+		return reply.send({ success: true, item: updatedItem });
 	};
 
 	const putItemSchema = {
@@ -241,38 +216,36 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 			description: "Обновление единицы протезирования с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/clinical/lab-orders/:id/items/:itemId",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: putItemSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			putOrderItemHandler(organizationId, runWriteTx, request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			putOrderItemHandler(organizationId, tx, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/lab/orders/:id/items/:itemId",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: putItemSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			putOrderItemHandler(organizationId, runWriteTx, request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			putOrderItemHandler(organizationId, tx, request, reply),
 	});
 
 	// ─── DELETE /items/:itemId: Удаление позиции с неделимой транзакцией и пересчетом родителя (SEV-3 / Мандат 8bo) ───
 
 	const deleteOrderItemHandler = async (
 		orgId: string,
-		runWriteTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const rawIdempotencyKey =
-			(request.headers?.["idempotency-key"] as string | undefined) ??
-			(request.headers?.["x-idempotency-key"] as string | undefined) ??
-			(request.headers?.["Idempotency-Key"] as string | undefined);
-
+		const rawIdempotencyKey = extractIdempotencyKey(request);
 		let idempotencyKey = rawIdempotencyKey?.trim();
 		if (!idempotencyKey) {
 			idempotencyKey = generateUuidV7();
@@ -287,34 +260,23 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		const labOrderId = readRouteParam(request.params, "id");
 		const itemId = readRouteParam(request.params, "itemId");
 
-		const result = await runWriteTx(async (tx) => {
-			const [order] = await tx
-				.select({ id: labOrders.id })
-				.from(labOrders)
-				.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
-				.orderBy(asc(labOrders.id))
-				.for("update")
-				.limit(1);
+		const [order] = await tx
+			.select({ id: labOrders.id })
+			.from(labOrders)
+			.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
+			.orderBy(asc(labOrders.id))
+			.for("update")
+			.limit(1);
 
-			if (!order) {
-				return { kind: "order_not_found" as const };
-			}
-
-			const deletedItem = await deleteLabItemTx(tx, orgId, labOrderId, itemId);
-			if (!deletedItem) {
-				return { kind: "item_not_found" as const };
-			}
-
-			return { kind: "ok" as const, deletedItem };
-		});
-
-		if (result.kind === "order_not_found") {
+		if (!order) {
 			return reply.code(404).send({
 				error: "LabOrderNotFound",
 				message: "Наряд зуботехнической лаборатории не найден в текущей клинике.",
 			});
 		}
-		if (result.kind === "item_not_found") {
+
+		const deletedItem = await deleteLabItemTx(tx, orgId, labOrderId, itemId);
+		if (!deletedItem) {
 			return reply.code(404).send({
 				error: "LabItemNotFound",
 				message: "Позиция изделия ЗТЛ не найдена в указанном наряде.",
@@ -330,22 +292,24 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 			description: "Удаление единицы протезирования с проверкой organizationId и Idempotency-Key",
 		},
 	} as const;
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/clinical/lab-orders/:id/items/:itemId",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: deleteItemSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			deleteOrderItemHandler(organizationId, runWriteTx, request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			deleteOrderItemHandler(organizationId, tx, request, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/lab/orders/:id/items/:itemId",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
 		authOptions: LAB_READ_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		schema: deleteItemSchema,
-		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			deleteOrderItemHandler(organizationId, runWriteTx, request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			deleteOrderItemHandler(organizationId, tx, request, reply),
 	});
 }

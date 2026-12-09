@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -24,7 +24,7 @@ const labCreateIdempotencyBodySchema = z
 export async function createLabOrderHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+	ctx?: { organizationId?: string; tx?: TenantDb; runWriteTx?: TenantTxRunner },
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -85,11 +85,11 @@ export async function createLabOrderHandler(
 	const data = parsed.data;
 	const currentUserId = identity.userId ?? request.user?.id ?? null;
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
-	const result = await writeTx(async (tx) => {
-		return insertLabOrderInDb(tx, orgId, data, currentUserId);
-	});
+	const result = ctx?.tx
+		? await insertLabOrderInDb(ctx.tx, orgId, data, currentUserId)
+		: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
+				insertLabOrderInDb(tx, orgId, data, currentUserId),
+			);
 
 	if (result.kind === "patient_not_found") {
 		return reply.code(404).send({
@@ -113,13 +113,15 @@ export async function createLabOrderHandler(
 		});
 	}
 
-	wsBroker.broadcastToOrganization(orgId, {
-		type: "LAB_ORDER_UPDATED",
-		payload: {
-			patientId: savedOrder.patientId,
-			orderId: savedOrder.id,
-			status: savedOrder.status,
-		},
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(orgId, {
+			type: "LAB_ORDER_UPDATED",
+			payload: {
+				patientId: savedOrder.patientId,
+				orderId: savedOrder.id,
+				status: savedOrder.status,
+			},
+		});
 	});
 
 	reply.code(201);

@@ -137,12 +137,13 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 	/**
 	 * Валидация подарочного сертификата через реальную базу (POST /api/loyalty/certificates/validate)
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/loyalty/certificates/validate",
 		permission: LOYALTY_READ_PERMISSION,
 		authOptions: LOYALTY_AUTH,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsedBody = validateCertificateBodySchema.safeParse(request.body ?? {});
 			if (!parsedBody.success) {
 				return reply.status(400).send({
@@ -161,21 +162,19 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			return runWriteTx(async (tx) => {
-				const res = await lookupGiftCertificateBySerial(orgId, rawSerial, tx);
-				if (!res.found || !res.certificate) {
-					return reply.status(404).send({
-						valid: true,
-						exists: false,
-						message: "Сертификат с указанным номером не найден в базе данных клиники",
-					});
-				}
-
-				return reply.send({
+			const res = await lookupGiftCertificateBySerial(orgId, rawSerial, tx);
+			if (!res.found || !res.certificate) {
+				return reply.status(404).send({
 					valid: true,
-					exists: true,
-					certificate: res.certificate,
+					exists: false,
+					message: "Сертификат с указанным номером не найден в базе данных клиники",
 				});
+			}
+
+			return reply.send({
+				valid: true,
+				exists: true,
+				certificate: res.certificate,
 			});
 		},
 	});

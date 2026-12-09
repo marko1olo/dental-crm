@@ -2,9 +2,9 @@ import { generateUuidV7, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { TenantTxRunner, VerifiedPrincipal } from "../../core/routeFactories.js";
+import type { VerifiedPrincipal } from "../../core/routeFactories.js";
 import { ensureClinicalStaffAccess } from "../../security/tenantContext.js";
-import { onTenantTxCommit } from "../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../db/rls.js";
 import { appointments, visits } from "../../db/schema.js";
 import { acceptVisitDraftInDb } from "../../db/visitsQuery.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
@@ -34,8 +34,7 @@ const completeVisitBodySchema = z
 export async function handleCompleteVisit(
 	principal: VerifiedPrincipal | null,
 	orgId: string,
-	runReadTx: TenantTxRunner,
-	runWriteTx: TenantTxRunner,
+	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -71,47 +70,13 @@ export async function handleCompleteVisit(
 	}
 
 	try {
-		const lookup = await runWriteTx(async (tx) => {
-			const [existingVisit] = await tx
-				.select()
-				.from(visits)
-				.where(and(eq(visits.id, trimmedVisitId), eq(visits.organizationId, orgId)))
-				.limit(1);
+		const [existingVisit] = await tx
+			.select()
+			.from(visits)
+			.where(and(eq(visits.id, trimmedVisitId), eq(visits.organizationId, orgId)))
+			.limit(1);
 
-			if (!existingVisit) {
-				return { kind: "not_found" as const };
-			}
-
-			if (existingVisit.status === "signed") {
-				if (existingVisit.appointmentId) {
-					const appointmentId = existingVisit.appointmentId;
-					await tx
-						.update(appointments)
-						.set({ status: "completed" })
-						.where(
-							and(
-								eq(appointments.id, appointmentId),
-								eq(appointments.organizationId, orgId),
-							),
-						);
-					onTenantTxCommit(() => {
-						wsBroker.broadcastToOrganization(orgId, {
-							type: "APPOINTMENT_UPDATED",
-							payload: {
-								appointmentId,
-								visitId: trimmedVisitId,
-								status: "completed",
-							},
-						});
-					});
-				}
-				return { kind: "already_signed" as const, visit: existingVisit };
-			}
-
-			return { kind: "ready" as const, visit: existingVisit };
-		});
-
-		if (lookup.kind === "not_found") {
+		if (!existingVisit) {
 			reply.code(404);
 			return {
 				error: "VisitNotFound",
@@ -120,16 +85,37 @@ export async function handleCompleteVisit(
 			};
 		}
 
-		if (lookup.kind === "already_signed") {
+		if (existingVisit.status === "signed") {
+			if (existingVisit.appointmentId) {
+				const appointmentId = existingVisit.appointmentId;
+				await tx
+					.update(appointments)
+					.set({ status: "completed" })
+					.where(
+						and(
+							eq(appointments.id, appointmentId),
+							eq(appointments.organizationId, orgId),
+						),
+					);
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(orgId, {
+						type: "APPOINTMENT_UPDATED",
+						payload: {
+							appointmentId,
+							visitId: trimmedVisitId,
+							status: "completed",
+						},
+					});
+				});
+			}
 			return {
 				ok: true,
 				status: "completed",
-				visit: lookup.visit,
+				visit: existingVisit,
 				alreadySigned: true,
 			};
 		}
 
-		const existingVisit = lookup.visit;
 		const body = parsedBody.data;
 		const rawDraft = body.draft ?? body.diary ?? {};
 		const effectiveDraft = buildEffectiveDraft(rawDraft, existingVisit);
@@ -149,9 +135,7 @@ export async function handleCompleteVisit(
 			clientSavedAt: new Date().toISOString(),
 		};
 
-		const result = await runWriteTx(() =>
-			acceptVisitDraftInDb(orgId, acceptInput),
-		);
+		const result = await acceptVisitDraftInDb(orgId, acceptInput);
 
 		let doctorEarningsDeltaKopecks: number | undefined;
 		let doctorTodayTotalKopecks: number | undefined;
@@ -167,30 +151,29 @@ export async function handleCompleteVisit(
 			let doctorUserIdForSummary = principal?.userId ?? null;
 			const visitAppointmentId = result.visit.appointmentId;
 			if (!doctorUserIdForSummary && visitAppointmentId) {
-				const apptRow = await runReadTx(async (tx) =>
-					tx
-						.select({ doctorUserId: appointments.doctorUserId })
-						.from(appointments)
-						.where(
-							and(
-								eq(appointments.organizationId, orgId),
-								eq(appointments.id, visitAppointmentId),
-							),
-						)
-						.limit(1),
-				);
+				const apptRow = await tx
+					.select({ doctorUserId: appointments.doctorUserId })
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, orgId),
+							eq(appointments.id, visitAppointmentId),
+						),
+					)
+					.limit(1);
 				doctorUserIdForSummary = apptRow[0]?.doctorUserId ?? null;
 			}
 
 			if (doctorUserIdForSummary) {
+				const resolvedDoctorId = doctorUserIdForSummary;
 				try {
-					const computed = await runReadTx(async (tx) => {
-						const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+					const computed = await withSavepoint(tx, async (spTx) => {
+						const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, spTx));
 						const todayIso = todayDateKeyInTimeZone(tz);
 						return computeDoctorTodayEarningsInTx({
-							tx,
+							tx: spTx,
 							organizationId: orgId,
-							doctorId: doctorUserIdForSummary,
+							doctorId: resolvedDoctorId,
 							dateIso: todayIso,
 							visitIdForDelta: trimmedVisitId,
 						});

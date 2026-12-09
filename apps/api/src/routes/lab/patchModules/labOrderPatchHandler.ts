@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
@@ -15,7 +15,7 @@ import {
 export async function patchLabOrderHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx?: { organizationId?: string; runWriteTx?: TenantTxRunner },
+	ctx?: { organizationId?: string; tx?: TenantDb; runWriteTx?: TenantTxRunner },
 ) {
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
@@ -77,13 +77,12 @@ export async function patchLabOrderHandler(
 	const body = parsed.data;
 	const targetStatus = resolveTargetLabStatus(body);
 
-	const writeTx: TenantTxRunner =
-		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
-
 	try {
-		const result = await writeTx(async (tx) => {
-			return executeLabOrderPatchTx(tx, orgId, id, body, targetStatus);
-		});
+		const result = ctx?.tx
+			? await executeLabOrderPatchTx(ctx.tx, orgId, id, body, targetStatus)
+			: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
+					executeLabOrderPatchTx(tx, orgId, id, body, targetStatus),
+				);
 
 		if (result.kind === "not_found") {
 			return reply.code(404).send({
@@ -108,13 +107,15 @@ export async function patchLabOrderHandler(
 
 		const updated = result.updated;
 
-		wsBroker.broadcastToOrganization(orgId, {
-			type: "LAB_ORDER_UPDATED",
-			payload: {
-				patientId: updated.patientId,
-				orderId: updated.id,
-				status: updated.status,
-			},
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(orgId, {
+				type: "LAB_ORDER_UPDATED",
+				payload: {
+					patientId: updated.patientId,
+					orderId: updated.id,
+					status: updated.status,
+				},
+			});
 		});
 
 		return reply.send({

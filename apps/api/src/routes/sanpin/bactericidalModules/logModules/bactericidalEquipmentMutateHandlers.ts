@@ -11,8 +11,8 @@ import {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function handleCreateBactericidalEquipment({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -25,35 +25,33 @@ export async function handleCreateBactericidalEquipment({
 	}
 	const data = parsed.data;
 
-	const [created] = await runWriteTx(async (tx) =>
-		tx
-			.insert(bactericidalEquipments)
-			.values({
-				organizationId,
-				roomName: data.roomName,
-				roomVolumeM3: String(data.roomVolumeM3),
-				roomAreaM2: data.roomAreaM2 ? String(data.roomAreaM2) : null,
-				deviceBrand: data.deviceBrand,
-				serialNumber: data.serialNumber,
-				deviceType: data.deviceType,
-				lampType: data.lampType,
-				lampCount: data.lampCount,
-				maxLampHours: data.maxLampHours,
-				totalOperatingHours: String(data.totalOperatingHours || 0),
-				lampStatus: "normal",
-				lastLampReplacementDate: data.lastLampReplacementDate ?? null,
-				isCommissioned: data.isCommissioned ?? true,
-				notes: data.notes ?? null,
-			})
-			.returning(),
-	);
+	const [created] = await tx
+		.insert(bactericidalEquipments)
+		.values({
+			organizationId,
+			roomName: data.roomName,
+			roomVolumeM3: String(data.roomVolumeM3),
+			roomAreaM2: data.roomAreaM2 ? String(data.roomAreaM2) : null,
+			deviceBrand: data.deviceBrand,
+			serialNumber: data.serialNumber,
+			deviceType: data.deviceType,
+			lampType: data.lampType,
+			lampCount: data.lampCount,
+			maxLampHours: data.maxLampHours,
+			totalOperatingHours: String(data.totalOperatingHours || 0),
+			lampStatus: "normal",
+			lastLampReplacementDate: data.lastLampReplacementDate ?? null,
+			isCommissioned: data.isCommissioned ?? true,
+			notes: data.notes ?? null,
+		})
+		.returning();
 
 	return reply.code(201).send(created);
 }
 
 export async function handleUpdateBactericidalEquipment({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -79,26 +77,24 @@ export async function handleUpdateBactericidalEquipment({
 	const body = parsedBody.data;
 
 	if (body.action === "replace_lamps") {
-		const [updated] = await runWriteTx(async (tx) => {
-			const today = todayDateKeyInTimeZone(
-				resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)),
-			);
-			return tx
-				.update(bactericidalEquipments)
-				.set({
-					totalOperatingHours: "0.00",
-					lastLampReplacementDate: today,
-					lampStatus: "normal",
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(bactericidalEquipments.id, id),
-						eq(bactericidalEquipments.organizationId, organizationId),
-					),
-				)
-				.returning();
-		});
+		const today = todayDateKeyInTimeZone(
+			resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)),
+		);
+		const [updated] = await tx
+			.update(bactericidalEquipments)
+			.set({
+				totalOperatingHours: "0.00",
+				lastLampReplacementDate: today,
+				lampStatus: "normal",
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(bactericidalEquipments.id, id),
+					eq(bactericidalEquipments.organizationId, organizationId),
+				),
+			)
+			.returning();
 
 		if (!updated) {
 			return reply.code(404).send({
@@ -109,25 +105,23 @@ export async function handleUpdateBactericidalEquipment({
 		return reply.send(updated);
 	}
 
-	const [updated] = await runWriteTx(async (tx) =>
-		tx
-			.update(bactericidalEquipments)
-			.set({
-				...(body.roomName ? { roomName: body.roomName } : {}),
-				...(body.roomVolumeM3 ? { roomVolumeM3: String(body.roomVolumeM3) } : {}),
-				...(body.deviceBrand ? { deviceBrand: body.deviceBrand } : {}),
-				...(body.serialNumber ? { serialNumber: body.serialNumber } : {}),
-				...(body.maxLampHours ? { maxLampHours: body.maxLampHours } : {}),
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(bactericidalEquipments.id, id),
-					eq(bactericidalEquipments.organizationId, organizationId),
-				),
-			)
-			.returning(),
-	);
+	const [updated] = await tx
+		.update(bactericidalEquipments)
+		.set({
+			...(body.roomName ? { roomName: body.roomName } : {}),
+			...(body.roomVolumeM3 ? { roomVolumeM3: String(body.roomVolumeM3) } : {}),
+			...(body.deviceBrand ? { deviceBrand: body.deviceBrand } : {}),
+			...(body.serialNumber ? { serialNumber: body.serialNumber } : {}),
+			...(body.maxLampHours ? { maxLampHours: body.maxLampHours } : {}),
+			updatedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(bactericidalEquipments.id, id),
+				eq(bactericidalEquipments.organizationId, organizationId),
+			),
+		)
+		.returning();
 
 	if (!updated) {
 		return reply.code(404).send({
@@ -139,8 +133,8 @@ export async function handleUpdateBactericidalEquipment({
 }
 
 export async function handleDeleteBactericidalEquipment({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -156,22 +150,20 @@ export async function handleDeleteBactericidalEquipment({
 		});
 	}
 
-	const [deleted] = await runWriteTx(async (tx) =>
-		tx
-			.update(bactericidalEquipments)
-			.set({
-				status: "decommissioned",
-				isCommissioned: false,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(bactericidalEquipments.id, id),
-					eq(bactericidalEquipments.organizationId, organizationId),
-				),
-			)
-			.returning({ id: bactericidalEquipments.id }),
-	);
+	const [deleted] = await tx
+		.update(bactericidalEquipments)
+		.set({
+			status: "decommissioned",
+			isCommissioned: false,
+			updatedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(bactericidalEquipments.id, id),
+				eq(bactericidalEquipments.organizationId, organizationId),
+			),
+		)
+		.returning({ id: bactericidalEquipments.id });
 
 	if (!deleted) {
 		return reply.code(404).send({

@@ -5,7 +5,7 @@ import {
 	todayDateKeyInTimeZone,
 	verifyPrescriptionStatutoryValidity,
 } from "@dental/shared";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../core/routeFactories.js";
 import {
 	electronicPrescriptionItems,
 	electronicPrescriptions,
@@ -56,11 +56,11 @@ const validatePrescriptionBodySchema = z
  * Statutory rules engine validation per Order 1094n
  */
 export async function handleValidatePrescription({
+	tx,
 	organizationId: orgId,
 	request,
 	reply,
-	runReadTx,
-}: StreamRouteContext) {
+}: TenantQueryContext) {
 	if (!request.body || typeof request.body !== "object") {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -70,7 +70,7 @@ export async function handleValidatePrescription({
 
 	const parsedBodyResult = validatePrescriptionBodySchema.safeParse(request.body);
 	const bodyData = parsedBodyResult.success ? parsedBodyResult.data : {};
-	const clinicTz = await clinicTimeZone(orgId);
+	const clinicTz = await clinicTimeZone(orgId, tx);
 	const itemsList = (bodyData.items ?? []).map((item) => {
 		const parsedItem = validatePrescriptionItemSchema.safeParse(item);
 		return parsedItem.success ? parsedItem.data : {};
@@ -144,18 +144,17 @@ export async function handleValidatePrescription({
 				message: "Некорректный идентификатор пациента (ожидается формат UUID).",
 			});
 		}
-		const { dbAllergies, patientRow } = await runReadTx(async (tx) => {
-			const dbAllergiesInner = await tx
+		const [dbAllergies, [patientRow]] = await Promise.all([
+			tx
 				.select()
 				.from(patientDrugAllergies)
-				.where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, trimmedPatientId)));
-			const [patientRowInner] = await tx
+				.where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, trimmedPatientId))),
+			tx
 				.select({ notes: patients.notes })
 				.from(patients)
 				.where(and(eq(patients.organizationId, orgId), eq(patients.id, trimmedPatientId)))
-				.limit(1);
-			return { dbAllergies: dbAllergiesInner, patientRow: patientRowInner };
-		});
+				.limit(1),
+		]);
 		const dbAllergyStrings = dbAllergies
 			.map((a) => a.allergenGroup || a.drugInnLatin)
 			.filter((s): s is string => typeof s === "string" && s.length > 0);
@@ -192,11 +191,11 @@ export async function handleValidatePrescription({
  * Verify statutory validity and expiration status
  */
 export async function handleVerifyPrescription({
+	tx,
 	organizationId: orgId,
 	request,
 	reply,
-	runReadTx,
-}: StreamRouteContext) {
+}: TenantQueryContext) {
 	const parsedParams = verifyPrescriptionParamsSchema.safeParse(request.params ?? {});
 	if (!parsedParams.success) {
 		return reply.code(400).send({
@@ -206,32 +205,23 @@ export async function handleVerifyPrescription({
 	}
 	const { id } = parsedParams.data;
 
-	const [clinicTz, loaded] = await Promise.all([
-		clinicTimeZone(orgId),
-		runReadTx(async (tx) => {
-			const [prescInner] = await tx
-				.select()
-				.from(electronicPrescriptions)
-				.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
-				.limit(1);
-
-			if (!prescInner) {
-				return null;
-			}
-
-			const itemsInner = await tx
-				.select()
-				.from(electronicPrescriptionItems)
-				.where(and(eq(electronicPrescriptionItems.prescriptionId, prescInner.id), eq(electronicPrescriptionItems.organizationId, orgId)));
-
-			return { presc: prescInner, items: itemsInner };
-		}),
+	const [clinicTz, [presc]] = await Promise.all([
+		clinicTimeZone(orgId, tx),
+		tx
+			.select()
+			.from(electronicPrescriptions)
+			.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
+			.limit(1),
 	]);
 
-	if (!loaded) {
+	if (!presc) {
 		return reply.code(404).send({ error: "PrescriptionNotFound", message: "Рецепт не найден." });
 	}
-	const { presc, items } = loaded;
+
+	const items = await tx
+		.select()
+		.from(electronicPrescriptionItems)
+		.where(and(eq(electronicPrescriptionItems.prescriptionId, presc.id), eq(electronicPrescriptionItems.organizationId, orgId)));
 
 	const validityDaysNum =
 		presc.validityPeriod === "days_15"

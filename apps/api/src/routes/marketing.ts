@@ -11,7 +11,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, gte, inArray, lte, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import { withSavepoint } from "../db/rls.js";
 import { clinicTimeZone } from "../services/reports/managerReports/timezone.js";
 import { resolveExecutiveDateRange } from "./analytics/executiveKpiDateUtils.js";
@@ -583,7 +583,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	 * GET /api/marketing/cohort-segments
 	 * Честные когорты пациентов и 3D RFM матрица из реальной базы PostgreSQL 18 ([LOY-10 & LOY-11]).
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/marketing/cohort-segments",
 		permission: MARKETING_READ_PERMISSION,
@@ -606,7 +606,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	 * GET /api/marketing/patient-field-requirements
 	 * Настройки обязательности полей карточки пациента (Фича №35)
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/marketing/patient-field-requirements",
 		permission: MARKETING_READ_PERMISSION,
@@ -619,11 +619,12 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	 * PUT /api/marketing/patient-field-requirements
 	 * Обновление настроек обязательности полей карточки пациента (Фича №35)
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/marketing/patient-field-requirements",
 		permission: { anyOf: ["settings.write", "clinical.write", "communications.write"] },
 		authOptions: MARKETING_WRITE_AUTH,
+		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ organizationId, request, reply }) =>
 			handlePutPatientFieldRequirements(request, reply, organizationId),
 	});
@@ -632,7 +633,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	 * GET /api/marketing/reports
 	 * Маркетинговые сводные отчеты (ROMI, CAC, воронка и распределение по каналам).
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/marketing/reports",
 		permission: MARKETING_READ_PERMISSION,

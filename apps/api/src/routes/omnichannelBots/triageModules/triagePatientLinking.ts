@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
@@ -20,6 +20,7 @@ export async function handleLinkPatient(
 	channel: BotChannel = "telegram",
 	patientId?: string,
 	createNew?: { fullName: string; phone?: string | null | undefined },
+	existingTx?: TenantDb,
 ): Promise<{
 	ok: boolean;
 	statusCode?: number;
@@ -27,7 +28,7 @@ export async function handleLinkPatient(
 	message?: string;
 	patient?: { id: string; fullName: string; phone: string | null };
 }> {
-	return await withTenantWriteCtx(orgId, async (tx) => {
+	const runLink = async (tx: TenantDb) => {
 		let targetPatient: { id: string; fullName: string; phone: string | null } | null = null;
 
 		if (patientId) {
@@ -140,5 +141,7 @@ export async function handleLinkPatient(
 			patient: targetPatient,
 			message: `Чат ${channel.toUpperCase()} успешно привязан к карте: ${targetPatient.fullName}`,
 		};
-	});
+	};
+
+	return existingTx ? runLink(existingTx) : withTenantWriteCtx(orgId, runLink);
 }

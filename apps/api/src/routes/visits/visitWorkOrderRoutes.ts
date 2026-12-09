@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import { VisitWorkOrderError } from "../../services/clinical/VisitWorkOrderService.js";
 import { handleApplyPlanItemsToVisit } from "./visitWorkOrderApplyPlanHandler.js";
 import { handleCompleteVisitWorkOrder } from "./visitWorkOrderCompleteHandler.js";
@@ -53,13 +53,14 @@ export function registerVisitWorkOrderRoutes(app: FastifyInstance) {
 	});
 
 	// Атомарное завершение наряда приёма: списание материалов со склада и фиксация статуса визита
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/complete-work-order",
 		permission: "clinical.write",
 		authOptions: VISIT_WORK_ORDER_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: workOrderRouteSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			handleCompleteVisitWorkOrder(principal, organizationId, runWriteTx, request, reply),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			handleCompleteVisitWorkOrder(principal, organizationId, tx, request, reply),
 	});
 }

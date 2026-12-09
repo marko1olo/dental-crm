@@ -5,7 +5,10 @@ import {
 	requireResolvedOrganizationId,
 	requireResolvedStaffOrAdminOrganizationId,
 } from "../../security/tenantContext.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import {
 	enforcePermissionWhenStaffKnown,
 	getCachedRoleMatrixOverrides,
@@ -49,7 +52,7 @@ function extractHeaderKey(rawHeader: string | string[] | undefined): string | un
 
 export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	// GET /api/finance/family/:familyGroupId/history
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId/history",
 		permission: { anyOf: ["finance.read", "patients.read"] },
@@ -86,11 +89,12 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	});
 
 	// POST /api/finance/family/pay
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/finance/family/pay",
 		permission: { anyOf: ["finance.write", "clinical.write"] },
 		authOptions: { requireStaffToken: true },
+		idempotency: "domain_managed",
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance payment");
 			if (!organizationId) return;
@@ -175,7 +179,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	});
 
 	// GET /api/finance/family/:familyGroupId/tax-certificates
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId/tax-certificates",
 		permission: { anyOf: ["finance.read", "patients.read"] },
@@ -183,7 +187,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request: req, reply }) => {
+		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(
 				req,
 				reply,
@@ -226,7 +230,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 			}
 
 			try {
-				const settings = await getClinicSettingsFromDb(organizationId);
+				const settings = await getClinicSettingsFromDb(organizationId, tx);
 				const profile = settings?.profile;
 				const chiefDoctorName =
 					profile && "chiefDoctorName" in profile && typeof profile.chiefDoctorName === "string"

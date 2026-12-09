@@ -67,7 +67,7 @@ const workbenchBundlesQuerySchema = z
 	.strict();
 
 export async function registerCbctRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/series-preview",
 		permission: CBCT_READ_PERMISSION,
@@ -94,7 +94,7 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/viewer-tool-state",
 		permission: CBCT_READ_PERMISSION,
@@ -121,7 +121,7 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/render-cache-plan",
 		permission: CBCT_READ_PERMISSION,
@@ -148,7 +148,7 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/workstation-readiness",
 		permission: CBCT_READ_PERMISSION,
@@ -175,7 +175,7 @@ export async function registerCbctRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imaging/dicom/viewer-workbench-manifest",
 		permission: CBCT_READ_PERMISSION,

@@ -16,9 +16,9 @@ import { sterilizationShiftBatchSchema } from "../sterilizationSchemas.js";
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
 export async function handleSterilizationShiftBatch({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -39,82 +39,78 @@ export async function handleSterilizationShiftBatch({
 	const itemsDescription = body.itemsDescription || "Базовый стоматологический набор смены (лотки, зеркала, зонды, пинцеты, боры)";
 	const now = new Date();
 
-	const { inserted } = await runWriteTx(async (tx) => {
-		const existingToday = await tx
-			.select({ cycleNumber: sterilizationLogs.cycleNumber })
-			.from(sterilizationLogs)
-			.where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, new Date(now.getFullYear(), now.getMonth(), now.getDate()))))
-			.orderBy(desc(sterilizationLogs.cycleNumber))
-			.limit(1);
+	const existingToday = await tx
+		.select({ cycleNumber: sterilizationLogs.cycleNumber })
+		.from(sterilizationLogs)
+		.where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, new Date(now.getFullYear(), now.getMonth(), now.getDate()))))
+		.orderBy(desc(sterilizationLogs.cycleNumber))
+		.limit(1);
 
-		const startCycle = (existingToday[0]?.cycleNumber ?? 0) + 1;
-		const expiresAt = computeSterilizationExpiration(packagingType, now, "passed");
-		const logsToInsert: Array<typeof sterilizationLogs.$inferInsert> = [];
+	const startCycle = (existingToday[0]?.cycleNumber ?? 0) + 1;
+	const expiresAt = computeSterilizationExpiration(packagingType, now, "passed");
+	const logsToInsert: Array<typeof sterilizationLogs.$inferInsert> = [];
 
-		for (let i = 0; i < cyclesCount; i++) {
-			const cycleNumber = startCycle + i;
-			const generatedBarcode = generateSterilizationBarcode(cycleNumber, now);
+	for (let i = 0; i < cyclesCount; i++) {
+		const cycleNumber = startCycle + i;
+		const generatedBarcode = generateSterilizationBarcode(cycleNumber, now);
 
-			logsToInsert.push({
-				organizationId,
-				deviceName,
-				autoclaveId: body.autoclaveId || "АК-01",
-				cycleNumber,
-				itemsDescription: `${itemsDescription} (Партия ${cycleNumber})`,
-				packagingType,
-				temperatureCelsius: "134.0",
-				pressureBar: "2.15",
-				durationMin: 5,
-				indicatorType: "class5_integrating",
-				cycleMode: "B",
-				temperatureSet: "134.0",
-				pressureSet: "2.15",
-				passedIndicator: true,
-				status: "passed" as const,
-				barcode: generatedBarcode,
-				expiresAt,
-				operatorId,
-				timestamp: new Date(now.getTime() + i * 60000),
-			});
-		}
-
-		const insertedLogs = await tx.insert(sterilizationLogs).values(logsToInsert).returning();
-
-		await executeSterilizationConsumablesDeduction({
+		logsToInsert.push({
 			organizationId,
-			userId: operatorId,
-			count: cyclesCount * 20,
+			deviceName,
+			autoclaveId: body.autoclaveId || "АК-01",
+			cycleNumber,
+			itemsDescription: `${itemsDescription} (Партия ${cycleNumber})`,
 			packagingType,
+			temperatureCelsius: "134.0",
+			pressureBar: "2.15",
+			durationMin: 5,
 			indicatorType: "class5_integrating",
-		}, tx);
+			cycleMode: "B",
+			temperatureSet: "134.0",
+			pressureSet: "2.15",
+			passedIndicator: true,
+			status: "passed" as const,
+			barcode: generatedBarcode,
+			expiresAt,
+			operatorId,
+			timestamp: new Date(now.getTime() + i * 60000),
+		});
+	}
 
-		await tx
-			.insert(preSterilizationCleaningLogs)
-			.values({
-				organizationId,
-				testType: "both",
-				batchItemCount: cyclesCount * 20,
-				testedSampleCount: Math.max(3, Math.ceil(cyclesCount * 20 * 0.01)),
-				isAzopyramNegative: true,
-				isPhenolphthaleinNegative: true,
-				isBatchApproved: true,
-				detergentBrand: "Биолот 0.5% + Аламинол 1%",
-				rejectionReason: null,
-				operatorId,
-				notes: `[Предстерилизационная очистка] Очистка партии смены (${cyclesCount} циклов, ${cyclesCount * 20} лотков): азопирам и фенолфталеин отрицательные, норма. Допущено.`,
-				timestamp: now,
-			});
+	const inserted = await tx.insert(sterilizationLogs).values(logsToInsert).returning();
 
-		onTenantTxCommit(() => {
-			for (const insertedLog of insertedLogs) {
-				wsBroker.broadcastToOrganization(organizationId, {
-					type: "SANPIN_STERILIZATION_ADDED",
-					payload: insertedLog,
-				});
-			}
+	await executeSterilizationConsumablesDeduction({
+		organizationId,
+		userId: operatorId,
+		count: cyclesCount * 20,
+		packagingType,
+		indicatorType: "class5_integrating",
+	}, tx);
+
+	await tx
+		.insert(preSterilizationCleaningLogs)
+		.values({
+			organizationId,
+			testType: "both",
+			batchItemCount: cyclesCount * 20,
+			testedSampleCount: Math.max(3, Math.ceil(cyclesCount * 20 * 0.01)),
+			isAzopyramNegative: true,
+			isPhenolphthaleinNegative: true,
+			isBatchApproved: true,
+			detergentBrand: "Биолот 0.5% + Аламинол 1%",
+			rejectionReason: null,
+			operatorId,
+			notes: `[Предстерилизационная очистка] Очистка партии смены (${cyclesCount} циклов, ${cyclesCount * 20} лотков): азопирам и фенолфталеин отрицательные, норма. Допущено.`,
+			timestamp: now,
 		});
 
-		return { inserted: insertedLogs };
+	onTenantTxCommit(() => {
+		for (const insertedLog of inserted) {
+			wsBroker.broadcastToOrganization(organizationId, {
+				type: "SANPIN_STERILIZATION_ADDED",
+				payload: insertedLog,
+			});
+		}
 	});
 
 	return reply.code(201).send({

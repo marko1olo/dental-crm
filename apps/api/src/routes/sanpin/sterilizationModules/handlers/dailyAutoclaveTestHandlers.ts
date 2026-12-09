@@ -42,8 +42,8 @@ export async function handleGetDailyTests({
 }
 
 export async function handleCreateDailyTest({
+	tx,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -58,24 +58,22 @@ export async function handleCreateDailyTest({
 	const data = parsed.data;
 	const testResult = data.colorChangeVerified ? "passed" : "failed";
 
-	const [log] = await runWriteTx((tx) =>
-		tx
-			.insert(autoclaveDailyTests)
-			.values({
-				organizationId,
-				autoclaveId: data.autoclaveId,
-				testType: data.testType,
-				cycleTemperatureCelsius: String(data.cycleTemperatureCelsius),
-				cyclePressureBar: String(data.cyclePressureBar),
-				vacuumLeakRateMbarPerMin: data.vacuumLeakRateMbarPerMin ? String(data.vacuumLeakRateMbarPerMin) : null,
-				colorChangeVerified: data.colorChangeVerified,
-				testResult,
-				operatorId: data.operatorId ?? null,
-				notes: data.notes ?? null,
-				timestamp: new Date(),
-			})
-			.returning(),
-	);
+	const [log] = await tx
+		.insert(autoclaveDailyTests)
+		.values({
+			organizationId,
+			autoclaveId: data.autoclaveId,
+			testType: data.testType,
+			cycleTemperatureCelsius: String(data.cycleTemperatureCelsius),
+			cyclePressureBar: String(data.cyclePressureBar),
+			vacuumLeakRateMbarPerMin: data.vacuumLeakRateMbarPerMin ? String(data.vacuumLeakRateMbarPerMin) : null,
+			colorChangeVerified: data.colorChangeVerified,
+			testResult,
+			operatorId: data.operatorId ?? null,
+			notes: data.notes ?? null,
+			timestamp: new Date(),
+		})
+		.returning();
 
 	return reply.code(201).send({ success: true, test: log });
 }

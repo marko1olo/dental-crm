@@ -12,6 +12,7 @@ import {
 	type SterilizationPackagingType,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import { sterilizationLogs, users } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
@@ -20,9 +21,9 @@ import { scanSchema } from "../sterilizationSchemas.js";
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
 export async function handleScanSterilization({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -46,59 +47,57 @@ export async function handleScanSterilization({
 	const passedIndicator = data.status === "passed";
 	const actorUserId = principal?.userId ?? null;
 
-	const log = await runWriteTx(async (tx) => {
-		const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
-		const effectiveBarcode =
-			explicitBarcode ||
-			`BATCH-SHIFT-${todayDateKeyInTimeZone(tz, now).replace(/-/g, "")}-${data.cycleNumber || 1}`;
-		let verifiedOperatorId: string | null = null;
-		if (data.operatorId) {
-			const [operator] = await tx
-				.select({ id: users.id })
-				.from(users)
-				.where(and(eq(users.id, data.operatorId), eq(users.organizationId, organizationId)))
-				.limit(1);
-			verifiedOperatorId = operator?.id || null;
-		}
+	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+	const effectiveBarcode =
+		explicitBarcode ||
+		`BATCH-SHIFT-${todayDateKeyInTimeZone(tz, now).replace(/-/g, "")}-${data.cycleNumber || 1}`;
+	let verifiedOperatorId: string | null = null;
+	if (data.operatorId) {
+		const [operator] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.id, data.operatorId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		verifiedOperatorId = operator?.id || null;
+	}
 
-		const [createdLog] = await tx
-			.insert(sterilizationLogs)
-			.values({
-				organizationId,
-				barcode: effectiveBarcode,
-				autoclaveId: effectiveAutoclaveId,
-				deviceName: data.deviceName || "Автоклав 1 (Класс B)",
-				cycleNumber: data.cycleNumber || 1,
-				temperatureCelsius: data.temperatureCelsius ? String(data.temperatureCelsius) : null,
-				pressureBar: data.pressureBar ? String(data.pressureBar) : null,
-				itemsDescription: data.itemsDescription || null,
-				operatorId: verifiedOperatorId,
-				status: data.status,
-				passedIndicator,
-				packagingType: data.packagingType || null,
-				expiresAt,
-				indicatorType: data.indicatorType || null,
-				cycleMode: data.cycleMode || null,
-				durationMin: data.durationMin || null,
-				timestamp: now,
-			})
-			.returning();
-
-		await executeSterilizationConsumablesDeduction({
+	const [log] = await tx
+		.insert(sterilizationLogs)
+		.values({
 			organizationId,
-			userId: data.operatorId || actorUserId,
-			count: 20,
-			packagingType: data.packagingType || "kraft_heat_sealed",
-			indicatorType: data.indicatorType || "class5_integrating",
-			cycleNumber: data.cycleNumber || 1,
 			barcode: effectiveBarcode,
-			logger: req.log,
-		}, tx);
+			autoclaveId: effectiveAutoclaveId,
+			deviceName: data.deviceName || "Автоклав 1 (Класс B)",
+			cycleNumber: data.cycleNumber || 1,
+			temperatureCelsius: data.temperatureCelsius ? String(data.temperatureCelsius) : null,
+			pressureBar: data.pressureBar ? String(data.pressureBar) : null,
+			itemsDescription: data.itemsDescription || null,
+			operatorId: verifiedOperatorId,
+			status: data.status,
+			passedIndicator,
+			packagingType: data.packagingType || null,
+			expiresAt,
+			indicatorType: data.indicatorType || null,
+			cycleMode: data.cycleMode || null,
+			durationMin: data.durationMin || null,
+			timestamp: now,
+		})
+		.returning();
 
-		return createdLog;
+	await executeSterilizationConsumablesDeduction({
+		organizationId,
+		userId: data.operatorId || actorUserId,
+		count: 20,
+		packagingType: data.packagingType || "kraft_heat_sealed",
+		indicatorType: data.indicatorType || "class5_integrating",
+		cycleNumber: data.cycleNumber || 1,
+		barcode: effectiveBarcode,
+		logger: req.log,
+	}, tx);
+
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, { type: "STERILIZATION_LOG_ADDED", payload: log });
 	});
-
-	wsBroker.broadcastToOrganization(organizationId, { type: "STERILIZATION_LOG_ADDED", payload: log });
 
 	return reply.code(201).send(log);
 }

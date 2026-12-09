@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { computeCommerceMlSha256, kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../../../observability/logger.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../../db/rls.js";
 import { auditEvents, inventoryItems, inventoryTransactions, payments, users } from "../../../../db/schema.js";
 import { isNotSandboxPaymentSql } from "../../trainingSandboxIsolation.js";
 import { oneCSyncPayloadSchema, type OneCSyncPayload, type OneCSyncResult } from "../types.js";
@@ -13,7 +13,11 @@ import {
 
 const logger = createApiLogger("commerceMlSyncEngine");
 
-export async function syncFrom1C(payload: OneCSyncPayload, actorUserId?: string): Promise<OneCSyncResult> {
+export async function syncFrom1C(
+	payload: OneCSyncPayload,
+	actorUserId?: string,
+	externalTx?: TenantDb,
+): Promise<OneCSyncResult> {
 	const parsed = oneCSyncPayloadSchema.parse(payload);
 	const orgId = parsed.organizationId;
 	const computedHash = computeCommerceMlSha256(parsed);
@@ -24,7 +28,7 @@ export async function syncFrom1C(payload: OneCSyncPayload, actorUserId?: string)
 	let existingLog: SyncJournalEntrySummary | null = null;
 
 	try {
-		await withTenantWriteCtx(orgId, async (tx) => {
+		const runSync = async (tx: TenantDb) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId}), hashtext(${hash}))`,
 			);
@@ -136,7 +140,12 @@ export async function syncFrom1C(payload: OneCSyncPayload, actorUserId?: string)
 				summaryText: `1C Sync ${parsed.syncTransactionId}: stock=${updatedStockCount}, payments=${reconciledPaymentsCount}`,
 				actorUserId: resolvedActorUserId ?? undefined,
 			});
-		});
+		};
+		if (externalTx) {
+			await runSync(externalTx);
+		} else {
+			await withTenantWriteCtx(orgId, runSync);
+		}
 	} catch (txError) {
 		logger.error(
 			{ err: safeLogError(txError), organizationId: orgId, syncTransactionId: parsed.syncTransactionId },

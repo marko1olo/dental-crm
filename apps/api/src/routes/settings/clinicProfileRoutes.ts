@@ -7,13 +7,10 @@ import {
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
-	type StreamRouteContext,
 	type TenantMutationContext,
 } from "../../core/routeFactories.js";
-import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	applyClinicScalePresetInDb,
 	getClinicFiscalSettingsFromDb,
@@ -89,30 +86,22 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		});
 	}
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/settings/clinic/fiscal",
 		permission: "settings.read",
 		authOptions: settingsReadAuthOptions,
-		handler: async ({ organizationId, reply }) => {
-			if (!organizationId) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-			return getClinicFiscalSettingsFromDb(organizationId);
+		handler: async ({ tx, organizationId }) => {
+			return getClinicFiscalSettingsFromDb(organizationId, tx);
 		},
 	});
 
 	const handleUpdateFiscalSettings = async ({
-		organizationId,
+		tx,
+		organizationId: orgId,
 		request,
 		reply,
-	}: StreamRouteContext<undefined, undefined, undefined>) => {
-		if (!organizationId) {
-			reply.code(401);
-			return { error: "AuthRequired", message: "Требуется авторизация." };
-		}
-		const orgId = organizationId;
+	}: TenantMutationContext<undefined, undefined, undefined>) => {
 		const input = parseSettingsPayload(
 			updateClinicFiscalSettingsSchema,
 			request.body,
@@ -124,30 +113,27 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 				message: "Некорректные параметры налогообложения СНО или кассы 54-ФЗ.",
 			};
 		}
-		return updateClinicFiscalSettingsInDb(orgId, input);
+		return updateClinicFiscalSettingsInDb(orgId, input, tx);
 	};
 
 	for (const method of ["PUT", "PATCH"] as const) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method,
 			path: "/api/settings/clinic/fiscal",
 			permission: "settings.write",
 			authOptions: settingsMutationAuthOptions,
+			idempotency: method === "PUT" ? "exempt_idempotent_put_or_delete" : "optional_header",
 			handler: handleUpdateFiscalSettings,
 		});
 	}
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/settings/clinic/mode",
 		permission: "settings.write",
 		authOptions: settingsMutationAuthOptions,
-		handler: async ({ organizationId, runWriteTx, request, reply }) => {
-			if (!organizationId) {
-				reply.code(401);
-				return { error: "AuthRequired", message: "Требуется авторизация." };
-			}
-			const orgId = organizationId;
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const input = parseSettingsPayload(updateClinicModeSchema, request.body);
 			if (!input) {
 				reply.code(400);
@@ -156,10 +142,8 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 					message: clinicModeValidationMessage,
 				};
 			}
-			const settings = await runWriteTx(async (tx) => {
-				await updateClinicModeInDb(orgId, input.mode, tx);
-				return getClinicSettingsFromDb(orgId, tx);
-			});
+			await updateClinicModeInDb(orgId, input.mode, tx);
+			const settings = await getClinicSettingsFromDb(orgId, tx);
 			return clinicSettingsSchema.parse(settings);
 		},
 	});
@@ -202,28 +186,11 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 	}
 
 	const handleUpdateClinicProfile = async ({
-		organizationId,
-		runWriteTx,
+		tx,
+		organizationId: orgId,
 		request,
 		reply,
-	}: StreamRouteContext<undefined, undefined, undefined>) => {
-		if (!organizationId) {
-			reply.code(401);
-			return { error: "AuthRequired", message: "Требуется авторизация." };
-		}
-		const orgId = organizationId;
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			reply.code(400);
-			return {
-				error: "SettingsValidationError",
-				message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-			};
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-
+	}: TenantMutationContext<undefined, undefined, undefined>) => {
 		const input = parseSettingsPayload(updateClinicProfileSchema, request.body);
 		if (!input) {
 			reply.code(400);
@@ -233,10 +200,8 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 			};
 		}
 		try {
-			const settings = await runWriteTx(async (tx) => {
-				await updateClinicProfileInDb(orgId, input, tx);
-				return getClinicSettingsFromDb(orgId, tx);
-			});
+			await updateClinicProfileInDb(orgId, input, tx);
+			const settings = await getClinicSettingsFromDb(orgId, tx);
 			return clinicSettingsSchema.parse(settings);
 		} catch (error) {
 			return clinicProfileMutationRejection(reply, error);
@@ -266,11 +231,12 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		["PATCH", "/api/settings/clinic"],
 		["POST", "/api/settings/clinic"],
 	] as const) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method,
 			path,
 			permission: "settings.write",
 			authOptions: settingsMutationAuthOptions,
+			idempotency: method === "PUT" ? "exempt_idempotent_put_or_delete" : "optional_header",
 			schema: clinicProfileMutationSchema,
 			handler: handleUpdateClinicProfile,
 		});

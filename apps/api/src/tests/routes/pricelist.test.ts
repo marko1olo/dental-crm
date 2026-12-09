@@ -178,7 +178,7 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			const response = await app.inject({
 				method: "GET",
 				url: "/api/pricelist/categories",
-				headers: authHeadersFor("org-test-categories"),
+				headers: authHeadersFor("00000000-0000-4000-8000-000000000101"),
 			});
 
 			assert.strictEqual(response.statusCode, 200);

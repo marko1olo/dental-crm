@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
 
 const TELEGRAM_BOT_AUTH = {
@@ -57,26 +57,32 @@ export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/telegram/bot-token",
 		permission: { anyOf: ["settings.read", "communications.read", "clinical.read"] },
 		authOptions: TELEGRAM_BOT_AUTH,
-		handler: async ({ organizationId: orgId, reply }) => {
-			const status = await TelegramBotHostingService.getBotStatus({
-				organizationId: orgId,
-			});
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			const status = await TelegramBotHostingService.getBotStatus(
+				{
+					organizationId: orgId,
+				},
+				tx,
+			);
 			return reply.code(200).send(status);
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/telegram/bot/status",
 		permission: { anyOf: ["settings.read", "communications.read", "clinical.read"] },
 		authOptions: TELEGRAM_BOT_AUTH,
-		handler: async ({ organizationId: orgId, reply }) => {
-			const status = await TelegramBotHostingService.getBotStatus({ organizationId: orgId });
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			const status = await TelegramBotHostingService.getBotStatus(
+				{ organizationId: orgId },
+				tx,
+			);
 			return reply.code(200).send(status);
 		},
 	});

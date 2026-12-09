@@ -5,7 +5,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { SANPIN_AUTH_OPTIONS } from "./sanpinHandlerContext.js";
 import { handlePostTemperatureShiftAutopilot } from "./temperatureModules/temperatureAutopilotHandler.js";
 import {
@@ -40,11 +40,12 @@ export function registerSanpinTemperatureRoutes(app: FastifyInstance) {
 		authOptions: SANPIN_AUTH_OPTIONS,
 		handler: ({ tx, organizationId }) => handleGetTemperatureEquipments({ tx, organizationId }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/temperature-humidity/equipments",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostTemperatureEquipment,
 	});
@@ -57,21 +58,23 @@ export function registerSanpinTemperatureRoutes(app: FastifyInstance) {
 		authOptions: SANPIN_AUTH_OPTIONS,
 		handler: ({ tx, organizationId }) => handleGetTemperatureLogs({ tx, organizationId }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/temperature-humidity/logs",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostTemperatureLog,
 	});
 
 	// 3. Пакетное заполнение нормы смены
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/temperature-humidity/shift-autopilot",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		schema: sanpinMutationSchema,
 		handler: handlePostTemperatureShiftAutopilot,
 	});

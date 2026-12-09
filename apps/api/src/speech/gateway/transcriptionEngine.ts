@@ -571,6 +571,7 @@ export async function transcribeWithProvider(input: {
 
 export async function transcribeSpeechChunk(
 	input: SpeechChunkUploadInput,
+	options?: { organizationId?: string | null | undefined },
 ): Promise<SpeechTranscriptionResponse> {
 	const gateway = getSpeechGatewayStatus();
 	const audio = decodeBase64Audio(input.audioBase64, gateway.maxChunkBytes);
@@ -583,7 +584,7 @@ export async function transcribeSpeechChunk(
 	let usedProviderLabel = gateway.providerLabel;
 
 	const privacyPolicy = await resolveClinicAiPrivacyPolicy(
-		resolveCurrentOrganizationId(),
+		options?.organizationId ?? resolveCurrentOrganizationId(),
 	);
 	const audioSeconds = Math.max(
 		1,
@@ -871,6 +872,7 @@ export async function transcribeSpeechChunk(
 	});
 
 	const chunk = await recordSpeechTranscriptionChunk({
+		organizationId: options?.organizationId ?? null,
 		recordingId: input.recordingId,
 		chunkIndex: input.chunkIndex,
 		source: input.source,

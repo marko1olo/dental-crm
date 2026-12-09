@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { calculateFedorovVolodkinaScore, calculatePediatricIndices } from "@dental/shared";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { toothStates } from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { parseClinicalDataFromNotes } from "../odontogram/types.js";
@@ -9,12 +9,12 @@ import { parseClinicalDataFromNotes } from "../odontogram/types.js";
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function registerPediatricIndicesRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/indices",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: { allowAdminSecretBypass: true },
-		handler: async ({ organizationId, principal, request, reply, runReadTx }) => {
+		handler: async ({ tx, organizationId, principal, request, reply }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
@@ -38,15 +38,13 @@ export function registerPediatricIndicesRoutes(app: FastifyInstance): void {
 
 			let teeth: { toothNumber: number; state: string; surfaces: unknown; notes: string | null }[] = [];
 			try {
-				teeth = await runReadTx(async (tx) =>
-					tx.select({
-						toothNumber: toothStates.toothNumber,
-						state: toothStates.state,
-						surfaces: toothStates.surfaces,
-						notes: toothStates.notes,
-					})
-						.from(toothStates).where(and(eq(toothStates.organizationId, organizationId), eq(toothStates.patientId, patientId))),
-				);
+				teeth = await tx.select({
+					toothNumber: toothStates.toothNumber,
+					state: toothStates.state,
+					surfaces: toothStates.surfaces,
+					notes: toothStates.notes,
+				})
+					.from(toothStates).where(and(eq(toothStates.organizationId, organizationId), eq(toothStates.patientId, patientId)));
 			} catch (error: unknown) {
 				request.log.error({ error, patientId }, "Failed to fetch tooth states for pediatric indices from PostgreSQL 18");
 				return reply.code(500).send({ error: "DatabaseError", message: "Не удалось загрузить состояния зубов для расчета детских индексов КПУ/кп" });

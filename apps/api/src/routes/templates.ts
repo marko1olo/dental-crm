@@ -4,11 +4,9 @@ import { z } from "zod";
 import { getRequestIdentity } from "../security/identity.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { protocolTemplates } from "../db/schema.js";
 import {
 	ensureClinicalTemplatesSeeded,
@@ -379,7 +377,7 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/templates/seed",
 		permission: { anyOf: ["clinical.write", "settings.write"] },
@@ -391,14 +389,13 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 				message: TEMPLATES_CLINIC_UNKNOWN_SEED_MESSAGE,
 			},
 		},
-		handler: async ({ organizationId: orgId, reply }) => {
-			await ensureClinicalTemplatesSeeded(orgId);
-			const templates = await withTenantReadCtx(orgId, async (tx) =>
-				tx
-					.select()
-					.from(protocolTemplates)
-					.where(eq(protocolTemplates.organizationId, orgId)),
-			);
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			await ensureClinicalTemplatesSeeded(orgId, tx);
+			const templates = await tx
+				.select()
+				.from(protocolTemplates)
+				.where(eq(protocolTemplates.organizationId, orgId));
 			return reply.send({ success: true, count: templates.length });
 		},
 	});

@@ -9,7 +9,11 @@ import { createHash } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { WhatsappConnectionHubService } from "../../services/messaging/whatsappConnectionHub.js";
@@ -79,20 +83,17 @@ export async function registerConnectionHubRoutes(
 	 * GET /api/whatsapp/settings
 	 * Returns the WhatsApp bot config. Raw token never returned.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/whatsapp/settings",
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: WA_READ_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
-			const config = await runReadTx(async (tx) => {
-				const [row] = await tx
-					.select()
-					.from(denteWhatsappBotConfigs)
-					.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-					.limit(1);
-				return row ?? null;
-			});
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const [config] = await tx
+				.select()
+				.from(denteWhatsappBotConfigs)
+				.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
+				.limit(1);
 
 			if (!config) {
 				reply.code(404);
@@ -134,24 +135,13 @@ export async function registerConnectionHubRoutes(
 	 * Creates or updates the WhatsApp bot config.
 	 * If accessToken is provided, it is hashed and stored as tokenSecretRef.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/whatsapp/settings",
 		permission: { anyOf: ["settings.write", "communications.write"] },
 		authOptions: WA_WRITE_AUTH,
-		handler: async ({ organizationId: orgId, request, reply, runWriteTx }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "ValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = updateWhatsappConfigSchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
@@ -180,70 +170,68 @@ export async function registerConnectionHubRoutes(
 					: OmnichannelTokenVault.encrypt(input.greenApiToken, orgId);
 			}
 
-			await runWriteTx(async (tx) => {
-				await tx.execute(
-					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'whatsapp_settings', ${orgId}::text)))`,
-				);
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'whatsapp_settings', ${orgId}::text)))`,
+			);
 
-				const [existing] = await tx
-					.select({ id: denteWhatsappBotConfigs.id })
-					.from(denteWhatsappBotConfigs)
-					.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-					.orderBy(asc(denteWhatsappBotConfigs.id))
-					.limit(1)
-					.for("update");
+			const [existing] = await tx
+				.select({ id: denteWhatsappBotConfigs.id })
+				.from(denteWhatsappBotConfigs)
+				.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
+				.orderBy(asc(denteWhatsappBotConfigs.id))
+				.limit(1)
+				.for("update");
 
-				if (existing) {
-					const updateValues: Partial<typeof denteWhatsappBotConfigs.$inferInsert> =
-						{ updatedAt: now };
+			if (existing) {
+				const updateValues: Partial<typeof denteWhatsappBotConfigs.$inferInsert> =
+					{ updatedAt: now };
 
-					if (input.phoneNumberId !== undefined)
-						updateValues.phoneNumberId = input.phoneNumberId;
-					if (encryptedToken) {
-						updateValues.accessToken = encryptedToken;
-						updateValues.tokenSecretRef = encryptedToken;
-					}
-					if (encryptedGreenToken) {
-						updateValues.greenApiToken = encryptedGreenToken;
-					}
-					if (input.provider !== undefined) {
-						updateValues.provider = input.provider;
-					}
-					if (input.greenApiInstanceId !== undefined) {
-						updateValues.greenApiInstanceId = input.greenApiInstanceId;
-					}
-					if (input.webhookVerifyToken !== undefined)
-						updateValues.webhookVerifyToken = input.webhookVerifyToken;
-					if (input.enabledFeatures !== undefined)
-						updateValues.enabledFeaturesJson = JSON.stringify(
-							input.enabledFeatures,
-						);
-					if (input.staffRouting !== undefined)
-						updateValues.staffRoutingJson = JSON.stringify(input.staffRouting);
-					if (input.isActive !== undefined) updateValues.isActive = input.isActive;
-
-					await tx
-						.update(denteWhatsappBotConfigs)
-						.set(updateValues)
-						.where(eq(denteWhatsappBotConfigs.id, existing.id));
-				} else {
-					await tx.insert(denteWhatsappBotConfigs).values({
-						organizationId: orgId,
-						phoneNumberId: input.phoneNumberId ?? null,
-						provider: input.provider ?? "cloud_api",
-						greenApiInstanceId: input.greenApiInstanceId ?? null,
-						greenApiToken: encryptedGreenToken,
-						accessToken: encryptedToken,
-						tokenSecretRef: encryptedToken,
-						webhookVerifyToken: input.webhookVerifyToken ?? null,
-						enabledFeaturesJson: JSON.stringify(input.enabledFeatures ?? []),
-						staffRoutingJson: JSON.stringify(
-							input.staffRouting ?? { defaultUserId: null, rules: [] },
-						),
-						isActive: input.isActive ?? false,
-					});
+				if (input.phoneNumberId !== undefined)
+					updateValues.phoneNumberId = input.phoneNumberId;
+				if (encryptedToken) {
+					updateValues.accessToken = encryptedToken;
+					updateValues.tokenSecretRef = encryptedToken;
 				}
-			});
+				if (encryptedGreenToken) {
+					updateValues.greenApiToken = encryptedGreenToken;
+				}
+				if (input.provider !== undefined) {
+					updateValues.provider = input.provider;
+				}
+				if (input.greenApiInstanceId !== undefined) {
+					updateValues.greenApiInstanceId = input.greenApiInstanceId;
+				}
+				if (input.webhookVerifyToken !== undefined)
+					updateValues.webhookVerifyToken = input.webhookVerifyToken;
+				if (input.enabledFeatures !== undefined)
+					updateValues.enabledFeaturesJson = JSON.stringify(
+						input.enabledFeatures,
+					);
+				if (input.staffRouting !== undefined)
+					updateValues.staffRoutingJson = JSON.stringify(input.staffRouting);
+				if (input.isActive !== undefined) updateValues.isActive = input.isActive;
+
+				await tx
+					.update(denteWhatsappBotConfigs)
+					.set(updateValues)
+					.where(eq(denteWhatsappBotConfigs.id, existing.id));
+			} else {
+				await tx.insert(denteWhatsappBotConfigs).values({
+					organizationId: orgId,
+					phoneNumberId: input.phoneNumberId ?? null,
+					provider: input.provider ?? "cloud_api",
+					greenApiInstanceId: input.greenApiInstanceId ?? null,
+					greenApiToken: encryptedGreenToken,
+					accessToken: encryptedToken,
+					tokenSecretRef: encryptedToken,
+					webhookVerifyToken: input.webhookVerifyToken ?? null,
+					enabledFeaturesJson: JSON.stringify(input.enabledFeatures ?? []),
+					staffRoutingJson: JSON.stringify(
+						input.staffRouting ?? { defaultUserId: null, rules: [] },
+					),
+					isActive: input.isActive ?? false,
+				});
+			}
 
 			reply.code(200);
 			return { ok: true };
@@ -254,20 +242,17 @@ export async function registerConnectionHubRoutes(
 	 * GET /api/whatsapp/status
 	 * Checks whether the bot config is present and active.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/whatsapp/status",
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: WA_READ_AUTH,
-		handler: async ({ organizationId: orgId, runReadTx }) => {
-			const config = await runReadTx(async (tx) => {
-				const [row] = await tx
-					.select()
-					.from(denteWhatsappBotConfigs)
-					.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-					.limit(1);
-				return row ?? null;
-			});
+		handler: async ({ tx, organizationId: orgId }) => {
+			const [config] = await tx
+				.select()
+				.from(denteWhatsappBotConfigs)
+				.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
+				.limit(1);
 
 			if (!config?.phoneNumberId || !config.tokenSecretRef) {
 				return {
@@ -297,24 +282,13 @@ export async function registerConnectionHubRoutes(
 	 * POST /api/whatsapp/qr/session/start
 	 * Инициализация или перезапуск сессии привязки рабочего номера через QR или Pairing Code.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/whatsapp/qr/session/start",
 		permission: { anyOf: ["settings.write", "communications.write"] },
 		authOptions: WA_WRITE_AUTH,
+		idempotency: "optional_header",
 		handler: async ({ organizationId: orgId, request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "ValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
 			const parsed = qrSessionStartSchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				reply.code(400);
@@ -359,7 +333,7 @@ export async function registerConnectionHubRoutes(
 	 * GET /api/whatsapp/qr/session/status
 	 * Получение статуса привязки QR-кода и времени до экспирации.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/whatsapp/qr/session/status",
 		permission: { anyOf: ["settings.read", "communications.read"] },
@@ -378,24 +352,13 @@ export async function registerConnectionHubRoutes(
 	 * POST /api/whatsapp/qr/session/disconnect
 	 * Отвязка рабочего номера клиники.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/whatsapp/qr/session/disconnect",
 		permission: { anyOf: ["settings.write", "communications.write"] },
 		authOptions: WA_WRITE_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "ValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		idempotency: "optional_header",
+		handler: async ({ organizationId: orgId }) => {
 			WhatsappConnectionHubService.disconnectQrSession(orgId);
 
 			return {
@@ -416,24 +379,13 @@ export async function registerConnectionHubRoutes(
 	 * POST /api/whatsapp/waba/connect
 	 * Сохранение Phone Number ID, WABA ID, Access Token и Webhook Verify Token.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/whatsapp/waba/connect",
 		permission: { anyOf: ["settings.write", "communications.write"] },
 		authOptions: WA_WRITE_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				reply.code(400);
-				return {
-					error: "ValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				};
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
+		idempotency: "optional_header",
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = wabaConnectSchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
@@ -445,17 +397,20 @@ export async function registerConnectionHubRoutes(
 				};
 			}
 
-			const result = await WhatsappConnectionHubService.connectWaba({
-				organizationId: orgId,
-				phoneNumberId: parsed.data.phoneNumberId,
-				accessToken: parsed.data.accessToken,
-				...(parsed.data.wabaAccountId
-					? { wabaAccountId: parsed.data.wabaAccountId }
-					: {}),
-				...(parsed.data.webhookVerifyToken
-					? { webhookVerifyToken: parsed.data.webhookVerifyToken }
-					: {}),
-			});
+			const result = await WhatsappConnectionHubService.connectWaba(
+				{
+					organizationId: orgId,
+					phoneNumberId: parsed.data.phoneNumberId,
+					accessToken: parsed.data.accessToken,
+					...(parsed.data.wabaAccountId
+						? { wabaAccountId: parsed.data.wabaAccountId }
+						: {}),
+					...(parsed.data.webhookVerifyToken
+						? { webhookVerifyToken: parsed.data.webhookVerifyToken }
+						: {}),
+				},
+				tx,
+			);
 
 			return {
 				ok: true,
@@ -558,16 +513,17 @@ export async function registerConnectionHubRoutes(
 	 * GET /api/whatsapp/waba/status
 	 * Текущий статус подписки на вебхуки и подключения WABA.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/whatsapp/waba/status",
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: WA_READ_AUTH,
-		handler: async ({ organizationId: orgId, request }) => {
+		handler: async ({ tx, organizationId: orgId, request }) => {
 			const origin = `${request.protocol}://${request.hostname}`;
 			const status = await WhatsappConnectionHubService.getWabaStatus(
 				orgId,
 				origin,
+				tx,
 			);
 
 			return {

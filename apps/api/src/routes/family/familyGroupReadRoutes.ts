@@ -1,9 +1,7 @@
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireResolvedOrganizationId } from "../../security/tenantContext.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { familyGroups, patients } from "../../db/schema.js";
 import {
 	familyGroupForOrganization,
@@ -33,7 +31,7 @@ const familyIdParamsSchema = z
 
 export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 	// GET /api/finance/family - search families
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/family",
 		permission: { anyOf: ["finance.read", "patients.read"] },
@@ -41,14 +39,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				req,
-				reply,
-				"family finance read",
-			);
-			if (!organizationId) return;
-
+		handler: async ({ tx, organizationId, request: req, reply }) => {
 			const queryParsed = familySearchQuerySchema.safeParse(req.query ?? {});
 			if (!queryParsed.success) {
 				return reply.code(400).send({
@@ -58,50 +49,48 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 				});
 			}
 			const { search } = queryParsed.data;
-			const families = await withTenantReadCtx(organizationId, async (tx) =>
-				tx
-					.select({
-						id: familyGroups.id,
-						name: familyGroups.name,
-						balance: familyGroups.balance,
-						balanceKopecks: familyGroups.balanceKopecks,
-						headPatientId: familyGroups.headPatientId,
-						organizationId: familyGroups.organizationId,
-						createdAt: familyGroups.createdAt,
-						updatedAt: familyGroups.updatedAt,
-						headPatientName: patients.fullName,
-						headPatientPhone: patients.phone,
-					})
-					.from(familyGroups)
-					.leftJoin(
-						patients,
-						and(
-							eq(familyGroups.headPatientId, patients.id),
-							eq(patients.organizationId, organizationId),
-						),
-					)
-					.where(
-						search
-							? and(
-									eq(familyGroups.organizationId, organizationId),
-									or(
-										ilike(familyGroups.name, `%${search}%`),
-										ilike(patients.phone, `%${search}%`),
-										ilike(patients.fullName, `%${search}%`),
-									),
-								)
-							: eq(familyGroups.organizationId, organizationId),
-					)
-					.orderBy(desc(familyGroups.createdAt))
-					.limit(20),
-			);
+			const families = await tx
+				.select({
+					id: familyGroups.id,
+					name: familyGroups.name,
+					balance: familyGroups.balance,
+					balanceKopecks: familyGroups.balanceKopecks,
+					headPatientId: familyGroups.headPatientId,
+					organizationId: familyGroups.organizationId,
+					createdAt: familyGroups.createdAt,
+					updatedAt: familyGroups.updatedAt,
+					headPatientName: patients.fullName,
+					headPatientPhone: patients.phone,
+				})
+				.from(familyGroups)
+				.leftJoin(
+					patients,
+					and(
+						eq(familyGroups.headPatientId, patients.id),
+						eq(patients.organizationId, organizationId),
+					),
+				)
+				.where(
+					search
+						? and(
+								eq(familyGroups.organizationId, organizationId),
+								or(
+									ilike(familyGroups.name, `%${search}%`),
+									ilike(patients.phone, `%${search}%`),
+									ilike(patients.fullName, `%${search}%`),
+								),
+							)
+						: eq(familyGroups.organizationId, organizationId),
+				)
+				.orderBy(desc(familyGroups.createdAt))
+				.limit(20);
 
 			return { success: true, data: families };
 		},
 	});
 
 	// GET /api/finance/family/patient/:patientId — fetch family by patient ID
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/family/patient/:patientId",
 		permission: { anyOf: ["finance.read", "patients.read"] },
@@ -109,14 +98,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				req,
-				reply,
-				"family finance read",
-			);
-			if (!organizationId) return;
-
+		handler: async ({ tx, organizationId, request: req, reply }) => {
 			const paramsParsed = familyPatientParamsSchema.safeParse(req.params);
 			if (!paramsParsed.success || !UUID_REGEX.test(paramsParsed.data.patientId)) {
 				return reply.code(400).send({
@@ -125,18 +107,16 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 				});
 			}
 			const { patientId } = paramsParsed.data;
-			const [patient] = await withTenantReadCtx(organizationId, async (tx) =>
-				tx
-					.select({ familyGroupId: patients.familyGroupId })
-					.from(patients)
-					.where(
-						and(
-							eq(patients.id, patientId),
-							eq(patients.organizationId, organizationId),
-						),
-					)
-					.limit(1),
-			);
+			const [patient] = await tx
+				.select({ familyGroupId: patients.familyGroupId })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, patientId),
+						eq(patients.organizationId, organizationId),
+					),
+				)
+				.limit(1);
 			if (!patient) {
 				return reply.code(404).send({ error: "Patient not found" });
 			}
@@ -153,7 +133,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 	});
 
 	// GET /api/finance/family/:familyGroupId — fetch family group and members
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId",
 		permission: { anyOf: ["finance.read", "patients.read"] },
@@ -161,14 +141,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request: req, reply }) => {
-			const organizationId = await requireResolvedOrganizationId(
-				req,
-				reply,
-				"family finance read",
-			);
-			if (!organizationId) return;
-
+		handler: async ({ organizationId, request: req, reply }) => {
 			const paramsParsed = familyIdParamsSchema.safeParse(req.params);
 			if (!paramsParsed.success) {
 				return reply.code(400).send({

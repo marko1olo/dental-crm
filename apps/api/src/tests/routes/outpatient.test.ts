@@ -2,13 +2,13 @@ import assert from "node:assert";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import Fastify from "fastify";
 import { eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
+import { dbRaw } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinicalTeethCatalog,
 	organizations,
 	outpatientVerifications,
 	patients,
-	toothDefectsCatalog,
 	users,
 	visits,
 } from "../../db/schema.js";
@@ -50,7 +50,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		process.env.NODE_ENV = "development";
 
 		// Убеждаемся, что клинический контур засеян (в PG18 справочники 55/91/1841/42/448 уже засеяны миграциями/сидами)
-		const [teethCountRow] = await db
+		const [teethCountRow] = await dbRaw
 			.select({ count: sql<number>`count(*)::int` })
 			.from(clinicalTeethCatalog);
 		if ((teethCountRow?.count ?? 0) === 0) {
@@ -58,7 +58,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		}
 
 		// Создаем тестовую организацию, врача, пациента и визит
-		await db
+		await dbRaw
 			.insert(organizations)
 			.values({
 				id: TEST_ORG_ID,
@@ -66,54 +66,67 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 			})
 			.onConflictDoNothing();
 
-		const [user] = await db
-			.insert(users)
-			.values({
-				organizationId: TEST_ORG_ID,
-				fullName: "Д-р Иванов Иван Иванович (Главврач)",
-				role: "owner",
-				email: `doc-${Date.now()}@clinic.com`,
-				phone: `+7999${Math.floor(1000000 + Math.random() * 9000000)}`,
-			})
-			.returning();
-		testDoctorId = user!.id;
+		const created = await withTenantWriteCtx(TEST_ORG_ID, async (tx) => {
+			const [user] = await tx
+				.insert(users)
+				.values({
+					organizationId: TEST_ORG_ID,
+					fullName: "Д-р Иванов Иван Иванович (Главврач)",
+					role: "owner",
+					email: `doc-${Date.now()}@clinic.com`,
+					phone: `+7999${Math.floor(1000000 + Math.random() * 9000000)}`,
+				})
+				.returning();
+			assert.ok(user, "Doctor user must be created");
 
-		const [patient] = await db
-			.insert(patients)
-			.values({
-				organizationId: TEST_ORG_ID,
-				fullName: "Смирнов Алексей Петрович",
-				phone: `+7911${Math.floor(1000000 + Math.random() * 9000000)}`,
-			})
-			.returning();
-		testPatientId = patient!.id;
+			const [patient] = await tx
+				.insert(patients)
+				.values({
+					organizationId: TEST_ORG_ID,
+					fullName: "Смирнов Алексей Петрович",
+					phone: `+7911${Math.floor(1000000 + Math.random() * 9000000)}`,
+				})
+				.returning();
+			assert.ok(patient, "Patient must be created");
 
-		const [visit] = await db
-			.insert(visits)
-			.values({
-				organizationId: TEST_ORG_ID,
-				patientId: testPatientId,
-				status: "draft",
-				complaint: "Острая ночная боль в области зуба 1.6",
-				diagnosis: "K04.0 Острый очаговый пульпит",
-			})
-			.returning();
-		testVisitId = visit!.id;
+			const [visit] = await tx
+				.insert(visits)
+				.values({
+					organizationId: TEST_ORG_ID,
+					patientId: patient.id,
+					status: "draft",
+					complaint: "Острая ночная боль в области зуба 1.6",
+					diagnosis: "K04.0 Острый очаговый пульпит",
+				})
+				.returning();
+			assert.ok(visit, "Visit must be created");
 
-		const deadline = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 часа дедлайн
-		const [verif] = await db
-			.insert(outpatientVerifications)
-			.values({
-				organizationId: TEST_ORG_ID,
-				visitId: testVisitId,
-				patientId: testPatientId,
-				doctorId: testDoctorId,
-				status: "review",
-				editableDeadline: deadline,
-				submittedAt: new Date(),
-			})
-			.returning();
-		testVerificationId = verif!.id;
+			const deadline = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 часа дедлайн
+			const [verif] = await tx
+				.insert(outpatientVerifications)
+				.values({
+					organizationId: TEST_ORG_ID,
+					visitId: visit.id,
+					patientId: patient.id,
+					doctorId: user.id,
+					status: "review",
+					editableDeadline: deadline,
+					submittedAt: new Date(),
+				})
+				.returning();
+			assert.ok(verif, "Verification must be created");
+
+			return {
+				doctorId: user.id,
+				patientId: patient.id,
+				visitId: visit.id,
+				verificationId: verif.id,
+			};
+		});
+		testDoctorId = created.doctorId;
+		testPatientId = created.patientId;
+		testVisitId = created.visitId;
+		testVerificationId = created.verificationId;
 
 		app = Fastify();
 		await registerOutpatientRoutes(app);
@@ -122,13 +135,17 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 	afterEach(async () => {
 		if (app) await app.close();
 		// Очистка тестовых записей
-		if (testPatientId) {
-			await db.delete(outpatientVerifications).where(eq(outpatientVerifications.patientId, testPatientId));
-			await db.delete(visits).where(eq(visits.patientId, testPatientId));
-			await db.delete(patients).where(eq(patients.id, testPatientId));
-		}
-		if (testDoctorId) {
-			await db.delete(users).where(eq(users.id, testDoctorId));
+		if (testPatientId || testDoctorId) {
+			await withTenantWriteCtx(TEST_ORG_ID, async (tx) => {
+				if (testPatientId) {
+					await tx.delete(outpatientVerifications).where(eq(outpatientVerifications.patientId, testPatientId));
+					await tx.delete(visits).where(eq(visits.patientId, testPatientId));
+					await tx.delete(patients).where(eq(patients.id, testPatientId));
+				}
+				if (testDoctorId) {
+					await tx.delete(users).where(eq(users.id, testDoctorId));
+				}
+			});
 		}
 		process.env = originalEnv;
 	});
@@ -145,27 +162,27 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		assert.strictEqual(body.teeth.length, 55);
 
 		// Проверка постоянных зубов
-		const tooth11 = body.teeth.find((t: any) => t.code === "11");
+		const tooth11 = body.teeth.find((t: { code: string }) => t.code === "11");
 		assert.ok(tooth11);
 		assert.strictEqual(tooth11.type, "T");
 		assert.strictEqual(tooth11.isChild, false);
 
 		// Проверка молочных зубов
-		const tooth51 = body.teeth.find((t: any) => t.code === "51");
+		const tooth51 = body.teeth.find((t: { code: string }) => t.code === "51");
 		assert.ok(tooth51);
 		assert.strictEqual(tooth51.type, "T");
 		assert.strictEqual(tooth51.isChild, true);
 
 		// Проверка челюстей и прикуса
-		const jawUpper = body.teeth.find((t: any) => t.code === "JU");
+		const jawUpper = body.teeth.find((t: { code: string }) => t.code === "JU");
 		assert.ok(jawUpper);
 		assert.strictEqual(jawUpper.type, "J");
 
-		const jawLower = body.teeth.find((t: any) => t.code === "JL");
+		const jawLower = body.teeth.find((t: { code: string }) => t.code === "JL");
 		assert.ok(jawLower);
 		assert.strictEqual(jawLower.type, "J");
 
-		const biteCentric = body.teeth.find((t: any) => t.code === "C");
+		const biteCentric = body.teeth.find((t: { code: string }) => t.code === "C");
 		assert.ok(biteCentric);
 		assert.strictEqual(biteCentric.type, "J");
 	});
@@ -218,7 +235,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		assert.strictEqual(resDental.statusCode, 200);
 		const bodyDental = JSON.parse(resDental.body);
 		assert.ok(bodyDental.count >= 15);
-		const hasK02 = bodyDental.items.some((i: any) => i.code === "K02");
+		const hasK02 = bodyDental.items.some((i: { code: string }) => i.code === "K02");
 		assert.strictEqual(hasK02, true);
 
 		// Полнотекстовый поиск нозологии
@@ -229,7 +246,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		assert.strictEqual(resSearch.statusCode, 200);
 		const bodySearch = JSON.parse(resSearch.body);
 		assert.ok(bodySearch.count > 0);
-		assert.ok(bodySearch.items.some((i: any) => i.code === "K02"));
+		assert.ok(bodySearch.items.some((i: { code: string }) => i.code === "K02"));
 	});
 
 	test("GET /api/outpatient/templates возвращает 448 клинических шаблонов 043/у", async () => {
@@ -250,7 +267,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		assert.strictEqual(resCaries.statusCode, 200);
 		const bodyCaries = JSON.parse(resCaries.body);
 		assert.ok(bodyCaries.count > 0);
-		assert.ok(bodyCaries.templates.every((t: any) => t.categoryId === 60));
+		assert.ok(bodyCaries.templates.every((t: { categoryId: number }) => t.categoryId === 60));
 	});
 
 	test("Контур клинического аудита качества главным врачом: очередь, индикативный дедлайн и аудит карты", async () => {
@@ -263,7 +280,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		assert.strictEqual(resQueue.statusCode, 200);
 		const bodyQueue = JSON.parse(resQueue.body);
 		assert.ok(bodyQueue.count >= 1);
-		const item = bodyQueue.queue.find((q: any) => q.id === testVerificationId);
+		const item = bodyQueue.queue.find((q: { id: string }) => q.id === testVerificationId);
 		assert.ok(item);
 		assert.strictEqual(item.isEditableDeadlineExpired, false);
 

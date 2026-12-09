@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
 import { mapRunPhase, stageRunPhase } from "../../migration/phases.js";
 import {
 	countStagingByStatus,
@@ -129,13 +129,14 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 	/**
 	 * Постановка выполнения в очередь.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/migration/:runId/execute",
 		permission: "settings.write",
 		authOptions: MIGRATION_AUTH_OPTIONS,
+		idempotency: "optional_header",
 		paramsSchema: runIdParamsSchema,
-		handler: async ({ organizationId, params, request, reply }) => {
+		handler: async ({ tx, organizationId, params, request, reply }) => {
 			if (!organizationId) {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
@@ -152,7 +153,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 				);
 			}
 
-			const run = await findRun(params.runId, organizationId);
+			const run = await findRun(params.runId, organizationId, tx);
 			if (!run) {
 				return fail(
 					reply,
@@ -195,6 +196,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 				params.runId,
 				organizationId,
 				parsed.data.dryRun,
+				tx,
 			);
 			if (!queued) {
 				return fail(
@@ -206,7 +208,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 				);
 			}
 
-			const queuedRun = await findRun(params.runId, organizationId);
+			const queuedRun = await findRun(params.runId, organizationId, tx);
 			reply.code(202);
 			return {
 				accepted: true,

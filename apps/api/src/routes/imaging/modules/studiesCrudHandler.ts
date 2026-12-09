@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createImagingStudyInDb, updateImagingStudyInDb } from "../../../db/imagingQuery.js";
 import { InvalidMagicBytesError, LocalPacsStorageService } from "../../../services/imaging/localPacsStorageService.js";
-import { parseImagingPayload, sendImagingStudyNotFound, sendImagingStudyScopeError, type StudiesWriteContext } from "../imagingHelpers.js";
+import { parseImagingPayload, sendImagingStudyNotFound, sendImagingStudyScopeError, type StudiesMutationContext, type StudiesWriteContext } from "../imagingHelpers.js";
 import { imagingStudies, patients, visits, xrayScans } from "../../../db/schema.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
@@ -181,18 +181,7 @@ export async function createStudyHandler({ organizationId: orgId, runReadTx, run
 	return reply.code(201).send(imagingStudySchema.parse(study));
 }
 
-export async function updateStudyHandler({ organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
-	const idempotencyKey = extractIdempotencyKey(request);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.code(400).send({
-			error: "InvalidIdempotencyKey",
-			message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
+export async function updateStudyHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -203,38 +192,34 @@ export async function updateStudyHandler({ organizationId: orgId, runWriteTx, re
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректные параметры обновления снимка", issues: parsed.error.issues });
 	}
 
-	const study = await runWriteTx(async (tx) => {
-		const updatedStudy = await updateImagingStudyInDb(orgId, id, parsed.data, tx);
-
-		const xrayUpdates: Partial<typeof xrayScans.$inferInsert> = {};
-		if (parsed.data.title !== undefined) {
-			xrayUpdates.originalFilename = parsed.data.title;
-			xrayUpdates.notes = parsed.data.title;
-		}
-		if (parsed.data.toothCode !== undefined) {
-			xrayUpdates.toothCode = parsed.data.toothCode;
-		}
-		if (parsed.data.visitId !== undefined) {
-			xrayUpdates.visitId = parsed.data.visitId;
-		}
-		if (parsed.data.kind !== undefined && ["periapical", "bitewing", "opg", "other"].includes(parsed.data.kind)) {
-			xrayUpdates.kind = parsed.data.kind;
-		}
-		if (parsed.data.aiSummary !== undefined) {
-			xrayUpdates.aiSummary = parsed.data.aiSummary;
-		}
-
-		if (Object.keys(xrayUpdates).length > 0) {
-			await tx
-				.update(xrayScans)
-				.set({ ...xrayUpdates, updatedAt: new Date() })
-				.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
-		}
-
-		return updatedStudy;
-	});
-
+	const study = await updateImagingStudyInDb(orgId, id, parsed.data, tx);
 	if (!study) return sendImagingStudyNotFound(reply);
+
+	const xrayUpdates: Partial<typeof xrayScans.$inferInsert> = {};
+	if (parsed.data.title !== undefined) {
+		xrayUpdates.originalFilename = parsed.data.title;
+		xrayUpdates.notes = parsed.data.title;
+	}
+	if (parsed.data.toothCode !== undefined) {
+		xrayUpdates.toothCode = parsed.data.toothCode;
+	}
+	if (parsed.data.visitId !== undefined) {
+		xrayUpdates.visitId = parsed.data.visitId;
+	}
+	if (parsed.data.kind !== undefined && ["periapical", "bitewing", "opg", "other"].includes(parsed.data.kind)) {
+		xrayUpdates.kind = parsed.data.kind;
+	}
+	if (parsed.data.aiSummary !== undefined) {
+		xrayUpdates.aiSummary = parsed.data.aiSummary;
+	}
+
+	if (Object.keys(xrayUpdates).length > 0) {
+		await tx
+			.update(xrayScans)
+			.set({ ...xrayUpdates, updatedAt: new Date() })
+			.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
+	}
+
 	return reply.send(imagingStudySchema.parse(study));
 }
 

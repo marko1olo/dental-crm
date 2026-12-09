@@ -13,12 +13,12 @@ import {
 	extractRouteIdParam,
 	parseImagingPayload,
 	sendImagingStudyNotFound,
-	type StudiesReadContext,
-	type StudiesWriteContext,
+	type StudiesMutationContext,
+	type StudiesQueryContext,
 } from "../imagingHelpers.js";
-import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
+import { isValidUuid } from "../../../utils/httpIdempotency.js";
 
-export async function getViewerSessionHandler({ principal, organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+export async function getViewerSessionHandler({ tx, principal, organizationId: orgId, request, reply }: StudiesQueryContext) {
 	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
 	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 	if (!evalAccess.hasClinicalAccess) {
@@ -33,16 +33,13 @@ export async function getViewerSessionHandler({ principal, organizationId: orgId
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 
-	const session = await runReadTx(async (tx) => {
-		const study = await getImagingStudyById(orgId, id, tx);
-		if (!study) return null;
-		return getImagingViewerSessionOrDefault(orgId, study, tx);
-	});
-	if (!session) return sendImagingStudyNotFound(reply);
+	const study = await getImagingStudyById(orgId, id, tx);
+	if (!study) return sendImagingStudyNotFound(reply);
+	const session = await getImagingViewerSessionOrDefault(orgId, study, tx);
 	return imagingViewerSessionResponseSchema.parse({ session, warnings: session.warnings });
 }
 
-export async function putViewerSessionHandler({ principal, organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
+export async function putViewerSessionHandler({ tx, principal, organizationId: orgId, request, reply }: StudiesMutationContext) {
 	const parsed = parseImagingPayload(
 		saveImagingViewerSessionRequestSchema,
 		request.body,
@@ -64,40 +61,23 @@ export async function putViewerSessionHandler({ principal, organizationId: orgId
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
 	}
 
-	const idempotencyKey = extractIdempotencyKey(request);
-	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-		return reply.code(400).send({
-			error: "InvalidIdempotencyKey",
-			message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-		});
-	}
-	if (idempotencyKey) {
-		reply.header("Idempotency-Key", idempotencyKey);
-	}
-
 	const input = parsed.data;
-	const session = await runWriteTx(async (tx) => {
-		const study = await getImagingStudyById(orgId, id, tx);
-		if (!study) return null;
+	const study = await getImagingStudyById(orgId, id, tx);
+	if (!study) return sendImagingStudyNotFound(reply);
 
-		const savedSession = await saveImagingViewerSession(orgId, id, input, tx);
+	const session = await saveImagingViewerSession(orgId, id, input, tx);
 
-		if (Array.isArray(input.annotations) && input.annotations.length > 0 && study.patientId) {
-			const measurementAnnotations = input.annotations.map((a) => ({
-				id: a.id,
-				toothCode: a.toothCode ?? study.toothCode ?? null,
-				annotationType: a.type ?? "distance",
-				coordinates: { points: a.points },
-				measurements: a.measurementValue != null ? { value: a.measurementValue, unit: a.unit } : null,
-				notes: a.note ?? a.label ?? null,
-			}));
-			await saveImagingMeasurementsForStudy(orgId, id, study.patientId, measurementAnnotations, tx);
-		}
-
-		return savedSession;
-	});
-
-	if (!session) return sendImagingStudyNotFound(reply);
+	if (Array.isArray(input.annotations) && input.annotations.length > 0 && study.patientId) {
+		const measurementAnnotations = input.annotations.map((a) => ({
+			id: a.id,
+			toothCode: a.toothCode ?? study.toothCode ?? null,
+			annotationType: a.type ?? "distance",
+			coordinates: { points: a.points },
+			measurements: a.measurementValue != null ? { value: a.measurementValue, unit: a.unit } : null,
+			notes: a.note ?? a.label ?? null,
+		}));
+		await saveImagingMeasurementsForStudy(orgId, id, study.patientId, measurementAnnotations, tx);
+	}
 
 	return reply.code(200).send(imagingViewerSessionResponseSchema.parse({ session, warnings: session.warnings }));
 }

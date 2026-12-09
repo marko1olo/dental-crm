@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantMutationContext } from "../../core/routeFactories.js";
 import { patients } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -16,12 +16,12 @@ import { createPrescriptionBodySchema } from "./prescriptionSchemas.js";
 
 /** 6. POST /api/prescriptions — Create official statutory prescription */
 export async function handleCreatePrescription({
+	tx,
 	organizationId: orgId,
 	principal,
 	request,
 	reply,
-	runWriteTx,
-}: StreamRouteContext) {
+}: TenantMutationContext) {
 	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
@@ -50,92 +50,73 @@ export async function handleCreatePrescription({
 		[item.tradeName, item.innLatin].filter((n): n is string => typeof n === "string" && n.trim().length > 0),
 	);
 
-	const outcome = await runWriteTx(async (tx) => {
-		const [patient] = await tx
-			.select()
-			.from(patients)
-			.where(and(eq(patients.id, input.patientId), eq(patients.organizationId, orgId)))
-			.limit(1);
+	const [patient] = await tx
+		.select()
+		.from(patients)
+		.where(and(eq(patients.id, input.patientId), eq(patients.organizationId, orgId)))
+		.limit(1);
 
-		if (!patient) {
-			return { kind: "patient_not_found" as const };
-		}
-
-		if (!patient.birthDate) {
-			return { kind: "birth_date_required" as const };
-		}
-
-		if (isAnonymousOmsPatient(patient, input.patientOmsPolicy, input.preferentialBenefitCode)) {
-			return { kind: "oms_anonymous_denied" as const };
-		}
-
-		const doctor = await findPrescribingDoctor(orgId, input.prescribingDoctorId, principal.userId, tx);
-		if (!doctor) {
-			return { kind: "doctor_not_found" as const };
-		}
-
-		const { ddiAudit, safetyAuditSnapshotJson } = await auditPrescriptionDdiAndAllergies(
-			orgId,
-			input.patientId,
-			proposedDrugNames,
-			now,
-			tx,
-		);
-
-		const created = await insertPrescriptionWithItems(
-			orgId,
-			patient,
-			doctor.id,
-			doctor.fullName,
-			input,
-			prefix,
-			prescriptionNumber,
-			expiresAt,
-			safetyAuditSnapshotJson,
-			ddiAudit.drugInteractions.length === 0,
-			now,
-			tx,
-		);
-
-		return { kind: "created" as const, created };
-	});
-
-	if (outcome.kind === "created") {
-		await auditMedicalAccessFromRequest(request, {
-			organizationId: orgId,
-			patientId: outcome.created.patientId,
-			action: "CREATE_PRESCRIPTION",
-			diagnosis: outcome.created.clinicalDiagnosisMkb10 ?? "Назначение лекарственных препаратов",
-			metadata: {
-				prescriptionId: outcome.created.id,
-				prescriptionNumber: outcome.created.prescriptionNumber,
-				formType: outcome.created.formType,
-			},
-		});
-	}
-
-	if (outcome.kind === "patient_not_found") {
+	if (!patient) {
 		return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден." });
 	}
-	if (outcome.kind === "birth_date_required") {
+
+	if (!patient.birthDate) {
 		return reply.code(422).send({
 			error: "PatientBirthDateRequired",
 			message: "Для выписки электронного рецепта необходимо указать дату рождения пациента в его медицинской карте.",
 		});
 	}
-	if (outcome.kind === "oms_anonymous_denied") {
+
+	if (isAnonymousOmsPatient(patient, input.patientOmsPolicy, input.preferentialBenefitCode)) {
 		return reply.code(422).send({
 			error: "OmsIdentificationRequiredError",
 			message: "Отказ: выписка льготных рецептов и привязка полиса ОМС для анонимных пациентов запрещена.",
 		});
 	}
-	if (outcome.kind === "doctor_not_found") {
+
+	const doctor = await findPrescribingDoctor(orgId, input.prescribingDoctorId, principal.userId, tx);
+	if (!doctor) {
 		return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден." });
 	}
 
+	const { ddiAudit, safetyAuditSnapshotJson } = await auditPrescriptionDdiAndAllergies(
+		orgId,
+		input.patientId,
+		proposedDrugNames,
+		now,
+		tx,
+	);
+
+	const created = await insertPrescriptionWithItems(
+		orgId,
+		patient,
+		doctor.id,
+		doctor.fullName,
+		input,
+		prefix,
+		prescriptionNumber,
+		expiresAt,
+		safetyAuditSnapshotJson,
+		ddiAudit.drugInteractions.length === 0,
+		now,
+		tx,
+	);
+
+	await auditMedicalAccessFromRequest(request, {
+		organizationId: orgId,
+		patientId: created.patientId,
+		action: "CREATE_PRESCRIPTION",
+		diagnosis: created.clinicalDiagnosisMkb10 ?? "Назначение лекарственных препаратов",
+		metadata: {
+			prescriptionId: created.id,
+			prescriptionNumber: created.prescriptionNumber,
+			formType: created.formType,
+		},
+	});
+
 	return reply.code(201).send({
 		success: true,
-		prescription: outcome.created,
+		prescription: created,
 		expiresAt: expiresAt.toISOString(),
 		validityDays: validityDaysNum,
 	});

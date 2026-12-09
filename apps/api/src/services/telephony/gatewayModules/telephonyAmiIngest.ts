@@ -1,5 +1,5 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents, crmLeads, patients } from "../../../db/schema.js";
 import { wsBroker } from "../../websocketBroker.js";
 import type { AsteriskAmiEventPayload } from "./telephonyGatewayConfig.js";
@@ -11,6 +11,7 @@ function escapeLikePattern(raw: string): string {
 export async function processAsteriskAmiEvent(
 	organizationId: string,
 	payload: AsteriskAmiEventPayload,
+	externalTx?: TenantDb,
 ): Promise<{
 	success: boolean;
 	event: "ringing" | "answered" | "ended";
@@ -42,9 +43,7 @@ export async function processAsteriskAmiEvent(
 			: `+${cleanDigits}`;
 	const escapedNational10 = escapeLikePattern(national10);
 
-	const { patient, patientName } = await withTenantWriteCtx(
-		organizationId,
-		async (tx) => {
+	const runIngest = async (tx: TenantDb) => {
 			const matchedPatients = national10
 				? await tx
 						.select({ id: patients.id, fullName: patients.fullName })
@@ -203,8 +202,10 @@ export async function processAsteriskAmiEvent(
 			}
 
 			return { patient: foundPatient, patientName: resolvedName };
-		},
-	);
+		};
+	const { patient, patientName } = externalTx
+		? await runIngest(externalTx)
+		: await withTenantWriteCtx(organizationId, runIngest);
 
 	return {
 		success: true,

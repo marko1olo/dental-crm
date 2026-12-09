@@ -11,10 +11,9 @@ import { linkSchema } from "../sterilizationSchemas.js";
 import { executeLinkDiaryTransaction } from "./sterilizationLinkTransaction.js";
 
 export async function handleSterilizationLink({
+	tx,
 	principal,
 	organizationId,
-	runReadTx,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -27,13 +26,11 @@ export async function handleSterilizationLink({
 	const doctorUserId = principal?.userId ?? null;
 
 	if (!trimmedBarcode) {
-		const [existingDiary] = await runReadTx(async (tx) =>
-			tx
-				.select()
-				.from(visitDiaries)
-				.where(and(eq(visitDiaries.visitId, visitId), eq(visitDiaries.organizationId, organizationId)))
-				.limit(1),
-		);
+		const [existingDiary] = await tx
+			.select()
+			.from(visitDiaries)
+			.where(and(eq(visitDiaries.visitId, visitId), eq(visitDiaries.organizationId, organizationId)))
+			.limit(1);
 		if (existingDiary) return reply.send(existingDiary);
 
 		const result = await executeLinkDiaryTransaction({
@@ -43,6 +40,7 @@ export async function handleSterilizationLink({
 			doctorUserId,
 			isEmergencyAdmission: false,
 			emergencyAdmissionNote: "",
+			tx,
 		});
 		return reply.send(result.kind === "ok" ? result.diary : { success: true, visitId });
 	}
@@ -56,63 +54,52 @@ export async function handleSterilizationLink({
 		if (firstPart) barcodeCandidates.push(firstPart);
 	}
 
-	const linkOutcome = await runWriteTx(async (tx) => {
-		const foundLogs = await tx
-			.select()
-			.from(sterilizationLogs)
-			.where(and(eq(sterilizationLogs.organizationId, organizationId), inArray(sterilizationLogs.barcode, barcodeCandidates)))
-			.orderBy(desc(sterilizationLogs.timestamp));
+	const foundLogs = await tx
+		.select()
+		.from(sterilizationLogs)
+		.where(and(eq(sterilizationLogs.organizationId, organizationId), inArray(sterilizationLogs.barcode, barcodeCandidates)))
+		.orderBy(desc(sterilizationLogs.timestamp));
 
-		let log = barcodeCandidates.map((c) => foundLogs.find((l) => l.barcode === c)).find(Boolean);
+	let log = barcodeCandidates.map((c) => foundLogs.find((l) => l.barcode === c)).find(Boolean);
 
-		if (!log) {
-			const autoValues = buildAutoProvisionSterilizationLogValues({
-				organizationId,
-				barcode: trimmedBarcode,
-				operatorId: doctorUserId,
-				now: new Date(),
-			});
-			const [autoCreatedLog] = await tx.insert(sterilizationLogs).values(autoValues).returning();
-			if (!autoCreatedLog) {
-				return { kind: "auto_provision_failed" as const };
-			}
-			log = autoCreatedLog;
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(organizationId, { type: "STERILIZATION_LOG_ADDED", payload: autoCreatedLog });
-			});
-		}
-
-		const evaluation = evaluateSterilizationLogForLinking(log);
-		const isEmergencyAdmission = evaluation.isExpired;
-		const emergencyAdmissionNote = evaluation.emergencyLogNote || "";
-
-		const diaryResult = await executeLinkDiaryTransaction({
+	if (!log) {
+		const autoValues = buildAutoProvisionSterilizationLogValues({
 			organizationId,
-			visitId,
-			trimmedBarcode,
-			doctorUserId,
-			isEmergencyAdmission,
-			emergencyAdmissionNote,
-			tx,
+			barcode: trimmedBarcode,
+			operatorId: doctorUserId,
+			now: new Date(),
 		});
-
-		if (diaryResult.kind === "failed_insert") {
-			return { kind: "failed_insert" as const };
+		const [autoCreatedLog] = await tx.insert(sterilizationLogs).values(autoValues).returning();
+		if (!autoCreatedLog) {
+			return reply.code(500).send({ error: "SterilizationAutoProvisionFailed", message: "Не удалось зарегистрировать лоток." });
 		}
-
+		log = autoCreatedLog;
 		onTenantTxCommit(() => {
-			wsBroker.broadcastToOrganization(organizationId, { type: "VISIT_DIARY_UPDATED", payload: diaryResult.diary });
+			wsBroker.broadcastToOrganization(organizationId, { type: "STERILIZATION_LOG_ADDED", payload: autoCreatedLog });
 		});
+	}
 
-		return { kind: "ok" as const, diary: diaryResult.diary };
+	const evaluation = evaluateSterilizationLogForLinking(log);
+	const isEmergencyAdmission = evaluation.isExpired;
+	const emergencyAdmissionNote = evaluation.emergencyLogNote || "";
+
+	const diaryResult = await executeLinkDiaryTransaction({
+		organizationId,
+		visitId,
+		trimmedBarcode,
+		doctorUserId,
+		isEmergencyAdmission,
+		emergencyAdmissionNote,
+		tx,
 	});
 
-	if (linkOutcome.kind === "auto_provision_failed") {
-		return reply.code(500).send({ error: "SterilizationAutoProvisionFailed", message: "Не удалось зарегистрировать лоток." });
-	}
-	if (linkOutcome.kind === "failed_insert") {
+	if (diaryResult.kind === "failed_insert") {
 		return reply.code(500).send({ error: "VisitDiaryCreateFailed", message: "Не удалось инициализировать дневник визита." });
 	}
 
-	return reply.send(linkOutcome.diary);
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, { type: "VISIT_DIARY_UPDATED", payload: diaryResult.diary });
+	});
+
+	return reply.send(diaryResult.diary);
 }

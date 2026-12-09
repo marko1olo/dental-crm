@@ -12,7 +12,7 @@ import {
 	validateQueueForDisposal,
 } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems } from "../../db/schema.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { mdlpLogger } from "./logger.js";
@@ -88,6 +88,7 @@ export class MdlpQueueService {
 	public async getQueueAsync(
 		orgId: string,
 		options: { sortByFefo?: boolean | undefined; cabinetId?: string | null | undefined } = {},
+		externalTx?: TenantDb,
 	): Promise<{
 		items: MdlpCarpuleQueueItem[];
 		batches: readonly MdlpCarpuleBatch[];
@@ -95,7 +96,7 @@ export class MdlpQueueService {
 		validation: { isValid: boolean; errors: string[]; warnings: string[] };
 	}> {
 		try {
-			const rows = await withTenantReadCtx(orgId, async (tx) =>
+			const loadRows = async (tx: TenantDb) =>
 				tx
 					.select()
 					.from(mdlpItems)
@@ -104,8 +105,12 @@ export class MdlpQueueService {
 							eq(mdlpItems.organizationId, orgId),
 							eq(mdlpItems.status, "queued"),
 						),
-					),
-			);
+					);
+			const rows = externalTx
+				? this.allowInMemoryFallback
+					? await withSavepoint(externalTx, loadRows)
+					: await loadRows(externalTx)
+				: await withTenantReadCtx(orgId, loadRows);
 
 			const items: MdlpCarpuleQueueItem[] = rows.map((row) =>
 				createCarpuleQueueItem(row.rawBarcode || row.sgtin, {
@@ -180,7 +185,11 @@ export class MdlpQueueService {
 	/**
 	 * Асинхронное добавление карпулы/препарата в очередь с записью в PostgreSQL.
 	 */
-	public async addToQueueAsync(orgId: string, input: AddToQueueInput): Promise<AddToQueueResult> {
+	public async addToQueueAsync(
+		orgId: string,
+		input: AddToQueueInput,
+		externalTx?: TenantDb,
+	): Promise<AddToQueueResult> {
 		const warnings: string[] = [];
 		const resolvedCostKopecks =
 			input.costKopecks != null
@@ -200,7 +209,7 @@ export class MdlpQueueService {
 		});
 
 		try {
-			await withTenantWriteCtx(orgId, async (tx) => {
+			const writeQueue = async (tx: TenantDb) => {
 				const [existing] = await tx
 					.select()
 					.from(mdlpItems)
@@ -251,7 +260,16 @@ export class MdlpQueueService {
 						doctorId: item.doctorId ?? null,
 					});
 				}
-			});
+			};
+			if (externalTx) {
+				if (this.allowInMemoryFallback) {
+					await withSavepoint(externalTx, writeQueue);
+				} else {
+					await writeQueue(externalTx);
+				}
+			} else {
+				await withTenantWriteCtx(orgId, writeQueue);
+			}
 			this.unpersistedOrgs.delete(orgId);
 		} catch (err) {
 			mdlpLogger.warn(err, `[MdlpQueueService] DB persistence failed for SGTIN ${item.sgtin}`);
@@ -343,6 +361,7 @@ export class MdlpQueueService {
 	public async removeFromQueueAsync(
 		orgId: string,
 		itemIdOrSgtin: string,
+		externalTx?: TenantDb,
 	): Promise<{ success: boolean; removed: boolean; stats: MdlpCarpuleQueueStats }> {
 		try {
 			const isUuid = UUID_REGEX.test(itemIdOrSgtin);
@@ -350,12 +369,21 @@ export class MdlpQueueService {
 				? or(eq(mdlpItems.id, itemIdOrSgtin), eq(mdlpItems.sgtin, itemIdOrSgtin))
 				: eq(mdlpItems.sgtin, itemIdOrSgtin);
 
-			await withTenantWriteCtx(orgId, async (tx) => {
+			const runRemove = async (tx: TenantDb) => {
 				await tx
 					.update(mdlpItems)
 					.set({ status: "in_stock", updatedAt: new Date() })
 					.where(and(eq(mdlpItems.organizationId, orgId), eq(mdlpItems.status, "queued"), condition));
-			});
+			};
+			if (externalTx) {
+				if (this.allowInMemoryFallback) {
+					await withSavepoint(externalTx, runRemove);
+				} else {
+					await runRemove(externalTx);
+				}
+			} else {
+				await withTenantWriteCtx(orgId, runRemove);
+			}
 		} catch (err) {
 			mdlpLogger.warn(err, `[MdlpQueueService] DB remove failed for ${itemIdOrSgtin}`);
 			if (!this.allowInMemoryFallback) throw err;
@@ -394,16 +422,23 @@ export class MdlpQueueService {
 	/**
 	 * Очистка очереди организации с возвратом позиций в статус 'in_stock'.
 	 */
-	public async clearQueueAsync(orgId: string): Promise<{ success: boolean; clearedCount: number }> {
+	public async clearQueueAsync(
+		orgId: string,
+		externalTx?: TenantDb,
+	): Promise<{ success: boolean; clearedCount: number }> {
 		let count = 0;
 		try {
-			const updated = await withTenantWriteCtx(orgId, async (tx) => {
-				return tx
+			const runClear = async (tx: TenantDb) =>
+				tx
 					.update(mdlpItems)
 					.set({ status: "in_stock", updatedAt: new Date() })
 					.where(and(eq(mdlpItems.organizationId, orgId), eq(mdlpItems.status, "queued")))
 					.returning({ id: mdlpItems.id });
-			});
+			const updated = externalTx
+				? this.allowInMemoryFallback
+					? await withSavepoint(externalTx, runClear)
+					: await runClear(externalTx)
+				: await withTenantWriteCtx(orgId, runClear);
 			count = updated.length;
 		} catch (err) {
 			mdlpLogger.warn(err, `[MdlpQueueService] DB clear failed for org ${orgId}`);

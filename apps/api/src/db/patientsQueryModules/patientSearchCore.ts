@@ -1,4 +1,5 @@
 import {
+	clinicLocaleCodeSchema,
 	type CreatePatientInput,
 	type Patient,
 	type PatientAdministrativeProfile,
@@ -20,13 +21,38 @@ import {
 	updatePatientAdministrativeProfile as updatePatientAdministrativeProfileInMemory,
 	updatePatient as updatePatientInMemory,
 } from "../../sampleData.js";
-import { db, type TenantDb } from "../client.js";
+import { dbRaw, type TenantDb, transactionStorage } from "../client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { patientAccountBalancesRub } from "./patientBalanceAndDebtsQuery.js";
 import type { GetPatientsOptions } from "./types.js";
 
 export function useInMemory(): boolean {
 	return process.env.DENTAL_STATE_PERSISTENCE === "off";
+}
+
+function hasDirectDbMocks(): boolean {
+	return (
+		Object.hasOwn(dbRaw, "select") ||
+		Object.hasOwn(dbRaw, "insert") ||
+		Object.hasOwn(dbRaw, "update") ||
+		Object.hasOwn(dbRaw, "delete")
+	);
+}
+
+async function withPatientTenantExecutor<T>(
+	organizationId: string,
+	mode: "read" | "write",
+	tx: TenantDb | undefined,
+	fn: (executor: TenantDb) => Promise<T>,
+): Promise<T> {
+	if (tx) return fn(tx);
+	const activeTx = transactionStorage.getStore();
+	if (activeTx) return fn(activeTx);
+	if (hasDirectDbMocks()) return fn(dbRaw);
+	return mode === "read"
+		? withTenantReadCtx(organizationId, fn)
+		: withTenantWriteCtx(organizationId, fn);
 }
 
 /**
@@ -134,11 +160,23 @@ export function rowToPatient(
 		readStringField(safetyProfile, "somaticNotes") ??
 		null;
 
+	const rawPreferredLocale = adminProfile?.preferredLocale;
+	const parsedPreferredLocale = clinicLocaleCodeSchema.safeParse(rawPreferredLocale);
 	const sanitizedAdminProfile = adminProfile
 		? {
 				...adminProfile,
 				...(adminProfile.clinicalSafetyProfile !== undefined
 					? { clinicalSafetyProfile: safetyProfile }
+					: {}),
+				...(rawPreferredLocale !== undefined
+					? {
+							preferredLocale:
+								rawPreferredLocale === null
+									? null
+									: parsedPreferredLocale.success
+										? parsedPreferredLocale.data
+										: null,
+						}
 					: {}),
 			}
 		: null;
@@ -174,8 +212,7 @@ export async function getPatientByIdFromDb(
 	if (useInMemory()) {
 		return inMemoryPatients.find((p) => p.id === id) ?? null;
 	}
-	const client = tx ?? db;
-	try {
+	return withPatientTenantExecutor(organizationId, "read", tx, async (client) => {
 		const [p] = await client
 			.select()
 			.from(schema.patients)
@@ -186,21 +223,9 @@ export async function getPatientByIdFromDb(
 				),
 			);
 		if (!p) return null;
-		const balances = await patientAccountBalancesRub(organizationId, [p.id], tx);
+		const balances = await patientAccountBalancesRub(organizationId, [p.id], client);
 		return rowToPatient(p, balances.get(p.id) ?? null);
-	} catch (error) {
-		/* БЫЛО: `catch { return inMemoryPatients.find(...) }`. Любой сбой базы
-		   (обрыв связи, таймаут, ошибка парсинга сальдо) подменял ответ
-		   карточкой из глобального массива-образца — без фильтра по организации
-		   и без реального сальдо. Маршрут GET /api/patients/:id отвечал 200 с
-		   чужим ФИО/телефоном, а при отсутствии id в образце — null (404), хотя
-		   в базе пациент есть. Регистратор видел «не того человека» или «карточка
-		   пропала» и заводил дубль.
-		   Тот же класс дефекта уже убран у getPatientsFromDb / createPatientInDb:
-		   подмена памятью только в useInMemory(); живой сбой базы обязан дойти
-		   до маршрута честной ошибкой без неструктурированного спама в stderr. */
-		throw error;
-	}
+	});
 }
 
 const PATIENT_SEARCH_TEXT_EXPR = sql`(
@@ -396,38 +421,39 @@ export async function getPatientsFromDb(
 			}
 		}
 		const whereClause = and(...conditions);
-		const executor = tx ?? db;
-		let ptsQuery = executor
-			.select()
-			.from(schema.patients)
-			.where(whereClause)
-			.$dynamic();
+		return await withPatientTenantExecutor(organizationId, "read", tx, async (executor) => {
+			let ptsQuery = executor
+				.select()
+				.from(schema.patients)
+				.where(whereClause)
+				.$dynamic();
 
-		const sortByUpdatedAt =
-			Boolean(options.updatedAtCursor) || options.sortBy === "updatedAt";
-		if (options.limit !== undefined || options.search || options.cursor || options.updatedAtCursor || sortByUpdatedAt) {
-			ptsQuery = sortByUpdatedAt
-				? ptsQuery.orderBy(
-						desc(schema.patients.updatedAt),
-						desc(schema.patients.id),
-					)
-				: ptsQuery.orderBy(
-						desc(schema.patients.createdAt),
-						desc(schema.patients.id),
-					);
-		}
-		if (options.limit !== undefined && options.limit > 0) {
-			ptsQuery = ptsQuery.limit(options.limit);
-		}
+			const sortByUpdatedAt =
+				Boolean(options.updatedAtCursor) || options.sortBy === "updatedAt";
+			if (options.limit !== undefined || options.search || options.cursor || options.updatedAtCursor || sortByUpdatedAt) {
+				ptsQuery = sortByUpdatedAt
+					? ptsQuery.orderBy(
+							desc(schema.patients.updatedAt),
+							desc(schema.patients.id),
+						)
+					: ptsQuery.orderBy(
+							desc(schema.patients.createdAt),
+							desc(schema.patients.id),
+						);
+			}
+			if (options.limit !== undefined && options.limit > 0) {
+				ptsQuery = ptsQuery.limit(options.limit);
+			}
 
-		const pts = await ptsQuery;
+			const pts = await ptsQuery;
 
-		const balances = await patientAccountBalancesRub(
-			organizationId,
-			pts.map((p) => p.id),
-			tx,
-		);
-		return pts.map((p) => rowToPatient(p, balances.get(p.id) ?? null));
+			const balances = await patientAccountBalancesRub(
+				organizationId,
+				pts.map((p) => p.id),
+				executor,
+			);
+			return pts.map((p) => rowToPatient(p, balances.get(p.id) ?? null));
+		});
 	} catch (error) {
 		/* БЫЛО: при сбое базы возвращался глобальный массив-образец
 		   inMemoryPatients. Он не отфильтрован по организации, то есть клиника
@@ -450,7 +476,6 @@ export async function createPatientInDb(
 		return createPatientInMemory(input);
 	}
 	try {
-		const executor = tx || db;
 		const inputAdmin: Partial<PatientAdministrativeProfile> = isNonArrayObject(input.administrativeProfile)
 			? input.administrativeProfile
 			: {};
@@ -494,19 +519,21 @@ export async function createPatientInDb(
 							: {}),
 					}
 				: null;
-		const [created] = await executor
-			.insert(schema.patients)
-			.values({
-				organizationId,
-				fullName: input.fullName,
-				birthDate: input.birthDate ?? null,
-				phone: input.phone ?? null,
-				email: input.email ?? null,
-				notes: input.notes ?? null,
-				weightKg: input.weightKg !== undefined && input.weightKg !== null ? String(input.weightKg) : null,
-				administrativeProfile: mergedAdminProfile,
-			})
-			.returning();
+		const [created] = await withPatientTenantExecutor(organizationId, "write", tx, (executor) =>
+			executor
+				.insert(schema.patients)
+				.values({
+					organizationId,
+					fullName: input.fullName,
+					birthDate: input.birthDate ?? null,
+					phone: input.phone ?? null,
+					email: input.email ?? null,
+					notes: input.notes ?? null,
+					weightKg: input.weightKg !== undefined && input.weightKg !== null ? String(input.weightKg) : null,
+					administrativeProfile: mergedAdminProfile,
+				})
+				.returning(),
+		);
 
 		if (!created) throw new Error("Не удалось создать карточку пациента в базе данных");
 
@@ -607,8 +634,8 @@ export async function updatePatientInDb(
 			updateData.weightKg =
 				input.weightKg !== null ? String(input.weightKg) : null;
 
-		const executor = tx ?? db;
-		if (input.familyGroupId !== undefined || hasAdminUpdates) {
+		return await withPatientTenantExecutor(organizationId, "write", tx, async (executor) => {
+			if (input.familyGroupId !== undefined || hasAdminUpdates) {
 			const [current] = await executor
 				.select({
 					familyGroupId: schema.patients.familyGroupId,
@@ -778,9 +805,10 @@ export async function updatePatientInDb(
 		const balances = await patientAccountBalancesRub(
 			organizationId,
 			[updated.id],
-			tx,
+			executor,
 		);
 		return rowToPatient(updated, balances.get(updated.id) ?? null);
+		});
 	} catch (error) {
 		/* См. комментарий в createPatientInDb. Здесь подмена памятью давала
 		   HTTP 200 с объектом пациента при том, что в базе не менялось ничего:
@@ -800,8 +828,7 @@ export async function updatePatientAdministrativeProfileInDb(
 	if (useInMemory()) {
 		return updatePatientAdministrativeProfileInMemory(patientId, input);
 	}
-	try {
-		const client = tx ?? db;
+	return await withPatientTenantExecutor(organizationId, "write", tx, async (client) => {
 		/*
 		 * БЫЛО: .set({ administrativeProfile: input }) — целиком перезаписывал
 		 * JSONB partial-пейлоадом. Маршрут patients.ts уже мержит existing+input
@@ -859,10 +886,7 @@ export async function updatePatientAdministrativeProfileInDb(
 
 		/* Та же причина, что в updatePatientInDb: ответ — полная карточка, и
 		   сальдо в ней обязано быть настоящим, а не нулём после правки анкеты. */
-		const balances = await patientAccountBalancesRub(organizationId, [updated.id], tx);
+		const balances = await patientAccountBalancesRub(organizationId, [updated.id], client);
 		return rowToPatient(updated, balances.get(updated.id) ?? null);
-	} catch (error) {
-		/* См. комментарий в createPatientInDb: сбой базы не должен выглядеть как успешное сохранение. */
-		throw error;
-	}
+	});
 }

@@ -18,7 +18,12 @@ import {
 	validatePackageIntegrity,
 } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../security/tenantContext.js";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../core/routeFactories.js";
+import type { TenantDb } from "../db/rls.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { clinicTimeZone } from "../services/reports/managerReports/timezone.js";
 import {
@@ -587,8 +592,11 @@ export async function parseInboundCommerceMlSyncXmlStream(
 	return aggregator.finalize();
 }
 
-async function resolveTodayIsoInClinicZone(organizationId: string): Promise<string> {
-	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId));
+async function resolveTodayIsoInClinicZone(
+	organizationId: string,
+	tx?: TenantDb,
+): Promise<string> {
+	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
 	return todayDateKeyInTimeZone(tz);
 }
 
@@ -611,6 +619,7 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		authOrgId: string,
 		reply: FastifyReply,
 		inputData: z.infer<typeof exportPostBodySchema>,
+		tx?: TenantDb,
 	) => {
 		if (inputData.organizationId && inputData.organizationId !== authOrgId) {
 			return reply.code(403).send({
@@ -620,21 +629,24 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		}
 
 		const startDateIso =
-			inputData.startDateIso || (await resolveTodayIsoInClinicZone(authOrgId));
+			inputData.startDateIso || (await resolveTodayIsoInClinicZone(authOrgId, tx));
 		const endDateIso = inputData.endDateIso || startDateIso;
 
-		const result = await CommerceMlService.buildCommerceMlPackage({
-			organizationId: authOrgId,
-			startDateIso,
-			endDateIso,
-			shiftId: inputData.shiftId,
-			includeRetailSales: inputData.includeRetailSales,
-			includeMedicalActs: inputData.includeMedicalActs,
-			includeMaterials: inputData.includeMaterials,
-			includePayroll: inputData.includePayroll,
-			chartOfAccountsOverrides: inputData.chartOfAccountsOverrides,
-			clinicProfileOverrides: inputData.clinicProfileOverrides,
-		});
+		const result = await CommerceMlService.buildCommerceMlPackage(
+			{
+				organizationId: authOrgId,
+				startDateIso,
+				endDateIso,
+				shiftId: inputData.shiftId,
+				includeRetailSales: inputData.includeRetailSales,
+				includeMedicalActs: inputData.includeMedicalActs,
+				includeMaterials: inputData.includeMaterials,
+				includePayroll: inputData.includePayroll,
+				chartOfAccountsOverrides: inputData.chartOfAccountsOverrides,
+				clinicProfileOverrides: inputData.clinicProfileOverrides,
+			},
+			tx,
+		);
 
 		if (inputData.format === "xml") {
 			const filename = `1C_CommerceML209_${result.package.clinic.prefix1C || "DN"}_${startDateIso.replace(/-/g, "")}.xml`;
@@ -679,9 +691,11 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	};
 
 	const handlePostExport = async ({
+		tx,
 		request,
 		reply,
 	}: {
+		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
@@ -696,7 +710,7 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 				details: parsedBody.error.issues,
 			});
 		}
-		return executeExport(access.organizationId, reply, parsedBody.data);
+		return executeExport(access.organizationId, reply, parsedBody.data, tx);
 	};
 
 	defineStreamRoute(app, {
@@ -706,11 +720,12 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		authOptions: { requireStaffToken: true },
 		handler: handleGetExport,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/export",
 		permission: commerceMlPermission("integrations.commerceml.export"),
 		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
 		handler: handlePostExport,
 	});
 
@@ -719,9 +734,11 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	// ═════════════════════════════════════════════════════════════════════════
 
 	const handleGetCatalog = async ({
+		tx,
 		request,
 		reply,
 	}: {
+		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
@@ -737,13 +754,16 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 			});
 		}
 
-		const res = await CommerceMlService.buildCatalogXml({
-			organizationId: access.organizationId,
-			classifierName: parsedQuery.data.classifierName || "Классификатор стоматологических услуг и материалов",
-			catalogName: parsedQuery.data.catalogName || "Каталог медицинских услуг",
-			includeInactive: parsedQuery.data.includeInactive,
-			priceTypeTitle: parsedQuery.data.priceTypeTitle || "Основной прайс-лист",
-		});
+		const res = await CommerceMlService.buildCatalogXml(
+			{
+				organizationId: access.organizationId,
+				classifierName: parsedQuery.data.classifierName || "Классификатор стоматологических услуг и материалов",
+				catalogName: parsedQuery.data.catalogName || "Каталог медицинских услуг",
+				includeInactive: parsedQuery.data.includeInactive,
+				priceTypeTitle: parsedQuery.data.priceTypeTitle || "Основной прайс-лист",
+			},
+			tx,
+		);
 
 		if (parsedQuery.data.format === "json") {
 			return reply.send(res);
@@ -756,9 +776,11 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	};
 
 	const handleGetOffers = async ({
+		tx,
 		request,
 		reply,
 	}: {
+		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
@@ -774,12 +796,15 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 			});
 		}
 
-		const res = await CommerceMlService.buildOffersXml({
-			organizationId: access.organizationId,
-			warehouseName: parsedQuery.data.warehouseName || "Основной склад клиники",
-			includeZeroStock: parsedQuery.data.includeZeroStock,
-			priceTypeTitle: parsedQuery.data.priceTypeTitle || "Основной прайс-лист",
-		});
+		const res = await CommerceMlService.buildOffersXml(
+			{
+				organizationId: access.organizationId,
+				warehouseName: parsedQuery.data.warehouseName || "Основной склад клиники",
+				includeZeroStock: parsedQuery.data.includeZeroStock,
+				priceTypeTitle: parsedQuery.data.priceTypeTitle || "Основной прайс-лист",
+			},
+			tx,
+		);
 
 		if (parsedQuery.data.format === "json") {
 			return reply.send(res);
@@ -791,14 +816,14 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 			.send(res.xml);
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/catalog",
 		permission: commerceMlPermission("integrations.commerceml.export"),
 		authOptions: { requireStaffToken: true },
 		handler: handleGetCatalog,
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/offers",
 		permission: commerceMlPermission("integrations.commerceml.export"),
@@ -811,9 +836,11 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	// ═════════════════════════════════════════════════════════════════════════
 
 	const handleSync = async ({
+		tx,
 		request,
 		reply,
 	}: {
+		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
@@ -922,15 +949,17 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		const syncResult = await CommerceMlService.syncFrom1C(
 			payloadToSync,
 			access.userId || undefined,
+			tx,
 		);
 		return reply.send(syncResult);
 	};
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/sync",
 		permission: commerceMlPermission("integrations.commerceml.sync"),
 		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
 		handler: handleSync,
 	});
 
@@ -978,7 +1007,7 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		});
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/validate",
 		permission: commerceMlPermission("integrations.commerceml.validate"),
@@ -991,9 +1020,11 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	// ═════════════════════════════════════════════════════════════════════════
 
 	const handleCheckDoublePosting = async ({
+		tx,
 		request,
 		reply,
 	}: {
+		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
@@ -1019,11 +1050,12 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		const check = await CommerceMlService.checkDoublePosting(
 			access.organizationId,
 			parsedBody.data.sha256Hash,
+			tx,
 		);
 		return reply.send(check);
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/check-double-posting",
 		permission: commerceMlPermission("integrations.commerceml.export"),

@@ -1,5 +1,8 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { handleCreateInvoice } from "./handlers/createInvoiceHandler.js";
 import { handleGetInvoiceById } from "./handlers/getInvoiceByIdHandler.js";
 import { handleListInvoices } from "./handlers/listInvoicesHandler.js";
@@ -20,7 +23,7 @@ const INVOICE_CRUD_AUTH_OPTIONS = {
 } as const;
 
 export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<void> {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/invoices/pending",
 		permission: { anyOf: ["finance.read", "clinical.read"] },
@@ -29,7 +32,7 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 	});
 
 	for (const path of ["/api/invoices", "/api/v1/billing/invoices"]) {
-		defineStreamRoute(app, {
+		defineTenantQuery(app, {
 			method: "GET",
 			path,
 			permission: { anyOf: ["finance.read", "clinical.read"] },
@@ -44,11 +47,12 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		"/api/visits/:visitId/invoice",
 		"/api/v1/visits/:visitId/invoice",
 	]) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: { anyOf: ["finance.write", "clinical.write"] },
 			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			idempotency: "optional_header",
 			handler: async ({ request, reply }) => handleCreateInvoice(request, reply),
 		});
 	}
@@ -58,25 +62,27 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		"/api/v1/billing/invoices/:id",
 		"/api/billing/invoices/:id",
 	]) {
-		defineStreamRoute(app, {
+		defineTenantQuery(app, {
 			method: "GET",
 			path,
 			permission: { anyOf: ["finance.read", "clinical.read"] },
 			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
 			handler: async ({ request, reply }) => handleGetInvoiceById(request, reply),
 		});
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "PATCH",
 			path,
 			permission: { anyOf: ["finance.write", "clinical.write"] },
 			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			idempotency: "optional_header",
 			handler: async ({ request, reply }) => handleUpdateInvoice(request, reply),
 		});
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "PUT",
 			path,
 			permission: { anyOf: ["finance.write", "clinical.write"] },
 			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			idempotency: "exempt_idempotent_put_or_delete",
 			handler: async ({ request, reply }) => handleUpdateInvoice(request, reply),
 		});
 	}

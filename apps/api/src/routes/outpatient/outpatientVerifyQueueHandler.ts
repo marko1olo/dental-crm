@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { StreamRouteContext } from "../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../core/routeFactories.js";
 import {
 	buildDescTimestampIdKeysetCondition,
 	decodeTimestampIdCursor,
@@ -8,11 +8,11 @@ import { outpatientVerifications, patients, users, visits } from "../../db/schem
 import { getVerifyQueueQuerySchema } from "./outpatientTypes.js";
 
 export async function getVerifyQueueHandler({
+	tx,
 	organizationId: orgId,
 	request,
 	reply,
-	runReadTx,
-}: StreamRouteContext) {
+}: TenantQueryContext) {
 	const parsed = getVerifyQueueQuerySchema.safeParse(request.query);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -33,33 +33,31 @@ export async function getVerifyQueueHandler({
 	);
 	if (cursorCond) conditions.push(cursorCond);
 
-	const queue = await runReadTx(async (tx) =>
-		tx
-			.select({
-				id: outpatientVerifications.id,
-				visitId: outpatientVerifications.visitId,
-				patientId: outpatientVerifications.patientId,
-				patientFullName: patients.fullName,
-				doctorId: outpatientVerifications.doctorId,
-				doctorFullName: users.fullName,
-				cmoUserId: outpatientVerifications.cmoUserId,
-				status: outpatientVerifications.status,
-				rejectionReason: outpatientVerifications.rejectionReason,
-				submittedAt: outpatientVerifications.submittedAt,
-				verifiedAt: outpatientVerifications.verifiedAt,
-				editableDeadline: outpatientVerifications.editableDeadline,
-				visitComplaint: visits.complaint,
-				visitDiagnosis: visits.diagnosis,
-				visitStatus: visits.status,
-			})
-			.from(outpatientVerifications)
-			.innerJoin(patients, eq(outpatientVerifications.patientId, patients.id))
-			.innerJoin(users, eq(outpatientVerifications.doctorId, users.id))
-			.innerJoin(visits, eq(outpatientVerifications.visitId, visits.id))
-			.where(and(...conditions))
-			.orderBy(desc(outpatientVerifications.editableDeadline), desc(outpatientVerifications.id))
-			.limit(parsed.data.limit),
-	);
+	const queue = await tx
+		.select({
+			id: outpatientVerifications.id,
+			visitId: outpatientVerifications.visitId,
+			patientId: outpatientVerifications.patientId,
+			patientFullName: patients.fullName,
+			doctorId: outpatientVerifications.doctorId,
+			doctorFullName: users.fullName,
+			cmoUserId: outpatientVerifications.cmoUserId,
+			status: outpatientVerifications.status,
+			rejectionReason: outpatientVerifications.rejectionReason,
+			submittedAt: outpatientVerifications.submittedAt,
+			verifiedAt: outpatientVerifications.verifiedAt,
+			editableDeadline: outpatientVerifications.editableDeadline,
+			visitComplaint: visits.complaint,
+			visitDiagnosis: visits.diagnosis,
+			visitStatus: visits.status,
+		})
+		.from(outpatientVerifications)
+		.innerJoin(patients, eq(outpatientVerifications.patientId, patients.id))
+		.innerJoin(users, eq(outpatientVerifications.doctorId, users.id))
+		.innerJoin(visits, eq(outpatientVerifications.visitId, visits.id))
+		.where(and(...conditions))
+		.orderBy(desc(outpatientVerifications.editableDeadline), desc(outpatientVerifications.id))
+		.limit(parsed.data.limit);
 
 	const now = Date.now();
 	const itemsWithLockStatus = queue.map((item) => ({

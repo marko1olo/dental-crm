@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { denteTelegramBotConfigs } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { TelegramBotPresetsEngine } from "../TelegramBotPresets.js";
@@ -314,10 +314,11 @@ export class TelegramHostingCoreService {
 	 */
 	static async getBotStatus(
 		params: GetBotStatusParams,
+		externalTx?: TenantDb,
 	): Promise<GetBotStatusResult> {
 		const botConfigId = params.botConfigId || "default";
 
-		const [config] = await withTenantReadCtx(params.organizationId, async (tx) =>
+		const loadConfig = async (tx: TenantDb) =>
 			tx
 				.select()
 				.from(denteTelegramBotConfigs)
@@ -328,8 +329,10 @@ export class TelegramHostingCoreService {
 						eq(denteTelegramBotConfigs.isActive, true),
 					),
 				)
-				.limit(1),
-		);
+				.limit(1);
+		const [config] = externalTx
+			? await loadConfig(externalTx)
+			: await withTenantReadCtx(params.organizationId, loadConfig);
 
 		if (!config || config.mode === "disabled" || !config.tokenSecretRef) {
 			return {
@@ -369,10 +372,11 @@ export class TelegramHostingCoreService {
 	 */
 	static async disconnectBot(
 		params: DisconnectBotParams,
+		externalTx?: TenantDb,
 	): Promise<DisconnectBotResult> {
 		const botConfigId = params.botConfigId || "default";
 
-		await withTenantWriteCtx(params.organizationId, async (tx) =>
+		const runDisconnect = async (tx: TenantDb) =>
 			tx
 				.update(denteTelegramBotConfigs)
 				.set({
@@ -385,8 +389,12 @@ export class TelegramHostingCoreService {
 						eq(denteTelegramBotConfigs.organizationId, params.organizationId),
 						eq(denteTelegramBotConfigs.botConfigId, botConfigId),
 					),
-				),
-		);
+				);
+		if (externalTx) {
+			await runDisconnect(externalTx);
+		} else {
+			await withTenantWriteCtx(params.organizationId, runDisconnect);
+		}
 
 		TelegramBotInstancePool.unregisterInstance(params.organizationId, botConfigId);
 

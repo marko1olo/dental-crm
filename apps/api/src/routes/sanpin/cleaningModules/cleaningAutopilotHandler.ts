@@ -5,6 +5,7 @@
  */
 
 import { and, gte, lte, eq } from "drizzle-orm";
+import { onTenantTxCommit } from "../../../db/rls.js";
 import { generalCleaningLogs } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
@@ -17,9 +18,9 @@ const DEFAULT_CLINIC_ROOMS = [
 ];
 
 export async function handlePostCleaningAutopilotMonth({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	reply,
 }: SanpinStreamContext) {
 	const now = new Date();
@@ -35,63 +36,67 @@ export async function handlePostCleaningAutopilotMonth({
 	const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
 	const monthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
 
-	const created = await runWriteTx(async (tx) => {
-		const existing = await tx
-			.select({
-				scheduledDate: generalCleaningLogs.scheduledDate,
-				roomName: generalCleaningLogs.roomName,
-			})
-			.from(generalCleaningLogs)
-			.where(
-				and(
-					eq(generalCleaningLogs.organizationId, organizationId),
-					gte(generalCleaningLogs.scheduledDate, monthStart),
-					lte(generalCleaningLogs.scheduledDate, monthEnd),
-				),
-			);
+	const existing = await tx
+		.select({
+			scheduledDate: generalCleaningLogs.scheduledDate,
+			roomName: generalCleaningLogs.roomName,
+		})
+		.from(generalCleaningLogs)
+		.where(
+			and(
+				eq(generalCleaningLogs.organizationId, organizationId),
+				gte(generalCleaningLogs.scheduledDate, monthStart),
+				lte(generalCleaningLogs.scheduledDate, monthEnd),
+			),
+		);
 
-		const existingKeys = new Set(existing.map((e) => `${e.scheduledDate}::${e.roomName}`));
+	const existingKeys = new Set(existing.map((e) => `${e.scheduledDate}::${e.roomName}`));
 
-		const entriesToInsert: Array<typeof generalCleaningLogs.$inferInsert> = [];
+	const entriesToInsert: Array<typeof generalCleaningLogs.$inferInsert> = [];
 
-		for (const day of cleaningDays) {
-			const scheduledDateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-			const actualDate = new Date(year, month, day, 8, 0, 0);
-			const isPastOrToday = actualDate <= now;
+	for (const day of cleaningDays) {
+		const scheduledDateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+		const actualDate = new Date(year, month, day, 8, 0, 0);
+		const isPastOrToday = actualDate <= now;
 
-			for (const room of DEFAULT_CLINIC_ROOMS) {
-				const key = `${scheduledDateStr}::${room.name}`;
-				if (existingKeys.has(key)) continue;
+		for (const room of DEFAULT_CLINIC_ROOMS) {
+			const key = `${scheduledDateStr}::${room.name}`;
+			if (existingKeys.has(key)) continue;
 
-				entriesToInsert.push({
-					organizationId,
-					cleaningType: "general",
-					scheduledDate: scheduledDateStr,
-					actualDateTime: actualDate,
-					roomName: room.name,
-					treatedAreaM2: room.area,
-					disinfectantName: "Аламинол 1.5%",
-					activeIngredient: "ЧАС + Глутаровый альдегид",
-					solutionConcentrationPercent: "1.5",
-					applicationMethod: "wiping",
-					exposureTimeMinutes: 60,
-					uvIrradiationMinutes: 60,
-					ventilationMinutes: 15,
-					operatorId: principal?.userId ?? null,
-					status: isPastOrToday ? "completed" : "scheduled",
-					notes: "График генеральных уборок (интервал 7 дней)",
+			entriesToInsert.push({
+				organizationId,
+				cleaningType: "general",
+				scheduledDate: scheduledDateStr,
+				actualDateTime: actualDate,
+				roomName: room.name,
+				treatedAreaM2: room.area,
+				disinfectantName: "Аламинол 1.5%",
+				activeIngredient: "ЧАС + Глутаровый альдегид",
+				solutionConcentrationPercent: "1.5",
+				applicationMethod: "wiping",
+				exposureTimeMinutes: 60,
+				uvIrradiationMinutes: 60,
+				ventilationMinutes: 15,
+				operatorId: principal?.userId ?? null,
+				status: isPastOrToday ? "completed" : "scheduled",
+				notes: "График генеральных уборок (интервал 7 дней)",
+			});
+		}
+	}
+
+	const created =
+		entriesToInsert.length === 0
+			? []
+			: await tx.insert(generalCleaningLogs).values(entriesToInsert).returning();
+
+	if (created.length > 0) {
+		onTenantTxCommit(() => {
+			for (const log of created) {
+				wsBroker.broadcastToOrganization(organizationId, {
+					type: "SANPIN_CLEANING_ADDED",
+					payload: log,
 				});
 			}
-		}
-
-		if (entriesToInsert.length === 0) return [];
-		return tx.insert(generalCleaningLogs).values(entriesToInsert).returning();
-	});
-
-	for (const log of created) {
-		wsBroker.broadcastToOrganization(organizationId, {
-			type: "SANPIN_CLEANING_ADDED",
-			payload: log,
 		});
 	}
 

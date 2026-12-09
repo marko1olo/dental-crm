@@ -1,5 +1,6 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { onTenantTxCommit } from "../../../../db/rls.js";
 import {
 	bactericidalEquipments,
 	bactericidalIrradiatorLogs,
@@ -14,9 +15,9 @@ import {
 import { morningShiftBodySchema } from "../bactericidalSchemas.js";
 
 export async function handleOpenMorningShift({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -33,80 +34,23 @@ export async function handleOpenMorningShift({
 	const targetEquipmentId = body.equipmentId ? String(body.equipmentId) : undefined;
 	const operatorId = principal?.userId ?? null;
 
-	const results = await runWriteTx(async (tx) => {
-		const dateStr =
-			explicitDate ??
-			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
-		const activeEquipments = await tx
-			.select()
-			.from(bactericidalEquipments)
-			.where(
-				and(
-					eq(bactericidalEquipments.organizationId, organizationId),
-					eq(bactericidalEquipments.isCommissioned, true),
-					targetEquipmentId ? eq(bactericidalEquipments.id, targetEquipmentId) : undefined,
-				),
-			)
-			.orderBy(asc(bactericidalEquipments.id))
-			.for("update");
+	const dateStr =
+		explicitDate ??
+		todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
+	const activeEquipments = await tx
+		.select()
+		.from(bactericidalEquipments)
+		.where(
+			and(
+				eq(bactericidalEquipments.organizationId, organizationId),
+				eq(bactericidalEquipments.isCommissioned, true),
+				targetEquipmentId ? eq(bactericidalEquipments.id, targetEquipmentId) : undefined,
+			),
+		)
+		.orderBy(asc(bactericidalEquipments.id))
+		.for("update");
 
-		if (activeEquipments.length === 0) {
-			return null;
-		}
-
-		const txResults: Array<{ equipmentId: string; deviceBrand: string; newTotalHours: number; status: string }> = [];
-
-		for (const eqItem of activeEquipments) {
-			const prevHours = Number(eqItem.totalOperatingHours);
-			const newTotalHours = calculateCumulativeOperatingHours(prevHours, durationMinutes);
-			const lampLife = calculateBactericidalLampResource(newTotalHours, eqItem.maxLampHours);
-
-			await tx
-				.update(bactericidalEquipments)
-				.set({
-					totalOperatingHours: String(newTotalHours),
-					lampStatus: lampLife.status,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(bactericidalEquipments.id, eqItem.id),
-						eq(bactericidalEquipments.organizationId, organizationId),
-					),
-				);
-
-			const startTime = new Date(`${dateStr}T07:30:00Z`);
-			const endTime = new Date(`${dateStr}T08:00:00Z`);
-
-			const notesText =
-				(body.notes as string) ||
-				"Открыть утреннюю смену (бактерицидная обработка 30 мин + норма): предоперационная подготовка воздуха по СанПиН 3.3686-21 и Р 3.5.1904-04.";
-
-			await tx.insert(bactericidalIrradiatorLogs).values({
-				organizationId,
-				equipmentId: eqItem.id,
-				date: dateStr,
-				sessionStartTime: startTime,
-				sessionEndTime: endTime,
-				durationMinutes,
-				operatingMode: "pre_op_preparation",
-				cumulativeHoursAfterSession: String(newTotalHours),
-				operatorId,
-				notes: notesText,
-			});
-
-			txResults.push({
-				equipmentId: eqItem.id,
-				deviceBrand: eqItem.deviceBrand,
-				newTotalHours,
-				status: lampLife.status,
-			});
-		}
-
-		return txResults;
-	});
-
-	if (!results || results.length === 0) {
+	if (activeEquipments.length === 0) {
 		return reply.code(400).send({
 			error: "NoActiveEquipments",
 			message: targetEquipmentId
@@ -115,9 +59,60 @@ export async function handleOpenMorningShift({
 		});
 	}
 
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_BACTERICIDAL_BATCH_UPDATED",
-		payload: { results },
+	const results: Array<{ equipmentId: string; deviceBrand: string; newTotalHours: number; status: string }> = [];
+
+	for (const eqItem of activeEquipments) {
+		const prevHours = Number(eqItem.totalOperatingHours);
+		const newTotalHours = calculateCumulativeOperatingHours(prevHours, durationMinutes);
+		const lampLife = calculateBactericidalLampResource(newTotalHours, eqItem.maxLampHours);
+
+		await tx
+			.update(bactericidalEquipments)
+			.set({
+				totalOperatingHours: String(newTotalHours),
+				lampStatus: lampLife.status,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(bactericidalEquipments.id, eqItem.id),
+					eq(bactericidalEquipments.organizationId, organizationId),
+				),
+			);
+
+		const startTime = new Date(`${dateStr}T07:30:00Z`);
+		const endTime = new Date(`${dateStr}T08:00:00Z`);
+
+		const notesText =
+			(typeof body.notes === "string" && body.notes.trim()) ||
+			"Открыть утреннюю смену (бактерицидная обработка 30 мин + норма): предоперационная подготовка воздуха по СанПиН 3.3686-21 и Р 3.5.1904-04.";
+
+		await tx.insert(bactericidalIrradiatorLogs).values({
+			organizationId,
+			equipmentId: eqItem.id,
+			date: dateStr,
+			sessionStartTime: startTime,
+			sessionEndTime: endTime,
+			durationMinutes,
+			operatingMode: "pre_op_preparation",
+			cumulativeHoursAfterSession: String(newTotalHours),
+			operatorId,
+			notes: notesText,
+		});
+
+		results.push({
+			equipmentId: eqItem.id,
+			deviceBrand: eqItem.deviceBrand,
+			newTotalHours,
+			status: lampLife.status,
+		});
+	}
+
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_BACTERICIDAL_BATCH_UPDATED",
+			payload: { results },
+		});
 	});
 
 	return reply.code(201).send({

@@ -14,18 +14,21 @@ import {
 	kopecksToNumericString,
 	rublesToKopecks,
 } from "@dental/shared";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { inventoryItems, organizations, warehouses } from "../../../db/schema.js";
 import type { ExportOffersParams, OneCOffersXmlResult } from "./types.js";
 
 /**
  * Builds CommerceML 2.09 `offers.xml` package with inventory stocks and material offers.
  */
-export async function buildOffersXml(params: ExportOffersParams): Promise<OneCOffersXmlResult> {
+export async function buildOffersXml(
+	params: ExportOffersParams,
+	externalTx?: TenantDb,
+): Promise<OneCOffersXmlResult> {
 	const orgId = params.organizationId;
 	const generatedAtIso = new Date().toISOString();
 
-	const { org, items, defaultWarehouse } = await withTenantReadCtx(orgId, async (tx) => {
+	const runLoad = async (tx: TenantDb) => {
 		const [foundOrg] = await tx
 			.select()
 			.from(organizations)
@@ -58,7 +61,10 @@ export async function buildOffersXml(params: ExportOffersParams): Promise<OneCOf
 			items: foundItems,
 			defaultWarehouse: foundWh ?? null,
 		};
-	});
+	};
+	const { org, items, defaultWarehouse } = externalTx
+		? await runLoad(externalTx)
+		: await withTenantReadCtx(orgId, runLoad);
 
 	const orgName = org?.name || "";
 	const orgInn = org?.inn || "";

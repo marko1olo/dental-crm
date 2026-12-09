@@ -11,7 +11,7 @@ import {
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { recordAuditEvent } from "../../../audit.js";
-import type { TenantDb } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import { preSterilizationCleaningLogs, users } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
@@ -50,9 +50,9 @@ export async function handleGetPso({
 }
 
 export async function handlePostPso({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -94,52 +94,49 @@ export async function handlePostPso({
 		data.isSudanNegative ?? true,
 	);
 
-	const [log] = await runWriteTx(async (tx) => {
-		const [created] = await tx
-			.insert(preSterilizationCleaningLogs)
-			.values({
-				organizationId,
-				testType: data.testType,
-				batchItemCount: data.batchItemCount,
-				testedSampleCount: data.testedSampleCount,
-				isAzopyramNegative: data.isAzopyramNegative,
-				isPhenolphthaleinNegative: data.isPhenolphthaleinNegative,
-				isBatchApproved: evaluation.isBatchApproved,
-				detergentBrand: data.detergentBrand ?? null,
-				rejectionReason: evaluation.rejectionReason,
-				operatorId: data.operatorId ?? actorUserId,
-				notes: data.notes ? `${data.instrumentName} | ${data.notes}` : data.instrumentName,
-				timestamp: new Date(),
-			})
-			.returning();
+	const [log] = await tx
+		.insert(preSterilizationCleaningLogs)
+		.values({
+			organizationId,
+			testType: data.testType,
+			batchItemCount: data.batchItemCount,
+			testedSampleCount: data.testedSampleCount,
+			isAzopyramNegative: data.isAzopyramNegative,
+			isPhenolphthaleinNegative: data.isPhenolphthaleinNegative,
+			isBatchApproved: evaluation.isBatchApproved,
+			detergentBrand: data.detergentBrand ?? null,
+			rejectionReason: evaluation.rejectionReason,
+			operatorId: data.operatorId ?? actorUserId,
+			notes: data.notes ? `${data.instrumentName} | ${data.notes}` : data.instrumentName,
+			timestamp: new Date(),
+		})
+		.returning();
 
-		if (created) {
-			await recordAuditEvent({
-				organizationId,
-				actorUserId,
-				entityType: "sanpin_pso_log",
-				entityId: created.id,
-				action: "pso_log_created",
-				reason: `Создана запись ПСО контроля ${created.testType}: ${created.notes || ""}, партия: ${created.batchItemCount} шт, допуск: ${created.isBatchApproved ? "Да" : "Нет"}`,
-				tx,
+	if (log) {
+		await recordAuditEvent({
+			organizationId,
+			actorUserId,
+			entityType: "sanpin_pso_log",
+			entityId: log.id,
+			action: "pso_log_created",
+			reason: `Создана запись ПСО контроля ${log.testType}: ${log.notes || ""}, партия: ${log.batchItemCount} шт, допуск: ${log.isBatchApproved ? "Да" : "Нет"}`,
+			tx,
+		});
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(organizationId, {
+				type: "SANPIN_PSO_ADDED",
+				payload: log,
 			});
-		}
-
-		return [created];
-	});
-
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_PSO_ADDED",
-		payload: log,
-	});
+		});
+	}
 
 	return reply.code(201).send({ success: true, log, evaluation });
 }
 
 export async function handleDeletePso({
+	tx,
 	principal,
 	organizationId,
-	runWriteTx,
 	request: req,
 	reply,
 }: SanpinStreamContext) {
@@ -167,37 +164,33 @@ export async function handleDeletePso({
 	}
 	const id = idParsed.data;
 	const actorUserId = principal?.userId ?? null;
-	const [deleted] = await runWriteTx(async (tx) => {
-		const [res] = await tx
-			.delete(preSterilizationCleaningLogs)
-			.where(
-				and(
-					eq(preSterilizationCleaningLogs.id, id),
-					eq(preSterilizationCleaningLogs.organizationId, organizationId),
-				),
-			)
-			.returning();
-
-		if (res) {
-			await recordAuditEvent({
-				organizationId,
-				actorUserId,
-				entityType: "sanpin_pso_log",
-				entityId: id,
-				action: "pso_log_deleted",
-				reason: `Удалена запись ПСО контроля ${res.testType}: ${res.notes || ""}`,
-				tx,
-			});
-		}
-
-		return [res];
-	});
+	const [deleted] = await tx
+		.delete(preSterilizationCleaningLogs)
+		.where(
+			and(
+				eq(preSterilizationCleaningLogs.id, id),
+				eq(preSterilizationCleaningLogs.organizationId, organizationId),
+			),
+		)
+		.returning();
 
 	if (!deleted) return reply.code(404).send({ error: "NotFound", message: "Запись не найдена" });
 
-	wsBroker.broadcastToOrganization(organizationId, {
-		type: "SANPIN_PSO_DELETED",
-		payload: { id },
+	await recordAuditEvent({
+		organizationId,
+		actorUserId,
+		entityType: "sanpin_pso_log",
+		entityId: id,
+		action: "pso_log_deleted",
+		reason: `Удалена запись ПСО контроля ${deleted.testType}: ${deleted.notes || ""}`,
+		tx,
+	});
+
+	onTenantTxCommit(() => {
+		wsBroker.broadcastToOrganization(organizationId, {
+			type: "SANPIN_PSO_DELETED",
+			payload: { id },
+		});
 	});
 
 	return { success: true, id };

@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { TenantTxRunner } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 export const SANPIN_AUTH_OPTIONS = {
@@ -7,11 +7,12 @@ export const SANPIN_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 } as const;
 
-export interface SanpinStreamContext {
+export interface SanpinMutationContext {
+	tx: TenantDb;
 	principal: VerifiedPrincipal | null;
 	organizationId: string;
-	runReadTx: TenantTxRunner;
-	runWriteTx: TenantTxRunner;
 	request: FastifyRequest;
 	reply: FastifyReply;
 }
+
+export type SanpinStreamContext = SanpinMutationContext;
