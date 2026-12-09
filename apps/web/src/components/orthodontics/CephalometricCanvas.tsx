@@ -53,9 +53,14 @@ export interface CephalometricCanvasProps {
 	readonly aiBackendPref?: string | undefined;
 	readonly onChangeAiBackendPref?: ((pref: string) => void) | undefined;
 	readonly aiInferenceStats?: unknown;
+	readonly darkroom?: boolean | undefined;
 	readonly children?: React.ReactNode | undefined;
 	readonly className?: string | undefined;
 }
+
+const LANDMARK_DISPLAY_LABELS: Readonly<Record<string, string>> = {
+	Pog_prime: "Pog'",
+};
 
 const LANDMARK_COLORS: Record<string, string> = {
 	S: "var(--primary)",
@@ -103,6 +108,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 	showLabels = true,
 	scaleMmPerPixel = 0.15,
 	onScaleChange,
+	darkroom = false,
 	children,
 	className,
 }) => {
@@ -336,13 +342,11 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 	const pL1t = getPt("L1t") || getPt("L1T");
 	const pL1a = getPt("L1a") || getPt("L1A");
 
-	return (
+	const stageViewport = (
 		<div
-			ref={containerRef}
-			data-testid="cephalometric-canvas"
-			className={`w-full h-full relative select-none overflow-hidden bg-[var(--paper-strong)] flex items-center justify-center ${
+			className={`relative w-full ${darkroom ? "aspect-[800/560] max-h-[215px] sm:max-h-none" : "h-full"} overflow-hidden flex items-center justify-center ${
 				isHandToolActive ? (isPanning ? "cursor-grabbing" : "cursor-grab") : ""
-			} ${className || ""}`}
+			}`}
 			onDrop={handleDrop}
 			onDragOver={(e) => e.preventDefault()}
 			onPointerDown={handlePointerDown}
@@ -423,7 +427,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							{showPolygon && pS && pN && pA && pB && pMe && pGo && (
 								<polygon
 									points={`${pS.x},${pS.y} ${pN.x},${pN.y} ${pA.x},${pA.y} ${pB.x},${pB.y} ${pPog ? `${pPog.x},${pPog.y} ` : ""}${pGn ? `${pGn.x},${pGn.y} ` : ""}${pMe.x},${pMe.y} ${pGo.x},${pGo.y}`}
-									fill="var(--primary-subtle, rgba(13, 148, 136, 0.08))"
+									fill={darkroom ? "rgba(13, 148, 136, 0.14)" : "var(--primary-subtle, rgba(13, 148, 136, 0.08))"}
 									stroke="var(--primary)"
 									strokeWidth="1.5"
 									strokeDasharray="4 3"
@@ -547,6 +551,8 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 								const isActive = key === activeTargetKey || key === draggingKey;
 								const color = LANDMARK_COLORS[key] || "var(--primary)";
 
+								const displayLabel = LANDMARK_DISPLAY_LABELS[key] ?? key;
+
 								return (
 									<g
 										key={key}
@@ -588,7 +594,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 												<rect
 													x="-2"
 													y="-10"
-													width={key.length * 8 + 6}
+													width={displayLabel.length * 8 + 6}
 													height="14"
 													rx="3"
 													fill="rgba(2, 6, 23, 0.85)"
@@ -599,7 +605,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 													fontWeight="bold"
 													fontFamily="system-ui, sans-serif"
 												>
-													{key}
+													{displayLabel}
 												</text>
 											</g>
 										)}
@@ -683,13 +689,23 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 			{isCalibrating && imageUrl && (
 				<div
 					data-testid="ceph-calibration-panel"
-					className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center gap-2 p-2 rounded-xl bg-[var(--paper-strong)]/95 border border-[var(--line)] backdrop-blur-md shadow-xl text-xs text-[var(--ink)] max-w-[94vw]"
+					className={`absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center gap-2 p-2 rounded-xl backdrop-blur-md shadow-xl text-xs max-w-[94vw] ${
+						darkroom
+							? "bg-[#0e1620]/95 border border-[#2a394a] text-slate-100"
+							: "bg-[var(--paper-strong)]/95 border border-[var(--line)] text-[var(--ink)]"
+					}`}
 				>
 					<div className="flex items-center gap-1.5 font-medium pl-1">
 						<Ruler className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Калибровка масштаба:</span>
 					</div>
-					<div className="flex items-center p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
+					<div
+						className={`flex items-center p-0.5 rounded-xl border ${
+							darkroom
+								? "bg-[#162230] border-[#2a394a]"
+								: "bg-[var(--paper-soft)] border-[var(--line)]"
+						}`}
+					>
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -697,8 +713,12 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							onClick={() => setCalibDistanceMm(10)}
 							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 10
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+									? darkroom
+										? "bg-[#0e1620] text-slate-100"
+										: "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+									: darkroom
+										? "text-slate-400"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>
 							10 мм
@@ -710,15 +730,19 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							onClick={() => setCalibDistanceMm(50)}
 							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 50
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+									? darkroom
+										? "bg-[#0e1620] text-slate-100"
+										: "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+									: darkroom
+										? "text-slate-400"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>
 							50 мм
 						</DenteButton>
 					</div>
-					<div className="font-mono text-[var(--ink-muted)] tabular-nums px-1">
-						{calibPixelDist.toFixed(1)} px → <strong className="text-[var(--primary)]">{calculatedScale.toFixed(4)} мм/px</strong>
+					<div className={`font-mono tabular-nums px-1 ${darkroom ? "text-slate-300" : "text-[var(--ink-muted)]"}`}>
+						{calibPixelDist.toFixed(1)} px → <strong className={darkroom ? "text-[#5eead4]" : "text-[var(--primary)]"}>{calculatedScale.toFixed(4)} мм/px</strong>
 					</div>
 					<div className="flex items-center gap-1.5 ml-auto">
 						<DenteButton
@@ -735,92 +759,143 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={() => setIsCalibrating(false)}
-							className="h-8 min-h-0 px-2.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							className={`h-8 min-h-0 px-2.5 rounded-lg ${
+								darkroom
+									? "!bg-[#162230] !border-[#2a394a] !text-slate-200"
+									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							}`}
 						>
 							Отмена
 						</DenteButton>
 					</div>
 				</div>
 			)}
+		</div>
+	);
 
-			{/* Тулбар управления масштабом ТРГ (Apple HIG тач-таргеты >= 44x44px) */}
-			{imageUrl && (
-				<div className="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--paper-strong)]/90 border border-[var(--line)] backdrop-blur-md shadow-lg">
-					<DenteButton
-						type="button"
-						variant={isHandToolActive ? "primary" : "ghost"}
-						size="md"
-						data-testid="ceph-hand-pan-toggle"
-						onClick={() => setIsHandToolActive((prev) => !prev)}
-						className={`min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg ${
-							isHandToolActive
-								? "shadow-xs"
+	const zoomToolbar = imageUrl ? (
+		<div
+			className={
+				darkroom
+					? "w-full flex items-center justify-between gap-1 px-2 sm:px-2.5 py-1.5 border-t border-[#1f2c3a] bg-[#0e1620] text-slate-200"
+					: "absolute bottom-3 left-3 z-10 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--paper-strong)]/90 border border-[var(--line)] backdrop-blur-md shadow-lg"
+			}
+		>
+			<div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
+				<DenteButton
+					type="button"
+					variant={isHandToolActive ? "primary" : "ghost"}
+					size={darkroom ? "sm" : "md"}
+					data-testid="ceph-hand-pan-toggle"
+					onClick={() => setIsHandToolActive((prev) => !prev)}
+					className={`${
+						darkroom
+							? "min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg"
+							: "min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg"
+					} ${
+						isHandToolActive
+							? "shadow-xs"
+							: darkroom
+								? "!text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						}`}
-						title="Режим панорамирования (Рука / Space / Колесико)"
-						aria-label="Режим панорамирования"
-					>
-						<Hand size={18} />
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="md"
-						onClick={() => setZoom((z) => Math.min(3, z + 0.2))}
-						className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						title="Увеличить снимок"
-						aria-label="Увеличить снимок"
-					>
-						<ZoomIn size={18} />
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="md"
-						onClick={() => setZoom((z) => Math.max(0.5, z - 0.2))}
-						className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						title="Уменьшить снимок"
-						aria-label="Уменьшить снимок"
-					>
-						<ZoomOut size={18} />
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="md"
-						onClick={() => {
-							setZoom(1);
-							setPan({ x: 0, y: 0 });
-						}}
-						className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						title="Сбросить зум и панорамирование"
-						aria-label="Сбросить зум и панорамирование"
-					>
-						<RotateCcw size={18} />
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant={isCalibrating ? "primary" : "ghost"}
-						size="md"
-						data-testid="ceph-calibration-toggle"
-						onClick={() => setIsCalibrating((prev) => !prev)}
-						leftIcon={<Ruler size={16} />}
-						className={`min-h-[44px] h-11 px-3 rounded-lg text-xs font-medium ${
-							isCalibrating
-								? "shadow-xs"
+					}`}
+					title="Режим панорамирования (Рука / Space / Колесико)"
+					aria-label="Режим панорамирования"
+				>
+					<Hand size={darkroom ? 16 : 18} />
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size={darkroom ? "sm" : "md"}
+					onClick={() => setZoom((z) => Math.min(3, z + 0.2))}
+					className={
+						darkroom
+							? "min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
+							: "min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+					}
+					title="Увеличить снимок"
+					aria-label="Увеличить снимок"
+				>
+					<ZoomIn size={darkroom ? 16 : 18} />
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size={darkroom ? "sm" : "md"}
+					onClick={() => setZoom((z) => Math.max(0.5, z - 0.2))}
+					className={
+						darkroom
+							? "min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
+							: "min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+					}
+					title="Уменьшить снимок"
+					aria-label="Уменьшить снимок"
+				>
+					<ZoomOut size={darkroom ? 16 : 18} />
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size={darkroom ? "sm" : "md"}
+					onClick={() => {
+						setZoom(1);
+						setPan({ x: 0, y: 0 });
+					}}
+					className={
+						darkroom
+							? "min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
+							: "min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+					}
+					title="Сбросить зум и панорамирование"
+					aria-label="Сбросить зум и панорамирование"
+				>
+					<RotateCcw size={darkroom ? 16 : 18} />
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant={isCalibrating ? "primary" : "ghost"}
+					size={darkroom ? "sm" : "md"}
+					data-testid="ceph-calibration-toggle"
+					onClick={() => setIsCalibrating((prev) => !prev)}
+					leftIcon={<Ruler size={darkroom ? 15 : 16} />}
+					className={`${
+						darkroom
+							? "min-h-[36px] max-md:min-h-[44px] !px-2 max-md:!text-xs rounded-lg text-xs font-medium"
+							: "min-h-[44px] h-11 px-3 rounded-lg text-xs font-medium"
+					} ${
+						isCalibrating
+							? "shadow-xs"
+							: darkroom
+								? "!text-slate-200 hover:!text-white hover:!bg-[#1b2736]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-						}`}
-						title="Интерактивная двухточечная калибровка линейки (10/50 мм)"
-						aria-label="Калибровка линейки"
-					>
-						<span className="hidden sm:inline">Линейка {scaleMmPerPixel ? `(${scaleMmPerPixel.toFixed(3)} мм/px)` : ""}</span>
-					</DenteButton>
-					<span className="text-xs font-mono text-[var(--primary)] px-2 font-bold tabular-nums">
-						{Math.round(zoom * 100)}%
+					}`}
+					title="Интерактивная двухточечная калибровка линейки (10/50 мм)"
+					aria-label="Калибровка линейки"
+				>
+					<span className={darkroom ? "" : "hidden sm:inline"}>
+						Линейка{scaleMmPerPixel ? <span className="hidden sm:inline"> ({scaleMmPerPixel.toFixed(3)} мм/px)</span> : null}
 					</span>
-				</div>
-			)}
+				</DenteButton>
+			</div>
+			<span className={`text-xs font-mono px-1 font-semibold tabular-nums shrink-0 ${darkroom ? "text-[#5eead4]" : "text-[var(--primary)]"}`}>
+				{Math.round(zoom * 100)}%
+			</span>
+		</div>
+	) : null;
 
+	return (
+		<div
+			ref={containerRef}
+			data-testid="cephalometric-canvas"
+			className={
+				darkroom
+					? `w-full relative select-none overflow-hidden flex flex-col bg-[#070b10] text-slate-100 ${className || ""}`
+					: `w-full h-full relative select-none overflow-hidden flex items-center justify-center bg-[var(--paper-strong)] ${className || ""}`
+			}
+		>
+			{stageViewport}
+			{zoomToolbar}
 			{children}
 		</div>
 	);

@@ -443,9 +443,29 @@ function resolveStudioOverlay(
 		key === "orthodontics" ||
 		key === "ortho-studio" ||
 		key === "ortho-protocol" ||
-		isTruthyParam(params, "ortho", "orthodontics")
+		key === "ortho-inbox" ||
+		isTruthyParam(params, "ortho", "orthodontics", "ortho-inbox")
 	) {
-		return { preferredView: "visit", studio: { kind: "orthodontics", patientId } };
+		return {
+			preferredView: "visit",
+			studio: {
+				kind: "orthodontics",
+				patientId,
+				...(key === "ortho-inbox" || isTruthyParam(params, "ortho-inbox")
+					? { initialTab: "remote_inbox" as const }
+					: {}),
+			},
+		};
+	}
+
+	// 10b. DSD 2.0 Smile Design
+	if (key === "dsd" || key === "dsd2" || key === "smile-design" || isTruthyParam(params, "dsd", "dsd2", "smile-design")) {
+		return { preferredView: "visit", studio: { kind: "dsd", patientId } };
+	}
+
+	// 10c. Gnathology & TMJ Studio
+	if (key === "gnathology" || key === "tmj" || key === "vnchs" || isTruthyParam(params, "gnathology", "tmj")) {
+		return { preferredView: "visit", studio: { kind: "gnathology", patientId } };
 	}
 
 	// 11. Hygiene
@@ -482,20 +502,14 @@ function resolveStudioOverlay(
 		key === "photo" ||
 		key === "photo-protocol" ||
 		key === "photo-qr" ||
-		key === "dsd" ||
-		key === "smile-design" ||
-		isTruthyParam(params, "photo", "photo-protocol", "photo-qr", "dsd", "smile-design")
+		isTruthyParam(params, "photo", "photo-protocol", "photo-qr")
 	) {
 		return {
 			preferredView: "visit",
 			studio: {
 				kind: "photo_protocol",
 				patientId,
-				mode: key === "dsd" || key === "smile-design" || isTruthyParam(params, "dsd")
-					? "dsd"
-					: key === "photo-qr" || isTruthyParam(params, "photo-qr")
-						? "qr"
-						: "grid",
+				mode: key === "photo-qr" || isTruthyParam(params, "photo-qr") ? "qr" : "grid",
 			},
 		};
 	}

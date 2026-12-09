@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from "react";
+import { CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import {
 	PSR_CODES_CATALOG,
@@ -29,13 +30,42 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 	onToggleAsterisk,
 }) => {
 	const [mobileActiveSextant, setMobileActiveSextant] = useState<PsrSextantId>("S1");
+	const [manualExpanded, setManualExpanded] = useState(false);
+
+	const hasAnyAbnormality = PSR_SEXTANTS_CATALOG.some((s) => {
+		const cur = screeningMap[s.id];
+		return cur && (cur.code > 0 || cur.asterisk);
+	});
+	const isExpanded = manualExpanded || hasAnyAbnormality;
 
 	return (
-		<div className="space-y-1.5 sm:space-y-2">
+		<div className="space-y-2">
+			<div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--paper-soft)]/70">
+				<div className="flex items-center gap-2 text-xs">
+					<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<span className="font-medium text-[var(--ink)]">
+						{hasAnyAbnormality
+							? "Экспресс-оценка дёсен по 6 сегментам (есть отклонения)"
+							: "Все 6 сегментов дёсен в норме (код 0)"}
+					</span>
+				</div>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={() => setManualExpanded((prev) => !prev)}
+					rightIcon={isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+					className="text-xs max-md:min-h-[44px]"
+				>
+					{isExpanded ? "Свернуть сегменты" : "Указать отклонения"}
+				</DenteButton>
+			</div>
+
+			<div className={isExpanded ? "space-y-1.5 sm:space-y-2" : "hidden"}>
 			<div
 				className="grid grid-cols-6 gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] sm:hidden"
 				role="tablist"
-				aria-label="Секстанты PSR"
+				aria-label="Сегменты дёсен"
 			>
 				{PSR_SEXTANTS_CATALOG.map((s) => {
 					const cur = screeningMap[s.id] ?? { code: 0, asterisk: false };
@@ -89,9 +119,9 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 										? "bg-[var(--danger,#e11d48)] hover:bg-[var(--danger,#e11d48)] text-white border-[var(--danger,#e11d48)] shadow-xs"
 										: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--danger,#e11d48)]"
 								}`}
-								title="Символ *: вовлечение фуркаций, подвижность II–III ст., рецессия >= 3.5 мм"
+								title="Отметить фуркацию, подвижность II–III ст. или рецессию"
 							>
-								{cur.asterisk ? "* Фуркация / Рецессия" : "*"}
+								{cur.asterisk ? "Осложн. *" : "Осложн."}
 							</DenteButton>
 						</div>
 						<div className="grid grid-cols-5 gap-2 sm:gap-1.5">
@@ -103,13 +133,13 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 									size="sm"
 									onClick={() => onUpdateSextant(s.id, code)}
 									aria-pressed={cur.code === code}
-									className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] h-auto px-0 rounded-xl text-xs font-bold flex flex-col items-center justify-center border ${
+									className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] h-auto px-0 rounded-lg text-xs font-bold flex flex-col items-center justify-center border ${
 										cur.code === code
-											? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
+											? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]"
 											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
 									}`}
 								>
-									<span className="text-sm font-extrabold">{code}</span>
+									<span className="text-sm font-semibold">{code}</span>
 								</DenteButton>
 							))}
 						</div>
@@ -119,6 +149,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 					</div>
 				);
 			})}
+			</div>
 			</div>
 		</div>
 	);

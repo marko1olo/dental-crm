@@ -170,6 +170,8 @@ export function withSurfacePatientId(
 		case "surgery":
 		case "orthopedics":
 		case "orthodontics":
+		case "dsd":
+		case "gnathology":
 		case "hygiene":
 		case "pediatric":
 		case "photo_protocol":

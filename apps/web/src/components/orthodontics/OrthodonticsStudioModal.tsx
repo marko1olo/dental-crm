@@ -8,21 +8,21 @@
  * нативный мобильный Bottom Sheet Apple HIG (390×844) с тач-таргетами >= 44x44px.
  */
 
-import React, { useState, useCallback, useMemo, useEffect, useRef, Suspense } from "react";
-import { X, Check, Sparkles, Activity, Layers, Clock, Smile, FileText, Camera, Calculator } from "lucide-react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { Activity, X, Check, Layers, Clock, Smile, FileText, Camera, Calculator, Film, Inbox, CalendarPlus } from "lucide-react";
 import {
 	APPLIANCES_CATALOG, ORTHO_ACTIVATION_PRESETS, createDefaultOrthoProtocolState,
 	calculateSkeletalClassFromAnb, formatOrthoProtocolSoapEntry, getOrthoPatientMemoText,
 	type OrthoProtocolState, type OrthoActivationPreset, ELASTICS_CATALOG,
 } from "./orthodonticsCatalogData";
 import { formatOrthodonticPatientMemo } from "./orthodonticPatientMemo";
-import { SAMPLE_TRG_CEPHALOGRAM_URL } from "./CephalometricCanvas";
-import { OrthodonticsTabsContent } from "./OrthodonticsTabsContent";
+import { OrthodonticsTabsContent, type OrthoStudioTabId } from "./OrthodonticsTabsContent";
 import { useOrthodonticsStudioHydration } from "./useOrthodonticsStudioHydration";
 import { saveOrthodonticProtocolToApi } from "./orthodonticsStudioPersistence";
 import type { CephalometricSavedStudy } from "./cephalometricPersistence";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
-import { lazyWithRetry } from "../../lib/lazyWithRetry";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 
@@ -32,16 +32,10 @@ if (typeof document !== "undefined") {
 	import("./styles/orthodonticsStudio.css");
 }
 
-const ClinicalPhotoProtocolModal = lazyWithRetry(() =>
-	import("../photography/ClinicalPhotoProtocolModal").then((m) => ({ default: m.ClinicalPhotoProtocolModal })),
-);
-const CephalometricAnalysisModal = lazyWithRetry(() =>
-	import("./CephAnalysisModal").then((m) => ({ default: m.CephalometricAnalysisModal })),
-);
-
 export interface OrthodonticsStudioModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
+	readonly initialTab?: OrthoStudioTabId | undefined;
 	readonly initialProtocol?: OrthoProtocolState | undefined;
 	readonly onSaveProtocol?: ((protocol: OrthoProtocolState, summarySoap: string) => void | Promise<void>) | undefined;
 	readonly patientName?: string | undefined;
@@ -56,6 +50,7 @@ export interface OrthodonticsStudioModalProps {
 export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = ({
 	isOpen,
 	onClose,
+	initialTab,
 	initialProtocol,
 	onSaveProtocol,
 	patientName: propPatientName,
@@ -74,13 +69,10 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 	const [protocol, setProtocol] = useState<OrthoProtocolState>(() => {
 		return initialProtocol ? { ...initialProtocol } : createDefaultOrthoProtocolState();
 	});
-	const [showMobilePresets, setShowMobilePresets] = useState(false);
 
-	const [activeTab, setActiveTab] = useState<"brackets" | "aligners" | "photo_trg" | "biometrics" | "diary">("brackets");
+	const [activeTab, setActiveTab] = useState<OrthoStudioTabId>(initialTab ?? "brackets");
 	const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 	const [selectedElasticSize, setSelectedElasticSize] = useState<string>("3/16 Medium");
-	const [isPhotoModalOpen, setIsPhotoModalOpen] = useState<boolean>(false);
-	const [isCephModalOpen, setIsCephModalOpen] = useState<boolean>(false);
 	const [isSaving, setIsSaving] = useState<boolean>(false);
 	const isSavingRef = useRef<boolean>(false);
 	const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
@@ -119,6 +111,13 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 
 	// Честная гидратация данных пациента из базы PostgreSQL 18 и ТРГ-синхронизация
 	const { cephStudy, setCephStudy } = useOrthodonticsStudioHydration(patientId, setProtocol);
+	const timelapseExportRef = useRef<(() => void) | null>(null);
+	const [timelapseExporting, setTimelapseExporting] = useState(false);
+	const inboxApproveRef = useRef<(() => void) | null>(null);
+	const [inboxApproveState, setInboxApproveState] = useState<{
+		hasActiveItem: boolean;
+		submitting: boolean;
+	}>({ hasActiveItem: false, submitting: false });
 
 	const skeletalClassInfo = useMemo(() => {
 		const anbVal = protocol.trgValues?.anb ?? 2.1;
@@ -246,8 +245,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 
 	if (!isOpen) return null;
 
-	return (
-		<>
+	const modalContent = (
 		<div className="ortho-studio-backdrop" role="dialog" aria-modal="true" data-testid="orthodontic-studio-modal">
 			<div className="ortho-studio-modal">
 				<div className="ortho-drag-handle-wrapper">
@@ -259,12 +257,10 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							<Activity className="w-5 h-5" />
 						</div>
 						<div className="min-w-0">
-							<div className="flex items-center gap-2">
-								<h2 className="text-sm sm:text-base font-bold tracking-tight text-[var(--ink)] truncate">
-									<span>Ортодонтическая студия</span>
-								</h2>
-							</div>
-							<p className="text-xs text-[var(--ink-muted)] truncate">
+							<h2 className="m-0 text-sm sm:text-base font-bold leading-snug tracking-tight text-[var(--ink)] truncate">
+								Ортодонтическая студия
+							</h2>
+							<p className="m-0 text-xs leading-4 text-[var(--ink-muted)] truncate">
 								<span className="sm:hidden">{patientName}</span>
 								<span className="hidden sm:inline">{patientName} · {doctorName} {visitId ? `· #${visitId}` : ""}</span>
 							</p>
@@ -275,85 +271,75 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 					</DenteButton>
 				</header>
 
-				<div className="ortho-subbar">
-					<div className="flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
-						<div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
-							<select
-								value={protocol.applianceId}
-								onChange={(e) => {
-									const item = APPLIANCES_CATALOG.find((a) => a.id === e.target.value);
-									if (item) setProtocol((p) => ({ ...p, applianceId: item.id, applianceCategory: item.category, applianceName: item.name }));
-								}}
-								className="w-full sm:w-auto max-w-full min-w-0 h-8 pl-2 pr-8 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
-							>
-								{APPLIANCES_CATALOG.map((app) => (<option key={app.id} value={app.id}>{app.name}</option>))}
-							</select>
-							<span className="px-2 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] font-medium">Месяц {protocol.currentMonth} из {protocol.totalMonths}</span>
-							<span className="px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-semibold">{skeletalClassInfo.skeletalClass} класс</span>
-						</div>
-						<div className="hidden sm:flex items-center gap-1.5 text-[var(--ink-muted)]">
-							<Clock className="w-3.5 h-3.5" />
-							<span>Следующий визит через {protocol.nextVisitWeeks} нед.</span>
-						</div>
-					</div>
-					<div className="sm:hidden border-t border-[var(--line)]/60 pt-1">
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							fullWidth
-							onClick={() => setShowMobilePresets((prev) => !prev)}
-							leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
-							rightIcon={<span className="text-xs font-semibold">{showMobilePresets ? "Скрыть" : "Показать"}</span>}
-							className="justify-between px-2 min-h-[44px] text-xs font-semibold text-[var(--primary)]"
-						>
-							Шаблоны активации ({ORTHO_ACTIVATION_PRESETS.length})
-						</DenteButton>
-						{showMobilePresets && (
-							<div className="ortho-presets-scroll pt-1">
-								{ORTHO_ACTIVATION_PRESETS.map((preset) => (
-									<DenteButton key={preset.id} type="button" variant="secondary" size="sm" onClick={() => handleApplyPreset(preset)} className="w-full shrink-0 whitespace-normal px-2 py-1 h-auto min-h-[44px] text-[11px] font-medium rounded-lg hover:border-[var(--primary)] hover:text-[var(--primary)] [&>span]:whitespace-normal [&>span]:overflow-visible">
-										{preset.title}
-									</DenteButton>
-								))}
+				{(activeTab === "brackets" || activeTab === "aligners" || activeTab === "diary") && (
+					<div className="ortho-subbar">
+						<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs min-w-0">
+							<div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
+								<select
+									aria-label="Ортодонтический аппарат"
+									value={protocol.applianceId}
+									onChange={(e) => {
+										const item = APPLIANCES_CATALOG.find((a) => a.id === e.target.value);
+										if (item) setProtocol((p) => ({ ...p, applianceId: item.id, applianceCategory: item.category, applianceName: item.name }));
+									}}
+									className="w-full sm:w-auto max-w-full min-w-0 h-8 max-md:h-9 pl-2.5 pr-8 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
+								>
+									{APPLIANCES_CATALOG.map((app) => (
+										<option key={app.id} value={app.id}>
+											{app.name.replace("брекет-система (пропись ", "(").replace(", паз ", " ")}
+										</option>
+									))}
+								</select>
+								<select
+									aria-label="Быстрый сценарий приёма"
+									defaultValue=""
+									onChange={(e) => {
+										const preset = ORTHO_ACTIVATION_PRESETS.find((p) => p.id === e.target.value);
+										if (preset) handleApplyPreset(preset);
+										e.target.value = "";
+									}}
+									className="w-full sm:w-auto max-w-full min-w-0 h-8 max-md:h-9 pl-2 pr-6 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] cursor-pointer truncate"
+								>
+									<option value="" disabled>Быстрый сценарий</option>
+									{ORTHO_ACTIVATION_PRESETS.map((preset) => (
+										<option key={preset.id} value={preset.id}>{preset.title}</option>
+									))}
+								</select>
+								<div className="flex items-center gap-1.5 flex-wrap">
+									<span className="px-2 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] font-medium whitespace-nowrap">Месяц {protocol.currentMonth} из {protocol.totalMonths}</span>
+									<span className="px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-semibold whitespace-nowrap">{skeletalClassInfo.skeletalClass} класс</span>
+								</div>
 							</div>
-						)}
-					</div>
-					<div className="hidden sm:block">
-						<div className="ortho-presets-scroll">
-							<span className="flex text-[11px] font-semibold text-[var(--ink-muted)] shrink-0 items-center gap-1">
-								<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" /> Шаблоны:
-							</span>
-							{ORTHO_ACTIVATION_PRESETS.map((preset) => (
-								<DenteButton key={preset.id} type="button" variant="secondary" size="sm" onClick={() => handleApplyPreset(preset)} className="w-auto shrink-0 whitespace-nowrap px-2 py-0.5 h-auto min-h-[26px] text-xs font-medium rounded-lg hover:border-[var(--primary)] hover:text-[var(--primary)] [&>span]:whitespace-normal [&>span]:overflow-visible">
-									{preset.title}
-								</DenteButton>
-							))}
+							<div className="hidden sm:flex items-center gap-1.5 text-[var(--ink-muted)] shrink-0">
+								<Clock className="w-3.5 h-3.5" />
+								<span>Визит через {protocol.nextVisitWeeks} нед.</span>
+							</div>
 						</div>
 					</div>
-				</div>
+				)}
 
 				<div className="ortho-tabs-bar">
 					<div className="ortho-tabs-scroll">
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("brackets")} leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "brackets" ? "active" : ""}`}>
-							<span className="sm:hidden">Дуги</span>
-							<span className="hidden sm:inline">Брекеты и дуги</span>
+							Брекеты
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("aligners")} leftIcon={<Smile className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "aligners" ? "active" : ""}`}>
-							<span className="sm:hidden">Каппы</span>
-							<span className="hidden sm:inline">Элайнеры и капы</span>
+							Элайнеры
+						</DenteButton>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("remote_inbox")} leftIcon={<Inbox className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "remote_inbox" ? "active" : ""}`}>
+							Фотоконтроль
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "photo_trg" ? "active" : ""}`}>
-							<span className="sm:hidden">ТРГ</span>
-							<span className="hidden sm:inline">Фото и ТРГ</span>
+							Фото и ТРГ
+						</DenteButton>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("timelapse")} leftIcon={<Film className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "timelapse" ? "active" : ""}`}>
+							Таймлапс
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("biometrics")} leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "biometrics" ? "active" : ""}`}>
-							<span className="sm:hidden">Индексы</span>
-							<span className="hidden sm:inline">Биометрия</span>
+							Биометрия
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("diary")} leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "diary" ? "active" : ""}`}>
-							<span className="sm:hidden">ЭМК</span>
-							<span className="hidden sm:inline">Дневник и памятка</span>
+							Дневник
 						</DenteButton>
 					</div>
 					{feedbackToast && (
@@ -365,6 +351,9 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 
 				<OrthodonticsTabsContent
 					activeTab={activeTab}
+					patientId={patientId}
+					patientName={patientName}
+					doctorName={doctorName}
 					protocol={protocol}
 					setProtocol={setProtocol}
 					selectedElasticSize={selectedElasticSize}
@@ -376,106 +365,83 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 					handleCopyText={handleCopyText}
 					soapSummary={soapSummary}
 					memoText={memoText}
-					onOpenPhotoModal={() => setIsPhotoModalOpen(true)}
-					onOpenCephModal={() => setIsCephModalOpen(true)}
+					onOpenPhotoModal={() => {
+						useModalOrchestratorStore.getState().openStudio({
+							kind: "photo_protocol",
+							patientId,
+							mode: "grid",
+						});
+					}}
+					onOpenCephModal={() => setActiveTab("photo_trg")}
 					totalSetupCostKopecks={totalSetupCostKopecks}
 					cephStudy={cephStudy}
 					onUpdateCephStudy={setCephStudy}
+					timelapseExportActionRef={timelapseExportRef}
+					onTimelapseExportingChange={setTimelapseExporting}
+					inboxApproveActionRef={inboxApproveRef}
+					onInboxApproveStateChange={setInboxApproveState}
 				/>
 
-				<footer className="ortho-footer">
-					<div className="text-xs text-[var(--ink-muted)] truncate hidden sm:flex items-center gap-2">
-						<Activity className="w-4 h-4 text-[var(--primary)]" />
-						<span>Ортодонтический приём: дуги, элайнеры, тяги и окклюзия</span>
-					</div>
-					<div className="flex flex-row items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-end">
-						<DenteButton type="button" variant="secondary" size="md" onClick={handleClose} className="ortho-secondary-btn shrink-0 sm:w-auto max-sm:min-h-[44px] max-sm:px-3.5">
-							Отмена
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="primary"
-							size="md"
-							data-testid="save-ortho-protocol-button"
-							aria-busy={isSaving}
-							onClick={handleSaveProtocol}
-							leftIcon={<Check className="w-4 h-4 shrink-0" />}
-							className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
-						>
-							{isSaving ? "Сохранение..." : (
-								<>
-									<span className="sm:hidden">Сохранить этап</span>
-									<span className="hidden sm:inline">Зафиксировать активацию этапа</span>
-								</>
+				{activeTab !== "remote_inbox" || inboxApproveState.hasActiveItem ? (
+					<footer className="ortho-footer">
+						<div className="text-xs text-[var(--ink-muted)] truncate hidden sm:flex items-center gap-2">
+							<Activity className="w-4 h-4 text-[var(--primary)]" />
+							<span>Ортодонтический приём: дуги, элайнеры, тяги и окклюзия</span>
+						</div>
+						<div className="flex flex-row items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-end">
+							<DenteButton type="button" variant="secondary" size="md" onClick={handleClose} className="ortho-secondary-btn shrink-0 sm:w-auto max-sm:min-h-[44px] max-sm:px-3.5">
+								Отмена
+							</DenteButton>
+							{activeTab === "remote_inbox" ? (
+								<DenteButton
+									type="button"
+									variant="primary"
+									size="md"
+									loading={inboxApproveState.submitting}
+									onClick={() => inboxApproveRef.current?.()}
+									leftIcon={<CalendarPlus className="w-4 h-4 shrink-0" />}
+									className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
+								>
+									Одобрить следующий шаг
+								</DenteButton>
+							) : activeTab === "timelapse" ? (
+								<DenteButton
+									type="button"
+									variant="primary"
+									size="md"
+									loading={timelapseExporting}
+									onClick={() => timelapseExportRef.current?.()}
+									leftIcon={<Film className="w-4 h-4 shrink-0" />}
+									className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
+								>
+									Сформировать таймлапс
+								</DenteButton>
+							) : (
+								<DenteButton
+									type="button"
+									variant="primary"
+									size="md"
+									data-testid="save-ortho-protocol-button"
+									aria-busy={isSaving}
+									onClick={handleSaveProtocol}
+									leftIcon={<Check className="w-4 h-4 shrink-0" />}
+									className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
+								>
+									{isSaving
+										? "Сохранение..."
+										: activeTab === "brackets" || activeTab === "aligners" || activeTab === "diary"
+											? "Зафиксировать активацию"
+											: "Сохранить данные"}
+								</DenteButton>
 							)}
-						</DenteButton>
-					</div>
-				</footer>
+						</div>
+					</footer>
+				) : null}
 			</div>
 		</div>
-		{isPhotoModalOpen && (
-			<Suspense fallback={null}>
-				<ClinicalPhotoProtocolModal
-					key={patientId || "photo_protocol"}
-					isOpen={true}
-					onClose={() => setIsPhotoModalOpen(false)}
-					patientId={patientId || ""}
-					patientName={patientName}
-					doctorName={doctorName}
-					clinicName={resolvedClinicName}
-					initialPresetId="orthodontic_8"
-					onSaveProtocol={(slots) => {
-						const slotKeys = Object.keys(slots);
-						if (slotKeys.length > 0) {
-							setProtocol((prev) => {
-								const updatedStatuses = { ...prev.photoStatuses };
-								slotKeys.forEach((slotId) => {
-									if (slots[slotId]?.imageUrl) {
-										updatedStatuses[slotId] = true;
-									}
-								});
-								return { ...prev, photoStatuses: updatedStatuses };
-							});
-							showToast("✓ Фотопротокол сохранён в ортодонтическую карту", "success");
-						}
-					}}
-					onPhotoSaved={(res) => {
-						const record = res as { slotId?: string } | undefined;
-						const slotId = record?.slotId;
-						if (slotId) {
-							setProtocol((prev) => ({
-								...prev,
-								photoStatuses: { ...prev.photoStatuses, [slotId]: true },
-							}));
-						}
-					}}
-				/>
-			</Suspense>
-		)}
-		{isCephModalOpen && (
-			<Suspense fallback={null}>
-				<CephalometricAnalysisModal
-					key={patientId || "ceph_modal"}
-					isOpen={true}
-					onClose={() => setIsCephModalOpen(false)}
-					patientId={patientId || ""}
-					patientName={patientName}
-					initialImageUrl={cephStudy?.imageUrl ?? (isDemo ? SAMPLE_TRG_CEPHALOGRAM_URL : undefined)}
-					onApplyAnalysis={({ trgValues }) => {
-						setProtocol((prev) => ({
-							...prev,
-							trgValues: {
-								...(prev.trgValues || {}),
-								...trgValues,
-							},
-						}));
-						showToast("✓ Углы ТРГ применены в ортодонтический протокол", "success");
-					}}
-				/>
-			</Suspense>
-		)}
-		</>
 	);
+
+	return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default OrthodonticsStudioModal;

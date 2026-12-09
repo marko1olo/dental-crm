@@ -1,6 +1,12 @@
+import { scheduleSptRecallBodySchema } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, type TenantTxRunner } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
+import { schedulePatientSptRecall } from "../../services/aesthetic/perioTimelineAndRecallService.js";
 import {
 	fetchPatientLatestPeriodontogram,
 	resolvePerioPatientId,
@@ -43,12 +49,14 @@ function readPerioError(err: unknown): {
 	code?: string | undefined;
 	message?: string | undefined;
 } {
-	if (!err || typeof err !== "object") return {};
-	const rec = err as Record<string, unknown>;
+	if (!isPlainRecord(err)) return {};
+	const statusCode = Reflect.get(err, "statusCode");
+	const code = Reflect.get(err, "code");
+	const message = Reflect.get(err, "message");
 	return {
-		statusCode: typeof rec.statusCode === "number" ? rec.statusCode : undefined,
-		code: typeof rec.code === "string" ? rec.code : undefined,
-		message: typeof rec.message === "string" ? rec.message : undefined,
+		statusCode: typeof statusCode === "number" ? statusCode : undefined,
+		code: typeof code === "string" ? code : undefined,
+		message: typeof message === "string" ? message : undefined,
 	};
 }
 
@@ -58,7 +66,7 @@ export async function registerPatientPeriodontogramRoutes(
 ) {
 	const handleGet = async (
 		orgId: string,
-		runReadTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
@@ -74,22 +82,19 @@ export async function registerPatientPeriodontogramRoutes(
 		let patientId: string;
 		let data: Awaited<ReturnType<typeof fetchPatientLatestPeriodontogram>>;
 		try {
-			const result = await runReadTx(async (tx) => {
-				const resolvedPatientId = await resolvePerioPatientId(
-					orgId,
-					rawPatientId,
-					tx,
-					demoOptions,
-				);
-				const latestData = await fetchPatientLatestPeriodontogram(
-					orgId,
-					resolvedPatientId,
-					tx,
-				);
-				return { patientId: resolvedPatientId, data: latestData };
-			});
-			patientId = result.patientId;
-			data = result.data;
+			const resolvedPatientId = await resolvePerioPatientId(
+				orgId,
+				rawPatientId,
+				tx,
+				demoOptions,
+			);
+			const latestData = await fetchPatientLatestPeriodontogram(
+				orgId,
+				resolvedPatientId,
+				tx,
+			);
+			patientId = resolvedPatientId;
+			data = latestData;
 		} catch (err: unknown) {
 			const e = readPerioError(err);
 			if (e.statusCode === 404 || e.code === "PatientNotFound") {
@@ -136,7 +141,7 @@ export async function registerPatientPeriodontogramRoutes(
 	const handlePost = async (
 		orgId: string,
 		userId: string | null,
-		runWriteTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
@@ -180,30 +185,29 @@ export async function registerPatientPeriodontogramRoutes(
 				: undefined;
 
 		try {
-			const { patientId, result } = await runWriteTx(async (tx) => {
-				const resolvedPatientId = await resolvePerioPatientId(
-					orgId,
-					rawPatientId,
-					tx,
-					demoOptions,
-				);
-				const upsertResult = await upsertPatientFullPeriodontogram({
-					orgId,
-					patientId: resolvedPatientId,
-					rawPatientId,
-					recordedByUserId,
-					visitId: typeof body.visitId === "string" && body.visitId.trim() ? body.visitId.trim() : undefined,
-					teeth: body.teeth,
-					sites: body.sites,
-					notes: typeof body.notes === "string" ? body.notes : undefined,
-					status: body.status === "closed" ? "closed" : "draft",
-					autoClose: Boolean(body.autoClose),
-					psrData: rawPsrData,
-					tx,
-					demoOptions,
-				});
-				return { patientId: resolvedPatientId, result: upsertResult };
+			const resolvedPatientId = await resolvePerioPatientId(
+				orgId,
+				rawPatientId,
+				tx,
+				demoOptions,
+			);
+			const upsertResult = await upsertPatientFullPeriodontogram({
+				orgId,
+				patientId: resolvedPatientId,
+				rawPatientId,
+				recordedByUserId,
+				visitId: typeof body.visitId === "string" && body.visitId.trim() ? body.visitId.trim() : undefined,
+				teeth: body.teeth,
+				sites: body.sites,
+				notes: typeof body.notes === "string" ? body.notes : undefined,
+				status: body.status === "closed" ? "closed" : "draft",
+				autoClose: Boolean(body.autoClose),
+				psrData: rawPsrData,
+				tx,
+				demoOptions,
 			});
+			const patientId = resolvedPatientId;
+			const result = upsertResult;
 
 			// Расчет рекомендаций гигиены
 			const resIndices =
@@ -251,31 +255,67 @@ export async function registerPatientPeriodontogramRoutes(
 		},
 	} as const;
 	for (const path of ["/api/periodontogram/:patientId", "/api/perio/:patientId"]) {
-		defineStreamRoute(app, {
-			method: "GET",
+		defineTenantQuery(app, {
 			path,
 			permission: PERIO_READ_PERMISSION,
 			authOptions: PERIO_READ_AUTH,
-			handler: async ({ organizationId, runReadTx, request, reply }) =>
-				handleGet(organizationId, runReadTx, request, reply),
+			handler: async ({ organizationId, tx, request, reply }) =>
+				handleGet(organizationId, tx, request, reply),
 		});
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: PERIO_WRITE_PERMISSION,
 			authOptions: PERIO_WRITE_AUTH,
-			schema: perioMutationSchema,
-			handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-				handlePost(organizationId, principal.userId ?? null, runWriteTx, request, reply),
+			idempotency: "optional_header",
+			execute: async ({ principal, organizationId, tx, request, reply }) =>
+				handlePost(organizationId, principal.userId ?? null, tx, request, reply),
 		});
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "PUT",
 			path,
 			permission: PERIO_WRITE_PERMISSION,
 			authOptions: PERIO_WRITE_AUTH,
-			schema: perioMutationSchema,
-			handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-				handlePost(organizationId, principal.userId ?? null, runWriteTx, request, reply),
+			idempotency: "optional_header",
+			execute: async ({ principal, organizationId, tx, request, reply }) =>
+				handlePost(organizationId, principal.userId ?? null, tx, request, reply),
 		});
 	}
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/periodontogram/:patientId/schedule-spt-recall",
+		permission: PERIO_WRITE_PERMISSION,
+		authOptions: PERIO_WRITE_AUTH,
+		idempotency: "optional_header",
+		paramsSchema: patientParamsSchema,
+		bodySchema: scheduleSptRecallBodySchema,
+		validationErrorMessage: "Некорректные параметры напоминания",
+		execute: async ({ organizationId, tx, params, body, reply }) => {
+			try {
+				const resolvedPatientId = await resolvePerioPatientId(
+					organizationId,
+					params.patientId,
+					tx,
+					demoOptions,
+				);
+				const scheduled = await schedulePatientSptRecall(
+					tx,
+					organizationId,
+					resolvedPatientId,
+					body,
+				);
+				return reply.code(201).send({ success: true, data: scheduled });
+			} catch (err: unknown) {
+				const e = readPerioError(err);
+				if (e.statusCode === 404 || e.code === "PatientNotFound") {
+					return reply.code(404).send({
+						error: "PatientNotFound",
+						message: e.message || "Пациент не найден",
+					});
+				}
+				throw err;
+			}
+		},
+	});
 }

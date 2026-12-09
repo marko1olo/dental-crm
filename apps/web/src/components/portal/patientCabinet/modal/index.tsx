@@ -34,6 +34,7 @@ import { usePatientCabinetModal } from "./usePatientCabinetModal.js";
 import { PatientCabinetNavTabs, PatientCabinetMobileNav } from "./PatientCabinetNavTabs.js";
 import { PatientCabinetAppointmentsTab } from "./PatientCabinetAppointmentsTab.js";
 import { PatientCabinetTreatmentPlansTab } from "./PatientCabinetTreatmentPlansTab.js";
+import { AlignerHomeCaptureWizard } from "../../../orthodontics/AlignerHomeCaptureWizard.js";
 import type { PatientCabinetModalProps } from "./types.js";
 
 export * from "./types.js";
@@ -120,10 +121,13 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 
 	if (!isOpen) return null;
 
+	const resolvedPortalToken =
+		props.token ??
+		(typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null);
+	const resolvedClinicSlug = props.clinicSlug ?? pwaPush.clinicSlug ?? undefined;
+
 	const handleStartCardPayment = async (inv: PatientInvoiceItem) => {
-		const token =
-			props.token ??
-			(typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null);
+		const token = resolvedPortalToken;
 		if (!token) {
 			handleShowCabinetToast("Для оплаты картой перейдите к быстрой оплате через СБП");
 			handleStartSbpPayment(inv);
@@ -363,26 +367,34 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 								activeTab === "passport" ||
 								activeTab === "treatment_plan" ||
 								activeTab === "treatmentPlans") && (
-								<PatientCabinetTreatmentPlansTab
-									data={data}
-									dentalPassport={dentalPassport}
-									summary={summary}
-									onPayStageWithSbp={handlePayStageSbp}
-									onBookAppointment={() => setActiveTab("appointments")}
-									onApproveTreatmentPlan={(updatedPlan) => {
-										setData((prev) => ({
-											...prev,
-											treatmentPlans: prev.treatmentPlans.map((p) =>
-												p.id === updatedPlan.id ? updatedPlan : p,
-											),
-										}));
-										handleShowCabinetToast("План лечения успешно согласован!");
-									}}
-									onShowToast={handleShowCabinetToast}
-									onOpenClinicalScans={() => setShowClinicalPlanDetail((prev) => !prev)}
-									isClinicalScansOpen={showClinicalPlanDetail}
-									onCloseClinicalScans={() => setShowClinicalPlanDetail(false)}
-								/>
+								<>
+									<PatientCabinetTreatmentPlansTab
+										data={data}
+										dentalPassport={dentalPassport}
+										summary={summary}
+										onPayStageWithSbp={handlePayStageSbp}
+										onBookAppointment={() => setActiveTab("appointments")}
+										onApproveTreatmentPlan={(updatedPlan) => {
+											setData((prev) => ({
+												...prev,
+												treatmentPlans: prev.treatmentPlans.map((p) =>
+													p.id === updatedPlan.id ? updatedPlan : p,
+												),
+											}));
+											handleShowCabinetToast("План лечения успешно согласован!");
+										}}
+										onShowToast={handleShowCabinetToast}
+										onOpenClinicalScans={() => setShowClinicalPlanDetail((prev) => !prev)}
+										isClinicalScansOpen={showClinicalPlanDetail}
+										onCloseClinicalScans={() => setShowClinicalPlanDetail(false)}
+									/>
+									<div className="mt-4">
+										<AlignerHomeCaptureWizard
+											portalToken={resolvedPortalToken ?? undefined}
+											clinicSlug={resolvedClinicSlug}
+										/>
+									</div>
+								</>
 							)}
 
 							{activeTab === "invoices" && (

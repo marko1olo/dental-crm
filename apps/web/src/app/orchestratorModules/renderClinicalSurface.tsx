@@ -2,7 +2,26 @@ import React from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { ResponsiveModalSurface } from "../../components/ui/index.js";
 import { normalizePatientCardTab, normalizeRecordTab } from "../modalOrchestratorHelpers.js";
+import type { OrthoStudioTabId } from "../../components/orthodontics/OrthodonticsTabsContent.js";
 import type { ModalOrchestratorRenderContext } from "./orchestratorShared.js";
+
+function normalizeOrthoStudioTab(tab: string | undefined): OrthoStudioTabId | undefined {
+	if (!tab) return undefined;
+	if (tab === "ipr_tad") return "brackets";
+	if (tab === "stages_retention") return "aligners";
+	if (
+		tab === "brackets" ||
+		tab === "aligners" ||
+		tab === "remote_inbox" ||
+		tab === "photo_trg" ||
+		tab === "timelapse" ||
+		tab === "biometrics" ||
+		tab === "diary"
+	) {
+		return tab;
+	}
+	return undefined;
+}
 
 const PatientCardModal = lazyWithRetry(() =>
 	import("../../components/patients/PatientCardModal.js").then((m) => ({
@@ -82,6 +101,16 @@ const ToothContextDrawer = lazyWithRetry(() =>
 const TreatmentPlanStudioModal = lazyWithRetry(() =>
 	import("../../components/treatment-plans/TreatmentPlanStudioModal.js").then((m) => ({
 		default: m.TreatmentPlanStudioModal,
+	})),
+);
+const Dsd2StudioModal = lazyWithRetry(() =>
+	import("../../components/dsd/Dsd2StudioModal.js").then((m) => ({
+		default: m.Dsd2StudioModal,
+	})),
+);
+const GnathoTmjStudioModal = lazyWithRetry(() =>
+	import("../../components/gnathology/GnathoTmjStudioModal.js").then((m) => ({
+		default: m.GnathoTmjStudioModal,
 	})),
 );
 
@@ -211,9 +240,34 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					key={remountKey}
 					isOpen={true}
 					onClose={handleClose}
+					initialTab={normalizeOrthoStudioTab(effectiveSurface.initialTab)}
 					patientId={resolvedPatientId}
 					patientName={resolvedPatientName}
 					doctorName={doctorName}
+				/>
+			);
+		case "dsd":
+			return (
+				<Dsd2StudioModal
+					key={remountKey}
+					isOpen={true}
+					onClose={handleClose}
+					patientId={resolvedPatientId ?? ""}
+					patientName={resolvedPatientName}
+					visitId={effectiveSurface.visitId}
+				/>
+			);
+		case "gnathology":
+			return (
+				<GnathoTmjStudioModal
+					key={remountKey}
+					isOpen={true}
+					onClose={handleClose}
+					patientId={resolvedPatientId ?? ""}
+					patientName={resolvedPatientName}
+					visitId={effectiveSurface.visitId}
+					clinicMode={ctx.bridgedClinicMode}
+					staffRole={ctx.bridgedStaffRole}
 				/>
 			);
 		case "hygiene":

@@ -1,0 +1,623 @@
+import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { Activity, CheckCircle2, FileText, X } from "lucide-react";
+import {
+	canAccessGnathologyModule,
+	generateUuidV7,
+	GNATHO_SPLINT_LABELS,
+	type GnathoMuscleKey,
+	type GnathoMusclePalpation,
+	type GnathoOcclusiogramContact,
+	type GnathoOpeningTrajectory,
+	type GnathoSplintType,
+	type GnathoTmjNoises,
+} from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
+
+export interface GnathoTmjStudioModalProps {
+	readonly isOpen: boolean;
+	readonly onClose: () => void;
+	readonly patientId: string;
+	readonly patientName?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly clinicMode?: string | null | undefined;
+	readonly staffRole?: string | null | undefined;
+	readonly specialty?: string | null | undefined;
+	readonly gnathologyEnabled?: boolean | undefined;
+}
+
+type MobileSection = "joint" | "muscles" | "occlusion" | "splint";
+
+const DEFAULT_MUSCLES: GnathoMusclePalpation = {
+	masseterLeft: 0,
+	masseterRight: 0,
+	temporalisLeft: 0,
+	temporalisRight: 0,
+	medialPterygoidLeft: 0,
+	medialPterygoidRight: 0,
+	lateralPterygoidLeft: 0,
+	lateralPterygoidRight: 0,
+	digastricLeft: 0,
+	digastricRight: 0,
+};
+
+const DEFAULT_NOISES: GnathoTmjNoises = {
+	leftClickOpening: false,
+	leftClickClosing: false,
+	leftCrepitus: false,
+	rightClickOpening: false,
+	rightClickClosing: false,
+	rightCrepitus: false,
+};
+
+const TRAJECTORY_OPTIONS: ReadonlyArray<{ value: GnathoOpeningTrajectory; label: string }> = [
+	{ value: "straight", label: "Прямая" },
+	{ value: "deviation_left", label: "Девиация влево" },
+	{ value: "deviation_right", label: "Девиация вправо" },
+	{ value: "deflection_left", label: "Дефлексия влево" },
+	{ value: "deflection_right", label: "Дефлексия вправо" },
+	{ value: "s_curve", label: "S-образная" },
+];
+
+const OCCLUSAL_FDI_OPTIONS = [
+	"17", "16", "15", "14", "11", "21", "24", "25", "26", "27",
+	"37", "36", "35", "34", "44", "45", "46", "47",
+] as const;
+
+const SPLINT_TYPE_ORDER: readonly GnathoSplintType[] = [
+	"michigan",
+	"repositioning",
+	"deprogrammer",
+	"night_guard",
+];
+
+const MUSCLE_PAIRS: ReadonlyArray<{
+	readonly labelRu: string;
+	readonly leftKey: GnathoMuscleKey;
+	readonly rightKey: GnathoMuscleKey;
+}> = [
+	{ labelRu: "Жевательная", leftKey: "masseterLeft", rightKey: "masseterRight" },
+	{ labelRu: "Височная", leftKey: "temporalisLeft", rightKey: "temporalisRight" },
+	{ labelRu: "Медиальная крыловидная", leftKey: "medialPterygoidLeft", rightKey: "medialPterygoidRight" },
+	{ labelRu: "Латеральная крыловидная", leftKey: "lateralPterygoidLeft", rightKey: "lateralPterygoidRight" },
+	{ labelRu: "Двубрюшная", leftKey: "digastricLeft", rightKey: "digastricRight" },
+];
+
+export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
+	isOpen,
+	onClose,
+	patientId,
+	patientName = "Пациент",
+	visitId,
+	clinicMode,
+	staffRole,
+	specialty,
+	gnathologyEnabled,
+}) => {
+	const allowed = useMemo(
+		() =>
+			canAccessGnathologyModule({
+				clinicMode,
+				staffRole,
+				specialty,
+				gnathologyEnabled,
+			}),
+		[clinicMode, gnathologyEnabled, specialty, staffRole],
+	);
+
+	const chartUid = useId().replace(/:/g, "");
+	const [mobileSection, setMobileSection] = useState<MobileSection>("joint");
+	const [vasPainScore, setVasPainScore] = useState<number>(3);
+	const [maxOpeningMm, setMaxOpeningMm] = useState<number>(40);
+	const [trajectory, setTrajectory] = useState<GnathoOpeningTrajectory>("straight");
+	const [noises, setNoises] = useState<GnathoTmjNoises>(DEFAULT_NOISES);
+	const [muscles, setMuscles] = useState<GnathoMusclePalpation>(DEFAULT_MUSCLES);
+	const [contacts, setContacts] = useState<GnathoOcclusiogramContact[]>(() =>
+		isDemoShowcaseMode()
+			? [
+					{
+						toothFdi: "16",
+						cusp: "buccal",
+						intensity: 2,
+						isPremature: true,
+						isBalancingInterference: false,
+					},
+				]
+			: [],
+	);
+	const [newContactTooth, setNewContactTooth] = useState<string>("26");
+	const [centricNote, setCentricNote] = useState<string>(() =>
+		isDemoShowcaseMode()
+			? "Регистрация ЦС депрограмматором с минимальным разобщением"
+			: "",
+	);
+	const [splintType, setSplintType] = useState<GnathoSplintType | null>("michigan");
+	const [createLabOrder, setCreateLabOrder] = useState<boolean>(true);
+	const [vasHistory, setVasHistory] = useState<Array<{ id: string; recordedAt: string; vasPainScore: number }>>([]);
+	const [saving, setSaving] = useState(false);
+
+	const loadAssessments = useCallback(async () => {
+		if (!isOpen || !allowed || !patientId || patientId === "demo-patient") return;
+		try {
+			const res = await fetch(
+				`/api/gnathology/patients/${encodeURIComponent(patientId)}/assessments`,
+				{ headers: getDenteAuthHeaders() },
+			);
+			if (!res.ok) return;
+			const data = unwrapApiEnvelope(await res.json());
+			if (isPlainRecord(data) && Array.isArray(data.vasTimeline)) {
+				const parsedTimeline = data.vasTimeline.flatMap((row) =>
+					isPlainRecord(row) &&
+					typeof row.id === "string" &&
+					typeof row.recordedAt === "string" &&
+					typeof row.vasPainScore === "number"
+						? [{ id: row.id, recordedAt: row.recordedAt, vasPainScore: row.vasPainScore }]
+						: [],
+				);
+				setVasHistory(parsedTimeline);
+				const latest = parsedTimeline[parsedTimeline.length - 1];
+				if (latest) {
+					setVasPainScore(latest.vasPainScore);
+				}
+			}
+		} catch (err) {
+			clientLogger.warn("Gnathology assessments load failed", { err });
+		}
+	}, [allowed, isOpen, patientId]);
+
+	useEffect(() => {
+		void loadAssessments();
+	}, [loadAssessments]);
+
+	// Mandate 8n: 0px UI footprint for solo_doctor and general therapists
+	if (!allowed || !isOpen) {
+		return null;
+	}
+
+	const cycleMuscleScore = (key: GnathoMuscleKey) => {
+		setMuscles((prev) => ({
+			...prev,
+			[key]: (prev[key] + 1) % 4,
+		}));
+	};
+
+	const handleSave = async () => {
+		setSaving(true);
+		try {
+			if (!patientId || patientId === "demo-patient") {
+				showToast("Карта ВНЧС сохранена", "success");
+				onClose();
+				return;
+			}
+			const res = await fetch(
+				`/api/gnathology/patients/${encodeURIComponent(patientId)}/assessments`,
+				{
+					method: "POST",
+					headers: getDenteAuthHeaders({
+						"Content-Type": "application/json",
+						"Idempotency-Key": generateUuidV7(),
+					}),
+					body: JSON.stringify({
+						visitId: visitId ?? null,
+						vasPainScore,
+						maxOpeningMm,
+						openingTrajectory: trajectory,
+						tmjNoisesJson: noises,
+						musclePalpationJson: muscles,
+						occlusiogramContactsJson: contacts,
+						centricRelationNote: centricNote,
+						splintType,
+						splintFeeKopecks: splintType ? 2_800_000 : 0,
+						createSplintLabOrder: Boolean(splintType && createLabOrder),
+					}),
+				},
+			);
+			if (!res.ok) {
+				showToast("Не удалось сохранить гнатологический осмотр", "error");
+				return;
+			}
+			showToast(
+				splintType && createLabOrder
+					? "Карта ВНЧС и наряд на шину сохранены"
+					: "Карта ВНЧС сохранена",
+				"success",
+			);
+			await loadAssessments();
+		} catch (err) {
+			clientLogger.warn("[GnathoTmjStudioModal] Save assessment failed", err);
+			showToast("Ошибка соединения при сохранении карты ВНЧС", "error");
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	const showSection = (sec: MobileSection) => mobileSection === sec;
+
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Гнатология и сустав ВНЧС"
+			subtitle={`${patientName} · Сустав, мышцы и окклюзия`}
+			size="xl"
+			testId="gnatho-tmj-studio-modal"
+			footer={
+				<div className="flex flex-row items-center justify-end gap-2.5 w-full">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={onClose}
+						className="shrink-0 max-md:min-h-[44px]"
+					>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						loading={saving}
+						onClick={() => void handleSave()}
+						className="flex-1 sm:flex-initial max-md:min-h-[44px]"
+					>
+						Сохранить карту ВНЧС
+					</DenteButton>
+				</div>
+			}
+		>
+			<div className="space-y-3 pb-2">
+				<div className="md:hidden">
+					<DenteSegmented<MobileSection>
+						size="sm"
+						fullWidth
+						mobileLayout="grid2"
+						value={mobileSection}
+						onChange={setMobileSection}
+						options={[
+							{ value: "joint", label: "Сустав" },
+							{ value: "muscles", label: "Мышцы" },
+							{ value: "occlusion", label: "Окклюзия" },
+							{ value: "splint", label: "Капа" },
+						]}
+					/>
+				</div>
+
+				{/* Desktop: clean 2x2 grid; Mobile: Segmented active card */}
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+					{/* Block 1: Joint Opening, Sounds & Pain */}
+					<section
+						className={`rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-3 ${
+							showSection("joint") ? "block" : "hidden md:block"
+						}`}
+					>
+						<h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
+							<Activity className="w-4 h-4 text-[var(--primary)]" />
+							<span>Сустав и открывание рта</span>
+						</h4>
+						<div className="grid grid-cols-2 gap-2.5 text-xs">
+							<label className="space-y-1">
+								<span className="text-[var(--ink-muted)]">Открывание рта (мм)</span>
+								<input
+									type="number"
+									min={0}
+									max={90}
+									value={maxOpeningMm}
+									onChange={(e) => setMaxOpeningMm(Number(e.target.value))}
+									className="w-full h-9 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-semibold tabular-nums text-[var(--ink)]"
+								/>
+							</label>
+							<label className="space-y-1">
+								<span className="text-[var(--ink-muted)]">Траектория</span>
+								<select
+									value={trajectory}
+									onChange={(e) => {
+										const matched = TRAJECTORY_OPTIONS.find((opt) => opt.value === e.target.value);
+										if (matched) setTrajectory(matched.value);
+									}}
+									className="w-full h-9 max-md:h-11 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+								>
+									{TRAJECTORY_OPTIONS.map((opt) => (
+										<option key={opt.value} value={opt.value}>
+											{opt.label}
+										</option>
+									))}
+								</select>
+							</label>
+						</div>
+
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+							{(
+								[
+									["leftClickOpening", "Щелчок слева"],
+									["rightClickOpening", "Щелчок справа"],
+									["leftCrepitus", "Хруст слева"],
+									["rightCrepitus", "Хруст справа"],
+								] as const
+							).map(([key, label]) => (
+								<DenteButton
+									key={key}
+									type="button"
+									variant="secondary"
+									size="sm"
+									multiline
+									fullWidth
+									onClick={() => setNoises((prev) => ({ ...prev, [key]: !prev[key] }))}
+									leftIcon={
+										<span
+											className={`w-4 h-4 rounded border inline-flex items-center justify-center text-[10px] font-bold shrink-0 ${
+												noises[key]
+													? "bg-[var(--primary)] border-[var(--primary)] text-white"
+													: "border-[var(--line)] bg-[var(--paper)]"
+											}`}
+										>
+											{noises[key] ? "✓" : null}
+										</span>
+									}
+									className={`justify-start text-left border ${
+										noises[key]
+											? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold text-[var(--ink)]"
+											: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+									}`}
+								>
+									{label}
+								</DenteButton>
+							))}
+						</div>
+
+						<label className="block text-xs text-[var(--ink-muted)] pt-1">
+							Уровень боли (0–10):{" "}
+							<span className="font-semibold tabular-nums text-[var(--ink)]">
+								{vasPainScore} из 10
+							</span>
+							<input
+								type="range"
+								min={0}
+								max={10}
+								value={vasPainScore}
+								onChange={(e) => setVasPainScore(Number(e.target.value))}
+								className="w-full accent-[var(--primary)] mt-1"
+							/>
+						</label>
+					</section>
+
+					{/* Block 2: Muscle Palpation Map (Compact 5-row Left/Right table) */}
+					<section
+						className={`rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5 ${
+							showSection("muscles") ? "block" : "hidden md:block"
+						}`}
+					>
+						<div className="flex items-center justify-between gap-2">
+							<h4 className="text-sm font-semibold text-[var(--ink)]">
+								Пальпация жевательных мышц
+							</h4>
+							<span className="text-[11px] text-[var(--ink-muted)]">Балл 0–3</span>
+						</div>
+
+						<div className="space-y-1.5">
+							{MUSCLE_PAIRS.map((pair) => {
+								const leftScore = muscles[pair.leftKey];
+								const rightScore = muscles[pair.rightKey];
+								return (
+									<div
+										key={pair.leftKey}
+										className="grid grid-cols-[1fr_auto_auto] items-center gap-2 text-xs py-1 border-b border-[var(--line)]/50 last:border-b-0"
+									>
+										<span className="text-[var(--ink)] font-medium truncate">{pair.labelRu}</span>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => cycleMuscleScore(pair.leftKey)}
+											className={`min-w-[54px] max-md:min-h-[44px] tabular-nums ${
+												leftScore > 0 ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold" : ""
+											}`}
+										>
+											Л: {leftScore}
+										</DenteButton>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => cycleMuscleScore(pair.rightKey)}
+											className={`min-w-[54px] max-md:min-h-[44px] tabular-nums ${
+												rightScore > 0 ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold" : ""
+											}`}
+										>
+											П: {rightScore}
+										</DenteButton>
+									</div>
+								);
+							})}
+						</div>
+					</section>
+
+					{/* Block 3: Occlusiogram & Centric Relation */}
+					<section
+						className={`rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5 ${
+							showSection("occlusion") ? "block" : "hidden md:block"
+						}`}
+					>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<h4 className="text-sm font-semibold text-[var(--ink)]">
+								Окклюзия и центральное соотношение
+							</h4>
+							<div className="flex items-center gap-1.5">
+								<select
+									aria-label="Зуб для окклюзионного контакта"
+									value={newContactTooth}
+									onChange={(e) => setNewContactTooth(e.target.value)}
+									className="h-8 max-md:h-11 pl-2.5 pr-8 min-w-[100px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold tabular-nums text-[var(--ink)]"
+								>
+									{OCCLUSAL_FDI_OPTIONS.map((fdi) => (
+										<option key={fdi} value={fdi}>
+											Зуб {fdi}
+										</option>
+									))}
+								</select>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="max-md:min-h-[44px]"
+									onClick={() =>
+										setContacts((prev) => [
+											...prev,
+											{
+												toothFdi: newContactTooth,
+												cusp: "palatal_lingual",
+												intensity: 2,
+												isPremature: true,
+												isBalancingInterference: false,
+											},
+										])
+									}
+								>
+									+ Контакт
+								</DenteButton>
+							</div>
+						</div>
+
+						<div className="space-y-1.5 max-h-28 overflow-y-auto">
+							{contacts.map((c, idx) => (
+								<div
+									key={`${c.toothFdi}-${idx}`}
+									className="flex items-center justify-between gap-2 text-xs rounded-lg border border-[var(--line)] px-2.5 py-1.5"
+								>
+									<span className="font-semibold tabular-nums">Зуб {c.toothFdi}</span>
+									<span className="text-[var(--ink-muted)] flex-1">
+										{c.isPremature ? "Суперконтакт" : "Рабочий контакт"} · сила {c.intensity}
+									</span>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										aria-label="Удалить контакт"
+										onClick={() => setContacts((prev) => prev.filter((_, i) => i !== idx))}
+										leftIcon={<X className="w-3.5 h-3.5" />}
+										className="sm:!h-7 sm:!min-h-0 max-md:min-h-[44px] max-md:min-w-[44px] !px-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+									/>
+								</div>
+							))}
+						</div>
+
+						<textarea
+							rows={2}
+							value={centricNote}
+							onChange={(e) => setCentricNote(e.target.value)}
+							placeholder="Заметка по центральному соотношению"
+							className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)]"
+						/>
+					</section>
+
+					{/* Block 4: Splint Rx + Lab Link + Pain History */}
+					<section
+						className={`rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5 ${
+							showSection("splint") ? "block" : "hidden md:block"
+						}`}
+					>
+						<h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
+							<FileText className="w-4 h-4 text-[var(--primary)]" />
+							<span>Лечебная капа и динамика боли</span>
+						</h4>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+							{SPLINT_TYPE_ORDER.map((type) => {
+								const selected = splintType === type;
+								return (
+									<DenteButton
+										key={type}
+										type="button"
+										variant="secondary"
+										size="sm"
+										multiline
+										fullWidth
+										onClick={() => setSplintType((prev) => (prev === type ? null : type))}
+										leftIcon={
+											<span
+												className={`w-3.5 h-3.5 rounded-full border inline-flex items-center justify-center shrink-0 ${
+													selected
+														? "border-[var(--primary)] bg-[var(--primary)]"
+														: "border-[var(--line)] bg-[var(--paper)]"
+												}`}
+											>
+												{selected ? <span className="w-1.5 h-1.5 rounded-full bg-white" /> : null}
+											</span>
+										}
+										className={`justify-start text-left border ${
+											selected
+												? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold text-[var(--ink)]"
+												: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+										}`}
+									>
+										{GNATHO_SPLINT_LABELS[type]}
+									</DenteButton>
+								);
+							})}
+						</div>
+
+						<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
+							<input
+								type="checkbox"
+								checked={createLabOrder}
+								onChange={(e) => setCreateLabOrder(e.target.checked)}
+								className="rounded border-[var(--line)] accent-[var(--primary)]"
+							/>
+							<span>Создать наряд в зуботехническую лабораторию</span>
+						</label>
+
+						<div className="rounded-lg bg-[var(--paper-soft)]/70 p-2.5 space-y-1.5">
+							<div className="flex items-center justify-between text-xs">
+								<span className="font-medium text-[var(--ink-muted)]">Динамика боли</span>
+								<span className="font-semibold tabular-nums text-[var(--ink)]">
+									Сейчас: {vasPainScore} из 10
+								</span>
+							</div>
+							{vasHistory.length === 0 ? (
+								<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+									<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+									<span>График динамики появится после сохранения повторного осмотра</span>
+								</div>
+							) : vasHistory.length === 1 && vasHistory[0] ? (
+								<div className="text-xs text-[var(--ink-muted)]">
+									Первичный осмотр сохранён ({vasHistory[0].vasPainScore} из 10). График появится на повторном визите.
+								</div>
+							) : (
+								<svg
+									viewBox="0 0 280 64"
+									className="w-full h-14 text-[var(--ink-muted)]"
+									role="img"
+									aria-labelledby={`${chartUid}-vas`}
+								>
+									<title id={`${chartUid}-vas`}>Динамика боли</title>
+									<line x1="16" y1="52" x2="264" y2="52" stroke="currentColor" strokeOpacity="0.2" />
+									<polyline
+										fill="none"
+										stroke="#0d9488"
+										strokeWidth="2.5"
+										points={vasHistory
+											.map((pt, idx) => {
+												const x = 16 + (idx / (vasHistory.length - 1)) * 248;
+												const y = 52 - (pt.vasPainScore / 10) * 40;
+												return `${x},${y}`;
+											})
+											.join(" ")}
+									/>
+									{vasHistory.map((pt, idx) => {
+										const x = 16 + (idx / (vasHistory.length - 1)) * 248;
+										const y = 52 - (pt.vasPainScore / 10) * 40;
+										return <circle key={pt.id} cx={x} cy={y} r="4.5" fill="#0d9488" />;
+									})}
+								</svg>
+							)}
+						</div>
+					</section>
+				</div>
+			</div>
+		</ResponsiveModalSurface>
+	);
+};

@@ -7,6 +7,7 @@
  */
 
 import React, { useId } from "react";
+import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
@@ -18,8 +19,11 @@ import { PerioProtocolsAndConclusion } from "./PerioProtocolsAndConclusion";
 import { PerioDetailedProbeSection } from "./PerioDetailedProbeSection";
 import { PerioIndicesPanel } from "./PerioIndicesPanel";
 import { PerioPrintFooter } from "./PerioPrintFooter";
+import { PerioVoiceDictationBar } from "./PerioVoiceDictationBar";
+import { PerioHealingProgressChart } from "./PerioHealingProgressChart";
 import { usePerioStudioState, type UsePerioStudioStateProps } from "./usePerioStudioState";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 export type PerioStudioModalProps = UsePerioStudioStateProps;
 
@@ -28,6 +32,7 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 		isOpen = true,
 		onClose,
 		isModal = false,
+		patientId = "",
 		patientName = "Пациент приёма",
 		doctorName = "Лечащий врач",
 		onInsertToProtocol,
@@ -37,6 +42,7 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 
 	const {
 		teeth,
+		setTeeth,
 		screeningMap,
 		summary,
 		psrSummary,
@@ -53,6 +59,8 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 		syncStatus,
 		showIndicesPanel,
 		setShowIndicesPanel,
+		healingRefreshToken,
+		bumpHealingRefresh,
 		handleUpdateDepth,
 		handleToggleBop,
 		handleTogglePlaque,
@@ -118,7 +126,8 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 							emitClinicEvent("soap:apply-protocol", { diagnosisIcd10: icd, diagnosis: diag, mode: "smart_append" });
 						}
 						showToast(`✓ Диагноз ${icd} (${diag}) внесён в приём`, "success");
-					} catch {
+					} catch (err) {
+						clientLogger.warn("[PerioStudioModal] Failed to emit soap:apply-protocol", err);
 						showToast(`Диагноз ${icd} зафиксирован`, "info");
 					}
 				}}
@@ -154,6 +163,23 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 				onInsertToProtocol={onInsertToProtocol}
 			/>
 
+			{/* Голосовая запись и автоход по дуге */}
+			<PerioVoiceDictationBar
+				teeth={teeth}
+				onChangeTeeth={(next) => setTeeth(next)}
+				onSelectTooth={(toothNum, siteKey) => {
+					setSelectedToothNum(toothNum);
+					if (siteKey) setSelectedSiteKey(siteKey);
+					if (!isDetailedExpanded) setIsDetailedExpanded(true);
+				}}
+			/>
+
+			{/* График заживления До и После + 3-мес. контроль */}
+			<PerioHealingProgressChart
+				patientId={patientId}
+				refreshToken={healingRefreshToken}
+			/>
+
 			{/* Анатомическая карта челюстей и углубленное зондирование */}
 			<div className="perio-detailed-wrapper">
 				<PerioDetailedProbeSection
@@ -178,28 +204,61 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 			<PerioPrintFooter patientName={patientName} />
 			</div>
 
-			{/* Мобильная плавающая нижняя плашка Primary CTA (Natural Thumb Zone, DEF-PERIO-04) */}
-			<div className="perio-mobile-floating-bar shrink-0 p-2 pb-safe bg-[var(--paper-strong)] border-t border-[var(--line)] flex sm:hidden">
-				<DenteButton
-					type="button"
-					variant="primary"
-					size="lg"
-					onClick={handleSave}
-					aria-busy={syncStatus === "saving"}
-					data-testid="perio-save-mobile-btn"
-					leftIcon={<Check className="w-4 h-4" />}
-					className="min-h-[52px] w-full rounded-xl text-base font-semibold shadow-md active:scale-[0.99] perio-primary-cta-btn"
-				>
-					{syncStatus === "saving" ? "Сохранение..." : "Сохранить пародонтограмму"}
-				</DenteButton>
+			{/* Единый нижний футер с Primary CTA (Desktop + Mobile Natural Thumb Zone) */}
+			<div className="perio-mobile-floating-bar shrink-0 pt-2.5 px-1 pb-safe bg-[var(--paper-strong)] border-t border-[var(--line)] flex items-center justify-end gap-2.5">
+				{onClose ? (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={handleClose}
+						className="max-md:min-h-[44px] shrink-0 px-3.5 rounded-xl"
+					>
+						Отмена
+					</DenteButton>
+				) : null}
+				<div className="hidden sm:inline-flex shrink-0 perio-desktop-primary-cta">
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						onClick={() => {
+							void Promise.resolve(handleSave()).then(() => bumpHealingRefresh());
+						}}
+						aria-busy={syncStatus === "saving"}
+						data-testid="perio-save-draft-btn"
+						leftIcon={<Check className="w-4 h-4 shrink-0" />}
+						className="h-9 px-4 rounded-xl text-sm font-semibold shadow-sm perio-primary-cta-btn"
+					>
+						{syncStatus === "saving" ? "Сохранение..." : "Сохранить пародонтограмму"}
+						<span className="sr-only">Сохранить периодонтограмму</span>
+					</DenteButton>
+				</div>
+				<div className="flex sm:hidden flex-1 min-w-0">
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
+						onClick={() => {
+							void Promise.resolve(handleSave()).then(() => bumpHealingRefresh());
+						}}
+						aria-busy={syncStatus === "saving"}
+						data-testid="perio-save-mobile-btn"
+						leftIcon={<Check className="w-4 h-4" />}
+						className="min-h-[44px] rounded-xl text-sm font-semibold shadow-sm active:scale-[0.99] perio-primary-cta-btn"
+					>
+						{syncStatus === "saving" ? "Сохранение..." : "Сохранить"}
+					</DenteButton>
+				</div>
 			</div>
 		</div>
 	);
 
 	if (isModal) {
-		return (
+		const modalOverlay = (
 			<div
-				className="fixed inset-0 z-[100] pointer-events-auto flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto perio-modal-overlay bg-slate-950/65 backdrop-blur-xs"
+				className="dente-modal-backdrop fixed inset-0 z-[100] pointer-events-auto flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto perio-modal-overlay bg-black/50 backdrop-blur-[2px]"
 				data-testid="perio-chart-modal"
 				role="dialog"
 				aria-modal="true"
@@ -207,11 +266,12 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 					if (e.target === e.currentTarget) handleClose();
 				}}
 			>
-				<div className="w-full max-w-7xl my-0 sm:my-auto max-h-[94vh] overflow-hidden rounded-t-[24px] sm:rounded-2xl perio-modal-content">
+				<div className="w-full max-w-[1200px] my-0 sm:my-auto max-h-[92vh] overflow-hidden rounded-t-[24px] sm:rounded-2xl perio-modal-content shadow-2xl">
 					{content}
 				</div>
 			</div>
 		);
+		return typeof document !== "undefined" ? createPortal(modalOverlay, document.body) : modalOverlay;
 	}
 	return content;
 });

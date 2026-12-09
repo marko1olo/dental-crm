@@ -2,9 +2,14 @@
  * perioGrammar.ts — Распознавание замеров пародонтологической карты (глубины карманов, BOP, подвижность)
  */
 
+import { parsePerioVoiceChunk, type PerioVoiceCommand } from "@dental/shared";
 import type { PerioToothVoiceItem } from "../types";
 import { extractFdiTeethNumbers } from "../toothNumberParser";
 import { parsePerioDepthNumber } from "./perioDepthParser";
+
+export function parsePerioStreamingVoiceCommands(text: string): readonly PerioVoiceCommand[] {
+	return parsePerioVoiceChunk(text);
+}
 
 export function extractPerioVoiceMeasurements(text: string): PerioToothVoiceItem[] {
 	if (!text || typeof text !== "string") return [];

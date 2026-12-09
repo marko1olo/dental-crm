@@ -137,6 +137,7 @@ import { registerPublicAtmosphereRoutes } from "../routes/publicAtmosphereRoutes
 import { registerAmbientMusicRoutes } from "../routes/ambientMusicRoutes.js";
 import { registerMedLegalRoutes } from "../routes/medlegal/index.js";
 import { registerWhiteLabelRoutes } from "../routes/whitelabel/whitelabelRoutes.js";
+import { registerAestheticOrthoPerioRoutes } from "../routes/aestheticOrthoPerioRoutes.js";
 
 /**
  * Регистрация всех доменных групп маршрутов Dente API.
@@ -382,4 +383,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Horizon-V3-3D: DICOM+STL Registration, All-on-4/6 Biomechanics, Endo/Sinus/Multi-Implant Critics & DENTE-GUIDE-v1
 	await registerRadiology3dRoutes(app);
+
+	// Wave V3-A1..A4: DSD 2.0, Ceph Collage Critic (MINE-10), Ortho Monitoring, Gnathology/TMJ
+	await registerAestheticOrthoPerioRoutes(app);
 }

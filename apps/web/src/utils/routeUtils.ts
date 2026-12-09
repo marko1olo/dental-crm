@@ -7,8 +7,6 @@ import {
 	type SettingsSectionId,
 } from "@dental/shared/settings";
 import { settingsTabs, type SettingsTab } from "../constants/uiPreferencesConstants.js";
-import { clientLogger } from "./logger.js";
-import { usePerspectiveStore } from "../store/perspectiveStore";
 
 export const appViews = [
 	"shift",
@@ -406,14 +404,7 @@ export function viewFromHash(customHash?: string): AppView {
 	const hash = (raw.replace(/^#\/?/, "").split("?")[0] ?? "");
 	const parts = hash.split("/").filter(Boolean);
 	const view = parts[0]?.toLowerCase() ?? "";
-	if (view === "ortho" || view === "orthodontics") {
-		if (typeof window !== "undefined") {
-			try {
-				usePerspectiveStore.getState().setPerspective("orthodontic");
-			} catch (err) {
-				clientLogger.debug("[routeUtils] Failed to set orthodontic perspective", err);
-			}
-		}
+	if (view === "ortho" || view === "orthodontics" || view === "ortho-inbox") {
 		return "visit";
 	}
 	if (view === "visits") return "visit";

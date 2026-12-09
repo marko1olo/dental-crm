@@ -7,7 +7,7 @@
 
 import React, { useState } from "react";
 import type { PerioChartSummary, PerioToothRecord } from "@dental/shared";
-import { formatKopecksToRub, generateComprehensivePerioProtocolText } from "@dental/shared";
+import { generateComprehensivePerioProtocolText, kopecksToRubles } from "@dental/shared";
 import { ChevronDown, ChevronUp, FileText } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
@@ -59,10 +59,9 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 	return (
 		<>
 			{/* 4 канонических протокола гигиены */}
-			<div className="sm:p-3 sm:rounded-xl sm:bg-[var(--paper-soft)] sm:border sm:border-[var(--line)] flex flex-col gap-1.5 sm:gap-2 perio-protocols-panel">
+			<div className="flex flex-col gap-2 perio-protocols-panel">
 				<div className="hidden sm:flex items-center justify-between gap-2">
-					<span className="text-xs font-bold text-[var(--ink)]">Клинические комплексы:</span>
-					<span className="text-[11px] text-[var(--muted)]">Пакетное списание расходников</span>
+					<span className="text-xs font-semibold text-[var(--ink-muted)]">Клинические комплексы</span>
 				</div>
 				<div className="sm:hidden">
 					<DenteButton
@@ -80,34 +79,33 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 				<div className={`${showMobileProtocols ? "grid" : "hidden sm:grid"} grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2`}>
 					{PERIO_TREATMENT_PROTOCOLS.map((proto) => {
 						const isSelected = selectedProtocolId === proto.id;
+						const wholeRub = Math.round(kopecksToRubles(proto.priceKopecks)).toLocaleString("ru-RU");
 						return (
 							<DenteButton
 								key={proto.id}
 								type="button"
-								variant="ghost"
+								variant="secondary"
 								size="md"
+								multiline
+								fullWidth
+								title={proto.descriptionRu}
 								onClick={() => onSelectProtocol(proto)}
-								className={`min-h-[44px] !h-auto p-2.5 rounded-xl text-left text-xs border flex flex-col justify-between gap-1.5 items-stretch w-full whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
+								className={`min-h-[44px] !h-auto p-3 rounded-xl text-left text-xs border flex flex-col justify-between gap-1.5 items-stretch ${
 									isSelected
-										? "bg-[var(--primary-soft)] text-[var(--ink)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
+										? "bg-[var(--primary-soft)] text-[var(--ink)] border-[var(--primary)]"
 										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 								}`}
 							>
-								<div className="w-full text-left">
-									<div className="font-bold text-xs leading-tight min-h-[30px] break-words">
-										{proto.titleRu}
-									</div>
-									<div className="text-[11px] text-[var(--muted)] pt-0.5 break-words">
-										{proto.descriptionRu}
-									</div>
+								<div className="w-full text-left font-semibold text-xs leading-snug break-words">
+									{proto.titleRu}
 								</div>
-								<div className="w-full flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)]">
-									<span className="text-[11px] font-semibold text-[var(--primary)] shrink-0">
-										{formatKopecksToRub(proto.priceKopecks)}
+								<div className="w-full flex items-center justify-between gap-2 pt-1 text-[11px]">
+									<span className="font-semibold text-[var(--primary)] tabular-nums">
+										{wholeRub} ₽
 									</span>
-									<span className="text-[11px] text-[var(--muted)] font-medium text-right truncate">
-										Клинический протокол
-									</span>
+									{isSelected ? (
+										<span className="text-[var(--primary)] font-medium">Выбран</span>
+									) : null}
 								</div>
 							</DenteButton>
 						);
@@ -116,24 +114,24 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 			</div>
 
 			{/* Клиническое заключение */}
-			<div className="p-2 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] grid grid-cols-1 sm:grid-cols-[1fr_auto] items-start sm:items-center gap-1.5 sm:gap-3 perio-conclusion-panel">
-				<div className="flex flex-wrap items-center gap-1.5 sm:gap-2 order-1 sm:col-start-1">
-					<span className="text-[11px] sm:text-xs font-bold text-[var(--ink)]">Заключение:</span>
-					<span className="text-[11px] sm:text-xs px-2 py-0.5 rounded font-bold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30">
+			<div className="px-3 py-2.5 rounded-xl bg-[var(--paper-soft)]/70 flex flex-wrap items-center justify-between gap-2 perio-conclusion-panel">
+				<div className="flex flex-wrap items-center gap-2 min-w-0">
+					<span className="text-xs font-semibold text-[var(--ink)]">Заключение:</span>
+					<span className="text-xs text-[var(--ink)]">
 						{psrSummary.suggestedDiagnosisRu} ({psrSummary.icd10Code})
 					</span>
+					<span className="text-xs text-[var(--muted)]">· {psrSummary.hygienePlanRu}</span>
 				</div>
-				<p className="text-xs text-[var(--muted)] order-3 sm:order-none sm:col-start-1">{psrSummary.hygienePlanRu}</p>
 				<DenteButton
 					type="button"
-					variant="secondary"
-					size="md"
+					variant="ghost"
+					size="sm"
 					onClick={handleCopyOrInsert}
 					data-testid="perio-insert-protocol-btn"
-					leftIcon={<FileText className="w-4 h-4" />}
-					className="min-h-[44px] sm:min-h-[36px] px-3.5 rounded-xl font-semibold text-xs hover:border-[var(--primary)] perio-insert-btn order-2 sm:order-none sm:col-start-2 sm:row-start-1 sm:row-span-2"
+					leftIcon={<FileText className="w-3.5 h-3.5" />}
+					className="max-md:min-h-[44px] font-medium text-xs perio-insert-btn shrink-0"
 				>
-					Вставить в дневник
+					В дневник приёма
 				</DenteButton>
 			</div>
 		</>

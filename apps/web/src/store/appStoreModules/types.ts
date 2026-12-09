@@ -116,6 +116,8 @@ export interface NavigationAndThemeSlice {
 	setNewRulePatientText: (val: string) => void;
 	ohifBaseUrl: string;
 	setOhifBaseUrl: (val: string) => void;
+	activeClinicId: string | null;
+	setActiveClinicId: (val: string | null) => void;
 }
 
 export interface ModalsAndSelectionSlice {

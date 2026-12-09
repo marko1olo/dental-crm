@@ -160,7 +160,7 @@ export async function deductPeriodontalConsumablesSoftOverdraft(
 	};
 
 	// В тестовом или бессерверном окружении Node.js без явного мока fetch возвращаем детерминированный результат
-	if (typeof window === "undefined" && typeof process !== "undefined" && !Reflect.get(globalThis, "__DENTE_TEST_MOCK_FETCH__")) {
+	if (typeof window === "undefined" && Boolean(Reflect.get(globalThis, "process")) && !Reflect.get(globalThis, "__DENTE_TEST_MOCK_FETCH__")) {
 		return { success: true, deductedCount: items.length, messageRu: `Списано ${items.length} наим. материалов (Soft Negative Stock)` };
 	}
 

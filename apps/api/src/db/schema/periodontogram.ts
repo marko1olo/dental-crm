@@ -4,6 +4,7 @@ import {
 	index,
 	integer,
 	jsonb,
+	numeric,
 	pgTable,
 	text,
 	timestamp,
@@ -13,6 +14,7 @@ import {
 import { organizations, users } from "./auth.js";
 import { visits } from "./clinical/visitsSchema.js";
 import { patients } from "./patients.js";
+import { autopilotSequences } from "./r2r3RevenueAutopilot.js";
 import type { PeriodontogramSnapshotIndices } from "../../services/periodontogramIndices.js";
 
 /**
@@ -50,6 +52,19 @@ export const periodontogramSnapshots = pgTable(
 		notes: text("notes"),
 		// Frozen calculated indices upon closure (bop_pct, pi_pct, cal_mean_mm, deep_pockets_count, ohi_s, pma, psr)
 		indices: jsonb("indices").$type<PeriodontogramSnapshotIndices>(),
+		captureMode: text("capture_mode").notNull().default("manual"),
+		voiceAuditTranscript: text("voice_audit_transcript"),
+		bopPercent: numeric("bop_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+		plaqueIndexPercent: numeric("plaque_index_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+		piScore: numeric("pi_score", { precision: 5, scale: 2 }),
+		pocketGte5Count: integer("pocket_gte5_count").notNull().default(0),
+		recessionGte3Count: integer("recession_gte3_count").notNull().default(0),
+		mobilityCount: integer("mobility_count").notNull().default(0),
+		recallRecommendedAt: timestamp("recall_recommended_at", { withTimezone: true }),
+		recallSequenceId: uuid("recall_sequence_id").references(() => autopilotSequences.id, {
+			onDelete: "set null",
+		}),
+		showcasePublished: boolean("showcase_published").notNull().default(false),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

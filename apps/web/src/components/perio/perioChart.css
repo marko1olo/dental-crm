@@ -8,7 +8,7 @@
 }
 
 .perio-mobile-floating-bar {
-	display: none !important;
+	display: flex;
 }
 
 .perio-primary-cta-btn {

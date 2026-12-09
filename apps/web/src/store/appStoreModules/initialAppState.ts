@@ -118,6 +118,10 @@ export function getInitialNavigationAndThemeState(): SliceDataFields<NavigationA
 		newRuleWarningText: "",
 		newRulePatientText: "",
 		ohifBaseUrl: prefs.ohifBaseUrl,
+		activeClinicId:
+			typeof window !== "undefined"
+				? window.localStorage.getItem("dente_active_branch_id") || null
+				: null,
 	};
 }
 

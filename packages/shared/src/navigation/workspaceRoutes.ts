@@ -73,7 +73,31 @@ export type WorkspaceOverlayStudio =
 			readonly initialTab?: "protocol" | "passport" | undefined;
 	  }
 	| { readonly kind: "orthopedics"; readonly patientId?: string | undefined; readonly toothFdi?: number | undefined }
-	| { readonly kind: "orthodontics"; readonly patientId?: string | undefined }
+	| {
+			readonly kind: "orthodontics";
+			readonly patientId?: string | undefined;
+			readonly initialTab?:
+				| "brackets"
+				| "aligners"
+				| "ipr_tad"
+				| "remote_inbox"
+				| "photo_trg"
+				| "timelapse"
+				| "stages_retention"
+				| "biometrics"
+				| "diary"
+				| undefined;
+	  }
+	| {
+			readonly kind: "dsd";
+			readonly patientId?: string | undefined;
+			readonly visitId?: string | undefined;
+	  }
+	| {
+			readonly kind: "gnathology";
+			readonly patientId?: string | undefined;
+			readonly visitId?: string | undefined;
+	  }
 	| { readonly kind: "hygiene"; readonly patientId?: string | undefined; readonly visitId?: string | undefined }
 	| {
 			readonly kind: "pediatric";

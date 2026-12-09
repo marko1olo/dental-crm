@@ -536,7 +536,8 @@ export type RadiologyCriticModality =
 	| "radiograph_2d"
 	| "cbct_implant"
 	| "cbct_endo"
-	| "cbct_sinus_gbr";
+	| "cbct_sinus_gbr"
+	| "ceph_lateral_v1";
 
 export const radiologyAiFindings = pgTable(
 	"radiology_ai_findings",

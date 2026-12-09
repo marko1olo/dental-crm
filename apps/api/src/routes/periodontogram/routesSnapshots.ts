@@ -1,8 +1,12 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { periodontogramSnapshots } from "../../db/schema.js";
+import { getPatientPerioHealingTimeline } from "../../services/aesthetic/perioTimelineAndRecallService.js";
 import {
 	createDraftWithInitialTeeth,
 	fetchSnapshotTeethAndSites,
@@ -40,12 +44,14 @@ function readPerioErrorInfo(err: unknown): {
 	code?: string | undefined;
 	message?: string | undefined;
 } {
-	if (!err || typeof err !== "object") return {};
-	const rec = err as Record<string, unknown>;
+	if (!err || typeof err !== "object" || Array.isArray(err)) return {};
+	const statusCode = Reflect.get(err, "statusCode");
+	const code = Reflect.get(err, "code");
+	const message = Reflect.get(err, "message");
 	return {
-		statusCode: typeof rec.statusCode === "number" ? rec.statusCode : undefined,
-		code: typeof rec.code === "string" ? rec.code : undefined,
-		message: typeof rec.message === "string" ? rec.message : undefined,
+		statusCode: typeof statusCode === "number" ? statusCode : undefined,
+		code: typeof code === "string" ? code : undefined,
+		message: typeof message === "string" ? message : undefined,
 	};
 }
 
@@ -57,41 +63,74 @@ export async function registerSnapshotPeriodontogramRoutes(
 	 * 1. GET /api/periodontogram/patients/:patientId/snapshots
 	 * История закрытых осмотров пациента
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/periodontogram/patients/:patientId/snapshots",
 		permission: PERIO_READ_PERMISSION,
 		authOptions: PERIO_READ_AUTH,
-		handler: async ({ organizationId: orgId, runReadTx, request: req, reply }) => {
-			const paramParsed = patientIdParamSchema.safeParse(req.params);
-			if (!paramParsed.success) {
-				return reply.code(400).send({
-					error: "InvalidPatientId",
-					message: "Некорректный идентификатор пациента",
-				});
-			}
-			const rawPatientId = paramParsed.data.patientId;
+		paramsSchema: patientIdParamSchema,
+		validationErrorCode: "InvalidPatientId",
+		validationErrorMessage: "Некорректный идентификатор пациента",
+		handler: async ({ organizationId: orgId, tx, params, reply }) => {
+			const rawPatientId = params.patientId;
 			try {
-				const snapshots = await runReadTx(async (tx) => {
-					const patientId = await resolvePerioPatientId(
-						orgId,
-						rawPatientId,
-						tx,
-						demoOptions,
-					);
-					return tx
-						.select()
-						.from(periodontogramSnapshots)
-						.where(
-							and(
-								eq(periodontogramSnapshots.organizationId, orgId),
-								eq(periodontogramSnapshots.patientId, patientId),
-								eq(periodontogramSnapshots.status, "closed"),
-							),
-						)
-						.orderBy(desc(periodontogramSnapshots.recordedAt));
-				});
+				const patientId = await resolvePerioPatientId(
+					orgId,
+					rawPatientId,
+					tx,
+					demoOptions,
+				);
+				const snapshots = await tx
+					.select()
+					.from(periodontogramSnapshots)
+					.where(
+						and(
+							eq(periodontogramSnapshots.organizationId, orgId),
+							eq(periodontogramSnapshots.patientId, patientId),
+							eq(periodontogramSnapshots.status, "closed"),
+						),
+					)
+					.orderBy(desc(periodontogramSnapshots.recordedAt));
 				return reply.send({ success: true, data: snapshots });
+			} catch (err: unknown) {
+				const e = readPerioErrorInfo(err);
+				if (e.statusCode === 404 || e.code === "PatientNotFound") {
+					return reply.code(404).send({
+						error: "PatientNotFound",
+						message: e.message || "Пациент не найден в данной организации",
+					});
+				}
+				if (e.statusCode === 400 || e.code === "InvalidPatientId") {
+					return reply.code(400).send({
+						error: "InvalidPatientId",
+						message: e.message || "Некорректный идентификатор пациента",
+					});
+				}
+				throw err;
+			}
+		},
+	});
+
+	/**
+	 * 1b. GET /api/periodontogram/patients/:patientId/healing-timeline
+	 * Динамика заживления тканей пародонта (BOP%, PI%, карманы >= 5 мм) + 3-мес. реколл
+	 */
+	defineTenantQuery(app, {
+		path: "/api/periodontogram/patients/:patientId/healing-timeline",
+		permission: PERIO_READ_PERMISSION,
+		authOptions: PERIO_READ_AUTH,
+		paramsSchema: patientIdParamSchema,
+		validationErrorCode: "InvalidPatientId",
+		validationErrorMessage: "Некорректный идентификатор пациента",
+		handler: async ({ organizationId: orgId, tx, params, reply }) => {
+			try {
+				const patientId = await resolvePerioPatientId(
+					orgId,
+					params.patientId,
+					tx,
+					demoOptions,
+				);
+				const timeline = await getPatientPerioHealingTimeline(tx, orgId, patientId);
+				return reply.send({ success: true, data: timeline });
 			} catch (err: unknown) {
 				const e = readPerioErrorInfo(err);
 				if (e.statusCode === 404 || e.code === "PatientNotFound") {
@@ -115,44 +154,38 @@ export async function registerSnapshotPeriodontogramRoutes(
 	 * 2. GET /api/periodontogram/patients/:patientId/draft
 	 * Активный драфт пациента с предзагрузкой зубов и сайтов
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
+	defineTenantQuery(app, {
 		path: "/api/periodontogram/patients/:patientId/draft",
 		permission: PERIO_READ_PERMISSION,
 		authOptions: PERIO_READ_AUTH,
-		handler: async ({ organizationId: orgId, runReadTx, request: req, reply }) => {
-			const paramParsed = patientIdParamSchema.safeParse(req.params);
-			if (!paramParsed.success) {
-				return reply.code(400).send({
-					error: "InvalidPatientId",
-					message: "Некорректный идентификатор пациента",
-				});
-			}
-			const rawPatientId = paramParsed.data.patientId;
+		paramsSchema: patientIdParamSchema,
+		validationErrorCode: "InvalidPatientId",
+		validationErrorMessage: "Некорректный идентификатор пациента",
+		handler: async ({ organizationId: orgId, tx, params, reply }) => {
+			const rawPatientId = params.patientId;
 			try {
-				const data = await runReadTx(async (tx) => {
-					const patientId = await resolvePerioPatientId(
-						orgId,
-						rawPatientId,
-						tx,
-						demoOptions,
-					);
-					const [draft] = await tx
-						.select()
-						.from(periodontogramSnapshots)
-						.where(
-							and(
-								eq(periodontogramSnapshots.organizationId, orgId),
-								eq(periodontogramSnapshots.patientId, patientId),
-								eq(periodontogramSnapshots.status, "draft"),
-							),
-						)
-						.limit(1);
-					if (!draft) return null;
-					const { formattedTeeth } = await fetchSnapshotTeethAndSites(draft.id, tx);
-					return { ...draft, teeth: formattedTeeth };
-				});
-				return reply.send({ success: true, data });
+				const patientId = await resolvePerioPatientId(
+					orgId,
+					rawPatientId,
+					tx,
+					demoOptions,
+				);
+				const [draft] = await tx
+					.select()
+					.from(periodontogramSnapshots)
+					.where(
+						and(
+							eq(periodontogramSnapshots.organizationId, orgId),
+							eq(periodontogramSnapshots.patientId, patientId),
+							eq(periodontogramSnapshots.status, "draft"),
+						),
+					)
+					.limit(1);
+				if (!draft) {
+					return reply.send({ success: true, data: null });
+				}
+				const { formattedTeeth } = await fetchSnapshotTeethAndSites(draft.id, tx);
+				return reply.send({ success: true, data: { ...draft, teeth: formattedTeeth } });
 			} catch (err: unknown) {
 				const e = readPerioErrorInfo(err);
 				if (e.statusCode === 404 || e.code === "PatientNotFound") {
@@ -176,57 +209,54 @@ export async function registerSnapshotPeriodontogramRoutes(
 	 * 3. POST /api/periodontogram/patients/:patientId/draft
 	 * Создание драфта с авто-подтягиванием статуса зубов
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/periodontogram/patients/:patientId/draft",
 		permission: PERIO_WRITE_PERMISSION,
 		authOptions: PERIO_WRITE_AUTH,
-		handler: async ({ principal, organizationId: orgId, runWriteTx, request: req, reply }) => {
-			const paramParsed = patientIdParamSchema.safeParse(req.params);
-			if (!paramParsed.success) {
-				return reply.code(400).send({
-					error: "InvalidPatientId",
-					message: "Некорректный идентификатор пациента",
-				});
-			}
-			const rawPatientId = paramParsed.data.patientId;
+		idempotency: "optional_header",
+		paramsSchema: patientIdParamSchema,
+		validationErrorCode: "InvalidPatientId",
+		validationErrorMessage: "Некорректный идентификатор пациента",
+		execute: async ({ principal, organizationId: orgId, tx, params, reply }) => {
+			const rawPatientId = params.patientId;
 			try {
-				const txOutcome = await runWriteTx(async (tx) => {
-					const patientId = await resolvePerioPatientId(
-						orgId,
-						rawPatientId,
-						tx,
-						demoOptions,
-					);
-					const [existing] = await tx
-						.select()
-						.from(periodontogramSnapshots)
-						.where(
-							and(
-								eq(periodontogramSnapshots.organizationId, orgId),
-								eq(periodontogramSnapshots.patientId, patientId),
-								eq(periodontogramSnapshots.status, "draft"),
-							),
-						)
-						.limit(1);
-					if (existing) {
-						const { formattedTeeth } = await fetchSnapshotTeethAndSites(existing.id, tx);
-						return { created: false as const, data: { ...existing, teeth: formattedTeeth } };
-					}
-					const created = await createDraftWithInitialTeeth(
-						orgId,
-						patientId,
-						principal.userId ?? null,
-						null,
-						rawPatientId,
-						tx,
-						demoOptions,
-					);
-					return { created: true as const, data: created };
-				});
-				return reply.code(txOutcome.created ? 201 : 200).send({
+				const patientId = await resolvePerioPatientId(
+					orgId,
+					rawPatientId,
+					tx,
+					demoOptions,
+				);
+				const [existing] = await tx
+					.select()
+					.from(periodontogramSnapshots)
+					.where(
+						and(
+							eq(periodontogramSnapshots.organizationId, orgId),
+							eq(periodontogramSnapshots.patientId, patientId),
+							eq(periodontogramSnapshots.status, "draft"),
+						),
+					)
+					.limit(1);
+				if (existing) {
+					const { formattedTeeth } = await fetchSnapshotTeethAndSites(existing.id, tx);
+					return reply.code(200).send({
+						success: true,
+						data: { ...existing, teeth: formattedTeeth },
+					});
+				}
+				const created = await createDraftWithInitialTeeth(
+					orgId,
+					patientId,
+					principal.userId ?? null,
+					null,
+					rawPatientId,
+					tx,
+					demoOptions,
+				);
+				return reply.code(201).send({
 					success: true,
-					data: txOutcome.data,
+					data: created,
 				});
 			} catch (err: unknown) {
 				const e = readPerioErrorInfo(err);

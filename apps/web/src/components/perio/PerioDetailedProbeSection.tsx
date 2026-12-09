@@ -168,7 +168,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 				className="w-full min-h-[44px] sm:min-h-[36px] !px-3 py-2 rounded-xl bg-[var(--paper-soft)] text-left text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] [&>span]:flex [&>span]:w-full [&>span]:items-center [&>span]:justify-between [&>span]:gap-2"
 			>
 				<span className="sm:hidden">Карта зондирования (32 зуба)</span>
-				<span className="hidden sm:inline">Анатомическая карта зондирования (Full Mouth Charting: ВЧ 18–28 / НЧ 48–38)</span>
+				<span className="hidden sm:inline">Анатомическая карта зондирования (ВЧ 18–28 / НЧ 48–38)</span>
 				{isDetailedExpanded ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
 			</DenteButton>
 

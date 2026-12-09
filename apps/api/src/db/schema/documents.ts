@@ -199,6 +199,7 @@ export const documentSignatures = pgTable(
 		verificationLevel: text("verification_level"),
 		signingChannelOrigin: text("signing_channel_origin"),
 		auditEventId: uuid("audit_event_id"),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

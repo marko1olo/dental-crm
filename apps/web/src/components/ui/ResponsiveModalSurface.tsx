@@ -36,6 +36,7 @@ export interface ResponsiveModalSurfaceProps {
 		| ((id: string, handler: () => boolean | void) => () => void)
 		| undefined;
 	readonly testId?: string | undefined;
+	readonly initialFocus?: "auto" | "surface" | undefined;
 	readonly children: React.ReactNode;
 }
 
@@ -71,6 +72,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	backHandlerId,
 	onRegisterBackHandler,
 	testId = "dente-modal-surface",
+	initialFocus = "auto",
 	children,
 }) => {
 	const titleId = useId();
@@ -109,6 +111,10 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 		const focusTimer = window.setTimeout(() => {
 			const surface = surfaceRef.current;
 			if (!surface) return;
+			if (initialFocus === "surface") {
+				surface.focus({ preventScroll: true });
+				return;
+			}
 			const autoFocusTarget = surface.querySelector<HTMLElement>("[autofocus]");
 			if (autoFocusTarget) {
 				autoFocusTarget.focus({ preventScroll: true });
@@ -119,7 +125,9 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 			).find(
 				(el) =>
 					el.dataset.testid !== `${testId}-close-btn` &&
-					el.getAttribute("aria-label") !== "Закрыть",
+					el.getAttribute("aria-label") !== "Закрыть" &&
+					el.getAttribute("role") !== "tab" &&
+					!el.classList.contains("sr-only"),
 			);
 			if (nonCloseTarget && nonCloseTarget.closest("[data-dente-modal-body='true']")) {
 				nonCloseTarget.focus({ preventScroll: true });

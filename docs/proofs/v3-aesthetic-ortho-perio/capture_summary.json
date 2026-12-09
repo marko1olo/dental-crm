@@ -1,0 +1,310 @@
+{
+  "capturedAt": "2026-12-09T09:43:31.472Z",
+  "patientId": "01a25a2c-391d-7904-81d0-7c90d79e118e",
+  "screenshots": [
+    {
+      "filename": "01_perio_voice_desktop_light.png",
+      "sizeBytes": 152284,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "02_perio_healing_desktop_light.png",
+      "sizeBytes": 136298,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "03_dsd2_desktop_light.png",
+      "sizeBytes": 106176,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "04_ortho_cockpit_desktop_light.png",
+      "sizeBytes": 218599,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "05_ortho_inbox_desktop_light.png",
+      "sizeBytes": 150883,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "06_ortho_ceph_desktop_light.png",
+      "sizeBytes": 208141,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "07_ortho_timelapse_desktop_light.png",
+      "sizeBytes": 143704,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "08_gnathology_desktop_light.png",
+      "sizeBytes": 154489,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "01_perio_voice_desktop_dark.png",
+      "sizeBytes": 151025,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "02_perio_healing_desktop_dark.png",
+      "sizeBytes": 135141,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "03_dsd2_desktop_dark.png",
+      "sizeBytes": 105091,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "04_ortho_cockpit_desktop_dark.png",
+      "sizeBytes": 218339,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "05_ortho_inbox_desktop_dark.png",
+      "sizeBytes": 148099,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "06_ortho_ceph_desktop_dark.png",
+      "sizeBytes": 206455,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "07_ortho_timelapse_desktop_dark.png",
+      "sizeBytes": 141036,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "08_gnathology_desktop_dark.png",
+      "sizeBytes": 151671,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 1440,
+      "scrollW": 1440
+    },
+    {
+      "filename": "01_perio_voice_mobile_light.png",
+      "sizeBytes": 123394,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "02_perio_healing_mobile_light.png",
+      "sizeBytes": 104497,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "03_dsd2_mobile_light.png",
+      "sizeBytes": 113404,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "04_ortho_cockpit_mobile_light.png",
+      "sizeBytes": 123985,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "05_ortho_inbox_mobile_light.png",
+      "sizeBytes": 121540,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "06_ortho_ceph_mobile_light.png",
+      "sizeBytes": 262079,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "07_ortho_timelapse_mobile_light.png",
+      "sizeBytes": 119954,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08_gnathology_mobile_light.png",
+      "sizeBytes": 109161,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08b_gnathology_muscles_mobile_light.png",
+      "sizeBytes": 111755,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08c_gnathology_occlusion_mobile_light.png",
+      "sizeBytes": 108779,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08d_gnathology_splint_mobile_light.png",
+      "sizeBytes": 123293,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "01_perio_voice_mobile_dark.png",
+      "sizeBytes": 122601,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "02_perio_healing_mobile_dark.png",
+      "sizeBytes": 104042,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "03_dsd2_mobile_dark.png",
+      "sizeBytes": 112549,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "04_ortho_cockpit_mobile_dark.png",
+      "sizeBytes": 124290,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "05_ortho_inbox_mobile_dark.png",
+      "sizeBytes": 122127,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "06_ortho_ceph_mobile_dark.png",
+      "sizeBytes": 261914,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "07_ortho_timelapse_mobile_dark.png",
+      "sizeBytes": 124425,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08_gnathology_mobile_dark.png",
+      "sizeBytes": 108506,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08b_gnathology_muscles_mobile_dark.png",
+      "sizeBytes": 109322,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08c_gnathology_occlusion_mobile_dark.png",
+      "sizeBytes": 106840,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    },
+    {
+      "filename": "08d_gnathology_splint_mobile_dark.png",
+      "sizeBytes": 135260,
+      "overflowX": 0,
+      "hasSidebarOrTopbar": true,
+      "innerW": 390,
+      "scrollW": 390
+    }
+  ]
+}

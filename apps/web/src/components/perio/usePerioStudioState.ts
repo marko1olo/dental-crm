@@ -35,6 +35,7 @@ import {
 } from "./perioCatalogData";
 import { usePerioKeyboardNavigation } from "./usePerioKeyboardNavigation";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../print/DentePrintEngine";
 
 export interface UsePerioStudioStateProps {
 	readonly isOpen?: boolean | undefined;
@@ -359,6 +360,7 @@ export function usePerioStudioState({
 	onClose,
 	isModal = false,
 	patientId,
+	patientName = "Пациент",
 	doctorName = "Лечащий врач",
 	visitId,
 	initialTeeth,
@@ -494,16 +496,24 @@ export function usePerioStudioState({
 				if (isCancelled || !isPerioPlainRecord(json) || !Reflect.get(json, "success")) return;
 				const data = unwrapApiEnvelope(json);
 				if (!isPerioPlainRecord(data)) return;
+				let nextNormalizedTeeth: PerioToothRecord[] | null = null;
 				const rawTeeth = Reflect.get(data, "teeth");
 				if (Array.isArray(rawTeeth) && rawTeeth.length > 0) {
 					const converted = convertSepaDentitionToPerio(rawTeeth);
-					if (converted?.length) setTeeth(normalizePerioDentition(converted));
+					if (converted?.length) {
+						nextNormalizedTeeth = normalizePerioDentition(converted);
+						setTeeth(nextNormalizedTeeth);
+					}
 				}
 				const indices = Reflect.get(data, "indices");
 				const rawPsr = isPerioPlainRecord(indices) ? Reflect.get(indices, "psrData") : undefined;
 				const parsedPsr = parseStrictPsrScreeningMap(rawPsr);
 				if (parsedPsr) {
 					setScreeningMap(parsedPsr);
+				} else if (nextNormalizedTeeth) {
+					setScreeningMap(
+						convertPsrResultsToScreeningMap(calculatePsrSextants(nextNormalizedTeeth)),
+					);
 				}
 			} catch (err) {
 				clientLogger.warn("Failed to load periodontogram", err, { module: "usePerioStudioState" });
@@ -677,11 +687,30 @@ export function usePerioStudioState({
 		dispatchPerioSoapSync, onSave, isModal, handleClose, visitId,
 	]);
 
+	const [healingRefreshToken, setHealingRefreshToken] = useState(0);
+
 	const handlePrintProtocol = useCallback(() => {
-		if (typeof window !== "undefined") {
-			window.print();
-			showToast("Формирование пародонтологического протокола для печати", "info");
-		}
+		if (typeof window === "undefined") return;
+		const bodyHtml = `
+			<div style="font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.5;">
+				<h2 style="margin: 0 0 8px;">Пародонтологическая карта приёма</h2>
+				<p style="margin: 0 0 12px;"><strong>Пациент:</strong> ${patientName}</p>
+				<p style="margin: 0 0 8px;"><strong>Индекс PSR:</strong> ${psrSummary.psrFormula} · <strong>Диагноз:</strong> ${psrSummary.suggestedDiagnosisRu} (${psrSummary.icd10Code})</p>
+				<p style="margin: 0 0 8px;"><strong>Кровоточивость (BOP):</strong> ${summary.fmbsPercent}% · <strong>Налёт:</strong> ${summary.fmpsPercent}% · <strong>Карманы 5 мм и глубже:</strong> ${summary.deepPocketsCount}</p>
+				<p style="margin: 0 0 12px;"><strong>Врач:</strong> ${doctorName || "Лечащий врач"}</p>
+				<p style="margin-top: 24px; border-top: 1px solid #cbd5e1; padding-top: 8px;">Подпись врача: ________________________</p>
+			</div>
+		`;
+		const html = buildSwissPrintHtml({
+			title: "Пародонтологическая карта приёма",
+			bodyHtml,
+		});
+		printHtmlViaDenteEngine(html, { title: "Пародонтологическая карта приёма" });
+		showToast("Пародонтологический протокол подготовлен к печати", "info");
+	}, [doctorName, patientName, psrSummary.icd10Code, psrSummary.psrFormula, psrSummary.suggestedDiagnosisRu, summary.deepPocketsCount, summary.fmbsPercent, summary.fmpsPercent]);
+
+	const bumpHealingRefresh = useCallback(() => {
+		setHealingRefreshToken((prev) => prev + 1);
 	}, []);
 
 	return {
@@ -692,6 +721,7 @@ export function usePerioStudioState({
 		selectedToothNum, setSelectedToothNum,
 		selectedSiteKey, setSelectedSiteKey,
 		syncStatus, showIndicesPanel, setShowIndicesPanel,
+		healingRefreshToken, bumpHealingRefresh,
 		handleUpdateDepth, handleToggleBop, handleTogglePlaque, handleToggleSuppuration,
 		handleUpdateGingivalMargin, handleUpdateMobility, handleUpdateFurcation, clearTimers,
 		updateSextant, toggleAsterisk, handleSetAllIntact,

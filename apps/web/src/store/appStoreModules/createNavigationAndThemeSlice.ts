@@ -59,5 +59,15 @@ export const createNavigationAndThemeSlice: AppSliceCreator<
 		setNewRuleWarningText: (val) => set({ newRuleWarningText: val }),
 		setNewRulePatientText: (val) => set({ newRulePatientText: val }),
 		setOhifBaseUrl: (val) => set({ ohifBaseUrl: val }),
+		setActiveClinicId: (val) => {
+			if (typeof window !== "undefined") {
+				if (val) {
+					window.localStorage.setItem("dente_active_branch_id", val);
+				} else {
+					window.localStorage.removeItem("dente_active_branch_id");
+				}
+			}
+			set({ activeClinicId: val });
+		},
 	};
 };
