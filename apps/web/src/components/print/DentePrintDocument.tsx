@@ -1,11 +1,13 @@
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider.js";
 import {
 	BRAND_COLOR_PALETTES,
 	useDocumentBrandingStore,
 } from "../../store/documentBrandingStore.js";
 import type { DentePrintFontProfile } from "./DentePrintEngine.js";
+import { resolvePrintI18nText } from "./printLocaleHelper.js";
 
 export interface DentePrintDocumentProps {
 	readonly children: React.ReactNode;
@@ -13,6 +15,8 @@ export interface DentePrintDocumentProps {
 	readonly isDraft?: boolean | undefined;
 	readonly watermarkText?: string | undefined;
 	readonly pageBreakAfter?: boolean | undefined;
+	readonly localeMode?: "patient" | "staff" | undefined;
+	readonly dir?: "ltr" | "rtl" | undefined;
 	readonly className?: string | undefined;
 	readonly testId?: string | undefined;
 }
@@ -23,9 +27,19 @@ export const DentePrintDocument: React.FC<DentePrintDocumentProps> = ({
 	isDraft = false,
 	watermarkText,
 	pageBreakAfter = false,
+	localeMode = "patient",
+	dir,
 	className = "",
 	testId = "dente-a4-doc",
 }) => {
+	const {
+		staffUiLocale,
+		patientPreferredLocale,
+		direction,
+		patientDirection,
+		t,
+		tPatient,
+	} = useClinicLocale();
 	const { storeFontFamily, storeBrandAccentColor } = useDocumentBrandingStore(
 		useShallow((s) => ({
 			storeFontFamily: s.fontFamily,
@@ -45,7 +59,16 @@ export const DentePrintDocument: React.FC<DentePrintDocumentProps> = ({
 	const palette =
 		BRAND_COLOR_PALETTES[storeBrandAccentColor] ?? BRAND_COLOR_PALETTES.deep_teal;
 	const brandPrimaryHex = clinicBrandingCtx?.palette.primaryHex ?? palette.primary;
-	const resolvedWatermark = watermarkText?.trim() || (isDraft ? "ЧЕРНОВИК" : "");
+	const activeLocale =
+		localeMode === "staff" ? staffUiLocale : patientPreferredLocale;
+	const activeDir =
+		dir ?? (localeMode === "staff" ? direction : patientDirection);
+	const draftDefaultText = resolvePrintI18nText(
+		localeMode === "staff" ? t : tPatient,
+		"print.draftWatermark",
+		"ЧЕРНОВИК",
+	);
+	const resolvedWatermark = watermarkText?.trim() || (isDraft ? draftDefaultText : "");
 
 	const classes = [
 		"dente-a4-doc",
@@ -59,9 +82,13 @@ export const DentePrintDocument: React.FC<DentePrintDocumentProps> = ({
 
 	return (
 		<section
+			dir={activeDir}
+			lang={activeLocale}
 			className={classes}
 			data-paper-sheet="true"
 			data-preserve-white="true"
+			data-patient-locale={patientPreferredLocale}
+			data-print-direction={activeDir}
 			data-testid={testId}
 			style={{ "--print-brand": brandPrimaryHex } as React.CSSProperties}
 		>

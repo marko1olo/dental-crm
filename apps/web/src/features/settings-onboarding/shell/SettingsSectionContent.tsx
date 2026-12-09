@@ -134,6 +134,12 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 						resolvedSubTab={resolvedSubTab}
 						flags={flags}
 						renderRegistryList={renderRegistryList}
+						effectiveKpiPresetValue={
+							getEffectiveEntry("clinic.kpi.target_norm_presets").value
+						}
+						onChangeKpiPresetSetting={(nextValue) =>
+							onChangeRegistryValue("clinic.kpi.target_norm_presets", nextValue)
+						}
 					/>
 				);
 

@@ -1,5 +1,7 @@
 import React from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { formatPrintBlankField } from "./DentePrintEngine.js";
+import { resolvePrintI18nText } from "./printLocaleHelper.js";
 
 export interface DentePrintSignatureBlockProps {
 	readonly doctorRoleLabel?: string | undefined;
@@ -11,13 +13,30 @@ export interface DentePrintSignatureBlockProps {
 }
 
 export const DentePrintSignatureBlock: React.FC<DentePrintSignatureBlockProps> = ({
-	doctorRoleLabel = "Лечащий врач",
+	doctorRoleLabel,
 	doctorName,
-	patientRoleLabel = "Пациент (с документом ознакомлен)",
+	patientRoleLabel,
 	patientName,
 	signedAtLabel,
 	showStampHint = true,
 }) => {
+	const { tPatient } = useClinicLocale();
+	const resolvedDoctorRole =
+		doctorRoleLabel ?? resolvePrintI18nText(tPatient, "print.doctorLabel", "Лечащий врач");
+	const resolvedPatientRole =
+		patientRoleLabel ??
+		resolvePrintI18nText(
+			tPatient,
+			"print.patientRoleSignature",
+			"Пациент (с документом ознакомлен)",
+		);
+	const stampShort = resolvePrintI18nText(tPatient, "print.stampShort", "М.П.");
+	const signedAtPrefix = resolvePrintI18nText(
+		tPatient,
+		"print.signedAtPrefix",
+		"Подписано:",
+	);
+
 	const doctorDisplay = formatPrintBlankField(doctorName);
 	const patientDisplay = formatPrintBlankField(patientName);
 
@@ -25,22 +44,27 @@ export const DentePrintSignatureBlock: React.FC<DentePrintSignatureBlockProps> =
 		<div className="dente-print-signature-block print-paper-sheet">
 			<div>
 				<div>
-					<strong>{doctorRoleLabel}</strong>
+					<strong>{resolvedDoctorRole}</strong>
 				</div>
 				<div className="dente-print-signature-line" />
 				<div className="dente-print-meta-label">
-					/ {doctorDisplay} /{showStampHint ? " · М.П." : ""}
+					/ <bdi>{doctorDisplay}</bdi> /{showStampHint ? ` · ${stampShort}` : ""}
 				</div>
 			</div>
 
 			<div>
 				<div>
-					<strong>{patientRoleLabel}</strong>
+					<strong>{resolvedPatientRole}</strong>
 				</div>
 				<div className="dente-print-signature-line" />
 				<div className="dente-print-meta-label">
-					/ {patientDisplay} /
-					{signedAtLabel ? ` · Подписано: ${signedAtLabel}` : ""}
+					/ <bdi>{patientDisplay}</bdi> /
+					{signedAtLabel ? (
+						<>
+							{" · "}
+							{signedAtPrefix} <bdi>{signedAtLabel}</bdi>
+						</>
+					) : null}
 				</div>
 			</div>
 		</div>

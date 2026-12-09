@@ -30,3 +30,14 @@ export {
 	type DentePrintSignatureBlockProps,
 } from "./DentePrintSignatureBlock.js";
 export { DentePrintQrFooter, type DentePrintQrFooterProps } from "./DentePrintQrFooter.js";
+export {
+	DentePatientLocaleQuickSwitcher,
+	PATIENT_LOCALE_QUICK_OPTIONS,
+	type DentePatientLocaleQuickSwitcherProps,
+	type PatientLocaleQuickOption,
+} from "./DentePatientLocaleQuickSwitcher.js";
+export {
+	DenteEstimatePrintPreview,
+	type DenteEstimatePrintPreviewProps,
+} from "./DenteEstimatePrintPreview.js";
+export { resolvePrintI18nText } from "./printLocaleHelper.js";

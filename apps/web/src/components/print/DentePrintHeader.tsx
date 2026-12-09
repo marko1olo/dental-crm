@@ -1,8 +1,10 @@
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider.js";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore.js";
 import { formatPrintBlankField, sanitizeClinicalPrintLabel } from "./DentePrintEngine.js";
+import { resolvePrintI18nText } from "./printLocaleHelper.js";
 
 export interface DentePrintHeaderProps {
 	readonly clinicName?: string | null | undefined;
@@ -47,7 +49,20 @@ export const DentePrintHeader: React.FC<DentePrintHeaderProps> = ({
 		})),
 	);
 	const clinicBrandingCtx = useOptionalClinicBranding();
+	const { tPatient } = useClinicLocale();
 	const providerBranding = clinicBrandingCtx?.branding ?? null;
+	const phoneShortLabel = resolvePrintI18nText(tPatient, "print.phoneShortLabel", "Тел.:");
+	const taxIdShortLabel = resolvePrintI18nText(tPatient, "print.taxIdShortLabel", "ИНН:");
+	const regNumberShortLabel = resolvePrintI18nText(
+		tPatient,
+		"print.regNumberShortLabel",
+		"ОГРН:",
+	);
+	const licenseLabel = resolvePrintI18nText(
+		tPatient,
+		"print.licenseLabel",
+		"Лицензия на мед. деятельность: №",
+	);
 
 	const resolvedName = sanitizeClinicalPrintLabel(
 		formatPrintBlankField(
@@ -77,7 +92,17 @@ export const DentePrintHeader: React.FC<DentePrintHeaderProps> = ({
 			: providerBranding
 				? providerBranding.slogan
 				: storeBranding.slogan;
-	const resolvedSlogan = rawSlogan ? sanitizeClinicalPrintLabel(rawSlogan) : "";
+	const localizedSloganCandidate =
+		rawSlogan === "Бережная стоматология с заботой о вашей улыбке"
+			? resolvePrintI18nText(
+					tPatient,
+					"print.defaultSlogan",
+					"Бережная стоматология с заботой о вашей улыбке",
+				)
+			: rawSlogan;
+	const resolvedSlogan = localizedSloganCandidate
+		? sanitizeClinicalPrintLabel(localizedSloganCandidate)
+		: "";
 	const resolvedAddress = sanitizeClinicalPrintLabel(
 		formatPrintBlankField(
 			address || providerBranding?.clinicAddress || storeBranding.clinicAddress,
@@ -112,12 +137,51 @@ export const DentePrintHeader: React.FC<DentePrintHeaderProps> = ({
 
 			{resolvedShowRequisites ? (
 				<div className="dente-print-requisites">
-					<div>{resolvedAddress}</div>
 					<div>
-						Тел.: {resolvedPhone} · ИНН: {resolvedInn}
-						{resolvedOgrn ? ` · ОГРН: ${resolvedOgrn}` : ""}
+						<bdi>{resolvedAddress}</bdi>
 					</div>
-					<div>Лицензия на мед. деятельность: № {resolvedLicense}</div>
+					<div>
+						{phoneShortLabel}{" "}
+						<bdi
+							dir="ltr"
+							data-testid="clinic-phone-ltr"
+							className="dente-bidi-ltr inline-block"
+							style={{ direction: "ltr", unicodeBidi: "isolate" }}
+						>
+							{resolvedPhone}
+						</bdi>{" "}
+						· {taxIdShortLabel}{" "}
+						<bdi
+							dir="ltr"
+							className="dente-bidi-ltr inline-block"
+							style={{ direction: "ltr", unicodeBidi: "isolate" }}
+						>
+							{resolvedInn}
+						</bdi>
+						{resolvedOgrn ? (
+							<>
+								{" "}
+								· {regNumberShortLabel}{" "}
+								<bdi
+									dir="ltr"
+									className="dente-bidi-ltr inline-block"
+									style={{ direction: "ltr", unicodeBidi: "isolate" }}
+								>
+									{resolvedOgrn}
+								</bdi>
+							</>
+						) : null}
+					</div>
+					<div>
+						{licenseLabel}{" "}
+						<bdi
+							dir="ltr"
+							className="dente-bidi-ltr inline-block"
+							style={{ direction: "ltr", unicodeBidi: "isolate" }}
+						>
+							{resolvedLicense}
+						</bdi>
+					</div>
 				</div>
 			) : null}
 		</header>

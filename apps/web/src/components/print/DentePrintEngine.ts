@@ -9,6 +9,10 @@
  */
 
 import { escapeHtml, formatKopecksToRub } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared/intl";
+import { defaultClinicI18nStore } from "../../i18n/i18nStore.js";
+import { UI_LOCALE_METADATA, type SupportedUiLocale } from "../../i18n/types.js";
+import { resolvePrintI18nText } from "./printLocaleHelper.js";
 import { isNativePlatform } from "../../native/mobile/platform.js";
 import {
 	BRAND_COLOR_PALETTES,
@@ -45,6 +49,8 @@ export interface DentePrintHtmlDocumentOptions {
 	readonly isDraft?: boolean | undefined;
 	readonly watermarkText?: string | undefined;
 	readonly extraCss?: string | undefined;
+	readonly locale?: SupportedUiLocale | undefined;
+	readonly dir?: "ltr" | "rtl" | undefined;
 }
 
 export interface DentePrintServiceRow {
@@ -87,6 +93,8 @@ export interface DenteTreatmentPlanPrintPayload {
 	readonly verificationUrl?: string | null | undefined;
 	readonly fontProfile?: DentePrintFontProfile | undefined;
 	readonly brandColorHex?: string | undefined;
+	readonly locale?: SupportedUiLocale | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 }
 
 const DEFAULT_IFRAME_ID = "dente-swiss-print-iframe";
@@ -186,7 +194,7 @@ export const SWISS_PRINT_BASE_CSS = `
 .dente-print-requisites {
 	font-size: 7.5pt;
 	color: #4b5563;
-	text-align: right;
+	text-align: end;
 	line-height: 1.35;
 }
 .dente-print-title {
@@ -206,8 +214,8 @@ export const SWISS_PRINT_BASE_CSS = `
 	font-size: 9.5pt;
 	font-weight: 600;
 	color: #111827;
-	border-left: 2pt solid var(--print-brand, #0f766e);
-	padding-left: 2.5mm;
+	border-inline-start: 2pt solid var(--print-brand, #0f766e);
+	padding-inline-start: 2.5mm;
 	margin: 4mm 0 2.5mm 0;
 	break-after: avoid;
 	page-break-after: avoid;
@@ -263,7 +271,7 @@ export const SWISS_PRINT_BASE_CSS = `
 	color: #111827;
 	font-weight: 600;
 	font-size: 8pt;
-	text-align: left;
+	text-align: start;
 	padding: 2mm 2.5mm;
 	border-top: 1pt solid #111827;
 	border-bottom: 0.75pt solid #9ca3af;
@@ -290,9 +298,11 @@ export const SWISS_PRINT_BASE_CSS = `
 .dente-print-num,
 .dente-print-table th.dente-print-money,
 .dente-print-table td.dente-print-money {
-	text-align: right;
+	text-align: end;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+	direction: ltr;
+	unicode-bidi: isolate;
 }
 .dente-print-totals,
 .dente-print-signature-block,
@@ -398,13 +408,18 @@ export function buildSwissPrintHtml(options: DentePrintHtmlDocumentOptions): str
 	const fontProfile = options.fontProfile ?? (branding.fontFamily === "serif" ? "serif" : "sans");
 	const docClass = fontProfile === "serif" ? "dente-a4-doc dente-a4-doc--serif" : "dente-a4-doc";
 	const cleanTitle = sanitizeClinicalPrintLabel(options.title);
-	const rawWatermark = options.watermarkText?.trim() || (options.isDraft ? "ЧЕРНОВИК" : "");
+	const resolvedLocale = options.locale ?? defaultClinicI18nStore.getSnapshot().patientPreferredLocale;
+	const resolvedDir = options.dir ?? UI_LOCALE_METADATA[resolvedLocale]?.direction ?? "ltr";
+	const langAttr = resolvedLocale.split("-")[0] || "ru";
+	const tPat = defaultClinicI18nStore.tPatient;
+	const draftWatermarkText = resolvePrintI18nText(tPat, "print.draftWatermark", "ЧЕРНОВИК");
+	const rawWatermark = options.watermarkText?.trim() || (options.isDraft ? draftWatermarkText : "");
 	const watermarkHtml = rawWatermark
 		? `<div class="dente-print-watermark" aria-hidden="true" data-testid="dente-print-watermark"><span class="dente-print-watermark-text">${escapeHtml(rawWatermark)}</span></div>`
 		: "";
 
 	return `<!DOCTYPE html>
-<html lang="ru" data-theme="light">
+<html lang="${escapeHtml(langAttr)}" dir="${resolvedDir}" data-theme="light">
 <head>
 	<meta charset="utf-8" />
 	<meta name="color-scheme" content="light" />
@@ -416,7 +431,7 @@ export function buildSwissPrintHtml(options: DentePrintHtmlDocumentOptions): str
 	</style>
 </head>
 <body>
-	<div class="${docClass} print-paper-sheet" data-paper-sheet="true" data-preserve-white="true">
+	<div class="${docClass} print-paper-sheet" dir="${resolvedDir}" data-paper-sheet="true" data-preserve-white="true" data-patient-locale="${escapeHtml(resolvedLocale)}">
 		${watermarkHtml}
 		<div class="dente-print-content">
 			${options.bodyHtml}
@@ -449,6 +464,20 @@ export function injectSwissPrintSafetyCss(rawHtml: string, titleFallback = "Пе
 
 export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayload): string {
 	const branding = useDocumentBrandingStore.getState();
+	const i18nState = defaultClinicI18nStore.getSnapshot();
+	const effectiveLocale = payload.locale ?? i18nState.patientPreferredLocale;
+	const effectiveDir = UI_LOCALE_METADATA[effectiveLocale]?.direction ?? "ltr";
+	const tPat = defaultClinicI18nStore.tPatient;
+	const formatPrintMoney = (amountKopecks: number | bigint): string => {
+		if (effectiveLocale === "ru-RU" && !payload.currencyCode) {
+			return formatKopecksToRub(amountKopecks);
+		}
+		const numeric = typeof amountKopecks === "bigint" ? Number(amountKopecks) : amountKopecks;
+		return defaultClinicI18nStore.formatMoney(numeric, {
+			forPatient: true,
+			...(payload.currencyCode ? { currencyCode: payload.currencyCode } : {}),
+		});
+	};
 	const clinicName = sanitizeClinicalPrintLabel(
 		formatPrintBlankField(payload.clinicName || branding.clinicLegalName || branding.clinicName),
 	);
@@ -458,12 +487,53 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 	const clinicLicense = formatPrintBlankField(payload.clinicLicense || branding.licenseNumber);
 	const logoUrl = payload.logoUrl ?? (branding.showClinicLogo ? branding.logoUrl : null);
 
+	const txtEstimateTitle = resolvePrintI18nText(
+		tPat,
+		"print.estimateTitle",
+		"План комплексного стоматологического лечения",
+	);
+	const txtCreatedAt = resolvePrintI18nText(tPat, "print.createdAtLabel", "Дата составления");
+	const txtPhoneShort = resolvePrintI18nText(tPat, "print.phoneShortLabel", "Тел.:");
+	const txtTaxIdShort = resolvePrintI18nText(tPat, "print.taxIdShortLabel", "ИНН:");
+	const txtLicense = resolvePrintI18nText(tPat, "print.licenseLabel", "Лицензия: №");
+	const txtPatient = resolvePrintI18nText(tPat, "print.patientLabel", "Пациент");
+	const txtCardNum = resolvePrintI18nText(tPat, "print.cardNumberLabel", "Номер медицинской карты");
+	const txtBirthPhone = resolvePrintI18nText(
+		tPat,
+		"print.birthAndPhoneLabel",
+		"Дата рождения / Телефон",
+	);
+	const txtDoctor = resolvePrintI18nText(tPat, "print.doctorLabel", "Лечащий врач");
+	const txtDiagSection = resolvePrintI18nText(
+		tPat,
+		"print.diagnosisSectionTitle",
+		"Клинический диагноз и этапы лечения",
+	);
+	const txtColIndex = resolvePrintI18nText(tPat, "print.colIndex", "№");
+	const txtColProc = resolvePrintI18nText(tPat, "print.colProcedure", "Наименование процедуры");
+	const txtColTooth = resolvePrintI18nText(tPat, "print.colToothArea", "Зуб / зона");
+	const txtColTiming = resolvePrintI18nText(tPat, "print.colTiming", "Сроки");
+	const txtColCost = resolvePrintI18nText(tPat, "print.colCost", "Стоимость");
+	const txtDefaultTiming = resolvePrintI18nText(tPat, "print.defaultTiming", "по плану");
+	const txtTotalPlan = resolvePrintI18nText(tPat, "print.totalPlanLabel", "Итого по плану лечения:");
+	const txtPatientSign = resolvePrintI18nText(
+		tPat,
+		"print.patientRoleSignature",
+		"Пациент (с планом и сметой ознакомлен)",
+	);
+	const txtStampShort = resolvePrintI18nText(tPat, "print.stampShort", "М.П.");
+	const txtQrTitle = resolvePrintI18nText(
+		tPat,
+		"print.qrTitle",
+		"Документ сформирован в DENTE · Электронная верификация подлинности",
+	);
+
 	const rowsHtml = payload.stages
 		.map((stage) => {
 			const stageTimingLabel = stage.stageTiming ? ` · ${escapeHtml(stage.stageTiming)}` : "";
 			const stageHeaderRow = `<tr class="dente-print-stage-row">
 				<td colspan="4">${escapeHtml(stage.stageTitle)}${stageTimingLabel}</td>
-				<td class="dente-print-money">${escapeHtml(formatKopecksToRub(stage.stageTotalKopecks))}</td>
+				<td class="dente-print-money">${escapeHtml(formatPrintMoney(stage.stageTotalKopecks))}</td>
 			</tr>`;
 			const itemRows = stage.services
 				.map((srv, idx) => {
@@ -472,8 +542,8 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 						<td>${escapeHtml(String(rowIndex))}</td>
 						<td>${escapeHtml(sanitizeClinicalPrintLabel(srv.name))}</td>
 						<td>${renderPrintBlankHtml(srv.toothOrArea, "—")}</td>
-						<td>${renderPrintBlankHtml(srv.timing || stage.stageTiming, "по плану")}</td>
-						<td class="dente-print-money">${escapeHtml(formatKopecksToRub(srv.priceKopecks))}</td>
+						<td>${renderPrintBlankHtml(srv.timing || stage.stageTiming, txtDefaultTiming)}</td>
+						<td class="dente-print-money">${escapeHtml(formatPrintMoney(srv.priceKopecks))}</td>
 					</tr>`;
 				})
 				.join("");
@@ -488,6 +558,23 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 	const discountKop = payload.discountKopecks ?? 0;
 	const hasDiscount =
 		typeof discountKop === "bigint" ? discountKop > 0n : discountKop > 0;
+	const formattedDiscount =
+		effectiveLocale === "ru-RU" && !payload.currencyCode
+			? `−${formatKopecksToRub(discountKop)}`
+			: formatPrintMoney(
+					typeof discountKop === "bigint"
+						? discountKop > 0n
+							? -discountKop
+							: discountKop
+						: -Math.abs(discountKop),
+				);
+	const grossFormatted = formatPrintMoney(payload.totalWithoutDiscountKopecks);
+	const txtBeforeDiscount = resolvePrintI18nText(
+		tPat,
+		"print.beforeDiscountInfo",
+		`Без учёта скидки (${grossFormatted}), скидка:`,
+		{ gross: grossFormatted },
+	);
 
 	const bodyHtml = `
 		<header class="dente-print-header">
@@ -499,45 +586,45 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 				</div>
 			</div>
 			<div class="dente-print-requisites">
-				<div>${escapeHtml(clinicAddress)}</div>
-				<div>Тел.: ${escapeHtml(clinicPhone)} · ИНН: ${escapeHtml(clinicInn)}</div>
-				<div>Лицензия: № ${escapeHtml(clinicLicense)}</div>
+				<div><bdi>${escapeHtml(clinicAddress)}</bdi></div>
+				<div>${escapeHtml(txtPhoneShort)} <bdi dir="ltr" style="unicode-bidi:isolate;">${escapeHtml(clinicPhone)}</bdi> · ${escapeHtml(txtTaxIdShort)} <bdi dir="ltr" style="unicode-bidi:isolate;">${escapeHtml(clinicInn)}</bdi></div>
+				<div>${escapeHtml(txtLicense)} <bdi dir="ltr" style="unicode-bidi:isolate;">${escapeHtml(clinicLicense)}</bdi></div>
 			</div>
 		</header>
 
-		<h1 class="dente-print-title">План комплексного стоматологического лечения</h1>
-		<p class="dente-print-subtitle">Дата составления: ${renderPrintBlankHtml(payload.planDate)}</p>
+		<h1 class="dente-print-title">${escapeHtml(txtEstimateTitle)}</h1>
+		<p class="dente-print-subtitle">${escapeHtml(txtCreatedAt)}: <bdi dir="ltr" style="unicode-bidi:isolate;">${renderPrintBlankHtml(payload.planDate)}</bdi></p>
 
 		<div class="dente-print-meta-grid">
 			<div>
-				<div class="dente-print-meta-label">Пациент</div>
-				<div class="dente-print-meta-value">${renderPrintBlankHtml(payload.patientName)}</div>
+				<div class="dente-print-meta-label">${escapeHtml(txtPatient)}</div>
+				<div class="dente-print-meta-value"><bdi>${renderPrintBlankHtml(payload.patientName)}</bdi></div>
 			</div>
 			<div>
-				<div class="dente-print-meta-label">Номер медицинской карты</div>
-				<div class="dente-print-meta-value">${renderPrintBlankHtml(payload.patientCardNumber)}</div>
+				<div class="dente-print-meta-label">${escapeHtml(txtCardNum)}</div>
+				<div class="dente-print-meta-value"><bdi dir="ltr" style="unicode-bidi:isolate;">${renderPrintBlankHtml(payload.patientCardNumber)}</bdi></div>
 			</div>
 			<div>
-				<div class="dente-print-meta-label">Дата рождения / Телефон</div>
-				<div class="dente-print-meta-value">${renderPrintBlankHtml(payload.patientBirthDate)} · ${renderPrintBlankHtml(payload.patientPhone)}</div>
+				<div class="dente-print-meta-label">${escapeHtml(txtBirthPhone)}</div>
+				<div class="dente-print-meta-value"><bdi dir="ltr" style="unicode-bidi:isolate;">${renderPrintBlankHtml(payload.patientBirthDate)} · ${renderPrintBlankHtml(payload.patientPhone)}</bdi></div>
 			</div>
 			<div>
-				<div class="dente-print-meta-label">Лечащий врач</div>
-				<div class="dente-print-meta-value">${renderPrintBlankHtml(payload.doctorName)}</div>
+				<div class="dente-print-meta-label">${escapeHtml(txtDoctor)}</div>
+				<div class="dente-print-meta-value"><bdi>${renderPrintBlankHtml(payload.doctorName)}</bdi></div>
 			</div>
 		</div>
 
-		<h2 class="dente-print-section-title">Клинический диагноз и этапы лечения</h2>
-		<p style="margin: 0 0 3mm 0;">${renderPrintBlankHtml(payload.diagnosisSummary)}</p>
+		<h2 class="dente-print-section-title">${escapeHtml(txtDiagSection)}</h2>
+		<p style="margin: 0 0 3mm 0;"><bdi>${renderPrintBlankHtml(payload.diagnosisSummary)}</bdi></p>
 
 		<table class="dente-print-table">
 			<thead>
 				<tr>
-					<th style="width: 10%;">№</th>
-					<th style="width: 44%;">Наименование процедуры</th>
-					<th style="width: 14%;">Зуб / зона</th>
-					<th style="width: 16%;">Сроки</th>
-					<th class="dente-print-money" style="width: 16%;">Стоимость</th>
+					<th style="width: 10%;">${escapeHtml(txtColIndex)}</th>
+					<th style="width: 44%;">${escapeHtml(txtColProc)}</th>
+					<th style="width: 14%;">${escapeHtml(txtColTooth)}</th>
+					<th style="width: 16%;">${escapeHtml(txtColTiming)}</th>
+					<th class="dente-print-money" style="width: 16%;">${escapeHtml(txtColCost)}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -547,35 +634,37 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 
 		<div class="dente-print-totals">
 			<div style="display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:10pt;">
-				<span>Итого по плану лечения:</span>
-				<span class="dente-print-money">${escapeHtml(formatKopecksToRub(payload.totalWithDiscountKopecks))}</span>
+				<span>${escapeHtml(txtTotalPlan)}</span>
+				<span class="dente-print-money">${escapeHtml(formatPrintMoney(payload.totalWithDiscountKopecks))}</span>
 			</div>
-			${hasDiscount ? `<div style="display:flex;justify-content:space-between;font-size:8pt;color:#4b5563;margin-top:1mm;"><span>Без учёта скидки (${escapeHtml(formatKopecksToRub(payload.totalWithoutDiscountKopecks))}), скидка:</span><span class="dente-print-money">−${escapeHtml(formatKopecksToRub(discountKop))}</span></div>` : ""}
+			${hasDiscount ? `<div style="display:flex;justify-content:space-between;font-size:8pt;color:#4b5563;margin-top:1mm;"><span>${escapeHtml(txtBeforeDiscount)}</span><span class="dente-print-money"><bdi>${escapeHtml(formattedDiscount)}</bdi></span></div>` : ""}
 		</div>
 
 		<div class="dente-print-signature-block">
 			<div>
-				<div><strong>Лечащий врач</strong></div>
+				<div><strong>${escapeHtml(txtDoctor)}</strong></div>
 				<div class="dente-print-signature-line"></div>
-				<div style="font-size:7.5pt;color:#4b5563;">/ ${renderPrintBlankHtml(payload.doctorName)} / М.П.</div>
+				<div style="font-size:7.5pt;color:#4b5563;">/ <bdi>${renderPrintBlankHtml(payload.doctorName)}</bdi> / ${escapeHtml(txtStampShort)}</div>
 			</div>
 			<div>
-				<div><strong>Пациент (с планом и сметой ознакомлен)</strong></div>
+				<div><strong>${escapeHtml(txtPatientSign)}</strong></div>
 				<div class="dente-print-signature-line"></div>
-				<div style="font-size:7.5pt;color:#4b5563;">/ ${renderPrintBlankHtml(payload.patientName)} /</div>
+				<div style="font-size:7.5pt;color:#4b5563;">/ <bdi>${renderPrintBlankHtml(payload.patientName)}</bdi> /</div>
 			</div>
 		</div>
 
-		${qrSvg ? `<footer class="dente-print-qr-footer"><div>Документ сформирован в DENTE · Электронная верификация подлинности</div><div>${qrSvg}</div></footer>` : ""}
+		${qrSvg ? `<footer class="dente-print-qr-footer"><div>${escapeHtml(txtQrTitle)}</div><div>${qrSvg}</div></footer>` : ""}
 	`;
 
 	return buildSwissPrintHtml({
-		title: `План лечения — ${formatPrintBlankField(payload.patientName, "Бланк")}`,
+		title: `${txtEstimateTitle} — ${formatPrintBlankField(payload.patientName, "Бланк")}`,
 		bodyHtml,
 		fontProfile: payload.fontProfile,
 		brandColorHex: payload.brandColorHex,
 		isDraft: payload.isDraft,
 		watermarkText: payload.watermarkText,
+		locale: effectiveLocale,
+		dir: effectiveDir,
 	});
 }
 

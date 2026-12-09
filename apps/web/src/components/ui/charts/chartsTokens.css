@@ -26,22 +26,30 @@
 	--chart-grid: rgba(15, 23, 22, 0.08);
 	--chart-axis: #475569;
 	--chart-connector: rgba(15, 23, 22, 0.24);
-	--chart-target-zone: rgba(5, 150, 105, 0.08);
+	--chart-target-zone: rgba(5, 150, 105, 0.1);
 
 	--chart-area-top: rgba(13, 148, 136, 0.22);
 	--chart-area-bottom: rgba(13, 148, 136, 0);
 
 	--chart-heat-0: #f1f5f4;
 	--chart-heat-1: #ccfbf1;
-	--chart-heat-2: #5eead4;
-	--chart-heat-3: #14b8a6;
+	--chart-heat-2: #99f6e4;
+	--chart-heat-3: #0d9488;
 	--chart-heat-4: #0f766e;
 	--chart-heat-overload: #d97706;
+	--chart-heat-fg-0: #334155;
+	--chart-heat-fg-1: #0f172a;
+	--chart-heat-fg-2: #0f172a;
+	--chart-heat-fg-3: #ffffff;
+	--chart-heat-fg-4: #ffffff;
+	--chart-heat-fg-overload: #0f172a;
 
 	--chart-noshow-1: #ffe4e6;
 	--chart-noshow-2: #fda4af;
 	--chart-noshow-3: #fb7185;
 	--chart-noshow-4: #e11d48;
+	--chart-noshow-fg-low: #881337;
+	--chart-noshow-fg-high: #ffffff;
 
 	--chart-delta-pos-bg: rgba(5, 150, 105, 0.12);
 	--chart-delta-pos-fg: #047857;
@@ -72,22 +80,30 @@
 	--chart-grid: rgba(255, 255, 255, 0.08);
 	--chart-axis: #9cb0ab;
 	--chart-connector: rgba(203, 213, 225, 0.28);
-	--chart-target-zone: rgba(16, 185, 129, 0.11);
+	--chart-target-zone: rgba(16, 185, 129, 0.16);
 
 	--chart-area-top: rgba(20, 184, 166, 0.22);
 	--chart-area-bottom: rgba(20, 184, 166, 0);
 
-	--chart-heat-0: #16211f;
-	--chart-heat-1: #133834;
+	--chart-heat-0: #1e2d2a;
+	--chart-heat-1: #16443e;
 	--chart-heat-2: #115e59;
-	--chart-heat-3: #0d9488;
-	--chart-heat-4: #2dd4bf;
-	--chart-heat-overload: #fbbf24;
+	--chart-heat-3: #0f766e;
+	--chart-heat-4: #0b5d56;
+	--chart-heat-overload: #d97706;
+	--chart-heat-fg-0: #cbd5e1;
+	--chart-heat-fg-1: #e2e8f0;
+	--chart-heat-fg-2: #f8fafc;
+	--chart-heat-fg-3: #ffffff;
+	--chart-heat-fg-4: #ffffff;
+	--chart-heat-fg-overload: #0f172a;
 
 	--chart-noshow-1: #3b1721;
 	--chart-noshow-2: #6b162d;
 	--chart-noshow-3: #be123c;
 	--chart-noshow-4: #fb7185;
+	--chart-noshow-fg-low: #ffe4e6;
+	--chart-noshow-fg-high: #ffffff;
 
 	--chart-delta-pos-bg: rgba(52, 211, 153, 0.16);
 	--chart-delta-pos-fg: #34d399;

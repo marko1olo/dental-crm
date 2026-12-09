@@ -33,6 +33,7 @@ const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespa
 		clinical: () => import("./dictionaries/ru-RU/clinical").then((m) => m.ruRuClinical),
 		billing: () => import("./dictionaries/ru-RU/billing").then((m) => m.ruRuBilling),
 		portal: () => import("./dictionaries/ru-RU/portal").then((m) => m.ruRuPortal),
+		print: () => import("./dictionaries/ru-RU/print").then((m) => m.ruRuPrint),
 		settings: () => import("./dictionaries/ru-RU/settings").then((m) => m.ruRuSettings),
 	},
 	"en-US": {
@@ -44,6 +45,7 @@ const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespa
 		clinical: () => import("./dictionaries/en-US/clinical").then((m) => m.enUsClinical),
 		billing: () => import("./dictionaries/en-US/billing").then((m) => m.enUsBilling),
 		portal: () => import("./dictionaries/en-US/portal").then((m) => m.enUsPortal),
+		print: () => import("./dictionaries/en-US/print").then((m) => m.enUsPrint),
 		settings: () => import("./dictionaries/en-US/settings").then((m) => m.enUsSettings),
 	},
 	"kk-KZ": {
@@ -55,6 +57,7 @@ const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespa
 		clinical: () => import("./dictionaries/kk-KZ/clinical").then((m) => m.kkKzClinical),
 		billing: () => import("./dictionaries/kk-KZ/billing").then((m) => m.kkKzBilling),
 		portal: () => import("./dictionaries/kk-KZ/portal").then((m) => m.kkKzPortal),
+		print: () => import("./dictionaries/kk-KZ/print").then((m) => m.kkKzPrint),
 		settings: () => import("./dictionaries/kk-KZ/settings").then((m) => m.kkKzSettings),
 	},
 	"uz-Latn-UZ": {
@@ -66,6 +69,7 @@ const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespa
 		clinical: () => import("./dictionaries/uz-Latn-UZ/clinical").then((m) => m.uzLatnUzClinical),
 		billing: () => import("./dictionaries/uz-Latn-UZ/billing").then((m) => m.uzLatnUzBilling),
 		portal: () => import("./dictionaries/uz-Latn-UZ/portal").then((m) => m.uzLatnUzPortal),
+		print: () => import("./dictionaries/uz-Latn-UZ/print").then((m) => m.uzLatnUzPrint),
 		settings: () => import("./dictionaries/uz-Latn-UZ/settings").then((m) => m.uzLatnUzSettings),
 	},
 	"de-DE": {
@@ -77,6 +81,7 @@ const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespa
 		clinical: () => import("./dictionaries/de-DE/clinical").then((m) => m.deDeClinical),
 		billing: () => import("./dictionaries/de-DE/billing").then((m) => m.deDeBilling),
 		portal: () => import("./dictionaries/de-DE/portal").then((m) => m.deDePortal),
+		print: () => import("./dictionaries/de-DE/print").then((m) => m.deDePrint),
 		settings: () => import("./dictionaries/de-DE/settings").then((m) => m.deDeSettings),
 	},
 	"ar-AE": {
@@ -88,6 +93,7 @@ const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespa
 		clinical: () => import("./dictionaries/ar-AE/clinical").then((m) => m.arAeClinical),
 		billing: () => import("./dictionaries/ar-AE/billing").then((m) => m.arAeBilling),
 		portal: () => import("./dictionaries/ar-AE/portal").then((m) => m.arAePortal),
+		print: () => import("./dictionaries/ar-AE/print").then((m) => m.arAePrint),
 		settings: () => import("./dictionaries/ar-AE/settings").then((m) => m.arAeSettings),
 	},
 };
@@ -146,6 +152,7 @@ export async function loadLocaleDictionary(locale: SupportedUiLocale): Promise<L
 		clinical,
 		billing,
 		portal,
+		print,
 		settings,
 	] = await Promise.all([
 		loadLocaleNamespace(locale, "common"),
@@ -156,6 +163,7 @@ export async function loadLocaleDictionary(locale: SupportedUiLocale): Promise<L
 		loadLocaleNamespace(locale, "clinical"),
 		loadLocaleNamespace(locale, "billing"),
 		loadLocaleNamespace(locale, "portal"),
+		loadLocaleNamespace(locale, "print"),
 		loadLocaleNamespace(locale, "settings"),
 	]);
 
@@ -168,6 +176,7 @@ export async function loadLocaleDictionary(locale: SupportedUiLocale): Promise<L
 		clinical,
 		billing,
 		portal,
+		print,
 		settings,
 	};
 }

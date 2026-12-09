@@ -115,6 +115,10 @@
 	min-width: 0;
 }
 
+.dente-print-header-brand > div {
+	min-width: 0;
+}
+
 .dente-print-logo {
 	max-height: 11mm;
 	max-width: 36mm;
@@ -128,6 +132,7 @@
 	font-weight: 600;
 	color: #111827;
 	line-height: 1.25;
+	overflow-wrap: anywhere;
 }
 
 .dente-print-clinic-slogan {
@@ -137,10 +142,12 @@
 }
 
 .dente-print-requisites {
-	font-size: 7.5pt;
-	color: #4b5563;
-	text-align: right;
-	line-height: 1.35;
+	font-size: 9pt;
+	color: #1f2937;
+	text-align: end;
+	line-height: 1.4;
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .dente-print-title {
@@ -164,8 +171,8 @@
 	font-size: 9.5pt;
 	font-weight: 600;
 	color: #111827;
-	border-left: 2pt solid var(--print-brand, #0f766e);
-	padding-left: 2.5mm;
+	border-inline-start: 2pt solid var(--print-brand, #0f766e);
+	padding-inline-start: 2.5mm;
 	margin: 4mm 0 2.5mm 0;
 	break-after: avoid;
 	page-break-after: avoid;
@@ -233,7 +240,7 @@
 	color: #111827;
 	font-weight: 600;
 	font-size: 8pt;
-	text-align: left;
+	text-align: start;
 	padding: 2mm 2.5mm;
 	border-top: 1pt solid #111827;
 	border-bottom: 0.75pt solid #9ca3af;
@@ -266,7 +273,9 @@
 .dente-print-table td.dente-print-money,
 .dente-print-table th.dente-print-num,
 .dente-print-table td.dente-print-num {
-	text-align: right;
+	text-align: end;
+	direction: ltr;
+	unicode-bidi: isolate;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
@@ -306,6 +315,81 @@
 	gap: 4mm;
 	font-size: 7.5pt;
 	color: #4b5563;
+}
+
+@media screen and (max-width: 640px) {
+	.dente-a4-doc,
+	.pro-a4-page-sheet,
+	.pro-a4-physical-sheet {
+		padding: 14px;
+		min-height: auto;
+	}
+
+	.dente-print-header {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+
+	.dente-print-requisites {
+		text-align: start;
+	}
+
+	.dente-print-meta-grid,
+	.dente-print-signature-block {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+
+	.dente-print-table {
+		font-size: 13px;
+	}
+
+	.dente-print-table thead {
+		display: none;
+	}
+
+	.dente-print-table tbody tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 4px 10px;
+		padding: 8px 0;
+		border-bottom: 0.5pt solid #e5e7eb;
+	}
+
+	.dente-print-table tbody td {
+		border-bottom: none;
+		padding: 0;
+	}
+
+	.dente-print-table tbody tr:not(.dente-print-stage-row) td:nth-child(1) {
+		font-weight: 600;
+		color: #4b5563;
+	}
+
+	.dente-print-table tbody tr:not(.dente-print-stage-row) td:nth-child(2) {
+		flex: 1 1 calc(100% - 36px);
+		font-weight: 500;
+	}
+
+	.dente-print-table tbody tr td.dente-print-money {
+		margin-inline-start: auto;
+		font-weight: 600;
+	}
+
+	.dente-print-table tfoot tr {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 8px;
+		padding: 10px 0;
+	}
+
+	.dente-print-table tfoot td {
+		padding: 0;
+		border: none;
+	}
 }
 
 /* ── 4. WATERMARK LAYER (BEHIND CONTENT & SUMS) ──────────────────────────── */

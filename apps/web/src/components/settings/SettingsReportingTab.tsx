@@ -1,6 +1,12 @@
 import { ArrowRight, BarChart3, Database } from "lucide-react";
 import { DenteButton } from "../ui";
+import { ClinicKpiNormSettingsCard } from "./ClinicKpiNormSettingsCard.js";
 import { openWorkspaceView, workspaceViewTitle } from "./settingsDeepLink";
+
+export interface SettingsReportingTabProps {
+	readonly effectiveKpiPresetValue?: unknown;
+	readonly onChangeKpiPresetSetting?: ((value: unknown) => void) | undefined;
+}
 
 /**
  * Вкладка настроек «Отчёты».
@@ -56,11 +62,21 @@ import { openWorkspaceView, workspaceViewTitle } from "./settingsDeepLink";
 /** Раздел, где лежат готовые отчёты. Тип `AppView` не даёт промахнуться мимо раздела. */
 const REPORTS_VIEW = "analytics" as const;
 
-export function SettingsReportingTab() {
+export function SettingsReportingTab({
+	effectiveKpiPresetValue,
+	onChangeKpiPresetSetting,
+}: SettingsReportingTabProps = {}) {
 	const reportsViewTitle = workspaceViewTitle(REPORTS_VIEW);
 
 	return (
-		<div className="profile-studio-container animate-fade-in">
+		<div className="profile-studio-container animate-fade-in min-w-0 w-full max-w-full max-md:pb-24">
+			<div className="mb-6">
+				<ClinicKpiNormSettingsCard
+					effectivePresetValue={effectiveKpiPresetValue}
+					onChangePresetSetting={onChangeKpiPresetSetting}
+				/>
+			</div>
+
 			<div className="import-copy" style={{ marginBottom: "0" }}>
 				<BarChart3 aria-hidden="true" />
 				<div>

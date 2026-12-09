@@ -8,6 +8,7 @@
 import React from "react";
 import { CheckCircle2, Download, Send, ShieldCheck, X } from "lucide-react";
 import { DenteBadge, DenteButton } from "../../ui/index.js";
+import { DentePatientLocaleQuickSwitcher } from "../../print/DentePatientLocaleQuickSwitcher.js";
 import type { DocumentPackageKey } from "../../consents/consentCatalogData";
 
 export interface DocumentsStudioHeaderProps {
@@ -39,9 +40,9 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 				<h2 id="dente-docs-studio-title" className="dente-docs-header-title">
 					<span className="hidden sm:inline">
 						{isTax
-							? "Справка для налогового вычета (ФНС) · 13% НДФЛ"
+							? "Справка ФНС · 13% НДФЛ"
 							: isConsent
-								? "Студия информированных согласий (Согласия и договоры)"
+								? "Согласия и договоры"
 								: "Студия документов и печати"}
 					</span>
 					<span className="sm:hidden font-semibold">
@@ -57,6 +58,14 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 			</div>
 
 			<div className="dente-docs-header-actions">
+				<div className="hidden lg:block shrink-0">
+					<DentePatientLocaleQuickSwitcher
+						compact
+						showLabel={false}
+						testIdPrefix="studio-header-patient-locale"
+					/>
+				</div>
+
 				<DenteButton
 					type="button"
 					variant="secondary"

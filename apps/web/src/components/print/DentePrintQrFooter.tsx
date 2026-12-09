@@ -1,5 +1,7 @@
 import React, { useMemo } from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { generateQrMatrix } from "../treatment-plans/qr/qrMatrixGenerator.js";
+import { resolvePrintI18nText } from "./printLocaleHelper.js";
 
 export interface DentePrintQrFooterProps {
 	readonly qrPayload: string;
@@ -10,10 +12,31 @@ export interface DentePrintQrFooterProps {
 
 export const DentePrintQrFooter: React.FC<DentePrintQrFooterProps> = ({
 	qrPayload,
-	title = "Электронная верификация документа",
-	subtitle = "Отсканируйте QR-код для проверки подлинности или оплаты по СБП",
+	title,
+	subtitle,
 	isDraft = false,
 }) => {
+	const { tPatient } = useClinicLocale();
+	const resolvedTitle =
+		title ??
+		resolvePrintI18nText(
+			tPatient,
+			"print.qrTitle",
+			"Электронная верификация документа",
+		);
+	const resolvedSubtitle =
+		subtitle ??
+		resolvePrintI18nText(
+			tPatient,
+			"print.qrSubtitle",
+			"Отсканируйте QR-код для проверки подлинности или оплаты по СБП",
+		);
+	const draftStatusNote = resolvePrintI18nText(
+		tPatient,
+		"print.draftStatusNote",
+		"Статус: черновик (приём или подписание не завершены)",
+	);
+
 	const matrix = useMemo(() => generateQrMatrix(qrPayload), [qrPayload]);
 	const quietZone = 2;
 	const size = 64;
@@ -23,12 +46,10 @@ export const DentePrintQrFooter: React.FC<DentePrintQrFooterProps> = ({
 	return (
 		<footer className="dente-print-qr-footer print-paper-sheet">
 			<div>
-				<div className="dente-print-meta-value">{title}</div>
-				<div>{subtitle}</div>
+				<div className="dente-print-meta-value">{resolvedTitle}</div>
+				<div>{resolvedSubtitle}</div>
 				{isDraft ? (
-					<div className="dente-print-meta-label">
-						Статус: черновик (приём или подписание не завершены)
-					</div>
+					<div className="dente-print-meta-label">{draftStatusNote}</div>
 				) : null}
 			</div>
 
@@ -37,7 +58,7 @@ export const DentePrintQrFooter: React.FC<DentePrintQrFooterProps> = ({
 				height={size}
 				viewBox={`0 0 ${size} ${size}`}
 				role="img"
-				aria-label={title}
+				aria-label={resolvedTitle}
 			>
 				<rect width={size} height={size} fill="var(--paper)" />
 				{matrix.modules.map((row, rIdx) =>

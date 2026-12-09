@@ -559,3 +559,100 @@ test("Chart System 2.0: DenteBarChart targetRange & DenteSparkline bars/sparse m
 	const circleMatches = sparseLineHtml.match(/<circle\b/g) ?? [];
 	assert.ok(circleMatches.length >= 2, "Sparse sparkline must highlight non-zero days with markers");
 });
+
+test("Clinic KPI targetPreset unifies 65-85% corridor and respects settings cache overrides across DenteBarChart and DenteHeatmapGrid", async () => {
+	const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+	const { clinicQueryKeys } = await import(
+		"../../../../lib/query/clinicQueryKeys"
+	);
+	const { readClinicKpiOverridesFromQueryClient, resolveChartTargetZone } = await import(
+		"../clinicKpiTargetPreset"
+	);
+
+	// 1) Default targetPreset renders identical 65-85% corridor across chair_occupancy, rebooking, plan_execution
+	for (const preset of ["chair_occupancy", "rebooking", "plan_execution"] as const) {
+		const barHtml = renderToStaticMarkup(
+			React.createElement(DenteBarChartInner, {
+				data: [
+					{ name: "Кр. 1", pct: 74 },
+					{ name: "Кр. 2", pct: 58 },
+				],
+				xKey: "name",
+				valueMode: "percent",
+				targetPreset: preset,
+				disableAnimation: true,
+				series: [{ dataKey: "pct", label: "Показатель" }],
+			}),
+		);
+		assertCleanChartMarkup(barHtml, `DenteBarChartInner.targetPreset.${preset}`);
+		assert.ok(barHtml.includes("recharts-wrapper"));
+		assert.ok(barHtml.includes(`data-kpi-preset="${preset}"`));
+		assert.ok(barHtml.includes('data-kpi-norm-range="65-85"'));
+		assert.ok(barHtml.includes('data-kpi-norm-label="Целевая норма: 65–85%"'));
+
+		// Verify lazy wrapper accepts targetPreset cleanly in React tree
+		const lazyHtml = renderToStaticMarkup(
+			React.createElement(DenteBarChart, {
+				data: [{ name: "Кр. 1", pct: 74 }],
+				xKey: "name",
+				valueMode: "percent",
+				targetPreset: preset,
+				series: [{ dataKey: "pct", label: "Показатель" }],
+			}),
+		);
+		assert.ok(lazyHtml.length > 0);
+	}
+
+	// 2) React Query settings cache override updates the norm range automatically without RLS leaks
+	const { resolveActiveClinicQueryOrgId } = await import("../../../../lib/query/clinicQueryKeys");
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const queryClient = new QueryClient();
+	queryClient.setQueryData(clinicQueryKeys.settings.resolved(activeOrgId), {
+		values: {
+			"clinic.kpi.target_norm_presets": {
+				chair_occupancy: [70, 90],
+				rebooking: [68, 86],
+				plan_execution: [62, 82],
+			},
+			"clinic.kpi.chair_occupancy_norm_range": [72, 91],
+		},
+	});
+	const extractedOverrides = readClinicKpiOverridesFromQueryClient(queryClient);
+	const resolvedFromCache = resolveChartTargetZone({
+		targetPreset: "chair_occupancy",
+		kpiOverrides: extractedOverrides,
+	});
+	assert.deepEqual(resolvedFromCache.range, [72, 91]);
+	const resolvedRebookingFromCache = resolveChartTargetZone({
+		targetPreset: "rebooking",
+		kpiOverrides: extractedOverrides,
+	});
+	assert.deepEqual(resolvedRebookingFromCache.range, [68, 86]);
+
+	const customGridHtml = renderToStaticMarkup(
+		React.createElement(
+			QueryClientProvider,
+			{ client: queryClient },
+			React.createElement(DenteHeatmapGrid, {
+				mode: "occupancy",
+				targetPreset: "chair_occupancy",
+				cells: [
+					{ dayIndex: 0, hour: 9, valuePct: 68, occupiedCount: 2, capacityCount: 3 },
+					{ dayIndex: 0, hour: 10, valuePct: 80, occupiedCount: 4, capacityCount: 5 },
+					{ dayIndex: 0, hour: 11, valuePct: 95, occupiedCount: 5, capacityCount: 5 },
+				],
+			}),
+		),
+	);
+	assertCleanChartMarkup(customGridHtml, "DenteHeatmapGrid.targetPresetOverride");
+	assert.ok(customGridHtml.includes("Загрузка кресел: норма 72–91%"), `Expected cached override legend: ${customGridHtml}`);
+	assert.ok(customGridHtml.includes("91%+"));
+
+	// 3) Explicitly passed normRange takes precedence over targetPreset defaults
+	const resolvedExplicit = resolveChartTargetZone({
+		targetPreset: "rebooking",
+		normRange: [55, 75],
+	});
+	assert.deepEqual(resolvedExplicit.range, [55, 75]);
+	assert.equal(resolvedExplicit.label, "Целевая норма: 55–75%");
+});

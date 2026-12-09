@@ -12,6 +12,23 @@ export {
 } from "./chartFormatting";
 
 export {
+	classifyClinicKpiStatus,
+	CLINIC_KPI_DEFAULT_NORM_RANGE,
+	formatClinicKpiCorridorLabel,
+	readClinicKpiOverridesFromQueryClient,
+	resolveChartTargetZone,
+	resolveClinicKpiTargetCorridor,
+	useClinicKpiTargetCorridor,
+	type ClinicKpiCorridorTuple,
+	type ClinicKpiNormCorridor,
+	type ClinicKpiSettingsOverrides,
+	type ClinicKpiStatus,
+	type ClinicKpiTargetPresetKey,
+	type ResolvedChartTargetZone,
+	type ResolveChartTargetZoneOptions,
+} from "./clinicKpiTargetPreset";
+
+export {
 	DenteChartCard,
 	type ChartDeltaBadge,
 	type ChartLegendItem,

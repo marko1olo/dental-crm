@@ -65,24 +65,3 @@
 		font-size: 10px !important;
 	}
 }
-
-@media print {
-	.treatment-plan-card, .treatment-stage-section, .treatment-estimator-table tr,
-	.prescription-blank-container, .fiscal-receipt-print-wrapper,
-	.sanpin-journal-table tr, .print-avoid-break {
-		break-inside: avoid !important;
-		page-break-inside: avoid !important;
-	}
-
-	.print-break-before {
-		break-before: page !important;
-		page-break-before: always !important;
-	}
-
-	body,
-	.app-shell,
-	.modal-content-wrapper {
-		background: #ffffff !important;
-		color: #000000 !important;
-	}
-}

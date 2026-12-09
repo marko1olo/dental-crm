@@ -1,26 +1,4 @@
 /* A4 Print Layout */
-@media print {
-	.roster-modal-overlay {
-		position: static;
-		inset: auto;
-		background: none;
-		backdrop-filter: none;
-		padding: 0;
-	}
-	.roster-modal-container {
-		border: none;
-		box-shadow: none;
-		width: 100%;
-		max-width: 100%;
-		height: auto;
-	}
-	.roster-header-top button,
-	.roster-nav-bar,
-	.roster-footer,
-	.roster-cell-add-btn {
-		display: none !important;
-	}
-}
 
 @media (max-width: 640px) {
 	.roster-modal-overlay {

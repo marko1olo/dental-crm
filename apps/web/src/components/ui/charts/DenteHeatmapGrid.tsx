@@ -1,6 +1,12 @@
 import React, { useMemo, useRef, useState } from "react";
 import { DentePortalChartTooltip } from "./DenteChartTooltip";
 import { formatChartPercent } from "./chartFormatting";
+import {
+	CLINIC_KPI_DEFAULT_NORM_RANGE,
+	type ClinicKpiSettingsOverrides,
+	type ClinicKpiTargetPresetKey,
+	useClinicKpiTargetCorridor,
+} from "./clinicKpiTargetPreset";
 import "./chartsTokens.css";
 
 export interface HeatmapCellDatum {
@@ -18,6 +24,12 @@ export interface DenteHeatmapGridProps {
 	readonly hours?: readonly number[] | undefined;
 	readonly onCellSelect?: ((cell: HeatmapCellDatum) => void) | undefined;
 	readonly mode?: "occupancy" | "noshow" | undefined;
+	readonly targetPreset?: ClinicKpiTargetPresetKey | undefined;
+	readonly targetRange?: readonly [number, number] | undefined;
+	readonly normRange?: readonly [number, number] | undefined;
+	readonly targetRangeLabel?: string | undefined;
+	readonly kpiOverrides?: ClinicKpiSettingsOverrides | undefined;
+	readonly showCellValues?: boolean | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
 }
@@ -25,21 +37,41 @@ export interface DenteHeatmapGridProps {
 const DEFAULT_DAYS: readonly string[] = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const DEFAULT_HOURS: readonly number[] = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
-function resolveHeatColor(valuePct: number, mode: "occupancy" | "noshow"): string {
+interface HeatCellPalette {
+	readonly bg: string;
+	readonly fg: string;
+}
+
+function resolveHeatColors(
+	valuePct: number,
+	mode: "occupancy" | "noshow",
+	corridorRange: readonly [number, number] = CLINIC_KPI_DEFAULT_NORM_RANGE,
+): HeatCellPalette {
 	const clamped = Math.max(0, Math.min(100, Number.isFinite(valuePct) ? valuePct : 0));
 	if (mode === "noshow") {
-		if (clamped === 0) return "var(--chart-heat-0)";
-		if (clamped < 15) return "var(--chart-noshow-1)";
-		if (clamped < 30) return "var(--chart-noshow-2)";
-		if (clamped < 50) return "var(--chart-noshow-3)";
-		return "var(--chart-noshow-4)";
+		if (clamped === 0) return { bg: "var(--chart-heat-0)", fg: "var(--chart-heat-fg-0)" };
+		if (clamped < 15) return { bg: "var(--chart-noshow-1)", fg: "var(--chart-noshow-fg-low)" };
+		if (clamped < 30) return { bg: "var(--chart-noshow-2)", fg: "var(--chart-noshow-fg-low)" };
+		if (clamped < 50) return { bg: "var(--chart-noshow-3)", fg: "var(--chart-noshow-fg-high)" };
+		return { bg: "var(--chart-noshow-4)", fg: "var(--chart-noshow-fg-high)" };
 	}
-	if (clamped === 0) return "var(--chart-heat-0)";
-	if (clamped < 40) return "var(--chart-heat-1)";
-	if (clamped < 65) return "var(--chart-heat-2)";
-	if (clamped <= 85) return "var(--chart-heat-3)";
-	if (clamped <= 95) return "var(--chart-heat-4)";
-	return "var(--chart-heat-overload)";
+	const [minPct, maxPct] = corridorRange;
+	const lowThreshold = minPct === 65 ? 40 : Math.max(1, Math.round(minPct * 0.6));
+	const highThreshold = maxPct === 85 ? 95 : Math.min(99, maxPct + 10);
+	if (clamped === 0) return { bg: "var(--chart-heat-0)", fg: "var(--chart-heat-fg-0)" };
+	if (clamped < lowThreshold) return { bg: "var(--chart-heat-1)", fg: "var(--chart-heat-fg-1)" };
+	if (clamped < minPct) return { bg: "var(--chart-heat-2)", fg: "var(--chart-heat-fg-2)" };
+	if (clamped <= maxPct) return { bg: "var(--chart-heat-3)", fg: "var(--chart-heat-fg-3)" };
+	if (clamped <= highThreshold) return { bg: "var(--chart-heat-4)", fg: "var(--chart-heat-fg-4)" };
+	return { bg: "var(--chart-heat-overload)", fg: "var(--chart-heat-fg-overload)" };
+}
+
+function resolveHeatColor(
+	valuePct: number,
+	mode: "occupancy" | "noshow",
+	corridorRange: readonly [number, number] = CLINIC_KPI_DEFAULT_NORM_RANGE,
+): string {
+	return resolveHeatColors(valuePct, mode, corridorRange).bg;
 }
 
 const OCCUPANCY_LEGEND_VARS: readonly string[] = [
@@ -66,9 +98,28 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 	hours = DEFAULT_HOURS,
 	onCellSelect,
 	mode = "occupancy",
+	targetPreset,
+	targetRange,
+	normRange,
+	targetRangeLabel,
+	kpiOverrides,
+	showCellValues,
 	ariaLabel = "Теплокарта загрузки по дням и часам",
 	className = "",
 }) => {
+	const resolvedZone = useClinicKpiTargetCorridor({
+		targetPreset: mode === "occupancy" ? (targetPreset ?? "chair_occupancy") : targetPreset,
+		targetRange,
+		normRange,
+		targetRangeLabel,
+		kpiOverrides,
+	});
+	const activeCorridorRange: readonly [number, number] =
+		resolvedZone.range ?? CLINIC_KPI_DEFAULT_NORM_RANGE;
+	const corridorMaxLabel = `${activeCorridorRange[1]}%+`;
+	const occupancyLegendText =
+		targetRangeLabel ??
+		`Загрузка кресел: норма ${activeCorridorRange[0]}–${activeCorridorRange[1]}%`;
 	const cellMap = useMemo(() => {
 		const map = new Map<string, HeatmapCellDatum>();
 		for (const cell of cells) {
@@ -127,12 +178,12 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 	const colCount = Math.max(1, hours.length);
 
 	return (
-		<div className={`space-y-3 min-w-0 max-w-full ${className}`}>
+		<div className={`space-y-2 md:space-y-3 min-w-0 max-w-full ${className}`}>
 			<div
 				role="grid"
 				aria-label={ariaLabel}
 				onMouseLeave={() => setHovered(null)}
-				className="w-full min-w-0 max-w-full space-y-1.5"
+				className="w-full min-w-0 max-w-full space-y-1 md:space-y-1.5"
 			>
 				{/* Hour Axis Header */}
 				<div
@@ -182,13 +233,19 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 								hour,
 								valuePct: 0,
 							};
-							const bgColor = resolveHeatColor(cell.valuePct, mode);
+							const cellPalette = resolveHeatColors(cell.valuePct, mode, activeCorridorRange);
 							const hourTitle = `${String(hour).padStart(2, "0")}:00–${String(hour + 1).padStart(2, "0")}:00`;
 							const cellSummary =
 								cell.label ??
 								(mode === "noshow"
 									? `${dayLabel} ${hourTitle} · неявки ${formatChartPercent(cell.valuePct)}`
 									: `${dayLabel} ${hourTitle} · загрузка ${formatChartPercent(cell.valuePct)}`);
+							const renderValue =
+								showCellValues ?? (hours.length <= 8 || cell.valuePct > 0);
+							const valueTextClass =
+								hours.length <= 8
+									? "text-[11px]"
+									: "hidden sm:inline text-[10px]";
 
 							return (
 								<div
@@ -199,7 +256,7 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 									role="gridcell"
 									tabIndex={dayIdx === 0 && hourIdx === 0 ? 0 : -1}
 									aria-label={cellSummary}
-									style={{ backgroundColor: bgColor }}
+									style={{ backgroundColor: cellPalette.bg, color: cellPalette.fg }}
 									onMouseEnter={(e) => showTooltipForElement(e.currentTarget, cell, dayLabel)}
 									onFocus={(e) => showTooltipForElement(e.currentTarget, cell, dayLabel)}
 									onBlur={() => setHovered(null)}
@@ -209,10 +266,16 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 									}}
 									onKeyDown={(e) => handleCellKeyDown(e, dayIdx, hourIdx, cell)}
 									className={[
-										"dente-chart-grid-cell h-7 max-md:h-6 rounded-[5px] border border-[var(--line)]/50",
+										"dente-chart-grid-cell h-6 md:h-7 rounded-[5px] border border-[var(--line)]/60 flex items-center justify-center select-none font-mono tabular-nums font-semibold",
 										onCellSelect ? "cursor-pointer hover:scale-[1.04]" : "cursor-default",
 									].join(" ")}
-								/>
+								>
+									{renderValue ? (
+										<span className={valueTextClass}>
+											{formatChartPercent(cell.valuePct)}
+										</span>
+									) : null}
+								</div>
 							);
 						})}
 					</div>
@@ -220,21 +283,21 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 			</div>
 
 			{/* Calm Heatmap Intensity Legend */}
-			<div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs leading-4 text-[var(--ink-muted)]">
-				<span>
-					{mode === "noshow" ? "Концентрация неявок по часам" : "Загрузка кресел: норма 65–85%"}
+			<div className="flex flex-wrap items-center justify-between gap-1.5 md:gap-2 pt-0.5 md:pt-1 text-[11px] sm:text-xs leading-4 text-[var(--ink-muted)]">
+				<span className="whitespace-nowrap">
+					{mode === "noshow" ? "Концентрация неявок по часам" : occupancyLegendText}
 				</span>
-				<div className="inline-flex items-center gap-1.5" data-testid={`heatmap-legend-${mode}`}>
+				<div className="inline-flex items-center gap-1 md:gap-1.5 shrink-0" data-testid={`heatmap-legend-${mode}`}>
 					<span>0%</span>
-					<span className="w-3.5 h-3.5 rounded-sm border border-[var(--line)]" style={{ backgroundColor: "var(--chart-heat-0)" }} />
+					<span className="w-3 h-3 md:w-3.5 md:h-3.5 rounded-sm border border-[var(--line)]" style={{ backgroundColor: "var(--chart-heat-0)" }} />
 					{(mode === "noshow" ? NOSHOW_LEGEND_VARS : OCCUPANCY_LEGEND_VARS).map((colorVar, idx) => (
 						<span
 							key={idx}
-							className="w-3.5 h-3.5 rounded-sm"
+							className="w-3 h-3 md:w-3.5 md:h-3.5 rounded-sm"
 							style={{ backgroundColor: colorVar }}
 						/>
 					))}
-					<span>{mode === "noshow" ? "50%+" : "85%+"}</span>
+					<span>{mode === "noshow" ? "50%+" : corridorMaxLabel}</span>
 				</div>
 			</div>
 
@@ -253,7 +316,7 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 								{
 									key: "heat",
 									label: mode === "noshow" ? "Доля неявок" : "Загрузка",
-									color: resolveHeatColor(hovered.cell.valuePct, mode),
+									color: resolveHeatColor(hovered.cell.valuePct, mode, activeCorridorRange),
 									valueFormatted: formatChartPercent(hovered.cell.valuePct),
 								},
 								...(hovered.cell.occupiedCount !== undefined &&

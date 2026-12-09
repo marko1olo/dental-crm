@@ -17,6 +17,9 @@ import {
 } from "lucide-react";
 import { normalizedDocumentKind } from "../AppHelpers";
 import { DocumentFormSwitch } from "../components/documents/tabs/DocumentFormSwitch";
+import { DentePatientLocaleQuickSwitcher } from "../components/print/DentePatientLocaleQuickSwitcher.js";
+import { resolvePrintI18nText } from "../components/print/printLocaleHelper.js";
+import { useClinicLocale } from "../i18n/ClinicLocaleContext.js";
 import type { DocumentsA4PrintPreviewProps } from "./types";
 
 export function DocumentsA4PrintPreview({
@@ -58,6 +61,10 @@ export function DocumentsA4PrintPreview({
 		draftClinicName ||
 		draftLegalName ||
 		"Стоматологическая клиника DENTE";
+
+	const { patientPreferredLocale, patientDirection, tPatient } = useClinicLocale();
+	const patientFieldLabel = resolvePrintI18nText(tPatient, "print.patientLabel", "Пациент");
+	const doctorFieldLabel = resolvePrintI18nText(tPatient, "print.doctorLabel", "Врач");
 
 	if (!isEditingInFocus) {
 		return null;
@@ -140,8 +147,23 @@ export function DocumentsA4PrintPreview({
 				</div>
 			</div>
 
+			{/* One-tap patient document language switcher (does not alter clinician staffUiLocale) */}
+			<div className="no-print mb-3 flex items-center justify-between gap-2 flex-wrap">
+				<DentePatientLocaleQuickSwitcher
+					compact
+					testIdPrefix="focus-preview-patient-locale"
+				/>
+			</div>
+
 			{/* Strict A4 Document Sheet Header Summary */}
-			<div className="mb-4 p-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] flex items-center justify-between gap-4 flex-wrap">
+			<div
+				dir={patientDirection}
+				lang={patientPreferredLocale}
+				data-patient-locale={patientPreferredLocale}
+				data-print-direction={patientDirection}
+				data-testid="documents-focus-a4-summary"
+				className="mb-4 p-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] flex items-center justify-between gap-4 flex-wrap"
+			>
 				<div className="flex items-center gap-3">
 					<div className="w-8 h-8 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex items-center justify-center text-[var(--teal,#0d9488)]">
 						<CheckCircle2 size={16} aria-hidden="true" />
@@ -151,11 +173,11 @@ export function DocumentsA4PrintPreview({
 							{resolvedClinicName}
 						</div>
 						<div className="text-[11px] text-[var(--muted,#64748b)]">
-							Пациент:{" "}
+							{patientFieldLabel}:{" "}
 							<strong className="text-[var(--ink,#0f172a)]">
 								{patient?.fullName ?? "Не выбран (общий шаблон)"}
 							</strong>
-							{doctorName ? ` • Врач: ${doctorName}` : ""}
+							{doctorName ? ` • ${doctorFieldLabel}: ${doctorName}` : ""}
 						</div>
 					</div>
 				</div>
@@ -168,6 +190,8 @@ export function DocumentsA4PrintPreview({
 			{/* Form Factory & Switch */}
 			<section
 				className="document-factory"
+				dir={patientDirection}
+				lang={patientPreferredLocale}
 				aria-label="Быстро создать документ"
 			>
 				<div className="document-factory-toolbar document-factory-selected-kind mb-3 hidden">

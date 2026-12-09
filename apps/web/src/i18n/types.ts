@@ -14,6 +14,7 @@ import type { ruRuCommon } from "./dictionaries/ru-RU/common";
 import type { ruRuNav } from "./dictionaries/ru-RU/nav";
 import type { ruRuPatients } from "./dictionaries/ru-RU/patients";
 import type { ruRuPortal } from "./dictionaries/ru-RU/portal";
+import type { ruRuPrint } from "./dictionaries/ru-RU/print";
 import type { ruRuSchedule } from "./dictionaries/ru-RU/schedule";
 import type { ruRuSettings } from "./dictionaries/ru-RU/settings";
 
@@ -37,6 +38,7 @@ export const I18N_NAMESPACES = [
 	"clinical",
 	"billing",
 	"portal",
+	"print",
 	"settings",
 ] as const;
 
@@ -51,6 +53,7 @@ export interface CanonicalRuDictionary {
 	readonly clinical: typeof ruRuClinical;
 	readonly billing: typeof ruRuBilling;
 	readonly portal: typeof ruRuPortal;
+	readonly print: typeof ruRuPrint;
 	readonly settings: typeof ruRuSettings;
 }
 

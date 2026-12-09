@@ -1,6 +1,8 @@
 import React from "react";
-import { formatKopecksToRub } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared/intl";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { formatPrintBlankField, sanitizeClinicalPrintLabel } from "./DentePrintEngine.js";
+import { resolvePrintI18nText } from "./printLocaleHelper.js";
 
 export interface DentePrintTableRow {
 	readonly id: string;
@@ -25,6 +27,8 @@ export interface DentePrintTableProps {
 	readonly showQuantityColumn?: boolean | undefined;
 	readonly summaryLabel?: string | undefined;
 	readonly summaryKopecks?: number | bigint | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly usePatientCurrency?: boolean | undefined;
 }
 
 export const DentePrintTable: React.FC<DentePrintTableProps> = ({
@@ -32,27 +36,63 @@ export const DentePrintTable: React.FC<DentePrintTableProps> = ({
 	showQuantityColumn = false,
 	summaryLabel,
 	summaryKopecks,
+	currencyCode,
+	usePatientCurrency = false,
 }) => {
 	const colCount = showQuantityColumn ? 6 : 5;
+	const {
+		tPatient,
+		formatMoney,
+		currencyCode: clinicCurrencyCode,
+		patientCurrencyCode,
+	} = useClinicLocale();
+	const effectiveCurrency =
+		currencyCode ?? (usePatientCurrency ? patientCurrencyCode : clinicCurrencyCode);
+
+	const colIndexLabel = resolvePrintI18nText(tPatient, "print.colIndex", "№");
+	const colProcedureLabel = resolvePrintI18nText(
+		tPatient,
+		"print.colProcedure",
+		"Наименование процедуры",
+	);
+	const colToothAreaLabel = resolvePrintI18nText(
+		tPatient,
+		"print.colToothArea",
+		"Зуб / зона",
+	);
+	const colTimingLabel = resolvePrintI18nText(tPatient, "print.colTiming", "Сроки");
+	const colQtyLabel = resolvePrintI18nText(tPatient, "print.colQty", "Кол.");
+	const colCostLabel = resolvePrintI18nText(tPatient, "print.colCost", "Стоимость");
+	const defaultTimingLabel = resolvePrintI18nText(
+		tPatient,
+		"print.defaultTiming",
+		"по плану",
+	);
+
+	const formatPrintAmount = (amount: number | bigint) =>
+		formatMoney(amount, {
+			forPatient: true,
+			currencyCode: effectiveCurrency,
+		});
 
 	return (
 		<div className="print-paper-sheet">
 			<table className="dente-print-table">
 				<thead>
 					<tr>
-						<th style={{ width: "8%" }}>№</th>
+						<th style={{ width: "8%" }}>{colIndexLabel}</th>
 						<th style={{ width: showQuantityColumn ? "40%" : "46%" }}>
-							Наименование процедуры
+							{colProcedureLabel}
 						</th>
-						<th style={{ width: "14%" }}>Зуб / зона</th>
-						<th style={{ width: "16%" }}>Сроки</th>
+						<th style={{ width: "14%" }}>{colToothAreaLabel}</th>
+						<th style={{ width: "16%" }}>{colTimingLabel}</th>
 						{showQuantityColumn ? (
 							<th className="dente-print-num" style={{ width: "8%" }}>
-								Кол.
+								{colQtyLabel}
 							</th>
 						) : null}
 						<th className="dente-print-money" style={{ width: "16%" }}>
-							Стоимость
+							{colCostLabel}
 						</th>
 					</tr>
 				</thead>
@@ -61,29 +101,59 @@ export const DentePrintTable: React.FC<DentePrintTableProps> = ({
 						<React.Fragment key={group.groupKey}>
 							<tr className="dente-print-stage-row">
 								<td colSpan={colCount - 1}>
-									{group.groupTitle}
-									{group.groupMeta ? ` · ${group.groupMeta}` : ""}
+									<bdi>{group.groupTitle}</bdi>
+									{group.groupMeta ? (
+										<>
+											{" · "}
+											<bdi>{group.groupMeta}</bdi>
+										</>
+									) : null}
 								</td>
 								<td className="dente-print-money">
-									{group.groupTotalKopecks !== undefined
-										? formatKopecksToRub(group.groupTotalKopecks)
-										: ""}
+									{group.groupTotalKopecks !== undefined ? (
+										<bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>
+											{formatPrintAmount(group.groupTotalKopecks)}
+										</bdi>
+									) : (
+										""
+									)}
 								</td>
 							</tr>
-							{group.rows.map((row) => (
-								<tr key={row.id}>
-									<td>{row.indexLabel}</td>
-									<td>{sanitizeClinicalPrintLabel(row.title)}</td>
-									<td>{formatPrintBlankField(row.toothOrArea, "—")}</td>
-									<td>{formatPrintBlankField(row.timing, "по плану")}</td>
-									{showQuantityColumn ? (
-										<td className="dente-print-num">{row.quantity ?? 1}</td>
-									) : null}
-									<td className="dente-print-money">
-										{formatKopecksToRub(row.amountKopecks)}
-									</td>
-								</tr>
-							))}
+							{group.rows.map((row) => {
+								const toothDisplay = formatPrintBlankField(row.toothOrArea, "—");
+								return (
+									<tr key={row.id}>
+										<td>
+											<bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>
+												{row.indexLabel}
+											</bdi>
+										</td>
+										<td>
+											<bdi>{sanitizeClinicalPrintLabel(row.title)}</bdi>
+										</td>
+										<td>
+											{toothDisplay !== "—" ? (
+												<bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>
+													{toothDisplay}
+												</bdi>
+											) : (
+												toothDisplay
+											)}
+										</td>
+										<td>
+											<bdi>{formatPrintBlankField(row.timing, defaultTimingLabel)}</bdi>
+										</td>
+										{showQuantityColumn ? (
+											<td className="dente-print-num">{row.quantity ?? 1}</td>
+										) : null}
+										<td className="dente-print-money">
+											<bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>
+												{formatPrintAmount(row.amountKopecks)}
+											</bdi>
+										</td>
+									</tr>
+								);
+							})}
 						</React.Fragment>
 					))}
 				</tbody>
@@ -94,7 +164,9 @@ export const DentePrintTable: React.FC<DentePrintTableProps> = ({
 								{summaryLabel}
 							</td>
 							<td className="dente-print-money">
-								{formatKopecksToRub(summaryKopecks)}
+								<bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>
+									{formatPrintAmount(summaryKopecks)}
+								</bdi>
 							</td>
 						</tr>
 					</tfoot>

@@ -1,6 +1,7 @@
 import { aiVoiceSettings } from "./domains/aiVoice.js";
 import { autopilotRevenueSettings } from "./domains/autopilotRevenue.js";
 import { clinicBranchesSettings } from "./domains/clinicBranches.js";
+import { clinicKpiSettings } from "./domains/clinicKpi.js";
 import { clinicalEmrSettings } from "./domains/clinicalEmr.js";
 import { dataBackupSecuritySettings } from "./domains/dataBackupSecurity.js";
 import { financeCashboxSettings } from "./domains/financeCashbox.js";
@@ -18,6 +19,7 @@ import type {
 export const SETTINGS_REGISTRY: readonly SettingDefinition[] = [
 	...profileSettings,
 	...clinicBranchesSettings,
+	...clinicKpiSettings,
 	...scheduleChairsSettings,
 	...clinicalEmrSettings,
 	...financeCashboxSettings,

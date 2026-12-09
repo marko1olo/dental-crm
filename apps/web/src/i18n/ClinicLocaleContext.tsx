@@ -149,35 +149,41 @@ export const ClinicLocaleProvider: React.FC<ClinicLocaleProviderProps> = ({
 
 export function useClinicLocale(): ClinicLocaleContextValue {
 	const ctx = useContext(ClinicLocaleContext);
-	if (ctx) return ctx;
-	const snapshot = defaultClinicI18nStore.getSnapshot();
-	return {
-		...snapshot,
-		store: defaultClinicI18nStore,
-		setStaffUiLocale: defaultClinicI18nStore.setStaffUiLocale,
-		setPatientPreferredLocale: defaultClinicI18nStore.setPatientPreferredLocale,
-		setClinicDefaultLocale: defaultClinicI18nStore.setClinicDefaultLocale,
-		setToothNotation: defaultClinicI18nStore.setToothNotation,
-		setCurrencyCode: defaultClinicI18nStore.setCurrencyCode,
-		setPatientCurrencyCode: defaultClinicI18nStore.setPatientCurrencyCode,
-		setClinicTimeZone: defaultClinicI18nStore.setClinicTimeZone,
-		setTimeFormatStyle: defaultClinicI18nStore.setTimeFormatStyle,
-		setDateFormatStyle: defaultClinicI18nStore.setDateFormatStyle,
-		setNameOrderStyle: defaultClinicI18nStore.setNameOrderStyle,
-		applyCountryCompliancePreset: defaultClinicI18nStore.applyCountryCompliancePreset,
-		isLocaleLoaded: defaultClinicI18nStore.isLocaleLoaded,
-		t: defaultClinicI18nStore.t,
-		tPatient: defaultClinicI18nStore.tPatient,
-		formatMoney: defaultClinicI18nStore.formatMoney,
-		formatDate: defaultClinicI18nStore.formatDate,
-		formatTime: defaultClinicI18nStore.formatTime,
-		formatDateTime: defaultClinicI18nStore.formatDateTime,
-		formatPersonName: defaultClinicI18nStore.formatPersonName,
-		formatPhone: defaultClinicI18nStore.formatPhone,
-		formatTooth: defaultClinicI18nStore.formatTooth,
-		parseTooth: defaultClinicI18nStore.parseTooth,
-		getWeekStartDay: defaultClinicI18nStore.getWeekStartDay,
-	};
+	const fallbackSnapshot = useSyncExternalStore(
+		defaultClinicI18nStore.subscribe,
+		defaultClinicI18nStore.getSnapshot,
+		defaultClinicI18nStore.getSnapshot,
+	);
+	return useMemo(() => {
+		if (ctx) return ctx;
+		return {
+			...fallbackSnapshot,
+			store: defaultClinicI18nStore,
+			setStaffUiLocale: defaultClinicI18nStore.setStaffUiLocale,
+			setPatientPreferredLocale: defaultClinicI18nStore.setPatientPreferredLocale,
+			setClinicDefaultLocale: defaultClinicI18nStore.setClinicDefaultLocale,
+			setToothNotation: defaultClinicI18nStore.setToothNotation,
+			setCurrencyCode: defaultClinicI18nStore.setCurrencyCode,
+			setPatientCurrencyCode: defaultClinicI18nStore.setPatientCurrencyCode,
+			setClinicTimeZone: defaultClinicI18nStore.setClinicTimeZone,
+			setTimeFormatStyle: defaultClinicI18nStore.setTimeFormatStyle,
+			setDateFormatStyle: defaultClinicI18nStore.setDateFormatStyle,
+			setNameOrderStyle: defaultClinicI18nStore.setNameOrderStyle,
+			applyCountryCompliancePreset: defaultClinicI18nStore.applyCountryCompliancePreset,
+			isLocaleLoaded: defaultClinicI18nStore.isLocaleLoaded,
+			t: defaultClinicI18nStore.t,
+			tPatient: defaultClinicI18nStore.tPatient,
+			formatMoney: defaultClinicI18nStore.formatMoney,
+			formatDate: defaultClinicI18nStore.formatDate,
+			formatTime: defaultClinicI18nStore.formatTime,
+			formatDateTime: defaultClinicI18nStore.formatDateTime,
+			formatPersonName: defaultClinicI18nStore.formatPersonName,
+			formatPhone: defaultClinicI18nStore.formatPhone,
+			formatTooth: defaultClinicI18nStore.formatTooth,
+			parseTooth: defaultClinicI18nStore.parseTooth,
+			getWeekStartDay: defaultClinicI18nStore.getWeekStartDay,
+		};
+	}, [ctx, fallbackSnapshot]);
 }
 
 export function useTranslation(_namespace?: I18nNamespace): {

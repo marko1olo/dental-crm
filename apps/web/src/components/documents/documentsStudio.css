@@ -387,6 +387,8 @@
 	color: #0f172a;
 	max-width: 100%;
 	overflow: hidden;
+	overflow-wrap: anywhere;
+	word-break: break-word;
 }
 
 .dente-a4-clinic-sub {
@@ -400,7 +402,7 @@
 	font-size: 12px;
 	font-weight: 600;
 	color: #0f172a;
-	text-align: right;
+	text-align: end;
 }
 
 .dente-a4-text-body {
@@ -718,20 +720,54 @@
 	}
 
 	.dente-docs-preview-area {
-		padding: 12px;
+		padding: 6px 8px 10px;
 		overflow-x: clip;
 		overflow-y: visible;
 		flex: 0 0 auto;
 	}
 
 	.dente-a4-paper-sheet {
-		padding: 16px;
+		padding: 10px 12px;
 		min-height: auto;
-		font-size: 11.5px;
+		font-size: 11px;
+		line-height: 1.24;
+	}
+
+	.dente-a4-sheet-header {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 4px;
+		padding-bottom: 6px;
+		margin-bottom: 6px;
+	}
+
+	.dente-a4-date-badge {
+		text-align: start;
+		font-size: 11px;
+	}
+
+	.dente-a4-clinic-name {
+		font-size: 12px;
 	}
 
 	.dente-a4-text-body {
-		font-size: 11.5px;
+		font-size: 11px;
+		line-height: 1.24;
+	}
+
+	.dente-a4-text-body > p {
+		min-height: 0.35em;
+	}
+
+	.dente-a4-sheet-footer {
+		margin-top: 6px;
+		padding-top: 6px;
+		font-size: 11px;
+		gap: 8px;
+	}
+
+	.dente-a4-sheet-footer .mt-4 {
+		margin-top: 4px;
 	}
 }
 

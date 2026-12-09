@@ -31,6 +31,11 @@ import {
 	formatCompactBarKopecks,
 	resolveSeriesColor,
 } from "./chartFormatting";
+import {
+	type ClinicKpiSettingsOverrides,
+	type ClinicKpiTargetPresetKey,
+	useClinicKpiTargetCorridor,
+} from "./clinicKpiTargetPreset";
 import "./chartsTokens.css";
 
 export type ChartDatumValue = string | number | boolean | null | undefined;
@@ -74,8 +79,11 @@ export interface DenteBarChartProps {
 	readonly showKopecks?: boolean | undefined;
 	readonly referenceValue?: number | undefined;
 	readonly referenceLabel?: string | undefined;
+	readonly targetPreset?: ClinicKpiTargetPresetKey | undefined;
 	readonly targetRange?: readonly [number, number] | undefined;
+	readonly normRange?: readonly [number, number] | undefined;
 	readonly targetRangeLabel?: string | undefined;
+	readonly kpiOverrides?: ClinicKpiSettingsOverrides | undefined;
 	readonly showValueLabels?: boolean | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
@@ -148,9 +156,11 @@ export function computeBarChartAxisDomain(params: {
 	readonly hiddenKeys?: ReadonlySet<string> | undefined;
 	readonly referenceValue?: number | undefined;
 	readonly targetRange?: readonly [number, number] | undefined;
+	readonly normRange?: readonly [number, number] | undefined;
 	readonly valueMode: "kopecks" | "number" | "percent";
 }): readonly [number, number] {
-	const { data, series, hiddenKeys, referenceValue, targetRange, valueMode } = params;
+	const { data, series, hiddenKeys, referenceValue, targetRange, normRange, valueMode } = params;
+	const effectiveRange = targetRange ?? normRange;
 	let minVal = 0;
 	let maxVal = 0;
 	let hasNumeric = false;
@@ -173,8 +183,8 @@ export function computeBarChartAxisDomain(params: {
 		if (referenceValue > maxVal) maxVal = referenceValue;
 	}
 
-	if (targetRange) {
-		const [rMin, rMax] = targetRange;
+	if (effectiveRange) {
+		const [rMin, rMax] = effectiveRange;
 		if (Number.isFinite(rMin)) {
 			hasNumeric = true;
 			if (rMin < minVal) minVal = rMin;
@@ -283,8 +293,22 @@ export function formatBarValueLabel(
 
 function readRowFromBarShapeProps(props: BarShapeProps): ChartDataRow | undefined {
 	const payloadUnknown: unknown = props.payload;
-	if (!payloadUnknown || typeof payloadUnknown !== "object") return undefined;
-	return payloadUnknown as ChartDataRow;
+	if (!payloadUnknown || typeof payloadUnknown !== "object" || Array.isArray(payloadUnknown)) {
+		return undefined;
+	}
+	const out: Record<string, ChartDatumValue> = {};
+	for (const [k, v] of Object.entries(payloadUnknown)) {
+		if (
+			typeof v === "string" ||
+			typeof v === "number" ||
+			typeof v === "boolean" ||
+			v === null ||
+			v === undefined
+		) {
+			out[k] = v;
+		}
+	}
+	return out;
 }
 
 interface RoundedGradientBarProps {
@@ -329,6 +353,80 @@ const RoundedGradientBarShape: React.FC<RoundedGradientBarProps> = ({
 		</g>
 	);
 };
+
+function renderBarValueLabel(
+	props: {
+		readonly x?: number | string | undefined;
+		readonly y?: number | string | undefined;
+		readonly width?: number | string | undefined;
+		readonly height?: number | string | undefined;
+		readonly value?: number | string | boolean | null | undefined;
+	},
+	isVerticalBars: boolean,
+	valueMode: "kopecks" | "number" | "percent",
+	fontSize: number,
+): React.ReactElement | null {
+	const rawX = Number(props.x);
+	const rawY = Number(props.y);
+	const rawW = Number(props.width);
+	const rawH = Number(props.height);
+	if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return null;
+	const text = formatBarValueLabel(props.value, valueMode);
+	if (!text) return null;
+	const w = Number.isFinite(rawW) ? Math.abs(rawW) : 0;
+	const h = Number.isFinite(rawH) ? Math.abs(rawH) : 0;
+	const numVal = typeof props.value === "number" ? props.value : Number(props.value ?? 0);
+	const isNeg = Number.isFinite(numVal) && numVal < 0;
+	const tx = isVerticalBars ? (isNeg ? rawX - 6 : rawX + w + 6) : rawX + w / 2;
+	const fitsInsideBarBase = !isVerticalBars && !isNeg && h >= 19 && w >= 22 && text.length <= 5;
+	if (fitsInsideBarBase) {
+		const pillW = Math.max(20, Math.min(w - 2, Math.round(text.length * 6.2 + 8)));
+		const pillH = 14;
+		const pillY = rawY + h - pillH - 4;
+		return (
+			<g>
+				<rect
+					x={tx - pillW / 2}
+					y={pillY}
+					width={pillW}
+					height={pillH}
+					rx={4}
+					fill="var(--paper)"
+					fillOpacity={0.94}
+				/>
+				<text
+					x={tx}
+					y={pillY + 10.5}
+					textAnchor="middle"
+					fill="var(--ink)"
+					fontSize={fontSize}
+					fontWeight={600}
+					fontFamily="var(--font-mono, ui-monospace, monospace)"
+					style={{ fontVariantNumeric: "tabular-nums" }}
+				>
+					{text}
+				</text>
+			</g>
+		);
+	}
+	const ty = isVerticalBars ? rawY + h / 2 + 4 : isNeg ? rawY + h + 13 : rawY - 5;
+	return (
+		<text
+			x={tx}
+			y={ty}
+			textAnchor={isVerticalBars ? (isNeg ? "end" : "start") : "middle"}
+			fill="var(--ink-2)"
+			stroke="var(--paper)"
+			strokeWidth={5}
+			strokeLinejoin="round"
+			fontSize={fontSize}
+			fontFamily="var(--font-mono, ui-monospace, monospace)"
+			style={{ fontVariantNumeric: "tabular-nums", paintOrder: "stroke fill" }}
+		>
+			{text}
+		</text>
+	);
+}
 
 export function resolveBarCellFill(rawValue: ChartDatumValue, defaultColor: string): string {
 	const num = typeof rawValue === "number" ? rawValue : Number(rawValue ?? 0);
@@ -492,8 +590,11 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 	showKopecks = false,
 	referenceValue,
 	referenceLabel,
+	targetPreset,
 	targetRange,
+	normRange,
 	targetRangeLabel,
+	kpiOverrides,
 	showValueLabels,
 	disableAnimation = false,
 	hiddenKeys,
@@ -504,12 +605,21 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 	const hidden = toHiddenSet(hiddenKeys);
 	const chartData = resolveMutableData(data);
 	const isVerticalBars = layout === "vertical";
+	const resolvedZone = useClinicKpiTargetCorridor({
+		targetPreset,
+		targetRange,
+		normRange,
+		targetRangeLabel,
+		kpiOverrides,
+	});
+	const effectiveTargetRange = resolvedZone.range;
+	const effectiveTargetRangeLabel = resolvedZone.label;
 	const [domainMin, domainMax] = computeBarChartAxisDomain({
 		data: chartData,
 		series,
 		hiddenKeys: hidden,
 		referenceValue,
-		targetRange,
+		targetRange: effectiveTargetRange,
 		valueMode,
 	});
 	const hasNegativeValues = domainMin < 0;
@@ -519,15 +629,32 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 		(showValueLabels ?? (chartData.length <= 10 && visibleSeriesCount === 1)) &&
 		!(isNarrowViewport && visibleSeriesCount > 1 && !isVerticalBars);
 	const negGradId = `${uid}-bar-neg`;
+	const plotHeight = effectiveTargetRangeLabel ? Math.max(92, height - 22) : height;
 
 	return (
-		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
-			<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 480, height }}>
+		<div
+			style={{ minHeight: height }}
+			className={`w-full min-w-0 flex flex-col ${className}`}
+			data-kpi-preset={targetPreset}
+			data-kpi-norm-range={effectiveTargetRange ? `${effectiveTargetRange[0]}-${effectiveTargetRange[1]}` : undefined}
+			data-kpi-norm-label={effectiveTargetRangeLabel}
+		>
+			{effectiveTargetRange && effectiveTargetRangeLabel ? (
+				<div className="flex items-center justify-end gap-1.5 pb-1 text-[11px] leading-4 font-medium text-[var(--chart-delta-pos-fg)]">
+					<span
+						aria-hidden="true"
+						className="inline-block w-2.5 h-2.5 rounded-xs border border-[var(--chart-positive)]/50 bg-[var(--chart-positive)]/15 shrink-0"
+					/>
+					<span>{effectiveTargetRangeLabel}</span>
+				</div>
+			) : null}
+			<div style={{ height: plotHeight }} className="w-full min-w-0">
+			<ResponsiveContainer width="100%" height={plotHeight} minWidth={0} initialDimension={{ width: 480, height: plotHeight }}>
 				<BarChart
 					data={chartData}
 					layout={layout}
 					barCategoryGap="22%"
-					margin={{ top: 24, right: isVerticalBars ? 42 : 12, left: isVerticalBars ? 8 : 0, bottom: 4 }}
+					margin={{ top: height <= 125 ? 12 : 20, right: isVerticalBars ? 42 : 12, left: isVerticalBars ? 8 : 0, bottom: height <= 125 ? 2 : 4 }}
 				>
 					<defs>
 						{series.map((s, idx) => {
@@ -620,29 +747,17 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 							/>
 						)}
 					/>
-					{targetRange ? (
+					{effectiveTargetRange ? (
 						<ReferenceArea
 							{...(isVerticalBars
-								? { x1: targetRange[0], x2: targetRange[1] }
-								: { y1: targetRange[0], y2: targetRange[1] })}
-							fill="var(--chart-positive)"
-							fillOpacity={0.08}
+								? { x1: effectiveTargetRange[0], x2: effectiveTargetRange[1] }
+								: { y1: effectiveTargetRange[0], y2: effectiveTargetRange[1] })}
+							zIndex={50}
+							fill="var(--chart-target-zone)"
+							fillOpacity={1}
 							stroke="var(--chart-positive)"
-							strokeOpacity={0.28}
+							strokeOpacity={0.42}
 							strokeDasharray="3 3"
-							{...(targetRangeLabel
-								? {
-										label: {
-											value: targetRangeLabel,
-											position: isVerticalBars ? "insideTop" : "insideTopRight",
-											dy: isVerticalBars ? 4 : -14,
-											dx: isVerticalBars ? 0 : -4,
-											fill: "var(--chart-delta-pos-fg)",
-											fontSize: 10,
-											fontWeight: 600,
-										},
-									}
-								: {})}
 						/>
 					) : null}
 					{hasNegativeValues ? (
@@ -710,13 +825,14 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 									<LabelList
 										dataKey={s.dataKey}
 										position={isVerticalBars ? "right" : "top"}
-										formatter={(val: unknown) => formatBarValueLabel(val, valueMode)}
-										style={{
-											fill: "var(--ink-2)",
-											fontSize: isNarrowViewport ? 10 : 11,
-											fontFamily: "var(--font-mono, ui-monospace, monospace)",
-											fontVariantNumeric: "tabular-nums",
-										}}
+										content={(labelProps) =>
+											renderBarValueLabel(
+												labelProps,
+												isVerticalBars,
+												valueMode,
+												isNarrowViewport ? 10 : 11,
+											)
+										}
 									/>
 								) : null}
 							</Bar>
@@ -724,6 +840,7 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 					})}
 				</BarChart>
 			</ResponsiveContainer>
+			</div>
 		</div>
 	);
 };

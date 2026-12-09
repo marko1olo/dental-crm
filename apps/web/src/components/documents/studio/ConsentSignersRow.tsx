@@ -110,7 +110,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 					<span className="truncate">{clinicName}</span>
 				</div>
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-					<span>Лицензия: {clinicLicense}</span>
+					{clinicLicense ? <span>Лицензия: {clinicLicense}</span> : null}
 					<span className="inline-flex items-center gap-1">
 						<User size={13} className="shrink-0" />
 						<span>Врач: {doctorFullName}</span>

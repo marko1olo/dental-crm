@@ -8,6 +8,8 @@
 import { useMemo } from "react";
 import type { Patient } from "@dental/shared";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { useAppSessionBridgeStore } from "../../../store/appSessionBridgeStore";
+import { useAppStore } from "../../../store/appStore";
 import { resolveTaxDeductionCategory, type TaxDeductionPaymentItem } from "../taxCertificateEngine";
 import {
 	DEFAULT_CLINIC_REQUISITES,
@@ -123,12 +125,32 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		effectivePatientId,
 	} = options;
 
+	const storeClinicProfile = useAppStore((s) => s.clinicProfileDraft);
+	const storeDoctorName = useAppStore((s) => s.activeDoctorName);
+	const dashboardClinicSettings = useAppStore((s) => s.dashboard?.clinicSettings);
+	const bridgedDoctorName = useAppSessionBridgeStore(
+		(s) => s.session?.sessionAuth?.activeStaffUser?.fullName,
+	);
+	const dashboardSettingsObj = asPlainObject(dashboardClinicSettings);
+	const dashboardLicense =
+		readStrField(dashboardSettingsObj, "medicalLicenseNumber") ||
+		readStrField(dashboardSettingsObj, "licenseNumber");
+	const dashboardStaffList = Reflect.get(dashboardSettingsObj, "staff");
+	const firstDashboardStaffName = Array.isArray(dashboardStaffList)
+		? readStrField(asPlainObject(dashboardStaffList[0]), "fullName")
+		: undefined;
+	const formatBirthDateDmy = (raw: string): string => {
+		const trimmed = raw.trim();
+		const m = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		return m ? `${m[3]}.${m[2]}.${m[1]}` : trimmed;
+	};
+
 	const patient: PatientRequisites = useMemo(() => {
 		if (patientContext) {
 			const ctxPassport = taxpayer?.passport || (typeof patientContext.passport === "string" ? patientContext.passport : "") || "";
 			return {
 				fullName: patientContext.fullName || directPatientName || "",
-				birthDate: patientContext.birthDate || directPatientBirthDate || "",
+				birthDate: formatBirthDateDmy(patientContext.birthDate || directPatientBirthDate || ""),
 				passport: ctxPassport,
 				address: patientContext.address || "",
 				phone: patientContext.phone || "",
@@ -142,7 +164,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 			const dpAddress = readStrField(dp, "address") || "";
 			return {
 				fullName: readStrField(dp, "fullName") || directPatientName || "",
-				birthDate: readStrField(dp, "birthDate") || directPatientBirthDate || "",
+				birthDate: formatBirthDateDmy(readStrField(dp, "birthDate") || directPatientBirthDate || ""),
 				passport: dpPassport,
 				address: dpAddress,
 				phone: readStrField(dp, "phone") || "",
@@ -152,7 +174,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		if (directPatientName || directPatientBirthDate || directPatientInn || taxpayer?.passport) {
 			return {
 				fullName: directPatientName || "",
-				birthDate: directPatientBirthDate || "",
+				birthDate: formatBirthDateDmy(directPatientBirthDate || ""),
 				passport: taxpayer?.passport || "",
 				address: "",
 				phone: "",
@@ -166,21 +188,68 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		return new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
 	}, []);
 
-	const effectiveDoctorName = directDoctorFullName || directDoctorName || (isDemo ? "Смирнова Елена Сергеевна" : "______________________");
+	const effectiveDoctorName =
+		directDoctorFullName ||
+		directDoctorName ||
+		bridgedDoctorName ||
+		storeDoctorName ||
+		firstDashboardStaffName ||
+		(isDemo ? "Смирнова Елена Сергеевна" : "______________________");
 
 	const clinicRequisites = useMemo(() => {
 		const fallbackName = isDemo ? DEFAULT_CLINIC_REQUISITES.name : "________________________________________";
 		const fallbackEmpty = isDemo ? undefined : "";
 		return {
-			name: clinicProfileDraft?.legalName || clinicProfileDraft?.clinicName || directClinicName || fallbackName,
-			inn: clinicProfileDraft?.inn || directClinicInn || (isDemo ? DEFAULT_CLINIC_REQUISITES.inn : (fallbackEmpty ?? "")),
-			kpp: clinicProfileDraft?.kpp || directClinicKpp || (isDemo ? DEFAULT_CLINIC_REQUISITES.kpp : (fallbackEmpty ?? "")),
-			ogrn: clinicProfileDraft?.ogrn || directClinicOgrn || (isDemo ? DEFAULT_CLINIC_REQUISITES.ogrn : (fallbackEmpty ?? "")),
-			license: clinicProfileDraft?.medicalLicenseNumber || directClinicLicenseNumber || (isDemo ? DEFAULT_CLINIC_REQUISITES.license : (fallbackEmpty ?? "")),
-			address: clinicProfileDraft?.address || directClinicAddress || (isDemo ? DEFAULT_CLINIC_REQUISITES.address : (fallbackEmpty ?? "")),
-			phone: clinicProfileDraft?.phone || (isDemo ? DEFAULT_CLINIC_REQUISITES.phone : (fallbackEmpty ?? "")),
+			name:
+				clinicProfileDraft?.legalName ||
+				clinicProfileDraft?.clinicName ||
+				directClinicName ||
+				storeClinicProfile.legalName ||
+				storeClinicProfile.clinicName ||
+				fallbackName,
+			inn:
+				clinicProfileDraft?.inn ||
+				directClinicInn ||
+				storeClinicProfile.inn ||
+				(isDemo ? DEFAULT_CLINIC_REQUISITES.inn : (fallbackEmpty ?? "")),
+			kpp:
+				clinicProfileDraft?.kpp ||
+				directClinicKpp ||
+				storeClinicProfile.kpp ||
+				(isDemo ? DEFAULT_CLINIC_REQUISITES.kpp : (fallbackEmpty ?? "")),
+			ogrn:
+				clinicProfileDraft?.ogrn ||
+				directClinicOgrn ||
+				storeClinicProfile.ogrn ||
+				(isDemo ? DEFAULT_CLINIC_REQUISITES.ogrn : (fallbackEmpty ?? "")),
+			license:
+				clinicProfileDraft?.medicalLicenseNumber ||
+				directClinicLicenseNumber ||
+				storeClinicProfile.medicalLicenseNumber ||
+				dashboardLicense ||
+				(isDemo ? DEFAULT_CLINIC_REQUISITES.license : (fallbackEmpty ?? "")),
+			address:
+				clinicProfileDraft?.address ||
+				directClinicAddress ||
+				storeClinicProfile.address ||
+				(isDemo ? DEFAULT_CLINIC_REQUISITES.address : (fallbackEmpty ?? "")),
+			phone:
+				clinicProfileDraft?.phone ||
+				storeClinicProfile.phone ||
+				(isDemo ? DEFAULT_CLINIC_REQUISITES.phone : (fallbackEmpty ?? "")),
 		};
-	}, [clinicProfileDraft, directClinicName, directClinicInn, directClinicKpp, directClinicOgrn, directClinicLicenseNumber, directClinicAddress, isDemo]);
+	}, [
+		clinicProfileDraft,
+		storeClinicProfile,
+		dashboardLicense,
+		directClinicName,
+		directClinicInn,
+		directClinicKpp,
+		directClinicOgrn,
+		directClinicLicenseNumber,
+		directClinicAddress,
+		isDemo,
+	]);
 
 	const paymentServices: readonly DocumentServiceItem[] = useMemo(() => {
 		if (Array.isArray(payments) && payments.length > 0) {

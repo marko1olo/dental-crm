@@ -11,6 +11,8 @@ export interface FinanceAndCashboxSectionProps {
 	readonly resolvedSubTab: string;
 	readonly flags: SettingsViewFeatureFlags;
 	readonly renderRegistryList: () => React.ReactNode;
+	readonly effectiveKpiPresetValue?: unknown;
+	readonly onChangeKpiPresetSetting?: ((value: unknown) => void) | undefined;
 }
 
 /**
@@ -21,6 +23,8 @@ export const FinanceAndCashboxSection: React.FC<FinanceAndCashboxSectionProps> =
 	resolvedSubTab,
 	flags,
 	renderRegistryList,
+	effectiveKpiPresetValue,
+	onChangeKpiPresetSetting,
 }) => {
 	if (resolvedSubTab === "insurance") {
 		return (
@@ -33,7 +37,10 @@ export const FinanceAndCashboxSection: React.FC<FinanceAndCashboxSectionProps> =
 	if (resolvedSubTab === "reporting" && flags.hasAnalyticsModule !== false) {
 		return (
 			<div className="space-y-6" data-testid="settings-domain-finance-reporting">
-				<SettingsReportingTab />
+				<SettingsReportingTab
+					effectiveKpiPresetValue={effectiveKpiPresetValue}
+					onChangeKpiPresetSetting={onChangeKpiPresetSetting}
+				/>
 			</div>
 		);
 	}

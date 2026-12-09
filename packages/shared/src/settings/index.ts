@@ -3,6 +3,12 @@ export * from "./registryDefinitions.js";
 export * from "./registrySearch.js";
 export { profileSettings } from "./domains/profile.js";
 export { clinicBranchesSettings } from "./domains/clinicBranches.js";
+export {
+	clinicKpiSettings,
+	clinicKpiTargetNormPresetsSchema,
+	kpiNormRangeTupleSchema,
+} from "./domains/clinicKpi.js";
+export * from "./clinicKpiNormTargets.js";
 export { scheduleChairsSettings } from "./domains/scheduleChairs.js";
 export { clinicalEmrSettings } from "./domains/clinicalEmr.js";
 export { financeCashboxSettings } from "./domains/financeCashbox.js";

@@ -16,9 +16,8 @@
 - 🔒 `[UX-DefectLedger-ScheduleAnalyticsInventoryComms]` (`a98dd0f3`) — `components/{schedule,analytics,inventory,communications}/**`, `DEFECT_LEDGER.json` — Визуальный аудит и R4-правки — `08.12`
 - 🔒 `[UX-V3F10AB-OdontogramAndTreatmentPlanOverhaul]` (`541739a0`) — `apps/web/src/components/{odontogram,treatment-plans,treatmentPlan}/**`, `TreatmentPlansTab.tsx`, `features/treatment-plans/showcase/PatientShowcaseStudio.tsx`, `docs/screenshots/showcase/{chairside-odontogram,treatment-plans}.png` — Переработка Одонтограммы (`V3-F10A`) и Планов лечения (`V3-F10B`) — `07.12`
 - 🔒 `[Horizon-UK3-V3F1F2UiWiring-LeadsChartsAndForms]` (`35478333`) — `components/{cashbox,finance,leads,lab,sanpin}/**`, `patients/family/familyWalletModal/*`, `FinanceLedger.tsx`, `styles/modules/schedule-flow.css:530-538` — Живая встройка `V3-F1/F2`, Chart 2.0, UI Kit — `08.12`
-- 🔒 `[Horizon-PrintGuestLocaleAndKpiNormPresets]` (`1458132d`) — `components/print/**`, `documents/{studio,documentsView}/**`, `i18n/**`, `ui/charts/**`, `packages/shared/src/settings/**` — Печать, гостевые экраны, локали и пресеты — `08.12`
 
-> 📦 *Все закрытые `✅ DONE` замки (`20.11–08.12.2026`, включая `Horizon-Sapper-Batch13 d054b8f7a2`) вынесены 1:1 в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
+> 📦 *Все закрытые `✅ DONE` замки (`20.11–08.12.2026`, включая `Horizon-PrintGuestLocaleAndKpiNormPresets`, `Horizon-Sapper-Batch13 d054b8f7a2`) вынесены 1:1 в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 
 ---
 
