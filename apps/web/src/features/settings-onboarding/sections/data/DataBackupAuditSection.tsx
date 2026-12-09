@@ -15,6 +15,7 @@ import {
 	ClinicSecretVaultInput,
 	ConnectionTesterCard,
 } from "../../shared";
+import { BranchOfflineLeaseAndStandbyCard } from "./BranchOfflineLeaseAndStandbyCard";
 
 const MedLegalShieldStudio = lazy(() =>
 	import("../../../medlegal/studio/MedLegalShieldStudio").then((m) => ({
@@ -101,6 +102,12 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 		isPlainRecord(rawClinic) && typeof rawClinic.name === "string"
 			? rawClinic.name
 			: undefined;
+	const clinicId =
+		typeof settingsProps.clinicId === "string"
+			? settingsProps.clinicId
+			: isPlainRecord(rawClinic) && typeof rawClinic.id === "string"
+				? rawClinic.id
+				: undefined;
 
 	const formatDateTime =
 		typeof settingsProps.formatDateTime === "function"
@@ -118,6 +125,12 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 		return (
 			<div className="space-y-6" data-testid="settings-domain-data-backup">
 				<ConnectionTesterCard target="backup_storage" compact />
+				<BranchOfflineLeaseAndStandbyCard
+					visibility={visibility}
+					clinicId={clinicId}
+					clinicName={clinicName}
+					formatDateTime={formatDateTime}
+				/>
 				<OfflineBackupVaultPanel
 					organizationId={orgId}
 					clinicName={clinicName}

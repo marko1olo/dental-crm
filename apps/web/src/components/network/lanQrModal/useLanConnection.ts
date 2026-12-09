@@ -1,9 +1,66 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	buildCanonicalLanHttpsOrigin,
+	CANONICAL_LAN_HTTPS_PORT,
+} from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
 import { type DeviceRole, type LanServerInfoResponse, generateLanPairingQr, isWindowsHotspotIp } from "../lanQrEngine";
 import { copyTextSafely, formatSecondsToTimer, getClinicAuthHeaders } from "./lanConnectionHelpers";
 import type { LanWizardMode } from "./LanWizardModeTabs";
+
+function isLanServerInterfaceItem(
+	raw: unknown,
+): raw is LanServerInfoResponse["interfaces"][number] {
+	return (
+		isPlainRecord(raw) &&
+		typeof raw.name === "string" &&
+		typeof raw.address === "string" &&
+		typeof raw.isWifi === "boolean" &&
+		typeof raw.isEthernet === "boolean" &&
+		typeof raw.isVirtual === "boolean" &&
+		typeof raw.score === "number"
+	);
+}
+
+function parseLanServerInfoResponse(raw: unknown): LanServerInfoResponse | null {
+	if (!isPlainRecord(raw)) return null;
+	const primaryIp = typeof raw.primaryIp === "string" ? raw.primaryIp : "127.0.0.1";
+	const lanAddresses = Array.isArray(raw.lanAddresses)
+		? raw.lanAddresses.filter((x): x is string => typeof x === "string")
+		: [];
+	const interfaces = Array.isArray(raw.interfaces)
+		? raw.interfaces.filter(isLanServerInterfaceItem)
+		: [];
+	return {
+		ok: Boolean(raw.ok),
+		primaryIp,
+		lanAddresses,
+		apiPort: typeof raw.apiPort === "number" ? raw.apiPort : CANONICAL_LAN_HTTPS_PORT,
+		webPort: typeof raw.webPort === "number" ? raw.webPort : CANONICAL_LAN_HTTPS_PORT,
+		httpsPort: typeof raw.httpsPort === "number" ? raw.httpsPort : CANONICAL_LAN_HTTPS_PORT,
+		clinicHexId: typeof raw.clinicHexId === "string" ? raw.clinicHexId : undefined,
+		lanHttpsOrigin: typeof raw.lanHttpsOrigin === "string" ? raw.lanHttpsOrigin : undefined,
+		lanMdnsOrigin: typeof raw.lanMdnsOrigin === "string" ? raw.lanMdnsOrigin : undefined,
+		hostname: typeof raw.hostname === "string" ? raw.hostname : "dente.local",
+		serverName: typeof raw.serverName === "string" ? raw.serverName : "Сервер клиники DENTE",
+		serverId: typeof raw.serverId === "string" ? raw.serverId : "",
+		requiresAuth: Boolean(raw.requiresAuth),
+		pairingToken: typeof raw.pairingToken === "string" ? raw.pairingToken : null,
+		pairingUrl: typeof raw.pairingUrl === "string" ? raw.pairingUrl : null,
+		pairingPin: typeof raw.pairingPin === "string" ? raw.pairingPin : null,
+		pairingRole:
+			raw.pairingRole === "assistant"
+				? "assistant"
+				: raw.pairingRole === "doctor"
+					? "doctor"
+					: null,
+		pairingExpiresInSeconds:
+			typeof raw.pairingExpiresInSeconds === "number" ? raw.pairingExpiresInSeconds : null,
+		pairingExpiresAt: typeof raw.pairingExpiresAt === "string" ? raw.pairingExpiresAt : null,
+		interfaces,
+	};
+}
 
 export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doctor", onClose: () => void) {
 	const [wizardMode, setWizardMode] = useState<LanWizardMode>("host"), [role, setRole] = useState<DeviceRole>(initialRole);
@@ -31,7 +88,10 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 			}
 			const rawInfo: unknown = await res.json();
 			const unwrappedInfo = unwrapApiEnvelope(rawInfo);
-			const data: LanServerInfoResponse = unwrappedInfo as LanServerInfoResponse;
+			const data = parseLanServerInfoResponse(unwrappedInfo);
+			if (!data) {
+				throw new Error("Некорректный ответ сервера о сетевых настройках");
+			}
 			setLanInfo(data); setRequiresAuth(Boolean(data.requiresAuth || !data.pairingToken));
 			setSelectedIp(data.primaryIp || "127.0.0.1"); setActivePairingToken(data.pairingToken || "");
 			setPairingPin(data.pairingPin || null); setTimeRemainingSeconds(data.pairingExpiresInSeconds || 900);
@@ -44,7 +104,14 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 			}
 			if (r !== "doctor" && data.pairingToken) {
 				const pr = await fetch("/api/network/pair/generate", { method: "POST", headers, body: JSON.stringify({ role: r, targetIp: data.primaryIp }) });
-				if (pr.ok) { const rawPd = await pr.json(); const pd = rawPd?.data ?? rawPd; setActivePairingToken(pd.pairingToken); setPairingPin(pd.pairingPin || null); }
+				if (pr.ok) {
+					const rawPd: unknown = await pr.json();
+					const pd = unwrapApiEnvelope(rawPd);
+					if (isPlainRecord(pd)) {
+						if (typeof pd.pairingToken === "string") setActivePairingToken(pd.pairingToken);
+						setPairingPin(typeof pd.pairingPin === "string" ? pd.pairingPin : null);
+					}
+				}
 			}
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
@@ -120,18 +187,39 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 				method: "POST", headers: getClinicAuthHeaders(), body: JSON.stringify({ role: newRole, targetIp: selectedIp }),
 			});
 			if (res.ok) {
-				const rawD = await res.json();
-				const d = rawD?.data ?? rawD;
-				setActivePairingToken(d.pairingToken); setPairingPin(d.pairingPin || null);
+				const rawD: unknown = await res.json();
+				const d = unwrapApiEnvelope(rawD);
+				if (isPlainRecord(d)) {
+					if (typeof d.pairingToken === "string") setActivePairingToken(d.pairingToken);
+					setPairingPin(typeof d.pairingPin === "string" ? d.pairingPin : null);
+				}
 			}
 		} finally { setIsRefreshing(false); }
 	};
 
 	const qrResult = useMemo(() => {
-		const port = typeof window !== "undefined" && window.location.port ? Number(window.location.port) : (lanInfo?.webPort || 5173);
+		const httpsPort = lanInfo?.httpsPort || CANONICAL_LAN_HTTPS_PORT;
 		const ip = selectedIp || lanInfo?.primaryIp || (typeof window !== "undefined" ? window.location.hostname : "127.0.0.1");
+		const canonicalOrigin =
+			lanInfo?.lanHttpsOrigin ||
+			buildCanonicalLanHttpsOrigin({
+				ip,
+				clinicHexId: lanInfo?.clinicHexId,
+				port: httpsPort,
+				preferLocalMdns: !lanInfo?.clinicHexId,
+			});
 		return generateLanPairingQr(
-			{ lanIp: ip, port, pairingToken: activePairingToken || "pairing-token-loading", pairingPin, role, path: "/mobile" },
+			{
+				lanIp: ip,
+				port: httpsPort,
+				lanOrigin: canonicalOrigin,
+				clinicHexId: lanInfo?.clinicHexId,
+				protocol: "https",
+				pairingToken: activePairingToken || "pairing-token-loading",
+				pairingPin,
+				role,
+				path: "/mobile",
+			},
 			{ size: 210, margin: 2, foregroundColor: "#090d16", backgroundColor: "#ffffff" },
 		);
 	}, [lanInfo, selectedIp, activePairingToken, pairingPin, role]);

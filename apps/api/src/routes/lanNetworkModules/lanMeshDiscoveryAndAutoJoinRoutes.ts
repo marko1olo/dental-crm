@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { lanMeshRoleSchema } from "@dental/shared";
+import { lanMeshRoleSchema, lanPairingPinSchema } from "@dental/shared";
 import {
 	definePublicRoute,
 	defineStreamRoute,
@@ -24,7 +24,7 @@ import {
 
 const autoJoinVerifySchema = z
 	.object({
-		pin: z.string().min(6).max(6),
+		pin: lanPairingPinSchema,
 		organizationId: z.string().uuid().optional(),
 		nodeId: z.string().optional(),
 		clientName: z.string().optional(),

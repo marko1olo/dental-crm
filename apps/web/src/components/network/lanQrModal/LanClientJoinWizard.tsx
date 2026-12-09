@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { buildCanonicalLanHttpsOrigin, CANONICAL_LAN_PIN_LENGTH } from "@dental/shared";
 import { AlertCircle, CheckCircle2, RefreshCw, Search, Server, ShieldCheck } from "lucide-react";
+import { DenteButton, DenteInput, DenteSegmented } from "../../ui";
 import type { DeviceRole } from "../lanQrEngine";
 import { type DiscoveredServerOption, discoverLanServerOptions, submitAutoJoinPin } from "./lanConnectionHelpers";
 
 export interface LanClientJoinWizardProps {
 	readonly initialOrigin?: string | undefined;
 	readonly initialRole?: DeviceRole | undefined;
-	readonly onConnected?: (() => void) | undefined;
+	readonly onConnected?: ((origin: string) => void) | undefined;
 	readonly onOpenDiagnostics?: (() => void) | undefined;
 }
+
+const CANONICAL_DEFAULT_LAN_ORIGIN = buildCanonicalLanHttpsOrigin({ preferLocalMdns: true });
 
 export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 	initialOrigin,
@@ -16,7 +20,7 @@ export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 	onConnected,
 	onOpenDiagnostics,
 }) => {
-	const defaultOrigin = initialOrigin || (typeof window !== "undefined" ? `${window.location.protocol}//${window.location.hostname}:4100` : "http://127.0.0.1:4100");
+	const defaultOrigin = initialOrigin || CANONICAL_DEFAULT_LAN_ORIGIN;
 	const [servers, setServers] = useState<DiscoveredServerOption[]>([]);
 	const [serverAddress, setServerAddress] = useState(defaultOrigin);
 	const [pin, setPin] = useState("");
@@ -38,8 +42,8 @@ export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 
 	const handleJoin = async () => {
 		const cleanPin = pin.replace(/\D/g, "");
-		if (cleanPin.length !== 6) {
-			setErrorMsg("Введите 6-значный PIN с экрана главного ПК клиники.");
+		if (cleanPin.length !== CANONICAL_LAN_PIN_LENGTH) {
+			setErrorMsg("Введите 6-значный код с экрана главного компьютера клиники.");
 			return;
 		}
 		setSubmitting(true);
@@ -47,50 +51,127 @@ export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 		const res = await submitAutoJoinPin(serverAddress, cleanPin, role);
 		setSubmitting(false);
 		if (!res.ok) {
-			setErrorMsg(res.message || "Ошибка сопряжения с сервером клиники.");
+			setErrorMsg(res.message || "Не удалось подключиться к главному компьютеру клиники.");
 			return;
 		}
-		setSuccessMsg("Устройство подключено к серверу клиники");
-		setTimeout(() => onConnected?.(), 600);
+		setSuccessMsg("Компьютер подключён к серверу клиники");
+		onConnected?.(serverAddress);
 	};
 
 	return (
 		<div className="space-y-3.5" data-testid="lan-client-join-wizard">
-			<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
+			<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
 				<div className="flex items-center justify-between gap-2">
-					<span className="text-xs font-medium text-[var(--ink)] inline-flex items-center gap-1.5"><Server className="w-4 h-4 text-[var(--primary)]" />Серверы в локальной сети</span>
-					<button type="button" onClick={() => void scanServers()} className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-1.5 cursor-pointer">
-						<Search className={`w-3.5 h-3.5 ${scanning ? "animate-spin" : ""}`} /><span>{scanning ? "Поиск..." : "Найти серверы"}</span>
-					</button>
+					<span className="text-xs font-medium text-[var(--ink)] inline-flex items-center gap-1.5">
+						<Server className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						Компьютер клиники в локальной сети
+					</span>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => void scanServers()}
+						leftIcon={<Search className={`w-3.5 h-3.5 shrink-0 ${scanning ? "animate-spin" : ""}`} />}
+					>
+						{scanning ? "Идёт поиск" : "Найти в сети"}
+					</DenteButton>
 				</div>
 				{servers.length > 0 ? (
-					<div className="flex flex-wrap gap-1.5">{servers.map((s) => (
-						<button key={s.origin} type="button" onClick={() => setServerAddress(s.origin)} className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs border transition-colors cursor-pointer ${serverAddress === s.origin ? "bg-[var(--paper)] border-[var(--primary)] text-[var(--ink)] font-semibold" : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted,var(--muted))]"}`}>{s.label}</button>
-					))}</div>
-				) : <p className="text-[11px] text-[var(--ink-muted,var(--muted))]">Автопоиск mDNS/LAN не нашёл других узлов — укажите IP-адрес главного ПК вручную.</p>}
-				<input type="text" value={serverAddress} onChange={(e) => setServerAddress(e.target.value)} placeholder="http://192.168.1.100:4100" aria-label="Адрес сервера клиники" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-mono text-[var(--ink)]" />
+					<div className="flex flex-wrap gap-1.5">
+						{servers.map((s) => (
+							<DenteButton
+								key={s.origin}
+								variant={serverAddress === s.origin ? "secondary" : "ghost"}
+								size="sm"
+								onClick={() => setServerAddress(s.origin)}
+								className={serverAddress === s.origin ? "border-[var(--primary)] font-semibold" : ""}
+							>
+								{s.label}
+							</DenteButton>
+						))}
+					</div>
+				) : (
+					<p className="m-0 text-xs text-[var(--ink-muted)]">
+						Автопоиск не нашёл главный компьютер — оставьте адрес по умолчанию или введите его вручную.
+					</p>
+				)}
+				<DenteInput
+					type="text"
+					value={serverAddress}
+					onChange={(e) => setServerAddress(e.target.value)}
+					placeholder={CANONICAL_DEFAULT_LAN_ORIGIN}
+					aria-label="Адрес главного компьютера клиники"
+					className="font-mono"
+					data-testid="lan-client-server-address-input"
+				/>
 			</div>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div className="space-y-1.5">
-					<label htmlFor="lan-join-pin-input" className="text-xs font-medium text-[var(--ink)]">6-значный PIN с главного ПК</label>
-					<input id="lan-join-pin-input" type="text" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-base font-mono tracking-widest text-center text-[var(--ink)]" />
-				</div>
+				<DenteInput
+					id="lan-join-pin-input"
+					label="6-значный PIN с главного ПК"
+					type="text"
+					inputMode="numeric"
+					maxLength={CANONICAL_LAN_PIN_LENGTH}
+					value={pin}
+					onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, CANONICAL_LAN_PIN_LENGTH))}
+					placeholder="000000"
+					className="font-mono tracking-widest text-center text-base"
+					data-testid="lan-client-pin-input"
+				/>
 				<div className="space-y-1.5">
 					<span className="text-xs font-medium text-[var(--ink)] block">Роль устройства</span>
-					<div className="flex p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] gap-1">
-						<button type="button" onClick={() => setRole("doctor")} className={`flex-1 min-h-[36px] rounded-lg text-xs cursor-pointer ${role === "doctor" ? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] font-semibold shadow-xs" : "bg-transparent border border-transparent text-[var(--ink-muted,var(--muted))] hover:text-[var(--ink)]"}`}>Врач</button>
-						<button type="button" onClick={() => setRole("assistant")} className={`flex-1 min-h-[36px] rounded-lg text-xs cursor-pointer ${role === "assistant" ? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] font-semibold shadow-xs" : "bg-transparent border border-transparent text-[var(--ink-muted,var(--muted))] hover:text-[var(--ink)]"}`}>Ассистент</button>
-					</div>
+					<DenteSegmented
+						ariaLabel="Роль подключаемого устройства"
+						fullWidth
+						size="md"
+						value={role}
+						onChange={setRole}
+						options={[
+							{ value: "doctor", label: "Врач" },
+							{ value: "assistant", label: "Ассистент" },
+						]}
+					/>
 				</div>
 			</div>
-			{errorMsg && <div className="p-2.5 rounded-lg bg-[var(--danger-soft,rgba(239,68,68,0.1))] border border-[var(--danger-soft,rgba(239,68,68,0.25))] text-xs text-[var(--danger,#ef4444)] flex items-start gap-2"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /><span>{errorMsg}</span></div>}
-			{successMsg && <div className="p-2.5 rounded-lg bg-[var(--success-soft,rgba(16,185,129,0.12))] text-xs text-[var(--primary)] flex items-center gap-2"><CheckCircle2 className="w-4 h-4 shrink-0" /><span>{successMsg}</span></div>}
+			{errorMsg && (
+				<div className="p-2.5 rounded-lg bg-[var(--danger-soft,rgba(239,68,68,0.1))] border border-[var(--danger-soft,rgba(239,68,68,0.25))] text-xs text-[var(--danger,#ef4444)] flex items-start gap-2">
+					<AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+					<span>{errorMsg}</span>
+				</div>
+			)}
+			{successMsg && (
+				<div className="p-2.5 rounded-lg bg-[var(--success-soft,rgba(16,185,129,0.12))] text-xs text-[var(--primary)] flex items-center gap-2">
+					<CheckCircle2 className="w-4 h-4 shrink-0" />
+					<span>{successMsg}</span>
+				</div>
+			)}
 			<div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1">
-				{onOpenDiagnostics && <button type="button" onClick={onOpenDiagnostics} className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs font-medium bg-transparent border border-transparent text-[var(--ink-muted,var(--muted))] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer">Подсказка по Windows Firewall</button>}
-				<button type="button" onClick={() => void handleJoin()} data-testid="lan-client-join-submit-btn" className="w-full sm:w-auto min-h-[44px] sm:h-9 px-4 rounded-xl sm:rounded-lg text-sm font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] border border-transparent shadow-sm inline-flex items-center justify-center gap-2 cursor-pointer sm:ml-auto">
-					{submitting ? <RefreshCw className="w-4 h-4 animate-spin shrink-0" /> : <ShieldCheck className="w-4 h-4 shrink-0" />}
-					<span>{submitting ? "Подключение..." : "Подключить устройство"}</span>
-				</button>
+				{onOpenDiagnostics && (
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={onOpenDiagnostics}
+						className="w-full sm:w-auto"
+					>
+						Помощь с подключением
+					</DenteButton>
+				)}
+				<DenteButton
+					variant="primary"
+					size="md"
+					onClick={() => void handleJoin()}
+					loading={submitting}
+					data-testid="lan-client-join-submit-btn"
+					className="w-full sm:w-auto sm:ml-auto"
+					leftIcon={
+						submitting ? (
+							<RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+						) : (
+							<ShieldCheck className="w-4 h-4 shrink-0" />
+						)
+					}
+				>
+					{submitting ? "Подключение" : "Подключить устройство"}
+				</DenteButton>
 			</div>
 		</div>
 	);

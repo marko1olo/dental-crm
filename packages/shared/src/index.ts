@@ -349,6 +349,7 @@ export * from "./whitelabel/index.js";
 export * from "./dental/index.js";
 export * from "./intl/countryCompliancePacks.js";
 export * from "./intl/dateAndLocaleFormatters.js";
+export * from "./aesthetic/index.js";
 export * from "./intl/icuMessageEngine.js";
 export {
 	normalizeInternationalPhoneToE164,
@@ -358,4 +359,5 @@ export {
 	type PersonNameParts,
 } from "./intl/personAndPhoneFormatters.js";
 export * from "./errors/index.js";
+export * from "./hybrid/index.js";
 

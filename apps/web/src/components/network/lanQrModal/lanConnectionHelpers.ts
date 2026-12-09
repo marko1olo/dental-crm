@@ -1,3 +1,9 @@
+import {
+	buildCanonicalLanHttpsOrigin,
+	CANONICAL_LAN_HTTPS_PORT,
+	generateUuidV7,
+	normalizeLanServerOrigin,
+} from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
@@ -51,17 +57,31 @@ export async function discoverLanServerOptions(): Promise<DiscoveredServerOption
 			for (const s of mdnsServers) {
 				if (!isPlainRecord(s)) continue;
 				const address = typeof s.address === "string" ? s.address : "";
-				const apiPort = typeof s.apiPort === "number" ? s.apiPort : 0;
-				const serverName = typeof s.serverName === "string" && s.serverName ? s.serverName : "DENTE Сервер";
-				if (address && apiPort > 0) {
-					found.push({ label: `${serverName} (${address}:${apiPort})`, origin: `http://${address}:${apiPort}` });
+				const httpsPort =
+					typeof s.httpsPort === "number" && s.httpsPort > 0
+						? s.httpsPort
+						: CANONICAL_LAN_HTTPS_PORT;
+				const clinicHexId = typeof s.clinicHexId === "string" ? s.clinicHexId : undefined;
+				const serverName = typeof s.serverName === "string" && s.serverName ? s.serverName : "Сервер клиники DENTE";
+				if (address) {
+					const origin = buildCanonicalLanHttpsOrigin({
+						ip: address,
+						clinicHexId,
+						port: httpsPort,
+						preferLocalMdns: !clinicHexId,
+					});
+					if (!found.some((x) => x.origin === origin)) {
+						found.push({ label: `${serverName} (${address})`, origin });
+					}
 				}
 			}
 			const endpoints = Array.isArray(data.discoveredEndpoints) ? data.discoveredEndpoints : [];
 			for (const ep of endpoints) {
 				if (typeof ep !== "string" || !ep) continue;
-				const orig = `http://${ep}`;
-				if (!found.some((x) => x.origin === orig)) found.push({ label: `Найден в LAN (${ep})`, origin: orig });
+				const orig = normalizeLanServerOrigin(ep);
+				if (!found.some((x) => x.origin === orig)) {
+					found.push({ label: `Найден в сети клиники (${ep})`, origin: orig });
+				}
 			}
 		}
 	} catch (err: unknown) {
@@ -75,10 +95,24 @@ export async function discoverLanServerOptions(): Promise<DiscoveredServerOption
 				const rawD = isPlainRecord(rawJson) ? rawJson : {};
 				const d = isPlainRecord(rawD.data) ? rawD.data : rawD;
 				const primaryIp = typeof d.primaryIp === "string" ? d.primaryIp : "";
-				const apiPort = typeof d.apiPort === "number" ? d.apiPort : 0;
-				const serverName = typeof d.serverName === "string" && d.serverName ? d.serverName : "Главный ПК";
-				if (primaryIp && apiPort > 0) {
-					found.push({ label: `${serverName} (${primaryIp}:${apiPort})`, origin: `http://${primaryIp}:${apiPort}` });
+				const httpsPort =
+					typeof d.httpsPort === "number" && d.httpsPort > 0
+						? d.httpsPort
+						: CANONICAL_LAN_HTTPS_PORT;
+				const mdnsOrigin =
+					typeof d.lanMdnsOrigin === "string" && /^https:\/\//i.test(d.lanMdnsOrigin)
+						? d.lanMdnsOrigin
+						: buildCanonicalLanHttpsOrigin({ port: httpsPort, preferLocalMdns: true });
+				const rawServerName = typeof d.serverName === "string" && d.serverName ? d.serverName : "";
+				const serverName =
+					rawServerName && !/DENTE Dental CRM Server/i.test(rawServerName)
+						? rawServerName
+						: "Главный компьютер клиники";
+				if (mdnsOrigin || primaryIp) {
+					found.push({
+						label: primaryIp ? `${serverName} (${primaryIp})` : serverName,
+						origin: mdnsOrigin,
+					});
 				}
 			}
 		} catch (err: unknown) {
@@ -93,14 +127,12 @@ export async function submitAutoJoinPin(
 	pin: string,
 	role: DeviceRole,
 ): Promise<{ ok: boolean; message?: string }> {
-	const normalized = /^https?:\/\//i.test(serverAddress.trim())
-		? serverAddress.trim().replace(/\/+$/, "")
-		: `http://${serverAddress.trim().replace(/\/+$/, "")}`;
+	const normalized = normalizeLanServerOrigin(serverAddress);
 	try {
-		const idem = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : undefined;
+		const idem = generateUuidV7();
 		const res = await fetch(`${normalized}/api/network/mesh/auto-join/verify`, {
 			method: "POST",
-			headers: { "Content-Type": "application/json", ...(idem ? { "Idempotency-Key": idem } : {}) },
+			headers: { "Content-Type": "application/json", "Idempotency-Key": idem },
 			body: JSON.stringify({ pin, role, clientName: role === "assistant" ? "Планшет ассистента" : "Планшет врача" }),
 		});
 		let rawJson: unknown = null;
@@ -119,7 +151,12 @@ export async function submitAutoJoinPin(
 		const message = data && typeof data.message === "string" ? data.message : undefined;
 		const token = clinicToken || joinClinicToken;
 		if (!res.ok || !token) {
-			return { ok: false, message: message || `Ошибка сопряжения (${res.status})${parseDetail}. Проверьте PIN и брандмауэр Windows (порт 4100).` };
+			return {
+				ok: false,
+				message:
+					message ||
+					`Ошибка подключения (${res.status})${parseDetail}. Проверьте 6-значный код и доступность главного компьютера в сети клиники.`,
+			};
 		}
 		safeLocalStorageSetItem("dente_clinic_token", token, true);
 		if (meshToken) safeLocalStorageSetItem("dente_mesh_token", meshToken, true);
@@ -129,6 +166,10 @@ export async function submitAutoJoinPin(
 		return { ok: true };
 	} catch (err: unknown) {
 		logger.warn("[lanConnectionHelpers] Auto-join PIN verification failed:", err);
-		return { ok: false, message: "Сервер недоступен. Проверьте порт 4100/5173 в брандмауэре Windows или введите IP вручную." };
+		return {
+			ok: false,
+			message:
+				"Главный компьютер недоступен. Убедитесь, что устройства в одной сети клиники, или укажите адрес вручную.",
+		};
 	}
 }

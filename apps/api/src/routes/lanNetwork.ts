@@ -10,6 +10,7 @@ import {
 } from "./lanNetworkModules/lanPairingStoreAndRoutes.js";
 import { registerLanMeshSyncRoutes } from "./lanNetworkModules/lanMeshSyncRoutes.js";
 import { registerLanMeshDiscoveryAndAutoJoinRoutes } from "./lanNetworkModules/lanMeshDiscoveryAndAutoJoinRoutes.js";
+import { registerWarmLanStandbyRoutes } from "./lanNetworkModules/warmLanStandbyRoutes.js";
 
 export type { LanPairingPayload, ActivePairingNonceEntry };
 export {
@@ -20,10 +21,11 @@ export {
 };
 
 /**
- * Registers LAN clinic discovery, pairing, mesh sync, and auto-join routes.
+ * Registers LAN clinic discovery, pairing, mesh sync, auto-join, and warm standby routes.
  */
 export async function registerLanNetworkRoutes(app: FastifyInstance): Promise<void> {
   await registerLanInfoAndPairingRoutes(app);
   await registerLanMeshSyncRoutes(app);
   await registerLanMeshDiscoveryAndAutoJoinRoutes(app);
+  registerWarmLanStandbyRoutes(app);
 }

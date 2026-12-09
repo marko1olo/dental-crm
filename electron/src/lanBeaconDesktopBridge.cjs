@@ -14,6 +14,9 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 
 const logger = createDesktopLogger("LanBeaconBridge");
 const DEFAULT_LAN_BEACON_PORT = 4101;
+const DEFAULT_LAN_HTTPS_PORT = 4443;
+const CANONICAL_LAN_MDNS_HOST = "dente.local";
+const CANONICAL_LAN_DNS_SUFFIX = "lan.dentecrm.ru";
 const VIRTUAL_ADAPTER_PATTERNS = [
 	/vethernet/i,
 	/wsl/i,
@@ -159,14 +162,27 @@ function probeLanServersViaUdp(options = {}) {
 		socket.on("message", (msg, rinfo) => {
 			try {
 				const parsed = JSON.parse(msg.toString("utf8"));
-				if (parsed && (parsed.service === "dental-crm" || parsed.serverId || parsed.apiPort)) {
-					const apiPort = Number(parsed.apiPort || 4100);
+				if (parsed && (parsed.service === "dental-crm" || parsed.serverId || parsed.apiPort || parsed.httpsPort)) {
+					const httpsPort = Number(parsed.httpsPort || DEFAULT_LAN_HTTPS_PORT);
+					const apiPort = Number(parsed.apiPort || httpsPort);
 					const host = parsed.primaryIp || rinfo.address;
-					const url = `http://${host}:${apiPort}`;
+					const rawHex = typeof parsed.clinicHexId === "string" ? parsed.clinicHexId.trim().toLowerCase() : "";
+					const safeHex = /^[a-f0-9]{6,32}$/.test(rawHex) ? rawHex : "";
+					const explicitOrigin = typeof parsed.lanHttpsOrigin === "string" && /^https:\/\//i.test(parsed.lanHttpsOrigin)
+						? parsed.lanHttpsOrigin.replace(/\/+$/, "")
+						: null;
+					const dashedIp = isPrivateIpv4(host) ? host.replace(/\./g, "-") : "";
+					const url = explicitOrigin
+						|| (dashedIp && safeHex
+							? `https://${dashedIp}.${safeHex}.${CANONICAL_LAN_DNS_SUFFIX}:${httpsPort}`
+							: `https://${CANONICAL_LAN_MDNS_HOST}:${httpsPort}`);
 					found.set(url, {
 						url,
+						mdnsUrl: `https://${CANONICAL_LAN_MDNS_HOST}:${httpsPort}`,
 						address: host,
 						apiPort,
+						httpsPort,
+						clinicHexId: safeHex || null,
 						serverName: parsed.serverName || "DENTE Clinic Server",
 						serverId: parsed.serverId || null,
 						version: parsed.version || null,

@@ -149,8 +149,8 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 
 		if (isLan) {
 			return {
-				label: "Локальная сеть (LAN)",
-				sublabel: "Сервер клиники доступен",
+				label: "В сети клиники",
+				sublabel: "Главный компьютер клиники доступен",
 				bgStyle: {
 					background: "var(--paper)",
 					color: "var(--ink)",
@@ -218,7 +218,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 							{config.label}
 						</span>
 						<span className="hidden sm:inline 2xl:hidden font-semibold tracking-tight whitespace-nowrap shrink-0 text-xs">
-							{isLan ? "LAN" : config.label}
+							{isLan ? "Сеть клиники" : config.label}
 						</span>
 					</>
 				)}

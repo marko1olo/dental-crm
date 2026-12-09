@@ -26,6 +26,11 @@ import {
 	type DetectedHardwareSummary,
 } from "./ClinicLaunchStep3TeamAndLaunch";
 import { ClinicLaunchWizardForkScreen } from "./ClinicLaunchWizardForkScreen";
+import { PreLoginTopologyStep } from "./PreLoginTopologyStep";
+import {
+	getTopologyModeLabel,
+	readSavedTopologyProfile,
+} from "./preLoginTopologyStorage";
 import { inferRussianTimezoneFromClinicRequisites } from "./onboardingV2Api";
 import type {
 	LaunchScaleMode,
@@ -101,6 +106,9 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 	initialScreen = "fork",
 }) => {
 	const [screen, setScreen] = useState<WizardScreen>(initialScreen);
+	const [savedTopologyMode, setSavedTopologyMode] = useState(
+		() => readSavedTopologyProfile()?.mode ?? "solo_local",
+	);
 	const [scaleMode, setScaleMode] = useState<LaunchScaleMode>("solo_doctor");
 	const [selectedSpecialties, setSelectedSpecialties] = useState<ClinicSpecialtyFilter[]>([
 		"therapy",
@@ -429,17 +437,22 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 	};
 
 	const modalTitle =
-		screen === "fork"
-			? "Быстрый запуск клиники"
-			: screen === "step1_profile"
-				? "Шаг 1 из 3: Профиль и масштаб"
-				: screen === "step2_pricelist"
-					? "Шаг 2 из 3: Прейскурант и приём"
-					: screen === "step3_team"
-						? "Шаг 3 из 3: Команда и запуск"
-						: "Клиника готова к работе";
+		screen === "step0_topology"
+			? "Шаг 0: Режим работы компьютера"
+			: screen === "fork"
+				? "Быстрый запуск клиники"
+				: screen === "step1_profile"
+					? "Шаг 1 из 3: Профиль и масштаб"
+					: screen === "step2_pricelist"
+						? "Шаг 2 из 3: Прейскурант и приём"
+						: screen === "step3_team"
+							? "Шаг 3 из 3: Команда и запуск"
+							: "Клиника готова к работе";
 
 	const modalFooter = (() => {
+		if (screen === "step0_topology") {
+			return null;
+		}
 		if (screen === "fork") {
 			return (
 				<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
@@ -571,6 +584,25 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			}
 			footer={modalFooter}
 		>
+			{screen === "step0_topology" ? (
+				<PreLoginTopologyStep
+					compact
+					initialMode={savedTopologyMode}
+					onComplete={(saved) => {
+						setSavedTopologyMode(saved.mode);
+						if (saved.mode === "solo_local") {
+							handleChangeScaleMode("solo_doctor");
+						} else if (saved.mode === "lan_server") {
+							handleChangeScaleMode("small_clinic");
+						} else if (saved.mode === "cloud_hybrid") {
+							handleChangeScaleMode("clinic");
+						}
+						setScreen("fork");
+					}}
+					onBack={() => setScreen("fork")}
+				/>
+			) : null}
+
 			{screen === "fork" ? (
 				<ClinicLaunchWizardForkScreen
 					aiPromptText={aiPromptText}
@@ -587,6 +619,8 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					onQuickInstantStart={() => void handleCompleteSubmit("solo_doctor", true)}
 					isQuickStarting={completeMutation.isPending}
 					detectedLegacyCrmName={detectedLegacyCrmName}
+					activeTopologyLabel={getTopologyModeLabel(savedTopologyMode)}
+					onOpenTopologyStep={() => setScreen("step0_topology")}
 				/>
 			) : null}
 

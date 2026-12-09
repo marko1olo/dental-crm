@@ -1,0 +1,99 @@
+{
+  "capturedAt": "2026-12-09T23:06:48.039Z",
+  "usedRealSession": true,
+  "seedInfo": {
+    "seededStandby": true,
+    "seededLease": true,
+    "clinicId": "01a00000-0000-0001-0000-000000000001"
+  },
+  "report": [
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb01_prelogin_pc_light.png",
+      "label": "hyb01_prelogin_pc_light",
+      "bytes": 761829,
+      "md5": "8eb2476f2c08272c9624b0d865f850f6",
+      "reused": true
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb01_prelogin_pc_dark.png",
+      "label": "hyb01_prelogin_pc_dark",
+      "bytes": 1023536,
+      "md5": "aa44d654a5dcb6df2e23b511f8d12bf1",
+      "reused": true
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb01_prelogin_mobile_light.png",
+      "label": "hyb01_prelogin_mobile_light",
+      "bytes": 114011,
+      "md5": "685f013c3fbec3429c0003364abac6d8",
+      "reused": true
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb01_prelogin_mobile_dark.png",
+      "label": "hyb01_prelogin_mobile_dark",
+      "bytes": 87760,
+      "md5": "becb7416173eed427d5bd2cb921331af",
+      "reused": true
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb02_lan_join_pc_light.png",
+      "label": "hyb02_lan_join_pc_light",
+      "bytes": 458865,
+      "md5": "b61274b407b1c05051c7bf1d2695e0d6",
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "overflowX": 0,
+      "theme": "light"
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb02_lan_join_pc_dark.png",
+      "label": "hyb02_lan_join_pc_dark",
+      "bytes": 631636,
+      "md5": "b489410a43f0a301bace08aed3d7a1f9",
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "overflowX": 0,
+      "theme": "dark"
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb03_data_leases_pc_light.png",
+      "label": "hyb03_data_leases_pc_light",
+      "bytes": 153746,
+      "md5": "cb50393be0fbe83cfc4622f9b9ffc011",
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "overflowX": 0,
+      "theme": "light"
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb03_data_leases_pc_dark.png",
+      "label": "hyb03_data_leases_pc_dark",
+      "bytes": 151855,
+      "md5": "cbbedc6a84e3fef03130a41aad5251ed",
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "overflowX": 0,
+      "theme": "dark"
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb03_data_leases_mobile_light.png",
+      "label": "hyb03_data_leases_mobile_light",
+      "bytes": 44007,
+      "md5": "df71c675cd7647c536960a5812e8847b",
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "overflowX": 0,
+      "theme": "light"
+    },
+    {
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\hyb-topology-standby\\hyb03_data_leases_mobile_dark.png",
+      "label": "hyb03_data_leases_mobile_dark",
+      "bytes": 44343,
+      "md5": "5988e1463a23e696c1ad6c8ce7635d2a",
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "overflowX": 0,
+      "theme": "dark"
+    }
+  ]
+}

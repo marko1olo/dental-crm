@@ -3,6 +3,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import {
+	buildCanonicalLanHttpsOrigin,
+	CANONICAL_LAN_HTTPS_PORT,
+	deriveClinicHexId,
+	isValidSixDigitLanPin,
+	timingSafeStringEqual,
+} from "@dental/shared";
+import {
 	definePublicRoute,
 	defineStreamRoute,
 } from "../../core/routeFactories.js";
@@ -212,10 +219,13 @@ function createPairingTokenRecord(options: {
 	staffUserId?: string | undefined;
 	serverId: string;
 	targetIp: string;
-	webPort: number;
+	httpsPort?: number | undefined;
 }): {
 	token: string;
 	url: string;
+	lanHttpsOrigin: string;
+	lanMdnsOrigin: string;
+	clinicHexId: string;
 	pin: string;
 	nonce: string;
 	expiresInSeconds: number;
@@ -223,7 +233,8 @@ function createPairingTokenRecord(options: {
 } {
 	purgeExpiredPairingNonces();
 	const nonce = crypto.randomUUID();
-	const pin = crypto.randomInt(1000, 10000).toString();
+	// Unified 6-digit PIN across /api/network/pair/* and /api/network/mesh/auto-join/* (HYB-02)
+	const pin = crypto.randomInt(100000, 1000000).toString();
 	const expiresAtMs = Date.now() + DEFAULT_PAIRING_TTL_SECONDS * 1000;
 
 	activePairingNonces.set(nonce, {
@@ -235,14 +246,30 @@ function createPairingTokenRecord(options: {
 		expiresAt: expiresAtMs,
 	});
 
+	const clinicHexId = deriveClinicHexId(options.organizationId);
+	const httpsPort = options.httpsPort ?? CANONICAL_LAN_HTTPS_PORT;
+	const lanMdnsOrigin = buildCanonicalLanHttpsOrigin({
+		port: httpsPort,
+		preferLocalMdns: true,
+	});
+	const lanHttpsOrigin = buildCanonicalLanHttpsOrigin({
+		ip: options.targetIp,
+		clinicHexId,
+		port: httpsPort,
+		preferLocalMdns: options.targetIp === "127.0.0.1",
+	});
+
 	// Compact pairing token: 128-bit CSPRNG UUID nonce stored in server memory.
-	// Generates a clean ~80-byte QR code for fast, high-contrast chairside scanning.
+	// Generates a clean QR code with a stable HTTPS LAN Origin to preserve browser local storage outbox (MINE-26).
 	const token = nonce;
-	const url = `http://${options.targetIp}:${options.webPort}/?pair=${encodeURIComponent(token)}&role=${options.role}&pin=${pin}`;
+	const url = `${lanHttpsOrigin}/?pair=${encodeURIComponent(token)}&role=${options.role}&pin=${pin}`;
 
 	return {
 		token,
 		url,
+		lanHttpsOrigin,
+		lanMdnsOrigin,
+		clinicHexId,
 		pin,
 		nonce,
 		expiresInSeconds: DEFAULT_PAIRING_TTL_SECONDS,
@@ -278,7 +305,7 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				staffUserId: identity.userId ?? undefined,
 				serverId: metadata.serverId,
 				targetIp: primaryIp,
-				webPort: metadata.webPort,
+				httpsPort: metadata.httpsPort,
 			});
 		}
 
@@ -286,11 +313,15 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			ok: true,
 			serverName: metadata.serverName,
 			serverId: metadata.serverId,
+			clinicHexId: pairingInfo?.clinicHexId ?? metadata.clinicHexId,
 			hostname: metadata.hostname,
 			primaryIp,
 			lanAddresses: activeLanAddresses,
 			apiPort: metadata.apiPort,
 			webPort: metadata.webPort,
+			httpsPort: metadata.httpsPort,
+			lanHttpsOrigin: pairingInfo?.lanHttpsOrigin ?? metadata.lanHttpsOrigin,
+			lanMdnsOrigin: pairingInfo?.lanMdnsOrigin ?? metadata.lanMdnsOrigin,
 			interfaces: rankedInterfaces,
 			requiresAuth: !isAuthenticated,
 			pairingToken: pairingInfo?.token ?? null,
@@ -384,7 +415,7 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			staffUserId: staffUserId || (identity.userId ?? undefined),
 			serverId: metadata.serverId,
 			targetIp: selectedIp,
-			webPort: metadata.webPort,
+			httpsPort: metadata.httpsPort,
 		});
 
 		return reply.send({
@@ -393,8 +424,12 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			pairingToken: pairingInfo.token,
 			pairingUrl: pairingInfo.url,
 			pairingPin: pairingInfo.pin,
+			lanHttpsOrigin: pairingInfo.lanHttpsOrigin,
+			lanMdnsOrigin: pairingInfo.lanMdnsOrigin,
+			clinicHexId: pairingInfo.clinicHexId,
 			primaryIp: selectedIp,
 			webPort: metadata.webPort,
+			httpsPort: metadata.httpsPort,
 			expiresInSeconds: pairingInfo.expiresInSeconds,
 			expiresAt: pairingInfo.expiresAt,
 		});
@@ -483,12 +518,15 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			// Optional PIN verification check if client provides pin
-			if (pin && pin.trim() !== nonceEntry.pin) {
-				return reply.code(401).send({
-					error: "InvalidPairingPin",
-					message: "Неверный 4-значный ПИН-код подтверждения сопряжения.",
-				});
+			// Optional 6-digit PIN verification check if client provides pin
+			if (pin !== undefined) {
+				const cleanPin = pin.trim();
+				if (!isValidSixDigitLanPin(cleanPin) || !timingSafeStringEqual(cleanPin, nonceEntry.pin)) {
+					return reply.code(401).send({
+						error: "InvalidPairingPin",
+						message: "Неверный 6-значный PIN-код подтверждения сопряжения.",
+					});
+				}
 			}
 
 			// SINGLE-USE GUARANTEE: Invalidate nonce immediately so token can NEVER be reused

@@ -1,10 +1,18 @@
 import {
 	Compass,
 	KeyRound,
+	Laptop,
 	UserPlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { PreLoginTopologyProfile } from "@dental/shared";
 import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
+import { PreLoginTopologyStep } from "../../features/settings-onboarding/onboarding/PreLoginTopologyStep";
+import {
+	getTopologyModeLabel,
+	readSavedTopologyProfile,
+} from "../../features/settings-onboarding/onboarding/preLoginTopologyStorage";
+import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { AcceptInvite } from "./AcceptInvite";
 import { AuthArtBackground } from "./AuthArtBackground";
@@ -24,6 +32,7 @@ interface AuthHubProps {
 }
 
 export type AuthHubView =
+	| "topology_step0"
 	| "user_login"
 	| "clinic_login"
 	| "register"
@@ -31,7 +40,21 @@ export type AuthHubView =
 	| "accept_invite";
 
 export function AuthHub({ onSuccess }: AuthHubProps) {
-	const [view, setView] = useState<AuthHubView>("user_login");
+	const [savedTopology, setSavedTopology] = useState<PreLoginTopologyProfile | null>(() =>
+		readSavedTopologyProfile(),
+	);
+	const [view, setView] = useState<AuthHubView>(() => {
+		if (typeof window !== "undefined") {
+			if (window.location.hash === "#/auth/topology") {
+				return "topology_step0";
+			}
+			// On clean desktop first launch without saved topology profile, show Step 0 before login
+			if (Boolean(window.denteDesktopNative) && !readSavedTopologyProfile()) {
+				return "topology_step0";
+			}
+		}
+		return "user_login";
+	});
 	const [inviteToken, setInviteToken] = useState<string | null>(null);
 
 	useEffect(() => {
@@ -44,6 +67,8 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 					setInviteToken(token);
 					setView("accept_invite");
 				}
+			} else if (hash === "#/auth/topology") {
+				setView("topology_step0");
 			} else if (hash === "#/auth/register") {
 				setView("register");
 			} else if (hash === "#/auth/demo") {
@@ -83,47 +108,84 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 		<div style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
 			<AuthArtBackground surfaceVariant="auth_split" />
 
-			<div className="auth-overlay">
+			<div className={`auth-overlay ${view === "topology_step0" ? "!items-start sm:!items-center overflow-y-auto py-3 sm:py-6" : ""}`}>
 				<div className="auth-glow auth-glow--left" />
 				<div className="auth-glow auth-glow--right" />
 
 				<div
-					className={`auth-modal auth-glass-surface ${view === "demo_tour" ? "auth-modal--demo-tour" : ""}`}
+					className={`auth-modal auth-glass-surface ${view === "demo_tour" || view === "topology_step0" ? "auth-modal--demo-tour" : ""} ${view === "topology_step0" ? "max-h-[calc(100dvh-24px)] overflow-y-auto my-auto" : ""}`}
 				>
 					{/* Unified Segmented Navigation Tab Bar */}
-					<div className="auth-segmented-nav">
-						<DenteSegmented
-							ariaLabel="Способ авторизации"
-							fullWidth
-							size="md"
-							className="[&_[role=tab]]:max-sm:flex-auto [&_[role=tab]]:max-sm:px-2 [&_[role=tab]]:max-sm:text-xs [&_[role=tab]]:max-sm:gap-1"
-							value={activeTab}
-							onChange={(tab) => {
-								if (tab === "register") setView("register");
-								else if (tab === "demo") setView("demo_tour");
-								else setView("user_login");
-							}}
-							options={[
-								{
-									value: "login",
-									label: "Вход",
-									icon: <KeyRound size={14} className="auth-nav-icon" />,
-								},
-								{
-									value: "register",
-									label: "Регистрация",
-									icon: <UserPlus size={14} className="auth-nav-icon" />,
-								},
-								{
-									value: "demo",
-									label: "Демо-тур",
-									icon: <Compass size={14} className="auth-nav-icon" />,
-								},
-							]}
-						/>
-					</div>
+					{view !== "topology_step0" ? (
+						<div className="auth-segmented-nav space-y-2">
+							<DenteSegmented
+								ariaLabel="Способ авторизации"
+								fullWidth
+								size="md"
+								className="[&_[role=tab]]:max-sm:flex-auto [&_[role=tab]]:max-sm:px-2 [&_[role=tab]]:max-sm:text-xs [&_[role=tab]]:max-sm:gap-1"
+								value={activeTab}
+								onChange={(tab) => {
+									if (tab === "register") setView("register");
+									else if (tab === "demo") setView("demo_tour");
+									else setView("user_login");
+								}}
+								options={[
+									{
+										value: "login",
+										label: "Вход",
+										icon: <KeyRound size={14} className="auth-nav-icon" />,
+									},
+									{
+										value: "register",
+										label: "Регистрация",
+										icon: <UserPlus size={14} className="auth-nav-icon" />,
+									},
+									{
+										value: "demo",
+										label: "Демо-тур",
+										icon: <Compass size={14} className="auth-nav-icon" />,
+									},
+								]}
+							/>
+							<div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs">
+								<span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)] truncate">
+									<Laptop className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<span className="truncate">
+										Режим: <strong className="font-medium text-[var(--ink)]">{savedTopology ? getTopologyModeLabel(savedTopology.mode) : "Не выбран"}</strong>
+									</span>
+								</span>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									onClick={() => setView("topology_step0")}
+									data-testid="auth-open-topology-step0-btn"
+									className="shrink-0"
+								>
+									Изменить
+								</DenteButton>
+							</div>
+						</div>
+					) : null}
 
 					{/* Active View Container */}
+					{view === "topology_step0" && (
+						<PreLoginTopologyStep
+							initialMode={savedTopology?.mode}
+							onComplete={(profile) => {
+								setSavedTopology(profile);
+								if (typeof window !== "undefined" && window.location.hash === "#/auth/topology") {
+									window.location.hash = "";
+								}
+								setView("user_login");
+							}}
+							onBack={() => {
+								if (typeof window !== "undefined" && window.location.hash === "#/auth/topology") {
+									window.location.hash = "";
+								}
+								setView("user_login");
+							}}
+						/>
+					)}
 					{view === "register" && (
 						<Register
 							onSuccess={onSuccess}

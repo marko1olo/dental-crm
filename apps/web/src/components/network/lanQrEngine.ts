@@ -9,13 +9,20 @@
  * - Router AP Isolation (Client Isolation) diagnostics & 1-click Windows Hotspot guide
  */
 
-import { generateQrCodeSvg, type QrSvgOptions } from "@dental/shared";
+import {
+	buildCanonicalLanHttpsOrigin,
+	CANONICAL_LAN_HTTPS_PORT,
+	generateQrCodeSvg,
+	type QrSvgOptions,
+} from "@dental/shared";
 
 export type DeviceRole = "doctor" | "assistant";
 
 export interface LanConnectionConfig {
 	readonly lanIp: string;
 	readonly port: number;
+	readonly lanOrigin?: string | null | undefined;
+	readonly clinicHexId?: string | null | undefined;
 	readonly pairingToken: string;
 	readonly pairingPin?: string | null | undefined;
 	readonly role?: DeviceRole;
@@ -70,6 +77,10 @@ export interface LanServerInfoResponse {
 	readonly lanAddresses: readonly string[];
 	readonly apiPort: number;
 	readonly webPort: number;
+	readonly httpsPort?: number | undefined;
+	readonly clinicHexId?: string | undefined;
+	readonly lanHttpsOrigin?: string | undefined;
+	readonly lanMdnsOrigin?: string | undefined;
 	readonly hostname: string;
 	readonly serverName: string;
 	readonly serverId: string;
@@ -99,15 +110,30 @@ export function escapeXml(unsafe: string): string {
  * Builds direct LAN connection URL for tablets scanning the server QR code.
  */
 export function buildLanConnectionUrl(config: LanConnectionConfig): string {
-	const protocol = config.protocol || "http";
-	const portPart = config.port === 80 || config.port === 443 ? "" : `:${config.port}`;
-	const cleanIp = config.lanIp.trim() || "127.0.0.1";
 	const cleanToken = config.pairingToken.trim();
 	const roleParam = config.role ? `&role=${encodeURIComponent(config.role)}` : "";
 	const pinParam = config.pairingPin ? `&pin=${encodeURIComponent(config.pairingPin.trim())}` : "";
 	const rawPath = config.path
 		? (config.path.startsWith("/") ? config.path : `/${config.path}`)
 		: "/";
+
+	const explicitOrigin = config.lanOrigin?.trim().replace(/\/+$/, "");
+	if (explicitOrigin && /^https?:\/\//i.test(explicitOrigin)) {
+		return `${explicitOrigin}${rawPath}?pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
+	}
+
+	if (config.clinicHexId) {
+		const httpsOrigin = buildCanonicalLanHttpsOrigin({
+			ip: config.lanIp,
+			clinicHexId: config.clinicHexId,
+			port: config.port || CANONICAL_LAN_HTTPS_PORT,
+		});
+		return `${httpsOrigin}${rawPath}?pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
+	}
+
+	const protocol = config.protocol || "http";
+	const portPart = config.port === 80 || config.port === 443 ? "" : `:${config.port}`;
+	const cleanIp = config.lanIp.trim() || "127.0.0.1";
 
 	return `${protocol}://${cleanIp}${portPart}${rawPath}?pair=${encodeURIComponent(cleanToken)}${roleParam}${pinParam}`;
 }
@@ -156,7 +182,7 @@ export function generateLanPairingQr(
 	const connectionUrl = buildLanConnectionUrl(config);
 	const role = config.role || "doctor";
 	const defaultTitle = `Подключение планшета (${role === "doctor" ? "Врач" : "Ассистент"}) — DENTE CRM`;
-	const safeTitle = escapeXml(svgOptions.title || defaultTitle);
+	const rawTitle = svgOptions.title || defaultTitle;
 
 	const qrSvg = generateQrCodeSvg(connectionUrl, {
 		size: svgOptions.size || 240,
@@ -164,7 +190,7 @@ export function generateLanPairingQr(
 		foregroundColor: svgOptions.foregroundColor || "#0f172a",
 		backgroundColor: svgOptions.backgroundColor || "#ffffff",
 		...svgOptions,
-		title: safeTitle,
+		title: rawTitle,
 	});
 
 	return {
@@ -220,7 +246,7 @@ export function getApIsolationDiagnostics(): ApIsolationDiagnostic {
 		symptom:
 			"iPad или планшет подключен к Wi-Fi клиники, но в браузере пишет «Не удается открыть страницу» или «Превышено время ожидания».",
 		cause:
-			"На роутере клиники включена изоляция беспроводных клиентов (AP Isolation / Station Separation / Гостевой Wi-Fi). Роутер блокирует обмен данными между планшетом и компьютером сервера на порту 4000/5173.",
+			"На роутере клиники включена изоляция беспроводных клиентов (AP Isolation / Station Separation / Гостевой Wi-Fi). Роутер блокирует обмен данными между планшетом и главным компьютером клиники.",
 		solutionTitle: "Решение: включить мобильную точку доступа Windows (Hotspot)",
 		solutionDescription:
 			"Компьютер сервера клиники начинает раздавать прямую Wi-Fi сеть. Планшет подключается напрямую к серверу в обход любых блокировок роутера с минимальным пингом (<1 мс).",

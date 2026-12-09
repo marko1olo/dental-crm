@@ -60,13 +60,13 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 			<LanQrCodeSvg
 				qrSvg={mockSvg}
 				role="doctor"
-				pairingPin="4819"
+				pairingPin="481920"
 				requiresAuth={false}
 				loading={false}
 			/>,
 		);
 		expect(htmlReady).toContain('data-testid="lan-qr-svg-container"');
-		expect(htmlReady).toContain("4819");
+		expect(htmlReady).toContain("481920");
 		expect(htmlReady).toContain("ПИН:");
 
 		const htmlAuth = renderToStaticMarkup(
@@ -173,11 +173,11 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(modeHtml).toContain("min-h-[44px]");
 
 		const clientHtml = renderToStaticMarkup(
-			<LanClientJoinWizard initialOrigin="http://192.168.1.50:4100" />,
+			<LanClientJoinWizard initialOrigin="https://dente.local:4443" />,
 		);
 		expect(clientHtml).toContain("6-значный PIN с главного ПК");
+		expect(clientHtml).toContain("https://dente.local:4443");
 		expect(clientHtml).toContain("Подключить устройство");
-		expect(clientHtml).toContain("bg-[var(--primary)]");
-		expect(clientHtml).not.toContain("disabled");
+		expect(clientHtml).not.toContain('disabled=""');
 	});
 });

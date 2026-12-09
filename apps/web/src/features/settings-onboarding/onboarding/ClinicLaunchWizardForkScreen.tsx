@@ -26,6 +26,8 @@ export interface ClinicLaunchWizardForkScreenProps {
 	readonly onQuickInstantStart: () => void;
 	readonly isQuickStarting: boolean;
 	readonly detectedLegacyCrmName: string | null;
+	readonly activeTopologyLabel?: string | undefined;
+	readonly onOpenTopologyStep?: (() => void) | undefined;
 	readonly isVoiceListening?: boolean | undefined;
 	readonly onVoiceTrigger?: (() => void) | undefined;
 }
@@ -45,6 +47,8 @@ export const ClinicLaunchWizardForkScreen: React.FC<ClinicLaunchWizardForkScreen
 	onQuickInstantStart,
 	isQuickStarting,
 	detectedLegacyCrmName,
+	activeTopologyLabel,
+	onOpenTopologyStep,
 	isVoiceListening = false,
 	onVoiceTrigger,
 }) => {
@@ -210,17 +214,33 @@ export const ClinicLaunchWizardForkScreen: React.FC<ClinicLaunchWizardForkScreen
 				</DenteCard>
 			</div>
 
-			<div className="flex items-center justify-between gap-2 pt-1 text-xs text-[var(--ink-muted)]">
-				<span>Пошаговая настройка занимает до 3 минут и редактируется в любой момент.</span>
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					onClick={onStartStepByStep}
-					rightIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
-					data-testid="clinic-launch-manual-link-btn"
-				>
-					По шагам
-				</DenteButton>
+			<div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--ink-muted)]">
+				<span>
+					{activeTopologyLabel
+						? `Режим компьютера: ${activeTopologyLabel}`
+						: "Пошаговая настройка занимает до 3 минут и редактируется в любой момент."}
+				</span>
+				<div className="flex items-center gap-1.5">
+					{onOpenTopologyStep ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={onOpenTopologyStep}
+							data-testid="clinic-launch-open-topology-btn"
+						>
+							Режим сети
+						</DenteButton>
+					) : null}
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={onStartStepByStep}
+						rightIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
+						data-testid="clinic-launch-manual-link-btn"
+					>
+						По шагам
+					</DenteButton>
+				</div>
 			</div>
 		</div>
 	);

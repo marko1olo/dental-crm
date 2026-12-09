@@ -1,3 +1,8 @@
+import {
+	buildCanonicalLanHttpsOrigin,
+	CANONICAL_LAN_HTTPS_PORT,
+	CANONICAL_LAN_LOCAL_HOSTNAME,
+} from "@dental/shared";
 import { isLocalOrLanHostname } from "../../utils/networkConnectivity";
 import { safeLocalStorageGetItem } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
@@ -5,7 +10,7 @@ import { STORAGE_KEY_LAN_SERVER, cachedDiscoveredServer } from "./lanStorageStat
 
 export function generateSubnetIpCandidates(
 	baseSubnets: string[] = ["192.168.1", "192.168.0", "192.168.31", "192.168.100", "10.0.0"],
-	ports: number[] = [3000, 4100, 4101],
+	ports: number[] = [CANONICAL_LAN_HTTPS_PORT],
 ): string[] {
 	const priorityHostSuffixes = [1, 100, 200, 150, 250, 2, 10, 50, 88, 101, 155, 222];
 	const candidates: string[] = [];
@@ -13,7 +18,8 @@ export function generateSubnetIpCandidates(
 	for (const subnet of baseSubnets) {
 		for (const suffix of priorityHostSuffixes) {
 			for (const port of ports) {
-				candidates.push(`http://${subnet}.${suffix}:${port}`);
+				const scheme = port === CANONICAL_LAN_HTTPS_PORT || port === 443 ? "https" : "http";
+				candidates.push(`${scheme}://${subnet}.${suffix}:${port}`);
 			}
 		}
 	}
@@ -22,14 +28,7 @@ export function generateSubnetIpCandidates(
 
 export function getLanDiscoveryCandidates(additional: string[] = []): string[] {
 	const candidates = new Set<string>();
-	const standardPorts = [4100, 3000, 4101, 8080];
-	const localHosts = ["dente-server.local", "clinic.local", "127.0.0.1", "localhost"];
-
-	for (const host of localHosts) {
-		for (const port of standardPorts) {
-			candidates.add(`http://${host}:${port}`);
-		}
-	}
+	candidates.add(buildCanonicalLanHttpsOrigin({ preferLocalMdns: true }));
 
 	const cached = safeLocalStorageGetItem(STORAGE_KEY_LAN_SERVER);
 	if (cached) {
@@ -40,12 +39,17 @@ export function getLanDiscoveryCandidates(additional: string[] = []): string[] {
 		}
 	}
 
+	const localHttpsHosts = [CANONICAL_LAN_LOCAL_HOSTNAME, "clinic.local", "127.0.0.1", "localhost"];
+	for (const host of localHttpsHosts) {
+		candidates.add(`https://${host}:${CANONICAL_LAN_HTTPS_PORT}`);
+	}
+	candidates.add("http://127.0.0.1:4100");
+	candidates.add("http://localhost:4100");
+
 	if (typeof window !== "undefined" && window.location) {
 		const currentHost = window.location.hostname;
 		if (isLocalOrLanHostname(currentHost) && currentHost !== "localhost" && currentHost !== "127.0.0.1") {
-			for (const port of standardPorts) {
-				candidates.add(`http://${currentHost}:${port}`);
-			}
+			candidates.add(`https://${currentHost}:${CANONICAL_LAN_HTTPS_PORT}`);
 			if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(currentHost)) {
 				const parts = currentHost.split(".");
 				const currentSubnet = `${parts[0]}.${parts[1]}.${parts[2]}`;
@@ -63,7 +67,7 @@ export function getLanDiscoveryCandidates(additional: string[] = []): string[] {
 	for (const url of additional) {
 		if (url) {
 			try {
-				const parsed = new URL(url.startsWith("http") ? url : `http://${url}`);
+				const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
 				candidates.add(parsed.origin);
 			} catch (err: unknown) {
 				logger.warn("[LanDiscovery] Failed to parse additional candidate URL:", err);
@@ -93,7 +97,7 @@ export function getPriorityLanDiscoveryCandidates(additional: string[] = []): st
 	for (const url of additional) {
 		if (url) {
 			try {
-				const parsed = new URL(url.startsWith("http") ? url : `http://${url}`);
+				const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
 				priority.add(parsed.origin);
 			} catch (err: unknown) {
 				logger.warn("[LanDiscovery] Failed to parse priority additional candidate URL:", err);
@@ -101,15 +105,16 @@ export function getPriorityLanDiscoveryCandidates(additional: string[] = []): st
 		}
 	}
 
+	priority.add(buildCanonicalLanHttpsOrigin({ preferLocalMdns: true }));
+	priority.add("https://127.0.0.1:4443");
+	priority.add("https://localhost:4443");
 	priority.add("http://127.0.0.1:4100");
 	priority.add("http://localhost:4100");
-	priority.add("http://dente-server.local:4100");
-	priority.add("http://clinic.local:4100");
 
 	if (typeof window !== "undefined" && window.location) {
 		const currentHost = window.location.hostname;
 		if (isLocalOrLanHostname(currentHost) && currentHost !== "localhost" && currentHost !== "127.0.0.1") {
-			priority.add(`http://${currentHost}:4100`);
+			priority.add(`https://${currentHost}:${CANONICAL_LAN_HTTPS_PORT}`);
 		}
 	}
 

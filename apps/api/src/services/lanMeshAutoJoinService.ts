@@ -22,6 +22,9 @@
 
 import * as crypto from "node:crypto";
 import {
+	buildCanonicalLanHttpsOrigin,
+	CANONICAL_LAN_HTTPS_PORT,
+	deriveClinicHexId,
 	type LanMeshPeerSummary,
 	type LanMeshRole,
 	scanClinicSubnets,
@@ -48,10 +51,14 @@ const logger = createApiLogger("lanMeshAutoJoinService");
 export interface ClinicJoinPinInfo {
 	readonly pin: string;
 	readonly clinicId: string;
+	readonly clinicHexId: string;
 	readonly masterNodeId: string;
 	readonly masterIp: string;
 	readonly apiPort: number;
 	readonly webPort: number;
+	readonly httpsPort: number;
+	readonly lanHttpsOrigin: string;
+	readonly lanMdnsOrigin: string;
 	readonly issuedAt: number;
 	readonly expiresAt: number;
 	readonly remainingSeconds: number;
@@ -237,20 +244,39 @@ export class LanMeshAutoJoinService {
 
 		const ip = targetIp || this.resolveEffectivePrimaryIp();
 		const remainingSeconds = Math.max(0, Math.ceil((this.currentExpiresAt - Date.now()) / 1000));
+		const clinicHexId = deriveClinicHexId(this.clinicId);
+		const httpsPort = Number.parseInt(
+			process.env.LAN_HTTPS_PORT || String(CANONICAL_LAN_HTTPS_PORT),
+			10,
+		);
+		const lanMdnsOrigin = buildCanonicalLanHttpsOrigin({
+			port: httpsPort,
+			preferLocalMdns: true,
+		});
+		const lanHttpsOrigin = buildCanonicalLanHttpsOrigin({
+			ip,
+			clinicHexId,
+			port: httpsPort,
+			preferLocalMdns: ip === "127.0.0.1",
+		});
 
 		// Mobile QR protocol URI: dente://pair?...
-		const qrPayload = `dente://pair?ip=${encodeURIComponent(ip)}&port=${this.apiPort}&pin=${this.currentPin}&clinicId=${encodeURIComponent(this.clinicId)}&nodeId=${encodeURIComponent(this.masterNodeId)}&token=${encodeURIComponent(this.currentToken)}&exp=${this.currentExpiresAt}`;
+		const qrPayload = `dente://pair?origin=${encodeURIComponent(lanHttpsOrigin)}&ip=${encodeURIComponent(ip)}&port=${httpsPort}&pin=${this.currentPin}&clinicId=${encodeURIComponent(this.clinicId)}&nodeId=${encodeURIComponent(this.masterNodeId)}&token=${encodeURIComponent(this.currentToken)}&exp=${this.currentExpiresAt}`;
 
-		// Browser tablet direct link fallback: http://<ip>:<webPort>/?...
-		const httpPairUrl = `http://${ip}:${this.webPort}/?pair_pin=${this.currentPin}&clinic_id=${encodeURIComponent(this.clinicId)}&master_ip=${encodeURIComponent(ip)}&api_port=${this.apiPort}`;
+		// Canonical HTTPS LAN link preserving stable browser Origin & local storage outbox (MINE-26)
+		const httpPairUrl = `${lanHttpsOrigin}/?pair_pin=${this.currentPin}&clinic_id=${encodeURIComponent(this.clinicId)}&master_ip=${encodeURIComponent(ip)}&https_port=${httpsPort}`;
 
 		return {
 			pin: this.currentPin,
 			clinicId: this.clinicId,
+			clinicHexId,
 			masterNodeId: this.masterNodeId,
 			masterIp: ip,
 			apiPort: this.apiPort,
 			webPort: this.webPort,
+			httpsPort,
+			lanHttpsOrigin,
+			lanMdnsOrigin,
 			issuedAt: this.currentIssuedAt,
 			expiresAt: this.currentExpiresAt,
 			remainingSeconds,
@@ -438,11 +464,15 @@ export class LanMeshAutoJoinService {
 	 */
 	getPairingStatus(): {
 		clinicId: string;
+		clinicHexId: string;
 		masterNodeId: string;
 		masterName: string;
 		primaryIp: string;
 		apiPort: number;
 		webPort: number;
+		httpsPort: number;
+		lanHttpsOrigin: string;
+		lanMdnsOrigin: string;
 		currentPin: string;
 		expiresAt: string;
 		remainingSeconds: number;
@@ -457,11 +487,15 @@ export class LanMeshAutoJoinService {
 
 		return {
 			clinicId: this.clinicId,
+			clinicHexId: pinInfo.clinicHexId,
 			masterNodeId: this.masterNodeId,
 			masterName: this.masterName,
 			primaryIp: pinInfo.masterIp,
 			apiPort: this.apiPort,
 			webPort: this.webPort,
+			httpsPort: pinInfo.httpsPort,
+			lanHttpsOrigin: pinInfo.lanHttpsOrigin,
+			lanMdnsOrigin: pinInfo.lanMdnsOrigin,
 			currentPin: pinInfo.pin,
 			expiresAt: new Date(pinInfo.expiresAt).toISOString(),
 			remainingSeconds: pinInfo.remainingSeconds,

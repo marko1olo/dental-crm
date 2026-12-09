@@ -4,7 +4,7 @@
  * Verifies:
  * 1. GET /api/network/ping: Heartbeat connectivity
  * 2. GET /api/network/lan-info: Guest protection (no doctor tokens handed out without auth)
- * 3. GET /api/network/lan-info: Authenticated session issues valid pairing token & 4-digit PIN
+ * 3. GET /api/network/lan-info: Authenticated session issues valid pairing token & 6-digit PIN
  * 4. POST /api/network/pair/generate: Rejects unauthenticated requests with 401
  * 5. POST /api/network/pair/generate: Validates targetIp against local physical LAN adapters
  * 6. POST /api/network/pair/verify: Validates token and PIN correctly
@@ -84,7 +84,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		assert.ok(Array.isArray(json.interfaces));
 	});
 
-	it("3. GET /api/network/lan-info: authenticated clinic PC receives signed token, URL and 4-digit PIN", async () => {
+	it("3. GET /api/network/lan-info: authenticated clinic PC receives signed token, URL and 6-digit PIN", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/network/lan-info",
@@ -99,7 +99,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		assert.strictEqual(json.requiresAuth, false);
 		assert.ok(typeof json.pairingToken === "string" && json.pairingToken.length > 20);
 		assert.ok(typeof json.pairingUrl === "string" && json.pairingUrl.includes("pair="));
-		assert.ok(/^\d{4}$/.test(json.pairingPin), `PIN must be 4 digits, got: ${json.pairingPin}`);
+		assert.ok(json.pairingUrl.startsWith("https://"), `pairingUrl must use HTTPS, got: ${json.pairingUrl}`);
+		assert.ok(/^\d{6}$/.test(json.pairingPin), `PIN must be 6 digits, got: ${json.pairingPin}`);
 		assert.strictEqual(json.pairingRole, "doctor");
 		assert.strictEqual(getActivePairingNoncesCount(), 1);
 	});
@@ -153,7 +154,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		assert.strictEqual(genJson.ok, true);
 		assert.strictEqual(genJson.role, "assistant");
 		assert.ok(genJson.pairingToken);
-		assert.ok(/^\d{4}$/.test(genJson.pairingPin));
+		assert.ok(/^\d{6}$/.test(genJson.pairingPin));
 
 		const verifyRes = await app.inject({
 			method: "POST",
@@ -231,7 +232,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			url: "/api/network/pair/verify",
 			payload: {
 				token: genJson.pairingToken,
-				pin: "0000", // Wrong PIN
+				pin: "000000", // Wrong 6-digit PIN
 			},
 		});
 		assert.strictEqual(wrongPinRes.statusCode, 401);

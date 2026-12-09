@@ -10,7 +10,14 @@ import type { ClinicMode, StaffRole } from "@dental/shared";
 
 export type LaunchScaleMode = "solo_doctor" | "small_clinic" | "clinic";
 
-export type WizardScreen = "fork" | "ai_preview" | "step1_profile" | "step2_pricelist" | "step3_team" | "success";
+export type WizardScreen =
+	| "step0_topology"
+	| "fork"
+	| "ai_preview"
+	| "step1_profile"
+	| "step2_pricelist"
+	| "step3_team"
+	| "success";
 
 export interface WizardEditableService {
 	readonly code: string;

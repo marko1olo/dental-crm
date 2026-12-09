@@ -16,6 +16,11 @@ import * as crypto from "node:crypto";
 import * as dgram from "node:dgram";
 import * as os from "node:os";
 import Bonjour, { type Browser, type Service } from "bonjour-service";
+import {
+	buildCanonicalLanHttpsOrigin,
+	CANONICAL_LAN_HTTPS_PORT,
+	deriveClinicHexId,
+} from "@dental/shared";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
@@ -37,8 +42,12 @@ export interface LanInterfaceCandidate {
 export interface LanDiscoveryMetadata {
 	readonly serverName: string;
 	readonly serverId: string;
+	readonly clinicHexId: string;
 	readonly apiPort: number;
 	readonly webPort: number;
+	readonly httpsPort: number;
+	readonly lanHttpsOrigin: string;
+	readonly lanMdnsOrigin: string;
 	readonly hostname: string;
 	readonly primaryIp: string;
 	readonly lanAddresses: string[];
@@ -59,8 +68,12 @@ export interface LanEvaluationOptions {
 export interface LanPublicDiscoverySummary {
 	readonly serverName: string;
 	readonly serverId: string;
+	readonly clinicHexId: string;
 	readonly apiPort: number;
 	readonly webPort: number;
+	readonly httpsPort: number;
+	readonly lanHttpsOrigin: string;
+	readonly lanMdnsOrigin: string;
 	readonly primaryIp: string;
 	readonly version: string;
 	readonly status: "online" | "degraded";
@@ -573,16 +586,35 @@ export function getPrimaryLanIp(
 export function getLanServerDiscoveryMetadata(): LanDiscoveryMetadata {
 	const apiPort = Number.parseInt(process.env.API_PORT || "4100", 10);
 	const webPort = Number.parseInt(process.env.WEB_PORT || "4000", 10);
+	const httpsPort = Number.parseInt(
+		process.env.LAN_HTTPS_PORT || String(CANONICAL_LAN_HTTPS_PORT),
+		10,
+	);
 	const rankedInterfaces = getRankedLanInterfaces();
 	const lanAddresses = getLocalLanAddresses();
 	const primaryIp = lanAddresses[0] || "127.0.0.1";
-	const hostname = process.env.DENTE_SERVER_HOSTNAME || os.hostname() || "dente-server.local";
+	const hostname = process.env.DENTE_SERVER_HOSTNAME || os.hostname() || "dente.local";
+	const clinicHexId = deriveClinicHexId(process.env.DENTE_CLINIC_ID || serverInstanceId);
+	const lanMdnsOrigin = buildCanonicalLanHttpsOrigin({
+		port: httpsPort,
+		preferLocalMdns: true,
+	});
+	const lanHttpsOrigin = buildCanonicalLanHttpsOrigin({
+		ip: primaryIp,
+		clinicHexId,
+		port: httpsPort,
+		preferLocalMdns: primaryIp === "127.0.0.1",
+	});
 
 	return {
 		serverName: "DENTE Dental CRM Server",
 		serverId: serverInstanceId,
+		clinicHexId,
 		apiPort,
 		webPort,
+		httpsPort,
+		lanHttpsOrigin,
+		lanMdnsOrigin,
 		hostname,
 		primaryIp,
 		lanAddresses,
@@ -601,14 +633,33 @@ export function getLanServerDiscoveryMetadata(): LanDiscoveryMetadata {
 export function getPublicLanDiscoverySummary(): LanPublicDiscoverySummary {
 	const apiPort = Number.parseInt(process.env.API_PORT || "4100", 10);
 	const webPort = Number.parseInt(process.env.WEB_PORT || "4000", 10);
+	const httpsPort = Number.parseInt(
+		process.env.LAN_HTTPS_PORT || String(CANONICAL_LAN_HTTPS_PORT),
+		10,
+	);
 	const lanAddresses = getLocalLanAddresses();
 	const primaryIp = lanAddresses[0] || "127.0.0.1";
+	const clinicHexId = deriveClinicHexId(process.env.DENTE_CLINIC_ID || serverInstanceId);
+	const lanMdnsOrigin = buildCanonicalLanHttpsOrigin({
+		port: httpsPort,
+		preferLocalMdns: true,
+	});
+	const lanHttpsOrigin = buildCanonicalLanHttpsOrigin({
+		ip: primaryIp,
+		clinicHexId,
+		port: httpsPort,
+		preferLocalMdns: primaryIp === "127.0.0.1",
+	});
 
 	return {
 		serverName: "DENTE Dental CRM Server",
 		serverId: serverInstanceId,
+		clinicHexId,
 		apiPort,
 		webPort,
+		httpsPort,
+		lanHttpsOrigin,
+		lanMdnsOrigin,
 		primaryIp,
 		version: "0.1.0",
 		status: "online",

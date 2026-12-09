@@ -49,13 +49,13 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 		globalThis.localStorage.clear();
 	});
 
-	await t.test("1. getLanDiscoveryCandidates: includes mDNS, loopback, and local subnet domains", () => {
+	await t.test("1. getLanDiscoveryCandidates: includes mDNS HTTPS :4443, loopback, and local subnet domains", () => {
 		const candidates = getLanDiscoveryCandidates(["192.168.1.55"]);
 		assert.ok(Array.isArray(candidates));
-		assert.ok(candidates.includes("http://dente-server.local:4100"));
-		assert.ok(candidates.includes("http://clinic.local:4100"));
+		assert.ok(candidates.includes("https://dente.local:4443"));
+		assert.ok(candidates.includes("https://clinic.local:4443"));
 		assert.ok(candidates.includes("http://127.0.0.1:4100"));
-		assert.ok(candidates.includes("http://192.168.1.55"));
+		assert.ok(candidates.includes("https://192.168.1.55"));
 	});
 
 	await t.test("2. probeCandidateServer: correctly parses /api/health/discovery payload", async () => {
@@ -137,7 +137,7 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 
 	await t.test("6. switchApiToLocalLanServer: automatically discovers and activates failover", async () => {
 		globalThis.fetch = (async (url: string) => {
-			if (url.includes("dente-server.local:4100")) {
+			if (url.includes("dente.local:4443")) {
 				return {
 					ok: true,
 					status: 200,
@@ -145,7 +145,8 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 						serverName: "DENTE Clinic LAN Server",
 						serverId: "clinic-main",
 						apiPort: 4100,
-						hostname: "dente-server.local",
+						httpsPort: 4443,
+						hostname: "dente.local",
 						lanAddresses: ["192.168.1.100"],
 						status: "online",
 					}),
@@ -156,7 +157,7 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 
 		const success = await switchApiToLocalLanServer();
 		assert.equal(success, true);
-		assert.equal(getActiveApiBaseUrl(), "http://dente-server.local:4100/api");
+		assert.equal(getActiveApiBaseUrl(), "https://dente.local:4443/api");
 		assert.equal(isUsingLocalFallbackServer(), true);
 	});
 
@@ -177,13 +178,14 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 						serverName: "DENTE Local Microserver",
 						serverId: "lan-micro-01",
 						apiPort: 4100,
-						hostname: "dente-server.local",
+						httpsPort: 4443,
+						hostname: "dente.local",
 						lanAddresses: ["192.168.1.200"],
 						status: "online",
 					}),
 				};
 			}
-			if (url.startsWith("http://dente-server.local:4100/api/patients")) {
+			if (url.startsWith("https://dente.local:4443/api/patients")) {
 				return {
 					ok: true,
 					status: 200,
