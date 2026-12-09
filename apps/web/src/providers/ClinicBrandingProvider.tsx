@@ -581,6 +581,10 @@ export function ClinicBrandingProvider({
 	);
 }
 
+export function useOptionalClinicBranding(): ClinicBrandingContextValue | null {
+	return useContext(ClinicBrandingContext);
+}
+
 export function useClinicBranding(): ClinicBrandingContextValue {
 	const ctx = useContext(ClinicBrandingContext);
 	if (ctx) return ctx;

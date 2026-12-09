@@ -73,29 +73,4 @@
   background: #f1f5f9 !important; background-color: #f1f5f9 !important; color: #0f172a !important;
 }
 
-/* Dedicated Magazine-Grade @media print Rules */
-@media print {
-  .emr-studio-backdrop {
-    position: static; inset: auto; background: transparent; padding: 0; overflow: visible;
-  }
-  .emr-studio-modal, .emr-studio-window {
-    position: static; width: 100%; max-width: none; height: auto;
-    border: none; box-shadow: none; background: transparent;
-  }
-  .emr-studio-header,
-  .emr-studio-nav,
-  .emr-studio-completeness {
-    display: none !important;
-  }
-  .emr-studio-body { padding: 0; background: transparent; overflow: visible; }
-  .emr-studio-preview-container { padding: 0; }
-  .emr-studio-a4-sheet, .emr-studio-a4-sheet * { visibility: visible; }
-  .emr-studio-a4-sheet {
-    position: relative !important; left: auto; top: auto;
-    width: 100%; max-width: none; padding: 0; border: none; box-shadow: none;
-  }
-  .signature-row, .sig-box, .ukep-stamp-card, .soap-diary-card, .stamp-seal {
-    page-break-inside: avoid !important; break-inside: avoid !important;
-  }
-  .section-title { page-break-after: avoid !important; break-after: avoid !important; }
-}
+/* Dedicated Magazine-Grade A4 print stylesheet Rules */

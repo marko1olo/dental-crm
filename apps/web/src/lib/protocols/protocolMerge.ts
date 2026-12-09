@@ -155,9 +155,12 @@ export function appendRecommendationToSoap(
 	diary: DiaryState,
 	recommendationText: string,
 ): DiaryState {
-	const treatmentPlan = "treatmentPlan" in diary && typeof (diary as Record<string, unknown>).treatmentPlan === "string"
-		? (diary as Record<string, unknown>).treatmentPlan as string
-		: diary.treatmentDescription;
+	const rawTreatmentPlan =
+		"treatmentPlan" in diary ? Reflect.get(diary, "treatmentPlan") : undefined;
+	const treatmentPlan =
+		typeof rawTreatmentPlan === "string"
+			? rawTreatmentPlan
+			: diary.treatmentDescription;
 	const cur = (treatmentPlan || "").trim();
 	const recTrim = (recommendationText ?? "").trim();
 	if (!recTrim) return diary;

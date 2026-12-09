@@ -30,7 +30,7 @@ import {
 
 describe("Settings RBAC: Clinical & Administrative Roles", () => {
 	it("verifies all roles have full metadata and configured permissions", () => {
-		assert.strictEqual(GRANULAR_STAFF_ROLES.length, 9);
+		assert.strictEqual(GRANULAR_STAFF_ROLES.length, 12);
 		for (const role of GRANULAR_STAFF_ROLES) {
 			const meta = ROLE_METADATA_REGISTRY[role];
 			assert.ok(meta, `Role ${role} must have metadata`);

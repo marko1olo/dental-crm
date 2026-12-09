@@ -4,7 +4,6 @@
    Apple HIG Mobile Bottom Sheet (390x844), 1 Primary CTA var(--primary), печать А5.
    ========================================================================== */
 
-
 .surgery-hub-modal-backdrop {
 	position: fixed;
 	inset: 0;
@@ -365,30 +364,5 @@ html.dark .surgery-scenario-chip.active {
 }
 
 /* ==========================================================================
-   PRINT STYLES (@media print)
+   PRINT STYLES (A4 print stylesheet)
    ========================================================================== */
-@media print {
-	.surgery-hub-modal-backdrop {
-		position: static !important;
-		background: none !important;
-		padding: 0 !important;
-		display: block !important;
-	}
-
-	.surgery-hub-card-container {
-		max-width: 100% !important;
-		max-height: none !important;
-		box-shadow: none !important;
-		border: none !important;
-		background: #ffffff !important;
-		color: #000000 !important;
-	}
-
-	.surgery-hub-header-bar,
-	.surgery-hub-scenarios-nav,
-	.surgery-hub-tabs-nav,
-	.surgery-hub-footer,
-	.surgery-hub-drag-handle {
-		display: none !important;
-	}
-}

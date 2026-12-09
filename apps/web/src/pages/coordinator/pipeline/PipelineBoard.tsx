@@ -1,6 +1,8 @@
 import * as React from "react";
 import { ArrowLeft, ChevronRight, Layers, Plus } from "lucide-react";
 import { DenteButton } from "../../../components/ui/DenteButton";
+import { DenteKanbanBoard, type DenteKanbanColumnDef } from "../../../components/ui/DenteKanbanBoard";
+import { DenteMoney } from "../../../components/ui/DenteMoney";
 import type {
 	PipelineCard,
 	PipelineResponse,
@@ -8,7 +10,11 @@ import type {
 	PipelineStageFilter,
 	PipelineViewMode,
 } from "./types";
-import { formatRub, PIPELINE_STAGES, STAGE_CONFIG } from "./types";
+import {
+	PIPELINE_STAGES,
+	resolvePipelineCardNetKopecks,
+	STAGE_CONFIG,
+} from "./types";
 import { PipelineCardItem } from "./PipelineCardItem";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
@@ -44,7 +50,22 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 	const mobileCfg = STAGE_CONFIG[activeMobileStage];
 	const mobileCards = data.pipeline[activeMobileStage] || [];
 	const mobileStageCount = mobileCards.length;
-	const mobileStageTotalRub = mobileCards.reduce((acc, c) => acc + c.netTotalRub, 0);
+	const mobileStageTotalKopecks = mobileCards.reduce(
+		(acc, c) => acc + resolvePipelineCardNetKopecks(c),
+		0,
+	);
+
+	const kanbanColumns: DenteKanbanColumnDef<PipelineStage>[] = React.useMemo(
+		() =>
+			PIPELINE_STAGES.map((stageKey) => ({
+				id: stageKey,
+				title: STAGE_CONFIG[stageKey].title,
+				shortTitle: STAGE_CONFIG[stageKey].shortTitle,
+				hint: STAGE_CONFIG[stageKey].hint,
+				accentColor: STAGE_CONFIG[stageKey].accentColor,
+			})),
+		[],
+	);
 
 	const isTotalEmpty = (data.summary?.counts?.total ?? 0) === 0;
 
@@ -127,8 +148,8 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 							>
 								{mobileStageCount}
 							</span>
-							<span className="block text-[11px] font-semibold text-[var(--ink)] mt-0.5">
-								{formatRub(mobileStageTotalRub)}
+							<span className="block mt-0.5">
+								<DenteMoney kopecks={mobileStageTotalKopecks} size="xs" />
 							</span>
 						</div>
 					</div>
@@ -169,7 +190,10 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 							const cfg = STAGE_CONFIG[selectedStage];
 							const cards = data.pipeline[selectedStage] || [];
 							const stageCount = cards.length;
-							const stageTotalRub = cards.reduce((acc, c) => acc + c.netTotalRub, 0);
+							const stageTotalKopecks = cards.reduce(
+								(acc, c) => acc + resolvePipelineCardNetKopecks(c),
+								0,
+							);
 
 							return (
 								<div
@@ -217,9 +241,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 
 										<div className="text-right">
 											<span className="text-xs text-[var(--ink-muted)] block">Сумма этапа</span>
-											<span className="text-base sm:text-lg font-bold font-mono text-[var(--primary)]">
-												{formatRub(stageTotalRub)}
-											</span>
+											<DenteMoney kopecks={stageTotalKopecks} size="md" className="text-[var(--primary)]" />
 										</div>
 									</div>
 
@@ -256,7 +278,10 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 								const cfg = STAGE_CONFIG[stageKey];
 								const cards = data.pipeline[stageKey] || [];
 								const stageCount = cards.length;
-								const stageTotalRub = cards.reduce((acc, c) => acc + c.netTotalRub, 0);
+								const stageTotalKopecks = cards.reduce(
+									(acc, c) => acc + resolvePipelineCardNetKopecks(c),
+									0,
+								);
 
 								return (
 									<div
@@ -300,9 +325,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 											</div>
 
 											<div className="flex items-center gap-3 shrink-0">
-												<span className="text-xs sm:text-sm font-semibold font-mono text-[var(--ink)]">
-													{formatRub(stageTotalRub)}
-												</span>
+												<DenteMoney kopecks={stageTotalKopecks} size="sm" />
 												<DenteButton
 													variant="secondary"
 													size="sm"
@@ -340,81 +363,42 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 						</div>
 					)
 				) : (
-					/* KANBAN COLUMNS VIEW (with min-w to prevent column squashing) */
-					<div className="w-full overflow-x-auto pb-4">
-						<div className="grid grid-cols-5 gap-3 min-w-[1280px] items-start">
-							{PIPELINE_STAGES.map((stageKey) => {
-								const cfg = STAGE_CONFIG[stageKey];
-								const cards = data.pipeline[stageKey] || [];
-								const stageCount = cards.length;
-								const stageTotalRub = cards.reduce((acc, c) => acc + c.netTotalRub, 0);
-
-								return (
-									<div
-										key={stageKey}
-										className="w-full flex flex-col bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-sm overflow-hidden"
-										onDragOver={(e) => {
-											e.preventDefault();
-											e.dataTransfer.dropEffect = "move";
-										}}
-										onDrop={(e) => handleDrop(e, stageKey)}
-									>
-										{/* Column Header */}
-										<div
-											className="p-3 border-b border-[var(--line)] flex flex-col gap-1"
-											style={{ borderTop: `3px solid ${cfg.accentColor}` }}
-										>
-											<div className="flex items-center justify-between gap-1">
-												<h3 className="text-xs font-bold text-[var(--ink)] truncate">
-													{cfg.title}
-												</h3>
-												<span
-													className="px-1.5 py-0.5 rounded-full text-xs font-mono font-bold shrink-0"
-													style={{
-														backgroundColor: cfg.badgeBg,
-														borderColor: cfg.badgeBorder,
-														color: cfg.badgeText,
-													}}
-												>
-													{stageCount}
-												</span>
-											</div>
-											<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-												<span className="truncate">{cfg.hint}</span>
-												<span className="font-semibold text-[var(--ink)] shrink-0 ml-1">
-													{formatRub(stageTotalRub)}
-												</span>
-											</div>
-										</div>
-
-										{/* Cards Container */}
-										<div className="p-2.5 space-y-2.5 overflow-y-auto max-h-[calc(100vh-320px)] flex-1 min-h-[140px]">
-											{cards.length === 0 ? (
-												<div className="p-6 text-center text-xs text-[var(--ink-muted)] border border-dashed border-[var(--line)] rounded-xl">
-													Перетащите сюда карточку
-												</div>
-											) : (
-												cards.map((card) => (
-													<PipelineCardItem
-														key={card.id}
-														card={card}
-														stageKey={stageKey}
-														viewMode="kanban"
-														copiedToken={copiedToken}
-														isGeneratingLink={isGeneratingLink}
-														onCopyOrGenerateLink={onCopyOrGenerateLink}
-														onOpenPlan={onOpenPlan}
-														onTransitionStage={onTransitionStage}
-														onCreateRecallTask={onCreateRecallTask}
-													/>
-												))
-											)}
-										</div>
-									</div>
-								);
-							})}
-						</div>
-					</div>
+					/* KANBAN COLUMNS VIEW via Unified <DenteKanbanBoard> */
+					<DenteKanbanBoard<PipelineStage, PipelineCard>
+						columns={kanbanColumns}
+						itemsByStage={data.pipeline}
+						getItemId={(card) => card.id}
+						getItemAmountKopecks={resolvePipelineCardNetKopecks}
+						desktopMinColumnWidthPx={248}
+						testId="pipeline-kanban-board"
+						onMoveItem={async (itemId, _fromStage, targetStage) => {
+							const allCards = Object.values(data.pipeline).flat();
+							const card = allCards.find((c) => c.id === itemId);
+							if (card && onTransitionStage) {
+								await onTransitionStage(card, targetStage);
+							}
+						}}
+						onDragOverColumn={(e) => {
+							e.preventDefault();
+							e.dataTransfer.dropEffect = "move";
+						}}
+						onDropColumn={(e, stageKey) => {
+							void handleDrop(e, stageKey);
+						}}
+						renderCard={(card, stageKey) => (
+							<PipelineCardItem
+								card={card}
+								stageKey={stageKey}
+								viewMode="kanban"
+								copiedToken={copiedToken}
+								isGeneratingLink={isGeneratingLink}
+								onCopyOrGenerateLink={onCopyOrGenerateLink}
+								onOpenPlan={onOpenPlan}
+								onTransitionStage={onTransitionStage}
+								onCreateRecallTask={onCreateRecallTask}
+							/>
+						)}
+					/>
 				)}
 			</div>
 		</>

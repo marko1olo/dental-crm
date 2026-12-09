@@ -18,7 +18,7 @@ import { ImagingStudyListEmptyState } from "../imaging/ImagingStudyListEmptyStat
 import { PatientRadiologyEmptyState } from "../patients/tabs/radiology/PatientRadiologyEmptyState";
 import { HistoryEmptyState } from "../patients/patientHistory/HistoryEmptyState";
 import { DocumentGridEmptyState } from "../../documentsView/templateGridModules/DocumentGridEmptyState";
-import { TreatmentPlan3TierEmptyState } from "../treatment-plans/TreatmentPlan3TierEmptyState";
+import { ThreeTierComparisonPanel } from "../treatment-plans/threeTier";
 import { FamilyEmptyState } from "../portal/patientCabinet/tabs/family/FamilyEmptyState";
 import { TreatmentPlanEmptyState } from "../portal/patientCabinet/tabs/treatmentPlan/TreatmentPlanEmptyState";
 import { DoctorShiftVisitsEmptyState } from "../shift/visitsKpi/DoctorShiftVisitsEmptyState";
@@ -156,8 +156,14 @@ describe("F10-A Motion, Empty States, Schedule Craft & Login Inquisition", () =>
 				),
 			},
 			{
-				name: "TreatmentPlan3TierEmptyState",
-				html: renderToStaticMarkup(React.createElement(TreatmentPlan3TierEmptyState)),
+				name: "ThreeTierComparisonPanelEmptyState",
+				html: renderToStaticMarkup(
+					React.createElement(ThreeTierComparisonPanel, {
+						tiers: [],
+						selectedTierId: "optimum",
+						onSelectTier: () => {},
+					}),
+				),
 			},
 			{
 				name: "FamilyEmptyState",

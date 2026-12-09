@@ -1,3 +1,5 @@
+import { rublesToKopecks } from "@dental/shared";
+
 export type PipelineStage =
 	| "requires_budget"
 	| "awaiting_decision"
@@ -22,6 +24,9 @@ export interface PipelineCard {
 	totalPriceRub: number;
 	discountRub: number;
 	netTotalRub: number;
+	totalPriceKopecks?: number | undefined;
+	discountKopecks?: number | undefined;
+	netTotalKopecks?: number | undefined;
 	itemsCount: number;
 	createdAt: string;
 	updatedAt: string;
@@ -48,6 +53,7 @@ export interface PipelineResponse {
 	summary: {
 		counts: Record<PipelineStage | "total", number>;
 		totalsRub: Record<PipelineStage | "total", number>;
+		totalsKopecks?: Record<PipelineStage | "total", number> | undefined;
 		analytics?: PipelineAnalytics | undefined;
 	};
 }
@@ -118,6 +124,20 @@ export const PIPELINE_STAGES: PipelineStage[] = [
 	"in_progress_abandoned",
 	"completed",
 ];
+
+export function resolvePipelineCardNetKopecks(card: Pick<PipelineCard, "netTotalKopecks" | "netTotalRub">): number {
+	if (typeof card.netTotalKopecks === "number" && Number.isFinite(card.netTotalKopecks)) {
+		return Math.round(card.netTotalKopecks);
+	}
+	return rublesToKopecks(Number(card.netTotalRub) || 0);
+}
+
+export function resolvePipelineCardDiscountKopecks(card: Pick<PipelineCard, "discountKopecks" | "discountRub">): number {
+	if (typeof card.discountKopecks === "number" && Number.isFinite(card.discountKopecks)) {
+		return Math.round(card.discountKopecks);
+	}
+	return rublesToKopecks(Number(card.discountRub) || 0);
+}
 
 export function formatRub(val: number): string {
 	return `${Math.round(val).toLocaleString("ru-RU")} ₽`;

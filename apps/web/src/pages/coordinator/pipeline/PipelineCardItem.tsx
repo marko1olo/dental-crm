@@ -14,10 +14,15 @@ import {
 import * as React from "react";
 import { useState } from "react";
 import { DenteButton } from "../../../components/ui/DenteButton";
+import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import type { PipelineCard, PipelineStage, PipelineViewMode } from "./types";
-import { formatRub, STAGE_CONFIG } from "./types";
+import {
+	resolvePipelineCardDiscountKopecks,
+	resolvePipelineCardNetKopecks,
+	STAGE_CONFIG,
+} from "./types";
 
 export interface PipelineCardItemProps {
 	card: PipelineCard;
@@ -139,13 +144,19 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 				</div>
 
 				<div className="text-right shrink-0 pl-1">
-					<span className="font-bold font-mono text-sm sm:text-base text-[var(--teal,#0d9488)] block whitespace-nowrap">
-						{formatRub(card.netTotalRub || 0)}
-					</span>
-					{Boolean(card.discountRub) && (
-						<span className="text-[11px] text-[var(--success-ink)] font-mono tabular-nums block whitespace-nowrap">
-							-{formatRub(card.discountRub)}
-						</span>
+					<DenteMoney
+						kopecks={resolvePipelineCardNetKopecks(card)}
+						size="md"
+						className="text-[var(--primary)] block whitespace-nowrap"
+					/>
+					{resolvePipelineCardDiscountKopecks(card) > 0 && (
+						<DenteMoney
+							kopecks={-resolvePipelineCardDiscountKopecks(card)}
+							showSign
+							size="xs"
+							emphasize="positive"
+							className="block whitespace-nowrap"
+						/>
 					)}
 				</div>
 			</div>

@@ -1,5 +1,5 @@
 /**
- * clinicalDiaryPrint.css — Print Preview & @media print Stylesheet
+ * clinicalDiaryPrint.css — Print Preview & A4 print stylesheet Stylesheet
  * Mandates 8b (<=110 lines), 8e (print medical card anytime with stamp).
  */
 
@@ -58,41 +58,4 @@
 	flex-shrink: 0;
 }
 
-/* @media print — pristine high-contrast paper white / black ink */
-@media print {
-	body > *:not(.print-layer) { display: none !important; }
-	html, body {
-		background: #ffffff !important;
-		color: #000000 !important;
-		color-scheme: light !important;
-		height: auto !important;
-		overflow: visible !important;
-	}
-	.print-layer {
-		display: block !important;
-		position: absolute !important;
-		left: 0 !important;
-		top: 0 !important;
-		width: 100% !important;
-		background: #ffffff !important;
-		color: #000000 !important;
-		padding: 0 !important;
-	}
-	.no-print { display: none !important; }
-	.print-content, .clinical-diary-print-sheet, .vde-043-print-sheet {
-		box-shadow: none !important;
-		max-height: none !important;
-		border: none !important;
-		background: #ffffff !important;
-		color: #000000 !important;
-	}
-	#print-043, #print-medical-card {
-		overflow: visible !important;
-		background: #ffffff !important;
-		color: #000000 !important;
-	}
-	.page-break-avoid {
-		page-break-inside: avoid !important;
-		break-inside: avoid !important;
-	}
-}
+/* A4 print stylesheet — pristine high-contrast paper white / black ink */

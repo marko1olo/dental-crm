@@ -23,7 +23,9 @@ import {
 	kopecksToRublesExact,
 } from "./pricelistCatalogData";
 import { PriceItemEditModal } from "../settings/pricesTab/PriceItemEditModal";
-import { DenteButton, DenteMoney } from "../ui";
+import { DenteButton, DenteMoney, DenteSelect } from "../ui";
+import { NetworkPricelistOverridesPanel } from "../../features/network-hq/NetworkPricelistOverridesPanel";
+import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
 import { BulkPriceAdjusterSheet } from "./pricelist/BulkPriceAdjusterSheet";
 import { PricelistStudioHeader } from "./pricelist/PricelistStudioHeader";
 import { PricelistStudioTableView } from "./pricelist/PricelistStudioTableView";
@@ -110,6 +112,24 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 	const [isBulkAdjustOpen, setIsBulkAdjustOpen] = useState(false);
+	const { isSoloDoctor, isMultiBranch, branches, activeClinicId } = useActiveBranchContext();
+	const [overrideBranchId, setOverrideBranchId] = useState<string>("");
+
+	const branchModeOptions = React.useMemo(
+		() => [
+			{ value: "", label: "Общий прайс сети" },
+			...branches.map((b) => ({
+				value: b.id,
+				label: `Филиал: ${b.name}`,
+			})),
+		],
+		[branches],
+	);
+
+	const effectiveOverrideBranch =
+		!isSoloDoctor && isMultiBranch
+			? branches.find((b) => b.id === (overrideBranchId || activeClinicId || "")) ?? null
+			: null;
 
 	if (!isOpen) return null;
 
@@ -207,6 +227,17 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 					<div className="pricelist-toolbar-stats text-xs text-[var(--muted)]">
 						Найдено: <strong>{filteredItems.length}</strong> из {items.length}
 					</div>
+					{!isSoloDoctor && isMultiBranch && (
+						<div className="w-56 shrink-0">
+							<DenteSelect
+								ariaLabel="Режим прайса филиала"
+								options={branchModeOptions}
+								value={effectiveOverrideBranch?.id ?? ""}
+								onChange={setOverrideBranchId}
+								testId="pricelist-branch-override-select"
+							/>
+						</div>
+					)}
 				</div>
 
 				{/* Мобильная лента категорий */}
@@ -267,24 +298,33 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 					</aside>
 
 					<main className="pricelist-items-container">
-						<PricelistStudioTableView
-							items={filteredItems}
-							searchQuery={searchQuery}
-							editingPriceId={editingPriceId}
-							inlinePriceInput={inlinePriceInput}
-							onStartEditPrice={(item) => {
-								setEditingPriceId(item.id);
-								setInlinePriceInput(kopecksToRublesExact(item.priceKopecks));
-							}}
-							onInlinePriceInputChange={setInlinePriceInput}
-							onInlinePriceSave={handleInlinePriceSave}
-							onCancelEditPrice={() => setEditingPriceId(null)}
-							onOpenEdit={handleOpenEdit}
-							onToggleActive={handleToggleActive}
-							selectedIds={selectedIds}
-							onToggleSelectItem={handleToggleSelectItem}
-							onToggleSelectAll={handleToggleSelectAll}
-						/>
+						{effectiveOverrideBranch ? (
+							<NetworkPricelistOverridesPanel
+								clinicId={effectiveOverrideBranch.id}
+								branchName={effectiveOverrideBranch.name}
+								searchQuery={searchQuery}
+								categoryFilter={selectedCategory}
+							/>
+						) : (
+							<PricelistStudioTableView
+								items={filteredItems}
+								searchQuery={searchQuery}
+								editingPriceId={editingPriceId}
+								inlinePriceInput={inlinePriceInput}
+								onStartEditPrice={(item) => {
+									setEditingPriceId(item.id);
+									setInlinePriceInput(kopecksToRublesExact(item.priceKopecks));
+								}}
+								onInlinePriceInputChange={setInlinePriceInput}
+								onInlinePriceSave={handleInlinePriceSave}
+								onCancelEditPrice={() => setEditingPriceId(null)}
+								onOpenEdit={handleOpenEdit}
+								onToggleActive={handleToggleActive}
+								selectedIds={selectedIds}
+								onToggleSelectItem={handleToggleSelectItem}
+								onToggleSelectAll={handleToggleSelectAll}
+							/>
+						)}
 					</main>
 				</div>
 

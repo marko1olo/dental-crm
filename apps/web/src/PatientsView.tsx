@@ -72,6 +72,11 @@ const ClinicalPhotoProtocolModal = lazy(() =>
 		default: module.ClinicalPhotoProtocolModal,
 	})),
 );
+const CrossOrgEmrConsentsCard = lazy(() =>
+	import("./features/network-hq/CrossOrgEmrConsentsCard").then((module) => ({
+		default: module.CrossOrgEmrConsentsCard,
+	})),
+);
 const FamilyWalletModal = lazy(() =>
 	import("./components/patients/family/FamilyWalletModal").then((module) => ({
 		default: module.FamilyWalletModal,
@@ -487,6 +492,17 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 					}
 				/>
 			</div>
+
+			{selectedPatient && (
+				<Suspense fallback={null}>
+					<div className="mt-4">
+						<CrossOrgEmrConsentsCard
+							patientId={selectedPatient.id}
+							patientName={selectedPatient.fullName}
+						/>
+					</div>
+				</Suspense>
+			)}
 
 			{/* Global / Sub-Modals (Lazily Loaded) */}
 			{isCreateModalOpen && (
