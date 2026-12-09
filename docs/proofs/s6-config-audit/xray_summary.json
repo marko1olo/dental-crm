@@ -1,0 +1,332 @@
+{
+  "generatedAt": "2026-12-06T23:13:10.260Z",
+  "framesTotal": 12,
+  "framesPassed": 0,
+  "framesFailed": 12,
+  "results": [
+    {
+      "frameName": "pc_clone_snapshots_light",
+      "label": "ИТ-Админ: Клон филиала и дифф-снимки",
+      "viewport": "1440x900",
+      "theme": "light",
+      "sizeBytes": 161712,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "OVERLAPPING_CONTROLS",
+          "message": "[pc_clone_snapshots_light (1440x900 light)] Наезд кнопок/FAB друг на друга (3 пар): \"Настроить с ИИ\" ∩ \"Клиника ДЕНТЕ Проф\" (107x30), \"Настроить с ИИ\" ∩ \"Филиал на Ленина\" (40x30), \"Дополнительные действия\" ∩ \"Филиал на Ленина\" (11x30).",
+          "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+        },
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[pc_clone_snapshots_light (1440x900 light)] Налезание текста друг на друга или вылет за рамку (4 шт.): \"Поиск\" ∩ \"Ctrl+K\" (26x13), \"Поиск\" ∩ \"Клонирование филиала и экспорт конфигура\" (35x15), \"Ctrl+K\" ∩ \"Клонирование филиала и экспорт конфигура\" (36x13).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[pc_clone_snapshots_light (1440x900 light)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Поиск или командаПоиск\" (span.truncate, scrollW=57>clientW=19).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "pc_owner_history_light",
+      "label": "Владелец: История изменений и снимки клонирования",
+      "viewport": "1440x900",
+      "theme": "light",
+      "sizeBytes": 161609,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[pc_owner_history_light (1440x900 light)] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Поиск\" ∩ \"Ctrl+K\" (26x13).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[pc_owner_history_light (1440x900 light)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Поиск или командаПоиск\" (span.truncate, scrollW=57>clientW=19).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[pc_owner_history_light (1440x900 light)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): schedule_frequency, daily_run_time, retention_copies_count, local_vault_directory, cloud_target, sanitize_support_bundle."
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "pc_owner_audit_light",
+      "label": "Владелец: Журнал событий аудита",
+      "viewport": "1440x900",
+      "theme": "light",
+      "sizeBytes": 155809,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[pc_owner_audit_light (1440x900 light)] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Поиск\" ∩ \"Ctrl+K\" (26x13).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[pc_owner_audit_light (1440x900 light)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Поиск или командаПоиск\" (span.truncate, scrollW=57>clientW=19).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[pc_owner_audit_light (1440x900 light)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): staff_unlock_success."
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "pc_clone_snapshots_dark",
+      "label": "ИТ-Админ: Клон филиала и дифф-снимки",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "sizeBytes": 160776,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "OVERLAPPING_CONTROLS",
+          "message": "[pc_clone_snapshots_dark (1440x900 dark)] Наезд кнопок/FAB друг на друга (3 пар): \"Настроить с ИИ\" ∩ \"Клиника ДЕНТЕ Проф\" (107x30), \"Настроить с ИИ\" ∩ \"Филиал на Ленина\" (40x30), \"Дополнительные действия\" ∩ \"Филиал на Ленина\" (11x30).",
+          "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+        },
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[pc_clone_snapshots_dark (1440x900 dark)] Налезание текста друг на друга или вылет за рамку (4 шт.): \"Поиск\" ∩ \"Ctrl+K\" (26x13), \"Поиск\" ∩ \"Клонирование филиала и экспорт конфигура\" (35x15), \"Ctrl+K\" ∩ \"Клонирование филиала и экспорт конфигура\" (36x13).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[pc_clone_snapshots_dark (1440x900 dark)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Поиск или командаПоиск\" (span.truncate, scrollW=57>clientW=19).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "pc_owner_history_dark",
+      "label": "Владелец: История изменений и снимки клонирования",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "sizeBytes": 160447,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[pc_owner_history_dark (1440x900 dark)] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Поиск\" ∩ \"Ctrl+K\" (26x13).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[pc_owner_history_dark (1440x900 dark)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Поиск или командаПоиск\" (span.truncate, scrollW=57>clientW=19).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[pc_owner_history_dark (1440x900 dark)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): schedule_frequency, daily_run_time, retention_copies_count, local_vault_directory, cloud_target, sanitize_support_bundle."
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "pc_owner_audit_dark",
+      "label": "Владелец: Журнал событий аудита",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "sizeBytes": 154712,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[pc_owner_audit_dark (1440x900 dark)] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Поиск\" ∩ \"Ctrl+K\" (26x13).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[pc_owner_audit_dark (1440x900 dark)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Поиск или командаПоиск\" (span.truncate, scrollW=57>clientW=19).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[pc_owner_audit_dark (1440x900 dark)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): staff_unlock_success."
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "mob_clone_snapshots_light",
+      "label": "ИТ-Админ: Клон филиала и дифф-снимки",
+      "viewport": "390x844",
+      "theme": "light",
+      "sizeBytes": 139179,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "OVERLAPPING_CONTROLS",
+          "message": "[mob_clone_snapshots_light (390x844 light)] Наезд кнопок/FAB друг на друга (2 пар): \"Все филиалы (HQ)HQ\" ∩ \"Экспорт JSON\" (75x38), \"Назад\" ∩ \"Загрузить JSON\" (86x32).",
+          "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+        },
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[mob_clone_snapshots_light (390x844 light)] Налезание текста друг на друга или вылет за рамку (4 шт.): \"Переход на расширенный график и матрицу \" ∩ \"Расписание\" (19x5), \"Переход на расширенный график и матрицу \" ∩ \"Пациенты\" (52x5), \"Переход на расширенный график и матрицу \" ∩ \"Приём\" (35x5).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[mob_clone_snapshots_light (390x844 light)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Клиника ДЕНТЕ Проф\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=122>clientW=81).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "mob_owner_history_light",
+      "label": "Владелец: История изменений и снимки клонирования",
+      "viewport": "390x844",
+      "theme": "light",
+      "sizeBytes": 136801,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "OVERLAPPING_CONTROLS",
+          "message": "[mob_owner_history_light (390x844 light)] Наезд кнопок/FAB друг на друга (1 пар): \"Откатить\" ∩ \"Ещё\" (5x30).",
+          "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[mob_owner_history_light (390x844 light)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Клиника ДЕНТЕ Проф\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=122>clientW=81).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[mob_owner_history_light (390x844 light)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): schedule_frequency, daily_run_time, retention_copies_count, local_vault_directory, cloud_target, sanitize_support_bundle."
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "mob_owner_audit_light",
+      "label": "Владелец: Журнал событий аудита",
+      "viewport": "390x844",
+      "theme": "light",
+      "sizeBytes": 144496,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[mob_owner_audit_light (390x844 light)] Налезание текста друг на друга или вылет за рамку (4 шт.): \"Применение конфигурации организации (3 и\" ∩ \"Расписание\" (15x15), \"Применение конфигурации организации (3 и\" ∩ \"Пациенты\" (52x15), \"Применение конфигурации организации (3 и\" ∩ \"Приём\" (35x15).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[mob_owner_audit_light (390x844 light)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Клиника ДЕНТЕ Проф\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=122>clientW=81).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[mob_owner_audit_light (390x844 light)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): staff_unlock_success."
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "mob_clone_snapshots_dark",
+      "label": "ИТ-Админ: Клон филиала и дифф-снимки",
+      "viewport": "390x844",
+      "theme": "dark",
+      "sizeBytes": 134814,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "OVERLAPPING_CONTROLS",
+          "message": "[mob_clone_snapshots_dark (390x844 dark)] Наезд кнопок/FAB друг на друга (2 пар): \"Все филиалы (HQ)HQ\" ∩ \"Экспорт JSON\" (76x36), \"Назад\" ∩ \"Загрузить JSON\" (86x32).",
+          "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+        },
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[mob_clone_snapshots_dark (390x844 dark)] Налезание текста друг на друга или вылет за рамку (4 шт.): \"Переход на расширенный график и матрицу \" ∩ \"Расписание\" (18x3), \"Переход на расширенный график и матрицу \" ∩ \"Пациенты\" (52x3), \"Переход на расширенный график и матрицу \" ∩ \"Приём\" (35x3).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[mob_clone_snapshots_dark (390x844 dark)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Клиника ДЕНТЕ Проф\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=122>clientW=81).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "mob_owner_history_dark",
+      "label": "Владелец: История изменений и снимки клонирования",
+      "viewport": "390x844",
+      "theme": "dark",
+      "sizeBytes": 134242,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "OVERLAPPING_CONTROLS",
+          "message": "[mob_owner_history_dark (390x844 dark)] Наезд кнопок/FAB друг на друга (1 пар): \"Откатить\" ∩ \"Ещё\" (6x29).",
+          "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[mob_owner_history_dark (390x844 dark)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Клиника ДЕНТЕ Проф\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=122>clientW=81).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[mob_owner_history_dark (390x844 dark)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): schedule_frequency, daily_run_time, retention_copies_count, local_vault_directory, cloud_target, sanitize_support_bundle."
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "frameName": "mob_owner_audit_dark",
+      "label": "Владелец: Журнал событий аудита",
+      "viewport": "390x844",
+      "theme": "dark",
+      "sizeBytes": 140717,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[mob_owner_audit_dark (390x844 dark)] Налезание текста друг на друга или вылет за рамку (4 шт.): \"Применение конфигурации организации (3 и\" ∩ \"Расписание\" (14x15), \"Применение конфигурации организации (3 и\" ∩ \"Пациенты\" (52x15), \"Применение конфигурации организации (3 и\" ∩ \"Приём\" (35x15).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        },
+        {
+          "code": "VIEWPORT_CLIPPED_CONTROLS",
+          "message": "[mob_owner_audit_dark (390x844 dark)] Обрезан текст кнопок/табов/заголовков (1 шт.): \"Клиника ДЕНТЕ Проф\" (h1.truncate.whitespace-nowrap.text-ellipsis, scrollW=122>clientW=81).",
+          "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+        }
+      ],
+      "warnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[mob_owner_audit_dark (390x844 dark)] Подозрительный текст в DOM (SNAKE_CASE_ENUM): staff_unlock_success."
+        }
+      ],
+      "runtimeErrors": []
+    }
+  ]
+}

@@ -47,6 +47,7 @@ export const REQUIRED_NAMESPACES = [
 	"clinical",
 	"billing",
 	"portal",
+	"print",
 	"settings",
 ];
 

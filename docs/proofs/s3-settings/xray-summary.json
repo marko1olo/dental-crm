@@ -1,0 +1,42 @@
+[
+  {
+    "passed": true,
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "UNDERSIZED_TOUCH_TARGET",
+        "message": "[1440x900-light] Мелкие интерактивные цели (< min px): 1 шт."
+      }
+    ],
+    "overflowPx": 0
+  },
+  {
+    "passed": true,
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "UNDERSIZED_TOUCH_TARGET",
+        "message": "[1440x900-dark] Мелкие интерактивные цели (< min px): 1 шт."
+      }
+    ],
+    "overflowPx": 0
+  },
+  {
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "overflowPx": 0
+  },
+  {
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "overflowPx": 0
+  },
+  {
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "overflowPx": 0
+  }
+]

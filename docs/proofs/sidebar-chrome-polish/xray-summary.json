@@ -1,0 +1,182 @@
+{
+  "generatedAt": "2026-12-06T23:15:12.022Z",
+  "targetsRequested": 70,
+  "targetsChecked": 2,
+  "targetsPassed": 0,
+  "targetsFailed": 2,
+  "checkedFrames": 8,
+  "passedFrames": 3,
+  "failedFrames": 5,
+  "results": [
+    {
+      "targetId": "001",
+      "group": "views",
+      "domain": "shift",
+      "component": "ShiftView",
+      "files": [
+        "apps/web/src/ShiftView.tsx"
+      ],
+      "vpKey": "desktop",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "targetId": "001",
+      "group": "views",
+      "domain": "shift",
+      "component": "ShiftView",
+      "files": [
+        "apps/web/src/ShiftView.tsx"
+      ],
+      "vpKey": "desktop",
+      "viewport": "1440x900",
+      "theme": "light",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "targetId": "001",
+      "group": "views",
+      "domain": "shift",
+      "component": "ShiftView",
+      "files": [
+        "apps/web/src/ShiftView.tsx"
+      ],
+      "vpKey": "mobile",
+      "viewport": "390x844",
+      "theme": "dark",
+      "passed": false,
+      "blockers": [
+        {
+          "code": "SPLASH_SCREEN_CAPTURED",
+          "message": "[001 ShiftView 390x844 dark] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!",
+          "hint": "Ты сфотографировал экран загрузки вместо реального интерфейса. Так делать — прямое враньё в пруфе: жди гидратации контента и исчезновения .boot-state/спиннера до screenshot()."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "targetId": "001",
+      "group": "views",
+      "domain": "shift",
+      "component": "ShiftView",
+      "files": [
+        "apps/web/src/ShiftView.tsx"
+      ],
+      "vpKey": "mobile",
+      "viewport": "390x844",
+      "theme": "light",
+      "passed": false,
+      "blockers": [
+        {
+          "code": "OVERLAPPING_CONTROLS",
+          "message": "[001 ShiftView 390x844 light] Наезд кнопок/FAB друг на друга (1 пар): \"Ожидают\" ∩ \"Ещё\" (53x31).",
+          "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+        },
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[001 ShiftView 390x844 light] Налезание текста друг на друга или вылет за рамку (4 шт.): \"Все (1)\" ∩ \"Расписание\" (9x10), \"Все (1)\" ∩ \"Пациенты\" (7x10), \"В кресле (0)\" ∩ \"Приём\" (35x10).",
+          "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "targetId": "004",
+      "group": "views",
+      "domain": "visit",
+      "component": "VisitView",
+      "files": [
+        "apps/web/src/VisitView.tsx",
+        "apps/web/src/components/visit/VisitEmkTab.tsx"
+      ],
+      "vpKey": "desktop",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "passed": false,
+      "blockers": [
+        {
+          "code": "SPLASH_SCREEN_CAPTURED",
+          "message": "[004 VisitView 1440x900 dark] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!",
+          "hint": "Ты сфотографировал экран загрузки вместо реального интерфейса. Так делать — прямое враньё в пруфе: жди гидратации контента и исчезновения .boot-state/спиннера до screenshot()."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "targetId": "004",
+      "group": "views",
+      "domain": "visit",
+      "component": "VisitView",
+      "files": [
+        "apps/web/src/VisitView.tsx",
+        "apps/web/src/components/visit/VisitEmkTab.tsx"
+      ],
+      "vpKey": "desktop",
+      "viewport": "1440x900",
+      "theme": "light",
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": [
+        "console.error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "console.error: [Dente] [networkUtils] HTTP 404 Not Found for /api/visits/01a24da2-823c-7413-9227-a974e43a145a/draft/autosave  "
+      ]
+    },
+    {
+      "targetId": "004",
+      "group": "views",
+      "domain": "visit",
+      "component": "VisitView",
+      "files": [
+        "apps/web/src/VisitView.tsx",
+        "apps/web/src/components/visit/VisitEmkTab.tsx"
+      ],
+      "vpKey": "mobile",
+      "viewport": "390x844",
+      "theme": "dark",
+      "passed": false,
+      "blockers": [
+        {
+          "code": "SPLASH_SCREEN_CAPTURED",
+          "message": "[004 VisitView 390x844 dark] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!",
+          "hint": "Ты сфотографировал экран загрузки вместо реального интерфейса. Так делать — прямое враньё в пруфе: жди гидратации контента и исчезновения .boot-state/спиннера до screenshot()."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    },
+    {
+      "targetId": "004",
+      "group": "views",
+      "domain": "visit",
+      "component": "VisitView",
+      "files": [
+        "apps/web/src/VisitView.tsx",
+        "apps/web/src/components/visit/VisitEmkTab.tsx"
+      ],
+      "vpKey": "mobile",
+      "viewport": "390x844",
+      "theme": "light",
+      "passed": false,
+      "blockers": [
+        {
+          "code": "SPLASH_SCREEN_CAPTURED",
+          "message": "[004 VisitView 390x844 light] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!",
+          "hint": "Ты сфотографировал экран загрузки вместо реального интерфейса. Так делать — прямое враньё в пруфе: жди гидратации контента и исчезновения .boot-state/спиннера до screenshot()."
+        }
+      ],
+      "warnings": [],
+      "runtimeErrors": []
+    }
+  ]
+}

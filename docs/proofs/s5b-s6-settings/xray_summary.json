@@ -1,0 +1,301 @@
+[
+  {
+    "name": "mob_root_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_root_light.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "mob_profile_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_profile_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[TEXT_COLLISION_OVERLAP] [mob_profile_light] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Смена пароля\" ∩ \"Пациенты\" (52x4)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "mob_clinic_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_clinic_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_clinic_light] Наезд кнопок/FAB друг на друга (1 пар): \"Стандартная клиникаКлиника 1-3 крес\" ∩ \"Ещё\" (57x55).",
+      "[TEXT_COLLISION_OVERLAP] [mob_clinic_light] Налезание текста друг на друга или вылет за рамку (5 шт.): \"Расписание по креслам и докторам с гибки\" ∩ \"Расписание\" (15x10), \"Расписание по креслам и докторам с гибки\" ∩ \"Пациенты\" (52x10), \"Расписание по креслам и докторам с гибки\" ∩ \"Приём\" (35x10)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "mob_team_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_team_light.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "mob_clinical_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_clinical_light.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "mob_finance_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_finance_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[TEXT_COLLISION_OVERLAP] [mob_finance_light] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Ассистент врача\" ∩ \"Пациенты\" (52x15)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "mob_hardware_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_hardware_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_hardware_light] Наезд кнопок/FAB друг на друга (1 пар): \"Рентген и визиографы\" ∩ \"Ещё\" (57x18)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "mob_integrations_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_integrations_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_integrations_light] Наезд кнопок/FAB друг на друга (1 пар): \"ВКонтактеНе настроенСообщения из со\" ∩ \"Ещё\" (40x55).",
+      "[TEXT_COLLISION_OVERLAP] [mob_integrations_light] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Сообщения из сообщества клиники\" ∩ \"Пациенты\" (50x12), \"Сообщения из сообщества клиники\" ∩ \"Приём\" (35x12), \"Сообщения из сообщества клиники\" ∩ \"Касса\" (28x12)."
+    ],
+    "warnings": [
+      "[mob_integrations_light] Подозрительный текст в DOM (SNAKE_CASE_ENUM): semi_auto, full_auto."
+    ]
+  },
+  {
+    "name": "mob_ai_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_ai_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_ai_light] Наезд кнопок/FAB друг на друга (1 пар): \"Автоматически скрывать ФИО, телефон\" ∩ \"Ещё\" (40x55).",
+      "[TEXT_COLLISION_OVERLAP] [mob_ai_light] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Перед отправкой текстового запроса персо\" ∩ \"Расписание\" (20x15), \"Перед отправкой текстового запроса персо\" ∩ \"Пациенты\" (52x15), \"Перед отправкой текстового запроса персо\" ∩ \"Приём\" (35x15)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "mob_data_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_data_light.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "mob_root_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_root_dark.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "mob_clinic_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_clinic_dark.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_clinic_dark] Наезд кнопок/FAB друг на друга (1 пар): \"Стандартная клиникаКлиника 1-3 крес\" ∩ \"Ещё\" (56x55).",
+      "[TEXT_COLLISION_OVERLAP] [mob_clinic_dark] Налезание текста друг на друга или вылет за рамку (5 шт.): \"Расписание по креслам и докторам с гибки\" ∩ \"Расписание\" (14x9), \"Расписание по креслам и докторам с гибки\" ∩ \"Пациенты\" (52x9), \"Расписание по креслам и докторам с гибки\" ∩ \"Приём\" (35x9)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "mob_hardware_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_hardware_dark.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_hardware_dark] Наезд кнопок/FAB друг на друга (1 пар): \"Рентген и визиографы\" ∩ \"Ещё\" (56x17)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "mob_integrations_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_integrations_dark.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_integrations_dark] Наезд кнопок/FAB друг на друга (1 пар): \"ВКонтактеНе настроенСообщения из со\" ∩ \"Ещё\" (39x55).",
+      "[TEXT_COLLISION_OVERLAP] [mob_integrations_dark] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Сообщения из сообщества клиники\" ∩ \"Пациенты\" (50x11), \"Сообщения из сообщества клиники\" ∩ \"Приём\" (35x11), \"Сообщения из сообщества клиники\" ∩ \"Касса\" (28x11)."
+    ],
+    "warnings": [
+      "[mob_integrations_dark] Подозрительный текст в DOM (SNAKE_CASE_ENUM): semi_auto, full_auto."
+    ]
+  },
+  {
+    "name": "mob_ai_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\mob_ai_dark.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "blockers": [
+      "[OVERLAPPING_CONTROLS] [mob_ai_dark] Наезд кнопок/FAB друг на друга (1 пар): \"Автоматически скрывать ФИО, телефон\" ∩ \"Ещё\" (39x55).",
+      "[TEXT_COLLISION_OVERLAP] [mob_ai_dark] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Перед отправкой текстового запроса персо\" ∩ \"Расписание\" (19x15), \"Перед отправкой текстового запроса персо\" ∩ \"Пациенты\" (52x15), \"Перед отправкой текстового запроса персо\" ∩ \"Приём\" (35x15)."
+    ],
+    "warnings": []
+  },
+  {
+    "name": "pc_it_vault_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_vault_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [
+      "[STYLE_BLOAT_CARDS] [pc_it_vault_light] Нагромождение стилей / радужное конфетти в карточках (1 шт.): section#workspace-content.workspace.view-settings (NESTED_BORDER_SOUP: nested bordered depth 4)."
+    ],
+    "warnings": [
+      "[pc_it_vault_light] Подозрительный текст в DOM (SNAKE_CASE_ENUM): api_key, bot_token."
+    ]
+  },
+  {
+    "name": "pc_it_clone_diff_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_clone_diff_light.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [
+      "[TEXT_COLLISION_OVERLAP] [pc_it_clone_diff_light] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Технический пульт: сейф секретов, клонир\" ∩ \"Инженерная консоль администратора\" (229x10)."
+    ],
+    "warnings": [
+      "[pc_it_clone_diff_light] Подозрительный текст в DOM (SNAKE_CASE_ENUM): allow_soft_negative_stock, api_key, grid_step_minutes."
+    ]
+  },
+  {
+    "name": "pc_it_queues_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_queues_light.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "pc_it_diagnostics_light",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_diagnostics_light.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "pc_it_vault_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_vault_dark.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [
+      "[STYLE_BLOAT_CARDS] [pc_it_vault_dark] Нагромождение стилей / радужное конфетти в карточках (1 шт.): section#workspace-content.workspace.view-settings (NESTED_BORDER_SOUP: nested bordered depth 4)."
+    ],
+    "warnings": [
+      "[pc_it_vault_dark] Подозрительный текст в DOM (SNAKE_CASE_ENUM): api_key, bot_token."
+    ]
+  },
+  {
+    "name": "pc_it_clone_diff_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_clone_diff_dark.png",
+    "passed": false,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [
+      "[TEXT_COLLISION_OVERLAP] [pc_it_clone_diff_dark] Налезание текста друг на друга или вылет за рамку (1 шт.): \"Технический пульт: сейф секретов, клонир\" ∩ \"Инженерная консоль администратора\" (229x10)."
+    ],
+    "warnings": [
+      "[pc_it_clone_diff_dark] Подозрительный текст в DOM (SNAKE_CASE_ENUM): allow_soft_negative_stock, api_key, grid_step_minutes."
+    ]
+  },
+  {
+    "name": "pc_it_queues_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_queues_dark.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [],
+    "warnings": []
+  },
+  {
+    "name": "pc_it_diagnostics_dark",
+    "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s5b-s6-settings\\pc_it_diagnostics_dark.png",
+    "passed": true,
+    "overflow": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "blockers": [],
+    "warnings": []
+  }
+]
