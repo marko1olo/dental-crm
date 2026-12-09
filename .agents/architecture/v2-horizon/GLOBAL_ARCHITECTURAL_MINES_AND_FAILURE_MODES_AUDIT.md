@@ -548,3 +548,44 @@
    - `MINE-19`: поднять `payments.legacy_advance_already_fiscalized` (тег `1215`) и Family-Phone Dedup из `0332` (`M7`) в ближайший DDL (`0320`).
 3. **Заменить стратегию LAN HTTPS в `H6` (`DENTAL_HARDWARE` §6.3 / §6.7):** перевести дефолтный транспорт на **Plex-Direct Wildcard DNS (`*.<clinicHexId>.lan.dentecrm.ru` + реальный Let's Encrypt cert) → 600ms race-check → `relay.dentecrm.ru` / S3**, оставив `Local Root CA (.mobileconfig)` исключительно как ручной режим для 100% air-gapped клиник без интернета (`MINE-14`).
 4. **Разделить владение `fleet_nodes` / `clinic_mobile_apps` (`MINE-02`):** глобальный Zero-PHI реестр `clinic_slug` / `android_package_id` / `fleet_nodes_global` и `ai_model_manifest_releases` (`ModelManifestV2`) → строго в `dente_control_plane`; `push_subscriptions` и локальные профили → строго в тенантной медБД (`FORCE RLS`).
+
+---
+
+## Раздел 7. Живая Ревизия Мин на `2026-12-09` (`HEAD = c4edc6c5bf`): Статус `MINE-01..27` + 8 Новых Системных Мин (`MINE-28..35`)
+
+> **Методология:** Инструментальная сверка живого `HEAD = c4edc6c5bf` (`2026-12-09`) — без «бумажных закрытий».
+
+### 7.1. Реальный статус `MINE-01..27` в живом `HEAD` (`2026-12-09`)
+- **✅ DEFUSED IN HEAD (`16` мин закрыты в коде):**
+  - `MINE-01` (DDL `0315..0335` + `0340` линейны, `check:migration-drift = 0`, `315` табл.)
+  - `MINE-02` (`ALLOWED_RELAY_ROUTES` расширен в `apps/cloud-relay/src/chunkProtocol.ts:379-430`, `dente_control_plane` отделён в `0332`)
+  - `MINE-04` (`revenue_autopilot` подключена в `serverModules/index.ts:234`; `GET /api/p/:code` строго read-only → `POST /api/p/:code` в `publicAppointmentActions.ts:514,656-663`)
+  - `MINE-05` (`allowed_egress_hosts`, запрет генерации `scripts/*.mjs`, Taint Tracking в `C1–C4` `0328`)
+  - `MINE-06` (`HARD_LOCK_TOOLS` внедрён в `apps/api/src/ai/harness/toolDispatcher.ts:59,206`, `calculate_anesthesia` снесён из `systemPromptBuilder.ts`, `totalRub` снесён из `mcpRegistry.ts`)
+  - `MINE-07` / `MINE-08` (`budgetTokens > 0` снесён, model-aware цены, BYOK fail-closed, `ModelManifestV2` Ed25519 sync `d7fb4e24a3`)
+  - `MINE-09` (`hookDepth <= 1`, `pending_doctor_review` в `0327/0328`)
+  - `MINE-12` (табло холла переведено на `resolveBillboardPatientDisplay` в `BillboardCabinetRow.tsx:4`; `isRfOrLocalUrl` в `aiPrivacyFirewall.ts:215-232` переведён с `.ru` TLD на явный `ALLOWED_RF_PROVIDER_HOSTS`)
+  - `MINE-14` (`127.0.0.1` снесён из `ChairsidePhotoQrBridgeModal.tsx`, дуальный фотомост `0329`)
+  - `MINE-16` (`API_HOST: resolvedApiHost` в `embeddedServerSupervisor.cjs:507`)
+  - `MINE-17` / `MINE-19` / `MINE-20` / `MINE-22` / `MINE-24` / `MINE-25` / `MINE-26` / `MINE-27` (реализованы в коде `0320`, `0329`, `0333`, `0334`, `0335`, `d7fb4e24a3`; физический HIL-прогон и деплой `relay` — в `PILOT-0`)
+
+- **🔴 STILL ARMED IN HEAD (`6` старых мин НЕ добиты до конца!):**
+  1. **`MINE-11` (`CRITICAL`):** [`apps/api/data/models/opg/abychkov_fdi.onnx`](file:///C:/Clinic_MVP/dental-crm/apps/api/data/models/opg/abychkov_fdi.onnx) и `liodon_best.onnx` (`134.8 МБ`, `AGPL-3.0`/Non-Commercial) **ВСЁ ЕЩЁ ЛЕЖАТ В РЕПОЗИТОРИИ** (даже при `403` в `publicAssetsRoutes.ts:192` это прямой блок Реестра российского ПО Минцифры!).
+  2. **`MINE-15` (`CRITICAL`):** [`electron/src/embeddedServerSupervisor.cjs:539`](file:///C:/Clinic_MVP/dental-crm/electron/src/embeddedServerSupervisor.cjs#L539) **ВСЁ ЕЩЁ ХАРДКОДИТ `["--max-old-space-size=1536", apiEntryPath]`** вместо динамического `MemoryTier` (`640 МБ` на 4 ГБ ПК)!
+  3. **`MINE-13` (`HIGH`):** [`apps/api/src/ai/treatmentPlan/neuralCommentaryCascade.ts:40-89`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/treatmentPlan/neuralCommentaryCascade.ts#L40-L89) прибит исключительно к `api.groq.com` и `generativelanguage.googleapis.com` — **0 РФ-фолбэка (`YandexGPT`/`GigaChat`)**!
+  4. **`MINE-10` (`HIGH`):** [`apps/api/src/routes/imaging/aiAnalysisRoutes.ts:259`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/imaging/aiAnalysisRoutes.ts#L259) всё ещё отдаёт поле **`diagnosisOrFinding`** (переименовать в `visualRegionNote` + добавить CI-гейт `check-med-device-redlines.mjs`).
+  5. **`MINE-18` (`HIGH`):** `SettingsSourcesTab.tsx:17` пишет `dente_dicomweb_endpoint` в `localStorage` вместо PG18; `useClinicQuery` в 24 файлах vs сотни `fetch()`; `ui-purity` UI Kit backlog = `2 776` контролов (вкл. `41` `clinical_admin_secret_leak` и `20` `inline_style_token_bypass`); `framer-motion` в `10` файлах.
+  6. **`MINE-23` (`CRITICAL Pre-Launch`):** юридические гейты (ФИПС 42/44 класс ТЗ, РКН, Реестр ПО Минцифры) не пройдены физически.
+
+### 7.2. Новые Системные Мины `2026–2027` (`MINE-28` .. `MINE-35`)
+
+| ID | Sev | Суть новой мины (подтверждено фактами `2026-12-09`) | Реалистичный сценарий отказа | Волна обезвреживания & Гейт |
+|---|---|---|---|---|
+| **`MINE-28`** | 🔴 CRIT | **Ожирение репозитория (`Repo & DevEx Obesity`):** `docs/proofs/` = **`1 761.5 МБ` (`9 219` файлов)** в git + `scripts/` = **`1 719` файлов** + `134.8 МБ` `.onnx` | Падение скорости `git`/`CI`, раздувание клона до гигабайтов, деградация поиска агентов и HDD | **`PILOT-0 (A1)`:** вынос `docs/proofs/` в S3 (`.gitignore`), санация `scripts/` до `<= 60`, `git rm *.onnx` |
+| **`MINE-29`** | 🔴 CRIT | **Парадокс «315 таблиц без 1-й живой клиники» (`Feature Inflation vs Cognitive Load`):** 40+ студий рискуют перегрузить врача и сломать `Time-to-First-Receipt <= 15 мин` | Администратор на пилоте путается в 30 лишних вкладках и требует вернуть IDENT на 3-й день | **`PILOT-0 (A4)`:** жёсткий `Progressive Disclosure` (0px модулей `v3` в `solo_doctor`/малой клинике), фокус на 5 экранах Первого Дня |
+| **`MINE-30`** | 🟠 HIGH | **`644` роута (`37%`) на `defineStreamRoute` + `OpenAPI` в дрейфе (`EXIT 1`) + `DENTE_STRICT_TENANT_DB_TRAP` выключен в тестах** | Утечка соединений `pg.Pool (max: 10)` под нагрузкой + сломанные типы клиентов Web/Android/Partners | **`PILOT-0 (A1/A2)`:** сжать `defineStreamRoute` до `<= 120` реальных стримов, зашить `openapi:generate --check` в CI, включить `STRICT_DB_TRAP=1` |
+| **`MINE-31`** | 🔴 CRIT | **Слепота в бою (`Zero-Production-Telemetry Blindness`):** нет Zero-PHI телеметрии реальных клиник (`p95` SQL, `RAM RSS`, краши Electron, отказы ККТ/СБП) | О поломках первых 10 клиник узнаём из гневных звонков в субботу, а не из дашборда | **`V4-1` (MVP-телеметрия уже в `PILOT-0 A3`):** Zero-PHI Heartbeat в `dente_control_plane` + Canary rollout `1% → 10% → 100%` |
+| **`MINE-32`** | 🔴 CRIT | **Стена Windows SmartScreen & AV:** неподписанный EV-сертификатом `.exe` блокируется красным экраном Windows Defender при скачивании | 60% клиник закрывают инсталлятор на 1-й секунде до запуска мастера | **`PILOT-0 (A3)`:** EV Code Signing сертификат + зеркало релизов в Selectel S3 (без GitHub) + RuStore для `.apk` |
+| **`MINE-33`** | 🟠 HIGH | **Ожирение шапок главных экранов врача (`Chrome Obesity`):** `VisitTabNav.tsx` (`220px`, `2 Primary CTA`, склейка текста) и `PatientCardModalHeader.tsx` (`227px`, 2 ряда табов, `0,00 ₽` бейдж) | На массовом ноутбуке врача `1366×768` шапка съедает ~30% высоты экрана, скрывая одонтограмму и дневник | **`PILOT-0 (A2)`:** сжать обе шапки до `<= 110px`, строго `1 Primary CTA`, 0 бейджей `0,00 ₽` + 4-State PNG |
+| **`MINE-34`** | 🟠 HIGH | **Разрыв «Живого ИИ из коробки»:** клиент `ModelManifestV2` и `On-Device STT` написаны, но `relay.dentecrm.ru` Sealed AI Gateway не развёрнут, а нативный `sherpa-onnx`/`whisper-cli` не поставляется | В день 1 пилота голосовой ввод падает на `webkitSpeechRecognition` или требует BYOK-ключ от врача | **`PILOT-0 (A3)`:** деплой `relay.dentecrm.ru` + `ModelManifestV2` CDN + поставка нативного бинарника STT + UI `photo_triage` |
+| **`MINE-35`** | 🟠 HIGH | **Бутылочное горлышко соло-основателя (`Support Storm at 20+ Clinics`):** без L0 самолечения и `DENTE Academy` на 25-й клинике поддержка сожрёт 100% времени разработки | Остановка развития продукта на этапе первых продаж | **`V4-1` + `P2/P3`:** `L0 AI Support Doctor` поверх `Support Bundle` + `Saturday Cashbox Medic` + `DENTE Academy` |
