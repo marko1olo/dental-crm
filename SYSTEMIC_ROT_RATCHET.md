@@ -12,7 +12,7 @@
 ## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ (`2026-12-10`, 3 открытых слота Неонов: 1 в работе + 2 на паузе)
 
 - 🔒 `[Neon-W07-ScheduleUiKitAndLastSecretPurge]` (`a80c754c`, в работе) — `W07` (`apps/web/src/components/schedule/**`, `scheduleApi.ts` — обнуление последних `5` `adminSecret`, последнего `1` `inline_style`, `44` `fetch` и `513` raw контролов) — `10.12`
-- 🔒 `[Neon-W17W09-Ddl0343CisI18nKnd1151156PdnAndSwissPrint]` (`ceefca6f`, пауза) — `W17` (`DDL 0343`, `packages/shared/src/i18n/**` — 6 валют СНГ, БИН/ИИН mod11, 17-зн. ИКПУ) & `W09` (`services/documents/ndfl*`, `routes/documents/**`, `components/documents/**`, `features/print/**` — `Swiss Print Kit A4`, КНД `1151156` Код 1/2, отдельное согласие ПДн `420-ФЗ`, отказ ЕГИСЗ) — `10.12`
+- 🔒 `[Neon-W17W09-Ddl0343CisI18nKnd1151156PdnAndSwissPrint]` (`ceefca6f`, в работе) — `W17` (`DDL 0343`, `packages/shared/src/i18n/**` — 6 валют СНГ, БИН/ИИН mod11, 17-зн. ИКПУ) & `W09` (`services/documents/ndfl*`, `routes/documents/**`, `components/documents/**`, `features/print/**` — `Swiss Print Kit A4`, КНД `1151156` Код 1/2, отдельное согласие ПДн `420-ФЗ`, отказ ЕГИСЗ) — `10.12`
 - 🔒 `[Neon-W21-Distributed3WayToothMergeTempIdResolverAndQuotaGuard]` (`61f36d51`, пауза) — `W21` (`packages/shared/src/sync/**`, `apps/web/src/services/offline/**`, `apps/web/src/components/offline/**`, `apps/api/src/services/sync/**` — `Per-Tooth 3-Way Merge` + `Grow-Only Set` аллергий + топологический `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog`) — `10.12`
 
 ### ✅ Свежезакрытые Волны (`09–10.12.2026`, в `origin/main`):
