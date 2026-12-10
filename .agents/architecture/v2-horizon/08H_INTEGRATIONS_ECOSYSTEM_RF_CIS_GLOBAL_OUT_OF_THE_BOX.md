@@ -136,3 +136,60 @@
 3. **НИКОГДА не печатай 2 чека на 1 онлайн-оплату!** При подключении Т-Банка / ЮKassa жёстко проверяй `fiscalizationOwner` — либо чек бьёт шлюз (передаём `Receipt`), либо наша ККТ (НЕ передаём `Receipt` в шлюз).
 4. **НИКОГДА не храни чужие API-ключи в открытом виде в БД/логах/фронте!** Строго `clinicSecretVaultService` (шифрование `KeyRing` / Windows DPAPI), на фронт отдаётся только маска `••••9f2a` + кнопка «Проверить подключение».
 5. **НИКОГДА не отправляй диагнозы/снимки/ФИО в публичные фиды (Яндекс/2ГИС/ПроДокторов), Google Calendar по умолчанию и незащищённые SMS/мессенджеры!**
+
+---
+
+## РАЗДЕЛ 6. ТОЧНЫЕ SQL-КОНТРАКТЫ (`FORCE RLS`), TYPESCRIPT-ИНТЕРФЕЙСЫ ШИН И ЕДИНЫЙ UI «ПОДКЛЮЧЕНИЯ КЛИНИКИ»
+
+### 6.1. Единая Схема Хранения Интеграций (`FORCE RLS`, без секретов в открытом тексте!)
+Чтобы каждый новый провайдер (Т-Банк, ЮKassa, МегаФон, Wazzup24, Яндекс Карты, Kaspi, Payme) НЕ плодил по 4 новых таблицы-клона, в `apps/api/src/db/schema/integrationsHub.ts` используется единая нормализованная тройка таблиц:
+1. **`integration_connections`** (`id uuid PRIMARY KEY DEFAULT uuidv7()`, `organization_id uuid NOT NULL`, `branch_id uuid NULL`, `domain text NOT NULL` [`acquiring | telephony | messenger | aggregator | fiscal | backoffice | calendar`], `provider_code text NOT NULL` [`tbank | yookassa | alfa | tochka | kaspi | payme | click | stripe | megafon | beeline | mts_exolve | sipuni | wazzup24 | green_api | pact | yandex_maps | two_gis | sberhealth | napopravku | cloudkassir | komtet | diadoc | sbis | google_caldav`], `status text NOT NULL` [`draft | active | degraded | disabled`], `public_config jsonb NOT NULL DEFAULT '{}'` — только несекретные параметры: `terminalKey`, `shopId`, `fiscalizationOwner`, `rfMessengersOnly`, `zeroPhiCalendar`, `secret_vault_ref uuid NOT NULL` — ссылка на шифрованный конверт в `clinic_secret_vault`, `last_health_check_at timestamptz`, `last_error_code text`, `created_at timestamptz`, `updated_at timestamptz`).
+2. **`acquiring_payment_links`** (`id uuid PRIMARY KEY DEFAULT uuidv7()`, `organization_id uuid NOT NULL`, `invoice_id uuid NOT NULL REFERENCES patient_invoices(id) ON DELETE RESTRICT`, `provider_code text NOT NULL`, `provider_payment_id text NOT NULL`, `idempotency_key text NOT NULL`, `amount_kopecks bigint NOT NULL CHECK (amount_kopecks > 0)`, `currency_code text NOT NULL DEFAULT 'RUB'`, `fiscalization_owner text NOT NULL` [`local_kkt | acquirer_cloud_kkt`], `status text NOT NULL`, `rrn text`, `confirmation_url text`, `paid_at timestamptz`, `UNIQUE (organization_id, idempotency_key)`, `UNIQUE (organization_id, provider_code, provider_payment_id)`).
+3. **`aggregator_booking_events`** (`id uuid PRIMARY KEY DEFAULT uuidv7()`, `organization_id uuid NOT NULL`, `aggregator_code text NOT NULL`, `external_booking_id text NOT NULL`, `appointment_id uuid REFERENCES appointments(id) ON DELETE RESTRICT`, `event_type text NOT NULL` [`slot_clicked | booked | confirmed | visited | canceled | no_show`], `utm_source text`, `commission_expected_kopecks bigint NOT NULL DEFAULT 0`, `synced_at timestamptz NOT NULL DEFAULT now()`, `UNIQUE (organization_id, aggregator_code, external_booking_id, event_type)`).
+
+### 6.2. Канонические TypeScript-Контракты Реестра Адаптеров (Ноль `any`!)
+```ts
+export interface IntegrationHealthProbeResult {
+	readonly ok: boolean;
+	readonly latencyMs: number;
+	readonly humanMessageRu: string; // Спокойный человеческий текст для UI ("Связь с Т-Банком работает", 0 стектрейсов!)
+	readonly errorCode?: string | undefined;
+}
+
+export interface AcquiringCreateOrderInput {
+	readonly organizationId: string;
+	readonly invoiceId: string;
+	readonly idempotencyKey: string; // UUIDv7
+	readonly amountKopecks: bigint;
+	readonly currencyCode: "RUB" | "KZT" | "UZS" | "BYN" | "AMD" | "KGS" | "AED" | "EUR" | "USD";
+	readonly fiscalizationOwner: "local_kkt" | "acquirer_cloud_kkt";
+	readonly receiptLines: readonly {
+		readonly name: string;
+		readonly quantity: bigint;
+		readonly unitPriceKopecks: bigint;
+		readonly netKopecks: bigint;
+		readonly vatRate: string;
+		readonly ikpuCode17?: string | undefined; // Обязательно для UZ!
+	}[];
+	readonly customerPhone?: string | undefined;
+	readonly customerEmail?: string | undefined;
+	readonly returnUrl: string;
+}
+
+export interface AcquiringWebhookVerifiedEvent {
+	readonly providerCode: string;
+	readonly providerPaymentId: string;
+	readonly eventType: "succeeded" | "canceled" | "refunded" | "partial_refunded";
+	readonly amountKopecks: bigint;
+	readonly rrn?: string | undefined;
+	readonly occurredAtIso: string;
+}
+```
+
+### 6.3. Матрица Ошибок и Retry-Политика Внешних Адаптеров
+- **Transient (`429`, `502`, `503`, `504`, `ECONNRESET`, `ETIMEDOUT`):** экспоненциальный бэкофф `2s → 10s → 30s → 2m → 10m` в фоновой очереди (строго с тем же `Idempotency-Key` / `crmMessageId`!), максимум 6 попыток; после 6-й — запись в DLQ + спокойное уведомление администратору.
+- **Permanent (`400`, `401`, `403`, `404`, `422`):** **0 бессмысленных ретраев!** Перевод `integration_connections.status = 'degraded'`, понятное действие в UI («Истёк ключ подключения Wazzup24 — обновите ключ в Настройках → Подключения»).
+- **UI-принцип `8zg` для экрана «Настройки → Подключения»:**
+  - Карточки разделены на 5 человеческих вкладок: **«Оплата и банки»**, **«Телефония»**, **«Мессенджеры»**, **«Карты и агрегаторы»**, **«Касса, 1С и оборудование»**.
+  - Внутри каждой карточки максимум 3–4 поля + кнопка **«Проверить подключение»** (реальный вызов `healthProbe()`, никаких фейковых `setTimeout`!) + зелёный/жёлтый бейдж состояния.
+  - В режиме `solo_doctor` сложные сетевые/ЭДО/amoCRM карточки свёрнуты в спойлер «Дополнительные подключения», чтобы соло-врач видел в первую очередь только СБП/Т-Банк, Telegram/WhatsApp, Google/Apple Календарь и ККТ.
