@@ -1,0 +1,212 @@
+# ==============================================================================
+# DENTE CRM — RF PRODUCTION CADDYFILE (6 RUSSIAN DOMAINS, 0 FOREIGN CDN)
+# ==============================================================================
+# DNS Authority: Russian NS (Selectel DNS / Timeweb DNS) — ZERO Cloudflare!
+# TLS: Automatic Let's Encrypt primary + ZeroSSL fallback (DNS-01 for wildcards)
+# Critical Streaming Rule: flush_interval -1 on ALL SSE / Agent / Speech / AI Gateway routes!
+# ==============================================================================
+
+{
+	email {$ACME_EMAIL:ops@dentecrm.ru}
+	admin 127.0.0.1:2019
+	# Automatic fallback between Let's Encrypt and ZeroSSL if primary ACME endpoint degrades
+	cert_issuer acme
+	cert_issuer zerossl
+}
+
+# Strict security headers + self-only CSP (ZERO Google Fonts, Cloudflare, jsDelivr, unpkg, GitHub)
+(dente_security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://app.dentecrm.ru https://relay.dentecrm.ru https://portal.dentecrm.ru wss://app.dentecrm.ru wss://relay.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "microphone=(self), camera=(self), geolocation=(), payment=()"
+		-Server
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 1. PRIMARY CLINICAL WEB SPA + API (app.dentecrm.ru)
+# ------------------------------------------------------------------------------
+app.dentecrm.ru {
+	import dente_security_headers
+
+	# Unbuffered streaming routes — flush_interval -1 guarantees zero SSE/audio chunk buffering
+	handle /api/agent/* {
+		reverse_proxy dente-api-1:4100 dente-api-2:4100 {
+			lb_policy least_conn
+			health_uri /api/health
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /api/speech/* {
+		reverse_proxy dente-api-1:4100 dente-api-2:4100 {
+			lb_policy least_conn
+			health_uri /api/health
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /api/events/sse* {
+		reverse_proxy dente-api-1:4100 dente-api-2:4100 {
+			lb_policy least_conn
+			health_uri /api/health
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /ai-gateway/* {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Standard REST API routes (buffered + zstd/gzip compression)
+	handle /api/* {
+		encode zstd gzip
+		reverse_proxy dente-api-1:4100 dente-api-2:4100 {
+			lb_policy least_conn
+			health_uri /api/health
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Clinical React 19 SPA static bundle (100% self-hosted assets)
+	handle {
+		encode zstd gzip
+		reverse_proxy dente-web:80
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 2. ZERO-PHI SEALED AI GATEWAY & CLINIC TUNNEL RELAY (relay.dentecrm.ru)
+# ------------------------------------------------------------------------------
+relay.dentecrm.ru {
+	import dente_security_headers
+
+	handle /ai-gateway/* {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /manifests/model-manifest-v2.json {
+		encode zstd gzip
+		header Cache-Control "public, max-age=300, must-revalidate"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 3. RU RELEASES & ON-DEVICE STT WEIGHTS MIRROR (updates.dentecrm.ru)
+#    Serves Windows .exe, Android .apk, manifest.sig (Ed25519), GigaAM-v3 / Moonshine v2
+#    Zero GitHub Releases / Cloudflare dependency!
+# ------------------------------------------------------------------------------
+updates.dentecrm.ru {
+	import dente_security_headers
+	encode zstd gzip
+
+	header {
+		Cache-Control "public, max-age=300"
+		X-Dente-Update-Mirror "ru-s3-primary"
+	}
+
+	reverse_proxy {$UPDATES_S3_UPSTREAM:s3.ru-1.storage.selcloud.ru} {
+		header_up Host {$UPDATES_S3_HOST:dente-releases-public.s3.ru-1.storage.selcloud.ru}
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 4. PATIENT PORTAL, PRE-VISIT INTAKE & TELEGRAM MINI APP (portal.dentecrm.ru)
+# ------------------------------------------------------------------------------
+portal.dentecrm.ru {
+	import dente_security_headers
+
+	handle /api/events/sse* {
+		reverse_proxy dente-api-1:4100 dente-api-2:4100 {
+			lb_policy least_conn
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /api/* {
+		encode zstd gzip
+		reverse_proxy dente-api-1:4100 dente-api-2:4100 {
+			lb_policy least_conn
+			health_uri /api/health
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy dente-web:80
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 5. PUBLIC ZERO-PHI INFRASTRUCTURE STATUS PAGE (status.dentecrm.ru)
+# ------------------------------------------------------------------------------
+status.dentecrm.ru {
+	import dente_security_headers
+	encode zstd gzip
+
+	reverse_proxy {$STATUS_UPSTREAM:uptime-kuma:3001} {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 6. PLEX-DIRECT CLINIC LAN WILDCARD TLS (*.lan.dentecrm.ru — MINE-09)
+#    Preserves stable HTTPS Origin for offline outbox & getUserMedia mic on LAN tablets
+# ------------------------------------------------------------------------------
+*.lan.dentecrm.ru {
+	import dente_security_headers
+
+	tls {
+		issuer acme {
+			# DNS-01 via Russian authoritative DNS (Selectel / Timeweb module in custom Caddy build)
+			dns {$RU_DNS_PROVIDER:selectel} {$RU_DNS_API_TOKEN:}
+		}
+		issuer zerossl {
+			dns {$RU_DNS_PROVIDER:selectel} {$RU_DNS_API_TOKEN:}
+		}
+	}
+
+	handle /health {
+		respond "DENTE LAN TLS Origin Authority Active" 200
+	}
+
+	handle {
+		respond "Resolve clinic LAN node via local Plex-Direct DNS A-record" 421
+	}
+}

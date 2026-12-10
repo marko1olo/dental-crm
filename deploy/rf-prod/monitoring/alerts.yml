@@ -1,0 +1,116 @@
+# ==============================================================================
+# DENTE CRM — RF PRODUCTION ALERTING RULES (VICTORIAMETRICS / PROMETHEUS)
+# ==============================================================================
+# Node 3 Monitoring Stack (2 vCPU / 4 GB RAM, ~1 800 RUB/mo)
+# Routing: Zero-PHI Telegram alerts (tokens, phones, patient names REDACTED in Loki/Alertmanager)
+# ==============================================================================
+
+groups:
+  - name: dente-rf-prod-infrastructure
+    interval: 30s
+    rules:
+      - alert: DenteDiskSpaceWarning
+        expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) > 0.80
+        for: 5m
+        labels:
+          severity: warning
+          contour: rf-prod
+        annotations:
+          summary: "Disk usage above 80% on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Free disk space is below 20%. Inspect PG18 WAL archive and media storage."
+
+      - alert: DenteDiskSpaceCritical
+        expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) > 0.90
+        for: 2m
+        labels:
+          severity: critical
+          contour: rf-prod
+        annotations:
+          summary: "CRITICAL: Disk usage above 90% on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Immediate cleanup or volume expansion required to prevent PG18 WAL ENOSPC panic."
+
+      - alert: DenteNtpClockSkewHigh
+        expr: abs(node_timex_offset_seconds) > 0.5
+        for: 3m
+        labels:
+          severity: critical
+          contour: rf-prod
+        annotations:
+          summary: "NTP clock skew > 0.5s on {{ $labels.instance }}"
+          description: "Clock drift threatens Ed25519 manifest signatures and short-lived auth tokens (MINE-24)."
+
+  - name: dente-rf-prod-postgres18
+    interval: 30s
+    rules:
+      - alert: DentePg18WalArchiveLagHigh
+        expr: (time() - pg_stat_archiver_last_archived_time) > 300 or increase(pg_stat_archiver_failed_count[10m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          contour: tenant-phi
+        annotations:
+          summary: "PG18 WAL-G archive lag > 5m or failed WAL push on {{ $labels.instance }}"
+          description: "3-2-1 RPO target is at risk. Check RU S3 connectivity and wal-g sidecar logs."
+
+      - alert: DentePg18ConnectionsNearLimit
+        expr: (sum(pg_stat_activity_count) / pg_settings_max_connections) > 0.85
+        for: 3m
+        labels:
+          severity: warning
+          contour: tenant-phi
+        annotations:
+          summary: "PG18 active connections > 85% of max_connections"
+          description: "Verify API pool sizing (max: 10 per replica) and check for leaked transactions."
+
+      - alert: DenteWalgNightlyBackupStale
+        expr: (time() - dente_walg_last_full_backup_timestamp_seconds) > 93600
+        for: 15m
+        labels:
+          severity: critical
+          contour: tenant-phi
+        annotations:
+          summary: "PG18 nightly encrypted WAL-G backup overdue (> 26h)"
+          description: "Run deploy/rf-prod/backup/walg-cron.sh --full and inspect S3 credentials."
+
+      - alert: DenteWalgRestoreDrillStale
+        expr: (time() - dente_walg_last_restore_drill_timestamp_seconds) > 691200
+        for: 1h
+        labels:
+          severity: warning
+          contour: tenant-phi
+        annotations:
+          summary: "Weekly automated PG18 Restore Drill has not passed in > 8 days"
+          description: "Execute deploy/rf-prod/backup/restore-drill-smoke.sh to certify 3-2-1 recoverability."
+
+  - name: dente-rf-prod-api-and-tls
+    interval: 30s
+    rules:
+      - alert: DenteApiHttp5xxRateHigh
+        expr: (sum(rate(http_requests_total{job="dente-api",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{job="dente-api"}[5m])), 1)) > 0.01
+        for: 3m
+        labels:
+          severity: critical
+          contour: tenant-phi
+        annotations:
+          summary: "dente-api HTTP 5xx error rate exceeded 1% over 5m"
+          description: "Inspect dente-api-1 and dente-api-2 structured logs and PG18 slow queries."
+
+      - alert: DenteTlsCertificateExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) < 1209600
+        for: 15m
+        labels:
+          severity: critical
+          contour: edge-tls
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in < 14 days"
+          description: "Check Caddy ACME Let's Encrypt / ZeroSSL issuer and RU DNS-01 credentials."
+
+      - alert: DenteControlPlaneRelayDown
+        expr: up{job="cloud-relay"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          contour: control-plane-zero-phi
+        annotations:
+          summary: "Zero-PHI cloud-relay is unreachable"
+          description: "Sealed AI Gateway and CGNAT clinic tunnels are degraded; local clinic LAN nodes continue offline."

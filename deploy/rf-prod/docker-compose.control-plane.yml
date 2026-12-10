@@ -1,0 +1,164 @@
+# ==============================================================================
+# DENTE CRM — RF PRODUCTION CLUSTER: NODE 2 (ZERO-PHI CONTROL PLANE & RELAY)
+# ==============================================================================
+# Target Hosting: Separate RU Cloud VM (4 vCPU / 8 GB RAM / 80 GB NVMe, ~4 200 RUB/mo)
+#
+# CRITICAL SECURITY ISOLATION (152-FZ / MINE-02):
+#   1. ZERO patient PHI is ever stored on this node (0 names, 0 phones, 0 diagnoses).
+#   2. Stores strictly: clinic licenses, tariffs, branch_leases, ModelManifestV2,
+#      AI token usage counters, fleet_node_telemetry_snapshots, k-anonymous benchmarks.
+#   3. Physically deployed on a separate VPC/network with ZERO route or DNS entry to
+#      Node 1 medical database (dente_tenant_med). Compromising edge relay CANNOT reach PHI.
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # POSTGRESQL 18 CONTROL PLANE DB (ZERO-PHI ONLY, data-checksums, scram-sha-256)
+  # ----------------------------------------------------------------------------
+  pg18-control-plane:
+    image: postgres:18-bookworm
+    container_name: dente-rf-pg18-control-plane
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 512mb
+    mem_limit: 3g
+    cpus: "2.0"
+    expose:
+      - "5432"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+      - /var/run/postgresql:rw,nosuid,size=64m
+    environment:
+      - TZ=${TZ:-Europe/Moscow}
+      - POSTGRES_DB=${PG_CONTROL_PLANE_DB:-dente_control_plane}
+      - POSTGRES_USER=${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required}
+      - POSTGRES_PASSWORD=${PG_CONTROL_PLANE_PASSWORD:?PG_CONTROL_PLANE_PASSWORD is required}
+      - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
+      - POSTGRES_INITDB_ARGS=--data-checksums --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8
+    command:
+      - postgres
+      - -c
+      - io_method=io_uring
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_connections=60
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+    volumes:
+      - pg18_control_plane_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required} -d ${PG_CONTROL_PLANE_DB:-dente_control_plane}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - dente-control-plane-db-net
+
+  # ----------------------------------------------------------------------------
+  # CLOUD RELAY & SEALED AI GATEWAY (ZERO-PHI, ED25519 MANIFEST SIGNING)
+  # ----------------------------------------------------------------------------
+  cloud-relay:
+    build:
+      context: ../services/cloud-relay
+      dockerfile: Dockerfile
+    image: ${DENTE_CLOUD_RELAY_IMAGE:-dente-cloud-relay:rf-prod}
+    container_name: dente-rf-cloud-relay
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1536m
+    cpus: "1.5"
+    ports:
+      - "${RELAY_BIND_HOST:-127.0.0.1}:4000:4000"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    environment:
+      - NODE_ENV=production
+      - NODE_OPTIONS=--max-old-space-size=1024
+      - PORT=4000
+      - TZ=${TZ:-Europe/Moscow}
+      - CONTROL_PLANE_DATABASE_URL=postgresql://${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required}:${PG_CONTROL_PLANE_PASSWORD:?PG_CONTROL_PLANE_PASSWORD is required}@pg18-control-plane:5432/${PG_CONTROL_PLANE_DB:-dente_control_plane}?sslmode=prefer
+      - RELAY_AUTH_TOKEN=${RELAY_AUTH_TOKEN:?RELAY_AUTH_TOKEN is required}
+      - CONTROL_PLANE_ADMIN_SECRET=${CONTROL_PLANE_ADMIN_SECRET:?CONTROL_PLANE_ADMIN_SECRET is required}
+      - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
+      - SEALED_AI_GATEWAY_ENABLED=true
+      - ZERO_PHI_STRICT_MODE=true
+    depends_on:
+      pg18-control-plane:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+    networks:
+      - dente-control-plane-edge-net
+      - dente-control-plane-db-net
+
+  # ----------------------------------------------------------------------------
+  # COREDNS AUTHORITATIVE ZONE FOR *.lan.dentecrm.ru (PLEX-DIRECT LAN TLS)
+  # ----------------------------------------------------------------------------
+  coredns-lan:
+    image: coredns/coredns:1.12.0
+    container_name: dente-rf-coredns-lan
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.5"
+    ports:
+      - "${LAN_DNS_BIND_HOST:-127.0.0.1}:5353:53/udp"
+      - "${LAN_DNS_BIND_HOST:-127.0.0.1}:5353:53/tcp"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD", "/coredns", "-version"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - dente-control-plane-edge-net
+
+volumes:
+  pg18_control_plane_data:
+
+networks:
+  # Edge ingress/egress for relay and LAN DNS
+  dente-control-plane-edge-net:
+    driver: bridge
+  # Strictly isolated Zero-PHI DB network (completely separate from Node 1 medical DB)
+  dente-control-plane-db-net:
+    driver: bridge
+    internal: true
