@@ -1,11 +1,12 @@
-# 🗺️ DENTE CRM — Генеральный Мастер-План к Релизу: 42 Подробные Волны (`W01 → W42`)
+# 🗺️ DENTE CRM — Генеральный Мастер-План к Релизу: 48 Подробных Волн (`W01 → W48`, 6 Томов `08A..08F`)
 
-> **Дата актуализации:** `2026-12-10` | **Базовый срез:** `HEAD = da9a9f2fa1+` (`315` табл., `4 942` кол., `14 755` дин. импортов, `20 763` теста, `TOTAL DEBT = 5 420`)
-> **Принцип архитектуры:** Неоны заложили контракты, законы 2025–2026 и минные карты — **Гидрогены (`Medium`)** и **Неоны (`High`)** берут любую волну ниже из 4 подробных томов (`08A..08D`, суммарно **>330 КБ** чистой инженерии без воды) как готовое ТЗ (точные пути файлов, пошаговый алгоритм, DDL-слоты `0341–0354`, подводные камни «🚨 Где НЕЛЬЗЯ косячить», 6Г-тесты и машинный DoD) и доводят до `100% DONE`.
+> **Дата актуализации:** `2026-12-10` | **Базовый срез:** `HEAD = 2835045fb4` (`315+` табл., `DDL 0342` в `main`, `20 830+` тестов, `TOTAL DEBT = 5 202`, `services/**+lib/** = 0`, `check:backend-rot 24/24 = 0`)
+> **Уже закрыты в `main` (`10.12`):** `W01` (`OpenAPI 3.1 SDK Sync`: 1138 файлов, 1638 ops, 0 warnings), `W06A` (`d516ca6c2a`), `W15 DB-01` (`2a088633f3`, `🟡 PARTIAL`), `W16` (`2a088633f3`), `W18` (`d516ca6c2a`), `W24` (`2835045fb4`), `W26` (`2835045fb4`), `W27` (`68902be389`), `W28` (`68902be389`), `HYB-01..04` (`d106d7b345`), `MINE-30` (`2a9fada7bb`), `MINE-33` (`d73d3d4910`), `V3-A1..A4` (`d1d34f61fc`). **В работе (`🔒`):** `W04+W05` (`598d8921`), `W07` (`a80c754c`).
+> **Принцип архитектуры:** Неоны заложили контракты, законы 2025–2026 и минные карты — **Гидрогены (`Medium`)** и **Неоны (`High`)** берут любую открытую волну из 6 подробных томов (`08A..08F`) или 20 готовых карточек [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-1..H-20`) как готовое ТЗ (точные пути, DDL `0343..0360`, подводные камни «🚨 Где НЕЛЬЗЯ косячить», 6Г-тесты и DoD) и доводят до `100% DONE`.
 
 ---
 
-## 📚 Синхронизированная Навигация по 4 Подробным Томам (42 Волны)
+## 📚 Синхронизированная Навигация по 6 Подробным Томам (48 Волн)
 
 | Том | Эшелоны и Волны | Точный Состав Волн (1-в-1 с текстом томов) |
 |---|---|---|
@@ -40,8 +41,8 @@
 ---
 
 ## 🔗 Связь с Картой Документов (SSOT)
-- [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — DDL-арбитраж `0315..0354` и текущие слоты.
+- [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — монотонный DDL-арбитраж `0343..0360` (`0342` в `main`) и текущие слоты.
 - [`04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md) — стратегические развилки и Exit Criteria.
 - [`05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md) — 34 скользкие дыры + 12 бомб мультиязычности.
 - [`06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md) — боевой Runbook РФ (`<= 25k ₽/мес`) и P0-контракты.
-- [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — быстрая обойма промпт-карточек `H-1..H-8`.
+- [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — полная обойма промпт-карточек `H-1..H-20`.
