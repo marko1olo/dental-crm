@@ -1,6 +1,6 @@
 import React from "react";
-import { Search, X } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../ui/index.js";
+import { Search } from "lucide-react";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 
 export interface FilterSearchRowProps {
 	readonly searchQuery: string;
@@ -30,27 +30,16 @@ export function FilterSearchRow({
 	return (
 		<div className="document-search-row">
 			<div className="document-search-input-wrapper dente-search-wrap">
-				<Search size={15} className="document-search-icon dente-search-icon" aria-hidden="true" />
-				<input
+				<DenteInput
 					type="text"
 					className="document-search-input dente-search-input"
-					style={{ paddingLeft: "38px" }}
-					placeholder="Быстрый поиск (ФИО, № карты, врач, статус ЭЦП, чек, ИНН)..."
+					leftIcon={<Search size={15} aria-hidden="true" />}
+					placeholder="Быстрый поиск (ФИО, № карты, врач, статус подписи, чек, ИНН)..."
 					value={safeQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
+					onClear={safeQuery.length > 0 ? () => onSearchChange("") : undefined}
 					aria-label="Поиск по документам"
 				/>
-				{safeQuery.length > 0 && (
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="document-search-clear-btn dente-search-clear"
-						onClick={() => onSearchChange("")}
-						aria-label="Очистить поисковый запрос"
-						leftIcon={<X className="w-3.5 h-3.5" aria-hidden="true" />}
-					/>
-				)}
 			</div>
 
 			{availableKinds.length > 0 && (

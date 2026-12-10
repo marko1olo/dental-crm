@@ -82,6 +82,10 @@ export const documentTemplates = pgTable(
 				showWatermark?: boolean;
 			}>()
 			.default({}),
+		translations: jsonb("translations")
+			.$type<Record<string, string>>()
+			.notNull()
+			.default(sql`'{}'::jsonb`),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

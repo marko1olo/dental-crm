@@ -607,82 +607,89 @@ export function buildKnd1151156Xml(
 		};
 	}
 
-	// Точный подсчет в копейках с поддержкой смешанных чеков (DOC-07 Fix)
-	let code1Kopecks = 0;
-	let code2Kopecks = 0;
+	// Точный подсчет в BIGINT копейках с поддержкой смешанных чеков (DOC-07 Fix + W09 BigInt)
+	let code1KopecksBi = 0n;
+	let code2KopecksBi = 0n;
 
 	for (const p of scopedPayments) {
 		if (isRetailOrNonMedicalPayment(p)) continue;
 		const pAny = p as ExtendedTaxPayment;
 
-		const rawAmountKop = typeof pAny.amountKopecks === "bigint"
-			? Number(pAny.amountKopecks)
-			: typeof pAny.amountKopecks === "number"
-			? pAny.amountKopecks
-			: pAny.amountRub != null
-				? parseKopecks(pAny.amountRub)
-				: pAny.amount != null
-					? parseKopecks(pAny.amount)
-					: 0;
+		const rawAmountKopBi =
+			typeof pAny.amountKopecks === "bigint"
+				? pAny.amountKopecks
+				: typeof pAny.amountKopecks === "number"
+					? BigInt(Math.round(pAny.amountKopecks))
+					: pAny.amountRub != null
+						? BigInt(parseKopecks(pAny.amountRub))
+						: pAny.amount != null
+							? BigInt(parseKopecks(pAny.amount))
+							: 0n;
 
-		const c1Explicit: number | undefined = typeof pAny.code1AmountKopecks === "bigint"
-			? Number(pAny.code1AmountKopecks)
-			: typeof pAny.code1AmountKopecks === "number"
-			? pAny.code1AmountKopecks
-			: pAny.code1AmountRub != null
-			? parseKopecks(pAny.code1AmountRub)
-			: undefined;
-		const c2Explicit: number | undefined = typeof pAny.code2AmountKopecks === "bigint"
-			? Number(pAny.code2AmountKopecks)
-			: typeof pAny.code2AmountKopecks === "number"
-			? pAny.code2AmountKopecks
-			: pAny.code2AmountRub != null
-			? parseKopecks(pAny.code2AmountRub)
-			: undefined;
+		const c1ExplicitBi: bigint | undefined =
+			typeof pAny.code1AmountKopecks === "bigint"
+				? pAny.code1AmountKopecks
+				: typeof pAny.code1AmountKopecks === "number"
+					? BigInt(Math.round(pAny.code1AmountKopecks))
+					: pAny.code1AmountRub != null
+						? BigInt(parseKopecks(pAny.code1AmountRub))
+						: undefined;
+		const c2ExplicitBi: bigint | undefined =
+			typeof pAny.code2AmountKopecks === "bigint"
+				? pAny.code2AmountKopecks
+				: typeof pAny.code2AmountKopecks === "number"
+					? BigInt(Math.round(pAny.code2AmountKopecks))
+					: pAny.code2AmountRub != null
+						? BigInt(parseKopecks(pAny.code2AmountRub))
+						: undefined;
 		const items = pAny.items || pAny.fiscalReceipt?.items || [];
 
-		if (rawAmountKop <= 0) continue;
+		if (rawAmountKopBi <= 0n) continue;
 
-		if (c1Explicit !== undefined || c2Explicit !== undefined) {
-			const c1Raw = Math.max(0, c1Explicit ?? 0);
-			const c2Raw = Math.max(0, c2Explicit ?? 0);
-			if (c1Explicit !== undefined && c2Explicit !== undefined) {
+		if (c1ExplicitBi !== undefined || c2ExplicitBi !== undefined) {
+			const c1Raw = c1ExplicitBi !== undefined && c1ExplicitBi > 0n ? c1ExplicitBi : 0n;
+			const c2Raw = c2ExplicitBi !== undefined && c2ExplicitBi > 0n ? c2ExplicitBi : 0n;
+			if (c1ExplicitBi !== undefined && c2ExplicitBi !== undefined) {
 				const explicitSum = c1Raw + c2Raw;
-				if (explicitSum > rawAmountKop && explicitSum > 0) {
+				if (explicitSum > rawAmountKopBi && explicitSum > 0n) {
 					const scaled2 =
-						c1Raw === 0
-							? rawAmountKop
-							: Number((BigInt(c2Raw) * BigInt(rawAmountKop)) / BigInt(explicitSum));
-					const scaled1 = c1Raw > 0 ? rawAmountKop - scaled2 : 0;
-					code1Kopecks += scaled1;
-					code2Kopecks += scaled2;
+						c1Raw === 0n
+							? rawAmountKopBi
+							: (c2Raw * rawAmountKopBi) / explicitSum;
+					const scaled1 = c1Raw > 0n ? rawAmountKopBi - scaled2 : 0n;
+					code1KopecksBi += scaled1;
+					code2KopecksBi += scaled2;
 				} else {
-					code1Kopecks += c1Raw;
-					code2Kopecks += c2Raw;
+					code1KopecksBi += c1Raw;
+					code2KopecksBi += c2Raw;
 				}
-			} else if (c1Explicit !== undefined) {
-				const capped1 = Math.min(c1Raw, rawAmountKop);
-				code1Kopecks += capped1;
-				code2Kopecks += Math.max(0, rawAmountKop - capped1);
+			} else if (c1ExplicitBi !== undefined) {
+				const capped1 = c1Raw < rawAmountKopBi ? c1Raw : rawAmountKopBi;
+				code1KopecksBi += capped1;
+				code2KopecksBi += rawAmountKopBi > capped1 ? rawAmountKopBi - capped1 : 0n;
 			} else {
-				const capped2 = Math.min(c2Raw, rawAmountKop);
-				code2Kopecks += capped2;
-				code1Kopecks += Math.max(0, rawAmountKop - capped2);
+				const capped2 = c2Raw < rawAmountKopBi ? c2Raw : rawAmountKopBi;
+				code2KopecksBi += capped2;
+				code1KopecksBi += rawAmountKopBi > capped2 ? rawAmountKopBi - capped2 : 0n;
 			}
 		} else if (items.length > 0) {
-			let medCode1Kop = 0;
-			let medCode2Kop = 0;
+			let medCode1Kop = 0n;
+			let medCode2Kop = 0n;
 			for (const it of items) {
 				if (isNonMedicalGood(it.name, it.category)) continue;
-				const itKop = typeof it.amountKopecks === "bigint"
-					? Number(it.amountKopecks)
-					: typeof it.amountKopecks === "number"
-					? it.amountKopecks
-					: it.amountRub != null
-						? parseKopecks(it.amountRub)
-						: 0;
-				if (itKop <= 0) continue;
-				const isCode2 = it.category === "2" || (it.category !== "1" && resolveTaxDeductionCategoryShared(it.code804n, it.name) === "2");
+				const itKop =
+					typeof it.amountKopecks === "bigint"
+						? it.amountKopecks
+						: typeof it.amountKopecks === "number"
+							? BigInt(Math.round(it.amountKopecks))
+							: it.amountRub != null
+								? BigInt(parseKopecks(it.amountRub))
+								: 0n;
+				if (itKop <= 0n) continue;
+				const isCode2 =
+					it.category === "2" ||
+					(it.category !== "1" &&
+						resolveTaxDeductionCategoryShared(it.code804n, it.name) === "2");
 				if (isCode2) {
 					medCode2Kop += itKop;
 				} else {
@@ -690,26 +697,33 @@ export function buildKnd1151156Xml(
 				}
 			}
 			const medTotalKop = medCode1Kop + medCode2Kop;
-			if (medTotalKop > rawAmountKop && medTotalKop > 0) {
+			if (medTotalKop > rawAmountKopBi && medTotalKop > 0n) {
 				const scaled2 =
-					medCode1Kop === 0
-						? rawAmountKop
-						: Number((BigInt(medCode2Kop) * BigInt(rawAmountKop)) / BigInt(medTotalKop));
-				const scaled1 = medCode1Kop > 0 ? rawAmountKop - scaled2 : 0;
-				code1Kopecks += scaled1;
-				code2Kopecks += scaled2;
+					medCode1Kop === 0n
+						? rawAmountKopBi
+						: (medCode2Kop * rawAmountKopBi) / medTotalKop;
+				const scaled1 = medCode1Kop > 0n ? rawAmountKopBi - scaled2 : 0n;
+				code1KopecksBi += scaled1;
+				code2KopecksBi += scaled2;
 			} else {
-				code1Kopecks += medCode1Kop;
-				code2Kopecks += medCode2Kop;
+				code1KopecksBi += medCode1Kop;
+				code2KopecksBi += medCode2Kop;
 			}
-		} else if (pAny.taxDeductionCode === "2" || (!pAny.taxDeductionCode && resolveTaxDeductionCategoryShared(pAny.code804n, pAny.serviceName) === "2")) {
-			code2Kopecks += rawAmountKop;
+		} else if (
+			pAny.taxDeductionCode === "2" ||
+			(!pAny.taxDeductionCode &&
+				resolveTaxDeductionCategoryShared(pAny.code804n, pAny.serviceName) === "2")
+		) {
+			code2KopecksBi += rawAmountKopBi;
 		} else {
-			code1Kopecks += rawAmountKop;
+			code1KopecksBi += rawAmountKopBi;
 		}
 	}
 
-	if (code1Kopecks + code2Kopecks <= 0) {
+	const code1Kopecks = Number(code1KopecksBi);
+	const code2Kopecks = Number(code2KopecksBi);
+
+	if (code1KopecksBi + code2KopecksBi <= 0n) {
 		return {
 			ok: false,
 			statusCode: 409,

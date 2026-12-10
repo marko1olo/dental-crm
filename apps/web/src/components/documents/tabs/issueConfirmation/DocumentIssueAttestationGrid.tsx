@@ -1,4 +1,10 @@
 import React from "react";
+import {
+	DenteDateInput,
+	DenteInput,
+	DenteSelect,
+	DenteTextarea,
+} from "../../../ui/index.js";
 
 export interface DocumentIssueAttestationGridProps {
 	signatureMode: string;
@@ -19,8 +25,6 @@ export interface DocumentIssueAttestationGridProps {
 	defaultStaffName?: string | undefined;
 }
 
-const inputClass = "w-full p-2 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]";
-
 export const DocumentIssueAttestationGrid: React.FC<DocumentIssueAttestationGridProps> = React.memo(
 	function DocumentIssueAttestationGrid({
 		signatureMode, onSignatureModeChange, signatureModeLabels,
@@ -33,38 +37,53 @@ export const DocumentIssueAttestationGrid: React.FC<DocumentIssueAttestationGrid
 	}) {
 		return (
 			<div className="document-issue-attestation-grid">
-				<label>
-					<span className="text-xs font-semibold text-[var(--ink)]">Способ фиксации подписи</span>
-					<select value={signatureMode} onChange={(e) => onSignatureModeChange(e.target.value)} className={inputClass}>
-						{Object.entries(signatureModeLabels).map(([mode, label]) => (
-							<option key={mode} value={mode}>{label}</option>
-						))}
-					</select>
-				</label>
-				<label>
-					<span className="text-xs font-semibold text-[var(--ink)]">Дата и время фиксации</span>
-					<input type="datetime-local" value={signedAt} onChange={(e) => onSignedAtChange(e.target.value)} className={inputClass} />
-				</label>
-				<label>
-					<span className="text-xs font-semibold text-[var(--ink)]">Получатель документа</span>
-					<input value={recipientFullName} onChange={(e) => onRecipientFullNameChange(e.target.value)} placeholder="ФИО получателя" className={inputClass} />
-				</label>
-				<label>
-					<span className="text-xs font-semibold text-[var(--ink)]">Статус получателя</span>
-					<input value={recipientRole} onChange={(e) => onRecipientRoleChange(e.target.value)} placeholder="пациент / представитель" className={inputClass} />
-				</label>
-				<label>
-					<span className="text-xs font-semibold text-[var(--ink)]">Сотрудник клиники</span>
-					<input value={staffFullName} onChange={(e) => onStaffFullNameChange(e.target.value)} placeholder={defaultStaffName || "ФИО сотрудника"} className={inputClass} />
-				</label>
-				<label>
-					<span className="text-xs font-semibold text-[var(--ink)]">Роль сотрудника</span>
-					<input value={staffRole} onChange={(e) => onStaffRoleChange(e.target.value)} placeholder="врач / администратор" className={inputClass} />
-				</label>
-				<label className="document-issue-attestation-note" style={{ gridColumn: "1 / -1" }}>
-					<span className="text-xs font-semibold text-[var(--ink)]">Примечание</span>
-					<textarea value={note} onChange={(e) => onNoteChange(e.target.value)} placeholder="паспорт предъявлен, код подтверждения проверен" className={`${inputClass} min-h-[56px] resize-y`} />
-				</label>
+				<DenteSelect
+					label="Способ фиксации подписи"
+					value={signatureMode}
+					onChange={onSignatureModeChange}
+					options={Object.entries(signatureModeLabels).map(([mode, label]) => ({
+						value: mode,
+						label,
+					}))}
+				/>
+				<DenteDateInput
+					label="Дата и время фиксации"
+					mode="datetime-local"
+					value={signedAt}
+					onChange={onSignedAtChange}
+				/>
+				<DenteInput
+					label="Получатель документа"
+					value={recipientFullName}
+					onChange={(e) => onRecipientFullNameChange(e.target.value)}
+					placeholder="ФИО получателя"
+				/>
+				<DenteInput
+					label="Статус получателя"
+					value={recipientRole}
+					onChange={(e) => onRecipientRoleChange(e.target.value)}
+					placeholder="пациент / представитель"
+				/>
+				<DenteInput
+					label="Сотрудник клиники"
+					value={staffFullName}
+					onChange={(e) => onStaffFullNameChange(e.target.value)}
+					placeholder={defaultStaffName || "ФИО сотрудника"}
+				/>
+				<DenteInput
+					label="Роль сотрудника"
+					value={staffRole}
+					onChange={(e) => onStaffRoleChange(e.target.value)}
+					placeholder="врач / администратор"
+				/>
+				<DenteTextarea
+					containerClassName="document-issue-attestation-note col-span-full"
+					label="Примечание"
+					value={note}
+					onChange={(e) => onNoteChange(e.target.value)}
+					placeholder="паспорт предъявлен, код подтверждения проверен"
+					className="min-h-[56px] resize-y"
+				/>
 			</div>
 		);
 	},

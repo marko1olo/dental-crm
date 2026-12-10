@@ -202,6 +202,11 @@
 			"import": "./dist/intl/index.js",
 			"default": "./dist/intl/index.js"
 		},
+		"./i18n": {
+			"types": "./dist/i18n/index.d.ts",
+			"import": "./dist/i18n/index.js",
+			"default": "./dist/i18n/index.js"
+		},
 		"./dental": {
 			"types": "./dist/dental/index.d.ts",
 			"import": "./dist/dental/index.js",

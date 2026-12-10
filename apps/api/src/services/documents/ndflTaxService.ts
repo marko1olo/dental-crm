@@ -17,6 +17,7 @@
 
 import {
 	buildFnsKnd1151156Xml,
+	calculateNdflDeductionSplitBigInt,
 	classifyNdflServiceCode,
 	formatDateKeyInTimeZone,
 	type FnsFiscalReceiptItem,
@@ -29,6 +30,7 @@ import {
 	isNonMedicalGood,
 	kopecksToNumericString,
 	parseKopecks,
+	resolveNdflDeductionCode,
 	resolveValidIanaTimeZone,
 	rublesFromKopecks,
 	rublesToKopecks,
@@ -40,10 +42,12 @@ import {
 	validateRussianOgrn,
 	validateRussianSnils,
 } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import type { TenantDb } from "../../db/client.js";
 import { getDocumentsByPatientId } from "../../db/documentQuery.js";
+import * as schema from "../../db/schema.js";
 import { alreadyRefundedKopecksForPayment } from "../../documents/documentGuards/index.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
@@ -155,6 +159,14 @@ export interface NdflTaxPreviewResult {
 	code1EligibleRub: number;
 	estimatedRefund13Rub: number;
 	estimatedRefund15Rub: number;
+	/** Exact BigInt kopecks serialized as integer strings (zero IEEE-754 float drift, W09/W17). */
+	code1TotalKopecks: string;
+	code2TotalKopecks: string;
+	code1LimitKopecks: string;
+	code1EligibleKopecks: string;
+	totalEligibleKopecks: string;
+	estimatedRefund13Kopecks: string;
+	estimatedRefund15Kopecks: string;
 	excludedNonMedicalGoodsRub: number;
 	excludedNonMedicalCount: number;
 	excludedDmsInsuranceRub: number;
@@ -244,12 +256,52 @@ export class NdflTaxService {
 				"Формирование справки для налогового вычета по форме КНД 1151156 для анонимных карт (UUID_ANON / isAnonymous) категорически запрещено по ст. 219 НК РФ и Приказу ФНС от 08.11.2023 № ЕА-7-11/824@ (отсутствуют обязательные паспортные данные и ИНН налогоплательщика).";
 		}
 
-		// 2. Получение оплат и выданных документов пациента (для учета частичных возвратов по ст. 219 НК РФ)
-		const [allPayments, patientDocuments, rawClinicTimeZone] = await Promise.all([
-			getPaymentsByPatientIdInDb(organizationId, patientId, tx),
-			getDocumentsByPatientId(organizationId, patientId, tx),
-			clinicTimeZone(organizationId, tx),
-		]);
+		// 2. Получение оплат, выданных документов пациента и таблицы country_fiscal_codes (W17/W09)
+		const [allPayments, patientDocuments, rawClinicTimeZone, ruFiscalCodeRows] =
+			await Promise.all([
+				getPaymentsByPatientIdInDb(organizationId, patientId, tx),
+				getDocumentsByPatientId(organizationId, patientId, tx),
+				clinicTimeZone(organizationId, tx),
+				tx
+					? tx
+							.select({
+								fiscalCode: schema.countryFiscalCodes.fiscalCode,
+								taxDeductionCode: schema.countryFiscalCodes.taxDeductionCode,
+							})
+							.from(schema.countryFiscalCodes)
+							.where(
+								and(
+									eq(schema.countryFiscalCodes.organizationId, organizationId),
+									eq(schema.countryFiscalCodes.countryCode, "RU"),
+								),
+							)
+							.limit(500)
+					: Promise.resolve([]),
+			]);
+		const ruFiscalCodeMap = new Map<string, "1" | "2">();
+		for (const row of ruFiscalCodeRows) {
+			if (row.taxDeductionCode === "1" || row.taxDeductionCode === "2") {
+				ruFiscalCodeMap.set(row.fiscalCode.trim().toUpperCase(), row.taxDeductionCode);
+			}
+		}
+		const resolveServiceCode = (
+			explicitCode: string | null | undefined,
+			serviceName: string | undefined,
+			code804n: string | undefined,
+		): "1" | "2" => {
+			const dbOverride = code804n
+				? ruFiscalCodeMap.get(code804n.trim().toUpperCase())
+				: undefined;
+			return resolveNdflDeductionCode(
+				{
+					fiscalTaxDeductionCode: dbOverride,
+					explicitCode,
+					code804n,
+					serviceName,
+				},
+				targetYear,
+			).code;
+		};
 		const resolvedClinicTimeZone = resolveValidIanaTimeZone(rawClinicTimeZone);
 
 		const periodPayments = allPayments.filter((p) => {
@@ -260,13 +312,14 @@ export class NdflTaxService {
 			return paidTime >= start.getTime() && paidTime <= end.getTime();
 		});
 
-		let code1Kopecks = 0;
-		let code2Kopecks = 0;
-		let code1RefundKopecks = 0;
-		let code2RefundKopecks = 0;
-		let excludedNonMedicalKopecks = 0;
+		const splitLines: Array<{
+			amountKopecks: bigint;
+			deductionCode: "1" | "2";
+			isRefund?: boolean;
+		}> = [];
+		let excludedNonMedicalKopecks = 0n;
 		let excludedNonMedicalCount = 0;
-		let excludedDmsKopecks = 0;
+		let excludedDmsKopecks = 0n;
 		let excludedDmsCount = 0;
 
 		const receipts: NdflTaxPreviewReceipt[] = [];
@@ -291,26 +344,27 @@ export class NdflTaxService {
 				pay.fiscalReceiptNumber ||
 				null;
 
-			const rawAmountKop =
+			const rawAmountKopBi =
 				typeof payMeta.amountKopecks === "bigint"
-					? Number(payMeta.amountKopecks)
+					? payMeta.amountKopecks
 					: typeof payMeta.amountKopecks === "number"
-						? Math.round(payMeta.amountKopecks)
-						: parseKopecks(pay.amountRub);
+						? BigInt(Math.round(payMeta.amountKopecks))
+						: BigInt(parseKopecks(pay.amountRub));
+			const rawAmountKop = Number(rawAmountKopBi);
 
 			// Отрицательные кассовые возвраты (54-ФЗ возврат прихода) уменьшают сумму соответствующего кода вычета
-			if (rawAmountKop < 0) {
-				const absRefundKop = Math.abs(rawAmountKop);
-				const deductionCode =
-					pay.taxDeductionCode === "2" ||
-					classifyNdflServiceCode(serviceName, payMeta.code804n) === "2"
-						? "2"
-						: "1";
-				if (deductionCode === "2") {
-					code2RefundKopecks += absRefundKop;
-				} else {
-					code1RefundKopecks += absRefundKop;
-				}
+			if (rawAmountKopBi < 0n) {
+				const absRefundKopBi = -rawAmountKopBi;
+				const deductionCode = resolveServiceCode(
+					pay.taxDeductionCode,
+					serviceName,
+					payMeta.code804n,
+				);
+				splitLines.push({
+					amountKopecks: absRefundKopBi,
+					deductionCode,
+					isRefund: true,
+				});
 				receipts.push({
 					id: pay.id,
 					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
@@ -340,13 +394,16 @@ export class NdflTaxService {
 				continue;
 			}
 
-			const alreadyRefundedKop = alreadyRefundedKopecksForPayment(
-				pay.id,
-				patientDocuments,
+			const alreadyRefundedKopBi = BigInt(
+				alreadyRefundedKopecksForPayment(pay.id, patientDocuments),
 			);
-			const amountKop = Math.max(0, rawAmountKop - alreadyRefundedKop);
+			const amountKopBi =
+				rawAmountKopBi > alreadyRefundedKopBi
+					? rawAmountKopBi - alreadyRefundedKopBi
+					: 0n;
+			const amountKop = Number(amountKopBi);
 
-			if (amountKop <= 0) {
+			if (amountKopBi <= 0n) {
 				receipts.push({
 					id: pay.id,
 					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
@@ -363,7 +420,7 @@ export class NdflTaxService {
 
 			// Проверка на ДМС
 			if (isDmsInsurancePayment(method, note)) {
-				excludedDmsKopecks += amountKop;
+				excludedDmsKopecks += amountKopBi;
 				excludedDmsCount += 1;
 				receipts.push({
 					id: pay.id,
@@ -382,7 +439,7 @@ export class NdflTaxService {
 
 			// Проверка на немедицинский товар
 			if (isNonMedicalGood(serviceName, payMeta.category)) {
-				excludedNonMedicalKopecks += amountKop;
+				excludedNonMedicalKopecks += amountKopBi;
 				excludedNonMedicalCount += 1;
 				receipts.push({
 					id: pay.id,
@@ -399,39 +456,38 @@ export class NdflTaxService {
 				continue;
 			}
 
-			// [DOC-07 Fix]: Автоматическое разделение смешанного чека на Код 1 и Код 2 (ПП РФ №458)
+			// [DOC-07 Fix + W09 BigInt]: Автоматическое разделение смешанного чека на Код 1 и Код 2 (ПП РФ №458)
 			const c1Explicit = payMeta.code1AmountKopecks ?? (payMeta.code1AmountRub != null ? parseKopecks(payMeta.code1AmountRub) : undefined);
 			const c2Explicit = payMeta.code2AmountKopecks ?? (payMeta.code2AmountRub != null ? parseKopecks(payMeta.code2AmountRub) : undefined);
 			const items: ReceiptItemLike[] = payMeta.items || payMeta.positions || payMeta.serviceLines || payMeta.fiscalReceipt?.items || [];
 
 			if (c1Explicit !== undefined || c2Explicit !== undefined) {
-				// 1. Прямое указание сумм Код 1 и Код 2 с приведением к чистому оплаченному остатку amountKop
-				const c1Raw = Math.max(0, c1Explicit ?? 0);
-				const c2Raw = Math.max(0, c2Explicit ?? 0);
-				let splitCode1Kop = 0;
-				let splitCode2Kop = 0;
+				const c1RawBi = c1Explicit !== undefined && c1Explicit > 0 ? BigInt(Math.round(c1Explicit)) : 0n;
+				const c2RawBi = c2Explicit !== undefined && c2Explicit > 0 ? BigInt(Math.round(c2Explicit)) : 0n;
+				let splitCode1KopBi = 0n;
+				let splitCode2KopBi = 0n;
 				if (c1Explicit !== undefined && c2Explicit !== undefined) {
-					const explicitSum = c1Raw + c2Raw;
-					if (explicitSum > amountKop && explicitSum > 0) {
-						splitCode2Kop =
-							c1Raw === 0
-								? amountKop
-								: Number((BigInt(c2Raw) * BigInt(amountKop)) / BigInt(explicitSum));
-						splitCode1Kop = c1Raw > 0 ? amountKop - splitCode2Kop : 0;
+					const explicitSumBi = c1RawBi + c2RawBi;
+					if (explicitSumBi > amountKopBi && explicitSumBi > 0n) {
+						splitCode2KopBi =
+							c1RawBi === 0n
+								? amountKopBi
+								: (c2RawBi * amountKopBi) / explicitSumBi;
+						splitCode1KopBi = c1RawBi > 0n ? amountKopBi - splitCode2KopBi : 0n;
 					} else {
-						splitCode1Kop = c1Raw;
-						splitCode2Kop = c2Raw;
+						splitCode1KopBi = c1RawBi;
+						splitCode2KopBi = c2RawBi;
 					}
 				} else if (c1Explicit !== undefined) {
-					splitCode1Kop = Math.min(c1Raw, amountKop);
-					splitCode2Kop = Math.max(0, amountKop - splitCode1Kop);
+					splitCode1KopBi = c1RawBi < amountKopBi ? c1RawBi : amountKopBi;
+					splitCode2KopBi = amountKopBi > splitCode1KopBi ? amountKopBi - splitCode1KopBi : 0n;
 				} else {
-					splitCode2Kop = Math.min(c2Raw, amountKop);
-					splitCode1Kop = Math.max(0, amountKop - splitCode2Kop);
+					splitCode2KopBi = c2RawBi < amountKopBi ? c2RawBi : amountKopBi;
+					splitCode1KopBi = amountKopBi > splitCode2KopBi ? amountKopBi - splitCode2KopBi : 0n;
 				}
 
-				if (splitCode1Kop > 0) {
-					code1Kopecks += splitCode1Kop;
+				if (splitCode1KopBi > 0n) {
+					splitLines.push({ amountKopecks: splitCode1KopBi, deductionCode: "1" });
 					receipts.push({
 						id: `${pay.id}-code1`,
 						receiptNumber: `${pay.fiscalReceiptNumber || pay.id.slice(0, 8)}/1`,
@@ -439,12 +495,12 @@ export class NdflTaxService {
 						receiptDate,
 						serviceName: `${serviceName} (Код 1: стандартное лечение)`,
 						deductionCode: "1",
-						amountRub: rublesFromKopecks(splitCode1Kop),
+						amountRub: rublesFromKopecks(Number(splitCode1KopBi)),
 						isExcluded: false,
 					});
 				}
-				if (splitCode2Kop > 0) {
-					code2Kopecks += splitCode2Kop;
+				if (splitCode2KopBi > 0n) {
+					splitLines.push({ amountKopecks: splitCode2KopBi, deductionCode: "2" });
 					receipts.push({
 						id: `${pay.id}-code2`,
 						receiptNumber: `${pay.fiscalReceiptNumber || pay.id.slice(0, 8)}/2`,
@@ -452,38 +508,35 @@ export class NdflTaxService {
 						receiptDate,
 						serviceName: `${serviceName} (Код 2: дорогостоящее лечение, ПП РФ №458)`,
 						deductionCode: "2",
-						amountRub: rublesFromKopecks(splitCode2Kop),
+						amountRub: rublesFromKopecks(Number(splitCode2KopBi)),
 						isExcluded: false,
 					});
 				}
 			} else if (items.length > 0) {
-				// 2. Расщепление по детализированным позициям чека с исключением товаров и масштабированием при скидке/частичном возврате
 				const medicalItems: Array<{
 					idSuffix: string;
 					name: string;
 					code: "1" | "2";
-					kop: number;
+					kopBi: bigint;
 				}> = [];
-				let medicalTotalKop = 0;
+				let medicalTotalKopBi = 0n;
 
 				for (const item of items) {
-					const itemKop =
+					const itemKopBi =
 						typeof item.amountKopecks === "number"
-							? item.amountKopecks
+							? BigInt(Math.round(item.amountKopecks))
 							: item.amountRub != null
-								? parseKopecks(item.amountRub)
+								? BigInt(parseKopecks(item.amountRub))
 								: typeof item.priceRub === "number"
-									? Number(
-											(BigInt(parseKopecks(item.priceRub)) *
-												BigInt(Math.round((item.quantity ?? 1) * 1000)) +
-												500n) /
-												1000n,
-										)
-									: 0;
-					if (itemKop <= 0) continue;
+									? (BigInt(parseKopecks(item.priceRub)) *
+											BigInt(Math.round((item.quantity ?? 1) * 1000)) +
+											500n) /
+										1000n
+									: 0n;
+					if (itemKopBi <= 0n) continue;
 
 					if (isNonMedicalGood(item.name, item.category)) {
-						excludedNonMedicalKopecks += itemKop;
+						excludedNonMedicalKopecks += itemKopBi;
 						excludedNonMedicalCount += 1;
 						receipts.push({
 							id: `${pay.id}-${item.id || item.name}`,
@@ -492,44 +545,42 @@ export class NdflTaxService {
 							receiptDate,
 							serviceName: item.name || "Сопутствующий товар",
 							deductionCode: "1",
-							amountRub: rublesFromKopecks(itemKop),
+							amountRub: rublesFromKopecks(Number(itemKopBi)),
 							isExcluded: true,
 							exclusionReason: "Сопутствующий товар (ст. 219 НК РФ)",
 						});
 					} else {
-						const itCode = classifyNdflServiceCode(item.name, item.code804n);
-						medicalTotalKop += itemKop;
+						const itCode = resolveServiceCode(undefined, item.name, item.code804n);
+						medicalTotalKopBi += itemKopBi;
 						medicalItems.push({
 							idSuffix: item.id || item.name || "item",
 							name: item.name || serviceName,
 							code: itCode,
-							kop: itemKop,
+							kopBi: itemKopBi,
 						});
 					}
 				}
 
-				if (medicalItems.length > 0 && medicalTotalKop > 0) {
-					let remainingTargetKop =
-						medicalTotalKop > amountKop ? amountKop : medicalTotalKop;
-					const shouldScale = medicalTotalKop > amountKop;
+				if (medicalItems.length > 0 && medicalTotalKopBi > 0n) {
+					let remainingTargetKopBi =
+						medicalTotalKopBi > amountKopBi ? amountKopBi : medicalTotalKopBi;
+					const shouldScale = medicalTotalKopBi > amountKopBi;
 					for (let idx = 0; idx < medicalItems.length; idx++) {
 						const entry = medicalItems[idx];
 						if (!entry) continue;
-						const scaledKop = shouldScale
+						const scaledKopBi = shouldScale
 							? idx === medicalItems.length - 1
-								? Math.max(0, remainingTargetKop)
-								: Number(
-										(BigInt(entry.kop) * BigInt(amountKop)) /
-											BigInt(medicalTotalKop),
-									)
-							: entry.kop;
-						remainingTargetKop -= scaledKop;
-						if (scaledKop <= 0) continue;
-						if (entry.code === "2") {
-							code2Kopecks += scaledKop;
-						} else {
-							code1Kopecks += scaledKop;
-						}
+								? remainingTargetKopBi > 0n
+									? remainingTargetKopBi
+									: 0n
+								: (entry.kopBi * amountKopBi) / medicalTotalKopBi
+							: entry.kopBi;
+						remainingTargetKopBi -= scaledKopBi;
+						if (scaledKopBi <= 0n) continue;
+						splitLines.push({
+							amountKopecks: scaledKopBi,
+							deductionCode: entry.code,
+						});
 						receipts.push({
 							id: `${pay.id}-${entry.idSuffix}`,
 							receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
@@ -537,24 +588,18 @@ export class NdflTaxService {
 							receiptDate,
 							serviceName: entry.name,
 							deductionCode: entry.code,
-							amountRub: rublesFromKopecks(scaledKop),
+							amountRub: rublesFromKopecks(Number(scaledKopBi)),
 							isExcluded: false,
 						});
 					}
 				}
 			} else {
-				// 3. Честная классификация чека целиком по номенклатуре и фискальным признакам (без syntax mining заметок)
-				const deductionCode =
-					pay.taxDeductionCode === "2" ||
-					classifyNdflServiceCode(serviceName, payMeta.code804n) === "2"
-						? "2"
-						: "1";
-
-				if (deductionCode === "2") {
-					code2Kopecks += amountKop;
-				} else {
-					code1Kopecks += amountKop;
-				}
+				const deductionCode = resolveServiceCode(
+					pay.taxDeductionCode,
+					serviceName,
+					payMeta.code804n,
+				);
+				splitLines.push({ amountKopecks: amountKopBi, deductionCode });
 
 				receipts.push({
 					id: pay.id,
@@ -569,26 +614,21 @@ export class NdflTaxService {
 			}
 		}
 
-		const netCode1Kopecks = Math.max(0, code1Kopecks - code1RefundKopecks);
-		const netCode2Kopecks = Math.max(0, code2Kopecks - code2RefundKopecks);
-		const code1TotalRub = rublesFromKopecks(netCode1Kopecks);
-		const code2TotalRub = rublesFromKopecks(netCode2Kopecks);
+		const splitSummary = calculateNdflDeductionSplitBigInt(splitLines, targetYear);
+		const code1TotalRub = rublesFromKopecks(Number(splitSummary.code1NetKopecks));
+		const code2TotalRub = rublesFromKopecks(Number(splitSummary.code2NetKopecks));
 		const totalEligibleRub = rublesFromKopecks(
-			netCode1Kopecks + netCode2Kopecks,
+			Number(splitSummary.totalPaidNetKopecks),
 		);
-
-		const code1LimitRub = targetYear >= 2024 ? 150000 : 120000;
-		const code1LimitKopecks = rublesToKopecks(code1LimitRub);
-		const code1EligibleKopecks = Math.min(netCode1Kopecks, code1LimitKopecks);
-		const code1EligibleRub = rublesFromKopecks(code1EligibleKopecks);
-		const totalTaxableKopecksBi =
-			BigInt(code1EligibleKopecks) + BigInt(netCode2Kopecks);
-
+		const code1LimitRub = rublesFromKopecks(Number(splitSummary.code1LimitKopecks));
+		const code1EligibleRub = rublesFromKopecks(
+			Number(splitSummary.code1EligibleKopecks),
+		);
 		const refund13 = rublesFromKopecks(
-			Number((totalTaxableKopecksBi * 13n + 50n) / 100n),
+			Number(splitSummary.estimatedRefund13Kopecks),
 		);
 		const refund15 = rublesFromKopecks(
-			Number((totalTaxableKopecksBi * 15n + 50n) / 100n),
+			Number(splitSummary.estimatedRefund15Kopecks),
 		);
 
 		const validationIssues: FnsPreflightIssue[] = [];
@@ -634,9 +674,16 @@ export class NdflTaxService {
 			code1EligibleRub,
 			estimatedRefund13Rub: refund13,
 			estimatedRefund15Rub: refund15,
-			excludedNonMedicalGoodsRub: rublesFromKopecks(excludedNonMedicalKopecks),
+			code1TotalKopecks: splitSummary.code1NetKopecks.toString(),
+			code2TotalKopecks: splitSummary.code2NetKopecks.toString(),
+			code1LimitKopecks: splitSummary.code1LimitKopecks.toString(),
+			code1EligibleKopecks: splitSummary.code1EligibleKopecks.toString(),
+			totalEligibleKopecks: splitSummary.totalEligibleKopecks.toString(),
+			estimatedRefund13Kopecks: splitSummary.estimatedRefund13Kopecks.toString(),
+			estimatedRefund15Kopecks: splitSummary.estimatedRefund15Kopecks.toString(),
+			excludedNonMedicalGoodsRub: rublesFromKopecks(Number(excludedNonMedicalKopecks)),
 			excludedNonMedicalCount,
-			excludedDmsInsuranceRub: rublesFromKopecks(excludedDmsKopecks),
+			excludedDmsInsuranceRub: rublesFromKopecks(Number(excludedDmsKopecks)),
 			excludedDmsCount,
 			receipts,
 			validationIssues,

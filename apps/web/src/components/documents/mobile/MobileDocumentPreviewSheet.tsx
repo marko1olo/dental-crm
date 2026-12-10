@@ -1,7 +1,8 @@
-import React, { useEffect } from "react";
+import React from "react";
 import type { DocumentKind, DocumentStatus, GeneratedDocument } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
-import { MobileDocumentPreviewHeader } from "./MobileDocumentPreviewHeader";
+import { ResponsiveModalSurface } from "../../ui/index.js";
 import { MobileDocumentPreviewMatrix } from "./MobileDocumentPreviewMatrix";
 import { MobileDocumentPreviewThumbBar } from "./MobileDocumentPreviewThumbBar";
 
@@ -40,15 +41,6 @@ export function MobileDocumentPreviewSheet({
 	activePatientPhone,
 	activeDoctorName,
 }: MobileDocumentPreviewSheetProps): React.JSX.Element | null {
-	useEffect(() => {
-		if (!isOpen) return;
-		const orig = window.document.body.style.overflow;
-		window.document.body.style.overflow = "hidden";
-		return () => {
-			window.document.body.style.overflow = orig;
-		};
-	}, [isOpen]);
-
 	if (!isOpen || !document) return null;
 
 	const formatRub = (val: number | null | undefined) => (typeof money === "function" ? money(val) : val == null ? "0 ₽" : `${val.toLocaleString("ru-RU")} ₽`);
@@ -66,7 +58,8 @@ export function MobileDocumentPreviewSheet({
 			} else {
 				onSharePdf(document);
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[MobileDocumentPreviewSheet] Native share fallback to PDF:", err);
 			onSharePdf(document);
 		}
 	};
@@ -82,30 +75,14 @@ export function MobileDocumentPreviewSheet({
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-[50] flex flex-col justify-end"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="mobile-doc-preview-title"
-			data-testid="mobile-document-preview-sheet"
-		>
-			<div className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200" onClick={onClose} aria-hidden="true" />
-			<div className="relative z-10 w-full max-h-[88dvh] flex flex-col rounded-t-[24px] bg-[var(--paper)] border-t border-[var(--line)] shadow-2xl animate-in slide-in-from-bottom duration-200">
-				<MobileDocumentPreviewHeader document={document} docLabel={docLabel} onClose={onClose} formatDate={formatDate} />
-				<MobileDocumentPreviewMatrix
-					document={document}
-					docLabel={docLabel}
-					activePatientName={activePatientName}
-					activeDoctorName={activeDoctorName}
-					isEds={isEds}
-					isDraft={isDraft}
-					isVoided={isVoided}
-					statusLabel={documentStatusLabels?.[document.status] ?? document.status}
-					formatRub={formatRub}
-					formatDate={formatDate}
-					onOpenHtml={onOpenHtml}
-					onViewAuditFacts={onViewAuditFacts}
-				/>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={docLabel}
+			subtitle={formatDate(document.issuedAt ?? document.doctorSignedAt)}
+			size="md"
+			testId="mobile-document-preview-sheet"
+			footer={
 				<MobileDocumentPreviewThumbBar
 					document={document}
 					isDraft={isDraft}
@@ -114,7 +91,22 @@ export function MobileDocumentPreviewSheet({
 					onSendWhatsApp={handleSendWhatsApp}
 					onShare={handleShare}
 				/>
-			</div>
-		</div>
+			}
+		>
+			<MobileDocumentPreviewMatrix
+				document={document}
+				docLabel={docLabel}
+				activePatientName={activePatientName}
+				activeDoctorName={activeDoctorName}
+				isEds={isEds}
+				isDraft={isDraft}
+				isVoided={isVoided}
+				statusLabel={documentStatusLabels?.[document.status] ?? document.status}
+				formatRub={formatRub}
+				formatDate={formatDate}
+				onOpenHtml={onOpenHtml}
+				onViewAuditFacts={onViewAuditFacts}
+			/>
+		</ResponsiveModalSurface>
 	);
 }

@@ -630,7 +630,7 @@ export function allocateGlobalDiscountCents(
 
 // --- СНГ-мультивалютность и профили регулирования (V3-B4) ---
 
-export const CIS_CURRENCY_CODES = ["RUB", "KZT", "BYN", "UZS", "AMD"] as const;
+export const CIS_CURRENCY_CODES = ["RUB", "KZT", "BYN", "UZS", "AMD", "KGS"] as const;
 export const cisCurrencyCodeSchema = z.enum(CIS_CURRENCY_CODES);
 export type CisCurrencyCode = z.infer<typeof cisCurrencyCodeSchema>;
 
@@ -705,6 +705,16 @@ export const CIS_CURRENCY_CONFIGS: Readonly<Record<CisCurrencyCode, CisCurrencyC
 		displayFractionDigits: 0,
 		defaultRegulatoryProfile: "am_mz",
 		fiscalProviderHint: "ККМ ГНК РА",
+		usesRfEgiszAndMdlp: false,
+	},
+	KGS: {
+		code: "KGS",
+		symbol: "сом",
+		nameRu: "Кыргызский сом",
+		minorUnitDigits: 2,
+		displayFractionDigits: 2,
+		defaultRegulatoryProfile: "custom",
+		fiscalProviderHint: "ККМ ГНС КР / ОФД КР",
 		usesRfEgiszAndMdlp: false,
 	},
 };

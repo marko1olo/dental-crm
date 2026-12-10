@@ -48,13 +48,22 @@ export { NO_PATIENT_SELECTED_PLACEHOLDER };
 
 const PACKAGE_KEY_SET: ReadonlySet<string> = new Set<DocumentPackageKey>([
 	"intake",
+	"pdn_consent",
+	"egisz_refusal",
 	"informed_consent",
 	"tax_certificate",
 	"card_extract",
 ]);
 
 function parseDocumentPackageKey(value: string | undefined): DocumentPackageKey {
-	if (value === "intake" || value === "informed_consent" || value === "tax_certificate" || value === "card_extract") {
+	if (
+		value === "intake" ||
+		value === "pdn_consent" ||
+		value === "egisz_refusal" ||
+		value === "informed_consent" ||
+		value === "tax_certificate" ||
+		value === "card_extract"
+	) {
 		return value;
 	}
 	return "intake";
@@ -125,6 +134,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		parseConsentSubKind(initialDocId),
 	);
 	const [taxYear, setTaxYear] = useState<number>(selectedYear || initialYear || new Date().getFullYear());
+	const [allowPdnMessengerNotifications, setAllowPdnMessengerNotifications] = useState<boolean>(false);
 	const [isSignPadOpen, setIsSignPadOpen] = useState<boolean>(false);
 	const [hasSigned, setHasSigned] = useState<boolean>(false);
 	const [mobileTab, setMobileTab] = useState<"controls" | "preview">("controls");
@@ -241,6 +251,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		activePackage,
 		activeConsentSubKind,
 		taxYear,
+		allowPdnMessengerNotifications,
 		backendTaxReceipts,
 		isDemo,
 		effectivePatientId,
@@ -312,6 +323,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		patientDirection,
 		translatePatient: tPatient,
 		formattedTotalAmount: formattedPrimaryPrintTotal,
+		allowPdnMessengerNotifications,
 	});
 
 	if (!isOpen) return null;
@@ -319,13 +331,18 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	const stampBadgeElement = (
 		<div
 			data-testid="tax-certificate-stamp-badge"
-			className="dente-tax-stamp-badge inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+			className="dente-tax-stamp-badge hidden sm:inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
 		>
-			{effectiveHasSigned || (!hasNoConfirmedPayments && totalAmountKopecks > 0) ? "ПОДПИСАНО ВРАЧОМ" : "ЧЕРНОВИК"}
+			{effectiveHasSigned || (!hasNoConfirmedPayments && totalAmountKopecks > 0) ? "Подписано врачом" : "Черновик"}
 		</div>
 	);
 
-	const totalDisplayAmountKopecks = activePackage === "tax_certificate" ? taxTotalAmountKopecks : totalAmountKopecks;
+	const totalDisplayAmountKopecks =
+		activePackage === "tax_certificate"
+			? taxTotalAmountKopecks
+			: activePackage === "pdn_consent" || activePackage === "egisz_refusal"
+				? 0
+				: totalAmountKopecks;
 
 	return (
 		<div
@@ -389,6 +406,10 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							onSelectConsentSubKind={setActiveConsentSubKind}
 							taxYear={taxYear}
 							onSelectTaxYear={setTaxYear}
+							taxCode01Kopecks={taxCode01Kopecks}
+							taxCode02Kopecks={taxCode02Kopecks}
+							allowPdnMessengerNotifications={allowPdnMessengerNotifications}
+							onTogglePdnMessengerNotifications={setAllowPdnMessengerNotifications}
 						/>
 
 						{/* Интерактивная подпись пальцем/стилусом и реквизиты клиники */}

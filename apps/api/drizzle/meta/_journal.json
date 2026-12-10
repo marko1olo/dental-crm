@@ -610,6 +610,13 @@
       "when": 1787903000000,
       "tag": "0342_normalize_text_dates_and_tz",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1787904000000,
+      "tag": "0343_i18n_currency_and_cis_profiles",
+      "breakpoints": true
     }
   ]
 }

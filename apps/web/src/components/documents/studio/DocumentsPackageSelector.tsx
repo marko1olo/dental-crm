@@ -6,9 +6,10 @@
  */
 
 import React from "react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox } from "../../ui/index.js";
 import {
 	CANONICAL_CLINIC_PACKAGES,
+	formatKopecksToRubles,
 	type ConsentSubKind,
 	type DocumentPackageKey,
 } from "../../consents/consentCatalogData";
@@ -20,6 +21,10 @@ export interface DocumentsPackageSelectorProps {
 	readonly onSelectConsentSubKind: (subKind: ConsentSubKind) => void;
 	readonly taxYear?: number;
 	readonly onSelectTaxYear?: (year: number) => void;
+	readonly taxCode01Kopecks?: number | undefined;
+	readonly taxCode02Kopecks?: number | undefined;
+	readonly allowPdnMessengerNotifications?: boolean | undefined;
+	readonly onTogglePdnMessengerNotifications?: ((allowed: boolean) => void) | undefined;
 }
 
 const CONSENT_SUB_KINDS: readonly { id: ConsentSubKind; label: string }[] = [
@@ -37,18 +42,31 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 	onSelectConsentSubKind,
 	taxYear = 2026,
 	onSelectTaxYear,
+	taxCode01Kopecks = 0,
+	taxCode02Kopecks = 0,
+	allowPdnMessengerNotifications = false,
+	onTogglePdnMessengerNotifications,
 }) => {
+	const inactivePackageIds = CANONICAL_CLINIC_PACKAGES
+		.filter((pkg) => pkg.id !== activePackage)
+		.map((pkg) => pkg.id);
+	const mobileTrailingOddId =
+		inactivePackageIds.length % 2 === 1
+			? inactivePackageIds[inactivePackageIds.length - 1]
+			: null;
+
 	return (
 		<div>
 			<div className="dente-docs-section-label">Стандартные пакеты приёма</div>
 			<div className="dente-docs-package-list">
 				{CANONICAL_CLINIC_PACKAGES.map((pkg) => {
 					const isActive = activePackage === pkg.id;
+					const isMobileFullWidth = !isActive && pkg.id === mobileTrailingOddId;
 					return (
 						<div
 							key={pkg.id}
 							onClick={() => onSelectPackage(pkg.id)}
-							className={`dente-docs-package-card ${isActive ? "is-active" : ""}`}
+							className={`dente-docs-package-card ${isActive ? "is-active" : ""} ${isMobileFullWidth ? "is-mobile-full-width" : ""}`}
 							role="button"
 							tabIndex={0}
 							onKeyDown={(e) => {
@@ -85,25 +103,71 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 								</div>
 							)}
 
-							{/* Экспресс-выбор налогового периода (год 2025/2026) для справки ФНС (Мандат 8n) */}
+							{/* Отдельный чекбокс уведомлений в мессенджерах (отдельное согласие ПДн) */}
+							{pkg.id === "pdn_consent" && isActive && (
+								<div
+									className="mt-2 pt-2 border-t border-[var(--line)] w-full"
+									onClick={(e) => e.stopPropagation()}
+								>
+									<DenteCheckbox
+										checked={allowPdnMessengerNotifications}
+										onCheckedChange={(checked) =>
+											onTogglePdnMessengerNotifications?.(checked)
+										}
+										label="Разрешить напоминания в мессенджерах"
+										data-testid="checkbox-pdn-messenger-optin"
+									/>
+								</div>
+							)}
+
+							{/* Спокойная подсказка для отказа ЕГИСЗ (без блокировки CTA) */}
+							{pkg.id === "egisz_refusal" && isActive && (
+								<div
+									className="mt-1.5 text-[11px] text-[var(--ink-muted)] leading-snug"
+									data-testid="egisz-refusal-autonomy-note"
+								>
+									Печать и сохранение доступны сразу без СНИЛС — лечение не блокируется.
+								</div>
+							)}
+
+							{/* Экспресс-выбор налогового периода и сводка Код 1 vs Код 2 */}
 							{pkg.id === "tax_certificate" && isActive && (
-								<div className="dente-docs-subkind-chips" data-testid="tax-year-chips">
-									{[2025, 2026].map((yr) => (
-										<DenteButton
-											key={yr}
-											type="button"
-											variant="ghost"
-											size="sm"
-											onClick={(e) => {
-												e.stopPropagation();
-												onSelectTaxYear?.(yr);
-											}}
-											className={`dente-subkind-chip h-auto ${taxYear === yr ? "is-active" : ""}`}
-											title={`Сформировать справку ФНС за ${yr} год`}
-										>
-											{yr} год
-										</DenteButton>
-									))}
+								<div className="w-full">
+									<div className="dente-docs-subkind-chips" data-testid="tax-year-chips">
+										{[2024, 2025, 2026].map((yr) => (
+											<DenteButton
+												key={yr}
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={(e) => {
+													e.stopPropagation();
+													onSelectTaxYear?.(yr);
+												}}
+												className={`dente-subkind-chip h-auto ${taxYear === yr ? "is-active" : ""}`}
+												title={`Сформировать справку для налогового вычета за ${yr} год`}
+											>
+												{yr} год
+											</DenteButton>
+										))}
+									</div>
+									<div
+										className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]"
+										data-testid="tax-code-split-summary"
+									>
+										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1">
+											<div className="text-[var(--ink-muted)]">Код 1 (до 150 000 ₽)</div>
+											<div className="font-semibold font-mono tabular-nums text-[var(--ink)]">
+												{formatKopecksToRubles(taxCode01Kopecks)}
+											</div>
+										</div>
+										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1">
+											<div className="text-[var(--ink-muted)]">Код 2 (без лимита)</div>
+											<div className="font-semibold font-mono tabular-nums text-[var(--ink)]">
+												{formatKopecksToRubles(taxCode02Kopecks)}
+											</div>
+										</div>
+									</div>
 								</div>
 							)}
 						</div>

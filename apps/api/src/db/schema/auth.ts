@@ -1,4 +1,5 @@
 import type {
+	CisCountryCode,
 	CisCurrencyCode,
 	ClinicMode,
 	RegulatoryProfile,
@@ -69,8 +70,19 @@ export const organizations = pgTable("organizations", {
 	sberbankWebhookSecret: text("sberbank_webhook_secret"),
 	sbpWebhookSecret: text("sbp_webhook_secret"),
 	sberPosWebhookSecret: text("sber_pos_webhook_secret"),
+	countryCode: varchar("country_code", { length: 8 })
+		.$type<CisCountryCode>()
+		.notNull()
+		.default("RU"),
+	defaultLocale: varchar("default_locale", { length: 16 })
+		.notNull()
+		.default("ru"),
+	supportedLocales: jsonb("supported_locales")
+		.$type<string[]>()
+		.notNull()
+		.default(sql`'["ru"]'::jsonb`),
 	currencyCode: varchar("currency_code", { length: 3 })
-		.$type<CisCurrencyCode>()
+		.$type<CisCurrencyCode | "KGS">()
 		.notNull()
 		.default("RUB"),
 	minorUnitDigits: smallint("minor_unit_digits").notNull().default(2),

@@ -37,6 +37,8 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 }) => {
 	const isTax = activePackage === "tax_certificate";
 	const isConsent = activePackage === "informed_consent";
+	const isPdn = activePackage === "pdn_consent";
+	const isEgiszRefusal = activePackage === "egisz_refusal";
 
 	return (
 		<header className="dente-docs-studio-header">
@@ -47,21 +49,35 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 				<h2 id="dente-docs-studio-title" className="dente-docs-header-title">
 					<span className="hidden sm:inline">
 						{isTax
-							? "Справка ФНС · 13% НДФЛ"
-							: isConsent
-								? "Согласия и договоры"
-								: "Студия документов и печати"}
+							? "Справка для налогового вычета"
+							: isPdn
+								? "Согласие на обработку данных"
+								: isEgiszRefusal
+									? "Отказ от передачи в ЕГИСЗ"
+									: isConsent
+										? "Согласия и договоры"
+										: "Студия документов и печати"}
 					</span>
 					<span className="sm:hidden font-semibold">
-						{isTax ? "Справка для вычета" : isConsent ? "Согласия" : "Документы"}
+						{isTax
+							? "Налоговый вычет"
+							: isPdn
+								? "Согласие ПДн"
+								: isEgiszRefusal
+									? "Отказ ЕГИСЗ"
+									: isConsent
+										? "Согласия"
+										: "Документы"}
 					</span>
 				</h2>
 
 				{stampBadge}
 
-				<DenteBadge tone="success" icon={<CheckCircle2 className="w-3 h-3" />} className="hidden md:inline-flex">
-					{patientFullName}
-				</DenteBadge>
+				<div className="dente-docs-header-badge-wrap hidden md:inline-flex shrink-0">
+					<DenteBadge tone="success" icon={<CheckCircle2 className="w-3 h-3" />}>
+						{patientFullName}
+					</DenteBadge>
+				</div>
 			</div>
 
 			<div className="dente-docs-header-actions">

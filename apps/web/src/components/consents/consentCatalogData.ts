@@ -9,11 +9,12 @@
  */
 
 import {
-	calculatePercentDiscountKopecks,
+	calculateNdflDeductionSplitBigInt,
 	type DocumentKind,
 	escapeHtml,
+	kopecksToNumericString,
 	kopecksToRubles,
-	resolveTaxDeductionCategoryShared,
+	resolveNdflDeductionCode,
 	sanitizeImageDataUrl,
 	sanitizeSignatureSvg,
 } from "@dental/shared";
@@ -24,6 +25,7 @@ import {
 	FileText,
 	Heart,
 	Receipt,
+	ShieldAlert,
 	ShieldCheck,
 	Sparkles,
 	UserCheck,
@@ -430,7 +432,13 @@ h1 { font-size: 13pt; font-weight: 700; margin: 6px 0 2px; color: #0f172a; }
 // 4 КАНОНИЧЕСКИХ ПАКЕТА КЛИНИКИ РФ, ДОГОВОРЫ И СПРАВКА ФНС (SSOT FIRST PRINCIPLES)
 // ---------------------------------------------------------------------------
 
-export type DocumentPackageKey = "intake" | "informed_consent" | "tax_certificate" | "card_extract";
+export type DocumentPackageKey =
+	| "intake"
+	| "pdn_consent"
+	| "egisz_refusal"
+	| "informed_consent"
+	| "tax_certificate"
+	| "card_extract";
 export type ConsentSubKind = "therapy" | "surgery" | "implant" | "orthopedics" | "anesthesia";
 
 export interface ClinicRequisites {
@@ -531,9 +539,23 @@ export const CANONICAL_CLINIC_PACKAGES: readonly ClinicalPackageMeta[] = [
 	{
 		id: "intake",
 		titleRu: "Первичный приём",
-		badgeRu: "Пакет пациента",
-		descriptionRu: "Договор на стоматологические услуги, согласие на обработку данных и анкета здоровья",
-		includes: ["Договор на оказание медицинских услуг", "Согласие на обработку персональных данных", "Анкета общего соматического здоровья пациента"],
+		badgeRu: "Договор и анкета",
+		descriptionRu: "Договор на стоматологические услуги и анкета здоровья (согласие на данные — отдельным бланком)",
+		includes: ["Договор на оказание медицинских услуг", "Анкета общего соматического здоровья пациента"],
+	},
+	{
+		id: "pdn_consent",
+		titleRu: "Согласие на обработку данных",
+		badgeRu: "Отдельный бланк",
+		descriptionRu: "Самостоятельное согласие субъекта данных с отдельным выбором уведомлений в мессенджерах",
+		includes: ["Отдельный бланк согласия (не вшит в договор)", "Отдельная отметка на напоминания в мессенджерах", "Порядок хранения и отзыва согласия"],
+	},
+	{
+		id: "egisz_refusal",
+		titleRu: "Отказ от передачи в ЕГИСЗ",
+		badgeRu: "Без СНИЛС",
+		descriptionRu: "Официальное заявление пациента об отказе от предоставления СНИЛС и передачи сведений в ЕГИСЗ",
+		includes: ["Заявление об отказе от передачи данных в ЕГИСЗ", "Сохранение полного объёма медицинской помощи", "Печать бланка без блокировки приёма"],
 	},
 	{
 		id: "informed_consent",
@@ -546,8 +568,8 @@ export const CANONICAL_CLINIC_PACKAGES: readonly ClinicalPackageMeta[] = [
 		id: "tax_certificate",
 		titleRu: "Справка для налогового вычета",
 		badgeRu: "Налоговый вычет",
-		descriptionRu: "Справка об оплате медицинских услуг для ФНС с расчетом суммы в рублях и копейках",
-		includes: ["Официальная справка для налоговых органов РФ", "Подтверждение расходов на лечение (13% НДФЛ)", "Реквизиты лицензии и плательщика"],
+		descriptionRu: "Справка об оплате медуслуг для ФНС с разделением Код 1 (до 150 000 ₽) и Код 2 (без лимита)",
+		includes: ["Официальная справка для налоговых органов РФ", "Разделение Код 1 (лимит 150 000 ₽) и Код 2 (имплантация без лимита)", "Выгрузка XML-файла для личного кабинета ФНС"],
 	},
 	{
 		id: "card_extract",
@@ -638,16 +660,63 @@ export function generateIntakePackageTemplate(ctx: DocumentLegalContext): string
 
 [ДОКУМЕНТ 1: ДОГОВОР НА ОКАЗАНИЕ ПЛАТНЫХ СТОМАТОЛОГИЧЕСКИХ УСЛУГ]
 Договор регулирует взаимные права и обязанности сторон. Исполнитель оказывает качественную стоматологическую помощь, Пациент производит оплату согласно прейскуранту.
+Примечание (152-ФЗ / 420-ФЗ): Согласие на обработку персональных данных НЕ включается в текст настоящего договора и оформляется отдельным самостоятельным документом А4 («Согласие на обработку данных»).
 
-[ДОКУМЕНТ 2: СОГЛАСИЕ НА ОБРАБОТКУ ПЕРСОНАЛЬНЫХ ДАННЫХ]
-Пациент разрешает клинике обработку персональных данных для ведения медицинской карты, координации приёма и сервисных напоминаний. Сведения защищены врачебной тайной.
-
-[ДОКУМЕНТ 3: АНКЕТА ОБЩЕГО СОМАТИЧЕСКОГО ЗДОРОВЬЯ]
+[ДОКУМЕНТ 2: АНКЕТА ОБЩЕГО СОМАТИЧЕСКОГО ЗДОРОВЬЯ]
 Аллергические реакции на препараты: не выявлены.
 Сопутствующие хронические заболевания: отрицает.
 Артериальное давление в норме. Противопоказаний к приёму не установлено.
 
 Подпись пациента: _________________ / ${ctx.patient.fullName} /          Подпись врача: _________________ / ${ctx.doctor.fullName} /`;
+}
+
+export function generateStandalonePdnConsentTemplate(
+	ctx: DocumentLegalContext,
+	options: { readonly allowMessengerNotifications?: boolean | undefined } = {},
+): string {
+	const patientName = ctx.patient.fullName.trim() || "________________________________________________";
+	const birthDate = ctx.patient.birthDate.trim() || "«___» _________ _____ г.";
+	const passport = ctx.patient.passport.trim() || "серия ____ № ______ выдан ________________________________";
+	const address = ctx.patient.address.trim() || "________________________________________________";
+	const phone = ctx.patient.phone.trim() || "+7 (___) ___-__-__";
+	const messengerMark = options.allowMessengerNotifications ? "[✓]" : "[ ]";
+
+	return `Согласие на обработку персональных данных (отдельный документ)
+Оформляется отдельно от договора на оказание платных медицинских услуг (152-ФЗ в ред. 420-ФЗ)
+
+Оператор: ${ctx.clinic.name}, ИНН ${ctx.clinic.inn || "______________"}, адрес: ${ctx.clinic.address || "____________________________________"}
+Субъект персональных данных: ${patientName}, дата рождения: ${birthDate}
+Документ, удостоверяющий личность: ${passport}
+Адрес: ${address} · Телефон: ${phone}
+
+1. Я свободно, своей волей и в своём интересе даю отдельное согласие Оператору на обработку моих общих персональных данных и специальных категорий сведений о состоянии здоровья исключительно в целях диагностики, стоматологического лечения и ведения медицинской карты.
+2. Отдельное согласие на сервисные уведомления (напоминания о приёме и готовности работ в SMS/мессенджерах без раскрытия врачебной тайны):
+${messengerMark} Согласен(-на) на получение сервисных напоминаний в мессенджерах.
+3. Отказ от дополнительных уведомлений не ограничивает оказание медицинской помощи. Согласие может быть отозвано письменным заявлением; срок хранения медкарты — 25 лет (ч. 2 ст. 10 152-ФЗ, 323-ФЗ).
+
+Дата: ${ctx.documentDate}
+Субъект персональных данных: _________________ / ${patientName} /`;
+}
+
+export function generateEgiszRefusalTemplate(ctx: DocumentLegalContext): string {
+	const patientName = ctx.patient.fullName.trim() || "________________________________________________";
+	const birthDate = ctx.patient.birthDate.trim() || "«___» _________ _____ г.";
+	const passport = ctx.patient.passport.trim() || "серия ____ № ______ выдан ________________________________";
+	const phone = ctx.patient.phone.trim() || "+7 (___) ___-__-__";
+
+	return `Официальный отказ пациента от передачи данных в ЕГИСЗ
+Руководителю медицинской организации: ${ctx.clinic.name}
+От пациента: ${patientName}, дата рождения: ${birthDate}
+Документ: ${passport} · Телефон: ${phone}
+
+Заявление об отказе (ПП РФ № 852 / ст. 13 323-ФЗ)
+
+1. Настоящим я добровольно заявляю об отказе от предоставления СНИЛС и от передачи сведений о моих медицинских обращениях, диагнозах и электронных медицинских документах в ЕГИСЗ (РЭМД / ФРЭМД) и личный кабинет портала «Госуслуги».
+2. Я уведомлён(-а), что при отсутствии СНИЛС и при наличии данного письменного отказа клиника не передаёт медицинские документы в ЕГИСЗ и хранит всю документацию в локальной медицинской карте с соблюдением врачебной тайны.
+3. Оформление настоящего отказа не ограничивает моё право на получение стоматологической помощи в полном объёме; копии и выписки выдаются мне на руки по первому требованию.
+
+Дата: ${ctx.documentDate}
+Пациент: _________________ / ${patientName} /          Принял сотрудник клиники: _________________ / ${ctx.doctor.fullName} /`;
 }
 
 export function generateActTemplate(ctx: DocumentLegalContext): string {
@@ -678,27 +747,32 @@ ${itemsRows}
 export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): string {
 	const year = ctx.taxYear || new Date().getFullYear();
 
-	let code01Kopecks = 0;
-	let code02Kopecks = 0;
-
+	const splitLines: Array<{ amountKopecks: bigint; deductionCode: "1" | "2" }> = [];
 	if (ctx.services && ctx.services.length > 0) {
 		for (const s of ctx.services) {
-			const cat = resolveTaxDeductionCategoryShared(s.code, s.title);
-			if (cat === "2") {
-				code02Kopecks += s.amountKopecks || 0;
-			} else {
-				code01Kopecks += s.amountKopecks || 0;
+			const res = resolveNdflDeductionCode(
+				{ code804n: s.code, serviceName: s.title },
+				year,
+			);
+			const kop = Math.max(0, Math.round(s.amountKopecks || 0));
+			if (kop > 0) {
+				splitLines.push({ amountKopecks: BigInt(kop), deductionCode: res.code });
 			}
 		}
 	} else {
-		code01Kopecks = Math.max(0, Math.round(ctx.totalAmountKopecks || 0));
-		code02Kopecks = 0;
+		const fallbackKop = Math.max(0, Math.round(ctx.totalAmountKopecks || 0));
+		if (fallbackKop > 0) {
+			splitLines.push({ amountKopecks: BigInt(fallbackKop), deductionCode: "1" });
+		}
 	}
 
-	const totalKopecks = code01Kopecks + code02Kopecks > 0 ? code01Kopecks + code02Kopecks : Math.max(0, Math.round(ctx.totalAmountKopecks || 0));
-	const code01LimitKopecks = year >= 2024 ? 15000000 : 12000000;
-	const eligibleCode01Kopecks = Math.min(code01Kopecks, code01LimitKopecks);
-	const refund13Kopecks = calculatePercentDiscountKopecks(eligibleCode01Kopecks + code02Kopecks, 13);
+	const split = calculateNdflDeductionSplitBigInt(splitLines, year);
+	const code01Kopecks = Number(split.code1NetKopecks);
+	const code02Kopecks = Number(split.code2NetKopecks);
+	const totalKopecks = Number(split.totalPaidNetKopecks);
+	const code01LimitRubStr = formatKopecksToRubles(Number(split.code1LimitKopecks));
+	const eligibleBaseKopecks = Number(split.totalEligibleKopecks);
+	const refund13Kopecks = Number(split.estimatedRefund13Kopecks);
 	const clinicLicense = ctx.clinic.license?.trim() || "[Лицензия не указана в профиле]";
 
 	return `СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА (13% НДФЛ)
@@ -717,12 +791,13 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 ${ctx.patient.inn ? `ИНН налогоплательщика: ${ctx.patient.inn}` : "ИНН налогоплательщика: не указан (для физических лиц не обязателен)"}
 
 3. Сведения об оплате стоматологических услуг за ${year} год:
-Код услуги 1 (обычное лечение): ${formatKopecksToRubles(code01Kopecks)}
-Код услуги 2 (дорогостоящее лечение): ${formatKopecksToRubles(code02Kopecks)}
+Код услуги 1 (обычное лечение): ${formatKopecksToRubles(code01Kopecks)} (лимит ${code01LimitRubStr}/год)
+Код услуги 2 (дорогостоящее лечение): ${formatKopecksToRubles(code02Kopecks)} (ПП РФ № 458, без лимита)
 ИТОГО подтверждённая сумма расходов: ${formatKopecksToRubles(totalKopecks)}
-Расчетная сумма социального налогового вычета (13% НДФЛ к возврату): ${formatKopecksToRubles(refund13Kopecks)}
+Сумма расходов, принимаемая к вычету: ${formatKopecksToRubles(eligibleBaseKopecks)}
+Расчётная сумма социального налогового вычета (13% НДФЛ к возврату): ${formatKopecksToRubles(refund13Kopecks)}
 
-[QR-код верификации ФНС: https://lkfl2.nalog.ru/lkfl/deduction/verify?knd=1151156&year=${year}&inn=${ctx.clinic.inn}&sum=${kopecksToRubles(totalKopecks).toFixed(2)}]
+[QR-код верификации ФНС: https://lkfl2.nalog.ru/lkfl/deduction/verify?knd=1151156&year=${year}&inn=${ctx.clinic.inn}&sum=${kopecksToNumericString(totalKopecks)}]
 
 Справка выдана для предоставления в налоговые органы РФ с целью получения социального налогового вычета.
 Уполномоченное лицо клиники: _________________ / Главный врач / М.П.
@@ -835,10 +910,18 @@ export function getDocumentsCatalogData(handlers: DocumentCatalogActionHandlers 
 		{
 			id: "doc_personal_data_consent", kind: "personal_data_processing_consent",
 			titleRu: "Согласие на обработку персональных данных", category: "intake",
-			descriptionRu: "Согласие на ведение карты и сервисное информирование",
-			badgeRu: "Согласие на обработку персональных данных", regulationRu: "Защита персональных данных",
+			descriptionRu: "Отдельный бланк согласия (не вшит в договор) и выбор уведомлений",
+			badgeRu: "Отдельный бланк", regulationRu: "Защита персональных данных",
 			icon: UserCheck, isStatutory: true, printSupported: true,
 			onQuickAction: () => handlers.onOpenA4Tab?.("personal_data"),
+		},
+		{
+			id: "doc_egisz_refusal", kind: "medical_intervention_refusal",
+			titleRu: "Официальный отказ от передачи данных в ЕГИСЗ", category: "refusal",
+			descriptionRu: "Письменный отказ пациента при отказе от предоставления СНИЛС",
+			badgeRu: "Отказ ЕГИСЗ", regulationRu: "Защита прав пациента",
+			icon: ShieldAlert, isStatutory: true, printSupported: true,
+			onQuickAction: () => handlers.onOpenKind?.("medical_intervention_refusal", "Официальный отказ от передачи данных в ЕГИСЗ"),
 		},
 		{
 			id: "doc_treatment_plan", kind: "treatment_plan",

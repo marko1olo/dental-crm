@@ -1,6 +1,6 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-10`)
 
-> **Актуальный срез:** `2026-12-10` (`HEAD = 4e89659875+`, ветка `main`; вершина DDL в `main` = **`0342`**!)
+> **Актуальный срез:** `2026-12-10` (`HEAD = 3c815af616+`, ветка `main`; вершина DDL в `main` = **`0343`**!)
 > **Назначение:** Единая точка правды по порядку исполнения **60 волн (`08A..08L`)**, владельцам SSOT-контрактов и **строго монотонной очереди DDL (`0341..0360`)** (`PG18` `FORCE RLS` vs Zero-PHI `dente_control_plane`).
 > **📦 Архив завершённых планов (`16` документов `v1/v2` на 2.3+ МБ перенесены в `_archive/`):** см. [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md). В рутинной работе архив **НЕ читать**!
 
@@ -34,17 +34,17 @@
 
 ## 1. Единый Монотонный Арбитражный Реестр DDL (`PG18 FORCE RLS`, `0000` + `0315..0360`)
 
-> **Жёсткий закон против коллизий (`MINE-01`):** актуальная вершина в `apps/api/drizzle/` в `main` = **`0342`** (`W15/W16` + `0340` `d1d34f61fc`). **ЗАПРЕЩЕНО вставлять новые миграции с номерами `<= 0342`** (`0336..0339` исторически пропущены и перенесены на монотонную вершину `0357..0360`, чтобы не ломать порядок Drizzle `_journal.json`!). Любой новый SQL-файл обязан брать **строго свой номер (`>= 0343`)** из таблицы ниже и проходить `npm run check:migration-drift` (`0` drift).
+> **Жёсткий закон против коллизий (`MINE-01`):** актуальная вершина в `apps/api/drizzle/` в `main` = **`0343`** (`W15/W16/W17` + `0340` `d1d34f61fc`). **ЗАПРЕЩЕНО вставлять новые миграции с номерами `<= 0343`** (`0336..0339` исторически пропущены и перенесены на монотонную вершину `0357..0360`, чтобы не ломать порядок Drizzle `_journal.json`!). Любой новый SQL-файл обязан брать **строго свой номер (`>= 0344`)** из таблицы ниже и проходить `npm run check:migration-drift` (`0` drift).
 
-### 1.1. Уже в `HEAD` (`0000` + `0315..0335` + `0340..0342`, `0` drift)
-- **`0000`** (`ROT-014` baseline) | **`0315..0335`** (`B8..V3-3D`) | **`0340`** (`✅ IN MAIN d1d34f61fc` — `V3-A1..A4`) | **`0341`** (`✅ APPLIED W15/DB-01` — `38→0` `CASCADE→RESTRICT` + `moneyBigint.ts`) | **`0342`** (`✅ APPLIED W16` — `31→0` `TEXT`-дат → `DATE`/`TIMESTAMPTZ` + `clinicTime.ts`).
+### 1.1. Уже в `HEAD` (`0000` + `0315..0335` + `0340..0343`, `0` drift)
+- **`0000`** (`ROT-014` baseline) | **`0315..0335`** (`B8..V3-3D`) | **`0340`** (`✅ IN MAIN d1d34f61fc` — `V3-A1..A4`) | **`0341`** (`✅ APPLIED W15/DB-01` — `38→0` `CASCADE→RESTRICT` + `moneyBigint.ts`) | **`0342`** (`✅ APPLIED W16` — `31→0` `TEXT`-дат → `DATE`/`TIMESTAMPTZ` + `clinicTime.ts`) | **`0343`** (`✅ APPLIED W17` — СНГ `country_code`, 6 валют, `translations JSONB`, `country_fiscal_codes` с `FORCE RLS` + `ON DELETE RESTRICT`).
 
 ### 1.2. Строго Монотонная Очередь Новых Миграций (`0341..0360`)
 | Слот | Волна | Статус (`10.12`) | Основные таблицы / изменения (`FORCE RLS` + `uuidv7()` + `*Kopecks BIGINT`) |
 |---|---|---|---|
 | **`0341`** | `W15` (`DB-01`) | **🟡 PARTIAL / DB-01 DONE (`5cc4dfe7`)** | `restrict_fk_finance_clinical`: `38→0` `ON DELETE CASCADE → RESTRICT` в 13 фин/клин. схемах + `moneyBigint.ts` + `check:backend-rot=0` (остаток W15: 228 `bigint mode:"number"` в `services/finance|payroll`) |
 | **`0342`** | `W16` | **✅ DONE (`5cc4dfe7`)** | `normalize_text_dates_and_tz`: `31→0` `TEXT`-дат (`30 DATE` + `1 TIMESTAMPTZ`) + `dente_date_iso_immutable` GIN + VIEW + `clinicTime.ts` + `check:backend-rot=0` |
-| **`0343`** | `W17` (`H-13`) | **🔒 `ceefca6f`** | `i18n_currency_and_cis_profiles`: `country_code`, `currency_code`, `translations JSONB`, `country_fiscal_codes` (17-зн. ИКПУ РУз + КНД 1151156 Код 1/2) |
+| **`0343`** | `W17` (`H-13`) | **✅ DONE (`W17+W09`)** | `i18n_currency_and_cis_profiles`: `country_code`, 6 валют (`RUB..KGS`), `translations JSONB`, `country_fiscal_codes` (17-зн. ИКПУ РУз + КНД 1151156 Код 1/2, `FORCE RLS`, `RESTRICT`) |
 | **`0344`** | `W18` | ⏳ OPEN | `fiscal_saga_clearing_and_acquiring`: `fiscal_saga_jobs`, `interbranch_clearing_entries`, `acquiring_reconcile_*` |
 | **`0345`** | `W21` (`H-15`) | ⏳ OPEN | `sync_outbox_tombstones_and_backfill`: `sync_tombstones`, `migration_media_backfill_queue`, `HYB-05` `lz4`/retention |
 | **`0346`** | `W33–W37` (`H-19`) | ⏳ OPEN | `v3_ztl_udi_aggregators_signage_kz`: ЗТЛ `stlHeaderScrubber`, `implant_passports`, `ortho_stage_ledgers`, ДМС/агрегаторы, `MA-3` музыка, `KZ` WebKassa |

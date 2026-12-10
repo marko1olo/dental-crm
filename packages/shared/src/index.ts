@@ -360,4 +360,5 @@ export {
 } from "./intl/personAndPhoneFormatters.js";
 export * from "./errors/index.js";
 export * from "./hybrid/index.js";
+export * from "./i18n/index.js";
 

@@ -97,6 +97,7 @@ export interface UseDocumentStudioSignAndIssueOptions {
 	readonly patientDirection?: "ltr" | "rtl" | undefined;
 	readonly translatePatient?: ((key: I18nKey, params?: IcuParams) => string) | undefined;
 	readonly formattedTotalAmount?: string | undefined;
+	readonly allowPdnMessengerNotifications?: boolean | undefined;
 }
 
 export interface IssueAndSignResult {
@@ -191,6 +192,84 @@ export async function executeDocumentIssueAndSign(
 	const nowIso = now.toISOString();
 	const isDigital = options.isSignPadOpen;
 	const signatureType = isDigital ? "digital_canvas" : "paper_scanned";
+
+	if (options.effectivePatientId && (options.activePackage === "pdn_consent" || options.activePackage === "egisz_refusal")) {
+		const statutoryEndpoint =
+			options.activePackage === "pdn_consent"
+				? `/api/documents/statutory/pdn-consent/${encodeURIComponent(options.effectivePatientId)}`
+				: `/api/documents/statutory/egisz-refusal/${encodeURIComponent(options.effectivePatientId)}`;
+		const statutoryBody =
+			options.activePackage === "pdn_consent"
+				? {
+						allowMessengerNotifications: Boolean(options.allowPdnMessengerNotifications),
+						allowClinicalPhotoBiometrics: true,
+						issueDateRu: options.currentDate,
+					}
+				: {
+						reason: "declined_snils",
+						issueDateRu: options.currentDate,
+					};
+		const statutoryMutationId = generateUuidV7();
+		let serverPrintHtml: string | null = null;
+		try {
+			const res = await fetch(statutoryEndpoint, {
+				method: "POST",
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": statutoryMutationId,
+				}),
+				body: JSON.stringify(statutoryBody),
+			});
+			if (res.ok) {
+				const parsed = await safeReadJsonRecord(res);
+				const unwrapped = toPlainRecord(parsed?.data) ?? parsed;
+				const docRec = toPlainRecord(unwrapped?.document);
+				if (typeof docRec?.html === "string" && docRec.html.trim().length > 0) {
+					serverPrintHtml = docRec.html;
+				}
+				options.recordConsentLocally(options.currentConsentKey, nowIso);
+			} else {
+				const errJson = await safeReadJsonRecord(res);
+				clientLogger.warn("[useDocumentStudioSignAndIssue] Ошибка записи бланка на сервере:", res.status, errJson ?? undefined);
+			}
+		} catch (networkErr) {
+			clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой записи бланка, ставим в офлайн-очередь:", networkErr);
+			await useOfflineStore.getState().enqueue({
+				mutationId: statutoryMutationId,
+				idempotencyKey: statutoryMutationId,
+				entityType: "DOCUMENT_DRAFT",
+				entityId: options.effectivePatientId,
+				action: "create",
+				endpoint: statutoryEndpoint,
+				payload: statutoryBody,
+			});
+		}
+
+		const htmlToPrint =
+			serverPrintHtml ||
+			generateA4PrintHtml({
+				clinic: options.clinicRequisites,
+				patient: options.patient,
+				doctorFullName: options.effectiveDoctorName,
+				currentDate: options.currentDate,
+				totalAmountKopecks: 0,
+				documentText: options.renderedDocumentText,
+				hasSigned: true,
+				signedAtTimeStr: nowStr,
+				locale: options.patientLocale,
+				direction: options.patientDirection,
+				translatePatient: options.translatePatient,
+				formattedTotalAmount: options.formattedTotalAmount,
+			});
+		printHtmlViaIframe(htmlToPrint, "dente-docs-studio-print-iframe");
+		options.showToast(
+			options.activePackage === "pdn_consent"
+				? "Отдельное согласие на обработку данных сформировано и отправлено на печать"
+				: "Официальный отказ от передачи данных в ЕГИСЗ зафиксирован и отправлен на печать",
+			"success",
+		);
+		return { nowStr, nowIso, isDigital, queuedOffline: false };
+	}
 
 	if (options.effectivePatientId) {
 		const signatureDataUrl = isDigital ? options.getSignatureDataUrl() : undefined;
@@ -814,8 +893,8 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 
 				options.showToast(
 					filePrefix === "NO_MEDOPL"
-						? "Файл электронного реестра NO_MEDOPL (5.01) выгружен с сервера"
-						: "XML-файл справки выгружен с сервера для ТКС",
+						? "Электронный реестр XML для ФНС успешно выгружен"
+						: "XML-файл справки для ФНС успешно выгружен",
 					"success",
 				);
 			} catch (err) {

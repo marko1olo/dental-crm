@@ -80,6 +80,10 @@ export const serviceCatalogItems = pgTable(
 		isMedicalTaxDeductible: boolean("is_medical_tax_deductible")
 			.notNull()
 			.default(true),
+		translations: jsonb("translations")
+			.$type<Record<string, string>>()
+			.notNull()
+			.default(sql`'{}'::jsonb`),
 		isActive: boolean("is_active").notNull().default(true),
 	},
 	(t) => ({

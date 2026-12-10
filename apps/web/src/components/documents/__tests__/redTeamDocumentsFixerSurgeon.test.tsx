@@ -182,7 +182,7 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 			DEMO_SAMPLE_PATIENT,
 		} = await import("../../consents/consentCatalogData");
 
-		expect(CANONICAL_CLINIC_PACKAGES).toHaveLength(4);
+		expect(CANONICAL_CLINIC_PACKAGES).toHaveLength(6);
 		expect(formatKopecksToRubles(125000)).toBe("1 250 ₽");
 		expect(sumKopecks([{ amountKopecks: 100 }, { amountKopecks: 250 }])).toBe(350);
 

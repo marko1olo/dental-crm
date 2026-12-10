@@ -40,6 +40,8 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 }) => {
 	const isTax = activePackage === "tax_certificate";
 	const isConsent = activePackage === "informed_consent";
+	const isPdn = activePackage === "pdn_consent";
+	const isEgiszRefusal = activePackage === "egisz_refusal";
 	const [isMoreOpen, setIsMoreOpen] = useState(false);
 	const [menuAnchorRect, setMenuAnchorRect] = useState<{ bottom: number; right: number } | null>(null);
 	const moreButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -100,8 +102,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						leftIcon={<FileText className="w-4 h-4" />}
 						title="Распечатать чистый бланк справки для заполнения от руки"
 					>
-						<span className="hidden sm:inline">Чистый бланк («________»)</span>
-						<span className="sm:hidden">Чистый бланк</span>
+						Чистый бланк
 					</DenteButton>
 				)}
 
@@ -111,11 +112,12 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						variant="secondary"
 						size="md"
 						className="dente-docs-desktop-only-action"
+						data-testid="btn-download-fns-xml"
 						onClick={onDownloadXml}
 						leftIcon={<Download className="w-4 h-4" />}
-						title="Выгрузить XML для отправки через оператора ТКС"
+						title="Скачать XML-файл справки для загрузки в личный кабинет ФНС"
 					>
-						Выгрузить XML (ТКС)
+						Скачать XML для ФНС
 					</DenteButton>
 				)}
 
@@ -125,11 +127,12 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						variant="secondary"
 						size="md"
 						className="dente-docs-desktop-only-action"
+						data-testid="btn-download-fns-registry-xml"
 						onClick={onDownloadNoMedopl}
 						leftIcon={<Download className="w-4 h-4" />}
-						title="Скачать файл электронного реестра NO_MEDOPL (5.01)"
+						title="Скачать электронный реестр справок для налоговой службы"
 					>
-						NO_MEDOPL (5.01)
+						Реестр XML для ФНС
 					</DenteButton>
 				)}
 
@@ -241,7 +244,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 									onDownloadXml();
 								}}
 							>
-								Выгрузить XML (ТКС)
+								Скачать XML для ФНС
 							</DenteButton>
 						)}
 						{isTax && onDownloadNoMedopl && (
@@ -257,7 +260,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 									onDownloadNoMedopl();
 								}}
 							>
-								NO_MEDOPL (5.01)
+								Реестр XML для ФНС
 							</DenteButton>
 						)}
 					</div>,
@@ -290,14 +293,26 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 					<span className="hidden sm:inline">
 						{isTax
 							? "Печать справки для налогового вычета (А4)"
-							: isConsent
-								? "Подписать пакет согласий и распечатать"
-								: hasSigned
-									? "Распечатать подписанный пакет приёма"
-									: "Распечатать пакет приёма и подписать"}
+							: isPdn
+								? "Распечатать отдельное согласие ПДн (А4)"
+								: isEgiszRefusal
+									? "Распечатать отказ от передачи в ЕГИСЗ (А4)"
+									: isConsent
+										? "Подписать пакет согласий и распечатать"
+										: hasSigned
+											? "Распечатать подписанный пакет приёма"
+											: "Распечатать пакет приёма и подписать"}
 					</span>
 					<span className="sm:hidden">
-						{isTax ? "Печать справки (А4)" : isConsent ? "Подписать пакет" : "Распечатать"}
+						{isTax
+							? "Печать справки (А4)"
+							: isPdn
+								? "Печать согласия"
+								: isEgiszRefusal
+									? "Печать отказа"
+									: isConsent
+										? "Подписать пакет"
+										: "Распечатать"}
 					</span>
 				</DenteButton>
 			</div>

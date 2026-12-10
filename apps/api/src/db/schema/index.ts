@@ -50,3 +50,4 @@ export * from "./g1M7WhiteLabelAndMigration.js";
 export * from "./v3F1F2FiscalAndFleet.js";
 export * from "./v3DigitalDentistry3d.js";
 export * from "./v3AestheticOrthoPerio.js";
+export * from "./i18nCisFiscal.js";

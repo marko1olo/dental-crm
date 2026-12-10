@@ -1,6 +1,6 @@
 # ⚡ DENTE CRM — Полная Обойма Боевых Карточек для Субагентов Hydrogen (`H-1 → H-32`, Zero-Guessing Execution Pack)
 
-> **Дата актуализации:** `2026-12-10` | **Синхронизировано с:** `HEAD = 4e89659875+` (`DDL 0342` в `main`, `0343` в работе) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**12 томов `08A..08L`, 60 волн `W01–W60`**)
+> **Дата актуализации:** `2026-12-10` | **Синхронизировано с:** `HEAD = 3c815af616+` (`DDL 0343` в `main`) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**12 томов `08A..08L`, 60 волн `W01–W60`**)
 > **Главная идея:** Неоны (`High`) закрыли самые тяжёлые архитектурные мины и расписали до байта каждый контракт в `08A–08L`. **Гидрогены (`Medium`)** берут любую **свободную (`⏳ OPEN`)** карточку ниже (`H-2..H-32`), читают указанный раздел тома `08A–08L` целиком и доводят её до `100% DONE` с первого прохода — **НЕ повторяя уже закрытые `✅ DONE` и НЕ залезая в `🔒 IN PROGRESS`!**
 
 ---
@@ -12,13 +12,13 @@
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W15 DB-01` (`DDL 0341` `38→0 CASCADE→RESTRICT` + `moneyBigint.ts` — `🟡 PARTIAL 2a088633f3`) & `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
   - `W18` (`hamiltonAllocator.ts` 10k корзин + `MINE-26/27` — `✅ DONE d516ca6c2a`)
+  - `W17 + W09` (`H-13 + H-8`: `DDL 0343` СНГ i18n/6 валют/17-зн. ИКПУ + `Swiss Print Kit A4` КНД `1151156` Код 1/2 + ПДн `420-ФЗ` + Отказ ЕГИСЗ + `documents/**` UI Kit, `57/57` тестов, `2× flash ACCEPT` по 8 PNG — `✅ DONE`)
   - `W19 + W20` (`H-14`: `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP` — `✅ DONE d2882cb881`)
-  - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов + `2× flash ACCEPT` — `✅ DONE`)
+  - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов + `2× flash ACCEPT` — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
 - **🔒 СЕЙЧАС В РАБОТЕ У НЕОНОВ (СТОП-ЗОНЫ!):**
   - `W07` (`a80c754c`: `components/schedule/**`, `scheduleApi.ts`)
-  - `H-8 + H-13` (`ceefca6f`, пауза: `W17 DDL 0343` + `W09 Swiss Print Kit A4` КНД `1151156`/ПДн/ЕГИСЗ в `components/documents/**`, `features/print/**`, `services/documents/ndfl*`)
   - `H-15` (`61f36d51`, пауза: `W21` Distributed `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog` в `shared/src/sync/**`, `web/src/services/offline/**`, `web/src/components/offline/**`, `api/src/services/sync/**`)
 - **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, `H-21..H-28`, **`H-29..H-32`** (3D-гибрид одонтограммы + Zero-PHI Control Plane / Партнёры / Chairside Tablet OS)!
 
@@ -79,7 +79,7 @@
 - **Цель:** Перевести `80` прямых `fetch` на `settingsApi.ts` (`Idempotency-Key` + `fieldErrors`), заменить `323` raw на `DenteButton`/`DenteSelect`/`DenteInput`, оставить ровно 1 sticky-бар сохранения при `isDirty`, скрыть `IT-Admin` от врача/админа.
 - **DoD:** `0` прямых `fetch`, `0` нарушений `check:ui-purity` в `settings/`, `4-State PNG` + `flash` = **`ACCEPT`**.
 
-### Карточка `H-8` · 🔒 IN PROGRESS (`ceefca6f`) · UI Kit 2.0 `documents/` + `Swiss Print Kit A4` + КНД `1151156` + ПДн + Отказ ЕГИСЗ (`W09`)
+### Карточка `H-8` · ✅ DONE (`W09`) · UI Kit 2.0 `documents/` + `Swiss Print Kit A4` + КНД `1151156` + ПДн `420-ФЗ` + Отказ ЕГИСЗ (`45/45` тестов, 8/8 PNG `2× flash ACCEPT`)
 
 ### Карточка `H-9` · ⏳ OPEN · UI Kit 2.0 `patients/` (`117` raw + `51` `fetch`, `W10`)
 - **Том-опора:** [`08A` (`W10`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md) + [`08E` (Экран 5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md)
@@ -107,7 +107,7 @@
 
 ## ОБОЙМА III — БД, Офлайн-Сила, Монолиты и Производительность
 
-### Карточка `H-13` · 🔒 IN PROGRESS (`ceefca6f`) · СНГ Мультиязычность & 17-зн. ИКПУ (`W17`, `DDL 0343`)
+### Карточка `H-13` · ✅ DONE (`W17`, `DDL 0343`) · СНГ Мультиязычность, 6 Валют `BIGINT`, БИН/ИИН mod11 & 17-зн. ИКПУ (`check:migration-drift = 0`, `12/12` PG18/shared 6Г-тестов)
 ### Карточка `H-14` · ✅ DONE (`704eba3b` W19+W20) · `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP`
 
 ### Карточка `H-15` · 🔒 IN PROGRESS (`61f36d51`, без DDL 0345) · Офлайн-Сила `W21`: `TempIdResolver`, `Per-Tooth 3-Way Merge`, `StorageQuotaGuard` & `OfflineConflictResolutionDialog`

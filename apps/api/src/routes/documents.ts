@@ -7,6 +7,7 @@ import { register as registerNdflCalculator } from "./documents/ndflCalculator.j
 import { register as registerPdf } from "./documents/pdf.js";
 import { register as registerSignUkep } from "./documents/signUkep.js";
 import { register as registerSignature } from "./documents/signature.js";
+import { register as registerStatutoryForms } from "./documents/statutoryForms.js";
 import { register as registerTaxXml } from "./documents/taxXml.js";
 import { register as registerVoid } from "./documents/void.js";
 import { registerQuery } from "./documents/query.js";
@@ -26,4 +27,5 @@ export async function registerDocumentRoutes(app: FastifyInstance) {
 	await registerSignUkep(app);
 	await registerSignature(app);
 	await registerNdflCalculator(app);
+	await registerStatutoryForms(app);
 }

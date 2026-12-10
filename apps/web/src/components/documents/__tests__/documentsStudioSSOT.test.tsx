@@ -24,11 +24,14 @@ import {
 	formatKopecksToRubles,
 	generateCardExtractTemplate,
 	generateContractTemplate,
+	generateEgiszRefusalTemplate,
 	generateInformedConsentTemplate,
 	generateIntakePackageTemplate,
+	generateStandalonePdnConsentTemplate,
 	generateTaxCertificateTemplate,
 	sumKopecks,
 } from "../../consents/consentCatalogData";
+import { generateA4PrintHtml } from "../studio/generateA4PrintHtml";
 import {
 	disableDemoShowcaseMode,
 	enableDemoShowcaseMode,
@@ -42,11 +45,13 @@ import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverl
 import { resolveClinicRoute } from "../../../router/routeResolver";
 
 describe("🏛️ Documents & Informed Consents SSOT: Catalog & Legal Packages", () => {
-	it("1.1. Содержит ровно 4 канонических пакета клиники РФ без советского канцелярита", () => {
-		assert.equal(CANONICAL_CLINIC_PACKAGES.length, 4, "Должно быть ровно 4 базовых пакета клиники");
+	it("1.1. Содержит 6 канонических пакетов (вкл. отдельное согласие ПДн 420-ФЗ и отказ ЕГИСЗ) без советского канцелярита", () => {
+		assert.equal(CANONICAL_CLINIC_PACKAGES.length, 6, "Должно быть ровно 6 канонических пакетов клиники");
 
 		const packageIds = CANONICAL_CLINIC_PACKAGES.map((p) => p.id);
 		assert.ok(packageIds.includes("intake"), "Пакет 'Первичный приём' должен присутствовать");
+		assert.ok(packageIds.includes("pdn_consent"), "Отдельный бланк 'Согласие на обработку данных' должен присутствовать");
+		assert.ok(packageIds.includes("egisz_refusal"), "Бланк 'Отказ от передачи в ЕГИСЗ' должен присутствовать");
 		assert.ok(packageIds.includes("informed_consent"), "Пакет 'Информированное согласие на лечение' должен присутствовать");
 		assert.ok(packageIds.includes("tax_certificate"), "Пакет 'Справка для налогового вычета' должен присутствовать");
 		assert.ok(packageIds.includes("card_extract"), "Пакет 'Медицинская карта приёма и выписка' должен присутствовать");
@@ -141,6 +146,63 @@ describe("🏛️ Documents & Informed Consents SSOT: Catalog & Legal Packages",
 		assert.ok(text.includes("ИНН: 7701234567"));
 		assert.ok(text.includes("ИНН налогоплательщика: 770198765432"));
 	});
+
+	it("1.5. W09: Разделяет КНД 1151156 Код 1 (лимит 150 000 ₽) и Код 2 (имплантация без лимита), отдельное согласие ПДн (420-ФЗ) и отказ ЕГИСЗ", () => {
+		const ctx = {
+			clinic: DEFAULT_CLINIC_REQUISITES,
+			patient: {
+				fullName: "Орлова Мария Викторовна",
+				birthDate: "15.03.1991",
+				passport: "45 19 112233",
+				address: "г. Москва, ул. Покровка, 8",
+				phone: "+7 916 555-44-33",
+			},
+			doctor: { fullName: "Смирнова Елена Сергеевна", specialty: "Врач-стоматолог" },
+			documentNumber: "ФНС-2026/205",
+			documentDate: "10.12.2026",
+			taxYear: 2026,
+			services: [
+				{ id: "s1", title: "Лечение кариеса (терапия)", code: "A16.07.002", quantity: 1, priceKopecks: 20_000_000, amountKopecks: 20_000_000 },
+				{ id: "s2", title: "Дентальная имплантация и костная пластика", code: "A16.07.054", quantity: 1, priceKopecks: 30_000_000, amountKopecks: 30_000_000 },
+			],
+			totalAmountKopecks: 50_000_000,
+		};
+
+		// 1. KND Code 1 capped at 150 000 + Code 2 300 000 uncapped = 450 000 eligible -> 13% = 58 500 ₽
+		const taxText = generateTaxCertificateTemplate(ctx);
+		assert.ok(taxText.includes("Код услуги 1 (обычное лечение): 200 000 ₽"));
+		assert.ok(taxText.includes("Код услуги 2 (дорогостоящее лечение): 300 000 ₽"));
+		assert.ok(taxText.includes("450 000 ₽"));
+		assert.ok(taxText.includes("58 500 ₽"));
+
+		// 2. Intake contract does NOT embed PDn consent inside the contract
+		const intakeText = generateIntakePackageTemplate(ctx);
+		assert.ok(!intakeText.includes("[ДОКУМЕНТ 2: СОГЛАСИЕ НА ОБРАБОТКУ ПЕРСОНАЛЬНЫХ ДАННЫХ]"));
+		assert.ok(intakeText.includes("НЕ включается в текст настоящего договора"));
+
+		// 3. Standalone PDn consent (420-FZ) renders separate document + messenger checkbox
+		const pdnChecked = generateStandalonePdnConsentTemplate(ctx, { allowMessengerNotifications: true });
+		assert.ok(pdnChecked.includes("отдельный документ"));
+		assert.ok(pdnChecked.includes("[✓] Согласен(-на) на получение сервисных напоминаний"));
+
+		// 4. Official EGISZ Refusal without SNILS guarantees uninterrupted care
+		const refusalText = generateEgiszRefusalTemplate(ctx);
+		assert.ok(refusalText.includes("Официальный отказ пациента от передачи данных в ЕГИСЗ"));
+		assert.ok(refusalText.includes("не ограничивает моё право на получение стоматологической помощи"));
+
+		// 5. Swiss Print Kit A4 enforces pure white background & break-inside: avoid
+		const printHtml = generateA4PrintHtml({
+			clinic: DEFAULT_CLINIC_REQUISITES,
+			patient: ctx.patient,
+			doctorFullName: ctx.doctor.fullName,
+			currentDate: ctx.documentDate,
+			totalAmountKopecks: 0,
+			documentText: refusalText,
+		});
+		assert.ok(printHtml.includes("@page { size: A4 portrait; margin: 15mm 12mm 15mm 14mm; }"));
+		assert.ok(printHtml.includes("background: #ffffff !important"));
+		assert.ok(printHtml.includes("break-inside: avoid"));
+	});
 });
 
 describe("🏛️ DocumentsStudioModal: Mandates 8e, 8am & Apple HIG", () => {
@@ -170,7 +232,7 @@ describe("🏛️ DocumentsStudioModal: Mandates 8e, 8am & Apple HIG", () => {
 		assert.ok(html.includes("dente-a4-paper-sheet"), "Должен присутствовать лист формата А4");
 	});
 
-	it("2.2. Проверяет наличие всех 4 пакетов в боковой панели выбора", () => {
+	it("2.2. Проверяет наличие всех 6 пакетов (вкл. ПДн 420-ФЗ и отказ ЕГИСЗ) и отсутствие NO_MEDOPL/ТКС жаргона на кнопках", () => {
 		const html = renderToString(
 			<DocumentsStudioModal
 				isOpen={true}
@@ -179,9 +241,33 @@ describe("🏛️ DocumentsStudioModal: Mandates 8e, 8am & Apple HIG", () => {
 		);
 
 		assert.ok(html.includes("Первичный приём"), "Пакет Первичный приём должен быть доступен");
+		assert.ok(html.includes("Согласие на обработку данных"), "Отдельное согласие ПДн должно быть доступно");
+		assert.ok(html.includes("Отказ от передачи в ЕГИСЗ"), "Отказ ЕГИСЗ должен быть доступен");
 		assert.ok(html.includes("Информированное согласие на лечение"), "Пакет ИДС должен быть доступен");
 		assert.ok(html.includes("Справка для налогового вычета"), "Пакет Справка ФНС должен быть доступен");
 		assert.ok(html.includes("Медицинская карта приёма и выписка"), "Пакет Карта приёма должен быть доступен");
+
+		const taxHtml = renderToString(
+			<DocumentsStudioModal
+				isOpen={true}
+				onClose={() => {}}
+				initialTemplate="tax_certificate"
+			/>,
+		);
+		assert.ok(taxHtml.includes("Скачать XML для ФНС"), "Кнопка XML должна иметь понятное название");
+		assert.ok(!taxHtml.includes("NO_MEDOPL (5.01)"), "Технический шифр NO_MEDOPL (5.01) запрещён в видимом UI");
+		assert.ok(!taxHtml.includes("(ТКС)"), "Аббревиатура ТКС запрещена в видимом UI");
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(taxHtml), false, "Ни одна кнопка в справке не должна быть disabled");
+
+		const egiszHtml = renderToString(
+			<DocumentsStudioModal
+				isOpen={true}
+				onClose={() => {}}
+				initialTemplate="egisz_refusal"
+			/>,
+		);
+		assert.ok(egiszHtml.includes("Официальный отказ пациента от передачи данных в ЕГИСЗ"));
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(egiszHtml), false, "Отказ ЕГИСЗ без СНИЛС никогда не блокирует CTA");
 	});
 });
 
@@ -234,10 +320,10 @@ describe("🏛️ DocumentsStudioModal: Mandate 8wy Production & Demo Isolation"
 			"В теле документа обязан отображаться честный плейсхолдер отсутствия пациента",
 		);
 
-		// Нулевая сумма (с учетом возможного комментария React SSR <!-- -->)
+		// Мандат 8bi: при 0 ₽ лишняя строка суммы не шумит в шапке A4
 		assert.ok(
-			html.includes("0 ₽") && html.includes("Сумма:"),
-			"Сумма в боевом режиме без выбранного пациента должна быть 0 ₽",
+			!html.includes("7 800 ₽"),
+			"В боевом режиме без услуг не должно быть выдуманных сумм",
 		);
 
 		// Полное отсутствие демо-мокапов (Мандат 8wy)
@@ -282,7 +368,7 @@ describe("🏛️ DocumentsStudioModal: Mandate 8wy Production & Demo Isolation"
 		// Фейковые демо-услуги и демо-пациент Смирнов отсутствуют
 		assert.ok(!intakeHtml.includes("Смирнов Алексей Петрович"), "Мокап пациента Смирнова запрещен");
 		assert.ok(!intakeHtml.includes("Восстановление зуба 4.6"), "Мокап услуги 4.6 зуба запрещен");
-		assert.ok(intakeHtml.includes("0 ₽") && intakeHtml.includes("Сумма:"), "Без назначенных услуг сумма должна быть 0 ₽");
+		assert.ok(!intakeHtml.includes("7 800 ₽"), "Без назначенных услуг демо-сумма 7 800 ₽ не выводится");
 
 		// 2. Проверяем пакет с паспортными данными (tax_certificate)
 		const taxHtml = renderToString(
@@ -335,7 +421,7 @@ describe("🏛️ DocumentsStudioModal: Mandate 8wy Production & Demo Isolation"
 			// В демо-режиме отображается витринный пациент и услуги
 			assert.ok(html.includes("Смирнов Алексей Петрович"), "В демо-режиме должен быть витринный пациент Смирнов");
 			assert.ok(html.includes("Восстановление зуба 4.6"), "В демо-режиме должны быть витринные услуги");
-			assert.ok(html.includes("7 800 ₽") && html.includes("Сумма:"), "В демо-режиме сумма должна быть 7 800 ₽");
+			assert.ok(html.includes("7 800 ₽") && html.includes("Сумма"), "В демо-режиме сумма должна быть 7 800 ₽");
 			assert.ok(html.includes("К02.1 Кариес дентина зуба 4.6"), "В демо-режиме должен быть витринный диагноз");
 			assert.ok(!html.includes(NO_PATIENT_SELECTED_PLACEHOLDER), "В демо-режиме плейсхолдер отсутствия пациента не выводится");
 		} finally {

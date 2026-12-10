@@ -4,7 +4,13 @@ import type {
 	TaxDeductionApplicationRelationship,
 } from "@dental/shared";
 import React, { useMemo, useState } from "react";
-import { DenteButton } from "../../ui/index.js";
+import {
+	DenteButton,
+	DenteCheckbox,
+	DenteDateInput,
+	DenteInput,
+	DenteSelect,
+} from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import { TaxDeductionCertificateModal } from "../DocumentsStudioModal";
@@ -142,153 +148,113 @@ export function TaxDeductionApplicationForm({
 					) : null
 				}
 			>
-				<label>
-					Заявитель / налогоплательщик
-					<input
-						value={taxApplicationTaxpayerFullName}
-						onChange={(event) =>
-							setTaxApplicationTaxpayerFullName(event.target.value)
-						}
-						placeholder="ФИО того, кто получит вычет"
-					/>
-				</label>
+				<DenteInput
+					label="Заявитель / налогоплательщик"
+					value={taxApplicationTaxpayerFullName}
+					onChange={(event) =>
+						setTaxApplicationTaxpayerFullName(event.target.value)
+					}
+					placeholder="ФИО того, кто получит вычет"
+				/>
 				<div className="document-payload-row">
-					<label>
-						ИНН
-						<input
-							inputMode="numeric"
-							value={taxApplicationTaxpayerInn}
-							onChange={(event) =>
-								setTaxApplicationTaxpayerInn(
-									event.target.value.replace(/[^\d]/g, "").slice(0, 12),
-								)
-							}
-							placeholder={
-								taxApplicationForm === "knd_1151156"
-									? "12 цифр, если есть"
-									: "10 или 12 цифр"
-							}
-						/>
-					</label>
-					<label>
-						Дата рождения
-						<input
-							type="date"
-							value={taxApplicationTaxpayerBirthDate}
-							onChange={(event) =>
-								setTaxApplicationTaxpayerBirthDate(event.target.value)
-							}
-						/>
-					</label>
-				</div>
-				<label>
-					Документ заявителя
-					<input
-						value={taxApplicationTaxpayerIdentityDocument}
+					<DenteInput
+						label="ИНН"
+						inputMode="numeric"
+						value={taxApplicationTaxpayerInn}
 						onChange={(event) =>
-							setTaxApplicationTaxpayerIdentityDocument(event.target.value)
-						}
-						placeholder="паспорт, серия, номер, кем и когда выдан"
-					/>
-				</label>
-				<div className="document-payload-row">
-					<label>
-						Родство
-						<select
-							value={taxApplicationRelationship}
-							onChange={(event) => {
-								const nextRelationship = normalizeRelationship(
-									event.target.value,
-								);
-								setTaxApplicationRelationship(nextRelationship);
-								if (nextRelationship === "self")
-									setTaxApplicationAuthorityDocument("");
-							}}
-						>
-							{relationshipOptions.map((option) => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						Форма
-						<select
-							value={taxApplicationForm}
-							onChange={(event) =>
-								setTaxApplicationForm(normalizeForm(event.target.value))
-							}
-						>
-							{formOptions.map((option) => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</select>
-					</label>
-				</div>
-				<div className="document-payload-row">
-					<label>
-						Канал выдачи
-						<select
-							value={taxApplicationDeliveryChannel}
-							onChange={(event) =>
-								setTaxApplicationDeliveryChannel(
-									normalizeDeliveryChannel(event.target.value),
-								)
-							}
-						>
-							{deliveryChannelOptions.map((option) => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						Дата заявления
-						<input
-							type="datetime-local"
-							value={taxApplicationRequestedAt}
-							onChange={(event) =>
-								setTaxApplicationRequestedAt(event.target.value)
-							}
-						/>
-					</label>
-				</div>
-				<label>
-					Кому сообщить о готовности
-					<input
-						value={taxApplicationContact}
-						onChange={(event) => setTaxApplicationContact(event.target.value)}
-						placeholder="телефон или другой способ связи"
-					/>
-				</label>
-				<label>
-					Полномочия представителя
-					<input
-						value={taxApplicationAuthorityDocument}
-						onChange={(event) =>
-							setTaxApplicationAuthorityDocument(event.target.value)
+							setTaxApplicationTaxpayerInn(
+								event.target.value.replace(/[^\d]/g, "").slice(0, 12),
+							)
 						}
 						placeholder={
-							taxApplicationRelationship === "self"
-								? "не требуется: заявитель — сам пациент"
-								: "обязательно: доверенность, свидетельство о рождении или о браке"
+							taxApplicationForm === "knd_1151156"
+								? "12 цифр, если есть"
+								: "10 или 12 цифр"
 						}
 					/>
-				</label>
-				<label className="document-payload-checkbox">
-					<input
-						checked={taxApplicationDuplicateWarningAccepted}
-						type="checkbox"
-						onChange={(event) =>
-							setTaxApplicationDuplicateWarningAccepted(event.target.checked)
-						}
+					<DenteDateInput
+						label="Дата рождения"
+						mode="date"
+						value={taxApplicationTaxpayerBirthDate}
+						onChange={setTaxApplicationTaxpayerBirthDate}
 					/>
-					Перед выдачей будет проверен дубль по тем же расходам
-				</label>
+				</div>
+				<DenteInput
+					label="Документ заявителя"
+					value={taxApplicationTaxpayerIdentityDocument}
+					onChange={(event) =>
+						setTaxApplicationTaxpayerIdentityDocument(event.target.value)
+					}
+					placeholder="паспорт, серия, номер, кем и когда выдан"
+				/>
+				<div className="document-payload-row">
+					<DenteSelect
+						label="Родство"
+						value={taxApplicationRelationship}
+						onChange={(val) => {
+							const nextRelationship = normalizeRelationship(val);
+							setTaxApplicationRelationship(nextRelationship);
+							if (nextRelationship === "self")
+								setTaxApplicationAuthorityDocument("");
+						}}
+						options={relationshipOptions.map((option) => ({
+							value: option.value,
+							label: option.label,
+						}))}
+					/>
+					<DenteSelect
+						label="Форма"
+						value={taxApplicationForm}
+						onChange={(val) => setTaxApplicationForm(normalizeForm(val))}
+						options={formOptions.map((option) => ({
+							value: option.value,
+							label: option.label,
+						}))}
+					/>
+				</div>
+				<div className="document-payload-row">
+					<DenteSelect
+						label="Канал выдачи"
+						value={taxApplicationDeliveryChannel}
+						onChange={(val) =>
+							setTaxApplicationDeliveryChannel(normalizeDeliveryChannel(val))
+						}
+						options={deliveryChannelOptions.map((option) => ({
+							value: option.value,
+							label: option.label,
+						}))}
+					/>
+					<DenteDateInput
+						label="Дата заявления"
+						mode="datetime-local"
+						value={taxApplicationRequestedAt}
+						onChange={setTaxApplicationRequestedAt}
+					/>
+				</div>
+				<DenteInput
+					label="Кому сообщить о готовности"
+					value={taxApplicationContact}
+					onChange={(event) => setTaxApplicationContact(event.target.value)}
+					placeholder="телефон или другой способ связи"
+				/>
+				<DenteInput
+					label="Полномочия представителя"
+					value={taxApplicationAuthorityDocument}
+					onChange={(event) =>
+						setTaxApplicationAuthorityDocument(event.target.value)
+					}
+					placeholder={
+						taxApplicationRelationship === "self"
+							? "не требуется: заявитель — сам пациент"
+							: "обязательно: доверенность, свидетельство о рождении или о браке"
+					}
+				/>
+				<DenteCheckbox
+					containerClassName="document-payload-checkbox"
+					checked={taxApplicationDuplicateWarningAccepted}
+					onCheckedChange={setTaxApplicationDuplicateWarningAccepted}
+					label="Перед выдачей будет проверен дубль по тем же расходам"
+				/>
 				<div className="mt-4">
 					<DenteButton
 						type="button"

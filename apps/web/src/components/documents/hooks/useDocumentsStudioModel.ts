@@ -24,8 +24,10 @@ import {
 	type PatientRequisites,
 	formatKopecksToRubles,
 	generateCardExtractTemplate,
+	generateEgiszRefusalTemplate,
 	generateInformedConsentTemplate,
 	generateIntakePackageTemplate,
+	generateStandalonePdnConsentTemplate,
 	generateTaxCertificateTemplate,
 	sumKopecks,
 } from "../../consents/consentCatalogData";
@@ -77,6 +79,7 @@ export interface UseDocumentsStudioModelOptions {
 	readonly activePackage: DocumentPackageKey;
 	readonly activeConsentSubKind: ConsentSubKind;
 	readonly taxYear: number;
+	readonly allowPdnMessengerNotifications?: boolean | undefined;
 	readonly backendTaxReceipts?: readonly TaxDeductionPaymentItem[] | undefined;
 	readonly isDemo: boolean;
 	readonly effectivePatientId?: string | undefined;
@@ -120,6 +123,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		activePackage,
 		activeConsentSubKind,
 		taxYear,
+		allowPdnMessengerNotifications = false,
 		backendTaxReceipts = [],
 		isDemo,
 		effectivePatientId,
@@ -377,6 +381,10 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 			: "";
 
 		switch (activePackage) {
+			case "pdn_consent":
+				return `${blankNotice}${generateStandalonePdnConsentTemplate(legalContext, { allowMessengerNotifications: allowPdnMessengerNotifications })}`;
+			case "egisz_refusal":
+				return `${blankNotice}${generateEgiszRefusalTemplate(legalContext)}`;
 			case "informed_consent":
 				return `${blankNotice}${generateInformedConsentTemplate(legalContext, activeConsentSubKind)}`;
 			case "tax_certificate": {
@@ -394,7 +402,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 					},
 					totalAmountKopecks: taxTotalAmountKopecks,
 				});
-				const codeBreakdown = `\n[РАЗДЕЛЕНИЕ ПО КОДАМ УСЛУГ ДЛЯ ФНС]:\nКод 1 (стандартные медицинские услуги): ${formatKopecksToRubles(taxCode01Kopecks)}\nКод 2 (дорогостоящее лечение): ${formatKopecksToRubles(taxCode02Kopecks)}\n`;
+				const codeBreakdown = `\n[РАЗДЕЛЕНИЕ ПО КОДАМ УСЛУГ ДЛЯ ФНС]:\nКод 1 (стандартные медицинские услуги, лимит 150 000 ₽/год): ${formatKopecksToRubles(taxCode01Kopecks)}\nКод 2 (дорогостоящее лечение по ПП РФ № 458, без лимита): ${formatKopecksToRubles(taxCode02Kopecks)}\n`;
 				return `${blankNotice}Справка об оплате медицинских услуг для налогового вычета (ФНС России)\n${baseText}${codeBreakdown}`;
 			}
 			case "card_extract":
@@ -402,7 +410,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 			default:
 				return `${blankNotice}${generateIntakePackageTemplate(legalContext)}`;
 		}
-	}, [isDemo, patient.fullName, patient.birthDate, patient.passport, hasNoConfirmedPayments, activePackage, legalContext, activeConsentSubKind, taxpayer?.passport, directPayerPassport, taxReceiptItems, taxYear, taxTotalAmountKopecks, taxCode01Kopecks, taxCode02Kopecks]);
+	}, [isDemo, patient.fullName, patient.birthDate, patient.passport, hasNoConfirmedPayments, activePackage, legalContext, activeConsentSubKind, allowPdnMessengerNotifications, taxpayer?.passport, directPayerPassport, taxReceiptItems, taxYear, taxTotalAmountKopecks, taxCode01Kopecks, taxCode02Kopecks]);
 
 	return {
 		patient,

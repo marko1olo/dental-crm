@@ -1,6 +1,6 @@
 import React from "react";
-import { Search, X } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { Search } from "lucide-react";
+import { DenteInput } from "../../ui/index.js";
 import { CatalogCategoryTabs } from "./CatalogCategoryTabs";
 import { CatalogToolbarActions } from "./CatalogToolbarActions";
 import type { DocumentCatalogCategory } from "./types";
@@ -33,33 +33,18 @@ export function CatalogToolbar({
 	return (
 		<div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)] min-w-0 flex-wrap">
 			<div
-				className="relative shrink-0"
-				style={{ width: "210px", minWidth: "210px" }}
+				className="relative shrink-0 w-[210px] min-w-[210px]"
 			>
-				<Search
-					className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)] pointer-events-none"
-					aria-hidden="true"
-				/>
-				<input
+				<DenteInput
 					type="text"
 					value={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
+					onClear={searchQuery ? () => setSearchQuery("") : undefined}
+					leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
 					placeholder="Поиск по бланкам..."
-					style={{ paddingLeft: "38px" }}
-					className="document-search-input w-full h-8 pr-7 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--primary)] focus:bg-[var(--paper)] focus:outline-hidden transition"
+					className="document-search-input h-8 text-xs"
 					data-testid="input-documents-catalog-search"
 				/>
-				{searchQuery && (
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setSearchQuery("")}
-						className="absolute right-1.5 top-1/2 -translate-y-1/2 h-6 w-6 px-0 min-h-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						aria-label="Очистить поиск"
-						leftIcon={<X className="w-3.5 h-3.5" />}
-					/>
-				)}
 			</div>
 
 			<CatalogCategoryTabs
