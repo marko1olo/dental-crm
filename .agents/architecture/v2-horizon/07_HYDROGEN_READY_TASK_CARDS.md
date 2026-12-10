@@ -19,6 +19,7 @@
   - `W07` (`a80c754c`: `components/schedule/**`, `scheduleApi.ts`)
   - `H-8 + H-13` (`ceefca6f`: `W17 DDL 0343` + `W09 Swiss Print Kit A4` КНД `1151156`/ПДн/ЕГИСЗ в `components/documents/**`, `features/print/**`, `services/documents/ndfl*`)
   - `H-16` (`b03e779d`: `W22` распил `AppLogicContext 128→5` Zustand v5 в `store/**`, `hooks/appLogic/**`, `App.tsx`, `components/layout/**`)
+  - `H-15` (`61f36d51`: `W21` Distributed `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog` в `shared/src/sync/**`, `web/src/services/offline/**`, `web/src/components/offline/**`, `api/src/services/sync/**`)
 - **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-15`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, **`H-21..H-28`** (новые интеграции РФ/СНГ/Мир + анти-холодные-души)!
 
 ---
@@ -109,7 +110,7 @@
 ### Карточка `H-13` · 🔒 IN PROGRESS (`ceefca6f`) · СНГ Мультиязычность & 17-зн. ИКПУ (`W17`, `DDL 0343`)
 ### Карточка `H-14` · ✅ DONE (`704eba3b` W19+W20) · `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP`
 
-### Карточка `H-15` · ⏳ OPEN · Офлайн-Сила `W21`: `TempIdResolver`, `Per-Tooth 3-Way Merge`, `Orphan Media Blob GC`, `navigator.storage.persist()` & Ночной Медиа-Бэкфилл (`DDL 0345`)
+### Карточка `H-15` · 🔒 IN PROGRESS (`61f36d51`, без DDL 0345) · Офлайн-Сила `W21`: `TempIdResolver`, `Per-Tooth 3-Way Merge`, `StorageQuotaGuard` & `OfflineConflictResolutionDialog`
 - **Том-опора:** [`08B` (`W21`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + [`08G` (Раздел 4 — Математика `Per-Tooth 3-Way Merge` и UI без дев-жаргона!)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md)
 - **Скоуп:** `0345_sync_outbox_tombstones_and_backfill.sql`, `apps/api/src/services/sync/{syncTombstonesService,cellAllocationGuard,mediaBackfillWorker,orphanMediaGc}.ts`, `apps/web/src/services/offline/{outboxReconciler,storageQuotaGuard,perToothThreeWayMerge}.ts`.
 - **DoD:** Офлайн-цепочка `Patient(tmp)→Visit→ToothChart→Invoice` после онлайна с 1 реальным UUID; `Per-Tooth 3-Way Merge` (аллергии строго Grow-Only Set, разные зубы мёржатся без конфликта!); `concurrency = 1` + обнуление токена старой МИС; `PASS`.

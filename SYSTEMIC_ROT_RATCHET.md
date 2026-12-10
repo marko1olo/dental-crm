@@ -9,11 +9,12 @@
 > 📦 **АРХИВ ЗАКРЫТЫХ ОТЧЁТОВ:** Все закрытые `Claim`-замки (`до 08.12.2026`, в т.ч. `Horizon-Sapper-Batch13`), закрытые пункты `ROT-001/003/004/005/006/012/013/014` и отчёты разделов `## 9..36` перенесены 1:1 без сокращений в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md). В рутинной работе архив **НЕ читать** (Закон №0 `1..EOF` на него НЕ распространяется) — открывать только для исторической справки.
 ---
 
-## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ (`2026-12-10`, 3 активных слота Неонов)
+## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ (`2026-12-10`, 4 активных слота Неонов)
 
 - 🔒 `[Neon-W07-ScheduleUiKitAndLastSecretPurge]` (`a80c754c`) — `W07` (`apps/web/src/components/schedule/**`, `scheduleApi.ts` — обнуление последних `5` `adminSecret`, последнего `1` `inline_style`, `44` `fetch` и `513` raw контролов) — `10.12`
 - 🔒 `[Neon-W22-AppLogicTo5ZustandV5StoresAndZeroRerender]` (`b03e779d`) — `W22` (`apps/web/src/store/**`, `apps/web/src/hooks/appLogic/**`, `apps/web/src/App.tsx`, `apps/web/src/components/layout/**` — распил `128 → 5` Zustand v5 сторов с `useShallow`) — `10.12`
 - 🔒 `[Neon-W17W09-Ddl0343CisI18nKnd1151156PdnAndSwissPrint]` (`ceefca6f`) — `W17` (`DDL 0343`, `packages/shared/src/i18n/**` — 6 валют СНГ, БИН/ИИН mod11, 17-зн. ИКПУ) & `W09` (`services/documents/ndfl*`, `routes/documents/**`, `components/documents/**`, `features/print/**` — `Swiss Print Kit A4`, КНД `1151156` Код 1/2, отдельное согласие ПДн `420-ФЗ`, отказ ЕГИСЗ) — `10.12`
+- 🔒 `[Neon-W21-Distributed3WayToothMergeTempIdResolverAndQuotaGuard]` (`61f36d51`) — `W21` (`packages/shared/src/sync/**`, `apps/web/src/services/offline/**`, `apps/web/src/components/offline/**`, `apps/api/src/services/sync/**` — `Per-Tooth 3-Way Merge` + `Grow-Only Set` аллергий + топологический `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog`) — `10.12`
 
 ### ✅ Свежезакрытые Волны (`09–10.12.2026`, в `origin/main`):
 - ✅ `W19 + W20` `[Neon-W19W20-Mine36PgBouncerRlsDenteTb2AndSec6Dlp]` (`13` файлов, `35/35` живых PG18 6Г-тестов, `scoped tsc = 0`, `check:backend-rot 24/24 = 0`, `check:route-factories = OK`): `MINE-36` PgBouncer transaction pooling (`PGBOUNCER_TRANSACTION_MODE=1` + `plan_cache_mode = force_custom_plan`), `Stream 295→291`, `onRoute=0`, `withTenantCtx=0`, `DENTETB2` потоковый Pass-0 `AES-256-GCM AuthTag` до `BEGIN`/`DELETE` + 2-pass FK-DAG без `session_replication_role` + `setval()` sync, `SEC-6 DLP` bulk `limit >= 200` + WORM `audit_events`
