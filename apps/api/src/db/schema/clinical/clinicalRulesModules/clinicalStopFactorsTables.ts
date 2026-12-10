@@ -95,14 +95,14 @@ export const dmsGuaranteeLetters = pgTable(
 			.notNull()
 			.references(() => patients.id),
 		patientFullName: text("patient_full_name").notNull(),
-		patientBirthDate: text("patient_birth_date"),
+		patientBirthDate: date("patient_birth_date", { mode: "string" }),
 		policyNumber: text("policy_number").notNull(),
 		insurerKey: text("insurer_key").notNull().default("custom"),
 		insurerName: text("insurer_name").notNull(),
 		letterNumber: text("letter_number").notNull(),
-		issueDate: text("issue_date").notNull(),
-		validFrom: text("valid_from").notNull(),
-		validUntil: text("valid_until").notNull(),
+		issueDate: date("issue_date", { mode: "string" }).notNull(),
+		validFrom: date("valid_from", { mode: "string" }).notNull(),
+		validUntil: date("valid_until", { mode: "string" }).notNull(),
 		maxCoverageKopecks: bigint("max_coverage_kopecks", { mode: "number" }).notNull().default(0),
 		usedAmountKopecks: bigint("used_amount_kopecks", { mode: "number" }).notNull().default(0),
 		franchisePct: numeric("franchise_pct", {

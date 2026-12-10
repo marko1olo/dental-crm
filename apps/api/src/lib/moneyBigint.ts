@@ -1,0 +1,223 @@
+/**
+ * moneyBigint.ts — Canonical pure BigInt minor-unit (kopecks) arithmetic & JSON serialization helpers.
+ *
+ * Wave W15 invariants:
+ * - Zero `BigInt.prototype.toJSON` monkey-patching (never hide unserialized BigInts globally).
+ * - Zero IEEE-754 float math (`Number()`, `parseFloat`, `* 100`, `/ 100`) inside money calculations.
+ * - Supports arbitrary-precision totals exceeding `Number.MAX_SAFE_INTEGER` (2^53 - 1).
+ */
+
+const INTEGER_STRING_RE = /^[+-]?\d+$/;
+
+export class MoneyBigIntError extends Error {
+	readonly code = "INVALID_MONEY_BIGINT" as const;
+
+	constructor(message: string) {
+		super(message);
+		this.name = "MoneyBigIntError";
+	}
+}
+
+/**
+ * Strictly converts a bigint, safe integer number, or integer string (in kopecks / minor units)
+ * into a native `bigint`. Rejects floats, NaN, Infinity, unsafe numbers, and malformed strings.
+ */
+export function toBigIntKopecks(value: bigint | number | string): bigint {
+	if (typeof value === "bigint") {
+		return value;
+	}
+	if (typeof value === "number") {
+		if (!Number.isFinite(value) || !Number.isInteger(value)) {
+			throw new MoneyBigIntError(
+				`Expected integer kopecks, received non-integer number: ${String(value)}`,
+			);
+		}
+		if (!Number.isSafeInteger(value)) {
+			throw new MoneyBigIntError(
+				`Received unsafe integer number (${String(value)}); pass bigint or string instead to avoid precision loss`,
+			);
+		}
+		return BigInt(value);
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (trimmed.length === 0 || !INTEGER_STRING_RE.test(trimmed)) {
+			throw new MoneyBigIntError(
+				`Expected integer kopecks string, received: ${JSON.stringify(value)}`,
+			);
+		}
+		return BigInt(trimmed);
+	}
+	throw new MoneyBigIntError(
+		`Unsupported kopecks value type: ${typeof value}`,
+	);
+}
+
+/**
+ * Converts a nullable/optional kopecks input into `bigint | null`.
+ */
+export function toNullableBigIntKopecks(
+	value: bigint | number | string | null | undefined,
+): bigint | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === "string" && value.trim().length === 0) return null;
+	return toBigIntKopecks(value);
+}
+
+/**
+ * Serializes a BigInt kopecks value to a canonical decimal string safe for JSON / Fastify `reply.send()`.
+ * Accepts `bigint | number | string` for convenience at DTO boundaries.
+ */
+export function formatBigIntForJson(value: bigint | number | string): string {
+	return toBigIntKopecks(value).toString(10);
+}
+
+/**
+ * Recursively transforms any `bigint` fields in a DTO payload into canonical base-10 strings
+ * before `reply.send()`, guaranteeing zero `TypeError: Do not know how to serialize a BigInt`
+ * without mutating `BigInt.prototype`.
+ */
+export function serializeBigIntsForJson(
+	value: unknown,
+	seen: WeakSet<object> = new WeakSet(),
+): unknown {
+	if (typeof value === "bigint") {
+		return value.toString(10);
+	}
+	if (value === null || value === undefined || typeof value !== "object") {
+		return value;
+	}
+	if (value instanceof Date) {
+		return value;
+	}
+	if (seen.has(value)) {
+		throw new MoneyBigIntError("Circular reference detected while serializing BigInt DTO");
+	}
+	seen.add(value);
+	if (Array.isArray(value)) {
+		return value.map((item) => serializeBigIntsForJson(item, seen));
+	}
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = serializeBigIntsForJson(v, seen);
+	}
+	return out;
+}
+
+export function addKopecks(
+	a: bigint | number | string,
+	b: bigint | number | string,
+): bigint {
+	return toBigIntKopecks(a) + toBigIntKopecks(b);
+}
+
+export function subKopecks(
+	a: bigint | number | string,
+	b: bigint | number | string,
+): bigint {
+	return toBigIntKopecks(a) - toBigIntKopecks(b);
+}
+
+export function sumKopecksBigInt(
+	values: readonly (bigint | number | string)[],
+): bigint {
+	let acc = 0n;
+	for (const v of values) {
+		acc += toBigIntKopecks(v);
+	}
+	return acc;
+}
+
+/**
+ * Formats arbitrary-precision BigInt minor units (default 2 decimals, e.g. kopecks -> rubles)
+ * using pure string slicing without IEEE-754 float conversion.
+ */
+export function formatKopecksDecimalString(
+	kopecks: bigint | number | string,
+	minorDigits = 2,
+): string {
+	if (!Number.isInteger(minorDigits) || minorDigits < 0 || minorDigits > 6) {
+		throw new MoneyBigIntError(`Invalid minorDigits: ${String(minorDigits)}`);
+	}
+	const val = toBigIntKopecks(kopecks);
+	const sign = val < 0n ? "-" : "";
+	const absStr = (val < 0n ? -val : val).toString(10);
+	if (minorDigits === 0) {
+		return `${sign}${absStr}`;
+	}
+	const padded = absStr.padStart(minorDigits + 1, "0");
+	const intPart = padded.slice(0, -minorDigits);
+	const fracPart = padded.slice(-minorDigits);
+	return `${sign}${intPart}.${fracPart}`;
+}
+
+/**
+ * Exact Largest-Remainder (Hamilton / Hare-Niemeyer) allocation in pure BigInt.
+ * Guarantees `sum(result) === totalKopecks` with zero float rounding drift.
+ * Supports positive, zero, and negative `totalKopecks` (for refunds).
+ */
+export function allocateHamiltonBigInt(
+	totalKopecks: bigint,
+	weights: readonly bigint[],
+): bigint[] {
+	if (weights.length === 0) {
+		if (totalKopecks !== 0n) {
+			throw new MoneyBigIntError(
+				"Cannot allocate non-zero totalKopecks across empty weights array",
+			);
+		}
+		return [];
+	}
+
+	let weightSum = 0n;
+	for (const w of weights) {
+		if (w < 0n) {
+			throw new MoneyBigIntError(
+				`Hamilton allocation weights must be non-negative, got: ${w.toString()}`,
+			);
+		}
+		weightSum += w;
+	}
+
+	if (weightSum === 0n) {
+		if (totalKopecks !== 0n) {
+			throw new MoneyBigIntError(
+				"Cannot allocate non-zero totalKopecks when sum of weights is 0",
+			);
+		}
+		return weights.map(() => 0n);
+	}
+
+	const sign = totalKopecks < 0n ? -1n : 1n;
+	const absTotal = totalKopecks < 0n ? -totalKopecks : totalKopecks;
+
+	const floors: bigint[] = new Array<bigint>(weights.length);
+	const remainders: Array<{ index: number; rem: bigint }> = [];
+	let allocated = 0n;
+
+	for (let i = 0; i < weights.length; i += 1) {
+		const weight = weights[i] ?? 0n;
+		const numerator = absTotal * weight;
+		const quotient = numerator / weightSum;
+		const rem = numerator % weightSum;
+		floors[i] = quotient;
+		allocated += quotient;
+		remainders.push({ index: i, rem });
+	}
+
+	let leftover = absTotal - allocated;
+	remainders.sort((a, b) => {
+		if (b.rem > a.rem) return 1;
+		if (b.rem < a.rem) return -1;
+		return a.index - b.index;
+	});
+
+	for (let i = 0; i < remainders.length && leftover > 0n; i += 1) {
+		const entry = remainders[i];
+		if (!entry) break;
+		floors[entry.index] = (floors[entry.index] ?? 0n) + 1n;
+		leftover -= 1n;
+	}
+
+	return floors.map((v) => (v === 0n ? 0n : v * sign));
+}

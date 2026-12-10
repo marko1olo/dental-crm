@@ -88,7 +88,7 @@ export const outpatientTemplates = pgTable(
 		id: integer("id").primaryKey(),
 		categoryId: integer("category_id")
 			.notNull()
-			.references(() => outpatientTemplateCategories.id, { onDelete: "cascade" }),
+			.references(() => outpatientTemplateCategories.id, { onDelete: "restrict" }),
 		name: varchar("name", { length: 255 }).notNull(),
 		contentJson: jsonb("content_json").notNull(),
 		mkbCode: varchar("mkb_code", { length: 32 }),
@@ -112,13 +112,13 @@ export const outpatientVerifications = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id")
 			.notNull()
-			.references(() => visits.id, { onDelete: "cascade" }),
+			.references(() => visits.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		doctorId: uuid("doctor_id")
 			.notNull()
 			.references(() => users.id),

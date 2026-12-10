@@ -1,6 +1,6 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-10`)
 
-> **Актуальный срез:** `2026-12-10` (`HEAD = 8ce8003e8f+`, ветка `main`; вершина DDL в `main` = **`0340`**!)
+> **Актуальный срез:** `2026-12-10` (`HEAD = 68902be389+`, ветка `main`; вершина DDL в `main` = **`0342`**!)
 > **Назначение:** Единая точка правды по порядку исполнения **48 волн (`08A..08F`)**, владельцам SSOT-контрактов и **строго монотонной очереди DDL (`0341..0360`)** (`PG18` `FORCE RLS` vs Zero-PHI `dente_control_plane`).
 > **📦 Архив завершённых планов (`16` документов `v1/v2` на 2.3+ МБ перенесены в `_archive/`):** см. [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md). В рутинной работе архив **НЕ читать**!
 
@@ -24,8 +24,8 @@
 7. **[`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md)** — `HYB-01..06` (`DDL 0344`): Pre-Login Шаг 0, `https://dente.local:4443`, `Warm LAN Standby`, UI `0334` Leases/Escrow, `lz4` & Cold Media Offload.
 8. **[`UI_TOOLKIT_COMPLETION_AND_DESIGN_SYSTEM_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/UI_TOOLKIT_COMPLETION_AND_DESIGN_SYSTEM_BLUEPRINT.md)** — `UK-2, UK-4, UK-5` (добив `2 776 → 0` сырых контролов в `check:ui-purity`).
 9. **[`CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT.md)** — `O1–O6` (`DDL 0336..0339`): Live Chairside Nervous System, `Delay Ripple`, `₽/кресло-час`, 60д Cashflow, Off-Peak Yield, Retention Radar, Smile Passport, Local Ark.
-10. **[`AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT.md)** — `V3-A1..A4` (`DDL 0340` — **🟢 READY ON DISK `21a0b982`**, ждёт коммита L1).
-11. **[`DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md)** — `V3-LAB` (`0341`) + `V3-FRANCHISE` (`0342`).
+10. **[`AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT.md)** — `V3-A1..A4` (`DDL 0340` — **✅ IN MAIN `d1d34f61fc`**).
+11. **[`DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md)** — `V3-LAB` + `V3-FRANCHISE` (монотонные слоты `0358..0359`).
 12. **[`AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/AMBIENT_CLINIC_MUSIC_AND_ZONES_AUDIO_BLUEPRINT.md)** — `MA-3` (`DDL 0346`, зональный UI + дакинг + `Mic-Lock`).
 13. **[`GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md)** — `I3–I5` (`DDL 0345 INTL-01`, СНГ/MENA/EU).
 14. **[`PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md)** — `P1–P5` (`DDL 0343` + `dente_control_plane`).
@@ -34,16 +34,16 @@
 
 ## 1. Единый Монотонный Арбитражный Реестр DDL (`PG18 FORCE RLS`, `0000` + `0315..0360`)
 
-> **Жёсткий закон против коллизий (`MINE-01`):** актуальная вершина в `apps/api/drizzle/` в `main` = **`0340`** (`d1d34f61fc`). **ЗАПРЕЩЕНО вставлять новые миграции с номерами `< 0340`** (`0336..0339` исторически пропущены и перенесены на монотонную вершину `0357..0360`, чтобы не ломать порядок Drizzle `_journal.json`!). Любой новый SQL-файл обязан брать **строго свой номер** из таблицы ниже и проходить `npm run check:migration-drift` (`0` drift).
+> **Жёсткий закон против коллизий (`MINE-01`):** актуальная вершина в `apps/api/drizzle/` в `main` = **`0342`** (`W15/W16` + `0340` `d1d34f61fc`). **ЗАПРЕЩЕНО вставлять новые миграции с номерами `<= 0342`** (`0336..0339` исторически пропущены и перенесены на монотонную вершину `0357..0360`, чтобы не ломать порядок Drizzle `_journal.json`!). Любой новый SQL-файл обязан брать **строго свой номер (`>= 0343`)** из таблицы ниже и проходить `npm run check:migration-drift` (`0` drift).
 
-### 1.1. Уже в `HEAD` (`0000` + `0315..0335` + `0340`, `0` drift)
-- **`0000`** (`ROT-014` baseline) | **`0315..0335`** (`B8..V3-3D`) | **`0340`** (`✅ IN MAIN d1d34f61fc` — `V3-A1..A4` PerioVoice, DSD, Ortho Cockpit & Gnathology).
+### 1.1. Уже в `HEAD` (`0000` + `0315..0335` + `0340..0342`, `0` drift)
+- **`0000`** (`ROT-014` baseline) | **`0315..0335`** (`B8..V3-3D`) | **`0340`** (`✅ IN MAIN d1d34f61fc` — `V3-A1..A4`) | **`0341`** (`✅ APPLIED W15/DB-01` — `38→0` `CASCADE→RESTRICT` + `moneyBigint.ts`) | **`0342`** (`✅ APPLIED W16` — `31→0` `TEXT`-дат → `DATE`/`TIMESTAMPTZ` + `clinicTime.ts`).
 
 ### 1.2. Строго Монотонная Очередь Новых Миграций (`0341..0360`)
 | Слот | Волна | Статус (`10.12`) | Основные таблицы / изменения (`FORCE RLS` + `uuidv7()` + `*Kopecks BIGINT`) |
 |---|---|---|---|
-| **`0341`** | `W15` (`DB-01`) | **🔒 `5cc4dfe7`** | `restrict_fk_finance_clinical`: замена `38` `ON DELETE CASCADE → RESTRICT` в 14 фин/клинических схемах |
-| **`0342`** | `W16` | **🔒 `5cc4dfe7`** | `normalize_text_dates_and_tz`: конвертация `24` `TEXT`-дат → `DATE`/`TIMESTAMPTZ` |
+| **`0341`** | `W15` (`DB-01`) | **🟡 PARTIAL / DB-01 DONE (`5cc4dfe7`)** | `restrict_fk_finance_clinical`: `38→0` `ON DELETE CASCADE → RESTRICT` в 13 фин/клин. схемах + `moneyBigint.ts` + `check:backend-rot=0` (остаток W15: 228 `bigint mode:"number"` в `services/finance|payroll`) |
+| **`0342`** | `W16` | **✅ DONE (`5cc4dfe7`)** | `normalize_text_dates_and_tz`: `31→0` `TEXT`-дат (`30 DATE` + `1 TIMESTAMPTZ`) + `dente_date_iso_immutable` GIN + VIEW + `clinicTime.ts` + `check:backend-rot=0` |
 | **`0343`** | `W17` (`H-13`) | ⏳ OPEN | `i18n_currency_and_cis_profiles`: `country_code`, `currency_code`, `translations JSONB`, `country_fiscal_codes` (17-зн. ИКПУ РУз) |
 | **`0344`** | `W18` | ⏳ OPEN | `fiscal_saga_clearing_and_acquiring`: `fiscal_saga_jobs`, `interbranch_clearing_entries`, `acquiring_reconcile_*` |
 | **`0345`** | `W21` (`H-15`) | ⏳ OPEN | `sync_outbox_tombstones_and_backfill`: `sync_tombstones`, `migration_media_backfill_queue`, `HYB-05` `lz4`/retention |

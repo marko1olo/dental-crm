@@ -7,6 +7,7 @@ import type {
 import { sql } from "drizzle-orm";
 import {
 	bigint,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -81,7 +82,7 @@ export const imagingStudies = pgTable(
 		seriesInstanceUid: text("series_instance_uid"),
 		modality: text("modality"),
 		seriesDescription: text("series_description"),
-		studyDate: text("study_date"),
+		studyDate: date("study_date", { mode: "string" }),
 		sliceCount: integer("slice_count"),
 		dimensions: text("dimensions"),
 		voxelSpacing: text("voxel_spacing"),
@@ -90,7 +91,7 @@ export const imagingStudies = pgTable(
 		bindingConfidence: integer("binding_confidence").notNull().default(0),
 		dicomPatientName: text("dicom_patient_name"),
 		dicomPatientId: text("dicom_patient_id"),
-		dicomBirthDate: text("dicom_birth_date"),
+		dicomBirthDate: date("dicom_birth_date", { mode: "string" }),
 		previewThumbPath: text("preview_thumb_path"),
 		previewViewPath: text("preview_view_path"),
 		previewGeneratedAt: timestamp("preview_generated_at", {

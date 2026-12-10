@@ -57,7 +57,7 @@ export const documentTemplates = pgTable(
 		externalTemplateId: integer("stomx_id").unique(),
 		organizationId: uuid("organization_id").references(
 			() => organizations.id,
-			{ onDelete: "cascade" },
+			{ onDelete: "restrict" },
 		),
 		categoryId: integer("category_id")
 			.notNull()
@@ -176,7 +176,7 @@ export const documentSignatures = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		documentId: uuid("document_id").notNull(),
 		patientId: uuid("patient_id"),
 		signerRole: text("signer_role").notNull().default("patient"),

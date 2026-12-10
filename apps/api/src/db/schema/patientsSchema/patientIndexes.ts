@@ -41,7 +41,7 @@ export function getPatientTableIndexes(table: PatientTableColumns) {
 		),
 		idxPatientsSearchTrgmGin: index("idx_patients_search_trgm_gin").using(
 			"gin",
-			sql`(coalesce(${table.fullName}, '') || ' ' || coalesce(${table.phone}, '') || ' ' || regexp_replace(coalesce(${table.phone}, ''), '\\D', '', 'g') || ' ' || coalesce(email, '') || ' ' || coalesce(birth_date, '') || ' ' || coalesce(administrative_profile->>'snils', '') || ' ' || coalesce(administrative_profile->>'insurancePolicyNumber', '') || ' ' || coalesce(administrative_profile->>'cardNumber', '') || ' ' || cast(${table.id} as text)) gin_trgm_ops`,
+			sql`(coalesce(${table.fullName}, '') || ' ' || coalesce(${table.phone}, '') || ' ' || regexp_replace(coalesce(${table.phone}, ''), '\\D', '', 'g') || ' ' || coalesce(email, '') || ' ' || coalesce(public.dente_date_iso_immutable(birth_date), '') || ' ' || coalesce(administrative_profile->>'snils', '') || ' ' || coalesce(administrative_profile->>'insurancePolicyNumber', '') || ' ' || coalesce(administrative_profile->>'cardNumber', '') || ' ' || cast(${table.id} as text)) gin_trgm_ops`,
 		),
 		idxPatientsOrgPhone: index("idx_patients_org_phone").on(
 			table.organizationId,

@@ -113,7 +113,7 @@ export async function queryPatientDuplicateCandidates(
 	}
 
 	const birthDate = (input.birthDate ?? "").trim();
-	if (birthDate.length >= 4) {
+	if (/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
 		orConditions.push(eq(schema.patients.birthDate, birthDate));
 	}
 

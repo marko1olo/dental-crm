@@ -84,10 +84,10 @@ export const egiszLogs = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id")
 			.notNull()
-			.references(() => visits.id, { onDelete: "cascade" }),
+			.references(() => visits.id, { onDelete: "restrict" }),
 		/**
 		 * В базе колонка имеет тип `egisz_status_enum` со значениями
 		 * Pending/Sent/Error/Accepted (миграция 0000, строка 26) — тот же набор, что
@@ -139,11 +139,11 @@ export const egiszOutbox = pgTable(
 			.references(() => organizations.id),
 		visitId: uuid("visit_id")
 			.notNull()
-			.references(() => visits.id, { onDelete: "cascade" }),
+			.references(() => visits.id, { onDelete: "restrict" }),
 		documentId: uuid("document_id").references(() => generatedDocuments.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		doctorId: uuid("doctor_id")
 			.notNull()
 			.references(() => users.id),

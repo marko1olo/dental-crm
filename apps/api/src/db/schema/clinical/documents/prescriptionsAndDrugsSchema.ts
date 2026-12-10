@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -59,7 +60,7 @@ export const electronicPrescriptions = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
@@ -78,7 +79,7 @@ export const electronicPrescriptions = pgTable(
 			.default(false),
 		chronicDispenseFrequencyNotes: text("chronic_dispense_frequency_notes"),
 		patientFullName: text("patient_full_name").notNull(),
-		patientBirthDate: text("patient_birth_date").notNull(),
+		patientBirthDate: date("patient_birth_date", { mode: "string" }).notNull(),
 		patientCardNumber: text("patient_card_number").notNull(),
 		doctorFullName: text("doctor_full_name").notNull(),
 		clinicalDiagnosisMkb10: varchar("clinical_diagnosis_mkb10", { length: 16 }),
@@ -133,7 +134,7 @@ export const electronicPrescriptionItems = pgTable(
 			.references(() => organizations.id),
 		prescriptionId: uuid("prescription_id")
 			.notNull()
-			.references(() => electronicPrescriptions.id, { onDelete: "cascade" }),
+			.references(() => electronicPrescriptions.id, { onDelete: "restrict" }),
 		catalogDrugId: uuid("catalog_drug_id"),
 		itemIndex: integer("item_index").notNull().default(1),
 		innLatin: text("inn_latin").notNull(),

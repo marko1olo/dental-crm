@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, bigint, timestamp, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, date, integer, bigint, timestamp, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizations, users } from "./auth.js";
 import { cashOperations } from "./finance.js";
@@ -15,8 +15,8 @@ export const bankStatements = pgTable(
 		sourceFilename: text("source_filename").notNull(),
 		sourceHash: text("source_hash").notNull(),
 		bankAccountNumber: text("bank_account_number").notNull().default(""),
-		periodStart: text("period_start"),
-		periodEnd: text("period_end"),
+		periodStart: date("period_start", { mode: "string" }),
+		periodEnd: date("period_end", { mode: "string" }),
 		openingBalanceKopecks: bigint("opening_balance_kopecks", { mode: "bigint" }).notNull().default(0n),
 		closingBalanceKopecks: bigint("closing_balance_kopecks", { mode: "bigint" }).notNull().default(0n),
 		totalIncomingKopecks: bigint("total_incoming_kopecks", { mode: "bigint" }).notNull().default(0n),
@@ -42,7 +42,7 @@ export const bankStatementTransactions = pgTable(
 		statementId: uuid("statement_id").notNull().references(() => bankStatements.id, { onDelete: "cascade" }),
 		txFingerprint: text("tx_fingerprint").notNull(),
 		documentNumber: text("document_number").notNull(),
-		documentDate: text("document_date").notNull(),
+		documentDate: date("document_date", { mode: "string" }).notNull(),
 		direction: text("direction").notNull(),
 		amountKopecks: bigint("amount_kopecks", { mode: "bigint" }).notNull().default(0n),
 		payerName: text("payer_name").notNull().default(""),

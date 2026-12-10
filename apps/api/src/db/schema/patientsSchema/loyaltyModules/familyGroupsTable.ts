@@ -76,10 +76,10 @@ export const patientRelationships = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		relatedPatientId: uuid("related_patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		relationshipType: text("relationship_type").notNull(),
 		isLegalRepresentative: boolean("is_legal_representative").notNull().default(false),
 		canViewMedicalRecord: boolean("can_view_medical_record").notNull().default(false),

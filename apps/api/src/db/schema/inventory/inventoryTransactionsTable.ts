@@ -149,7 +149,7 @@ export const mdlpItems = pgTable(
 		tradeName: text("trade_name").notNull(),
 		inn: text("inn"),
 		series: text("series"),
-		expirationDate: text("expiration_date"),
+		expirationDate: date("expiration_date", { mode: "string" }),
 		status: text("status").notNull().default("in_stock"), // in_stock | disposed | quarantine | expired
 		disposedAt: timestamp("disposed_at", { withTimezone: true }),
 		disposalReason: text("disposal_reason"),

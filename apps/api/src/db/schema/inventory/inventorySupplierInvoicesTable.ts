@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	bigint,
+	date,
 	index,
 	integer,
 	numeric,
@@ -26,7 +27,7 @@ export const inventorySupplierInvoices = pgTable(
 		invoiceNumber: text("invoice_number").notNull(),
 		supplierName: text("supplier_name").notNull(),
 		supplierInn: text("supplier_inn"),
-		invoiceDate: text("invoice_date").notNull(),
+		invoiceDate: date("invoice_date", { mode: "string" }).notNull(),
 		status: text("status").notNull().default("posted"),
 		warehouseId: uuid("warehouse_id").references(() => warehouses.id),
 		totalAmountKopecks: bigint("total_amount_kopecks", { mode: "number" })
@@ -62,7 +63,7 @@ export const inventorySupplierInvoiceItems = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		invoiceId: uuid("invoice_id")
 			.notNull()
-			.references(() => inventorySupplierInvoices.id, { onDelete: "cascade" }),
+			.references(() => inventorySupplierInvoices.id, { onDelete: "restrict" }),
 		inventoryItemId: uuid("inventory_item_id").references(
 			() => inventoryItems.id,
 			{ onDelete: "set null" },
@@ -81,7 +82,7 @@ export const inventorySupplierInvoiceItems = pgTable(
 			.notNull()
 			.default(sql`0`),
 		batchNumber: text("batch_number"),
-		expirationDate: text("expiration_date"),
+		expirationDate: date("expiration_date", { mode: "string" }),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

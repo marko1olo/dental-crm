@@ -34,9 +34,9 @@ export const clinicTaxProfiles = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
-			onDelete: "cascade",
+			onDelete: "restrict",
 		}),
 		taxSystem: text("tax_system").notNull(),
 		usnVatRegime: text("usn_vat_regime").notNull().default("exempt"),
@@ -80,10 +80,10 @@ export const paymentFiscalLineAllocations = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		paymentId: uuid("payment_id")
 			.notNull()
-			.references(() => payments.id, { onDelete: "cascade" }),
+			.references(() => payments.id, { onDelete: "restrict" }),
 		invoiceId: uuid("invoice_id").references(() => patientInvoices.id, {
 			onDelete: "set null",
 		}),
@@ -187,7 +187,7 @@ export const fiscalSagaAttempts = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		paymentSagaId: uuid("payment_saga_id").references(
 			() => paymentExecutionSagas.id,
 			{ onDelete: "set null" },
@@ -258,10 +258,10 @@ export const branchOfflineLeases = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id")
 			.notNull()
-			.references(() => clinics.id, { onDelete: "cascade" }),
+			.references(() => clinics.id, { onDelete: "restrict" }),
 		deviceId: text("device_id").notNull(),
 		legalInn: text("legal_inn").notNull(),
 		leaseEpoch: integer("lease_epoch").notNull().default(1),
@@ -313,13 +313,13 @@ export const branchDepositEscrowReserves = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		leaseId: uuid("lease_id")
 			.notNull()
-			.references(() => branchOfflineLeases.id, { onDelete: "cascade" }),
+			.references(() => branchOfflineLeases.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id")
 			.notNull()
-			.references(() => clinics.id, { onDelete: "cascade" }),
+			.references(() => clinics.id, { onDelete: "restrict" }),
 		walletSourceType: text("wallet_source_type").notNull(),
 		walletId: uuid("wallet_id").notNull(),
 		sourceLegalInn: text("source_legal_inn").notNull(),
@@ -367,7 +367,7 @@ export const fleetUpgradeEvents = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),

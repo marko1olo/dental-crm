@@ -253,7 +253,7 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 							coalesce(phone, '') || ' ' ||
 							regexp_replace(coalesce(phone, ''), '\\D', '', 'g') || ' ' ||
 							coalesce(email, '') || ' ' ||
-							coalesce(birth_date, '') || ' ' ||
+							coalesce(public.dente_date_iso_immutable(birth_date), '') || ' ' ||
 							coalesce(administrative_profile->>'snils', '') || ' ' ||
 							coalesce(administrative_profile->>'insurancePolicyNumber', '') || ' ' ||
 							coalesce(administrative_profile->>'cardNumber', '') || ' ' ||

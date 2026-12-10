@@ -73,7 +73,7 @@ export const patientReferralCodes = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		referralCode: text("referral_code").notNull(),
 		referralToken: text("referral_token").notNull(),
 		clickCount: integer("click_count").notNull().default(0),
@@ -148,7 +148,7 @@ export const giftCertificates = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		serialNumber: text("serial_number").notNull(),
 		nominalKopecks: bigint("nominal_kopecks", { mode: "number" }).notNull().default(0),
 		initialBalanceKopecks: bigint("initial_balance_kopecks", { mode: "number" })

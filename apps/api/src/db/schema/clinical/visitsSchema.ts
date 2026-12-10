@@ -263,7 +263,7 @@ export const visitExaminationPhotoLinks = pgTable(
 			.references(() => organizations.id),
 		visitId: uuid("visit_id")
 			.notNull()
-			.references(() => visits.id, { onDelete: "cascade" }),
+			.references(() => visits.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id"),
 		photoUrl: text("photo_url").notNull(),
 		caption: text("caption"),
@@ -294,7 +294,7 @@ export const patientPhotoProtocols = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, { onDelete: "set null" }),
 		presetId: text("preset_id").notNull().default("express_6_slots"),
 		slots: jsonb("slots").notNull().default({}),

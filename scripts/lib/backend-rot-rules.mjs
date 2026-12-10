@@ -41,6 +41,8 @@ export const BACKEND_ROT_BASE_RULE_KEYS = [
 	"inner_join_drops_optional_visit",
 	"unbounded_memory_cache",
 	"unhandled_tx_savepoint_fake_200",
+	"cascade_delete_in_protected_schema",
+	"text_date_column_in_schema",
 ];
 
 /**
@@ -119,6 +121,14 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Перехват ошибки снаружи `db.transaction()` / `withTenantWriteCtx()` с возвратом `{ ok: true }` или `reply.send()`. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] PostgreSQL уже откатил транзакцию! Возврат 200 OK обманывает врача/кассира, что оплата или протокол сохранены, хотя в БД данных нет. -> " +
 		"[КАК ЧИНИТЬ] Оборачивай опциональные подшаги строго в `withSavepoint(tx, ...)` ВНУТРИ родительской транзакции; внешнюю ошибку TX отдавай как `4xx/5xx`.",
+	cascade_delete_in_protected_schema:
+		"[ЧТО НАРУШЕНО] В защищённой финансовой, фискальной, складской или клинической схеме Drizzle (402-ФЗ/54-ФЗ/323-ФЗ/63-ФЗ) объявлен `onDelete: \"cascade\"`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Физическое удаление родителя каскадно уничтожает чеки ККТ, платежи, протоколы ЭМК, рецепты, электронные подписи или аллергии пациента — невосстановимое нарушение закона. -> " +
+		"[КАК ЧИНИТЬ] Используй `{ onDelete: \"restrict\" }` (или `\"set null\"` строго для опциональных audit-ссылок вроде `updatedByStaffId`) и мягкую архивацию (`archivedAt`).",
+	text_date_column_in_schema:
+		"[ЧТО НАРУШЕНО] В Drizzle-схеме БД колонка даты/момента времени (`*_date`, `birth_date`, `date_iso`, `*_issued_at`) объявлена через `text(...)` вместо нативного PG `date(..., { mode: \"string\" })` или `timestamp(..., { withTimezone: true })`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Текстовые даты ломают диапазонные индексы, лексикографическую сортировку (`15.04.2024` vs `2025-01-15`) и пропускают невалидные даты вроде `2026-02-31`. -> " +
+		"[КАК ЧИНИТЬ] Для календарных дат используй `date(\"col\", { mode: \"string\" })`, для моментов времени — `timestamp(\"col\", { withTimezone: true })`.",
 
 	post_commit_side_effect_inside_tx:
 		"[ЧТО НАРУШЕНО] Вызов WebSocket broadcast (`wsBroker.*`), SMS (`sendSms*`), Telegram (`sendTelegram*`) или печати чека ККТ (`printFiscalReceipt`) прямо внутри открытой транзакции PG (`db.transaction`, `withTenantWriteCtx`, `defineTenantMutation`, функции с `tx`) без обёртки `onTenantTxCommit`. -> " +
@@ -194,6 +204,10 @@ const MONEY_DOMAIN_PATH_RE = /\/(?:billing|payroll|payments|cashbox|invoices|fin
 const BALANCE_CLAMP_DOMAIN_PATH_RE = /\/(?:payroll|balance|ledger|settlement|wallet|refund|cashbox|finance|billing|money)\//i;
 const MONEY_VAR_RE = /(?:rub|kop|kopecks|price|amount|total|pay|sum|balance|fee|salary|cash|cost|advance|refund|revenue|cents)/i;
 const ORG_HEADER_AUTH_EXEMPT_RE = /\/security\/(?:identity|unifiedAuthPerimeter|accessGuard|bypass)|(?:^|\/)accessGuard\.ts$|(?:^|\/)corsAndSecurity\.ts$/;
+const PROTECTED_RESTRICT_SCHEMA_RE =
+	/\/db\/schema\/(?:v3F1F2FiscalAndFleet\.ts|outpatientCore\.ts|documents\.ts|clinical\/documents\/egiszSyncSchema\.ts|clinical\/documents\/prescriptionsAndDrugsSchema\.ts|clinical\/visitsSchema\.ts|billingModules\/billingPaymentsAndFiscalSchema\.ts|billingModules\/billingInvoicesSchema\.ts|patientsSchema\/loyaltyModules\/loyaltyBonusesTable\.ts|patientsSchema\/loyaltyModules\/referralsAndCertificatesTable\.ts|patientsSchema\/loyaltyModules\/familyGroupsTable\.ts|patientsSchema\/patientMedicalData\.ts|inventory\/inventorySupplierInvoicesTable\.ts)$/;
+const SCHEMA_DATE_COL_NAME_RE =
+	/(?:^|_)(?:birth_date|payer_birth_date|patient_birth_date|dicom_birth_date|study_date|invoice_date|document_date|service_date|issue_date|due_date|expiry_date|expiration_date|appointment_date|spent_today_date|reconciliation_act_date|expected_loading_date|curator_next_contact_date|date_iso|period_start|period_end|valid_from|valid_until|fiscal_receipt_issued_at|medical_license_issued_at)$/;
 
 function insideFn(node) {
 	let p = node.parent;
@@ -231,6 +245,8 @@ export function scanBackendRotAst(filePath, content) {
 	const isBalanceClampDomain = BALANCE_CLAMP_DOMAIN_PATH_RE.test(normPath) && !/(?:money|kopecks)[^/]*\.[cm]?[jt]s$/i.test(normPath);
 	const isOrgHeaderExempt = ORG_HEADER_AUTH_EXEMPT_RE.test(normPath);
 	const isDemoSeederFile = /\/services\/demo\/|SeedDb\.ts$/i.test(normPath);
+	const isProtectedRestrictSchema = PROTECTED_RESTRICT_SCHEMA_RE.test(normPath);
+	const isDbSchemaFile = /\/db\/schema\/.+\.ts$/.test(normPath);
 	const fullFileText = sf.getText();
 
 	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
@@ -689,6 +705,31 @@ export function scanBackendRotAst(filePath, content) {
 					push("savepoint_catch_returns_ok", node.catchClause.getStart(sf), catchTxt);
 				}
 			}
+		}
+
+		// 10. [W15] Forbidden `onDelete: "cascade"` inside protected financial/clinical Drizzle schemas
+		if (
+			isProtectedRestrictSchema &&
+			ts.isPropertyAssignment(node) &&
+			((ts.isIdentifier(node.name) && node.name.text === "onDelete") ||
+				(ts.isStringLiteralLike(node.name) && node.name.text === "onDelete")) &&
+			ts.isStringLiteralLike(node.initializer) &&
+			node.initializer.text.toLowerCase() === "cascade"
+		) {
+			push("cascade_delete_in_protected_schema", node.getStart(sf), getChainText(node));
+		}
+
+		// 11. [W16] Forbidden `text("<date_or_timestamp_col>")` inside Drizzle schemas
+		if (
+			isDbSchemaFile &&
+			ts.isCallExpression(node) &&
+			ts.isIdentifier(node.expression) &&
+			node.expression.text === "text" &&
+			node.arguments.length >= 1 &&
+			ts.isStringLiteralLike(node.arguments[0]) &&
+			SCHEMA_DATE_COL_NAME_RE.test(node.arguments[0].text)
+		) {
+			push("text_date_column_in_schema", node.getStart(sf), getChainText(node));
 		}
 
 		ts.forEachChild(node, (child) => visit(child, nextCtx));

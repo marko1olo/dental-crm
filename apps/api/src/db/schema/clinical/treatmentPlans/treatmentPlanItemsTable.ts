@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
 	bigint,
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -250,7 +251,7 @@ export const portalBudgetTokens = pgTable(
 		doctorName: text("doctor_name").notNull(),
 		patientFirstName: text("patient_first_name").notNull(),
 		patientPhone: text("patient_phone"),
-		patientBirthDate: text("patient_birth_date"),
+		patientBirthDate: date("patient_birth_date", { mode: "string" }),
 		authMethod: varchar("auth_method", { length: 32 }).notNull().default("phone_last4"),
 		verbalPinHash: text("verbal_pin_hash"),
 		items: jsonb("items").notNull().default(sql`'[]'::jsonb`),

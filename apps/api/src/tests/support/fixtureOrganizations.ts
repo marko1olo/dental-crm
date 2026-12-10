@@ -443,6 +443,27 @@ async function purgeOneFixtureOrganization(
 		}
 		const tablesTouched: string[] = [];
 		let rowsRemoved = 0;
+
+		// Child tables without organization_id whose parent FK is ON DELETE RESTRICT (W15):
+		await tx.execute(sql`SAVEPOINT fixture_purge_supplier_items`);
+		try {
+			const deletedSupplierItems = await tx.execute(sql`
+				DELETE FROM inventory_supplier_invoice_items
+				WHERE invoice_id IN (
+					SELECT id FROM inventory_supplier_invoices WHERE organization_id = ${organizationId}::uuid
+				)
+			`);
+			await tx.execute(sql`RELEASE SAVEPOINT fixture_purge_supplier_items`);
+			const removedItems = deletedSupplierItems.rowCount ?? 0;
+			if (removedItems > 0) {
+				rowsRemoved += removedItems;
+				tablesTouched.push("inventory_supplier_invoice_items");
+			}
+		} catch {
+			await tx.execute(sql`ROLLBACK TO SAVEPOINT fixture_purge_supplier_items`);
+			await tx.execute(sql`RELEASE SAVEPOINT fixture_purge_supplier_items`);
+		}
+
 		let remaining = [...deletable];
 		let lastFailure: unknown = null;
 

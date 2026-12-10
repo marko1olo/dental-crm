@@ -233,7 +233,7 @@ const PATIENT_SEARCH_TEXT_EXPR = sql`(
 	coalesce(${schema.patients.phone}, '') || ' ' ||
 	regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') || ' ' ||
 	coalesce(${schema.patients.email}, '') || ' ' ||
-	coalesce(${schema.patients.birthDate}, '') || ' ' ||
+	coalesce(public.dente_date_iso_immutable(${schema.patients.birthDate}), '') || ' ' ||
 	coalesce(${schema.patients.administrativeProfile}->>'snils', '') || ' ' ||
 	coalesce(${schema.patients.administrativeProfile}->>'insurancePolicyNumber', '') || ' ' ||
 	coalesce(${schema.patients.administrativeProfile}->>'cardNumber', '') || ' ' ||
@@ -525,7 +525,7 @@ export async function createPatientInDb(
 				.values({
 					organizationId,
 					fullName: input.fullName,
-					birthDate: input.birthDate ?? null,
+					birthDate: input.birthDate && input.birthDate.trim().length > 0 ? input.birthDate.trim() : null,
 					phone: input.phone ?? null,
 					email: input.email ?? null,
 					notes: input.notes ?? null,
@@ -626,7 +626,12 @@ export async function updatePatientInDb(
 			updatedAt: new Date(),
 		};
 		if (input.fullName !== undefined) updateData.fullName = input.fullName;
-		if (input.birthDate !== undefined) updateData.birthDate = input.birthDate;
+		if (input.birthDate !== undefined) {
+			updateData.birthDate =
+				input.birthDate && input.birthDate.trim().length > 0
+					? input.birthDate.trim()
+					: null;
+		}
 		if (input.phone !== undefined) updateData.phone = input.phone;
 		if (input.email !== undefined) updateData.email = input.email;
 		if (input.notes !== undefined) updateData.notes = input.notes;

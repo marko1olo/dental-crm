@@ -221,6 +221,11 @@
 			"types": "./dist/errors/index.d.ts",
 			"import": "./dist/errors/index.js",
 			"default": "./dist/errors/index.js"
+		},
+		"./time/clinicTime": {
+			"types": "./dist/time/clinicTime.d.ts",
+			"import": "./dist/time/clinicTime.js",
+			"default": "./dist/time/clinicTime.js"
 		}
 	},
 	"scripts": {

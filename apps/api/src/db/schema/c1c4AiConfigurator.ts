@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -274,7 +275,7 @@ export const agentScheduledTasks = pgTable(
 			.notNull()
 			.default(5000),
 		spentTodayKopecks: integer("spent_today_kopecks").notNull().default(0),
-		spentTodayDate: text("spent_today_date"),
+		spentTodayDate: date("spent_today_date", { mode: "string" }),
 		isEnabled: boolean("is_enabled").notNull().default(true),
 		consecutiveFailures: integer("consecutive_failures").notNull().default(0),
 		lastRunAt: timestamp("last_run_at", { withTimezone: true }),

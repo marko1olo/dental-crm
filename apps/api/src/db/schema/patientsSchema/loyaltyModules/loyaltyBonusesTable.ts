@@ -26,7 +26,7 @@ export const patientBonusBalances = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		activePoints: numeric("active_points", { precision: 12, scale: 2 })
 			.notNull()
 			.default("0.00"),
@@ -73,7 +73,7 @@ export const bonusTransactions = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		amountPoints: numeric("amount_points", { precision: 12, scale: 2 }).notNull(),
 		balanceAfterPoints: numeric("balance_after_points", {
 			precision: 12,

@@ -4,6 +4,7 @@ import {
 	type AnyPgColumn,
 	bigint,
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -67,12 +68,12 @@ export const payments = pgTable(
 		status: paymentStatus("status").notNull().default("paid"),
 		paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
 		fiscalReceiptNumber: text("fiscal_receipt_number"),
-		fiscalReceiptIssuedAt: text("fiscal_receipt_issued_at"),
+		fiscalReceiptIssuedAt: timestamp("fiscal_receipt_issued_at", { withTimezone: true, mode: "string" }),
 		fiscalReceiptUrl: text("fiscal_receipt_url"),
 		fiscalReceipt: jsonb("fiscal_receipt").$type<FiscalReceiptDetails | null>(),
 		payerFullName: text("payer_full_name"),
 		payerInn: text("payer_inn"),
-		payerBirthDate: text("payer_birth_date"),
+		payerBirthDate: date("payer_birth_date", { mode: "string" }),
 		payerIdentityDocument: text("payer_identity_document"),
 		payerRelationship: text("payer_relationship"),
 		taxDeductionCode: text("tax_deduction_code"),
@@ -132,7 +133,7 @@ export const fiscalReceiptQueue = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		paymentId: uuid("payment_id").references(() => payments.id, {
 			onDelete: "set null",
 		}),
@@ -215,7 +216,7 @@ export const advanceDepositTaggings = pgTable(
 			.notNull()
 			.references(() => organizations.id),
 		patientId: uuid("patient_id").references(() => patients.id, {
-			onDelete: "cascade",
+			onDelete: "restrict",
 		}),
 		patientName: text("patient_name").notNull(),
 		depositAmountKopecks: bigint("deposit_amount_kopecks", { mode: "number" })
@@ -305,7 +306,7 @@ export const payrollClawbackAdjustments = pgTable(
 		doctorId: uuid("doctor_id").references(() => users.id, { onDelete: "set null" }),
 		originalPaymentId: uuid("original_payment_id")
 			.notNull()
-			.references(() => payments.id, { onDelete: "cascade" }),
+			.references(() => payments.id, { onDelete: "restrict" }),
 		refundPaymentId: uuid("refund_payment_id").references(() => payments.id, {
 			onDelete: "set null",
 		}),

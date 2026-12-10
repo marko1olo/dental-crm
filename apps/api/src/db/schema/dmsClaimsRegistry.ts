@@ -6,6 +6,7 @@ import type {
 import { sql } from "drizzle-orm";
 import {
 	bigint,
+	date,
 	index,
 	integer,
 	pgTable,
@@ -48,8 +49,8 @@ export const dmsBillingRegistries = pgTable(
 		insurerName: text("insurer_name").notNull(),
 		insurerInn: text("insurer_inn").notNull().default(""),
 		registryNumber: text("registry_number").notNull(),
-		periodStart: text("period_start").notNull(),
-		periodEnd: text("period_end").notNull(),
+		periodStart: date("period_start", { mode: "string" }).notNull(),
+		periodEnd: date("period_end", { mode: "string" }).notNull(),
 		status: text("status")
 			.$type<DmsBillingRegistryStatus>()
 			.notNull()
@@ -92,7 +93,7 @@ export const dmsBillingRegistries = pgTable(
 		paymentOrderNumber: text("payment_order_number"),
 		paymentReceivedAt: timestamp("payment_received_at", { withTimezone: true }),
 		reconciliationActNumber: text("reconciliation_act_number"),
-		reconciliationActDate: text("reconciliation_act_date"),
+		reconciliationActDate: date("reconciliation_act_date", { mode: "string" }),
 		reconciliationNotes: text("reconciliation_notes").notNull().default(""),
 		submittedAt: timestamp("submitted_at", { withTimezone: true }),
 		reconciledAt: timestamp("reconciled_at", { withTimezone: true }),
@@ -155,7 +156,7 @@ export const dmsRegistryItems = pgTable(
 			onDelete: "set null",
 		}),
 		sourceKey: text("source_key").notNull(),
-		serviceDate: text("service_date").notNull(),
+		serviceDate: date("service_date", { mode: "string" }).notNull(),
 		patientFullName: text("patient_full_name").notNull(),
 		policyNumber: text("policy_number").notNull().default(""),
 		letterNumber: text("letter_number").notNull().default(""),

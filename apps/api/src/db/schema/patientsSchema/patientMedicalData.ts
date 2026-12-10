@@ -21,7 +21,7 @@ export const patientDrugAllergies = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		allergenGroup: text("allergen_group").notNull(),
 		drugInnLatin: text("drug_inn_latin"),
 		reactionSeverity: text("reaction_severity").notNull(),

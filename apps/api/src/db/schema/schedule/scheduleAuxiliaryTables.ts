@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	boolean,
+	date,
 	index,
 	integer,
 	numeric,
@@ -102,7 +103,7 @@ export const rebookingConversionRules = pgTable(
 		rebookedBy: text("rebooked_by").notNull(),
 		timeDeltaMinutes: integer("time_delta_minutes").notNull(),
 		creditedRole: text("credited_role").notNull(),
-		appointmentDate: text("appointment_date").notNull(),
+		appointmentDate: date("appointment_date", { mode: "string" }).notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -209,7 +210,7 @@ export const doctorShiftRosters = pgTable(
 		doctorName: text("doctor_name").notNull(),
 		cabinetId: text("cabinet_id"),
 		chairId: text("chair_id"),
-		dateIso: text("date_iso").notNull(),
+		dateIso: date("date_iso", { mode: "string" }).notNull(),
 		startTime: text("start_time").notNull(),
 		endTime: text("end_time").notNull(),
 		role: text("role"),

@@ -10,6 +10,7 @@ import {
 	type AnyPgColumn,
 	bigint,
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -390,7 +391,7 @@ export const patientImplantInstallations = pgTable(
 		lotNumber: text("lot_number"),
 		serialNumber: text("serial_number"),
 		catalogArticle: text("catalog_article"),
-		expirationDate: text("expiration_date"),
+		expirationDate: date("expiration_date", { mode: "string" }),
 		connectionType: text("connection_type").default("internal_hex"),
 		boneDensityClass: text("bone_density_class").notNull().default("D2"),
 		averageHounsfieldUnits: numeric("average_hounsfield_units", {

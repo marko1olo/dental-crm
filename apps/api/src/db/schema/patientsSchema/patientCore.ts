@@ -4,6 +4,7 @@ import type {
 import { sql } from "drizzle-orm";
 import {
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -26,7 +27,7 @@ export const patients = pgTable(
 			.references(() => organizations.id),
 		status: patientStatus("status").notNull().default("active"),
 		fullName: text("full_name").notNull(),
-		birthDate: text("birth_date"),
+		birthDate: date("birth_date", { mode: "string" }),
 		phone: text("phone"),
 		email: text("email"),
 		notes: text("notes"),

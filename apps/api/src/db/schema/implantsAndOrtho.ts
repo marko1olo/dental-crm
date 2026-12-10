@@ -3,6 +3,7 @@ import {
 	bigint,
 	boolean,
 	check,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -143,7 +144,7 @@ export const patientImplantPassports = pgTable(
 		lotNumber: text("lot_number").notNull(),
 		serialNumber: text("serial_number"),
 		catalogArticle: text("catalog_article"),
-		expiryDate: text("expiry_date"),
+		expiryDate: date("expiry_date", { mode: "string" }),
 		manufacturerName: text("manufacturer_name"),
 		systemName: text("system_name"),
 		diameterMm: numeric("diameter_mm", { precision: 5, scale: 2 }),
@@ -161,7 +162,7 @@ export const patientImplantPassports = pgTable(
 		installedAt: timestamp("installed_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
-		expectedLoadingDate: text("expected_loading_date"),
+		expectedLoadingDate: date("expected_loading_date", { mode: "string" }),
 		loadedAt: timestamp("loaded_at", { withTimezone: true }),
 		explantedAt: timestamp("explanted_at", { withTimezone: true }),
 		explantationReason: text("explantation_reason"),
@@ -224,7 +225,7 @@ export const implantOsseointegrationCheckpoints = pgTable(
 		milestoneType: text("milestone_type")
 			.notNull()
 			.$type<OsseointegrationMilestoneType>(),
-		dueDate: text("due_date").notNull(),
+		dueDate: date("due_date", { mode: "string" }).notNull(),
 		completedAt: timestamp("completed_at", { withTimezone: true }),
 		isqValue: numeric("isq_value", { precision: 5, scale: 1 }),
 		torqueNcm: numeric("torque_ncm", { precision: 5, scale: 1 }),
@@ -397,7 +398,7 @@ export const orthoCourseMilestones = pgTable(
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
-		dueDate: text("due_date"),
+		dueDate: date("due_date", { mode: "string" }),
 		completedAt: timestamp("completed_at", { withTimezone: true }),
 		fiscalReceiptQueueId: uuid("fiscal_receipt_queue_id").references(
 			() => fiscalReceiptQueue.id,

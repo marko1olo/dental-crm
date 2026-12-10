@@ -4,10 +4,11 @@
  *
  * AST-инквизитор скрытой гнили бэкенда (`apps/api/src`, `packages/shared/src`).
  * Ловит то, что компилятор `tsc` не видит:
- *   - 14 строгих базовых правил (строго 0 дефектов: self-deadlock `db.*` в `tx`, I/O внутри TX,
+ *   - 16 строгих базовых правил (строго 0 дефектов: self-deadlock `db.*` в `tx`, I/O внутри TX,
  *     `session_replication_role`, `FOR UPDATE` без `ORDER BY`, UTC-сдвиг дат, `NODE_ENV==='test'`,
  *     безлимитные SELECT, SQLi интерполяция, `fetch` без `AbortSignal`, `setInterval` без `.unref()`,
- *     float `*100`/`/100`, `INNER JOIN` в деньгах, безлимитный `Map`/`Set`, ложный `200` после rollback);
+ *     float `*100`/`/100`, `INNER JOIN` в деньгах, безлимитный `Map`/`Set`, ложный `200` после rollback,
+ *     `ON DELETE CASCADE` в защищённых фин/клин схемах (W15), `text()` колонки дат в схемах БД (W16));
  *   - 5 правил глубокого аудита (Ratchet через `scripts/config/backend-rot-baseline.json`: не растут вверх
  *     и монотонно выжигаются до 0: post-commit WS/SMS/TG/KKT внутри TX, прямое чтение `x-organization-id`/
  *     `x-clinic-id`, тихий `.limit(1)` автоподбор сущности, незапечатанные Zod-схемы без `.strict()`,

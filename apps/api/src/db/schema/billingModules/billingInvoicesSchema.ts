@@ -189,10 +189,10 @@ export const invoiceItems = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		invoiceId: uuid("invoice_id")
 			.notNull()
-			.references(() => patientInvoices.id, { onDelete: "cascade" }),
+			.references(() => patientInvoices.id, { onDelete: "restrict" }),
 		priceListItemId: uuid("price_list_item_id"),
 		name: text("name").notNull(),
 		quantity: numeric("quantity", { precision: 10, scale: 2 })

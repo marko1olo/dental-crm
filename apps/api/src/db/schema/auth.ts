@@ -6,6 +6,7 @@ import type {
 import { sql, relations } from "drizzle-orm";
 import {
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -31,7 +32,7 @@ export const organizations = pgTable("organizations", {
 	ogrn: text("ogrn"),
 	legalAddress: text("legal_address"),
 	medicalLicenseNumber: text("medical_license_number"),
-	medicalLicenseIssuedAt: text("medical_license_issued_at"),
+	medicalLicenseIssuedAt: date("medical_license_issued_at", { mode: "string" }),
 	medicalLicenseIssuer: text("medical_license_issuer"),
 	email: text("email"),
 	website: text("website"),

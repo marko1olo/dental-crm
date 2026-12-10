@@ -17,6 +17,8 @@
     "inner_join_drops_optional_visit": 0,
     "unbounded_memory_cache": 0,
     "unhandled_tx_savepoint_fake_200": 0,
+    "cascade_delete_in_protected_schema": 0,
+    "text_date_column_in_schema": 0,
     "post_commit_side_effect_inside_tx": 0,
     "unvalidated_org_header_in_prod": 0,
     "silent_limit_one_entity_fallback": 0,

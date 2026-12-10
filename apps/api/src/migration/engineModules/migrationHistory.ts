@@ -21,6 +21,7 @@ import {
 	generatedDocuments,
 	imagingStudies,
 	inventoryItems,
+	invoiceItems,
 	migrationEntityLinks,
 	migrationQuarantineRecords,
 	migrationRuns,
@@ -28,7 +29,9 @@ import {
 	patientDuplicateMergeQueues,
 	patientInvoices,
 	patients,
+	paymentFiscalLineAllocations,
 	payments,
+	payrollClawbackAdjustments,
 	serviceCatalogItems,
 	staffSessions,
 	toothStateHistory,
@@ -365,6 +368,22 @@ export async function rollbackRun(input: {
 		if (payIds.length > 0) {
 			let deleted = 0;
 			for (const batch of chunkRows(payIds, LOAD_BATCH_SIZE)) {
+				await tx
+					.delete(paymentFiscalLineAllocations)
+					.where(
+						and(
+							eq(paymentFiscalLineAllocations.organizationId, orgId),
+							inArray(paymentFiscalLineAllocations.paymentId, batch),
+						),
+					);
+				await tx
+					.delete(payrollClawbackAdjustments)
+					.where(
+						and(
+							eq(payrollClawbackAdjustments.organizationId, orgId),
+							inArray(payrollClawbackAdjustments.originalPaymentId, batch),
+						),
+					);
 				const removed = await tx
 					.delete(payments)
 					.where(
@@ -403,6 +422,14 @@ export async function rollbackRun(input: {
 					return refs.map((r) => r.id);
 				},
 				async (deletable) => {
+					await tx
+						.delete(invoiceItems)
+						.where(
+							and(
+								eq(invoiceItems.organizationId, orgId),
+								inArray(invoiceItems.invoiceId, deletable),
+							),
+						);
 					const removed = await tx
 						.delete(patientInvoices)
 						.where(

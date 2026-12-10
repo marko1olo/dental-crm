@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
 	bigint,
 	boolean,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -110,7 +111,7 @@ export const treatmentPlans = pgTable(
 		curatorId: uuid("curator_id").references(() => users.id),
 		curatorName: text("curator_name"),
 		curatorFunnelStage: text("curator_funnel_stage"),
-		curatorNextContactDate: text("curator_next_contact_date"),
+		curatorNextContactDate: date("curator_next_contact_date", { mode: "string" }),
 		curatorNotes: text("curator_notes"),
 		updatedAt: timestamp("updated_at", { withTimezone: true })
 			.notNull()
