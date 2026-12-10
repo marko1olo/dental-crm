@@ -62,9 +62,9 @@ export async function loadConsentsByPatient(
 	for (const row of rows) {
 		const list = result.get(row.patientId) ?? [];
 		list.push({
-			channel: row.channel as CommunicationChannelCode,
-			scope: row.scope as CommunicationConsentScope,
-			state: row.state as "granted" | "revoked",
+			channel: row.channel,
+			scope: row.scope,
+			state: row.state,
 		});
 		result.set(row.patientId, list);
 	}

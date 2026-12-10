@@ -143,14 +143,22 @@ export async function scheduleAppointmentReminders(
 	options: ScheduleAppointmentRemindersOptions = {},
 ): Promise<ReminderScheduleReport> {
 	const now = options.now ?? new Date();
-	const report = {
+	const report: {
+		organizations: number;
+		examined: number;
+		queued: number;
+		alreadyQueued: number;
+		skippedNoChannel: number;
+		skippedNoTemplateData: number;
+		problems: string[];
+	} = {
 		organizations: 0,
 		examined: 0,
 		queued: 0,
 		alreadyQueued: 0,
 		skippedNoChannel: 0,
 		skippedNoTemplateData: 0,
-		problems: [] as string[],
+		problems: [],
 	};
 	const namedSkips = new Map<string, ReminderSkip>();
 

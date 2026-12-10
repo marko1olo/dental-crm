@@ -326,7 +326,7 @@ export class LocalPacsStorageService {
 		const hash = createHash("sha256");
 		const hasher = new Transform({
 			transform(chunk, _encoding, callback) {
-				hash.update(chunk as Buffer);
+				hash.update(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
 				callback(null, chunk);
 			},
 		});

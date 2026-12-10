@@ -76,10 +76,8 @@ export async function rotateCloudBackups(
 	}
 	const retained: string[] = [];
 	const deleted: string[] = [];
-	for (const [typeKey, list] of Object.entries(grouped) as [
-		CloudBackupType,
-		CloudBackupObjectInfo[],
-	][]) {
+	for (const typeKey of ["daily", "weekly", "monthly"] as const) {
+		const list = grouped[typeKey];
 		list.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
 		const maxKeep = GFS_RETENTION_LIMITS[typeKey];
 		for (let i = 0; i < list.length; i++) {

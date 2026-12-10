@@ -2,6 +2,7 @@ import {
 	formatKopecksToRubles,
 	invertRelationshipKind,
 	parseKopecks,
+	patientRelationshipKindSchema,
 	validateFamilyWalletSpend,
 	type PatientRelationshipKind,
 } from "@dental/shared";
@@ -147,19 +148,27 @@ export async function verifyFamilySpendAuthorization(params: {
 	}
 
 	// 3. Validate spend with shared logic
+	const parsedRelKind = rel
+		? patientRelationshipKindSchema.safeParse(rel.relationshipType)
+		: null;
+	const baseRelKind: PatientRelationshipKind =
+		parsedRelKind && parsedRelKind.success ? parsedRelKind.data : "other";
+	const resolvedRelKind: PatientRelationshipKind = rel
+		? rel.patientId === patientId
+			? baseRelKind
+			: invertRelationshipKind(baseRelKind)
+		: "other";
 	const effectiveRel = rel
 		? {
 			canSpendFamilyWallet: rel.canSpendFamilyWallet !== false,
 			isLegalRepresentative: rel.isLegalRepresentative === true,
-			relationshipType: (rel.patientId === patientId
-				? rel.relationshipType
-				: invertRelationshipKind(rel.relationshipType as PatientRelationshipKind)) as PatientRelationshipKind,
+			relationshipType: resolvedRelKind,
 			spendLimitKopecks: spendLimitKop,
 		}
 		: {
 			canSpendFamilyWallet: isDirectFamilyMember,
 			isLegalRepresentative: false,
-			relationshipType: "other" as PatientRelationshipKind,
+			relationshipType: resolvedRelKind,
 			spendLimitKopecks: spendLimitKop,
 		};
 

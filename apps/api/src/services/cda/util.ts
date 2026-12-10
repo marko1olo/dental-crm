@@ -103,17 +103,17 @@ export function isValidFdiToothNumber(tooth: unknown): boolean {
 	if (tooth === undefined || tooth === null) return false;
 	const num = typeof tooth === "number" ? tooth : Number.parseInt(String(tooth).trim(), 10);
 	if (Number.isNaN(num)) return false;
-	return ALL_VALID_FDI_TOOTH_NUMBERS.includes(num as (typeof ALL_VALID_FDI_TOOTH_NUMBERS)[number]);
+	return ALL_VALID_FDI_TOOTH_NUMBERS.some((valid) => valid === num);
 }
 
 export function isAdultToothNumber(tooth: unknown): boolean {
 	const num = typeof tooth === "number" ? tooth : Number.parseInt(String(tooth).trim(), 10);
-	return VALID_ADULT_TOOTH_NUMBERS.includes(num as (typeof VALID_ADULT_TOOTH_NUMBERS)[number]);
+	return VALID_ADULT_TOOTH_NUMBERS.some((valid) => valid === num);
 }
 
 export function isChildToothNumber(tooth: unknown): boolean {
 	const num = typeof tooth === "number" ? tooth : Number.parseInt(String(tooth).trim(), 10);
-	return VALID_CHILD_TOOTH_NUMBERS.includes(num as (typeof VALID_CHILD_TOOTH_NUMBERS)[number]);
+	return VALID_CHILD_TOOTH_NUMBERS.some((valid) => valid === num);
 }
 
 export interface ToothSurfaceInfo {

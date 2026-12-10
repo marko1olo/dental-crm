@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createHash, randomUUID } from "node:crypto";
 import {
+	type EgiszAuditAppendExecutor,
 	GENESIS_HASH,
 	appendEgiszAuditLog,
 	canonicalizeJson,
@@ -9,6 +10,7 @@ import {
 	computePayloadSha256,
 	verifyAuditLogChain,
 } from "./EgiszAuditService.js";
+import type { egiszAuditLogs } from "../../db/schema/clinical.js";
 
 interface TestAuditRow {
 	id: string;
@@ -402,10 +404,9 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 			const orgId = randomUUID();
 			const fixedDate = new Date("2026-08-18T12:00:00.000Z");
 
-			// biome-ignore lint/suspicious/noExplicitAny: mock
-			let insertedValues: any = null;
+			let insertedValues: typeof egiszAuditLogs.$inferInsert | null = null;
 
-			const mockTx = {
+			const mockTx: EgiszAuditAppendExecutor = {
 				select: () => ({
 					from: () => ({
 						where: () => ({
@@ -418,14 +419,26 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 					}),
 				}),
 				insert: () => ({
-					// biome-ignore lint/suspicious/noExplicitAny: mock
-					values: (vals: any) => {
+					values: (vals) => {
 						insertedValues = vals;
 						return {
 							returning: async () => [
 								{
 									id: randomUUID(),
-									...vals,
+									organizationId: vals.organizationId,
+									sequenceNumber: vals.sequenceNumber,
+									previousHash: vals.previousHash,
+									currentHash: vals.currentHash,
+									eventType: vals.eventType,
+									entityType: vals.entityType,
+									entityId: vals.entityId,
+									patientId: vals.patientId ?? null,
+									actorUserId: vals.actorUserId ?? null,
+									actorIpAddress: vals.actorIpAddress ?? null,
+									actorUserAgent: vals.actorUserAgent ?? null,
+									payloadJson: vals.payloadJson ?? {},
+									payloadSha256: vals.payloadSha256,
+									createdAt: vals.createdAt ?? fixedDate,
 								},
 							],
 						};
@@ -433,8 +446,7 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 				}),
 			};
 
-			// biome-ignore lint/suspicious/noExplicitAny: mock
-			const result = await appendEgiszAuditLog(mockTx as any, {
+			const result = await appendEgiszAuditLog(mockTx, {
 				organizationId: orgId,
 				eventType: "EGISZ_EXPORT_QUEUED",
 				entityType: "egisz_outbox",
@@ -447,9 +459,11 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 			assert.equal(result.previousHash, GENESIS_HASH);
 			assert.equal(result.organizationId, orgId);
 			assert.equal(result.eventType, "EGISZ_EXPORT_QUEUED");
-			assert.equal(insertedValues.sequenceNumber, 1);
-			assert.equal(insertedValues.previousHash, GENESIS_HASH);
-			assert.equal(insertedValues.currentHash, result.currentHash);
+			assert.ok(insertedValues);
+			const savedGenesis: typeof egiszAuditLogs.$inferInsert = insertedValues;
+			assert.equal(savedGenesis.sequenceNumber, 1);
+			assert.equal(savedGenesis.previousHash, GENESIS_HASH);
+			assert.equal(savedGenesis.currentHash, result.currentHash);
 		});
 
 		it("chains sequential record to existing last record", async () => {
@@ -457,10 +471,9 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 			const fixedDate = new Date("2026-08-18T12:05:00.000Z");
 			const existingHash = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
 
-			// biome-ignore lint/suspicious/noExplicitAny: mock
-			let insertedValues: any = null;
+			let insertedValues: typeof egiszAuditLogs.$inferInsert | null = null;
 
-			const mockTx = {
+			const mockTx: EgiszAuditAppendExecutor = {
 				select: () => ({
 					from: () => ({
 						where: () => ({
@@ -478,14 +491,26 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 					}),
 				}),
 				insert: () => ({
-					// biome-ignore lint/suspicious/noExplicitAny: mock
-					values: (vals: any) => {
+					values: (vals) => {
 						insertedValues = vals;
 						return {
 							returning: async () => [
 								{
 									id: randomUUID(),
-									...vals,
+									organizationId: vals.organizationId,
+									sequenceNumber: vals.sequenceNumber,
+									previousHash: vals.previousHash,
+									currentHash: vals.currentHash,
+									eventType: vals.eventType,
+									entityType: vals.entityType,
+									entityId: vals.entityId,
+									patientId: vals.patientId ?? null,
+									actorUserId: vals.actorUserId ?? null,
+									actorIpAddress: vals.actorIpAddress ?? null,
+									actorUserAgent: vals.actorUserAgent ?? null,
+									payloadJson: vals.payloadJson ?? {},
+									payloadSha256: vals.payloadSha256,
+									createdAt: vals.createdAt ?? fixedDate,
 								},
 							],
 						};
@@ -493,8 +518,7 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 				}),
 			};
 
-			// biome-ignore lint/suspicious/noExplicitAny: mock
-			const result = await appendEgiszAuditLog(mockTx as any, {
+			const result = await appendEgiszAuditLog(mockTx, {
 				organizationId: orgId,
 				eventType: "EGISZ_DOCUMENT_DELIVERED",
 				entityType: "egisz_outbox",
@@ -506,8 +530,10 @@ describe("EgiszAuditService — Cryptographic SHA-256 Audit Trail", () => {
 
 			assert.equal(result.sequenceNumber, 2);
 			assert.equal(result.previousHash, existingHash);
-			assert.equal(insertedValues.sequenceNumber, 2);
-			assert.equal(insertedValues.previousHash, existingHash);
+			assert.ok(insertedValues);
+			const savedChained: typeof egiszAuditLogs.$inferInsert = insertedValues;
+			assert.equal(savedChained.sequenceNumber, 2);
+			assert.equal(savedChained.previousHash, existingHash);
 		});
 	});
 });

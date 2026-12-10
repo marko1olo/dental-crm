@@ -206,7 +206,7 @@ export async function doctorPerformance(
 							? kopecksToRubles(averageTicketKopecks)
 							: null,
 					averageTicketKopecks,
-					marginRub: null as null,
+					marginRub: null,
 				};
 			})
 			.sort((left, right) => (right.revenueKopecks ?? 0) - (left.revenueKopecks ?? 0));

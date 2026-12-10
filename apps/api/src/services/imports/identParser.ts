@@ -161,7 +161,8 @@ export class IdentJsonParser {
 			try {
 				const parsed = JSON.parse(trimmed);
 				return IdentJsonParser.isIdentJson(parsed);
-			} catch {
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err) }, "Input string is not valid IDENT JSON");
 				return false;
 			}
 		}

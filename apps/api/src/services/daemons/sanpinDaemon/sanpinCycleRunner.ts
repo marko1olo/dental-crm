@@ -25,6 +25,12 @@ import {
 } from "./types.js";
 import { sanpinLogger } from "./logger.js";
 
+function isSterilizationPackagingType(
+	value: string,
+): value is SterilizationPackagingType {
+	return Object.hasOwn(STERILIZATION_PACKAGING_TYPES, value);
+}
+
 /**
  * Evaluates a single kraft pack / sterilization record against SanPiN 3.3686-21.
  * Pure evaluation function for deterministic unit testing.
@@ -39,15 +45,13 @@ export function evaluateKraftPackShelfLife(
 	}
 
 	const sterilizationDate = record.timestamp ?? record.createdAt ?? now;
-	const rawPackagingType = (record.packagingType ||
-		"kraft_heat_sealed") as SterilizationPackagingType;
-	const packagingMeta =
-		rawPackagingType in STERILIZATION_PACKAGING_TYPES
-			? STERILIZATION_PACKAGING_TYPES[rawPackagingType]
-			: STERILIZATION_PACKAGING_TYPES.kraft_heat_sealed;
+	const pkgStr = record.packagingType || "kraft_heat_sealed";
+	const rawPackagingType: SterilizationPackagingType =
+		isSterilizationPackagingType(pkgStr) ? pkgStr : "kraft_heat_sealed";
+	const packagingMeta = STERILIZATION_PACKAGING_TYPES[rawPackagingType];
 
 	const calculatedExpiry = computePackagingExpirationDate(
-		rawPackagingType,
+		pkgStr,
 		sterilizationDate,
 	);
 	const expiryDate = record.expiresAt
@@ -61,7 +65,7 @@ export function evaluateKraftPackShelfLife(
 	const remainingDays = Math.ceil(remainingMs / (1000 * 60 * 60 * 24));
 
 	const packagingTypeRu =
-		PACKAGING_TYPE_RU_MAP[rawPackagingType] ??
+		PACKAGING_TYPE_RU_MAP[pkgStr] ??
 		packagingMeta.label ??
 		"Крафт-пакет";
 
@@ -69,8 +73,7 @@ export function evaluateKraftPackShelfLife(
 	// - unpacked instrument: 0 days (valid strictly within current shift, expires if elapsedDays >= 1)
 	// - kraft_self_adhesive: 30 days hard-cap
 	// - kraft_heat_sealed: 50 days hard-cap
-	const pkgStr = String(rawPackagingType);
-	const isUnpacked = pkgStr === "unpacked" || rawPackagingType === "other";
+	const isUnpacked = pkgStr === "unpacked" || pkgStr === "other";
 	const hasExplicitExpiry = Boolean(record.expiresAt);
 	const isExpired =
 		(isUnpacked

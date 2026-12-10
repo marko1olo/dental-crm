@@ -7,7 +7,6 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
-import type pg from "pg";
 import { db, pool } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -21,6 +20,8 @@ import {
 	type HealthStatus,
 	ServerHealthWatchdog,
 	type SystemMetrics,
+	type WatchdogLegacyQueueSelectDb,
+	type WatchdogPoolLike,
 } from "./ServerHealthWatchdog.js";
 
 describe("ServerHealthWatchdog — Memory & RAM Watchdog Unit Tests", () => {
@@ -95,13 +96,13 @@ describe("ServerHealthWatchdog — Memory & RAM Watchdog Unit Tests", () => {
 
 describe("ServerHealthWatchdog — PostgreSQL Pool & Database Monitoring Tests", () => {
 	it("collectDatabaseMetrics() handles healthy mock pool correctly", async () => {
-		const mockPool = {
+		const mockPool: WatchdogPoolLike = {
 			totalCount: 10,
 			idleCount: 8,
 			waitingCount: 0,
 			options: { max: 20 },
 			query: async () => ({ rows: [{ health_check: 1 }] }),
-		} as unknown as pg.Pool;
+		};
 
 		const metrics = await ServerHealthWatchdog.collectDatabaseMetrics({
 			customPool: mockPool,
@@ -121,13 +122,13 @@ describe("ServerHealthWatchdog — PostgreSQL Pool & Database Monitoring Tests",
 	});
 
 	it("collectDatabaseMetrics() detects warning when pool utilization is >= 80%", async () => {
-		const mockPool = {
+		const mockPool: WatchdogPoolLike = {
 			totalCount: 20,
 			idleCount: 2,
 			waitingCount: 0,
 			options: { max: 20 },
 			query: async () => ({ rows: [] }),
-		} as unknown as pg.Pool;
+		};
 
 		const metrics = await ServerHealthWatchdog.collectDatabaseMetrics({
 			customPool: mockPool,
@@ -140,7 +141,7 @@ describe("ServerHealthWatchdog — PostgreSQL Pool & Database Monitoring Tests",
 	});
 
 	it("collectDatabaseMetrics() detects critical when pool has high waiting requests or fails ping", async () => {
-		const mockPool = {
+		const mockPool: WatchdogPoolLike = {
 			totalCount: 30,
 			idleCount: 0,
 			waitingCount: 8,
@@ -148,7 +149,7 @@ describe("ServerHealthWatchdog — PostgreSQL Pool & Database Monitoring Tests",
 			query: async () => {
 				throw new Error("Connection pool connection refused");
 			},
-		} as unknown as pg.Pool;
+		};
 
 		const metrics = await ServerHealthWatchdog.collectDatabaseMetrics({
 			customPool: mockPool,
@@ -166,7 +167,7 @@ describe("ServerHealthWatchdog — PostgreSQL Pool & Database Monitoring Tests",
 
 describe("ServerHealthWatchdog — Background Queue Metrics Tests", () => {
 	it("collectQueueMetrics() aggregates job counts and determines queue health status", async () => {
-		const mockDb = {
+		const mockDb: WatchdogLegacyQueueSelectDb = {
 			select: () => ({
 				from: () => ({
 					groupBy: async () => [
@@ -177,7 +178,7 @@ describe("ServerHealthWatchdog — Background Queue Metrics Tests", () => {
 					],
 				}),
 			}),
-		} as unknown as typeof db;
+		};
 
 		const metrics = await ServerHealthWatchdog.collectQueueMetrics({
 			customDb: mockDb,
@@ -200,7 +201,7 @@ describe("ServerHealthWatchdog — Background Queue Metrics Tests", () => {
 	});
 
 	it("collectQueueMetrics() gracefully handles database errors without throwing", async () => {
-		const failingDb = {
+		const failingDb: WatchdogLegacyQueueSelectDb = {
 			select: () => ({
 				from: () => ({
 					groupBy: async () => {
@@ -208,7 +209,7 @@ describe("ServerHealthWatchdog — Background Queue Metrics Tests", () => {
 					},
 				}),
 			}),
-		} as unknown as typeof db;
+		};
 
 		const metrics = await ServerHealthWatchdog.collectQueueMetrics({
 			customDb: failingDb,

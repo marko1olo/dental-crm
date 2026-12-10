@@ -9,7 +9,7 @@ import { hashCredential } from "../../utils/cryptoHelper.js";
 import {
 	DiarySigningCeremonyService,
 	DiarySigningError,
-	type DiaryDbTransaction,
+	type PinCodeHashSelectExecutor,
 	computeDiaryHash,
 	formatDoctorSpecialtyLabel,
 	isDeductibleQuantity,
@@ -217,16 +217,15 @@ describe("DiarySigningCeremonyService — Unit & Domain Logic", () => {
 	it("resolveSignatureForStorage supports SHIFT_SESSION, 4-digit PIN verification, and PKCS#7", async () => {
 		const makeMockExecutor = (
 			pinCodeHash: string | null,
-		): Pick<DiaryDbTransaction, "select"> =>
-			({
-				select: () => ({
-					from: () => ({
-						where: () => ({
-							limit: async () => (pinCodeHash === undefined ? [] : [{ pinCodeHash }]),
-						}),
+		): PinCodeHashSelectExecutor => ({
+			select: () => ({
+				from: () => ({
+					where: () => ({
+						limit: async () => [{ pinCodeHash }],
 					}),
 				}),
-			}) as unknown as Pick<DiaryDbTransaction, "select">;
+			}),
+		});
 
 		// 1. Empty / null signature returns stored: null
 		const emptyRes = await resolveSignatureForStorage({

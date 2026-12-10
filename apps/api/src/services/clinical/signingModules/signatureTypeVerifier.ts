@@ -57,6 +57,16 @@ export type DiaryDbTransaction =
 	| TenantDb
 	| Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+export interface PinCodeHashSelectExecutor {
+	select(fields: { pinCodeHash: typeof users.pinCodeHash }): {
+		from(table: typeof users): {
+			where(condition: ReturnType<typeof and>): {
+				limit(count: number): PromiseLike<Array<{ pinCodeHash: string | null }>>;
+			};
+		};
+	};
+}
+
 /**
  * Верификация подписи: сессионная в 1 клик, ПИН-код сотрудника или УКЭП.
  */
@@ -65,7 +75,7 @@ export async function resolveSignatureForStorage(params: {
 	userId: string | null;
 	organizationId: string;
 	diaryHashForMark?: string | null;
-	executor?: Pick<DiaryDbTransaction, "select">;
+	executor?: PinCodeHashSelectExecutor;
 }): Promise<SimplePinResolve> {
 	const raw = typeof params.pkcs7Signature === "string" ? params.pkcs7Signature : null;
 	if (raw == null || raw.length === 0) return { ok: true, stored: null };
@@ -83,7 +93,7 @@ export async function resolveSignatureForStorage(params: {
 		const pin = raw.slice(SIMPLE_PIN_PREFIX.length).trim();
 		if (!/^\d{4}$/.test(pin)) return { ok: false, code: "PinInvalid", message: DIARY_PIN_INVALID_MESSAGE };
 
-		const queryExecutor = params.executor ?? db;
+		const queryExecutor: PinCodeHashSelectExecutor = params.executor ?? db;
 		const [userRow] = await queryExecutor.select({ pinCodeHash: users.pinCodeHash }).from(users)
 			.where(and(eq(users.id, params.userId), eq(users.organizationId, params.organizationId))).limit(1);
 		if (!userRow?.pinCodeHash) return { ok: false, code: "PinNotSet", message: DIARY_PIN_NOT_SET_MESSAGE };

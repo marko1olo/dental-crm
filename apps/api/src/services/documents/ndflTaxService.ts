@@ -40,6 +40,7 @@ import {
 	validateRussianOgrn,
 	validateRussianSnils,
 } from "@dental/shared";
+import { z } from "zod";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import type { TenantDb } from "../../db/client.js";
 import { getDocumentsByPatientId } from "../../db/documentQuery.js";
@@ -77,6 +78,40 @@ export class NdflInvalidDateRangeError extends Error {
 		this.name = "NdflInvalidDateRangeError";
 	}
 }
+
+const receiptItemLikeSchema = z.object({
+	id: z.string().optional(),
+	name: z.string().optional(),
+	category: z.string().optional(),
+	code804n: z.string().optional(),
+	amountKopecks: z.number().optional(),
+	amountRub: z.union([z.number(), z.string()]).optional(),
+	priceRub: z.number().optional(),
+	quantity: z.number().optional(),
+});
+
+const paymentSplitMetadataSchema = z.object({
+	amountKopecks: z.union([z.number(), z.bigint(), z.null()]).optional(),
+	serviceName: z.string().optional(),
+	category: z.string().optional(),
+	code804n: z.string().optional(),
+	code1AmountKopecks: z.number().optional(),
+	code1AmountRub: z.number().optional(),
+	code2AmountKopecks: z.number().optional(),
+	code2AmountRub: z.number().optional(),
+	items: z.array(receiptItemLikeSchema).optional(),
+	positions: z.array(receiptItemLikeSchema).optional(),
+	serviceLines: z.array(receiptItemLikeSchema).optional(),
+	fiscalReceipt: z
+		.object({
+			fd: z.string().optional(),
+			items: z.array(receiptItemLikeSchema).optional(),
+		})
+		.nullable()
+		.optional(),
+});
+
+type ReceiptItemLike = z.infer<typeof receiptItemLikeSchema>;
 
 function isEntityAnonymous(entity: unknown): boolean {
 	if (!isPlainRecord(entity)) return false;
@@ -237,31 +272,8 @@ export class NdflTaxService {
 		const receipts: NdflTaxPreviewReceipt[] = [];
 
 		for (const pay of periodPayments) {
-			interface ReceiptItemLike {
-				id?: string;
-				name?: string;
-				category?: string;
-				code804n?: string;
-				amountKopecks?: number;
-				amountRub?: number | string;
-				priceRub?: number;
-				quantity?: number;
-			}
-			interface PaymentSplitMetadata {
-				amountKopecks?: number | bigint | null;
-				serviceName?: string;
-				category?: string;
-				code804n?: string;
-				code1AmountKopecks?: number;
-				code1AmountRub?: number;
-				code2AmountKopecks?: number;
-				code2AmountRub?: number;
-				items?: ReceiptItemLike[];
-				positions?: ReceiptItemLike[];
-				serviceLines?: ReceiptItemLike[];
-				fiscalReceipt?: { fd?: string; items?: ReceiptItemLike[] } | null;
-			}
-			const payMeta = pay as typeof pay & PaymentSplitMetadata;
+			const parsedMeta = paymentSplitMetadataSchema.safeParse(pay);
+			const payMeta = parsedMeta.success ? parsedMeta.data : {};
 
 			const serviceName =
 				payMeta.serviceName || "Стоматологические медицинские услуги";

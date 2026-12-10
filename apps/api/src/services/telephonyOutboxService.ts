@@ -32,6 +32,7 @@ import {
 	parseTelephonyCallEvent,
 	resolveWebhookOrgId,
 } from "../routes/telephony/telephonyEngine.js";
+import { telephonyWebhookPayloadSchema } from "../routes/telephony/types.js";
 import { handleEndedEvent } from "../routes/telephony/telephonyWebhookEndedService.js";
 import { TaskQueueService } from "./tasks/TaskQueueService.js";
 import { MissedCallService } from "./telephony/missedCallService.js";
@@ -183,7 +184,18 @@ export class TelephonyOutboxService {
 			"ringing"
 		).toLowerCase();
 
-		const event = parseTelephonyCallEvent(data as TelephonyWebhookPayload);
+		const cleanedForSchema: Record<string, unknown> = {};
+		for (const [key, val] of Object.entries(data)) {
+			if (val !== null && val !== undefined) {
+				cleanedForSchema[key] = val;
+			}
+		}
+		const parsedWebhook = telephonyWebhookPayloadSchema.strip().safeParse(cleanedForSchema);
+		const webhookPayload: TelephonyWebhookPayload = parsedWebhook.success
+			? parsedWebhook.data
+			: {};
+
+		const event = parseTelephonyCallEvent(webhookPayload);
 
 		const callerRaw = String(
 			data.from ||
@@ -265,7 +277,7 @@ export class TelephonyOutboxService {
 				: 0;
 
 		const detectedProvider = detectTelephonyProvider(
-			data as TelephonyWebhookPayload,
+			webhookPayload,
 			rawEvent,
 		);
 

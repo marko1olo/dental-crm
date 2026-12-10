@@ -35,7 +35,7 @@ import {
 	isGlobalAutopilotKillSwitchActive,
 } from "./dispatcher.js";
 
-const VALID_CHANNELS: ReadonlySet<string> = new Set<CommunicationChannelCode>([
+const VALID_CHANNELS: readonly CommunicationChannelCode[] = [
 	"phone",
 	"sms",
 	"whatsapp",
@@ -44,9 +44,9 @@ const VALID_CHANNELS: ReadonlySet<string> = new Set<CommunicationChannelCode>([
 	"in_person",
 	"vk",
 	"max",
-]);
+];
 
-const VALID_INTENTS: ReadonlySet<string> = new Set<CommunicationIntentCode>([
+const VALID_INTENTS: readonly CommunicationIntentCode[] = [
 	"appointment_confirmation",
 	"payment_reminder",
 	"post_visit_instruction",
@@ -55,18 +55,22 @@ const VALID_INTENTS: ReadonlySet<string> = new Set<CommunicationIntentCode>([
 	"imaging_review",
 	"general",
 	"transactional_reply",
-]);
+];
 
 function toChannelCode(channel: string | null | undefined): CommunicationChannelCode {
-	if (channel && VALID_CHANNELS.has(channel as CommunicationChannelCode)) {
-		return channel as CommunicationChannelCode;
+	if (channel) {
+		for (const candidate of VALID_CHANNELS) {
+			if (candidate === channel) return candidate;
+		}
 	}
 	return "telegram";
 }
 
 function toIntentCode(intent: string | null | undefined): CommunicationIntentCode {
-	if (intent && VALID_INTENTS.has(intent as CommunicationIntentCode)) {
-		return intent as CommunicationIntentCode;
+	if (intent) {
+		for (const candidate of VALID_INTENTS) {
+			if (candidate === intent) return candidate;
+		}
 	}
 	return "post_visit_instruction";
 }

@@ -89,12 +89,16 @@ const NEXT_APPOINTMENT_KEYWORDS = [
 	"во сколько я записан",
 ];
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isClinicOpenAtNow(
 	workingHoursJson: unknown,
 	now: Date,
 	timeZone: string,
 ): boolean | null {
-	if (typeof workingHoursJson !== "object" || workingHoursJson === null || Array.isArray(workingHoursJson)) {
+	if (!isPlainObject(workingHoursJson)) {
 		return null;
 	}
 	const parts = new Intl.DateTimeFormat("en-US", {
@@ -109,14 +113,12 @@ function isClinicOpenAtNow(
 	const minute = Number.parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
 	const nowMin = (hour % 24) * 60 + minute;
 
-	const record = workingHoursJson as Record<string, unknown>;
-	const daySpec = record[weekdayRaw] ?? record[weekdayRaw.slice(0, 3)];
-	if (typeof daySpec === "object" && daySpec !== null && !Array.isArray(daySpec)) {
-		const rec = daySpec as Record<string, unknown>;
-		if (rec.closed === true) return false;
-		if (typeof rec.open === "string" && typeof rec.close === "string") {
-			const [oh, om] = rec.open.split(":").map((n) => Number.parseInt(n, 10));
-			const [ch, cm] = rec.close.split(":").map((n) => Number.parseInt(n, 10));
+	const daySpec = workingHoursJson[weekdayRaw] ?? workingHoursJson[weekdayRaw.slice(0, 3)];
+	if (isPlainObject(daySpec)) {
+		if (daySpec.closed === true) return false;
+		if (typeof daySpec.open === "string" && typeof daySpec.close === "string") {
+			const [oh, om] = daySpec.open.split(":").map((n) => Number.parseInt(n, 10));
+			const [ch, cm] = daySpec.close.split(":").map((n) => Number.parseInt(n, 10));
 			if (Number.isFinite(oh) && Number.isFinite(ch)) {
 				const openMin = (oh ?? 0) * 60 + (om || 0);
 				const closeMin = (ch ?? 0) * 60 + (cm || 0);
@@ -327,11 +329,12 @@ export async function resolveFaqZeroTokenAnswer(params: {
 								),
 							)
 					: [];
-				const overrideMap = new Map(
-					overrides
-						.filter((o) => o.priceKopecks !== null)
-						.map((o) => [o.serviceId, o.priceKopecks as number]),
-				);
+				const overrideMap = new Map<string, number>();
+				for (const o of overrides) {
+					if (typeof o.priceKopecks === "number") {
+						overrideMap.set(o.serviceId, o.priceKopecks);
+					}
+				}
 
 				const searchWords = lower
 					.split(/[^а-яёa-z0-9]+/i)

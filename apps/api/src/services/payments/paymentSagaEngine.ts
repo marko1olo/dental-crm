@@ -8,7 +8,6 @@
  * - Micro-TX 4 (`FISCAL_PRINTING` -> `COMPLETED` | `FISCAL_DEFERRED`): records outcome without ever rolling back a paid terminal charge.
  */
 
-import { randomUUID } from "node:crypto";
 import {
 	type ConfirmPaymentSagaTerminalInput,
 	type InitiatePaymentSagaInput,
@@ -19,9 +18,12 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../fiscal/invoiceMixedFiscalBuilder.js";
+import { closeKktShift, openKktShift } from "../hardware/kktModules/kktShiftOperations.js";
+import { checkKktDeviceStatus } from "../hardware/kktModules/kktStatusChecker.js";
 import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
 import type { KktLanConfig } from "../hardware/types.js";
-import { FiscalReceiptFactory } from "../kkt/FiscalReceiptFactory.js";
+import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../kkt/FiscalReceiptFactory.js";
 
 function toOpKind(raw: string): PaymentSagaOperationKind {
 	if (raw === "refund" || raw === "void" || raw === "sale") return raw;
@@ -87,6 +89,10 @@ function mapChannelToPaymentMethod(
 
 export interface SagaExecutionOptions {
 	readonly kktConfig?: Partial<KktLanConfig> | undefined;
+	/** When true, automatically performs Z-report close + openShift if FN shift age >= 23h55m (MINE-27). */
+	readonly autoRotateExpiredShift?: boolean | undefined;
+	/** Optional override for shift status inspection (for deterministic DI/testing without live LAN KKT). */
+	readonly checkDeviceStatusFn?: typeof checkKktDeviceStatus | undefined;
 	readonly terminalProbeFn?: ((
 		saga: PaymentExecutionSagaDto,
 	) => Promise<{
@@ -232,42 +238,67 @@ async function commitLedgerAndEnqueueFiscalInTx(
 
 		let queueId = existingQueue?.id ?? saga.fiscalQueueId ?? null;
 		if (!queueId) {
-			const receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
-				patientId: saga.patientId,
-				payerType: "individual",
-				operationType: isRefundOp ? "income_return" : "income",
-				taxationSystem: "usn_income",
-				cashierFullName: "Кассир",
-				cashKopecks: paymentMethodVal === "cash" ? saga.amountKopecks : 0,
-				electronicCardKopecks:
-					saga.paymentChannel !== "cash" && saga.paymentChannel !== "sbp_qr"
-						? saga.amountKopecks
-						: 0,
-				sbpKopecks: saga.paymentChannel === "sbp_qr" ? saga.amountKopecks : 0,
-				prepaidKopecks: 0,
-				creditKopecks: 0,
-				totalKopecks: saga.amountKopecks,
-				taxDeductionSummaryCode: "code_1_standard",
-				isCorrection: false,
-				addendumConfirmed: false,
-				items: [
-					{
-						name: "Стоматологические медицинские услуги",
-						priceKopecks: saga.amountKopecks,
-						quantity: 1,
-						amountKopecks: saga.amountKopecks,
-						method: "full_payment",
-						subject: "service",
-						vatRate: "vat_none",
-						measure: "piece",
-						taxDeductionCode: "code_1_standard",
-						medicalServiceCode804n: "A16.07.001",
-						isUpsell: false,
-						requiresAddendum: false,
-						addendumConfirmed: false,
-					},
-				],
-			});
+			const cashKop = paymentMethodVal === "cash" ? saga.amountKopecks : 0;
+			const cardKop =
+				saga.paymentChannel !== "cash" && saga.paymentChannel !== "sbp_qr"
+					? saga.amountKopecks
+					: 0;
+			const sbpKop = saga.paymentChannel === "sbp_qr" ? saga.amountKopecks : 0;
+
+			let receiptPayload: Ffd12ReceiptPayload;
+			if (!isRefundOp && saga.invoiceId && paymentId) {
+				const mixed = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
+					organizationId,
+					paymentId,
+					invoiceId: saga.invoiceId,
+					visitId: saga.visitId ?? null,
+					patientId: saga.patientId,
+					clientMutationId: saga.clientMutationId,
+					cashierFullName: "Кассир",
+					totalKopecks: saga.amountKopecks,
+					cashKopecks: cashKop,
+					cardKopecks: cardKop,
+					sbpKopecks: sbpKop,
+					advanceKopecks: 0,
+					creditKopecks: 0,
+					fallbackItemName: "Стоматологические медицинские услуги",
+				});
+				receiptPayload = mixed.ffdPayload;
+			} else {
+				receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
+					patientId: saga.patientId,
+					payerType: "individual",
+					operationType: isRefundOp ? "income_return" : "income",
+					taxationSystem: "usn_income",
+					cashierFullName: "Кассир",
+					cashKopecks: cashKop,
+					electronicCardKopecks: cardKop,
+					sbpKopecks: sbpKop,
+					prepaidKopecks: 0,
+					creditKopecks: 0,
+					totalKopecks: saga.amountKopecks,
+					taxDeductionSummaryCode: "code_1_standard",
+					isCorrection: false,
+					addendumConfirmed: false,
+					items: [
+						{
+							name: "Стоматологические медицинские услуги",
+							priceKopecks: saga.amountKopecks,
+							quantity: 1,
+							amountKopecks: saga.amountKopecks,
+							method: "full_payment",
+							subject: "service",
+							vatRate: "vat_none",
+							measure: "piece",
+							taxDeductionCode: "code_1_standard",
+							medicalServiceCode804n: "A16.07.001",
+							isUpsell: false,
+							requiresAddendum: false,
+							addendumConfirmed: false,
+						},
+					],
+				});
+			}
 
 			const [qRow] = await tx
 				.insert(schema.fiscalReceiptQueue)
@@ -347,6 +378,46 @@ async function runFiscalStepOffTx(
 				),
 			);
 	});
+
+	// MINE-27: Off-TX 24h FN shift safety guard (23h55m threshold) before sending receipt to KKT
+	const statusChecker = options.checkDeviceStatusFn ?? checkKktDeviceStatus;
+	const kktStatus = await statusChecker(options.kktConfig);
+	const shiftNearOrPast24h =
+		kktStatus.shiftExceeded24h === true ||
+		(typeof kktStatus.shiftExpiresInMinutes === "number" &&
+			kktStatus.shiftExpiresInMinutes <= 5);
+
+	if (shiftNearOrPast24h) {
+		let rotated = false;
+		if (options.autoRotateExpiredShift === true && kktStatus.online && kktStatus.paperOk) {
+			const closed = await closeKktShift(undefined, options.kktConfig);
+			if (closed.success) {
+				const opened = await openKktShift(undefined, options.kktConfig);
+				rotated = opened.success;
+			}
+		}
+		if (!rotated) {
+			return withTenantWriteCtx(organizationId, async (tx) => {
+				const [deferred] = await tx
+					.update(schema.paymentExecutionSagas)
+					.set({
+						state: "FISCAL_DEFERRED",
+						lastError:
+							"FN_SHIFT_24H_EXPIRED: Смена ФН открыта >= 23ч55м — закройте Z-отчёт перед фискализацией чека.",
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(schema.paymentExecutionSagas.id, sagaId),
+							eq(schema.paymentExecutionSagas.organizationId, organizationId),
+						),
+					)
+					.returning();
+				if (!deferred) throw new Error("PaymentSagaNotFound");
+				return mapSagaRowToDto(deferred);
+			});
+		}
+	}
 
 	const workerOutcome = await FiscalQueueRetryWorker.retrySingleReceipt(
 		organizationId,
@@ -584,10 +655,23 @@ export async function reconcilePaymentSaga(
 	}
 
 	// LEDGER_COMMITTED / FISCAL_PRINTING / FISCAL_DEFERRED
+	if (!current.fiscalQueueId) {
+		const committed = await commitLedgerAndEnqueueFiscalInTx(
+			organizationId,
+			sagaId,
+		);
+		return runFiscalStepOffTx(
+			organizationId,
+			sagaId,
+			committed.fiscalQueueId,
+			true,
+			options,
+		);
+	}
 	return runFiscalStepOffTx(
 		organizationId,
 		sagaId,
-		current.fiscalQueueId ?? randomUUID(),
+		current.fiscalQueueId,
 		true,
 		options,
 	);

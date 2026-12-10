@@ -586,7 +586,11 @@ async function verifyMediaVaultSample(params: {
 	const manifestPath = getMediaManifestPathForArchive(params.archivePath);
 	try {
 		await fsp.access(manifestPath);
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(
+			{ err: safeLogError(err), manifestPath, organizationId: params.organizationId },
+			"Media vault manifest absent during restore drill; skipping media sampling",
+		);
 		return { sampledCount: 0, verifiedCount: 0 };
 	}
 

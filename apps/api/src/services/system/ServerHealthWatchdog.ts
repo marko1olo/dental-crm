@@ -57,9 +57,42 @@ export interface MemoryMetrics {
 	statusMessage: string;
 }
 
-type PoolWithOptions = pg.Pool & {
-	options?: { max?: number } | undefined;
-};
+export interface WatchdogPoolLike {
+	readonly totalCount: number;
+	readonly idleCount: number;
+	readonly waitingCount: number;
+	readonly options?: { readonly max?: number | undefined } | undefined;
+	query: (queryText: string) => Promise<unknown>;
+}
+
+export interface WatchdogLegacyQueueSelectDb {
+	select: (fields: {
+		queueName: typeof systemBackgroundJobs.queueName;
+		status: typeof systemBackgroundJobs.status;
+		count: ReturnType<typeof sql<number>>;
+	}) => {
+		from: (table: typeof systemBackgroundJobs) => {
+			groupBy: (
+				col1: typeof systemBackgroundJobs.queueName,
+				col2: typeof systemBackgroundJobs.status,
+			) => Promise<
+				Array<{
+					queueName: string | null;
+					status: string | null;
+					count: number;
+				}>
+			>;
+		};
+	};
+}
+
+export type WatchdogQueueDbLike = typeof db | WatchdogLegacyQueueSelectDb;
+
+function hasExecuteMethod(
+	candidate: unknown,
+): candidate is { execute: (query: ReturnType<typeof sql>) => Promise<unknown> } {
+	return isPlainRecord(candidate) && typeof candidate.execute === "function";
+}
 
 export interface DatabasePoolMetrics {
 	totalCount: number;
@@ -127,8 +160,8 @@ export interface SystemMetrics {
 export interface GetSystemMetricsOptions {
 	customMemoryUsage?: NodeJS.MemoryUsage | undefined;
 	customHeapLimit?: number | undefined;
-	customPool?: pg.Pool | undefined;
-	customDb?: typeof db | undefined;
+	customPool?: WatchdogPoolLike | undefined;
+	customDb?: WatchdogQueueDbLike | undefined;
 	checkDbPing?: boolean | undefined;
 	dbPingTimeoutMs?: number | undefined;
 	warningThresholdRatio?: number | undefined;
@@ -257,17 +290,21 @@ export class ServerHealthWatchdog {
 	 * Сбор метрик пула соединений PostgreSQL.
 	 */
 	public static async collectDatabaseMetrics(options?: {
-		customPool?: pg.Pool | undefined;
+		customPool?: WatchdogPoolLike | undefined;
 		checkDbPing?: boolean | undefined;
 		dbPingTimeoutMs?: number | undefined;
 	}): Promise<DatabasePoolMetrics> {
-		const targetPool = options?.customPool ?? pool;
+		const targetPool: WatchdogPoolLike | undefined = options?.customPool ?? pool;
 		const totalCount = targetPool?.totalCount ?? 0;
 		const idleCount = targetPool?.idleCount ?? 0;
 		const waitingCount = targetPool?.waitingCount ?? 0;
 		const activeCount = Math.max(0, totalCount - idleCount);
 
-		const parsedMax = (targetPool as PoolWithOptions | undefined)?.options?.max;
+		const poolOptions =
+			targetPool && "options" in targetPool && isPlainRecord(targetPool.options)
+				? targetPool.options
+				: null;
+		const parsedMax = poolOptions?.max;
 		const maxConnections = typeof parsedMax === "number" && parsedMax > 0 ? parsedMax : 30;
 		const utilizationRatio = maxConnections > 0 ? activeCount / maxConnections : 0;
 
@@ -510,7 +547,7 @@ export class ServerHealthWatchdog {
 	 * fiscal_receipt_queue, mdlp_outbox, patient_duplicate_merge_queues).
 	 */
 	public static async collectQueueMetrics(options?: {
-		customDb?: typeof db | undefined;
+		customDb?: WatchdogQueueDbLike | undefined;
 	}): Promise<QueueMetrics> {
 		try {
 			type QueueAggRow = {
@@ -520,12 +557,9 @@ export class ServerHealthWatchdog {
 				count: number;
 			};
 
-			const hasExecuteMethod = (candidate: unknown): boolean =>
-				isPlainRecord(candidate) && typeof candidate.execute === "function";
-
 			const fetchAllEightQueues = async (
 				executor:
-					| typeof db
+					| WatchdogQueueDbLike
 					| Parameters<Parameters<typeof withSuperuserBypass>[0]>[0],
 			): Promise<QueueAggRow[]> => {
 				if (!hasExecuteMethod(executor)) {

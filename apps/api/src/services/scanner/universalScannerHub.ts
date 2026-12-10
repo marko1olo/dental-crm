@@ -121,7 +121,11 @@ async function resolveSafeScanInputFolder(organizationId: string, folderPath: st
 	let realAnchor = anchorRoot;
 	try {
 		realAnchor = await fs.realpath(anchorRoot);
-	} catch {
+	} catch (err: unknown) {
+		scannerHubLogger.debug(
+			{ err, anchorRoot, organizationId },
+			"Scan anchor root realpath unavailable; keeping lexical anchor",
+		);
 		realAnchor = anchorRoot;
 	}
 	if (

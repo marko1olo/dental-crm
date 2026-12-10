@@ -9,6 +9,7 @@ import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../d
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
 import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
 import {
@@ -52,26 +53,22 @@ import type {
 const logger = createApiLogger("communicationsDispatcherCore");
 
 function parseTelegramReplyMarkup(raw: unknown): TelegramReplyMarkup | undefined {
-	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+	if (!isPlainRecord(raw)) {
 		return undefined;
 	}
-	if (!("inline_keyboard" in raw)) {
-		return undefined;
-	}
-	const rawKb = (raw as { inline_keyboard: unknown }).inline_keyboard;
+	const rawKb = raw.inline_keyboard;
 	if (!Array.isArray(rawKb)) return undefined;
 	const rows: Array<Array<{ text: string; callback_data?: string; url?: string }>> = [];
 	for (const row of rawKb) {
 		if (!Array.isArray(row)) continue;
 		const parsedRow: Array<{ text: string; callback_data?: string; url?: string }> = [];
 		for (const btn of row) {
-			if (typeof btn !== "object" || btn === null || Array.isArray(btn)) continue;
-			const btnRec = btn as { text?: unknown; callback_data?: unknown; url?: unknown };
-			if (typeof btnRec.text !== "string") continue;
+			if (!isPlainRecord(btn)) continue;
+			if (typeof btn.text !== "string") continue;
 			parsedRow.push({
-				text: btnRec.text,
-				...(typeof btnRec.callback_data === "string" ? { callback_data: btnRec.callback_data } : {}),
-				...(typeof btnRec.url === "string" ? { url: btnRec.url } : {}),
+				text: btn.text,
+				...(typeof btn.callback_data === "string" ? { callback_data: btn.callback_data } : {}),
+				...(typeof btn.url === "string" ? { url: btn.url } : {}),
 			});
 		}
 		if (parsedRow.length > 0) rows.push(parsedRow);
@@ -274,8 +271,8 @@ export async function processRow(
 	context: ProcessRowContext,
 ): Promise<RowOutcome> {
 	const { credentials, settings, now } = context;
-	const channel = row.channel as CommunicationChannelCode;
-	const scope = row.scope as CommunicationConsentScope;
+	const channel: CommunicationChannelCode = row.channel;
+	const scope: CommunicationConsentScope = row.scope;
 
 	if (!isMachineDeliverableChannel(channel)) {
 		await markSuppressed(row, "Канал не отправляется автоматически.", now);
@@ -432,7 +429,7 @@ export async function processRow(
 	const outcome = decideAfterFailure({
 		attempt,
 		maxAttempts: row.maxAttempts,
-		errorClass: result.errorClass as DeliveryErrorClass,
+		errorClass: result.errorClass,
 		errorMessage: result.errorMessage,
 		settings,
 		jitterSeed: row.id,

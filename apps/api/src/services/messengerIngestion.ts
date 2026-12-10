@@ -179,7 +179,7 @@ async function revokeConsentForChannel(
 			.values({
 				organizationId,
 				patientId,
-				channel: channel as (typeof patientCommunicationConsents.$inferInsert)["channel"],
+				channel,
 				scope,
 				state: "revoked",
 				source: "inbound_stop",
@@ -258,7 +258,7 @@ async function restoreServiceConsent(
 		.values({
 			organizationId,
 			patientId,
-			channel: channel as (typeof patientCommunicationConsents.$inferInsert)["channel"],
+			channel,
 			scope: "service",
 			state: "granted",
 			source: "inbound_start",
@@ -299,7 +299,16 @@ export async function processInboundEvents(
 ): Promise<InboundIngestionReport> {
 	const limit = Math.max(1, Math.min(500, options.limit ?? 100));
 	const logger = options.logger;
-	const report = {
+	const report: {
+		processed: number;
+		matchedToPatient: number;
+		leadsCreated: number;
+		optOuts: number;
+		optIns: number;
+		ambiguous: number;
+		failed: number;
+		problems: string[];
+	} = {
 		processed: 0,
 		matchedToPatient: 0,
 		leadsCreated: 0,
@@ -307,7 +316,7 @@ export async function processInboundEvents(
 		optIns: 0,
 		ambiguous: 0,
 		failed: 0,
-		problems: [] as string[],
+		problems: [],
 	};
 
 	const pendingEvents: InboundEventRow[] = [];
@@ -530,7 +539,7 @@ async function processSingleEvent(
 			organizationId,
 			patientId,
 			// Канал записывается как есть: раньше MAX подменялся телеграмом.
-			channel: channel as (typeof communicationEvents.$inferInsert)["channel"],
+			channel,
 			direction: "inbound",
 			status: "delivered",
 			message:
@@ -638,7 +647,7 @@ async function processSingleEvent(
 							organizationId,
 							patientId,
 							assignedRole: "receptionist",
-							channel: channel as (typeof communicationTasks.$inferInsert)["channel"],
+							channel,
 							intent: "general",
 							status: "needs_call",
 							priority: "urgent",

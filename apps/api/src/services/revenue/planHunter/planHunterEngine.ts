@@ -4,6 +4,7 @@
  */
 
 import {
+	autopilotSequenceKindSchema,
 	autopilotSequenceStatusSchema,
 	formatDateKeyInTimeZone,
 	formatKopecksToRub,
@@ -549,7 +550,12 @@ export async function tickDueAutopilotSequences(
 
 		// Шаг 2: Постановка сообщений через единый RevenueDispatchGate
 		for (const item of claimedToDispatch) {
-			const seqKind = item.seq.sequenceKind as AutopilotSequenceKind;
+			const parsedKind = autopilotSequenceKindSchema.safeParse(
+				item.seq.sequenceKind,
+			);
+			const seqKind: AutopilotSequenceKind = parsedKind.success
+				? parsedKind.data
+				: "plan_proposal";
 			const isServiceSequence =
 				seqKind === "ztl_ready_fixation" ||
 				seqKind === "implant_osseointegration" ||

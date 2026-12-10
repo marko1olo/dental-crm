@@ -109,36 +109,32 @@ describe("Wave 108 — API Mock Purity & Outpatient Sovereignty Gates", () => {
 	});
 
 	it("renderDocumentHtml enforces dental Form 043/u outpatient sovereignty (Mandate 8i)", () => {
-		const mockPatient = {
+		const mockPatient: Patient = {
 			id: "a0000000-0000-0000-0000-000000000001",
 			organizationId: "o0000000-0000-0000-0000-000000000001",
 			status: "active",
 			fullName: "Тестовый Пациент Амбулаторный",
 			birthDate: "1988-04-12",
+			gender: null,
 			phone: "+7 (999) 000-11-22",
 			email: null,
-			passportSeries: null,
-			passportNumber: null,
-			passportIssuedBy: null,
-			passportIssuedDate: null,
-			snils: null,
-			insurancePolicy: null,
-			discountPercent: 0,
-			totalSpentRub: 0,
-			balanceRub: 0,
-			bonusBalanceRub: 0,
 			notes: null,
+			administrativeProfile: null,
+			balanceRub: 0,
+			balanceKopecks: 0,
 			createdAt: new Date().toISOString(),
 			updatedAt: new Date().toISOString(),
-		} as unknown as Patient;
+		};
 
-		const doc043u = {
+		const doc043u: GeneratedDocument = {
 			id: "b0000000-0000-0000-0000-000000000001",
 			organizationId: "o0000000-0000-0000-0000-000000000001",
 			kind: "dental_medical_card_043u",
 			patientId: mockPatient.id,
+			visitId: null,
 			title: "Медицинская карта 043/у",
 			status: "draft",
+			issuedAt: null,
 			totalAmountRub: 0,
 			payload: {
 				dentalMedicalCard043u: {
@@ -193,14 +189,9 @@ describe("Wave 108 — API Mock Purity & Outpatient Sovereignty Gates", () => {
 					],
 				},
 			},
-			createdAt: new Date().toISOString(),
-			updatedAt: new Date().toISOString(),
 		};
 
-		const html = renderDocumentHtml(
-			doc043u as unknown as GeneratedDocument,
-			mockPatient,
-		);
+		const html = renderDocumentHtml(doc043u, mockPatient);
 		assert(
 			html.includes("Медицинская карта стоматологического пациента") || html.includes("Форма 043/у"),
 			"Rendered HTML must reference dental medical card standard",

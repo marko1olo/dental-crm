@@ -3,6 +3,7 @@ import type { db } from "../../../db/client.js";
 import type { TenantDb } from "../../../db/rls.js";
 
 export type DbTransaction =
+	| typeof db
 	| Parameters<Parameters<typeof db.transaction>[0]>[0]
 	| TenantDb;
 

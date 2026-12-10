@@ -57,9 +57,10 @@ export class ReorderSuggestionService {
 				.limit(2000);
 
 			if (fetchedItems.length === 0) {
+				const emptyConsumptionRows: Array<{ itemId: string; totalConsumed: string }> = [];
 				return {
 					items: fetchedItems,
-					consumptionRows: [] as Array<{ itemId: string; totalConsumed: string }>,
+					consumptionRows: emptyConsumptionRows,
 				};
 			}
 

@@ -6,7 +6,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { inventoryItems } from "../../db/schema.js";
 import { fefoStockService } from "../inventory/fefoStockService.js";
-import type { DbTransaction } from "../inventory/fefo/types.js";
 import type { DbExecutor } from "./types.js";
 import { resolveOrAutoCreateItems } from "./unifiedItemResolver.js";
 import type {
@@ -67,7 +66,7 @@ export async function executeUnifiedStockDeduction(
 			? `${notes}${idemTag}`
 			: `${reasonPrefix} (${itemLabel})${idemTag}`;
 
-		const fefoRes = await fefoStockService.deductFefo(tx as DbTransaction, {
+		const fefoRes = await fefoStockService.deductFefo(tx, {
 			organizationId,
 			inventoryItemId: inv.id,
 			requiredQty: safeDeductQty,

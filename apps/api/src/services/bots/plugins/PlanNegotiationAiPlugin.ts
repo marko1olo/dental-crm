@@ -288,11 +288,12 @@ export class PlanNegotiationAiPlugin implements BotPlugin {
 							),
 						)
 				: [];
-			const overrideMap = new Map(
-				overrideRows
-					.filter((o) => o.priceKopecks !== null)
-					.map((o) => [o.serviceId, o.priceKopecks as number]),
-			);
+			const overrideMap = new Map<string, number>();
+			for (const o of overrideRows) {
+				if (o.priceKopecks !== null) {
+					overrideMap.set(o.serviceId, o.priceKopecks);
+				}
+			}
 
 			const allowedKopecks = new Set<number>();
 			const catalogSummaryLines: string[] = [];

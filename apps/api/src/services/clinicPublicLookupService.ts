@@ -9,7 +9,10 @@ import type {
 	SmartImportPublicLookupTarget,
 	UpdateClinicProfileInput,
 } from "@dental/shared";
-import { clinicPublicLookupResponseSchema } from "@dental/shared";
+import {
+	clinicPublicLookupResponseSchema,
+	updateClinicProfileSchema,
+} from "@dental/shared";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("clinicPublicLookupService");
@@ -105,12 +108,14 @@ export function publicLookupLabeledDigits(
 export function buildClinicSuggestionFromFields(
 	fields: UpdateClinicProfileInput,
 ): SmartImportClinicProfileSuggestion | null {
-	const cleanFields = Object.fromEntries(
+	const rawCleanFields = Object.fromEntries(
 		Object.entries(fields).filter(
 			([, value]) =>
 				typeof value !== "undefined" && value !== null && String(value).trim(),
 		),
-	) as UpdateClinicProfileInput;
+	);
+	const parsed = updateClinicProfileSchema.safeParse(rawCleanFields);
+	const cleanFields: UpdateClinicProfileInput = parsed.success ? parsed.data : {};
 	if (!Object.keys(cleanFields).length) return null;
 	return {
 		fields: cleanFields,
@@ -143,10 +148,10 @@ export function uniqueClinicPublicLookupSuggestions(
 	const result: ClinicPublicLookupSuggestion[] = [];
 	for (const suggestion of suggestions) {
 		let key = "";
-		const keys = Object.keys(suggestion.fields).sort();
-		for (let i = 0; i < keys.length; i++) {
-			const k = keys[i] as keyof typeof suggestion.fields;
-			const v = suggestion.fields[k];
+		const entries = Object.entries(suggestion.fields).sort(([a], [b]) =>
+			a < b ? -1 : a > b ? 1 : 0,
+		);
+		for (const [k, v] of entries) {
 			if (v !== undefined) {
 				key += `${JSON.stringify(k)}:${JSON.stringify(v)}|`;
 			}
@@ -303,9 +308,8 @@ export function dadataToken(): string {
 export type DadataObject = Record<string, unknown>;
 
 export function dadataObject(value: unknown): DadataObject | null {
-	return value && typeof value === "object" && !Array.isArray(value)
-		? (value as DadataObject)
-		: null;
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	return Object.fromEntries(Object.entries(value));
 }
 
 export function dadataString(source: DadataObject | null, key: string): string {
@@ -503,9 +507,9 @@ export async function buildClinicPublicLookup(input: ClinicPublicLookupRequest) 
 	const providerResult = await fetchDadataClinicSuggestions(input, safeQuery);
 	const manualSuggestion = buildManualClinicPublicLookupSuggestion(fields);
 	const suggestions = uniqueClinicPublicLookupSuggestions(
-		[...providerResult.suggestions, manualSuggestion].filter(
-			Boolean,
-		) as ClinicPublicLookupSuggestion[],
+		manualSuggestion
+			? [...providerResult.suggestions, manualSuggestion]
+			: [...providerResult.suggestions],
 	);
 	return clinicPublicLookupResponseSchema.parse({
 		version: "dental-crm-clinic-public-lookup-v1",

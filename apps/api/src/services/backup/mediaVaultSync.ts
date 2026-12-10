@@ -997,7 +997,11 @@ export async function restoreTenantMediaVault(
 				});
 				restored = true;
 				break;
-			} catch (err) {
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), blobPath, organizationId: options.expectedOrganizationId },
+					"Media vault blob candidate key attempt failed; trying next key",
+				);
 				lastErr = err;
 			}
 		}

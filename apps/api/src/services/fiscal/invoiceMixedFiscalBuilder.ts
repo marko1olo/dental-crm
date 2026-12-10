@@ -9,6 +9,11 @@ import {
 	type FiscalCategory,
 	type HamiltonItemInputBigInt,
 } from "@dental/shared";
+import {
+	allocateHamiltonWeightsBigInt,
+	splitMixedVatReceiptBigInt,
+	type Ffd12MixedReceiptSummaryBigInt,
+} from "@dental/shared/finance";
 import type { TenantDb } from "../../db/client.js";
 import {
 	invoiceItems,
@@ -104,6 +109,7 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 	params: BuildMixedPaymentFiscalParams,
 ): Promise<{
 	readonly ffdPayload: Ffd12ReceiptPayload;
+	readonly ffd12Summary: Ffd12MixedReceiptSummaryBigInt;
 	readonly knd1151156MedicalBaseKopecks: number;
 	readonly excludedRetailKopecks: number;
 }> {
@@ -197,18 +203,22 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 	if (rawInvoiceRows.length > 0 && !params.isAdvanceDeposit) {
 		const rawWeights = rawInvoiceRows.map((row) => {
 			if (row.totalPriceKopecks > 0) return BigInt(row.totalPriceKopecks);
-			const qtyNum = Math.max(1, Math.round(Number(row.quantity) || 1));
+			const parsedQty = Number.parseInt(String(row.quantity ?? 1), 10);
+			const qtyNum = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
 			return BigInt(Math.max(0, row.unitPriceKopecks)) * BigInt(qtyNum);
 		});
 		const weightsSum = rawWeights.reduce((acc, w) => acc + w, 0n);
 
 		const targetLineTotals =
 			weightsSum > 0n && weightsSum !== totalKopBigInt
-				? allocateHamiltonBigInt(totalKopBigInt, rawWeights)
+				? allocateHamiltonWeightsBigInt(totalKopBigInt, rawWeights, {
+						capToWeights: totalKopBigInt <= weightsSum,
+					})
 				: rawWeights;
 
 		hamiltonInputs = rawInvoiceRows.map((row, idx) => {
-			const qtyNum = Math.max(1, Math.round(Number(row.quantity) || 1));
+			const parsedQty = Number.parseInt(String(row.quantity ?? 1), 10);
+			const qtyNum = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
 			const resolvedCategory = asFiscalCategory(
 				row.fiscalCategory !== "medical_service"
 					? row.fiscalCategory
@@ -295,6 +305,23 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 
 	const allocated = allocateMixedReceiptBigInt({
 		items: hamiltonInputs,
+		globalDiscountKopecks: 0n,
+		loyaltyBonusKopecks: 0n,
+		tenders: reconciledTenders,
+	});
+
+	const pureBigIntMixed = splitMixedVatReceiptBigInt({
+		items: hamiltonInputs.map((h, idx) => ({
+			lineNo: idx + 1,
+			lineId: h.lineId,
+			name: h.name,
+			unitPriceKopecks: h.unitPriceKopecks,
+			quantity: BigInt(h.quantity),
+			lineDiscountKopecks: h.lineDiscountKopecks,
+			allowCheckDiscount: h.allowCheckDiscount,
+			vatRate: h.vatRate,
+			isMedicalArt149: h.vatRate === "vat_none",
+		})),
 		globalDiscountKopecks: 0n,
 		loyaltyBonusKopecks: 0n,
 		tenders: reconciledTenders,
@@ -392,6 +419,7 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 
 	return {
 		ffdPayload,
+		ffd12Summary: pureBigIntMixed.ffd12Summary,
 		knd1151156MedicalBaseKopecks: Number(
 			allocated.knd1151156MedicalBaseKopecks,
 		),

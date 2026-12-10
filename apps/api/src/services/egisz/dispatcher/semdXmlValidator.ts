@@ -4,6 +4,7 @@
  * Compliant with Minzdrav Orders 911n / 947n and FZ-63.
  */
 
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import type { SemdXmlValidationResult } from "./types.js";
 
 /**
@@ -11,9 +12,8 @@ import type { SemdXmlValidationResult } from "./types.js";
  * Preserves 1:1 legacy behaviour.
  */
 export function extractSnils(profile: unknown): string {
-	if (profile && typeof profile === "object" && "snils" in profile) {
-		const value = (profile as { snils?: unknown }).snils;
-		if (typeof value === "string") return value.replace(/\D/g, "");
+	if (isPlainRecord(profile) && typeof profile.snils === "string") {
+		return profile.snils.replace(/\D/g, "");
 	}
 	return "";
 }

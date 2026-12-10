@@ -55,11 +55,18 @@ export function formatTag1030SubjectName(name: string, medicalServiceCode804n?: 
 	return clean;
 }
 
+function normalizeAnatomicalCanalCount(raw: number): AnatomicalCanalCount {
+	if (raw <= 1) return 1;
+	if (raw === 2) return 2;
+	if (raw === 3) return 3;
+	return 4;
+}
+
 export function resolveEndodonticOrder804nItem(
 	fdiNumber: number,
 	canalCountOverride?: AnatomicalCanalCount | null,
 ) {
-	const canals = (canalCountOverride ?? getAnatomicalRootCanalCount(fdiNumber)) as AnatomicalCanalCount;
+	const canals = canalCountOverride ?? normalizeAnatomicalCanalCount(getAnatomicalRootCanalCount(fdiNumber));
 	const composite = calculateEndodonticCompositeTreatment(fdiNumber, {
 		clinicalCanalCount: canals,
 	});

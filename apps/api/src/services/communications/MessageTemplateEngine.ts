@@ -1,3 +1,4 @@
+import { messageTemplateChannelSchema, type MessageTemplateChannel } from "@dental/shared";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	createMessageTemplate,
@@ -27,6 +28,11 @@ import type {
 
 export * from "./templateEngine/index.js";
 
+function parseTemplateChannel(channel: string | undefined): MessageTemplateChannel {
+	const parsed = messageTemplateChannelSchema.safeParse(channel);
+	return parsed.success ? parsed.data : "telegram";
+}
+
 function toMessageTemplateRecord(r: {
 	id: string;
 	organizationId: string;
@@ -47,7 +53,7 @@ function toMessageTemplateRecord(r: {
 	return {
 		id: r.id,
 		organizationId: r.organizationId,
-		channel: r.channel as MessageTemplateRecord["channel"],
+		channel: r.channel,
 		intent: r.intent,
 		title: r.title,
 		templateText: r.templateText,
@@ -132,7 +138,7 @@ export class MessageTemplateEngine {
 			organizationId,
 			{
 				title: input.title,
-				channel: input.channel as Parameters<typeof createMessageTemplate>[1]["channel"],
+				channel: parseTemplateChannel(input.channel),
 				intent: input.intent ?? "custom",
 				templateText: input.templateText,
 				isActive: input.isActive ?? true,
@@ -156,9 +162,7 @@ export class MessageTemplateEngine {
 				...(input.title !== undefined ? { title: input.title } : {}),
 				...(input.channel !== undefined
 					? {
-							channel: input.channel as NonNullable<
-								Parameters<typeof updateMessageTemplate>[2]["channel"]
-							>,
+							channel: parseTemplateChannel(input.channel),
 						}
 					: {}),
 				...(input.intent !== undefined ? { intent: input.intent } : {}),

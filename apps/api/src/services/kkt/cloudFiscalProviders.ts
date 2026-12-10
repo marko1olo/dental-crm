@@ -407,7 +407,15 @@ export async function dispatchCloudOrMiddlewareReceipt(
 						: undefined,
 			receiptIssuedAt: nowIso,
 		};
-	} catch (err) {
+	} catch (err: unknown) {
+		logger.warn(
+			{
+				provider: cfg.provider,
+				externalRequestId: cfg.externalRequestId,
+				error: err instanceof Error ? err.message : String(err),
+			},
+			"Cloud fiscal provider network dispatch failed",
+		);
 		return {
 			success: false,
 			status: "hardware_offline",

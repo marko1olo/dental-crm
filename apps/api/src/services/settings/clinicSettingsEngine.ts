@@ -109,6 +109,7 @@ export async function resolveEffectiveSettings(
 		for (const def of defs) {
 			const candidates = rowsByKey.get(def.key) ?? [];
 			let chosen: typeof clinicSettingsV2.$inferSelect | undefined;
+			let chosenScope: SettingScopeType | undefined;
 			for (const scopeType of CASCADE_ORDER) {
 				const expectedScopeId = scopeIds.get(scopeType);
 				if (!expectedScopeId) continue;
@@ -117,27 +118,29 @@ export async function resolveEffectiveSettings(
 				);
 				if (match) {
 					chosen = match;
+					chosenScope = scopeType;
 					break;
 				}
 			}
 
-			resolved[def.key] = chosen
-				? {
-						key: def.key,
-						value: chosen.valueJson,
-						effectiveScope: chosen.scopeType as SettingScopeType,
-						effectiveScopeId: chosen.scopeId,
-						valueVersion: chosen.valueVersion,
-						updatedAt: chosen.updatedAt.toISOString(),
-					}
-				: {
-						key: def.key,
-						value: def.defaultValue,
-						effectiveScope: "default",
-						effectiveScopeId: null,
-						valueVersion: 0,
-						updatedAt: null,
-					};
+			resolved[def.key] =
+				chosen && chosenScope
+					? {
+							key: def.key,
+							value: chosen.valueJson,
+							effectiveScope: chosenScope,
+							effectiveScopeId: chosen.scopeId,
+							valueVersion: chosen.valueVersion,
+							updatedAt: chosen.updatedAt.toISOString(),
+						}
+					: {
+							key: def.key,
+							value: def.defaultValue,
+							effectiveScope: "default",
+							effectiveScopeId: null,
+							valueVersion: 0,
+							updatedAt: null,
+						};
 		}
 
 		// Also include custom persisted keys requested outside static registry if explicitly queried
@@ -145,6 +148,7 @@ export async function resolveEffectiveSettings(
 			if (resolved[key]) continue;
 			if (ctx.section) continue;
 			let chosen: typeof clinicSettingsV2.$inferSelect | undefined;
+			let chosenScope: SettingScopeType | undefined;
 			for (const scopeType of CASCADE_ORDER) {
 				const expectedScopeId = scopeIds.get(scopeType);
 				if (!expectedScopeId) continue;
@@ -153,14 +157,15 @@ export async function resolveEffectiveSettings(
 				);
 				if (match) {
 					chosen = match;
+					chosenScope = scopeType;
 					break;
 				}
 			}
-			if (chosen) {
+			if (chosen && chosenScope) {
 				resolved[key] = {
 					key,
 					value: chosen.valueJson,
-					effectiveScope: chosen.scopeType as SettingScopeType,
+					effectiveScope: chosenScope,
 					effectiveScopeId: chosen.scopeId,
 					valueVersion: chosen.valueVersion,
 					updatedAt: chosen.updatedAt.toISOString(),

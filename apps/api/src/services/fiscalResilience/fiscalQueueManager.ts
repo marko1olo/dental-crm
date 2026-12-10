@@ -13,10 +13,12 @@
 import { randomUUID } from "node:crypto";
 import {
 	ffd12TaxationSystemSchema,
+	ffd12VatRateSchema,
 	type Ffd12TaxationSystem,
 	type Ffd12VatRate,
 	kopecksToRub,
 	rublesToKopecks,
+	taxDeductionCategorySchema,
 	type TaxDeductionCategory,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
@@ -37,21 +39,38 @@ import type { FiscalCheckoutInput, FiscalCheckoutResult } from "./types.js";
 
 const fiscalQueueLogger = createApiLogger("fiscal:queue");
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readOwnField(source: unknown, key: string): unknown {
+	if (!isPlainObject(source)) return undefined;
+	return Object.getOwnPropertyDescriptor(source, key)?.value;
+}
+
 function extractOrgTaxationSystem(workspaceFeatureFlags: unknown): Ffd12TaxationSystem {
-	if (!workspaceFeatureFlags || typeof workspaceFeatureFlags !== "object") return "usn_income";
-	const rec = workspaceFeatureFlags as Record<string, unknown>;
+	if (!isPlainObject(workspaceFeatureFlags)) return "usn_income";
+	const fiscalBranch = readOwnField(workspaceFeatureFlags, "fiscal");
 	const rawCandidate =
-		(rec.fiscal && typeof rec.fiscal === "object"
-			? (rec.fiscal as Record<string, unknown>).taxationSystem
-			: undefined) ?? rec.taxationSystem;
+		(isPlainObject(fiscalBranch) ? readOwnField(fiscalBranch, "taxationSystem") : undefined) ??
+		readOwnField(workspaceFeatureFlags, "taxationSystem");
 	const parsed = ffd12TaxationSystemSchema.safeParse(rawCandidate);
 	return parsed.success ? parsed.data : "usn_income";
 }
 
 function readOptionalString(source: unknown, key: string): string | undefined {
-	if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
-	const val = (source as Record<string, unknown>)[key];
+	const val = readOwnField(source, key);
 	return typeof val === "string" && val.length > 0 ? val : undefined;
+}
+
+function parseFfd12VatRateOrDefault(raw: unknown): Ffd12VatRate {
+	const parsed = ffd12VatRateSchema.safeParse(raw);
+	return parsed.success ? parsed.data : "vat_none";
+}
+
+function parseTaxDeductionCategoryOrDefault(raw: unknown): TaxDeductionCategory {
+	const parsed = taxDeductionCategorySchema.safeParse(raw);
+	return parsed.success ? parsed.data : "code_1_standard";
 }
 
 export class FiscalQueueManager {
@@ -164,10 +183,9 @@ export class FiscalQueueManager {
 								amountKopecks: it.amountKopecks,
 								method: "full_payment" as const,
 								subject: "service" as const,
-								vatRate: ((it.vatRate as Ffd12VatRate | undefined) || "vat_none") as Ffd12VatRate,
+								vatRate: parseFfd12VatRateOrDefault(it.vatRate),
 								measure: "piece" as const,
-								taxDeductionCode: ((it.taxDeductionCode as TaxDeductionCategory | undefined) ||
-									"code_1_standard") as TaxDeductionCategory,
+								taxDeductionCode: parseTaxDeductionCategoryOrDefault(it.taxDeductionCode),
 								medicalServiceCode804n: "A16.07.001",
 								isUpsell: false,
 								requiresAddendum: false,

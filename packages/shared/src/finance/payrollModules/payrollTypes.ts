@@ -45,6 +45,9 @@ export interface DoctorCompletedServiceItem {
 	readonly isWarrantyRework?: boolean | undefined;
 	readonly warrantyType?: "doctor_fault" | "clinic_warranty" | "lab_warranty" | undefined;
 	readonly warrantyFixedCompensationKop?: number | undefined;
+	readonly warrantyRepairDoctorPayoutKop?: number | undefined;
+	readonly originalPerformerId?: string | undefined;
+	readonly originalPerformerDismissed?: boolean | undefined;
 	readonly deductMaterialFromDoctor?: boolean | undefined;
 	readonly materialName?: string | undefined;
 	readonly materialItems?: readonly { readonly name: string; readonly costKop: number; readonly isOverhead?: boolean | undefined }[] | undefined;
@@ -85,6 +88,8 @@ export interface DoctorPayrollCalculationInput {
 	readonly identSalaryModel?: IdentSalaryModel | undefined;
 	readonly cashAdvancePolicy?: CashAdvanceAllocationPolicy | undefined;
 	readonly priorDebtCarryOverKop?: number | undefined;
+	/** Explicit signed employee consent / act waiving the 20% Labor Code Art. 137/138 deduction cap */
+	readonly allowExceedLaborCode137Cap?: boolean | undefined;
 }
 
 export interface DoctorPayrollResult {
@@ -96,6 +101,8 @@ export interface DoctorPayrollResult {
 	readonly cashAdvancePolicy?: CashAdvanceAllocationPolicy | undefined;
 	readonly serviceSalaryPriceKop?: number | undefined;
 	readonly priorDebtDeductedKop?: number | undefined;
+	readonly laborCode137CapApplied?: boolean | undefined;
+	readonly laborCode137DeferredKop?: number | undefined;
 	readonly negativeCarryOverKop?: number | undefined;
 	readonly signedNetBalanceKop?: number | undefined;
 	readonly taxRegime?: "employee" | "self_employed" | undefined;

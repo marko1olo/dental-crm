@@ -8,7 +8,7 @@
 
 import { runExpensiveMaterialsInventoryAudit } from "./inventoryDeductionRunner.js";
 import { runSanpinSterilizationAudit } from "./sanpinCycleRunner.js";
-import { sanpinLogger, setSanpinDaemonLogger, type SanpinDaemonLogger } from "./logger.js";
+import { sanpinLogger, setSanpinDaemonLogger } from "./logger.js";
 import { backgroundTaskGovernor } from "../../../lib/backgroundTaskGovernor.js";
 import {
 	persistSanpinDigests,
@@ -179,7 +179,12 @@ export class SanpinDaemonScheduler {
 	constructor(config: SanpinDaemonSchedulerConfig = {}) {
 		this.config = config;
 		if (config.logger) {
-			setSanpinDaemonLogger(config.logger as SanpinDaemonLogger);
+			const cfgLogger = config.logger;
+			setSanpinDaemonLogger({
+				info: (msg) => cfgLogger.info?.(msg),
+				warn: (msg) => cfgLogger.warn?.(msg),
+				error: (msg) => cfgLogger.error?.(msg),
+			});
 		}
 	}
 

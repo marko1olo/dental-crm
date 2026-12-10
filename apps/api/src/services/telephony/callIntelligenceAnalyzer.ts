@@ -203,7 +203,11 @@ function parseJsonFromLlm(rawText: string): unknown {
 		if (start >= 0 && end > start) {
 			try {
 				return JSON.parse(candidate.slice(start, end + 1));
-			} catch {
+			} catch (err: unknown) {
+				analyzerLogger.debug(
+					{ err: safeLogError(err) },
+					"Failed to parse extracted JSON slice from call intelligence LLM output",
+				);
 				return null;
 			}
 		}

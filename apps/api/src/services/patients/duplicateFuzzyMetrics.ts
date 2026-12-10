@@ -496,13 +496,12 @@ export const LATIN_TO_CYR_RULES: readonly (readonly [RegExp, string])[] = [
 export function transliterateLatinToCyrillic(raw: string): string {
 	let res = raw ?? "";
 	for (const [pattern, rep] of LATIN_TO_CYR_RULES) {
-		res = res.replace(pattern, (...args) => {
-			const match = args[0] as string;
+		res = res.replace(pattern, (match: string, ...args: unknown[]) => {
 			let expanded = rep;
-			for (let i = 1; i < args.length - 2; i++) {
+			for (let i = 0; i < args.length - 2; i++) {
 				const group = args[i];
 				if (typeof group === "string") {
-					expanded = expanded.replaceAll(`$${i}`, group);
+					expanded = expanded.replaceAll(`$${i + 1}`, group);
 				}
 			}
 			const firstChar = match.charAt(0);

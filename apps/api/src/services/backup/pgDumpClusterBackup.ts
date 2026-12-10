@@ -337,7 +337,7 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 				writeStream.destroy();
 				settle({
 					success: false,
-					error: `Не удалось запустить pg_dump (${(error as Error).message}). Укажите путь в PG_DUMP_PATH.`,
+					error: `Не удалось запустить pg_dump (${error instanceof Error ? error.message : String(error)}). Укажите путь в PG_DUMP_PATH.`,
 				});
 			});
 
@@ -354,7 +354,7 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 			writeStream.on("error", (error) => {
 				settle({
 					success: false,
-					error: `Ошибка записи файла копии: ${(error as Error).message}`,
+					error: `Ошибка записи файла копии: ${error instanceof Error ? error.message : String(error)}`,
 				});
 			});
 

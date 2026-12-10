@@ -13,6 +13,7 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	clinicalAuditLogs,
 	serviceCatalogItems,
@@ -603,7 +604,8 @@ export class VisitWorkOrderService {
 			if (!visit) {
 				throw new VisitWorkOrderError("VISIT_NOT_FOUND", "Приём не найден.", 404);
 			}
-			if ((visit.status as string) === "voided" || (visit.status as string) === "cancelled") {
+			const currentStatus: string = visit.status;
+			if (currentStatus === "voided" || currentStatus === "cancelled") {
 				throw new VisitWorkOrderError(
 					"VISIT_CLOSED",
 					"Нельзя списать материалы и завершить аннулированный приём.",
@@ -619,21 +621,27 @@ export class VisitWorkOrderService {
 			// 3. Атомарная фиксация статуса визита и синхронизация полей черновика
 			const now = new Date();
 			const finalStatus = status === "completed" ? "signed" : status === "in_progress" ? "draft" : status;
-			const draftContainer =
-				visit.draftAutosave && typeof visit.draftAutosave === "object"
-					? (visit.draftAutosave as { draft?: Record<string, string | null | undefined> })
+			const draftContainer = isPlainRecord(visit.draftAutosave)
+				? visit.draftAutosave
+				: null;
+			const autosaveDraft =
+				draftContainer && isPlainRecord(draftContainer.draft)
+					? draftContainer.draft
 					: null;
-			const autosaveDraft = draftContainer?.draft ?? {};
+			const readDraftField = (key: string): string | null => {
+				const val = autosaveDraft?.[key];
+				return typeof val === "string" && val.length > 0 ? val : null;
+			};
 			await tx
 				.update(visits)
 				.set({
 					status: finalStatus,
 					signedAt: visit.signedAt ?? (finalStatus === "signed" ? now : null),
-					complaint: visit.complaint || autosaveDraft.complaint || null,
-					anamnesis: visit.anamnesis || autosaveDraft.anamnesis || null,
-					objectiveStatus: visit.objectiveStatus || autosaveDraft.objectiveStatus || null,
-					diagnosis: visit.diagnosis || autosaveDraft.diagnosis || null,
-					treatmentPlan: visit.treatmentPlan || autosaveDraft.treatmentPlan || null,
+					complaint: visit.complaint || readDraftField("complaint") || null,
+					anamnesis: visit.anamnesis || readDraftField("anamnesis") || null,
+					objectiveStatus: visit.objectiveStatus || readDraftField("objectiveStatus") || null,
+					diagnosis: visit.diagnosis || readDraftField("diagnosis") || null,
+					treatmentPlan: visit.treatmentPlan || readDraftField("treatmentPlan") || null,
 					updatedAt: now,
 				})
 				.where(and(eq(visits.id, visit.id), eq(visits.organizationId, organizationId)));

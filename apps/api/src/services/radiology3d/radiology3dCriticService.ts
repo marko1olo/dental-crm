@@ -21,7 +21,10 @@ import {
 } from "../../ai/privacy/index.js";
 import { extractJson, runCascade } from "../../ai/vision/visionCascadeClient.js";
 import { sanitizeVisionClinicalText } from "../../ai/vision/visionTypes.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { Radiology3dDomainError } from "./radiology3dErrors.js";
+
+const logger = createApiLogger("radiology3dCriticService");
 
 export interface Radiology3dExternalCallInput {
 	readonly kind: "cbct_endo" | "cbct_sinus_gbr" | "cbct_multi_implant";
@@ -229,7 +232,16 @@ async function executeVlmWithPrivacyAndFallback(params: {
 					degradedReasonRu =
 						"Ответ модели не прошёл проверку структуры — показан геометрический разбор.";
 				}
-			} catch {
+			} catch (err: unknown) {
+				logger.warn(
+					{
+						err: safeLogError(err),
+						organizationId: params.organizationId,
+						feature: params.feature,
+						kind: params.kind,
+					},
+					"3D radiology VLM critic failed; falling back to geometric analysis",
+				);
 				degradedFallback = true;
 				degradedReasonRu =
 					"Внешний сервис анализа временно недоступен — показан геометрический разбор.";

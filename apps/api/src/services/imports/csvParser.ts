@@ -122,14 +122,14 @@ export function parseCsvRows(content: string, delimiter?: string): string[][] {
 /**
  * Построение карты индексов колонок по словарю алиасов
  */
-export function buildColumnMapping<T extends string>(
+export function buildColumnMapping(
 	headers: string[],
-	aliasMap: Record<T, string[]>,
-): Record<T, number | null> {
-	const mapping = {} as Record<T, number | null>;
+	aliasMap: Record<string, readonly string[]>,
+): Record<string, number | null> {
+	const mapping: Record<string, number | null> = {};
 	const normalizedHeaders = headers.map((h) => normalizeCsvHeader(h));
 
-	for (const [key, aliases] of Object.entries(aliasMap) as [T, string[]][]) {
+	for (const [key, aliases] of Object.entries(aliasMap)) {
 		let foundIndex: number | null = null;
 		for (const alias of aliases) {
 			const normAlias = normalizeCsvHeader(alias);
@@ -148,12 +148,12 @@ export function buildColumnMapping<T extends string>(
 /**
  * Преобразование сырой строки CSV в объект на основе карты колонок
  */
-export function mapRowByColumnMapping<T extends string>(
+export function mapRowByColumnMapping(
 	row: string[],
-	mapping: Record<T, number | null>,
-): Partial<Record<T, string>> {
-	const result = {} as Partial<Record<T, string>>;
-	for (const [key, index] of Object.entries(mapping) as [T, number | null][]) {
+	mapping: Record<string, number | null>,
+): Partial<Record<string, string>> {
+	const result: Partial<Record<string, string>> = {};
+	for (const [key, index] of Object.entries(mapping)) {
 		if (index !== null && index >= 0 && index < row.length) {
 			const val = row[index]?.trim();
 			if (val) {
@@ -167,10 +167,10 @@ export function mapRowByColumnMapping<T extends string>(
 /**
  * Универсальный разбор CSV в типизированный результат
  */
-export function parseCsv<T extends Record<string, string> = Record<string, string>>(
+export function parseCsv(
 	content: string,
 	options: CsvParseOptions = {},
-): CsvParseResult<T> {
+): CsvParseResult<Record<string, string>> {
 	const warnings: string[] = [];
 	const rawRows = parseCsvRows(content, options.delimiter);
 
@@ -187,7 +187,7 @@ export function parseCsv<T extends Record<string, string> = Record<string, strin
 
 	const headers = (rawRows[0] ?? []).map((h) => (options.trimValues ? h.trim() : h));
 	const dataRows = rawRows.slice(1);
-	const rows: T[] = [];
+	const rows: Record<string, string>[] = [];
 
 	const limit = options.maxRows ? Math.min(dataRows.length, options.maxRows) : dataRows.length;
 
@@ -202,7 +202,7 @@ export function parseCsv<T extends Record<string, string> = Record<string, strin
 			obj[h] = val;
 			obj[h.toLowerCase()] = val;
 		});
-		rows.push(obj as T);
+		rows.push(obj);
 	}
 
 	return {
@@ -230,6 +230,6 @@ export function parseCsvTable(
 	if (explicitDelimiter !== undefined) {
 		parseOpts.delimiter = explicitDelimiter;
 	}
-	const parsed = parseCsv<Record<string, string>>(content, parseOpts);
+	const parsed = parseCsv(content, parseOpts);
 	return { headers: parsed.headers, rows: parsed.rows };
 }

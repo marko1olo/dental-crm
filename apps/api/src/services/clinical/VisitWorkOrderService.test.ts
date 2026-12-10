@@ -21,7 +21,6 @@ import {
 } from "../../db/schema.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../tests/support/fixtureOrganizations.js";
@@ -231,7 +230,7 @@ describe("VisitWorkOrderService — Anti-Imposition & Consumer Protection Logic"
 		}
 	});
 
-	it("3.4 Validates plan completion percentage calculation via real PG18 applyPlanItemsToVisit", async (t) => {
+	it("3.4 Validates plan completion percentage calculation via real PG18 applyPlanItemsToVisit", async () => {
 		const ns = `vwo-${Date.now()}`;
 		const orgId = fixtureUuid(ns, 1);
 		const patientId = fixtureUuid(ns, 2);
@@ -243,53 +242,45 @@ describe("VisitWorkOrderService — Anti-Imposition & Consumer Protection Logic"
 			await purgeFixtureOrganizations([orgId]);
 		});
 
-		try {
-			await withFixtureTenant(orgId, async (tx) => {
-				await tx.insert(organizations).values({
-					id: orgId,
-					name: "Стоматология Прогресс Наряда",
-				});
-				await tx.insert(patients).values({
-					id: patientId,
-					organizationId: orgId,
-					fullName: "Пациент Наряд Прогресс",
-					birthDate: "1991-02-03",
-				});
-				await tx.insert(visits).values({
-					id: visitId,
-					organizationId: orgId,
-					patientId,
-					status: "draft",
-				});
-				await tx.insert(treatmentPlans).values({
-					id: planId,
-					organizationId: orgId,
-					patientId,
-					name: "Комплексный план наряда",
-					status: "Approved",
-				});
-				await tx.insert(treatmentPlanItemsNew).values(
-					itemIds.map((id, idx) => ({
-						id,
-						organizationId: orgId,
-						planId,
-						priceId: `svc-${idx + 1}::Услуга ${idx + 1}`,
-						name: `Услуга ${idx + 1}`,
-						quantity: 1,
-						price: "1000.00",
-						discount: "0.00",
-						priceKopecks: 100000,
-						discountKopecks: 0,
-					})),
-				);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: orgId,
+				name: "Стоматология Прогресс Наряда",
 			});
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				t.skip("PostgreSQL 18 недоступен");
-				return;
-			}
-			throw error;
-		}
+			await tx.insert(patients).values({
+				id: patientId,
+				organizationId: orgId,
+				fullName: "Пациент Наряд Прогресс",
+				birthDate: "1991-02-03",
+			});
+			await tx.insert(visits).values({
+				id: visitId,
+				organizationId: orgId,
+				patientId,
+				status: "draft",
+			});
+			await tx.insert(treatmentPlans).values({
+				id: planId,
+				organizationId: orgId,
+				patientId,
+				name: "Комплексный план наряда",
+				status: "Approved",
+			});
+			await tx.insert(treatmentPlanItemsNew).values(
+				itemIds.map((id, idx) => ({
+					id,
+					organizationId: orgId,
+					planId,
+					priceId: `svc-${idx + 1}::Услуга ${idx + 1}`,
+					name: `Услуга ${idx + 1}`,
+					quantity: 1,
+					price: "1000.00",
+					discount: "0.00",
+					priceKopecks: 100000,
+					discountKopecks: 0,
+				})),
+			);
+		});
 
 		// 1. Применяем 3 из 5 позиций -> 60%
 		const firstBatch = await VisitWorkOrderService.applyPlanItemsToVisit({

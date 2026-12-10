@@ -29,7 +29,7 @@ async function sha256FileStream(filePath: string): Promise<string> {
 type StreamRequestInit = RequestInit & { duplex?: "half" };
 
 function toFetchStreamBody(stream: Readable): NonNullable<RequestInit["body"]> {
-	return Readable.toWeb(stream) as NonNullable<RequestInit["body"]>;
+	return new Response(Readable.toWeb(stream)).body ?? new Uint8Array(0);
 }
 
 function getSigV4Key(

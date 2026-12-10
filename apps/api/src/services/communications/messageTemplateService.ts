@@ -2,6 +2,7 @@ import {
 	DEFAULT_MESSAGE_TEMPLATES,
 	extractTemplateMacroKeys,
 	interpolateTemplateText,
+	messageTemplateChannelSchema,
 	type CreateMessageTemplateInput,
 	type MessageTemplate,
 	type MessageTemplateChannel,
@@ -64,9 +65,8 @@ export function normalizeTemplateChannel(
 	channel?: MessageTemplateChannel | string | null,
 ): DbCommunicationChannel {
 	if (!channel) return "telegram";
-	const valid = schema.communicationChannel.enumValues;
-	if (valid.includes(channel as DbCommunicationChannel)) {
-		return channel as DbCommunicationChannel;
+	for (const valid of schema.communicationChannel.enumValues) {
+		if (valid === channel) return valid;
 	}
 	return "telegram";
 }
@@ -75,9 +75,8 @@ export function normalizeTemplateIntent(
 	scenarioOrIntent?: MessageTemplateScenario | string | null,
 ): DbCommunicationIntent {
 	if (!scenarioOrIntent) return "general";
-	const valid = schema.communicationIntent.enumValues;
-	if (valid.includes(scenarioOrIntent as DbCommunicationIntent)) {
-		return scenarioOrIntent as DbCommunicationIntent;
+	for (const valid of schema.communicationIntent.enumValues) {
+		if (valid === scenarioOrIntent) return valid;
 	}
 	switch (scenarioOrIntent) {
 		case "appointment_reminder":
@@ -100,11 +99,12 @@ function mapTemplateRow(
 	row: typeof schema.communicationTemplates.$inferSelect,
 	overrideVariables?: string[],
 ): MessageTemplate {
+	const parsedChannel = messageTemplateChannelSchema.safeParse(row.channel);
 	return {
 		id: row.id,
 		organizationId: row.organizationId,
 		title: row.title,
-		channel: row.channel as MessageTemplateChannel,
+		channel: parsedChannel.success ? parsedChannel.data : "telegram",
 		intent: row.intent,
 		templateText: row.body,
 		variables: overrideVariables ?? parseVariablesJson(row.variablesJson),
@@ -370,7 +370,7 @@ export async function renderMessageTemplate(
 				);
 				if (existing) {
 					nextText = existing.templateText;
-					nextChannel = (input.channel || existing.channel) as MessageTemplateChannel;
+					nextChannel = input.channel ?? existing.channel;
 				}
 			}
 			const ctx =

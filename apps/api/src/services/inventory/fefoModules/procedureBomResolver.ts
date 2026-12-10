@@ -80,7 +80,11 @@ export async function findDbProcedureItems(
 ): Promise<DbProcedureItem[]> {
 	const isUuid = UUID_REGEX.test(serviceId);
 	const candidateCodes = Array.from(
-		new Set([serviceId, meta.serviceCode, meta.order804nCode].filter(Boolean) as string[]),
+		new Set(
+			[serviceId, meta.serviceCode, meta.order804nCode].filter(
+				(code): code is string => Boolean(code),
+			),
+		),
 	);
 
 	const techCardCond = isUuid

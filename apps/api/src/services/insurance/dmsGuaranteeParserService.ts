@@ -211,15 +211,15 @@ export async function persistParsedDmsGuaranteeInTx(
 		return null;
 	}
 
-	const allow804n = params.parsed.rules
-		.filter((r) => r.ruleKind === "allow_804n_prefix" && r.codePattern)
-		.map((r) => r.codePattern as string);
-	const exclude804n = params.parsed.rules
-		.filter((r) => r.ruleKind === "exclude_804n_prefix" && r.codePattern)
-		.map((r) => r.codePattern as string);
-	const allowIcd10 = params.parsed.rules
-		.filter((r) => r.ruleKind === "allow_icd10_prefix" && r.codePattern)
-		.map((r) => r.codePattern as string);
+	const allow804n = params.parsed.rules.flatMap((r) =>
+		r.ruleKind === "allow_804n_prefix" && r.codePattern ? [r.codePattern] : [],
+	);
+	const exclude804n = params.parsed.rules.flatMap((r) =>
+		r.ruleKind === "exclude_804n_prefix" && r.codePattern ? [r.codePattern] : [],
+	);
+	const allowIcd10 = params.parsed.rules.flatMap((r) =>
+		r.ruleKind === "allow_icd10_prefix" && r.codePattern ? [r.codePattern] : [],
+	);
 
 	const [letter] = await tx
 		.insert(dmsGuaranteeLetters)

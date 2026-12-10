@@ -429,18 +429,18 @@ export class InfodentCsvParser {
 	/**
 	 * Извлечение пациентов из строк таблицы
 	 */
-	public static buildColumnMapping<T extends Record<string, string[]>>(
+	public static buildColumnMapping(
 		headers: string[],
-		aliasMap: T,
-	): Record<keyof T, number> {
-		const result = {} as Record<keyof T, number>;
+		aliasMap: Record<string, readonly string[]>,
+	): Record<string, number | undefined> {
+		const result: Record<string, number | undefined> = {};
 		const normalizedHeaders = headers.map((h) =>
 			InfodentCsvParser.normalizeHeader(h),
 		);
 
 		for (const [targetKey, aliases] of Object.entries(aliasMap)) {
 			let foundIdx = -1;
-			for (const alias of aliases as string[]) {
+			for (const alias of aliases) {
 				const idx = normalizedHeaders.indexOf(alias);
 				if (idx >= 0) {
 					foundIdx = idx;
@@ -449,7 +449,7 @@ export class InfodentCsvParser {
 			}
 			// Частичный поиск, если точного совпадения нет
 			if (foundIdx === -1) {
-				for (const alias of aliases as string[]) {
+				for (const alias of aliases) {
 					const idx = normalizedHeaders.findIndex(
 						(h) => h.includes(alias) || alias.includes(h),
 					);
@@ -460,7 +460,7 @@ export class InfodentCsvParser {
 				}
 			}
 			if (foundIdx >= 0) {
-				result[targetKey as keyof T] = foundIdx;
+				result[targetKey] = foundIdx;
 			}
 		}
 

@@ -32,8 +32,11 @@ describe("GroqWhisperProvider Suite", () => {
 		let capturedAuthHeader: string | null = null;
 
 		const mockFetch: typeof fetch = async (_url, init) => {
-			capturedFormData = init?.body as FormData;
-			capturedAuthHeader = (init?.headers as Record<string, string>)?.Authorization || null;
+			capturedFormData = init?.body instanceof FormData ? init.body : null;
+			const headers = init?.headers;
+			if (headers && typeof headers === "object" && !Array.isArray(headers) && !(headers instanceof Headers)) {
+				capturedAuthHeader = typeof headers.Authorization === "string" ? headers.Authorization : null;
+			}
 
 			return new Response(
 				JSON.stringify({
@@ -52,13 +55,13 @@ describe("GroqWhisperProvider Suite", () => {
 			fetchFn: mockFetch,
 		});
 
-		assert.ok(capturedFormData);
-		const formData = capturedFormData as any;
+		assert.ok(capturedFormData instanceof FormData);
+		const formData: FormData = capturedFormData;
 		assert.equal(formData.get("model"), "whisper-large-v3-turbo");
 		assert.equal(formData.get("language"), "ru");
 
-		const prompt = formData.get("prompt") as string;
-		assert.ok(prompt && typeof prompt === "string");
+		const prompt = formData.get("prompt");
+		assert.ok(typeof prompt === "string" && prompt.length > 0);
 		assert.ok(prompt.includes("коффердам") || prompt.includes("DENTE"));
 
 		assert.equal(capturedAuthHeader, "Bearer gsk_test_mock_key_123");

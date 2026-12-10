@@ -94,6 +94,7 @@ export async function runNoShowCascadeCheckpoint(params: {
 		);
 		return {
 			appt,
+			patientId: appt.patientId,
 			clinicId: clinic?.id ?? null,
 			clinicName: clinic?.name || org?.name || "Клиника",
 			patientFullName: pat?.fullName ?? "",
@@ -155,7 +156,7 @@ export async function runNoShowCascadeCheckpoint(params: {
 			tx.insert(communicationTasks).values({
 				organizationId: params.organizationId,
 				clinicId: ctx.clinicId,
-				patientId: ctx.appt.patientId as string,
+				patientId: ctx.patientId,
 				appointmentId: ctx.appt.id,
 				assignedRole: "admin",
 				channel: "phone",

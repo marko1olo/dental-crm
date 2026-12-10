@@ -1,6 +1,9 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { requireAuthTokenSecret } from "../../accessGuard.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { PortalAuthMethod } from "./types.js";
+
+const logger = createApiLogger("budgetTokenManager");
 
 export function getSecretKey(): string {
 	return process.env.BUDGET_PUBLIC_SECRET_KEY || requireAuthTokenSecret();
@@ -67,7 +70,8 @@ export function validateSessionToken(sessionToken: string, expectedPatientId: st
 			return false;
 		}
 		return timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig));
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Portal budget session token validation failed");
 		return false;
 	}
 }

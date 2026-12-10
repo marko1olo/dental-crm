@@ -679,7 +679,10 @@ export class WebsocketBrokerInstance {
 	): void {
 		const rawData = JSON.stringify(message);
 		const isClinical = isClinicalWsEvent(message);
-		const cachedSanitized = { strict: null as string | null, regular: null as string | null };
+		const cachedSanitized: { strict: string | null; regular: string | null } = {
+			strict: null,
+			regular: null,
+		};
 
 		for (const client of this.clients.keys()) {
 			if (client.ws.readyState !== 1) {
@@ -722,7 +725,10 @@ export class WebsocketBrokerInstance {
 	): void {
 		const isClinical = isClinicalWsEvent(message);
 		const rawData = JSON.stringify(message);
-		const cachedSanitized = { strict: null as string | null, regular: null as string | null };
+		const cachedSanitized: { strict: string | null; regular: string | null } = {
+			strict: null,
+			regular: null,
+		};
 
 		for (const client of this.clients.keys()) {
 			if (client.ws.readyState !== 1) {
@@ -760,7 +766,10 @@ export class WebsocketBrokerInstance {
 	): void {
 		const isClinical = isClinicalWsEvent(message);
 		const rawData = JSON.stringify(message);
-		const cachedSanitized = { strict: null as string | null, regular: null as string | null };
+		const cachedSanitized: { strict: string | null; regular: string | null } = {
+			strict: null,
+			regular: null,
+		};
 
 		for (const client of this.clients.keys()) {
 			if (client.ws.readyState !== 1) {

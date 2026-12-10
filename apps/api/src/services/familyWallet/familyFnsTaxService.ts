@@ -123,12 +123,14 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 
 		const memberIds = memberRows.map((m) => m.id);
 		if (memberIds.length === 0) {
+			const emptyPayments: Array<typeof payments.$inferSelect> = [];
+			const emptyRelationships: Array<typeof patientRelationships.$inferSelect> = [];
 			return {
 				family: familyRow,
 				payerPatient: payerRow,
 				members: memberRows,
-				allPayments: [] as Array<typeof payments.$inferSelect>,
-				relationships: [] as Array<typeof patientRelationships.$inferSelect>,
+				allPayments: emptyPayments,
+				relationships: emptyRelationships,
 				payerId: resolvedPayerId,
 			};
 		}

@@ -3,6 +3,9 @@ import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { clinicSettingsV2 } from "../../db/schema.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("networkHelpers");
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,7 +31,8 @@ export function resolveSafeTimeZone(
 	try {
 		new Intl.DateTimeFormat("en-US", { timeZone: candidate });
 		return candidate;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), candidate, fallback }, "Invalid IANA timezone, falling back");
 		return fallback;
 	}
 }

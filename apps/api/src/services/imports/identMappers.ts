@@ -11,6 +11,21 @@ import type {
   IdentVisitRecord
 } from "./identParser.js";
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toOptionalString(value: unknown): string | undefined {
+	if (typeof value === "string") return value;
+	if (typeof value === "number" || typeof value === "boolean") return String(value);
+	return undefined;
+}
+
+function toStringOrNumber(value: unknown): string | number | undefined {
+	if (typeof value === "string" || typeof value === "number") return value;
+	return undefined;
+}
+
 export class IdentMappers {
 	public static mapPatientObject(
 		obj: Record<string, unknown>,
@@ -76,31 +91,37 @@ export class IdentMappers {
 		}
 
 		const birthDate = IdentJsonParser.normalizeDate(
-			(obj["birthDate"] ??
-				obj["birthday"] ??
-				obj["birth_date"] ??
-				obj["drojd"] ??
-				obj["dr"]) as string,
+			toOptionalString(
+				obj["birthDate"] ??
+					obj["birthday"] ??
+					obj["birth_date"] ??
+					obj["drojd"] ??
+					obj["dr"],
+			),
 		);
 
 		const phone = IdentJsonParser.normalizePhone(
-			(obj["phone"] ??
-				obj["mobile"] ??
-				obj["cellPhone"] ??
-				obj["tel"] ??
-				obj["telefon"]) as string,
+			toOptionalString(
+				obj["phone"] ??
+					obj["mobile"] ??
+					obj["cellPhone"] ??
+					obj["tel"] ??
+					obj["telefon"],
+			),
 		);
 
 		const secondaryPhone = IdentJsonParser.normalizePhone(
-			(obj["secondaryPhone"] ??
-				obj["phoneSecondary"] ??
-				obj["homePhone"] ??
-				obj["tel2"]) as string,
+			toOptionalString(
+				obj["secondaryPhone"] ??
+					obj["phoneSecondary"] ??
+					obj["homePhone"] ??
+					obj["tel2"],
+			),
 		);
 
 		const email = obj["email"] ? String(obj["email"]).trim() : null;
 		const gender = IdentJsonParser.normalizeGender(
-			(obj["gender"] ?? obj["sex"] ?? obj["pol"]) as string,
+			toOptionalString(obj["gender"] ?? obj["sex"] ?? obj["pol"]),
 		);
 		const address = obj["address"] ? String(obj["address"]).trim() : null;
 		const comment = obj["comment"] ? String(obj["comment"]).trim() : null;
@@ -113,10 +134,12 @@ export class IdentMappers {
 					? obj["discount"]
 					: null;
 
-		const rawBalance = (obj["balance"] ??
-			obj["accountBalance"] ??
-			obj["balans"] ??
-			obj["dolg"]) as string | number;
+		const rawBalance = toStringOrNumber(
+			obj["balance"] ??
+				obj["accountBalance"] ??
+				obj["balans"] ??
+				obj["dolg"],
+		);
 		const balanceKopecks = IdentJsonParser.parseKopecks(rawBalance);
 		const balanceRub =
 			balanceKopecks !== null ? kopecksToRubles(balanceKopecks) : null;
@@ -130,7 +153,7 @@ export class IdentMappers {
 		}
 
 		const firstVisitDate = IdentJsonParser.normalizeDate(
-			obj["firstVisitDate"] as string,
+			toOptionalString(obj["firstVisitDate"]),
 		);
 
 		return {
@@ -193,10 +216,12 @@ export class IdentMappers {
 			? String(obj["doctorSpecialty"])
 			: null;
 
-		const rawDate = (obj["date"] ??
-			obj["datapriema"] ??
-			obj["appointmentDate"] ??
-			obj["startDate"]) as string;
+		const rawDate = toOptionalString(
+			obj["date"] ??
+				obj["datapriema"] ??
+				obj["appointmentDate"] ??
+				obj["startDate"],
+		);
 		const date =
 			IdentJsonParser.normalizeDate(rawDate) ||
 			todayDateKeyInTimeZone("Europe/Samara");
@@ -286,32 +311,36 @@ export class IdentMappers {
 			? String(obj["appointmentId"])
 			: null;
 
-		const rawDate = (obj["date"] ??
-			obj["paidAt"] ??
-			obj["invoiceDate"] ??
-			obj["data"]) as string;
+		const rawDate = toOptionalString(
+			obj["date"] ??
+				obj["paidAt"] ??
+				obj["invoiceDate"] ??
+				obj["data"],
+		);
 		const date =
 			IdentJsonParser.normalizeDate(rawDate) ||
 			todayDateKeyInTimeZone("Europe/Samara");
 
-		const rawAmount = (obj["amount"] ??
-			obj["summa"] ??
-			obj["total"] ??
-			obj["cost"]) as string | number;
+		const rawAmount = toStringOrNumber(
+			obj["amount"] ??
+				obj["summa"] ??
+				obj["total"] ??
+				obj["cost"],
+		);
 		const amountKopecks = IdentJsonParser.parseKopecks(rawAmount) ?? 0;
 		const amountRub = kopecksToRubles(amountKopecks);
 
-		const rawPaid = (obj["paidAmount"] ??
-			obj["paid"] ??
-			obj["oplatit"]) as string | number;
+		const rawPaid = toStringOrNumber(
+			obj["paidAmount"] ??
+				obj["paid"] ??
+				obj["oplatit"],
+		);
 		const paidKopecks =
 			IdentJsonParser.parseKopecks(rawPaid) ?? amountKopecks;
 		const paidRub = kopecksToRubles(paidKopecks);
 
-		const rawDiscount = obj["discountAmount"] ?? obj["discount"];
-		const discountKopecks = IdentJsonParser.parseKopecks(
-			rawDiscount as string | number,
-		);
+		const rawDiscount = toStringOrNumber(obj["discountAmount"] ?? obj["discount"]);
+		const discountKopecks = IdentJsonParser.parseKopecks(rawDiscount);
 		const discountRub =
 			discountKopecks !== null ? kopecksToRubles(discountKopecks) : null;
 
@@ -340,40 +369,41 @@ export class IdentMappers {
 			obj["services"] ?? obj["items"] ?? obj["uslugi"] ?? obj["lines"];
 		if (Array.isArray(rawServices)) {
 			rawServices.forEach((svc, sIdx) => {
-				if (typeof svc !== "object" || svc === null) return;
-				const sObj = svc as Record<string, unknown>;
+				if (!isPlainObject(svc)) return;
 				const svcAmountKopecks =
 					IdentJsonParser.parseKopecks(
-						(sObj["total"] ??
-							sObj["summa"] ??
-							sObj["price"] ??
-							sObj["cena"]) as string | number,
+						toStringOrNumber(
+							svc["total"] ??
+								svc["summa"] ??
+								svc["price"] ??
+								svc["cena"],
+						),
 					) ?? amountKopecks;
 
 				const itemPriceKop =
 					IdentJsonParser.parseKopecks(
-						(sObj["price"] ?? sObj["cena"]) as string | number,
+						toStringOrNumber(svc["price"] ?? svc["cena"]),
 					) ?? svcAmountKopecks;
 
 				services.push({
-					id: sObj["id"] ? String(sObj["id"]) : `item-${sIdx + 1}`,
-					code: sObj["code"] ? String(sObj["code"]) : null,
+					id: svc["id"] ? String(svc["id"]) : `item-${sIdx + 1}`,
+					code: svc["code"] ? String(svc["code"]) : null,
 					title: String(
-						sObj["title"] ||
-							sObj["name"] ||
-							sObj["usluga"] ||
+						svc["title"] ||
+							svc["name"] ||
+							svc["usluga"] ||
 							"Услуга IDENT",
 					),
-					quantity: Number(sObj["quantity"] || sObj["count"] || 1),
+					quantity: Number(svc["quantity"] || svc["count"] || 1),
 					priceKopecks: itemPriceKop,
 					priceRub: kopecksToRubles(itemPriceKop),
-					discountRub: typeof sObj["discount"] === "number"
-						? sObj["discount"]
+					discountRub: typeof svc["discount"] === "number"
+						? svc["discount"]
 						: null,
 					totalKopecks: svcAmountKopecks,
 					totalRub: kopecksToRubles(svcAmountKopecks),
-					tooth: sObj["tooth"] ? String(sObj["tooth"]) : null,
-					doctorId: sObj["doctorId"] ? String(sObj["doctorId"]) : null,
+					tooth: svc["tooth"] ? String(svc["tooth"]) : null,
+					doctorId: svc["doctorId"] ? String(svc["doctorId"]) : null,
 				});
 			});
 		}
@@ -424,17 +454,17 @@ export class IdentMappers {
 				`Услуга ${id}`,
 		);
 
-		const rawPrice = (obj["price"] ??
-			obj["cena"] ??
-			obj["cost"] ??
-			obj["tarif"]) as string | number;
+		const rawPrice = toStringOrNumber(
+			obj["price"] ??
+				obj["cena"] ??
+				obj["cost"] ??
+				obj["tarif"],
+		);
 		const priceKopecks = IdentJsonParser.parseKopecks(rawPrice) ?? 0;
 		const priceRub = kopecksToRubles(priceKopecks);
 
-		const rawCost = obj["costPrice"] ?? obj["sebestoimost"];
-		const costKopecks = IdentJsonParser.parseKopecks(
-			rawCost as string | number,
-		);
+		const rawCost = toStringOrNumber(obj["costPrice"] ?? obj["sebestoimost"]);
+		const costKopecks = IdentJsonParser.parseKopecks(rawCost);
 		const costRub =
 			costKopecks !== null ? kopecksToRubles(costKopecks) : null;
 

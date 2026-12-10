@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { calculateDoctorPeriodPayroll } from "../payrollModules/doctorPayrollCalculator.js";
+
+describe("Payroll 6G — Labor Code RF Art. 137/138 20% deduction cap & dismissed-doctor warranty rework", () => {
+	it("caps priorDebtCarryOverKop deductions at 20% of netAfterTaxKop for salaried employees and defers excess", () => {
+		// Gross revenue 1_000_000 kop (10,000 RUB), 30% commission = 300_000 kop gross payout
+		// NDFL 13% = 39_000 kop -> netAfterTaxKop = 261_000 kop
+		// Art. 137/138 20% cap = floor(261_000 * 20 / 100) = 52_200 kop
+		const result = calculateDoctorPeriodPayroll({
+			doctorId: "doc-emp-1",
+			doctorName: "Иванов И.И.",
+			specialtyId: "therapist",
+			periodStartIso: "2026-11-01",
+			periodEndIso: "2026-11-30",
+			taxRegime: "employee",
+			customBasePercentage: 30,
+			priorDebtCarryOverKop: 200_000,
+			services: [
+				{
+					id: "srv-1",
+					dateIso: "2026-11-10",
+					patientName: "Петров П.П.",
+					medicalCardNumber: "043-100",
+					serviceNameRu: "Лечение кариеса",
+					category: "therapy",
+					grossRevenueKop: 1_000_000,
+					labCostKop: 0,
+					materialCostKop: 0,
+					doctorId: "doc-emp-1",
+				},
+			],
+		});
+
+		assert.equal(result.grossPayoutBeforeTaxKop, 300_000);
+		assert.equal(result.ndflTaxKop, 39_000);
+		assert.equal(result.laborCode137CapApplied, true);
+		assert.equal(result.priorDebtDeductedKop, 52_200);
+		assert.equal(result.laborCode137DeferredKop, 147_800);
+		assert.equal(result.netPayoutToDoctorKop, 261_000 - 52_200);
+		assert.equal(result.mainPayoutKop, 208_800);
+		assert.equal(result.negativeCarryOverKop, 147_800);
+	});
+
+	it("allows exceeding 20% cap when explicit employee consent act (allowExceedLaborCode137Cap) is granted", () => {
+		const result = calculateDoctorPeriodPayroll({
+			doctorId: "doc-emp-2",
+			doctorName: "Сидоров С.С.",
+			specialtyId: "therapist",
+			periodStartIso: "2026-11-01",
+			periodEndIso: "2026-11-30",
+			taxRegime: "employee",
+			customBasePercentage: 30,
+			priorDebtCarryOverKop: 200_000,
+			allowExceedLaborCode137Cap: true,
+			services: [
+				{
+					id: "srv-2",
+					dateIso: "2026-11-10",
+					patientName: "Смирнов А.А.",
+					medicalCardNumber: "043-101",
+					serviceNameRu: "Эндодонтия",
+					category: "therapy",
+					grossRevenueKop: 1_000_000,
+					labCostKop: 0,
+					materialCostKop: 0,
+					doctorId: "doc-emp-2",
+				},
+			],
+		});
+
+		assert.equal(result.laborCode137CapApplied, false);
+		assert.equal(result.priorDebtDeductedKop, 200_000);
+		assert.equal(result.laborCode137DeferredKop, 0);
+		assert.equal(result.mainPayoutKop, 61_000);
+		assert.equal(result.negativeCarryOverKop, 0);
+	});
+
+	it("pays repairing doctor from clinic warranty fund and never deducts materials when reworking a dismissed doctor's case (MINE-26)", () => {
+		const result = calculateDoctorPeriodPayroll({
+			doctorId: "doc-repair-1",
+			doctorName: "Орлова О.О.",
+			specialtyId: "orthopedist",
+			periodStartIso: "2026-11-01",
+			periodEndIso: "2026-11-30",
+			taxRegime: "employee",
+			customBasePercentage: 30,
+			services: [
+				{
+					id: "rework-dismissed-1",
+					dateIso: "2026-11-12",
+					patientName: "Козлов К.К.",
+					medicalCardNumber: "043-202",
+					serviceNameRu: "Гарантийная переделка коронки (уволенный врач)",
+					category: "orthopedics",
+					grossRevenueKop: 0,
+					labCostKop: 0,
+					materialCostKop: 35_000,
+					deductMaterialFromDoctor: true,
+					isWarrantyRework: true,
+					warrantyType: "doctor_fault",
+					originalPerformerId: "doc-dismissed-99",
+					originalPerformerDismissed: true,
+					warrantyRepairDoctorPayoutKop: 450_000,
+					doctorId: "doc-repair-1",
+				},
+			],
+		});
+
+		assert.equal(result.warrantyServicesCount, 1);
+		assert.equal(result.earnedBaseCommissionKop, 450_000);
+		assert.equal(result.totalMaterialDeductionsKop, 0);
+		assert.equal(result.grossPayoutBeforeTaxKop, 450_000);
+	});
+});

@@ -21,8 +21,23 @@ const cadLog = createApiLogger("labCadStreamService");
 export const CAD_STREAM_CHUNK_BYTES = 64 * 1024;
 export const MAX_CAD_STREAM_BYTES = 250 * 1024 * 1024;
 
-const ALLOWED_CAD_FORMAT_SET = new Set<string>(LAB_CAD_FORMAT_VALUES);
-const ALLOWED_STAGE_SET = new Set<string>(LAB_REVISION_STAGE_VALUES);
+function parseLabCadFormat(raw: string | null | undefined): LabCadFormat | null {
+	if (!raw) return null;
+	for (const candidate of LAB_CAD_FORMAT_VALUES) {
+		if (candidate === raw) return candidate;
+	}
+	return null;
+}
+
+function parseLabRevisionStage(raw: string | null | undefined): LabRevisionStage {
+	if (raw) {
+		for (const candidate of LAB_REVISION_STAGE_VALUES) {
+			if (candidate === raw) return candidate;
+		}
+	}
+	return "initial";
+}
+
 const SAFE_UUID_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,7 +72,8 @@ function sanitizeCadFileName(rawName: string | undefined): {
 		);
 	}
 	const ext = clean.slice(dotIdx + 1).toLowerCase();
-	if (!ALLOWED_CAD_FORMAT_SET.has(ext)) {
+	const format = parseLabCadFormat(ext);
+	if (!format) {
 		throw new LabExchangeDomainError(
 			400,
 			"InvalidCadFile",
@@ -66,7 +82,7 @@ function sanitizeCadFileName(rawName: string | undefined): {
 	}
 	return {
 		safeFileName: clean.slice(0, 140),
-		format: ext as LabCadFormat,
+		format,
 	};
 }
 
@@ -136,10 +152,7 @@ export async function streamCadUploadToOrder(
 		);
 	}
 
-	const stageValue: LabRevisionStage =
-		input.stage && ALLOWED_STAGE_SET.has(input.stage)
-			? (input.stage as LabRevisionStage)
-			: "initial";
+	const stageValue: LabRevisionStage = parseLabRevisionStage(input.stage);
 	const { safeFileName, format } = sanitizeCadFileName(input.fileName);
 
 	// 1. Короткая READ ONLY транзакция проверки доступа до потоковой записи на диск
@@ -450,7 +463,7 @@ export async function openCadDownloadStream(input: {
 		);
 	}
 
-	const format = (metadata.cadFileFormat ?? "stl") as LabCadFormat;
+	const format: LabCadFormat = parseLabCadFormat(metadata.cadFileFormat) ?? "stl";
 	const mimeType = CAD_MIME_BY_FORMAT[format] ?? "application/octet-stream";
 
 	return {

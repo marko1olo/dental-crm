@@ -35,7 +35,7 @@ export function isClinicalPhaseCode(
 ): value is ClinicalPhaseCode {
 	return (
 		typeof value === "string" &&
-		(CLINICAL_PHASE_CODES as readonly string[]).includes(value)
+		CLINICAL_PHASE_CODES.some((code) => code === value)
 	);
 }
 

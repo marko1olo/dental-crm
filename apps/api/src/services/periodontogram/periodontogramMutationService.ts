@@ -34,6 +34,42 @@ import {
 
 export * from "./periodontogramBatchMappers.js";
 
+class PeriodontogramHttpError extends Error {
+	public readonly statusCode: number;
+	public readonly code: string;
+
+	constructor(message: string, statusCode: number, code: string) {
+		super(message);
+		this.name = "PeriodontogramHttpError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function extractPgErrorCodeAndMessage(err: unknown): { code: string | undefined; message: string } {
+	if (!isPlainObject(err) && !(err instanceof Error)) {
+		return { code: undefined, message: String(err) };
+	}
+	const directCode = Object.getOwnPropertyDescriptor(err, "code")?.value;
+	const cause = Object.getOwnPropertyDescriptor(err, "cause")?.value;
+	const causeCode =
+		isPlainObject(cause) || cause instanceof Error
+			? Object.getOwnPropertyDescriptor(cause, "code")?.value
+			: undefined;
+	const code =
+		typeof directCode === "string"
+			? directCode
+			: typeof causeCode === "string"
+				? causeCode
+				: undefined;
+	const message = err instanceof Error ? err.message : String(Object.getOwnPropertyDescriptor(err, "message")?.value ?? err);
+	return { code, message };
+}
+
 export async function createDraftWithInitialTeeth(
 	orgId: string,
 	patientId: string,
@@ -152,10 +188,7 @@ export async function upsertPatientFullPeriodontogram({
 				.limit(1);
 
 			if (!existingPatient && !isPerioDemoContext(orgId, patientId, rawPatientId, demoOptions)) {
-				const err = new Error("Пациент не найден") as Error & { statusCode?: number; code?: string };
-				err.statusCode = 404;
-				err.code = "PatientNotFound";
-				throw err;
+				throw new PeriodontogramHttpError("Пациент не найден", 404, "PatientNotFound");
 			}
 
 			// Find existing draft snapshot or create a new one within same transaction
@@ -203,7 +236,8 @@ export async function upsertPatientFullPeriodontogram({
 
 				if (teethWithMobility.length > 0) {
 					for (const t of teethWithMobility) {
-						const toothNum = (t.toothNumber ?? t.tooth_number) as number;
+						const toothNum = t.toothNumber ?? t.tooth_number;
+						if (typeof toothNum !== "number") continue;
 						const mobilityVal = Number(t.mobility);
 						if (!Number.isNaN(mobilityVal)) {
 							await tx
@@ -266,8 +300,11 @@ export async function upsertPatientFullPeriodontogram({
 				const { teeth: currentTeeth, sites: currentSites } =
 					await fetchSnapshotTeethAndSites(activeDraft.id, tx);
 				const computedIndices = computeSnapshotIndices(currentTeeth, currentSites);
+				const baseIndices: Record<string, unknown> = isPlainObject(activeDraft.indices)
+					? activeDraft.indices
+					: {};
 				const mergedIndices = {
-					...((activeDraft.indices as Record<string, unknown>) || {}),
+					...baseIndices,
 					...computedIndices,
 					...(psrData ? { psrData } : {}),
 				};
@@ -295,8 +332,10 @@ export async function upsertPatientFullPeriodontogram({
 				};
 			} else {
 				if (psrData) {
-					const existingIndices = (activeDraft.indices as PeriodontogramSnapshotIndices) || {};
-					const mergedIndices: PeriodontogramSnapshotIndices = {
+					const existingIndices: Record<string, unknown> = isPlainObject(activeDraft.indices)
+						? activeDraft.indices
+						: {};
+					const mergedIndices: Record<string, unknown> = {
 						...existingIndices,
 						psrData,
 					};
@@ -329,22 +368,14 @@ export async function upsertPatientFullPeriodontogram({
 		};
 		return externalTx ? await run(externalTx) : await withTenantWriteCtx(orgId, run);
 	} catch (err: unknown) {
-		const pgErr = err as { code?: string; message?: string; cause?: { code?: string } };
-		const pgCode = pgErr?.code || pgErr?.cause?.code;
-		const errMsg = String(pgErr?.message || err);
+		const { code: pgCode, message: errMsg } = extractPgErrorCodeAndMessage(err);
 		const isForeignKey =
 			pgCode === "23503" ||
 			errMsg.includes("foreign key") ||
 			errMsg.includes("violates foreign key");
 
 		if (isForeignKey) {
-			const error = new Error("Пациент или организация не найдены") as Error & {
-				statusCode?: number;
-				code?: string;
-			};
-			error.statusCode = 404;
-			error.code = "PatientNotFound";
-			throw error;
+			throw new PeriodontogramHttpError("Пациент или организация не найдены", 404, "PatientNotFound");
 		}
 
 		throw err;

@@ -139,8 +139,10 @@ export async function defaultCrptTransport(
 		"https://api.mdlp.crpt.ru/api/v1"
 	).replace(/\/+$/, "");
 
-	const schemaDoc = (record.payload?.schemaDoc as { xmlContent?: string } | undefined) ?? {};
-	const xmlContent = typeof schemaDoc.xmlContent === "string" ? schemaDoc.xmlContent : "";
+	const schemaDoc = isPlainRecord(record.payload?.schemaDoc)
+		? record.payload.schemaDoc
+		: null;
+	const xmlContent = typeof schemaDoc?.xmlContent === "string" ? schemaDoc.xmlContent : "";
 
 	// Если шлюз ЦРПТ не сконфигурирован — честно переводим в queued_offline_pending_gateway без фейкового завершения
 	if (!token) {

@@ -69,7 +69,7 @@ export const MACHINE_DELIVERABLE_CHANNELS: readonly CommunicationChannelCode[] =
 export function isMachineDeliverableChannel(
 	channel: string,
 ): channel is CommunicationChannelCode {
-	return (MACHINE_DELIVERABLE_CHANNELS as readonly string[]).includes(channel);
+	return MACHINE_DELIVERABLE_CHANNELS.some((candidate) => candidate === channel);
 }
 
 export type ChannelSendResult =

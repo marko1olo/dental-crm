@@ -137,6 +137,12 @@ export type PatientMatchEvaluation = {
 	readonly existingPatient: PatientCandidateData;
 };
 
+function extractProfileSnils(
+	profile: Record<string, unknown> | null | undefined,
+): string | undefined {
+	return typeof profile?.snils === "string" ? profile.snils : undefined;
+}
+
 /**
  * Строгий нечеткий многофакторный анализ дубля пациента (MPI).
  * Оценивает ФИО + Дата рождения + Телефон + СНИЛС.
@@ -152,11 +158,11 @@ export function evaluatePatientMatch(
 
 	const existingSnils =
 		existing.snils ??
-		(existing.administrativeProfile?.snils as string | undefined) ??
+		extractProfileSnils(existing.administrativeProfile) ??
 		null;
 	const incomingSnils =
 		incoming.snils ??
-		(incoming.administrativeProfile?.snils as string | undefined) ??
+		extractProfileSnils(incoming.administrativeProfile) ??
 		null;
 
 	const nameScore = nameFuzzySimilarity(existing.fullName, incoming.fullName);
@@ -837,7 +843,7 @@ export function findPatientDuplicate(
 					phone: patient.phone,
 					snils:
 						patient.snils ??
-						(patient.administrativeProfile?.snils as string | undefined) ??
+						extractProfileSnils(patient.administrativeProfile) ??
 						null,
 					status: patient.status,
 					mergedIntoPatientId: patient.mergedIntoPatientId,
@@ -849,7 +855,7 @@ export function findPatientDuplicate(
 					phone: trialInput.phone,
 					snils:
 						trialInput.snils ??
-						(trialInput.administrativeProfile?.snils as string | undefined) ??
+						extractProfileSnils(trialInput.administrativeProfile) ??
 						null,
 					administrativeProfile: trialInput.administrativeProfile,
 				},

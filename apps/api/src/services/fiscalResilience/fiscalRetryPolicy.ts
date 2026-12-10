@@ -12,21 +12,22 @@
  * Compliant with THE HAMMER Master Prompt, Mandate 8b, Zero Mocks, and Zero Logic Mutation.
  */
 
-import type { FiscalReceiptDetails } from "@dental/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { fiscalReceiptQueue, payments } from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../hardware/lanKktDriverService.js";
 import { parseFfd12Payload } from "../hardware/queueModules/queuePayloadUtils.js";
 import type { KktLanConfig, KktPrintResult } from "../hardware/types.js";
 import type { RetryFiscalizeResult } from "./types.js";
 
-interface FiscalDocPayload {
-	fiscalDocumentNumber?: string | undefined;
-	fiscalSign?: string | undefined;
-	ofdVerificationUrl?: string | undefined;
-	fpd?: string | undefined;
+function readOptionalString(
+	record: Record<string, unknown> | null,
+	key: string,
+): string | undefined {
+	const value = record?.[key];
+	return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 export const FISCAL_RETRY_SCHEDULE_MS = [1000, 5000, 15000, 60000, 300000] as const;
@@ -116,8 +117,12 @@ export class FiscalRetryPolicy {
 				(matchedPayment && matchedPayment.fiscalReceiptNumber) ||
 				(queueItem && queueItem.status === "printed")
 			) {
-				const queuePayload = (queueItem?.payloadJson ?? null) as FiscalDocPayload | null;
-				const paymentReceipt = (matchedPayment?.fiscalReceipt ?? null) as FiscalReceiptDetails | null;
+				const queuePayload = isPlainRecord(queueItem?.payloadJson)
+					? queueItem.payloadJson
+					: null;
+				const paymentReceipt = isPlainRecord(matchedPayment?.fiscalReceipt)
+					? matchedPayment.fiscalReceipt
+					: null;
 
 				return {
 					kind: "already_fiscalized" as const,
@@ -125,13 +130,13 @@ export class FiscalRetryPolicy {
 					queueItem,
 					fiscalReceiptNumber:
 						matchedPayment?.fiscalReceiptNumber ||
-						queuePayload?.fiscalDocumentNumber,
+						readOptionalString(queuePayload, "fiscalDocumentNumber"),
 					fiscalSign:
-						paymentReceipt?.fpd ||
-						queuePayload?.fiscalSign,
+						readOptionalString(paymentReceipt, "fpd") ||
+						readOptionalString(queuePayload, "fiscalSign"),
 					ofdUrl:
 						matchedPayment?.fiscalReceiptUrl ||
-						queuePayload?.ofdVerificationUrl,
+						readOptionalString(queuePayload, "ofdVerificationUrl"),
 					receiptIssuedAt:
 						matchedPayment?.fiscalReceiptIssuedAt ||
 						queueItem?.printedAt?.toISOString(),

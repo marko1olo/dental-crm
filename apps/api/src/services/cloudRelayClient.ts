@@ -315,6 +315,27 @@ function isDcr1Buffer(buf: Buffer): boolean {
 	);
 }
 
+function toFrameTypeCode(value: number): FrameTypeCode | null {
+	switch (value) {
+		case FrameType.REQ_HEAD:
+			return FrameType.REQ_HEAD;
+		case FrameType.REQ_CHUNK:
+			return FrameType.REQ_CHUNK;
+		case FrameType.REQ_END:
+			return FrameType.REQ_END;
+		case FrameType.RES_HEAD:
+			return FrameType.RES_HEAD;
+		case FrameType.RES_CHUNK:
+			return FrameType.RES_CHUNK;
+		case FrameType.RES_END:
+			return FrameType.RES_END;
+		case FrameType.STREAM_ABORT:
+			return FrameType.STREAM_ABORT;
+		default:
+			return null;
+	}
+}
+
 function decodeDcr1Frame(raw: Buffer):
 	| {
 			readonly ok: true;
@@ -330,9 +351,8 @@ function decodeDcr1Frame(raw: Buffer):
 	if (!isDcr1Buffer(raw)) return { ok: false, reason: "INVALID_MAGIC" };
 	const version = raw[4] ?? 0;
 	if (version !== DCR1_VERSION) return { ok: false, reason: "UNSUPPORTED_VERSION" };
-	const ft = raw[5] ?? 0;
-	if (ft < 1 || ft > 7) return { ok: false, reason: "INVALID_FRAME_TYPE" };
-	const frameType = ft as FrameTypeCode;
+	const frameType = toFrameTypeCode(raw[5] ?? 0);
+	if (frameType === null) return { ok: false, reason: "INVALID_FRAME_TYPE" };
 	const flags = raw[6] ?? 0;
 	const idLen = raw[7] ?? 0;
 	if (idLen === 0 || idLen > 128) return { ok: false, reason: "INVALID_STREAM_ID" };

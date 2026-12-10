@@ -40,6 +40,7 @@ import {
 	thermalPaperWidthMmSchema,
 } from "@dental/shared";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("hardwareDiscoveryService");
@@ -72,7 +73,9 @@ const probeScriptOutputSchema = z.object({
 
 function resolveRepoScriptsDir(): string {
 	// 1. Packaged Electron resources/scripts directory (asar-safe production path)
-	const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+	const rawResourcesPath: unknown = Reflect.get(process, "resourcesPath");
+	const resourcesPath =
+		typeof rawResourcesPath === "string" ? rawResourcesPath : undefined;
 	if (resourcesPath) {
 		const packagedScripts = path.join(resourcesPath, "scripts");
 		if (fs.existsSync(packagedScripts)) {
@@ -636,9 +639,8 @@ export class HardwareDiscoveryService {
 					.trim();
 				if (out) {
 					const parsed: unknown = JSON.parse(out);
-					if (parsed && typeof parsed === "object") {
-						const rec = parsed as { WorkOffline?: unknown; PrinterStatus?: unknown };
-						const offline = Boolean(rec.WorkOffline) || Number(rec.PrinterStatus) === 7;
+					if (isPlainRecord(parsed)) {
+						const offline = Boolean(parsed.WorkOffline) || Number(parsed.PrinterStatus) === 7;
 						return {
 							online: !offline,
 							paperPresent: !offline,

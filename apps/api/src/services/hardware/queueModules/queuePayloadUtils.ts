@@ -57,6 +57,31 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
 	return Object.fromEntries(Object.entries(value));
 }
 
+function parseTag2000MarkingPayload(
+	raw: unknown,
+): Ffd12ItemPayload["tag2000_markingPayload"] {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return null;
+	}
+	const rec = asPlainRecord(raw);
+	if (
+		typeof rec.tag1163_markingCode !== "string" ||
+		typeof rec.tag2106_checkResult !== "number" ||
+		typeof rec.tag2107_productStatus !== "number" ||
+		typeof rec.gtin !== "string" ||
+		typeof rec.serialNumber !== "string"
+	) {
+		return null;
+	}
+	return {
+		tag1163_markingCode: rec.tag1163_markingCode,
+		tag2106_checkResult: rec.tag2106_checkResult,
+		tag2107_productStatus: rec.tag2107_productStatus,
+		gtin: rec.gtin,
+		serialNumber: rec.serialNumber,
+	};
+}
+
 function normalizeLegacyItem(rawItem: unknown): Ffd12ItemPayload | null {
 	if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) {
 		return null;
@@ -98,10 +123,7 @@ function normalizeLegacyItem(rawItem: unknown): Ffd12ItemPayload | null {
 					? item.medicalServiceCode804n
 					: null,
 		markingCode: typeof item.markingCode === "string" ? item.markingCode : null,
-		tag2000_markingPayload:
-			item.tag2000_markingPayload && typeof item.tag2000_markingPayload === "object"
-				? (item.tag2000_markingPayload as Ffd12ItemPayload["tag2000_markingPayload"])
-				: null,
+		tag2000_markingPayload: parseTag2000MarkingPayload(item.tag2000_markingPayload),
 	};
 }
 

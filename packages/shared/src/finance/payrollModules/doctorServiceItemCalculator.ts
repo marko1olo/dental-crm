@@ -53,11 +53,29 @@ export function processDoctorServiceItems(
 
 		if (item.isWarrantyRework) {
 			warrantyServicesCount += 1;
-			if (item.warrantyType === "clinic_warranty" || item.warrantyType === "lab_warranty") {
-				const fixedComp = item.warrantyFixedCompensationKop ?? 0;
-				if (fixedComp > 0) earnedBase += fixedComp;
+			const isReworkForOtherOrDismissedDoctor =
+				item.originalPerformerDismissed === true ||
+				(typeof item.originalPerformerId === "string" &&
+					item.originalPerformerId.length > 0 &&
+					item.originalPerformerId !== input.doctorId);
+
+			if (
+				isReworkForOtherOrDismissedDoctor ||
+				item.warrantyType === "clinic_warranty" ||
+				item.warrantyType === "lab_warranty"
+			) {
+				const compKop =
+					item.warrantyRepairDoctorPayoutKop ?? item.warrantyFixedCompensationKop ?? 0;
+				if (compKop > 0) earnedBase += compKop;
 			}
-			if (item.deductMaterialFromDoctor && item.materialCostKop > 0) totalMaterial += item.materialCostKop;
+			// Never deduct rework materials from a repairing doctor fixing a dismissed/other doctor's case (MINE-26 / Art. 137 TK RF)
+			if (
+				!isReworkForOtherOrDismissedDoctor &&
+				item.deductMaterialFromDoctor &&
+				item.materialCostKop > 0
+			) {
+				totalMaterial += item.materialCostKop;
+			}
 			continue;
 		}
 

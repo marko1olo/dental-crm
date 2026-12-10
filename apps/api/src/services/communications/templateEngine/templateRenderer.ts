@@ -120,7 +120,7 @@ export function renderTemplateSync(
 		if (!key) return match;
 
 		const value = values[key];
-		if (isEmptyValue(value)) {
+		if ((typeof value !== "string" && typeof value !== "number") || isEmptyValue(value)) {
 			if (options.allowEmptyValues === true) {
 				return templateVariableByKey.get(key)?.example ?? `{${key}}`;
 			}
@@ -128,7 +128,7 @@ export function renderTemplateSync(
 			return match;
 		}
 		if (!usedVariables.includes(key)) usedVariables.push(key);
-		return stringifyValue(value as string | number);
+		return stringifyValue(value);
 	});
 
 	if (!validation.ok || missingVariables.length > 0) {
@@ -365,11 +365,13 @@ export function renderTemplate(
 	third?: LegacyRenderTemplateOptions,
 ): Promise<RenderTemplateResult> | TemplateRenderResult {
 	if (isAsyncRenderOptions(first, second, third)) {
-		return renderTemplateAsync(first, second as RenderTemplateOptions);
+		return renderTemplateAsync(first, second);
 	}
-	return renderTemplateSync(
-		first,
-		second as Readonly<Record<string, string | number | null | undefined>>,
-		third,
-	);
+	const syncValues: Record<string, string | number | null | undefined> = {};
+	for (const [k, v] of Object.entries(second)) {
+		if (typeof v === "string" || typeof v === "number" || v === null || v === undefined) {
+			syncValues[k] = v;
+		}
+	}
+	return renderTemplateSync(first, syncValues, third);
 }

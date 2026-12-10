@@ -57,7 +57,7 @@ export class GcmStreamCipher extends Transform {
 			if (out.length > 0) this.push(out);
 			done();
 		} catch (error) {
-			done(error as Error);
+			done(error instanceof Error ? error : new Error(String(error)));
 		}
 	}
 
@@ -68,7 +68,7 @@ export class GcmStreamCipher extends Transform {
 			this.push(this.cipher.getAuthTag());
 			done();
 		} catch (error) {
-			done(error as Error);
+			done(error instanceof Error ? error : new Error(String(error)));
 		}
 	}
 }
@@ -101,7 +101,7 @@ export class GcmStreamDecipher extends Transform {
 			}
 			done();
 		} catch (error) {
-			done(error as Error);
+			done(error instanceof Error ? error : new Error(String(error)));
 		}
 	}
 
@@ -119,7 +119,7 @@ export class GcmStreamDecipher extends Transform {
 			if (finalBytes && finalBytes.length > 0) this.push(finalBytes);
 			done();
 		} catch (error) {
-			done(error as Error);
+			done(error instanceof Error ? error : new Error(String(error)));
 		}
 	}
 }

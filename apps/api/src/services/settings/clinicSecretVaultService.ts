@@ -53,6 +53,13 @@ const SCOPE_PRIORITY_ORDER: readonly SettingScopeType[] = [
 	"org",
 ];
 
+function toSettingScopeType(raw: string): SettingScopeType {
+	for (const candidate of SCOPE_PRIORITY_ORDER) {
+		if (candidate === raw) return candidate;
+	}
+	return "org";
+}
+
 function buildSecretAad(
 	organizationId: string,
 	scopeType: SettingScopeType,
@@ -98,7 +105,7 @@ function toSecretMetadataView(
 	return {
 		id: row.id,
 		organizationId: row.organizationId,
-		scopeType: row.scopeType as SettingScopeType,
+		scopeType: toSettingScopeType(row.scopeType),
 		scopeId: row.scopeId,
 		secretKey: row.secretKey,
 		providerGroup: row.providerGroup,
@@ -355,7 +362,7 @@ export async function rotateClinicVaultSecrets(input: {
 		let rotatedCount = 0;
 		const batchId = crypto.randomUUID();
 		for (const row of rows) {
-			const scopeType = row.scopeType as SettingScopeType;
+			const scopeType = toSettingScopeType(row.scopeType);
 			const aad = buildSecretAad(
 				input.organizationId,
 				scopeType,

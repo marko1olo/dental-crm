@@ -84,18 +84,32 @@ export function calculateDoctorPeriodPayroll(
 		? { ndfl13TaxKop: 0, ndfl15TaxKop: 0, ndflTaxKop: 0, isProgressiveApplied: false }
 		: calculateProgressiveNdflTax(grossPayout, input.cumulativeYtdGrossKop ?? 0);
 
-	const priorDebtCarryOverKop = Math.max(0, Math.round(input.priorDebtCarryOverKop ?? 0));
+	const priorDebtCarryOverKop = Math.max(0, Math.trunc(input.priorDebtCarryOverKop ?? 0));
 	const netAfterTaxKop = Math.max(0, grossPayout - ndflCalculation.ndflTaxKop);
-	const priorDebtDeductedKop = Math.min(netAfterTaxKop, priorDebtCarryOverKop);
+	// Art. 137/138 Labor Code RF: deductions for salaried employees cannot exceed 20% of net payout without explicit consent
+	const enforceLaborCode137Cap = !isSoloOrSelfEmployed && input.allowExceedLaborCode137Cap !== true;
+	const maxDeductibleThisPeriodKop = enforceLaborCode137Cap
+		? Number((BigInt(netAfterTaxKop) * 20n) / 100n)
+		: netAfterTaxKop;
+	const priorDebtDeductedKop = Math.min(maxDeductibleThisPeriodKop, priorDebtCarryOverKop);
+	const laborCode137DeferredKop = Math.max(0, priorDebtCarryOverKop - priorDebtDeductedKop);
+	const laborCode137CapApplied =
+		enforceLaborCode137Cap && priorDebtCarryOverKop > maxDeductibleThisPeriodKop && netAfterTaxKop > 0;
 	const netToDoctor = Math.max(0, netAfterTaxKop - priorDebtDeductedKop);
-	const advancePayoutKop = Math.max(0, Math.round(input.advancePayoutKop ?? 0));
+	const advancePayoutKop = Math.max(0, Math.trunc(input.advancePayoutKop ?? 0));
 	const preGuaranteeDeficitKop = signedPayout < 0 ? signedPayout : 0;
 	const signedNetBalanceKop =
 		preGuaranteeDeficitKop < 0
 			? preGuaranteeDeficitKop - advancePayoutKop - priorDebtCarryOverKop
 			: netAfterTaxKop - priorDebtCarryOverKop - advancePayoutKop;
-	const negativeCarryOverKop = signedNetBalanceKop < 0 ? -signedNetBalanceKop : 0;
-	const mainPayoutKop = Math.max(0, signedNetBalanceKop);
+	const mainPayoutKop = laborCode137CapApplied
+		? Math.max(0, netToDoctor - advancePayoutKop)
+		: Math.max(0, signedNetBalanceKop);
+	const negativeCarryOverKop = laborCode137CapApplied
+		? laborCode137DeferredKop + Math.max(0, advancePayoutKop - netToDoctor)
+		: signedNetBalanceKop < 0
+			? -signedNetBalanceKop
+			: 0;
 	const npd6TaxKop = isSoloOrSelfEmployed ? percentageOfKopecks(toExactKopecks(grossPayout), 600) : 0;
 
 	return {
@@ -109,6 +123,8 @@ export function calculateDoctorPeriodPayroll(
 		cashAdvancePolicy: input.cashAdvancePolicy ?? "proportional",
 		serviceSalaryPriceKop: serviceSummary.totalSalaryPriceKop,
 		priorDebtDeductedKop,
+		laborCode137CapApplied,
+		laborCode137DeferredKop,
 		negativeCarryOverKop,
 		signedNetBalanceKop,
 		taxRegime: isSoloOrSelfEmployed ? "self_employed" : "employee",

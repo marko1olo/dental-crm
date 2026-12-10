@@ -8,6 +8,32 @@ export type DbTransaction =
 	| typeof db
 	| TenantDb;
 
+export interface EgiszAuditAppendExecutor {
+	select(fields: {
+		sequenceNumber: typeof egiszAuditLogs.sequenceNumber;
+		currentHash: typeof egiszAuditLogs.currentHash;
+	}): {
+		from(table: typeof egiszAuditLogs): {
+			where(cond: ReturnType<typeof eq>): {
+				orderBy(ord: ReturnType<typeof desc>): {
+					limit(n: number): {
+						for(mode: "update"): PromiseLike<
+							Array<{ sequenceNumber: number; currentHash: string }>
+						>;
+					};
+				};
+			};
+		};
+	};
+	insert(table: typeof egiszAuditLogs): {
+		values(vals: typeof egiszAuditLogs.$inferInsert): {
+			returning(): PromiseLike<Array<typeof egiszAuditLogs.$inferSelect>>;
+		};
+	};
+}
+
+export type AppendEgiszAuditLogTx = EgiszAuditAppendExecutor;
+
 export const GENESIS_HASH =
 	"0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -110,7 +136,7 @@ export function computeAuditEntryHash(params: {
  * to guarantee strict serialization without ledger branches or race conditions.
  */
 export async function appendEgiszAuditLog(
-	tx: DbTransaction,
+	tx: AppendEgiszAuditLogTx,
 	params: AppendEgiszAuditLogParams,
 ): Promise<EgiszAuditLogEntry> {
 	// 1. Lock the latest audit record for this tenant

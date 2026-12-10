@@ -6,8 +6,11 @@ import type { ConsumableLinkDetailed } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { inventoryItems, procedureMaterialRules, serviceCatalogItems } from "../../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { DbExecutor } from "../types.js";
 import { mapRowToLinkDetailed } from "./recipeRowMapper.js";
+
+const logger = createApiLogger("recipeQueries");
 
 const recipeKeysetCursorSchema = z.object({
 	st: z.string(),
@@ -31,7 +34,7 @@ function decodeRecipeCursor(
 		const validated = recipeKeysetCursorSchema.safeParse(parsedJson);
 		return validated.success ? validated.data : null;
 	} catch (err: unknown) {
-		void err;
+		logger.debug({ err: safeLogError(err) }, "Failed to decode recipe keyset cursor");
 		return null;
 	}
 }

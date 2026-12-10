@@ -574,6 +574,15 @@ export async function deliverWebhookDelivery(params: {
 			errorMessage = `Сервер получателя вернул HTTP ${response.status}.`;
 		}
 	} catch (err: unknown) {
+		logger.warn(
+			{
+				err: safeLogError(err),
+				organizationId: params.organizationId,
+				deliveryId: delivery.id,
+				targetHost: safeUrl.hostname,
+			},
+			"Outbound webhook HTTP delivery threw network error",
+		);
 		errorMessage =
 			err instanceof Error ? err.message : "Сетевая ошибка при отправке вебхука.";
 	}
