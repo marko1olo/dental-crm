@@ -1,7 +1,7 @@
-# ⚡ DENTE CRM — Полная Обойма Боевых Карточек для Субагентов Hydrogen (`H-1 → H-28`, Zero-Guessing Execution Pack)
+# ⚡ DENTE CRM — Полная Обойма Боевых Карточек для Субагентов Hydrogen (`H-1 → H-32`, Zero-Guessing Execution Pack)
 
-> **Дата актуализации:** `2026-12-10` | **Синхронизировано с:** `HEAD = c10203ed19+` (`DDL 0342` в `main`, `0343` в работе) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**9 томов `08A..08I`, 56 волн `W01–W56`**)
-> **Главная идея:** Неоны (`High`) закрыли самые тяжёлые архитектурные мины и расписали до байта каждый контракт в `08A–08I`. **Гидрогены (`Medium`)** берут любую **свободную (`⏳ OPEN`)** карточку ниже (`H-2..H-28`), читают указанный раздел тома `08A–08I` целиком и доводят её до `100% DONE` с первого прохода — **НЕ повторяя уже закрытые `✅ DONE` и НЕ залезая в `🔒 IN PROGRESS`!**
+> **Дата актуализации:** `2026-12-10` | **Синхронизировано с:** `HEAD = 4e89659875+` (`DDL 0342` в `main`, `0343` в работе) и Мастер-Планом [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) (**12 томов `08A..08L`, 60 волн `W01–W60`**)
+> **Главная идея:** Неоны (`High`) закрыли самые тяжёлые архитектурные мины и расписали до байта каждый контракт в `08A–08L`. **Гидрогены (`Medium`)** берут любую **свободную (`⏳ OPEN`)** карточку ниже (`H-2..H-32`), читают указанный раздел тома `08A–08L` целиком и доводят её до `100% DONE` с первого прохода — **НЕ повторяя уже закрытые `✅ DONE` и НЕ залезая в `🔒 IN PROGRESS`!**
 
 ---
 
@@ -20,7 +20,7 @@
   - `H-8 + H-13` (`ceefca6f`: `W17 DDL 0343` + `W09 Swiss Print Kit A4` КНД `1151156`/ПДн/ЕГИСЗ в `components/documents/**`, `features/print/**`, `services/documents/ndfl*`)
   - `H-16` (`b03e779d`: `W22` распил `AppLogicContext 128→5` Zustand v5 в `store/**`, `hooks/appLogic/**`, `App.tsx`, `components/layout/**`)
   - `H-15` (`61f36d51`: `W21` Distributed `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog` в `shared/src/sync/**`, `web/src/services/offline/**`, `web/src/components/offline/**`, `api/src/services/sync/**`)
-- **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-15`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, **`H-21..H-28`** (новые интеграции РФ/СНГ/Мир + анти-холодные-души)!
+- **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, `H-21..H-28`, **`H-29..H-32`** (3D-гибрид одонтограммы + Zero-PHI Control Plane / Партнёры / Chairside Tablet OS)!
 
 ---
 
@@ -198,3 +198,31 @@
 - **Скоуп:** `electron/src/supportBundleBuilder.cjs`, `electron/src/selfHealingEngine.cjs` (авто-рескан USB VID/PID Атол/Штрих при смене COM-порта!), `apps/web/src/features/settings-onboarding/sections/system/ClinicDiagnosticsPanel.tsx` (5 светофоров + 4 кнопки Self-Heal + сборка `dente-diag.zip`), `apps/web/src/services/telemetry/zeroPhiFrictionTracker.ts`.
 - **Ключевые инварианты:** 0 байт ФИО/телефонов/диагнозов/токенов в `dente-diag.zip` и `Friction Telemetry`, панель скрыта от роли `doctor`, `4-State PNG` + `flash` = `ACCEPT`.
 - **DoD:** 6Г-тест Zero-PHI скраббинга на синтетических ПДн в `dente-diag.zip` + тест авто-поиска нового COM-порта ККТ + `4-State PNG` = **`ACCEPT`**.
+
+---
+
+## ОБОЙМА VI — Фотореалистичная 3D-Гибрид Одонтограмма (`08K`) и Zero-PHI Control Plane / Chairside OS (`08L`) (`H-29 → H-32`)
+
+### Карточка `H-29` · ⏳ OPEN · Одонтограмма Фазы 1–2: SSOT Тёплая Палитра VITA A1/A2 + Фестончатая Десна + Переработка Анатомии Wheeler 2.0 (`W57A + W57B`)
+- **Том-опора:** [`08K` (Разделы 1, 4.1, 4.2, 6)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
+- **Скоуп:** `apps/web/src/components/odontogram/gate0/toothNaturalPalette.ts`, `OdontogramSharedDefsContext.tsx`, `ToothAnteriorShaders.tsx`, `Tooth46CuspShaders.tsx`, все 16 `teeth/tooth*/Tooth*ShaderDefs.tsx` + `*GeometryConstants.ts` + `*RootsGeometry.ts` + `*Container.tsx`, `anatomicalDualArch/ArchGingivalMarginOverlay.tsx`, `AnatomicalGate0Row.tsx`, `WheelerToothArch.tsx` (`dir="ltr"`).
+- **Ключевые инварианты:** 0 `#dbeafe`/`#475569`/`#94a3b8`/`#334155` в базовых шейдерах, 0 локальных копий `dente-enamel-porcelain-${tNum}` в 16 файлах, контур `0.45→0.14`, непрерывная полупрозрачная десна с реакцией на `recessionMm`/`missing`/`implant`, пропорции корень:коронка `1.35–1.75×`, снос «кирпича 11 / тюльпана 16 / подковы 46», сохранение `viewBox="0 0 100 218"` и всех юнит-тестов.
+- **DoD:** Все 20+ сьютов одонтограммы = **`PASS`**, `web tsc = 0`, 4-State PNG + крупный стенд `16/13/11/46` До→После + **2× `flash`-критик = `ACCEPT`**.
+
+### Карточка `H-30` · ⏳ OPEN · Одонтограмма Фаза 3: Clean-Room Blender `bpy` 3D-Гибрид (52 WebP-спрайта + Клиппированные Клинические SVG-Слои, `W57C`)
+- **Том-опора:** [`08K` (Разделы 2, 4.3, 5, 6)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
+- **Скоуп:** `scripts/art/render-odontogram-teeth.py`, `apps/web/public/assets/odontogram/3d-v1/{PROVENANCE.md,*.webp}`, `apps/web/src/components/odontogram/gate0/hybrid3d/{tooth3dClipManifest.ts,Tooth3dHybridLayer.tsx,preloadOdontogram3dSprites.ts}`, интеграция в `AnatomicalTooth.tsx` и `DisplayModesToggles.tsx`.
+- **Ключевые инварианты:** Строгий юридический бан на чужие PNG Smiluster (`PROVENANCE.md` с CC0/собственными мешами!), суммарный вес атласа `<= 480 КБ`, `mix-blend-mode: multiply` для кариеса и полупрозрачные коронки поверх 3D-спрайта, Dark-mode tone-mapping без белого halo, вырезание корня при `implant`, мгновенный fallback на вектор Wheeler 2.0 (CLS = 0, `.low-spec-mode` 120 FPS).
+- **DoD:** `check:external-cdn = 0`, unit + visual regression (`4-State PNG` + молочный прикус + крупный стенд с патологиями) + **2× `flash`-критик = `ACCEPT`**.
+
+### Карточка `H-31` · ⏳ OPEN · Zero-PHI `dente_control_plane`: B2B-Биллинг, Подписанные Ed25519 Офлайн-Лицензии (`4-Stage Grace`) & Партнёрский RevShare-Движок (`W58 + W59`)
+- **Том-опора:** [`08L` (Разделы 1, 2, 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08L_SAAS_CONTROL_PLANE_LICENSING_PARTNER_REVSHARE_AND_CHAIRSIDE_TABLET_OS.md)
+- **Скоуп:** `apps/control-plane/drizzle/0001_initial_cp.sql`, `apps/control-plane/src/{billing,licensing,partners}/**`, `scripts/check-control-plane-zero-phi.mjs`, клиент проверки `LicenseTokenV2` в `electron/src/licenseVerifier.cjs`.
+- **Ключевые инварианты:** 0 байт PHI в `dente_control_plane` (CI-гейт), `LicenseTokenV2` Ed25519 + монотонный водяной знак против CMOS clock skew (`MINE-24`), 4 стадии гуманной деградации (0 блокировок открытого визита/кассы в `grace_soft`/`grace_hard`!), идемпотентный `cp_partner_ledger` с анти-фродом и `clawback_refund`.
+- **DoD:** `check:control-plane-zero-phi = EXIT 0`, 6Г-тесты всех 4 стадий Grace, Ed25519/CMOS skew и partner `clawback_refund` = **`PASS`**.
+
+### Карточка `H-32` · ⏳ OPEN · `ChairsideQuickSwitch` (PIN/NFC Смена Врача за 1.2с) & Планшетный Режим Пациента `PatientMirrorMode` (`W60`)
+- **Том-опора:** [`08L` (Разделы 3, 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08L_SAAS_CONTROL_PLANE_LICENSING_PARTNER_REVSHARE_AND_CHAIRSIDE_TABLET_OS.md)
+- **Скоуп:** `apps/api/src/routes/auth/chairsidePinRoutes.ts`, `apps/web/src/components/chairside/{ChairsideQuickSwitchModal.tsx,PatientMirrorModeOverlay.tsx,TabletSignaturePad.tsx}`, `apps/web/src/hooks/useChairsideSessionSwitch.ts`.
+- **Ключевые инварианты:** PIN хранится Argon2id/scrypt на бэке + lockout 5 попыток/15 мин в WORM `audit_events`, при смене врача обязательный автосейв черновика в Outbox + полный `queryClient.clear()` + сброс всех 5 Zustand-сторов (`0` мельканий чужого пациента!), `PatientMirrorMode` с тач-целями `>= 48×48px` под `html.tablet-chairside-shell` (не ломая ПК `>= 1280px`!) и выходом только по PIN врача.
+- **DoD:** 6Г-тест PIN lockout + сброс сторов без утечки PHI + `4-State` & Tablet (`1180×820`) PNG + **2× `flash`-критик = `ACCEPT`**.
