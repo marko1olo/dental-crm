@@ -39,10 +39,12 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	dbRaw,
+	isPgBouncerTransactionMode,
+	PG_PLAN_CACHE_MODE,
+	PG_POOL_SESSION_TIMEOUTS,
 	strictUnscopedDbTrapStorage,
 	tenantAlsStorage,
 	transactionStorage,
@@ -51,7 +53,6 @@ import {
 	type TenantDb,
 	type TenantTransaction,
 } from "./client.js";
-import type * as schema from "./schema.js";
 
 const logger = createApiLogger("dbRls");
 
@@ -130,8 +131,8 @@ export function onTenantTxCommit(fn: PostCommitHook): void {
 	}
 	try {
 		const res = fn();
-		if (res && typeof (res as Promise<void>).catch === "function") {
-			void (res as Promise<void>).catch((err) => {
+		if (res && typeof res === "object" && "catch" in res && typeof res.catch === "function") {
+			void Promise.resolve(res).catch((err) => {
 				logger.error({ err: safeLogError(err) }, "Standalone post-commit async hook failed");
 			});
 		}
@@ -173,13 +174,13 @@ export async function withSavepoint<T>(
 	tx: TenantDb,
 	callback: (savepointTx: TenantDb) => Promise<T>,
 ): Promise<T> {
-	if (typeof (tx as { transaction?: unknown }).transaction !== "function") {
+	if (typeof tx.transaction !== "function") {
 		return callback(tx);
 	}
 	const parentHooks = postCommitStorage.getStore();
 	const currentAls = tenantAlsStorage.getStore();
 	const savepointHooks: PostCommitHook[] = [];
-	const result = await (tx as NodePgDatabase<typeof schema>).transaction(
+	const result = await tx.transaction(
 		async (spTx) => {
 			const runScoped = () =>
 				transactionStorage.run(spTx, () =>
@@ -308,6 +309,29 @@ async function runLegacyReenteredTenantTx<T>(
 	}
 }
 
+async function applyTransactionLocalTenantConfig(
+	tx: TenantDb,
+	organizationId: string,
+): Promise<void> {
+	if (isPgBouncerTransactionMode()) {
+		await tx.execute(
+			sql`SELECT
+				set_config('app.current_tenant', ${organizationId}, true),
+				set_config('app.superuser_bypass', 'off', true),
+				set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true),
+				set_config('statement_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.statementTimeoutMs)}, true),
+				set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true)`,
+		);
+		return;
+	}
+	await tx.execute(
+		sql`SELECT
+			set_config('app.current_tenant', ${organizationId}, true),
+			set_config('app.superuser_bypass', 'off', true),
+			set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true)`,
+	);
+}
+
 /**
  * Executes a strictly read-only tenant transaction (`READ COMMITTED`, `READ ONLY`).
  * Reuses an active tenant transaction in RAM with 0 extra SQL round-trips when
@@ -345,9 +369,7 @@ export async function withTenantReadCtx<T>(
 
 	return dbRaw.transaction(
 		async (tx) => {
-			await tx.execute(
-				sql`SELECT set_config('app.current_tenant', ${organizationId}, true), set_config('app.superuser_bypass', 'off', true)`,
-			);
+			await applyTransactionLocalTenantConfig(tx, organizationId);
 			const store: TenantAlsStore = {
 				tx,
 				organizationId,
@@ -399,9 +421,7 @@ export async function withTenantWriteCtx<T>(
 	const postCommitHooks: PostCommitHook[] = [];
 	const result = await dbRaw.transaction(
 		async (tx) => {
-			await tx.execute(
-				sql`SELECT set_config('app.current_tenant', ${organizationId}, true), set_config('app.superuser_bypass', 'off', true)`,
-			);
+			await applyTransactionLocalTenantConfig(tx, organizationId);
 			const store: TenantAlsStore = {
 				tx,
 				organizationId,

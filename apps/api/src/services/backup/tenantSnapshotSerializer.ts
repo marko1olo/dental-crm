@@ -215,7 +215,7 @@ async function executeTenantEncryptedBackup(
 		try {
 			await pgClient.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
 			await pgClient.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('statement_timeout', '120000', true)",
+				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('statement_timeout', '120000', true), set_config('plan_cache_mode', 'force_custom_plan', true)",
 				[organizationId],
 			);
 

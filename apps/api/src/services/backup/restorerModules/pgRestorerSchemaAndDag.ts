@@ -419,6 +419,62 @@ export async function applyDeferredForeignKeysStreaming(
 	}
 }
 
+export async function syncRestoredSequencesInTx(
+	pgClient: pg.Client,
+	dag: SchemaBackupDag,
+): Promise<number> {
+	const restoredTableNames = dag.orderedTables.map((t) => t.sqlName);
+	if (restoredTableNames.length === 0) return 0;
+
+	const seqRes = await pgClient.query<{
+		seq_name: string;
+		table_name: string;
+		column_name: string;
+	}>(
+		`
+		SELECT
+			format('%I.%I', seq_ns.nspname, seq_cls.relname) AS seq_name,
+			tbl_cls.relname::text AS table_name,
+			attr.attname::text AS column_name
+		FROM pg_class seq_cls
+		JOIN pg_namespace seq_ns ON seq_ns.oid = seq_cls.relnamespace
+		JOIN pg_depend dep ON dep.objid = seq_cls.oid AND dep.deptype IN ('a', 'i')
+		JOIN pg_class tbl_cls ON tbl_cls.oid = dep.refobjid
+		JOIN pg_namespace tbl_ns ON tbl_ns.oid = tbl_cls.relnamespace
+		JOIN pg_attribute attr ON attr.attrelid = tbl_cls.oid AND attr.attnum = dep.refobjsubid
+		WHERE seq_cls.relkind = 'S'
+			AND tbl_ns.nspname = 'public'
+			AND tbl_cls.relname = ANY($1::text[])
+		`,
+		[restoredTableNames],
+	);
+
+	let syncedCount = 0;
+	for (const row of seqRes.rows) {
+		await pgClient.query("SAVEPOINT sp_sync_seq");
+		try {
+			await pgClient.query(
+				`SELECT setval($1::regclass, COALESCE((SELECT MAX(${quoteIdent(row.column_name)}) FROM "public".${quoteIdent(row.table_name)}), 1), (SELECT MAX(${quoteIdent(row.column_name)}) IS NOT NULL FROM "public".${quoteIdent(row.table_name)}))`,
+				[row.seq_name],
+			);
+			await pgClient.query("RELEASE SAVEPOINT sp_sync_seq");
+			syncedCount += 1;
+		} catch (seqErr: unknown) {
+			await pgClient.query("ROLLBACK TO SAVEPOINT sp_sync_seq");
+			await pgClient.query("RELEASE SAVEPOINT sp_sync_seq");
+			restorerLogger.debug(
+				{
+					err: safeLogError(seqErr),
+					seqName: row.seq_name,
+					tableName: row.table_name,
+				},
+				"Пропущена синхронизация sequence при восстановлении DENTETB2",
+			);
+		}
+	}
+	return syncedCount;
+}
+
 export async function queryLivePgMigrationState(
 	pgClient: pg.Client,
 ): Promise<LivePgMigrationState> {

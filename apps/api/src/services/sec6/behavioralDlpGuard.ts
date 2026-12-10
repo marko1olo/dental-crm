@@ -10,6 +10,7 @@ import {
 	type DlpPolicyResponse,
 } from "@dental/shared";
 import { and, desc, eq, gte, lte, ne, or } from "drizzle-orm";
+import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { appointments, dlpExfiltrationIncidents, users } from "../../db/schema.js";
@@ -26,6 +27,11 @@ const logger = createApiLogger("behavioralDlpGuard");
 
 const BEHAVIOR_WINDOW_MS = 60 * 60 * 1000;
 const KEYSET_WINDOW_MS = 60 * 1000;
+const BULK_LIMIT_WINDOW_MS = 5 * 60 * 1000;
+const BULK_LIMIT_MIN_PAGE_SIZE = 200;
+const BULK_LIMIT_MAX_BATCHES_5MIN = 5;
+const FOREIGN_BURST_5MIN_WINDOW_MS = 5 * 60 * 1000;
+const FOREIGN_BURST_5MIN_MAX_CARDS = 50;
 const FOREIGN_BLOCK_DURATION_MS = 60 * 60 * 1000;
 const KEYSET_BLOCK_DURATION_MS = 15 * 60 * 1000;
 const TELEGRAM_ALERT_COOLDOWN_MS = 5 * 60 * 1000;
@@ -33,8 +39,10 @@ const MAX_SAMPLE_PATIENTS = 25;
 
 interface ActorBehaviorState {
 	foreignPatientIds: Set<string>;
+	foreignCardRecentEntries: Map<string, number>;
 	foreignPatientSamples: string[];
 	keysetPageTimestamps: number[];
+	bulkLimitPageTimestamps: number[];
 	foreignSoftBlockedUntilMs: number | null;
 	keysetSoftBlockedUntilMs: number | null;
 	lastTelegramAlertAtMs: number;
@@ -55,8 +63,10 @@ function getOrCreateActorState(organizationId: string, actorUserId: string): Act
 	if (existing) return existing;
 	const created: ActorBehaviorState = {
 		foreignPatientIds: new Set<string>(),
+		foreignCardRecentEntries: new Map<string, number>(),
 		foreignPatientSamples: [],
 		keysetPageTimestamps: [],
+		bulkLimitPageTimestamps: [],
 		foreignSoftBlockedUntilMs: null,
 		keysetSoftBlockedUntilMs: null,
 		lastTelegramAlertAtMs: 0,
@@ -179,6 +189,12 @@ export async function evaluateForeignPatientAccess(params: {
 	}
 
 	state.foreignPatientIds.add(patientId);
+	for (const [seenPatientId, seenAtMs] of state.foreignCardRecentEntries.entries()) {
+		if (nowMs - seenAtMs > FOREIGN_BURST_5MIN_WINDOW_MS) {
+			state.foreignCardRecentEntries.delete(seenPatientId);
+		}
+	}
+	state.foreignCardRecentEntries.set(patientId, nowMs);
 	if (
 		state.foreignPatientSamples.length < MAX_SAMPLE_PATIENTS &&
 		!state.foreignPatientSamples.includes(patientId)
@@ -188,8 +204,11 @@ export async function evaluateForeignPatientAccess(params: {
 	actorBehaviorMap.set(actorStateKey(organizationId, principal.userId), state);
 
 	const observedCount = state.foreignPatientIds.size;
+	const recent5MinCount = state.foreignCardRecentEntries.size;
 	const thresholdValue = resolved.policy.foreignCardsHourlyLimit;
-	if (observedCount >= thresholdValue) {
+	const exceededHourly = observedCount >= thresholdValue;
+	const exceeded5MinBurst = recent5MinCount > FOREIGN_BURST_5MIN_MAX_CARDS;
+	if (exceededHourly || exceeded5MinBurst) {
 		const softBlockedUntil = new Date(nowMs + FOREIGN_BLOCK_DURATION_MS);
 		state.foreignSoftBlockedUntilMs = softBlockedUntil.getTime();
 		const triggerKind: DlpIncidentTriggerKind =
@@ -200,13 +219,13 @@ export async function evaluateForeignPatientAccess(params: {
 			wasInActorSchedule: false,
 			errorCode: DlpForeignCardLimitReached,
 			message:
-				"Превышен часовой лимит обращений к карточкам пациентов вне вашего расписания. Инцидент зафиксирован и передан владельцу клиники; пациенты из вашего расписания остаются доступны.",
+				"Превышен лимит обращений к карточкам пациентов вне вашего расписания. Инцидент зафиксирован и передан владельцу клиники; пациенты из вашего расписания остаются доступны.",
 			incidentToPersist: {
 				organizationId,
 				actorUserId: principal.userId,
 				triggerKind,
-				observedCount,
-				thresholdValue,
+				observedCount: exceededHourly ? observedCount : recent5MinCount,
+				thresholdValue: exceededHourly ? thresholdValue : FOREIGN_BURST_5MIN_MAX_CARDS,
 				samplePatientIds: [...state.foreignPatientSamples],
 				softBlockedUntil,
 				ipAddress,
@@ -224,6 +243,7 @@ export async function evaluateKeysetPatientsScrape(params: {
 	principal: Pick<VerifiedPrincipal, "authMode" | "role" | "userId"> | null | undefined;
 	hasCursor: boolean;
 	hasSearchFilter: boolean;
+	requestedLimit?: number | undefined;
 	ipAddress: string | null;
 	userAgent: string | null;
 	tx: TenantDb;
@@ -233,12 +253,17 @@ export async function evaluateKeysetPatientsScrape(params: {
 		principal,
 		hasCursor,
 		hasSearchFilter,
+		requestedLimit,
 		ipAddress,
 		userAgent,
 		tx,
 	} = params;
 
-	if (!hasCursor || hasSearchFilter) {
+	const isBulkLimitBatch =
+		requestedLimit !== undefined && requestedLimit >= BULK_LIMIT_MIN_PAGE_SIZE;
+	const isUnfilteredKeysetPage = hasCursor && !hasSearchFilter;
+
+	if (!isUnfilteredKeysetPage && !isBulkLimitBatch) {
 		return { allowed: true, wasInActorSchedule: false };
 	}
 
@@ -255,8 +280,45 @@ export async function evaluateKeysetPatientsScrape(params: {
 			wasInActorSchedule: false,
 			errorCode: DlpKeysetScrapeThrottled,
 			message:
-				"Обнаружен частый последовательный перебор списка пациентов без фильтра поиска. Используйте поиск по ФИО или телефону.",
+				"Обнаружен частый последовательный перебор списка пациентов. Используйте точный поиск по ФИО или телефону.",
 		};
+	}
+
+	if (isBulkLimitBatch) {
+		state.bulkLimitPageTimestamps = state.bulkLimitPageTimestamps.filter(
+			(ts) => nowMs - ts <= BULK_LIMIT_WINDOW_MS,
+		);
+		state.bulkLimitPageTimestamps.push(nowMs);
+		actorBehaviorMap.set(actorStateKey(organizationId, principal.userId), state);
+
+		const bulkObserved = state.bulkLimitPageTimestamps.length;
+		if (bulkObserved > BULK_LIMIT_MAX_BATCHES_5MIN) {
+			const softBlockedUntil = new Date(nowMs + KEYSET_BLOCK_DURATION_MS);
+			state.keysetSoftBlockedUntilMs = softBlockedUntil.getTime();
+			return {
+				allowed: false,
+				wasInActorSchedule: false,
+				errorCode: DlpKeysetScrapeThrottled,
+				message:
+					"Сработала защита от массовой выгрузки списка пациентов (серия крупных запросов limit >= 200). Инцидент передан владельцу клиники.",
+				incidentToPersist: {
+					organizationId,
+					actorUserId: principal.userId,
+					triggerKind: "keyset_scrape_burst",
+					observedCount: bulkObserved,
+					thresholdValue: BULK_LIMIT_MAX_BATCHES_5MIN,
+					samplePatientIds: [],
+					softBlockedUntil,
+					ipAddress,
+					userAgent,
+					notifyOwnerTelegram: resolved.policy.notifyOwnerTelegram,
+				},
+			};
+		}
+	}
+
+	if (!isUnfilteredKeysetPage) {
+		return { allowed: true, wasInActorSchedule: false };
 	}
 
 	state.keysetPageTimestamps = state.keysetPageTimestamps.filter(
@@ -317,6 +379,18 @@ export async function recordDlpIncidentInTx(
 	if (!inserted) {
 		throw new Error("Не удалось зафиксировать инцидент безопасности DLP в БД.");
 	}
+
+	await recordAuditEventInDb(
+		incident.organizationId,
+		{
+			entityType: "dlp_exfiltration_incident",
+			entityId: inserted.id,
+			action: "blocked",
+			reason: `trigger=${incident.triggerKind};observed=${incident.observedCount}/${incident.thresholdValue}`,
+			actorUserId: incident.actorUserId,
+		},
+		tx,
+	);
 
 	return serializeDlpIncidentRow(inserted);
 }

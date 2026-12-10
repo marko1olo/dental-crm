@@ -53,6 +53,33 @@ registerMoneyTypeParsers();
 const DEFAULT_LOCK_TIMEOUT_MS = 5000;
 const DEFAULT_IDLE_IN_TX_TIMEOUT_MS = 25000;
 
+export const PG_PLAN_CACHE_MODE = "force_custom_plan" as const;
+
+export function isPgBouncerTransactionMode(
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	if (env.PGBOUNCER_TRANSACTION_MODE === "1") {
+		return true;
+	}
+	const mode = env.DENTE_PGBOUNCER_MODE?.trim().toLowerCase();
+	return mode === "transaction";
+}
+
+export function sanitizeQueryForPgBouncer(
+	queryArg: unknown,
+	pgBouncerTxMode = isPgBouncerTransactionMode(),
+): unknown {
+	if (!pgBouncerTxMode || typeof queryArg !== "object" || queryArg === null) {
+		return queryArg;
+	}
+	if ("name" in queryArg && Reflect.get(queryArg, "name") !== undefined) {
+		const cloned: Record<string, unknown> = { ...queryArg };
+		delete cloned.name;
+		return cloned;
+	}
+	return queryArg;
+}
+
 function parseSessionTimeoutMs(raw: string | undefined, fallbackMs: number): number {
 	if (raw === undefined || raw.trim() === "") {
 		return fallbackMs;
@@ -75,11 +102,20 @@ const idleInTransactionTimeoutMs = parseSessionTimeoutMs(
 	DEFAULT_IDLE_IN_TX_TIMEOUT_MS,
 );
 
+export const PG_POOL_SESSION_TIMEOUTS = {
+	statementTimeoutMs,
+	lockTimeoutMs,
+	idleInTransactionTimeoutMs,
+} as const;
+
 export const PG_POOL_SESSION_OPTIONS = [
 	`-c statement_timeout=${statementTimeoutMs}`,
 	`-c lock_timeout=${lockTimeoutMs}`,
 	`-c idle_in_transaction_session_timeout=${idleInTransactionTimeoutMs}`,
+	`-c plan_cache_mode=${PG_PLAN_CACHE_MODE}`,
 ].join(" ");
+
+const pgBouncerTransactionModeAtBoot = isPgBouncerTransactionMode();
 
 /*
  * ПОЧЕМУ allowExitOnIdle ТОЛЬКО В АВТОМАТИЧЕСКИХ ПРОГОНАХ: каждый простаивающий
@@ -104,7 +140,10 @@ export const pool = new pg.Pool({
 	idleTimeoutMillis: hddPoolConfig.idleTimeoutMillis,
 	connectionTimeoutMillis: hddPoolConfig.connectionTimeoutMillis,
 	allowExitOnIdle: hddPoolConfig.allowExitOnIdle,
-	options: PG_POOL_SESSION_OPTIONS,
+	// MINE-36: Under PgBouncer transaction pooling, startup `-c` options may be rejected
+	// unless whitelisted in ignore_startup_parameters. In that mode, plan_cache_mode and
+	// timeouts are applied transaction-locally via `set_config(..., true)` inside rls.ts.
+	...(pgBouncerTransactionModeAtBoot ? {} : { options: PG_POOL_SESSION_OPTIONS }),
 });
 
 const instrumentedClients = new WeakSet<object>();
@@ -119,6 +158,9 @@ function instrumentPoolClient(client: object): void {
 	}
 	instrumentedClients.add(client);
 	function instrumentedPgQuery(this: unknown, ...args: unknown[]): unknown {
+		if (args.length > 0) {
+			args[0] = sanitizeQueryForPgBouncer(args[0]);
+		}
 		const sqlText = extractSqlTextFromQueryArgs(args[0]);
 		const startedAt = performance.now();
 		const capturedStore = getDbTelemetryStore();

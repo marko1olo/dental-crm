@@ -1,0 +1,138 @@
+# 🔌 Том 08H — Библия Интеграций «Из Коробки»: РФ + СНГ + Мир (6 Универсальных Адаптерных Шин + Волны `W49–W52`)
+
+> **Статус:** Канонический Инженерный Том №8 (`08H`, дополняет `08A..08G`)
+> **Дата:** `2026-12-10` | **Область действия:** Волны **`W49` (РФ Платежи/АТС/Мессенджеры)**, **`W50` (Агрегаторы и Карты РФ/СНГ)**, **`W51` (Облачные ККТ, 1С EnterpriseData, ЭДО Диадок/СБИС, СНГ Кассы)**, **`W52` (Запад/MENA, CalDAV, HL7 FHIR R4, Open Platform `n8n`/`Make`/`Zapier`)**
+> **Ключевой архитектурный принцип:** **0 «зоопарка кривых велосипедов»!** Любой сторонний сервис — от Т-Банка и МегаФона до Wazzup24, Яндекс Карт, Kaspi QR, Payme, СККО и Stripe — подключается строго через один из **6 универсальных контрактов-адаптеров** с единым `outboundCircuitBreaker`, `ssrfSafeFetch`, UUIDv7 `Idempotency-Key`, шифрованием секретов через `clinicSecretVaultService` (`DPAPI`/`KeyRing`), Zero-PHI логгером и обязательными 6Г-тестами на реальных фикстурах протокола.
+
+---
+
+## 0. Аудит Реального Покрытия в `HEAD` vs Целевая Матрица «Из Коробки»
+
+| Домен интеграции | Уже в бою (`HEAD = c10203ed19`) | Добавить в `W49–W52` (Приоритет по деньгам клиник) |
+|---|---|---|
+| **1. Онлайн-эквайринг и оплаты** | Сбербанк Эквайринг, СБП QR (вебхуки + возвраты), выписки `1СClientBankExchange` | **P0 РФ:** Т-Банк (Тинькофф EACQ v2), ЮKassa API v3, Альфа-Банк, Точка; **P1 СНГ:** Kaspi QR / Kaspi Pay (РК), Payme / Click / Uzum (РУз), ЕРИП / Белкарт (РБ); **P2 Мир:** Stripe, Adyen, Tabby / Tamara (ОАЭ) |
+| **2. Телефония / ВАТС** | Mango Office, Zadarma, UIS/CoMagic, Asterisk AMI | **P0 РФ:** МегаФон ВАТС, Билайн ОАТС, МТС Exolve, Sipuni, Ростелеком; **P2 Мир:** Twilio Voice |
+| **3. Мессенджеры и рассылки** | Telegram, WhatsApp (базовый), VK, **MAX**, SMS, Email, WebPush | **P0 РФ (как реально подключают WA):** **Wazzup24 API v3**, **Green-API**, **Pact**, **Radist.Online**, SMSC / SMS.ru; **P2 Мир:** Twilio WhatsApp Business, Postmark / SendGrid |
+| **4. Агрегаторы и Геосервисы** | ПроДокторов + МедФлекс (слоты + HMAC + бронь), Flexbe | **P0 РФ:** **Яндекс Карты / Яндекс Медицина (YML + Booking API)**, **2ГИС**, **СберЗдоровье (DocDoc)**, **НаПоправку**; **P1 СНГ:** iDoctor.kz (РК), 103.by (РБ) |
+| **5. ККТ, 1С, ЭДО и Мед-обмен** | Атол (ДТО10/TCP/Онлайн v5), Штрих-М, Эвотор, kkmserver, ФФД 1.2 TLV, ЕГИСЗ, МДЛП, 1С CommerceML, DaData | **P1 РФ:** CloudKassir, Комтет Касса, МодульКасса, LifePay; **1С:Бухгалтерия 3.0 EnterpriseData XML**; **ЭДО Контур.Диадок / СБИС** (УПД с ЗТЛ/поставщиками); **P1 СНГ:** WebKassa API v2 (РК), Soliq/Multikassa (РУз), СККО/iKassa (РБ); **P2 Мир:** Google/Apple CalDAV, HL7 FHIR R4, ZATCA/TSE |
+| **6. Универсальная шина (500+ CRM/Аналитик)** | Базовый `openPlatform/webhooksService.ts` | **P0/P1:** Подписанные вебхуки (`HMAC-SHA256` + retry + DLQ), публичный `@dente/sdk`, **готовые ноды `n8n` / `Make` / `Zapier`**, коробочные рецепты для **amoCRM, Битрикс24, Roistat, Calltouch, Google Sheets** |
+
+---
+
+## РАЗДЕЛ 1 (ВОЛНА `W49A`). ШИНА ЭКВАЙРИНГА И ОНЛАЙН-ОПЛАТ (`AcquiringProviderAdapter`)
+
+### 1.1. Единый Интерфейс Адаптера (`apps/api/src/services/acquiring/acquiringProviderAdapter.ts`)
+Каждый платёжный шлюз реализует строго единый контракт, подключаемый в `PaymentFiscalSaga` (никогда не держа открытую PG TX во время HTTP-вызова к банку!):
+- `createPaymentLink(input: { organizationId, invoiceId, idempotencyKeyUuidV7, amountKopecks: bigint, currency: CurrencyCode, customerContact, receiptItems: MixedVatAllocatedLineBigInt[], returnUrl, metadata }): Promise<{ providerPaymentId, confirmationUrl, qrPayload?, expiresAtIso }>`
+- `checkPaymentStatus(providerPaymentId): Promise<{ status: "pending" | "waiting_for_capture" | "succeeded" | "canceled", paidKopecks: bigint, paidAtIso?, rrn?, authCode? }>`
+- `refundPayment(input: { providerPaymentId, idempotencyKeyUuidV7, refundKopecks: bigint, refundItems: MixedVatAllocatedLineBigInt[], reason }): Promise<{ providerRefundId, status }>`
+- `verifyAndParseWebhook(rawBodyBuffer, headers, vaultSecret): VerifiedAcquiringWebhookEvent` — **обязательная проверка криптоподписи (HMAC/SHA-256 Token) + allowlist IP провайдера**, `401` при любом несоответствии, затем короткая PG TX с `SELECT ... FROM payment_execution_sagas WHERE provider_payment_id = $1 FOR UPDATE` для 100% идемпотентности!
+
+### 1.2. Точные Спецификации Провайдеров РФ (Проверено на 2025–2026 гг.)
+1. **Т-Банк (Тинькофф EACQ API v2 — `https://securepay.tinkoff.ru/v2/`):**
+   - **Методы:** `POST /v2/Init`, `POST /v2/GetState`, `POST /v2/Cancel` (частичный/полный возврат), `POST /v2/GetQr` (СБП через Т-Банк).
+   - **Подпись `Token`:** строго SHA-256 от конкатенации значений всех корневых скалярных полей запроса + `Password` терминала, отсортированных по ключу в алфавитном порядке (вложенные объекты `Receipt`, `DATA` в расчёт `Token` НЕ включаются!). Та же проверка на каждом входящем webhook-уведомлении (`Status: CONFIRMED | REFUNDED | PARTIAL_REFUNDED | REJECTED`).
+   - **Чек ФФД 1.2 (`Receipt.FfdVersion = "1.2"`):** суммы передаются целыми копейками (`Amount: Number(kopecks)` после проверки `<= MAX_SAFE_INTEGER` из `hamiltonAllocator.ts`, с железным инвариантом `SUM(Items.Amount) === Amount`!).
+   - **Ставки НДС 2025–2026 (176-ФЗ):** `none` (медуслуги ст. 149 НК), `vat0`, **`vat5`** (УСН 5%), **`vat7`** (УСН 7%), **`vat105`** (расчётная 5/105 для авансов!), **`vat107`** (расчётная 7/107 для авансов!), `vat10`, `vat20` / `vat22`.
+   - **Анти-грабли:** если клиника бьёт чек через **свою локальную ККТ Атол**, в Т-Банк объект `Receipt` НЕ передаётся (иначе пробьются 2 одинаковых чека в ФНС — двойной оборот!). В настройках клиники явный переключатель `fiscalizationOwner: "local_kkt" | "acquirer_cloud_kkt"` с жёсткой защитой от двойного чека.
+2. **ЮKassa API v3 (`https://api.yookassa.ru/v3/`):**
+   - **Авторизация:** HTTP Basic (`shopId:secretKey`) из `clinicSecretVaultService`, **обязательный заголовок `Idempotence-Key: <UUIDv7>`** на каждом `POST /v3/payments` и `POST /v3/refunds`!
+   - **Формат сумм:** строгая десятичная строка с точкой (`formatKopecksDecimalString(amountKopecks)` → `"1050.00"`), `quantity` — строка с 3 знаками (`"1.000"`). **0 `Number / 100`!**
+   - **Актуальные `vat_code` (2025–2026):** `1` = Без НДС (ст. 149), `2` = 0%, `3` = 10%, `4` = 20%/22%, `5` = 10/110, `6` = 20/120, **`7` = 5% УСН**, **`8` = 7% УСН**, **`9` = 5/105 аванс**, **`10` = 7/107 аванс**.
+   - **Вебхуки:** проверка принадлежности IP официальным подсетям ЮKassa + обязательный обратный запрос `GET /v3/payments/{id}` перед зачислением в леджер (защита от подмены тела вебхука!).
+3. **Альфа-Банк (`pay.alfabank.ru/payment/rest/`) и Точка Банк (`enter.tochka.com/uapi/acquiring/v1.0/`):**
+   - Поддержка оплаты по ссылке (отправка пациенту в Telegram/MAX/WhatsApp/SMS за 2 клика из карточки счёта или плана лечения!), СБП QR и автоматического забора суточной выписки эквайринга для сверки с кассовой сменой (`acquiring-reconcile`, комиссия банка vs сумма на расчётный счёт).
+4. **СНГ и Мир (`Kaspi`, `Payme`, `Click`, `Uzum`, `ЕРИП`, `Stripe`, `Tabby/Tamara`):**
+   - **Kaspi Pay / Kaspi QR (`KZ`):** генерация QR-счёта на терминале/экране администратора, polling/webhook статуса `Processed`, привязка к `WebKassa API v2`.
+   - **Payme / Click / Uzum (`UZ`):** JSON-RPC / REST callback-и (`CheckPerformTransaction`, `CreateTransaction`, `PerformTransaction`, `CancelTransaction`), передача 17-значного `ИКПУ (MXIK)` и `package_code` в блок `detail.items` для автоматической фискализации `soliq.uz`!
+   - **Stripe (`EU`/`US`/`AE`):** `PaymentIntent` + `Stripe-Signature` webhook verification + `Idempotency-Key`; **Tabby / Tamara (`AE`/`SA`)**: BNPL-рассрочка на 4 платежа прямо из сметы имплантации/элайнеров!
+
+---
+
+## РАЗДЕЛ 2 (ВОЛНА `W49B`). ШИНА ОБЛАЧНЫХ АТС И ТЕЛЕФОНИИ (`TelephonyProviderAdapter`)
+
+### 2.1. Почему клиники бросают CRM из-за телефонии
+В 70% региональных стоматологий РФ стоит не дорогой Mango Office, а корпоративная ВАТС от сотового оператора (**МегаФон ВАТС** за 1 500 ₽/мес или **Билайн ОАТС**), либо **МТС Exolve**, **Sipuni**, **Ростелеком**. Если при входящем звонке у администратора НЕ всплывает карточка пациента («Иван Петров, долг 0 ₽, запись завтра в 11:00 у д-ра Соколовой, последний визит — чистка 7 мес. назад»), а пропущенные звонки не падают в задачи перезвона — клиника теряет **15–25% первичных обращений**!
+
+### 2.2. Контракт Адаптеров Второго Эшелона (`apps/api/src/services/telephony/providers/`)
+Каждый новый провайдер реализует `ITelephonyProviderAdapter` и подключается в существующий `telephonyGatewayService.ts` + `callerLookupService.ts` + `missedCallRescueEngine.ts`:
+1. **МегаФон ВАТС (`megafonVpbxAdapter.ts`):**
+   - Входящий webhook (`cmd=event` — `INCOMING`, `ACCEPTED`, `COMPLETED`, `CANCELLED`; `cmd=history` с ссылкой на `.mp3` запись; `cmd=contact` для отдачи имени пациента прямо на SIP-телефон администратора!).
+   - Проверка `crm_token` в timing-safe сравнении (`crypto.timingSafeEqual`).
+   - Исходящий click-to-call (`cmd=makeCall`) по клику на телефон в карточке пациента.
+2. **Билайн ОАТС (`beelineVpbxAdapter.ts`):**
+   - `X-MPBX-API-AUTH-TOKEN` из Vault, подписка `POST /apis/portal/subscription` (Xsi-Events XML/JSON), загрузка записей `GET /apis/portal/v2/records/{id}/download` строго через наш `streamingRecordingDownloader.ts` (потоковая выгрузка с лимитом размера, 0 `Buffer.concat` OOM на 4 ГБ ПК!).
+3. **МТС Exolve (`mtsExolveAdapter.ts`), Sipuni (`sipuniAdapter.ts`), Ростелеком ВАТС (`rostelecomVpbxAdapter.ts`) и Twilio (`twilioVoiceAdapter.ts` для мира):**
+   - Единый нормализатор номеров `E.164` (`+7...`, `+77...` KZ, `+998...` UZ, `+375...` BY, `+971...` AE) + `Pre-STT Spam Guard` (`< 8с` или явный робот не сжигают бюджет транскрипции!).
+   - Все звонки длиннее 20с (при включённой функции в `Settings` и согласии) прогоняются через локальный **`GigaAM-v3`** / облачный STT и 5-точечный чеклист качества администратора (поприветствовал → выявил боль → назвал вилку/преимущества → предложил 2 слота → записал!).
+
+---
+
+## РАЗДЕЛ 3 (ВОЛНА `W49C`). ШИНА МЕССЕНДЖЕРОВ И WHATSAPP-МОСТОВ РФ (`MessengerBridgeAdapter`)
+
+### 3.1. Главная реальность РФ 2025–2026: WhatsApp через мосты + MAX + Telegram + `41-ФЗ`
+В РФ клиника практически не может напрямую оплатить Meta WhatsApp Business API зарубежной картой — **90% клиник подключают WhatsApp и Telegram через Wazzup24, Green-API, Pact или Radist.Online**, плюс растёт доля нового российского мессенджера **MAX** (у нас `maxTransport.ts` уже есть!) и **VK**.
+
+### 3.2. Конкретные Коннекторы и Защита от Банов (`apps/api/src/services/communications/bridges/`)
+1. **Wazzup24 API v3 (`wazzup24Adapter.ts`):**
+   - Базовый URL `https://api.wazzup24.com/v3/`, авторизация `Authorization: Bearer {apiKey}` (из `clinicSecretVaultService`).
+   - Автонастройка вебхуков `PATCH /v3/webhooks` (`messagesAndStatuses: true`), быстрый ответ `200 OK` за `< 150ms` (постановка в очередь/транзакцию без тяжелой обработки в теле ответа; таймаут Wazzup = 30с!).
+   - Отправка `POST /v3/message` с обязательным **`crmMessageId`** (наш UUIDv7) — если при ретрае Wazzup вернул `400 repeatedCrmMessageId`, адаптер трактует это как **идемпотентный успех** (0 двойных сообщений пациенту!).
+   - Поддержка типов `whatsapp`, `telegram`, `viber`, статусов `sent / delivered / read / failed` и WABA-шаблонов.
+2. **Green-API (`greenApiAdapter.ts`), Pact (`pactAdapter.ts`) и Radist.Online (`radistAdapter.ts`):**
+   - Единый интерфейс `IMessengerBridgeAdapter` (`sendText`, `sendMedia`, `parseInboundWebhook`, `mapDeliveryStatus`).
+   - **Анти-Бан Щит для серых WhatsApp-каналов:** при отправке кампаний (напоминания на профгигиену) автоматический token-bucket троттлинг (не чаще 1 сообщения в 12–25 сек со случайным jitter, запрет ночных отправок через `isQuietHoursInClinicTz` из `clinicTime.ts`!).
+3. **Юридический замок `41-ФЗ` + `152-ФЗ` + `clinicalSecrecyPatterns`:**
+   - Перед КАЖДОЙ отправкой во внешний мессенджер `RevenueDispatchGate` проверяет: (а) флаг отдельного согласия пациента на мессенджеры, (б) фильтр врачебной тайны (`0` названий диагнозов, МКБ-10, снимков зубов, слов «пульпит/киста/ВИЧ/гепатит» в тексте напоминания — только «Напоминаем о визите завтра в 14:00 к врачу Соколовой А.В.»!), (в) клиника в режиме `rfMessengersOnly = true` автоматически маршрутизирует трафик строго в **WebPush (0 ₽) → MAX → VK → SMS**.
+4. **SMS-шлюзы РФ и Мира:** прямые коннекторы **SMSC.ru**, **SMS.ru**, **МТС Маркетолог** и **Twilio** (fallback, если пациент не прочитал Push/Telegram/MAX за 2 часа до визита).
+
+---
+
+## РАЗДЕЛ 4 (ВОЛНА `W50`). ШИНА АГРЕГАТОРОВ, КАРТ И ТРАФИКА ПАЦИЕНТОВ (`AggregatorBookingAdapter`)
+
+### 4.1. Почему агрегаторы и карты — это «кислород» для новой клиники
+ПроДокторов, Яндекс Карты, 2ГИС, СберЗдоровье и НаПоправку приносят частным стоматологиям **от 40% до 70% первичных пациентов**. Если клиника тратит 200 000 ₽/мес на продвижение в Яндекс Картах, а пациент не может нажать «Записаться на 16:30» прямо в карточке карты — клиника теряет половину денег.
+
+### 4.2. Пять Обязательных Коннекторов (`apps/api/src/routes/integrations/aggregators/`)
+Все агрегаторы работают через единый доменный движок `AggregatorSlotCoordinator`:
+- **Нулевые двойные записи:** бронирование слота всегда идёт через PG18 транзакцию с `SELECT ... FROM doctor_shifts ... FOR UPDATE SKIP LOCKED` + `EXCLUDE USING gist` по `(doctor_id, tstzrange(starts_at, ends_at))`.
+- **Zero-PHI в публичных фидах:** наружу отдаются ТОЛЬКО `clinicId`, `doctorId`, `doctorName`, `specialty`, `servicePriceKopecks` и свободные окна времени (`ISO-8601` в `clinicTimezone`) — **ни одного имени/телефона занятых пациентов!**
+- **Автоматический UTM и ROI:** каждый визит из агрегатора получает `acquisitionChannel` (`yandex_maps` / `2gis` / `prodoctorov` / `sberhealth` / `napopravku` / `idoctor_kz`), чтобы владелец в отчёте видел: *«Яндекс Карты принесли 28 первичных → 19 остались на лечение → 840 000 ₽ выручки»*.
+
+Конкретные протоколы:
+1. **Яндекс Карты & «Яндекс Медицина» (`yandexMapsBookingAdapter.ts`):**
+   - **Два контура (актуально на 2025–2026 гг.):**
+     - *Контур A (Яндекс Медицина / Поиск):* генерация кэшируемого **YML-фида** (`/api/public/feeds/:orgSlug/yandex-medicine.yml`) с врачами, стажем, ценами на первичную консультацию, отзывами и deep-link на свободные слоты.
+     - *Контур B (Maps Booking Partners API):* синхронизация свободных слотов по врачам/филиалам + **обязательная передача фактов нажатия «Записаться»** (требование Яндекса с апреля 2025 г.!) + учёт флага возмездного договора с Яндекс Бизнесом (с февраля 2026 г.).
+2. **2ГИС Онлайн-Запись (`twoGisBookingAdapter.ts`):** webhook-интеграция виджета записи прямо из карточки филиала в 2ГИС в наше расписание с автоподтверждением.
+3. **СберЗдоровье / DocDoc (`sberHealthAdapter.ts`) & НаПоправку (`naPopravkuAdapter.ts`):** двусторонняя синхронизация слотов + создание записи + обновление статуса визита (`visited` / `canceled` / `no_show` — критично, чтобы клиника НЕ платила комиссию агрегатору за неявившегося пациента!).
+4. **СНГ Агрегаторы:** `iDoctor.kz` (Казахстан) и `103.by` (Беларусь) поверх того же `AggregatorSlotCoordinator`.
+
+---
+
+## РАЗДЕЛ 5 (ВОЛНЫ `W51–W52`). ОБЛАЧНЫЕ ККТ, 1С ENTERPRISEDATA, ЭДО ДИАДОК/СБИС, КАЛЕНДАРИ И OPEN PLATFORM `n8n`
+
+### 5.1. Волна `W51` — Фискалка 2-го Эшелона, Бухгалтерия 1С и ЭДО (РФ + СНГ)
+1. **Облачные ККТ РФ (в дополнение к Атол Онлайн v5 и Эвотор в `cloudFiscalProviders.ts`):**
+   - **CloudKassir** (`api.cloudpayments.ru/kkt/receipt`, Basic Auth + `X-Request-ID`), **Комтет Касса** (`kassa.komtet.ru`, HMAC-MD5 подпись, `vat: 5 / 7 / 105 / 107 / no`), **МодульКасса** (`service.modulpos.ru`), **LifePay**. Все берут уже разбитые позиции из SSOT `hamiltonAllocator.ts`!
+2. **1С:Бухгалтерия 3.0 (`EnterpriseData XML 1.15+`) (`enterpriseData1cExporter.ts`):**
+   - Выгрузка по периоду: сводные отчёты о розничных продажах (разбивка Нал / Эквайринг / СБП / Авансы / ДМС), начисленная зарплата врачей и ассистентов (для ведомости в 1С:ЗУП / Бухгалтерии), приходные накладные от поставщиков расходников и акты выполненных работ ЗТЛ. **0 ручного перебивания бухгалтером в конце месяца!**
+3. **ЭДО Контур.Диадок и СБИС (`edoDocumentsAdapter.ts`):**
+   - Автоматический приём и отправка формализованных УПД 5.03 (Приказ ФНС № ЕД-7-26/970@): (а) приём накладных от поставщиков имплантатов/анестетиков сразу на склад FEFO + автоподхват кодов GS1/МДЛП; (б) отправка/подписание актов с внешними зуботехническими лабораториями (`DENTE Lab OS`) и страховыми компаниями ДМС!
+4. **СНГ-кассы (`W51B`):** полноценные боевые клиенты **`WebKassa API v2` (`KZ`)**, **`Soliq / Multikassa` (`UZ`, с 17-зн. ИКПУ и 14-зн. ПИНФЛ)** и **`СККО / iKassa` (`BY`, с учётом Пост. № 924/16 и отсрочки `<200 м²` до 01.03.2029)**.
+
+### 5.2. Волна `W52` — Мир, Календари и Универсальная Шина `Open Platform + n8n / Make / Zapier`
+1. **Двусторонний Google Calendar & Apple iCloud CalDAV (`calendarSyncService.ts`):**
+   - Огромный «вау-фактор» для соло-врачей и главных врачей: записи клиники появляются в нативном календаре iPhone/Android (в **Zero-PHI режиме** по умолчанию: `«Приём · Кресло 1 · Терапия (60 мин)»` без ФИО и телефона в облаке Google/Apple!), а личная блокировка времени в календаре врача автоматически закрывает слот в расписании DENTE.
+2. **Универсальная Шина Событий (`Open Platform Webhooks v1` + готовый пакет `n8n-nodes-dente`):**
+   - Вместо того чтобы писать отдельные костыли под **amoCRM, Битрикс24, Roistat, Calltouch, Slack, Notion, Google Sheets, HubSpot, Pipedrive**, даём 18 типизированных подписанных событий (`patient.created`, `appointment.created/rescheduled/completed/no_show`, `plan.created/approved`, `payment.succeeded/refunded`, `call.missed`, `lab_order.ready`, `review.negative_intercepted`) с `HMAC-SHA256`, `X-Dente-Delivery-Id` (UUIDv7), экспоненциальным retry + Dead Letter Queue UI и **готовыми JSON-шаблонами для `n8n` / `Make`** (подключение amoCRM или Битрикс24 за 15 минут!).
+3. **Международный Мед-Обмен (`HL7 FHIR R4`):** экспорт/импорт `Patient`, `Encounter`, `DiagnosticReport`, `DocumentReference` для зарубежных клиник (`EU`/`UAE`/`US`) и страховых шлюзов.
+
+---
+
+## 🚨 ГДЕ НЕЛЬЗЯ КОСЯЧИТЬ ПРИ РЕАЛИЗАЦИИ ИНТЕГРАЦИЙ (ЧЕКЛИСТ ДЛЯ НЕОНОВ И ГИДРОГЕНОВ)
+1. **НИКОГДА не держи транзакцию PostgreSQL открытой во время HTTP-вызова к банку, АТС, Wazzup, Яндексу или 1С!** Строго паттерн: `Короткая Write TX (status='pending') -> Внешний HTTP с AbortController (timeout <= 10s) -> Короткая Write TX (status='succeeded'|'failed')`!
+2. **НИКОГДА не верь входящему webhook без криптоподписи (HMAC/SHA-256 Token) + проверки `Idempotency`!** Повторный вебхук от банка/Wazzup/Яндекса — норма, а не ошибка; он обязан вернуть `200 OK` без создания дубля платежа или дубля записи.
+3. **НИКОГДА не печатай 2 чека на 1 онлайн-оплату!** При подключении Т-Банка / ЮKassa жёстко проверяй `fiscalizationOwner` — либо чек бьёт шлюз (передаём `Receipt`), либо наша ККТ (НЕ передаём `Receipt` в шлюз).
+4. **НИКОГДА не храни чужие API-ключи в открытом виде в БД/логах/фронте!** Строго `clinicSecretVaultService` (шифрование `KeyRing` / Windows DPAPI), на фронт отдаётся только маска `••••9f2a` + кнопка «Проверить подключение».
+5. **НИКОГДА не отправляй диагнозы/снимки/ФИО в публичные фиды (Яндекс/2ГИС/ПроДокторов), Google Calendar по умолчанию и незащищённые SMS/мессенджеры!**

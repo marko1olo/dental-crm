@@ -3,7 +3,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { PassThrough } from "node:stream";
+import { PassThrough, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import type pg from "pg";
@@ -34,12 +34,72 @@ import {
 	queryLivePgForeignKeys,
 	queryNonDeletableTables,
 	restorerLogger,
+	syncRestoredSequencesInTx,
 	writeDeferredLinkLine,
 } from "./pgRestorerSchemaAndDag.js";
 
 const LEGACY_V1_HEADER_LEN = 36; // 8B "DENTETB1" + 12B IV + 16B AuthTag
 const BACKUP_V2_FLAG_HAS_KID = 0x02;
 const BACKUP_V2_MAX_KID_LEN = 128;
+
+export class DenteBackupIntegrityError extends Error {
+	readonly code = "ERR_BACKUP_INTEGRITY_FAILED";
+
+	constructor(message: string, options?: { cause?: unknown }) {
+		super(message, options);
+		this.name = "DenteBackupIntegrityError";
+	}
+}
+
+/**
+ * Этап 0 (Zero-OOM Pre-TX Integrity Verification):
+ * Потоково проверяет AES-256-GCM AuthTag и AAD заголовка архива DENTETB2
+ * строго ДО открытия BEGIN и ДО любых DELETE/INSERT в PostgreSQL 18.
+ * Не использует fs.readFileSync и не буферизует архив в памяти.
+ */
+export async function verifyDenteTb2ArchiveIntegrityStreaming(params: {
+	readonly archivePath: string;
+	readonly archiveSize: number;
+	readonly headerLen: number;
+	readonly headerBuf: Buffer;
+	readonly iv: Buffer;
+	readonly authTagBuf: Buffer;
+	readonly candidateKey: Buffer;
+}): Promise<void> {
+	const {
+		archivePath,
+		archiveSize,
+		headerLen,
+		headerBuf,
+		iv,
+		authTagBuf,
+		candidateKey,
+	} = params;
+	const decipher = crypto.createDecipheriv("aes-256-gcm", candidateKey, iv);
+	decipher.setAAD(headerBuf);
+	decipher.setAuthTag(authTagBuf);
+
+	const cipherEnd = archiveSize - BACKUP_V2_GCM_TAG_LEN - 1;
+	const readStream =
+		cipherEnd >= headerLen
+			? fs.createReadStream(archivePath, {
+					start: headerLen,
+					end: cipherEnd,
+					highWaterMark: 64 * 1024,
+				})
+			: new PassThrough();
+	if (cipherEnd < headerLen) {
+		readStream.end();
+	}
+
+	const discardSink = new Writable({
+		write(_chunk, _encoding, callback) {
+			callback();
+		},
+	});
+
+	await pipeline(readStream, decipher, discardSink);
+}
 
 function isDecryptOrGunzipCandidateMismatch(err: unknown): boolean {
 	if (!err || typeof err !== "object") return false;
@@ -210,75 +270,29 @@ export async function restoreTenantSnapshotStreaming(params: {
 		candidateKeys,
 		headerKid,
 	);
-	let lastErr: unknown;
 
+	// Этап 0 (08F / Anti-Cryptographic-Doom): сначала потоково верифицируем AES-256-GCM
+	// AuthTag и подбираем валидный ключ KeyRing БЕЗ единого касания PostgreSQL (до BEGIN/DELETE).
+	let verifiedKey: Buffer | null = null;
+	let lastVerifyErr: unknown;
 	for (let idx = 0; idx < keysToTry.length; idx++) {
 		const candidateKey = keysToTry[idx];
 		if (!candidateKey) continue;
 		try {
-			const res = await restoreNdjsonSnapshotStreamToPg({
-				openInputStream: () => {
-					const decipher = crypto.createDecipheriv(
-						"aes-256-gcm",
-						candidateKey,
-						iv,
-					);
-					decipher.setAAD(headerBuf);
-					decipher.setAuthTag(authTagBuf);
-					const gunzip = zlib.createGunzip();
-
-					const cipherReadStream = fs.createReadStream(archivePath, {
-						start: headerLen,
-						end: stat.size - BACKUP_V2_GCM_TAG_LEN - 1,
-						highWaterMark: 64 * 1024,
-					});
-					const plainOut = new PassThrough({ highWaterMark: 64 * 1024 });
-					const decryptPipelinePromise = pipeline(
-						cipherReadStream,
-						decipher,
-						gunzip,
-						plainOut,
-					);
-					decryptPipelinePromise.catch((pipeErr) => {
-						restorerLogger.debug(
-							{
-								err: safeLogError(pipeErr),
-								expectedOrganizationId,
-								headerKid,
-							},
-							"Поток расшифровки DENTETB2 завершён с ошибкой",
-						);
-					});
-
-					return {
-						inputStream: plainOut,
-						verifyStreamCompleted: () => decryptPipelinePromise,
-						cleanup: async () => {
-							cipherReadStream.destroy();
-							plainOut.destroy();
-							await decryptPipelinePromise.catch((cleanupPipeErr) => {
-								restorerLogger.debug(
-									{
-										err: safeLogError(cleanupPipeErr),
-										expectedOrganizationId,
-									},
-									"Очистка потока расшифровки DENTETB2",
-								);
-							});
-						},
-					};
-				},
-				expectedOrganizationId,
-				pgClient,
-				tempDir,
+			await verifyDenteTb2ArchiveIntegrityStreaming({
+				archivePath,
+				archiveSize: stat.size,
+				headerLen,
+				headerBuf,
+				iv,
+				authTagBuf,
+				candidateKey,
 			});
-			return { ...res, format: "DENTETB2" };
+			verifiedKey = candidateKey;
+			break;
 		} catch (err) {
-			lastErr = err;
-			if (
-				idx === keysToTry.length - 1 ||
-				!isDecryptOrGunzipCandidateMismatch(err)
-			) {
+			lastVerifyErr = err;
+			if (!isDecryptOrGunzipCandidateMismatch(err)) {
 				throw err;
 			}
 			restorerLogger.debug(
@@ -288,14 +302,77 @@ export async function restoreTenantSnapshotStreaming(params: {
 					headerKid,
 					expectedOrganizationId,
 				},
-				"Ключ-кандидат не подошёл для расшифровки DENTETB2, пробуем следующий ключ KeyRing",
+				"Ключ-кандидат не прошёл pre-TX проверку AES-256-GCM AuthTag для DENTETB2",
 			);
 		}
 	}
 
-	throw lastErr instanceof Error
-		? lastErr
-		: new Error("Failed to decrypt DENTETB2 archive with available KeyRing keys");
+	if (!verifiedKey) {
+		const detail =
+			lastVerifyErr instanceof Error
+				? lastVerifyErr.message
+				: "Unsupported state or unable to authenticate data";
+		throw new DenteBackupIntegrityError(
+			`ERR_BACKUP_INTEGRITY_FAILED: unable to authenticate DENTETB2 archive (${detail})`,
+			{ cause: lastVerifyErr },
+		);
+	}
+
+	// Второй рубеж защиты: в Pass 1 decipher повторно проверяет AuthTag строго ДО COMMIT (защита от TOCTOU).
+	const activeKey = verifiedKey;
+	const res = await restoreNdjsonSnapshotStreamToPg({
+		openInputStream: () => {
+			const decipher = crypto.createDecipheriv("aes-256-gcm", activeKey, iv);
+			decipher.setAAD(headerBuf);
+			decipher.setAuthTag(authTagBuf);
+			const gunzip = zlib.createGunzip();
+
+			const cipherReadStream = fs.createReadStream(archivePath, {
+				start: headerLen,
+				end: stat.size - BACKUP_V2_GCM_TAG_LEN - 1,
+				highWaterMark: 64 * 1024,
+			});
+			const plainOut = new PassThrough({ highWaterMark: 64 * 1024 });
+			const decryptPipelinePromise = pipeline(
+				cipherReadStream,
+				decipher,
+				gunzip,
+				plainOut,
+			);
+			decryptPipelinePromise.catch((pipeErr) => {
+				restorerLogger.debug(
+					{
+						err: safeLogError(pipeErr),
+						expectedOrganizationId,
+						headerKid,
+					},
+					"Поток расшифровки DENTETB2 завершён с ошибкой",
+				);
+			});
+
+			return {
+				inputStream: plainOut,
+				verifyStreamCompleted: () => decryptPipelinePromise,
+				cleanup: async () => {
+					cipherReadStream.destroy();
+					plainOut.destroy();
+					await decryptPipelinePromise.catch((cleanupPipeErr) => {
+						restorerLogger.debug(
+							{
+								err: safeLogError(cleanupPipeErr),
+								expectedOrganizationId,
+							},
+							"Очистка потока расшифровки DENTETB2",
+						);
+					});
+				},
+			};
+		},
+		expectedOrganizationId,
+		pgClient,
+		tempDir,
+	});
+	return { ...res, format: "DENTETB2" };
 }
 
 async function restoreLegacyDenteTb1Archive(params: {
@@ -510,6 +587,8 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 			dag,
 			snapshotOrgId,
 		);
+
+		await syncRestoredSequencesInTx(pgClient, dag);
 
 		await pgClient.query("COMMIT");
 		return { restoredTables, restoredRows };

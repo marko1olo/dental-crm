@@ -10,8 +10,9 @@ test("client throws error when DATABASE_URL is missing", () => {
         requireDatabaseUrl();
         assert.fail("Should have thrown an error");
     } catch (error: unknown) {
+        assert.ok(error instanceof Error);
         assert.strictEqual(
-            (error as Error).message,
+            error.message,
             "DATABASE_URL не задан. Укажите строку подключения к PostgreSQL в .env — тот же адрес использует npm run db:migrate."
         );
     } finally {
@@ -31,8 +32,9 @@ test("client throws error when DATABASE_URL is empty string", () => {
         requireDatabaseUrl();
         assert.fail("Should have thrown an error");
     } catch (error: unknown) {
+        assert.ok(error instanceof Error);
         assert.strictEqual(
-            (error as Error).message,
+            error.message,
             "DATABASE_URL не задан. Укажите строку подключения к PostgreSQL в .env — тот же адрес использует npm run db:migrate."
         );
     } finally {

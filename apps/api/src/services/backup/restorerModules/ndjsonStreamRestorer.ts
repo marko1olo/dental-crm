@@ -20,6 +20,7 @@ import {
 	queryLivePgMigrationState,
 	queryNonDeletableTables,
 	restorerLogger,
+	syncRestoredSequencesInTx,
 	validateArchiveMigrationHead,
 	writeDeferredLinkLine,
 } from "./pgRestorerSchemaAndDag.js";
@@ -132,7 +133,7 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 					await pgClient.query("BEGIN");
 					txStarted = true;
 					await pgClient.query(
-						"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+						"SELECT set_config('statement_timeout', '0', true), set_config('lock_timeout', '30000', true), set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true), set_config('plan_cache_mode', 'force_custom_plan', true)",
 						[expectedOrganizationId],
 					);
 
@@ -232,6 +233,8 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 			dag,
 			expectedOrganizationId,
 		);
+
+		await syncRestoredSequencesInTx(pgClient, dag);
 
 		await pgClient.query("COMMIT");
 		txStarted = false;

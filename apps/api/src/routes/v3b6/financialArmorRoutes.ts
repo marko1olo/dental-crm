@@ -9,7 +9,6 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
@@ -129,7 +128,7 @@ export async function registerFinancialArmorRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/shifts/:id/acquiring-reconcile",
 		permission: "finance.write",
@@ -137,10 +136,11 @@ export async function registerFinancialArmorRoutes(
 			requireStaffToken: true,
 			allowAdminSecretBypass: false,
 		},
+		idempotency: "optional_header",
 		bodyLimit: 4 * 1024 * 1024,
 		paramsSchema: shiftIdParamsSchema,
 		bodySchema: acquiringReconcileBodySchema,
-		handler: async ({ organizationId, params, body, runWriteTx, reply }) => {
+		handler: async ({ organizationId, params, body, tx, reply }) => {
 			let parsedInput: ReturnType<typeof parseAcquiringReconcileInputOutsideTx>;
 			try {
 				parsedInput = parseAcquiringReconcileInputOutsideTx(body);
@@ -154,16 +154,14 @@ export async function registerFinancialArmorRoutes(
 				});
 			}
 
-			const result = await runWriteTx((tx) =>
-				persistAcquiringReconciliationInTx(
-					tx,
-					organizationId,
-					params.id,
-					body.provider,
-					body.reconciliationDate,
-					parsedInput.items,
-					parsedInput.terminalTotalKopecks,
-				),
+			const result = await persistAcquiringReconciliationInTx(
+				tx,
+				organizationId,
+				params.id,
+				body.provider,
+				body.reconciliationDate,
+				parsedInput.items,
+				parsedInput.terminalTotalKopecks,
 			);
 
 			if (!result.ok) {

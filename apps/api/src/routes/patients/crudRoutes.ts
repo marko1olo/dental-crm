@@ -173,6 +173,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				principal,
 				hasCursor,
 				hasSearchFilter,
+				requestedLimit: limit,
 				ipAddress: req.ip ?? null,
 				userAgent: readHeaderString(req.headers, "user-agent"),
 				tx,

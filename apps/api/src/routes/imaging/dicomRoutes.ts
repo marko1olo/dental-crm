@@ -15,7 +15,11 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dicomCrawlerDaemon, type DicomCrawlerDaemonConfig } from "../../services/dicom/DicomCrawlerDaemon.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import * as schema from "../../db/schema.js";
@@ -264,12 +268,12 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 	 * GET /api/imaging/daemon/pending
 	 * Исследования, ожидающие решения врача или нераспознанные
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/imaging/daemon/pending",
 		permission: DICOM_READ_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
 		const staffRole = principal?.role ?? request.user?.role ?? null;
 		const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 		if (!evalAccess.hasClinicalAccess) {
@@ -281,46 +285,44 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const studies = await runReadTx(async (tx) =>
-			tx
-				.select({
-					id: schema.imagingStudies.id,
-					title: schema.imagingStudies.title,
-					patientId: schema.imagingStudies.patientId,
-					kind: schema.imagingStudies.kind,
-					modality: schema.imagingStudies.modality,
-					capturedAt: schema.imagingStudies.capturedAt,
-					storagePath: schema.imagingStudies.storagePath,
-					sliceCount: schema.imagingStudies.sliceCount,
-					dimensions: schema.imagingStudies.dimensions,
-					voxelSpacing: schema.imagingStudies.voxelSpacing,
-					fileSizeBytes: schema.imagingStudies.fileSizeBytes,
-					bindingStatus: schema.imagingStudies.bindingStatus,
-					bindingConfidence: schema.imagingStudies.bindingConfidence,
-					dicomPatientName: schema.imagingStudies.dicomPatientName,
-					dicomPatientId: schema.imagingStudies.dicomPatientId,
-					dicomBirthDate: schema.imagingStudies.dicomBirthDate,
-					aiSummary: schema.imagingStudies.aiSummary,
-					patientFullName: schema.patients.fullName,
-				})
-				.from(schema.imagingStudies)
-				.leftJoin(
-					schema.patients,
-					and(
-						eq(schema.patients.organizationId, organizationId),
-						eq(schema.patients.id, schema.imagingStudies.patientId),
-					),
-				)
-				.where(
-					and(
-						eq(schema.imagingStudies.organizationId, organizationId),
-						inArray(schema.imagingStudies.bindingStatus, ["pending_review", "unassigned"]),
-						ne(schema.imagingStudies.status, "failed"),
-					),
-				)
-				.orderBy(desc(schema.imagingStudies.capturedAt))
-				.limit(100),
-		);
+		const studies = await tx
+			.select({
+				id: schema.imagingStudies.id,
+				title: schema.imagingStudies.title,
+				patientId: schema.imagingStudies.patientId,
+				kind: schema.imagingStudies.kind,
+				modality: schema.imagingStudies.modality,
+				capturedAt: schema.imagingStudies.capturedAt,
+				storagePath: schema.imagingStudies.storagePath,
+				sliceCount: schema.imagingStudies.sliceCount,
+				dimensions: schema.imagingStudies.dimensions,
+				voxelSpacing: schema.imagingStudies.voxelSpacing,
+				fileSizeBytes: schema.imagingStudies.fileSizeBytes,
+				bindingStatus: schema.imagingStudies.bindingStatus,
+				bindingConfidence: schema.imagingStudies.bindingConfidence,
+				dicomPatientName: schema.imagingStudies.dicomPatientName,
+				dicomPatientId: schema.imagingStudies.dicomPatientId,
+				dicomBirthDate: schema.imagingStudies.dicomBirthDate,
+				aiSummary: schema.imagingStudies.aiSummary,
+				patientFullName: schema.patients.fullName,
+			})
+			.from(schema.imagingStudies)
+			.leftJoin(
+				schema.patients,
+				and(
+					eq(schema.patients.organizationId, organizationId),
+					eq(schema.patients.id, schema.imagingStudies.patientId),
+				),
+			)
+			.where(
+				and(
+					eq(schema.imagingStudies.organizationId, organizationId),
+					inArray(schema.imagingStudies.bindingStatus, ["pending_review", "unassigned"]),
+					ne(schema.imagingStudies.status, "failed"),
+				),
+			)
+			.orderBy(desc(schema.imagingStudies.capturedAt))
+			.limit(100);
 
 		return reply.send({
 			success: true,
@@ -334,23 +336,13 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 	 * POST /api/imaging/daemon/bind-patient
 	 * Привязка КТ к пациенту
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imaging/daemon/bind-patient",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "InvalidIdempotencyKey",
-				message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-
+		idempotency: "optional_header",
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
 		const schemaBody = z
 			.object({
 				studyId: z.string().uuid(),
@@ -369,62 +361,51 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 
 		const { studyId, patientId } = parsed.data;
 
-		const txResult = await runWriteTx(async (tx) => {
-			const [patient] = await tx
-				.select({ id: schema.patients.id, fullName: schema.patients.fullName })
-				.from(schema.patients)
-				.where(and(eq(schema.patients.organizationId, organizationId), eq(schema.patients.id, patientId)))
-				.limit(1);
+		const [patient] = await tx
+			.select({ id: schema.patients.id, fullName: schema.patients.fullName })
+			.from(schema.patients)
+			.where(and(eq(schema.patients.organizationId, organizationId), eq(schema.patients.id, patientId)))
+			.limit(1);
 
-			if (!patient) {
-				return { status: "patient_not_found" as const };
-			}
-
-			const [updatedStudy] = await tx
-				.update(schema.imagingStudies)
-				.set({
-					patientId: patient.id,
-					bindingStatus: "manual_bound",
-					bindingConfidence: 100,
-					aiSummary: `Вручную привязано врачом к пациенту: ${patient.fullName}`,
-				})
-				.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, studyId)))
-				.returning();
-
-			if (!updatedStudy) {
-				return { status: "study_not_found" as const };
-			}
-
-			await recordStudySanpinDose(
-				organizationId,
-				patient.id,
-				mapImagingStudy(updatedStudy, patient.fullName),
-				principal?.userId ?? null,
-				tx,
-			);
-
-			return { status: "ok" as const, patient };
-		});
-
-		if (txResult.status === "patient_not_found") {
+		if (!patient) {
 			return reply.code(404).send({
 				error: "PatientNotFound",
 				message: "Пациент не найден в базе клиники.",
 			});
 		}
-		if (txResult.status === "study_not_found") {
+
+		const [updatedStudy] = await tx
+			.update(schema.imagingStudies)
+			.set({
+				patientId: patient.id,
+				bindingStatus: "manual_bound",
+				bindingConfidence: 100,
+				aiSummary: `Вручную привязано врачом к пациенту: ${patient.fullName}`,
+			})
+			.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, studyId)))
+			.returning();
+
+		if (!updatedStudy) {
 			return reply.code(404).send({
 				error: "ImagingStudyNotFound",
 				message: "Исследование КТ не найдено в базе клиники.",
 			});
 		}
 
+		await recordStudySanpinDose(
+			organizationId,
+			patient.id,
+			mapImagingStudy(updatedStudy, patient.fullName),
+			principal?.userId ?? null,
+			tx,
+		);
+
 		return reply.send({
 			success: true,
-			message: `Исследование КТ успешно привязано к пациенту ${txResult.patient.fullName}.`,
+			message: `Исследование КТ успешно привязано к пациенту ${patient.fullName}.`,
 			studyId,
-			patientId: txResult.patient.id,
-			patientFullName: txResult.patient.fullName,
+			patientId: patient.id,
+			patientFullName: patient.fullName,
 		});
 		},
 	});
@@ -433,23 +414,13 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 	 * POST /api/imaging/daemon/dismiss
 	 * Архивация исследования
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imaging/daemon/dismiss",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ organizationId, runWriteTx, request, reply }) => {
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "InvalidIdempotencyKey",
-				message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) => {
 		const schemaBody = z
 			.object({
 				studyId: z.string().uuid(),
@@ -464,17 +435,15 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const [dismissed] = await runWriteTx(async (tx) =>
-			tx
-				.update(schema.imagingStudies)
-				.set({
-					status: "failed",
-					bindingStatus: "unassigned",
-					aiSummary: "Отклонено врачом (скрыто из очереди автодетекта КТ)",
-				})
-				.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, parsed.data.studyId)))
-				.returning({ id: schema.imagingStudies.id }),
-		);
+		const [dismissed] = await tx
+			.update(schema.imagingStudies)
+			.set({
+				status: "failed",
+				bindingStatus: "unassigned",
+				aiSummary: "Отклонено врачом (скрыто из очереди автодетекта КТ)",
+			})
+			.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, parsed.data.studyId)))
+			.returning({ id: schema.imagingStudies.id });
 
 		if (!dismissed) {
 			return reply.code(404).send({
