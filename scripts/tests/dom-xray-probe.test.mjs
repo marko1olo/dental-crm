@@ -167,6 +167,52 @@ test("runDomXrayProbeInPage + evaluateDomXrayReport detect card overflow, text c
 		`);
 		const modalDirtyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
 		assert.ok(modalDirtyMetrics.textCollisionsCount >= 1, "Text overlap inside active modal must still be caught");
+
+		// Spatial zoning check 1: clipped modal footer + cramped wall of 10 tight sections
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#0b1210;color:#e9f2ef;font-family:sans-serif;">
+				<div class="dente-modal-backdrop" style="position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding-top:40px;background:rgba(0,0,0,0.6);">
+					<div role="dialog" aria-modal="true" style="width:760px;background:#111c19;border-radius:16px;padding:16px;">
+						<form style="display:flex;flex-direction:column;gap:2px;">
+							${Array.from({ length: 10 }, (_, idx) => `<div style="height:82px;background:#162420;border:1px solid #233833;">Секция формы ${idx + 1}</div>`).join("")}
+						</form>
+						<footer class="modal-footer" style="height:64px;display:flex;align-items:center;justify-content:flex-end;gap:12px;">
+							<button type="button" style="height:36px;padding:0 14px;">Отмена</button>
+							<button type="button" style="height:36px;padding:0 14px;background:#0d9488;color:#fff;">Записать</button>
+						</footer>
+					</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const spatialModalMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "dark" });
+		const spatialModalReport = evaluateDomXrayReport(spatialModalMetrics, { state: "pc_dark" });
+		const spatialModalCodes = new Set(spatialModalReport.blockers.map((b) => b.code));
+		assert.ok(spatialModalCodes.has("MODAL_FOOTER_CLIPPED_OUTSIDE_VIEWPORT"), `Expected clipped modal footer blocker, got ${[...spatialModalCodes].join(", ")}`);
+		assert.ok(spatialModalCodes.has("SPATIAL_ZONING_CRAMPED_WALL"), `Expected cramped modal wall blocker, got ${[...spatialModalCodes].join(", ")}`);
+
+		// Spatial zoning check 2: schedule grid squeezed <52% by twin side panels
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<main style="width:1280px;display:flex;gap:12px;padding:16px;box-sizing:border-box;">
+					<aside style="width:320px;height:600px;background:#f8fafc;">Левый календарь</aside>
+					<div data-testid="schedule-grid" class="schedule-grid" style="width:520px;height:600px;background:#ffffff;border:1px solid #e2e8f0;">Сетка кресел</div>
+					<aside style="width:380px;height:600px;background:#f8fafc;">Правая сводка дня</aside>
+				</main>
+			</body>
+			</html>
+		`);
+		const squeezedMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		const squeezedReport = evaluateDomXrayReport(squeezedMetrics, { state: "pc_light" });
+		assert.ok(
+			squeezedReport.blockers.some((b) => b.code === "WORK_SURFACE_SQUEEZED_BY_SIDEBARS"),
+			"Expected WORK_SURFACE_SQUEEZED_BY_SIDEBARS when twin sidebars squeeze schedule grid below 52%",
+		);
 	} finally {
 		await browser.close();
 	}

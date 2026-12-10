@@ -863,6 +863,84 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	// 12. Spatial Zoning, Modal Footer Viewport Integrity & Squeezed Work Surface Probe
+	const modalFooterClipped = [];
+	const crampedModalSections = [];
+	const squeezedWorkSurfaces = [];
+	const openDialogs = [...document.querySelectorAll("[role='dialog'], .modal-dialog, .dente-modal")].filter((el) => {
+		const st = window.getComputedStyle(el);
+		if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") < 0.05) return false;
+		const r = el.getBoundingClientRect();
+		return r.width >= 240 && r.height >= 120;
+	});
+	for (const dlg of openDialogs) {
+		const dlgRect = dlg.getBoundingClientRect();
+		const footerCandidates = [...dlg.querySelectorAll("footer, .modal-footer, [class*='footer'], [data-testid*='footer']")].filter((f) => {
+			const fr = f.getBoundingClientRect();
+			return fr.width >= 120 && fr.height >= 24;
+		});
+		const footerEl = footerCandidates[footerCandidates.length - 1] || null;
+		if (footerEl) {
+			const fr = footerEl.getBoundingClientRect();
+			if (fr.bottom > vh + 2) {
+				modalFooterClipped.push({
+					selector: shortSelector(footerEl),
+					bottomPx: Math.round(fr.bottom),
+					viewportHeight: vh,
+					clippedPx: Math.round(fr.bottom - vh),
+				});
+			}
+		} else if (dlgRect.bottom > vh + 4 && dlgRect.height > vh * 0.85) {
+			modalFooterClipped.push({
+				selector: shortSelector(dlg),
+				bottomPx: Math.round(dlgRect.bottom),
+				viewportHeight: vh,
+				clippedPx: Math.round(dlgRect.bottom - vh),
+			});
+		}
+
+		// Detect unzoned "wall of controls" inside dialog (>8 sibling blocks with tight gap < 6px)
+		const bodyEl = dlg.querySelector(".modal-body, [class*='overflow-y-auto'], form") || dlg;
+		const directBlocks = [...bodyEl.children].filter((ch) => {
+			const r = ch.getBoundingClientRect();
+			return r.width >= 120 && r.height >= 20;
+		});
+		if (directBlocks.length >= 9) {
+			let tightGaps = 0;
+			for (let idx = 1; idx < directBlocks.length; idx++) {
+				const gapPx = directBlocks[idx].getBoundingClientRect().top - directBlocks[idx - 1].getBoundingClientRect().bottom;
+				if (gapPx < 6) tightGaps++;
+			}
+			if (tightGaps >= Math.floor(directBlocks.length * 0.5)) {
+				crampedModalSections.push({
+					selector: shortSelector(bodyEl),
+					blockCount: directBlocks.length,
+					tightGapsCount: tightGaps,
+				});
+			}
+		}
+	}
+
+	// Detect squeezed primary work canvas on desktop (>=1280px) when side columns eat >48% of work area
+	if (!isMobile && vw >= 1280 && openDialogs.length === 0) {
+		const primaryCanvas = document.querySelector("[data-testid='schedule-grid'], .schedule-grid, [class*='schedule-grid'], main table, [role='grid']");
+		const mainHost = document.querySelector("main") || document.body;
+		if (primaryCanvas && isVisibleInActiveSurface(primaryCanvas)) {
+			const canvasRect = primaryCanvas.getBoundingClientRect();
+			const hostRect = mainHost.getBoundingClientRect();
+			const availWidth = hostRect.width >= 600 ? hostRect.width : vw;
+			const ratio = availWidth > 0 ? canvasRect.width / availWidth : 1;
+			if (canvasRect.width >= 200 && ratio < 0.52) {
+				squeezedWorkSurfaces.push({
+					selector: shortSelector(primaryCanvas),
+					canvasWidthPx: Math.round(canvasRect.width),
+					availableWidthPx: Math.round(availWidth),
+					widthSharePct: Math.round(ratio * 100),
+				});
+			}
+		}
+	}
+
 	return {
 		viewport: { width: vw, height: vh, isMobile },
 		theme,
@@ -870,6 +948,12 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		horizontalOverflowPx,
 		topChromeHeightPx: maxTopChromeBottom,
 		topChromeElements: topChromeElements.slice(0, 8),
+		modalFooterClippedCount: modalFooterClipped.length,
+		modalFooterClipped,
+		crampedModalSectionsCount: crampedModalSections.length,
+		crampedModalSections,
+		squeezedWorkSurfacesCount: squeezedWorkSurfaces.length,
+		squeezedWorkSurfaces,
 		primaryCtaCount: primaryCtas.length,
 		modalPrimaryCtaCount,
 		workspacePrimaryCtaCount,

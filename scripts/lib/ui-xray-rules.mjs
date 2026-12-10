@@ -69,6 +69,14 @@ export const XRAY_REMEDIATION_HINTS = {
 		"Избыточный или хаотичный шрифт: микротекст <11px, слипшийся межстрочный интервал (<1.12), гигантские заголовки (>=26px) внутри карточек или >8 разных размеров шрифта на одном экране. Приведи к 3 уровням: Title 14–16px, Body 13–14px, Meta 12px.",
 	STYLE_BLOAT_CARDS:
 		"Нагромождение стилей («style cancer»): 3+ вложенных рамок в одной карточке (карточка в карточке в рамке) или радужное конфетти >=4 ярких фоновых оттенков иконок/плашек в одном блоке. Вычисти вложенные бордеры, используй 1 чистый контур карточки + монохромные иконки currentColor.",
+	MODAL_FOOTER_CLIPPED_OUTSIDE_VIEWPORT:
+		"Футер открытой модалки обрезан нижним краем экрана (rect.bottom > viewportHeight)! Задай модалке жёсткий max-h-[88dvh] flex flex-col overflow-hidden, скролл строго внутри тела (flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5), а шапка и футер обязаны иметь shrink-0 и быть видны на 100%.",
+	SPATIAL_ZONING_CRAMPED_WALL:
+		"В модалке/форме слипшаяся стена из >=9 блоков подряд с зазором <6px — нет воздуха и зонирования! Сгруппируй поля в 3–4 логические зоны (space-y-5, разделители border-t или мягкие карточки-секции), удали дубли полей и спрячь редкие опции в свёрнутый блок.",
+	WORK_SURFACE_SQUEEZED_BY_SIDEBARS:
+		"Главная рабочая область (сетка расписания/таблица) зажата боковыми панелями до <52% ширины рабочего полотна! Главный контент обязан занимать >=65% ширины ПК: сделай второстепенные боковые сводки сворачиваемыми/компактными.",
+	HEADER_STACK_OVERFLOW:
+		"Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом.",
 };
 
 export function evaluateDomXrayReport(domMetrics, context = {}) {
@@ -246,6 +254,32 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 			.map((s) => `${s.selector} (${s.reason}: ${s.details})`)
 			.join(", ");
 		addBlocker("STYLE_BLOAT_CARDS", `[${stateLabel}] Нагромождение стилей / радужное конфетти в карточках (${domMetrics.styleBloatCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.modalFooterClippedCount ?? 0) > 0) {
+		const samples = (domMetrics.modalFooterClipped || [])
+			.slice(0, 3)
+			.map((m) => `${m.selector} (bottom=${m.bottomPx}px > vh=${m.viewportHeight}px, срезано ${m.clippedPx}px)`)
+			.join(", ");
+		addBlocker("MODAL_FOOTER_CLIPPED_OUTSIDE_VIEWPORT", `[${stateLabel}] Футер модалки обрезан нижним краем вьюпорта (${domMetrics.modalFooterClippedCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.crampedModalSectionsCount ?? 0) > 0) {
+		const samples = (domMetrics.crampedModalSections || [])
+			.slice(0, 3)
+			.map((m) => `${m.selector} (${m.blockCount} блоков, ${m.tightGapsCount} слипшихся зазоров <6px)`)
+			.join(", ");
+		addBlocker("SPATIAL_ZONING_CRAMPED_WALL", `[${stateLabel}] Слипшаяся стена полей без зонирования и воздуха (${domMetrics.crampedModalSectionsCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.squeezedWorkSurfacesCount ?? 0) > 0) {
+		const samples = (domMetrics.squeezedWorkSurfaces || [])
+			.slice(0, 3)
+			.map((s) => `${s.selector} (${s.canvasWidthPx}px / ${s.availableWidthPx}px = ${s.widthSharePct}% < 52%)`)
+			.join(", ");
+		addBlocker("WORK_SURFACE_SQUEEZED_BY_SIDEBARS", `[${stateLabel}] Главная рабочая сетка зажата боковыми колонками (${domMetrics.squeezedWorkSurfacesCount} шт.): ${samples}.`);
+	}
+	const isMobileState = Boolean(context.viewport?.isMobile || domMetrics.viewport?.isMobile);
+	const maxAllowedChromePx = isMobileState ? 125 : 195;
+	if ((domMetrics.stackedModalsCount ?? 0) === 0 && (domMetrics.topChromeHeightPx ?? 0) > maxAllowedChromePx) {
+		addBlocker("HEADER_STACK_OVERFLOW", `[${stateLabel}] Многоэтажная шапка сверху ${domMetrics.topChromeHeightPx}px (лимит <= ${maxAllowedChromePx}px).`);
 	}
 
 	if ((domMetrics.clippedTextsCount ?? 0) > 0) {

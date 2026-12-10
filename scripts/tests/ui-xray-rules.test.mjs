@@ -241,3 +241,30 @@ test("resolveXrayTargets defaults to ALL operational screens/overlays/modals/por
 	assert.equal(resolveXrayTargets(SCREEN_TARGETS, ["--all"]).length, SCREEN_TARGETS.length);
 	assert.equal(resolveXrayTargets(SCREEN_TARGETS, ["--quick"]).length, 10);
 });
+
+test("evaluateDomXrayReport catches spatial zoning defects: clipped modal footer, cramped wall of controls, squeezed work canvas, and >2-tier header stack", () => {
+	const spatialRot = {
+		...makeCleanMetrics(),
+		viewport: { width: 1440, height: 900, isMobile: false },
+		stackedModalsCount: 0,
+		topChromeHeightPx: 230,
+		modalFooterClippedCount: 1,
+		modalFooterClipped: [{ selector: "div.modal-footer", bottomPx: 938, viewportHeight: 900, clippedPx: 38 }],
+		crampedModalSectionsCount: 1,
+		crampedModalSections: [{ selector: "form.quick-appointment", blockCount: 11, tightGapsCount: 7 }],
+		squeezedWorkSurfacesCount: 1,
+		squeezedWorkSurfaces: [{ selector: "div.schedule-grid", canvasWidthPx: 540, availableWidthPx: 1200, widthSharePct: 45 }],
+	};
+
+	const r = evaluateDomXrayReport(spatialRot, { state: "pc_dark" });
+	assert.equal(r.passed, false);
+	const codes = new Set(r.blockers.map((b) => b.code));
+	for (const expected of [
+		"MODAL_FOOTER_CLIPPED_OUTSIDE_VIEWPORT",
+		"SPATIAL_ZONING_CRAMPED_WALL",
+		"WORK_SURFACE_SQUEEZED_BY_SIDEBARS",
+		"HEADER_STACK_OVERFLOW",
+	]) {
+		assert.ok(codes.has(expected), `Missing spatial zoning blocker ${expected}`);
+	}
+});
