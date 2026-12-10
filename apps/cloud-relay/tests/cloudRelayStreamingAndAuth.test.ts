@@ -441,9 +441,9 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 	});
 
 	it("allows /api/photo-bridge/* public mobile QR session and transport-info routes through Cloud Relay", () => {
-		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/transport-info", "public"), true);
-		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/session/abc123", "public"), true);
-		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/upload/abc123", "public"), true);
-		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/presign-put", "public"), true);
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/transport-info"), true);
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/session/abc123"), true);
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/upload/abc123"), true);
+		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/presign-put"), true);
 	});
 });

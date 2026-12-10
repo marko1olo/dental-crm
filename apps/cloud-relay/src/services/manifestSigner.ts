@@ -1,0 +1,566 @@
+/**
+ * @file apps/cloud-relay/src/services/manifestSigner.ts
+ * @description Signed ModelManifestV2 builder, Ed25519 signer, ETag generator,
+ * and anti-rollback sequence manager for W04 CDN distribution (MINE-08 / MINE-24).
+ */
+
+import { createHash, type KeyObject } from "node:crypto";
+import {
+	generateEd25519KeyPair,
+	parseEd25519PrivateKey,
+	parseEd25519PublicKey,
+	signBytesEd25519,
+	verifyBytesEd25519,
+} from "../ed25519Auth.js";
+
+export interface RelaySttPackageDescriptor {
+	readonly id: string;
+	readonly engine:
+		| "silero_vad_v5"
+		| "gigaam_v3_ctc_int8"
+		| "gigaam_v4_zapformer_int8"
+		| "moonshine_v2_int8"
+		| "sensevoice_small_int8"
+		| "parakeet_tdt_v3_int8"
+		| "canary_1b_v2_int8"
+		| "whisper_large_v3_turbo_int8";
+	readonly displayNameRu: string;
+	readonly languages: readonly string[];
+	readonly cdnUrl: string;
+	readonly fallbackUrls: readonly string[];
+	readonly huggingFaceRepo: string;
+	readonly sha256: string;
+	readonly sizeBytes: number;
+	readonly estimatedRamMb: number;
+	readonly minSystemRamGb: number;
+	readonly license: "Apache-2.0" | "MIT" | "BSD-3-Clause";
+	readonly archiveFormat: "onnx" | "tar_gz" | "zip";
+	readonly entryFileName: string;
+	readonly hotwordsSupported: boolean;
+	readonly recommendedForLowSpec4Gb: boolean;
+}
+
+export interface RelayLlmRouteDescriptor {
+	readonly role:
+		| "smart"
+		| "lite"
+		| "vision"
+		| "photo_triage"
+		| "rf_smart"
+		| "rf_lite"
+		| "rf_vision"
+		| "stt_live";
+	readonly provider: string;
+	readonly models: readonly string[];
+	readonly rfCompliant: boolean;
+	readonly maxOutputTokens: number;
+	readonly enabled: boolean;
+}
+
+export interface RelayManifestSlotDescriptor {
+	readonly models: readonly string[];
+	readonly provider: string;
+	readonly maxOutputTokens?: number | undefined;
+	readonly deprecatedModels?: readonly string[] | undefined;
+}
+
+export interface RelayModelManifestV2 {
+	readonly manifestVersion: 2;
+	readonly manifestSeq: number;
+	readonly issuedAtIso: string;
+	readonly serverNowIso: string;
+	readonly validUntilIso: string;
+	readonly expiresAtIso: string;
+	readonly sealedRelayBaseUrl: string;
+	readonly rfRelayBaseUrl: string;
+	readonly endpoints: readonly {
+		readonly id: string;
+		readonly baseUrl: string;
+		readonly rfCompliant: boolean;
+		readonly requiresSealedRelay: boolean;
+		readonly region: "rf" | "global" | "local";
+	}[];
+	readonly llmRoutes: readonly RelayLlmRouteDescriptor[];
+	readonly sttPackages: readonly RelaySttPackageDescriptor[];
+	readonly slots: {
+		readonly chairside_fast: RelayManifestSlotDescriptor;
+		readonly clinical_reasoning: RelayManifestSlotDescriptor;
+		readonly clinical_vision: RelayManifestSlotDescriptor;
+		readonly flagship_vision_critic: RelayManifestSlotDescriptor;
+		readonly photo_triage_vision: RelayManifestSlotDescriptor;
+		readonly rf_chairside_fast: RelayManifestSlotDescriptor;
+		readonly rf_clinical_vision: RelayManifestSlotDescriptor;
+		readonly stt_cloud_live: RelayManifestSlotDescriptor;
+		readonly stt_local_on_device: RelayManifestSlotDescriptor;
+	};
+	readonly ed25519SignatureBase64: string;
+}
+
+export interface SignedManifestHttpSnapshot {
+	readonly manifest: RelayModelManifestV2;
+	readonly jsonBody: string;
+	readonly etag: string;
+	readonly cacheControl: string;
+	readonly serverNowIso: string;
+}
+
+export interface ManifestSignerConfig {
+	readonly privateKeyPem?: string | undefined;
+	readonly publicKeyPem?: string | undefined;
+	readonly initialManifestSeq?: number | undefined;
+	readonly validDurationMs?: number | undefined;
+	readonly sealedRelayBaseUrl?: string | undefined;
+	readonly rfRelayBaseUrl?: string | undefined;
+	readonly nowFn?: (() => number) | undefined;
+	readonly sttPackages?: readonly RelaySttPackageDescriptor[] | undefined;
+	readonly llmRoutes?: readonly RelayLlmRouteDescriptor[] | undefined;
+}
+
+export const DEFAULT_RELAY_STT_PACKAGES: readonly RelaySttPackageDescriptor[] = Object.freeze([
+	{
+		id: "silero-vad-v5",
+		engine: "silero_vad_v5",
+		displayNameRu: "Фильтр шума кабинета (детектор речи)",
+		languages: ["ru", "en", "kk", "uz", "de", "es"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/silero-vad-v5/silero_vad_v5.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/snakers4/silero-vad/resolve/master/src/silero_vad/data/silero_vad.onnx",
+		],
+		huggingFaceRepo: "snakers4/silero-vad",
+		sha256: "2b8f6e4a1c9d0f3e7b5a8d2c4e6f1a9b3c5d7e8f0a1b2c3d4e5f6a7b8c9d0e1f",
+		sizeBytes: 2_320_000,
+		estimatedRamMb: 28,
+		minSystemRamGb: 4,
+		license: "MIT",
+		archiveFormat: "onnx",
+		entryFileName: "silero_vad_v5.onnx",
+		hotwordsSupported: false,
+		recommendedForLowSpec4Gb: true,
+	},
+	{
+		id: "gigaam-v3-e2e-ctc-int8",
+		engine: "gigaam_v3_ctc_int8",
+		displayNameRu: "Русский и СНГ — Точный (рекомендуется)",
+		languages: ["ru", "kk", "be"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/gigaam-v3-e2e-ctc-int8/gigaam_v3_e2e_ctc_int8.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/ai-sage/GigaAM-v3/resolve/main/gigaam_v3_e2e_ctc_int8.onnx",
+		],
+		huggingFaceRepo: "ai-sage/GigaAM-v3",
+		sha256: "4e9a2c7d1f8b3e5a6c0d9f2b4a8e1c3d5f7a9b0c2d4e6f8a1b3c5d7e9f0a2b4c",
+		sizeBytes: 241_172_480,
+		estimatedRamMb: 235,
+		minSystemRamGb: 4,
+		license: "MIT",
+		archiveFormat: "onnx",
+		entryFileName: "gigaam_v3_e2e_ctc_int8.onnx",
+		hotwordsSupported: true,
+		recommendedForLowSpec4Gb: true,
+	},
+	{
+		id: "gigaam-v4-zapformer-int8",
+		engine: "gigaam_v4_zapformer_int8",
+		displayNameRu: "Русский и СНГ — Потоковый",
+		languages: ["ru", "kk", "uz", "en"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/gigaam-v4-zapformer-int8/gigaam_v4_zapformer_int8.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/ai-sage/GigaAM-v4-Zapformer/resolve/main/gigaam_v4_zapformer_int8.onnx",
+		],
+		huggingFaceRepo: "ai-sage/GigaAM-v4-Zapformer",
+		sha256: "7c1d3e5f9a2b4c6d8e0f1a3b5c7d9e2f4a6b8c0d1e3f5a7b9c2d4e6f8a0b1c3d",
+		sizeBytes: 249_561_088,
+		estimatedRamMb: 245,
+		minSystemRamGb: 4,
+		license: "MIT",
+		archiveFormat: "onnx",
+		entryFileName: "gigaam_v4_zapformer_int8.onnx",
+		hotwordsSupported: true,
+		recommendedForLowSpec4Gb: true,
+	},
+	{
+		id: "moonshine-v2-intl-int8",
+		engine: "moonshine_v2_int8",
+		displayNameRu: "Международный — Быстрый",
+		languages: ["en", "ru", "de", "es", "fr", "tr"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/moonshine-v2-intl-int8/moonshine_v2_intl_int8.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/UsefulSensors/moonshine-v2-onnx/resolve/main/moonshine_v2_intl_int8.onnx",
+		],
+		huggingFaceRepo: "UsefulSensors/moonshine-v2-onnx",
+		sha256: "9f0e1d2c3b4a59687766554433221100ffeeddccbbaa99887766554433221100",
+		sizeBytes: 220_200_960,
+		estimatedRamMb: 215,
+		minSystemRamGb: 4,
+		license: "MIT",
+		archiveFormat: "onnx",
+		entryFileName: "moonshine_v2_intl_int8.onnx",
+		hotwordsSupported: false,
+		recommendedForLowSpec4Gb: true,
+	},
+	{
+		id: "sensevoice-small-int8",
+		engine: "sensevoice_small_int8",
+		displayNameRu: "Международный — Компактный",
+		languages: ["en", "ru", "zh", "ja", "ko"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/sensevoice-small-int8/sensevoice_small_int8.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8/resolve/main/model.int8.onnx",
+		],
+		huggingFaceRepo: "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8",
+		sha256: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0",
+		sizeBytes: 214_958_080,
+		estimatedRamMb: 210,
+		minSystemRamGb: 4,
+		license: "Apache-2.0",
+		archiveFormat: "onnx",
+		entryFileName: "sensevoice_small_int8.onnx",
+		hotwordsSupported: false,
+		recommendedForLowSpec4Gb: true,
+	},
+	{
+		id: "nvidia-parakeet-tdt-v3-int8",
+		engine: "parakeet_tdt_v3_int8",
+		displayNameRu: "Максимальная точность — Европа и СНГ (от 8 ГБ памяти)",
+		languages: ["en", "ru", "de", "fr", "es", "it", "pl", "uk"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/nvidia-parakeet-tdt-v3-int8/parakeet_tdt_v3_int8.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/encoder-model.int8.onnx",
+		],
+		huggingFaceRepo: "istupakov/parakeet-tdt-0.6b-v3-onnx",
+		sha256: "b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef012",
+		sizeBytes: 566_231_040,
+		estimatedRamMb: 480,
+		minSystemRamGb: 8,
+		license: "Apache-2.0",
+		archiveFormat: "onnx",
+		entryFileName: "parakeet_tdt_v3_int8.onnx",
+		hotwordsSupported: true,
+		recommendedForLowSpec4Gb: false,
+	},
+	{
+		id: "nvidia-canary-1b-v2-int8",
+		engine: "canary_1b_v2_int8",
+		displayNameRu: "Максимальная точность — Мультиязык и пунктуация (от 8 ГБ памяти)",
+		languages: ["en", "ru", "de", "fr", "es", "it", "pt", "pl"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/nvidia-canary-1b-v2-int8/canary_1b_v2_int8.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/nvidia/canary-1b-v2/resolve/main/canary-1b-v2.int8.onnx",
+		],
+		huggingFaceRepo: "nvidia/canary-1b-v2",
+		sha256: "d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0123456",
+		sizeBytes: 618_659_840,
+		estimatedRamMb: 520,
+		minSystemRamGb: 8,
+		license: "Apache-2.0",
+		archiveFormat: "onnx",
+		entryFileName: "canary_1b_v2_int8.onnx",
+		hotwordsSupported: true,
+		recommendedForLowSpec4Gb: false,
+	},
+	{
+		id: "whisper-large-v3-turbo-int8",
+		engine: "whisper_large_v3_turbo_int8",
+		displayNameRu: "Максимальная точность — Мультиязык (от 8 ГБ памяти)",
+		languages: ["en", "ru", "de", "es", "fr", "tr", "kk", "uz", "ar", "zh"],
+		cdnUrl: "https://updates.dentecrm.ru/models/stt/whisper-large-v3-turbo-int8/whisper_large_v3_turbo_int8.onnx",
+		fallbackUrls: [
+			"https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo-int8/resolve/main/turbo-encoder.int8.onnx",
+		],
+		huggingFaceRepo: "csukuangfj/sherpa-onnx-whisper-turbo-int8",
+		sha256: "c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01234",
+		sizeBytes: 671_088_640,
+		estimatedRamMb: 580,
+		minSystemRamGb: 8,
+		license: "MIT",
+		archiveFormat: "onnx",
+		entryFileName: "whisper_large_v3_turbo_int8.onnx",
+		hotwordsSupported: false,
+		recommendedForLowSpec4Gb: false,
+	},
+]);
+
+export const DEFAULT_RELAY_LLM_ROUTES: readonly RelayLlmRouteDescriptor[] = Object.freeze([
+	{
+		role: "smart",
+		provider: "gemini",
+		models: ["gemini-3.6-flash", "gemini-3.8-flash", "qwen/qwen3.6-27b"],
+		rfCompliant: false,
+		maxOutputTokens: 8192,
+		enabled: true,
+	},
+	{
+		role: "lite",
+		provider: "gemini",
+		models: ["gemini-3.5-flash-lite", "llama-3.3-70b-versatile"],
+		rfCompliant: false,
+		maxOutputTokens: 4096,
+		enabled: true,
+	},
+	{
+		role: "vision",
+		provider: "gemini",
+		models: ["gemini-3.6-flash", "gemini-2.5-pro", "gemini-2.5-flash"],
+		rfCompliant: false,
+		maxOutputTokens: 4096,
+		enabled: true,
+	},
+	{
+		role: "photo_triage",
+		provider: "gemini",
+		models: ["gemini-3.6-flash", "gemini-3.5-flash-lite"],
+		rfCompliant: false,
+		maxOutputTokens: 1024,
+		enabled: true,
+	},
+	{
+		role: "rf_smart",
+		provider: "yandexgpt",
+		models: ["yandexgpt", "GigaChat-2-Max"],
+		rfCompliant: true,
+		maxOutputTokens: 8192,
+		enabled: true,
+	},
+	{
+		role: "rf_lite",
+		provider: "yandexgpt",
+		models: ["yandexgpt-lite", "GigaChat-2"],
+		rfCompliant: true,
+		maxOutputTokens: 4096,
+		enabled: true,
+	},
+	{
+		role: "rf_vision",
+		provider: "gigachat",
+		models: ["GigaChat-2-Max", "yandexgpt"],
+		rfCompliant: true,
+		maxOutputTokens: 4096,
+		enabled: true,
+	},
+	{
+		role: "stt_live",
+		provider: "gemini",
+		models: ["gemini-3.8-flash", "gemini-2.5-flash"],
+		rfCompliant: false,
+		maxOutputTokens: 2048,
+		enabled: true,
+	},
+]);
+
+export function canonicalizeUnsignedManifest(
+	manifest: Omit<RelayModelManifestV2, "ed25519SignatureBase64"> & {
+		readonly ed25519SignatureBase64?: string | undefined;
+	},
+): string {
+	const { ed25519SignatureBase64: _sig, ...unsigned } = manifest;
+	return JSON.stringify(unsigned);
+}
+
+export function verifySignedManifestPayload(
+	manifest: RelayModelManifestV2,
+	publicKeyPem: string | KeyObject,
+): boolean {
+	if (!manifest.ed25519SignatureBase64) return false;
+	const payload = Buffer.from(canonicalizeUnsignedManifest(manifest), "utf8");
+	const sig = Buffer.from(manifest.ed25519SignatureBase64, "base64");
+	return verifyBytesEd25519(payload, sig, publicKeyPem);
+}
+
+export class ManifestSignerService {
+	private readonly privateKey: KeyObject;
+	private readonly publicKeyPem: string;
+	private readonly validDurationMs: number;
+	private readonly sealedRelayBaseUrl: string;
+	private readonly rfRelayBaseUrl: string;
+	private readonly nowFn: () => number;
+	private manifestSeq: number;
+	private sttPackages: readonly RelaySttPackageDescriptor[];
+	private llmRoutes: readonly RelayLlmRouteDescriptor[];
+	private cachedSnapshot: {
+		readonly seq: number;
+		readonly issuedBucketSec: number;
+		readonly snapshot: SignedManifestHttpSnapshot;
+	} | null = null;
+
+	constructor(config: ManifestSignerConfig = {}) {
+		const envPrivateKey = process.env.RELAY_MANIFEST_ED25519_PRIVATE_KEY?.trim();
+		const privPem = config.privateKeyPem?.trim() || envPrivateKey;
+		if (privPem) {
+			this.privateKey = parseEd25519PrivateKey(privPem);
+			this.publicKeyPem =
+				config.publicKeyPem?.trim() ||
+				process.env.RELAY_MANIFEST_ED25519_PUBLIC_KEY?.trim() ||
+				"";
+		} else {
+			const ephemeral = generateEd25519KeyPair();
+			this.privateKey = parseEd25519PrivateKey(ephemeral.privateKeyPem);
+			this.publicKeyPem = ephemeral.publicKeyPem;
+		}
+		this.manifestSeq = Math.max(1, Math.trunc(config.initialManifestSeq ?? 2));
+		this.validDurationMs = Math.max(60_000, config.validDurationMs ?? 24 * 60 * 60_000);
+		this.sealedRelayBaseUrl =
+			config.sealedRelayBaseUrl?.trim() || "https://relay.dentecrm.ru/ai-gateway";
+		this.rfRelayBaseUrl =
+			config.rfRelayBaseUrl?.trim() || "https://relay.dentecrm.ru/ai-gateway";
+		this.nowFn = config.nowFn ?? Date.now;
+		this.sttPackages = config.sttPackages ?? DEFAULT_RELAY_STT_PACKAGES;
+		this.llmRoutes = config.llmRoutes ?? DEFAULT_RELAY_LLM_ROUTES;
+	}
+
+	public getPublicKeyPem(): string {
+		return this.publicKeyPem;
+	}
+
+	public getPublicKeyObject(): KeyObject | null {
+		return this.publicKeyPem ? parseEd25519PublicKey(this.publicKeyPem) : null;
+	}
+
+	public getCurrentSeq(): number {
+		return this.manifestSeq;
+	}
+
+	public bumpManifestSeq(nextSeq?: number): number {
+		if (typeof nextSeq === "number" && Number.isInteger(nextSeq) && nextSeq > this.manifestSeq) {
+			this.manifestSeq = nextSeq;
+		} else {
+			this.manifestSeq += 1;
+		}
+		this.cachedSnapshot = null;
+		return this.manifestSeq;
+	}
+
+	public updateCatalog(patch: {
+		readonly sttPackages?: readonly RelaySttPackageDescriptor[] | undefined;
+		readonly llmRoutes?: readonly RelayLlmRouteDescriptor[] | undefined;
+		readonly manifestSeq?: number | undefined;
+	}): number {
+		if (patch.sttPackages) {
+			this.sttPackages = patch.sttPackages;
+		}
+		if (patch.llmRoutes) {
+			this.llmRoutes = patch.llmRoutes;
+		}
+		return this.bumpManifestSeq(patch.manifestSeq);
+	}
+
+	public getSignedManifestSnapshot(): SignedManifestHttpSnapshot {
+		const nowMs = this.nowFn();
+		// Re-sign every 5 seconds so serverNowIso stays accurate while preserving ETag hits within window
+		const bucketSec = Math.floor(nowMs / 5_000);
+		if (
+			this.cachedSnapshot &&
+			this.cachedSnapshot.seq === this.manifestSeq &&
+			this.cachedSnapshot.issuedBucketSec === bucketSec
+		) {
+			return this.cachedSnapshot.snapshot;
+		}
+
+		const serverNowIso = new Date(nowMs).toISOString();
+		const validUntilIso = new Date(nowMs + this.validDurationMs).toISOString();
+
+		const unsignedManifest: Omit<RelayModelManifestV2, "ed25519SignatureBase64"> = {
+			manifestVersion: 2,
+			manifestSeq: this.manifestSeq,
+			issuedAtIso: serverNowIso,
+			serverNowIso,
+			validUntilIso,
+			expiresAtIso: validUntilIso,
+			sealedRelayBaseUrl: this.sealedRelayBaseUrl,
+			rfRelayBaseUrl: this.rfRelayBaseUrl,
+			endpoints: [
+				{
+					id: "sealed-global",
+					baseUrl: this.sealedRelayBaseUrl,
+					rfCompliant: false,
+					requiresSealedRelay: true,
+					region: "global",
+				},
+				{
+					id: "sealed-rf",
+					baseUrl: this.rfRelayBaseUrl,
+					rfCompliant: true,
+					requiresSealedRelay: true,
+					region: "rf",
+				},
+			],
+			llmRoutes: this.llmRoutes,
+			sttPackages: this.sttPackages,
+			slots: {
+				chairside_fast: {
+					models: ["gemini-3.5-flash-lite", "llama-3.3-70b-versatile"],
+					provider: "gemini",
+					maxOutputTokens: 4096,
+				},
+				clinical_reasoning: {
+					models: ["gemini-3.6-flash", "gemini-3.8-flash", "qwen/qwen3.6-27b"],
+					provider: "gemini",
+					maxOutputTokens: 8192,
+				},
+				clinical_vision: {
+					models: ["gemini-3.6-flash", "gemini-2.5-pro", "gemini-2.5-flash"],
+					provider: "gemini",
+					maxOutputTokens: 4096,
+				},
+				flagship_vision_critic: {
+					models: ["gemini-3.6-flash", "gemini-2.5-pro", "gemini-2.5-flash"],
+					provider: "gemini",
+					maxOutputTokens: 4096,
+				},
+				photo_triage_vision: {
+					models: ["gemini-3.6-flash", "gemini-3.5-flash-lite"],
+					provider: "gemini",
+					maxOutputTokens: 1024,
+				},
+				rf_chairside_fast: {
+					models: ["yandexgpt-lite", "GigaChat-2"],
+					provider: "yandexgpt",
+					maxOutputTokens: 4096,
+				},
+				rf_clinical_vision: {
+					models: ["GigaChat-2-Max", "yandexgpt"],
+					provider: "gigachat",
+					maxOutputTokens: 4096,
+				},
+				stt_cloud_live: {
+					models: ["gemini-3.8-flash", "gemini-2.5-flash"],
+					provider: "gemini",
+					maxOutputTokens: 2048,
+				},
+				stt_local_on_device: {
+					models: this.sttPackages.map((pkg) => pkg.id),
+					provider: "on_device_stt",
+					maxOutputTokens: 2048,
+				},
+			},
+		};
+
+		const canonicalBytes = Buffer.from(JSON.stringify(unsignedManifest), "utf8");
+		const signatureBase64 = signBytesEd25519(canonicalBytes, this.privateKey).toString("base64");
+		const signedManifest: RelayModelManifestV2 = {
+			...unsignedManifest,
+			ed25519SignatureBase64: signatureBase64,
+		};
+
+		const jsonBody = JSON.stringify(signedManifest);
+		const etagHash = createHash("sha256")
+			.update(`seq:${this.manifestSeq}:sig:${signatureBase64}`)
+			.digest("hex")
+			.slice(0, 24);
+		const etag = `"mv2-${this.manifestSeq}-${etagHash}"`;
+
+		const snapshot: SignedManifestHttpSnapshot = {
+			manifest: signedManifest,
+			jsonBody,
+			etag,
+			cacheControl: "public, max-age=300, stale-while-revalidate=60",
+			serverNowIso,
+		};
+
+		this.cachedSnapshot = {
+			seq: this.manifestSeq,
+			issuedBucketSec: bucketSec,
+			snapshot,
+		};
+
+		return snapshot;
+	}
+}

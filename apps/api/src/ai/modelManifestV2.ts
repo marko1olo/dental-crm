@@ -1,6 +1,9 @@
-import { createPublicKey, verify } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify } from "node:crypto";
 import { z } from "zod";
 import {
+	DEFAULT_STT_PACKAGES_2026,
+	ModelManifestLlmRouteSchema,
+	SttPackageManifestEntrySchema,
 	modelEndpointDescriptorSchema,
 	type ModelAvailabilityEntry,
 	type ModelAvailabilityStatus,
@@ -34,10 +37,13 @@ export const modelManifestV2Schema = z
 		manifestSeq: z.number().int().min(1),
 		issuedAtIso: z.string().min(10),
 		serverNowIso: z.string().min(10).nullable().optional(),
+		validUntilIso: z.string().min(10).nullable().optional(),
 		expiresAtIso: z.string().min(10).nullable().optional(),
 		sealedRelayBaseUrl: z.string().url().nullable().optional(),
 		rfRelayBaseUrl: z.string().url().nullable().optional(),
 		endpoints: z.array(modelEndpointDescriptorSchema).max(16).optional(),
+		llmRoutes: z.array(ModelManifestLlmRouteSchema).max(16).optional(),
+		sttPackages: z.array(SttPackageManifestEntrySchema).max(16).optional(),
 		slots: z
 			.object({
 				chairside_fast: modelManifestSlotSchema,
@@ -82,6 +88,7 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			region: "rf" as const,
 		},
 	],
+	sttPackages: [...DEFAULT_STT_PACKAGES_2026],
 	slots: {
 		chairside_fast: {
 			models: [
@@ -151,7 +158,15 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			maxOutputTokens: 2048,
 		},
 		stt_local_on_device: {
-			models: ["sherpa-onnx-zipformer-ru", "whisper-tiny-int8", "vosk-small-ru"],
+			models: [
+				"silero-vad-v5",
+				"gigaam-v3-e2e-ctc-int8",
+				"gigaam-v4-zapformer-int8",
+				"moonshine-v2-intl-int8",
+				"sensevoice-small-int8",
+				"nvidia-parakeet-tdt-v3-int8",
+				"whisper-large-v3-turbo-int8",
+			],
 			provider: "on_device_stt",
 			maxOutputTokens: 2048,
 		},
@@ -165,7 +180,7 @@ const manifestCache = new BoundedTtlMap<string, ModelManifestV2>({
 
 const DEFAULT_MANIFEST_CACHE_KEY = "active_manifest_v2";
 
-function canonicalManifestPayload(manifest: ModelManifestV2): string {
+function canonicalManifestPayload(manifest: Record<string, unknown>): string {
 	const { ed25519SignatureBase64: _sig, ...unsigned } = manifest;
 	return JSON.stringify(unsigned);
 }
@@ -173,6 +188,7 @@ function canonicalManifestPayload(manifest: ModelManifestV2): string {
 export function verifyModelManifestV2Signature(
 	manifest: ModelManifestV2,
 	publicKeyPem?: string | undefined,
+	rawCandidate?: unknown,
 ): boolean {
 	if (!publicKeyPem) {
 		return true;
@@ -182,8 +198,17 @@ export function verifyModelManifestV2Signature(
 	}
 	try {
 		const pubKey = createPublicKey(publicKeyPem);
-		const payloadBytes = Buffer.from(canonicalManifestPayload(manifest), "utf8");
 		const sigBytes = Buffer.from(manifest.ed25519SignatureBase64, "base64");
+		if (rawCandidate && typeof rawCandidate === "object" && !Array.isArray(rawCandidate)) {
+			const rawBytes = Buffer.from(
+				canonicalManifestPayload({ ...rawCandidate }),
+				"utf8",
+			);
+			if (verify(null, rawBytes, pubKey, sigBytes)) {
+				return true;
+			}
+		}
+		const payloadBytes = Buffer.from(canonicalManifestPayload({ ...manifest }), "utf8");
 		return verify(null, payloadBytes, pubKey, sigBytes);
 	} catch (err: unknown) {
 		// Fail closed on malformed keys/signatures
@@ -206,7 +231,7 @@ export function applyModelManifestV2(
 	}
 	if (
 		(options?.publicKeyPem || options?.requireSignature) &&
-		!verifyModelManifestV2Signature(parsed, options?.publicKeyPem)
+		!verifyModelManifestV2Signature(parsed, options?.publicKeyPem, rawManifest)
 	) {
 		throw new Error("MANIFEST_SIGNATURE_INVALID");
 	}
@@ -740,5 +765,185 @@ export function resolveSealedAiGatewayRoute(
 		usedSealedRelay: Boolean(configuredSealedRelay),
 		isByok: false,
 		manifestSeq: manifest.manifestSeq,
+	};
+}
+
+let cachedGatewayClockOffsetMs = 0;
+
+export function getSealedAiGatewayClockOffsetMs(): number {
+	return cachedGatewayClockOffsetMs;
+}
+
+export function resetSealedAiGatewayClockOffsetMs(): void {
+	cachedGatewayClockOffsetMs = 0;
+}
+
+export interface SealedAiGatewaySignedRequestInput {
+	readonly gatewayBaseUrl: string;
+	readonly path: string;
+	readonly method?: "POST" | "GET" | undefined;
+	readonly licenseId: string;
+	readonly privateKeyPem: string;
+	readonly body: string | Uint8Array;
+	readonly contentType?: string | undefined;
+	readonly dataResidency?: "standard" | "rf_only" | undefined;
+	readonly initialClockOffsetMs?: number | undefined;
+	readonly nowFn?: (() => number) | undefined;
+	readonly fetchFn?: typeof fetch | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface SealedAiGatewaySignedResponse {
+	readonly response: Response;
+	readonly attempts: number;
+	readonly calibrated: boolean;
+	readonly clockOffsetMs: number;
+	readonly serverNowIso: string | null;
+}
+
+function buildSignedGatewayHeaders(input: {
+	readonly method: string;
+	readonly path: string;
+	readonly licenseId: string;
+	readonly privateKeyPem: string;
+	readonly bodyBytes: Buffer;
+	readonly timestampSec: number;
+	readonly dataResidency?: "standard" | "rf_only" | undefined;
+	readonly contentType: string;
+}): Record<string, string> {
+	const nonce = randomUUID();
+	const bodySha256 = createHash("sha256").update(input.bodyBytes).digest("hex");
+	const canonical = `${input.method.toUpperCase()}\n${input.path}\n${input.timestampSec}\n${nonce}\n${bodySha256}`;
+	const privKey = createPrivateKey(input.privateKeyPem);
+	const sigBase64 = sign(null, Buffer.from(canonical, "utf8"), privKey).toString("base64");
+	const headers: Record<string, string> = {
+		"Content-Type": input.contentType,
+		"X-Dente-License-Id": input.licenseId,
+		"X-Dente-Timestamp": String(input.timestampSec),
+		"X-Dente-Nonce": nonce,
+		"X-Dente-Signature": sigBase64,
+	};
+	if (input.dataResidency) {
+		headers["X-Dente-Data-Residency"] = input.dataResidency;
+	}
+	return headers;
+}
+
+/**
+ * Sends an Ed25519-signed request to Sealed AI Gateway with MINE-24 CMOS clock-skew
+ * auto-calibration: on 401 CLOCK_SKEW_EXCEEDED, reads X-Dente-Server-Time / serverNowIso,
+ * recalculates clockOffsetMs, re-signs with a fresh nonce, and retries once transparently.
+ */
+export async function executeSealedAiGatewayRequestWithClockCalibration(
+	input: SealedAiGatewaySignedRequestInput,
+): Promise<SealedAiGatewaySignedResponse> {
+	const method = input.method ?? "POST";
+	const normalizedPath = input.path.startsWith("/") ? input.path : `/${input.path}`;
+	const targetUrl = `${input.gatewayBaseUrl.replace(/\/+$/, "")}${normalizedPath}`;
+	const bodyBytes =
+		typeof input.body === "string" ? Buffer.from(input.body, "utf8") : Buffer.from(input.body);
+	const contentType = input.contentType ?? "application/json";
+	const nowFn = input.nowFn ?? Date.now;
+	const fetchImpl = input.fetchFn ?? fetch;
+
+	let clockOffsetMs =
+		typeof input.initialClockOffsetMs === "number"
+			? input.initialClockOffsetMs
+			: cachedGatewayClockOffsetMs;
+
+	const sendOnce = async (offsetMs: number): Promise<Response> => {
+		const effectiveNowMs = nowFn() + offsetMs;
+		const timestampSec = Math.floor(effectiveNowMs / 1000);
+		const headers = buildSignedGatewayHeaders({
+			method,
+			path: normalizedPath,
+			licenseId: input.licenseId,
+			privateKeyPem: input.privateKeyPem,
+			bodyBytes,
+			timestampSec,
+			dataResidency: input.dataResidency,
+			contentType,
+		});
+		return fetchImpl(targetUrl, {
+			method,
+			headers,
+			...(method === "GET" ? {} : { body: bodyBytes }),
+			...(input.signal ? { signal: input.signal } : {}),
+		});
+	};
+
+	const firstResponse = await sendOnce(clockOffsetMs);
+	const firstServerTimeHeader = firstResponse.headers.get("x-dente-server-time");
+
+	if (firstResponse.status !== 401) {
+		if (firstServerTimeHeader) {
+			const parsedMs = Date.parse(firstServerTimeHeader);
+			if (Number.isFinite(parsedMs)) {
+				clockOffsetMs = Math.trunc(parsedMs - nowFn());
+				cachedGatewayClockOffsetMs = clockOffsetMs;
+			}
+		}
+		return {
+			response: firstResponse,
+			attempts: 1,
+			calibrated: false,
+			clockOffsetMs,
+			serverNowIso: firstServerTimeHeader,
+		};
+	}
+
+	let isClockSkewError = false;
+	let serverNowIso: string | null = firstServerTimeHeader;
+	try {
+		const errBody: unknown = await firstResponse.clone().json();
+		if (errBody && typeof errBody === "object") {
+			const errObj = Reflect.get(errBody, "error");
+			if (errObj && typeof errObj === "object") {
+				const code = Reflect.get(errObj, "code");
+				const bodyServerNow = Reflect.get(errObj, "serverNowIso");
+				if (code === "CLOCK_SKEW_EXCEEDED") {
+					isClockSkewError = true;
+				}
+				if (typeof bodyServerNow === "string" && bodyServerNow.length > 0) {
+					serverNowIso = bodyServerNow;
+				}
+			}
+		}
+	} catch (parseErr: unknown) {
+		// Non-JSON 401 body cannot carry CLOCK_SKEW_EXCEEDED payload
+		isClockSkewError = Boolean(parseErr && false);
+	}
+
+	if (!isClockSkewError || !serverNowIso) {
+		return {
+			response: firstResponse,
+			attempts: 1,
+			calibrated: false,
+			clockOffsetMs,
+			serverNowIso,
+		};
+	}
+
+	const serverNowMs = Date.parse(serverNowIso);
+	if (!Number.isFinite(serverNowMs)) {
+		return {
+			response: firstResponse,
+			attempts: 1,
+			calibrated: false,
+			clockOffsetMs,
+			serverNowIso,
+		};
+	}
+
+	clockOffsetMs = Math.trunc(serverNowMs - nowFn());
+	cachedGatewayClockOffsetMs = clockOffsetMs;
+
+	const retryResponse = await sendOnce(clockOffsetMs);
+	return {
+		response: retryResponse,
+		attempts: 2,
+		calibrated: true,
+		clockOffsetMs,
+		serverNowIso: retryResponse.headers.get("x-dente-server-time") ?? serverNowIso,
 	};
 }

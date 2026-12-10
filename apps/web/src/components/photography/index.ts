@@ -22,6 +22,7 @@ export {
 } from './photoProtocolMath';
 
 export * from './PhotoSlotCard';
+export * from './PhotoTriageBadge';
 export * from './PhotoGridSixSlots';
 export * from './BeforeAfterSplitSlider';
 export * from './LabPhotoExportDrawer';

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { generateUuidV7 } from '@dental/shared';
+import { generateUuidV7, photoTriageResultSchema } from '@dental/shared';
 import { PhotoProtocolPreset, PhotoSlotRecord, EXPRESS_6_SLOT_PROTOCOL, getPresetById } from '../photoGridPresets';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { showToast } from '../../GlobalToast';
@@ -28,6 +28,10 @@ function extractPhotoSlotsRecord(rawSlots: unknown): Record<string, PhotoSlotRec
 				? { toothCode: val.toothCode }
 				: {}),
 			...(typeof val.notes === 'string' ? { notes: val.notes } : {}),
+			...(() => {
+				const parsedTriage = photoTriageResultSchema.safeParse(val.triage);
+				return parsedTriage.success ? { triage: parsedTriage.data } : {};
+			})(),
 		};
 	}
 	return result;
@@ -74,6 +78,8 @@ export function usePhotoProtocolUpload(
 	const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const currentSlotRef = useRef<string | null>(null);
+	const triageGenerationRef = useRef<Map<string, number>>(new Map());
+	const triageAbortControllersRef = useRef<Map<string, AbortController>>(new Map());
 	const fallbackBlobUrlsRef = useRef<Set<string>>(new Set());
 	const createdBlobUrlsRef = externalBlobUrlsRef || fallbackBlobUrlsRef;
 
@@ -133,6 +139,10 @@ export function usePhotoProtocolUpload(
 	}, [patientId, initialSlots, initialPresetId]);
 
 	useEffect(() => () => {
+		for (const ctrl of triageAbortControllersRef.current.values()) {
+			ctrl.abort();
+		}
+		triageAbortControllersRef.current.clear();
 		if (!externalBlobUrlsRef) {
 			createdBlobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
 			createdBlobUrlsRef.current.clear();
@@ -193,6 +203,69 @@ export function usePhotoProtocolUpload(
 		}
 	}, [visitId, patientId]);
 
+	const triggerBackgroundPhotoTriage = useCallback(
+		(slotId: string, blob: Blob) => {
+			if (!patientId) return;
+			const prevCtrl = triageAbortControllersRef.current.get(slotId);
+			if (prevCtrl) prevCtrl.abort();
+			const controller = new AbortController();
+			triageAbortControllersRef.current.set(slotId, controller);
+
+			const nextGen = (triageGenerationRef.current.get(slotId) ?? 0) + 1;
+			triageGenerationRef.current.set(slotId, nextGen);
+
+			const reader = new FileReader();
+			reader.onloadend = () => {
+				if (controller.signal.aborted || triageGenerationRef.current.get(slotId) !== nextGen) {
+					return;
+				}
+				const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+				if (!dataUrl) return;
+				void fetch('/api/ai/photo-triage/classify', {
+					method: 'POST',
+					headers: denteClinicalMutationHeaders({
+						'Content-Type': 'application/json',
+						'Idempotency-Key': generateUuidV7(),
+					}),
+					body: JSON.stringify({
+						attachmentId: generateUuidV7(),
+						patientId,
+						currentSlotId: slotId,
+						mimeType: blob.type || 'image/webp',
+						imageBase64: dataUrl,
+					}),
+					signal: controller.signal,
+				})
+					.then(async (res) => {
+						if (!res.ok) return;
+						if (controller.signal.aborted || triageGenerationRef.current.get(slotId) !== nextGen) {
+							return;
+						}
+						const raw: unknown = await res.json();
+						const unwrapped = unwrapApiEnvelope(raw);
+						const candidate =
+							isPlainRecord(unwrapped) && 'triage' in unwrapped
+								? unwrapped.triage
+								: unwrapped;
+						const parsed = photoTriageResultSchema.safeParse(candidate);
+						if (parsed.success && triageGenerationRef.current.get(slotId) === nextGen) {
+							updateSlotRecord(slotId, { triage: parsed.data });
+						}
+					})
+					.catch((triageErr: unknown) => {
+						if (controller.signal.aborted) return;
+						clientLogger.debug(
+							'Background photo quality check skipped without blocking save',
+							triageErr,
+							{ module: 'usePhotoProtocolUpload', slotId },
+						);
+					});
+			};
+			reader.readAsDataURL(blob);
+		},
+		[patientId, updateSlotRecord],
+	);
+
 	const handleUpload = async (slotId: string, file: File) => {
 		try {
 			setUploadingSlotIds((prev) => new Set(prev).add(slotId));
@@ -209,11 +282,13 @@ export function usePhotoProtocolUpload(
 			updateSlotRecord(slotId, {
 				previewUrl: blobUrl,
 				isUploading: true,
+				triage: undefined,
 				uploadedAt: new Date().toISOString(),
 				...(toothCode ? { toothCode } : {}),
 			});
 
 			const uploadBlob = comp ? comp.blob : file;
+			triggerBackgroundPhotoTriage(slotId, uploadBlob);
 			const serverUrl = await uploadPhotoToBackend(slotId, uploadBlob, file.name);
 
 			if (serverUrl) {

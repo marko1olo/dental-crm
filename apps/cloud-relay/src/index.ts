@@ -6,3 +6,7 @@ export * from "./relayRegistry.js";
 export * from "./server.js";
 export * from "./controlPlane/index.js";
 export * from "./saasBilling/index.js";
+export * from "./services/manifestSigner.js";
+export * from "./services/licenseAuthGuard.js";
+export * from "./services/rfPolicyRouter.js";
+export * from "./routes/aiGateway.js";

@@ -49,3 +49,44 @@
 	align-items: center;
 	justify-content: center;
 }
+
+.photo-slot-triage-overlay {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 8px;
+	display: flex;
+	justify-content: flex-start;
+	pointer-events: auto;
+	z-index: 3;
+}
+
+.photo-triage-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	padding: 4px 8px;
+	border-radius: 8px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.25;
+	border: 1px solid transparent;
+	backdrop-filter: blur(6px);
+}
+
+.low-spec-mode .photo-triage-badge {
+	backdrop-filter: none;
+}
+
+.photo-triage-badge--clear {
+	background: rgba(6, 95, 70, 0.9);
+	color: #ffffff;
+	border-color: rgba(16, 185, 129, 0.55);
+}
+
+.photo-triage-badge--warning {
+	background: rgba(146, 64, 14, 0.92);
+	color: #ffffff;
+	border-color: rgba(245, 158, 11, 0.6);
+}

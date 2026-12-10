@@ -109,6 +109,10 @@
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
+.photo-protocol-mobile-footer {
+	display: none;
+}
+
 @media (max-width: 768px) {
 	.photo-protocol-header {
 		display: grid;
@@ -139,10 +143,14 @@
 	}
 
 	.photo-protocol-subtitle {
-		font-size: 11px;
+		font-size: 12px;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.photo-protocol-subtitle-meta {
+		display: none;
 	}
 
 	.photo-protocol-close-btn {
@@ -158,40 +166,36 @@
 	.photo-protocol-tabs {
 		grid-column: 1 / -1;
 		grid-row: 2;
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		scrollbar-width: none;
-		gap: 4px;
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 3px;
 		padding: 3px;
 		width: 100%;
-	}
-
-	.photo-protocol-tabs::-webkit-scrollbar {
-		display: none;
+		overflow: hidden;
 	}
 
 	.photo-protocol-tab-btn {
 		min-height: 38px;
-		padding: 4px 10px;
-		font-size: 12px;
-		gap: 5px;
-		flex-shrink: 0;
+		min-width: 0;
+		padding: 4px 4px;
+		font-size: 11px;
+		gap: 3px;
+		justify-content: center;
 	}
 
 	.photo-protocol-actions {
-		grid-column: 1 / -1;
-		grid-row: 3;
-		display: grid;
-		grid-template-columns: auto auto minmax(0, 1fr);
-		gap: 6px;
-		width: 100%;
+		display: none;
 	}
 
-	.photo-protocol-actions .photo-touch-btn {
-		min-width: 0;
-		min-height: 44px;
-		padding: 0 10px;
-		font-size: 12px;
-		white-space: nowrap;
+	.photo-protocol-mobile-footer {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		box-sizing: border-box;
+		padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
+		border-top: 1px solid var(--line, #e2e8f0);
+		background: var(--paper-strong, var(--paper, #ffffff));
+		flex-shrink: 0;
 	}
 }

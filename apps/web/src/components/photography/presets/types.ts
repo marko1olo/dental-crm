@@ -1,4 +1,4 @@
-import type { DsdAnalysisData } from '@dental/shared';
+import type { DsdAnalysisData, PhotoTriageResult } from '@dental/shared';
 
 /**
  * Clinical Dental Photography Protocol Presets & Slot Types
@@ -86,4 +86,5 @@ export interface PhotoSlotRecord {
 	media_category?: string;
 	media_subtype?: string;
 	media_kind?: string;
+	triage?: PhotoTriageResult | undefined;
 }

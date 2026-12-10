@@ -1,0 +1,185 @@
+{
+  "capturedAt": "2026-12-10T06:33:17.419Z",
+  "shots": {
+    "offline-voice-pc-light.png": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 838,
+        "height": 229
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": false,
+      "saveBtnDisabled": null,
+      "triageBadges": []
+    },
+    "offline-voice-pc-dark.png": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 838,
+        "height": 229
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": false,
+      "saveBtnDisabled": null,
+      "triageBadges": []
+    },
+    "offline-voice-mobile-light.png": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 342,
+        "height": 439
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": false,
+      "saveBtnDisabled": null,
+      "triageBadges": []
+    },
+    "offline-voice-mobile-dark.png": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 340,
+        "height": 439
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": false,
+      "saveBtnDisabled": null,
+      "triageBadges": []
+    },
+    "photo-triage-pc-light.png": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 1400,
+        "height": 832
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": true,
+      "saveBtnDisabled": false,
+      "triageBadges": [
+        {
+          "state": "clear",
+          "text": "Снимок чёткий"
+        },
+        {
+          "state": "blurry",
+          "text": "Немного размыто — при желании переснимите"
+        },
+        {
+          "state": "glare",
+          "text": "Сильный блик"
+        }
+      ]
+    },
+    "photo-triage-pc-dark.png": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 1400,
+        "height": 832
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": true,
+      "saveBtnDisabled": false,
+      "triageBadges": [
+        {
+          "state": "clear",
+          "text": "Снимок чёткий"
+        },
+        {
+          "state": "blurry",
+          "text": "Немного размыто — при желании переснимите"
+        },
+        {
+          "state": "glare",
+          "text": "Сильный блик"
+        }
+      ]
+    },
+    "photo-triage-mobile-light.png": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 390,
+        "height": 836
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": true,
+      "saveBtnDisabled": false,
+      "triageBadges": [
+        {
+          "state": "clear",
+          "text": "Снимок чёткий"
+        },
+        {
+          "state": "blurry",
+          "text": "Немного размыто — при желании переснимите"
+        },
+        {
+          "state": "glare",
+          "text": "Сильный блик"
+        }
+      ]
+    },
+    "photo-triage-mobile-dark.png": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docOverflowX": 0,
+      "targetVisible": true,
+      "targetRect": {
+        "width": 390,
+        "height": 836
+      },
+      "foundForbiddenDevTerms": [],
+      "saveBtnPresent": true,
+      "saveBtnDisabled": false,
+      "triageBadges": [
+        {
+          "state": "clear",
+          "text": "Снимок чёткий"
+        },
+        {
+          "state": "blurry",
+          "text": "Немного размыто — при желании переснимите"
+        },
+        {
+          "state": "glare",
+          "text": "Сильный блик"
+        }
+      ]
+    }
+  }
+}

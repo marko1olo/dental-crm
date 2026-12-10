@@ -3,6 +3,8 @@ import { Camera, UploadCloud } from 'lucide-react';
 import { PhotoProtocolPreset, PhotoSlotRecord, CLINICAL_PROTOCOLS_REGISTRY } from './photoGridPresets';
 import { PhotoSlotCard } from './PhotoSlotCard';
 import { DenteButton } from '../ui/DenteButton';
+import { DenteSelect } from '../ui/DenteSelect';
+import { DenteSegmented } from '../ui/DenteSegmented';
 
 export interface PhotoGridSixSlotsProps {
 	preset: PhotoProtocolPreset;
@@ -48,22 +50,19 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 			<div className="photo-grid-toolbar">
 				<div className="photo-grid-controls-left">
 					<div className="photo-grid-presets-row">
-						<span className="photo-grid-presets-label">Пресет:</span>
-						<div className="photo-grid-presets-scroll">
-							{CLINICAL_PROTOCOLS_REGISTRY.map((p) => (
-								<DenteButton
-									key={p.id}
-									type="button"
-									variant="secondary"
-									size="sm"
-									data-testid={`btn-preset-${p.id}`}
-									className={`photo-touch-btn photo-preset-btn text-xs ${preset.id === p.id ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`}
-									onClick={() => onSelectPreset(p)}
-								>
-									{p.shortNameRu}
-								</DenteButton>
-							))}
-						</div>
+						<DenteSelect
+							ariaLabel="Набор ракурсов фотопротокола"
+							value={preset.id}
+							onChange={(nextId) => {
+								const found = CLINICAL_PROTOCOLS_REGISTRY.find((p) => p.id === nextId);
+								if (found) onSelectPreset(found);
+							}}
+							data-testid="photo-preset-select"
+							options={CLINICAL_PROTOCOLS_REGISTRY.map((p) => ({
+								value: p.id,
+								label: p.shortNameRu,
+							}))}
+						/>
 					</div>
 					<div className="photo-grid-upload-actions">
 						<DenteButton
@@ -76,7 +75,7 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 							title="Пакетная загрузка снимков"
 							leftIcon={<UploadCloud size={15} />}
 						>
-							Пакетная загрузка
+							Загрузить
 						</DenteButton>
 						{onNativeCameraCapture && (
 							<DenteButton
@@ -89,24 +88,27 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 								title="Снять снимок камерой устройства"
 								leftIcon={<Camera size={15} />}
 							>
-								Снять камерой
+								Камера
 							</DenteButton>
 						)}
 					</div>
 				</div>
 				<div className="photo-grid-filters">
-					{(['all', 'extraoral', 'intraoral'] as const).map((filter) => (
-						<DenteButton
-							key={filter}
-							type="button"
-							variant="secondary"
-							size="sm"
-							className={`photo-touch-btn photo-filter-btn text-xs ${activeFilter === filter ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`}
-							onClick={() => onFilterChange(filter)}
-						>
-							{filter === 'all' ? 'Все' : filter === 'extraoral' ? 'Лицо' : 'Окклюзия'}
-						</DenteButton>
-					))}
+					<DenteSegmented
+						size="sm"
+						ariaLabel="Фильтр ракурсов фотопротокола"
+						value={activeFilter}
+						onChange={(val) => {
+							if (val === 'all' || val === 'extraoral' || val === 'intraoral') {
+								onFilterChange(val);
+							}
+						}}
+						options={[
+							{ value: 'all', label: 'Все' },
+							{ value: 'extraoral', label: 'Лицо' },
+							{ value: 'intraoral', label: 'Окклюзия' },
+						]}
+					/>
 				</div>
 			</div>
 

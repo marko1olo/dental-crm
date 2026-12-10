@@ -41,6 +41,7 @@ import {
 	ControlPlaneBillingError,
 	ControlPlaneSaasBillingService,
 } from "./saasBilling/saasBillingService.js";
+import { AiGatewayRouter, type AiGatewayRouterConfig } from "./routes/aiGateway.js";
 
 export interface CloudRelayServerConfig {
 	readonly host?: string | undefined;
@@ -54,8 +55,10 @@ export interface CloudRelayServerConfig {
 	readonly requestTimeoutMs?: number | undefined;
 	readonly heartbeatIntervalMs?: number | undefined;
 	readonly silentLogs?: boolean | undefined;
+	readonly onLog?: ((entry: Record<string, unknown>, serialized: string) => void) | undefined;
 	readonly controlPlaneAdminSecret?: string | undefined;
 	readonly saasLicensePrivateKeyPem?: string | undefined;
+	readonly aiGateway?: AiGatewayRouterConfig | undefined;
 }
 
 const edgeHelloSchema = z
@@ -169,6 +172,7 @@ export class CloudRelayServer {
 	private readonly relayPrivateKey: KeyObject | undefined;
 	private readonly relayPublicKey: KeyObject | undefined;
 	readonly saasBilling = new ControlPlaneSaasBillingService();
+	readonly aiGateway: AiGatewayRouter;
 	private readonly controlPlaneIpRateLimits = new BoundedTtlMap<string, number>({
 		maxEntries: 20_000,
 		ttlMs: 60_000,
@@ -178,8 +182,13 @@ export class CloudRelayServer {
 
 	constructor(config: CloudRelayServerConfig = {}) {
 		this.config = config;
-		this.logger = createRelayLogger("cloud-relay", Boolean(config.silentLogs));
+		this.logger = createRelayLogger({
+			service: "cloud-relay",
+			silent: Boolean(config.silentLogs),
+			onLog: config.onLog,
+		});
 		this.registry = new RelayRegistry();
+		this.aiGateway = new AiGatewayRouter(config.aiGateway ?? {}, this.logger);
 		this.relayPrivateKey = config.relayPrivateKeyPem
 			? parseEd25519PrivateKey(config.relayPrivateKeyPem)
 			: undefined;
@@ -579,6 +588,12 @@ export class CloudRelayServer {
 
 		if (rawUrl.startsWith("/api/control-plane/")) {
 			await this.handleControlPlaneHttpRequest(req, res, rawUrl);
+			return;
+		}
+
+		const pathOnly = rawUrl.split("?")[0] ?? "/";
+		if (this.aiGateway.canHandle((req.method || "GET").toUpperCase(), pathOnly)) {
+			await this.aiGateway.handleHttpRequest(req, res, pathOnly);
 			return;
 		}
 

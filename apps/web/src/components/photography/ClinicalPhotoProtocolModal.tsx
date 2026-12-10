@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera } from 'lucide-react';
+import { Camera, CheckCircle, Loader2, QrCode } from 'lucide-react';
 import { PhotoSlotRecord, getSlotDefinitionById } from './photoGridPresets';
 import { PhotoGridSixSlots } from './PhotoGridSixSlots';
 import { BeforeAfterComparisonView } from './BeforeAfterComparisonView';
@@ -444,6 +444,29 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 							</div>
 						</div>
 					)}
+				</div>
+				<div className="photo-protocol-mobile-footer">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						className="min-h-[44px] shrink-0"
+						onClick={() => setIsQrBridgeOpen(true)}
+						leftIcon={<QrCode size={16} />}
+					>
+						QR
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						className="flex-1 min-w-0 min-h-[48px]"
+						onClick={() => void handleSaveProtocol()}
+						data-testid="btn-save-photo-protocol-mobile"
+						leftIcon={isSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
+					>
+						{isSaving ? 'Сохранение...' : 'Сохранить в карту'}
+					</DenteButton>
 				</div>
 			</div>
 		</div>

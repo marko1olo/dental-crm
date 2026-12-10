@@ -11,6 +11,7 @@ import type { DoctorClinicalStyleProfileDto } from "@dental/shared";
 import { CopilotSettingsMemoryTab } from "../../../../components/copilot/settings/CopilotSettingsMemoryTab";
 import { AiSkillsAndTasksPanels } from "./AiSkillsAndTasksPanels";
 import { DoctorVoiceStyleCard } from "./DoctorVoiceStyleCard";
+import { OfflineVoiceSettingsCard } from "./OfflineVoiceSettingsCard";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
@@ -309,6 +310,15 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 							description="Используется при выборе локального или российского контура диктовки."
 						/>
 					</DenteCard>
+
+					<OfflineVoiceSettingsCard
+						onToggleEnabled={(next) =>
+							onChangeRegistryValue?.("ai.voice.offline_fallback_enabled", next)
+						}
+						onSelectPack={(packId) =>
+							onChangeRegistryValue?.("ai.voice.offline_pack_id", packId)
+						}
+					/>
 
 					<DenteCard padding="md" className="space-y-4">
 						<div className="flex items-center justify-between gap-2 flex-wrap">
