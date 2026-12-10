@@ -9,10 +9,13 @@
 > 📦 **АРХИВ ЗАКРЫТЫХ ОТЧЁТОВ:** Все закрытые `Claim`-замки (`до 08.12.2026`, в т.ч. `Horizon-Sapper-Batch13`), закрытые пункты `ROT-001/003/004/005/006/012/013/014` и отчёты разделов `## 9..36` перенесены 1:1 без сокращений в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md). В рутинной работе архив **НЕ читать** (Закон №0 `1..EOF` на него НЕ распространяется) — открывать только для исторической справки.
 ---
 
-## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ (`2026-12-10`, 2 активных слота Неонов)
+## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ (`2026-12-10`, 5 активных слотов Неонов)
 
 - 🔒 `[Neon-W04W05-SealedAiRelayAndStt2026GigaAmEngine]` (`598d8921`) — `W04` (`apps/cloud-relay/**`, `packages/shared/src/ai/modelManifestTypes.ts`, `apps/api/src/ai/modelManifestV2.ts`) & `W05` (`electron/src/stt/**`, `settings-onboarding/sections/ai/**`, `components/photography/**` — фикс замечаний L1 Critic-2: инверсия `blurry`/`clear` + тумблер `OfflineVoiceSettingsCard`) — `10.12`
 - 🔒 `[Neon-W07-ScheduleUiKitAndLastSecretPurge]` (`a80c754c`) — `W07` (`apps/web/src/components/schedule/**`, `scheduleApi.ts` — обнуление последних `5` `adminSecret`, последнего `1` `inline_style`, `44` `fetch` и `513` raw контролов) — `10.12`
+- 🔒 `[Neon-W19W20-Mine36PgBouncerRlsDenteTb2AndSec6Dlp]` (`704eba3b`) — `W19` (`apps/api/src/db/**` вне `schema/**`, `apps/api/src/routes/**` вне `documents/i18n/ai`, `MINE-36` PgBouncer + `FORCE RLS` + `plan_cache_mode = force_custom_plan` + дожиг `Stream`) & `W20` (`services/backup/**`, `services/cloudBackup/**`, `services/dlp/**` — `DENTETB2` 2-pass FK-DAG + `SEC-6 DLP`) — `10.12`
+- 🔒 `[Neon-W22-AppLogicTo5ZustandV5StoresAndZeroRerender]` (`b03e779d`) — `W22` (`apps/web/src/store/**`, `apps/web/src/hooks/appLogic/**`, `apps/web/src/App.tsx`, `apps/web/src/components/layout/**` — распил `128 → 5` Zustand v5 сторов с `useShallow`) — `10.12`
+- 🔒 `[Neon-W17W09-Ddl0343CisI18nKnd1151156PdnAndSwissPrint]` (`ceefca6f`) — `W17` (`DDL 0343`, `packages/shared/src/i18n/**` — 6 валют СНГ, БИН/ИИН mod11, 17-зн. ИКПУ) & `W09` (`services/documents/ndfl*`, `routes/documents/**`, `components/documents/**`, `features/print/**` — `Swiss Print Kit A4`, КНД `1151156` Код 1/2, отдельное согласие ПДн `420-ФЗ`, отказ ЕГИСЗ) — `10.12`
 
 ### ✅ Свежезакрытые Волны (`09–10.12.2026`, в `origin/main`):
 - ✅ `W01` `[L1-OpenApiSync]` (`apps/api/openapi.generated.json` + `packages/shared/src/apiClient/generatedClient.ts`: `1 138` route-файлов, `1 638` операций, `1 392` уникальных пути, `0` validation warnings, `openapi:generate -- --check` EXIT 0, `@dental/shared` build EXIT 0)

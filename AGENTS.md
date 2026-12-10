@@ -1,5 +1,5 @@
 # AGENTS.md — Clinic MVP / DENTE CRM SSOT
-SSOT: `GEMINI.md` (`8e..8bq`), `.agents/THE_HAMMER_MASTER_PROMPT.md`, `.agents/AGENTS.md`, `SYSTEMIC_ROT_RATCHET.md`. Планы `.agents/architecture/v2-horizon/`: диспетчер `00_MASTER_EXECUTION_ORDER.md`, **48-волновой Мастер-План `08_RELEASE_MASTERPLAN_42_WAVES.md` (`08A..08F`: `08E` UI/UX Библия + `08F` Техконтракты)**, карточки `07_HYDROGEN_READY_TASK_CARDS.md` (`H-1..H-20`), `04..06_*.md` (архив → `_archive/`).
+SSOT: `GEMINI.md` (`8e..8bq`), `.agents/THE_HAMMER_MASTER_PROMPT.md`, `.agents/AGENTS.md`, `SYSTEMIC_ROT_RATCHET.md`. Планы `.agents/architecture/v2-horizon/`: диспетчер `00_MASTER_EXECUTION_ORDER.md`, **48-волновой Мастер-План `08_RELEASE_MASTERPLAN_42_WAVES.md` (`08A..08G`: `08E` UI/UX Библия + `08F` Техконтракты)**, карточки `07_HYDROGEN_READY_TASK_CARDS.md` (`H-1..H-20`), `04..06_*.md` (архив → `_archive/`).
 
 ## Операционный протокол
 Уровень|Правило|Фокус задач

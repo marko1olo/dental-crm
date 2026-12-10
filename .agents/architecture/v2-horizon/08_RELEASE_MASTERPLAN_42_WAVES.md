@@ -1,4 +1,4 @@
-# 🗺️ DENTE CRM — Генеральный Мастер-План к Релизу: 48 Подробных Волн (`W01 → W48`, 6 Томов `08A..08F`)
+# 🗺️ DENTE CRM — Генеральный Мастер-План к Релизу: 48 Подробных Волн (`W01 → W48`, 7 Томов `08A..08G`)
 
 > **Дата актуализации:** `2026-12-10` | **Базовый срез:** `HEAD = 2835045fb4` (`315+` табл., `DDL 0342` в `main`, `20 830+` тестов, `TOTAL DEBT = 5 202`, `services/**+lib/** = 0`, `check:backend-rot 24/24 = 0`)
 > **Уже закрыты в `main` (`10.12`):** `W01` (`OpenAPI 3.1 SDK Sync`: 1138 файлов, 1638 ops, 0 warnings), `W06A` (`d516ca6c2a`), `W15 DB-01` (`2a088633f3`, `🟡 PARTIAL`), `W16` (`2a088633f3`), `W18` (`d516ca6c2a`), `W24` (`2835045fb4`), `W26` (`2835045fb4`), `W27` (`68902be389`), `W28` (`68902be389`), `HYB-01..04` (`d106d7b345`), `MINE-30` (`2a9fada7bb`), `MINE-33` (`d73d3d4910`), `V3-A1..A4` (`d1d34f61fc`). **В работе (`🔒`):** `W04+W05` (`598d8921`), `W07` (`a80c754c`).
@@ -6,7 +6,7 @@
 
 ---
 
-## 📚 Синхронизированная Навигация по 6 Подробным Томам (48 Волн)
+## 📚 Синхронизированная Навигация по 7 Подробным Томам (48 Волн)
 
 | Том | Эшелоны и Волны | Точный Состав Волн (1-в-1 с текстом томов) |
 |---|---|---|
@@ -16,6 +16,7 @@
 | **[Том 08D (`W38–W42`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08D_RELEASE_WAVES_ECHELON_7_HORIZON_V4_ECOSYSTEM.md)** | **Эшелон VII:** `Horizon v4` Экосистема (`W38–W42`) | `W38` Автономный ИИ-Координатор + `SlotGapFiller` (`SKIP LOCKED`) + `Zero-PHI Fleet Telemetry` & `L0 Support Doctor` (`DDL 0347–0348`) · `W39` Продольный Пародонтальный/Эндо/КЛКТ Split-Diff трекинг (`DDL 0349–0350`) · `W40` ВКК Приказ 785н + ЕГИСЗ 1-дн. SLA + QMS/СППВР (`DDL 0351–0352`) · `W41` Открытая платформа `@dente/sdk` + SSRF-защищённые вебхуки (`DDL 0353`) · `W42` CFO / M&A `Zero-PHI` Data Room + k-анонимный бенчмаркинг (`k >= 10`) (`DDL 0354`) |
 | **[Том 08E (`UI/UX Библия + W43–W48`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md)** | **Поэкранная UI/UX Библия & Эшелон VIII (`W43–W48`)** | Детальный разбор косяков и эталонного UI/UX 12 ключевых экранов (TopBar/Mobile, Расписание, Визит/2.5D, КЛКТ Darkroom без верхней строки, Карточка пациента, Касса/A4, Тарифы, Ассистент, Настройки/IT-Admin, 6 Графиков, Портал/Intake, Холл/ЦСО) + **6 новых волн:** `W43` Omni-Migrator 3.0 & `Trojan Revenue Audit PDF` · `W44` IP-Телефония 2.0 + `GigaAM-v3` авто-разбор звонков (`DDL 0355`) · `W45` Интерактивный «Паспорт Улыбки» у кресла · `W46` ЦСО Стерилизационная 1-Тап планшет (крафт-пакет -> визит) · `W47` FEFO Склад & Умные закупки (`DDL 0356`) · `W48` `k6` 5 000 клиник + `Continuous Chaos CI` |
 | **[Том 08F (`Техконтракты PG18 / PgBouncer / Zustand / Железо`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08F_DEEP_TECHNICAL_CONTRACTS_PG18_PGBOUNCER_ZUSTAND_AND_HARDWARE_SPECS.md)** | **Низкоуровневая Инженерия & Протоколы (`MINE-36`)** | `PgBouncer` transaction pooling + `FORCE RLS` + `plan_cache_mode = force_custom_plan` + `initPlan` SQL-шаблоны · Карта распила `AppLogicContext 128 → 5 Zustand v5` с `useShallow` · Побайтовый протокол `DENTETB2` (2-pass FK-DAG + `yauzl` + `AuthTag` до `COMMIT`) & `SEC-6 DLP` пороги · Таблица тегов ФФД 1.2 + USB-сканер GS1 (`ЙЦУКЕН → QWERTY`) + `Vatech/Romexis/Sidexis/Medit/3Shape` Watch Folder защита + `Kaspi QR` / 17-зн. `ИКПУ` |
+| **[Том 08G (`152-ФЗ/420-ФЗ, Chaos/k6/Soak, СНГ/Мир, 3-Way Merge & L0/L2 Runbook`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md)** | **Киберброня, Нагрузка, Экспорт & Поддержка 1 000+ клиник** | 8-векторная Threat Model `152-ФЗ/420-ФЗ` (24ч/72ч РКН, `SEC-6 DLP`, SSRF, Zero-PHI логгер, `KeyRing` ротация без даунтайма) · 3 профиля `k6` («утренний пик 09:00»), 12 сценариев Chaos Inquisition, 12-ч Soak-тест памяти/DOM/ObjectURL · Матрица юрисдикций `RU/KZ/UZ/BY/AM/KG/MENA/EU` (17-зн. ИКПУ, 14-зн. ПИНФЛ, СКНО/СККО, PDF Unicode, `dir="ltr"` Wheeler при RTL) · Математика `Per-Tooth 3-Way Merge` · Runbook L0/L1/L2 (`dente-diag.zip` Zero-PHI) и запуск клиники за 45 минут |
 
 ---
 
