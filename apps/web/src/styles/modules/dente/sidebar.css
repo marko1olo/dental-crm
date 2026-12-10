@@ -63,7 +63,7 @@ html.dark .sidebar .nav-item:hover,
 html.dark .sidebar .nav-item.active,
 .dark .sidebar .nav-item.active {
 	background: var(--primary-soft);
-	color: var(--primary);
+	color: var(--primary-text, var(--teal-text, #2dd4bf));
 }
 
 .brand-mark {
@@ -149,7 +149,7 @@ html.dark .sidebar .nav-item.active,
 }
 [data-theme="dark"] .nav-item.active,
 [data-theme="night"] .nav-item.active {
-	color: var(--primary);
+	color: var(--primary-text, var(--teal-text, #2dd4bf));
 }
 .nav-item svg {
 	width: 19px;
@@ -243,7 +243,7 @@ html.dark .sidebar .nav-item:hover .nav-copy small,
 [data-theme="night"] .sidebar .nav-item.active .nav-copy small,
 html.dark .sidebar .nav-item.active .nav-copy small,
 .dark .sidebar .nav-item.active .nav-copy small {
-	color: var(--primary);
+	color: var(--primary-text, var(--teal-text, #5eead4));
 }
 
 /* Компактная клиническая плотность на экранах высотой <= 960px */

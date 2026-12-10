@@ -12,14 +12,14 @@
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W15 DB-01` (`DDL 0341` `38→0 CASCADE→RESTRICT` + `moneyBigint.ts` — `🟡 PARTIAL 2a088633f3`) & `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
   - `W18` (`hamiltonAllocator.ts` 10k корзин + `MINE-26/27` — `✅ DONE d516ca6c2a`)
-  - `W19 + W20` (`H-14`: `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP` — `✅ READY/LANDING 704eba3b`)
+  - `W19 + W20` (`H-14`: `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP` — `✅ DONE d2882cb881`)
+  - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов + `2× flash ACCEPT` — `✅ DONE`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
 - **🔒 СЕЙЧАС В РАБОТЕ У НЕОНОВ (СТОП-ЗОНЫ!):**
   - `W07` (`a80c754c`: `components/schedule/**`, `scheduleApi.ts`)
-  - `H-8 + H-13` (`ceefca6f`: `W17 DDL 0343` + `W09 Swiss Print Kit A4` КНД `1151156`/ПДн/ЕГИСЗ в `components/documents/**`, `features/print/**`, `services/documents/ndfl*`)
-  - `H-16` (`b03e779d`: `W22` распил `AppLogicContext 128→5` Zustand v5 в `store/**`, `hooks/appLogic/**`, `App.tsx`, `components/layout/**`)
-  - `H-15` (`61f36d51`: `W21` Distributed `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog` в `shared/src/sync/**`, `web/src/services/offline/**`, `web/src/components/offline/**`, `api/src/services/sync/**`)
+  - `H-8 + H-13` (`ceefca6f`, пауза: `W17 DDL 0343` + `W09 Swiss Print Kit A4` КНД `1151156`/ПДн/ЕГИСЗ в `components/documents/**`, `features/print/**`, `services/documents/ndfl*`)
+  - `H-15` (`61f36d51`, пауза: `W21` Distributed `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog` в `shared/src/sync/**`, `web/src/services/offline/**`, `web/src/components/offline/**`, `api/src/services/sync/**`)
 - **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, `H-21..H-28`, **`H-29..H-32`** (3D-гибрид одонтограммы + Zero-PHI Control Plane / Партнёры / Chairside Tablet OS)!
 
 ---
@@ -84,7 +84,7 @@
 ### Карточка `H-9` · ⏳ OPEN · UI Kit 2.0 `patients/` (`117` raw + `51` `fetch`, `W10`)
 - **Том-опора:** [`08A` (`W10`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md) + [`08E` (Экран 5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md)
 - **Скоуп:** `apps/web/src/components/patients/**`, `apps/web/src/services/patientsApi.ts`.
-- **Цель:** Перевести `51` `fetch` в `patientsApi.ts`, заменить `117` raw контролов, сохранить шапку `<= 93px` и `0,00 ₽` скрытым, гарантировать `<PatientCardModal key={patientId} />` без потери черновика при переключении табов и видимую строку `⚠️ Аллергии`.
+- **Цель:** Перевести `51` `fetch` в `patientsApi.ts`, заменить `117` raw контролов, сохранить шапку `<= 93px` и `0,00 ₽` скрытым, гарантировать `<PatientCardModal key={patientId} />` без потери черновика при переключении табов и видимую строку `⚠️ Аллергии`. Дополнительно закрыть 6 реальных UI-дефектов `#patients` из L1-аудита `W22`: (1) убрать 2-ю залитую `--primary` кнопку (`Отправить в WhatsApp` → Secondary); (2) починить обрезанную кнопку `..` → `MoreHorizontal`; (3) убрать канцелярит `"Омниканальная отправка..."`; (4) отформатировать бейдж телефона `+7 (916) ...` и поднять его контраст в Dark Mode; (5) убрать 3-строчный перенос `"Дисциплина Нет истории"`; (6) свернуть 5 мобильных пилюль фильтров в 1 горизонтальную скролл-полосу.
 - **DoD:** `0` прямых `fetch`, `0` raw в `patients/`, 6Г-тест сохранности черновика + `4-State PNG` + `flash` = **`ACCEPT`**.
 
 ### Карточка `H-10` · ⏳ OPEN · UI Kit 2.0 `imaging/`, `diagnostics/` & `photography/` (`W11` без `radiology/` и `PhotoTriageBadge.tsx`)
@@ -115,7 +115,7 @@
 - **Скоуп:** `0345_sync_outbox_tombstones_and_backfill.sql`, `apps/api/src/services/sync/{syncTombstonesService,cellAllocationGuard,mediaBackfillWorker,orphanMediaGc}.ts`, `apps/web/src/services/offline/{outboxReconciler,storageQuotaGuard,perToothThreeWayMerge}.ts`.
 - **DoD:** Офлайн-цепочка `Patient(tmp)→Visit→ToothChart→Invoice` после онлайна с 1 реальным UUID; `Per-Tooth 3-Way Merge` (аллергии строго Grow-Only Set, разные зубы мёржатся без конфликта!); `concurrency = 1` + обнуление токена старой МИС; `PASS`.
 
-### Карточка `H-16` · 🔒 IN PROGRESS (`b03e779d`) · Распил `AppLogicContext` (`128 → 5` Zustand v5 + `useShallow`, `W22`)
+### Карточка `H-16` · ✅ DONE (`W22`) · Распил `AppLogicContext` (`128 → 5` Zustand v5 + `useShallow`, `0` лишних ре-рендеров, `48/48` тестов, `2× flash ACCEPT`)
 
 ### Карточка `H-17` · ⏳ OPEN · Распил Топ-Монолитов Бэкенда (`taxDeductionBatchService` 1814L + `commerceMl` + `photoBridgeRoutes`, `W23`)
 - **Том-опора:** [`08B` (`W23`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + скилл `decomposer`!
@@ -203,17 +203,17 @@
 
 ## ОБОЙМА VI — Фотореалистичная 3D-Гибрид Одонтограмма (`08K`) и Zero-PHI Control Plane / Chairside OS (`08L`) (`H-29 → H-32`)
 
-### Карточка `H-29` · ⏳ OPEN · Одонтограмма Фазы 1–2: SSOT Тёплая Палитра VITA A1/A2 + Фестончатая Десна + Переработка Анатомии Wheeler 2.0 (`W57A + W57B`)
-- **Том-опора:** [`08K` (Разделы 1, 4.1, 4.2, 6)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
-- **Скоуп:** `apps/web/src/components/odontogram/gate0/toothNaturalPalette.ts`, `OdontogramSharedDefsContext.tsx`, `ToothAnteriorShaders.tsx`, `Tooth46CuspShaders.tsx`, все 16 `teeth/tooth*/Tooth*ShaderDefs.tsx` + `*GeometryConstants.ts` + `*RootsGeometry.ts` + `*Container.tsx`, `anatomicalDualArch/ArchGingivalMarginOverlay.tsx`, `AnatomicalGate0Row.tsx`, `WheelerToothArch.tsx` (`dir="ltr"`).
-- **Ключевые инварианты:** 0 `#dbeafe`/`#475569`/`#94a3b8`/`#334155` в базовых шейдерах, 0 локальных копий `dente-enamel-porcelain-${tNum}` в 16 файлах, контур `0.45→0.14`, непрерывная полупрозрачная десна с реакцией на `recessionMm`/`missing`/`implant`, пропорции корень:коронка `1.35–1.75×`, снос «кирпича 11 / тюльпана 16 / подковы 46», сохранение `viewBox="0 0 100 218"` и всех юнит-тестов.
-- **DoD:** Все 20+ сьютов одонтограммы = **`PASS`**, `web tsc = 0`, 4-State PNG + крупный стенд `16/13/11/46` До→После + **2× `flash`-критик = `ACCEPT`**.
+### Карточка `H-29` · ⏳ OPEN · Одонтограмма Фазы 1–2: Тёплая Палитра VITA A1/A2 + Десна + Новая Анатомия Wheeler 2.0 + Перекалибровка Всех 8 Клинических Слоёв (`W57A + W57B`)
+- **Том-опора:** [`08K` (Разделы 1, 3.1, 3.2, 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
+- **Скоуп:** `apps/web/src/components/odontogram/gate0/toothNaturalPalette.ts`, `OdontogramSharedDefsContext.tsx`, `ToothAnteriorShaders.tsx`, `Tooth46CuspShaders.tsx`, все 16 `teeth/tooth*/` (`ShaderDefs`, `GeometryConstants`, `RootsGeometry`, `PulpGeometry`, `EndoCanals`, `PeriapicalGeometry`, `CariesGeometry`, `RestorationGeometry`, `Container`), `Tooth46*Geometry.ts` (кариес, штифты, имплантаты, коронки, камень, фуркации, резорбция), `anatomicalDualArch/ArchGingivalMarginOverlay.tsx`, `AnatomicalGate0Row.tsx`, `WheelerToothArch.tsx` (`dir="ltr"`), `odontogramAnatomyAlignment6G.test.ts`.
+- **Ключевые инварианты:** 0 `#dbeafe`/`#475569`/`#94a3b8`/`#334155` в базовых шейдерах и 0 локальных копий в 16 файлах, контур `0.45→0.14`, непрерывная полупрозрачная десна с реакцией на `recessionMm`/`missing`/`implant`, пропорции `1.35–1.75×`, снос «кирпича 11 / тюльпана 16 / подковы 46», **обязательная синхронная перекалибровка ВСЕХ 8 слоёв (пульпа, все каналы `P/MB1/MB2/DB` & `ML/MB/D`, гуттаперча, сломанные файлы, штифты, апексы/кисты, кариес I–VI, пломбы, 6 коронок, имплантаты, камень/фуркации/молочная резорбция)**, сохранение `viewBox="0 0 100 218"`.
+- **DoD:** Математический 6Г-валидатор `odontogramAnatomyAlignment6G.test.ts` (0 каналов вне корня, 0 уехавших апексов) + все 20+ сьютов одонтограммы = **`PASS`**, `web tsc = 0`, 4-State PNG + стенд `16/13/11/46` До→После + **2× `flash`-критик = `ACCEPT`**.
 
-### Карточка `H-30` · ⏳ OPEN · Одонтограмма Фаза 3: Clean-Room Blender `bpy` 3D-Гибрид (52 WebP-спрайта + Клиппированные Клинические SVG-Слои, `W57C`)
-- **Том-опора:** [`08K` (Разделы 2, 4.3, 5, 6)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
-- **Скоуп:** `scripts/art/render-odontogram-teeth.py`, `apps/web/public/assets/odontogram/3d-v1/{PROVENANCE.md,*.webp}`, `apps/web/src/components/odontogram/gate0/hybrid3d/{tooth3dClipManifest.ts,Tooth3dHybridLayer.tsx,preloadOdontogram3dSprites.ts}`, интеграция в `AnatomicalTooth.tsx` и `DisplayModesToggles.tsx`.
-- **Ключевые инварианты:** Строгий юридический бан на чужие PNG Smiluster (`PROVENANCE.md` с CC0/собственными мешами!), суммарный вес атласа `<= 480 КБ`, `mix-blend-mode: multiply` для кариеса и полупрозрачные коронки поверх 3D-спрайта, Dark-mode tone-mapping без белого halo, вырезание корня при `implant`, мгновенный fallback на вектор Wheeler 2.0 (CLS = 0, `.low-spec-mode` 120 FPS).
-- **DoD:** `check:external-cdn = 0`, unit + visual regression (`4-State PNG` + молочный прикус + крупный стенд с патологиями) + **2× `flash`-критик = `ACCEPT`**.
+### Карточка `H-30` · ⏳ OPEN · Одонтограмма Фаза 3: 3D-Растровая Подложка WebP + Клиппированные Клинические SVG-Слои Поверх (`W57C`)
+- **Том-опора:** [`08K` (Разделы 2, 3.3, 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md)
+- **Скоуп:** `scripts/art/render-odontogram-teeth.py`, `apps/web/public/assets/odontogram/3d-v1/*.webp`, `apps/web/src/components/odontogram/gate0/hybrid3d/{tooth3dAnchorManifest.ts,Tooth3dHybridLayer.tsx,preloadOdontogram3dSprites.ts}`, интеграция в `AnatomicalTooth.tsx` и `DisplayModesToggles.tsx`.
+- **Ключевые инварианты:** 22 вестибулярных + 22 окклюзионных WebP-спрайта (`<= 480 КБ` локально, 0 CDN — из 3D-пака или рендера в Blender), выравнивание `<= 0.5px` со всеми 8 слоями из `W57B`, `mix-blend-mode: multiply` для кариеса и полупрозрачные коронки поверх 3D-спрайта, Dark-mode tone-mapping (`brightness(0.86) contrast(1.06)`, `Alpha Straight` без белой каймы), вырезание корня при `implant`, мгновенный fallback на вектор Wheeler 2.0 (CLS = 0, `.low-spec-mode` 120 FPS).
+- **DoD:** `check:external-cdn = 0`, unit + visual regression (`4-State PNG` + молочный прикус + крупный стенд с каналами/патологиями) + **2× `flash`-критик = `ACCEPT`**.
 
 ### Карточка `H-31` · ⏳ OPEN · Zero-PHI `dente_control_plane`: B2B-Биллинг, Подписанные Ed25519 Офлайн-Лицензии (`4-Stage Grace`) & Партнёрский RevShare-Движок (`W58 + W59`)
 - **Том-опора:** [`08L` (Разделы 1, 2, 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08L_SAAS_CONTROL_PLANE_LICENSING_PARTNER_REVSHARE_AND_CHAIRSIDE_TABLET_OS.md)

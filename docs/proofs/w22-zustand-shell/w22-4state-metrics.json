@@ -1,0 +1,101 @@
+{
+  "generatedAt": "2026-12-10T16:13:54.307Z",
+  "report": [
+    {
+      "state": "01-desktop-light-1440x900",
+      "viewport": "1440x900",
+      "theme": "light",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\w22-zustand-shell\\01-desktop-light-1440x900.png",
+      "overflowX": 0,
+      "hasAppShell": true,
+      "hasMobileTabBar": true,
+      "hasWorkspace": true,
+      "themeAttr": "light",
+      "bodyTextLen": 2110,
+      "hasLivePatient": true,
+      "colors": {
+        "topbarH1": "rgb(15, 30, 27)",
+        "topbarH1Fill": "rgb(15, 30, 27)",
+        "topbarH1Span": "rgb(15, 30, 27)",
+        "topbarBrandSvg": "rgb(15, 118, 110)",
+        "sidebarActiveNav": "rgb(15, 30, 27)",
+        "sidebarActiveSub": "rgb(15, 118, 110)",
+        "mobileActiveTab": "rgb(17, 94, 89)"
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "state": "02-desktop-dark-1440x900",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\w22-zustand-shell\\02-desktop-dark-1440x900.png",
+      "overflowX": 0,
+      "hasAppShell": true,
+      "hasMobileTabBar": true,
+      "hasWorkspace": true,
+      "themeAttr": "dark",
+      "bodyTextLen": 2109,
+      "hasLivePatient": true,
+      "colors": {
+        "topbarH1": "rgb(233, 242, 239)",
+        "topbarH1Fill": "rgb(233, 242, 239)",
+        "topbarH1Span": "rgb(233, 242, 239)",
+        "topbarBrandSvg": "rgb(45, 212, 191)",
+        "sidebarActiveNav": "rgb(45, 212, 191)",
+        "sidebarActiveSub": "rgb(45, 212, 191)",
+        "mobileActiveTab": "rgb(17, 94, 89)"
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "state": "03-mobile-light-390x844",
+      "viewport": "390x844",
+      "theme": "light",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\w22-zustand-shell\\03-mobile-light-390x844.png",
+      "overflowX": 0,
+      "hasAppShell": true,
+      "hasMobileTabBar": true,
+      "hasWorkspace": true,
+      "themeAttr": "light",
+      "bodyTextLen": 196,
+      "hasLivePatient": true,
+      "colors": {
+        "topbarH1": "rgb(15, 30, 27)",
+        "topbarH1Fill": "rgb(15, 30, 27)",
+        "topbarH1Span": "rgb(15, 30, 27)",
+        "topbarBrandSvg": "rgb(15, 118, 110)",
+        "sidebarActiveNav": "rgb(15, 30, 27)",
+        "sidebarActiveSub": "rgb(15, 118, 110)",
+        "mobileActiveTab": "rgb(15, 118, 110)"
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "state": "04-mobile-dark-390x844",
+      "viewport": "390x844",
+      "theme": "dark",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\w22-zustand-shell\\04-mobile-dark-390x844.png",
+      "overflowX": 0,
+      "hasAppShell": true,
+      "hasMobileTabBar": true,
+      "hasWorkspace": true,
+      "themeAttr": "dark",
+      "bodyTextLen": 196,
+      "hasLivePatient": true,
+      "colors": {
+        "topbarH1": "rgb(233, 242, 239)",
+        "topbarH1Fill": "rgb(233, 242, 239)",
+        "topbarH1Span": "rgb(233, 242, 239)",
+        "topbarBrandSvg": "rgb(45, 212, 191)",
+        "sidebarActiveNav": "rgb(45, 212, 191)",
+        "sidebarActiveSub": "rgb(45, 212, 191)",
+        "mobileActiveTab": "rgb(45, 212, 191)"
+      },
+      "consoleErrors": [],
+      "pageErrors": []
+    }
+  ]
+}

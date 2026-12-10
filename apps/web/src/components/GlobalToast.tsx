@@ -7,7 +7,13 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { emitClinicEvent, onClinicEvent } from "../lib/clinicEventBus";
+import {
+	selectHasAnyOpenDialog,
+	useClinicalDialogsStore,
+} from "../store/useClinicalDialogsStore";
+import { useRealtimeSyncAndToastStore } from "../store/useRealtimeSyncAndToastStore";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -54,10 +60,17 @@ export function showRollbackToast(
 }
 
 export function GlobalToast() {
-	const [toast, setToast] = useState<ToastEventDetail | null>(null);
+	const { activeToast: toast, dismissToast } = useRealtimeSyncAndToastStore(
+		useShallow((s) => ({
+			activeToast: s.activeToast,
+			dismissToast: s.dismissToast,
+		})),
+	);
+	const hasStoreDialogOpen = useClinicalDialogsStore(selectHasAnyOpenDialog);
 	const [remainingSeconds, setRemainingSeconds] = useState<number>(5);
-	const [isModalOpen, setIsModalOpen] = useState(false);
+	const [hasDomModalOpen, setHasDomModalOpen] = useState(false);
 	const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+	const isModalOpen = hasStoreDialogOpen || hasDomModalOpen;
 
 	useEffect(() => {
 		const checkModal = () => {
@@ -66,7 +79,7 @@ export function GlobalToast() {
 				!!document.querySelector(
 					'[role="dialog"], [aria-modal="true"], .payment-modal-backdrop, .payment-modal, .modal-backdrop',
 				);
-			setIsModalOpen(hasDialog);
+			setHasDomModalOpen(hasDialog);
 			setIsCopilotOpen(
 				typeof document !== "undefined" &&
 					document.body.classList.contains("copilot-studio-open"),
@@ -84,41 +97,42 @@ export function GlobalToast() {
 	}, []);
 
 	useEffect(() => {
-		let dismissTimer: NodeJS.Timeout;
-		let countdownInterval: NodeJS.Timeout;
-
-		const unsubscribe = onClinicEvent("toast:show", (detail) => {
-			setToast(detail);
-
-			clearTimeout(dismissTimer);
-			clearInterval(countdownInterval);
-
-			const duration = detail.duration || (detail.action ? 5000 : 4000);
-			const initialSec = Math.max(1, Math.ceil(duration / 1000));
-			setRemainingSeconds(initialSec);
-
-			if (detail.action) {
-				let currentSec = initialSec;
-				countdownInterval = setInterval(() => {
-					currentSec -= 1;
-					if (currentSec <= 0) {
-						clearInterval(countdownInterval);
-					}
-					setRemainingSeconds(Math.max(0, currentSec));
-				}, 1000);
-			}
-
-			dismissTimer = setTimeout(() => {
-				setToast(null);
-			}, duration);
+		return onClinicEvent("toast:show", (detail) => {
+			useRealtimeSyncAndToastStore.getState().pushToast(detail);
 		});
+	}, []);
+
+	useEffect(() => {
+		if (!toast) return undefined;
+
+		const duration = toast.duration || (toast.action ? 5000 : 4000);
+		const initialSec = Math.max(1, Math.ceil(duration / 1000));
+		setRemainingSeconds(initialSec);
+
+		let countdownInterval: ReturnType<typeof setInterval> | undefined;
+		if (toast.action) {
+			let currentSec = initialSec;
+			countdownInterval = setInterval(() => {
+				currentSec -= 1;
+				if (currentSec <= 0 && countdownInterval !== undefined) {
+					clearInterval(countdownInterval);
+				}
+				setRemainingSeconds(Math.max(0, currentSec));
+			}, 1000);
+		}
+
+		const toastId = toast.id;
+		const dismissTimer = setTimeout(() => {
+			dismissToast(toastId);
+		}, duration);
 
 		return () => {
-			unsubscribe();
 			clearTimeout(dismissTimer);
-			clearInterval(countdownInterval);
+			if (countdownInterval !== undefined) {
+				clearInterval(countdownInterval);
+			}
 		};
-	}, []);
+	}, [toast, dismissToast]);
 
 	if (!toast) return null;
 
@@ -127,7 +141,7 @@ export function GlobalToast() {
 	const handleUndoClick = () => {
 		if (toast.action) {
 			const actionToExecute = toast.action.onAction;
-			setToast(null);
+			dismissToast(toast.id);
 			actionToExecute();
 		}
 	};
@@ -210,7 +224,7 @@ export function GlobalToast() {
 
 			<button
 				type="button"
-				onClick={() => setToast(null)}
+				onClick={() => dismissToast(toast.id)}
 				style={{
 					background: "transparent",
 					border: "none",

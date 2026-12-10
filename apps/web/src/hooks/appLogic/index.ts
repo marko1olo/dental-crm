@@ -1,12 +1,17 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { ImportCommitResponse, ImportIntakeResponse } from "@dental/shared";
 import { loadUiPreferences } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
 import { useAppStore } from "../../store/appStore";
+import { ensureDomainStoresBridgeInitialized } from "../../store/domainStoresBridge";
 import { useImagingStore } from "../../store/imagingStore";
 import { usePatientStore } from "../../store/patientStore";
 import { useSettingsStore } from "../../store/settingsStore";
+import {
+	selectActivePatientId,
+	useActivePatientWorkspaceStore,
+} from "../../store/useActivePatientWorkspaceStore";
 import { useAuthLogic } from "../domains/useAuthLogic";
 import { useCommunicationsQueries } from "../domains/useCommunicationsQueries";
 import { useDashboardLoaderLogic } from "../domains/useDashboardLoaderLogic";
@@ -34,20 +39,41 @@ import type { UseAppLogicReturn } from "./types";
 export type * from "./types";
 
 export function useAppLogic(): UseAppLogicReturn {
-	// Реактивные подписки на Zustand-сторы без Proxy и без застывших getState() снэпшотов.
-	// query читается отдельно в usePatientSelectionState, здесь собираем единый срез без Proxy.
-	const dashboard = useAppStore((s) => s.dashboard);
-	const clinicProfileDraft = useAppStore((s) => s.clinicProfileDraft);
-	const error = useAppStore((s) => s.error);
-	const accessUnlockRequired = useAppStore((s) => s.accessUnlockRequired);
-	const accessUnlockMessage = useAppStore((s) => s.accessUnlockMessage);
-	const uiPreferencesHydrated = useAppStore((s) => s.uiPreferencesHydrated);
-	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
-	const setDashboard = useAppStore((s) => s.setDashboard);
-	const setError = useAppStore((s) => s.setError);
-	const setAccessUnlockRequired = useAppStore((s) => s.setAccessUnlockRequired);
-	const setAccessUnlockMessage = useAppStore((s) => s.setAccessUnlockMessage);
-	const setUiPreferencesSyncError = useAppStore((s) => s.setUiPreferencesSyncError);
+	useEffect(() => {
+		ensureDomainStoresBridgeInitialized();
+	}, []);
+
+	// Реактивные селективные подписки (useShallow) без Proxy и без подписки на частые WS/toast тики.
+	const {
+		dashboard,
+		clinicProfileDraft,
+		error,
+		accessUnlockRequired,
+		accessUnlockMessage,
+		uiPreferencesHydrated,
+		setDashboard,
+		setError,
+		setAccessUnlockRequired,
+		setAccessUnlockMessage,
+		setUiPreferencesSyncError,
+	} = useAppStore(
+		useShallow((s) => ({
+			dashboard: s.dashboard,
+			clinicProfileDraft: s.clinicProfileDraft,
+			error: s.error,
+			accessUnlockRequired: s.accessUnlockRequired,
+			accessUnlockMessage: s.accessUnlockMessage,
+			uiPreferencesHydrated: s.uiPreferencesHydrated,
+			setDashboard: s.setDashboard,
+			setError: s.setError,
+			setAccessUnlockRequired: s.setAccessUnlockRequired,
+			setAccessUnlockMessage: s.setAccessUnlockMessage,
+			setUiPreferencesSyncError: s.setUiPreferencesSyncError,
+		})),
+	);
+	const workspaceActivePatientId = useActivePatientWorkspaceStore(selectActivePatientId);
+	const storeSelectedPatientId = usePatientStore((s) => s.selectedPatientId);
+	const selectedPatientId = workspaceActivePatientId ?? storeSelectedPatientId;
 	const rawAppState = useAppStore.getState();
 
 	const appStore = useMemo(

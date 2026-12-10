@@ -20,7 +20,7 @@ import { DenteButton } from "../ui/DenteButton";
 import { TopAmbientCallCapsule } from "../telephony/headerCapsule/TopAmbientCallCapsule";
 import type { AppTopBarProps } from "./types";
 
-export function AppTopBar(props: AppTopBarProps) {
+export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
 	const {
 		dashboard,
 		defaultClinicNoticeHidden,
@@ -137,4 +137,4 @@ export function AppTopBar(props: AppTopBarProps) {
 			/>
 		</>
 	);
-}
+});

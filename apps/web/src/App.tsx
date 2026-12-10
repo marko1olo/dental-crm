@@ -5,13 +5,16 @@
  */
 
 import React, { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { ClinicalErrorBoundary } from "./components/common/ClinicalErrorBoundary";
 import { DoctorPrivacyShield } from "./components/auth/DoctorPrivacyShield";
 import type { StaffUser } from "./components/auth/staffPinPad/staffPinPadTypes";
 import { safeLocalStorageRemoveItem } from "./lib/safeLocalStorage";
 import { useClinicBootstrapQuery } from "./lib/query/index";
 import { useAppLogic } from "./useAppLogic";
-import { useAppStore } from "./store/appStore";
+import { ensureDomainStoresBridgeInitialized } from "./store/domainStoresBridge";
+import { useClinicShellStore } from "./store/useClinicShellStore";
+import { useClinicalDialogsStore } from "./store/useClinicalDialogsStore";
 import { useModalOrchestratorStore } from "./store/modalOrchestratorStore";
 import { ClinicLocaleProvider } from "./i18n";
 import { primaryViewToAppView, resolveClinicRoute } from "./router/routeResolver";
@@ -31,14 +34,27 @@ function isStaffUserCandidate(value: unknown): value is StaffUser {
 }
 
 export function App() {
+	useEffect(() => {
+		ensureDomainStoresBridgeInitialized();
+	}, []);
+
 	const appLogicValue = useAppLogic();
-	const sessionAuth = useAppSessionAuth(appLogicValue.setSelectedWorkspaceRole);
+	const { currentView, setCurrentView, setSettingsTab, setSelectedWorkspaceRole } =
+		useClinicShellStore(
+			useShallow((s) => ({
+				currentView: s.currentView,
+				setCurrentView: s.setCurrentView,
+				setSettingsTab: s.setSettingsTab,
+				setSelectedWorkspaceRole: s.setSelectedWorkspaceRole,
+			})),
+		);
+	const sessionAuth = useAppSessionAuth(setSelectedWorkspaceRole);
 
 	useClinicBootstrapQuery({
 		enabled: sessionAuth.clinicAuthed,
 	});
 
-	const { currentView, dashboard, hydrateInitialDashboard, setCurrentView, setSettingsTab } = appLogicValue;
+	const { dashboard, hydrateInitialDashboard } = appLogicValue;
 
 	useEffect(() => scheduleIdleWorkspacePreload(currentView), [currentView]);
 	useEffect(() => scheduleClinicalHotModulesWarmup(), []);
@@ -51,9 +67,15 @@ export function App() {
 
 	useEffect(() => {
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.altKey && (e.key === "i" || e.key === "ш")) {
+			if (e.altKey && (e.code === "KeyI" || e.key === "i" || e.key === "ш")) {
 				e.preventDefault();
 				useModalOrchestratorStore.getState().open({ kind: "consents" });
+				return;
+			}
+			if (e.code === "Escape" && !e.defaultPrevented) {
+				if (useClinicalDialogsStore.getState().popTopOverlay()) {
+					e.preventDefault();
+				}
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
@@ -65,7 +87,7 @@ export function App() {
 			if (typeof window === "undefined") return;
 			const resolved = resolveClinicRoute(window.location.search, window.location.hash);
 			const nextAppView = primaryViewToAppView(resolved.view);
-			if (nextAppView !== useAppStore.getState().currentView) {
+			if (nextAppView !== useClinicShellStore.getState().currentView) {
 				setCurrentView(nextAppView);
 			}
 			if (resolved.view === "pricelist") {

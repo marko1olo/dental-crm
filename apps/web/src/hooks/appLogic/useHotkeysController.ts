@@ -3,6 +3,7 @@ import {
 	hotkeyScopeRegistry,
 	useRegisterHotkeys,
 } from "../../lib/hotkeys/HotkeyScopeRegistry";
+import { useClinicalDialogsStore } from "../../store/useClinicalDialogsStore";
 import type { AppView } from "../../utils/routeUtils";
 
 interface UseHotkeysControllerProps {
@@ -30,6 +31,9 @@ export function useHotkeysController({
 					hotkeyScopeRegistry.isScopeActive("modal")
 				) {
 					return false;
+				}
+				if (useClinicalDialogsStore.getState().popTopOverlay()) {
+					return true;
 				}
 				if (closeModals) {
 					closeModals();

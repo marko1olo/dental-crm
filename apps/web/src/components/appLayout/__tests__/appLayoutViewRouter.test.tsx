@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
 import { ViewRouterContainer } from "../viewRouterModules/ViewRouterContainer";
 import type { AppViewRouterProps } from "../types";
@@ -43,15 +44,19 @@ const baseProps: AppViewRouterProps = {
 
 describe("ViewRouterContainer Unit Tests", () => {
 	it("renders workspace container with correct view class and aria label", () => {
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
 		const html = renderToString(
-			<AppLogicProvider value={mockAppLogic}>
-				<ViewRouterContainer
-					{...baseProps}
-					topBar={<header id="mock-topbar">TopBar</header>}
-					toastPortal={<div id="mock-toast">Toast</div>}
-				/>
-			</AppLogicProvider>,
+			<QueryClientProvider client={queryClient}>
+				<AppLogicProvider value={mockAppLogic}>
+					<ViewRouterContainer
+						{...baseProps}
+						topBar={<header id="mock-topbar">TopBar</header>}
+						toastPortal={<div id="mock-toast">Toast</div>}
+					/>
+				</AppLogicProvider>
+			</QueryClientProvider>,
 		);
+		queryClient.clear();
 
 		assert.ok(html.includes('class="workspace view-schedule"'));
 		assert.ok(html.includes('aria-label="Рабочая область"'));
@@ -60,16 +65,20 @@ describe("ViewRouterContainer Unit Tests", () => {
 	});
 
 	it("renders work-grid page-grid for grid-based views like patients", () => {
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
 		const html = renderToString(
-			<AppLogicProvider value={mockAppLogic}>
-				<ViewRouterContainer
-					{...baseProps}
-					currentView="patients"
-					topBar={<header>TopBar</header>}
-					toastPortal={null}
-				/>
-			</AppLogicProvider>,
+			<QueryClientProvider client={queryClient}>
+				<AppLogicProvider value={mockAppLogic}>
+					<ViewRouterContainer
+						{...baseProps}
+						currentView="patients"
+						topBar={<header>TopBar</header>}
+						toastPortal={null}
+					/>
+				</AppLogicProvider>
+			</QueryClientProvider>,
 		);
+		queryClient.clear();
 
 		assert.ok(html.includes("work-grid page-grid"));
 	});

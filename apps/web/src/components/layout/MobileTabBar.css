@@ -221,59 +221,40 @@
 		transition: color 0.18s ease, font-weight 0.18s ease !important;
 	}
 
-	/* Активное состояние таба (Active Tab State) */
+	/* Активное состояние таба (Active Tab State — нативный iOS HIG: тинт иконки и подписи без полосы поверх border-top) */
 	.mobile-tab-item.active {
-		color: var(--teal, #0d9488) !important;
+		color: var(--primary-text, var(--teal-text, #0f766e)) !important;
 	}
 
 	.mobile-tab-item.active .mobile-tab-label {
 		font-weight: 600 !important;
-		color: var(--teal, #0d9488) !important;
+		color: var(--primary-text, var(--teal-text, #0f766e)) !important;
 	}
 
 	.mobile-tab-item.active .mobile-tab-icon {
-		stroke: var(--teal, #0d9488) !important;
+		stroke: var(--primary-text, var(--teal-text, #0f766e)) !important;
 	}
 
-	/* Активная точка/маркер над активным табом в стиле iOS */
-	.mobile-tab-item.active::before {
-		content: "" !important;
-		position: absolute !important;
-		top: 2px !important;
-		width: 16px !important;
-		height: 2.5px !important;
-		border-radius: 999px !important;
-		background: var(--teal, #0d9488) !important;
-		opacity: 0.9 !important;
-	}
-
-	/* Тёмная тема: подсветка активного таба */
+	/* Тёмная тема: высококонтрастная подсветка активного таба */
 	[data-theme="dark"] .mobile-tab-item.active,
 	[data-theme="night"] .mobile-tab-item.active,
 	[data-theme="ocean"] .mobile-tab-item.active,
 	[data-theme="cyber_xray"] .mobile-tab-item.active {
-		color: var(--primary-text, var(--teal-text, var(--teal))) !important;
+		color: var(--primary-text, var(--teal-text, #2dd4bf)) !important;
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="night"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-label,
 	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-label {
-		color: var(--primary-text, var(--teal-text, var(--teal))) !important;
+		color: var(--primary-text, var(--teal-text, #2dd4bf)) !important;
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="night"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-icon,
 	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-icon {
-		stroke: var(--primary-text, var(--teal-text, var(--teal))) !important;
-	}
-
-	[data-theme="dark"] .mobile-tab-item.active::before,
-	[data-theme="night"] .mobile-tab-item.active::before,
-	[data-theme="ocean"] .mobile-tab-item.active::before,
-	[data-theme="cyber_xray"] .mobile-tab-item.active::before {
-		background: var(--primary-text, var(--teal-text, var(--teal))) !important;
+		stroke: var(--primary-text, var(--teal-text, #2dd4bf)) !important;
 	}
 }
 

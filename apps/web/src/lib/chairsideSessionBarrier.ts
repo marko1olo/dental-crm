@@ -33,6 +33,11 @@ import { usePatientStore } from "../store/patientStore.js";
 import { useSettingsStore } from "../store/settings/index.js";
 import { initialStaffPinSlice } from "../store/settings/staffPinSlice.js";
 import { initialTelegramSettingsSlice } from "../store/settings/telegramSettingsSlice.js";
+import { useActivePatientWorkspaceStore } from "../store/useActivePatientWorkspaceStore.js";
+import { useClinicShellStore } from "../store/useClinicShellStore.js";
+import { useClinicalDialogsStore } from "../store/useClinicalDialogsStore.js";
+import { useRealtimeSyncAndToastStore } from "../store/useRealtimeSyncAndToastStore.js";
+import { useScheduleSurfaceStore } from "../store/useScheduleSurfaceStore.js";
 import { useVisitStore } from "../store/visit/visitStoreCore.js";
 import {
 	type AppView,
@@ -191,6 +196,9 @@ export function canRoleAccessRoute(
  * Определяет, содержит ли текущая сессия врача несохранённый (isDirty) клинический черновик ЭМК.
  */
 export function hasDirtyVisitDraft(): boolean {
+	if (useActivePatientWorkspaceStore.getState().hasUnsavedClinicalDraft()) {
+		return true;
+	}
 	const visitState = useVisitStore.getState();
 	const patientState = usePatientStore.getState();
 
@@ -428,6 +436,10 @@ export async function resetRoleScopedClientState(
 	});
 
 	useModalOrchestratorStore.getState().closeAll();
+	useClinicalDialogsStore.getState().closeAllDialogs();
+	useActivePatientWorkspaceStore.getState().clearForSessionBarrier();
+	useScheduleSurfaceStore.getState().resetFilters();
+	useRealtimeSyncAndToastStore.getState().resetSyncAndToasts();
 
 	useAppStore.getState().clearStudioBackStack();
 	useAppStore.setState({
@@ -439,6 +451,7 @@ export async function resetRoleScopedClientState(
 		isOmnibarOpen: false,
 		selectedWorkspaceRole: options.nextRole,
 	});
+	useClinicShellStore.getState().resetForSessionSwitch(options.nextRole);
 
 	// 3. Проверка текущего маршрута и автоматический редирект на #schedule при смене роли
 	const currentRoute = resolveCurrentRouteCandidate(options.currentHash);
@@ -451,6 +464,7 @@ export async function resetRoleScopedClientState(
 		const targetView = pickSafeLandingView(options.nextRole, resolvedClinicMode);
 		const targetHash = `#${targetView}`;
 		useAppStore.getState().setCurrentView(targetView);
+		useClinicShellStore.getState().setCurrentView(targetView);
 
 		if (options.navigate) {
 			options.navigate(targetHash, targetView);

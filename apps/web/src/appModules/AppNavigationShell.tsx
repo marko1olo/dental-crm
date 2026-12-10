@@ -4,7 +4,8 @@
  * Mandate 8e (Doctor Autonomy), Mandate 8n (1-3 Chairs Sovereignty).
  */
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
 	AppMobileTabBar,
 	AppSidebar,
@@ -18,6 +19,7 @@ import { type AppView } from "../workspaceShell";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
 import { resolveClinicMode } from "../lib/clinicCapabilities";
 import { getVisibleRailViews, viewsHiddenByFeatureFlags } from "../workspaceShellModules/sidebarNavigationData";
+import { useClinicShellStore } from "../store/useClinicShellStore";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { useAppLogic } from "../useAppLogic";
 import type { CommunicationTask, GeneratedDocument, ImagingStudy, StaffRole } from "@dental/shared";
@@ -43,11 +45,26 @@ interface AppNavigationShellProps {
 }
 
 export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShellProps) {
-	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-	const [isTabletHandoffOpen, setIsTabletHandoffOpen] = useState(false);
-	const [defaultClinicNoticeHidden, setDefaultClinicNoticeHidden] = useState(false);
-	const [isStripDismissedLocally, setIsStripDismissedLocally] = useState(
-		() => typeof window !== "undefined" && localStorage.getItem("dente_onboarding_strip_dismissed") === "true",
+	const {
+		sidebarCollapsed,
+		toggleSidebarCollapsed,
+		isTabletHandoffOpen,
+		setTabletHandoffOpen,
+		defaultClinicNoticeHidden,
+		setDefaultClinicNoticeHidden,
+		isStripDismissedLocally,
+		setIsStripDismissedLocally,
+	} = useClinicShellStore(
+		useShallow((s) => ({
+			sidebarCollapsed: s.sidebarCollapsed,
+			toggleSidebarCollapsed: s.toggleSidebarCollapsed,
+			isTabletHandoffOpen: s.isTabletHandoffOpen,
+			setTabletHandoffOpen: s.setTabletHandoffOpen,
+			defaultClinicNoticeHidden: s.defaultClinicNoticeHidden,
+			setDefaultClinicNoticeHidden: s.setDefaultClinicNoticeHidden,
+			isStripDismissedLocally: s.isOnboardingStripDismissed,
+			setIsStripDismissedLocally: s.setOnboardingStripDismissed,
+		})),
 	);
 
 	useEffect(() => {
@@ -197,10 +214,10 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				currentView={currentView}
 				selectedWorkspaceRole={selectedWorkspaceRole}
 				sidebarCollapsed={sidebarCollapsed}
-				toggleSidebarCollapsed={() => setSidebarCollapsed((c) => !c)}
+				toggleSidebarCollapsed={toggleSidebarCollapsed}
 				handleLockSession={sessionAuth.handleLockSession}
 				setCurrentView={(view) => setCurrentView(view as AppView)}
-				onOpenTabletHandoff={() => setIsTabletHandoffOpen(true)}
+				onOpenTabletHandoff={() => setTabletHandoffOpen(true)}
 			/>
 			<AppViewRouter
 				currentView={currentView}
@@ -229,7 +246,7 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 			<TelephonyDrawer />
 			<TabletPatientHandoffOverlay
 				isOpen={isTabletHandoffOpen}
-				onClose={() => setIsTabletHandoffOpen(false)}
+				onClose={() => setTabletHandoffOpen(false)}
 				patientId={activePatient?.id ?? (typeof patientId === "string" ? patientId : null)}
 				patientName={activePatient?.fullName ?? activeVisitPatient?.fullName ?? null}
 				clinicName={dashboard?.clinicName ?? null}

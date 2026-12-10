@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Dashboard, StaffRole } from "@dental/shared";
-import { useAppStore } from "../../store/appStore";
+import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { useNavigationRouter } from "../domains/useNavigationRouter";
 import type { AppView } from "../../utils/routeUtils";
@@ -20,7 +20,7 @@ export function useNavigationState(props?: UseNavigationStateProps): NavigationS
 		setSettingsTab,
 		selectedWorkspaceRole,
 		setSelectedWorkspaceRole,
-	} = useAppStore(
+	} = useClinicShellStore(
 		useShallow((s) => ({
 			currentView: s.currentView,
 			setCurrentView: s.setCurrentView,

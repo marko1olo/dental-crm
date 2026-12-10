@@ -4,6 +4,7 @@ import type {
 	LocalBridgeUsePlansResponse,
 } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
+import { useRealtimeSyncAndToastStore } from "../../store/useRealtimeSyncAndToastStore";
 import { showToast } from "../../components/GlobalToast";
 import { actionFailureToast } from "../../lib/panelStateText";
 import {
@@ -57,6 +58,14 @@ const ENTITY_CACHE_INVALIDATION_PATTERNS: Readonly<Record<string, readonly RegEx
 	clinical_rules: [/^\/api\/clinical\/rules/i],
 };
 
+function extractErrorStatus(error: unknown): number | null {
+	if (typeof error === "object" && error !== null && "status" in error) {
+		const candidate = Reflect.get(error, "status");
+		return typeof candidate === "number" ? candidate : null;
+	}
+	return null;
+}
+
 function invalidateCacheForClinicalEntity(event: ClinicalEntityChangedPayload): void {
 	const rawKind = (event.entityKind ?? event.entityType ?? "").trim().toLowerCase();
 	const entityId = typeof event.entityId === "string" ? event.entityId.trim() : "";
@@ -102,26 +111,73 @@ export function useOfflineSyncLogic({
 	auth,
 	setError,
 }: UseOfflineSyncLogicProps): OfflineSyncLogicSlice {
-	const {
-		localAutosaveReady,
-		setLocalAutosaveReady,
-		lastLocalSavedAt,
-		setLastLocalSavedAt,
-		isOnline,
-		setIsOnline,
-		browserContinuity,
-		setBrowserContinuity,
-		localBridgeReadiness,
-		setLocalBridgeReadiness,
-		localBridgeUsePlans,
-		setLocalBridgeUsePlans,
-		persistenceHealth,
-		setPersistenceHealth,
-		persistenceIntegrity,
-		setPersistenceIntegrity,
-		isPersistenceExporting,
-		setIsPersistenceExporting,
-	} = useAppStore(useShallow((s) => ({ localAutosaveReady: s.localAutosaveReady, setLocalAutosaveReady: s.setLocalAutosaveReady, lastLocalSavedAt: s.lastLocalSavedAt, setLastLocalSavedAt: s.setLastLocalSavedAt, isOnline: s.isOnline, setIsOnline: s.setIsOnline, browserContinuity: s.browserContinuity, setBrowserContinuity: s.setBrowserContinuity, localBridgeReadiness: s.localBridgeReadiness, setLocalBridgeReadiness: s.setLocalBridgeReadiness, localBridgeUsePlans: s.localBridgeUsePlans, setLocalBridgeUsePlans: s.setLocalBridgeUsePlans, persistenceHealth: s.persistenceHealth, setPersistenceHealth: s.setPersistenceHealth, persistenceIntegrity: s.persistenceIntegrity, setPersistenceIntegrity: s.setPersistenceIntegrity, isPersistenceExporting: s.isPersistenceExporting, setIsPersistenceExporting: s.setIsPersistenceExporting })));
+		const {
+			isOnline,
+			setIsOnline: setRealtimeIsOnline,
+		} = useRealtimeSyncAndToastStore(
+			useShallow((s) => ({
+				isOnline: s.isOnline,
+				setIsOnline: s.setIsOnline,
+			})),
+		);
+
+		const {
+			localAutosaveReady,
+			setLocalAutosaveReady,
+			lastLocalSavedAt,
+			setLastLocalSavedAt,
+			setIsOnline: setLegacyIsOnline,
+			browserContinuity,
+			setBrowserContinuity: setLegacyBrowserContinuity,
+			localBridgeReadiness,
+			setLocalBridgeReadiness,
+			localBridgeUsePlans,
+			setLocalBridgeUsePlans,
+			persistenceHealth,
+			setPersistenceHealth,
+			persistenceIntegrity,
+			setPersistenceIntegrity,
+			isPersistenceExporting,
+			setIsPersistenceExporting,
+		} = useAppStore(
+			useShallow((s) => ({
+				localAutosaveReady: s.localAutosaveReady,
+				setLocalAutosaveReady: s.setLocalAutosaveReady,
+				lastLocalSavedAt: s.lastLocalSavedAt,
+				setLastLocalSavedAt: s.setLastLocalSavedAt,
+				setIsOnline: s.setIsOnline,
+				browserContinuity: s.browserContinuity,
+				setBrowserContinuity: s.setBrowserContinuity,
+				localBridgeReadiness: s.localBridgeReadiness,
+				setLocalBridgeReadiness: s.setLocalBridgeReadiness,
+				localBridgeUsePlans: s.localBridgeUsePlans,
+				setLocalBridgeUsePlans: s.setLocalBridgeUsePlans,
+				persistenceHealth: s.persistenceHealth,
+				setPersistenceHealth: s.setPersistenceHealth,
+				persistenceIntegrity: s.persistenceIntegrity,
+				setPersistenceIntegrity: s.setPersistenceIntegrity,
+				isPersistenceExporting: s.isPersistenceExporting,
+				setIsPersistenceExporting: s.setIsPersistenceExporting,
+			})),
+		);
+
+		const setIsOnline = useCallback(
+			(val: boolean | ((prev: boolean) => boolean)) => {
+				setRealtimeIsOnline(val);
+				setLegacyIsOnline(val);
+			},
+			[setLegacyIsOnline, setRealtimeIsOnline],
+		);
+
+		const setBrowserContinuity = useCallback(
+			(val: Parameters<typeof setLegacyBrowserContinuity>[0]) => {
+				setLegacyBrowserContinuity(val);
+				useRealtimeSyncAndToastStore
+					.getState()
+					.setBrowserContinuityCritical(Boolean(val && !val.localStorageWritable));
+			},
+			[setLegacyBrowserContinuity],
+		);
 
 	const loadPersistenceHealth = useCallback(
 		async function loadPersistenceHealth(
@@ -151,7 +207,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"Статус сохранности недоступен",
-							(healthError as { status?: number })?.status ?? null,
+							extractErrorStatus(healthError),
 						),
 						"error",
 					);
@@ -193,7 +249,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"Проверка резервной копии не выполнена",
-							(verifyError as { status?: number })?.status ?? null,
+							extractErrorStatus(verifyError),
 						),
 						"error",
 					);
@@ -246,7 +302,7 @@ export function useOfflineSyncLogic({
 			showToast(
 				actionFailureToast(
 					"Экспорт резервной копии не выполнен",
-					(exportError as { status?: number })?.status ?? null,
+					extractErrorStatus(exportError),
 				),
 				"error",
 			);
@@ -272,7 +328,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"Ошибка выполнения операции",
-							(continuityError as { status?: number })?.status ?? null,
+							extractErrorStatus(continuityError),
 						),
 						"error",
 					);
@@ -312,7 +368,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"План локального модуля недоступен",
-							(planError as { status?: number })?.status ?? null,
+							extractErrorStatus(planError),
 						),
 						"error",
 					);
@@ -349,7 +405,7 @@ export function useOfflineSyncLogic({
 			showToast(
 				actionFailureToast(
 					"Ошибка выполнения операции",
-					(storageError as { status?: number })?.status ?? null,
+					extractErrorStatus(storageError),
 				),
 				"error",
 			);

@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useShallow } from "zustand/react/shallow";
 import type { LucideIcon } from "lucide-react";
 import {
 	BarChart3,
@@ -22,6 +23,8 @@ import {
 	X,
 } from "lucide-react";
 import { triggerHaptic } from "../../native/mobileBridge";
+import { useClinicShellStore } from "../../store/useClinicShellStore";
+import { useClinicalDialogsStore } from "../../store/useClinicalDialogsStore";
 import type { AppView } from "../../utils/routeUtils";
 import { viewLabels } from "../../utils/routeUtils";
 import type { WorkspacePreloadIntent } from "../../workspacePreload";
@@ -171,13 +174,26 @@ const DRAWER_SECTIONS: readonly DrawerSection[] = [
 	},
 ];
 
-export const MobileTabBar: React.FC<MobileTabBarProps> = ({
-	currentView,
-	onSelectView,
+export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
+	currentView: currentViewProp,
+	onSelectView: onSelectViewProp,
 	onViewIntent,
 	allowedViews,
 }) => {
-	const [isMoreOpen, setIsMoreOpen] = useState(false);
+	const { shellCurrentView, shellSetCurrentView } = useClinicShellStore(
+		useShallow((s) => ({
+			shellCurrentView: s.currentView,
+			shellSetCurrentView: s.setCurrentView,
+		})),
+	);
+	const { isMoreOpen, setIsMoreOpen } = useClinicalDialogsStore(
+		useShallow((s) => ({
+			isMoreOpen: s.isMobileMoreDrawerOpen,
+			setIsMoreOpen: s.setMobileMoreDrawerOpen,
+		})),
+	);
+	const currentView = currentViewProp ?? shellCurrentView;
+	const onSelectView = onSelectViewProp ?? shellSetCurrentView;
 	const touchStartYRef = useRef<number | null>(null);
 	const touchDeltaYRef = useRef(0);
 
@@ -193,17 +209,18 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 		return undefined;
 	}, [isMoreOpen]);
 
-	// Закрытие по Escape
+	// Закрытие по Escape (физический event.code для RU/EN раскладок)
 	useEffect(() => {
 		if (!isMoreOpen) return undefined;
 		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
+			if (e.code === "Escape" || e.key === "Escape") {
+				e.stopPropagation();
 				setIsMoreOpen(false);
 			}
 		};
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isMoreOpen]);
+	}, [isMoreOpen, setIsMoreOpen]);
 
 	const visiblePrimaryTabs = allowedViews
 		? PRIMARY_TABS.filter((tab) => allowedViews.includes(tab.id))
@@ -217,17 +234,17 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 			onSelectView(view);
 			setIsMoreOpen(false);
 		},
-		[onSelectView],
+		[onSelectView, setIsMoreOpen],
 	);
 
 	const handleMoreClick = useCallback(() => {
 		triggerHaptic("light");
-		setIsMoreOpen((prev) => !prev);
-	}, []);
+		setIsMoreOpen(!useClinicalDialogsStore.getState().isMobileMoreDrawerOpen);
+	}, [setIsMoreOpen]);
 
 	const closeMoreDrawer = useCallback(() => {
 		setIsMoreOpen(false);
-	}, []);
+	}, [setIsMoreOpen]);
 
 	const handleSheetTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
 		touchStartYRef.current = e.touches[0]?.clientY ?? null;
@@ -247,7 +264,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 		}
 		touchStartYRef.current = null;
 		touchDeltaYRef.current = 0;
-	}, []);
+	}, [setIsMoreOpen]);
 
 	const moreDrawerNode = isMoreOpen ? (
 		<div
@@ -410,4 +427,4 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 					: moreDrawerNode)}
 		</>
 	);
-};
+});

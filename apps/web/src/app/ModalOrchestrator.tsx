@@ -13,6 +13,7 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { isDemoShowcaseMode } from "../lib/demoMode.js";
 import { pushModalBackHandler } from "../native/mobile/modalBackStack.js";
 import { AppLogicProvider, useOptionalAppLogicContext } from "../contexts/AppLogicContext.js";
@@ -24,6 +25,10 @@ import { useVisitStore } from "../store/visitStore.js";
 import { useImagingStore } from "../store/imagingStore.js";
 import { useDocumentBrandingStore } from "../store/documentBrandingStore.js";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore.js";
+import {
+	selectActivePatientId,
+	useActivePatientWorkspaceStore,
+} from "../store/useActivePatientWorkspaceStore.js";
 import {
 	ORCHESTRATED_PRIMARY_MODAL_IDS,
 	type OrchestratedModalSurface,
@@ -54,23 +59,45 @@ export interface ModalOrchestratorProps {
 }
 
 export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOverride }) => {
-	const active = useModalOrchestratorStore((s) => s.active);
-	const backStackCount = useModalOrchestratorStore((s) => s.backStack.length);
-	const draftResetNonce = useModalOrchestratorStore((s) => s.draftResetNonce);
-	const openSurface = useModalOrchestratorStore((s) => s.open);
-	const closeSurface = useModalOrchestratorStore((s) => s.close);
-	const syncFromLocation = useModalOrchestratorStore((s) => s.syncFromLocation);
-	const onPatientChanged = useModalOrchestratorStore((s) => s.onPatientChanged);
+	const {
+		active,
+		backStackCount,
+		draftResetNonce,
+		openSurface,
+		closeSurface,
+		syncFromLocation,
+		onPatientChanged,
+	} = useModalOrchestratorStore(
+		useShallow((s) => ({
+			active: s.active,
+			backStackCount: s.backStack.length,
+			draftResetNonce: s.draftResetNonce,
+			openSurface: s.open,
+			closeSurface: s.close,
+			syncFromLocation: s.syncFromLocation,
+			onPatientChanged: s.onPatientChanged,
+		})),
+	);
 
 	const primaryModal = useUiSurfaceStore((s) => s.primaryModal);
 	const bridgedSession = useAppSessionBridgeStore((s) => s.session);
 	const optionalAppLogic = useOptionalAppLogicContext();
 
-	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
-	const patientCoreFullName = usePatientStore((s) => s.patientCoreDraft.fullName);
-	const dashboard = useAppStore((s) => s.dashboard);
-	const appActivePatientId = useAppStore((s) => s.activePatientId);
-	const activeDoctorName = useAppStore((s) => s.activeDoctorName);
+	const workspaceActivePatientId = useActivePatientWorkspaceStore(selectActivePatientId);
+	const { selectedPatientId: storeSelectedPatientId, patientCoreFullName } = usePatientStore(
+		useShallow((s) => ({
+			selectedPatientId: s.selectedPatientId,
+			patientCoreFullName: s.patientCoreDraft.fullName,
+		})),
+	);
+	const selectedPatientId = workspaceActivePatientId ?? storeSelectedPatientId;
+	const { dashboard, appActivePatientId, activeDoctorName } = useAppStore(
+		useShallow((s) => ({
+			dashboard: s.dashboard,
+			appActivePatientId: s.activePatientId,
+			activeDoctorName: s.activeDoctorName,
+		})),
+	);
 	const activeToothNumber = useVisitStore((s) => s.activeToothNumber);
 	const visitToothRecord = useVisitStore((s) =>
 		activeToothNumber ? s.visitToothRecordsByCode[String(activeToothNumber)] : undefined,

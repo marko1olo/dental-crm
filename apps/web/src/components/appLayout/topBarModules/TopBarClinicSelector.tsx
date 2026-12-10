@@ -30,8 +30,8 @@ export function TopBarClinicSelector({
 	return (
 		<div className="topbar-context shrink-0 min-w-fit flex items-center flex-nowrap overflow-visible gap-2 sm:gap-3 z-10">
 			{/* Бренд логотип DENTE */}
-			<div className="topbar-brand flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0">
-				<Stethoscope size={18} className="text-[var(--teal,#0d9488)]" aria-hidden="true" />
+			<div className="topbar-brand flex items-center justify-center text-[var(--primary-text,var(--teal-text,#0f766e))] shrink-0">
+				<Stethoscope size={18} className="text-[var(--primary-text,var(--teal-text,#0f766e))]" aria-hidden="true" />
 			</div>
 
 			{/* Название клиники и дата */}
@@ -42,7 +42,7 @@ export function TopBarClinicSelector({
 					</p>
 				)}
 				<h1
-					className="truncate whitespace-nowrap text-ellipsis overflow-hidden text-xs sm:text-sm font-bold leading-tight m-0 text-[var(--text,#0f172a)]"
+					className="truncate whitespace-nowrap text-ellipsis overflow-hidden text-xs sm:text-sm font-bold leading-tight m-0 text-[var(--ink)]"
 					title={formatDisplayClinicName(clinicName)}
 				>
 					<span>{formatDisplayClinicName(clinicName)}</span>
@@ -52,7 +52,7 @@ export function TopBarClinicSelector({
 			{/* Тихий индикатор кабинета для клиники 1-3 кресел */}
 			{cabinetName && (
 				<div className="topbar-chair-badge hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] shrink-0">
-					<Armchair size={12} className="text-[var(--teal,#0d9488)] opacity-80" aria-hidden="true" />
+					<Armchair size={12} className="text-[var(--primary-text,var(--teal-text,#0f766e))] opacity-80" aria-hidden="true" />
 					<span>{cabinetName}</span>
 				</div>
 			)}
