@@ -1,12 +1,14 @@
-# 🔎 DENTE CRM — Инструментальный Аудит Реального Прогресса Всех Планов (Live Cut `2026-12-09`)
+# 🔎 DENTE CRM — Инструментальный Аудит Реального Прогресса Всех Планов (Live Cut `2026-12-10`)
 
 > **Метаданные живого среза:**
-> - **Дата и ветка:** `2026-12-09`, ветка `main`, `HEAD = c4edc6c5bf` (`UX-V3F10AB` Одонтограмма & 3-Tier Планы; `54bfd11991` `UX-DefectLedger`; `6e96eaa505` `V3-3D` `0335`; `b5b80943f0` `MedLegal L2–L6 UI`; `23598ca263` `V3-F7.2` КЛКТ; `9ef65b304a` `UK-1`; `9188f87537` `I2`; `d256f78975` `PrintLocale+KPI`).
-> - **Методология (T.A.R.S. `100/80` + Anti-Paper-Done):** Все цифры сняты прямым запуском инспекторов `2026-12-09` (`check:migration-drift`, `check:route-factories`, `check:backend-rot`, `check:ui-purity`, `check:ratchet -- --no-tighten`, `check:encoding`, `check:fetch-response`, `check:dynamic-imports`, live PowerShell census). **Правило честности:** «каркас без встройки» или «файл в репо с живой миной» НЕ получает `✅ DONE`.
+> - **Дата и ветка:** `2026-12-10`, ветка `main`, `HEAD = 8ce8003e8f` (`d1d34f61fc` `DDL 0340 V3-A1..A4`; `4df04f2869` `LocaleMemory+KpiDrilldown`; `d106d7b345` `HYB-01..04`; `d73d3d4910` `MINE-33`; `b173ca5dc1` `TopBar+Picker`; `2a9fada7bb` `MINE-30 Stream 644→295`; `ca18003dc8` `P0 Slippery Armor`; `fa9d015d0d` `Pilot0 Mines Detox`; `c0655accd9` `UK-3`).
+> - **Методология (T.A.R.S. `100/80` + Anti-Paper-Done):** Все цифры сняты прямым запуском инспекторов `2026-12-09/10` (`check:migration-drift`, `check:route-factories`, `check:backend-rot`, `check:ui-purity`, `check:ratchet -- --no-tighten`, `check:encoding`, `check:fetch-response`, `check:dynamic-imports`, `check:model-licenses`, `check:med-device-redlines`). **Правило честности:** «каркас без встройки» или «файл в репо с живой миной» НЕ получает `✅ DONE`.
 > - **Синхронизированные SSOT-документы:**
->   - [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — Единый диспетчер и DDL-арбитраж (`0315..0354`)
+>   - [`08_RELEASE_MASTERPLAN_42_WAVES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08_RELEASE_MASTERPLAN_42_WAVES.md) — Генеральный 48-волновой Мастер-План + UI/UX Библия + Техконтракты (`08A..08F`)
+>   - [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) — 20 готовых боевых карточек для Hydrogen (`H-1..H-20`)
+>   - [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — Единый диспетчер и DDL-арбитраж (`0315..0356`)
 >   - [`04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md) — Стратегия `PILOT-0 → Horizon v3 ROI → Horizon v4 (2027–2028)`
->   - [`GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md) — Живой реестр `35` системных мин (`MINE-01..35`)
+>   - [`GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md) — Живой реестр системных мин (`MINE-01..36`)
 >   - [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md) — `16` завершённых исторических чертежей (`v1/v2`)
 
 ---
@@ -18,14 +20,14 @@
 | **PG18 + Drizzle (`check:migration-drift`)** | `196` табл. | `231` табл. / `3 357` кол. | **✅ `315` табл. / `4 942` кол. / `49` enums (`23` SQL, `0` drift)** | 100% bilateral parity (`0000`, `0315..0335` в `HEAD`, `0340` ready на диске). |
 | **Объём кодовой базы (`TS/TSX`)** | — | — | **`14 719` файлов** (`web: 9 914`, `api: 3 343`, `shared: 1 462`) | `12 010` prod / `2 712` test files / **`20 741` автотест**. |
 | **`check:backend-rot` (`22` AST-правила)** | `33` | `0 / 22` (`3 725`f) | **✅ `0 / 22` (`3 754` файлов)** | Чисто. |
-| **`check:route-factories`** | `82/124/780` | `301/347/603` | **🟡 `Query=388 / Mut=456 / Stream=644 / Pub=216 / Wh=34`** (`1 738` роутов, `withTenantCtx=0`, `accessGuard=0`, `selfManaged=0`, `raw=3` WS) | Периметр идеален, но **`644` (37%) в `defineStreamRoute`** нужно сжать до `<= 120` реальных стримов (`MINE-30`). |
+| **`check:route-factories`** | `82/124/780` | `301/347/603` | **✅ `Query=522 / Mut=675 / Stream=295 / Pub=216 / Wh=34`** (`2a9fada7bb`: **`-349` Stream**, `withTenantCtx=0`, `selfManaged=0`, `STRICT_DB_TRAP=1`) | Цель `<=350` перевыполнена (`-54.2%`); оставшиеся `295` — строго реальный внешний IO/SSE/PDF/DICOM. |
 | **`check:superuser-bypass`** | `112` | `14` | **✅ `15` (`9` файлов, `inResolver=0`)** | В рамках целевого потолка (`<= 15`). |
-| **`quality-ratchet --no-tighten`** | `~8 339` | `8 727` | **🟡 `5 440` TOTAL DEBT** (`any=0`, `double-cast=0`, `as Record=94`, `as T=2752`, `!=443`, `empty-catch=72`, `test-casts=1031`) | Сжато на **`-45%`** с `9 936`! Но сейчас глобальный **FAIL (`+1`)** по `test-early-return-guard: 970 > 969` — чинить немедленно! |
-| **`check:ui-purity` (24 строгих правила)** | `215` | `0 / 24` | **✅ `0 / 24`** (`8 256` TSX, `1 259` CSS) | 0 цирка, 0 дев-жаргона, 0 двойных Primary CTA/крестиков. |
-| **`check:ui-purity` (UI Kit миграция)** | `6 227` btn / `99` tbl | `1 066` btn / `0` tbl | **🟡 `2 776` контролов** (`btn: 1056`, `tbl: 0`, `input: 665`, `chk: 258`, `sel: 255`, `ta: 194`, `slider/date: 177`, `modal: 110`, `inline_style: 20`, `admin_secret: 41`) | Таблицы `= 0`; `UK-3` уже сносит ещё пласт; добивать `UK-2/4/5` и `admin_secret 41→0` в `PILOT-0`. |
-| **`openapi:generate --check`** | — | 🔴 FAIL | **🔴 FAIL (`EXIT 1`, дрейф от 07.12)** | Перегенерировать после коммита `0340` и зашить в CI (`MINE-30`). |
-| **Вес `docs/proofs/` и `scripts/`** | — | — | **🔴 `1 761.5 МБ` (`9 219` файлов) / `1 719` скриптов** | Критический балласт репозитория (`MINE-28`) — вынос в S3 + санация до `<= 60` скриптов в `PILOT-0`! |
-| **Токсичные `.onnx` (`AGPL-3.0`) на диске** | `2` (134.8 МБ) | `2` (134.8 МБ) | **🔴 `2` файла всё ещё на диске** (хотя `publicAssetsRoutes.ts:192` уже возвращает `403`) | Немедленный `git rm` (`MINE-11`) — блокер Реестра ПО Минцифры! |
+| **`quality-ratchet --no-tighten`** | `~8 339` | `8 727` | **🟡 `5 384` TOTAL DEBT (`EXIT 0`)** (`any=0`, `double-cast=0`, `as Record=92`, `as T=2710`, `!=441`, `empty-catch=71`, `test-casts=1029`, `early-return=963`) | `early-return` FAIL вылечен (`fa9d015d0d`); `cfb64baa` сейчас прожигает `W06A` (`services/**`). |
+| **`check:ui-purity` (24 строгих правила)** | `215` | `0 / 24` | **✅ `0 / 24`** (`8 266+` TSX, `1 259` CSS) | 0 цирка, 0 дев-жаргона, 0 двойных Primary CTA/крестиков. |
+| **`check:ui-purity` (UI Kit миграция)** | `6 227` btn / `99` tbl | `1 066` btn / `0` tbl | **🟡 `admin_secret: 41→6`, `inline_style: 20→1`** (`d73d3d4910`; все остатки в `schedule/` сейчас чистит `a80c754c`!) | `UK-3` (`c0655accd9`) и `MINE-33` (`d73d3d4910`) в `main`; `W07` в работе, `W08–W12` в `07` (`H-7..H-11`). |
+| **`openapi:generate --check`** | — | 🔴 FAIL | **🔴 FAIL (`EXIT 1`)** | Карточка `H-1` (`W01`) после посадки текущих API-волн. |
+| **Вес `docs/proofs/` и `scripts/`** | — | — | **🔴 `1 761.5 МБ` (`9 219` файлов) / `1 713` скриптов** | Карточки `H-2` (`W02`) и `H-3` (`W03`) готовы для Hydrogen! |
+| **Токсичные `.onnx` (`AGPL-3.0`) на диске** | `2` (134.8 МБ) | `2` (134.8 МБ) | **✅ `0` (`check:model-licenses = EXIT 0`, `fa9d015d0d`)** | Полностью выжжены (`-134.8 МБ`), защищено CI-чекером! |
 | **`useClinicQuery` vs прямые `fetch()`** | `2` файла | `34` файла | **🟡 `24` файла `useClinicQuery` vs сотни прямых `fetch()`** | Перевести 5 главных экранов (`Schedule/Patients/Visit/Finance/Analytics`) в `PILOT-0` (`MINE-18`). |
 | **`framer-motion` в `apps/web/src`** | `11` файлов | `11` файлов | **🟡 `10` файлов** (`Omnibar`, `SmartParsePreview`, `leads/*`, `02-motion.css`) | Снести полностью до `0` в `PILOT-0`. |
 
@@ -65,11 +67,13 @@
 
 ---
 
-## 3. Активные Uncommitted Волны в Worktree на `2026-12-09` (Для Single-Writer L1)
+## 3. Активный 6-Слотовый Пул Неонов на `2026-12-10` (Single-Writer L1)
 
-| Слот / Волна | Статус на диске | Готовность к коммиту |
+| Слот / Волна | Статус | Область работы (Disjoint Scope) |
 |---|---|---|
-| **`35478333` (`Horizon-UK3-V3F1F2UiWiring`)** | 100% проверено (`377/377` тестов, `BlindCritic ACCEPT` по всем PNG) | **🟢 READY TO COMMIT NOW** |
-| **`21a0b982` (`Horizon-V3A1A4`, `DDL 0340`)** | 100% проверено (`38 PNG`, `2× flash ACCEPT`, `api/shared/scoped web tsc = 0`, все тесты PASS) | **🟢 READY TO COMMIT NOW** (+ `openapi:generate` сразу после!) |
-| **`bde4432d` (`Horizon-UxLocaleMemoryAndKpiDrilldown`)** | Phase 1 DONE; Phase 2 (`schedule/**`) возрождён | **🔄 IN PROGRESS** |
-| **`0a6f7d58` (`Horizon-FoundationTopBarPickerAndRotFixes`)** | Код на диске; возрождён для 4-State PNG и критиков | **🔄 IN PROGRESS** |
+| **`598d8921` (`W04 + W05`)** | **🔄 RUNNING** | `apps/cloud-relay/**`, `modelManifestV2`, `electron/src/stt/**`, `OfflineVoiceSettingsCard`, `PhotoTriageBadge` |
+| **`19d7893c` (`W24 + W26`)** | **🔄 RUNNING** | КЛКТ Darkroom (снос верхней строки -> бок + Intel UHD `webglcontextlost`), распил `electron/src/**` + `kktTlvEncoder` ФФД 1.2 + `DiskSpaceSentinel` |
+| **`cfb64baa` (`W06A + W18`)** | **🔄 RUNNING** | `hamiltonAllocator.ts` (10 000 корзин) + финансовый/ЗП демайнинг + прожиг `quality-ratchet` в `apps/api/src/services/**` |
+| **`a80c754c` (`W07`)** | **🔄 RUNNING** | `components/schedule/**` — `5` последних `adminSecret → 0`, `1` `inline_style → 0`, `44` `fetch`, `513` raw контролов + `4-State PNG` |
+| **`5cc4dfe7` (`W15 + W16`)** | **🔄 RUNNING** | `DDL 0341` (`38` `CASCADE → RESTRICT`) + `DDL 0342` (`24` `TEXT`-дат → `DATE`/`TIMESTAMPTZ`) + `clinicTime.ts` |
+| **`d4dbc755` (`W27 + W28`)** | **🔄 RUNNING** | `deploy/rf-prod/**` (`<= 25k ₽/мес`, PG18 `io_uring`, Caddy SSE, `preflight-env-check`, `check-external-cdn`) + `electron/updater/**` `Zero-Brick A/B Slot` |
