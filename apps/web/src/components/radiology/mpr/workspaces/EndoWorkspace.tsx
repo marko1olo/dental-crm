@@ -362,7 +362,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={handleExportPlanAction}
-						className="h-7 min-h-0 px-2.5 py-0.5 rounded-md text-xs font-medium gap-1.5 bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
+						className="md:hidden h-7 min-h-0 px-2.5 py-0.5 rounded-md text-xs font-medium gap-1.5 bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
 						title="Добавить услуги эндодонтии в план лечения пациента"
 						data-testid="cbct-endo-export-plan-btn"
 						leftIcon={isPlanAdded ? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" /> : <FilePlus className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}

@@ -21,6 +21,7 @@ import {
 import React from "react";
 import { CBCT_HOTKEY_DEFINITIONS, type CbctNavViewport } from "./useCbctKeyboardShortcuts";
 import { getViewportOrientationLabels } from "./cbctMprMath";
+import type { StudioMode } from "./mpr/cbctStudioTypes";
 import { DenteButton } from "../ui";
 
 export interface CbctHotkeysStatusBarProps {
@@ -34,6 +35,7 @@ export interface CbctHotkeysStatusBarProps {
 	readonly onToggleClearView?: () => void;
 	readonly isClearView?: boolean;
 	readonly isVolume3DActive?: boolean | undefined;
+	readonly studioMode?: StudioMode | undefined;
 }
 
 export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
@@ -47,9 +49,28 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 	onToggleClearView,
 	isClearView = false,
 	isVolume3DActive = false,
+	studioMode,
 }) => {
 	const activeMeta = getViewportOrientationLabels(activeViewport);
-	const displayPlaneName = isVolume3DActive ? "3D-объём" : activeMeta.planeNameRu;
+	const isTealMode =
+		isVolume3DActive ||
+		studioMode === "volume3d" ||
+		studioMode === "panoramic" ||
+		studioMode === "endo" ||
+		studioMode === "implant" ||
+		studioMode === "tmj";
+	const displayPlaneName =
+		studioMode === "volume3d" || isVolume3DActive
+			? "3D Объём"
+			: studioMode === "panoramic"
+				? "Панорама ОПТГ"
+				: studioMode === "endo"
+					? "Эндодонтия"
+					: studioMode === "implant"
+						? "Имплантация · 4 среза"
+						: studioMode === "tmj"
+							? "ВНЧС"
+							: activeMeta.planeNameRu;
 
 	return (
 		<>
@@ -62,7 +83,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 				<div className="flex items-center gap-1.5 shrink-0">
 					<span
 						className="w-1.5 h-1.5 rounded-full shrink-0"
-						style={{ backgroundColor: isVolume3DActive ? "var(--primary)" : activeMeta.planeColor }}
+						style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
 					/>
 					<span className="font-semibold text-[var(--ink)]">{displayPlaneName}</span>
 				</div>

@@ -39,14 +39,15 @@ export function renderCrossSectionToCanvas(canvas: HTMLCanvasElement, opts: Cros
 	const imgData = ctx.createImageData(width, height);
 	if (slice.rawHuData && slice.rawHuData.length === width * height) {
 		for (let i = 0; i < slice.rawHuData.length; i++) {
-			const g = lut[(slice.rawHuData[i]! + 32768) & 0xffff]!;
+			const hu = slice.rawHuData[i] ?? -1000;
+			const g = lut[(hu + 32768) & 0xffff] ?? 0;
 			const idx = i * 4;
 			imgData.data[idx] = g; imgData.data[idx + 1] = g; imgData.data[idx + 2] = g; imgData.data[idx + 3] = 255;
 		}
 	} else if (slice.pixelData) {
 		const src = slice.pixelData;
 		for (let i = 0; i < src.length; i += 4) {
-			const g = src[i]!;
+			const g = src[i] ?? 0;
 			imgData.data[i] = g; imgData.data[i + 1] = g; imgData.data[i + 2] = g; imgData.data[i + 3] = 255;
 		}
 	}
@@ -167,8 +168,10 @@ export function renderCrossSectionToCanvas(canvas: HTMLCanvasElement, opts: Cros
 	ctx.textAlign = "right";
 	ctx.textBaseline = "middle";
 	const totalMm = Math.floor(height / pxPerMm);
+	const topSafePx = 22;
 	for (let mm = 0; mm <= totalMm; mm += 1) {
 		const y = Math.round(mm * pxPerMm) + 0.5;
+		if (y < topSafePx) continue;
 		const isMajor = mm % 5 === 0;
 		const tickW = isMajor ? 7 : 3.5;
 		ctx.beginPath();

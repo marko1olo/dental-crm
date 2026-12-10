@@ -22,6 +22,7 @@ import {
 } from "../cbctVolume3DShaders";
 import { renderVolume3DVectorOverlay } from "./volumeMeasurementOverlay";
 import { webGlContextLeaseManager } from "../../../imaging/webgl/WebGlContextLeaseManager";
+import { detectIntelUhdOrLowSpecProfile, purgeDicomImageLoader } from "../../cbctMemoryPurge";
 
 export interface UseVolume3DContextParams {
 	volume: CbctVoxelVolume | null;
@@ -72,9 +73,14 @@ export function useVolume3DContext({
 	const telemetryRef = useRef(new CbctRenderTelemetryCollector());
 
 	const [isHibernated, setIsHibernated] = useState(false);
+	const [isContextLost, setIsContextLost] = useState(false);
+	const [contextRecoveryCount, setContextRecoveryCount] = useState(0);
 	const [canvasDims, setCanvasDims] = useState({ width: 0, height: 0 });
 	const [isGpuActive, setIsGpuActive] = useState(false);
 	const effectiveHibernated = isHibernated || Boolean(forceHibernated);
+	const lowSpecProfile = detectIntelUhdOrLowSpecProfile({
+		max3DTextureSize: hwCapsRef.current?.max3DTextureSize,
+	});
 
 	const [activeProfile, setActiveProfile] = useState<CbctAdaptiveRenderProfile>(() =>
 		deriveAdaptiveRenderProfile(
@@ -129,10 +135,13 @@ export function useVolume3DContext({
 		if (!canvas) return;
 		const onLost = (e: Event) => {
 			e.preventDefault();
+			setIsContextLost(true);
+			setIsInteracting(false);
 			if (glStateRef.current) {
 				disposeWebGl2VolumeRaymarching(glStateRef.current);
 				glStateRef.current = null;
 			}
+			purgeDicomImageLoader();
 			setActiveProfile((prev) => {
 				const dw = getDowngradedAdaptiveProfile(prev, "elevated");
 				activeProfileRef.current = dw;
@@ -164,12 +173,17 @@ export function useVolume3DContext({
 				});
 				if (gl) {
 					glStateRef.current = initWebGl2VolumeRaymarching(gl);
-					if (glStateRef.current) setIsGpuActive(true);
+					if (glStateRef.current) {
+						setIsGpuActive(true);
+						setIsContextLost(false);
+						setContextRecoveryCount((c) => c + 1);
+					}
 				}
 			} catch {
 				webGlContextLeaseManager.releaseLease("cbct-volume-3d");
 				glStateRef.current = null;
 				setIsGpuActive(false);
+				setIsContextLost(false);
 			}
 		};
 		canvas.addEventListener("webglcontextlost", onLost);
@@ -241,6 +255,9 @@ export function useVolume3DContext({
 		canvasDims,
 		isGpuActive,
 		setIsGpuActive,
+		isContextLost,
+		contextRecoveryCount,
+		lowSpecProfile,
 		effectiveHibernated,
 		activeProfile,
 		activeProfileRef,

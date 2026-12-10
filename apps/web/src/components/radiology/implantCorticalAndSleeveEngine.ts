@@ -284,3 +284,132 @@ export function calculateOsteotomyDrillDepth(
 		clinicalProtocolRu: `Навигационный протокол ${kit.kitName}: глубина остеотомии L=${drillTotal} мм (имплантат ${implantLengthMm} мм + офсет втулки ${offset} мм). Стопор фрезы упирается в верхний срез втулки H=${kit.sleeveHeightMm} мм.`,
 	};
 }
+
+// ─── 4. SURGICAL GUIDE SLEEVE COLLISION AUDIT (MINE-25) ─────────────────────
+
+export const SURGICAL_SLEEVE_MIN_WALL_CLEARANCE_MM = 1.0;
+
+export interface PlannedImplantSleeveInput {
+	readonly id: string;
+	readonly toothFdi: number | string;
+	readonly diameterMm: number;
+	readonly platformWorldMm: readonly [number, number, number];
+	readonly axisUnit3D?: readonly [number, number, number] | undefined;
+	readonly sleeveOuterDiameterMm?: number | undefined;
+	readonly sleeveOffsetMm?: number | undefined;
+}
+
+export interface SurgicalSleeveCollisionPair {
+	readonly implantAId: string;
+	readonly implantBId: string;
+	readonly toothAFdi: string;
+	readonly toothBFdi: string;
+	readonly centerDistanceMm: number;
+	readonly minRequiredCenterDistanceMm: number;
+	readonly overlapMm: number;
+	readonly sleeveOuterDiameterMm: number;
+	readonly measurementNoteRu: string;
+}
+
+export interface SurgicalSleeveCollisionAuditResult {
+	readonly hasCollision: boolean;
+	readonly checkedPairsCount: number;
+	readonly collisions: readonly SurgicalSleeveCollisionPair[];
+	readonly minObservedClearanceMm: number | null;
+}
+
+/**
+ * MINE-25: Pure geometric audit of adjacent surgical guide sleeves.
+ * Evaluates 3D axis-to-axis center distance at the guide sleeve midpoint
+ * against `minRequired = sleeveOuterDiameter + 1.0 mm` (for non-uniform sleeves: rA + rB + 1.0 mm).
+ * Returns strictly physical/geometric measurements (0 AI diagnostic claims).
+ */
+export function auditSurgicalSleeveCollisions(
+	implants: readonly PlannedImplantSleeveInput[],
+	kitNameOrBrand?: string,
+	minWallClearanceMm = SURGICAL_SLEEVE_MIN_WALL_CLEARANCE_MM,
+): SurgicalSleeveCollisionAuditResult {
+	if (!Array.isArray(implants) || implants.length < 2) {
+		return {
+			hasCollision: false,
+			checkedPairsCount: 0,
+			collisions: [],
+			minObservedClearanceMm: null,
+		};
+	}
+
+	const kit = resolveSurgicalKit(kitNameOrBrand);
+	const defaultSleeveOuterMm = Math.max(kit.sleeveDiameterMm + 1.0, 5.0);
+	const defaultSleeveHeightOffsetMm = kit.defaultOffsetMm * 0.5;
+
+	const sleeveCenters = implants.map((imp) => {
+		const sleeveOuterMm =
+			typeof imp.sleeveOuterDiameterMm === "number" && imp.sleeveOuterDiameterMm > 0
+				? imp.sleeveOuterDiameterMm
+				: Math.max(defaultSleeveOuterMm, imp.diameterMm + 1.2);
+		const offsetMm =
+			typeof imp.sleeveOffsetMm === "number" && imp.sleeveOffsetMm > 0
+				? imp.sleeveOffsetMm * 0.5
+				: defaultSleeveHeightOffsetMm;
+		// Axis points from platform toward apex; sleeve sits coronally opposite to apex direction
+		const ax = imp.axisUnit3D ?? [0, 0, -1];
+		const norm = Math.hypot(ax[0], ax[1], ax[2]) || 1;
+		const ux = -ax[0] / norm;
+		const uy = -ax[1] / norm;
+		const uz = -ax[2] / norm;
+		const center: readonly [number, number, number] = [
+			imp.platformWorldMm[0] + ux * offsetMm,
+			imp.platformWorldMm[1] + uy * offsetMm,
+			imp.platformWorldMm[2] + uz * offsetMm,
+		];
+		return { imp, sleeveOuterMm, center };
+	});
+
+	const collisions: SurgicalSleeveCollisionPair[] = [];
+	let checkedPairsCount = 0;
+	let minObservedClearanceMm: number | null = null;
+
+	for (let i = 0; i < sleeveCenters.length; i++) {
+		const a = sleeveCenters[i];
+		if (!a) continue;
+		for (let j = i + 1; j < sleeveCenters.length; j++) {
+			const b = sleeveCenters[j];
+			if (!b) continue;
+			checkedPairsCount += 1;
+			const distMm = Math.hypot(
+				a.center[0] - b.center[0],
+				a.center[1] - b.center[1],
+				a.center[2] - b.center[2],
+			);
+			const avgSleeveOuterMm = (a.sleeveOuterMm + b.sleeveOuterMm) * 0.5;
+			const minRequiredMm = avgSleeveOuterMm + minWallClearanceMm;
+			const clearanceMm = distMm - minRequiredMm;
+			if (minObservedClearanceMm === null || clearanceMm < minObservedClearanceMm) {
+				minObservedClearanceMm = Number(clearanceMm.toFixed(2));
+			}
+			if (distMm < minRequiredMm) {
+				const overlapMm = Number((minRequiredMm - distMm).toFixed(2));
+				const roundedDist = Number(distMm.toFixed(2));
+				const roundedMinReq = Number(minRequiredMm.toFixed(2));
+				collisions.push({
+					implantAId: a.imp.id,
+					implantBId: b.imp.id,
+					toothAFdi: String(a.imp.toothFdi),
+					toothBFdi: String(b.imp.toothFdi),
+					centerDistanceMm: roundedDist,
+					minRequiredCenterDistanceMm: roundedMinReq,
+					overlapMm,
+					sleeveOuterDiameterMm: Number(avgSleeveOuterMm.toFixed(2)),
+					measurementNoteRu: `Контур направляющих втулок #${a.imp.toothFdi}–#${b.imp.toothFdi} пересекается на ${overlapMm.toFixed(1)} мм (оси ${roundedDist.toFixed(1)} мм < ${roundedMinReq.toFixed(1)} мм)`,
+				});
+			}
+		}
+	}
+
+	return {
+		hasCollision: collisions.length > 0,
+		checkedPairsCount,
+		collisions,
+		minObservedClearanceMm,
+	};
+}

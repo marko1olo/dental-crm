@@ -1,0 +1,82 @@
+{
+  "capturedAt": "2026-12-10T05:52:13.867Z",
+  "wlFlyoutVisible": true,
+  "pageErrors": [],
+  "tabs": [
+    {
+      "tab": "MPR 3D",
+      "modalPresent": true,
+      "isDarkroomAttr": true,
+      "legacyTopBarPresent": false,
+      "headerHeightPx": 48,
+      "leftDockWidthPx": 56,
+      "rightSidebarWidthPx": 310,
+      "mainHeightPx": 828,
+      "viewportVerticalSharePct": 92,
+      "canvasCount": 9,
+      "nonEmptyCanvases": 9,
+      "hasHorizontalOverflow": false,
+      "file": "01_mpr_3d_darkroom_1440x900.png"
+    },
+    {
+      "tab": "Панорама",
+      "modalPresent": true,
+      "isDarkroomAttr": true,
+      "legacyTopBarPresent": false,
+      "headerHeightPx": 48,
+      "leftDockWidthPx": 56,
+      "rightSidebarWidthPx": 310,
+      "mainHeightPx": 828,
+      "viewportVerticalSharePct": 92,
+      "canvasCount": 10,
+      "nonEmptyCanvases": 10,
+      "hasHorizontalOverflow": false,
+      "file": "02_panoramic_darkroom_1440x900.png"
+    },
+    {
+      "tab": "Эндодонтия",
+      "modalPresent": true,
+      "isDarkroomAttr": true,
+      "legacyTopBarPresent": false,
+      "headerHeightPx": 48,
+      "leftDockWidthPx": 56,
+      "rightSidebarWidthPx": 310,
+      "mainHeightPx": 828,
+      "viewportVerticalSharePct": 92,
+      "canvasCount": 9,
+      "nonEmptyCanvases": 9,
+      "hasHorizontalOverflow": false,
+      "file": "03_endo_darkroom_1440x900.png"
+    },
+    {
+      "tab": "Имплантация (4-ОПТГ сетка)",
+      "modalPresent": true,
+      "isDarkroomAttr": true,
+      "legacyTopBarPresent": false,
+      "headerHeightPx": 48,
+      "leftDockWidthPx": 56,
+      "rightSidebarWidthPx": 310,
+      "mainHeightPx": 828,
+      "viewportVerticalSharePct": 92,
+      "canvasCount": 9,
+      "nonEmptyCanvases": 9,
+      "hasHorizontalOverflow": false,
+      "file": "04_implant_4optg_grid_darkroom_1440x900.png"
+    },
+    {
+      "tab": "3D Объём",
+      "modalPresent": true,
+      "isDarkroomAttr": true,
+      "legacyTopBarPresent": false,
+      "headerHeightPx": 48,
+      "leftDockWidthPx": 56,
+      "rightSidebarWidthPx": 310,
+      "mainHeightPx": 828,
+      "viewportVerticalSharePct": 92,
+      "canvasCount": 3,
+      "nonEmptyCanvases": 3,
+      "hasHorizontalOverflow": false,
+      "file": "05_volume_3d_darkroom_1440x900.png"
+    }
+  ]
+}

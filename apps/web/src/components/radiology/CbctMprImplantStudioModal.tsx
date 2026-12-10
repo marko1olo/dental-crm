@@ -179,13 +179,11 @@ export const CbctMprImplantStudioModal: React.FC<
 			data-dente-modal-surface="true"
 			data-testid="cbct-studio-modal"
 			data-radiology-darkroom="true"
-			className={`fixed inset-0 z-50 flex flex-col bg-[var(--paper)] text-[var(--ink)] font-sans select-none overflow-hidden ${
-				state.isFullscreen ? "p-0" : "p-0 sm:p-2 bg-[var(--paper-soft)]/80 backdrop-blur-sm"
-			}`}
+			className="fixed inset-0 z-50 flex flex-col bg-[#090d0c] text-[#f1f5f9] font-sans select-none overflow-hidden p-0"
 		>
 			<div
 				ref={modalContainerRef}
-				className="flex-1 flex flex-col w-full h-full min-h-0 bg-[var(--paper)] border border-[var(--line)] rounded-lg overflow-hidden shadow-2xl relative"
+				className="flex-1 flex flex-col w-full h-full min-h-0 bg-[#0b100e] overflow-hidden relative"
 				onDragOver={(e) => {
 					e.preventDefault();
 					ctrl.dicomLoader.setIsDragOverWindow(true);
@@ -553,6 +551,7 @@ export const CbctMprImplantStudioModal: React.FC<
 
 				<CbctHotkeysStatusBar
 					activeViewport={state.activeViewport}
+					studioMode={state.studioMode}
 					isHelpOpen={isHelpOpen}
 					onToggleHelp={() => setIsHelpOpen((prev) => !prev)}
 					isPanelOpen={state.isSidebarOpen}
@@ -560,9 +559,11 @@ export const CbctMprImplantStudioModal: React.FC<
 					isMaximized={state.maximizedViewport !== null}
 					onToggleMaximize={() => ctrl.handleToggleMaximize(state.activeViewport)}
 					isVolume3DActive={
-						state.studioMode !== "panoramic" &&
-						state.studioMode !== "implant" &&
-						(state.activeViewport === "panoramic" || state.maximizedViewport === "panoramic")
+						state.studioMode === "volume3d" ||
+						(state.studioMode !== "panoramic" &&
+							state.studioMode !== "implant" &&
+							state.studioMode !== "endo" &&
+							(state.activeViewport === "panoramic" || state.maximizedViewport === "panoramic"))
 					}
 				/>
 

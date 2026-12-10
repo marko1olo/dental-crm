@@ -18,6 +18,7 @@ import type { CbctVoxelVolume } from "../cbctMprMath";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { downsampleVolumeData } from "../cbctPanoramicReconstructionMath";
 import { downsampleVolumeBoxFilter } from "@dental/shared";
+import { buildSkipSliceZPreviewData } from "../cbctMemoryPurge";
 import {
 	type Volume3DClippingBox,
 	type Volume3DPresetId,
@@ -47,6 +48,7 @@ export interface WebGlVolume3DState {
 	volumeWasPreviewRef?: boolean | undefined;
 	uploadDim: { width: number; height: number; depth: number } | null;
 	targetLimitRef?: number | undefined;
+	lowSpecZSkipRef?: number | undefined;
 	lastRenderTimeMs?: number | undefined;
 	uniforms: {
 		volumeDim: WebGLUniformLocation | null;
@@ -172,6 +174,7 @@ export interface RenderWebGl2VolumeOptions {
 	maxSteps?: number;
 	refineSteps?: number;
 	max3DLimit?: number;
+	lowSpecZSkipStep?: number;
 	colorMapMode?: number;
 }
 
@@ -199,6 +202,7 @@ export function renderWebGl2VolumeRaymarching(
 
 	const max3D = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) || 512;
 	const targetLimit = Math.min(max3D, options?.max3DLimit ?? 512);
+	const lowSpecZSkip = Math.max(1, Math.floor(options?.lowSpecZSkipStep ?? 1));
 
 	// Upload or update 3D texture if volume changed, upgraded from progressive preview, or target limit changed
 	const isPreview = Boolean(volume.isProgressivePreview);
@@ -207,7 +211,8 @@ export function renderWebGl2VolumeRaymarching(
 		state.volumeDataRef !== data ||
 		state.volumeIdRef !== volume.id ||
 		state.volumeWasPreviewRef !== isPreview ||
-		state.targetLimitRef !== targetLimit
+		state.targetLimitRef !== targetLimit ||
+		state.lowSpecZSkipRef !== lowSpecZSkip
 	) {
 		if (state.volumeTexture) {
 			gl.deleteTexture(state.volumeTexture);
@@ -236,6 +241,18 @@ export function renderWebGl2VolumeRaymarching(
 				uploadH = downsampled.height;
 				uploadD = downsampled.depth;
 			}
+			// Intel UHD / 4 GB RAM skip-slice Z downsampling strictly for 3D preview (2D MPR/OPG remains 100% native)
+			if (lowSpecZSkip > 1 && uploadD > 4) {
+				const zSkipped = buildSkipSliceZPreviewData(
+					uploadData,
+					{ width: uploadW, height: uploadH, depth: uploadD },
+					lowSpecZSkip,
+				);
+				uploadData = zSkipped.data;
+				uploadW = zSkipped.width;
+				uploadH = zSkipped.height;
+				uploadD = zSkipped.depth;
+			}
 
 			try {
 				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
@@ -257,6 +274,7 @@ export function renderWebGl2VolumeRaymarching(
 				state.volumeWasPreviewRef = isPreview;
 				state.uploadDim = { width: uploadW, height: uploadH, depth: uploadD };
 				state.targetLimitRef = targetLimit;
+				state.lowSpecZSkipRef = lowSpecZSkip;
 			} catch (err) {
 				clientLogger.warn("[CbctVolume3DViewport] 3D texture upload failed", err, { module: "CbctVolume3D" });
 				gl.deleteTexture(tex);
@@ -266,6 +284,7 @@ export function renderWebGl2VolumeRaymarching(
 				state.volumeWasPreviewRef = undefined;
 				state.uploadDim = null;
 				state.targetLimitRef = undefined;
+				state.lowSpecZSkipRef = undefined;
 			}
 		}
 	}

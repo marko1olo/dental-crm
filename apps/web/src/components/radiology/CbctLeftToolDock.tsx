@@ -3,7 +3,7 @@
  */
 
 import React, { useState } from "react";
-import { Sliders, X } from "lucide-react";
+import { Settings2, Sliders, SunMoon, X } from "lucide-react";
 import {
 	CBCT_COLORMAP_PRESETS,
 	CbctColormapFlyout,
@@ -18,11 +18,11 @@ import { CbctLeftDockNavGroup } from "./leftDock/CbctLeftDockNavGroup";
 import { CbctLeftDockMeasureGroup } from "./leftDock/CbctLeftDockMeasureGroup";
 import { CbctLeftDockFilterGroup } from "./leftDock/CbctLeftDockFilterGroup";
 import { CbctLeftDockActionsGroup } from "./leftDock/CbctLeftDockActionsGroup";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteSelect } from "../ui";
 
 export * from "./CbctColormapFlyout";
 
-const QUICK_WL_PRESET_IDS = ["teeth", "bone", "endo", "sinus", "soft", "mip"] as const;
+const QUICK_WL_PRESET_IDS = ["teeth", "bone", "sinus", "endo", "soft", "mip"] as const;
 
 export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	activeTool,
@@ -65,7 +65,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 
 	return (
 		<aside
-			className={`hidden md:flex w-[60px] bg-[var(--paper-strong)] border-r border-[var(--line)] flex-col items-center select-none flex-shrink-0 z-20 relative ${className}`}
+			className={`hidden md:flex w-[56px] bg-[#0b100e] border-r border-[#1f2926] flex-col items-center select-none flex-shrink-0 z-20 relative ${className}`}
 			data-testid="cbct-left-tool-dock"
 		>
 			<div className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center py-1 gap-0.5">
@@ -116,15 +116,17 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={() => setOpenFlyout(null)}
-							className="w-7 h-7 min-w-[28px] min-h-[28px] px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							data-testid="cbct-wl-flyout-close-btn"
+							style={{ padding: 0 }}
+							className="w-6 h-6 min-w-[24px] min-h-[24px] inline-flex items-center justify-center rounded-md text-[#b7c7c1] hover:text-white hover:bg-[#1a2421] shrink-0"
 							aria-label="Закрыть меню"
 						>
-							<X className="w-4 h-4" />
+							<X className="w-4 h-4 shrink-0" strokeWidth={2.25} />
 						</DenteButton>
 					</div>
 
 					<div className="grid grid-cols-3 gap-1">
-						{wlPresets.map((preset) => (
+						{wlPresets.slice(0, 3).map((preset) => (
 							<DenteButton
 								key={preset.id}
 								type="button"
@@ -142,6 +144,18 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 						))}
 					</div>
 
+					<DenteSelect
+						ariaLabel="Режим визуализации КТ"
+						testId="cbct-wl-preset-select"
+						value={activePresetId || "teeth"}
+						onChange={(val) => onSelectPreset?.(val)}
+						className="[&>button]:h-7 [&>button]:min-h-[28px] [&>button]:px-2 [&>button]:text-xs"
+						options={wlPresets.map((preset) => ({
+							value: preset.id,
+							label: preset.shortLabel,
+						}))}
+					/>
+
 					<label className="flex flex-col gap-1 text-[11px]">
 						<span className="flex justify-between text-[var(--ink-muted)]">
 							<span>Яркость (L)</span>
@@ -154,6 +168,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 							step={10}
 							value={windowLevel}
 							onChange={(e) => onChangeWindowLevel?.(Number(e.target.value))}
+							data-testid="cbct-wl-flyout-slider-l"
 							className="accent-[var(--primary)] cursor-pointer"
 						/>
 					</label>
@@ -170,9 +185,47 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 							step={50}
 							value={windowWidth}
 							onChange={(e) => onChangeWindowWidth?.(Number(e.target.value))}
+							data-testid="cbct-wl-flyout-slider-w"
 							className="accent-[var(--primary)] cursor-pointer"
 						/>
 					</label>
+
+					<div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[var(--line)]">
+						{onToggleInvertColors && (
+							<DenteButton
+								type="button"
+								variant={invertColors ? "secondary" : "ghost"}
+								size="sm"
+								onClick={onToggleInvertColors}
+								data-testid="cbct-wl-flyout-invert-btn"
+								aria-pressed={Boolean(invertColors)}
+								className={`flex-1 h-7 min-h-[28px] px-2 text-[11px] gap-1 border ${
+									invertColors
+										? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] font-semibold"
+										: "border-[var(--line)] text-[var(--ink-muted)]"
+								}`}
+								leftIcon={<SunMoon className="w-3.5 h-3.5 shrink-0" />}
+							>
+								<span>Инверсия</span>
+							</DenteButton>
+						)}
+						{onOpenSettings && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => {
+									setOpenFlyout(null);
+									onOpenSettings();
+								}}
+								data-testid="cbct-wl-flyout-settings-btn"
+								className="h-7 min-h-[28px] px-2 text-[11px] gap-1 border border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+								leftIcon={<Settings2 className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
+							>
+								<span>Настройки КТ</span>
+							</DenteButton>
+						)}
+					</div>
 				</div>
 			)}
 

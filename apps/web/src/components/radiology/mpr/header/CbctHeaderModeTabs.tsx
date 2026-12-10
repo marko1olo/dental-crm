@@ -27,10 +27,10 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 						size="sm"
 						onClick={() => onSelectStudioMode(tab.studioMode)}
 						aria-pressed={isActive}
-						className={`px-2.5 py-1 rounded-lg text-xs h-7 min-h-0 gap-1 border whitespace-nowrap transition-colors ${
+						className={`px-2.5 py-1 rounded-lg text-[11px] font-medium h-7 min-h-0 gap-1 border whitespace-nowrap transition-colors ${
 							isActive
 								? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 shadow-xs font-semibold"
-								: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/60 font-medium"
+								: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/60"
 						}`}
 						data-testid={tab.modeTestId}
 						title={tab.description}

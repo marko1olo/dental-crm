@@ -32,6 +32,19 @@ export {
 	detectDentalArchCentroids,
 	traceAdaptiveBoneRidgeTails,
 };
+export {
+	calibrateIntraVolumeHu,
+	clampMetalStreakHu,
+	type IntraVolumeHuCalibrationReport,
+} from "./cbctIntraVolumeHuCalibrator";
+export {
+	detectAutoArchSplineV2,
+	classifyArchFormGeometry4,
+	sampleCubicBSplineArch,
+	extractSpineFilteredRidgeControlPoints,
+	type ArchFormGeometry4,
+	type AutoArchSplineV2Result,
+} from "./autoArchSplineV2";
 
 /**
  * Magnetically snaps a manually dragged control point toward the local cortical bone crest

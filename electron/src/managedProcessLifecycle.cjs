@@ -1,0 +1,342 @@
+/**
+ * DENTE Dental CRM — Managed PG18 & Fastify API Child Process Lifecycle (Wave W24)
+ */
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
+const {
+	loadSealedAiKeysForServerEnv,
+	resolveDesktopAppDataDir,
+	resolveDesktopSttModelsDir,
+} = require("./aiSecretsAndConnectivityBridge.cjs");
+const {
+	ensureTargetDatabaseExists,
+	initializePg18Cluster,
+	resolvePg18BinPaths,
+	startPg18Cluster,
+	stopPg18Cluster,
+} = require("./pg18ProcessManager.cjs");
+const {
+	buildDatabaseUrl,
+	probeApiHealth,
+	probePostgresTcpSocket,
+	readRuntimeConfig,
+	resolveApiBaseUrl,
+	resolveDefaultApiEntryPath,
+	resolveDefaultMigrationsDir,
+} = require("./supervisorRuntimeHelpers.cjs");
+
+const logger = createDesktopLogger("ManagedProcessLifecycle");
+const DEFAULT_API_STARTUP_TIMEOUT_MS = 45_000;
+
+async function ensureManagedPostgresStarted(options = {}, ctx) {
+	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
+	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
+	const pgUser = options.pgUser || process.env.DENTE_PG_USER || "postgres";
+	const pgDatabase = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
+
+	const existingProbe = await probePostgresTcpSocket(pgHost, pgPort, 250);
+	if (existingProbe.connected) {
+		return { started: true, external: true, port: pgPort, host: pgHost };
+	}
+
+	const pgDataDir = options.pgDataDir || (options.userDataDir ? path.join(options.userDataDir, "pgdata") : null);
+	if (!pgDataDir) return { started: false, reason: "PGDATA path not specified" };
+
+	const pgBins = options.pgBins || resolvePg18BinPaths(options);
+	if (!pgBins.found) {
+		return {
+			started: false,
+			error: `PostgreSQL 18 binaries (pg_ctl.exe/initdb.exe/postgres.exe) not found. Checked: ${pgBins.checked.join("; ")}`,
+		};
+	}
+
+	const cachedSecrets = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	const pgPassword = options.pgPassword || cachedSecrets?.pgPassword || process.env.DENTE_PG_PASSWORD || "";
+	if (!pgPassword) {
+		return {
+			started: false,
+			error: "PG18 password unavailable from DesktopSecretVault (refusing hardcoded default password).",
+		};
+	}
+
+	const { memoryProfile } = ctx.configureMemoryGovernor(options);
+
+	try {
+		const isFreshCluster = !fs.existsSync(path.join(pgDataDir, "PG_VERSION"));
+		if (isFreshCluster) {
+			ctx.emitStartupProgress("pg_init", 25, "Инициализация локального кластера PostgreSQL 18...", options);
+			await initializePg18Cluster({
+				pgDataDir,
+				pgUser,
+				pgPassword,
+				initDbPath: pgBins.initDbPath,
+				execFn: options.execFn,
+			});
+		}
+
+		ctx.emitStartupProgress(
+			"pg_start",
+			45,
+			`Запуск PostgreSQL 18 (профиль ${memoryProfile.tier} / ${memoryProfile.pg.sharedBuffers}, max_conn=${memoryProfile.pg.maxConnections})...`,
+			options,
+		);
+		await startPg18Cluster({
+			pgDataDir,
+			pgPort,
+			pgHost,
+			pgCtlPath: pgBins.pgCtlPath,
+			logFilePath: options.pgLogFilePath,
+			memoryProfile,
+			execFn: options.execFn,
+		});
+
+		if (!options.skipEnsureDatabase) {
+			await ensureTargetDatabaseExists({
+				pgHost,
+				pgPort,
+				pgUser,
+				pgPassword,
+				pgDatabase,
+				psqlPath: pgBins.psqlPath,
+				execFn: options.execFn,
+			});
+		}
+
+		ctx.supervisorState.managedPg = {
+			pgDataDir,
+			pgCtlPath: pgBins.pgCtlPath,
+			pgHost,
+			pgPort,
+			pgUser,
+			pgDatabase,
+			execFn: options.execFn,
+		};
+		ctx.supervisorState.pgDataDir = pgDataDir;
+		ctx.setActiveLocalDbMode("embedded-postgres");
+		return {
+			started: true,
+			external: false,
+			port: pgPort,
+			host: pgHost,
+			pgDataDir,
+			pgBinDir: pgBins.binDir,
+			memoryTier: memoryProfile.tier,
+			pgProfile: memoryProfile.pg,
+		};
+	} catch (err) {
+		logger.warn("Managed PostgreSQL 18 start failed", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return { started: false, error: err instanceof Error ? err.message : String(err) };
+	}
+}
+
+async function ensureManagedApiStarted(options = {}, ctx) {
+	const runtimeConfig = options.runtimeConfig ?? readRuntimeConfig(options.runtimeConfigPath);
+	const apiBaseUrl = options.apiBaseUrl || ctx.supervisorState.apiBaseUrl || resolveApiBaseUrl(options, runtimeConfig);
+	const existingHealth = await probeApiHealth(apiBaseUrl, 300);
+	if (existingHealth.reachable) {
+		return { started: true, external: true, apiBaseUrl };
+	}
+
+	let parsedUrl;
+	try {
+		parsedUrl = new URL(apiBaseUrl);
+	} catch (err) {
+		return { started: false, apiBaseUrl, reason: err instanceof Error ? err.message : String(err) };
+	}
+	if (parsedUrl.hostname !== "127.0.0.1" && parsedUrl.hostname !== "localhost") {
+		return { started: false, skipped: true, apiBaseUrl, reason: "remote_api_host" };
+	}
+
+	const runningChild = ctx.supervisorState.apiChildProcess;
+	if (runningChild && !runningChild.killed && runningChild.exitCode === null) {
+		return { started: true, external: false, pid: runningChild.pid ?? null, apiBaseUrl };
+	}
+
+	const apiEntryPath = options.apiEntryPath || resolveDefaultApiEntryPath();
+	if (!apiEntryPath || !fs.existsSync(apiEntryPath)) {
+		return { started: false, apiBaseUrl, reason: "API server bundle not found" };
+	}
+
+	const apiPort = parsedUrl.port || "4100";
+	const vaultSecrets = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
+	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
+	const pgUser = options.pgUser || process.env.DENTE_PG_USER || "postgres";
+	const pgDatabase = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
+	const pgPassword = options.pgPassword || vaultSecrets?.pgPassword || process.env.DENTE_PG_PASSWORD || "";
+	const migrationsDir = options.migrationsDir || resolveDefaultMigrationsDir();
+	const webOrigin =
+		options.webOrigin ||
+		ctx.supervisorState.loopbackUrl ||
+		(runtimeConfig.loopbackUrl ? String(runtimeConfig.loopbackUrl) : "http://127.0.0.1:5173");
+
+	const nodeRole = String(
+		options.nodeRole ||
+			runtimeConfig.nodeRole ||
+			process.env.DENTE_NODE_ROLE ||
+			"client_workstation",
+	);
+	const resolvedApiHost = nodeRole === "server_host" ? "0.0.0.0" : "127.0.0.1";
+	const appDataDir = options.userDataDir ? resolveDesktopAppDataDir(options.userDataDir) : null;
+	const sttModelsDir = options.userDataDir ? resolveDesktopSttModelsDir(options.userDataDir) : null;
+	const sealedAiEnv = options.userDataDir
+		? loadSealedAiKeysForServerEnv(options.userDataDir, {
+				safeStorage: options.safeStorage,
+				cryptoBackend: options.cryptoBackend,
+			})
+		: {};
+
+	const { memoryProfile } = ctx.configureMemoryGovernor(options);
+	const childEnv = {
+		...process.env,
+		ELECTRON_RUN_AS_NODE: "1",
+		API_HOST: resolvedApiHost,
+		API_PORT: String(apiPort),
+		DENTE_PG_PORT: String(pgPort),
+		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
+		...memoryProfile.env,
+		...(appDataDir ? { DENTE_DATA_DIR: appDataDir } : {}),
+		...(sttModelsDir ? { DENTE_ON_DEVICE_STT_DIR: sttModelsDir } : {}),
+		...sealedAiEnv,
+		WEB_ORIGIN: webOrigin,
+		...(migrationsDir ? { DENTE_MIGRATIONS_DIR: migrationsDir } : {}),
+		...(pgPassword ? { DATABASE_URL: buildDatabaseUrl({ pgHost, pgPort, pgUser, pgPassword, pgDatabase }) } : {}),
+		...(vaultSecrets
+			? {
+					AUTH_TOKEN_SECRET: vaultSecrets.authTokenSecret,
+					CLINIC_ENCRYPTION_KEY: vaultSecrets.clinicEncryptionKey,
+					DENTE_VAULT_SERVICE_TOKEN: vaultSecrets.vaultServiceToken,
+					DENTE_SETTINGS_ADMIN_SECRET: vaultSecrets.settingsAdminSecret,
+					DENTE_SCHEDULE_ADMIN_SECRET: vaultSecrets.scheduleAdminSecret,
+					DENTE_CLINICAL_ADMIN_SECRET: vaultSecrets.clinicalAdminSecret,
+					DENTE_COMMUNICATION_RECEIPT_SECRET: vaultSecrets.communicationReceiptSecret,
+					DENTE_WEBHOOK_SECRET: vaultSecrets.webhookSecret,
+				}
+			: {}),
+		...(options.env || {}),
+	};
+
+	let earlyExitInfo = null;
+	ctx.emitStartupProgress(
+		"api_start",
+		70,
+		`Запуск локального сервера (профиль ${memoryProfile.tier}, лимит V8 ${memoryProfile.apiMaxOldSpaceMb} МБ)...`,
+		options,
+	);
+
+	try {
+		const child = ctx.jobGuard.spawnManagedProcess(
+			options.nodeExecPath || process.execPath,
+			[`--max-old-space-size=${memoryProfile.apiMaxOldSpaceMb}`, apiEntryPath],
+			{
+				label: "dente-api",
+				env: childEnv,
+				cwd: path.dirname(apiEntryPath),
+				stdio: ["ignore", "pipe", "pipe"],
+				spawnFn: options.spawnFn,
+			},
+		);
+		ctx.supervisorState.apiChildProcess = child;
+
+		if (child.stderr && typeof child.stderr.on === "function") {
+			child.stderr.on("data", (chunk) => {
+				const text = String(chunk).trim();
+				if (text) logger.warn("Managed API stderr", { text: text.slice(0, 400) });
+			});
+		}
+		if (typeof child.on === "function") {
+			child.on("error", (err) => {
+				earlyExitInfo = err instanceof Error ? err.message : String(err);
+				logger.warn("Managed API process error", { error: earlyExitInfo });
+			});
+			child.on("exit", (code, signal) => {
+				if (ctx.supervisorState.apiChildProcess === child) {
+					ctx.supervisorState.apiChildProcess = null;
+				}
+				earlyExitInfo = `exited (code=${code ?? "null"}, signal=${signal ?? "null"})`;
+				logger.info("Managed API process stopped", { code, signal });
+			});
+		}
+
+		const timeoutMs = Number.isFinite(options.startupTimeoutMs)
+			? Math.max(0, options.startupTimeoutMs)
+			: DEFAULT_API_STARTUP_TIMEOUT_MS;
+		const deadline = Date.now() + timeoutMs;
+		while (Date.now() <= deadline) {
+			if (earlyExitInfo) {
+				return { started: false, external: false, pid: null, apiBaseUrl, reason: earlyExitInfo };
+			}
+			const health = await probeApiHealth(apiBaseUrl, 300);
+			if (health.reachable) {
+				ctx.emitStartupProgress("ready", 100, "Локальный сервер DENTE готов к работе", options);
+				return {
+					started: true,
+					external: false,
+					pid: child.pid ?? null,
+					apiBaseUrl,
+					memoryTier: memoryProfile.tier,
+					apiMaxOldSpaceMb: memoryProfile.apiMaxOldSpaceMb,
+				};
+			}
+			if (Date.now() >= deadline) break;
+			await delay(200, undefined, { ref: false });
+		}
+
+		return {
+			started: false,
+			external: false,
+			pid: child.pid ?? null,
+			apiBaseUrl,
+			reason: earlyExitInfo || `API startup health timeout (${timeoutMs}ms)`,
+		};
+	} catch (err) {
+		return {
+			started: false,
+			external: false,
+			apiBaseUrl,
+			reason: err instanceof Error ? err.message : String(err),
+		};
+	}
+}
+
+async function stopManagedServicesLifecycle(ctx) {
+	await ctx.stopLoopbackHttpServer();
+	const child = ctx.supervisorState.apiChildProcess;
+	if (child) {
+		ctx.supervisorState.apiChildProcess = null;
+		await ctx.jobGuard.terminateProcessTree(child, { gracefulTimeoutMs: 5000 });
+	}
+	if (ctx.supervisorState.managedPg) {
+		const managedPg = ctx.supervisorState.managedPg;
+		ctx.supervisorState.managedPg = null;
+		try {
+			await stopPg18Cluster({
+				pgDataDir: managedPg.pgDataDir,
+				pgCtlPath: managedPg.pgCtlPath,
+				execFn: managedPg.execFn,
+			});
+		} catch (err) {
+			logger.warn("Failed to stop managed PostgreSQL 18 cleanly", err);
+		}
+	}
+	if (ctx.supervisorState.diskSentinel) {
+		ctx.supervisorState.diskSentinel.stop();
+	}
+	if (ctx.supervisorState.resourceGovernor) {
+		ctx.supervisorState.resourceGovernor.leases.clear();
+	}
+	ctx.supervisorState.embeddedStatus = null;
+}
+
+module.exports = {
+	DEFAULT_API_STARTUP_TIMEOUT_MS,
+	ensureManagedPostgresStarted,
+	ensureManagedApiStarted,
+	stopManagedServicesLifecycle,
+};

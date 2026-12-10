@@ -50,9 +50,9 @@ export const CrossSectionCard: React.FC<CrossSectionCardProps> = ({
 			: null;
 	const heightLabel = morphometry?.heightValid ? morphometry.availableHeightMm.toFixed(1) : null;
 	const compactMetric = heightLabel && crestWidth
-		? `${heightLabel}×${crestWidth.toFixed(1)}`
+		? `${heightLabel}×${crestWidth.toFixed(1)} мм`
 		: heightLabel
-			? `H ${heightLabel}`
+			? `H ${heightLabel} мм`
 			: null;
 
 	return (
@@ -67,13 +67,13 @@ export const CrossSectionCard: React.FC<CrossSectionCardProps> = ({
 			<div className="relative max-lg:h-[224px] max-lg:shrink-0 lg:flex-1 lg:min-h-0 flex items-center justify-center bg-black overflow-hidden">
 				<canvas ref={canvasRef} className="w-full h-full max-w-full max-h-full object-contain pointer-events-none" data-testid={`cbct-cross-canvas-${sliceIdx}`} />
 
-				{/* Slim translucent clinical top overlay (90%+ pure X-ray area) */}
-				<div className="absolute top-1 inset-x-1.5 flex items-center justify-between gap-1 pointer-events-none">
-					<span className="px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-mono text-[var(--ink)] whitespace-nowrap">
+				{/* Slim translucent clinical top overlay (90%+ pure X-ray area, clear of right-edge ruler) */}
+				<div className="absolute top-1.5 left-1.5 right-3 flex items-center justify-between gap-1.5 pointer-events-none z-10 min-w-0">
+					<span className="px-1.5 py-0.5 rounded bg-black/85 text-[10px] leading-tight font-mono text-[#e5eeea] whitespace-nowrap shrink-0">
 						{fdiTooth ? `#${fdiTooth} · ` : ""}{slice.distanceAlongArchMm.toFixed(1)} мм
 					</span>
 					{compactMetric && (
-						<span className="px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-mono text-[var(--ink-muted)] whitespace-nowrap">
+						<span className="px-1.5 py-0.5 rounded bg-black/85 text-[10px] leading-tight font-mono text-[#b7c7c1] whitespace-nowrap shrink-0">
 							{compactMetric}
 						</span>
 					)}

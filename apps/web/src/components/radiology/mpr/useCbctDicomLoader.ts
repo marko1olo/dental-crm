@@ -1,5 +1,6 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
+import { registerCbctAbortController } from "../cbctMemoryPurge";
 import { calibrateWlFromVolumeData } from "../cbctLutMath";
 import type { DentalArchCurve } from "../dentalCurveEngine";
 import {
@@ -58,6 +59,30 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 	const folderInputRef = useRef<HTMLInputElement | null>(null);
 	const zipInputRef = useRef<HTMLInputElement | null>(null);
 	const activeLoadIdRef = useRef<number>(0);
+	const abortControllerRef = useRef<AbortController | null>(null);
+	const unregisterAbortRef = useRef<(() => void) | null>(null);
+
+	const beginAbortableLoad = useCallback((): AbortSignal => {
+		if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) {
+			abortControllerRef.current.abort("superseded_by_new_cbct_load");
+		}
+		unregisterAbortRef.current?.();
+		const nextCtrl = new AbortController();
+		abortControllerRef.current = nextCtrl;
+		unregisterAbortRef.current = registerCbctAbortController(nextCtrl);
+		return nextCtrl.signal;
+	}, []);
+
+	useEffect(() => {
+		return () => {
+			if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) {
+				abortControllerRef.current.abort("cbct_dicom_loader_unmounted");
+			}
+			unregisterAbortRef.current?.();
+			unregisterAbortRef.current = null;
+			abortControllerRef.current = null;
+		};
+	}, []);
 
 	const alignArchAndCrosshair = useCallback((vol: CbctVoxelVolume) => {
 		const arch = autoDetectDentalArch(vol, jawType, 12.0, 10.0);
@@ -249,6 +274,7 @@ interface DemoCbctManifest {
 
 	const handleLoadDemoVolume = useCallback(async () => {
 		const demoLoadId = ++activeLoadIdRef.current;
+		const signal = beginAbortableLoad();
 		setDicomLoadingStatus("Чтение манифеста многосрезовой 3D КЛКТ...");
 		setDicomProgress(5);
 		try {
@@ -256,7 +282,7 @@ interface DemoCbctManifest {
 			let manifest: DemoCbctManifest | null = null;
 
 			try {
-				const res = await fetch("/radiology/demo_cbct/manifest.json");
+				const res = await fetch("/radiology/demo_cbct/manifest.json", { signal });
 				if (res.ok) {
 					const data = (await res.json()) as unknown;
 					if (
@@ -293,7 +319,7 @@ interface DemoCbctManifest {
 					? centerSliceName
 					: `/radiology/demo_cbct/${centerSliceName}`;
 
-				const centerRes = await fetch(centerUrl);
+				const centerRes = await fetch(centerUrl, { signal });
 				if (!centerRes.ok) throw new Error(`Не удалось загрузить центральный срез: ${centerRes.statusText}`);
 				const centerBuf = await centerRes.arrayBuffer();
 
@@ -429,7 +455,7 @@ interface DemoCbctManifest {
 						chunkIndices.map(async (idx) => {
 							const name = manifest.slices[idx]!;
 							const u = name.startsWith("/") || name.startsWith("http") ? name : `/radiology/demo_cbct/${name}`;
-							const res = await fetch(u);
+							const res = await fetch(u, { signal });
 							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке ${name}`);
 							const ab = await res.arrayBuffer();
 							return { idx, ab, header: parseDicomSliceHeader(ab) };
@@ -591,7 +617,7 @@ interface DemoCbctManifest {
 			if (demoLoadId !== activeLoadIdRef.current) return;
 			setDicomLoadingStatus("Загрузка тестового среза КТ (резервный режим)...");
 			setDicomProgress(20);
-			const fallbackRes = await fetch("/radiology/kavo_op300_cbct_slice.dcm");
+			const fallbackRes = await fetch("/radiology/kavo_op300_cbct_slice.dcm", { signal });
 			if (demoLoadId !== activeLoadIdRef.current) return;
 			if (!fallbackRes.ok) {
 				throw new Error(`Не удалось загрузить демо-файл: ${fallbackRes.statusText}`);
@@ -609,6 +635,7 @@ interface DemoCbctManifest {
 		}
 	}, [
 		alignArchAndCrosshair,
+		beginAbortableLoad,
 		handleDicomFilesChange,
 		setLoadedSliceCount,
 		setPatientDisplayName,
@@ -622,6 +649,7 @@ interface DemoCbctManifest {
 		async (imageIds: readonly string[]) => {
 			if (!imageIds || imageIds.length === 0) return;
 			const currentLoadId = ++activeLoadIdRef.current;
+			const signal = beginAbortableLoad();
 			setDicomLoadingStatus(`Загрузка ${imageIds.length} срезов КТ...`);
 			setDicomProgress(5);
 			try {
@@ -635,7 +663,7 @@ interface DemoCbctManifest {
 					const chunkFiles = await Promise.all(
 						chunk.map(async (id, idx) => {
 							const cleanUrl = id.replace(/^wadouri:/, "");
-							const res = await fetch(cleanUrl, { headers: authHeaders });
+							const res = await fetch(cleanUrl, { headers: authHeaders, signal });
 							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке среза ${i + idx + 1}`);
 							const blob = await res.blob();
 							return new File([blob], `slice_${String(i + idx).padStart(3, "0")}.dcm`, { type: "application/dicom" });
@@ -677,7 +705,7 @@ interface DemoCbctManifest {
 				showToast(msg, "error");
 			}
 		},
-		[alignArchAndCrosshair, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
+		[alignArchAndCrosshair, beginAbortableLoad, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
 	);
 
 	return {

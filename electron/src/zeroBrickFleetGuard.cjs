@@ -9,6 +9,7 @@ const path = require("node:path");
 const { Transform } = require("node:stream");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { ElectronResourceLeaseArbitrator } = require("./resourceLeaseArbitrator.cjs");
 
 const logger = createDesktopLogger("ZeroBrickFleetGuard");
 
@@ -395,102 +396,7 @@ class TokenBucketThrottleTransform extends Transform {
 	}
 }
 
-const DEFAULT_WORKLOAD_LIMITS_4GB = {
-	poolBudgetMb: 448,
-	priorities: {
-		kkt_fiscal: 0,
-		stt_on_device: 1,
-		ai_vision: 1,
-		cbct_slicer: 2,
-		backup_vault: 2,
-	},
-	maxMb: {
-		kkt_fiscal: 64,
-		stt_on_device: 320,
-		ai_vision: 128,
-		cbct_slicer: 64,
-		backup_vault: 64,
-	},
-};
-
-class ElectronResourceLeaseArbitrator {
-	constructor(poolBudgetMb = DEFAULT_WORKLOAD_LIMITS_4GB.poolBudgetMb) {
-		this.poolBudgetMb = poolBudgetMb;
-		this.leases = new Map();
-		this.seq = 0;
-	}
-
-	acquire({ workload, holderId, requestedRamMb, ttlMs = 30_000, nowMs = Date.now(), onEvict = null }) {
-		for (const [id, item] of this.leases.entries()) {
-			if (item.expiresAtMs <= nowMs) this.leases.delete(id);
-		}
-		const hardCap = DEFAULT_WORKLOAD_LIMITS_4GB.maxMb[workload] ?? 64;
-		if (requestedRamMb > hardCap) {
-			return { granted: false, reason: "denied_hard_cap", lease: null };
-		}
-		const priority = DEFAULT_WORKLOAD_LIMITS_4GB.priorities[workload] ?? 2;
-		let used = 0;
-		for (const item of this.leases.values()) used += item.grantedRamMb;
-
-		const preemptedLeaseIds = [];
-		if (used + requestedRamMb > this.poolBudgetMb) {
-			const evictable = Array.from(this.leases.values())
-				.filter((item) => item.priority > priority)
-				.sort((a, b) => b.priority - a.priority || a.expiresAtMs - b.expiresAtMs);
-			for (const victim of evictable) {
-				if (used + requestedRamMb <= this.poolBudgetMb) break;
-				this.leases.delete(victim.leaseId);
-				preemptedLeaseIds.push(victim.leaseId);
-				used -= victim.grantedRamMb;
-				if (typeof victim.onEvict === "function") {
-					try {
-						victim.onEvict();
-					} catch (err) {
-						logger.warn("Electron lease eviction callback threw", {
-							leaseId: victim.leaseId,
-							error: sanitizeJsonError(err),
-						});
-					}
-				}
-			}
-		}
-
-		if (used + requestedRamMb > this.poolBudgetMb) {
-			return { granted: false, reason: "denied_higher_priority_active", lease: null };
-		}
-
-		this.seq += 1;
-		const leaseId = `elease_${this.seq}`;
-		const record = {
-			leaseId,
-			workload,
-			holderId,
-			priority,
-			grantedRamMb: requestedRamMb,
-			expiresAtMs: nowMs + ttlMs,
-			preemptedLeaseIds,
-			onEvict,
-		};
-		this.leases.set(leaseId, record);
-		return {
-			granted: true,
-			reason: "granted",
-			lease: {
-				leaseId: record.leaseId,
-				workload: record.workload,
-				holderId: record.holderId,
-				priority: record.priority,
-				grantedRamMb: record.grantedRamMb,
-				expiresAtMs: record.expiresAtMs,
-				preemptedLeaseIds: record.preemptedLeaseIds,
-			},
-		};
-	}
-
-	release(leaseId) {
-		return this.leases.delete(leaseId);
-	}
-}
+// ElectronResourceLeaseArbitrator is imported from SSOT ./resourceLeaseArbitrator.cjs and re-exported below.
 
 module.exports = {
 	DEFAULT_HDD_THROTTLE_BPS,

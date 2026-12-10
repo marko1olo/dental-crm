@@ -28,16 +28,16 @@ export const CbctHeaderPatientInfo: React.FC<CbctHeaderPatientInfoProps> = ({
 			<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] flex-shrink-0">
 				<DicomCube3D className="w-5 h-5" />
 			</div>
-			<div className="hidden sm:block min-w-0">
+			<div className="hidden sm:flex flex-col justify-center min-w-0 leading-tight">
 				<div className="flex items-center gap-2">
-					<h2 className="text-sm font-semibold text-[var(--ink)] truncate max-w-[200px] lg:max-w-none lg:whitespace-nowrap">
+					<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] truncate max-w-[200px] lg:max-w-none lg:whitespace-nowrap">
 						{resolvedPatientName}
 					</h2>
-					<span className="max-sm:hidden text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 whitespace-nowrap">
+					<span className="max-sm:hidden text-[10px] font-medium leading-none px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 whitespace-nowrap">
 						3D КЛКТ
 					</span>
 				</div>
-				<p className="text-[11px] text-[var(--ink-muted)] whitespace-nowrap">
+				<p className="m-0 mt-0.5 text-[11px] leading-tight text-[var(--ink-muted)] whitespace-nowrap">
 					{metaStr}
 				</p>
 			</div>

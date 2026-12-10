@@ -4,9 +4,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { CbctVoxelVolume } from "../cbctMprMath";
-import { disposeCbctVolume } from "../cbctMprMath";
-import { disposeSharedCbctGlContext } from "../mpr/webgl/CbctVolumeGlContext";
-import { teardownViewportCanvases } from "../../../utils/viewportTeardownHelper";
+import { disposeCbctViewportSession } from "../cbctMemoryPurge";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../utils/demoModeEngine.js";
 import { cacheActiveCbctVolume } from "../mpr/cbctStudioSyncChannel";
 import { routeOpenCbctPopout } from "../../../utils/runtimeRouter";
@@ -55,19 +53,12 @@ export function useCbctStudioLifecycle({
 	}, [initialVolume]);
 
 	const handleCloseStudio = useCallback(() => {
-		if (modalContainerRef.current) {
-			teardownViewportCanvases(modalContainerRef.current);
-		}
-		disposeSharedCbctGlContext();
+		disposeCbctViewportSession({
+			container: modalContainerRef.current,
+			volume: state.volume,
+			preserveVolume: Boolean(initialVolume && state.volume === initialVolume),
+		});
 		if (state.volume) {
-			if (!initialVolume || state.volume !== initialVolume) {
-				disposeCbctVolume(state.volume);
-			}
-			if (typeof window !== "undefined") {
-				const win = window as typeof window & CbctWindowVolumeExtensions;
-				if (win.__cbctActiveVolume === state.volume) win.__cbctActiveVolume = undefined;
-				if (win.__cbctSharedVolume === state.volume) win.__cbctSharedVolume = undefined;
-			}
 			state.setVolume(null);
 		}
 		onClose();
@@ -80,33 +71,23 @@ export function useCbctStudioLifecycle({
 
 	useEffect(() => {
 		if (!isOpen) {
-			if (modalContainerRef.current) teardownViewportCanvases(modalContainerRef.current);
-			disposeSharedCbctGlContext();
 			const vol = latestVolumeRef.current;
-			if (vol) {
-				if (!initialVolume || vol !== initialVolume) disposeCbctVolume(vol);
-				if (typeof window !== "undefined") {
-					const win = window as typeof window & CbctWindowVolumeExtensions;
-					if (win.__cbctActiveVolume === vol) win.__cbctActiveVolume = undefined;
-					if (win.__cbctSharedVolume === vol) win.__cbctSharedVolume = undefined;
-				}
-				setVolumeRef.current(null);
-			}
+			disposeCbctViewportSession({
+				container: modalContainerRef.current,
+				volume: vol,
+				preserveVolume: Boolean(initialVolume && vol === initialVolume),
+			});
+			if (vol) setVolumeRef.current(null);
 		}
 		return () => {
-			if (modalContainerRef.current) teardownViewportCanvases(modalContainerRef.current);
-			disposeSharedCbctGlContext();
 			const vol = latestVolumeRef.current;
-			if (vol && (!initialVolume || vol !== initialVolume)) {
-				disposeCbctVolume(vol);
-				if (typeof window !== "undefined") {
-					const win = window as typeof window & CbctWindowVolumeExtensions;
-					if (win.__cbctActiveVolume === vol) win.__cbctActiveVolume = undefined;
-					if (win.__cbctSharedVolume === vol) win.__cbctSharedVolume = undefined;
-				}
-			}
+			disposeCbctViewportSession({
+				container: modalContainerRef.current,
+				volume: vol,
+				preserveVolume: Boolean(initialVolume && vol === initialVolume),
+			});
 		};
-	}, [isOpen, initialVolume, modalContainerRef]);
+	}, [isOpen, patientId, study?.id, initialVolume, modalContainerRef]);
 
 	useEffect(() => {
 		const isDemo = isDemoShowcaseMode() || isDemoPatientId(patientId);

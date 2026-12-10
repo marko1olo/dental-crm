@@ -116,13 +116,13 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 	);
 	const airwayResult = useMemo(() => deriveAirwayAnalysis(volume, activePreset), [activePreset, volume]);
 
-	const { canvasRef, canvas2dRef, overlayCanvasRef, containerRef, glStateRef, canvasDims, isGpuActive, setIsGpuActive, effectiveHibernated, activeProfile, activeProfileRef } = useVolume3DContext({
+	const { canvasRef, canvas2dRef, overlayCanvasRef, containerRef, glStateRef, canvasDims, isGpuActive, setIsGpuActive, isContextLost, contextRecoveryCount, lowSpecProfile, effectiveHibernated, activeProfile, activeProfileRef } = useVolume3DContext({
 		volume, forceHibernated, hideImplants, setIsInteracting, yaw, pitch, zoom, pan, nervePoints, interpolatedNerve3D, implant3DWorld, implants3DWorld, active3DImplants, nerveAuditResult,
 	});
 
 	useEffect(() => {
 		const canvas = canvasRef.current, canvas2d = canvas2dRef.current, targetElem = containerRef.current || canvas || canvas2d;
-		if ((!canvas && !canvas2d) || effectiveHibernated) return;
+		if ((!canvas && !canvas2d) || effectiveHibernated || isContextLost) return;
 		const rect = targetElem ? targetElem.getBoundingClientRect() : { width: 320, height: 280 };
 		const safeDpr = getSafeDevicePixelRatio();
 		const rawWidth = Math.max(64, Math.floor((rect.width || 320) * safeDpr)), rawHeight = Math.max(64, Math.floor((rect.height || 280) * safeDpr));
@@ -160,7 +160,8 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 						voxelStep: isInteracting ? activeProfileRef.current.interactiveVoxelStep : Math.min(0.45, activeProfileRef.current.raymarchingVoxelStep),
 						maxSteps: isInteracting ? Math.min(72, activeProfileRef.current.interactiveMaxRaySteps) : Math.max(320, activeProfileRef.current.maxRaySteps),
 						refineSteps: isInteracting ? 0 : Math.max(4, activeProfileRef.current.bisectionRefineSteps),
-						max3DLimit: activeProfileRef.current.max3DTextureDimension,
+						max3DLimit: Math.min(activeProfileRef.current.max3DTextureDimension, lowSpecProfile.max3DTextureDim),
+						lowSpecZSkipStep: lowSpecProfile.zSkipStep3DPreview,
 						colorMapMode: resolveColorMapCode(colorMap),
 					});
 					gpuSuccess = true;
@@ -173,7 +174,7 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 			if (isGpuActive) setIsGpuActive(false);
 			if (canvas2d) renderCanvas2DPreviewSlice(canvas2d, volume, activePreset, yaw, pitch, zoom, pan, width, height, isInteracting, clipping);
 		}
-	}, [volume, activePreset, colorMap, yaw, pitch, zoom, pan, canvasDims, isInteracting, clipping, active3DImplants, isMarActive, activeProfile, effectiveHibernated, isGpuActive, canvasRef, canvas2dRef, containerRef, glStateRef, activeProfileRef, setIsGpuActive]);
+	}, [volume, activePreset, colorMap, yaw, pitch, zoom, pan, canvasDims, isInteracting, clipping, active3DImplants, isMarActive, activeProfile, effectiveHibernated, isContextLost, contextRecoveryCount, lowSpecProfile.max3DTextureDim, lowSpecProfile.zSkipStep3DPreview, isGpuActive, canvasRef, canvas2dRef, containerRef, glStateRef, activeProfileRef, setIsGpuActive]);
 
 	return (
 		<div onDoubleClick={onDoubleClick} onPointerDownCapture={onPointerDownCapture} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className={`@container relative bg-black rounded-lg overflow-hidden transition-all min-h-0 w-full h-full select-none ${isActive ? "ring-1 ring-[var(--primary)]/60 border border-[var(--primary)]" : "border border-[var(--line)] hover:border-[var(--primary)]/50"} ${extraClassName}`} style={{ backgroundColor: "#000000" }} data-testid="cbct-viewport-container-volume3d">
@@ -189,6 +190,19 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 				<canvas ref={canvasRef} onMouseDown={(e) => { hasManualOrbitRef.current = true; handleMouseDown(e); }} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={(e) => { hasManualOrbitRef.current = true; handleWheel(e); }} onTouchStart={(e) => { hasManualOrbitRef.current = true; handleTouchStart(e); }} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onContextMenu={(e) => e.preventDefault()} style={{ backgroundColor: "#000000" }} className="absolute inset-0 w-full h-full object-contain cursor-grab active:cursor-grabbing z-0" data-testid="cbct-volume-3d-canvas" />
 				<canvas ref={canvas2dRef} onMouseDown={(e) => { hasManualOrbitRef.current = true; handleMouseDown(e); }} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={(e) => { hasManualOrbitRef.current = true; handleWheel(e); }} onTouchStart={(e) => { hasManualOrbitRef.current = true; handleTouchStart(e); }} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onContextMenu={(e) => e.preventDefault()} style={{ backgroundColor: "#000000", display: isGpuActive ? "none" : "block" }} className="absolute inset-0 w-full h-full object-contain cursor-grab active:cursor-grabbing z-0" data-testid="cbct-volume-3d-canvas-2d" />
 				<canvas ref={overlayCanvasRef} style={{ backgroundColor: "transparent" }} className="absolute inset-0 w-full h-full object-contain pointer-events-none z-10" data-testid="cbct-volume-3d-overlay-canvas" />
+				{isContextLost && (
+					<div
+						className="absolute inset-0 z-30 flex items-center justify-center bg-[#090d0c]/90 p-4"
+						data-testid="cbct-webgl-recovery-banner"
+						role="status"
+						aria-live="polite"
+					>
+						<div className="rounded-xl border border-[#24312d] bg-[#111715] px-4 py-3 text-center max-w-xs shadow-xl">
+							<p className="text-xs font-semibold text-[#f1f5f9]">Восстановление видеопамяти...</p>
+							<p className="mt-1 text-[11px] text-[#94a3b8]">Текущий срез и расставленные метки сохранены.</p>
+						</div>
+					</div>
+				)}
 			</div>
 			<CbctVolume3DTelemetryHud volume={volume} activePreset={activePreset} crosshairMm={crosshairMm} yaw={yaw} pitch={pitch} hasActiveClipping={hasActiveClipping} effectiveHibernated={effectiveHibernated} isGpuActive={isGpuActive} lastRenderTimeMs={glStateRef.current?.lastRenderTimeMs} isMarActive={isMarActive} isMaximized={isMaximized} />
 		</div>

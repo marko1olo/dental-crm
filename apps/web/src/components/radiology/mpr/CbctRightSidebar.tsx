@@ -14,6 +14,7 @@ import { CbctV33dEndoSubpanel } from "./modules/v33d/CbctV33dSinusEndoSubpanel";
 import { CbctNerveSidebarSection } from "./CbctNerveSidebarSection";
 import { ImplantPoseControls } from "./workspaces/modules/implant/ImplantPoseControls";
 import { IMPLANT_BRANDS } from "./workspaces/modules/implant/implantWorkspaceTypes";
+import { auditSurgicalSleeveCollisions } from "../implantCorticalAndSleeveEngine";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import { DenteButton, DenteSelect } from "../../ui";
 import "./sidebar/cbctSidebarMobileSheet.css";
@@ -122,6 +123,21 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		}
 		return minDist;
 	}, [plannedImplants]);
+
+	const sleeveCollisionAudit = useMemo(
+		() =>
+			auditSurgicalSleeveCollisions(
+				plannedImplants.map((imp) => ({
+					id: imp.id,
+					toothFdi: imp.toothFdi,
+					diameterMm: imp.diameterMm,
+					platformWorldMm: imp.platformWorldMm,
+					axisUnit3D: imp.axisUnit3D,
+				})),
+				selectedBrand,
+			),
+		[plannedImplants, selectedBrand],
+	);
 
 	const replacePlannedImplantsRef = useRef(implantAxisProControls?.onReplacePlannedImplants);
 	replacePlannedImplantsRef.current = implantAxisProControls?.onReplacePlannedImplants;
@@ -319,6 +335,16 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 							>
 								<span>Параллельно</span>
 							</DenteButton>
+						</div>
+					)}
+
+					{sleeveCollisionAudit.hasCollision && sleeveCollisionAudit.collisions[0] && (
+						<div
+							className="rounded-lg border border-amber-500/50 bg-amber-950/40 px-2 py-1 text-[11px] text-amber-200 leading-snug"
+							data-testid="cbct-sleeve-collision-warning"
+							role="status"
+						>
+							{sleeveCollisionAudit.collisions[0].measurementNoteRu}
 						</div>
 					)}
 				</div>

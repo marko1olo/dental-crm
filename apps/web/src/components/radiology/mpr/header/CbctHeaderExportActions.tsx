@@ -9,6 +9,7 @@ import type { StudioMode } from "../cbctStudioTypes";
 
 export interface CbctHeaderExportActionsProps {
 	readonly studioMode?: StudioMode | undefined;
+	readonly isSidebarOpen?: boolean | undefined;
 	readonly handleExportToEmr: () => void;
 	readonly handleExportCbctToFinance?: (() => void) | undefined;
 	readonly handleExportPdfReport: () => void;
@@ -17,12 +18,13 @@ export interface CbctHeaderExportActionsProps {
 
 export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = ({
 	studioMode,
+	isSidebarOpen = false,
 	handleExportToEmr,
 	handleExportCbctToFinance,
 	handleExportPdfReport,
 	onCopySnapshotToClipboard,
 }) => {
-	const hideQuickExports = studioMode === "implant" || studioMode === "endo";
+	const hideQuickExports = Boolean(isSidebarOpen) || studioMode === "implant" || studioMode === "endo";
 
 	return (
 		<div className="flex items-center gap-1.5 flex-shrink-0">

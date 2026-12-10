@@ -434,6 +434,18 @@ async function printFiscalReceiptTcpSocket({ host, port, protocol = "atol", time
 		};
 	}
 
+	if (payload.shiftOpenedAtUtc) {
+		const shiftGuard = framing.evaluateFnShift24hGuard({ shiftOpenedAtUtc: payload.shiftOpenedAtUtc });
+		if (!shiftGuard.allowedToPrint) {
+			return {
+				success: false,
+				status: "hardware_offline",
+				errorCode: "FN_SHIFT_24H_EXPIRED",
+				error: shiftGuard.reason || "Смена ФН превысила 24 часа",
+			};
+		}
+	}
+
 	try {
 		if (protocol === "shtrih") {
 			return await dispatchShtrihReceipt({ host, port, timeoutMs, payload });

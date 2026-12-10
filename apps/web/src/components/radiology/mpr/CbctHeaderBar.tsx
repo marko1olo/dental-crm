@@ -29,7 +29,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	} = props;
 
 	return (
-		<header className="min-h-12 px-3 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-2 lg:gap-4 select-none flex-shrink-0 z-30 relative">
+		<header className="h-12 min-h-[48px] px-3 py-1 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-2 lg:gap-4 select-none flex-shrink-0 z-30 relative">
 			<div className="min-w-0 shrink-0 flex items-center">
 				<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
 			</div>
@@ -71,6 +71,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 
 				<CbctHeaderExportActions
 					studioMode={studioMode}
+					isSidebarOpen={props.isSidebarOpen}
 					handleExportToEmr={handleExportToEmr} handleExportCbctToFinance={handleExportCbctToFinance}
 					handleExportPdfReport={handleExportPdfReport} onCopySnapshotToClipboard={onCopySnapshotToClipboard}
 				/>

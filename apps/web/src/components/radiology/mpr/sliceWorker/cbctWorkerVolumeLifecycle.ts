@@ -5,8 +5,48 @@
 import type { CbctVoxelVolume } from "../../cbctMprMath";
 import type { AbortRequestPayload, CbctWorkerOutboundMessage, DisposeVolumePayload, InitVolumePayload } from "./cbctSliceWorkerTypes";
 
+export const MAX_WORKER_VOLUME_CACHE_BYTES = 64 * 1024 * 1024; // 64 MiB hard cap (W26 Intel UHD / 4 GB RAM)
 export const workerVolumeCache = new Map<string, CbctVoxelVolume>();
 export const cancelledRequestIds = new Set<number>();
+
+export function getWorkerCacheBytes(cache = workerVolumeCache): number {
+	let total = 0;
+	for (const vol of cache.values()) {
+		if (vol.data) total += vol.data.byteLength;
+	}
+	return total;
+}
+
+export function enforceWorkerCacheLimit(
+	maxBytes = MAX_WORKER_VOLUME_CACHE_BYTES,
+	cache = workerVolumeCache,
+	keepVolumeId?: string,
+): number {
+	let evicted = 0;
+	while (getWorkerCacheBytes(cache) > maxBytes && cache.size > 1) {
+		const oldestKey = Array.from(cache.keys()).find((k) => k !== keepVolumeId);
+		if (!oldestKey) break;
+		const oldVol = cache.get(oldestKey);
+		if (oldVol) {
+			oldVol.data = null;
+			(oldVol as { isDisposed: boolean }).isDisposed = true;
+		}
+		cache.delete(oldestKey);
+		evicted += 1;
+	}
+	return evicted;
+}
+
+export function purgeWorkerVolumeCache(cache = workerVolumeCache): number {
+	const count = cache.size;
+	for (const vol of cache.values()) {
+		vol.data = null;
+		(vol as { isDisposed: boolean }).isDisposed = true;
+	}
+	cache.clear();
+	cancelledRequestIds.clear();
+	return count;
+}
 
 export function clearCancelledRequests(): void {
 	cancelledRequestIds.clear();
@@ -38,6 +78,7 @@ export function handleInitVolume(
 			isDisposed: false,
 		};
 		cache.set(msg.volumeId, vol);
+		enforceWorkerCacheLimit(MAX_WORKER_VOLUME_CACHE_BYTES, cache, msg.volumeId);
 		postMessage({ type: "VOLUME_INITIALIZED", volumeId: msg.volumeId });
 	} catch (err) {
 		postMessage({ type: "ERROR", volumeId: msg.volumeId, error: `Init error: ${err instanceof Error ? err.message : String(err)}` });
