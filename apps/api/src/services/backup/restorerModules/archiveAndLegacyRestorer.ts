@@ -80,16 +80,17 @@ export async function verifyDenteTb2ArchiveIntegrityStreaming(params: {
 	decipher.setAuthTag(authTagBuf);
 
 	const cipherEnd = archiveSize - BACKUP_V2_GCM_TAG_LEN - 1;
-	const readStream =
-		cipherEnd >= headerLen
-			? fs.createReadStream(archivePath, {
-					start: headerLen,
-					end: cipherEnd,
-					highWaterMark: 64 * 1024,
-				})
-			: new PassThrough();
-	if (cipherEnd < headerLen) {
-		readStream.end();
+	let readStream: fs.ReadStream | PassThrough;
+	if (cipherEnd >= headerLen) {
+		readStream = fs.createReadStream(archivePath, {
+			start: headerLen,
+			end: cipherEnd,
+			highWaterMark: 64 * 1024,
+		});
+	} else {
+		const emptyStream = new PassThrough();
+		emptyStream.end();
+		readStream = emptyStream;
 	}
 
 	const discardSink = new Writable({
