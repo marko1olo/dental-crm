@@ -12,6 +12,8 @@ export type TelephonyProvider =
 	| "sipuni"
 	| "gravitel"
 	| "mts_exolve"
+	| "beeline"
+	| "rostelecom"
 	| "asterisk"
 	| "domru"
 	| "megafon"

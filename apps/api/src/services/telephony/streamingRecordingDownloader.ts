@@ -82,6 +82,7 @@ export async function withDownloadedRecordingFile<T>(
 		provider?: string | undefined;
 		maxBytes?: number | undefined;
 		timeoutMs?: number | undefined;
+		headers?: Record<string, string> | undefined;
 		fetchFn?: FetchLike | undefined;
 		skipSsrfValidation?: boolean | undefined;
 	},
@@ -124,6 +125,7 @@ export async function withDownloadedRecordingFile<T>(
 						const resp = await fetchImpl(params.recordingUrl, {
 							signal: controller.signal,
 							redirect: "error",
+							...(params.headers ? { headers: params.headers } : {}),
 						});
 						if (!resp.ok) {
 							return {

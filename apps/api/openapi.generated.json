@@ -84761,7 +84761,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:145",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:149",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.read|clinical.read)"
       }
@@ -84826,7 +84826,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:171",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:175",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -84891,7 +84891,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:199",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:203",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -84933,7 +84933,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:119",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:123",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.read|clinical.read)"
       }
@@ -84975,7 +84975,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:263",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:267",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -85017,7 +85017,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:239",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:243",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -85213,7 +85213,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:108",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:112",
         "x-dente-mounted": true
       }
     },
@@ -85240,7 +85240,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:67",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:71",
         "x-dente-mounted": true
       }
     },
@@ -85267,7 +85267,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:88",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:92",
         "x-dente-mounted": true
       }
     },
@@ -85383,7 +85383,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:157",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:161",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.read|clinical.read)"
       }
@@ -85456,7 +85456,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:184",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:188",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -85529,7 +85529,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:212",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:216",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -85581,7 +85581,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:131",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:135",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.read|clinical.read)"
       }
@@ -85633,7 +85633,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:251",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:255",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -85685,7 +85685,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:227",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:231",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.write|schedule.write)"
       }
@@ -85931,7 +85931,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:99",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:103",
         "x-dente-mounted": true
       }
     },
@@ -85968,7 +85968,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:57",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:61",
         "x-dente-mounted": true
       }
     },
@@ -86005,7 +86005,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/telephony/index.ts:79",
+        "x-dente-source": "apps/api/src/routes/telephony/index.ts:83",
         "x-dente-mounted": true
       }
     },
@@ -95069,7 +95069,7 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1142,
+    "scannedRouteFiles": 1143,
     "totalOperations": 1657,
     "uniquePaths": 1408,
     "duplicateCount": 3,

@@ -1,0 +1,376 @@
+/**
+ * rfVpbxFactory.ts — Clinic Vault & Settings Loader + Adapter Factory for RF Cloud VPBX (W49B / H-22).
+ */
+
+import { and, eq, inArray } from "drizzle-orm";
+import type { TenantDb } from "../../../db/client.js";
+import { organizations } from "../../../db/schema.js";
+import { clinicSettingsV2 } from "../../../db/schema/settingsV2.js";
+import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import { resolveOperationalVaultSecret } from "../../settings/clinicSecretVaultService.js";
+import {
+	BeelineVpbxAdapter,
+	type BeelineVpbxAdapterConfig,
+} from "./beelineVpbxAdapter.js";
+import {
+	MegafonVpbxAdapter,
+	type MegafonVpbxAdapterConfig,
+} from "./megafonVpbxAdapter.js";
+import {
+	MtsExolveAdapter,
+	type MtsExolveAdapterConfig,
+} from "./mtsExolveAdapter.js";
+import {
+	type IRfVpbxProviderAdapter,
+	isPlainRecord,
+	RfVpbxConfigError,
+	type RfVpbxProviderCode,
+	type VpbxHttpTransportOptions,
+} from "./rfVpbxTypes.js";
+import {
+	RostelecomVpbxAdapter,
+	type RostelecomVpbxAdapterConfig,
+} from "./rostelecomVpbxAdapter.js";
+import { SipuniAdapter, type SipuniAdapterConfig } from "./sipuniAdapter.js";
+
+const logger = createApiLogger("rfVpbxFactory");
+
+export type RfVpbxSpecificConfig =
+	| ({ readonly providerCode: "megafon" } & MegafonVpbxAdapterConfig)
+	| ({ readonly providerCode: "beeline" } & BeelineVpbxAdapterConfig)
+	| ({ readonly providerCode: "mts_exolve" } & MtsExolveAdapterConfig)
+	| ({ readonly providerCode: "sipuni" } & SipuniAdapterConfig)
+	| ({ readonly providerCode: "rostelecom" } & RostelecomVpbxAdapterConfig);
+
+export interface ResolvedClinicRfVpbxContext {
+	readonly providerCode: RfVpbxProviderCode;
+	readonly providerConfig: RfVpbxSpecificConfig;
+}
+
+const RF_VPBX_SETTING_KEYS = [
+	"integrations.telephony.provider",
+	"integrations.telephony.megafon.api_url",
+	"integrations.telephony.megafon.default_extension",
+	"integrations.telephony.beeline.base_url",
+	"integrations.telephony.beeline.default_abonent_id",
+	"integrations.telephony.mts_exolve.base_url",
+	"integrations.telephony.mts_exolve.default_source",
+	"integrations.telephony.sipuni.user_id",
+	"integrations.telephony.sipuni.base_url",
+	"integrations.telephony.sipuni.default_sip_number",
+	"integrations.telephony.rostelecom.client_id",
+	"integrations.telephony.rostelecom.base_url",
+	"integrations.telephony.rostelecom.default_pin",
+] as const;
+
+function readSettingStr(
+	map: ReadonlyMap<string, unknown>,
+	key: string,
+): string | undefined {
+	const val = map.get(key);
+	if (typeof val === "string" && val.trim().length > 0) {
+		return val.trim();
+	}
+	return undefined;
+}
+
+function readFlagStr(
+	flags: Record<string, unknown>,
+	keys: readonly string[],
+): string | undefined {
+	for (const key of keys) {
+		const val = flags[key];
+		if (typeof val === "string" && val.trim().length > 0) {
+			return val.trim();
+		}
+	}
+	return undefined;
+}
+
+async function readOptionalVaultSecret(
+	tx: TenantDb,
+	organizationId: string,
+	secretKey: string,
+): Promise<string | undefined> {
+	try {
+		const resolved = await resolveOperationalVaultSecret(organizationId, secretKey, {
+			tx,
+		});
+		const plain = resolved?.plaintext?.trim();
+		return plain && plain.length > 0 ? plain : undefined;
+	} catch (err: unknown) {
+		logger.warn(
+			{ organizationId, secretKey, err: safeLogError(err) },
+			"Failed to resolve VPBX secret from clinic vault",
+		);
+		return undefined;
+	}
+}
+
+export function createRfVpbxAdapter(
+	config: RfVpbxSpecificConfig,
+	transportOverride?: VpbxHttpTransportOptions,
+): IRfVpbxProviderAdapter {
+	const mergedTransport = transportOverride ?? config.transport;
+	switch (config.providerCode) {
+		case "megafon":
+			return new MegafonVpbxAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "beeline":
+			return new BeelineVpbxAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "mts_exolve":
+			return new MtsExolveAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "sipuni":
+			return new SipuniAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "rostelecom":
+			return new RostelecomVpbxAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+	}
+}
+
+/**
+ * Loads non-secret VPBX config (`clinicSettingsV2`) and encrypted credentials
+ * (`clinicSecretVaultService` / `workspaceFeatureFlags` / env) inside an active READ ONLY TX.
+ */
+export async function loadRfVpbxClinicContextInTx(
+	tx: TenantDb,
+	organizationId: string,
+	providerCode: RfVpbxProviderCode,
+	options: {
+		readonly transport?: VpbxHttpTransportOptions | undefined;
+	} = {},
+): Promise<ResolvedClinicRfVpbxContext> {
+	const [settingRows, orgRows] = await Promise.all([
+		tx
+			.select({
+				scopeType: clinicSettingsV2.scopeType,
+				settingKey: clinicSettingsV2.settingKey,
+				valueJson: clinicSettingsV2.valueJson,
+			})
+			.from(clinicSettingsV2)
+			.where(
+				and(
+					eq(clinicSettingsV2.organizationId, organizationId),
+					inArray(clinicSettingsV2.settingKey, [...RF_VPBX_SETTING_KEYS]),
+				),
+			),
+		tx
+			.select({ flags: organizations.workspaceFeatureFlags })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1),
+	]);
+
+	const settingsMap = new Map<string, unknown>();
+	for (const scope of ["org", "branch", "workstation", "user"] as const) {
+		for (const row of settingRows) {
+			if (row.scopeType === scope) {
+				settingsMap.set(row.settingKey, row.valueJson);
+			}
+		}
+	}
+
+	const rawFlags = orgRows[0]?.flags;
+	const rootFlags = isPlainRecord(rawFlags) ? rawFlags : {};
+	const nestedTelephony = isPlainRecord(rootFlags.telephony)
+		? rootFlags.telephony
+		: isPlainRecord(rootFlags.telephonySettings)
+			? rootFlags.telephonySettings
+			: {};
+	const legacyFlags: Record<string, unknown> = {
+		...nestedTelephony,
+		...rootFlags,
+	};
+
+	if (providerCode === "megafon") {
+		const crmToken =
+			(await readOptionalVaultSecret(tx, organizationId, "telephony.megafon.crm_token")) ??
+			readFlagStr(legacyFlags, ["megafonCrmToken", "crmToken", "telephonyWebhookSecret"]) ??
+			process.env.MEGAFON_VPBX_CRM_TOKEN?.trim() ??
+			process.env.MEGAFON_CRM_TOKEN?.trim() ??
+			"";
+		if (!crmToken) {
+			throw new RfVpbxConfigError(
+				"megafon",
+				"МегаФон ВАТС не подключена в настройках клиники.",
+			);
+		}
+		const apiUrl =
+			readSettingStr(settingsMap, "integrations.telephony.megafon.api_url") ??
+			process.env.MEGAFON_VPBX_API_URL?.trim();
+		const defaultExtension =
+			readSettingStr(settingsMap, "integrations.telephony.megafon.default_extension") ??
+			process.env.MEGAFON_DEFAULT_EXTENSION?.trim();
+
+		return {
+			providerCode,
+			providerConfig: {
+				providerCode: "megafon",
+				crmToken,
+				...(apiUrl ? { apiUrl } : {}),
+				...(defaultExtension ? { defaultExtension } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "beeline") {
+		const apiToken =
+			(await readOptionalVaultSecret(tx, organizationId, "telephony.beeline.api_token")) ??
+			readFlagStr(legacyFlags, ["beelineApiToken", "telephonyWebhookSecret"]) ??
+			process.env.BEELINE_OATS_API_TOKEN?.trim() ??
+			process.env.BEELINE_VPBX_TOKEN?.trim() ??
+			"";
+		if (!apiToken) {
+			throw new RfVpbxConfigError(
+				"beeline",
+				"Билайн ОАТС не подключена в настройках клиники.",
+			);
+		}
+		const baseUrl =
+			readSettingStr(settingsMap, "integrations.telephony.beeline.base_url") ??
+			process.env.BEELINE_OATS_BASE_URL?.trim();
+		const defaultAbonentId =
+			readSettingStr(settingsMap, "integrations.telephony.beeline.default_abonent_id") ??
+			process.env.BEELINE_DEFAULT_ABONENT_ID?.trim();
+
+		return {
+			providerCode,
+			providerConfig: {
+				providerCode: "beeline",
+				apiToken,
+				...(baseUrl ? { baseUrl } : {}),
+				...(defaultAbonentId ? { defaultAbonentId } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "mts_exolve") {
+		const apiKey =
+			(await readOptionalVaultSecret(tx, organizationId, "telephony.mts_exolve.api_key")) ??
+			(await readOptionalVaultSecret(tx, organizationId, "integrations.telephony.api_key")) ??
+			readFlagStr(legacyFlags, ["mtsExolveApiKey", "mtsExolveSecret"]) ??
+			process.env.MTS_EXOLVE_API_KEY?.trim() ??
+			process.env.EXOLVE_API_KEY?.trim() ??
+			"";
+		const webhookSecret =
+			(await readOptionalVaultSecret(tx, organizationId, "telephony.mts_exolve.webhook_secret")) ??
+			readFlagStr(legacyFlags, ["mtsExolveSecret", "telephonyWebhookSecret"]) ??
+			process.env.MTS_EXOLVE_WEBHOOK_SECRET?.trim() ??
+			process.env.EXOLVE_API_SECRET?.trim();
+		const effectiveApiKey = apiKey || webhookSecret || "";
+		if (!effectiveApiKey) {
+			throw new RfVpbxConfigError(
+				"mts_exolve",
+				"МТС Exolve не подключён в настройках клиники.",
+			);
+		}
+		const baseUrl =
+			readSettingStr(settingsMap, "integrations.telephony.mts_exolve.base_url") ??
+			process.env.MTS_EXOLVE_BASE_URL?.trim();
+		const defaultSourceNumber =
+			readSettingStr(settingsMap, "integrations.telephony.mts_exolve.default_source") ??
+			process.env.MTS_EXOLVE_DEFAULT_SOURCE?.trim();
+
+		return {
+			providerCode,
+			providerConfig: {
+				providerCode: "mts_exolve",
+				apiKey: effectiveApiKey,
+				...(webhookSecret ? { webhookSecret } : {}),
+				...(baseUrl ? { baseUrl } : {}),
+				...(defaultSourceNumber ? { defaultSourceNumber } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "sipuni") {
+		const userId =
+			readSettingStr(settingsMap, "integrations.telephony.sipuni.user_id") ??
+			(await readOptionalVaultSecret(tx, organizationId, "telephony.sipuni.user")) ??
+			readFlagStr(legacyFlags, ["sipuniUser", "sipuniUserId"]) ??
+			process.env.SIPUNI_USER_ID?.trim() ??
+			"";
+		const secretKey =
+			(await readOptionalVaultSecret(tx, organizationId, "telephony.sipuni.secret")) ??
+			readFlagStr(legacyFlags, ["sipuniSecret", "telephonyWebhookSecret"]) ??
+			process.env.SIPUNI_API_SECRET?.trim() ??
+			"";
+		if (!userId || !secretKey) {
+			throw new RfVpbxConfigError(
+				"sipuni",
+				"Sipuni не подключена в настройках клиники.",
+			);
+		}
+		const baseUrl =
+			readSettingStr(settingsMap, "integrations.telephony.sipuni.base_url") ??
+			process.env.SIPUNI_BASE_URL?.trim();
+		const defaultSipNumber =
+			readSettingStr(settingsMap, "integrations.telephony.sipuni.default_sip_number") ??
+			process.env.SIPUNI_DEFAULT_EXTENSION?.trim();
+
+		return {
+			providerCode,
+			providerConfig: {
+				providerCode: "sipuni",
+				userId,
+				secretKey,
+				...(baseUrl ? { baseUrl } : {}),
+				...(defaultSipNumber ? { defaultSipNumber } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	// rostelecom
+	const clientId =
+		readSettingStr(settingsMap, "integrations.telephony.rostelecom.client_id") ??
+		(await readOptionalVaultSecret(tx, organizationId, "telephony.rostelecom.client_id")) ??
+		readFlagStr(legacyFlags, ["rostelecomClientId"]) ??
+		process.env.ROSTELECOM_VPBX_CLIENT_ID?.trim() ??
+		"";
+	const clientSignKey =
+		(await readOptionalVaultSecret(tx, organizationId, "telephony.rostelecom.client_sign_key")) ??
+		readFlagStr(legacyFlags, ["rostelecomSignKey", "rostelecomClientSignKey"]) ??
+		process.env.ROSTELECOM_VPBX_SIGN_KEY?.trim() ??
+		"";
+	if (!clientId || !clientSignKey) {
+		throw new RfVpbxConfigError(
+			"rostelecom",
+			"Ростелеком ВАТС не подключена в настройках клиники.",
+		);
+	}
+	const baseUrl =
+		readSettingStr(settingsMap, "integrations.telephony.rostelecom.base_url") ??
+		process.env.ROSTELECOM_VPBX_BASE_URL?.trim();
+	const defaultPin =
+		readSettingStr(settingsMap, "integrations.telephony.rostelecom.default_pin") ??
+		process.env.ROSTELECOM_DEFAULT_PIN?.trim();
+
+	return {
+		providerCode: "rostelecom",
+		providerConfig: {
+			providerCode: "rostelecom",
+			clientId,
+			clientSignKey,
+			...(baseUrl ? { baseUrl } : {}),
+			...(defaultPin ? { defaultPin } : {}),
+			...(options.transport ? { transport: options.transport } : {}),
+		},
+	};
+}

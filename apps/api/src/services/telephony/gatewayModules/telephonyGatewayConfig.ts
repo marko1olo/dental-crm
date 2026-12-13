@@ -24,7 +24,16 @@ export type TelephonyMode =
 	| "local_webrtc_sip"
 	| "cloud_webhooks"
 	| "hybrid_active_fallback";
-export type CloudProviderType = "mango" | "zadarma" | "uis" | "asterisk";
+export type CloudProviderType =
+	| "mango"
+	| "zadarma"
+	| "uis"
+	| "asterisk"
+	| "megafon"
+	| "beeline"
+	| "mts_exolve"
+	| "sipuni"
+	| "rostelecom";
 
 function parseCloudProvider(raw: string | undefined): CloudProviderType | null {
 	const normalized = raw?.trim();
@@ -32,7 +41,12 @@ function parseCloudProvider(raw: string | undefined): CloudProviderType | null {
 		normalized === "mango" ||
 		normalized === "zadarma" ||
 		normalized === "uis" ||
-		normalized === "asterisk"
+		normalized === "asterisk" ||
+		normalized === "megafon" ||
+		normalized === "beeline" ||
+		normalized === "mts_exolve" ||
+		normalized === "sipuni" ||
+		normalized === "rostelecom"
 	) {
 		return normalized;
 	}
@@ -181,7 +195,17 @@ export async function evaluateTelephonyGatewayStatus(
 				? "zadarma"
 				: process.env.UIS_API_KEY || process.env.COMAGIC_API_KEY
 					? "uis"
-					: "mango");
+					: process.env.MEGAFON_VPBX_CRM_TOKEN || process.env.MEGAFON_CRM_TOKEN
+						? "megafon"
+						: process.env.BEELINE_OATS_API_TOKEN || process.env.BEELINE_VPBX_TOKEN
+							? "beeline"
+							: process.env.MTS_EXOLVE_API_KEY || process.env.EXOLVE_API_KEY
+								? "mts_exolve"
+								: process.env.SIPUNI_API_SECRET
+									? "sipuni"
+									: process.env.ROSTELECOM_VPBX_SIGN_KEY
+										? "rostelecom"
+										: "mango");
 
 	let isForcedFailover = forcedFailoverMap.get(organizationId);
 	if (isForcedFailover === undefined) {

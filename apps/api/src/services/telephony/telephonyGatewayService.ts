@@ -21,11 +21,17 @@ import {
 } from "./gatewayModules/telephonyGatewayConfig.js";
 import {
 	dispatchAsteriskOriginate,
+	dispatchBeelineOutboundCall,
 	dispatchMangoCallback,
+	dispatchMegafonMakeCall,
+	dispatchMtsExolveMakeCall,
+	dispatchRostelecomOutboundCall,
+	dispatchSipuniCallback,
 	dispatchUisCallback,
 	dispatchZadarmaCallback,
 	initiateOutboundCall,
 } from "./gatewayModules/telephonyOutboundClients.js";
+import type { VpbxHttpTransportOptions } from "./providers/rfVpbxTypes.js";
 import {
 	dispatchAsteriskTransfer,
 	transferCall,
@@ -157,12 +163,72 @@ export class TelephonyGatewayService {
 		return dispatchAsteriskOriginate(params);
 	}
 
+	public static async dispatchMegafonMakeCall(params: {
+		callId: string;
+		crmToken: string;
+		phone: string;
+		extension: string;
+		apiUrl?: string | undefined;
+		transport?: VpbxHttpTransportOptions | undefined;
+	}) {
+		return dispatchMegafonMakeCall(params);
+	}
+
+	public static async dispatchBeelineOutboundCall(params: {
+		callId: string;
+		apiToken: string;
+		phone: string;
+		abonentId: string;
+		baseUrl?: string | undefined;
+		transport?: VpbxHttpTransportOptions | undefined;
+	}) {
+		return dispatchBeelineOutboundCall(params);
+	}
+
+	public static async dispatchMtsExolveMakeCall(params: {
+		callId: string;
+		apiKey: string;
+		phone: string;
+		sourceNumber: string;
+		baseUrl?: string | undefined;
+		transport?: VpbxHttpTransportOptions | undefined;
+	}) {
+		return dispatchMtsExolveMakeCall(params);
+	}
+
+	public static async dispatchSipuniCallback(params: {
+		callId: string;
+		userId: string;
+		secretKey: string;
+		phone: string;
+		sipNumber: string;
+		baseUrl?: string | undefined;
+		transport?: VpbxHttpTransportOptions | undefined;
+	}) {
+		return dispatchSipuniCallback(params);
+	}
+
+	public static async dispatchRostelecomOutboundCall(params: {
+		callId: string;
+		clientId: string;
+		clientSignKey: string;
+		phone: string;
+		pin: string;
+		baseUrl?: string | undefined;
+		transport?: VpbxHttpTransportOptions | undefined;
+	}) {
+		return dispatchRostelecomOutboundCall(params);
+	}
+
 	public static async initiateOutboundCall(params: {
 		organizationId: string;
 		callerPhone: { e164: string; national10: string };
 		patientId?: string | null | undefined;
 		patientName?: string | undefined;
 		staffUserId?: string | null | undefined;
+		extension?: string | undefined;
+		providerOverride?: CloudProviderType | undefined;
+		transport?: VpbxHttpTransportOptions | undefined;
 		dryRun?: boolean | undefined;
 		logger?: {
 			warn: (obj: unknown, msg?: string) => void;

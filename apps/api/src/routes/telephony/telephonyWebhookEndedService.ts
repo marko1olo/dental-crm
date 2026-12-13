@@ -261,7 +261,10 @@ async function runEndedInTx(
 				},
 			});
 
-			if (verifiedRecUrl || p.fullTranscript) {
+			const passesPreSttGuard =
+				p.durationSeconds >= 8 ||
+				(p.durationSeconds === 0 && Boolean(p.fullTranscript));
+			if ((verifiedRecUrl || p.fullTranscript) && passesPreSttGuard) {
 				void TaskQueueService.enqueue({
 					organizationId: p.resolvedOrgId,
 					queueName: "telephony_stt",
@@ -447,7 +450,10 @@ async function runEndedInTx(
 			},
 		});
 
-		if (verifiedRecUrl || p.fullTranscript) {
+		const passesFallbackPreSttGuard =
+			p.durationSeconds >= 8 ||
+			(p.durationSeconds === 0 && Boolean(p.fullTranscript));
+		if ((verifiedRecUrl || p.fullTranscript) && passesFallbackPreSttGuard) {
 			const fallbackKey = p.callId || verifiedRecUrl || p.callerPhone.e164;
 			void TaskQueueService.enqueue({
 				organizationId: p.resolvedOrgId,

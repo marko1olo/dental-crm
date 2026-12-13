@@ -17,6 +17,7 @@ import { telephonyMissedCallsHandler } from "./telephonyMissedCallsHandler.js";
 import { telephonyOutboundHandler } from "./telephonyOutboundHandler.js";
 import { telephonySmsHandler } from "./telephonySmsHandler.js";
 import { telephonyWebhookHandler, type TelephonyWebhookHandlerDeps } from "./telephonyWebhookHandler.js";
+import { rfVpbxRoutes, type RfVpbxRoutesOptions } from "./rfVpbxRoutes.js";
 
 export * from "./types.js";
 export * from "./telephonyEngine.js";
@@ -30,6 +31,7 @@ export * from "./telephonyCallsListHandler.js";
 export * from "./telephonyCallUpdateHandler.js";
 export * from "./telephonySipRoutes.js";
 export * from "./telephonyCallerLookupRoutes.js";
+export * from "./rfVpbxRoutes.js";
 export {
 	UUID_REGEX,
 	type NormalizedPhone,
@@ -41,7 +43,9 @@ export {
 } from "../../services/telephony/telephonySecurity.js";
 export { telephonyOutboxService } from "../../services/telephonyOutboxService.js";
 
-export interface TelephonyRoutesOptions extends TelephonyWebhookHandlerDeps {}
+export interface TelephonyRoutesOptions extends TelephonyWebhookHandlerDeps {
+	rfVpbxDeps?: RfVpbxRoutesOptions | undefined;
+}
 
 const TELEPHONY_AUTH = {
 	allowClinicTokenWithoutStaff: true,
@@ -277,4 +281,5 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 	await server.register(telephonySipRoutes);
 	await server.register(telephonyCallerLookupRoutes);
 	await server.register(telephonyCallLifecycleRoutes);
+	await server.register(rfVpbxRoutes, options.rfVpbxDeps ?? {});
 };

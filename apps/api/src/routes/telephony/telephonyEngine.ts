@@ -13,10 +13,30 @@ export function detectTelephonyProvider(
 	data: TelephonyWebhookPayload,
 	rawEvent: string = "",
 ): TelephonyProvider {
-	const eventStr = `${rawEvent} ${data.event || ""} ${data.notification_name || ""}`.toLowerCase();
+	const eventStr = `${rawEvent} ${data.event || ""} ${data.notification_name || ""} ${data.event_type || ""}`.toLowerCase();
+	if (data.provider === "beeline" || eventStr.includes("beeline") || eventStr.includes("xsi")) {
+		return "beeline";
+	}
+	if (
+		data.provider === "rostelecom" ||
+		eventStr.includes("rostelecom") ||
+		data.session_id ||
+		data.from_pin
+	) {
+		return "rostelecom";
+	}
+	if (
+		eventStr.includes("exolve") ||
+		eventStr.includes("mts") ||
+		data.voice_call_id ||
+		data.provider === "mts_exolve" ||
+		data.exolve
+	) {
+		return "mts_exolve";
+	}
 	if (data.vpbx_api_key || data.sign || eventStr.includes("mango")) return "mango";
-	if (data.cmd || data.callid || eventStr.includes("domru")) return "domru";
 	if (data.crm_token || (data.client && data.type) || eventStr.includes("megafon")) return "megafon";
+	if (data.cmd || data.callid || eventStr.includes("domru")) return "domru";
 	if (data.call_session_id || data.from_number || data.notification_name) return "uis";
 	if (data.CallerIdNum || data.uniqueid || data.CalledIdNum) return "asterisk";
 	if (data.hash || data.user || eventStr.includes("sipuni")) return "sipuni";
@@ -27,15 +47,6 @@ export function detectTelephonyProvider(
 		data.gravitel
 	) {
 		return "gravitel";
-	}
-	if (
-		eventStr.includes("exolve") ||
-		eventStr.includes("mts") ||
-		data.voice_call_id ||
-		data.provider === "mts_exolve" ||
-		data.exolve
-	) {
-		return "mts_exolve";
 	}
 	if (data.signature || data.caller_id) return "zadarma";
 	return "generic";

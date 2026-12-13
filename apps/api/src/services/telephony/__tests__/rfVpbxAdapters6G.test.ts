@@ -1,0 +1,1044 @@
+import assert from "node:assert/strict";
+import { createHash, createHmac, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import { after, before, describe, test } from "node:test";
+import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
+import Fastify from "fastify";
+import { db } from "../../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { communicationEvents, crmLeads, patients } from "../../../db/schema.js";
+import { telephonyRoutes } from "../../../routes/telephony/index.js";
+import { createDenteApiApp } from "../../../serverModules/index.js";
+import {
+	BeelineVpbxAdapter,
+	downloadRfVpbxRecordingStreamed,
+	evaluateRfVpbxPreSttSpamGuard,
+	MegafonVpbxAdapter,
+	MtsExolveAdapter,
+	normalizeRfCisPhoneE164,
+	processRfVpbxWebhookService,
+	RostelecomVpbxAdapter,
+	type RfVpbxProviderCode,
+	type RfVpbxServiceDeps,
+	SipuniAdapter,
+	type VpbxTxRunner,
+} from "../providers/index.js";
+import { TelephonyGatewayService } from "../telephonyGatewayService.js";
+import { authenticatePbxWebhook } from "../telephonySecurity.js";
+
+interface StubRequestLog {
+	readonly method: string;
+	readonly url: string;
+	readonly headers: http.IncomingHttpHeaders;
+	readonly body: string;
+	readonly activeTxDepthAtArrival: number;
+}
+
+const MEGAFON_TOKEN = "test-megafon-crm-token-9f2a";
+const BEELINE_TOKEN = "test-beeline-mpbx-token-7c1d";
+const EXOLVE_KEY = "test-exolve-api-key-3e8b";
+const EXOLVE_WEBHOOK_SECRET = "test-exolve-webhook-secret-55a1";
+const SIPUNI_USER = "sipuni_clinic_1";
+const SIPUNI_SECRET = "test-sipuni-secret-88f4";
+const RTK_CLIENT_ID = "rtk-client-clinic-01";
+const RTK_SIGN_KEY = "test-rtk-sign-key-22c9";
+
+describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Exolve, Sipuni, Rostelecom)", () => {
+	let stubServer: http.Server;
+	let baseUrl = "";
+	let activeTxDepth = 0;
+	const requestLogs: StubRequestLog[] = [];
+	const createdPatientIds: string[] = [];
+	const createdCallIds: string[] = [];
+	const createdLeadPhones: string[] = [];
+
+	before(async () => {
+		stubServer = http.createServer((req, res) => {
+			const chunks: Buffer[] = [];
+			req.on("data", (chunk: Buffer) => chunks.push(chunk));
+			req.on("end", () => {
+				const rawBody = Buffer.concat(chunks).toString("utf8");
+				const url = req.url ?? "/";
+				const method = req.method ?? "GET";
+
+				requestLogs.push({
+					method,
+					url,
+					headers: req.headers,
+					body: rawBody,
+					activeTxDepthAtArrival: activeTxDepth,
+				});
+
+				if (url.startsWith("/apis/portal/v2/records/rec-ok/download")) {
+					const auth = req.headers["x-mpbx-api-auth-token"];
+					if (auth !== BEELINE_TOKEN) {
+						res.writeHead(401, { "Content-Type": "application/json" });
+						res.end(JSON.stringify({ error: "Unauthorized" }));
+						return;
+					}
+					const payload = Buffer.from("ID3-MOCK-AUDIO-STREAM-VALID-DATA");
+					res.writeHead(200, {
+						"Content-Type": "audio/mpeg",
+						"Content-Length": String(payload.length),
+					});
+					res.end(payload);
+					return;
+				}
+
+				if (url.startsWith("/apis/portal/v2/records/rec-huge/download")) {
+					res.writeHead(200, {
+						"Content-Type": "audio/mpeg",
+						"Content-Length": String(50 * 1024 * 1024),
+					});
+					res.end(Buffer.from("TOO_LARGE"));
+					return;
+				}
+
+				if (url.startsWith("/megafon")) {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ result: "ok", callid: "mf-call-777" }));
+					return;
+				}
+
+				if (url.startsWith("/apis/portal/abonents/")) {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ callId: "bl-call-888" }));
+					return;
+				}
+
+				if (url === "/call/v1/MakeCall") {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ call_id: "exolve-call-999" }));
+					return;
+				}
+
+				if (url === "/api/callback/call_number") {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ success: true, call_id: "sp-call-555" }));
+					return;
+				}
+
+				if (url === "/api/v1/call/click_to_call") {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ result: 0, session_id: "rtk-call-444" }));
+					return;
+				}
+
+				res.writeHead(404, { "Content-Type": "application/json" });
+				res.end(JSON.stringify({ error: "NotFound" }));
+			});
+		});
+
+		await new Promise<void>((resolve) => {
+			stubServer.listen(0, "127.0.0.1", () => resolve());
+		});
+		const addr = stubServer.address();
+		if (!addr || typeof addr === "string") {
+			throw new Error("Failed to bind local stub server");
+		}
+		baseUrl = `http://127.0.0.1:${addr.port}`;
+	});
+
+	after(async () => {
+		await new Promise<void>((resolve, reject) => {
+			stubServer.close((err) => (err ? reject(err) : resolve()));
+		});
+
+		await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+			for (const callId of createdCallIds) {
+				await tx
+					.delete(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, DEMO_SHOWCASE_ORG_ID),
+							eq(communicationEvents.providerCallId, callId),
+						),
+					);
+			}
+			for (const phone of createdLeadPhones) {
+				await tx
+					.delete(crmLeads)
+					.where(
+						and(
+							eq(crmLeads.organizationId, DEMO_SHOWCASE_ORG_ID),
+							eq(crmLeads.phone, phone),
+						),
+					);
+			}
+			for (const pid of createdPatientIds) {
+				await tx
+					.delete(patients)
+					.where(
+						and(
+							eq(patients.organizationId, DEMO_SHOWCASE_ORG_ID),
+							eq(patients.id, pid),
+						),
+					);
+			}
+		});
+		void db;
+	});
+
+	function createTrackedTxRunner(orgId: string): VpbxTxRunner {
+		return {
+			runReadTx: async (fn) => {
+				activeTxDepth += 1;
+				try {
+					return await withTenantReadCtx(orgId, fn);
+				} finally {
+					activeTxDepth -= 1;
+				}
+			},
+			runWriteTx: async (fn) => {
+				activeTxDepth += 1;
+				try {
+					return await withTenantWriteCtx(orgId, fn);
+				} finally {
+					activeTxDepth -= 1;
+				}
+			},
+		};
+	}
+
+	function createTestContextResolver(): NonNullable<RfVpbxServiceDeps["resolveContext"]> {
+		const transport = { allowTestLoopback: true };
+		return async (_tx, _orgId, providerCode: RfVpbxProviderCode) => {
+			switch (providerCode) {
+				case "megafon":
+					return {
+						providerCode: "megafon",
+						providerConfig: {
+							providerCode: "megafon",
+							crmToken: MEGAFON_TOKEN,
+							apiUrl: `${baseUrl}/megafon`,
+							transport,
+						},
+					};
+				case "beeline":
+					return {
+						providerCode: "beeline",
+						providerConfig: {
+							providerCode: "beeline",
+							apiToken: BEELINE_TOKEN,
+							baseUrl,
+							transport,
+						},
+					};
+				case "mts_exolve":
+					return {
+						providerCode: "mts_exolve",
+						providerConfig: {
+							providerCode: "mts_exolve",
+							apiKey: EXOLVE_KEY,
+							webhookSecret: EXOLVE_WEBHOOK_SECRET,
+							baseUrl,
+							transport,
+						},
+					};
+				case "sipuni":
+					return {
+						providerCode: "sipuni",
+						providerConfig: {
+							providerCode: "sipuni",
+							userId: SIPUNI_USER,
+							secretKey: SIPUNI_SECRET,
+							baseUrl,
+							transport,
+						},
+					};
+				case "rostelecom":
+					return {
+						providerCode: "rostelecom",
+						providerConfig: {
+							providerCode: "rostelecom",
+							clientId: RTK_CLIENT_ID,
+							clientSignKey: RTK_SIGN_KEY,
+							baseUrl,
+							transport,
+						},
+					};
+			}
+		};
+	}
+
+	test("1. E.164 Normalizer handles RF/CIS formats, brackets/dashes, 8->+7, and extensions", () => {
+		assert.equal(normalizeRfCisPhoneE164("8 (999) 123-45-67").e164, "+79991234567");
+		assert.equal(normalizeRfCisPhoneE164("(495) 111-22-33").e164, "+74951112233");
+		assert.equal(normalizeRfCisPhoneE164("8 701 123 45 67", "KZ").e164, "+77011234567");
+		assert.equal(normalizeRfCisPhoneE164("+998 90 123-45-67").e164, "+998901234567");
+		assert.equal(normalizeRfCisPhoneE164("80 29 123-45-67", "BY").e164, "+375291234567");
+
+		const ext = normalizeRfCisPhoneE164("105");
+		assert.equal(ext.isValid, false);
+		assert.equal(ext.isInternalExtension, true);
+		assert.equal(ext.cleanDigits, "105");
+	});
+
+	test("2. Pre-STT Spam Guard blocks < 8s drops, robots, and internal calls while allowing >= 8s", () => {
+		const shortDrop = evaluateRfVpbxPreSttSpamGuard({
+			direction: "inbound",
+			durationSeconds: 7,
+			talkDurationSeconds: 7,
+		});
+		assert.equal(shortDrop.allowStt, false);
+		assert.equal(shortDrop.sttStatus, "skipped_short");
+		assert.equal(shortDrop.skipReason, "duration_below_8s");
+
+		const spamCall = evaluateRfVpbxPreSttSpamGuard({
+			direction: "inbound",
+			durationSeconds: 45,
+			isSpam: true,
+		});
+		assert.equal(spamCall.allowStt, false);
+		assert.equal(spamCall.sttStatus, "skipped_spam");
+
+		const internalCall = evaluateRfVpbxPreSttSpamGuard({
+			direction: "internal",
+			durationSeconds: 60,
+		});
+		assert.equal(internalCall.allowStt, false);
+		assert.equal(internalCall.sttStatus, "skipped_staff");
+
+		const validCall = evaluateRfVpbxPreSttSpamGuard({
+			direction: "inbound",
+			durationSeconds: 8,
+			talkDurationSeconds: 8,
+		});
+		assert.equal(validCall.allowStt, true);
+		assert.equal(validCall.sttStatus, "pending");
+	});
+
+	test("3. Megafon VPBX: crm_token timingSafe verify, cmd=event/history/contact, and click-to-call", async () => {
+		const adapter = new MegafonVpbxAdapter({
+			crmToken: MEGAFON_TOKEN,
+			apiUrl: `${baseUrl}/megafon`,
+			transport: { allowTestLoopback: true },
+		});
+
+		const validForm = new URLSearchParams({
+			cmd: "history",
+			type: "in",
+			status: "Success",
+			phone: "8 (916) 555-66-77",
+			user: "102",
+			callid: "mf-hist-1",
+			duration: "42",
+			wait: "4",
+			link: "https://vpbx.megafon.ru/records/mf-hist-1.mp3",
+			crm_token: MEGAFON_TOKEN,
+		}).toString();
+
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from(validForm),
+				parsedBody: {},
+				headers: {},
+			}).valid,
+			true,
+		);
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from("cmd=event&crm_token=wrong-token"),
+				parsedBody: {},
+				headers: {},
+			}).valid,
+			false,
+		);
+
+		const parsedHist = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(validForm),
+			parsedBody: {},
+			headers: {},
+		});
+		assert.equal(parsedHist.kind, "call_event");
+		if (parsedHist.kind === "call_event") {
+			assert.equal(parsedHist.action, "ended");
+			assert.equal(parsedHist.callerPhoneE164, "+79165556677");
+			assert.equal(parsedHist.talkDurationSeconds, 38);
+			assert.equal(parsedHist.recordingUrl, "https://vpbx.megafon.ru/records/mf-hist-1.mp3");
+			assert.equal(parsedHist.spamGuard.allowStt, true);
+		}
+
+		const contactParsed = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(
+				`cmd=contact&phone=%2B79165556677&callid=mf-c-1&crm_token=${MEGAFON_TOKEN}`,
+			),
+			parsedBody: {},
+			headers: {},
+		});
+		assert.equal(contactParsed.kind, "contact_lookup");
+		assert.deepEqual(
+			adapter.formatContactLookupResponse({
+				found: true,
+				fullName: "Иван Петров",
+				responsibleExtension: "д-р Соколова",
+			}),
+			{ contactName: "Иван Петров", responsible: "д-р Соколова" },
+		);
+
+		const clickRes = await TelephonyGatewayService.dispatchMegafonMakeCall({
+			callId: "mf-out-1",
+			crmToken: MEGAFON_TOKEN,
+			phone: "8 (916) 555-66-77",
+			extension: "102",
+			apiUrl: `${baseUrl}/megafon`,
+			transport: { allowTestLoopback: true },
+		});
+		assert.equal(clickRes.success, true);
+		assert.equal(clickRes.providerCallId, "mf-call-777");
+		const lastReq = requestLogs[requestLogs.length - 1];
+		assert.ok(lastReq);
+		assert.equal(lastReq.method, "POST");
+		const sentParams = new URLSearchParams(lastReq.body);
+		assert.equal(sentParams.get("cmd"), "makeCall");
+		assert.equal(sentParams.get("phone"), "+79165556677");
+		assert.equal(sentParams.get("user"), "102");
+		assert.equal(sentParams.get("token"), MEGAFON_TOKEN);
+	});
+
+	test("4. Beeline OATS: X-MPBX-API-AUTH-TOKEN verify, Xsi XML parse, recording download stream, and PUT click-to-call", async () => {
+		const adapter = new BeelineVpbxAdapter({
+			apiToken: BEELINE_TOKEN,
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+
+		const xsiXml = [
+			'<?xml version="1.0" encoding="UTF-8"?>',
+			'<xsi:Event xmlns:xsi="http://schema.broadsoft.com/xsi">',
+			"  <eventData>",
+			"    <call>",
+			"      <callId>bl-xsi-301</callId>",
+			"      <state>Released</state>",
+			"      <personality>Terminating</personality>",
+			"      <remoteParty><address>tel:89261112233</address></remoteParty>",
+			"      <abonent><extension>204</extension></abonent>",
+			"      <duration>24</duration>",
+			"      <recordingId>rec-ok</recordingId>",
+			"    </call>",
+			"  </eventData>",
+			"</xsi:Event>",
+		].join("\n");
+
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from(xsiXml),
+				parsedBody: {},
+				headers: { "x-mpbx-api-auth-token": BEELINE_TOKEN },
+			}).valid,
+			true,
+		);
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from(xsiXml),
+				parsedBody: {},
+				headers: { "x-mpbx-api-auth-token": "forged-token" },
+			}).valid,
+			false,
+		);
+
+		const parsedXml = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(xsiXml),
+			parsedBody: {},
+			headers: { "x-mpbx-api-auth-token": BEELINE_TOKEN },
+		});
+		assert.equal(parsedXml.kind, "call_event");
+		if (parsedXml.kind === "call_event") {
+			assert.equal(parsedXml.action, "ended");
+			assert.equal(parsedXml.callerPhoneE164, "+79261112233");
+			assert.equal(parsedXml.internalExtension, "204");
+			assert.equal(parsedXml.recordingId, "rec-ok");
+			assert.equal(
+				parsedXml.recordingUrl,
+				`${baseUrl}/apis/portal/v2/records/rec-ok/download`,
+			);
+		}
+
+		// Streaming recording download with auth header + cleanup
+		const runner = createTrackedTxRunner(DEMO_SHOWCASE_ORG_ID);
+		const resolveContext = createTestContextResolver();
+		let observedTempFilePath = "";
+		const downloadResult = await downloadRfVpbxRecordingStreamed(
+			runner,
+			{
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				provider: "beeline",
+				recordingRef: "rec-ok",
+				skipSsrfValidation: true,
+			},
+			{ resolveContext },
+			async (outcome) => {
+				assert.equal(outcome.ok, true);
+				if (outcome.ok) {
+					observedTempFilePath = outcome.filePath;
+					const chunks: Buffer[] = [];
+					for await (const chunk of fs.createReadStream(outcome.filePath)) {
+						chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+					}
+					const content = Buffer.concat(chunks).toString("utf8");
+					assert.equal(content, "ID3-MOCK-AUDIO-STREAM-VALID-DATA");
+					return outcome.byteSize;
+				}
+				return 0;
+			},
+		);
+		assert.ok(downloadResult > 0);
+		assert.equal(fs.existsSync(observedTempFilePath), false, "Temp recording file must be unlinked");
+
+		// Oversized Content-Length guard (0 OOM)
+		const tooLargeOutcome = await downloadRfVpbxRecordingStreamed(
+			runner,
+			{
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				provider: "beeline",
+				recordingRef: "rec-huge",
+				maxBytes: 1024,
+				skipSsrfValidation: true,
+			},
+			{ resolveContext },
+			async (outcome) => outcome,
+		);
+		assert.equal(tooLargeOutcome.ok, false);
+		if (!tooLargeOutcome.ok) {
+			assert.equal(tooLargeOutcome.reason, "too_large");
+		}
+
+		// SSRF metadata IP block
+		const ssrfOutcome = await downloadRfVpbxRecordingStreamed(
+			runner,
+			{
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				provider: "beeline",
+				recordingRef: "http://169.254.169.254/latest/meta-data/",
+			},
+			{ resolveContext },
+			async (outcome) => outcome,
+		);
+		assert.equal(ssrfOutcome.ok, false);
+		if (!ssrfOutcome.ok) {
+			assert.equal(ssrfOutcome.reason, "ssrf_blocked");
+		}
+
+		// Click-to-call PUT /abonents/{id}/call
+		const c2c = await TelephonyGatewayService.dispatchBeelineOutboundCall({
+			callId: "bl-out-1",
+			apiToken: BEELINE_TOKEN,
+			phone: "89261112233",
+			abonentId: "204",
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+		assert.equal(c2c.success, true);
+		assert.equal(c2c.providerCallId, "bl-call-888");
+		const lastReq = requestLogs[requestLogs.length - 1];
+		assert.ok(lastReq);
+		assert.equal(lastReq.method, "PUT");
+		assert.ok(lastReq.url.includes("/apis/portal/abonents/204/call"));
+		assert.equal(lastReq.headers["x-mpbx-api-auth-token"], BEELINE_TOKEN);
+	});
+
+	test("5. MTS Exolve: Bearer/HMAC verify, CallStart/CallEnd JSON parse, and MakeCall click-to-call", async () => {
+		const adapter = new MtsExolveAdapter({
+			apiKey: EXOLVE_KEY,
+			webhookSecret: EXOLVE_WEBHOOK_SECRET,
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+
+		const payload = {
+			event: "CallEnd",
+			voice_call_id: "exolve-voice-501",
+			number_a: "8 (903) 444-55-66",
+			number_b: "+74957778899",
+			direction: "inbound",
+			duration: 34,
+			talk_duration: 30,
+			record_url: "https://api.exolve.ru/records/501.mp3",
+		};
+		const rawBuf = Buffer.from(JSON.stringify(payload));
+		const hmac = createHmac("sha256", EXOLVE_WEBHOOK_SECRET).update(rawBuf).digest("hex");
+
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: rawBuf,
+				parsedBody: payload,
+				headers: { "x-mts-exolve-signature": `sha256=${hmac}` },
+			}).valid,
+			true,
+		);
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: rawBuf,
+				parsedBody: payload,
+				headers: { authorization: `Bearer ${EXOLVE_KEY}` },
+			}).valid,
+			true,
+		);
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: rawBuf,
+				parsedBody: payload,
+				headers: { "x-mts-exolve-signature": "sha256=deadbeef" },
+			}).valid,
+			false,
+		);
+
+		const parsed = adapter.parseWebhook({
+			rawBodyBuffer: rawBuf,
+			parsedBody: payload,
+			headers: {},
+		});
+		assert.equal(parsed.kind, "call_event");
+		if (parsed.kind === "call_event") {
+			assert.equal(parsed.action, "ended");
+			assert.equal(parsed.callerPhoneE164, "+79034445566");
+			assert.equal(parsed.providerCallId, "exolve-voice-501");
+			assert.equal(parsed.spamGuard.allowStt, true);
+		}
+
+		const c2c = await TelephonyGatewayService.dispatchMtsExolveMakeCall({
+			callId: "ex-out-1",
+			apiKey: EXOLVE_KEY,
+			phone: "+79034445566",
+			sourceNumber: "74957778899",
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+		assert.equal(c2c.success, true);
+		assert.equal(c2c.providerCallId, "exolve-call-999");
+		const lastReq = requestLogs[requestLogs.length - 1];
+		assert.ok(lastReq);
+		assert.equal(lastReq.url, "/call/v1/MakeCall");
+		assert.equal(lastReq.headers.authorization, `Bearer ${EXOLVE_KEY}`);
+	});
+
+	test("6. Sipuni: MD5 signature verify, tree contact lookup, and call_number click-to-call", async () => {
+		const adapter = new SipuniAdapter({
+			userId: SIPUNI_USER,
+			secretKey: SIPUNI_SECRET,
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+
+		const baseParams = {
+			call_id: "sp-call-201",
+			src_num: "8 (915) 333-22-11",
+			dst_num: "103",
+			event: "3",
+			duration: "19",
+			call_record_link: "https://sipuni.com/records/sp-call-201.mp3",
+		};
+		const sortedConcat = Object.keys(baseParams)
+			.sort()
+			.map((k) => baseParams[k as keyof typeof baseParams])
+			.join("");
+		const hash = createHash("md5")
+			.update(`${sortedConcat}${SIPUNI_SECRET}`)
+			.digest("hex");
+
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from(""),
+				parsedBody: { ...baseParams, hash },
+				headers: {},
+			}).valid,
+			true,
+		);
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from(""),
+				parsedBody: { ...baseParams, hash: "0000000000000000" },
+				headers: {},
+			}).valid,
+			false,
+		);
+
+		const parsed = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(""),
+			parsedBody: { ...baseParams, hash },
+			headers: {},
+		});
+		assert.equal(parsed.kind, "call_event");
+		if (parsed.kind === "call_event") {
+			assert.equal(parsed.action, "ended");
+			assert.equal(parsed.callerPhoneE164, "+79153332211");
+			assert.equal(parsed.recordingUrl, "https://sipuni.com/records/sp-call-201.mp3");
+		}
+
+		const c2c = await TelephonyGatewayService.dispatchSipuniCallback({
+			callId: "sp-out-1",
+			userId: SIPUNI_USER,
+			secretKey: SIPUNI_SECRET,
+			phone: "89153332211",
+			sipNumber: "103",
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+		assert.equal(c2c.success, true);
+		assert.equal(c2c.providerCallId, "sp-call-555");
+		const lastReq = requestLogs[requestLogs.length - 1];
+		assert.ok(lastReq);
+		assert.equal(lastReq.url, "/api/callback/call_number");
+		const sent = new URLSearchParams(lastReq.body);
+		assert.equal(sent.get("user"), SIPUNI_USER);
+		assert.equal(sent.get("phone"), "+79153332211");
+		assert.equal(sent.get("sipnumber"), "103");
+		assert.ok((sent.get("hash") ?? "").length === 32);
+	});
+
+	test("7. Rostelecom VPBX: X-Client-ID + X-Client-Sign verify, call_start/call_end, and click_to_call", async () => {
+		const adapter = new RostelecomVpbxAdapter({
+			clientId: RTK_CLIENT_ID,
+			clientSignKey: RTK_SIGN_KEY,
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+
+		const bodyObj = {
+			type: "call_end",
+			session_id: "rtk-sess-801",
+			from_number: "8 (999) 765-43-21",
+			request_number: "+74950001122",
+			from_pin: "104",
+			direction: "incoming",
+			duration: 28,
+			record_url: "https://api.cloudpbx.rt.ru/rec/801.mp3",
+		};
+		const rawBody = JSON.stringify(bodyObj);
+		const sign = createHash("sha256")
+			.update(`${RTK_CLIENT_ID}${rawBody}${RTK_SIGN_KEY}`)
+			.digest("hex");
+
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from(rawBody),
+				parsedBody: bodyObj,
+				headers: {
+					"x-client-id": RTK_CLIENT_ID,
+					"x-client-sign": sign,
+				},
+			}).valid,
+			true,
+		);
+		assert.equal(
+			adapter.verifyWebhook({
+				rawBodyBuffer: Buffer.from(rawBody),
+				parsedBody: bodyObj,
+				headers: {
+					"x-client-id": RTK_CLIENT_ID,
+					"x-client-sign": "bad-sign",
+				},
+			}).valid,
+			false,
+		);
+
+		const parsed = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(rawBody),
+			parsedBody: bodyObj,
+			headers: {},
+		});
+		assert.equal(parsed.kind, "call_event");
+		if (parsed.kind === "call_event") {
+			assert.equal(parsed.action, "ended");
+			assert.equal(parsed.callerPhoneE164, "+79997654321");
+			assert.equal(parsed.internalExtension, "104");
+		}
+
+		const c2c = await TelephonyGatewayService.dispatchRostelecomOutboundCall({
+			callId: "rtk-out-1",
+			clientId: RTK_CLIENT_ID,
+			clientSignKey: RTK_SIGN_KEY,
+			phone: "+79997654321",
+			pin: "104",
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		});
+		assert.equal(c2c.success, true);
+		assert.equal(c2c.providerCallId, "rtk-call-444");
+		const lastReq = requestLogs[requestLogs.length - 1];
+		assert.ok(lastReq);
+		assert.equal(lastReq.url, "/api/v1/call/click_to_call");
+		assert.equal(lastReq.headers["x-client-id"], RTK_CLIENT_ID);
+	});
+
+	test("8. End-to-End Fastify Routes + PG18: zero PG TX on HTTP, Megafon cmd=contact, idempotency, Pre-STT < 8s filter", async () => {
+		const patientId = randomUUID();
+		const uniquePhone = "+79169012345";
+		createdPatientIds.push(patientId);
+
+		await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+			await tx.insert(patients).values({
+				id: patientId,
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				fullName: "Смирнов Алексей Викторович",
+				phone: uniquePhone,
+				status: "active",
+			});
+		});
+
+		const resolveContext = createTestContextResolver();
+		const enqueuedSttCalls: string[] = [];
+
+		const app = Fastify();
+		await app.register(telephonyRoutes, {
+			prefix: "/api/telephony",
+			rfVpbxDeps: {
+				resolveContext,
+				ssrfOptions: {
+					dnsLookup: async () => [{ address: "93.184.216.34" }],
+				},
+				enqueueSttFn: async (job) => {
+					enqueuedSttCalls.push(job.callId);
+					return { id: job.callId };
+				},
+			},
+		});
+		await app.ready();
+
+		try {
+			// A. Megafon cmd=contact instant patient name resolution
+			const contactRes = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/megafon/webhook`,
+				headers: { "content-type": "application/x-www-form-urlencoded" },
+				payload: new URLSearchParams({
+					cmd: "contact",
+					phone: "8 (916) 901-23-45",
+					callid: "mf-lookup-1",
+					crm_token: MEGAFON_TOKEN,
+				}).toString(),
+			});
+			assert.equal(contactRes.statusCode, 200);
+			const contactJson = contactRes.json();
+			assert.equal(contactJson.found, true);
+			assert.equal(contactJson.contactName, "Смирнов Алексей Викторович");
+
+			// B. Forged webhook -> 401
+			const forgedRes = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/beeline/webhook`,
+				headers: { "x-mpbx-api-auth-token": "wrong" },
+				payload: { eventType: "Alerting", callId: "bad-1", phone: "+79160000000" },
+			});
+			assert.equal(forgedRes.statusCode, 401);
+
+			// C. Pre-STT < 8s Spam Guard via webhook route (duration=5s -> sttEnqueued: false)
+			const shortCallId = `vpbx-short-${Date.now()}`;
+			createdCallIds.push(shortCallId);
+			const shortRes = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/mts_exolve/webhook`,
+				headers: { authorization: `Bearer ${EXOLVE_KEY}` },
+				payload: {
+					event: "CallEnd",
+					voice_call_id: shortCallId,
+					number_a: uniquePhone,
+					number_b: "+74951110000",
+					duration: 5,
+					record_url: "https://cdn.exolve.ru/rec/short.mp3",
+				},
+			});
+			assert.equal(shortRes.statusCode, 200);
+			const shortJson = shortRes.json();
+			assert.equal(shortJson.sttEnqueued, false);
+			assert.equal(shortJson.spamGuard.sttStatus, "skipped_short");
+			assert.equal(enqueuedSttCalls.includes(shortCallId), false);
+
+			// D. Long call >= 8s + idempotent replay (2nd call does NOT duplicate communication_events)
+			const longCallId = `vpbx-long-${Date.now()}`;
+			createdCallIds.push(longCallId);
+			const longPayload = {
+				event: "CallEnd",
+				voice_call_id: longCallId,
+				number_a: uniquePhone,
+				number_b: "+74951110000",
+				duration: 32,
+				record_url: "https://cdn.exolve.ru/rec/long.mp3",
+			};
+			const longRes1 = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/mts_exolve/webhook`,
+				headers: { authorization: `Bearer ${EXOLVE_KEY}` },
+				payload: longPayload,
+			});
+			assert.equal(longRes1.statusCode, 200);
+			assert.equal(longRes1.json().sttEnqueued, true);
+			assert.equal(enqueuedSttCalls.includes(longCallId), true);
+
+			const longRes2 = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/mts_exolve/webhook`,
+				headers: { authorization: `Bearer ${EXOLVE_KEY}` },
+				payload: longPayload,
+			});
+			assert.equal(longRes2.statusCode, 200);
+
+			const dbEvents = await withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, (tx) =>
+				tx
+					.select({ id: communicationEvents.id })
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, DEMO_SHOWCASE_ORG_ID),
+							eq(communicationEvents.providerCallId, longCallId),
+						),
+					),
+			);
+			assert.equal(dbEvents.length, 1, "Idempotent webhook replay must keep exactly 1 event row");
+
+			// E. Click-to-call route: zero PG TX held during HTTP call
+			const logsBefore = requestLogs.length;
+			const c2cRes = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/rostelecom/click-to-call`,
+				headers: {
+					"x-dente-clinic-token": "demo-showcase-clinic-token",
+					"x-dente-staff-token": "demo-showcase-staff-token",
+					"idempotency-key": randomUUID(),
+				},
+				payload: {
+					phone: "8 (916) 901-23-45",
+					extension: "105",
+					patientId,
+					patientName: "Смирнов Алексей Викторович",
+				},
+			});
+			assert.equal(c2cRes.statusCode, 200);
+			const c2cJson = c2cRes.json();
+			assert.equal(c2cJson.ok, true);
+			assert.equal(c2cJson.dispatched, true);
+			assert.equal(c2cJson.callId, "rtk-call-444");
+			createdCallIds.push("rtk-call-444");
+			const outboundStubReq = requestLogs[logsBefore];
+			assert.ok(outboundStubReq);
+			assert.equal(
+				outboundStubReq.activeTxDepthAtArrival,
+				0,
+				"Zero PG TX may be open during outbound VPBX HTTP call",
+			);
+
+			// F. Verify authenticatePbxWebhook recognizes Beeline & Rostelecom headers directly
+			const prevBeeline = process.env.BEELINE_OATS_API_TOKEN;
+			process.env.BEELINE_OATS_API_TOKEN = BEELINE_TOKEN;
+			try {
+				const authApp = Fastify();
+				authApp.post("/auth-check", async (req, reply) => {
+					const ok = await authenticatePbxWebhook(
+						req,
+						reply,
+						DEMO_SHOWCASE_ORG_ID,
+						{},
+					);
+					return reply.send({ ok });
+				});
+				await authApp.ready();
+				const authRes = await authApp.inject({
+					method: "POST",
+					url: "/auth-check",
+					headers: { "x-mpbx-api-auth-token": BEELINE_TOKEN },
+					payload: {},
+				});
+				assert.equal(authRes.statusCode, 200);
+				assert.equal(authRes.json().ok, true);
+				await authApp.close();
+			} finally {
+				if (prevBeeline !== undefined) process.env.BEELINE_OATS_API_TOKEN = prevBeeline;
+				else delete process.env.BEELINE_OATS_API_TOKEN;
+			}
+
+			// G. Verify processRfVpbxWebhookService explicitly checks 0 PG TX on missed call
+			const missedPhone = "+79160098877";
+			createdLeadPhones.push(missedPhone);
+			const missedCallId = `vpbx-missed-${Date.now()}`;
+			createdCallIds.push(missedCallId);
+			const missedBody = {
+				type: "call_missed",
+				session_id: missedCallId,
+				from_number: missedPhone,
+				request_number: "+74951110000",
+				duration: 0,
+			};
+			const missedRaw = Buffer.from(JSON.stringify(missedBody));
+			const missedSign = createHash("sha256")
+				.update(`${RTK_CLIENT_ID}${missedRaw.toString("utf8")}${RTK_SIGN_KEY}`)
+				.digest("hex");
+
+			const missedRes = await processRfVpbxWebhookService(
+				(orgId) => createTrackedTxRunner(orgId),
+				{
+					provider: "rostelecom",
+					rawBodyBuffer: missedRaw,
+					parsedBody: missedBody,
+					headers: {
+						"x-client-id": RTK_CLIENT_ID,
+						"x-client-sign": missedSign,
+					},
+					organizationIdHint: DEMO_SHOWCASE_ORG_ID,
+				},
+				{ resolveContext },
+			);
+			assert.equal(missedRes.statusCode, 200);
+			assert.equal(missedRes.body.event, "missed");
+		} finally {
+			await app.close();
+		}
+	});
+
+	test("9. Fastify boot parity: coexists with commerceMl text/xml Buffer parser and full createDenteApiApp() boots cleanly", async () => {
+		const resolveContext = createTestContextResolver();
+		const xmlApp = Fastify();
+		xmlApp.addContentTypeParser(
+			["application/xml", "text/xml"],
+			{ parseAs: "buffer" },
+			(_req, body, done) => {
+				done(null, body);
+			},
+		);
+
+		await xmlApp.register(telephonyRoutes, {
+			prefix: "/api/telephony",
+			rfVpbxDeps: { resolveContext },
+		});
+		await xmlApp.ready();
+
+		try {
+			const callId = `xml-buf-${Date.now()}`;
+			createdCallIds.push(callId);
+			const xsiXml = [
+				'<?xml version="1.0" encoding="UTF-8"?>',
+				"<xsi:Event>",
+				"  <eventData><call>",
+				`    <callId>${callId}</callId>`,
+				"    <state>Alerting</state>",
+				"    <remoteParty><address>89161239988</address></remoteParty>",
+				"  </call></eventData>",
+				"</xsi:Event>",
+			].join("\n");
+
+			const res = await xmlApp.inject({
+				method: "POST",
+				url: `/api/telephony/${DEMO_SHOWCASE_ORG_ID}/providers/beeline/webhook`,
+				headers: {
+					"content-type": "text/xml",
+					"x-mpbx-api-auth-token": BEELINE_TOKEN,
+				},
+				payload: xsiXml,
+			});
+			assert.equal(res.statusCode, 200);
+			const body = res.json();
+			assert.equal(body.ok, true);
+			assert.equal(body.provider, "beeline");
+			assert.equal(body.callId, callId);
+			assert.equal(body.phoneE164, "+79161239988");
+		} finally {
+			await xmlApp.close();
+		}
+
+		// Verify full DENTE Fastify app boots with both commerceMl and telephonyRoutes registered
+		const fullApp = await createDenteApiApp({ logger: false });
+		await fullApp.ready();
+		await fullApp.close();
+	});
+});

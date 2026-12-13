@@ -10,10 +10,11 @@ import {
 	normalizePhoneToE164,
 } from "@dental/shared";
 import { namedDevelopmentModeActive } from "../../accessGuard.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { TelephonyWebhookPayload } from "../../routes/telephony/types.js";
+import { resolveOperationalVaultSecret } from "../settings/clinicSecretVaultService.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 
 const logger = createApiLogger("telephonySecurity");
@@ -31,9 +32,32 @@ export interface OrgTelephonySecrets {
 	webhookSecret?: string | undefined;
 	mangoApiSalt?: string | undefined;
 	sipuniSecret?: string | undefined;
+	sipuniUser?: string | undefined;
 	uisSecret?: string | undefined;
 	gravitelSecret?: string | undefined;
 	mtsExolveSecret?: string | undefined;
+	megafonCrmToken?: string | undefined;
+	beelineApiToken?: string | undefined;
+	rostelecomClientId?: string | undefined;
+	rostelecomSignKey?: string | undefined;
+}
+
+async function resolveVaultStr(
+	tx: TenantDb,
+	organizationId: string,
+	secretKey: string,
+): Promise<string | undefined> {
+	try {
+		const res = await resolveOperationalVaultSecret(organizationId, secretKey, { tx });
+		const val = res?.plaintext?.trim();
+		return val && val.length > 0 ? val : undefined;
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId, secretKey },
+			"Failed to resolve telephony vault secret",
+		);
+		return undefined;
+	}
 }
 
 export async function resolveOrgTelephonySecrets(organizationId: string): Promise<OrgTelephonySecrets> {
@@ -41,58 +65,69 @@ export async function resolveOrgTelephonySecrets(organizationId: string): Promis
 		return {};
 	}
 	try {
-		const orgRows = await withTenantReadCtx(organizationId, (tx) =>
-			tx
+		return await withTenantReadCtx(organizationId, async (tx) => {
+			const orgRows = await tx
 				.select({ flags: organizations.workspaceFeatureFlags })
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
-				.limit(1),
-		);
-		const rawFlags = orgRows[0]?.flags;
-		const flags = isPlainRecord(rawFlags) ? rawFlags : {};
-		const telephony = isPlainRecord(flags.telephony)
-			? flags.telephony
-			: isPlainRecord(flags.telephonySettings)
-				? flags.telephonySettings
-				: {};
-		return {
-			webhookSecret:
-				typeof flags.telephonyWebhookSecret === "string"
-					? flags.telephonyWebhookSecret
-					: typeof telephony.webhookSecret === "string"
-						? telephony.webhookSecret
-						: undefined,
-			mangoApiSalt:
-				typeof flags.mangoApiSalt === "string"
-					? flags.mangoApiSalt
-					: typeof telephony.mangoApiSalt === "string"
-						? telephony.mangoApiSalt
-						: undefined,
-			sipuniSecret:
-				typeof flags.sipuniSecret === "string"
-					? flags.sipuniSecret
-					: typeof telephony.sipuniSecret === "string"
-						? telephony.sipuniSecret
-						: undefined,
-			uisSecret:
-				typeof flags.uisSecret === "string"
-					? flags.uisSecret
-					: typeof telephony.uisSecret === "string"
-						? telephony.uisSecret
-						: undefined,
-			gravitelSecret:
-				typeof flags.gravitelSecret === "string"
-					? flags.gravitelSecret
-					: typeof telephony.gravitelSecret === "string"
-						? telephony.gravitelSecret
-						: undefined,
-			mtsExolveSecret:
-				typeof flags.mtsExolveSecret === "string"
-					? flags.mtsExolveSecret
-					: typeof telephony.mtsExolveSecret === "string"
-						? telephony.mtsExolveSecret
-						: undefined,
-		};
+				.limit(1);
+			const rawFlags = orgRows[0]?.flags;
+			const flags = isPlainRecord(rawFlags) ? rawFlags : {};
+			const telephony = isPlainRecord(flags.telephony)
+				? flags.telephony
+				: isPlainRecord(flags.telephonySettings)
+					? flags.telephonySettings
+					: {};
+			const readFlag = (k1: string, k2: string) =>
+				typeof flags[k1] === "string"
+					? flags[k1]
+					: typeof telephony[k2] === "string"
+						? telephony[k2]
+						: undefined;
+
+			const [
+				vaultWebhook,
+				vaultMegafon,
+				vaultBeeline,
+				vaultExolveWebhook,
+				vaultExolveApiKey,
+				vaultSipuniSecret,
+				vaultSipuniUser,
+				vaultRtkClientId,
+				vaultRtkSignKey,
+			] = await Promise.all([
+				resolveVaultStr(tx, organizationId, "telephony.webhook_secret"),
+				resolveVaultStr(tx, organizationId, "telephony.megafon.crm_token"),
+				resolveVaultStr(tx, organizationId, "telephony.beeline.api_token"),
+				resolveVaultStr(tx, organizationId, "telephony.mts_exolve.webhook_secret"),
+				resolveVaultStr(tx, organizationId, "telephony.mts_exolve.api_key"),
+				resolveVaultStr(tx, organizationId, "telephony.sipuni.secret"),
+				resolveVaultStr(tx, organizationId, "telephony.sipuni.user"),
+				resolveVaultStr(tx, organizationId, "telephony.rostelecom.client_id"),
+				resolveVaultStr(tx, organizationId, "telephony.rostelecom.client_sign_key"),
+			]);
+
+			return {
+				webhookSecret: vaultWebhook ?? readFlag("telephonyWebhookSecret", "webhookSecret"),
+				mangoApiSalt: readFlag("mangoApiSalt", "mangoApiSalt"),
+				sipuniSecret: vaultSipuniSecret ?? readFlag("sipuniSecret", "sipuniSecret"),
+				sipuniUser: vaultSipuniUser ?? readFlag("sipuniUser", "sipuniUser"),
+				uisSecret: readFlag("uisSecret", "uisSecret"),
+				gravitelSecret: readFlag("gravitelSecret", "gravitelSecret"),
+				mtsExolveSecret:
+					vaultExolveWebhook ??
+					vaultExolveApiKey ??
+					readFlag("mtsExolveSecret", "mtsExolveSecret"),
+				megafonCrmToken:
+					vaultMegafon ?? readFlag("megafonCrmToken", "megafonCrmToken"),
+				beelineApiToken:
+					vaultBeeline ?? readFlag("beelineApiToken", "beelineApiToken"),
+				rostelecomClientId:
+					vaultRtkClientId ?? readFlag("rostelecomClientId", "rostelecomClientId"),
+				rostelecomSignKey:
+					vaultRtkSignKey ?? readFlag("rostelecomSignKey", "rostelecomSignKey"),
+			};
+		});
 	} catch (err: unknown) {
 		logger.warn(
 			{ err: safeLogError(err), organizationId },
@@ -161,7 +196,10 @@ export async function authenticatePbxWebhook(
 			orgSecrets.sipuniSecret?.trim() ||
 			orgSecrets.uisSecret?.trim() ||
 			orgSecrets.gravitelSecret?.trim() ||
-			orgSecrets.mtsExolveSecret?.trim(),
+			orgSecrets.mtsExolveSecret?.trim() ||
+			orgSecrets.megafonCrmToken?.trim() ||
+			orgSecrets.beelineApiToken?.trim() ||
+			orgSecrets.rostelecomSignKey?.trim(),
 	);
 
 	// Когда у клиники настроен свой секрет в БД, глобальный env-секрет НЕ должен открывать инъекцию в её тенант.
@@ -188,6 +226,12 @@ export async function authenticatePbxWebhook(
 	const hMts =
 		extractHeader(request, "x-mts-exolve-signature") ||
 		extractHeader(request, "x-exolve-signature");
+	const hBeeline =
+		extractHeader(request, "x-mpbx-api-auth-token") ||
+		extractHeader(request, "x-beeline-token");
+	const hMegafon =
+		extractHeader(request, "x-crm-token") ||
+		extractHeader(request, "x-megafon-token");
 	const hAuth = extractHeader(request, "authorization");
 
 	if (hDente) candidateTokens.push(hDente);
@@ -196,6 +240,8 @@ export async function authenticatePbxWebhook(
 	if (hPbx) candidateTokens.push(hPbx);
 	if (hGravitel) candidateTokens.push(hGravitel);
 	if (hMts) candidateTokens.push(hMts);
+	if (hBeeline) candidateTokens.push(hBeeline);
+	if (hMegafon) candidateTokens.push(hMegafon);
 
 	if (hAuth) {
 		if (hAuth.startsWith("Bearer ")) {
@@ -211,6 +257,41 @@ export async function authenticatePbxWebhook(
 	// Webhook authorization is strictly restricted to HTTP headers and payload body fields.
 	if (payload.api_key) candidateTokens.push(payload.api_key);
 	if (payload.vpbx_api_key) candidateTokens.push(payload.vpbx_api_key);
+	if (payload.crm_token) candidateTokens.push(payload.crm_token);
+
+	// Rostelecom VPBX Check: X-Client-ID + X-Client-Sign
+	const rtkClientIdHeader = extractHeader(request, "x-client-id");
+	const rtkSignHeader = extractHeader(request, "x-client-sign");
+	const expectedRtkClientId =
+		orgSecrets.rostelecomClientId?.trim() ||
+		(hasAnyOrgSecret ? undefined : process.env.ROSTELECOM_VPBX_CLIENT_ID?.trim());
+	const expectedRtkSignKey =
+		orgSecrets.rostelecomSignKey?.trim() ||
+		(hasAnyOrgSecret ? primarySecret : process.env.ROSTELECOM_VPBX_SIGN_KEY?.trim() || primarySecret);
+	if (rtkClientIdHeader && rtkSignHeader && expectedRtkClientId && expectedRtkSignKey) {
+		if (timingSafeSecretEqual(rtkClientIdHeader, expectedRtkClientId)) {
+			const rawBodyStr =
+				typeof request.body === "string"
+					? request.body
+					: JSON.stringify(request.body ?? {});
+			const expectedShaConcat = createHash("sha256")
+				.update(`${expectedRtkClientId}${rawBodyStr}${expectedRtkSignKey}`)
+				.digest("hex");
+			const expectedBodySha = createHash("sha256")
+				.update(`${rawBodyStr}${expectedRtkSignKey}`)
+				.digest("hex");
+			const expectedHmac = createHmac("sha256", expectedRtkSignKey)
+				.update(rawBodyStr)
+				.digest("hex");
+			if (
+				timingSafeSecretEqual(rtkSignHeader, expectedShaConcat) ||
+				timingSafeSecretEqual(rtkSignHeader, expectedBodySha) ||
+				timingSafeSecretEqual(rtkSignHeader, expectedHmac)
+			) {
+				return true;
+			}
+		}
+	}
 
 	// Mango Office Check: sign = sha256(vpbx_api_key + json + api_salt)
 	const mangoSign =
@@ -403,6 +484,18 @@ export async function authenticatePbxWebhook(
 		orgSecrets.uisSecret?.trim(),
 		orgSecrets.gravitelSecret?.trim(),
 		orgSecrets.mtsExolveSecret?.trim(),
+		orgSecrets.megafonCrmToken?.trim(),
+		orgSecrets.beelineApiToken?.trim(),
+		...(hasAnyOrgSecret
+			? []
+			: [
+					process.env.MEGAFON_VPBX_CRM_TOKEN?.trim(),
+					process.env.MEGAFON_CRM_TOKEN?.trim(),
+					process.env.BEELINE_OATS_API_TOKEN?.trim(),
+					process.env.BEELINE_VPBX_TOKEN?.trim(),
+					process.env.MTS_EXOLVE_API_KEY?.trim(),
+					process.env.EXOLVE_API_KEY?.trim(),
+				]),
 	].filter((s): s is string => Boolean(s && s.length > 0));
 
 	for (const candidate of candidateTokens) {

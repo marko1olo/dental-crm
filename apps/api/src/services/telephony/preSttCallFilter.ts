@@ -8,6 +8,7 @@ import { normalizePhoneNumber } from "./telephonySecurity.js";
 const filterLogger = createApiLogger("preSttCallFilter");
 
 export const MIN_BILLABLE_CALL_SECONDS = 12;
+export const RF_VPBX_SPAM_GUARD_SECONDS = 8;
 export const VAD_CHECK_MAX_SECONDS = 25;
 export const MIN_SPEECH_VOICED_SECONDS = 5;
 export const MIN_SPEECH_ENERGY_RATIO = 0.08;
@@ -24,6 +25,7 @@ export interface PreSttFilterInput {
 	readonly direction: "inbound" | "outbound" | "internal";
 	readonly durationSeconds: number;
 	readonly talkDurationSeconds?: number | null | undefined;
+	readonly minBillableSeconds?: number | undefined;
 	readonly nativeTranscript?: string | null | undefined;
 	readonly internalExtension?: string | null | undefined;
 	readonly isSpam?: boolean | undefined;
@@ -168,16 +170,20 @@ export async function evaluatePreSttCallFilter(
 		};
 	}
 
-	// Step 2b: Short call drops (< 12s)
+	// Step 2b: Short call drops (< minBillableSeconds: default 12s, RF VPBX spam guard 8s)
+	const minBillable = Math.max(
+		1,
+		Math.trunc(input.minBillableSeconds ?? MIN_BILLABLE_CALL_SECONDS),
+	);
 	const effectiveTalk =
 		typeof input.talkDurationSeconds === "number"
 			? Math.min(input.durationSeconds, input.talkDurationSeconds)
 			: input.durationSeconds;
-	if (input.durationSeconds < MIN_BILLABLE_CALL_SECONDS || effectiveTalk < MIN_BILLABLE_CALL_SECONDS) {
+	if (input.durationSeconds < minBillable || effectiveTalk < minBillable) {
 		return {
 			action: "skip",
 			sttStatus: "skipped_short",
-			skipReason: "duration_below_12s",
+			skipReason: `duration_below_${minBillable}s`,
 		};
 	}
 

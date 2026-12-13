@@ -1,7 +1,21 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import * as net from "node:net";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { safeLogError } from "../../../observability/logger.js";
+import { BeelineVpbxAdapter } from "../providers/beelineVpbxAdapter.js";
+import { MegafonVpbxAdapter } from "../providers/megafonVpbxAdapter.js";
+import { MtsExolveAdapter } from "../providers/mtsExolveAdapter.js";
+import {
+	createRfVpbxAdapter,
+	loadRfVpbxClinicContextInTx,
+} from "../providers/rfVpbxFactory.js";
+import type {
+	RfVpbxProviderCode,
+	VpbxHttpTransportOptions,
+} from "../providers/rfVpbxTypes.js";
+import { RostelecomVpbxAdapter } from "../providers/rostelecomVpbxAdapter.js";
+import { SipuniAdapter } from "../providers/sipuniAdapter.js";
 import {
 	defaultStructuredLogger,
 	evaluateTelephonyGatewayStatus,
@@ -229,12 +243,156 @@ export async function dispatchAsteriskOriginate(params: {
 	});
 }
 
+export async function dispatchMegafonMakeCall(params: {
+	callId: string;
+	crmToken: string;
+	phone: string;
+	extension: string;
+	apiUrl?: string | undefined;
+	transport?: VpbxHttpTransportOptions | undefined;
+}): Promise<{ success: boolean; providerCallId: string; data?: unknown }> {
+	const adapter = new MegafonVpbxAdapter({
+		crmToken: params.crmToken,
+		...(params.apiUrl ? { apiUrl: params.apiUrl } : {}),
+		...(params.transport ? { transport: params.transport } : {}),
+	});
+	const res = await adapter.initiateClickToCall({
+		callId: params.callId,
+		phone: params.phone,
+		extension: params.extension,
+	});
+	return {
+		success: res.dispatched,
+		providerCallId: res.providerCallId,
+		data: res.rawData,
+	};
+}
+
+export async function dispatchBeelineOutboundCall(params: {
+	callId: string;
+	apiToken: string;
+	phone: string;
+	abonentId: string;
+	baseUrl?: string | undefined;
+	transport?: VpbxHttpTransportOptions | undefined;
+}): Promise<{ success: boolean; providerCallId: string; data?: unknown }> {
+	const adapter = new BeelineVpbxAdapter({
+		apiToken: params.apiToken,
+		...(params.baseUrl ? { baseUrl: params.baseUrl } : {}),
+		...(params.transport ? { transport: params.transport } : {}),
+	});
+	const res = await adapter.initiateClickToCall({
+		callId: params.callId,
+		phone: params.phone,
+		extension: params.abonentId,
+	});
+	return {
+		success: res.dispatched,
+		providerCallId: res.providerCallId,
+		data: res.rawData,
+	};
+}
+
+export async function dispatchMtsExolveMakeCall(params: {
+	callId: string;
+	apiKey: string;
+	phone: string;
+	sourceNumber: string;
+	baseUrl?: string | undefined;
+	transport?: VpbxHttpTransportOptions | undefined;
+}): Promise<{ success: boolean; providerCallId: string; data?: unknown }> {
+	const adapter = new MtsExolveAdapter({
+		apiKey: params.apiKey,
+		...(params.baseUrl ? { baseUrl: params.baseUrl } : {}),
+		...(params.transport ? { transport: params.transport } : {}),
+	});
+	const res = await adapter.initiateClickToCall({
+		callId: params.callId,
+		phone: params.phone,
+		extension: params.sourceNumber,
+	});
+	return {
+		success: res.dispatched,
+		providerCallId: res.providerCallId,
+		data: res.rawData,
+	};
+}
+
+export async function dispatchSipuniCallback(params: {
+	callId: string;
+	userId: string;
+	secretKey: string;
+	phone: string;
+	sipNumber: string;
+	baseUrl?: string | undefined;
+	transport?: VpbxHttpTransportOptions | undefined;
+}): Promise<{ success: boolean; providerCallId: string; data?: unknown }> {
+	const adapter = new SipuniAdapter({
+		userId: params.userId,
+		secretKey: params.secretKey,
+		...(params.baseUrl ? { baseUrl: params.baseUrl } : {}),
+		...(params.transport ? { transport: params.transport } : {}),
+	});
+	const res = await adapter.initiateClickToCall({
+		callId: params.callId,
+		phone: params.phone,
+		extension: params.sipNumber,
+	});
+	return {
+		success: res.dispatched,
+		providerCallId: res.providerCallId,
+		data: res.rawData,
+	};
+}
+
+export async function dispatchRostelecomOutboundCall(params: {
+	callId: string;
+	clientId: string;
+	clientSignKey: string;
+	phone: string;
+	pin: string;
+	baseUrl?: string | undefined;
+	transport?: VpbxHttpTransportOptions | undefined;
+}): Promise<{ success: boolean; providerCallId: string; data?: unknown }> {
+	const adapter = new RostelecomVpbxAdapter({
+		clientId: params.clientId,
+		clientSignKey: params.clientSignKey,
+		...(params.baseUrl ? { baseUrl: params.baseUrl } : {}),
+		...(params.transport ? { transport: params.transport } : {}),
+	});
+	const res = await adapter.initiateClickToCall({
+		callId: params.callId,
+		phone: params.phone,
+		extension: params.pin,
+	});
+	return {
+		success: res.dispatched,
+		providerCallId: res.providerCallId,
+		data: res.rawData,
+	};
+}
+
+function isRfVpbxCloudProvider(
+	provider: CloudProviderType,
+): provider is RfVpbxProviderCode {
+	return (
+		provider === "megafon" ||
+		provider === "beeline" ||
+		provider === "mts_exolve" ||
+		provider === "sipuni" ||
+		provider === "rostelecom"
+	);
+}
+
 export async function initiateOutboundCall(params: {
 	organizationId: string;
 	callerPhone: { e164: string; national10: string };
 	patientId?: string | null | undefined;
 	patientName?: string | undefined;
 	staffUserId?: string | null | undefined;
+	extension?: string | undefined;
+	providerOverride?: CloudProviderType | undefined;
+	transport?: VpbxHttpTransportOptions | undefined;
 	dryRun?: boolean | undefined;
 	logger?: {
 		warn: (obj: unknown, msg?: string) => void;
@@ -248,6 +406,73 @@ export async function initiateOutboundCall(params: {
 }> {
 	const callId = `outbound-${Date.now()}-${randomBytes(4).toString("hex")}`;
 	const status = await evaluateTelephonyGatewayStatus(params.organizationId);
+	const log = params.logger || defaultStructuredLogger;
+	const isDryRun = params.dryRun === true;
+
+	let provider: CloudProviderType =
+		params.providerOverride ??
+		(status.localPbxOnline ? "asterisk" : status.fallbackProvider);
+
+	if (
+		!params.providerOverride &&
+		provider === "mango" &&
+		!process.env.MANGO_API_KEY &&
+		!process.env.MANGO_VPBX_API_KEY
+	) {
+		if (process.env.ZADARMA_API_KEY) {
+			provider = "zadarma";
+		} else if (process.env.UIS_API_KEY || process.env.COMAGIC_API_KEY) {
+			provider = "uis";
+		} else if (process.env.MEGAFON_VPBX_CRM_TOKEN || process.env.MEGAFON_CRM_TOKEN) {
+			provider = "megafon";
+		} else if (process.env.BEELINE_OATS_API_TOKEN || process.env.BEELINE_VPBX_TOKEN) {
+			provider = "beeline";
+		} else if (process.env.MTS_EXOLVE_API_KEY || process.env.EXOLVE_API_KEY) {
+			provider = "mts_exolve";
+		} else if (process.env.SIPUNI_API_SECRET) {
+			provider = "sipuni";
+		} else if (process.env.ROSTELECOM_VPBX_SIGN_KEY) {
+			provider = "rostelecom";
+		}
+	}
+
+	// Support RF VPBX providers configured via Clinic Vault / Settings (Read TX -> External HTTP outside TX)
+	if (isRfVpbxCloudProvider(provider)) {
+		try {
+			const ctx = await withTenantReadCtx(params.organizationId, (tx) =>
+				loadRfVpbxClinicContextInTx(tx, params.organizationId, provider, {
+					transport: params.transport,
+				}),
+			);
+			if (!isDryRun) {
+				const adapter = createRfVpbxAdapter(ctx.providerConfig, params.transport);
+				const res = await adapter.initiateClickToCall({
+					callId,
+					phone: params.callerPhone.e164,
+					extension: params.extension?.trim() || "101",
+					patientName: params.patientName,
+				});
+				return {
+					dispatched: res.dispatched,
+					callId: res.providerCallId,
+					provider,
+				};
+			}
+			return { dispatched: true, callId, provider };
+		} catch (err: unknown) {
+			const errMsg = err instanceof Error ? err.message : String(err);
+			log.warn(
+				{ err: safeLogError(err), provider, organizationId: params.organizationId },
+				`[Telephony:${provider}] Outbound call error: ${errMsg}`,
+			);
+			return {
+				dispatched: false,
+				callId,
+				provider,
+				error: errMsg,
+			};
+		}
+	}
 
 	const isConfigured =
 		status.localPbxOnline ||
@@ -256,6 +481,7 @@ export async function initiateOutboundCall(params: {
 				process.env.MANGO_VPBX_API_KEY ||
 				process.env.ZADARMA_API_KEY ||
 				process.env.UIS_API_KEY ||
+				process.env.COMAGIC_API_KEY ||
 				process.env.ASTERISK_HOST,
 		);
 
@@ -268,24 +494,6 @@ export async function initiateOutboundCall(params: {
 				"АТС телефонии не подключена в клинике. Настройте локальный Asterisk или облачную АТС в панели управления.",
 		};
 	}
-
-	let provider: CloudProviderType = status.localPbxOnline
-		? "asterisk"
-		: status.fallbackProvider;
-	if (
-		provider === "mango" &&
-		!process.env.MANGO_API_KEY &&
-		!process.env.MANGO_VPBX_API_KEY
-	) {
-		if (process.env.ZADARMA_API_KEY) {
-			provider = "zadarma";
-		} else if (process.env.UIS_API_KEY || process.env.COMAGIC_API_KEY) {
-			provider = "uis";
-		}
-	}
-
-	const isDryRun = params.dryRun === true;
-	const log = params.logger || defaultStructuredLogger;
 
 	if (provider === "mango") {
 		const mangoKey =

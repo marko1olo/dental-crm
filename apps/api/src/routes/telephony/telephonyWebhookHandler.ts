@@ -1,8 +1,9 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { maskPhoneDisplay } from "@dental/shared";
-import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { crmLeads, patients } from "../../db/schema.js";
+import { CallerLookupService } from "../../services/telephony/callerLookupService.js";
 import { MissedCallService } from "../../services/telephony/missedCallService.js";
 import {
 	authenticatePbxWebhook,
@@ -49,8 +50,8 @@ export async function telephonyWebhookHandler(
 	}
 	const data = parsed.data;
 	const event = parseTelephonyCallEvent(data);
-	const callerRaw = data.from || data.caller_id || data.caller_number || data.CallerIdNum || data.from_number || data.caller || data.client;
-	const targetRaw = data.to || data.called_did || data.called_number || data.CalledIdNum || data.to_number || data.called;
+	const callerRaw = data.from || data.caller_id || data.caller_number || data.CallerIdNum || data.from_number || data.caller || data.client || data.phone || data.number_a || data.src_num;
+	const targetRaw = data.to || data.called_did || data.called_number || data.CalledIdNum || data.to_number || data.called || data.diversion || data.number_b || data.dst_num || data.request_number;
 
 	const callerPhone = normalizePhoneNumber(callerRaw);
 	const targetPhone = normalizePhoneNumber(targetRaw);
@@ -66,14 +67,39 @@ export async function telephonyWebhookHandler(
 	const isAuthenticated = await authenticatePbxWebhook(request, reply, resolvedOrgId, data);
 	if (!isAuthenticated) return reply;
 
+	// Instant contact name lookup for Megafon (`cmd=contact`) / Sipuni (`cmd=contact`)
+	if (data.cmd?.trim().toLowerCase() === "contact") {
+		const contactMatch = await withTenantReadCtx(resolvedOrgId, async (tx) =>
+			CallerLookupService.lookupCaller({
+				organizationId: resolvedOrgId,
+				phone: callerPhone.e164,
+				tx,
+				logger: request.log,
+			}),
+		);
+		const contactName =
+			contactMatch.patient?.fullName ??
+			contactMatch.lead?.name ??
+			"";
+		const responsible =
+			contactMatch.upcomingAppointment?.doctorName ?? "";
+		return reply.status(200).send({
+			ok: true,
+			found: contactMatch.found || Boolean(contactMatch.lead),
+			contactName,
+			name: contactName,
+			responsible,
+		});
+	}
+
 	const replay = checkReplayTimestamp(data);
 	if (!replay.valid) {
 		request.log.warn({ resolvedOrgId }, "[Telephony] Replay drift window exceeded");
 		return reply.status(400).send({ error: replay.reason });
 	}
 
-	const callId = (data.call_id || data.uniqueid || data.CallId || data.callid || data.entry_id || "").trim();
-	const recordingUrl = (data.recording_url || data.record_url || data.RecUrl || data.link || "").trim();
+	const callId = (data.call_id || data.uniqueid || data.CallId || data.callid || data.session_id || data.entry_id || "").trim();
+	const recordingUrl = (data.recording_url || data.record_url || data.call_record_link || data.RecUrl || data.link || "").trim();
 	const fullTranscript = (data.transcript || data.transcription || data.transcription_snippet || "").trim().slice(0, 50000) || null;
 	const aiSummary = (data.ai_summary || "").trim().slice(0, 4000) || null;
 	const rawSentiment = typeof data.sentiment === "string" ? data.sentiment.trim().toLowerCase() : "";
