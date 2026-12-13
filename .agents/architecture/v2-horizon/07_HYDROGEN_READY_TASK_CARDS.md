@@ -154,7 +154,7 @@
 
 ## ОБОЙМА V — Интеграции «Из Коробки» РФ + СНГ + Мир (`08H`) и Пробой 5 Холодных Душей (`08I`) (`H-21 → H-28`)
 
-### Карточка `H-21` · ⏳ OPEN · Эквайринг РФ «Из Коробки»: Т-Банк (EACQ v2 + ФФД 1.2 НДС 5%/7%) + ЮKassa API v3 + Альфа + Точка (`W49A`)
+### Карточка `H-21` · ✅ DONE (`W49A`) · Эквайринг РФ «Из Коробки»: Т-Банк (EACQ v2 + ФФД 1.2 НДС 5%/7%) + ЮKassa API v3 + Альфа + Точка (`7/7` 6Г-тестов, `api tsc = 0`, `check:backend-rot = 0`, `check:doors = OK`)
 - **Том-опора:** [`08H` (Раздел 1)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)
 - **Скоуп:** `apps/api/src/services/acquiring/{acquiringProviderAdapter,tbankEacqAdapter,yookassaV3Adapter,alfaBankAdapter,tochkaBankAdapter}.ts`, `apps/api/src/routes/acquiring/acquiringWebhookRoutes.ts`, `apps/api/src/services/acquiring/__tests__/acquiringAdapters6G.test.ts`.
 - **Ключевые инварианты:** SHA-256 `Token` Т-Банка (сортировка корневых скаляров + `Password`), `Idempotence-Key` UUIDv7 и `vat_code 1..10` ЮKassa, `formatKopecksDecimalString` (0 `/ 100`!), жёсткий замок `fiscalizationOwner` против двойного чека, 0 удержанных PG TX на HTTP-вызове к банку!
@@ -190,7 +190,7 @@
 - **Ключевые инварианты:** CalDAV в Zero-PHI режиме по умолчанию (0 ФИО/телефонов в Google/Apple!), `Payme/Click` с 17-зн. ИКПУ, `ssrfSafeFetch` на всех вебхуках (`MINE` защита от `127.0.0.1`/`169.254.169.254`).
 - **DoD:** 6Г-тест Zero-PHI CalDAV `.ics`, Payme/Click JSON-RPC с 17-зн. ИКПУ, Stripe webhook verify и SSRF-блокировки = **`PASS`**.
 
-### Карточка `H-27` · ⏳ OPEN · `Migration Torture Engine` + `Dry-Run Reconciliation PDF` + `Trojan Revenue Audit PDF` (`W54 + W56`)
+### Карточка `H-27` · ✅ DONE (`W54 + W56`) · `Migration Torture Engine` + `Dry-Run Reconciliation PDF` + `Trojan Revenue Audit PDF` (`16/16` 6Г/import тестов PASS, `api tsc = 0`, `openapi:check = 0`, кириллический PDF `delta === 0n`)
 - **Том-опора:** [`08I` (Холодный душ №2 & №4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08I_COLD_SHOWER_ANTI_FAILURE_DEPLOYMENT_MIGRATION_AND_GTM_PLAYBOOK.md)
 - **Скоуп:** `apps/api/src/services/imports/{dirtyDataSanitizer,dryRunReconciliationReport,trojanRevenueAuditPdf}.ts`, `apps/api/src/services/imports/__tests__/migrationTorture6G.test.ts`.
 - **Ключевые инварианты:** 12 видов грязи (`cp1251`, 6 форматов телефонов, кривые даты `"15.04.24"`, дубли, минусовые депозиты, флаг `migrated_advance_already_fiscalized` под тег `1215`), дельта сумм авансов и долгов в Акте Сверки === `0n` копеек, генерация 1-страничного продающего `Trojan Revenue Audit PDF`!

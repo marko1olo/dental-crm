@@ -13,7 +13,7 @@ import {
 	normalizePhone,
 	splitLine,
 } from "@dental/shared";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	requireClinicalMutationContext,
@@ -26,51 +26,21 @@ import {
 	defineTenantQuery,
 } from "../core/routeFactories.js";
 import { auditEvents, importBatches, patients } from "../db/schema.js";
-
-const headerAliases: Record<
-	string,
-	keyof Pick<ImportPreviewRow, "fullName" | "phone" | "birthDate" | "notes">
-> = {
-	fio: "fullName",
-	"full name": "fullName",
-	fullname: "fullName",
-	name: "fullName",
-	фио: "fullName",
-	пациент: "fullName",
-	имя: "fullName",
-	клиент: "fullName",
-	patient: "fullName",
-	"patient name": "fullName",
-	наименование: "fullName",
-	phone: "phone",
-	tel: "phone",
-	telephone: "phone",
-	mobile: "phone",
-	cellphone: "phone",
-	whatsapp: "phone",
-	телефон: "phone",
-	номер: "phone",
-	моб: "phone",
-	мобильный: "phone",
-	контакт: "phone",
-	birthdate: "birthDate",
-	birthday: "birthDate",
-	dob: "birthDate",
-	born: "birthDate",
-	"дата рождения": "birthDate",
-	др: "birthDate",
-	"д.р.": "birthDate",
-	рождение: "birthDate",
-	comment: "notes",
-	comments: "notes",
-	notes: "notes",
-	note: "notes",
-	memo: "notes",
-	примечание: "notes",
-	комментарий: "notes",
-	заметка: "notes",
-	коммент: "notes",
-};
+import {
+	PATIENT_HEADER_FIELD_ALIASES,
+	buildDryRunReconciliationPdfBuffer,
+	buildTrojanAuditPdfBuffer,
+	buildTrojanRevenueAuditFromSanitized,
+	detectTextDelimiter,
+	normalizePatientImportText,
+	normalizeTextHeader,
+	runTortureSanitizationAndReconcile,
+	sanitizeDateValue,
+	sanitizePhoneValue,
+	serializeDryRunReconciliationJson,
+	serializeTrojanRevenueAuditJson,
+	tortureImportRequestSchema,
+} from "../services/imports/index.js";
 
 type ImportPayloadSchema<T> = {
 	safeParse: (
@@ -94,123 +64,12 @@ function parseImportPayload<T>(
 	};
 }
 
-function detectDelimiter(headerLine: string) {
-	const candidates = [";", ",", "\t"];
-	return (
-		candidates
-			.map((delimiter) => ({
-				delimiter,
-				count: headerLine.split(delimiter).length,
-			}))
-			.sort((left, right) => right.count - left.count)[0]?.delimiter ?? ";"
-	);
-}
-
-function normalizeHeader(value: string) {
-	return value
-		.trim()
-		.toLowerCase()
-		.replaceAll("_", " ")
-		.replaceAll("-", " ")
-		.replace(/\s+/g, " ");
-}
-
-function escapeCsvCell(value: string | null) {
-	if (!value) return "";
-	const clean = value.replace(/\s+/g, " ").trim();
-	if (!/[;"\n]/.test(clean)) return clean;
-	return `"${clean.replaceAll('"', '""')}"`;
-}
-
-function hasKnownHeader(line: string) {
-	const delimiter = detectDelimiter(line);
-	return splitLine(line, delimiter).some(
-		(cell) => headerAliases[normalizeHeader(cell)],
-	);
-}
-
-function extractDateFromText(value: string) {
-	return value.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/)?.[0] ?? null;
-}
-
-function extractPhoneFromText(value: string) {
-	const withPrefix = value.match(
-		/(?:\+7|7|8)[\s(.-]*\d{3}[\s). -]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}/,
-	);
-	const withoutPrefix = value.match(
-		/\b\d{3}[\s). -]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}\b/,
-	);
-	return normalizePhone(withPrefix?.[0] ?? withoutPrefix?.[0] ?? null);
-}
-
-function extractNameFromText(
-	value: string,
-	phone: string | null,
-	birthDate: string | null,
-) {
-	const phoneMatch =
-		value.match(
-			/(?:\+7|7|8)[\s(.-]*\d{3}[\s). -]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}/,
-		) ?? value.match(/\b\d{3}[\s). -]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}\b/);
-	const dateMatch = value.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
-	const commentMatch =
-		/комментарий|примечание|жалоба|нужно|надо|боится|первичный|повторный/gi.exec(
-			value,
-		);
-	const cutAt = [phoneMatch?.index, dateMatch?.index, commentMatch?.index]
-		.filter((index): index is number => typeof index === "number" && index > 0)
-		.sort((left, right) => left - right)[0];
-	let cleaned = (typeof cutAt === "number" ? value.slice(0, cutAt) : value)
-		.replace(
-			/фио|пациент|клиент|телефон|номер|дата рождения|др|д\.р\.|комментарий|примечание/gi,
-			" ",
-		)
-		.replace(/[:=]/g, " ");
-	if (phone) cleaned = cleaned.replace(phone, " ");
-	const phoneDigits = phone?.replace(/\D/g, "");
-	if (phoneDigits) {
-		cleaned = cleaned.replace(
-			new RegExp(phoneDigits.split("").join("[\\s().-]*")),
-			" ",
-		);
-	}
-	if (birthDate) cleaned = cleaned.replace(birthDate, " ");
-	cleaned = cleaned
-		.replace(/(?:\+?\d[\s().-]*){10,16}/g, " ")
-		.replace(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g, " ");
-	const words = cleaned
-		.split(/\s+/)
-		.map((part) => part.trim())
-		.filter((part) => /^[A-Za-zА-Яа-яЁё-]{2,}$/.test(part));
-	return words.slice(0, 4).join(" ") || null;
-}
-
-function normalizeImportText(input: ImportPreviewRequest) {
-	const lines = input.rawText
-		.split(/\r?\n/)
-		.map((line) => line.trim())
-		.filter(Boolean);
-	if (!lines.length) return input.rawText;
-	if (hasKnownHeader(lines[0] ?? "")) return input.rawText;
-
-	const rows = lines.map((line) => {
-		const phone = extractPhoneFromText(line);
-		const rawDate = extractDateFromText(line);
-		const birthDate = normalizeDate(rawDate);
-		const fullName = extractNameFromText(line, phone, rawDate);
-		const notes = line;
-		return [fullName, phone, birthDate, notes].map(escapeCsvCell).join(";");
-	});
-
-	return ["ФИО;Телефон;Дата рождения;Комментарий", ...rows].join("\n");
-}
-
 export async function buildPatientImportIntake(
 	orgId: string,
 	input: ImportPreviewRequest,
 	existingTx?: TenantDb,
 ): Promise<ImportIntakeResponse> {
-	const normalizedText = normalizeImportText(input);
+	const normalizedText = normalizePatientImportText(input.rawText);
 	const notes = [
 		"Сначала выполняется распознавание полей, затем preview. Запись в базу только после подтверждения.",
 		"Поддержаны табличные выгрузки, вставка из Excel, свободный текст, OCR-текст с фото журнала и надиктовка.",
@@ -259,7 +118,7 @@ export async function buildPatientImportPreview(
 	input: ImportPreviewRequest,
 	executor?: TenantDb,
 ): Promise<ImportPreviewResponse> {
-	const normalizedRawText = normalizeImportText(input);
+	const normalizedRawText = normalizePatientImportText(input.rawText);
 	const lines = normalizedRawText
 		.split(/\r?\n/)
 		.map((line) => line.trim())
@@ -274,13 +133,12 @@ export async function buildPatientImportPreview(
 		return emptyPreview(input.sourceName);
 	}
 
-	const delimiter = detectDelimiter(headerLine);
-	const headerCells = splitLine(headerLine, delimiter).map(normalizeHeader);
+	const delimiter = detectTextDelimiter(headerLine);
+	const headerCells = splitLine(headerLine, delimiter).map(normalizeTextHeader);
 	const mappedHeaders = headerCells.map(
-		(header) => headerAliases[header] ?? null,
+		(header) => PATIENT_HEADER_FIELD_ALIASES[header] ?? null,
 	);
 
-	// Предварительно разбираем строки, чтобы искать дубли только по ключам батча под FORCE RLS
 	const parsedRows: ImportPreviewRow[] = [];
 	const candidatePhoneSuffixes = new Set<string>();
 	const candidateNames = new Set<string>();
@@ -302,9 +160,9 @@ export async function buildPatientImportPreview(
 			if (!field) return;
 			const value = cells[cellIndex]?.trim() || null;
 			if (field === "phone") {
-				row.phone = normalizePhone(value);
+				row.phone = sanitizePhoneValue(value).primaryPhone ?? normalizePhone(value);
 			} else if (field === "birthDate") {
-				row.birthDate = normalizeDate(value);
+				row.birthDate = sanitizeDateValue(value, { rejectFuture: true }).dateIso ?? normalizeDate(value);
 			} else {
 				row[field] = value;
 			}
@@ -382,19 +240,12 @@ export async function buildPatientImportPreview(
 			row.status = "blocked";
 			row.warnings.push("Нет ФИО пациента");
 		}
-
-		/**
-		 * Отсутствие телефона — предупреждение, а НЕ причина не переносить пациента.
-		 */
 		if (!row.phone) {
 			row.warnings.push(
 				"Нет телефона для связи — пациент будет перенесён, напоминания отправлять будет некуда",
 			);
 		}
 
-		/**
-		 * Дедупликация как против уже существующей базы клиники, так и внутри самого загруженного файла.
-		 */
 		const normalizedRowName = row.fullName?.trim().toLowerCase() ?? "";
 		if (row.phone && (knownPhones.has(row.phone) || seenFilePhones.has(row.phone))) {
 			row.status = row.status === "blocked" ? "blocked" : "warning";
@@ -402,57 +253,38 @@ export async function buildPatientImportPreview(
 				"Возможный дубль по телефону — карточка не будет создана повторно",
 			);
 		}
-
 		if (normalizedRowName && (knownNames.has(normalizedRowName) || seenFileNames.has(normalizedRowName))) {
 			row.status = row.status === "blocked" ? "blocked" : "warning";
 			row.warnings.push(
 				"Возможный дубль по ФИО — карточка не будет создана повторно",
 			);
 		}
-
 		if (row.phone) seenFilePhones.add(row.phone);
 		if (normalizedRowName) seenFileNames.add(normalizedRowName);
-
 		rows.push(row);
 	}
 
-	const response = {
+	return importPreviewResponseSchema.parse({
 		sourceName: input.sourceName,
 		totalRows: rows.length,
 		readyRows: rows.filter((row) => row.status === "ready").length,
 		warningRows: rows.filter((row) => row.status === "warning").length,
 		blockedRows: rows.filter((row) => row.status === "blocked").length,
 		rows,
-	};
-
-	return importPreviewResponseSchema.parse(response);
+	});
 }
 
-/**
- * Организация берётся из проверенного токена запроса.
- *
- * БЫЛО во всех трёх обработчиках:
- *
- *     const [org] = await db.select().from(organizations).limit(1);
- *
- * — первая строка таблицы организаций, без всякой связи с тем, кто прислал
- * запрос. На одной клинике в базе это работает и потому не бросается в глаза.
- * Как только клиник становится две, администратор второй клиники загружает
- * выгрузку своих пациентов в базу первой: `limit(1)` без `order by` возвращает
- * то, что отдаст планировщик, а изоляции арендаторов нет вовсе.
- *
- * requireClinicalReadContext/MutationContext возвращают organizationId, извлечённый
- * из подписанного токена, и сами отвечают клиенту при отказе.
- */
 export async function registerImportRoutes(app: FastifyInstance) {
+	const importAuthOptions = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+
 	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imports/patients/intake",
 		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: importAuthOptions,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalReadContext(
 				request,
@@ -467,8 +299,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 				"Импорт пациентов не проверен: передайте текст, таблицу или распознанную диктовку с названием источника.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return await buildPatientImportIntake(organizationId, input, tx);
+			return await buildPatientImportIntake(organizationId, parsed.data, tx);
 		},
 	});
 
@@ -476,10 +307,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/imports/patients/preview",
 		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: importAuthOptions,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalReadContext(
 				request,
@@ -494,8 +322,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 				"Предпросмотр импорта пациентов не построен: передайте непустой текст или табличную выгрузку до 120000 символов.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return await buildPatientImportPreview(organizationId, input, tx);
+			return await buildPatientImportPreview(organizationId, parsed.data, tx);
 		},
 	});
 
@@ -503,10 +330,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/imports/patients/commit",
 		permission: { anyOf: ["patients.write", "settings.write"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
+		authOptions: importAuthOptions,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalMutationContext(
@@ -522,8 +346,174 @@ export async function registerImportRoutes(app: FastifyInstance) {
 				"Импорт пациентов не выполнен: повторно передайте ту же непустую выгрузку перед записью.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			const input = parsed.data;
-			return await commitPatientImport(organizationId, input, tx);
+			return await commitPatientImport(organizationId, parsed.data, tx);
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "POST",
+		path: "/api/imports/torture/dry-run",
+		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
+		authOptions: importAuthOptions,
+		bodySchema: tortureImportRequestSchema,
+		validationErrorCode: "ImportTortureValidationError",
+		validationErrorMessage: "Некорректные параметры сухого прогона миграции.",
+		handler: async ({ organizationId, body, request }) => {
+			const { sanitized, reconciliation } = await runTortureSanitizationAndReconcile(body);
+			const trojanAudit = buildTrojanRevenueAuditFromSanitized({
+				clinicName: body.clinicName,
+				sourceSystem: body.sourceSystem,
+				clinicTimezone: body.clinicTimezone,
+				referenceDateIso: body.referenceDateIso,
+				sanitized,
+			});
+			if (!reconciliation.canApproveCutover) {
+				request.log.warn(
+					{
+						organizationId,
+						deltaAdvancesKopecks: reconciliation.deltaAdvancesKopecks.toString(),
+						deltaDebtsKopecks: reconciliation.deltaDebtsKopecks.toString(),
+					},
+					"Dry-run reconciliation detected money delta; cutover blocked",
+				);
+			}
+			return {
+				ok: true,
+				organizationId,
+				sanitization: {
+					sourceName: sanitized.report.sourceName,
+					detectedEncoding: sanitized.report.detectedEncoding,
+					encodingConfidence: sanitized.report.encodingConfidence,
+					totalInputPatients: sanitized.report.totalInputPatients,
+					sanitizedPatientsCount: sanitized.report.sanitizedPatientsCount,
+					quarantinedPatientsCount: sanitized.report.quarantinedPatientsCount,
+					duplicatesMergedCount: sanitized.report.duplicatesMergedCount,
+					countsByHazard: sanitized.report.countsByHazard,
+					warningsCount: sanitized.report.warnings.length,
+					warnings: sanitized.report.warnings.slice(0, 50),
+				},
+				reconciliation: serializeDryRunReconciliationJson(reconciliation),
+				trojanAudit: serializeTrojanRevenueAuditJson(trojanAudit),
+			};
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "POST",
+		path: "/api/imports/torture/reconciliation.pdf",
+		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
+		authOptions: importAuthOptions,
+		bodySchema: tortureImportRequestSchema,
+		validationErrorCode: "ImportTortureValidationError",
+		validationErrorMessage: "Некорректные параметры генерации Акта Сверки.",
+		handler: async ({ body, reply }) => {
+			const { reconciliation } = await runTortureSanitizationAndReconcile(body);
+			const pdfBuffer = buildDryRunReconciliationPdfBuffer(reconciliation);
+			return reply
+				.header("Content-Type", "application/pdf")
+				.header("Content-Disposition", 'attachment; filename="dente-reconciliation-act.pdf"')
+				.send(pdfBuffer);
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "POST",
+		path: "/api/imports/torture/revenue-audit.pdf",
+		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
+		authOptions: importAuthOptions,
+		bodySchema: tortureImportRequestSchema,
+		validationErrorCode: "ImportTortureValidationError",
+		validationErrorMessage: "Некорректные параметры генерации аудита выручки.",
+		handler: async ({ body, reply }) => {
+			const { sanitized } = await runTortureSanitizationAndReconcile(body);
+			const trojanAudit = buildTrojanRevenueAuditFromSanitized({
+				clinicName: body.clinicName,
+				sourceSystem: body.sourceSystem,
+				clinicTimezone: body.clinicTimezone,
+				referenceDateIso: body.referenceDateIso,
+				sanitized,
+			});
+			const pdfBuffer = buildTrojanAuditPdfBuffer(trojanAudit);
+			return reply
+				.header("Content-Type", "application/pdf")
+				.header("Content-Disposition", 'attachment; filename="dente-trojan-revenue-audit.pdf"')
+				.send(pdfBuffer);
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/imports/torture/commit",
+		permission: { anyOf: ["patients.write", "settings.write"] },
+		authOptions: importAuthOptions,
+		idempotency: "optional_header",
+		bodySchema: tortureImportRequestSchema,
+		validationErrorCode: "ImportTortureValidationError",
+		validationErrorMessage: "Некорректные данные для фиксации миграции.",
+		handler: async ({ tx, organizationId, body, request, reply }) => {
+			const { sanitized, reconciliation } = await runTortureSanitizationAndReconcile(body);
+			if (!reconciliation.canApproveCutover) {
+				request.log.warn(
+					{ organizationId, blockers: reconciliation.blockers },
+					"Torture migration commit blocked by reconciliation gate",
+				);
+				return reply.code(409).send({
+					error: "CUTOVER_RECONCILIATION_BLOCKED",
+					message: "Переключение заблокировано: Акт Сверки выявил расхождение сумм авансов или долгов.",
+					reconciliation: serializeDryRunReconciliationJson(reconciliation),
+				});
+			}
+
+			const readyPatients = sanitized.patients.filter(
+				(p) => !p.quarantined && p.fullName !== "Не указано",
+			);
+			const importedPatientIds: string[] = [];
+			const batchSize = 200;
+			for (let offset = 0; offset < readyPatients.length; offset += batchSize) {
+				const chunk = readyPatients.slice(offset, offset + batchSize);
+				const payloads = chunk.map((p) => ({
+					organizationId,
+					fullName: p.fullName,
+					birthDate: p.birthDate,
+					phone: p.phone,
+					email: p.email,
+					notes: p.notes,
+					status: "active" as const,
+				}));
+				const inserted = await tx.insert(patients).values(payloads).returning();
+				importedPatientIds.push(...inserted.map((row) => row.id));
+			}
+
+			const [batch] = await tx
+				.insert(importBatches)
+				.values({
+					organizationId,
+					sourceName: body.sourceName,
+					status: "completed",
+					totalRows: sanitized.report.totalInputPatients,
+					importedRows: importedPatientIds.length,
+					skippedRows: sanitized.report.totalInputPatients - importedPatientIds.length,
+					warningRows: sanitized.report.warnings.length,
+					blockedRows: sanitized.report.quarantinedPatientsCount,
+				})
+				.returning();
+
+			if (batch) {
+				await tx.insert(auditEvents).values({
+					organizationId,
+					entityType: "import_batch",
+					entityId: batch.id,
+					action: "torture_import_committed",
+					reason: `Санированный перенос (${body.sourceName}): перенесено ${importedPatientIds.length}, объединено дублей ${sanitized.report.duplicatesMergedCount}, дельта 0,00 руб.`,
+				});
+			}
+
+			return {
+				ok: true,
+				importedCount: importedPatientIds.length,
+				duplicatesMergedCount: sanitized.report.duplicatesMergedCount,
+				reconciliation: serializeDryRunReconciliationJson(reconciliation),
+			};
 		},
 	});
 }
@@ -536,12 +526,6 @@ export async function commitPatientImport(
 	const runCommit = async (tx: TenantDb) => {
 		const preview = await buildPatientImportPreview(orgId, input, tx);
 		const importedPatientIds: string[] = [];
-		/**
-		 * Импортируются строки со статусом ready. Пациент без телефона теперь
-		 * получает ready с предупреждением (см. buildPatientImportPreview), поэтому
-		 * он переносится, а не теряется молча. Статус warning остался только за
-		 * дублями — их пропуск и есть желаемое поведение.
-		 */
 		const validRows = preview.rows.filter(
 			(row) => row.status === "ready" && row.fullName,
 		);

@@ -171,6 +171,367 @@
         "x-dente-permission": "analytics.fraud_audit"
       }
     },
+    "/api/acquiring/payments": {
+      "post": {
+        "operationId": "post_api_acquiring_payments",
+        "tags": [
+          "acquiring"
+        ],
+        "summary": "POST /api/acquiring/payments",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "provider": {},
+                  "patientId": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "invoiceId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "visitId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "amountKopecks": {
+                    "type": {},
+                    "exclusiveMinimum": {}
+                  },
+                  "currencyCode": {},
+                  "description": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "customerEmail": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "customerPhone": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "returnUrl": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "failUrl": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "notificationUrl": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "preferSbpQr": {
+                    "type": {}
+                  },
+                  "isAdvanceDeposit": {
+                    "type": {}
+                  },
+                  "fiscalizationOwner": {}
+                },
+                "required": [
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:127",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/acquiring/payments/{provider}/{providerPaymentId}/refund": {
+      "post": {
+        "operationId": "post_api_acquiring_payments_by_providerby_by_providerPaymentIdby_refund",
+        "tags": [
+          "acquiring"
+        ],
+        "summary": "POST /api/acquiring/payments/{provider}/{providerPaymentId}/refund",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providerPaymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "minLength": {},
+              "maxLength": {}
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "refundKopecks": {
+                    "type": {},
+                    "exclusiveMinimum": {}
+                  },
+                  "reason": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "fiscalizationOwner": {}
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:282",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/acquiring/payments/{provider}/{providerPaymentId}/status": {
+      "get": {
+        "operationId": "get_api_acquiring_payments_by_providerby_by_providerPaymentIdby_status",
+        "tags": [
+          "acquiring"
+        ],
+        "summary": "GET /api/acquiring/payments/{provider}/{providerPaymentId}/status",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providerPaymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "minLength": {},
+              "maxLength": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:217",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.read"
+      }
+    },
+    "/api/acquiring/probe/{provider}": {
+      "post": {
+        "operationId": "post_api_acquiring_probe_by_providerby",
+        "tags": [
+          "acquiring"
+        ],
+        "summary": "POST /api/acquiring/probe/{provider}",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:356",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.write"
+      }
+    },
+    "/api/acquiring/webhooks/{provider}": {
+      "post": {
+        "operationId": "post_api_acquiring_webhooks_by_providerby",
+        "tags": [
+          "acquiring"
+        ],
+        "summary": "POST /api/acquiring/webhooks/{provider}",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "webhook_route",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:413",
+        "x-dente-mounted": true
+      }
+    },
     "/api/agent/ambient-evidence": {
       "get": {
         "operationId": "get_api_agent_ambient_evidence",
@@ -29537,7 +29898,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/imports.ts:502",
+        "x-dente-source": "apps/api/src/routes/imports.ts:329",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(patients.write|settings.write)"
       }
@@ -29579,7 +29940,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/imports.ts:448",
+        "x-dente-source": "apps/api/src/routes/imports.ts:283",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(patients.read|patients.write|settings.write)"
       }
@@ -29621,7 +29982,230 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/imports.ts:475",
+        "x-dente-source": "apps/api/src/routes/imports.ts:306",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(patients.read|patients.write|settings.write)"
+      }
+    },
+    "/api/imports/torture/commit": {
+      "post": {
+        "operationId": "post_api_imports_torture_commit",
+        "tags": [
+          "imports"
+        ],
+        "summary": "POST /api/imports/torture/commit",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/imports.ts:444",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(patients.write|settings.write)"
+      }
+    },
+    "/api/imports/torture/dry-run": {
+      "post": {
+        "operationId": "post_api_imports_torture_dry_run",
+        "tags": [
+          "imports"
+        ],
+        "summary": "POST /api/imports/torture/dry-run",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/imports.ts:353",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(patients.read|patients.write|settings.write)"
+      }
+    },
+    "/api/imports/torture/reconciliation.pdf": {
+      "post": {
+        "operationId": "post_api_imports_torture_reconciliation_pdf",
+        "tags": [
+          "imports"
+        ],
+        "summary": "POST /api/imports/torture/reconciliation.pdf",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/imports.ts:401",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(patients.read|patients.write|settings.write)"
+      }
+    },
+    "/api/imports/torture/revenue-audit.pdf": {
+      "post": {
+        "operationId": "post_api_imports_torture_revenue_audit_pdf",
+        "tags": [
+          "imports"
+        ],
+        "summary": "POST /api/imports/torture/revenue-audit.pdf",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/imports.ts:419",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(patients.read|patients.write|settings.write)"
       }
@@ -94200,16 +94784,16 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1139,
-    "totalOperations": 1644,
-    "uniquePaths": 1395,
+    "scannedRouteFiles": 1141,
+    "totalOperations": 1653,
+    "uniquePaths": 1404,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 501,
-      "tenant_mutation": 625,
-      "stream_route": 275,
+      "tenant_query": 504,
+      "tenant_mutation": 626,
+      "stream_route": 279,
       "public_route": 215,
-      "webhook_route": 25,
+      "webhook_route": 26,
       "websocket_upgrade": 3,
       "raw_http": 0
     },
