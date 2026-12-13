@@ -121,7 +121,7 @@ function hasChannelCredentialsConfigured(
 		case "telegram":
 			return Boolean(credentials.telegramBotToken);
 		case "whatsapp":
-			return Boolean(credentials.whatsapp);
+			return Boolean(credentials.whatsapp || credentials.whatsappBridge);
 		case "sms":
 			return Boolean(credentials.sms);
 		case "email":
@@ -370,6 +370,18 @@ export async function processRow(
 		return "deferred";
 	}
 
+	if (
+		(settings.rfMessengersOnly || credentials.rfMessengersOnly) &&
+		(channel === "whatsapp" || channel === "telegram")
+	) {
+		await markSuppressed(
+			row,
+			"Режим «Только отечественные каналы» (rfMessengersOnly): отправка через WhatsApp и Telegram отключена.",
+			now,
+		);
+		return "suppressed";
+	}
+
 	const attempt = row.attempts + 1;
 	const persistedReplyMarkup =
 		channel === "telegram"
@@ -475,6 +487,12 @@ export async function processRow(
 			) {
 				const nextChannel = settings.channelFallback[nextIdx];
 				if (!nextChannel || !isMachineDeliverableChannel(nextChannel)) continue;
+				if (
+					credentials.rfMessengersOnly &&
+					(nextChannel === "whatsapp" || nextChannel === "telegram")
+				) {
+					continue;
+				}
 				if (!hasChannelCredentialsConfigured(nextChannel, credentials)) continue;
 
 				if (!isTransactionalReply) {

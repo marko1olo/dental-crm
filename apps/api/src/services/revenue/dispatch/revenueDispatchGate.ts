@@ -164,6 +164,7 @@ export async function enqueueViaRevenueDispatchGate(
 						"autopilot.general.quiet_hours_end",
 						"autopilot.general.rf_holidays_suppress_marketing",
 						"autopilot.general.max_marketing_per_week",
+						"integrations.messengers.rf_messengers_only",
 					],
 				}),
 				resolveCommunicationSettings(input.organizationId, tx),
@@ -189,6 +190,9 @@ export async function enqueueViaRevenueDispatchGate(
 		const rfHolidaysSuppress =
 			effectiveSettings["autopilot.general.rf_holidays_suppress_marketing"]
 				?.value !== false;
+		const rfMessengersOnly =
+			effectiveSettings["integrations.messengers.rf_messengers_only"]
+				?.value === true || credentials.rfMessengersOnly === true;
 		const maxMarketingPerWeekRaw =
 			effectiveSettings["autopilot.general.max_marketing_per_week"]?.value;
 		const maxMarketingPerWeek =
@@ -209,6 +213,7 @@ export async function enqueueViaRevenueDispatchGate(
 				scope,
 				credentials,
 				allowUnconfiguredFallback: input.allowUnconfiguredChannelFallback,
+				rfMessengersOnly,
 			});
 			if (!best.ok) {
 				return { ok: false, blockedReason: best.reason };
@@ -218,6 +223,15 @@ export async function enqueueViaRevenueDispatchGate(
 		} else {
 			if (requestedChannel === "auto" || requestedChannel === "push") {
 				resolvedChannel = "sms";
+			} else if (
+				rfMessengersOnly &&
+				(requestedChannel === "whatsapp" || requestedChannel === "telegram")
+			) {
+				return {
+					ok: false,
+					blockedReason:
+						"Режим «Только отечественные каналы» (rfMessengersOnly): отправка в WhatsApp/Telegram отключена.",
+				};
 			} else {
 				resolvedChannel = requestedChannel;
 			}

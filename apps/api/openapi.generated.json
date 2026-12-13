@@ -15033,6 +15033,291 @@
         "x-dente-permission": "clinical.write"
       }
     },
+    "/api/communications/bridges/wazzup24/webhooks/setup": {
+      "post": {
+        "operationId": "post_api_communications_bridges_wazzup24_webhooks_setup",
+        "tags": [
+          "communications"
+        ],
+        "summary": "POST /api/communications/bridges/wazzup24/webhooks/setup",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "webhooksUri": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "messagesAndStatuses": {
+                    "type": {}
+                  },
+                  "contactsAndDealsCreation": {
+                    "type": {}
+                  },
+                  "messagesAndStatusesOnlyOnAnswer": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:200",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.write"
+      }
+    },
+    "/api/communications/bridges/webhooks/{provider}": {
+      "post": {
+        "operationId": "post_api_communications_bridges_webhooks_by_providerby",
+        "tags": [
+          "communications"
+        ],
+        "summary": "POST /api/communications/bridges/webhooks/{provider}",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "webhook_route",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:300",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/communications/bridges/{provider}/probe": {
+      "post": {
+        "operationId": "post_api_communications_bridges_by_providerby_probe",
+        "tags": [
+          "communications"
+        ],
+        "summary": "POST /api/communications/bridges/{provider}/probe",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:250",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(settings.read|communications.read)"
+      }
+    },
+    "/api/communications/bridges/{provider}/send": {
+      "post": {
+        "operationId": "post_api_communications_bridges_by_providerby_send",
+        "tags": [
+          "communications"
+        ],
+        "summary": "POST /api/communications/bridges/{provider}/send",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "patientId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "recipient": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "channel": {},
+                  "text": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "mediaUrl": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "fileName": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "scope": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "isCampaignOrBulk": {
+                    "type": {}
+                  },
+                  "enforceQuietHoursForService": {
+                    "type": {}
+                  },
+                  "requireExplicitMessengerConsent": {
+                    "type": {}
+                  },
+                  "templateId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "templateValues": {
+                    "type": {},
+                    "items": {
+                      "type": {},
+                      "maxLength": {}
+                    },
+                    "maxItems": {}
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts:108",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.write"
+      }
+    },
     "/api/communications/campaigns": {
       "get": {
         "operationId": "get_api_communications_campaigns",
@@ -94784,16 +95069,16 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1141,
-    "totalOperations": 1653,
-    "uniquePaths": 1404,
+    "scannedRouteFiles": 1142,
+    "totalOperations": 1657,
+    "uniquePaths": 1408,
     "duplicateCount": 3,
     "factoryBreakdown": {
       "tenant_query": 504,
       "tenant_mutation": 626,
-      "stream_route": 279,
+      "stream_route": 282,
       "public_route": 215,
-      "webhook_route": 26,
+      "webhook_route": 27,
       "websocket_upgrade": 3,
       "raw_http": 0
     },

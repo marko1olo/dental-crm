@@ -12,10 +12,12 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { registerCampaignAndBroadcastHandlers } from "./campaignAndBroadcastHandlers.js";
 import { registerMessagingServiceHandlers } from "./messagingServiceHandlers.js";
+import { registerMessengerBridgeRoutes } from "./messengerBridgeRoutes.js";
 
 export * from "./types.js";
 export * from "./messagingServiceHandlers.js";
 export * from "./campaignAndBroadcastHandlers.js";
+export * from "./messengerBridgeRoutes.js";
 
 /**
  * Registers all omnichannel clinical communication routes on the Fastify instance.
@@ -25,6 +27,7 @@ export async function registerCommunicationRoutes(
 ): Promise<void> {
 	await registerMessagingServiceHandlers(app);
 	await registerCampaignAndBroadcastHandlers(app);
+	await registerMessengerBridgeRoutes(app);
 }
 
 /**

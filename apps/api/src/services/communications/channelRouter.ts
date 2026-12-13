@@ -12,7 +12,6 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	denteMaxBotConfigs,
@@ -21,7 +20,13 @@ import {
 	denteVkBotConfigs,
 	denteWhatsappBotConfigs,
 } from "../../db/schema.js";
+import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	createMessengerBridgeAdapter,
+	resolveActiveWhatsappBridgeInTx,
+	type ResolvedClinicMessengerBridgeContext,
+} from "./bridges/index.js";
 import {
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
@@ -96,6 +101,8 @@ export type ChannelCredentialSet = {
 	 */
 	readonly maxBotToken: string | null;
 	readonly vkGroupToken: string | null;
+	readonly whatsappBridge?: ResolvedClinicMessengerBridgeContext | null | undefined;
+	readonly rfMessengersOnly?: boolean | undefined;
 };
 
 /**
@@ -198,6 +205,25 @@ export async function resolveChannelCredentials(
 				.where(eq(denteVkBotConfigs.organizationId, organizationId))
 				.limit(1);
 
+			const [rfOnlyRow] = await tx
+				.select({ valueJson: clinicSettingsV2.valueJson })
+				.from(clinicSettingsV2)
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, organizationId),
+						eq(
+							clinicSettingsV2.settingKey,
+							"integrations.messengers.rf_messengers_only",
+						),
+					),
+				)
+				.limit(1);
+			const rfMessengersOnly = rfOnlyRow?.valueJson === true;
+			const whatsappBridge = await resolveActiveWhatsappBridgeInTx(
+				tx,
+				organizationId,
+			);
+
 			const [
 				tgVaultToken,
 				smsProvider,
@@ -239,6 +265,8 @@ export async function resolveChannelCredentials(
 				telegramConfig: tg,
 				maxConfig: max,
 				vkConfig: vk,
+				rfMessengersOnly,
+				whatsappBridge,
 				vault: {
 					tgVaultToken,
 					smsProvider,
@@ -259,7 +287,15 @@ export async function resolveChannelCredentials(
 				},
 			};
 		};
-	const { whatsappConfig, telegramConfig, maxConfig, vkConfig, vault } = externalTx
+	const {
+		whatsappConfig,
+		telegramConfig,
+		maxConfig,
+		vkConfig,
+		rfMessengersOnly,
+		whatsappBridge,
+		vault,
+	} = externalTx
 		? await loadFromTx(externalTx)
 		: await withTenantReadCtx(organizationId, loadFromTx);
 
@@ -349,6 +385,8 @@ export async function resolveChannelCredentials(
 						organizationId,
 					)
 				: null) ?? vault.vkVaultToken,
+		whatsappBridge,
+		rfMessengersOnly,
 	};
 }
 
@@ -437,6 +475,15 @@ export async function sendThroughChannel(
 	request: ChannelSendRequest,
 	credentials: ChannelCredentialSet,
 ): Promise<ChannelSendResult> {
+	if (
+		credentials.rfMessengersOnly &&
+		(request.channel === "whatsapp" || request.channel === "telegram")
+	) {
+		return notConfigured(
+			"Режим «Только отечественные каналы» (rfMessengersOnly): отправка через WhatsApp и Telegram отключена. Используйте MAX, VK или SMS.",
+		);
+	}
+
 	switch (request.channel) {
 		case "sms": {
 			if (!credentials.sms)
@@ -493,6 +540,45 @@ export async function sendThroughChannel(
 		}
 
 		case "whatsapp": {
+			if (credentials.whatsappBridge) {
+				const bridgeAdapter = createMessengerBridgeAdapter(
+					credentials.whatsappBridge.providerConfig,
+				);
+				return runWithChannelBreaker("whatsapp", async () => {
+					const bridgeResult = await bridgeAdapter.sendText({
+						to: request.recipientAddress,
+						text: request.body,
+						channel: "whatsapp",
+						...(request.idempotencyKey
+							? { crmMessageId: request.idempotencyKey }
+							: {}),
+						...(request.templateName
+							? { templateId: request.templateName }
+							: {}),
+						...(request.templateParameters
+							? { templateValues: request.templateParameters }
+							: {}),
+					});
+					return bridgeResult.ok
+						? {
+								ok: true,
+								providerMessageId: bridgeResult.providerMessageId,
+								segments: bridgeResult.segments ?? null,
+							}
+						: {
+								ok: false,
+								errorClass:
+									bridgeResult.errorClass === "consent_required" ||
+									bridgeResult.errorClass === "rf_messengers_only_blocked" ||
+									bridgeResult.errorClass === "quiet_hours_blocked" ||
+									bridgeResult.errorClass === "ssrf_blocked"
+										? "bad_request"
+										: bridgeResult.errorClass,
+								errorMessage: bridgeResult.errorMessage,
+							};
+				});
+			}
+
 			if (!credentials.whatsapp)
 				return notConfigured(
 					"WhatsApp не настроен: нет Phone Number ID и токена доступа.",

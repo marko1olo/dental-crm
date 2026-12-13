@@ -41,6 +41,7 @@ export type ResolvedCommunicationSettings = QuietHoursSettings &
 		readonly appointmentReminderEnabled: boolean;
 		readonly appointmentReminderLeadHours: number[];
 		readonly appointmentReminderWindowMinutes: number;
+		readonly rfMessengersOnly?: boolean | undefined;
 	};
 
 /**

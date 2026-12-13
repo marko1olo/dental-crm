@@ -34,7 +34,7 @@ function isChannelCredsAvailable(
 		case "max":
 			return Boolean(credentials.maxBotToken);
 		case "whatsapp":
-			return Boolean(credentials.whatsapp);
+			return Boolean(credentials.whatsapp || credentials.whatsappBridge);
 		case "vk":
 			return Boolean(credentials.vkGroupToken);
 		case "sms":
@@ -81,8 +81,25 @@ export async function resolveBestChannelForPatient(
 		readonly scope: CommunicationConsentScope;
 		readonly credentials: ChannelCredentialSet;
 		readonly allowUnconfiguredFallback?: boolean | undefined;
+		readonly rfMessengersOnly?: boolean | undefined;
 	},
 ): Promise<ResolvedPatientChannel | UnresolvedPatientChannel> {
+	const rfOnly =
+		params.rfMessengersOnly ?? params.credentials.rfMessengersOnly === true;
+	const isBlockedByRfOnly = (ch: RequestedDispatchChannel): boolean =>
+		rfOnly && (ch === "whatsapp" || ch === "telegram");
+
+	if (
+		params.requestedChannel !== "auto" &&
+		params.requestedChannel !== "push" &&
+		isBlockedByRfOnly(params.requestedChannel)
+	) {
+		return {
+			ok: false,
+			reason:
+				"Режим «Только отечественные каналы» (rfMessengersOnly): отправка через WhatsApp и Telegram отключена. Используйте MAX, VK или SMS.",
+		};
+	}
 	const consentRows = await tx
 		.select({
 			channel: patientCommunicationConsents.channel,
@@ -109,6 +126,10 @@ export async function resolveBestChannelForPatient(
 	for (const candidate of candidates) {
 		// В текущей схеме PG18 enum communication_channel нет push-канала — каскад честно идёт в мессенджеры/SMS
 		if (candidate === "push" || candidate === "auto") {
+			continue;
+		}
+		if (isBlockedByRfOnly(candidate)) {
+			reasons.push(`${candidate}: отключено режимом только отечественных каналов`);
 			continue;
 		}
 		const concreteChannel: CommunicationChannelCode = candidate;

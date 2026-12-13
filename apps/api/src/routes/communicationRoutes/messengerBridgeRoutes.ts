@@ -1,0 +1,340 @@
+/**
+ * messengerBridgeRoutes.ts — HTTP & Webhook Routes for RF Messenger Bridges (W49C / H-23).
+ *
+ * Exposes:
+ * - POST /api/communications/bridges/webhooks/:provider    (`defineWebhookRoute`, timingSafeEqual verified, 0 TX on HTTP)
+ * - POST /api/communications/bridges/:provider/send        (`defineStreamRoute`, Idempotency-Key UUIDv7, TX-split)
+ * - POST /api/communications/bridges/wazzup24/webhooks/setup (`defineStreamRoute`, PATCH /v3/webhooks)
+ * - POST /api/communications/bridges/:provider/probe       (`defineStreamRoute`, live connectivity probe)
+ */
+
+import { Readable } from "node:stream";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import {
+	defineStreamRoute,
+	defineWebhookRoute,
+} from "../../core/routeFactories.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { isValidUuid } from "../../utils/httpIdempotency.js";
+import {
+	bridgeMessageChannelSchema,
+	configureWazzupWebhooksService,
+	isPlainRecord,
+	MessengerBridgeError,
+	messengerBridgeProviderSchema,
+	type ProcessBridgeWebhookDeps,
+	probeMessengerBridgeHealthService,
+	processBridgeWebhookService,
+	sendViaMessengerBridgeService,
+} from "../../services/communications/bridges/index.js";
+
+const BRIDGE_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const providerParamSchema = z
+	.object({
+		provider: messengerBridgeProviderSchema,
+	})
+	.strict();
+
+const bridgeSendBodySchema = z
+	.object({
+		patientId: z.string().uuid().optional().nullable(),
+		recipient: z.string().trim().min(3).max(160),
+		channel: bridgeMessageChannelSchema.optional(),
+		text: z.string().trim().max(4096).optional(),
+		mediaUrl: z.string().url().max(1024).optional(),
+		fileName: z.string().trim().min(1).max(255).optional(),
+		scope: z.enum(["service", "marketing"]).optional(),
+		isCampaignOrBulk: z.boolean().optional(),
+		enforceQuietHoursForService: z.boolean().optional(),
+		requireExplicitMessengerConsent: z.boolean().optional(),
+		templateId: z.string().trim().min(1).max(160).optional(),
+		templateValues: z.array(z.string().max(512)).max(20).optional(),
+	})
+	.strict()
+	.refine((val) => Boolean(val.text || val.mediaUrl), {
+		message: "Необходимо указать text или mediaUrl для отправки сообщения.",
+	});
+
+const wazzupWebhookSetupBodySchema = z
+	.object({
+		webhooksUri: z.string().url().max(512),
+		messagesAndStatuses: z.boolean().optional(),
+		contactsAndDealsCreation: z.boolean().optional(),
+		messagesAndStatusesOnlyOnAnswer: z.boolean().optional(),
+	})
+	.strict();
+
+const rawBridgeWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
+
+function extractRawBodyBuffer(request: FastifyRequest): Buffer {
+	const captured = rawBridgeWebhookBuffers.get(request);
+	if (captured) return captured;
+	if (Buffer.isBuffer(request.body)) return request.body;
+	if (typeof request.body === "string") {
+		return Buffer.from(request.body, "utf8");
+	}
+	return Buffer.from(JSON.stringify(request.body ?? {}), "utf8");
+}
+
+function toParsedWebhookBody(
+	body: unknown,
+	rawBuffer: Buffer,
+): Record<string, unknown> {
+	if (isPlainRecord(body)) return body;
+	const rawStr = rawBuffer.toString("utf8").trim();
+	if (rawStr.startsWith("{")) {
+		try {
+			const parsed: unknown = JSON.parse(rawStr);
+			if (isPlainRecord(parsed)) return parsed;
+		} catch {
+			return {};
+		}
+	}
+	return {};
+}
+
+export type MessengerBridgeRoutesDeps = ProcessBridgeWebhookDeps;
+
+export async function registerMessengerBridgeRoutes(
+	app: FastifyInstance,
+	deps: MessengerBridgeRoutesDeps = {},
+): Promise<void> {
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/communications/bridges/:provider/send",
+		permission: "communications.write",
+		authOptions: BRIDGE_AUTH_OPTIONS,
+		paramsSchema: providerParamSchema,
+		bodySchema: bridgeSendBodySchema,
+		handler: async ({ organizationId, params, body, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (!idempotencyKey || !isValidUuid(idempotencyKey)) {
+				return reply.status(400).send({
+					error: "IdempotencyKeyRequired",
+					message:
+						"Заголовок Idempotency-Key (UUID/UUIDv7) обязателен для отправки через мессенджер-мост.",
+				});
+			}
+			reply.header("Idempotency-Key", idempotencyKey);
+
+			try {
+				const outcome = await sendViaMessengerBridgeService(
+					{
+						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+					},
+					{
+						organizationId,
+						provider: params.provider,
+						channel: body.channel,
+						patientId: body.patientId,
+						recipientPhoneOrId: body.recipient,
+						text: body.text,
+						mediaUrl: body.mediaUrl,
+						fileName: body.fileName,
+						scope: body.scope,
+						crmMessageId: idempotencyKey,
+						isCampaignOrBulk: body.isCampaignOrBulk,
+						enforceQuietHoursForService: body.enforceQuietHoursForService,
+						requireExplicitMessengerConsent:
+							body.requireExplicitMessengerConsent,
+						templateId: body.templateId,
+						templateValues: body.templateValues,
+					},
+					deps,
+				);
+
+				if (!outcome.ok) {
+					return reply.status(outcome.statusCode).send({
+						ok: false,
+						error: outcome.errorCode,
+						message: outcome.message,
+						...(outcome.recommendedChannels
+							? { recommendedChannels: outcome.recommendedChannels }
+							: {}),
+						...(outcome.detectedTerms
+							? { detectedTerms: outcome.detectedTerms }
+							: {}),
+					});
+				}
+
+				return reply.status(outcome.statusCode).send({
+					ok: true,
+					provider: outcome.result.providerCode,
+					providerMessageId: outcome.result.providerMessageId,
+					crmMessageId: outcome.result.crmMessageId,
+					deduplicated: outcome.result.deduplicated,
+					antiBanDelayMs: outcome.antiBanDelayMs,
+					scheduledAtIso: outcome.scheduledAtIso,
+				});
+			} catch (err: unknown) {
+				if (err instanceof MessengerBridgeError) {
+					return reply.status(err.statusCode).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				request.log.warn(
+					{ organizationId, provider: params.provider, err },
+					"Messenger bridge send failed",
+				);
+				return reply.status(502).send({
+					ok: false,
+					error: "MessengerBridgeError",
+					message:
+						err instanceof Error
+							? err.message
+							: "Ошибка отправки через мессенджер-мост.",
+				});
+			}
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/communications/bridges/wazzup24/webhooks/setup",
+		permission: "settings.write",
+		authOptions: BRIDGE_AUTH_OPTIONS,
+		bodySchema: wazzupWebhookSetupBodySchema,
+		handler: async ({ organizationId, body, request, reply }) => {
+			try {
+				const setupResult = await configureWazzupWebhooksService(
+					{
+						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+					},
+					organizationId,
+					{
+						webhooksUri: body.webhooksUri,
+						subscriptions: {
+							messagesAndStatuses: body.messagesAndStatuses,
+							contactsAndDealsCreation: body.contactsAndDealsCreation,
+							messagesAndStatusesOnlyOnAnswer:
+								body.messagesAndStatusesOnlyOnAnswer,
+						},
+					},
+					deps,
+				);
+				return reply.status(200).send(setupResult);
+			} catch (err: unknown) {
+				if (err instanceof MessengerBridgeError) {
+					return reply.status(err.statusCode).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				request.log.warn(
+					{ organizationId, err },
+					"Failed to configure Wazzup24 webhooks",
+				);
+				return reply.status(502).send({
+					ok: false,
+					error: "WAZZUP24_WEBHOOK_SETUP_FAILED",
+					message:
+						err instanceof Error
+							? err.message
+							: "Ошибка настройки вебхука Wazzup24.",
+				});
+			}
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/communications/bridges/:provider/probe",
+		permission: { anyOf: ["settings.read", "communications.read"] },
+		authOptions: BRIDGE_AUTH_OPTIONS,
+		paramsSchema: providerParamSchema,
+		handler: async ({ organizationId, params, reply }) => {
+			try {
+				const probe = await probeMessengerBridgeHealthService(
+					{
+						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+					},
+					organizationId,
+					params.provider,
+					deps,
+				);
+				return reply.status(200).send(probe);
+			} catch (err: unknown) {
+				if (err instanceof MessengerBridgeError) {
+					return reply.status(err.statusCode).send({
+						ok: false,
+						providerCode: params.provider,
+						latencyMs: 0,
+						humanMessageRu: err.message,
+						errorCode: err.code,
+					});
+				}
+				return reply.status(502).send({
+					ok: false,
+					providerCode: params.provider,
+					latencyMs: 0,
+					humanMessageRu: "Ошибка проверки подключения мессенджер-моста.",
+					errorCode: "BRIDGE_PROBE_ERROR",
+				});
+			}
+		},
+	});
+
+	await app.register(async (webhookScope) => {
+		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
+			const chunks: Buffer[] = [];
+			for await (const chunk of payload) {
+				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+			}
+			const rawBuf = Buffer.concat(chunks);
+			rawBridgeWebhookBuffers.set(request, rawBuf);
+			return Readable.from(rawBuf);
+		});
+
+		defineWebhookRoute(webhookScope, {
+			method: "POST",
+			path: "/api/communications/bridges/webhooks/:provider",
+			paramsSchema: providerParamSchema,
+			handler: async ({
+				params,
+				runTenantReadTx,
+				runTenantWriteTx,
+				request,
+				reply,
+			}) => {
+				const rawBodyBuffer = extractRawBodyBuffer(request);
+				const parsedBody = toParsedWebhookBody(request.body, rawBodyBuffer);
+				const queryRec = isPlainRecord(request.query)
+					? request.query
+					: undefined;
+				const orgIdHint =
+					queryRec && typeof queryRec.organizationId === "string"
+						? queryRec.organizationId
+						: undefined;
+
+				const outcome = await processBridgeWebhookService(
+					(orgId) => ({
+						runReadTx: (fn) => runTenantReadTx(orgId, fn),
+						runWriteTx: (fn) => runTenantWriteTx(orgId, fn),
+					}),
+					{
+						provider: params.provider,
+						rawBodyBuffer,
+						parsedBody,
+						headers: request.headers,
+						query: queryRec,
+						organizationIdHint: orgIdHint,
+					},
+					deps,
+				);
+				return reply.status(outcome.statusCode).send(outcome.body);
+			},
+		});
+	});
+}

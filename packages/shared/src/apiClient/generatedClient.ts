@@ -12,15 +12,15 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1653,
-	"uniquePaths": 1404,
+	"totalOperations": 1657,
+	"uniquePaths": 1408,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
 		"tenant_query": 504,
 		"tenant_mutation": 626,
-		"stream_route": 279,
+		"stream_route": 282,
 		"public_route": 215,
-		"webhook_route": 26,
+		"webhook_route": 27,
 		"websocket_upgrade": 3,
 		"raw_http": 0
 	}
@@ -12330,6 +12330,62 @@ export const DENTE_API_OPERATIONS = [
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "clinical",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_communications_bridges_by_providerby_probe",
+		"method": "POST",
+		"path": "/api/communications/bridges/{provider}/probe",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(settings.read|communications.read)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "communications",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_communications_bridges_by_providerby_send",
+		"method": "POST",
+		"path": "/api/communications/bridges/{provider}/send",
+		"factoryKind": "stream_route",
+		"permission": "communications.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "communications",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_communications_bridges_wazzup24_webhooks_setup",
+		"method": "POST",
+		"path": "/api/communications/bridges/wazzup24/webhooks/setup",
+		"factoryKind": "stream_route",
+		"permission": "settings.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "communications",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_communications_bridges_webhooks_by_providerby",
+		"method": "POST",
+		"path": "/api/communications/bridges/webhooks/{provider}",
+		"factoryKind": "webhook_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "communications",
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false

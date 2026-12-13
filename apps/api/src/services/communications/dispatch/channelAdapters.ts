@@ -11,9 +11,35 @@ import { isValidEmailAddress } from "../../../emailTransport.js";
 import { normalizeRussianMsisdn } from "../../../smsTransport.js";
 import { normalizeWhatsappRecipient } from "../../../whatsappTransport.js";
 import {
+	normalizeDigitsPhone,
+	normalizeE164Phone,
+	resolveActiveWhatsappBridgeInTx,
+	type ResolvedClinicMessengerBridgeContext,
+} from "../bridges/index.js";
+import {
 	type CommunicationChannelCode,
 	resolveTelegramChatId,
 } from "../channelRouter.js";
+
+export { normalizeE164Phone, normalizeDigitsPhone };
+
+/**
+ * Определяет активный RF-мост клиники для канала (Wazzup24 / Green-API / Pact / Radist).
+ */
+export async function resolveMessengerBridgeForChannel(
+	organizationId: string,
+	channel: CommunicationChannelCode,
+	externalTx?: TenantDb | undefined,
+): Promise<ResolvedClinicMessengerBridgeContext | null> {
+	if (channel !== "whatsapp") {
+		return null;
+	}
+	return externalTx
+		? resolveActiveWhatsappBridgeInTx(externalTx, organizationId)
+		: withTenantReadCtx(organizationId, (tx) =>
+				resolveActiveWhatsappBridgeInTx(tx, organizationId),
+			);
+}
 
 /** Адрес получателя по правилам канала. Пустой результат — отправлять некуда. */
 export async function resolveRecipientAddress(
@@ -130,8 +156,10 @@ export async function resolveRecipientAddress(
 
 		const msisdn =
 			channel === "whatsapp"
-				? normalizeWhatsappRecipient(patient.phone)
-				: normalizeRussianMsisdn(patient.phone);
+				? normalizeDigitsPhone(patient.phone) ??
+					normalizeWhatsappRecipient(patient.phone)
+				: normalizeDigitsPhone(patient.phone) ??
+					normalizeRussianMsisdn(patient.phone);
 		return msisdn
 			? { address: msisdn, reason: null }
 			: {

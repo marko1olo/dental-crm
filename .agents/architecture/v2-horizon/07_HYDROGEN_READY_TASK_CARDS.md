@@ -166,11 +166,11 @@
 - **Ключевые инварианты:** `crypto.timingSafeEqual` на токенах вебхуков, единый E.164 нормализатор, потоковая загрузка записей через `streamingRecordingDownloader.ts` (0 OOM), `Pre-STT Spam Guard` (`<8с`).
 - **DoD:** 6Г-тест входящего/пропущенного/click-to-call и отдачи имени пациента (`cmd=contact`) по всем 5 ВАТС = **`PASS`**.
 
-### Карточка `H-23` · ⏳ OPEN · Мессенджер-Мосты РФ: Wazzup24 API v3 + Green-API + Pact + Radist + SMSC/SMS.ru (`W49C`)
+### Карточка `H-23` · ✅ DONE (`W49C`) · Мессенджер-Мосты РФ: Wazzup24 API v3 + Green-API + Pact + Radist + SMSC/SMS.ru (`46/46` 6Г/юнит тестов PASS, `api tsc = 0`, `openapi:check = 0`, `check:backend-rot = 0`, `check:doors = OK`)
 - **Том-опора:** [`08H` (Раздел 3)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)
-- **Скоуп:** `apps/api/src/services/communications/bridges/{wazzup24Adapter,greenApiAdapter,pactAdapter,radistAdapter,smscRuAdapter}.ts`, подключение в `channelAdapters.ts`, `apps/api/src/services/communications/__tests__/messengerBridges6G.test.ts`.
-- **Ключевые инварианты:** `Wazzup24` `PATCH /v3/webhooks` + `POST /v3/message` с `crmMessageId` (обработка `400 repeatedCrmMessageId` как идемпотентного успеха!), анти-бан jitter 12–25с + `isQuietHoursInClinicTz`, `41-ФЗ`/`152-ФЗ` + `clinicalSecrecyPatterns` (`0` диагнозов!).
-- **DoD:** 6Г-тест отправки, дедупликации `repeatedCrmMessageId`, блокировки диагноза и тихих часов = **`PASS`**.
+- **Скоуп:** `apps/api/src/services/communications/bridges/{messengerBridgeTypes,wazzup24Adapter,greenApiAdapter,pactAdapter,radistAdapter,smscRuAdapter,messengerBridgeFactory,messengerBridgeService,index}.ts`, `apps/api/src/routes/communicationRoutes/messengerBridgeRoutes.ts`, интеграция в `channelAdapters.ts`/`channelRouter.ts`/`dispatcherCore.ts`/`revenueDispatchGate.ts` + `integrations.messengers.rf_messengers_only`, `apps/api/src/services/communications/__tests__/messengerBridges6G.test.ts`.
+- **Ключевые инварианты:** `Wazzup24` `PATCH /v3/webhooks` + `POST /v3/message` с `crmMessageId` (обработка `400 repeatedCrmMessageId` как идемпотентного успеха!), TX-split (`0` PG TX на внешнем HTTP), анти-бан jitter 12–25с + `isQuietHoursInClinicTz`, `41-ФЗ`/`152-ФЗ` + `clinicalSecrecyPatterns` (`0` диагнозов!), `rfMessengersOnly`.
+- **DoD:** 6Г-тест отправки, дедупликации `repeatedCrmMessageId`, блокировки диагноза и тихих часов = **`46/46 PASS`**.
 
 ### Карточка `H-24` · ⏳ OPEN · Агрегаторы и Карты: Яндекс Карты / Яндекс Медицина (YML + Booking API) + 2ГИС + СберЗдоровье + НаПоправку (`W50`)
 - **Том-опора:** [`08H` (Раздел 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)

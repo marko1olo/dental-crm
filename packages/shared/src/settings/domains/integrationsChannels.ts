@@ -90,6 +90,15 @@ export const integrationsChannelsSettings: readonly SettingDefinition[] = [
 		isSecret: true, connectionTesterId: "messenger_whatsapp", exportableInBranchClone: false,
 	}),
 	defineSetting({
+		key: "integrations.messengers.rf_messengers_only", domain: DOMAIN, section: SECTION, subsection: "Мессенджеры",
+		titleRu: "Только отечественные каналы связи",
+		descriptionRu: "Отключает отправку в WhatsApp и Telegram, направляя сообщения через Push, MAX, ВКонтакте и SMS.",
+		keywordsRu: ["российские мессенджеры", "max", "вк", "смс", "импортозамещение"],
+		schema: z.boolean(), defaultValue: false, allowedScopes: ["org", "branch"],
+		tier: "guided", saveMode: "instant_optimistic", minRole: "owner",
+		readPermission: "communications.read", writePermission: "settings.write", exportableInBranchClone: true,
+	}),
+	defineSetting({
 		key: "integrations.vk.confirmation_token", domain: DOMAIN, section: SECTION, subsection: "Мессенджеры",
 		titleRu: "Секрет сообщества ВКонтакте",
 		descriptionRu: "Ключ подтверждения и интеграции сообщений группы ВКонтакте.",
