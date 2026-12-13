@@ -48,9 +48,9 @@ describe("DoctorCalendarSyncModal Component", () => {
 		);
 
 		assert.ok(html.includes("data-testid=\"doctor-calendar-sync-modal\""));
-		assert.ok(html.includes("Синхронизация расписания (iCal / CalDAV)"));
+		assert.ok(html.includes("Синхронизация календаря врача"));
 		assert.ok(html.includes("Защита персональных данных"));
 		assert.ok(html.includes("Барабаш Сергей Васильевич"));
-		assert.ok(html.includes("Смирнова Екатерина Алексеевна"));
+		assert.ok(html.includes('aria-haspopup="listbox"'));
 	});
 });

@@ -1,5 +1,6 @@
 import type { Appointment } from "@dental/shared";
 import React from "react";
+import { DenteButton } from "../../../ui";
 import { formatDoctorShortName } from "../../AppointmentGridCard";
 
 export interface MobileChairItem {
@@ -45,14 +46,12 @@ export const ScheduleMobileSheetReassignControls: React.FC<
 					</div>
 					<div className="flex items-center gap-1.5 flex-wrap">
 						{effectiveChairs.map((ch) => (
-							<button
+							<DenteButton
 								key={ch.id}
-								type="button"
+								variant={selectedMobileAppt.chairId === ch.id ? "primary" : "secondary"}
+								size="sm"
 								data-testid={`mobile-reassign-chair-${selectedMobileAppt.id}-${ch.id}`}
-								onClick={() =>
-									handleReassignAppointmentChair(selectedMobileAppt, ch.id)
-								}
-								className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${selectedMobileAppt.chairId === ch.id ? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold shadow-2xs" : "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border-[var(--line)]"}`}
+								onClick={() => handleReassignAppointmentChair(selectedMobileAppt, ch.id)}
 							>
 								<span
 									className="w-2 h-2 rounded-full shrink-0"
@@ -61,7 +60,7 @@ export const ScheduleMobileSheetReassignControls: React.FC<
 									}}
 								/>
 								<span>{ch.name}</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -74,17 +73,15 @@ export const ScheduleMobileSheetReassignControls: React.FC<
 					</div>
 					<div className="flex items-center gap-1.5 flex-wrap">
 						{doctors.map((doc) => (
-							<button
+							<DenteButton
 								key={doc.id}
-								type="button"
+								variant={selectedMobileAppt.doctorUserId === doc.id ? "primary" : "secondary"}
+								size="sm"
 								data-testid={`mobile-reassign-doctor-${selectedMobileAppt.id}-${doc.id}`}
-								onClick={() =>
-									handleReassignAppointmentDoctor(selectedMobileAppt, doc.id)
-								}
-								className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${selectedMobileAppt.doctorUserId === doc.id ? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold shadow-2xs" : "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border-[var(--line)]"}`}
+								onClick={() => handleReassignAppointmentDoctor(selectedMobileAppt, doc.id)}
 							>
-								<span>{formatDoctorShortName(doc.fullName)}</span>
-							</button>
+								{formatDoctorShortName(doc.fullName)}
+							</DenteButton>
 						))}
 					</div>
 				</div>

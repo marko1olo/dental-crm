@@ -1,5 +1,6 @@
 import React from "react";
 import { Moon, Zap } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { TomorrowRemindersSummary } from "../tomorrowRemindersEngine";
 
 interface TomorrowRemindersBatchFooterProps {
@@ -22,8 +23,8 @@ export function TomorrowRemindersBatchFooter({
 	onClose,
 }: TomorrowRemindersBatchFooterProps) {
 	return (
-		<div className="p-4 sm:p-5 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-			<div className="flex items-center gap-2 text-xs text-[var(--muted,#64748b)]">
+		<div className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
+			<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
 				{summary.isQuietHoursActive && (
 					<div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-medium">
 						<Moon className="w-4 h-4 shrink-0" />
@@ -35,26 +36,27 @@ export function TomorrowRemindersBatchFooter({
 			</div>
 
 			<div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onClose}
-					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all cursor-pointer w-full sm:w-auto whitespace-nowrap inline-flex items-center justify-center"
+					className="w-full sm:w-auto"
 				>
 					Отмена
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="md"
+					clinicalAutonomy
+					loading={isDispatching}
 					onClick={(summary.dispatchableCount ?? 0) === 0 ? () => {} : onBatchDispatch}
-					aria-busy={isDispatching}
-					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-5 rounded-lg max-md:rounded-xl border-0 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-medium shadow-sm active:scale-95 transition-all cursor-pointer inline-flex items-center justify-center gap-2 w-full sm:w-auto whitespace-nowrap"
+					leftIcon={<Zap />}
+					className="w-full sm:w-auto"
 				>
-					<Zap className="w-4 h-4 shrink-0" />
-					<span className="whitespace-nowrap">
-						{isDispatching
-							? `Отправка (${dispatchProgress?.current || 0}/${dispatchProgress?.total || 0})...`
-							: `Отправить напоминания${(summary.dispatchableCount ?? 0) > 0 ? ` (${summary.dispatchableCount})` : ""}`}
-					</span>
-				</button>
+					{isDispatching
+						? `Отправка (${dispatchProgress?.current || 0}/${dispatchProgress?.total || 0})...`
+						: `Отправить напоминания${(summary.dispatchableCount ?? 0) > 0 ? ` (${summary.dispatchableCount})` : ""}`}
+				</DenteButton>
 			</div>
 		</div>
 	);

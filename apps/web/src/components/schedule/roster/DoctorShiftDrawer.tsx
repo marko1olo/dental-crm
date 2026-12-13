@@ -5,9 +5,15 @@
  * Ergonomics: 44x44px touch targets, 1-click select, non-blocking shift saves (Mandate 8e)
  */
 
-import React from "react";
-import { createPortal } from "react-dom";
-import { Check, Trash2, X } from "lucide-react";
+import React, { useMemo } from "react";
+import { Check, Trash2 } from "lucide-react";
+import {
+	DenteButton,
+	DenteDateInput,
+	DenteDrawer,
+	DenteInput,
+	DenteSelect,
+} from "../../ui";
 import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
@@ -65,20 +71,6 @@ export function DoctorShiftDrawer({
 	onSaveShift,
 	onDeleteShift,
 }: DoctorShiftDrawerProps) {
-	React.useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				e.preventDefault?.();
-				e.stopPropagation?.();
-				onClose();
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [onClose]);
-
-	if (!editingShift) return null;
-
 	const staffList =
 		propStaffList && propStaffList.length > 0
 			? propStaffList
@@ -87,6 +79,49 @@ export function DoctorShiftDrawer({
 		propCabinets && propCabinets.length > 0
 			? propCabinets
 			: CLINIC_CABINETS_CATALOG;
+
+	const doctorOptions = useMemo(
+		() =>
+			staffList
+				.filter((s) => s.isDoctor)
+				.map((doc) => ({
+					value: doc.id,
+					label: `${doc.fullName} (${MEDICAL_STAFF_ROLES[doc.role]?.nameRu})`,
+				})),
+		[staffList],
+	);
+
+	const assistantOptions = useMemo(
+		() => [
+			{ value: "", label: "Без ассистента (соло-приём)" },
+			...staffList
+				.filter((s) => s.isAssistant)
+				.map((asst) => ({ value: asst.id, label: asst.fullName })),
+		],
+		[staffList],
+	);
+
+	const cabinetOptions = useMemo(
+		() => cabinets.map((cab) => ({ value: cab.id, label: cab.name })),
+		[cabinets],
+	);
+
+	const activeCabinetId = editingShift?.cabinetId || "cab-1";
+	const chairOptions = useMemo(
+		() =>
+			(cabinets.find((c) => c.id === activeCabinetId)?.chairs ?? []).map((chair) => ({
+				value: chair.id,
+				label: chair.name,
+			})),
+		[cabinets, activeCabinetId],
+	);
+
+	const archetypeOptions = useMemo(
+		() => Object.values(SHIFT_ARCHETYPES).map((arch) => ({ value: arch.id, label: arch.name })),
+		[],
+	);
+
+	if (!editingShift) return null;
 
 	const handleSave = () => {
 		const effectiveDoc =
@@ -170,291 +205,179 @@ export function DoctorShiftDrawer({
 		onSaveShift(finalizedShift, isNewShift);
 	};
 
-	const drawerNode = (
-		<div
-			className="roster-drawer-overlay"
-			onClick={onClose}
-			data-testid="doctor-shift-drawer-overlay"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Шторка назначения смены врача"
-		>
-			<div
-				className="roster-drawer-panel"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
-					<h3 className="m-0 text-lg font-bold text-[var(--ink)]">
-						{isNewShift ? "Назначение новой смены" : "Редактирование смены"}
-					</h3>
-					<button
-						type="button"
-						onClick={onClose}
-						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors"
-						aria-label="Закрыть панель"
-					>
-						<X size={20} />
-					</button>
-				</div>
-
-				{/* Doctor select */}
-				<div>
-					<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-						Врач
-					</label>
-					<select
-						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-						value={editingShift.doctorId || ""}
-						onChange={(e) => {
-							const doc = staffList.find((s) => s.id === e.target.value);
-							onChangeEditingShift((prev) => {
-								if (!prev) return null;
-								return {
-									...prev,
-									doctorId: e.target.value,
-									doctorName: doc?.shortName || "",
-									doctorRole: doc?.role || "therapist",
-									assistantId:
-										doc?.defaultAssistantId ?? prev.assistantId ?? null,
-								};
-							});
-						}}
-					>
-						{staffList
-							.filter((s) => s.isDoctor)
-							.map((doc) => (
-								<option key={doc.id} value={doc.id}>
-									{doc.fullName} ({MEDICAL_STAFF_ROLES[doc.role]?.nameRu})
-								</option>
-							))}
-					</select>
-				</div>
-
-				{/* Assistant select */}
-				<div>
-					<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-						Ассистент / Медсестра
-					</label>
-					<select
-						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-						value={editingShift.assistantId || ""}
-						onChange={(e) => {
-							const asst = staffList.find((s) => s.id === e.target.value);
-							onChangeEditingShift((prev) => ({
-								...prev,
-								assistantId: e.target.value || null,
-								assistantName: asst ? asst.shortName : null,
-							}));
-						}}
-					>
-						<option value="">-- Без ассистента (соло-приём) --</option>
-						{staffList
-							.filter((s) => s.isAssistant)
-							.map((asst) => (
-								<option key={asst.id} value={asst.id}>
-									{asst.fullName}
-								</option>
-							))}
-					</select>
-				</div>
-
-				{/* Cabinet & Chair select */}
-				<div className="grid grid-cols-2 gap-3">
-					<div>
-						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-							Кабинет
-						</label>
-						<select
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-							value={editingShift.cabinetId || "cab-1"}
-							onChange={(e) => {
-								const cab = cabinets.find((c) => c.id === e.target.value);
-								onChangeEditingShift((prev) => ({
-									...prev,
-									cabinetId: e.target.value,
-									chairId: cab?.chairs[0]?.id || "chair-1a",
-								}));
-							}}
-						>
-							{cabinets.map((cab) => (
-								<option key={cab.id} value={cab.id}>
-									{cab.name}
-								</option>
-							))}
-						</select>
-					</div>
-					<div>
-						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-							Кресло
-						</label>
-						<select
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-							value={editingShift.chairId || "chair-1a"}
-							onChange={(e) =>
-								onChangeEditingShift((prev) => ({
-									...prev,
-									chairId: e.target.value,
-								}))
-							}
-						>
-							{cabinets
-								.find((c) => c.id === (editingShift.cabinetId || "cab-1"))
-								?.chairs.map((chair) => (
-									<option key={chair.id} value={chair.id}>
-										{chair.name}
-									</option>
-								))}
-						</select>
-					</div>
-				</div>
-
-				{/* Date & Shift Template */}
-				<div className="grid grid-cols-2 gap-3">
-					<div>
-						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-							Дата
-						</label>
-						<input
-							type="date"
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-							value={editingShift.dateIso || ""}
-							onChange={(e) =>
-								onChangeEditingShift((prev) => ({
-									...prev,
-									dateIso: e.target.value,
-								}))
-							}
-						/>
-					</div>
-					<div>
-						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-							Шаблон
-						</label>
-						<select
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-							value={editingShift.archetypeId || "morning_shift"}
-							onChange={(e) => {
-								const archId = toShiftArchetypeId(e.target.value);
-								const arch = SHIFT_ARCHETYPES[archId];
-								onChangeEditingShift((prev) => ({
-									...prev,
-									archetypeId: archId,
-									startTime:
-										arch.startTime || prev?.startTime || "08:30",
-									endTime: arch.endTime || prev?.endTime || "14:30",
-									durationHours: arch.durationHours,
-									isNight: arch.isNight,
-									breakMinutes: arch.breakMinutes,
-								}));
-							}}
-						>
-							{Object.values(SHIFT_ARCHETYPES).map((arch) => (
-								<option key={arch.id} value={arch.id}>
-									{arch.name}
-								</option>
-							))}
-						</select>
-					</div>
-				</div>
-
-				{/* Times */}
-				<div className="grid grid-cols-2 gap-3">
-					<div>
-						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-							Начало смены
-						</label>
-						<input
-							type="time"
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-							value={editingShift.startTime || "08:30"}
-							onChange={(e) =>
-								onChangeEditingShift((prev) => ({
-									...prev,
-									startTime: e.target.value,
-								}))
-							}
-						/>
-					</div>
-					<div>
-						<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-							Окончание
-						</label>
-						<input
-							type="time"
-							className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-							value={editingShift.endTime || "14:30"}
-							onChange={(e) =>
-								onChangeEditingShift((prev) => ({
-									...prev,
-									endTime: e.target.value,
-								}))
-							}
-						/>
-					</div>
-				</div>
-
-				{/* Notes */}
-				<div>
-					<label className="block text-xs font-bold text-[var(--ink-muted)] mb-1">
-						Примечание
-					</label>
-					<input
-						type="text"
-						placeholder="например, только консультации или сложная хирургия"
-						className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-						value={editingShift.customNotes || ""}
-						onChange={(e) =>
-							onChangeEditingShift((prev) => ({
-								...prev,
-								customNotes: e.target.value,
-							}))
-						}
-					/>
-				</div>
-
-				{/* Drawer Footer Actions */}
-				<div className="flex items-center justify-between mt-auto pt-4 border-t border-[var(--line)]">
+	return (
+		<DenteDrawer
+			open={Boolean(editingShift)}
+			onClose={onClose}
+			title={isNewShift ? "Назначение новой смены" : "Редактирование смены"}
+			widthPx={440}
+			testId="doctor-shift-drawer-overlay"
+			footer={
+				<div className="flex items-center justify-between gap-2 w-full">
 					{!isNewShift && editingShift.id ? (
-						<button
-							type="button"
-							className="roster-btn roster-btn-danger"
+						<DenteButton
+							variant="destructive"
+							size="md"
 							onClick={() => {
 								if (editingShift.id) {
 									onDeleteShift(editingShift.id);
 								}
 							}}
-							style={{ minHeight: "44px" }}
+							leftIcon={<Trash2 />}
 						>
-							<Trash2 size={16} />
-							<span>Удалить</span>
-						</button>
-					) : null}
+							Удалить
+						</DenteButton>
+					) : (
+						<div />
+					)}
 					<div className="flex items-center gap-2 ml-auto">
-						<button
-							type="button"
-							className="roster-btn roster-btn-secondary"
-							onClick={onClose}
-							style={{ minHeight: "44px" }}
-						>
+						<DenteButton variant="secondary" size="md" onClick={onClose}>
 							Отмена
-						</button>
-						<button
-							type="button"
-							className="roster-btn roster-btn-primary"
+						</DenteButton>
+						<DenteButton
+							variant="primary"
+							size="md"
+							clinicalAutonomy
 							onClick={handleSave}
-							style={{ minHeight: "44px" }}
+							leftIcon={<Check />}
 						>
-							<Check size={16} />
-							<span>Сохранить смену</span>
-						</button>
+							Сохранить смену
+						</DenteButton>
 					</div>
 				</div>
-			</div>
-		</div>
-	);
+			}
+		>
+			<div className="space-y-4">
+				<DenteSelect
+					label="Врач"
+					value={editingShift.doctorId || ""}
+					onChange={(val) => {
+						const doc = staffList.find((s) => s.id === val);
+						onChangeEditingShift((prev) => {
+							if (!prev) return null;
+							return {
+								...prev,
+								doctorId: val,
+								doctorName: doc?.shortName || "",
+								doctorRole: doc?.role || "therapist",
+								assistantId: doc?.defaultAssistantId ?? prev.assistantId ?? null,
+							};
+						});
+					}}
+					options={doctorOptions}
+					searchable={doctorOptions.length > 6}
+				/>
 
-	if (typeof document !== "undefined" && document.body) {
-		return createPortal(drawerNode, document.body);
-	}
-	return drawerNode;
+				<DenteSelect
+					label="Ассистент / Медсестра"
+					value={editingShift.assistantId || ""}
+					onChange={(val) => {
+						const asst = staffList.find((s) => s.id === val);
+						onChangeEditingShift((prev) => ({
+							...prev,
+							assistantId: val || null,
+							assistantName: asst ? asst.shortName : null,
+						}));
+					}}
+					options={assistantOptions}
+				/>
+
+				<div className="grid grid-cols-2 gap-3">
+					<DenteSelect
+						label="Кабинет"
+						value={activeCabinetId}
+						onChange={(val) => {
+							const cab = cabinets.find((c) => c.id === val);
+							onChangeEditingShift((prev) => ({
+								...prev,
+								cabinetId: val,
+								chairId: cab?.chairs[0]?.id || "chair-1a",
+							}));
+						}}
+						options={cabinetOptions}
+					/>
+					<DenteSelect
+						label="Кресло"
+						value={editingShift.chairId || "chair-1a"}
+						onChange={(val) =>
+							onChangeEditingShift((prev) => ({
+								...prev,
+								chairId: val,
+							}))
+						}
+						options={chairOptions}
+					/>
+				</div>
+
+				<div className="grid grid-cols-2 gap-3">
+					<DenteDateInput
+						mode="date"
+						label="Дата"
+						value={editingShift.dateIso || ""}
+						onChange={(val) =>
+							onChangeEditingShift((prev) => ({
+								...prev,
+								dateIso: val,
+							}))
+						}
+					/>
+					<DenteSelect
+						label="Шаблон"
+						value={editingShift.archetypeId || "morning_shift"}
+						onChange={(val) => {
+							const archId = toShiftArchetypeId(val);
+							const arch = SHIFT_ARCHETYPES[archId];
+							onChangeEditingShift((prev) => ({
+								...prev,
+								archetypeId: archId,
+								startTime: arch.startTime || prev?.startTime || "08:30",
+								endTime: arch.endTime || prev?.endTime || "14:30",
+								durationHours: arch.durationHours,
+								isNight: arch.isNight,
+								breakMinutes: arch.breakMinutes,
+							}));
+						}}
+						options={archetypeOptions}
+					/>
+				</div>
+
+				<div className="grid grid-cols-2 gap-3">
+					<DenteDateInput
+						mode="time"
+						label="Начало смены"
+						value={editingShift.startTime || "08:30"}
+						onChange={(val) =>
+							onChangeEditingShift((prev) => ({
+								...prev,
+								startTime: val,
+							}))
+						}
+					/>
+					<DenteDateInput
+						mode="time"
+						label="Окончание"
+						value={editingShift.endTime || "14:30"}
+						onChange={(val) =>
+							onChangeEditingShift((prev) => ({
+								...prev,
+								endTime: val,
+							}))
+						}
+					/>
+				</div>
+
+				<DenteInput
+					label="Примечание"
+					placeholder="например, только консультации или сложная хирургия"
+					value={editingShift.customNotes || ""}
+					onChange={(e) =>
+						onChangeEditingShift((prev) => ({
+							...prev,
+							customNotes: e.target.value,
+						}))
+					}
+				/>
+			</div>
+		</DenteDrawer>
+	);
 }

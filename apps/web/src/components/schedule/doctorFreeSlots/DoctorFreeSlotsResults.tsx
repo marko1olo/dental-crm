@@ -1,6 +1,7 @@
 import React from "react";
 import { Sparkles } from "lucide-react";
 import type { DoctorFreeSlot } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import type { useDoctorFreeSlotsController } from "./useDoctorFreeSlotsController";
 
 export interface DoctorFreeSlotsResultsProps {
@@ -68,29 +69,31 @@ export function DoctorFreeSlotsResults({
               {day.slots.map((slot, sIdx) => {
                 const slotDoc = staffDoctors.find((d) => d.id === slot.doctorId);
                 return (
-                  <button
+                  <DenteButton
                     key={`${slot.date}-${slot.startTime}-${slot.chairId}-${sIdx}`}
-                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    multiline
                     onClick={() => {
                       onSelectSlot(slot);
                       onClose();
                     }}
-                    className="min-h-[58px] max-md:min-h-[60px] px-2.5 py-2 rounded-xl border border-[var(--teal,var(--brand-primary))]/30 bg-[var(--paper,#ffffff)] hover:bg-[var(--teal-soft,var(--paper-soft))] hover:border-[var(--teal,var(--brand-primary))] text-[var(--teal-dark,var(--teal))] text-xs font-bold flex flex-col items-center justify-center text-center transition-all cursor-pointer shadow-2xs group"
+                    className="min-h-[58px] max-md:min-h-[60px] flex-col items-center justify-center text-center border-[var(--primary)]/30 hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]"
                     title={`Записать на ${slot.timeDisplay} • ${slotDoc?.fullName || "Врач клиники"} (${slot.chairName})`}
                     data-testid={`free-slot-card-${slot.date}-${slot.startTime}`}
                   >
-                    <span className="font-mono text-xs group-hover:scale-105 transition-transform text-[var(--ink)]">
+                    <span className="font-mono text-xs font-bold text-[var(--ink)]">
                       {slot.timeDisplay}
                     </span>
-                    <span className="text-[11px] leading-snug text-[var(--muted,#64748b)] font-normal break-words w-full mt-0.5">
+                    <span className="text-[11px] leading-snug text-[var(--ink-muted)] font-normal break-words w-full mt-0.5">
                       {slot.chairName}
                     </span>
                     {(!selectedDoctorId || !selectedDoctor) && slotDoc && (
-                      <span className="text-[10px] leading-tight text-[var(--teal)] font-medium break-words w-full mt-0.5">
+                      <span className="text-[10px] leading-tight text-[var(--primary)] font-medium break-words w-full mt-0.5">
                         {slotDoc.fullName.split(" ")[0]}
                       </span>
                     )}
-                  </button>
+                  </DenteButton>
                 );
               })}
             </div>

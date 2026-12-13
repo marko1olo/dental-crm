@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback } from "react";
-import { generateUuidV7, type Appointment, type Dashboard } from "@dental/shared";
+import type { Appointment, Dashboard } from "@dental/shared";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
-import { actionFailureToast } from "../../../lib/panelStateText";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useRegisterHotkeys } from "../../../lib/hotkeys/HotkeyScopeRegistry";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
+import {
+  copyAppointmentToScheduleClipboard,
+  fetchScheduleWaitlist,
+} from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { AppointmentScheduleDraft } from "../../../AppHelpers";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
@@ -141,15 +143,14 @@ export function useScheduleShortcuts({
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetch("/api/waitlist", {
+        const rows = await fetchScheduleWaitlist({
           headers: auth?.denteClinicalReadHeaders
             ? auth.denteClinicalReadHeaders()
-            : {},
+            : undefined,
         });
-        if (!response.ok) return;
-        const rows = await response.json();
-        if (!cancelled)
-          setWaitlistCount(Array.isArray(rows) ? rows?.length : 0);
+        if (!cancelled) {
+          setWaitlistCount(rows.length);
+        }
       } catch (err) {
         clientLogger.warn("[useScheduleShortcuts] Waitlist count fetch failed", err);
       }
@@ -448,54 +449,7 @@ export function useScheduleShortcuts({
       ? patientName(dashboard?.patients ?? [], appointment.patientId ?? "")
       : "Пациент";
     try {
-      let response: Response;
-      try {
-        response = await fetch("/api/schedule/clipboard-items", {
-          method: "POST",
-          headers: denteClinicalMutationHeaders({
-            "Content-Type": "application/json",
-            "Idempotency-Key": generateUuidV7(),
-          }),
-          body: JSON.stringify({ appointmentId: appointment.id }),
-        });
-      } catch {
-        showToast(
-          "Сервер клиники не ответил. Запись в буфер не скопирована.",
-          "error",
-        );
-        return;
-      }
-      if (!response.ok) {
-        let serverMessage = "";
-        try {
-          const parsed: unknown = await response.json();
-          if (isPlainRecord(parsed) && typeof parsed.message === "string") {
-            serverMessage = parsed.message.trim();
-          }
-        } catch (parseErr) {
-          showToast(
-            actionFailureToast(
-              parseErr instanceof Error ? "Не удалось прочитать ответ сервера" : "Ошибка ответа сервера",
-              response.status,
-            ),
-            "error",
-          );
-        }
-        if (serverMessage && /[а-яё]/i.test(serverMessage)) {
-          showToast(serverMessage, "error");
-        } else if (response.status === 401 || response.status === 403) {
-          showToast(
-            "Не удалось скопировать в буфер: нет прав. Введите секрет администратора расписания и повторите.",
-            "error",
-          );
-        } else {
-          showToast(
-            "Не удалось скопировать запись в буфер. Повторите, а если повторится — сообщите администратору.",
-            "error",
-          );
-        }
-        return;
-      }
+      await copyAppointmentToScheduleClipboard(appointment.id);
       showToast(
         `«${patientLabel}» скопирован в буфер. Укажите новое время и нажмите «Вставить».`,
         "success",
@@ -505,9 +459,20 @@ export function useScheduleShortcuts({
       setShowFreedSlotsPanel(false);
       setShowConfirmationsPanel(false);
       setClipboardReloadToken((token) => token + 1);
-    } catch {
+    } catch (err) {
+      if (err instanceof HttpResponseError) {
+        if (err.status === 401 || err.status === 403) {
+          showToast(
+            "Не удалось скопировать в буфер: недостаточно прав доступа.",
+            "error",
+          );
+        } else {
+          showToast(err.message, "error");
+        }
+        return;
+      }
       showToast(
-        "Не удалось скопировать запись в буфер. Повторите, а если повторится — сообщите администратору.",
+        "Сервер клиники не ответил. Запись в буфер не скопирована.",
         "error",
       );
     }

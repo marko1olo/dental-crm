@@ -1,5 +1,5 @@
 import type { Appointment, MinimalLabOrderForSchedule } from "@dental/shared";
-import { evaluateAppointmentLabStatus, generateUuidV7, getVitaShadeHex } from "@dental/shared";
+import { evaluateAppointmentLabStatus, getVitaShadeHex } from "@dental/shared";
 import {
   AlertTriangle,
   Calendar,
@@ -11,7 +11,8 @@ import {
 import React from "react";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { DenteButton } from "../ui";
+import { confirmLabOrderFittingFromSchedule } from "../../services/scheduleApi";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -178,26 +179,20 @@ export function AppointmentModalLabSection({
     }
     if (item.id && !item.id.startsWith("appt-lab-")) {
       try {
-        const res = await fetch(`/api/lab/orders/${item.id}/status`, {
-          method: "PATCH",
-          headers: denteClinicalMutationHeaders({
-            "Content-Type": "application/json",
-            "Idempotency-Key": generateUuidV7(),
-          }),
-          body: JSON.stringify({
-            status: "fitted",
-            stage: "fitting_scheduled",
-            notes: "Примерка успешно подтверждена у кресла",
-          }),
+        await confirmLabOrderFittingFromSchedule(item.id, {
+          status: "fitted",
+          stage: "fitting_scheduled",
+          notes: "Примерка успешно подтверждена у кресла",
         });
-        if (!res.ok) {
-          clientLogger.warn("Failed to confirm fitting on server", { status: res.status, orderId: item.id }, { module: "AppointmentModalLabSection" });
-          showToast(`Не удалось подтвердить примерку наряда ${item.orderNumber} на сервере`, "warning", 4000);
-          return;
-        }
       } catch (err) {
         clientLogger.warn("Failed to confirm fitting on server", err, { module: "AppointmentModalLabSection" });
-        showToast(`Сетевая ошибка при подтверждении примерки наряда ${item.orderNumber}`, "warning", 4000);
+        showToast(
+          err instanceof Error
+            ? err.message
+            : `Не удалось подтвердить примерку наряда ${item.orderNumber} на сервере`,
+          "warning",
+          4000,
+        );
         return;
       }
     }
@@ -214,16 +209,17 @@ export function AppointmentModalLabSection({
           <FlaskConical size={13} className="text-[var(--muted)] shrink-0" />
           <span className="truncate">Лаборатория (ЗТЛ): наряд не прикреплен</span>
         </div>
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
+          leftIcon={<FlaskConical size={12} className="text-[var(--primary)]" />}
           onClick={() => handleNavigateToLab()}
-          className="h-7 min-h-[28px] px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-1 transition-all cursor-pointer shrink-0 shadow-2xs active:scale-95"
           data-testid="appointment-modal-create-lab-order-btn"
           title="Перейти в реестр лаборатории для оформления наряда"
         >
-          <FlaskConical size={12} className="text-[var(--primary)]" />
-          <span>+ Оформить наряд в ЗТЛ</span>
-        </button>
+          + Оформить наряд в ЗТЛ
+        </DenteButton>
       </div>
     );
   }
@@ -321,16 +317,17 @@ export function AppointmentModalLabSection({
                       `Работа из ЗТЛ доставлена: ${item.construction}${item.toothFdi ? ` зуб ${item.toothFdi}` : ""}`}
                   </span>
                 </div>
-                <button
+                <DenteButton
                   type="button"
-                  onClick={() => handleConfirmFitting(item)}
-                  className="secondary-button h-7 px-2.5 rounded-md bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs transition-all active:scale-95"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<CheckCircle2 size={12} className="text-[var(--primary)]" />}
+                  onClick={() => void handleConfirmFitting(item)}
                   data-testid="appointment-confirm-fitting-btn"
                   title="Подтвердить успешную примерку конструкции"
                 >
-                  <CheckCircle2 size={11} className="text-[var(--primary)]" />
-                  <span>Подтвердить примерку</span>
-                </button>
+                  Подтвердить примерку
+                </DenteButton>
               </div>
             )}
 
@@ -379,16 +376,17 @@ export function AppointmentModalLabSection({
                   </span>
                 </div>
                 {setStartsAtLocal && setEndsAtLocal && (
-                  <button
+                  <DenteButton
                     type="button"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Calendar size={12} className="text-[var(--primary)]" />}
                     onClick={handleSyncDate}
-                    className="secondary-button h-6 sm:h-6 pointer-coarse:min-h-[44px] px-2 rounded-md bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line-strong)] text-[var(--ink)] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs transition-all active:scale-95"
                     data-testid="appointment-modal-sync-lab-date-banner-btn"
                     title="Синхронизировать дату приёма с готовностью ЗТЛ"
                   >
-                    <Calendar size={11} className="text-[var(--primary)] shrink-0" />
-                    <span>Синхронизировать дату</span>
-                  </button>
+                    Синхронизировать дату
+                  </DenteButton>
                 )}
               </div>
             )}
@@ -419,27 +417,29 @@ export function AppointmentModalLabSection({
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {hasDue && setStartsAtLocal && setEndsAtLocal && (
-                  <button
+                  <DenteButton
                     type="button"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Calendar size={12} className="text-[var(--primary)]" />}
                     onClick={handleSyncDate}
-                    className="h-7 px-2 rounded-md bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
                     title="Перенести приём на дату готовности наряда ЗТЛ"
                     data-testid="appointment-modal-sync-lab-date-btn"
                   >
-                    <Calendar size={12} className="text-[var(--primary)]" />
-                    <span>На дату ЗТЛ</span>
-                  </button>
+                    На дату ЗТЛ
+                  </DenteButton>
                 )}
-                <button
+                <DenteButton
                   type="button"
+                  variant="secondary"
+                  size="sm"
+                  rightIcon={<ExternalLink size={12} className="text-[var(--primary)]" />}
                   onClick={() => handleNavigateToLab(item.orderNumber)}
-                  className="secondary-button h-7 px-2.5 rounded-md bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer shadow-2xs transition-all"
                   title="Открыть реестр лаборатории и наряд ЗТЛ (#lab)"
                   data-testid="appointment-modal-open-lab-order-btn"
                 >
-                  <span>Открыть в ЗТЛ</span>
-                  <ExternalLink size={11} className="text-[var(--primary)]" />
-                </button>
+                  Открыть в ЗТЛ
+                </DenteButton>
               </div>
             </div>
           </div>

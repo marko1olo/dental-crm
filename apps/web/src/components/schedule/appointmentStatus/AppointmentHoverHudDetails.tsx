@@ -9,6 +9,7 @@ import {
   User,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { generateAppointmentWhatsAppMessage } from "../generateAppointmentWhatsAppMessage";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { useAppStore } from "../../../store/appStore";
@@ -35,8 +36,9 @@ export function AppointmentHoverHudDetails({
           {appointmentPatientName || "Пациент"}
         </span>
         {patientBalance !== null ? (
-          <button
-            type="button"
+          <DenteButton
+            variant="secondary"
+            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               if (appointmentPatient?.id) {
@@ -45,38 +47,37 @@ export function AppointmentHoverHudDetails({
               useAppStore.getState().setCurrentView("finance");
               showToast(`Касса: расчёт ${appointmentPatientName}`, "info");
             }}
-            className={`px-2.5 py-0.5 rounded-lg text-xs font-black font-mono shrink-0 whitespace-nowrap cursor-pointer transition-all hover:scale-105 active:scale-95 flex items-center gap-1 ${
+            className={`font-mono shrink-0 ${
               patientBalance > 0
-                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25"
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
                 : patientBalance < 0
-                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40 hover:bg-rose-500/25"
-                  : "bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20 hover:bg-slate-500/20"
+                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40"
+                  : ""
             }`}
             title="Касса: расчёт пациента"
             data-testid={`timeline-hover-balance-btn-${appointment.id}`}
+            leftIcon={<CreditCard />}
           >
-            <CreditCard size={11} className="shrink-0" />
-            <span>
-              {patientBalance > 0
-                ? `Депозит: +${patientBalance.toLocaleString("ru-RU")} ₽`
-                : patientBalance < 0
-                  ? `Долг: ${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`
-                  : "Оплата: 0 ₽"}
-            </span>
-          </button>
+            {patientBalance > 0
+              ? `Депозит: +${patientBalance.toLocaleString("ru-RU")} ₽`
+              : patientBalance < 0
+                ? `Долг: ${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`
+                : "Оплата: 0 ₽"}
+          </DenteButton>
         ) : (
-          <span className="text-[11px] text-[var(--muted)] font-mono">Баланс: 0 ₽</span>
+          <span className="text-[11px] text-[var(--ink-muted)] font-mono">Баланс: 0 ₽</span>
         )}
       </div>
 
       {appointmentPatient?.phone && (
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--ink)]">
-            <Phone className="w-3.5 h-3.5 text-[var(--teal,var(--brand-primary))] shrink-0" />
+            <Phone className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
             <span>{appointmentPatient.phone}</span>
           </div>
-          <button
-            type="button"
+          <DenteButton
+            variant="secondary"
+            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               const text = generateAppointmentWhatsAppMessage({
@@ -93,12 +94,12 @@ export function AppointmentHoverHudDetails({
                 openWhatsAppChat(appointmentPatient.phone, text);
               }
             }}
-            className="px-2 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border border-emerald-500/40 flex items-center gap-1 cursor-pointer transition-all active:scale-95"
+            className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/40"
             title="Открыть чат в WhatsApp"
+            leftIcon={<MessageSquare />}
           >
-            <MessageSquare size={12} className="text-emerald-600 dark:text-emerald-400" />
-            <span>WhatsApp</span>
-          </button>
+            WhatsApp
+          </DenteButton>
         </div>
       )}
 

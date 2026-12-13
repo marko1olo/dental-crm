@@ -21,6 +21,7 @@
 import React, { useRef, useState, useEffect, useMemo, type ReactElement } from "react";
 import { appointmentStatusSchema, shiftCalendarDay, todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
 import { Plus, Lock } from "lucide-react";
+import { DenteButton } from "../ui";
 import { useScheduleStore } from "../../store/scheduleStore";
 import { QuickAddChairModal } from "./QuickAddChairModal";
 import { DEFAULT_CLINIC_CHAIRS } from "./toolbarModules/toolbarConstants";
@@ -179,7 +180,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 	return (
 		<>
 			<section
-				className={`schedule-unified-toolbar schedule-filter-strip min-h-[48px] sm:min-h-[40px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-4 py-1.5 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
+				className={`schedule-unified-toolbar schedule-filter-strip relative z-40 min-h-[48px] sm:min-h-[40px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 px-3 sm:px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
 					props.className || ""
 				}`}
 				aria-label="Панель инструментов расписания"
@@ -220,7 +221,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 				/>
 
 				{/* ══════ ОСТРОВ 3: РЕЖИМ СЕТКИ, PRIMARY CTA И МЕНЮ «... ЕЩЁ» ══════ */}
-				<div className="schedule-toolbar-island-actions order-2 ml-auto flex items-center gap-1.5 shrink-0 pl-1.5 border-l border-[var(--line)] bg-[var(--paper)] relative z-10">
+				<div className="schedule-toolbar-island-actions order-2 ml-auto flex items-center gap-1.5 shrink-0 pl-1.5 border-l border-[var(--line)] bg-[var(--paper)] relative z-40">
 					{/* Переключатель режимов: [ Лента | Сетка | Кресла ] */}
 					<ScheduleViewModeSwitch
 						viewMode={props.scheduleViewMode}
@@ -229,33 +230,37 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 
 					{/* Primary CTA: на экране расписания ровно одна акцентная кнопка («+ Запись», bg-[var(--primary)] text-white) */}
 					{props.onQuickBooking && (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							onClick={props.onQuickBooking}
-							className="schedule-toolbar-primary-quick-booking-btn dente-btn dente-btn-primary h-9 min-h-[36px] px-3.5 rounded-xl text-[13px] font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white active:scale-98 transition-all"
+							leftIcon={<Plus size={15} className="shrink-0 stroke-[2.5] text-white" aria-hidden="true" />}
+							className="schedule-toolbar-primary-quick-booking-btn dente-btn dente-btn-primary rounded-xl text-[13px] font-bold"
 							data-testid="schedule-toolbar-primary-quick-booking-btn"
 							data-tour="schedule-booking"
 							title="Новая запись на прием (+ Запись)"
 							aria-label="Новая запись (N)"
 						>
-							<Plus size={15} className="shrink-0 stroke-[2.5] text-white" aria-hidden="true" />
-							<span className="whitespace-nowrap font-bold text-white">Запись</span>
-						</button>
+							Запись
+						</DenteButton>
 					)}
 
 					{/* Вторичная кнопка: технологический резерв времени */}
 					{props.onOpenTimeReservation && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={props.onOpenTimeReservation}
-							className="dente-btn h-9 min-h-[36px] px-2.5 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors"
+							leftIcon={<Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							className="dente-btn rounded-xl text-xs font-medium"
 							data-testid="schedule-toolbar-time-reservation-btn"
 							title="Резерв времени (Обед, Планёрка, Ремонт кресла)"
 							aria-label="Резерв времени"
 						>
-							<Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span className="hidden lg:inline whitespace-nowrap">Резерв</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{/* Меню «... Ещё / Опции» (куда убраны все вторичные действия) */}

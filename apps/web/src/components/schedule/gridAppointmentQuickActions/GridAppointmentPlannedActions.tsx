@@ -5,6 +5,7 @@ import { playIntercomChime } from "../../../lib/intercomSound";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export interface GridAppointmentPlannedActionsProps {
 	appointment: Appointment;
@@ -62,41 +63,41 @@ export function GridAppointmentPlannedActions({
 		<>
 			{(rawStatus === "planned" || rawStatus === "confirmed") && (
 				<>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleArrived}
-						className="icon-button secondary-button h-7 w-7 min-h-[28px] min-w-[28px] p-0 rounded-md text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] border border-[var(--line)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0"
+						className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 shrink-0"
 						title="Пациент пришёл — перевести «В холл» и подать сигнал в интерком"
+						aria-label="Прибыл"
 						data-testid={`dente-quick-arrived-${a.id}`}
-					>
-						<UserCheck size={14} className="shrink-0 text-[var(--primary)]" />
-						<span className="sr-only">Прибыл</span>
-					</button>
-					<button
-						type="button"
+						leftIcon={<UserCheck />}
+					/>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleStartTreatment}
-						className="icon-button secondary-button h-7 w-7 min-h-[28px] min-w-[28px] p-0 rounded-md text-xs font-semibold bg-[var(--paper)] hover:bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0"
-						title="Начать приём у кресла (#visit)"
+						className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						title="Начать приём у кресла"
+						aria-label="Приём"
 						data-testid={`dente-quick-start-treatment-${a.id}`}
-					>
-						<Stethoscope size={14} className="shrink-0" />
-						<span className="sr-only">Приём</span>
-					</button>
+						leftIcon={<Stethoscope />}
+					/>
 				</>
 			)}
 			{(rawStatus === "arrived" ||
 				rawStatus === "in_clinic" ||
 				rawStatus === "waiting") && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleInviteToChair}
-					className="icon-button secondary-button h-7 w-7 min-h-[28px] min-w-[28px] p-0 rounded-md text-xs font-semibold bg-[var(--paper)] hover:bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/40 transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0"
-					title="Пригласить в кабинет — перевести в статус «В кресле» и начать приём (#visit)"
+					className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+					title="Пригласить в кабинет — перевести в статус «В кресле» и начать приём"
+					aria-label="В кресло"
 					data-testid={`dente-quick-in-chair-${a.id}`}
-				>
-					<CalendarCheck size={14} className="shrink-0" />
-					<span className="sr-only">В кресло</span>
-				</button>
+					leftIcon={<CalendarCheck />}
+				/>
 			)}
 		</>
 	);

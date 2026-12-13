@@ -5,9 +5,10 @@
  * doctor assignments for single or two shifts, and inline doctor creation.
  */
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Check, User, UserPlus } from "lucide-react";
 import { dentalSpecialtySchema, type DentalSpecialty } from "@dental/shared";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 import {
 	CHAIR_SHIFT_PRESETS,
 	type ChairShiftPresetId,
@@ -49,28 +50,40 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 	onChangeNewDocSpecialty,
 	onSubmitInlineDoctor,
 }) => {
+	const doctorOptions = useMemo(
+		() => [
+			{ value: "", label: "Не назначен" },
+			...doctors.map((d) => ({
+				value: d.id,
+				label: `${d.fullName}${d.role ? ` (${d.role})` : ""}`,
+			})),
+		],
+		[doctors],
+	);
+
+	const specialtyOptions = useMemo(
+		() => QUICK_DOCTOR_SPECIALTIES.map((sp) => ({ value: sp.id, label: sp.label })),
+		[],
+	);
+
 	return (
 		<div className="space-y-4">
-			{/* Shift Presets Grid */}
 			<div>
 				<label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1.5">
-					Режим смены (1 тап):
+					Режим смены:
 				</label>
 				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 					{CHAIR_SHIFT_PRESETS.map((preset) => {
 						const isSelected = selectedShiftPreset === preset.id;
 						return (
-							<button
+							<DenteButton
 								key={preset.id}
-								type="button"
+								variant={isSelected ? "primary" : "secondary"}
+								size="sm"
+								multiline
 								onClick={() => onSelectShiftPreset(preset.id)}
-								className={`min-h-[44px] p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
-									isSelected
-										? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-xs font-bold"
-										: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
-								}`}
+								className="flex-col text-center py-2"
 								data-testid={`shift-preset-${preset.id}`}
-								style={{ minHeight: "44px" }}
 							>
 								<span className="text-xs font-bold">{preset.label}</span>
 								<span
@@ -80,105 +93,74 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 								>
 									{preset.hours}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 			</div>
 
-			{/* Doctor Select: Single vs Two Shifts */}
 			{selectedShiftPreset === "two_shifts" ? (
 				<div className="space-y-3">
-					{/* Morning Doctor */}
 					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
-						<label className="block text-xs font-semibold text-[var(--ink-muted)]">
-							Врач на утренней смене (08:00–14:00)
-						</label>
-						<select
+						<DenteSelect
+							label="Врач на утренней смене (08:00–14:00)"
 							value={selectedDoctorId}
-							onChange={(e) => onSelectDoctorId(e.target.value)}
-							className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-bold outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
-							data-testid="select-chair-doctor"
-							style={{ minHeight: "44px" }}
-						>
-							<option value="">-- Выберите врача на утро --</option>
-							{doctors.map((d) => (
-								<option key={d.id} value={d.id}>
-									{d.fullName} {d.role ? `(${d.role})` : ""}
-								</option>
-							))}
-						</select>
-						{/* Quick pills */}
+							onChange={onSelectDoctorId}
+							options={doctorOptions}
+							placeholder="Выберите врача на утро"
+							searchable={doctors.length > 6}
+							testId="select-chair-doctor"
+						/>
 						{doctors.length > 1 && (
 							<div className="flex flex-wrap gap-1.5" data-testid="doctor-quick-switch-pills">
 								{doctors.map((d) => {
 									const isSel = selectedDoctorId === d.id;
 									const sName = formatDoctorShortName(d.fullName || d.name || "Врач");
 									return (
-										<button
+										<DenteButton
 											key={d.id}
-											type="button"
+											variant={isSel ? "primary" : "secondary"}
+											size="sm"
 											onClick={() => onSelectDoctorId(d.id)}
-											className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-												isSel
-													? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-													: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
-											}`}
 											data-testid={`btn-quick-select-doctor-${d.id}`}
 											title={d.fullName}
-											style={{ minHeight: "44px" }}
+											leftIcon={<User />}
 										>
-											<User size={13} className={isSel ? "text-white" : "text-[var(--primary)]"} />
-											<span>{sName}</span>
-										</button>
+											{sName}
+										</DenteButton>
 									);
 								})}
 							</div>
 						)}
 					</div>
 
-					{/* Evening Doctor */}
 					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
-						<label className="block text-xs font-semibold text-[var(--ink-muted)]">
-							Врач на вечерней смене (14:00–20:00)
-						</label>
-						<select
+						<DenteSelect
+							label="Врач на вечерней смене (14:00–20:00)"
 							value={selectedEveningDoctorId}
-							onChange={(e) => onSelectEveningDoctorId(e.target.value)}
-							className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-bold outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
-							data-testid="select-chair-evening-doctor"
-							style={{ minHeight: "44px" }}
-						>
-							<option value="">-- Выберите врача на вечер --</option>
-							{doctors.map((d) => (
-								<option key={d.id} value={d.id}>
-									{d.fullName} {d.role ? `(${d.role})` : ""}
-								</option>
-							))}
-						</select>
-						{/* Quick pills */}
+							onChange={onSelectEveningDoctorId}
+							options={doctorOptions}
+							placeholder="Выберите врача на вечер"
+							searchable={doctors.length > 6}
+							testId="select-chair-evening-doctor"
+						/>
 						{doctors.length > 1 && (
 							<div className="flex flex-wrap gap-1.5" data-testid="evening-doctor-quick-switch-pills">
 								{doctors.map((d) => {
 									const isSel = selectedEveningDoctorId === d.id;
 									const sName = formatDoctorShortName(d.fullName || d.name || "Врач");
 									return (
-										<button
+										<DenteButton
 											key={d.id}
-											type="button"
+											variant={isSel ? "primary" : "secondary"}
+											size="sm"
 											onClick={() => onSelectEveningDoctorId(d.id)}
-											className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-												isSel
-													? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-													: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
-											}`}
 											data-testid={`btn-quick-select-evening-doctor-${d.id}`}
 											title={d.fullName}
-											style={{ minHeight: "44px" }}
+											leftIcon={<User />}
 										>
-											<User size={13} className={isSel ? "text-white" : "text-[var(--primary)]"} />
-											<span>{sName}</span>
-										</button>
+											{sName}
+										</DenteButton>
 									);
 								})}
 							</div>
@@ -186,114 +168,93 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 					</div>
 				</div>
 			) : (
-				<div>
-					<div className="flex items-center justify-between mb-1.5">
+				<div className="space-y-2">
+					<div className="flex items-center justify-between gap-2">
 						<label className="text-xs font-semibold text-[var(--ink-muted)]">
 							Врач на смене:
 						</label>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onToggleInlineDoctorForm}
-							className="min-h-[44px] text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1 cursor-pointer"
-							style={{ minHeight: "44px" }}
+							leftIcon={<UserPlus />}
+							className="text-[var(--primary)]"
 						>
-							<UserPlus size={14} />
-							<span>{isInlineDoctorFormOpen ? "Скрыть форму" : "+ Новый врач"}</span>
-						</button>
+							{isInlineDoctorFormOpen ? "Скрыть форму" : "+ Новый врач"}
+						</DenteButton>
 					</div>
 
-					{/* Inline Doctor Add Panel (Anti-Matryoshka Sin 6) */}
 					{isInlineDoctorFormOpen && (
 						<div
-							className="p-3 mb-3 rounded-2xl bg-[var(--paper-soft)] border border-[var(--primary)]/40 space-y-2.5 animate-in fade-in"
+							className="p-3 mb-2 rounded-2xl bg-[var(--paper-soft)] border border-[var(--primary)]/40 space-y-2.5 animate-in fade-in"
 							data-testid="inline-quick-add-doctor-form"
 						>
 							<span className="text-xs font-bold text-[var(--ink)] block">
-								Быстрое добавление врача без модалок:
+								Быстрое добавление врача:
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-								<input
-									type="text"
+								<DenteInput
 									placeholder="ФИО врача (например: Смирнов В.А.)"
 									value={newDocName}
 									onChange={(e) => onChangeNewDocName(e.target.value)}
-									className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] font-medium outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
 									data-testid="inline-doctor-fullname-input"
-									style={{ minHeight: "44px" }}
 								/>
-								<select
+								<DenteSelect
 									value={newDocSpecialty}
-									onChange={(e) => {
-										const parsed = dentalSpecialtySchema.safeParse(e.target.value);
+									onChange={(val) => {
+										const parsed = dentalSpecialtySchema.safeParse(val);
 										if (parsed.success) {
 											onChangeNewDocSpecialty(parsed.data);
 										}
 									}}
-									className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] font-medium outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
-									style={{ minHeight: "44px" }}
-								>
-									{QUICK_DOCTOR_SPECIALTIES.map((sp) => (
-										<option key={sp.id} value={sp.id}>
-											{sp.label}
-										</option>
-									))}
-								</select>
+									options={specialtyOptions}
+									ariaLabel="Специализация врача"
+								/>
 							</div>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								onClick={onSubmitInlineDoctor}
-								className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
 								data-testid="inline-doctor-submit-btn"
-								style={{ minHeight: "44px" }}
+								leftIcon={<Check />}
+								className="border-[var(--primary)]/40 text-[var(--primary)]"
 							>
-								<Check size={14} />
-								<span>Сохранить и выбрать</span>
-							</button>
+								Сохранить и выбрать
+							</DenteButton>
 						</div>
 					)}
 
-					<select
+					<DenteSelect
 						value={selectedDoctorId}
-						onChange={(e) => onSelectDoctorId(e.target.value)}
-						className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-bold outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
-						data-testid="select-chair-doctor"
-						style={{ minHeight: "44px" }}
-					>
-						<option value="">-- Выберите врача --</option>
-						{doctors.map((d) => (
-							<option key={d.id} value={d.id}>
-								{d.fullName} {d.role ? `(${d.role})` : ""}
-							</option>
-						))}
-					</select>
+						onChange={onSelectDoctorId}
+						options={doctorOptions}
+						placeholder="Выберите врача"
+						searchable={doctors.length > 6}
+						testId="select-chair-doctor"
+						ariaLabel="Врач на смене"
+					/>
 
-					{/* Quick switch pills */}
 					{doctors.length > 1 && (
-						<div className="mt-2 space-y-1">
+						<div className="pt-1 space-y-1.5">
 							<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">
-								Быстрый выбор врача (1 тап):
+								Быстрый выбор врача:
 							</span>
 							<div className="flex flex-wrap gap-1.5" data-testid="doctor-quick-switch-pills">
 								{doctors.map((d) => {
 									const isSel = selectedDoctorId === d.id;
 									const sName = formatDoctorShortName(d.fullName || d.name || "Врач");
 									return (
-										<button
+										<DenteButton
 											key={d.id}
-											type="button"
+											variant={isSel ? "primary" : "secondary"}
+											size="sm"
 											onClick={() => onSelectDoctorId(d.id)}
-											className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 select-none ${
-												isSel
-													? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
-													: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper)]"
-											}`}
 											data-testid={`btn-quick-select-doctor-${d.id}`}
 											title={d.fullName}
-											style={{ minHeight: "44px" }}
+											leftIcon={<User />}
 										>
-											<User size={13} className={isSel ? "text-white" : "text-[var(--primary)]"} />
-											<span>{sName}</span>
-										</button>
+											{sName}
+										</DenteButton>
 									);
 								})}
 							</div>

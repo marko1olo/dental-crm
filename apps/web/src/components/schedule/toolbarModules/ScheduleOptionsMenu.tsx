@@ -11,6 +11,7 @@ import {
 	Bell,
 	Lock,
 } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../ui";
 
 export interface ScheduleOptionsMenuProps {
 	isOpen: boolean;
@@ -82,21 +83,23 @@ export function ScheduleOptionsMenu({
 }: ScheduleOptionsMenuProps) {
 	return (
 		<div className="relative inline-flex items-center shrink-0" ref={menuRef}>
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="md"
 				onClick={onToggle}
-				className="schedule-toolbar-options-btn secondary-button h-8 min-h-[32px] sm:h-9 sm:min-h-[36px] max-h-8 sm:max-h-9 px-2 sm:px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] text-[12.5px] font-medium shrink-0 inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
+				leftIcon={<MoreVertical size={14} className="shrink-0" aria-hidden="true" />}
+				className="schedule-toolbar-options-btn secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[12.5px]"
 				title="Дополнительные режимы и списки расписания"
 				aria-label="Опции расписания"
 				aria-expanded={isOpen}
 				data-testid="schedule-toolbar-options-btn"
 			>
-				<MoreVertical size={14} className="shrink-0" aria-hidden="true" />
 				<span className="hidden sm:inline font-medium">Опции</span>
-			</button>
+			</DenteButton>
 
 			<div
-				className={`schedule-options-dropdown absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-1 p-2 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-2xl min-w-[240px] max-w-[320px] max-h-[80vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-100 text-xs ${
+				className={`schedule-options-dropdown absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-1 p-2 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-2xl min-w-[248px] max-w-[320px] max-h-[80vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-100 text-xs ${
 					isOpen ? "flex" : "hidden"
 				}`}
 				role="menu"
@@ -104,307 +107,339 @@ export function ScheduleOptionsMenu({
 			>
 				{/* 1. Быстрая запись дубль в меню */}
 				{onQuickBooking && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						fullWidth
+						leftIcon={<Plus size={14} className="shrink-0" />}
 						onClick={() => {
 							onClose();
 							onQuickBooking();
 						}}
-						className="w-full py-2 text-left px-2.5 rounded-lg text-xs font-bold text-[var(--primary)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-white transition-colors flex items-center gap-2 cursor-pointer"
+						className="justify-start font-bold text-[var(--primary)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-white border-transparent"
 						role="menuitem"
 						data-testid="schedule-options-quick-booking-btn"
 						title="Новая запись на прием (+ Новая запись)"
 					>
-						<Plus size={14} className="shrink-0" />
-						<span>Быстрая запись</span>
-					</button>
+						Быстрая запись
+					</DenteButton>
 				)}
 
 				{/* 2. Быстрые даты */}
 				<div className="pt-1 border-t border-[var(--line)] flex flex-col gap-0.5">
 					<div className="text-[11px] font-bold text-[var(--muted)] px-2 py-0.5">Навигация по датам</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						rightIcon={<Calendar size={13} className="text-[var(--muted)]" />}
 						onClick={() => {
 							onClose();
 							onSetDate(tomorrowDateKeyInTimeZone(timezone, localNow));
 						}}
-						className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+						className="justify-between text-[var(--ink)]"
 					>
-						<span>Завтра</span>
-						<Calendar size={13} className="text-[var(--muted)]" />
-					</button>
-					<button
+						Завтра
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						rightIcon={<Calendar size={13} className="text-[var(--muted)]" />}
 						onClick={() => {
 							onClose();
 							onSelectWholeWeek?.();
 						}}
-						className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+						className="justify-between text-[var(--ink)]"
 					>
-						<span>Вся неделя</span>
-						<Calendar size={13} className="text-[var(--muted)]" />
-					</button>
+						Вся неделя
+					</DenteButton>
 				</div>
 
 				{/* 3. Статусы смены (тихая телеметрия) */}
 				<div className="pt-1 border-t border-[var(--line)] flex flex-col gap-0.5">
 					<div className="text-[11px] font-bold text-[var(--muted)] px-2 py-0.5">Очередь смены</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
 						data-testid="schedule-status-filter-arrived"
 						onClick={() => {
 							onClose();
 							onSetStatusFilter(statusFilter === "arrived" ? "all" : "arrived");
 						}}
-						className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+						className="justify-between text-[var(--ink)]"
 					>
-						<span>Ожидает приёма</span>
-						{queueCounts?.arrived !== undefined && (
-							<span data-testid="schedule-queue-count-arrived" className="text-[11px] font-bold text-[var(--muted)]">
-								{queueCounts.arrived}
-							</span>
-						)}
-					</button>
-					<button
+						<span className="flex w-full items-center justify-between gap-2">
+							<span>Ожидает приёма</span>
+							{queueCounts?.arrived !== undefined && (
+								<span data-testid="schedule-queue-count-arrived" className="text-[11px] font-bold text-[var(--muted)]">
+									{queueCounts.arrived}
+								</span>
+							)}
+						</span>
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
 						data-testid="schedule-status-filter-in-treatment"
 						onClick={() => {
 							onClose();
 							onSetStatusFilter(statusFilter === "in_treatment" ? "all" : "in_treatment");
 						}}
-						className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+						className="justify-between text-[var(--ink)]"
 					>
-						<span>На приёме</span>
-						{queueCounts?.inTreatment !== undefined && (
-							<span data-testid="schedule-queue-count-in-treatment" className="text-[11px] font-bold text-[var(--muted)]">
-								{queueCounts.inTreatment}
-							</span>
-						)}
-					</button>
-					<button
+						<span className="flex w-full items-center justify-between gap-2">
+							<span>На приёме</span>
+							{queueCounts?.inTreatment !== undefined && (
+								<span data-testid="schedule-queue-count-in-treatment" className="text-[11px] font-bold text-[var(--muted)]">
+									{queueCounts.inTreatment}
+								</span>
+							)}
+						</span>
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
 						data-testid="schedule-status-filter-completed"
 						onClick={() => {
 							onClose();
 							onSetStatusFilter(statusFilter === "awaiting_payment" ? "all" : "awaiting_payment");
 						}}
-						className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+						className="justify-between text-[var(--ink)]"
 					>
-						<span>Ожидает оплаты</span>
-						{queueCounts?.awaitingPayment !== undefined && (
-							<span data-testid="schedule-queue-count-completed" className="text-[11px] font-bold text-[var(--muted)]">
-								{queueCounts.awaitingPayment}
-							</span>
-						)}
-					</button>
+						<span className="flex w-full items-center justify-between gap-2">
+							<span>Ожидает оплаты</span>
+							{queueCounts?.awaitingPayment !== undefined && (
+								<span data-testid="schedule-queue-count-completed" className="text-[11px] font-bold text-[var(--muted)]">
+									{queueCounts.awaitingPayment}
+								</span>
+							)}
+						</span>
+					</DenteButton>
 				</div>
 
 				{/* 4. Вторичные инструменты и списки */}
 				<div className="pt-1 border-t border-[var(--line)] flex flex-col gap-0.5">
 					<div className="text-[11px] font-bold text-[var(--muted)] px-2 py-0.5">Инструменты и списки</div>
 
-					{/* Добавить кресло */}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
+						fullWidth
 						onClick={() => {
 							onClose();
 							onOpenAddChair();
 						}}
-						className="w-full min-h-[44px] py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
-						style={{ minHeight: "44px" }}
+						className="justify-start text-[var(--ink)]"
 						data-testid="schedule-options-add-chair-btn"
 					>
-						<span>Добавить кресло (+ Кресло)</span>
-					</button>
+						Добавить кресло (+ Кресло)
+					</DenteButton>
 
-					{/* Реколлы и профосмотры */}
 					{(onOpenRecallsHub || onOpenPreventiveInspection) && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<Clock size={13} className="text-[var(--muted)]" />}
 							onClick={() => {
 								onClose();
 								(onOpenRecallsHub ?? onOpenPreventiveInspection)?.();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-between text-[var(--ink)]"
 							data-testid="schedule-options-recalls-hub-btn"
 							title="Реколлы и плановые профосмотры пациентов"
 						>
-							<span className="flex items-center gap-1.5">
-								<Clock size={13} className="text-[var(--muted)]" />
+							<span className="flex w-full items-center justify-between gap-2">
 								<span>Реколлы и профосмотры</span>
+								{((recallsCount ?? preventiveInspectionCount) ?? 0) > 0 && (
+									<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">
+										{recallsCount ?? preventiveInspectionCount}
+									</span>
+								)}
 							</span>
-							{((recallsCount ?? preventiveInspectionCount) ?? 0) > 0 && (
-								<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">
-									{recallsCount ?? preventiveInspectionCount}
-								</span>
-							)}
-						</button>
+						</DenteButton>
 					)}
 
-					{/* Лист ожидания */}
 					{onOpenWaitlist && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<Clock size={13} className="text-[var(--muted)]" />}
 							onClick={() => {
 								onClose();
 								onOpenWaitlist();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-between text-[var(--ink)]"
 						>
-							<span className="flex items-center gap-1.5">
-								<Clock size={13} className="text-[var(--muted)]" />
+							<span className="flex w-full items-center justify-between gap-2">
 								<span>Лист ожидания</span>
+								{(waitlistCount ?? 0) > 0 && (
+									<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">{waitlistCount}</span>
+								)}
 							</span>
-							{(waitlistCount ?? 0) > 0 && (
-								<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">{waitlistCount}</span>
-							)}
-						</button>
+						</DenteButton>
 					)}
 
-					{/* Онлайн-заявки */}
 					{onOpenPendingOnlineBookings && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
 							onClick={() => {
 								onClose();
 								onOpenPendingOnlineBookings();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-between text-[var(--ink)]"
 						>
-							<span>Онлайн-заявки</span>
-							{(pendingOnlineBookingsCount ?? 0) > 0 && (
-								<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">{pendingOnlineBookingsCount}</span>
-							)}
-						</button>
+							<span className="flex w-full items-center justify-between gap-2">
+								<span>Онлайн-заявки</span>
+								{(pendingOnlineBookingsCount ?? 0) > 0 && (
+									<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">{pendingOnlineBookingsCount}</span>
+								)}
+							</span>
+						</DenteButton>
 					)}
 
-					{/* Аналитика смены */}
 					{onToggleShiftAnalytics && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
 							onClick={() => {
 								onClose();
 								onToggleShiftAnalytics();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-start text-[var(--ink)]"
 						>
-							<span>Аналитика смены</span>
-						</button>
+							Аналитика смены
+						</DenteButton>
 					)}
 
-					{/* Синхронизация календаря */}
 					{onOpenCalendarSync && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<RefreshCw size={13} className="text-[var(--muted)]" />}
 							onClick={() => {
 								onClose();
 								onOpenCalendarSync();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-start text-[var(--ink)]"
 						>
-							<span className="flex items-center gap-1.5">
-								<RefreshCw size={13} className="text-[var(--muted)]" />
-								<span>Синхронизация календаря</span>
-							</span>
-						</button>
+							Синхронизация календаря
+						</DenteButton>
 					)}
 
-					{/* Поиск пациента */}
 					{onOpenPatientSearch && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<Search size={13} className="text-[var(--muted)]" />}
 							onClick={() => {
 								onClose();
 								onOpenPatientSearch();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-start text-[var(--ink)]"
 							title="Пациент (Ctrl+K)"
 						>
-							<span className="flex items-center gap-1.5">
-								<Search size={13} className="text-[var(--muted)]" />
-								<span>Пациент (Ctrl+K)</span>
-							</span>
-						</button>
+							Пациент (Ctrl+K)
+						</DenteButton>
 					)}
 
-					{/* Острая боль (CITO!) */}
 					{onEmergencyCitoBooking && (
-						<button
+						<DenteButton
 							type="button"
+							variant="destructive-ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<AlertCircle size={13} />}
 							onClick={() => {
 								onClose();
 								onEmergencyCitoBooking();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-red-600 dark:text-red-400 cursor-pointer"
+							className="justify-start font-semibold"
 							aria-label="Пациент с острой болью: быстрая запись дежурному врачу"
 						>
-							<span className="flex items-center gap-1.5 font-semibold">
-								<AlertCircle size={13} />
-								<span>Острая боль (срочно)</span>
-							</span>
-						</button>
+							Острая боль (срочно)
+						</DenteButton>
 					)}
 
-					{/* Резерв времени (технологический блок) */}
 					{onOpenTimeReservation && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<Lock size={13} className="text-[var(--muted)]" />}
 							onClick={() => {
 								onClose();
 								onOpenTimeReservation();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-start text-[var(--ink)]"
 							data-testid="schedule-options-time-reservation-btn"
 						>
-							<span className="flex items-center gap-1.5">
-								<Lock size={13} className="text-[var(--muted)]" />
-								<span>Резерв времени</span>
-							</span>
-						</button>
+							Резерв времени
+						</DenteButton>
 					)}
 
-					{/* Напомнить на завтра */}
 					{onOpenTomorrowReminders && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<Bell size={13} className="text-[var(--muted)]" />}
 							onClick={() => {
 								onClose();
 								onOpenTomorrowReminders();
 							}}
-							className="w-full py-1.5 px-2.5 rounded-md hover:bg-[var(--paper-soft)] text-left flex items-center justify-between text-[var(--ink)] cursor-pointer"
+							className="justify-start text-[var(--ink)]"
 						>
-							<span className="flex items-center gap-1.5">
-								<Bell size={13} className="text-[var(--muted)]" />
-								<span>Напомнить на завтра</span>
-							</span>
-						</button>
+							Напомнить на завтра
+						</DenteButton>
 					)}
 				</div>
 
 				{/* 5. Шаг сетки (15 / 30 / 60 мин) */}
 				{onGridStepChange && (
-					<div className="pt-1 border-t border-[var(--line)]">
+					<div className="pt-1 border-t border-[var(--line)] space-y-1">
 						<div className="text-[11px] font-bold text-[var(--muted)] px-2 py-0.5">Шаг сетки</div>
-						<div className="grid grid-cols-3 gap-1 px-1 py-1">
-							{([15, 30, 60] as const).map((step) => (
-								<button
-									key={step}
-									type="button"
-									onClick={() => {
-										onGridStepChange(step);
-										onClose();
-									}}
-									className={`py-1 text-center rounded text-xs font-semibold border ${
-										gridStepMinutes === step
-											? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))]"
-											: "bg-[var(--paper-soft)] text-[var(--muted)] border-transparent"
-									}`}
-								>
-									{step} мин
-								</button>
-							))}
-						</div>
+						<DenteSegmented<"15" | "30" | "60">
+							size="sm"
+							fullWidth
+							ariaLabel="Шаг сетки"
+							value={gridStepMinutes === 15 ? "15" : gridStepMinutes === 60 ? "60" : "30"}
+							onChange={(val) => {
+								const parsedStep = val === "15" ? 15 : val === "60" ? 60 : 30;
+								onGridStepChange(parsedStep);
+								onClose();
+							}}
+							options={[
+								{ value: "15", label: "15 мин" },
+								{ value: "30", label: "30 мин" },
+								{ value: "60", label: "60 мин" },
+							]}
+						/>
 					</div>
 				)}
 			</div>

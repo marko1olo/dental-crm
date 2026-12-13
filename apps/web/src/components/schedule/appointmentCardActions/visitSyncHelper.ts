@@ -1,10 +1,14 @@
-import { generateUuidV7, type Appointment } from "@dental/shared";
+import type { Appointment, Dashboard } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { openVisitForAppointment } from "../../../services/scheduleApi";
 import { playIntercomChime } from "../../../lib/intercomSound";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+
+function isActiveVisitObject(value: unknown): value is NonNullable<Dashboard["activeVisit"]> {
+	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string";
+}
 
 export async function openVisitWithBackendSync(
 	appointment: Appointment,
@@ -17,24 +21,14 @@ export async function openVisitWithBackendSync(
 	}
 	if (appointment.id) {
 		try {
-			const res = await fetch(
-				`/api/appointments/${encodeURIComponent(appointment.id)}/visit`,
-				{
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Idempotency-Key": generateUuidV7(),
-					}),
-				},
-			);
-			if (res.ok) {
-				const data = await res.json();
-				if (data?.visit) {
-					useAppStore.setState((state) => ({
-						dashboard: state.dashboard
-							? { ...state.dashboard, activeVisit: data.visit }
-							: state.dashboard,
-					}));
-				}
+			const data = await openVisitForAppointment(appointment.id);
+			if (isActiveVisitObject(data.visit)) {
+				const syncedVisit = data.visit;
+				useAppStore.setState((state) => ({
+					dashboard: state.dashboard
+						? { ...state.dashboard, activeVisit: syncedVisit }
+						: state.dashboard,
+				}));
 			}
 		} catch (err) {
 			clientLogger.warn("network fallback", err, { module: "openVisitWithBackendSync" });

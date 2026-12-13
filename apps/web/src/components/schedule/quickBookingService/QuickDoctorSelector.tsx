@@ -1,6 +1,7 @@
 import { dentalSpecialtySchema } from "@dental/shared";
 import { UserCheck } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteSelect } from "../../ui";
 import { specialtyLabels } from "../../../workspaceUiLabels";
 import { formatDoctorShortName } from "../appointmentCardHelpers";
 
@@ -21,43 +22,44 @@ export function QuickDoctorSelector({
   dutyDoctorHours,
   currentChair,
 }: QuickDoctorSelectorProps) {
+  const doctorOptions = [
+    { value: "", label: "Выберите врача" },
+    ...doctors.map((d) => {
+      const specKey = d.specialties?.[0];
+      const parsedSpec = specKey ? dentalSpecialtySchema.safeParse(specKey) : null;
+      const specLabel = parsedSpec?.success ? specialtyLabels[parsedSpec.data] : specKey;
+      return {
+        value: d.id,
+        label: specLabel ? `${d.fullName} (${specLabel})` : d.fullName,
+      };
+    }),
+  ];
+
   return (
     <div>
       <div className="flex justify-between items-center mb-1">
         <span className="text-xs font-semibold text-[var(--muted)]">Врач</span>
         {dutyDoc && dutyDoc.id !== doctorUserId && (
-          <button
+          <DenteButton
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setDoctorUserId(dutyDoc.id)}
-            className="text-xs min-h-[28px] px-1.5 inline-flex items-center text-[var(--primary)] font-bold hover:underline cursor-pointer"
+            className="text-xs text-[var(--primary)] font-bold"
             title="Выбрать дежурного врача по расписанию кресла"
           >
             Дежурный: {formatDoctorShortName(dutyDoc.fullName)}
-          </button>
+          </DenteButton>
         )}
       </div>
-      <select
+      <DenteSelect
         value={doctorUserId}
-        onChange={(e) => setDoctorUserId(e.target.value)}
-        className="w-full px-3 py-1.5 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] leading-normal rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer"
-        data-testid="select-booking-doctor"
-        data-legacy-testid="select-appointment-doctor"
-      >
-        <option value="">Выберите врача</option>
-        {doctors.map((d) => {
-          const specKey = d.specialties?.[0];
-          const parsedSpec = specKey ? dentalSpecialtySchema.safeParse(specKey) : null;
-          const specLabel =
-            parsedSpec?.success
-              ? specialtyLabels[parsedSpec.data]
-              : specKey;
-          return (
-            <option key={d.id} value={d.id}>
-              {d.fullName} {specLabel ? `(${specLabel})` : ""}
-            </option>
-          );
-        })}
-      </select>
+        onChange={setDoctorUserId}
+        options={doctorOptions}
+        placeholder="Выберите врача"
+        testId="select-booking-doctor"
+        ariaLabel="Врач"
+      />
       {dutyDoc && (
         <div
           className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/20"

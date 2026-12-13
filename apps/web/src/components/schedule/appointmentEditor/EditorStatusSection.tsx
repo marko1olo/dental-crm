@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { appointmentStatusSchema } from "@dental/shared";
+import { DenteSelect } from "../../ui";
 import { AppointmentQuickActions } from "../AppointmentQuickActions";
 import { specialtyLabels } from "../../../workspaceUiLabels";
 import type { AppointmentCardEditorProps } from "./types";
@@ -38,39 +39,40 @@ export function EditorStatusSection({
 		appointmentHasOpenVisit &&
 		Boolean(activeVisitLockedAppointmentStatuses?.has?.(currentStatus));
 
+	const statusOptions = useMemo(() => {
+		const opts: Array<{ value: string; label: string; disabled?: boolean }> = [];
+		for (const key of Object.keys(appointmentLabels ?? {})) {
+			const parsedStatus = appointmentStatusSchema.safeParse(key);
+			if (!parsedStatus.success) continue;
+			const statusKey = parsedStatus.data;
+			opts.push({
+				value: statusKey,
+				label: appointmentLabels?.[statusKey] ?? statusKey,
+				disabled: Boolean(
+					appointmentHasOpenVisit && activeVisitLockedAppointmentStatuses?.has?.(statusKey),
+				),
+			});
+		}
+		return opts;
+	}, [appointmentLabels, appointmentHasOpenVisit, activeVisitLockedAppointmentStatuses]);
+
 	return (
 		<div className="min-w-0">
-			<span className="text-xs font-semibold text-[var(--muted)] block mb-1.5">Статус приема</span>
-			<select
-				className="appointment-status-select w-full max-w-xs min-h-[44px] px-2.5 rounded-lg text-xs font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer outline-none hover:border-[var(--teal,var(--brand-primary))] transition-colors"
+			<DenteSelect
+				label="Статус приёма"
 				value={String(currentStatus)}
-				onChange={(e) => {
+				onChange={(val) =>
 					updateAppointmentScheduleDraft(
 						appointment.id,
 						"status",
-						normalizedAppointmentStatus(e.target.value),
-					);
-				}}
+						normalizedAppointmentStatus(val),
+					)
+				}
+				options={statusOptions}
 				disabled={isSelectLocked}
-				aria-label="Статус приема"
-			>
-				{Object.keys(appointmentLabels ?? {}).map((key) => {
-					const parsedStatus = appointmentStatusSchema.safeParse(key);
-					if (!parsedStatus.success) return null;
-					const statusKey = parsedStatus.data;
-					return (
-						<option
-							key={statusKey}
-							value={statusKey}
-							disabled={Boolean(
-								appointmentHasOpenVisit && activeVisitLockedAppointmentStatuses?.has?.(statusKey),
-							)}
-						>
-							{appointmentLabels?.[statusKey] ?? statusKey}
-						</option>
-					);
-				})}
-			</select>
+				ariaLabel="Статус приема"
+				className="max-w-xs"
+			/>
 			<div className="mt-2">
 				<AppointmentQuickActions
 					appointmentId={appointment.id}

@@ -6,6 +6,7 @@ import { usePatientStore } from "../../../store/patientStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { getFilteredAppViews } from "../../../utils/routeUtils";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { formatDoctorShortName } from "../appointmentCardHelpers";
 import type { AppointmentQuickActionsMenuProps } from "./appointmentCardTypes";
 import { triggerAppointmentCheckout } from "./appointmentCheckoutHelper";
@@ -62,36 +63,31 @@ export const AppointmentFooterQuickActions: React.FC<
 			</div>
 
 			{a.status === "completed" && canOpenFinance ? (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleCheckoutClick}
-					className="appointment-action-pay secondary-button h-[26px] min-h-[26px] px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer select-none whitespace-nowrap shrink-0 shadow-2xs active:scale-95 touch-manipulation"
+					className="appointment-action-pay h-[26px] min-h-[26px] px-2 text-[11px] shrink-0"
 					title={`К оплате на кассе: ${pName}`}
 					aria-label={`К оплате на кассе ${pName}`}
 					data-testid={`appointment-action-pay-${a.id}`}
+					leftIcon={<CreditCard />}
 				>
-					<CreditCard
-						size={11}
-						className="shrink-0 text-[var(--teal)]"
-					/>
-					<span className="appointment-action-label whitespace-nowrap">
-						К оплате
-					</span>
-				</button>
+					К оплате
+				</DenteButton>
 			) : (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenVisitClick}
-					className="appointment-action-visit h-[26px] min-h-[26px] px-2 py-0.5 rounded-lg border border-[var(--teal)]/40 bg-[var(--teal)]/10 hover:bg-[var(--teal)]/20 text-[var(--teal-dark,var(--teal))] dark:text-teal-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer select-none whitespace-nowrap shrink-0 shadow-2xs active:scale-95 touch-manipulation"
+					className="appointment-action-visit h-[26px] min-h-[26px] px-2 text-[11px] border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] shrink-0"
 					title={`Открыть приём: ${pName}`}
 					aria-label={`Открыть приём ${pName}`}
 					data-testid={`appointment-action-start-${a.id}`}
+					leftIcon={<FileText />}
 				>
-					<FileText size={11} className="shrink-0 text-[var(--teal)]" />
-					<span className="appointment-action-label whitespace-nowrap">
-						В приём
-					</span>
-				</button>
+					В приём
+				</DenteButton>
 			)}
 		</div>
 	);

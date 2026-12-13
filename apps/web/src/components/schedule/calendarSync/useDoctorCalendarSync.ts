@@ -1,21 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { auth } from "../../../AppConstants";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import {
+	fetchDoctorCalendarFeedUrl,
+	rotateDoctorCalendarFeedToken,
+} from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { CalendarFeedData } from "./DoctorCalendarSyncLinks";
-
-function isCalendarFeedData(value: unknown): value is CalendarFeedData {
-	return (
-		isPlainRecord(value) &&
-		typeof value.doctorId === "string" &&
-		typeof value.doctorName === "string" &&
-		typeof value.feedUrl === "string" &&
-		typeof value.webcalUrl === "string" &&
-		typeof value.tokenVersion === "number"
-	);
-}
 
 export function useDoctorCalendarSync(
 	isOpen: boolean,
@@ -42,31 +33,9 @@ export function useDoctorCalendarSync(
 		setIsLoading(true);
 		setErrorMessage(null);
 		try {
-			const res = await fetch(
-				`/api/schedule/ical/doctor/${encodeURIComponent(doctorId)}/feed-url`,
-				{
-					headers: auth.denteClinicalReadHeaders(),
-				},
-			);
-			if (!res.ok) {
-				let errMessage = "";
-				try {
-					const errRaw: unknown = await res.json();
-					const msgVal = isPlainRecord(errRaw) ? Reflect.get(errRaw, "message") : undefined;
-					if (typeof msgVal === "string") {
-						errMessage = msgVal;
-					}
-				} catch (parseErr: unknown) {
-					clientLogger.warn("[useDoctorCalendarSync] Failed to parse feed-url error JSON", parseErr);
-					errMessage = `Ошибка сервера (${res.status})`;
-				}
-				throw new Error(errMessage || `Ошибка сервера (${res.status})`);
-			}
-			const rawData: unknown = await res.json();
-			const data = unwrapApiEnvelope(rawData);
-			if (!isCalendarFeedData(data)) {
-				throw new Error("Некорректный формат ссылки расписания");
-			}
+			const data = await fetchDoctorCalendarFeedUrl(doctorId, {
+				headers: auth.denteClinicalReadHeaders(),
+			});
 			setFeedData(data);
 		} catch (err: unknown) {
 			setErrorMessage(
@@ -106,35 +75,9 @@ export function useDoctorCalendarSync(
 		setIsRotating(true);
 		setErrorMessage(null);
 		try {
-			const res = await fetch(
-				`/api/schedule/ical/doctor/${encodeURIComponent(selectedDoctorId)}/rotate`,
-				{
-					method: "POST",
-					headers: {
-						...auth.denteClinicalMutationHeaders(),
-						"Idempotency-Key": generateUuidV7(),
-					},
-				},
-			);
-			if (!res.ok) {
-				let errMessage = "";
-				try {
-					const errRaw: unknown = await res.json();
-					const msgVal = isPlainRecord(errRaw) ? Reflect.get(errRaw, "message") : undefined;
-					if (typeof msgVal === "string") {
-						errMessage = msgVal;
-					}
-				} catch (parseErr: unknown) {
-					clientLogger.warn("[useDoctorCalendarSync] Failed to parse rotate error JSON", parseErr);
-					errMessage = `Не удалось отозвать токен (HTTP ${res.status})`;
-				}
-				throw new Error(errMessage || "Не удалось отозвать токен");
-			}
-			const rawData: unknown = await res.json();
-			const data = unwrapApiEnvelope(rawData);
-			if (!isCalendarFeedData(data)) {
-				throw new Error("Некорректный формат ответа после обновления токена");
-			}
+			const data = await rotateDoctorCalendarFeedToken(selectedDoctorId, {
+				headers: auth.denteClinicalMutationHeaders(),
+			});
 			setFeedData(data);
 			showToast(
 				"Токен обновлен. Новая ссылка готова к подключению.",

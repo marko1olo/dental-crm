@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid, ListFilter } from "lucide-react";
-import { DenteSegmented } from "../../ui/DenteSegmented";
+import { DenteButton, DenteSegmented } from "../../ui";
 
 const COMPACT_MONTH_NAMES: Record<string, string> = {
   Январь: "Янв",
@@ -46,36 +46,37 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
   return (
     <div className="schedule-mobile-month-nav">
       <div className="schedule-mobile-month-cluster">
-        <button
-          type="button"
+        <DenteButton
+          variant="ghost"
+          size="sm"
           className="schedule-mobile-nav-btn"
           onClick={() => onShiftWeek(-7)}
           aria-label="Предыдущая неделя"
           title="Неделя назад"
-        >
-          <ChevronLeft className="w-4 h-4 shrink-0" />
-        </button>
+          leftIcon={<ChevronLeft />}
+        />
         <div className="schedule-mobile-month-title px-1.5" title={monthHeaderTitle}>
           {compactTitle}
         </div>
-        <button
-          type="button"
+        <DenteButton
+          variant="ghost"
+          size="sm"
           className="schedule-mobile-nav-btn"
           onClick={() => onShiftWeek(7)}
           aria-label="Следующая неделя"
           title="Неделя вперёд"
-        >
-          <ChevronRight className="w-4 h-4 shrink-0" />
-        </button>
+          leftIcon={<ChevronRight />}
+        />
         {isDifferentFromToday && (
-          <button
-            type="button"
+          <DenteButton
+            variant="secondary"
+            size="sm"
             className="schedule-mobile-today-chip"
             onClick={onTodayClick}
             aria-label="Перейти на сегодня"
           >
             Сегодня
-          </button>
+          </DenteButton>
         )}
       </div>
 

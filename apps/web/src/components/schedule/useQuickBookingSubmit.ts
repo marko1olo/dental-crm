@@ -1,11 +1,9 @@
 import { useState, useRef } from "react";
 import { z } from "zod";
-import { generateUuidV7, type Appointment, type Dashboard } from "@dental/shared";
+import { generateUuidV7, type Appointment } from "@dental/shared";
 import { isTechnicalBreakAppointment } from "./scheduleCatalogData";
 import { useScheduleStore } from "../../store/scheduleStore";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { logger } from "../../utils/logger";
-import { fetchWithHandling } from "../../utils/networkUtils";
 import { showToast } from "../GlobalToast";
 import { safeLocalStorageRemoveItem } from "../../lib/safeLocalStorage";
 import {
@@ -17,27 +15,15 @@ import {
 import type { UseQuickBookingSubmitParams } from "./QuickBookingDrawerTypes";
 import { executeCopyConfirmationFlow } from "./quickBookingConfirmationText";
 import { resolveOrAutoCreateSubmitPatient } from "./quickBookingInlinePatient";
-import { buildQuickBookingPayload, handleBookingError } from "./quickBookingSubmitPayload";
+import { buildQuickBookingPayload } from "./quickBookingSubmitPayload";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-
-function isAppointmentResult(value: unknown): value is Appointment {
-  return (
-    isPlainRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.startsAt === "string" &&
-    typeof value.endsAt === "string" &&
-    typeof value.status === "string"
-  );
-}
-
-function isDashboardResult(value: unknown): value is Dashboard {
-  return (
-    isPlainRecord(value) &&
-    Array.isArray(value.appointments) &&
-    Array.isArray(value.patients)
-  );
-}
+import { HttpResponseError } from "../../lib/apiResponseHandler";
+import { actionFailureToast } from "../../lib/panelStateText";
+import {
+  createScheduleAppointment,
+  ScheduleSlotConflictError,
+  updateScheduleAppointment,
+} from "../../services/scheduleApi";
 
 const quickBookingResponseSchema = z
   .object({
@@ -114,33 +100,44 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
         return;
       }
 
-      const url = isEditing && editingAppointmentId ? `/api/appointments/${encodeURIComponent(editingAppointmentId)}` : "/api/appointments";
       const rawKey = Reflect.get(payload, "idempotencyKey");
       const mutationKey = typeof rawKey === "string" && rawKey.length > 0 ? rawKey : generateUuidV7();
-      const res = await fetchWithHandling(url, {
-        method: isEditing ? "PATCH" : "POST",
-        headers: denteClinicalMutationHeaders({
-          "Content-Type": "application/json",
-          "Idempotency-Key": mutationKey,
-        }),
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        await handleBookingError(res, Boolean(isEditing), setSlotConflict, setSubmitError);
-        return;
+      let mutationResult;
+      try {
+        mutationResult =
+          isEditing && editingAppointmentId
+            ? await updateScheduleAppointment(editingAppointmentId, payload, {
+                idempotencyKey: mutationKey,
+              })
+            : await createScheduleAppointment(payload, {
+                idempotencyKey: mutationKey,
+              });
+      } catch (apiErr) {
+        if (apiErr instanceof ScheduleSlotConflictError) {
+          if (typeof setSlotConflict === "function") {
+            setSlotConflict({
+              message: apiErr.message,
+              suggestedSlots: [...apiErr.suggestedSlots],
+            });
+          }
+          setSubmitError(apiErr.message);
+          showToast(apiErr.message, "warning", 6000);
+          return;
+        }
+        if (apiErr instanceof HttpResponseError) {
+          const defaultMsg = isEditing
+            ? "Ошибка обновления записи на сервере"
+            : "Ошибка создания записи на сервере";
+          const displayMsg = apiErr.message || defaultMsg;
+          showToast(actionFailureToast(displayMsg, apiErr.status), "warning");
+          setSubmitError(displayMsg);
+          return;
+        }
+        throw apiErr;
       }
 
-      const rawResult: unknown = await res.json();
-      const unwrappedData = unwrapApiEnvelope(rawResult);
-      const resultAppointment =
-        isPlainRecord(unwrappedData) && isAppointmentResult(unwrappedData.appointment)
-          ? unwrappedData.appointment
-          : undefined;
-      const resultDashboard =
-        isPlainRecord(unwrappedData) && isDashboardResult(unwrappedData.dashboard)
-          ? unwrappedData.dashboard
-          : undefined;
+      const resultAppointment = mutationResult.appointment;
+      const resultDashboard = mutationResult.dashboard;
       const scheduleStore = useScheduleStore.getState();
       if (resultAppointment) {
         scheduleStore.upsertAppointment(resultAppointment);

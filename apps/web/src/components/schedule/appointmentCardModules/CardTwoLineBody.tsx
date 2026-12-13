@@ -90,7 +90,7 @@ export function CardTwoLineBody({
 			<div className="flex items-center justify-between gap-1.5 min-w-0 max-w-full w-full text-xs pt-0.5 border-t border-[var(--line)]/50">
 				<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
 					<span className="text-xs text-[var(--muted)] font-medium truncate shrink-0 max-w-[180px]" title={appointment?.reason || "Консультация"}>{appointment?.reason || "Консультация"}</span>
-					<AppointmentMedicalBadges cardTeeth={cardTeeth} allergyAlert={allergyAlert} somaticAlert={somaticAlert} labReadinessAlert={labReadinessAlert} />
+					<AppointmentMedicalBadges cardTeeth={cardTeeth} reasonText={appointment?.reason} allergyAlert={allergyAlert} somaticAlert={somaticAlert} labReadinessAlert={labReadinessAlert} />
 				</div>
 				{appointmentDoctor?.fullName && (
 					<div className="flex items-center gap-1 text-[11px] text-[var(--muted)] font-medium shrink-0 ml-auto truncate max-w-[140px]" title={`Врач: ${appointmentDoctor.fullName}`}>

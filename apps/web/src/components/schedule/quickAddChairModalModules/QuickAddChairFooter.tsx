@@ -1,4 +1,5 @@
 import { Check, Copy, Plus } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface QuickAddChairFooterProps {
 	isEditMode: boolean;
@@ -16,55 +17,48 @@ export function QuickAddChairFooter({
 	onDuplicate,
 }: QuickAddChairFooterProps) {
 	return (
-		<div className="p-4 sm:p-5 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+		<div className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
 			<div className="flex items-center gap-2 w-full sm:w-auto">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onClose}
-					disabled={false}
-					style={{ minHeight: "44px" }}
 					data-testid="quick-add-chair-cancel-btn"
-					className="min-h-[44px] px-4 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-sm font-semibold text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] transition-all cursor-pointer w-full sm:w-auto text-center"
+					className="w-full sm:w-auto"
 				>
 					Отмена
-				</button>
+				</DenteButton>
 				{isEditMode && onDuplicate && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onDuplicate}
-						disabled={false}
-						style={{ minHeight: "44px" }}
 						data-testid="quick-add-chair-duplicate-btn"
-						className="min-h-[44px] px-3 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-xs font-semibold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] transition-all cursor-pointer flex items-center justify-center gap-1.5 w-full sm:w-auto"
 						title="Создать копию этого кресла"
+						leftIcon={<Copy />}
+						className="w-full sm:w-auto"
 					>
-						<Copy className="w-4 h-4" />
-						<span>Дублировать</span>
-					</button>
+						Дублировать
+					</DenteButton>
 				)}
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="md"
+				clinicalAutonomy
+				loading={isSubmitting}
 				onClick={onSubmit}
-				disabled={false}
-				style={{ minHeight: "44px" }}
 				data-testid="quick-add-chair-submit-btn"
-				className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-bold shadow-md active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto text-center"
+				leftIcon={isEditMode ? <Check /> : <Plus />}
+				className="w-full sm:w-auto"
 			>
-				{isEditMode ? (
-					<Check className="w-4 h-4" />
-				) : (
-					<Plus className="w-4 h-4" />
-				)}
-				<span>
-					{isSubmitting
-						? "Сохраняю..."
-						: isEditMode
-							? "Сохранить изменения"
-							: "+ Добавить кресло"}
-				</span>
-			</button>
+				{isSubmitting
+					? "Сохраняю..."
+					: isEditMode
+						? "Сохранить изменения"
+						: "+ Добавить кресло"}
+			</DenteButton>
 		</div>
 	);
 }

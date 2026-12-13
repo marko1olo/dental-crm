@@ -1,5 +1,10 @@
-import { generateUuidV7, type Dashboard, type CreateAppointmentInput } from "@dental/shared";
+import type { Dashboard, CreateAppointmentInput } from "@dental/shared";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+  createScheduleAppointment,
+  fulfillScheduleWaitlistEntry,
+  updateScheduleAppointment,
+} from "../../../../services/scheduleApi";
 import type { AppLogicContextType } from "../../../../contexts/AppLogicContext";
 import type { WaitlistCandidateItem } from "../../waitlist/waitlistTypes";
 import type { TargetSlotInfo } from "./scheduleModalsTypes";
@@ -52,44 +57,23 @@ export async function handleBookWaitlistSlot({
   onSuccess,
 }: BookWaitlistSlotParams): Promise<void> {
   try {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    };
-    if (auth?.denteClinicalMutationHeaders) {
-      Object.assign(headers, auth.denteClinicalMutationHeaders());
-    }
+    const customHeaders = auth?.denteClinicalMutationHeaders
+      ? auth.denteClinicalMutationHeaders()
+      : undefined;
 
     // 1. Если у слота есть appointmentId (окно от отмененного приема), переводим его в planned
     if (slot.appointmentId) {
-      const patchRes = await fetch(
-        `/api/appointments/${encodeURIComponent(slot.appointmentId)}`,
+      await updateScheduleAppointment(
+        slot.appointmentId,
         {
-          method: "PATCH",
-          headers: {
-            ...headers,
-            "Idempotency-Key": generateUuidV7(),
-          },
-          body: JSON.stringify({
-            patientId: candidate.patientId,
-            status: "planned",
-            reason: candidate.treatmentCategory || "Запись из листа ожидания",
-            comment: `Окно занято из листа ожидания: ${candidate.patientName}`,
-            expectedCurrentStatus: ["cancelled", "no_show"],
-          }),
+          patientId: candidate.patientId,
+          status: "planned",
+          reason: candidate.treatmentCategory || "Запись из листа ожидания",
+          comment: `Окно занято из листа ожидания: ${candidate.patientName}`,
+          expectedCurrentStatus: ["cancelled", "no_show"],
         },
+        { headers: customHeaders },
       );
-
-      if (!patchRes.ok) {
-        let errMessage = "";
-        try {
-          const errRaw: unknown = await patchRes.json();
-          errMessage = readStringField(errRaw, "message");
-        } catch (parseErr) {
-          clientLogger.warn("[waitlistSlotBookingHandler] Failed to parse patch error JSON", parseErr);
-        }
-        throw new Error(errMessage || `Ошибка обновления слота (${patchRes.status})`);
-      }
     } else {
       // 2. Если appointmentId нет — создаем новую полноценную запись приема через POST /api/appointments
       const defaultDocFromStore = useScheduleStore.getState().scheduleDefaultDoctorUserId;
@@ -126,65 +110,16 @@ export async function handleBookWaitlistSlot({
         ...(slot.chairId && slot.chairId.trim() ? { chairId: slot.chairId.trim() } : {}),
       };
 
-      const createRes = await fetch("/api/appointments", {
-        method: "POST",
-        headers: {
-          ...headers,
-          "Idempotency-Key": generateUuidV7(),
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (!createRes.ok) {
-        let errMessage = "";
-        try {
-          const errRaw: unknown = await createRes.json();
-          errMessage = readStringField(errRaw, "message");
-        } catch (parseErr) {
-          clientLogger.warn("[waitlistSlotBookingHandler] Failed to parse create error JSON", parseErr);
-        }
-        throw new Error(errMessage || `Ошибка создания записи (${createRes.status})`);
-      }
+      await createScheduleAppointment(payload, { headers: customHeaders });
     }
 
     // 3. Переводим заявку в листе ожидания в канонический статус 'fulfilled' на бэкенде
     const entryId = candidate.id;
     if (entryId) {
-      const idempotencyKey = generateUuidV7();
-
-      const waitlistHeaders: Record<string, string> = {
-        ...headers,
-        "Idempotency-Key": idempotencyKey,
-      };
-
-      const patchStatusRes = await fetch(
-        `/api/waitlist/${encodeURIComponent(entryId)}/status`,
-        {
-          method: "PATCH",
-          headers: waitlistHeaders,
-          body: JSON.stringify({ status: "fulfilled" }),
-        },
-      );
-
-      if (!patchStatusRes.ok) {
-        // Запасной вызов PUT /api/waitlist/:id со статусом fulfilled
-        try {
-          const putRes = await fetch(`/api/waitlist/${encodeURIComponent(entryId)}`, {
-            method: "PUT",
-            headers: {
-              ...headers,
-              "Idempotency-Key": generateUuidV7(),
-            },
-            body: JSON.stringify({ status: "fulfilled" }),
-          });
-          if (!putRes.ok) {
-            clientLogger.warn(
-              `[waitlistSlotBookingHandler] Fallback PUT /api/waitlist failed with status ${putRes.status}`,
-            );
-          }
-        } catch (err) {
-          clientLogger.warn("[waitlistSlotBookingHandler] Fallback PUT /api/waitlist failed:", err);
-        }
+      try {
+        await fulfillScheduleWaitlistEntry(entryId, { headers: customHeaders });
+      } catch (err) {
+        clientLogger.warn("[waitlistSlotBookingHandler] Failed to fulfill waitlist entry:", err);
       }
     }
 

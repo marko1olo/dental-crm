@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteSegmented } from "../ui";
 import type { DayConfirmations } from "./dayConfirmationsTypes";
 
 export interface DayConfirmationsMetricsProps {
@@ -45,22 +46,16 @@ export const DayConfirmationsMetrics: React.FC<DayConfirmationsMetricsProps> = (
 
     <fieldset className="quick-chips-row p-0 m-0 border-0" aria-label="Что показывать в списке">
       <legend className="sr-only">Что показывать в списке</legend>
-      <button
-        type="button"
-        className={`quick-chip ${showAll ? "" : "selected"}`}
-        aria-pressed={!showAll}
-        onClick={() => onToggleShowAll(false)}
-      >
-        Только нужные звонки
-      </button>
-      <button
-        type="button"
-        className={`quick-chip ${showAll ? "selected" : ""}`}
-        aria-pressed={showAll}
-        onClick={() => onToggleShowAll(true)}
-      >
-        Все приёмы дня
-      </button>
+      <DenteSegmented<"needs_call" | "all">
+        size="sm"
+        value={showAll ? "all" : "needs_call"}
+        onChange={(val) => onToggleShowAll(val === "all")}
+        ariaLabel="Что показывать в списке"
+        options={[
+          { value: "needs_call", label: "Только нужные звонки" },
+          { value: "all", label: "Все приёмы дня" },
+        ]}
+      />
     </fieldset>
   </>
 );

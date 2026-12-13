@@ -18,7 +18,7 @@ export function QuickDurationPresetsRow({
     : "";
 
   return (
-    <div className="sm:col-span-8">
+    <div className="sm:col-span-7 min-w-0">
       <div className="flex items-center justify-between mb-1">
         <span className="text-xs font-semibold text-[var(--muted)] truncate">
           Длительность: <strong className="text-[var(--ink)]">{durationMinutes} мин</strong>

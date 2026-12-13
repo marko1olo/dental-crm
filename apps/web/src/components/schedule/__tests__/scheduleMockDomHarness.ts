@@ -100,6 +100,13 @@ export interface MockWindow {
 	Element: new () => object;
 	Node: new () => object;
 	innerWidth: number;
+	innerHeight: number;
+	scrollX: number;
+	scrollY: number;
+	setTimeout: (fn: (...args: unknown[]) => void, ms?: number) => ReturnType<typeof globalThis.setTimeout>;
+	clearTimeout: (id: ReturnType<typeof globalThis.setTimeout> | number | undefined) => void;
+	requestAnimationFrame: (cb: (time: number) => void) => number;
+	cancelAnimationFrame: (id: number) => void;
 	getComputedStyle: () => { getPropertyValue: () => string };
 	matchMedia: (query: string) => {
 		matches: boolean;
@@ -136,6 +143,14 @@ export interface MockDomNode {
 	disabled?: boolean;
 	value?: string;
 	className?: string;
+	isConnected: boolean;
+	classList: {
+		contains: (cls: string) => boolean;
+		add: (...cls: string[]) => void;
+		remove: (...cls: string[]) => void;
+		toggle: (cls: string, force?: boolean) => boolean;
+	};
+	closest: (selector: string) => MockDomNode | null;
 	appendChild: (child: MockDomNode) => MockDomNode;
 	insertBefore: (child: MockDomNode, before: MockDomNode | null) => MockDomNode;
 	removeChild: (child: MockDomNode) => MockDomNode;
@@ -244,12 +259,42 @@ export function setupMockDom(): {
 
 	let docRef: MockDocument | null = null;
 
+	function matchesSimpleSelector(node: MockDomNode, sel: string): boolean {
+		if (!node || node.nodeType !== 1 || typeof node.getAttribute !== "function" || typeof node.hasAttribute !== "function") {
+			return false;
+		}
+		const parts = sel.split(",").map((s) => s.trim()).filter(Boolean);
+		for (const part of parts) {
+			if (part.startsWith(".")) {
+				const cls = part.slice(1);
+				if ((node.className || "").split(/\s+/).includes(cls)) return true;
+			} else if (part.startsWith("[") && part.endsWith("]")) {
+				const inner = part.slice(1, -1);
+				const eqIdx = inner.indexOf("=");
+				if (eqIdx < 0) {
+					if (node.hasAttribute(inner)) return true;
+				} else {
+					const attrName = inner.slice(0, eqIdx).trim();
+					const attrVal = inner.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, "");
+					if (node.getAttribute(attrName) === attrVal) return true;
+				}
+			} else if (node.tagName === part.toUpperCase()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	function findBySelector(rootNode: MockDomNode, selector: string): MockDomNode | null {
+		if (!rootNode || rootNode.nodeType !== 1) return null;
+		if (matchesSimpleSelector(rootNode, selector)) {
+			return rootNode;
+		}
 		const testIdMatch = selector.match(/\[data-testid="([^"]+)"\]/);
 		if (testIdMatch && testIdMatch[1]) {
 			return findNodeByTestId(rootNode, testIdMatch[1]);
 		}
-		for (const child of rootNode.children) {
+		for (const child of rootNode.children || []) {
 			const found = findBySelector(child, selector);
 			if (found) return found;
 		}
@@ -257,13 +302,16 @@ export function setupMockDom(): {
 	}
 
 	function collectBySelector(rootNode: MockDomNode, selector: string, acc: MockDomNode[]) {
+		if (!rootNode || rootNode.nodeType !== 1) return;
 		const testIdMatch = selector.match(/\[data-testid="([^"]+)"\]/);
 		if (testIdMatch && testIdMatch[1]) {
-			if (rootNode.getAttribute("data-testid") === testIdMatch[1]) {
+			if (typeof rootNode.getAttribute === "function" && rootNode.getAttribute("data-testid") === testIdMatch[1]) {
 				acc.push(rootNode);
 			}
+		} else if (matchesSimpleSelector(rootNode, selector)) {
+			acc.push(rootNode);
 		}
-		for (const child of rootNode.children) {
+		for (const child of rootNode.children || []) {
 			collectBySelector(child, selector, acc);
 		}
 	}
@@ -294,6 +342,43 @@ export function setupMockDom(): {
 			disabled: false,
 			value: "",
 			className: "",
+			get isConnected(): boolean {
+				let curr: MockDomNode | null = el;
+				while (curr) {
+					if (curr === bodyEl || curr === htmlEl) return true;
+					curr = curr.parentNode;
+				}
+				return false;
+			},
+			classList: {
+				contains: (cls: string) => (el.className || "").split(/\s+/).includes(cls),
+				add: (...clsList: string[]) => {
+					const set = new Set((el.className || "").split(/\s+/).filter(Boolean));
+					for (const c of clsList) if (c) set.add(c);
+					el.className = Array.from(set).join(" ");
+				},
+				remove: (...clsList: string[]) => {
+					const set = new Set((el.className || "").split(/\s+/).filter(Boolean));
+					for (const c of clsList) set.delete(c);
+					el.className = Array.from(set).join(" ");
+				},
+				toggle: (cls: string, force?: boolean) => {
+					const set = new Set((el.className || "").split(/\s+/).filter(Boolean));
+					const shouldHave = force !== undefined ? force : !set.has(cls);
+					if (shouldHave) set.add(cls);
+					else set.delete(cls);
+					el.className = Array.from(set).join(" ");
+					return shouldHave;
+				},
+			},
+			closest: (selector: string): MockDomNode | null => {
+				let curr: MockDomNode | null = el;
+				while (curr) {
+					if (matchesSimpleSelector(curr, selector)) return curr;
+					curr = curr.parentNode;
+				}
+				return null;
+			},
 			appendChild: (child: MockDomNode) => {
 				children.push(child);
 				child.parentNode = el;
@@ -391,6 +476,44 @@ export function setupMockDom(): {
 		};
 
 		if (tag.toUpperCase() === "BUTTON") {
+			let btnVal = "";
+			Object.defineProperty(el, "value", {
+				get() {
+					if (attrs["aria-haspopup"] === "listbox") {
+						const fiberKey = Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
+						if (fiberKey) {
+							let fiber: unknown = Reflect.get(el, fiberKey);
+							const renderedText = (el.textContent || "").trim();
+							for (let depth = 0; depth < 8 && isPlainRecord(fiber); depth++) {
+								const mp = fiber.memoizedProps;
+								if (isPlainRecord(mp) && Array.isArray(mp.options)) {
+									const matchedByText = mp.options.find(
+										(o) =>
+											isPlainRecord(o) &&
+											typeof o.label === "string" &&
+											o.label.trim() === renderedText &&
+											typeof o.value === "string",
+									);
+									if (matchedByText && isPlainRecord(matchedByText) && typeof matchedByText.value === "string") {
+										return matchedByText.value;
+									}
+									if (typeof mp.value === "string") {
+										return mp.value;
+									}
+								}
+								fiber = fiber.return;
+							}
+						}
+					}
+					if (attrs.value !== undefined) return attrs.value;
+					return btnVal;
+				},
+				set(v: unknown) {
+					const strVal = String(v);
+					btnVal = strVal;
+					attrs.value = strVal;
+				},
+			});
 			el.click = () => {
 				if (!el.disabled) {
 					el.dispatchEvent({ type: "click", bubbles: true, cancelable: true });
@@ -567,6 +690,29 @@ export function setupMockDom(): {
 		Element: FakeElement,
 		Node: FakeNode,
 		innerWidth: 1200,
+		innerHeight: 900,
+		scrollX: 0,
+		scrollY: 0,
+		setTimeout: (fn: (...args: unknown[]) => void, ms?: number) => {
+			const handle = globalThis.setTimeout(fn, ms);
+			if (typeof handle === "object" && handle !== null && "unref" in handle && typeof handle.unref === "function") {
+				handle.unref();
+			}
+			return handle;
+		},
+		clearTimeout: (id: ReturnType<typeof globalThis.setTimeout> | number | undefined) => {
+			globalThis.clearTimeout(id);
+		},
+		requestAnimationFrame: (cb: (time: number) => void) => {
+			const handle = globalThis.setTimeout(() => cb(Date.now()), 0);
+			if (typeof handle === "object" && handle !== null && "unref" in handle && typeof handle.unref === "function") {
+				handle.unref();
+			}
+			return Number(handle);
+		},
+		cancelAnimationFrame: (id: number) => {
+			globalThis.clearTimeout(id);
+		},
 		getComputedStyle: () => ({ getPropertyValue: () => "" }),
 		matchMedia: (query: string) => ({
 			matches: false,
@@ -659,11 +805,23 @@ export function setupMockDom(): {
 	};
 }
 
-export function findNodeByTestId(
-	node: MockDomSearchTarget,
-	testId: string,
-): MockDomNode | null {
-	if (!isMockDomNode(node)) return null;
+export function getPortalSiblings(node: MockDomNode): MockDomNode[] {
+	const body = node.ownerDocument?.body;
+	if (!body || node === body || (node.parentNode !== null && node.parentNode !== body)) return [];
+	return body.children.filter((child) => {
+		if (child === node || child.nodeType !== 1 || typeof child.getAttribute !== "function") return false;
+		const role = child.getAttribute("role");
+		const cls = child.className || "";
+		return (
+			role === "presentation" ||
+			role === "dialog" ||
+			role === "listbox" ||
+			/dente-(modal|drawer|popover)/.test(cls)
+		);
+	});
+}
+
+function findNodeByTestIdDirect(node: MockDomNode, testId: string): MockDomNode | null {
 	if (typeof node.getAttribute === "function") {
 		const attr = node.getAttribute("data-testid");
 		const legacy = node.getAttribute("data-legacy-testid");
@@ -678,35 +836,75 @@ export function findNodeByTestId(
 	}
 	if (Array.isArray(node.children)) {
 		for (const child of node.children) {
-			const res = findNodeByTestId(child, testId);
+			const res = findNodeByTestIdDirect(child, testId);
 			if (res) return res;
 		}
 	}
 	return null;
 }
 
+export function findNodeByTestId(
+	node: MockDomSearchTarget,
+	testId: string,
+): MockDomNode | null {
+	if (!isMockDomNode(node)) return null;
+	const direct = findNodeByTestIdDirect(node, testId);
+	if (direct) return direct;
+	for (const portal of getPortalSiblings(node)) {
+		const res = findNodeByTestIdDirect(portal, testId);
+		if (res) return res;
+	}
+	return null;
+}
+
+function findAllNodesByTagDirect(node: MockDomNode, upper: string, res: MockDomNode[]) {
+	if (node.tagName === upper) res.push(node);
+	if (Array.isArray(node.children)) {
+		for (const child of node.children) {
+			findAllNodesByTagDirect(child, upper, res);
+		}
+	}
+}
+
 export function findAllNodesByTag(node: MockDomSearchTarget, tag: string): MockDomNode[] {
 	const res: MockDomNode[] = [];
 	if (!isMockDomNode(node)) return res;
 	const upper = tag.toUpperCase();
-	if (node.tagName === upper) res.push(node);
-	if (Array.isArray(node.children)) {
-		for (const child of node.children) {
-			res.push(...findAllNodesByTag(child, tag));
-		}
+	findAllNodesByTagDirect(node, upper, res);
+	for (const portal of getPortalSiblings(node)) {
+		findAllNodesByTagDirect(portal, upper, res);
 	}
 	return res;
 }
 
-export function collectAllText(node: MockDomSearchTarget): string {
-	if (!isMockDomNode(node)) return "";
+function collectAllTextDirect(node: MockDomNode): string {
 	let text = node.textContent || "";
 	if (Array.isArray(node.children)) {
 		for (const child of node.children) {
-			text += " " + collectAllText(child);
+			text += " " + collectAllTextDirect(child);
 		}
 	}
 	return text;
+}
+
+export function collectAllText(node: MockDomSearchTarget): string {
+	if (!isMockDomNode(node)) return "";
+	let text = collectAllTextDirect(node);
+	for (const portal of getPortalSiblings(node)) {
+		text += " " + collectAllTextDirect(portal);
+	}
+	return text;
+}
+
+function findNodeByTextDirect(node: MockDomNode, text: string): MockDomNode | null {
+	if (node.textContent && node.textContent.includes(text)) {
+		for (const child of node.children || []) {
+			const sub = findNodeByTextDirect(child, text);
+			if (sub) return sub;
+		}
+		return node;
+	}
+	return null;
 }
 
 export function findNodeByText(
@@ -714,12 +912,11 @@ export function findNodeByText(
 	text: string,
 ): MockDomNode | null {
 	if (!isMockDomNode(node)) return null;
-	if (node.textContent && node.textContent.includes(text)) {
-		for (const child of node.children || []) {
-			const sub = findNodeByText(child, text);
-			if (sub) return sub;
-		}
-		return node;
+	const direct = findNodeByTextDirect(node, text);
+	if (direct) return direct;
+	for (const portal of getPortalSiblings(node)) {
+		const sub = findNodeByTextDirect(portal, text);
+		if (sub) return sub;
 	}
 	return null;
 }
@@ -783,6 +980,52 @@ export async function clickNode(node: MockDomSearchTarget) {
 
 export async function changeNode(node: MockDomSearchTarget, value: string) {
 	if (!isMockDomNode(node)) return;
+	if (node.getAttribute("aria-haspopup") === "listbox") {
+		if (node.disabled) return;
+		const fiberKey = Object.keys(node).find((k) => k.startsWith("__reactFiber$"));
+		let selectOnChange: ((val: string) => void) | null = null;
+		let optionIndex = -1;
+		if (fiberKey) {
+			let fiber: unknown = Reflect.get(node, fiberKey);
+			for (let depth = 0; depth < 8 && isPlainRecord(fiber); depth++) {
+				const mp = fiber.memoizedProps;
+				if (isPlainRecord(mp) && Array.isArray(mp.options) && typeof mp.onChange === "function") {
+					const onChangeFn = mp.onChange;
+					selectOnChange = (val: string) => {
+						Reflect.apply(onChangeFn, undefined, [val]);
+					};
+					optionIndex = mp.options.findIndex(
+						(o) => isPlainRecord(o) && typeof o.value === "string" && o.value === value,
+					);
+					break;
+				}
+				fiber = fiber.return;
+			}
+		}
+		await clickNode(node);
+		const body = node.ownerDocument?.body;
+		const listbox = body ? body.querySelector('[role="listbox"]') : null;
+		if (listbox) {
+			const optionButtons = findAllNodesByTag(listbox, "BUTTON").filter(
+				(b) => b.getAttribute("role") === "option",
+			);
+			const targetBtn =
+				(optionIndex >= 0 ? optionButtons[optionIndex] : undefined) ??
+				optionButtons.find((b) => (b.textContent || "").trim() === value);
+			if (targetBtn) {
+				await clickNode(targetBtn);
+				node.value = value;
+				return;
+			}
+		}
+		if (selectOnChange) {
+			await act(async () => {
+				selectOnChange(value);
+			});
+			node.value = value;
+			return;
+		}
+	}
 	node.value = value;
 	await act(async () => {
 		let curr: MockDomNode | null = node;

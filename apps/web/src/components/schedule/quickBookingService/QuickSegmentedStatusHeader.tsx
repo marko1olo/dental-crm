@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, Flame, Zap } from "lucide-react";
 import React from "react";
+import { DenteSegmented } from "../../ui";
 import type { QuickPresetChipsBarProps } from "./types";
 
 export function QuickSegmentedStatusHeader({
@@ -18,6 +19,13 @@ export function QuickSegmentedStatusHeader({
   | "reason"
   | "setReason"
 >) {
+  const activeMode: "planned" | "emergency" | "confirmed" =
+    appointmentType === "emergency"
+      ? "emergency"
+      : status === "confirmed"
+        ? "confirmed"
+        : "planned";
+
   return (
     <div className="space-y-1" data-testid="expo26-segmented-status-container">
       <div className="flex items-center justify-between">
@@ -35,72 +43,55 @@ export function QuickSegmentedStatusHeader({
           </span>
         )}
       </div>
-      <div
-        className="dente-segmented-bar w-full grid grid-cols-3 rounded-xl p-1 bg-[var(--paper-soft)] border border-[var(--line)] gap-1"
-        data-testid="expo26-segmented-status"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setStatus("planned");
-            if (appointmentType === "emergency") {
-              handleSelectAppointmentType("secondary");
+      <div data-testid="expo26-segmented-status">
+        <DenteSegmented<"planned" | "emergency" | "confirmed">
+          size="sm"
+          fullWidth
+          value={activeMode}
+          ariaLabel="Приоритет записи"
+          onChange={(mode) => {
+            if (mode === "planned") {
+              setStatus("planned");
+              if (appointmentType === "emergency") {
+                handleSelectAppointmentType("secondary");
+              }
+            } else if (mode === "emergency") {
+              handleSelectAppointmentType("emergency");
+              if (!reason.includes("Срочно")) {
+                setReason(
+                  reason
+                    ? `Срочно! Острая боль, ${reason}`
+                    : "Срочно! Острая боль",
+                );
+              }
+            } else {
+              if (appointmentType === "emergency") {
+                handleSelectAppointmentType("secondary");
+              }
+              setStatus("confirmed");
             }
           }}
-          className={`dente-segmented-item w-full min-h-[44px] sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
-            status === "planned" && appointmentType !== "emergency"
-              ? "active bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] font-semibold shadow-xs"
-              : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-          }`}
-          data-testid="expo26-status-planned"
-        >
-          <Clock size={15} className="shrink-0" />
-          <span className="whitespace-nowrap font-medium">Плановый</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            handleSelectAppointmentType("emergency");
-            if (!reason.includes("Срочно")) {
-              setReason(
-                reason
-                  ? `Срочно! Острая боль, ${reason}`
-                  : "Срочно! Острая боль",
-              );
-            }
-          }}
-          className={`dente-segmented-item w-full min-h-[44px] sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
-            appointmentType === "emergency"
-              ? "active !bg-rose-600 !text-white font-semibold shadow-xs"
-              : "text-rose-700 dark:text-rose-300 hover:text-rose-800 dark:hover:text-rose-200"
-          }`}
-          data-testid="expo26-status-emergency"
-        >
-          <Flame
-            size={15}
-            className={
-              appointmentType === "emergency"
-                ? "text-white shrink-0"
-                : "text-rose-600 shrink-0"
-            }
-          />
-          <span className="whitespace-nowrap font-medium">Срочно</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setStatus("confirmed");
-          }}
-          className={`dente-segmented-item w-full min-h-[44px] sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer select-none ${
-            status === "confirmed"
-              ? "active !bg-[var(--paper)] !text-[var(--ink)] border border-[var(--line)] font-semibold shadow-xs"
-              : "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-          }`}
-          data-testid="expo26-status-confirmed"
-        >
-          <CheckCircle2 size={15} className="shrink-0" />
-          <span className="whitespace-nowrap font-medium">Подтверждён</span>
-        </button>
+          options={[
+            {
+              value: "planned",
+              label: "Плановый",
+              icon: <Clock className="w-3.5 h-3.5" />,
+              testId: "expo26-status-planned",
+            },
+            {
+              value: "emergency",
+              label: "Срочно",
+              icon: <Flame className="w-3.5 h-3.5" />,
+              testId: "expo26-status-emergency",
+            },
+            {
+              value: "confirmed",
+              label: "Подтверждён",
+              icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+              testId: "expo26-status-confirmed",
+            },
+          ]}
+        />
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, CreditCard, DoorOpen, RotateCcw, UserCheck, UserX, XCircle } from "lucide-react";
 import type { PatientQueueAction, PatientQueueItem } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface TodayQueueItemActionButtonsProps {
   item: PatientQueueItem;
@@ -22,72 +23,90 @@ export function TodayQueueItemActionButtons({
   return (
     <div className="flex items-center gap-1.5 shrink-0">
       {onOpenVisit && (
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
           onClick={() => onOpenVisit(item.id)}
-          className="inline-flex h-9 min-h-[44px] sm:min-h-[36px] items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer select-none transition-colors"
           title="Открыть медицинскую карту / дневник визита"
         >
-          Прием
-        </button>
+          Приём
+        </DenteButton>
       )}
 
       {onOpenPayment && item.operationalStatus === "ready_for_checkout" && (
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
           onClick={() => onOpenPayment(item.id)}
-          className="inline-flex h-9 min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[var(--warning-line)] bg-[var(--warning-soft)] px-3 text-xs font-bold text-[var(--warning-ink)] hover:opacity-90 cursor-pointer select-none transition-colors"
+          className="border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
           title="Оформить оплату"
+          leftIcon={<CreditCard />}
         >
-          <CreditCard size={13} />
           Касса
-        </button>
+        </DenteButton>
       )}
 
       {item.primaryAction ? (
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
+          loading={isPrimaryBusy}
           data-testid={`queue-primary-action-${item.id}`}
           onClick={() => {
             if (isPrimaryBusy || !item.primaryAction) return;
             handleActionClick(item, item.primaryAction);
           }}
-          className={`inline-flex h-9 min-h-[44px] sm:min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition-all shadow-2xs select-none ${
+          className={
             item.primaryAction.buttonVariant === "primary"
-              ? "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
+              ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
               : item.primaryAction.buttonVariant === "success"
-                ? "bg-[var(--success)] text-white hover:opacity-90"
+                ? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
                 : item.primaryAction.buttonVariant === "warning"
-                  ? "bg-[var(--warning)] text-white hover:opacity-90"
-                  : "bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-          } ${isPrimaryBusy ? "opacity-60 cursor-not-allowed" : ""}`}
+                  ? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+                  : ""
+          }
           title={item.primaryAction.descriptionRu}
+          leftIcon={
+            item.primaryAction.iconName === "UserCheck" ? (
+              <UserCheck />
+            ) : item.primaryAction.iconName === "DoorOpen" ? (
+              <DoorOpen />
+            ) : item.primaryAction.iconName === "CreditCard" ? (
+              <CreditCard />
+            ) : item.primaryAction.iconName === "CheckCircle2" ? (
+              <CheckCircle2 />
+            ) : item.primaryAction.iconName === "RotateCcw" ? (
+              <RotateCcw />
+            ) : undefined
+          }
         >
-          {item.primaryAction.iconName === "UserCheck" && <UserCheck size={14} className="shrink-0" />}
-          {item.primaryAction.iconName === "DoorOpen" && <DoorOpen size={14} className="shrink-0" />}
-          {item.primaryAction.iconName === "CreditCard" && <CreditCard size={14} className="shrink-0" />}
-          {item.primaryAction.iconName === "CheckCircle2" && <CheckCircle2 size={14} className="shrink-0" />}
-          {item.primaryAction.iconName === "RotateCcw" && <RotateCcw size={14} className="shrink-0" />}
-          <span>{item.primaryAction.labelRu}</span>
-        </button>
+          {item.primaryAction.labelRu}
+        </DenteButton>
       ) : null}
 
       {item.secondaryActions.length > 0 &&
         item.secondaryActions.slice(0, 1).map((secAction) => (
-          <button
+          <DenteButton
             key={secAction.actionId}
-            type="button"
+            variant="ghost"
+            size="sm"
             data-testid={`queue-secondary-action-${item.id}-${secAction.actionId}`}
             onClick={() => handleActionClick(item, secAction)}
-            className="inline-flex h-9 min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink-muted)] hover:bg-[var(--paper-soft)] hover:text-[var(--ink)] cursor-pointer select-none transition-colors"
             title={secAction.labelRu}
+            leftIcon={
+              secAction.iconName === "RotateCcw" ? (
+                <RotateCcw />
+              ) : secAction.iconName === "UserX" ? (
+                <UserX />
+              ) : secAction.iconName === "XCircle" ? (
+                <XCircle />
+              ) : secAction.iconName === "CheckCircle2" ? (
+                <CheckCircle2 />
+              ) : undefined
+            }
           >
-            {secAction.iconName === "RotateCcw" && <RotateCcw size={12} />}
-            {secAction.iconName === "UserX" && <UserX size={12} />}
-            {secAction.iconName === "XCircle" && <XCircle size={12} />}
-            {secAction.iconName === "CheckCircle2" && <CheckCircle2 size={12} />}
-            <span>{secAction.labelRu}</span>
-          </button>
+            {secAction.labelRu}
+          </DenteButton>
         ))}
     </div>
   );

@@ -1,8 +1,10 @@
-import { generateUuidV7, type UrgentScheduleRequest } from "@dental/shared";
+import type { UrgentScheduleRequest } from "@dental/shared";
 import { AlertTriangle, Check, Clock, Flame, Stethoscope, User } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { getDenteAuthHeaders, denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import {
+	fetchUrgentScheduleRequestsApi,
+	resolveUrgentScheduleRequestApi,
+} from "../../services/scheduleApi";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
@@ -13,45 +15,13 @@ export interface UrgentScheduleRequestsWidgetProps {
 	readonly initialRequests?: readonly UrgentScheduleRequest[] | undefined;
 }
 
-function isUrgentScheduleRequest(value: unknown): value is UrgentScheduleRequest {
-	if (!isPlainRecord(value)) return false;
-	return (
-		typeof value.id === "string" &&
-		typeof value.organizationId === "string" &&
-		typeof value.patientName === "string" &&
-		typeof value.requestType === "string" &&
-		typeof value.urgencyLevel === "string" &&
-		typeof value.doctorName === "string" &&
-		typeof value.preferredSlotTime === "string" &&
-		typeof value.isResolved === "boolean" &&
-		typeof value.createdAt === "string"
-	);
-}
-
 export async function fetchUrgentScheduleRequests(): Promise<UrgentScheduleRequest[]> {
-	const res = await fetch("/api/schedule/urgent-schedule-requests", {
-		credentials: "include",
-		headers: getDenteAuthHeaders(),
-	});
-	if (!res.ok) {
-		throw new Error(`HTTP ${res.status}`);
-	}
-	const raw: unknown = await res.json();
-	const data = unwrapApiEnvelope(raw);
-	if (!Array.isArray(data)) {
-		throw new Error("Ответ сервера не является списком обращений");
-	}
-	return data.filter(isUrgentScheduleRequest);
+	return fetchUrgentScheduleRequestsApi();
 }
 
-export async function resolveUrgentScheduleRequest(id: string): Promise<Response> {
-	return fetch(`/api/schedule/urgent-schedule-requests/${id}/resolve`, {
-		method: "PATCH",
-		credentials: "include",
-		headers: denteClinicalMutationHeaders({
-			"Idempotency-Key": generateUuidV7(),
-		}),
-	});
+export async function resolveUrgentScheduleRequest(id: string): Promise<{ ok: boolean; status: number }> {
+	await resolveUrgentScheduleRequestApi(id);
+	return { ok: true, status: 200 };
 }
 
 export function removeResolvedUrgentRequest(

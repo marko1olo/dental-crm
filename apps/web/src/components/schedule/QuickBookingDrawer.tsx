@@ -24,7 +24,7 @@ import {
 } from "./useQuickBookingDrawerState";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { DenteSegmented } from "../ui";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 import { QuickBookingDrawerPatientPart } from "./quickBookingDrawer/QuickBookingDrawerPatientPart";
 import { QuickBookingServiceSection } from "./QuickBookingServiceSection";
 import { AppointmentModalLabSection, type ActiveLabOrderInput } from "./AppointmentModalLabSection";
@@ -125,15 +125,15 @@ export function QuickBookingDrawerHeader({
           </p>
         </div>
       </div>
-      <button
+      <DenteButton
         type="button"
+        variant="secondary"
+        size="md"
         onClick={onClose}
-        className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ink)] bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+        leftIcon={<X size={18} />}
         aria-label="Закрыть"
         data-testid="quick-booking-close-btn"
-      >
-        <X size={18} />
-      </button>
+      />
     </div>
   );
 }
@@ -155,74 +155,70 @@ export function QuickBookingDrawerFooter({
   isSubmitting,
   hasCollision,
   isDirty,
-  isMobile = false,
   onSubmit,
   onRequestClose,
   onDiscardDraft,
   onCopyConfirmation,
 }: QuickBookingDrawerFooterProps) {
   return (
-    <div
-      className="sticky bottom-0 z-20 px-4 py-2.5 sm:px-5 sm:h-14 sm:py-0 border-t border-[var(--line)] bg-[var(--paper-soft)]/95 backdrop-blur-md flex flex-col sm:flex-row-reverse sm:items-center sm:justify-between gap-1.5 sm:gap-2 shrink-0 shadow-lg"
-      style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom, 10px))" }}
-    >
-      <button
+    <div className="w-full pb-[env(safe-area-inset-bottom,0px)] flex flex-row-reverse items-center justify-between gap-2">
+      <DenteButton
         type="button"
-        disabled={false}
+        variant="primary"
+        size="md"
+        clinicalAutonomy
+        loading={isSubmitting}
         onClick={onSubmit}
-        aria-busy={isSubmitting}
+        leftIcon={<Plus size={16} className="shrink-0 stroke-[2.5]" />}
         data-testid="quick-drawer-save-btn"
-        className="primary-button dente-btn dente-btn-primary w-full sm:w-auto h-[52px] sm:h-9 min-h-[44px] sm:min-h-[36px] sm:px-4 font-semibold text-sm transition-all cursor-pointer select-none active:scale-[0.99] inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs shrink-0"
+        className="primary-button dente-btn dente-btn-primary shrink-0 font-semibold"
       >
-        <Plus size={16} className="shrink-0 stroke-[2.5]" />
-        <span className="whitespace-nowrap font-bold">
-          {isSubmitting ? (
-            "Сохраняю запись…"
-          ) : hasCollision ? (
-            "Записать на это время"
-          ) : (
-            <>
-              Записать на приём
-            </>
-          )}
-        </span>
-      </button>
+        {isSubmitting
+          ? "Сохраняю…"
+          : hasCollision
+            ? "Записать"
+            : "Записать на приём"}
+      </DenteButton>
 
-      <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 w-full sm:w-auto">
-        <button
+      <div className="flex items-center justify-start gap-2 min-w-0">
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           onClick={onRequestClose}
           aria-busy={isSubmitting}
           data-testid="quick-booking-cancel-btn"
-          className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm whitespace-nowrap shrink-0"
+          className="secondary-button"
         >
           Отмена
-        </button>
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        </DenteButton>
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
           {isDirty && (
-            <span className="hidden sm:inline-flex">
-              <button
-                type="button"
-                onClick={onDiscardDraft}
-                aria-busy={isSubmitting}
-                className="danger-button inline-flex min-h-[36px] h-9 px-3 text-xs shrink-0"
-                title="Сбросить все введенные данные без сохранения черновика"
-                data-testid="quick-booking-discard-draft-btn"
-              >
-                Сбросить
-              </button>
-            </span>
+            <DenteButton
+              type="button"
+              variant="destructive-ghost"
+              size="md"
+              onClick={onDiscardDraft}
+              aria-busy={isSubmitting}
+              className="danger-button"
+              title="Сбросить все введенные данные без сохранения черновика"
+              data-testid="quick-booking-discard-draft-btn"
+            >
+              Сбросить
+            </DenteButton>
           )}
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="md"
             onClick={onCopyConfirmation}
+            leftIcon={<Copy size={14} className="text-[var(--primary)] shrink-0" />}
             data-testid="quick-booking-copy-confirmation-btn"
-            className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-2.5 sm:px-3 inline-flex items-center gap-1.5 text-xs shrink-0 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+            className="secondary-button"
             title="Скопировать детали записи для отправки пациенту в WhatsApp/Telegram"
           >
-            <Copy size={14} className="text-[var(--primary)] shrink-0" />
-            <span>Памятка</span>
-          </button>
+            Памятка
+          </DenteButton>
         </div>
       </div>
     </div>
@@ -377,30 +373,48 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
   const showDetailsAndLab = !isMobile || mobileSectionTab === "details";
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-2 sm:px-4 sm:pt-1 sm:pb-3 space-y-1.5 sm:space-y-1" data-testid="quick-booking-scroll-body">
+    <div className="space-y-2" data-testid="quick-booking-scroll-body">
       {isMobile && (
-        <DenteSegmented<"primary" | "details">
-          size="md"
-          ariaLabel="Разделы быстрой записи"
-          value={mobileSectionTab}
-          onChange={setMobileSectionTab}
-          className="w-full"
-          options={[
-            {
-              value: "primary",
-              label: "Пациент и время",
-              testId: "quick-booking-tab-primary",
-            },
-            {
-              value: "details",
-              label: "Врач и детали",
-              testId: "quick-booking-tab-details",
-            },
-          ]}
-        />
+        <div
+          role="group"
+          aria-label="Разделы быстрой записи"
+          className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] w-full"
+        >
+          <DenteButton
+            type="button"
+            variant={mobileSectionTab === "primary" ? "secondary" : "ghost"}
+            size="md"
+            fullWidth
+            aria-pressed={mobileSectionTab === "primary"}
+            onClick={() => setMobileSectionTab("primary")}
+            data-testid="quick-booking-tab-primary"
+            className={mobileSectionTab === "primary" ? "bg-[var(--paper)] shadow-xs font-semibold text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+          >
+            Пациент и время
+          </DenteButton>
+          <DenteButton
+            type="button"
+            variant={mobileSectionTab === "details" ? "secondary" : "ghost"}
+            size="md"
+            fullWidth
+            aria-pressed={mobileSectionTab === "details"}
+            onClick={() => setMobileSectionTab("details")}
+            data-testid="quick-booking-tab-details"
+            className={mobileSectionTab === "details" ? "bg-[var(--paper)] shadow-xs font-semibold text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+          >
+            Врач и детали
+          </DenteButton>
+        </div>
       )}
 
-      {showPatientAndPrimary && <QuickBookingDrawerPatientPart state={state} props={props} />}
+      {showPatientAndPrimary && (
+        <section
+          className="px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-2"
+          aria-label="Пациент"
+        >
+          <QuickBookingDrawerPatientPart state={state} props={props} />
+        </section>
+      )}
 
       {/* Мягкий бейдж/алерт коллизии расписания со сроком готовности ЗТЛ (Мандат 8e) */}
       {state.collision?.labCollision?.hasCollision && (
@@ -422,19 +436,20 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
               </p>
             </div>
           </div>
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Clock size={13} />}
             onClick={() => {
               if (state.collision?.labCollision?.dueDateLocal) {
                 setStartsAtLocal(state.collision.labCollision.dueDateLocal);
               }
             }}
-            className="h-8 px-3 rounded-lg bg-[var(--warning)] hover:opacity-90 text-white font-medium text-xs inline-flex items-center gap-1.5 cursor-pointer self-start transition-opacity shadow-2xs"
             data-testid="btn-shift-appointment-to-lab-ready"
           >
-            <Clock size={13} />
-            <span>Сдвинуть визит на дату готовности ЗТЛ</span>
-          </button>
+            Сдвинуть визит на дату готовности ЗТЛ
+          </DenteButton>
         </div>
       )}
 
@@ -478,24 +493,29 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
       {/* Сворачиваемый блок «Зуботехническая лаборатория (ЗТЛ)» (Мандат 8aq — исключение компонентов-сирот) */}
       {showDetailsAndLab && (
         <div
-          className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:px-3 sm:py-1.5 space-y-1.5 shadow-2xs"
+          className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/35 px-3 py-1 space-y-1.5"
           data-testid="quick-booking-lab-collapsible"
         >
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
+          fullWidth
           onClick={() => setIsLabSectionOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] bg-transparent transition-colors cursor-pointer py-0.5 select-none"
+          className="justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)]"
           data-testid="btn-toggle-quick-booking-lab-section"
         >
-          <span className="flex items-center gap-2">
-            <FlaskConical size={14} className="text-[var(--primary)]" />
-            <span>Зуботехническая лаборатория (ЗТЛ)</span>
+          <span className="flex w-full items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <FlaskConical size={14} className="text-[var(--primary)]" />
+              <span>Зуботехническая лаборатория (ЗТЛ)</span>
+            </span>
+            <span className="text-[11px] text-[var(--muted)] font-normal flex items-center gap-1">
+              <span>{isLabSectionOpen ? "Свернуть" : "Развернуть"}</span>
+              <ChevronDown size={14} className={`transform transition-transform ${isLabSectionOpen ? "rotate-180" : ""}`} />
+            </span>
           </span>
-          <span className="text-[11px] text-[var(--muted)] font-normal flex items-center gap-1">
-            <span>{isLabSectionOpen ? "Свернуть" : "Развернуть"}</span>
-            <ChevronDown size={14} className={`transform transition-transform ${isLabSectionOpen ? "rotate-180" : ""}`} />
-          </span>
-        </button>
+        </DenteButton>
 
         {isLabSectionOpen && (
           <div className="pt-2 border-t border-[var(--line-subtle)]">
@@ -555,48 +575,34 @@ export function QuickBookingDrawer(props: QuickBookingDrawerProps) {
   );
   if (!isOpen || isFullScreenStudioActive) return null;
 
-  const drawerElement = (
-    <div
-      className={`dente-modal-backdrop fixed inset-0 z-[50] flex ${isMobile ? "flex-col justify-end" : "justify-end"} bg-black/45 backdrop-blur-[2px] transition-opacity quick-booking-drawer-overlay`}
-      data-testid="quick-booking-drawer"
-      onKeyDown={handleKeyDown}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Быстрая запись на приём"
-    >
-      <div
-        className="absolute inset-0 cursor-default"
-        onClick={state.handleRequestClose}
-        aria-hidden="true"
-      />
+  const modalTitle = isEmergencyMode
+    ? "Срочная запись: острая боль"
+    : state.isEditing
+      ? "Редактирование приёма"
+      : "Быстрая запись на приём";
+  const chairDisplayName = (state.currentChair?.name || initialSlot?.chairName)?.replace(/^Кабинет\s*/i, "Кресло ");
+  const modalSubtitle = `${formatSlotRange(state.startsAtLocal, state.durationMinutes)}${chairDisplayName ? ` · ${chairDisplayName}` : ""}`;
 
-      <div
-        className={`relative w-full max-w-[100vw] overflow-x-clip bg-[var(--paper)] flex flex-col z-10 text-[var(--ink)] overflow-hidden ${
-          isMobile
-            ? "max-h-[92dvh] rounded-t-[24px] border-t border-[var(--line)] shadow-[0_-12px_40px_rgba(0,0,0,0.25)] animate-slide-up"
-            : "sm:w-[700px] sm:max-w-[700px] h-full border-l border-[var(--line)] shadow-2xl animate-slide-in"
-        }`}
-      >
-        {isMobile && (
-          <div
-            className="w-full flex items-center justify-center pt-3 pb-1 shrink-0 bg-[var(--paper-soft)] cursor-grab active:cursor-grabbing border-b border-[var(--line-subtle,#e2e8f0)]/30"
-            aria-hidden="true"
+  return (
+    <ResponsiveModalSurface
+      open={isOpen}
+      onClose={state.handleRequestClose}
+      title={modalTitle}
+      subtitle={modalSubtitle}
+      size="lg"
+      mobilePresentation="fullscreen-sheet"
+      testId="quick-booking-drawer"
+      headerActions={
+        isEmergencyMode ? (
+          <span
+            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold tracking-normal shadow-xs shrink-0"
+            data-testid="cito-header-badge"
           >
-            <div className="w-[36px] h-[5px] rounded-full bg-[var(--line-strong,var(--line))] hover:bg-[var(--muted)]/60 transition-colors" />
-          </div>
-        )}
-
-        <QuickBookingDrawerHeader
-          isEmergencyMode={isEmergencyMode}
-          isEditing={state.isEditing}
-          startsAtLocal={state.startsAtLocal}
-          durationMinutes={state.durationMinutes}
-          chairName={state.currentChair?.name || initialSlot?.chairName}
-          onClose={state.handleRequestClose}
-        />
-
-        <QuickBookingDrawerBody state={state} props={props} isMobile={isMobile} />
-
+            Острая боль
+          </span>
+        ) : undefined
+      }
+      footer={
         <QuickBookingDrawerFooter
           isSubmitting={state.isSubmitting}
           hasCollision={state.collision.hasCollision}
@@ -612,13 +618,13 @@ export function QuickBookingDrawer(props: QuickBookingDrawerProps) {
           onDiscardDraft={state.handleDiscardDraftAndClose}
           onCopyConfirmation={state.handleCopyBookingConfirmation}
         />
+      }
+    >
+      <div onKeyDown={handleKeyDown} className="flex flex-col min-h-0" data-testid="quick-booking-time-range">
+        <QuickBookingDrawerBody state={state} props={props} isMobile={isMobile} />
       </div>
-    </div>
+    </ResponsiveModalSurface>
   );
-
-  return typeof document !== "undefined" && document.body
-    ? createPortal(drawerElement, document.body)
-    : drawerElement;
 }
 
 export const AppointmentBookingModal = QuickBookingDrawer;

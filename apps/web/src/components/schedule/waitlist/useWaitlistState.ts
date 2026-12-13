@@ -4,13 +4,19 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { generateUuidV7, type Dashboard } from "@dental/shared";
+import type { Dashboard } from "@dental/shared";
 import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
-import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+  createScheduleWaitlistEntry,
+  fetchScheduleWaitlist,
+} from "../../../services/scheduleApi";
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistUrgency } from "./waitlistTypes";
 import { filterWaitlistCandidates, generateWaitlistOfferMessage } from "./waitlistTypes";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+
+function isWaitlistCandidateItem(value: unknown): value is WaitlistCandidateItem {
+  return isPlainRecord(value) && typeof value.id === "string";
+}
 
 function readWaitlistClinicName(dashboard: UseWaitlistOptions["dashboard"]): string | null {
   if (!isPlainRecord(dashboard)) return null;
@@ -72,21 +78,12 @@ export function useWaitlistState(options: UseWaitlistOptions) {
     setIsLoading(true);
     setError(null);
     try {
-      const headers: Record<string, string> = {
-        Accept: "application/json",
-        ...getDenteAuthHeaders(),
-      };
-      if (auth?.denteClinicalReadHeaders) {
-        Object.assign(headers, auth.denteClinicalReadHeaders());
-      }
-      const res = await fetch("/api/waitlist", { headers });
-      if (!res.ok) {
-        throw new Error(`Ошибка загрузки листа ожидания (${res.status})`);
-      }
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setItems(data);
-      }
+      const data = await fetchScheduleWaitlist({
+        headers: auth?.denteClinicalReadHeaders
+          ? auth.denteClinicalReadHeaders()
+          : undefined,
+      });
+      setItems(data.filter(isWaitlistCandidateItem));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Не удалось загрузить лист ожидания";
       setError(msg);
@@ -155,16 +152,6 @@ export function useWaitlistState(options: UseWaitlistOptions) {
       setIsSubmitting(true);
       setError(null);
       try {
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          ...getDenteAuthHeaders(),
-          "Idempotency-Key": generateUuidV7(),
-        };
-        if (auth?.denteClinicalMutationHeaders) {
-          Object.assign(headers, auth.denteClinicalMutationHeaders());
-        }
-
         const payload = {
           patientId: newPatientId || undefined,
           patientName: newPatientName.trim() || undefined,
@@ -184,28 +171,14 @@ export function useWaitlistState(options: UseWaitlistOptions) {
             },
           ],
         };
-
-        const res = await fetch("/api/waitlist", {
-          method: "POST",
-          headers,
-          body: JSON.stringify(payload),
+        const createdRaw = await createScheduleWaitlistEntry(payload, {
+          headers: auth?.denteClinicalMutationHeaders
+            ? auth.denteClinicalMutationHeaders()
+            : undefined,
         });
-
-        if (!res.ok) {
-          let message = "";
-          try {
-            const errRaw: unknown = await res.json();
-            if (isPlainRecord(errRaw) && typeof errRaw.message === "string") {
-              message = errRaw.message;
-            }
-          } catch (parseErr) {
-            clientLogger.warn("[useWaitlistState] Failed to parse waitlist POST error JSON", parseErr);
-          }
-          throw new Error(message || `Ошибка сохранения (${res.status})`);
+        if (isWaitlistCandidateItem(createdRaw)) {
+          setItems((prev) => [createdRaw, ...prev]);
         }
-
-        const created = await res.json();
-        setItems((prev) => [created, ...prev]);
 
         // Сброс формы и возврат на список
         setNewPatientId("");

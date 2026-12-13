@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Building2, Moon, Sun } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { ShiftPresetType } from "./chairDoctorPopoverTypes";
 
 interface DoctorPopoverDailyShiftsProps {
@@ -28,78 +29,78 @@ export function DoctorPopoverDailyShifts({
 
 	return (
 		<>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => handleSelect("morning")}
-				className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
 				title="Утро 08:00–14:00"
 				aria-label={`Назначить утреннюю смену 08:00–14:00 на кресло ${chair.name}`}
 				data-testid={`chair-popover-shift-morning-${chair.id}`}
+				leftIcon={<Sun />}
+				className="justify-start"
 			>
-				<Sun size={15} className="text-amber-500 shrink-0" aria-hidden="true" />
-				<span className="truncate">Утро 08:00–14:00</span>
-			</button>
-			<button
-				type="button"
+				Утро 08:00–14:00
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => handleSelect("morning_9")}
-				className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
 				title="1 смена: 09:00–15:00"
 				aria-label={`Назначить 1 смену 09:00–15:00 на кресло ${chair.name}`}
 				data-testid={`chair-popover-shift-morning-9-${chair.id}`}
+				leftIcon={<Sun />}
+				className="justify-start"
 			>
-				<Sun size={15} className="text-amber-600 shrink-0" aria-hidden="true" />
-				<span className="truncate">1 см. 09:00–15:00</span>
-			</button>
-			<button
-				type="button"
+				1 см. 09:00–15:00
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => handleSelect("evening")}
-				className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
 				title="Вечер 14:00–20:00"
 				aria-label={`Назначить вечернюю смену 14:00–20:00 на кресло ${chair.name}`}
 				data-testid={`chair-popover-shift-evening-${chair.id}`}
+				leftIcon={<Moon />}
+				className="justify-start"
 			>
-				<Moon size={15} className="text-indigo-400 shrink-0" aria-hidden="true" />
-				<span className="truncate">Вечер 14:00–20:00</span>
-			</button>
-			<button
-				type="button"
+				Вечер 14:00–20:00
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => handleSelect("evening_15")}
-				className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
 				title="2 смена: 15:00–21:00"
 				aria-label={`Назначить смену 15:00–21:00 на кресло ${chair.name}`}
 				data-testid={`chair-popover-shift-evening-15-${chair.id}`}
+				leftIcon={<Moon />}
+				className="justify-start"
 			>
-				<Moon size={15} className="text-indigo-500 shrink-0" aria-hidden="true" />
-				<span className="truncate">2 см. 15:00–21:00</span>
-			</button>
-			<button
-				type="button"
+				2 см. 15:00–21:00
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => handleSelect("full")}
-				className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
 				title="Весь день 08:00–20:00"
 				aria-label={`Назначить смену на весь день 08:00–20:00 на кресло ${chair.name}`}
 				data-testid={`chair-popover-shift-full-${chair.id}`}
+				leftIcon={<Building2 />}
+				className="justify-start"
 			>
-				<Building2 size={15} className="text-[var(--teal)] shrink-0" aria-hidden="true" />
-				<span className="truncate">Весь день 08:00–20:00</span>
-			</button>
-			<button
-				type="button"
+				Весь день 08:00–20:00
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => handleSelect("full_9_21")}
-				className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
 				title="Весь день 09:00–21:00"
 				aria-label={`Назначить смену на весь день 09:00–21:00 на кресло ${chair.name}`}
 				data-testid={`chair-popover-shift-full-9-21-${chair.id}`}
+				leftIcon={<Building2 />}
+				className="justify-start"
 			>
-				<Building2 size={15} className="text-[var(--teal)] shrink-0" aria-hidden="true" />
-				<span className="truncate">Весь день 09:00–21:00</span>
-			</button>
+				Весь день 09:00–21:00
+			</DenteButton>
 		</>
 	);
 }

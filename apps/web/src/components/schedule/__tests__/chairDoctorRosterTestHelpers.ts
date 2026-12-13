@@ -8,6 +8,7 @@ import {
 	type MockDomNode,
 	type MockDomSearchTarget,
 	isMockDomNode,
+	getPortalSiblings,
 	setupMockDom,
 	findNodeByTestId,
 	collectAllText,
@@ -45,6 +46,9 @@ export function findAllNodesByTestId(
 		}
 	}
 	traverse(node);
+	if (isMockDomNode(node)) {
+		for (const portal of getPortalSiblings(node)) traverse(portal);
+	}
 	return res;
 }
 
@@ -60,6 +64,9 @@ export function findNodesByTag(node: MockDomSearchTarget, tag: string): MockDomN
 		}
 	}
 	traverse(node);
+	if (isMockDomNode(node)) {
+		for (const portal of getPortalSiblings(node)) traverse(portal);
+	}
 	return res;
 }
 

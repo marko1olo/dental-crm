@@ -1,6 +1,7 @@
 import { appointmentStatusSchema, type Appointment } from "@dental/shared";
 import { Check } from "lucide-react";
-import React from "react";
+import React, { useMemo } from "react";
+import { DenteSelect } from "../../ui";
 
 export interface AppointmentStatusBadgeSelectorProps {
 	appointmentId: string;
@@ -21,12 +22,34 @@ export function AppointmentStatusBadgeSelector({
 	compactMicro = false,
 	onStatusChange,
 }: AppointmentStatusBadgeSelectorProps) {
+	const statusOptions = useMemo(() => {
+		const opts: Array<{ value: string; label: string; disabled?: boolean }> = [];
+		for (const rawKey of Object.keys(appointmentLabels ?? {})) {
+			const parsed = appointmentStatusSchema.safeParse(rawKey);
+			if (!parsed.success) continue;
+			const status = parsed.data;
+			const rawLabel = appointmentLabels?.[status] ?? status;
+			const normalizedLabel =
+				rawLabel === "Подтвержден"
+					? "Подтверждён"
+					: rawLabel === "Отменен"
+						? "Отменён"
+						: rawLabel;
+			opts.push({
+				value: status,
+				label: normalizedLabel,
+				disabled: isLocked,
+			});
+		}
+		return opts;
+	}, [appointmentLabels, isLocked]);
+
 	return (
 		<div
 			className={`appointment-status-badge-selector relative inline-flex items-center gap-1 ${
 				compactMicro
 					? "h-6 min-h-[24px] max-h-6 px-1.5 py-0 rounded-md text-[11px]"
-					: "min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 py-1 rounded-xl text-xs"
+					: "min-h-[44px] sm:min-h-0 sm:h-8 px-2 py-0.5 rounded-xl text-xs"
 			} font-bold border transition-colors shrink-0 ${
 				displayStatus === "in_treatment"
 					? "bg-emerald-500/20 text-emerald-900 dark:text-emerald-200 border-emerald-500/60 font-black"
@@ -41,6 +64,7 @@ export function AppointmentStatusBadgeSelector({
 									: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30"
 			}`}
 			data-testid={`appointment-status-badge-${appointmentId}`}
+			onClick={(e) => e.stopPropagation()}
 		>
 			{displayStatus === "in_treatment" ? (
 				<span
@@ -69,40 +93,23 @@ export function AppointmentStatusBadgeSelector({
 					aria-hidden="true"
 				/>
 			)}
-			<select
-				className={`appointment-status-select bg-transparent text-current font-bold ${
-					compactMicro
-						? "text-[11px] p-0 h-auto"
-						: "text-xs p-0 pr-0.5 min-h-[44px] sm:min-h-0 sm:h-auto"
-				} cursor-pointer outline-none border-none appearance-none`}
+			<DenteSelect
 				value={displayStatus}
+				options={statusOptions}
 				disabled={isQuickStatusUpdating || isLocked}
-				onChange={(e) => {
-					e.stopPropagation();
-					const parsed = appointmentStatusSchema.safeParse(e.target.value);
+				onChange={(val) => {
+					const parsed = appointmentStatusSchema.safeParse(val);
 					if (parsed.success) {
 						onStatusChange(parsed.data);
 					}
 				}}
-				title={`Статус записи: ${appointmentLabels?.[displayStatus] || displayStatus}`}
-				aria-label="Изменить статус приема"
-			>
-				{Object.keys(appointmentLabels ?? {}).map((rawKey) => {
-					const parsed = appointmentStatusSchema.safeParse(rawKey);
-					if (!parsed.success) return null;
-					const status = parsed.data;
-					return (
-						<option
-							key={status}
-							value={status}
-							className="bg-[var(--paper)] text-[var(--ink)] font-normal"
-							disabled={isLocked}
-						>
-							{appointmentLabels?.[status] ?? status}
-						</option>
-					);
-				})}
-			</select>
+				ariaLabel="Изменить статус приема"
+				className={`[&_button]:border-0 [&_button]:bg-transparent [&_button]:shadow-none [&_button]:text-current [&_button]:font-bold [&_button]:px-0.5 ${
+					compactMicro
+						? "[&_button]:h-5 [&_button]:min-h-[20px] [&_button]:text-[11px]"
+						: "[&_button]:h-7 [&_button]:min-h-[28px] [&_button]:text-xs"
+				}`}
+			/>
 		</div>
 	);
 }

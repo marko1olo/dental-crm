@@ -167,20 +167,28 @@ function render(
 }
 
 describe("AppointmentCard: открытого приёма нет", () => {
+	const extractPatientSelectTag = (markup: string): string => {
+		const match = markup.match(/<button[^>]*aria-label="Пациент"[^>]*aria-haspopup="listbox"[^>]*>/);
+		return match ? match[0] : "";
+	};
+
+	const extractPatientChipTag = (markup: string): string => {
+		const match = markup.match(/<button[^>]*title="Плашкина Мария Ивановна"[^>]*>/);
+		return match ? match[0] : "";
+	};
+
+	const hasDisabledAttr = (tag: string): boolean => /\sdisabled(?:=""|="true"|[\s>])/.test(tag);
+
 	it("ветка списка выбора пациента рисуется без открытого приёма и не блокирует выбор", () => {
 		const markup = render(null, true);
+		const select = extractPatientSelectTag(markup);
 
-		assert.match(
-			markup,
-			/<select/,
-			"Ветка ручного списка пациентов не отрисовалась вовсе — сравнивать «заблокирован ли выбор» не с чем.",
-		);
-		const select = markup.slice(
-			markup.indexOf("<select"),
-			markup.indexOf("</select>"),
+		assert.ok(
+			select.length > 0,
+			"Ветка ручного списка пациентов (DenteSelect) не отрисовалась вовсе — сравнивать «заблокирован ли выбор» не с чем.",
 		);
 		assert.ok(
-			!select.includes("disabled"),
+			!hasDisabledAttr(select),
 			"Выбор пациента заблокирован, хотя открытого приёма в клинике нет. Блокировка означает «пациент " +
 				`закреплён за открытым приёмом» — закреплять нечем. Разметка списка: ${select}`,
 		);
@@ -188,42 +196,31 @@ describe("AppointmentCard: открытого приёма нет", () => {
 
 	it("ветка плашек-пациентов рисуется без открытого приёма и не блокирует выбор", () => {
 		const markup = render(null, false);
+		const chip = extractPatientChipTag(markup);
 
-		assert.match(
-			markup,
-			/quick-chip/,
+		assert.ok(
+			chip.length > 0,
 			"Ветка плашек не отрисовалась: проверка блокировки плашки пациента ни о чём.",
 		);
-		const chip = markup.slice(
-			markup.indexOf('class="quick-chip'),
-			markup.indexOf("</button>", markup.indexOf('class="quick-chip')),
-		);
 		assert.ok(
-			!chip.includes("disabled"),
+			!hasDisabledAttr(chip),
 			`Плашка выбора пациента заблокирована без открытого приёма: ${chip}`,
 		);
 	});
 
 	it("рабочий путь: приём открыт по ЭТОЙ записи — выбор пациента заблокирован", () => {
 		const withSelect = render(openVisitOnThisAppointment, true);
-		const select = withSelect.slice(
-			withSelect.indexOf("<select"),
-			withSelect.indexOf("</select>"),
-		);
+		const select = extractPatientSelectTag(withSelect);
 		assert.ok(
-			select.includes("disabled"),
+			hasDisabledAttr(select),
 			"По записи открыт приём, а выбор пациента свободен. Тогда администратор переставит пациента под " +
 				`уже начатое лечение, и запись о лечении уедет чужому человеку. Разметка: ${select}`,
 		);
 
 		const withChips = render(openVisitOnThisAppointment, false);
-		const chipStart = withChips.indexOf('class="quick-chip');
-		const chip = withChips.slice(
-			chipStart,
-			withChips.indexOf("</button>", chipStart),
-		);
+		const chip = extractPatientChipTag(withChips);
 		assert.ok(
-			chip.includes("disabled"),
+			hasDisabledAttr(chip),
 			`Плашка пациента не заблокирована при открытом приёме: ${chip}`,
 		);
 	});
@@ -233,12 +230,9 @@ describe("AppointmentCard: открытого приёма нет", () => {
 			{ ...openVisitOnThisAppointment, appointmentId: OTHER_APPOINTMENT_ID },
 			true,
 		);
-		const select = markup.slice(
-			markup.indexOf("<select"),
-			markup.indexOf("</select>"),
-		);
+		const select = extractPatientSelectTag(markup);
 		assert.ok(
-			!select.includes("disabled"),
+			!hasDisabledAttr(select),
 			`Запись заблокирована приёмом, который открыт по другой записи: ${select}`,
 		);
 	});

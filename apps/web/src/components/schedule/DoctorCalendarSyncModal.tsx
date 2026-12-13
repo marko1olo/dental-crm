@@ -1,8 +1,7 @@
 import type { Dashboard } from "@dental/shared";
 import { AlertTriangle, RefreshCw, ShieldCheck } from "lucide-react";
-import React from "react";
-import { useEffect, useMemo, useState } from "react";
-import { DoctorCalendarSyncHeader } from "./calendarSync/DoctorCalendarSyncHeader";
+import React, { useEffect, useMemo, useState } from "react";
+import { DenteSelect, ResponsiveModalSurface } from "../ui";
 import { DoctorCalendarSyncLinks } from "./calendarSync/DoctorCalendarSyncLinks";
 import { DoctorCalendarSyncTokenRotation } from "./calendarSync/DoctorCalendarSyncTokenRotation";
 import { useDoctorCalendarSync } from "./calendarSync/useDoctorCalendarSync";
@@ -59,92 +58,72 @@ export const DoctorCalendarSyncModal: React.FC<
 
 	if (!isOpen) return null;
 
+	const doctorOptions = staffDoctors.map((doc) => ({
+		value: doc.id,
+		label: `${doc.fullName || "Врач"} (${doc.role === "owner" ? "Руководитель" : "Врач"})`,
+	}));
+
 	return (
-		<div
-			className="dente-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]"
-			data-testid="doctor-calendar-sync-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="calendar-sync-modal-title"
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Синхронизация календаря врача"
+			subtitle="Подписка на расписание в Apple, Google или Яндекс Календаре"
+			size="lg"
+			testId="doctor-calendar-sync-modal"
 		>
-			<div className="w-full max-w-2xl max-h-[92vh] rounded-3xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl flex flex-col overflow-hidden text-[var(--ink)] animate-in fade-in zoom-in-95 duration-150">
-				<DoctorCalendarSyncHeader onClose={onClose} />
-				<div className="p-4 sm:p-6 overflow-y-auto space-y-5">
-					{staffDoctors.length > 1 && (
-						<div>
-							<label
-								htmlFor="calendar-doctor-select"
-								className="block text-xs font-medium text-[var(--ink-muted)] mb-2"
-							>
-								Выберите врача
-							</label>
-							<select
-								id="calendar-doctor-select"
-								value={selectedDoctorId}
-								onChange={(e) => setSelectedDoctorId(e.target.value)}
-								className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-medium focus:ring-2 focus:ring-[var(--primary)]"
-							>
-								{staffDoctors.map((doc) => (
-									<option key={doc.id} value={doc.id}>
-										{doc.fullName || "Врач"} (
-										{doc.role === "owner" ? "Руководитель" : "Врач"})
-									</option>
-								))}
-							</select>
-						</div>
-					)}
-					<div className="p-3.5 rounded-2xl bg-[var(--success-soft)] border border-[var(--success-line)] text-[var(--success-ink)] flex items-start gap-3">
-						<ShieldCheck
-							className="w-5 h-5 text-[var(--success)] shrink-0 mt-0.5"
-							aria-hidden="true"
-						/>
-						<div className="text-xs leading-relaxed">
-							<span className="font-bold">
-								Защита персональных данных:
-							</span>{" "}
-							во внешние календари передаются исключительно инициалы пациента,
-							номер медицинской карты и кабинет. Диагнозы и конфиденциальные
-							примечания не экспортируются.
-						</div>
+			<div className="space-y-5">
+				{staffDoctors.length > 1 && (
+					<DenteSelect
+						id="calendar-doctor-select"
+						label="Выберите врача"
+						value={selectedDoctorId}
+						onChange={setSelectedDoctorId}
+						options={doctorOptions}
+					/>
+				)}
+				<div className="p-3.5 rounded-2xl bg-[var(--success-soft)] border border-[var(--success-line)] text-[var(--success-ink)] flex items-start gap-3">
+					<ShieldCheck
+						className="w-5 h-5 text-[var(--success)] shrink-0 mt-0.5"
+						aria-hidden="true"
+					/>
+					<div className="text-xs leading-relaxed">
+						<span className="font-bold">
+							Защита персональных данных:
+						</span>{" "}
+						во внешние календари передаются исключительно инициалы пациента,
+						номер медицинской карты и кабинет. Диагнозы и конфиденциальные
+						примечания не экспортируются.
 					</div>
-					{isLoading && (
-						<div className="py-8 flex flex-col items-center justify-center gap-3 text-[var(--ink-muted)]">
-							<RefreshCw className="w-6 h-6 animate-spin text-[var(--primary)]" />
-							<span className="text-xs font-medium">
-								Генерация защищенной персональной ссылки...
-							</span>
-						</div>
-					)}
-					{errorMessage && !isLoading && (
-						<div className="p-3.5 rounded-2xl bg-[var(--danger-soft)] border border-[var(--danger-line)] text-[var(--danger)] text-xs flex items-start gap-2.5">
-							<AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
-							<div>{errorMessage}</div>
-						</div>
-					)}
-					{feedData && !isLoading && (
-						<>
-							<DoctorCalendarSyncLinks
-								feedData={feedData}
-								copiedKey={copiedKey}
-								onCopy={handleCopy}
-							/>
-							<DoctorCalendarSyncTokenRotation
-								isRotating={isRotating}
-								onRotateToken={handleRotateToken}
-							/>
-						</>
-					)}
 				</div>
-				<div className="p-4 border-t border-[var(--line)] bg-[var(--paper-soft)] flex justify-end">
-					<button
-						type="button"
-						onClick={onClose}
-						className="min-h-[44px] px-5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
-					>
-						Закрыть
-					</button>
-				</div>
+				{isLoading && (
+					<div className="py-8 flex flex-col items-center justify-center gap-3 text-[var(--ink-muted)]">
+						<RefreshCw className="w-6 h-6 animate-spin text-[var(--primary)]" />
+						<span className="text-xs font-medium">
+							Генерация защищенной персональной ссылки...
+						</span>
+					</div>
+				)}
+				{errorMessage && !isLoading && (
+					<div className="p-3.5 rounded-2xl bg-[var(--danger-soft)] border border-[var(--danger-line)] text-[var(--danger)] text-xs flex items-start gap-2.5">
+						<AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
+						<div>{errorMessage}</div>
+					</div>
+				)}
+				{feedData && !isLoading && (
+					<>
+						<DoctorCalendarSyncLinks
+							feedData={feedData}
+							copiedKey={copiedKey}
+							onCopy={handleCopy}
+						/>
+						<DoctorCalendarSyncTokenRotation
+							isRotating={isRotating}
+							onRotateToken={handleRotateToken}
+						/>
+					</>
+				)}
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };

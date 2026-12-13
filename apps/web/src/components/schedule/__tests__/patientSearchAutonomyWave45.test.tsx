@@ -103,7 +103,7 @@ describe("Wave 45: Patient Check-in & Reception Search Autonomy (Feature 224)", 
 				/>,
 			);
 			assert.equal(html.includes('data-testid="search-modal-quick-create-btn"'), true);
-			assert.equal(html.includes("+ Быстрый пациент за 5 сек: ФИО + Телефон"), true);
+			assert.equal(html.includes("+ Быстрый пациент: ФИО + Телефон"), true);
 			assert.ok(html.includes("<svg"), "Must render Lucide vector icons");
 		});
 
@@ -118,7 +118,7 @@ describe("Wave 45: Patient Check-in & Reception Search Autonomy (Feature 224)", 
 				/>,
 			);
 			assert.equal(html.includes('data-testid="search-modal-quick-create-btn"'), true);
-			assert.equal(html.includes("+ Быстрый пациент за 5 сек: ФИО + Телефон"), true);
+			assert.equal(html.includes("+ Быстрый пациент: ФИО + Телефон"), true);
 		});
 
 		it("1.3. renders search-modal-quick-create-btn when patients list is empty (non-matching search)", () => {

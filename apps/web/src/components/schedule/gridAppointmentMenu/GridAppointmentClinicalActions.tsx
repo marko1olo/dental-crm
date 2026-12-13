@@ -4,6 +4,7 @@ import type { Appointment, Dashboard, Patient } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import {
 	createSmartSequentialAppointment,
 	detectRecommendedProtocol,
@@ -64,52 +65,54 @@ export const GridAppointmentClinicalActions: React.FC<Props> = ({
 			<div className="px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
 				Клинические действия
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={() => handleOpenView("visit", "#visit", `Медицинская карта: ${pName}`)}
-				className="w-full text-left min-h-[36px] px-2.5 py-1 rounded-lg flex items-center gap-2 hover:bg-[var(--paper-soft)] text-[var(--ink)] font-semibold transition-colors cursor-pointer"
+				className="justify-start text-[var(--ink)] font-semibold"
 				title="Открыть медицинскую карту пациента"
 				data-testid={`menu-emr-btn-${a.id}`}
+				leftIcon={<FileText />}
 			>
-				<FileText size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Медицинская карта</span>
-			</button>
-			<button
-				type="button"
+				Медицинская карта
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={() => handleOpenView("patients", "#health-anamnesis", `Анкета здоровья: ${pName}`)}
-				className="w-full text-left min-h-[36px] px-2.5 py-1 rounded-lg flex items-center gap-2 hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium transition-colors cursor-pointer"
+				className="justify-start text-[var(--ink)]"
 				title="Заполнить анкету здоровья / соматический анамнез"
 				data-testid={`menu-anamnesis-btn-${a.id}`}
+				leftIcon={<HeartPulse />}
 			>
-				<HeartPulse size={14} className="text-[var(--muted)] shrink-0" />
-				<span>Анкета здоровья</span>
-			</button>
-			<button
-				type="button"
+				Анкета здоровья
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={() => handleOpenView("patients", "#treatment-plans", `Планы лечения: ${pName}`)}
-				className="w-full text-left min-h-[36px] px-2.5 py-1 rounded-lg flex items-center gap-2 hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium transition-colors cursor-pointer"
+				className="justify-start text-[var(--ink)]"
 				title="Открыть планы лечения"
 				data-testid={`menu-plans-btn-${a.id}`}
+				leftIcon={<ClipboardList />}
 			>
-				<ClipboardList size={14} className="text-[var(--muted)] shrink-0" />
-				<span>Планы лечения</span>
-			</button>
-			<button
-				type="button"
+				Планы лечения
+			</DenteButton>
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				fullWidth
 				onClick={handleNextStage}
-				className="w-full text-left min-h-[36px] px-2.5 py-1 rounded-lg flex items-center justify-between gap-2 hover:bg-[var(--paper-soft)] text-[var(--teal)] font-bold transition-colors cursor-pointer"
-				style={{ background: "rgba(13, 148, 136, 0.08)", border: "1px solid rgba(13, 148, 136, 0.28)", borderRadius: "8px", marginTop: "2px" }}
+				className="justify-between bg-[var(--primary-soft)] border-[var(--primary)]/30 text-[var(--primary)] mt-0.5"
 				title="Запланировать следующий этап лечения (с авто-подбором даты)"
 				data-testid={`menu-next-stage-btn-${a.id}`}
+				leftIcon={<FastForward />}
 			>
-				<div className="flex items-center gap-2">
-					<FastForward size={14} className="text-[var(--teal)] shrink-0" />
-					<span>+ След. этап лечения</span>
-				</div>
-				<span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-[var(--teal,#0d9488)] text-white">
-					Автоподбор
-				</span>
-			</button>
+				<span>+ След. этап лечения</span>
+			</DenteButton>
 		</div>
 	);
 };

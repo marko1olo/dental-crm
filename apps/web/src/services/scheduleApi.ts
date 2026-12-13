@@ -1,0 +1,1038 @@
+/**
+ * scheduleApi.ts — Единый типизированный HTTP-транспорт расписания DENTE CRM (W07 SSOT).
+ *
+ * Инварианты:
+ * - Авторизация строго через `denteClinicalReadHeaders` / `denteClinicalMutationHeaders` (`staffToken || clinicToken`),
+ *   0 вызовов `denteAdminSecretRequestHeaders` и 0 заголовков `x-dente-admin-secret`.
+ * - Каждая мутация (`POST` / `PUT` / `PATCH` / `DELETE`) несёт RFC 9562 UUIDv7 `Idempotency-Key`.
+ * - Все ответы проходят через `parseJsonResponse` / `readApiErrorMessage` / `unwrapApiEnvelope` без слепых `as T`.
+ * - При `409 SLOT_CONFLICT` возвращает структурированный `ScheduleSlotConflictError` с `suggestedSlots`,
+ *   никогда не закрывая модалку и не сбрасывая черновик.
+ */
+
+import {
+	generateUuidV7,
+	type Appointment,
+	type CreateAppointmentInput,
+	type Dashboard,
+	type MinimalLabOrderForSchedule,
+	type Patient,
+	type UrgentScheduleRequest,
+} from "@dental/shared";
+import { z } from "zod";
+import {
+	HttpResponseError,
+	isPlainRecord,
+	parseJsonResponse,
+	readApiErrorMessage,
+	readApiErrorPayload,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+
+export interface ScheduleRequestOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly apiUrlPrefix?: string | undefined;
+}
+
+export class ScheduleSlotConflictError extends HttpResponseError {
+	public readonly suggestedSlots: readonly string[];
+
+	constructor(message: string, status: number, suggestedSlots: readonly string[] = []) {
+		super(message, status, { code: "SLOT_CONFLICT" });
+		this.name = "ScheduleSlotConflictError";
+		this.suggestedSlots = suggestedSlots;
+	}
+}
+
+function stripForbiddenAdminSecret(
+	headers: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	if (!headers) return {};
+	const clean: Record<string, string> = {};
+	for (const [key, val] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[key] = val;
+	}
+	return clean;
+}
+
+export function buildScheduleReadHeaders(
+	extra?: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	return denteClinicalReadHeaders({
+		Accept: "application/json",
+		...stripForbiddenAdminSecret(extra),
+	});
+}
+
+export function buildScheduleMutationHeaders(
+	extra?: Readonly<Record<string, string>> | undefined,
+	idempotencyKey?: string | undefined,
+): Record<string, string> {
+	const cleaned = stripForbiddenAdminSecret(extra);
+	return denteClinicalMutationHeaders({
+		Accept: "application/json",
+		"Content-Type": "application/json",
+		...cleaned,
+		"Idempotency-Key":
+			idempotencyKey?.trim() ||
+			cleaned["Idempotency-Key"]?.trim() ||
+			generateUuidV7(),
+	});
+}
+
+function buildUrl(path: string, prefix?: string | undefined): string {
+	return prefix ? `${prefix}${path}` : path;
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+	return isPlainRecord(value);
+}
+
+// ============================================================================
+// 1. CHAIRS & DOCTORS (Zero clinical_admin_secret_leak)
+// ============================================================================
+
+export interface ScheduleChairMutationPayload {
+	readonly name: string;
+	readonly room?: string | null | undefined;
+	readonly specialization?: string | null | undefined;
+	readonly color?: string | null | undefined;
+	readonly active?: boolean | undefined;
+	readonly defaultDoctorId?: string | null | undefined;
+}
+
+export async function saveScheduleChair(
+	payload: ScheduleChairMutationPayload,
+	chairId?: string | null | undefined,
+	options?: ScheduleRequestOptions,
+): Promise<Record<string, unknown>> {
+	const isEdit = Boolean(chairId && chairId.trim());
+	const endpoint = isEdit && chairId
+		? `/api/settings/chairs/${encodeURIComponent(chairId)}`
+		: "/api/settings/chairs";
+	const res = await fetch(buildUrl(endpoint, options?.apiUrlPrefix), {
+		method: isEdit ? "PUT" : "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось сохранить кресло");
+		throw new HttpResponseError(message, res.status);
+	}
+	const text = await res.text();
+	if (!text.trim()) return {};
+	const parsed: unknown = JSON.parse(text);
+	const unwrapped = unwrapApiEnvelope(parsed);
+	return isPlainRecord(unwrapped) ? unwrapped : {};
+}
+
+export interface QuickAddDoctorApiPayload {
+	readonly fullName: string;
+	readonly role: "doctor";
+	readonly specialties: readonly string[];
+	readonly phone?: string | null | undefined;
+}
+
+export async function quickCreateScheduleDoctor(
+	payload: QuickAddDoctorApiPayload,
+	options?: ScheduleRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(buildUrl("/api/settings/staff", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось добавить врача");
+		throw new HttpResponseError(message, res.status);
+	}
+	const text = await res.text();
+	if (!text.trim()) return {};
+	const parsed: unknown = JSON.parse(text);
+	const unwrapped = unwrapApiEnvelope(parsed);
+	return isPlainRecord(unwrapped) ? unwrapped : {};
+}
+
+// ============================================================================
+// 2. APPOINTMENTS (Create / Update / Status / Next-Stage / Open Visit)
+// ============================================================================
+
+export interface ScheduleAppointmentMutationResponse {
+	readonly appointment?: Appointment | undefined;
+	readonly dashboard?: Dashboard | undefined;
+	readonly raw: unknown;
+}
+
+function isAppointmentLike(value: unknown): value is Appointment {
+	return (
+		isPlainRecord(value) &&
+		typeof value.id === "string" &&
+		typeof value.startsAt === "string" &&
+		typeof value.endsAt === "string" &&
+		typeof value.status === "string"
+	);
+}
+
+function isDashboardLike(value: unknown): value is Dashboard {
+	return (
+		isPlainRecord(value) &&
+		Array.isArray(value.appointments) &&
+		Array.isArray(value.patients)
+	);
+}
+
+async function throwBookingHttpError(res: Response, fallbackMessage: string): Promise<never> {
+	const payload = await readApiErrorPayload(res);
+	const record = isPlainRecord(payload) ? payload : null;
+	const innerError = record && isPlainRecord(record.error) ? record.error : null;
+	const code =
+		(typeof record?.code === "string" ? record.code : undefined) ??
+		(typeof innerError?.code === "string" ? innerError.code : undefined);
+	const reason = typeof record?.reason === "string" ? record.reason : undefined;
+	const suggestedSlots = Array.isArray(record?.suggestedSlots)
+		? record.suggestedSlots.filter((s): s is string => typeof s === "string")
+		: [];
+	const messageFromPayload =
+		(typeof record?.message === "string" && record.message.trim() ? record.message.trim() : null) ??
+		(typeof innerError?.message === "string" && innerError.message.trim()
+			? innerError.message.trim()
+			: null) ??
+		(typeof record?.error === "string" && record.error.trim() ? record.error.trim() : null);
+
+	const isConflict =
+		res.status === 409 ||
+		code === "SLOT_CONFLICT" ||
+		code === "APPOINTMENT_CONFLICT" ||
+		code === "AppointmentCreateRejected" ||
+		code === "resource_overlap" ||
+		code === "overlap" ||
+		reason === "resource_overlap";
+
+	if (isConflict) {
+		throw new ScheduleSlotConflictError(
+			messageFromPayload || "Слот уже занят другим приёмом. Выберите другое время или кресло.",
+			res.status,
+			suggestedSlots,
+		);
+	}
+
+	throw new HttpResponseError(
+		messageFromPayload || `${fallbackMessage} (HTTP ${res.status})`,
+		res.status,
+		{ ...(code ? { code } : {}) },
+	);
+}
+
+export async function createScheduleAppointment(
+	payload: CreateAppointmentInput | Record<string, unknown>,
+	options?: ScheduleRequestOptions,
+): Promise<ScheduleAppointmentMutationResponse> {
+	const res = await fetch(buildUrl("/api/appointments", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		await throwBookingHttpError(res, "Ошибка создания записи на сервере");
+	}
+	const raw = await parseJsonResponse(res, (v): v is unknown => v !== undefined, "Ошибка создания записи", {
+		unwrapEnvelope: false,
+	});
+	const unwrapped = unwrapApiEnvelope(raw);
+	const appointment =
+		isPlainRecord(unwrapped) && isAppointmentLike(unwrapped.appointment)
+			? unwrapped.appointment
+			: isAppointmentLike(unwrapped)
+				? unwrapped
+				: undefined;
+	const dashboard =
+		isPlainRecord(unwrapped) && isDashboardLike(unwrapped.dashboard)
+			? unwrapped.dashboard
+			: undefined;
+	return { appointment, dashboard, raw };
+}
+
+export async function updateScheduleAppointment(
+	appointmentId: string,
+	payload: Record<string, unknown>,
+	options?: ScheduleRequestOptions,
+): Promise<ScheduleAppointmentMutationResponse> {
+	const res = await fetch(
+		buildUrl(`/api/appointments/${encodeURIComponent(appointmentId)}`, options?.apiUrlPrefix),
+		{
+			method: "PATCH",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		await throwBookingHttpError(res, "Ошибка обновления записи на сервере");
+	}
+	const raw = await parseJsonResponse(res, (v): v is unknown => v !== undefined, "Ошибка обновления записи", {
+		unwrapEnvelope: false,
+	});
+	const unwrapped = unwrapApiEnvelope(raw);
+	const appointment =
+		isPlainRecord(unwrapped) && isAppointmentLike(unwrapped.appointment)
+			? unwrapped.appointment
+			: isAppointmentLike(unwrapped)
+				? unwrapped
+				: undefined;
+	const dashboard =
+		isPlainRecord(unwrapped) && isDashboardLike(unwrapped.dashboard)
+			? unwrapped.dashboard
+			: undefined;
+	return { appointment, dashboard, raw };
+}
+
+export async function updateScheduleAppointmentStatus(
+	appointmentId: string,
+	payload: { readonly status: string; readonly reason?: string | undefined },
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		buildUrl(`/api/appointments/${encodeURIComponent(appointmentId)}/status`, options?.apiUrlPrefix),
+		{
+			method: "PATCH",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Ошибка смены статуса записи");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+export async function createNextStageScheduleAppointment(
+	parentAppointmentId: string,
+	payload: Record<string, unknown>,
+	options?: ScheduleRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(
+		buildUrl(
+			`/api/appointments/${encodeURIComponent(parentAppointmentId)}/next-stage`,
+			options?.apiUrlPrefix,
+		),
+		{
+			method: "POST",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		await throwBookingHttpError(res, "Не удалось запланировать следующий этап");
+	}
+	return parseJsonResponse(res, (v): v is unknown => v !== undefined, "Не удалось прочитать созданный визит", {
+		unwrapEnvelope: false,
+	});
+}
+
+export async function openVisitForAppointment(
+	appointmentId: string,
+	options?: ScheduleRequestOptions,
+): Promise<{ readonly visit?: Record<string, unknown> | undefined }> {
+	const res = await fetch(
+		buildUrl(`/api/appointments/${encodeURIComponent(appointmentId)}/visit`, options?.apiUrlPrefix),
+		{
+			method: "POST",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось открыть визит по записи");
+		throw new HttpResponseError(message, res.status);
+	}
+	const parsed = await parseJsonResponse(res, isObjectRecord, "Некорректный ответ при открытии визита");
+	const visitCandidate = parsed.visit;
+	return { visit: isPlainRecord(visitCandidate) && typeof visitCandidate.id === "string" ? visitCandidate : undefined };
+}
+
+// ============================================================================
+// 3. SCHEDULE CLIPBOARD
+// ============================================================================
+
+const scheduleClipboardItemSchema = z.object({
+	id: z.string(),
+	appointmentId: z.string(),
+	patientName: z.string(),
+	doctorName: z.string(),
+	serviceTitle: z.string(),
+	durationMinutes: z.number(),
+	clipboardStatus: z.string(),
+	copiedAt: z.string(),
+});
+
+export type ScheduleClipboardItemDto = z.infer<typeof scheduleClipboardItemSchema>;
+
+export async function fetchScheduleClipboardItems(
+	options?: ScheduleRequestOptions,
+): Promise<ScheduleClipboardItemDto[]> {
+	const res = await fetch(buildUrl("/api/schedule/clipboard-items", options?.apiUrlPrefix), {
+		headers: buildScheduleReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const rawText = await res.text();
+	let parsedRaw: unknown = null;
+	try {
+		parsedRaw = rawText.trim() ? JSON.parse(rawText) : null;
+	} catch {
+		throw new HttpResponseError(
+			`Ответ сервера не прочитан (HTTP ${res.status}). Проверьте работу сервера клиники.`,
+			res.status,
+		);
+	}
+	if (!res.ok) {
+		const unwrappedErr = unwrapApiEnvelope(parsedRaw);
+		const serverMsg =
+			isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string"
+				? unwrappedErr.message
+				: isPlainRecord(parsedRaw) && typeof parsedRaw.message === "string"
+					? parsedRaw.message
+					: "Не удалось загрузить буфер расписания";
+		throw new HttpResponseError(serverMsg, res.status);
+	}
+	const candidate = unwrapApiEnvelope(parsedRaw);
+	const validated = z.array(scheduleClipboardItemSchema).safeParse(candidate);
+	if (!validated.success) {
+		throw new HttpResponseError(
+			"Сервер ответил, но списка буфера в ответе нет.",
+			res.status,
+		);
+	}
+	return validated.data;
+}
+
+export async function copyAppointmentToScheduleClipboard(
+	appointmentId: string,
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(buildUrl("/api/schedule/clipboard-items", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ appointmentId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось скопировать запись в буфер");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+export async function deleteScheduleClipboardItem(
+	id: string,
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		buildUrl(`/api/schedule/clipboard-items/${encodeURIComponent(id)}`, options?.apiUrlPrefix),
+		{
+			method: "DELETE",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось убрать запись из буфера");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+export async function pasteScheduleClipboardItem(
+	id: string,
+	startsAtIso: string,
+	options?: ScheduleRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(
+		buildUrl(`/api/schedule/clipboard-items/${encodeURIComponent(id)}/paste`, options?.apiUrlPrefix),
+		{
+			method: "POST",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify({ startsAt: startsAtIso }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось вставить приём из буфера");
+		throw new HttpResponseError(message, res.status);
+	}
+	const text = await res.text();
+	if (!text.trim()) return null;
+	const parsed: unknown = JSON.parse(text);
+	return parsed;
+}
+
+// ============================================================================
+// 4. TIME RESERVATIONS
+// ============================================================================
+
+export interface ScheduleTimeReservationDto {
+	id: string;
+	organizationId: string;
+	chairName: string;
+	reservationType: string;
+	startTime: string;
+	endTime: string;
+	bookingLocked: boolean;
+	hatchingStyle: string;
+	note: string;
+	createdAt: string;
+}
+
+function normalizeTimeReservation(value: unknown): ScheduleTimeReservationDto | null {
+	if (!isPlainRecord(value) || typeof value.id !== "string") return null;
+	const startTime =
+		typeof value.startTime === "string"
+			? value.startTime
+			: typeof value.startsAt === "string"
+				? value.startsAt
+				: null;
+	const endTime =
+		typeof value.endTime === "string"
+			? value.endTime
+			: typeof value.endsAt === "string"
+				? value.endsAt
+				: null;
+	if (!startTime || !endTime) return null;
+	return {
+		id: value.id,
+		organizationId: typeof value.organizationId === "string" ? value.organizationId : "",
+		chairName: typeof value.chairName === "string" ? value.chairName : "Все кресла",
+		reservationType: typeof value.reservationType === "string" ? value.reservationType : "other",
+		startTime,
+		endTime,
+		bookingLocked: value.bookingLocked !== false,
+		hatchingStyle: typeof value.hatchingStyle === "string" ? value.hatchingStyle : "diagonal_amber",
+		note: typeof value.note === "string" ? value.note : "",
+		createdAt: typeof value.createdAt === "string" ? value.createdAt : "",
+	};
+}
+
+export async function fetchScheduleTimeReservations(
+	dateKey?: string | undefined,
+	options?: ScheduleRequestOptions,
+): Promise<ScheduleTimeReservationDto[]> {
+	const query = dateKey ? `?date=${encodeURIComponent(dateKey)}` : "";
+	const res = await fetch(buildUrl(`/api/schedule/time-reservations${query}`, options?.apiUrlPrefix), {
+		headers: buildScheduleReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await parseJsonResponse(
+		res,
+		(v): v is unknown => Array.isArray(v) || isPlainRecord(v),
+		"Не удалось загрузить технологические резервы",
+		{ unwrapEnvelope: false },
+	);
+	const payload = unwrapApiEnvelope(raw);
+	const rows = Array.isArray(payload)
+		? payload
+		: isPlainRecord(raw) && Array.isArray(raw.data)
+			? raw.data
+			: [];
+	const normalized: ScheduleTimeReservationDto[] = [];
+	for (const row of rows) {
+		const item = normalizeTimeReservation(row);
+		if (item) normalized.push(item);
+	}
+	return normalized;
+}
+
+export interface CreateScheduleTimeReservationInput {
+	readonly chairName: string;
+	readonly reservationType: string;
+	readonly startTime: string;
+	readonly endTime: string;
+	readonly bookingLocked: boolean;
+	readonly hatchingStyle: string;
+	readonly note: string;
+}
+
+export async function createScheduleTimeReservation(
+	payload: CreateScheduleTimeReservationInput,
+	options?: ScheduleRequestOptions,
+): Promise<ScheduleTimeReservationDto | null> {
+	const res = await fetch(buildUrl("/api/schedule/time-reservations", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Ошибка сохранения резерва времени");
+		throw new HttpResponseError(message, res.status);
+	}
+	const text = await res.text();
+	if (!text.trim()) return null;
+	const parsed: unknown = JSON.parse(text);
+	return normalizeTimeReservation(unwrapApiEnvelope(parsed));
+}
+
+export async function deleteScheduleTimeReservation(
+	id: string,
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		buildUrl(`/api/schedule/time-reservations/${encodeURIComponent(id)}`, options?.apiUrlPrefix),
+		{
+			method: "DELETE",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось снять технологический резерв");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+// ============================================================================
+// 5. DOCTOR SHIFTS & ROSTER
+// ============================================================================
+
+export async function fetchScheduleShifts(
+	options?: ScheduleRequestOptions,
+): Promise<unknown[]> {
+	const res = await fetch(buildUrl("/api/schedule/shifts", options?.apiUrlPrefix), {
+		headers: buildScheduleReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await parseJsonResponse(
+		res,
+		(v): v is unknown => isPlainRecord(v) || Array.isArray(v),
+		"Не удалось загрузить график смен",
+		{ unwrapEnvelope: false },
+	);
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (isPlainRecord(unwrapped) && Array.isArray(unwrapped.shifts)) {
+		return unwrapped.shifts;
+	}
+	if (Array.isArray(unwrapped)) return unwrapped;
+	return [];
+}
+
+export async function saveScheduleShifts(
+	payload: {
+		readonly shifts: readonly unknown[];
+		readonly dateIso?: string | undefined;
+		readonly chairId?: string | undefined;
+	},
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(buildUrl("/api/schedule/shifts", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось сохранить график смен врачей");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+// ============================================================================
+// 6. WAITLIST
+// ============================================================================
+
+export async function fetchScheduleWaitlist(
+	options?: ScheduleRequestOptions,
+): Promise<unknown[]> {
+	const res = await fetch(buildUrl("/api/waitlist", options?.apiUrlPrefix), {
+		headers: buildScheduleReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await parseJsonResponse(
+		res,
+		(v): v is unknown => Array.isArray(v) || isPlainRecord(v),
+		"Не удалось загрузить лист ожидания",
+		{ unwrapEnvelope: false },
+	);
+	const unwrapped = unwrapApiEnvelope(raw);
+	return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export async function createScheduleWaitlistEntry(
+	payload: Record<string, unknown>,
+	options?: ScheduleRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(buildUrl("/api/waitlist", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return parseJsonResponse(
+		res,
+		isObjectRecord,
+		"Не удалось сохранить заявку в лист ожидания",
+	);
+}
+
+export async function updateScheduleWaitlistStatus(
+	entryId: string,
+	status: string,
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		buildUrl(`/api/waitlist/${encodeURIComponent(entryId)}`, options?.apiUrlPrefix),
+		{
+			method: "PUT",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify({ status }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось обновить статус заявки в листе ожидания");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+export async function fulfillScheduleWaitlistEntry(
+	entryId: string,
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const patchRes = await fetch(
+		buildUrl(`/api/waitlist/${encodeURIComponent(entryId)}/status`, options?.apiUrlPrefix),
+		{
+			method: "PATCH",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify({ status: "fulfilled" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (patchRes.ok) return;
+	await updateScheduleWaitlistStatus(entryId, "fulfilled", {
+		...options,
+		idempotencyKey: generateUuidV7(),
+	});
+}
+
+export async function fetchAppointmentWaitlistMatchesRaw(
+	appointmentId: string,
+	options?: ScheduleRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(
+		buildUrl(
+			`/api/appointments/${encodeURIComponent(appointmentId)}/waitlist-matches`,
+			options?.apiUrlPrefix,
+		),
+		{
+			headers: buildScheduleReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return parseJsonResponse(
+		res,
+		(v): v is unknown => isPlainRecord(v),
+		"Не удалось подобрать кандидатов из листа ожидания",
+		{ unwrapEnvelope: false },
+	);
+}
+
+// ============================================================================
+// 7. FREED SLOTS, DAY CONFIRMATIONS, REMINDERS & URGENT REQUESTS
+// ============================================================================
+
+export async function fetchFreedSlotsReportRaw(
+	options?: ScheduleRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(buildUrl("/api/schedule/freed-slots", options?.apiUrlPrefix), {
+		headers: buildScheduleReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return parseJsonResponse(
+		res,
+		isObjectRecord,
+		"Не удалось получить список освободившихся окон",
+		{ unwrapEnvelope: false },
+	);
+}
+
+export async function fetchDayConfirmationsRaw(
+	requestPath: string,
+	options?: ScheduleRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(buildUrl(requestPath, options?.apiUrlPrefix), {
+		headers: buildScheduleReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return parseJsonResponse(
+		res,
+		isObjectRecord,
+		"Не удалось загрузить список подтверждений",
+		{ unwrapEnvelope: false },
+	);
+}
+
+export async function dispatchScheduleTomorrowReminders(
+	payload: Record<string, unknown>,
+	options?: ScheduleRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(
+		buildUrl("/api/schedule/tomorrow-reminders/dispatch", options?.apiUrlPrefix),
+		{
+			method: "POST",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return parseJsonResponse(
+		res,
+		isObjectRecord,
+		"Ошибка сервера при отправке напоминаний",
+	);
+}
+
+function isUrgentScheduleRequestItem(value: unknown): value is UrgentScheduleRequest {
+	return (
+		isPlainRecord(value) &&
+		typeof value.id === "string" &&
+		typeof value.organizationId === "string" &&
+		typeof value.patientName === "string" &&
+		typeof value.requestType === "string" &&
+		typeof value.urgencyLevel === "string" &&
+		typeof value.doctorName === "string" &&
+		typeof value.preferredSlotTime === "string" &&
+		typeof value.isResolved === "boolean" &&
+		typeof value.createdAt === "string"
+	);
+}
+
+export async function fetchUrgentScheduleRequestsApi(
+	options?: ScheduleRequestOptions,
+): Promise<UrgentScheduleRequest[]> {
+	const res = await fetch(
+		buildUrl("/api/schedule/urgent-schedule-requests", options?.apiUrlPrefix),
+		{
+			credentials: "include",
+			headers: buildScheduleReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await parseJsonResponse(
+		res,
+		(v): v is unknown => Array.isArray(v),
+		"Не удалось загрузить срочные обращения",
+	);
+	return Array.isArray(raw) ? raw.filter(isUrgentScheduleRequestItem) : [];
+}
+
+export async function resolveUrgentScheduleRequestApi(
+	id: string,
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		buildUrl(
+			`/api/schedule/urgent-schedule-requests/${encodeURIComponent(id)}/resolve`,
+			options?.apiUrlPrefix,
+		),
+		{
+			method: "PATCH",
+			credentials: "include",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Ошибка отметки срочного обращения");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+// ============================================================================
+// 8. DOCTOR CALENDAR ICAL SYNC
+// ============================================================================
+
+const calendarFeedDataSchema = z.object({
+	doctorId: z.string(),
+	doctorName: z.string(),
+	feedUrl: z.string(),
+	webcalUrl: z.string(),
+	tokenVersion: z.number(),
+});
+
+export type DoctorCalendarFeedDto = z.infer<typeof calendarFeedDataSchema>;
+
+export async function fetchDoctorCalendarFeedUrl(
+	doctorId: string,
+	options?: ScheduleRequestOptions,
+): Promise<DoctorCalendarFeedDto> {
+	const res = await fetch(
+		buildUrl(
+			`/api/schedule/ical/doctor/${encodeURIComponent(doctorId)}/feed-url`,
+			options?.apiUrlPrefix,
+		),
+		{
+			headers: buildScheduleReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return parseJsonResponse(
+		res,
+		calendarFeedDataSchema,
+		"Не удалось загрузить ссылку расписания",
+	);
+}
+
+export async function rotateDoctorCalendarFeedToken(
+	doctorId: string,
+	options?: ScheduleRequestOptions,
+): Promise<DoctorCalendarFeedDto> {
+	const res = await fetch(
+		buildUrl(
+			`/api/schedule/ical/doctor/${encodeURIComponent(doctorId)}/rotate`,
+			options?.apiUrlPrefix,
+		),
+		{
+			method: "POST",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return parseJsonResponse(
+		res,
+		calendarFeedDataSchema,
+		"Не удалось отозвать токен календаря",
+	);
+}
+
+// ============================================================================
+// 9. SCHEDULE LAB ORDERS & QUICK INLINE PATIENT CREATION
+// ============================================================================
+
+function isMinimalLabOrderItem(value: unknown): value is MinimalLabOrderForSchedule {
+	return isPlainRecord(value);
+}
+
+export async function fetchPatientLabOrdersForSchedule(
+	patientId: string,
+	options?: ScheduleRequestOptions,
+): Promise<MinimalLabOrderForSchedule[]> {
+	const res = await fetch(
+		buildUrl(`/api/lab/orders?patientId=${encodeURIComponent(patientId)}`, options?.apiUrlPrefix),
+		{
+			headers: buildScheduleReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await parseJsonResponse(
+		res,
+		(v): v is unknown => Array.isArray(v) || isPlainRecord(v),
+		"Не удалось загрузить наряды лаборатории",
+		{ unwrapEnvelope: false },
+	);
+	const payload = unwrapApiEnvelope(raw);
+	if (Array.isArray(payload)) {
+		return payload.filter(isMinimalLabOrderItem);
+	}
+	if (isPlainRecord(payload) && Array.isArray(payload.items)) {
+		return payload.items.filter(isMinimalLabOrderItem);
+	}
+	return [];
+}
+
+export async function confirmLabOrderFittingFromSchedule(
+	orderId: string,
+	payload: { readonly status: string; readonly stage: string; readonly notes: string },
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		buildUrl(`/api/lab/orders/${encodeURIComponent(orderId)}/status`, options?.apiUrlPrefix),
+		{
+			method: "PATCH",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось подтвердить примерку наряда ЗТЛ");
+		throw new HttpResponseError(message, res.status);
+	}
+}
+
+function isPatientRecord(value: unknown): value is Patient {
+	return isPlainRecord(value) && typeof value.id === "string" && typeof value.fullName === "string";
+}
+
+export interface QuickCreateSchedulePatientResult {
+	readonly patient: Patient | null;
+	readonly existingPatientId?: string | undefined;
+	readonly wasConflict: boolean;
+}
+
+export async function quickCreateSchedulePatient(
+	payload: {
+		readonly fullName: string;
+		readonly phone: string | null;
+		readonly birthDate?: string | null | undefined;
+		readonly allowDuplicate?: boolean | undefined;
+	},
+	options?: ScheduleRequestOptions,
+): Promise<QuickCreateSchedulePatientResult> {
+	const res = await fetch(buildUrl("/api/patients", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	if (res.status === 409) {
+		const rawErr = await readApiErrorPayload(res);
+		const unwrapped = unwrapApiEnvelope(rawErr);
+		let existingPatient: Patient | null = null;
+		let existingPatientId: string | undefined;
+		if (isPlainRecord(unwrapped)) {
+			if (isPatientRecord(unwrapped.existingPatient)) {
+				existingPatient = unwrapped.existingPatient;
+			} else if (
+				isPlainRecord(unwrapped.existingPatient) &&
+				typeof unwrapped.existingPatient.id === "string"
+			) {
+				existingPatientId = unwrapped.existingPatient.id;
+			}
+			if (typeof unwrapped.existingPatientId === "string") {
+				existingPatientId = unwrapped.existingPatientId;
+			}
+		}
+		return {
+			patient: existingPatient,
+			...(existingPatientId ? { existingPatientId } : {}),
+			wasConflict: true,
+		};
+	}
+
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось создать пациента");
+		throw new HttpResponseError(message, res.status);
+	}
+
+	const rawBody = await parseJsonResponse(
+		res,
+		(v): v is unknown => isPlainRecord(v),
+		"Некорректный ответ при создании пациента",
+		{ unwrapEnvelope: false },
+	);
+	const body = unwrapApiEnvelope(rawBody);
+	const candidate = isPlainRecord(body) && "patient" in body ? body.patient : body;
+	return {
+		patient: isPatientRecord(candidate) ? candidate : null,
+		wasConflict: false,
+	};
+}

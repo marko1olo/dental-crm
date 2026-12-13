@@ -480,17 +480,20 @@ describe("DoctorShiftRosterModal — Component Rendering", () => {
 			}),
 		);
 
-		// Drawer presence
+		// Drawer presence (DenteDrawer UI Kit 2.0)
 		assert.ok(html.includes("Редактирование смены"));
-		assert.ok(html.includes("roster-drawer-panel"));
+		assert.ok(
+			html.includes("roster-drawer-panel") ||
+				html.includes('data-testid="doctor-shift-drawer-overlay"'),
+		);
 
 		// 44x44px touch-target close button
-		assert.ok(html.includes("min-h-[44px] min-w-[44px]"));
-		assert.ok(html.includes('aria-label="Закрыть панель"'));
+		assert.ok(html.includes("min-h-[44px]") && html.includes("min-w-[44px]"));
+		assert.ok(html.includes('aria-label="Закрыть"') || html.includes('aria-label="Закрыть панель"'));
 
-		// Strict design system tokens & 44px min-height on inputs and selects
+		// Strict design system tokens & 44px min-height on inputs and selects (UI Kit 2.0)
 		assert.ok(
-			html.includes("border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"),
+			html.includes("border-[var(--line)]") && html.includes("text-[var(--ink)]"),
 			"Must apply design system tokens to form fields",
 		);
 		assert.ok(html.includes("min-h-[44px]"), "Form inputs must have min-h-[44px] touch target");

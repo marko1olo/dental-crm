@@ -14,6 +14,7 @@ import {
 	Save,
 	X,
 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import {
 	CLINIC_CABINETS_CATALOG,
 	DEFAULT_CLINIC_STAFF,
@@ -176,48 +177,45 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 								График сменности и табель учета врачей
 							</h2>
 						</div>
-						<div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-							<button
-								type="button"
-								className="roster-btn roster-btn-secondary"
+						<div className="flex items-center gap-2 flex-wrap">
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={onPrintSchedule}
-								style={{ minHeight: "36px", height: "36px" }}
 								title="Печать графика в формате А4 Альбомный"
+								leftIcon={<Printer />}
 							>
-								<Printer size={16} />
-								<span>Печать (А4)</span>
-							</button>
-							<button
-								type="button"
-								className="roster-btn roster-btn-secondary"
+								Печать (А4)
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={onExportT13}
-								style={{ minHeight: "36px", height: "36px" }}
 								title="График сменности: Выгрузить в CSV для Excel"
+								leftIcon={<FileSpreadsheet />}
 							>
-								<FileSpreadsheet size={16} />
-								<span>График сменности (CSV)</span>
-							</button>
-							<button
-								type="button"
+								График сменности (CSV)
+							</DenteButton>
+							<DenteButton
+								variant="primary"
+								size="md"
+								clinicalAutonomy
 								data-testid="roster-save-btn"
-								className="roster-btn roster-btn-primary"
 								onClick={() => onSaveAll(false)}
-								style={{ minHeight: "44px", height: "44px" }}
 								title="Сохранить изменения графика"
+								leftIcon={<Save />}
 							>
-								<Save size={16} />
-								<span>Сохранить</span>
-							</button>
-							<button
-								type="button"
-								className="roster-btn roster-btn-secondary"
+								Сохранить
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={onClose}
-								style={{ minHeight: "36px", height: "36px" }}
 								title="Закрыть график (Esc)"
+								leftIcon={<X />}
 							>
-								<X size={16} />
-								<span>Закрыть</span>
-							</button>
+								Закрыть
+							</DenteButton>
 						</div>
 					</div>
 

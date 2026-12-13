@@ -14,6 +14,7 @@ import {
 import React from "react";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
 import { formatDoctorShortName, formatPatientDisplayFio } from "../appointmentCardHelpers";
 import { buildLabOrderLookupMaps, findLabOrderO1 } from "../appointmentCard/labOrderLookup";
@@ -197,20 +198,10 @@ export const ScheduleMobileTimelineRow: React.FC<
 	};
 
 	return (
-		<div className="schedule-mobile-appt-row flex gap-2 items-start w-full min-w-0 max-w-full">
-			{/* Left Time Column (Prominent 09:30 - 10:30) */}
-			<div className="schedule-mobile-time-col flex flex-col items-center justify-start shrink-0 w-12 pt-1 font-mono">
-				<span className="text-[13px] font-bold text-[var(--ink)] leading-snug">
-					{item.startsAtLocal}
-				</span>
-				<span className="text-[11px] font-medium text-[var(--muted)] mt-0.5 opacity-75 leading-snug">
-					{item.endsAtLocal}
-				</span>
-			</div>
-
+		<div className="schedule-mobile-appt-row flex w-full min-w-0 max-w-full">
 			{/* Main Visit Card */}
 			<div
-				className="schedule-mobile-card flex-1 min-w-0 bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-2.5 relative overflow-hidden shadow-xs cursor-pointer active:scale-[0.99] transition-all"
+				className="schedule-mobile-card flex-1 min-w-0 bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-3 relative overflow-hidden shadow-xs cursor-pointer active:scale-[0.99] transition-all"
 				data-testid="schedule-mobile-appt-card"
 				onClick={() => onSelectMobileAppt(appt)}
 				role="button"
@@ -226,23 +217,13 @@ export const ScheduleMobileTimelineRow: React.FC<
 					className="schedule-mobile-card-content flex flex-col gap-1.5 pl-1.5 min-w-0 flex-1"
 					data-testid={`appointment-card-clickable-${appt.id}`}
 				>
-					{/* Header: Patient Name + Tooth Badge + Status Badge */}
-					<div className="schedule-mobile-card-header flex items-start justify-between gap-1.5 min-w-0">
-						<div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
-							<span
-								className="text-[14px] font-bold text-[var(--ink)] break-words leading-tight"
-								title={fullPatientName}
-							>
-								{pName}
-							</span>
-							{toothBadge && (
-								<span className="schedule-mobile-tooth-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] shrink-0">
-									{toothBadge}
-								</span>
-							)}
-						</div>
+					{/* Row 1: Single-line Time Range + Status Badge */}
+					<div className="schedule-mobile-card-header flex items-center justify-between gap-2 min-w-0">
+						<span className="schedule-mobile-time-col font-mono text-[13px] font-bold text-[var(--primary)] whitespace-nowrap tabular-nums">
+							{item.startsAtLocal} – {item.endsAtLocal}
+						</span>
 
-						<div className="flex items-center gap-1 shrink-0 pt-0.5">
+						<div className="flex items-center gap-1 shrink-0">
 							<span
 								className={`schedule-mobile-status-badge text-[11px] font-bold px-2 py-0.5 rounded-lg ${statusTheme.badgeBg} whitespace-nowrap`}
 							>
@@ -253,6 +234,21 @@ export const ScheduleMobileTimelineRow: React.FC<
 								className="text-[var(--muted)] opacity-60 shrink-0"
 							/>
 						</div>
+					</div>
+
+					{/* Row 2: Full Patient Name (100% width, zero clipping) + Tooth Badge */}
+					<div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+						<span
+							className="text-[15px] font-bold text-[var(--ink)] break-words leading-snug"
+							title={fullPatientName}
+						>
+							{pName}
+						</span>
+						{toothBadge && (
+							<span className="schedule-mobile-tooth-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] shrink-0">
+								{toothBadge}
+							</span>
+						)}
 					</div>
 
 					{/* Procedure / Reason */}
@@ -328,38 +324,41 @@ export const ScheduleMobileTimelineRow: React.FC<
 						)}
 
 						{appt.status === "in_treatment" ? (
-							<button
-								type="button"
-								className="schedule-mobile-chair-action-btn btn-active-visit min-h-[44px] px-3.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] font-bold text-xs flex items-center gap-1.5 active:scale-95 transition-all"
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className="schedule-mobile-chair-action-btn btn-active-visit"
 								onClick={handleOpenActiveVisit}
 								title="Открыть карту приёма"
 								data-testid={`mobile-chair-btn-${appt.id}`}
+								leftIcon={<Stethoscope />}
 							>
-								<Stethoscope size={15} className="text-[var(--teal,#0d9488)]" />
-								<span>В приём</span>
-							</button>
+								В приём
+							</DenteButton>
 						) : appt.status === "completed" ? (
-							<button
-								type="button"
-								className="schedule-mobile-chair-action-btn btn-pay min-h-[44px] px-3.5 rounded-xl bg-[var(--success-soft)] border border-[var(--success-line,var(--line))] text-[var(--success-ink)] font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-all"
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className="schedule-mobile-chair-action-btn btn-pay bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)]"
 								onClick={handleOpenCheckout}
 								title="Принять оплату / Касса"
 								data-testid={`mobile-pay-btn-${appt.id}`}
+								leftIcon={<CreditCard />}
 							>
-								<CreditCard size={15} />
-								<span>Чек</span>
-							</button>
+								Чек
+							</DenteButton>
 						) : (
-							<button
-								type="button"
-								className="schedule-mobile-chair-action-btn btn-chair min-h-[44px] px-3.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-all"
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className="schedule-mobile-chair-action-btn btn-chair"
 								onClick={handleStartTreatment}
 								title="Пациент в кресле (Начать приём)"
 								data-testid={`mobile-chair-btn-${appt.id}`}
+								leftIcon={<Stethoscope />}
 							>
-								<Stethoscope size={15} className="text-[var(--teal,#0d9488)]" />
-								<span>В кресло</span>
-							</button>
+								В кресло
+							</DenteButton>
 						)}
 					</div>
 				</div>

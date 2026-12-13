@@ -94,7 +94,7 @@ export function CardStandardBody({
 					<span className="chip chip-reason text-xs font-medium text-[var(--muted)] max-w-full min-w-0 inline-flex items-center justify-start text-left" title={appointment?.reason || "Консультация"}>
 						<span className="truncate block min-w-0">{appointment?.reason || "Консультация"}</span>
 					</span>
-					<AppointmentMedicalBadges cardTeeth={cardTeeth} allergyAlert={allergyAlert} somaticAlert={somaticAlert} labReadinessAlert={labReadinessAlert} />
+					<AppointmentMedicalBadges cardTeeth={cardTeeth} reasonText={appointment?.reason} allergyAlert={allergyAlert} somaticAlert={somaticAlert} labReadinessAlert={labReadinessAlert} />
 				</div>
 			</div>
 		</div>

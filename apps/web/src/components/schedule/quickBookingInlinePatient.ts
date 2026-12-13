@@ -1,13 +1,12 @@
-import { generateUuidV7, type Patient } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import type { Patient } from "@dental/shared";
+import { HttpResponseError } from "../../lib/apiResponseHandler";
+import { quickCreateSchedulePatient } from "../../services/scheduleApi";
 import { normalizePhoneToNational } from "../../utils/patientSearchUtils";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
 import {
   buildMinimalSchedulePatient,
-  isPatientPayload,
   type useQuickBookingPatientSearch,
 } from "./useQuickBookingPatientSearch";
 
@@ -52,64 +51,29 @@ export async function resolveOrAutoCreateSubmitPatient(
 
   if (!inlinePat) {
     try {
-      const resp = await fetch("/api/patients", {
-        method: "POST",
-        headers: denteClinicalMutationHeaders({
-          "Content-Type": "application/json",
-          "Idempotency-Key": generateUuidV7(),
-        }),
-        body: JSON.stringify({
-          fullName: fallbackName,
-          phone: rawPhone || null,
-          birthDate: patientSearch.newPatientBirthDate.trim() || null,
-          allowDuplicate: true,
-        }),
+      const result = await quickCreateSchedulePatient({
+        fullName: fallbackName,
+        phone: rawPhone || null,
+        birthDate: patientSearch.newPatientBirthDate.trim() || null,
+        allowDuplicate: true,
       });
-      if (resp.ok) {
-        const rawBody: unknown = await resp.json();
-        const body = unwrapApiEnvelope(rawBody);
-        const candidate = isPlainRecord(body) && "patient" in body ? body.patient : body;
-        if (isPatientPayload(candidate)) {
-          inlinePat = candidate;
-        }
-      } else if (resp.status === 409) {
-        let existingPatient: Patient | null = null;
-        let existingPatientId: string | undefined;
-        try {
-          const parsed: unknown = await resp.json();
-          const payload = unwrapApiEnvelope(parsed);
-          if (isPlainRecord(payload)) {
-            if (isPatientPayload(payload.existingPatient)) {
-              existingPatient = payload.existingPatient;
-            } else if (
-              isPlainRecord(payload.existingPatient) &&
-              typeof payload.existingPatient.id === "string"
-            ) {
-              existingPatientId = payload.existingPatient.id;
-            }
-            if (typeof payload.existingPatientId === "string") {
-              existingPatientId = payload.existingPatientId;
-            }
-          }
-        } catch (parseErr) {
-          logger.warn("[QuickBookingInlinePatient] Failed to parse 409 conflict JSON", parseErr);
-        }
-        const existingId = existingPatient?.id || existingPatientId;
-        if (existingId) {
-          inlinePat =
-            existingPatient ??
-            buildMinimalSchedulePatient({
-              id: existingId,
-              fullName: fallbackName,
-              phone: cleanPhone || rawPhone || null,
-            });
-        }
-      } else {
-        showToast(`Не удалось создать пациента (HTTP ${resp.status})`, "error");
+      if (result.patient) {
+        inlinePat = result.patient;
+      } else if (result.wasConflict && result.existingPatientId) {
+        inlinePat = buildMinimalSchedulePatient({
+          id: result.existingPatientId,
+          fullName: fallbackName,
+          phone: cleanPhone || rawPhone || null,
+        });
       }
     } catch (err) {
       logger.error("[QuickBookingInlinePatient] Ошибка создания пациента:", err);
-      showToast("Не удалось создать пациента: проверьте сетевое соединение", "error");
+      showToast(
+        err instanceof HttpResponseError
+          ? err.message
+          : "Не удалось создать пациента: проверьте сетевое соединение",
+        "error",
+      );
     }
   }
 

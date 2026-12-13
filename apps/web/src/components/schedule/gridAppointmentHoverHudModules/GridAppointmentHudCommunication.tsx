@@ -3,6 +3,7 @@ import { CalendarPlus, MessageSquare, Phone } from "lucide-react";
 import React from "react";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { generateAppointmentWhatsAppMessage } from "../generateAppointmentWhatsAppMessage";
 
 interface GridAppointmentHudCommunicationProps {
@@ -56,39 +57,42 @@ export function GridAppointmentHudCommunication({
 		<div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line)]">
 			{phone && (
 				<>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleCall}
-						className="flex-1 min-w-0 min-h-[32px] max-md:min-h-[44px] px-2 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] font-semibold text-xs flex items-center justify-center gap-1 whitespace-nowrap border border-[var(--line)] cursor-pointer transition-all"
+						className="flex-1 min-w-0"
 						title={`Позвонить: ${phone}`}
+						leftIcon={<Phone />}
 					>
-						<Phone className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
-						<span>Позвонить</span>
-					</button>
-					<button
-						type="button"
+						Позвонить
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleWhatsApp}
-						className="flex-1 min-w-0 min-h-[32px] max-md:min-h-[44px] px-2 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] font-semibold text-xs flex items-center justify-center gap-1 whitespace-nowrap border border-[var(--line)] cursor-pointer transition-all"
+						className="flex-1 min-w-0"
 						title="Написать в WhatsApp"
+						leftIcon={<MessageSquare />}
 					>
-						<MessageSquare className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-						<span>WhatsApp</span>
-					</button>
+						WhatsApp
+					</DenteButton>
 				</>
 			)}
 			{onFreeSlotToWaitlist && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onFreeSlotToWaitlist(a);
 					}}
-					className="shrink-0 min-h-[32px] max-md:min-h-[44px] px-2 rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] font-semibold text-xs flex items-center justify-center gap-1 whitespace-nowrap border border-[var(--line)] cursor-pointer transition-all"
+					className="shrink-0"
 					title="Освободить слот для листа ожидания"
+					leftIcon={<CalendarPlus />}
 				>
-					<CalendarPlus className="w-3.5 h-3.5 text-amber-500 shrink-0" />
 					<span className="hidden sm:inline">Лист ожидания</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

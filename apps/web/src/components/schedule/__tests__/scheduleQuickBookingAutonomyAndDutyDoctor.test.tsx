@@ -214,15 +214,21 @@ describe("Wave 43: QuickBooking Autonomy & Duty Doctor Resolution (Mandate 8e)",
 			assert.ok(patientSelect, "Patient select must exist");
 			assert.equal(Boolean(patientSelect.disabled), false, "Patient select must NOT be disabled");
 
-			const doctorSelect = findNodeByTestId(document.body, "select-appointment-doctor");
+			const doctorSelect =
+				findNodeByTestId(document.body, "select-booking-doctor") ??
+				findNodeByTestId(document.body, "select-appointment-doctor");
 			assert.ok(doctorSelect, "Doctor select must exist");
 			assert.equal(Boolean(doctorSelect.disabled), false, "Doctor select must NOT be disabled");
 
-			const chairSelect = findNodeByTestId(document.body, "select-appointment-chair");
+			const chairSelect =
+				findNodeByTestId(document.body, "select-booking-chair") ??
+				findNodeByTestId(document.body, "select-appointment-chair");
 			assert.ok(chairSelect, "Chair select must exist");
 			assert.equal(Boolean(chairSelect.disabled), false, "Chair select must NOT be disabled");
 
-			const statusSelect = findNodeByTestId(document.body, "select-appointment-status");
+			const statusSelect =
+				findNodeByTestId(document.body, "quick-booking-status-selector") ??
+				findNodeByTestId(document.body, "select-appointment-status");
 			assert.ok(statusSelect, "Status select must exist");
 			assert.equal(Boolean(statusSelect.disabled), false, "Status select must NOT be disabled");
 

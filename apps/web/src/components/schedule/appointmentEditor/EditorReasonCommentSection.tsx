@@ -1,7 +1,6 @@
-import React, { type ChangeEvent } from "react";
+import React from "react";
+import { DenteButton, DenteInput, DenteTextarea } from "../../ui";
 import type { AppointmentCardEditorProps } from "./types";
-
-type TextFieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
 
 const REASON_CHIPS = [
 	"Кариес", "Пульпит", "Удаление", "Осмотр", "Профгигиена",
@@ -26,51 +25,49 @@ export function EditorReasonCommentSection({
 
 	return (
 		<>
-			<label className="form-span-2 min-w-0">
-				Причина
-				<input
-					className="w-full"
+			<div className="form-span-2 min-w-0 space-y-1.5">
+				<DenteInput
+					label="Причина"
 					value={String(appointmentDraft.reason || "")}
-					onChange={(e: TextFieldChangeEvent) =>
+					onChange={(e) =>
 						updateAppointmentScheduleDraft(appointment.id, "reason", e.target.value)
 					}
 				/>
-				<div className="flex flex-wrap gap-1.5 mt-1.5 min-w-0">
+				<div className="flex flex-wrap gap-1.5 min-w-0">
 					{REASON_CHIPS.map((chip) => (
-						<button
+						<DenteButton
 							key={chip}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => appendChipToField("reason", chip)}
-							className="quick-chip quick-chip--sm max-w-full truncate min-h-[44px] sm:min-h-0 inline-flex items-center"
 						>
 							+ {chip}
-						</button>
+						</DenteButton>
 					))}
 				</div>
-			</label>
-			<label className="form-span-2 min-w-0">
-				Комментарий
-				<textarea
-					className="w-full"
+			</div>
+			<div className="form-span-2 min-w-0 space-y-1.5">
+				<DenteTextarea
+					label="Комментарий"
 					value={String(appointmentDraft.comment || "")}
-					onChange={(e: TextFieldChangeEvent) =>
+					onChange={(e) =>
 						updateAppointmentScheduleDraft(appointment.id, "comment", e.target.value)
 					}
 					rows={2}
 				/>
-				<div className="flex flex-wrap gap-1.5 mt-1.5 min-w-0">
+				<div className="flex flex-wrap gap-1.5 min-w-0">
 					{COMMENT_CHIPS.map((chip) => (
-						<button
+						<DenteButton
 							key={chip}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => appendChipToField("comment", chip)}
-							className="quick-chip quick-chip--sm max-w-full truncate min-h-[44px] sm:min-h-0 inline-flex items-center"
 						>
 							+ {chip}
-						</button>
+						</DenteButton>
 					))}
 				</div>
-			</label>
+			</div>
 		</>
 	);
 }

@@ -68,7 +68,7 @@ export function TimelineGapRow({
 					)}
 				</div>
 			</div>
-			<span className="min-h-[36px] min-w-[76px] px-2.5 py-1 rounded-lg bg-[var(--teal-dark)] text-white text-xs font-bold flex items-center justify-center gap-1 opacity-90 group-hover:opacity-100 transition-opacity shrink-0 whitespace-nowrap">
+			<span className="min-h-[36px] min-w-[76px] px-2.5 py-1 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] group-hover:border-[var(--primary)] group-hover:text-[var(--primary)] text-xs font-semibold flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap">
 				<Plus size={14} className="shrink-0" />
 				<span>Записать</span>
 			</span>

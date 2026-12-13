@@ -1,6 +1,6 @@
-import { formatDateKeyInTimeZone, generateUuidV7 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { formatDateKeyInTimeZone } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { dispatchScheduleTomorrowReminders } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { BatchDispatchResult, ReminderChannel, TomorrowReminderItem } from "./types";
 
@@ -93,47 +93,7 @@ export async function dispatchBatchReminders(
 	};
 
 	try {
-		const res = await fetch("/api/schedule/tomorrow-reminders/dispatch", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(requestPayload),
-		});
-
-		if (!res.ok) {
-			let parsedErrMessage = "";
-			try {
-				const errRaw: unknown = await res.json();
-				if (isPlainRecord(errRaw) && typeof errRaw.message === "string") {
-					parsedErrMessage = errRaw.message.trim();
-				}
-			} catch (parseErr) {
-				clientLogger.warn("[tomorrowRemindersEngine] Failed to parse dispatch error JSON", parseErr);
-			}
-			const errMessage =
-				parsedErrMessage ||
-				`Ошибка сервера при отправке напоминаний (HTTP ${res.status})`;
-			clientLogger.warn("[tomorrowRemindersEngine] /api/schedule/tomorrow-reminders/dispatch returned non-OK", {
-				status: res.status,
-				errMessage,
-			});
-			for (const item of eligibleItems) {
-				out.results.push({
-					appointmentId: item.appointmentId,
-					patientName: item.patientName,
-					channel: item.preferredChannel,
-					status: "error",
-					error: errMessage,
-				});
-			}
-			return out;
-		}
-
-		const rawJson: unknown = await res.json();
-		const payload = unwrapApiEnvelope(rawJson);
-		const record = isPlainRecord(payload) ? payload : {};
+		const record = await dispatchScheduleTomorrowReminders(requestPayload);
 		const serverResults = Array.isArray(record.results)
 			? record.results.filter(isPlainRecord)
 			: null;

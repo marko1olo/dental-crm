@@ -6,15 +6,10 @@ import {
 } from "@dental/shared";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
 import { checkAppointmentResourceCollision } from "../../utils/scheduleCollisionUtils";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { fetchPatientLabOrdersForSchedule } from "../../services/scheduleApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { SEED_LAB_ORDERS } from "../lab/dentalLabCatalogData";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-
-function isMinimalLabOrder(value: unknown): value is MinimalLabOrderForSchedule {
-  return isPlainRecord(value);
-}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -69,35 +64,20 @@ export function useQuickBookingCollision({
       return;
     }
     let active = true;
-    fetch(`/api/lab/orders?patientId=${encodeURIComponent(patientId)}`, {
-      headers: denteClinicalReadHeaders(),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          clientLogger.warn("[useQuickBookingCollision] Failed to fetch patient lab orders", {
-            status: res.status,
-            patientId,
-          }, { module: "Schedule" });
-          return null;
-        }
-        return res.json();
-      })
-      .then((rawJson: unknown) => {
-        if (!active || !rawJson) return;
-        const payload = unwrapApiEnvelope(rawJson);
-        if (Array.isArray(payload)) {
-          setFetchedPatientLabOrders(payload.filter(isMinimalLabOrder));
-        } else if (isPlainRecord(payload) && Array.isArray(payload.items)) {
-          setFetchedPatientLabOrders(payload.items.filter(isMinimalLabOrder));
-        }
+    const controller = new AbortController();
+    void fetchPatientLabOrdersForSchedule(patientId, { signal: controller.signal })
+      .then((orders) => {
+        if (!active) return;
+        setFetchedPatientLabOrders(orders);
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || controller.signal.aborted) return;
         clientLogger.warn("[useQuickBookingCollision] Network error loading patient lab orders", err, { module: "Schedule" });
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [patientId]);
 

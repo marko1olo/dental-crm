@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { showToast } from "../../GlobalToast";
 import {
 	deleteClipboardItem,
@@ -10,7 +10,7 @@ import type { ClipboardItem } from "./clipboardTypes";
 import { defaultPasteLocalValue, localValueToIso } from "./clipboardUtils";
 
 export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
-	const appLogic = useAppLogicContext();
+	const appLogic = useOptionalAppLogicContext();
 	const auth = appLogic?.auth;
 
 	const [items, setItems] = useState<ClipboardItem[]>([]);

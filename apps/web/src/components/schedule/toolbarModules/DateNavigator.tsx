@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { DenteButton, DenteDateInput } from "../../ui";
 
 export interface DateNavigatorProps {
 	formattedCurrentDate: string;
@@ -11,6 +12,9 @@ export interface DateNavigatorProps {
 }
 
 function formatDateToRf(isoOrFormatted: string): string {
+	if (isoOrFormatted === "week" || isoOrFormatted === "all") {
+		return "Вся неделя";
+	}
 	if (/^\d{2}\.\d{2}\.\d{4}$/.test(isoOrFormatted)) {
 		return isoOrFormatted;
 	}
@@ -41,48 +45,53 @@ export function DateNavigator({
 			</span>
 
 			<div className="schedule-date-picker-group flex items-center gap-1 shrink-0">
-				<button
+				<DenteButton
 					type="button"
-					className="secondary-button schedule-day-step-prev h-8 min-h-[32px] sm:h-9 sm:min-h-[36px] w-8 min-w-[32px] sm:min-w-[36px] sm:w-9 inline-flex items-center justify-center cursor-pointer rounded-lg font-medium border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] transition-all p-0 shrink-0"
+					variant="secondary"
+					size="md"
+					className="secondary-button schedule-day-step-prev bg-[var(--paper-soft)] hover:bg-[var(--paper)] p-0"
 					onClick={() => onStepDay(-1)}
 					aria-label="Показать предыдущий день"
 					title="День назад"
-				>
-					<ChevronLeft size={16} aria-hidden="true" />
-				</button>
+					leftIcon={<ChevronLeft size={16} aria-hidden="true" />}
+				/>
 
 				<div className="relative inline-flex items-center w-[96px] min-w-[96px] sm:w-[120px] sm:min-w-[120px]">
 					<div
-						className="schedule-date-display w-full h-8 min-h-[32px] sm:h-9 sm:min-h-[36px] px-2 text-[12px] sm:text-[12.5px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] transition-all flex items-center justify-center gap-1 select-none pointer-events-none whitespace-nowrap"
+						className="schedule-date-display w-full h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px] px-2 text-[12px] sm:text-[12.5px] font-medium rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] transition-all flex items-center justify-center gap-1 select-none pointer-events-none whitespace-nowrap"
 						aria-hidden="true"
 					>
 						<Calendar size={13} className="text-[var(--muted,#64748b)] shrink-0" />
 						<span className="font-semibold tracking-tight whitespace-nowrap">{displayDate}</span>
 					</div>
-					<input
-						type="date"
+					<DenteDateInput
+						mode="date"
 						aria-label="Фильтр расписания по дате"
-						value={currentDateIso}
-						onChange={(e) => onSetDate(e.target.value)}
+						value={currentDateIso === "week" || currentDateIso === "all" ? todayIso : currentDateIso}
+						onChange={onSetDate}
 						title={`Выбранная дата: ${displayDate}`}
-						className="schedule-date-input absolute inset-0 w-[96px] min-w-[96px] sm:w-[120px] sm:min-w-[120px] h-full opacity-0 cursor-pointer"
+						containerClassName="absolute inset-0 w-full h-full opacity-0"
+						className="schedule-date-input w-full h-full cursor-pointer"
 					/>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
-					className="secondary-button schedule-day-step-next h-8 min-h-[32px] sm:h-9 sm:min-h-[36px] w-8 min-w-[32px] sm:min-w-[36px] sm:w-9 inline-flex items-center justify-center cursor-pointer rounded-lg font-medium border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] transition-all p-0 shrink-0"
+					variant="secondary"
+					size="md"
+					className="secondary-button schedule-day-step-next bg-[var(--paper-soft)] hover:bg-[var(--paper)] p-0"
 					onClick={() => onStepDay(1)}
 					aria-label="Показать следующий день"
 					title="День вперёд"
-				>
-					<ChevronRight size={16} aria-hidden="true" />
-				</button>
+					leftIcon={<ChevronRight size={16} aria-hidden="true" />}
+				/>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => onSetDate(todayIso)}
-					className={`secondary-button h-8 min-h-[32px] sm:h-9 sm:min-h-[36px] px-2.5 rounded-lg text-xs font-semibold border border-[var(--line)] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+					className={`secondary-button px-2.5 text-xs font-semibold ${
 						isToday
 							? "bg-[var(--paper)] text-[var(--ink)] font-bold shadow-2xs"
 							: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -91,7 +100,7 @@ export function DateNavigator({
 					data-testid="schedule-date-today-btn"
 				>
 					Сегодня
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

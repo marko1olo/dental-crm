@@ -108,7 +108,8 @@ export function TrackAppointmentCard({
   props: ScheduleAppointmentTrackProps;
 }) {
   return (
-    <GridAppointmentCard
+    <div className="relative z-[5] w-full rounded-xl bg-[var(--paper)]">
+      <GridAppointmentCard
       key={appointment.id}
       densityMode={effectiveDensityMode}
       appointment={appointment}
@@ -147,5 +148,6 @@ export function TrackAppointmentCard({
       onCloseStatusPicker={props.handleCloseStatusPicker}
       onCloseMenu={props.handleCloseMenu}
     />
+    </div>
   );
 }

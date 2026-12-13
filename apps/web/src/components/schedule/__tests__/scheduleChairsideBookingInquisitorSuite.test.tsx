@@ -183,6 +183,6 @@ describe("Schedule & Chairside Booking Red Team Inquisitor Suite", () => {
 
 		assert.equal(html.includes('data-testid="btn-grid-quick-add-doctor"'), true, "ScheduleGrid must render quick-add-doctor trigger");
 		assert.equal(html.includes('data-testid="chair-header-chair-1"'), true, "ScheduleGrid must render chair header");
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false, "ScheduleGrid must have 0 disabled buttons");
+		assert.equal(/<button[^>]*\sdisabled(?:=""|="true"|[\s>])/i.test(html), false, "ScheduleGrid must have 0 disabled buttons");
 	});
 });

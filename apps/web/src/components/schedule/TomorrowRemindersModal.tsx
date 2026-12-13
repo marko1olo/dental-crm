@@ -1,13 +1,13 @@
-import { MessageSquare } from "lucide-react";
+import { Copy, MessageSquare } from "lucide-react";
 import type { Dashboard } from "@dental/shared";
-import React, { useEffect } from "react";
+import React from "react";
 import { showToast } from "../GlobalToast";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 import { dispatchBatchReminders } from "./tomorrowRemindersEngine";
 import {
 	TomorrowReminderCard,
 	TomorrowRemindersBatchFooter,
 	TomorrowRemindersFilterBar,
-	TomorrowRemindersHeader,
 	useTomorrowRemindersLogic,
 } from "./tomorrowRemindersModules";
 
@@ -27,14 +27,6 @@ export function TomorrowRemindersModal({
 	targetDateIso,
 }: TomorrowRemindersModalProps) {
 	const logic = useTomorrowRemindersLogic(dashboard, targetDateIso);
-
-	useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && isOpen) onClose();
-		};
-		if (isOpen) window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, onClose]);
 
 	if (!isOpen) return null;
 
@@ -78,37 +70,61 @@ export function TomorrowRemindersModal({
 		}
 	};
 
+	const dateSuffix =
+		logic.summary.targetDateLabel || logic.summary.targetDateFormatted
+			? ` (${logic.summary.targetDateLabel || logic.summary.targetDateFormatted})`
+			: "";
+
 	return (
-		<div
-			className="tomorrow-reminders-backdrop dente-modal-backdrop fixed inset-0 z-[100] flex items-end md:items-center justify-center p-0 md:p-4 bg-black/50 backdrop-blur-[2px] animate-in fade-in duration-150"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) onClose();
-			}}
-			role="presentation"
-		>
-			<div
-				data-testid="tomorrow-reminders-modal"
-				role="dialog"
-				aria-modal="true"
-				aria-label="Напоминания на завтра"
-				className="tomorrow-reminders-modal w-full max-w-2xl rounded-t-[24px] md:rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] text-[var(--ink)] animate-in zoom-in-95 duration-150"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<div className="md:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
-					<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong,var(--line))]" />
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={`Напоминания на завтра${dateSuffix}`}
+			mobileTitle="Напоминания на завтра"
+			subtitle="Отправка через WhatsApp, Telegram, SMS или буфер обмена"
+			size="lg"
+			mobilePresentation="bottom-sheet"
+			testId="tomorrow-reminders-modal"
+			headerActions={
+				<div className="flex items-center gap-2">
+					<span className="h-6 px-2.5 rounded-full text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 whitespace-nowrap shrink-0 inline-flex items-center">
+						{logic.summary.totalAppointmentsCount} записей
+					</span>
+					{logic.summary.totalAppointmentsCount > 0 && (
+						<div className="hidden sm:block">
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={logic.handleCopyAll}
+								title="Скопировать все напоминания"
+								leftIcon={<Copy />}
+							>
+								Копировать все
+							</DenteButton>
+						</div>
+					)}
 				</div>
-				<TomorrowRemindersHeader
+			}
+			footer={
+				<TomorrowRemindersBatchFooter
 					summary={logic.summary}
-					onCopyAll={logic.handleCopyAll}
+					isDispatching={logic.isDispatching}
+					dispatchProgress={logic.dispatchProgress}
+					allowQuietHoursOverride={logic.allowQuietHoursOverride}
+					setAllowQuietHoursOverride={logic.setAllowQuietHoursOverride}
+					onBatchDispatch={handleBatchDispatch}
 					onClose={onClose}
 				/>
+			}
+		>
+			<div className="-m-4 sm:-m-5 flex flex-col">
 				<TomorrowRemindersFilterBar
 					searchQuery={logic.searchQuery}
 					setSearchQuery={logic.setSearchQuery}
 					selectedChannel={logic.selectedChannelFilter}
 					setSelectedChannel={logic.setSelectedChannelFilter}
 				/>
-				<div className="p-4 sm:p-6 overflow-y-auto space-y-2.5 flex-1">
+				<div className="p-4 sm:p-5 space-y-2.5">
 					{logic.filteredReminders.length === 0 ? (
 						<div className="py-12 flex flex-col items-center text-center gap-2.5 text-sm text-[var(--ink-muted)]">
 							<MessageSquare className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
@@ -137,16 +153,7 @@ export function TomorrowRemindersModal({
 						))
 					)}
 				</div>
-				<TomorrowRemindersBatchFooter
-					summary={logic.summary}
-					isDispatching={logic.isDispatching}
-					dispatchProgress={logic.dispatchProgress}
-					allowQuietHoursOverride={logic.allowQuietHoursOverride}
-					setAllowQuietHoursOverride={logic.setAllowQuietHoursOverride}
-					onBatchDispatch={handleBatchDispatch}
-					onClose={onClose}
-				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 }

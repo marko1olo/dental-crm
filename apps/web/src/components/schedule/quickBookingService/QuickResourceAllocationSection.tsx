@@ -1,5 +1,6 @@
 import { CalendarCheck } from "lucide-react";
 import React from "react";
+import { DenteSelect } from "../../ui";
 import { showToast } from "../../GlobalToast";
 import { resolveChairDutyDoctor } from "../chairRosterMath";
 import { DEFAULT_SOLO_CHAIR } from "../grid/gridConstants";
@@ -45,8 +46,7 @@ export function QuickResourceAllocationSection({
   setAssistantUserId,
   assistants,
 }: QuickResourceAllocationSectionProps) {
-  const handleChairChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextChairId = e.target.value;
+  const handleChairChange = (nextChairId: string) => {
     setChairId(nextChairId);
     if (!nextChairId) return;
     const targetChair =
@@ -74,6 +74,11 @@ export function QuickResourceAllocationSection({
     }
   };
 
+  const chairOptions =
+    chairs.length === 0
+      ? [{ value: DEFAULT_SOLO_CHAIR.id, label: DEFAULT_SOLO_CHAIR.name }]
+      : chairs.map((c) => ({ value: c.id, label: c.name }));
+
   return (
     <div className="space-y-2 sm:space-y-1.5">
       <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
@@ -81,24 +86,13 @@ export function QuickResourceAllocationSection({
         <span>Кабинет и персонал</span>
       </label>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div>
-          <span className="text-xs font-semibold text-[var(--muted)] block mb-1">Кресло / Кабинет</span>
-          <select
-            value={chairId}
-            onChange={handleChairChange}
-            className="w-full px-3 py-1.5 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] leading-normal rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer"
-            data-testid="select-booking-chair"
-            data-legacy-testid="select-appointment-chair"
-          >
-            {chairs.length === 0 ? (
-              <option value={DEFAULT_SOLO_CHAIR.id}>{DEFAULT_SOLO_CHAIR.name}</option>
-            ) : (
-              chairs.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))
-            )}
-          </select>
-        </div>
+        <DenteSelect
+          label="Кресло / Кабинет"
+          value={chairId}
+          onChange={handleChairChange}
+          options={chairOptions}
+          testId="select-booking-chair"
+        />
         <QuickDoctorSelector
           doctorUserId={doctorUserId}
           setDoctorUserId={setDoctorUserId}

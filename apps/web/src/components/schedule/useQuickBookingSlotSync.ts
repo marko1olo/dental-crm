@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Appointment, DentalSpecialty } from "@dental/shared";
 import { DEFAULT_SOLO_CHAIR } from "./grid/gridConstants";
 import { resolveChairDutyDoctor } from "./chairRosterMath";
@@ -79,19 +79,44 @@ export function useQuickBookingSlotSync({
     return doctors.find((d) => d.id === dutyDoctorId) || null;
   }, [dutyDoctorId, doctors]);
 
+  const lastSyncedSessionKeyRef = useRef<string | null>(null);
+  const latestInitialValuesRef = useRef(initialValues);
+  latestInitialValuesRef.current = initialValues;
+
+  const slotSessionKey = isOpen
+    ? [
+        editingAppt?.id ?? "",
+        initialSlot?.appointmentId ?? "",
+        initialSlot?.dateKey ?? "",
+        initialSlot?.startTime ?? "",
+        initialSlot?.chairId ?? "",
+        initialSlot?.doctorUserId ?? "",
+        initialSlot?.patientId ?? "",
+        initialSlot?.reason ?? "",
+      ].join("|")
+    : null;
+
   useEffect(() => {
-    if (!isOpen) return;
-    setDoctorUserId(initialValues.initDoctor);
+    if (!isOpen || !slotSessionKey) {
+      lastSyncedSessionKeyRef.current = null;
+      return;
+    }
+    if (lastSyncedSessionKeyRef.current === slotSessionKey) {
+      return;
+    }
+    lastSyncedSessionKeyRef.current = slotSessionKey;
+    const vals = latestInitialValuesRef.current;
+    setDoctorUserId(vals.initDoctor);
     setAssistantUserId(null);
-    setChairId(initialValues.initChair);
-    setStartsAtLocal(initialValues.initStartsAtLocal);
-    setDurationMinutes(initialValues.initDuration);
-    setReason(initialValues.initReason);
-    setComment(initialValues.initComment);
-    setStatus(initialValues.initStatus);
+    setChairId(vals.initChair);
+    setStartsAtLocal(vals.initStartsAtLocal);
+    setDurationMinutes(vals.initDuration);
+    setReason(vals.initReason);
+    setComment(vals.initComment);
+    setStatus(vals.initStatus);
     setSubmitError(null);
     setSlotConflict(null);
-  }, [isOpen, initialValues]);
+  }, [isOpen, slotSessionKey]);
 
   return {
     doctorUserId, setDoctorUserId, assistantUserId, setAssistantUserId, chairId, setChairId,

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { actionFailureToast } from "../../../lib/panelStateText";
+import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { showToast } from "../../GlobalToast";
+import { fetchFreedSlotsReportRaw } from "../../../services/scheduleApi";
 import { type FreedSlotsReport, DEMO_SHOWCASE_FREED_REPORT } from "./types";
 
 function isFreedSlotsReport(value: unknown): value is FreedSlotsReport {
@@ -35,55 +34,10 @@ export function useFreedSlotsReport() {
 		setError(null);
 		setLoading(true);
 		try {
-			let response: Response;
-			try {
-				response = await fetch("/api/schedule/freed-slots", {
-					headers: auth ? auth.denteClinicalReadHeaders() : {},
-				});
-			} catch {
-				if (isDemoShowcaseMode()) {
-					setReport(DEMO_SHOWCASE_FREED_REPORT);
-					setError(null);
-					return;
-				}
-				setReport(null);
-				setError("Сервер клиники не ответил. Проверьте, что программа клиники запущена и есть сеть.");
-				return;
-			}
-			let parsedPayload: unknown = null;
-			try {
-				parsedPayload = await response.json();
-			} catch (err) {
-				showToast(actionFailureToast("Ошибка ответа сервера", response.status), "error");
-				if (isDemoShowcaseMode()) {
-					setReport(DEMO_SHOWCASE_FREED_REPORT);
-					setError(null);
-					return;
-				}
-				setReport(null);
-				setError(
-					err instanceof Error
-						? `Некорректный ответ сервера: ${err.message}`
-						: "Некорректный ответ сервера",
-				);
-				return;
-			}
-
-			const serverMessage =
-				isPlainRecord(parsedPayload) && typeof parsedPayload.message === "string"
-					? parsedPayload.message
-					: null;
-
-			if (!response.ok) {
-				if (isDemoShowcaseMode()) {
-					setReport(DEMO_SHOWCASE_FREED_REPORT);
-					setError(null);
-					return;
-				}
-				setReport(null);
-				setError(loadFailureText(response.status, serverMessage));
-				return;
-			}
+			const rawPayload = await fetchFreedSlotsReportRaw({
+				headers: auth ? auth.denteClinicalReadHeaders() : undefined,
+			});
+			const parsedPayload = unwrapApiEnvelope(rawPayload);
 			if (!isFreedSlotsReport(parsedPayload)) {
 				if (isDemoShowcaseMode()) {
 					setReport(DEMO_SHOWCASE_FREED_REPORT);
@@ -99,6 +53,18 @@ export function useFreedSlotsReport() {
 				return;
 			}
 			setReport(parsedPayload);
+		} catch (err: unknown) {
+			if (isDemoShowcaseMode()) {
+				setReport(DEMO_SHOWCASE_FREED_REPORT);
+				setError(null);
+				return;
+			}
+			setReport(null);
+			if (err instanceof HttpResponseError) {
+				setError(loadFailureText(err.status, err.message));
+			} else {
+				setError("Сервер клиники не ответил. Проверьте, что программа клиники запущена и есть сеть.");
+			}
 		} finally {
 			setLoading(false);
 		}

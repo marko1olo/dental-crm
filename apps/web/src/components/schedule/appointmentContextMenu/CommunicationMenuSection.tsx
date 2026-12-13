@@ -1,6 +1,7 @@
 import React from "react";
 import { MessageSquare, Phone } from "lucide-react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { generateAppointmentWhatsAppMessage } from "../generateAppointmentWhatsAppMessage";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import type { AppointmentCardContextMenuProps } from "./types";
@@ -22,23 +23,27 @@ export function CommunicationMenuSection({
 				Связь и напоминания
 			</div>
 			{appointmentPatient?.phone ? (
-				<button
-					type="button"
-					className="w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] sm:h-8 sm:min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					fullWidth
+					className="justify-start text-[var(--ink)]"
 					role="menuitem"
 					onClick={() => {
 						onClose();
 						window.location.href = `tel:${appointmentPatient.phone}`;
 					}}
 					title={`Позвонить пациенту ${appointmentPatient.phone}`}
+					leftIcon={<Phone />}
 				>
-					<Phone size={14} className="text-[var(--teal)] shrink-0" />
-					<span className="truncate">Позвонить ({appointmentPatient.phone})</span>
-				</button>
+					Позвонить ({appointmentPatient.phone})
+				</DenteButton>
 			) : null}
-			<button
-				type="button"
-				className="w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] sm:h-8 sm:min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-start text-[var(--ink)]"
 				role="menuitem"
 				onClick={() => {
 					onClose();
@@ -59,10 +64,10 @@ export function CommunicationMenuSection({
 						showToast(`Текст напоминания для ${appointmentPatientName} скопирован в буфер`, "success");
 					}
 				}}
+				leftIcon={<MessageSquare />}
 			>
-				<MessageSquare size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Напомнить в WhatsApp / СМС</span>
-			</button>
+				Напомнить в WhatsApp / СМС
+			</DenteButton>
 		</>
 	);
 }

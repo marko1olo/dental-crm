@@ -1,5 +1,6 @@
-import { AlertTriangle, Key, RefreshCw } from "lucide-react";
+import { AlertTriangle, Key } from "lucide-react";
 import React, { useState } from "react";
+import { DenteButton } from "../../ui";
 
 export interface DoctorCalendarSyncTokenRotationProps {
 	isRotating: boolean;
@@ -13,26 +14,27 @@ export function DoctorCalendarSyncTokenRotation({
 	const [showWarning, setShowWarning] = useState(false);
 
 	return (
-		<div className="pt-2 border-t border-[var(--line,#e2e8f0)]">
+		<div className="pt-2 border-t border-[var(--line)]">
 			{!showWarning ? (
-				<div className="flex items-center justify-between">
+				<div className="flex items-center justify-between gap-2">
 					<div>
-						<div className="text-xs font-semibold text-[var(--ink,#0f172a)]">
+						<div className="text-xs font-semibold text-[var(--ink)]">
 							Безопасность ссылки
 						</div>
-						<div className="text-[11px] text-[var(--muted,#64748b)]">
+						<div className="text-[11px] text-[var(--ink-muted)]">
 							Если ссылка была скомпрометирована или отправлена не тому лицу
 						</div>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="destructive"
+						size="sm"
 						onClick={() => setShowWarning(true)}
-						className="min-h-[44px] px-3.5 rounded-xl text-xs font-medium border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
 						data-testid="rotate-calendar-token-btn"
+						leftIcon={<Key />}
+						className="shrink-0"
 					>
-						<Key className="w-3.5 h-3.5" />
-						<span>Отозвать ссылку</span>
-					</button>
+						Отозвать ссылку
+					</DenteButton>
 				</div>
 			) : (
 				<div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-2.5 animate-in fade-in duration-100">
@@ -45,30 +47,26 @@ export function DoctorCalendarSyncTokenRotation({
 						</div>
 					</div>
 					<div className="flex justify-end gap-2 flex-wrap">
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => setShowWarning(false)}
 							disabled={isRotating}
-							className="min-h-[44px] px-4 rounded-xl text-xs font-medium border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] cursor-pointer"
 						>
 							Отмена
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="destructive"
+							size="sm"
+							loading={isRotating}
 							onClick={async () => {
 								await onRotateToken();
 								setShowWarning(false);
 							}}
-							disabled={isRotating}
-							className="min-h-[44px] px-4 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
+							leftIcon={<Key />}
 						>
-							{isRotating ? (
-								<RefreshCw className="w-3.5 h-3.5 animate-spin" />
-							) : (
-								<Key className="w-3.5 h-3.5" />
-							)}
-							<span>Подтвердить отзыв и выпустить новый ключ</span>
-						</button>
+							Подтвердить отзыв и выпустить новый ключ
+						</DenteButton>
 					</div>
 				</div>
 			)}

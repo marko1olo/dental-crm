@@ -1,5 +1,6 @@
 import React from "react";
 import { Users, User, Armchair } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { formatDoctorShortName } from "../AppointmentGridCard";
 import { useScheduleStore } from "../../../store/scheduleStore";
 
@@ -29,55 +30,58 @@ export const ScheduleMobileFilterChips: React.FC<ScheduleMobileFilterChipsProps>
   return (
     <div className="schedule-mobile-chips-wrapper">
       <div className="schedule-mobile-chips-scroller">
-        <button
-          type="button"
-          className={`schedule-mobile-filter-chip ${!selectedDoctorId && !selectedChairId ? "active" : ""}`}
+        <DenteButton
+          variant={!selectedDoctorId && !selectedChairId ? "primary" : "secondary"}
+          size="sm"
           onClick={() => {
             useScheduleStore.getState().setScheduleDoctorFilterId(null);
             useScheduleStore.getState().setScheduleChairFilterId(null);
             if (onSelectDoctor) onSelectDoctor(null);
             if (onSelectChair) onSelectChair(null);
           }}
+          leftIcon={<Users />}
+          className="shrink-0"
         >
-          <Users size={13} className="shrink-0" />
-          <span>Все врачи и кабинеты</span>
-        </button>
+          Все врачи и кабинеты
+        </DenteButton>
 
         {doctors.map((doc) => {
           const isSelected = selectedDoctorId === doc.id;
           return (
-            <button
+            <DenteButton
               key={doc.id}
-              type="button"
-              className={`schedule-mobile-filter-chip ${isSelected ? "active" : ""}`}
+              variant={isSelected ? "primary" : "secondary"}
+              size="sm"
               onClick={() => {
                 const nextVal = isSelected ? null : doc.id;
                 useScheduleStore.getState().setScheduleDoctorFilterId(nextVal);
                 if (onSelectDoctor) onSelectDoctor(nextVal);
               }}
+              leftIcon={<User />}
+              className="shrink-0"
             >
-              <User size={13} />
-              <span>{formatDoctorShortName(doc.fullName)}</span>
-            </button>
+              {formatDoctorShortName(doc.fullName)}
+            </DenteButton>
           );
         })}
 
         {chairs.map((chair) => {
           const isSelected = selectedChairId === chair.id;
           return (
-            <button
+            <DenteButton
               key={chair.id}
-              type="button"
-              className={`schedule-mobile-filter-chip ${isSelected ? "active" : ""}`}
+              variant={isSelected ? "primary" : "secondary"}
+              size="sm"
               onClick={() => {
                 const nextVal = isSelected ? null : chair.id;
                 useScheduleStore.getState().setScheduleChairFilterId(nextVal);
                 if (onSelectChair) onSelectChair(nextVal);
               }}
+              leftIcon={<Armchair />}
+              className="shrink-0"
             >
-              <Armchair size={13} className="shrink-0" />
-              <span>{chair.name}</span>
-            </button>
+              {chair.name}
+            </DenteButton>
           );
         })}
       </div>

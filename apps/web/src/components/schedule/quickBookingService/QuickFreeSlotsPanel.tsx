@@ -1,6 +1,7 @@
 import { CalendarDays, X } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import type { DayFreeSlots } from "@dental/shared";
 
 export interface QuickFreeSlotsPanelProps {
@@ -32,15 +33,14 @@ export function QuickFreeSlotsPanel({
           <CalendarDays size={13} className="text-[var(--teal)]" />
           <span>Свободные окна ({durationMinutes} мин, 7 дней)</span>
         </span>
-        <button
-          type="button"
+        <DenteButton
+          variant="ghost"
+          size="sm"
           onClick={() => setIsSearchingSlots(false)}
-          className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           title="Скрыть варианты"
           aria-label="Скрыть свободные окна"
-        >
-          <X size={14} />
-        </button>
+          leftIcon={<X />}
+        />
       </div>
 
       {freeSlotsList.length === 0 ||
@@ -60,9 +60,10 @@ export function QuickFreeSlotsPanel({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {day.slots.map((slot) => (
-                    <button
+                    <DenteButton
                       key={`${slot.date}-${slot.startTime}-${slot.chairId}`}
-                      type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         setStartsAtLocal(slot.startsAtIso.slice(0, 16));
                         if (slot.chairId) {
@@ -77,15 +78,14 @@ export function QuickFreeSlotsPanel({
                           "success",
                         );
                       }}
-                      className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--teal)] hover:bg-[var(--teal-soft)] text-[var(--ink)] text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
                       title={`Выбрать окно ${slot.timeDisplay} (${slot.chairName})`}
                       data-testid={`quick-slot-candidate-${slot.date}-${slot.startTime}`}
                     >
                       <span>{slot.startTime}</span>
-                      <span className="text-[10px] text-[var(--muted)] font-normal">
+                      <span className="text-[10px] text-[var(--ink-muted)] font-normal">
                         ({slot.chairName})
                       </span>
-                    </button>
+                    </DenteButton>
                   ))}
                 </div>
               </div>

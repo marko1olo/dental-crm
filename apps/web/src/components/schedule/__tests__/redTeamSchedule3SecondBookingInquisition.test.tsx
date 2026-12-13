@@ -150,7 +150,7 @@ describe("Red Team Schedule & 3-Second Booking Inquisitor Suite (Mandates 8e, 8n
       />
     );
     assert.ok(footerHtml.includes('data-testid="quick-drawer-save-btn"'));
-    assert.ok(!footerHtml.includes("disabled"));
+    assert.ok(!/\sdisabled(?:=""|="true"|[\s>])/.test(footerHtml));
 
     // 4.2 Check solo-doctor payload generation: assistant is null, UUIDv7 idempotency keys present
     const mockParams = createTestQuickBookingSubmitParams({

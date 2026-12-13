@@ -6,6 +6,7 @@
 
 import React from "react";
 import { Armchair, LayoutGrid, List } from "lucide-react";
+import { DenteSegmented } from "../../ui";
 
 export type ScheduleViewMode = "timeline" | "grid" | "chairs";
 
@@ -20,67 +21,39 @@ export function ScheduleViewModeSwitch({
 }: ScheduleViewModeSwitchProps) {
 	if (!onViewModeChange) return null;
 
-	const isTimelineActive = viewMode === "timeline";
-	const isGridActive = viewMode === "grid" || !viewMode;
-	const isChairsActive = viewMode === "chairs";
+	const currentMode: ScheduleViewMode = viewMode || "grid";
 
 	return (
 		<div
-			className="schedule-view-mode-segmented dente-segmented-bar hidden sm:inline-flex shrink-0 select-none h-9 min-h-[36px] max-h-9 p-0.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] gap-0.5 items-center shadow-2xs"
-			role="group"
-			aria-label="Режим отображения расписания"
+			className="schedule-view-mode-segmented hidden sm:inline-flex shrink-0 select-none"
 			data-testid="schedule-view-mode-segmented-control"
 		>
-			<button
-				type="button"
-				onClick={() => onViewModeChange("timeline")}
-				className={`schedule-view-mode-btn dente-segmented-item h-8 min-h-[32px] max-h-8 rounded-lg px-2.5 text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap select-none ${
-					isTimelineActive
-						? "active font-semibold bg-[var(--paper)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle,var(--line))]"
-						: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-				}`}
-				title="Лента приемов по дням (День)"
-				aria-label="Лента приёмов"
-				aria-pressed={isTimelineActive}
-				data-testid="schedule-view-mode-timeline"
-			>
-				<List size={13} className="shrink-0 opacity-80" aria-hidden="true" />
-				<span className="font-medium">Лента</span>
-			</button>
-
-			<button
-				type="button"
-				onClick={() => onViewModeChange("grid")}
-				className={`schedule-view-mode-btn dente-segmented-item h-8 min-h-[32px] max-h-8 rounded-lg px-2.5 text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap select-none ${
-					isGridActive
-						? "active font-semibold bg-[var(--paper)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle,var(--line))]"
-						: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-				}`}
-				title="Сетка приемов по времени и креслам (Неделя)"
-				aria-label="Сетка расписания"
-				aria-pressed={isGridActive}
-				data-testid="schedule-view-mode-grid"
-			>
-				<LayoutGrid size={13} className="shrink-0 opacity-80" aria-hidden="true" />
-				<span className="font-medium">Сетка</span>
-			</button>
-
-			<button
-				type="button"
-				onClick={() => onViewModeChange("chairs")}
-				className={`schedule-view-mode-btn dente-segmented-item h-8 min-h-[32px] max-h-8 rounded-lg px-2.5 text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap select-none ${
-					isChairsActive
-						? "active font-semibold bg-[var(--paper)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle,var(--line))]"
-						: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-				}`}
-				title="Обзор кабинетов и стоматологических кресел (Кабинеты)"
-				aria-label="Кабинеты и кресла"
-				aria-pressed={isChairsActive}
-				data-testid="schedule-view-mode-chairs"
-			>
-				<Armchair size={13} className="shrink-0 opacity-80" aria-hidden="true" />
-				<span className="font-medium">Кабинеты</span>
-			</button>
+			<DenteSegmented<ScheduleViewMode>
+				size="sm"
+				ariaLabel="Режим отображения расписания"
+				value={currentMode}
+				onChange={onViewModeChange}
+				options={[
+					{
+						value: "timeline",
+						label: "Лента",
+						icon: <List size={13} className="shrink-0 opacity-80" aria-hidden="true" />,
+						testId: "schedule-view-mode-timeline",
+					},
+					{
+						value: "grid",
+						label: "Сетка",
+						icon: <LayoutGrid size={13} className="shrink-0 opacity-80" aria-hidden="true" />,
+						testId: "schedule-view-mode-grid",
+					},
+					{
+						value: "chairs",
+						label: "Кабинеты",
+						icon: <Armchair size={13} className="shrink-0 opacity-80" aria-hidden="true" />,
+						testId: "schedule-view-mode-chairs",
+					},
+				]}
+			/>
 		</div>
 	);
 }

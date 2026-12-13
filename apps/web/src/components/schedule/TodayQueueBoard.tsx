@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
+import { ResponsiveModalSurface } from "../ui";
 import { WaitingLoungeSignage } from "../lounge/WaitingLoungeSignage";
 import { TodayQueueHeader } from "./todayQueue/TodayQueueHeader";
 import { TodayQueueToolbar } from "./todayQueue/TodayQueueToolbar";
@@ -68,13 +69,18 @@ export const TodayQueueBoard: React.FC<TodayQueueBoardProps> = (props) => {
           ))
         )}
       </div>
-      {showLobbyBillboard && (
-        <div className="fixed inset-0 z-[100] overflow-hidden bg-[var(--paper)]">
-          <WaitingLoungeSignage
-            onExit={() => setShowLobbyBillboard(false)}
-          />
-        </div>
-      )}
+      <ResponsiveModalSurface
+        open={showLobbyBillboard}
+        onClose={() => setShowLobbyBillboard(false)}
+        title="Табло очереди для пациентов"
+        size="studio"
+        mobilePresentation="fullscreen-sheet"
+        testId="waiting-lounge-signage-modal"
+      >
+        <WaitingLoungeSignage
+          onExit={() => setShowLobbyBillboard(false)}
+        />
+      </ResponsiveModalSurface>
     </section>
   );
 };

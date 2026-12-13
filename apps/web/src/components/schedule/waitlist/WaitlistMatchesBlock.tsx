@@ -8,7 +8,12 @@ import { Check, ChevronRight, ClipboardList, Loader2, Zap } from "lucide-react";
 import type { Appointment, StaffMember, Chair } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+  fetchAppointmentWaitlistMatchesRaw,
+  fetchScheduleWaitlist,
+} from "../../../services/scheduleApi";
 import { handleBookWaitlistSlot } from "./waitlistSlotBookingHandler";
 import type { WaitlistCandidateItem, TargetSlotInfo } from "./waitlistTypes";
 import {
@@ -140,34 +145,35 @@ export function WaitlistMatchesBlock({
     async function fetchMatches() {
       setLoading(true);
       try {
-        const headers: Record<string, string> = { Accept: "application/json" };
-        if (ctx?.auth?.denteClinicalReadHeaders) {
-          Object.assign(headers, ctx.auth.denteClinicalReadHeaders());
-        }
+        const customHeaders = ctx?.auth?.denteClinicalReadHeaders
+          ? ctx.auth.denteClinicalReadHeaders()
+          : undefined;
 
         // 1. Приоритетный путь: боевой бэкенд-роут GET /api/appointments/:appointmentId/waitlist-matches
         if (effectiveApptId && effectiveApptId !== "freed-slot" && !effectiveApptId.startsWith("demo-")) {
-          const res = await fetch(`/api/appointments/${encodeURIComponent(effectiveApptId)}/waitlist-matches`, { headers });
-          if (res.ok) {
-            const raw: unknown = await res.json();
+          try {
+            const raw = await fetchAppointmentWaitlistMatchesRaw(effectiveApptId, {
+              headers: customHeaders,
+            });
             const parsed = parseBackendMatchReport(raw);
             if (isMounted && parsed) {
               setReport(parsed);
               setLoading(false);
               return;
             }
+          } catch (matchErr) {
+            clientLogger.warn("Primary waitlist-matches endpoint failed, falling back to /api/waitlist", matchErr, {
+              module: "WaitlistMatchesBlock",
+            });
           }
         }
 
         // 2. Fallback: загрузка общего листа ожидания GET /api/waitlist при отсутствии appointmentId в БД
-        const resFallback = await fetch("/api/waitlist", { headers });
-        if (resFallback.ok) {
-          const rawFallback: unknown = await resFallback.json();
-          const parsedCandidates = parseWaitlistCandidatesArray(rawFallback);
-          if (isMounted && parsedCandidates) {
-            setFallbackCandidates(parsedCandidates);
-            setReport(null);
-          }
+        const rawFallback = await fetchScheduleWaitlist({ headers: customHeaders });
+        const parsedCandidates = parseWaitlistCandidatesArray(rawFallback);
+        if (isMounted && parsedCandidates) {
+          setFallbackCandidates(parsedCandidates);
+          setReport(null);
         }
       } catch (err: unknown) {
         clientLogger.warn("Failed to load waitlist matches", err, { module: "WaitlistMatchesBlock" });
@@ -244,13 +250,15 @@ export function WaitlistMatchesBlock({
               : "Окно можно занять новой записью или оставить под экстренный приём"}
           </p>
         </div>
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           onClick={handleOpenList}
-          className="h-9 px-3.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--primary)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+          className="text-[var(--primary)]"
         >
           Открыть лист ожидания
-        </button>
+        </DenteButton>
       </div>
     );
   }
@@ -267,14 +275,16 @@ export function WaitlistMatchesBlock({
           <Zap size={15} className="text-[var(--primary)] shrink-0" />
           <span>Подходящие пациенты из очереди ({candidateRows.length})</span>
         </span>
-        <button
+        <DenteButton
           type="button"
+          variant="ghost"
+          size="sm"
+          rightIcon={<ChevronRight size={13} className="shrink-0" aria-hidden="true" />}
           onClick={handleOpenList}
-          className="text-xs text-[var(--primary)] hover:underline font-medium cursor-pointer inline-flex items-center gap-0.5"
+          className="text-[var(--primary)]"
         >
-          <span>Все ({candidateRows.length})</span>
-          <ChevronRight size={13} className="shrink-0" aria-hidden="true" />
-        </button>
+          Все ({candidateRows.length})
+        </DenteButton>
       </div>
 
       <div className="space-y-2" data-testid="waitlist-matches-list">
@@ -316,19 +326,30 @@ export function WaitlistMatchesBlock({
               {/* Кнопки действий: Secondary для мессенджеров, ровно 1 Primary CTA для бронирования */}
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                 {candidate.patientPhone ? (
-                  <button
+                  <DenteButton
                     type="button"
+                    variant="secondary"
+                    size="md"
                     title="Написать в WhatsApp"
                     onClick={() => openWhatsAppChat(candidate.patientPhone ?? "", offerText)}
-                    className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] transition-colors cursor-pointer flex items-center justify-center"
                   >
                     WA
-                  </button>
+                  </DenteButton>
                 ) : null}
 
-                <button
+                <DenteButton
                   type="button"
+                  variant="secondary"
+                  size="md"
                   title="Скопировать текст предложения"
+                  aria-label="Скопировать текст предложения"
+                  leftIcon={
+                    copiedId === candidate.id ? (
+                      <Check size={14} className="text-[var(--primary)]" />
+                    ) : (
+                      <ClipboardList size={14} />
+                    )
+                  }
                   onClick={() => {
                     if (!navigator.clipboard) return;
                     void navigator.clipboard
@@ -344,19 +365,14 @@ export function WaitlistMatchesBlock({
                       });
                   }}
                   onBlur={() => setCopiedId((prev) => (prev === candidate.id ? null : prev))}
-                  className="h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] inline-flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  {copiedId === candidate.id ? (
-                    <Check size={14} className="text-[var(--primary)]" />
-                  ) : (
-                    <ClipboardList size={14} />
-                  )}
-                </button>
+                />
 
                 {/* Primary CTA на топ-1 кандидате, Secondary на остальных (Мандат 8am / Грех №3) */}
-                <button
+                <DenteButton
                   type="button"
-                  disabled={bookingEntryId === candidate.id}
+                  variant={isTopCandidate ? "primary" : "secondary"}
+                  size="md"
+                  loading={bookingEntryId === candidate.id}
                   onClick={async () => {
                     if (onBookCandidate) {
                       onBookCandidate(candidate);
@@ -387,21 +403,9 @@ export function WaitlistMatchesBlock({
                       }
                     }
                   }}
-                  className={
-                    isTopCandidate
-                      ? "h-9 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs shadow-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
-                      : "h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
-                  }
                 >
-                  {bookingEntryId === candidate.id ? (
-                    <>
-                      <Loader2 size={13} className="animate-spin" />
-                      <span>Запись...</span>
-                    </>
-                  ) : (
-                    <span>Записать</span>
-                  )}
-                </button>
+                  {bookingEntryId === candidate.id ? "Запись..." : "Записать"}
+                </DenteButton>
               </div>
             </div>
           );

@@ -1,5 +1,6 @@
 import React from "react";
-import { Moon, Plus, Sun, Zap } from "lucide-react";
+import { Plus } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { formatDoctorShortName } from "../AppointmentGridCard";
 import type { ChairDoctorShiftAssignment } from "./gridTypes";
 import { ScheduleChairMultiShiftCard } from "./ScheduleChairMultiShiftCard";
@@ -74,33 +75,23 @@ export function ScheduleChairDutySection({
   return (
     <div className="w-full flex flex-col gap-0.5">
       <div className="flex items-center gap-1 w-full min-w-0">
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
+          fullWidth
           onClick={() => openAssignModal(chair.id)}
-          className="min-h-[44px] w-full px-2.5 py-1.5 rounded-xl border border-dashed border-[var(--primary)]/50 hover:border-[var(--primary)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] flex items-center justify-between gap-1.5 text-xs font-semibold cursor-pointer transition-all shadow-2xs group touch-manipulation"
-          style={{
-            minHeight: "44px",
-            borderRadius: "12px",
-            border: "1px dashed var(--primary, #0d9488)",
-            background: "var(--paper)",
-          }}
+          className="justify-between border-dashed border-[var(--primary)]/50 hover:border-[var(--primary)] text-[var(--primary)]"
           title={`Назначить врача на кресло «${chair.name}»`}
           aria-label={`Назначить врача на кресло ${chair.name}`}
           data-testid={`btn-assign-doctor-${chair.id}`}
+          leftIcon={<Plus />}
         >
-          <span className="flex items-center gap-1.5 min-w-0 truncate">
-            <Plus
-              size={13}
-              className="shrink-0 text-[var(--primary)] group-hover:scale-110 transition-transform"
-            />
-            <span className="truncate font-semibold text-xs text-[var(--primary)]">
-              <span className="sr-only">+ Назначить врача</span>
-              <span aria-hidden="true">Назначить врача</span>
-            </span>
+          <span className="truncate font-semibold text-xs text-[var(--primary)]">
+            <span className="sr-only">+ Назначить врача</span>
+            <span aria-hidden="true">Назначить врача</span>
           </span>
-          {/* Индикатор покрытия смен свободного кресла */}
           <span
-            className="flex items-center gap-1 shrink-0 text-[10px] text-[var(--muted)] font-normal"
+            className="flex items-center gap-1 shrink-0 text-[10px] text-[var(--ink-muted)] font-normal"
             data-testid={`chair-shift-strip-${chair.id}`}
           >
             <span
@@ -118,26 +109,21 @@ export function ScheduleChairDutySection({
               Своб.
             </span>
           </span>
-        </button>
+        </DenteButton>
       </div>
       {suggestedDoctor &&
         !isSoloDoctor &&
         doctors.length > 1 && (
-          <button
-            type="button"
-            onClick={() =>
-              handleConfirmAssignDoctor(
-                chair.id,
-                suggestedDoctor.id,
-                "full",
-              )
-            }
+          <DenteButton
+            variant="ghost"
+            size="sm"
+            onClick={() => handleConfirmAssignDoctor(chair.id, suggestedDoctor.id, "full")}
             className="sr-only"
             title={`Быстро назначить: ${suggestedDoctor.fullName}`}
             data-testid={`btn-quick-assign-${chair.id}`}
           >
-            <span>Назначить: {formatDoctorShortName(suggestedDoctor.fullName)}</span>
-          </button>
+            Назначить: {formatDoctorShortName(suggestedDoctor.fullName)}
+          </DenteButton>
         )}
     </div>
   );

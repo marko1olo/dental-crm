@@ -1,27 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	deleteScheduleTimeReservation,
+	fetchScheduleTimeReservations,
+} from "../../../services/scheduleApi";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import { showToast } from "../../GlobalToast";
 import type { ScheduleTimeReservationItem } from "../ScheduleTimeReservationModal";
-
-function isReservationItem(value: unknown): value is ScheduleTimeReservationItem {
-	return (
-		isPlainRecord(value) &&
-		typeof value.id === "string" &&
-		typeof value.organizationId === "string" &&
-		typeof value.chairName === "string" &&
-		typeof value.reservationType === "string" &&
-		typeof value.startTime === "string" &&
-		typeof value.endTime === "string" &&
-		typeof value.bookingLocked === "boolean" &&
-		typeof value.hatchingStyle === "string" &&
-		typeof value.note === "string" &&
-		typeof value.createdAt === "string"
-	);
-}
 
 const RESERVATIONS_UPDATED_EVENT = "dente:schedule-reservations-updated";
 
@@ -95,16 +80,8 @@ export function useScheduleTimeReservations(
 		if (typeof window === "undefined" || typeof globalThis.fetch !== "function") return;
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
 		try {
-			const res = await fetch(
-				`/api/schedule/time-reservations?date=${encodeURIComponent(dateKey)}`,
-				{ headers: getDenteAuthHeaders() },
-			);
-			if (!res.ok) return;
-			const rawJson: unknown = await res.json();
-			const payload = unwrapApiEnvelope(rawJson);
-			if (Array.isArray(payload)) {
-				setReservations(payload.filter(isReservationItem));
-			}
+			const list = await fetchScheduleTimeReservations(dateKey);
+			setReservations(list);
 		} catch (err: unknown) {
 			clientLogger.warn("[useScheduleTimeReservations] Failed to fetch reservations", err);
 		}
@@ -130,19 +107,7 @@ export function useScheduleTimeReservations(
 			extractReservationIdFromBlockId(blockIdOrReservationId) ?? blockIdOrReservationId;
 		if (!reservationId) return;
 		try {
-			const res = await fetch(
-				`/api/schedule/time-reservations/${encodeURIComponent(reservationId)}`,
-				{
-					method: "DELETE",
-					headers: getDenteAuthHeaders({
-						"Idempotency-Key": generateUuidV7(),
-					}),
-				},
-			);
-			if (!res.ok) {
-				showToast("Не удалось снять технологический резерв", "error");
-				return;
-			}
+			await deleteScheduleTimeReservation(reservationId);
 			setReservations((prev) => prev.filter((item) => item.id !== reservationId));
 			showToast("Технологический резерв снят", "info");
 			if (typeof window !== "undefined") {
@@ -150,7 +115,10 @@ export function useScheduleTimeReservations(
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[useScheduleTimeReservations] Failed to delete reservation", err);
-			showToast("Ошибка сети при снятии резерва", "error");
+			showToast(
+				err instanceof Error ? err.message : "Не удалось снять технологический резерв",
+				"error",
+			);
 		}
 	}, []);
 

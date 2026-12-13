@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, Edit3 } from "lucide-react";
 import type { Appointment } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { getAppointmentStatusBadgeClasses } from "../appointmentCardHelpers";
 import { ScheduleInspectorStatusGrid } from "./ScheduleInspectorStatusGrid";
 
@@ -42,29 +43,33 @@ export const ScheduleInspectorActionsAndFooter: React.FC<ScheduleInspectorAction
     </div>
 
     <div className="flex flex-col gap-1.5 pt-1">
-      <button
-        type="button"
+      <DenteButton
+        variant="primary"
+        size="md"
+        fullWidth
+        clinicalAutonomy
         onClick={onOpenVisitClick}
-        className="schedule-inspector-start-visit-btn primary-button dente-btn dente-btn-primary h-9 min-h-[36px] max-md:min-h-[44px] w-full rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"
+        className="schedule-inspector-start-visit-btn"
         data-testid="schedule-inspector-open-visit-btn"
         data-action-testid="schedule-inspector-start-visit-btn"
         title="Открыть карту приёма и начать приём"
         aria-label="Начать приём"
+        leftIcon={<Check />}
       >
-        <Check size={14} className="shrink-0 stroke-[2.5]" />
-        <span>✓ Начать приём</span>
-      </button>
+        Начать приём
+      </DenteButton>
 
       {onEditAppointment && (
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
+          fullWidth
           onClick={onEditAppointment}
-          className="secondary-button h-8 min-h-[32px] w-full rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
           data-testid="schedule-inspector-edit-btn"
+          leftIcon={<Edit3 />}
         >
-          <Edit3 size={13} className="shrink-0 text-[var(--muted)]" />
-          <span>Редактировать запись</span>
-        </button>
+          Редактировать запись
+        </DenteButton>
       )}
     </div>
 

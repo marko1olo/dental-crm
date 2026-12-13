@@ -68,8 +68,14 @@ export function QuickNotesAndConflictSection({
 
   return (
     <>
+      <QuickPresetChipsBar
+        reason={reason}
+        setReason={setReason}
+        comment={comment}
+        setComment={setComment}
+        collapsibleChips={true}
+      />
       <QuickStatusSelector status={status} setStatus={setStatus} />
-      <QuickPresetChipsBar reason={reason} setReason={setReason} comment={comment} setComment={setComment} />
 
       {(status === "cancelled" || status === "no_show") && (
         <div

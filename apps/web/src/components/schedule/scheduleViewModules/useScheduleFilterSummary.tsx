@@ -1,5 +1,6 @@
 import { appointmentStatusSchema, type Appointment, type Dashboard } from "@dental/shared";
 import React, { useMemo } from "react";
+import { DenteButton } from "../../ui";
 import { formatDayTitle, type ScheduleDayGroup } from "../scheduleDayGrouping";
 import type { ScheduleShiftWarning } from "../ScheduleShiftAnalytics";
 
@@ -38,8 +39,10 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
     openScheduleWarning,
   } = props;
 
+  const trimmedDateFilter = scheduleDateFilter?.trim() ?? "";
+  const isWholeWeekPreset = trimmedDateFilter === "week" || trimmedDateFilter === "all";
   const isNonTodayDateFilter = Boolean(
-    scheduleDateFilter?.trim() && scheduleDateFilter.trim() !== clinicToday,
+    trimmedDateFilter && !isWholeWeekPreset && trimmedDateFilter !== clinicToday,
   );
 
   const activeScheduleFilterCount = [
@@ -103,13 +106,14 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
             >
               Отбор: {activeScheduleFilterLabels.join(", ")}
             </span>
-            <button
-              className="subtle-button shrink-0 h-7 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--teal,var(--brand-primary))] text-xs font-medium inline-flex items-center cursor-pointer transition-all"
-              type="button"
+            <DenteButton
+              variant="secondary"
+              size="sm"
+              className="shrink-0 h-7 min-h-[28px] px-2.5"
               onClick={resetScheduleFilters}
             >
               Снять отбор
-            </button>
+            </DenteButton>
           </>
         ) : null}
         {activeScheduleFilterLabels.length === 0 &&
@@ -118,13 +122,14 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
             <span className="status-pill status-planned shrink-0">
               Показаны все дни: {visibleDayGroups?.length}
             </span>
-            <button
-              className="subtle-button shrink-0 h-7 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--teal,var(--brand-primary))] text-xs font-medium inline-flex items-center cursor-pointer transition-all"
-              type="button"
+            <DenteButton
+              variant="secondary"
+              size="sm"
+              className="shrink-0 h-7 min-h-[28px] px-2.5"
               onClick={() => setScheduleDateFilter("")}
             >
               Только сегодня
-            </button>
+            </DenteButton>
           </>
         ) : null}
         {scheduleOverlapCount > 0 ? (
@@ -133,17 +138,18 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
           </span>
         ) : null}
         {(shiftWarnings || []).map((warning) => (
-          <button
+          <DenteButton
             key={warning.id}
-            type="button"
-            className={`status-pill schedule-warning-chip max-w-[220px] text-left h-7 px-2 inline-flex items-center cursor-pointer shrink-0 ${warning.severity === "critical" ? "status-cancelled" : "status-overdue"}`}
+            variant={warning.severity === "critical" ? "destructive" : "secondary"}
+            size="sm"
+            className="max-w-[220px] h-7 min-h-[28px] px-2 shrink-0"
             onClick={() => openScheduleWarning?.(warning)}
             title={`${warning.title}: ${warning.detail}`}
           >
             <span className="truncate">
               {warning.title} — {warning.actionLabel.toLowerCase()}
             </span>
-          </button>
+          </DenteButton>
         ))}
       </div>
     );

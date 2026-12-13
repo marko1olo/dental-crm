@@ -11,7 +11,7 @@
  */
 
 import React from "react";
-import { createPortal } from "react-dom";
+import { ResponsiveModalSurface } from "../ui";
 import type { DoctorChairScheduleModalProps } from "./doctorChairSchedule/types";
 import {
 	useDoctorChairScheduleModalState,
@@ -29,21 +29,29 @@ export const DoctorChairScheduleModal: React.FC<DoctorChairScheduleModalProps> =
 
 	if (!isOpen) return null;
 
-	const modalContent = (
-		<div
-			className="dente-modal-backdrop fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) onClose();
-			}}
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="chair-doctor-modal-title"
-			data-testid="chair-doctor-assignment-modal"
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Закрепление врача за установкой"
+			subtitle={`${state.activeChair.name} · ${dateKey}`}
+			size="md"
+			mobilePresentation="bottom-sheet"
+			testId="chair-doctor-assignment-modal"
+			footer={
+				<DoctorChairFooterActions
+					hasActiveAssignment={state.hasActiveAssignment}
+					onUnassign={state.handleUnassign}
+					onClose={onClose}
+					onConfirm={
+						state.activeTab === "day"
+							? state.handleConfirmDayAssignment
+							: state.handleConfirmDateRange
+					}
+				/>
+			}
 		>
-			<div
-				className="bg-[var(--paper)] border border-[var(--line)] rounded-3xl p-4 sm:p-6 shadow-2xl max-w-lg w-full space-y-4 animate-in zoom-in-95 duration-150 text-[var(--ink)]"
-				onClick={(e) => e.stopPropagation()}
-			>
+			<div className="space-y-4 text-[var(--ink)]">
 				<DoctorChairScheduleHeader
 					activeChair={state.activeChair}
 					dateKey={dateKey}
@@ -51,6 +59,7 @@ export const DoctorChairScheduleModal: React.FC<DoctorChairScheduleModalProps> =
 					isSoloDoctor={isSoloDoctor}
 					doctors={doctors}
 					onSoloDoctorQuickAnchor={state.handleSoloDoctorQuickAnchor}
+					hideHeaderBar
 				/>
 
 				<DoctorChairScheduleGrid
@@ -83,22 +92,9 @@ export const DoctorChairScheduleModal: React.FC<DoctorChairScheduleModalProps> =
 						onSubmitInlineDoctor={state.handleInlineDoctorSubmit}
 					/>
 				)}
-
-				<DoctorChairFooterActions
-					hasActiveAssignment={state.hasActiveAssignment}
-					onUnassign={state.handleUnassign}
-					onClose={onClose}
-					onConfirm={
-						state.activeTab === "day"
-							? state.handleConfirmDayAssignment
-							: state.handleConfirmDateRange
-					}
-				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return modalContent;
 };
 
 export default DoctorChairScheduleModal;

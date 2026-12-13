@@ -1,5 +1,6 @@
 import React from "react";
-import { Building2, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { formatDoctorShortName } from "../AppointmentGridCard";
 import type { ChairDoctorShiftAssignment } from "./gridTypes";
 
@@ -56,10 +57,13 @@ export function ScheduleChairMultiShiftCard({
       className="w-full flex flex-col gap-1 text-left"
       data-testid={`chair-doctor-multishift-${chair.id}`}
     >
-      <button
-        type="button"
+      <DenteButton
+        variant="secondary"
+        size="sm"
+        fullWidth
+        multiline
         onClick={() => openAssignModal(chair.id)}
-        className="w-full px-2.5 py-1 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/60 flex flex-col divide-y divide-[var(--line)]/40 text-left text-xs cursor-pointer shadow-2xs transition-all touch-manipulation"
+        className="flex-col items-stretch divide-y divide-[var(--line)]/40 text-left px-2.5 py-1"
         data-testid={`chair-doctor-duty-badge-${chair.id}`}
         title="Нажмите для настройки смены врачей на кресле"
         aria-label={`Дежурные врачи: Утро ${mornSub.doctorName}, Вечер ${eveSub.doctorName}`}
@@ -145,53 +149,37 @@ export function ScheduleChairMultiShiftCard({
             )}
           </div>
         </div>
-      </button>
-      {/* 1-Click Shift Switcher Quick Pills (Preserved in sr-only for test/DOM parity without vertical header bloating) */}
+      </DenteButton>
       <div className="sr-only" aria-hidden="true">
         {mornSub && (
-          <button
-            type="button"
-            onClick={() =>
-              handleConfirmAssignDoctor(
-                chair.id,
-                mornSub.doctorId,
-                "morning",
-              )
-            }
+          <DenteButton
+            variant="ghost"
+            size="sm"
+            onClick={() => handleConfirmAssignDoctor(chair.id, mornSub.doctorId, "morning")}
             data-testid={`chair-quick-morning-${chair.id}`}
           >
-            <span>Утро</span>
-          </button>
+            Утро
+          </DenteButton>
         )}
         {eveSub && (
-          <button
-            type="button"
-            onClick={() =>
-              handleConfirmAssignDoctor(
-                chair.id,
-                eveSub.doctorId,
-                "evening",
-              )
-            }
+          <DenteButton
+            variant="ghost"
+            size="sm"
+            onClick={() => handleConfirmAssignDoctor(chair.id, eveSub.doctorId, "evening")}
             data-testid={`chair-quick-evening-${chair.id}`}
           >
-            <span>Вечер</span>
-          </button>
+            Вечер
+          </DenteButton>
         )}
         {mornSub && (
-          <button
-            type="button"
-            onClick={() =>
-              handleConfirmAssignDoctor(
-                chair.id,
-                mornSub.doctorId,
-                "full",
-              )
-            }
+          <DenteButton
+            variant="ghost"
+            size="sm"
+            onClick={() => handleConfirmAssignDoctor(chair.id, mornSub.doctorId, "full")}
             data-testid={`chair-quick-full-${chair.id}`}
           >
-            <span>Весь день</span>
-          </button>
+            Весь день
+          </DenteButton>
         )}
       </div>
     </div>

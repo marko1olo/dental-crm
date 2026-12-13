@@ -285,11 +285,16 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
     );
   }
 
+  const concreteDateKey =
+    scheduleDateFilter && scheduleDateFilter !== "week" && scheduleDateFilter !== "all"
+      ? scheduleDateFilter
+      : clinicToday || todayScheduleDate();
+
   if (isMobile) {
     return (
       <ScheduleMobileAgendaView
         dashboard={dashboard}
-        dateKey={scheduleDateFilter || clinicToday || todayScheduleDate()}
+        dateKey={concreteDateKey}
         appointments={dashboard.appointments ?? []}
         onDateChange={setScheduleDateFilter}
         onSlotClick={(slot) => {
@@ -315,7 +320,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
         }
         onQuickBooking={() => {
           setQuickBookingSlot({
-            dateKey: scheduleDateFilter || clinicToday || todayScheduleDate(),
+            dateKey: concreteDateKey,
             doctorUserId: scheduleDoctorFilterId || null,
             chairId: scheduleChairFilterId || null,
             durationMinutes: 30,
@@ -335,7 +340,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
         hideToolbar={true}
         gridStepMinutes={scheduleGridStep}
         onGridStepChange={setScheduleGridStep}
-        dateKey={scheduleDateFilter || clinicToday || todayScheduleDate()}
+        dateKey={concreteDateKey}
         appointments={dashboard.appointments ?? []}
         onSlotClick={(slot) => {
           setQuickBookingSlot(slot);

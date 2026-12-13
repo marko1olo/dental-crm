@@ -3,7 +3,8 @@
  * Doctor, Optional Assistant & Chair Selection (Mandates 8e, 8n)
  */
 
-import React from "react";
+import React, { useMemo } from "react";
+import { DenteSelect } from "../../../../ui";
 import { MEDICAL_STAFF_ROLES, type StaffMember } from "../../doctorShiftRosterPresets";
 import type { FlatChairItem } from "../types";
 
@@ -28,86 +29,67 @@ export const ShiftStaffSelector: React.FC<ShiftStaffSelectorProps> = ({
 	selectedAssistantId = "",
 	onSelectAssistantId,
 }) => {
+	const doctorOptions = useMemo(
+		() =>
+			staffList
+				.filter((s) => s.isDoctor)
+				.map((doc) => ({
+					value: doc.id,
+					label: `${doc.fullName} (${MEDICAL_STAFF_ROLES[doc.role]?.nameRu || "Врач"})`,
+				})),
+		[staffList],
+	);
+
+	const assistantOptions = useMemo(
+		() => [
+			{ value: "", label: "Без ассистента (соло-приём)" },
+			...staffList
+				.filter((s) => s.isAssistant)
+				.map((asst) => ({ value: asst.id, label: asst.fullName })),
+		],
+		[staffList],
+	);
+
+	const chairOptions = useMemo(
+		() =>
+			flatChairsList.map((item) => ({
+				value: `${item.cabinetId}::${item.chairId}`,
+				label: `${item.cabinetName} — ${item.chairName}`,
+			})),
+		[flatChairsList],
+	);
+
 	return (
 		<div className="flex flex-col gap-3">
-			<div>
-				<label
-					htmlFor="popover-doctor-select"
-					className="shift-editor-select-label"
-				>
-					Врач / Специалист
-				</label>
-				<select
-					id="popover-doctor-select"
-					data-testid="popover-doctor-select"
-					value={selectedDocId}
-					onChange={(e) => onSelectDocId(e.target.value)}
-					className="shift-editor-select"
-					style={{ minHeight: "44px" }}
-				>
-					{staffList
-						.filter((s) => s.isDoctor)
-						.map((doc) => (
-							<option key={doc.id} value={doc.id}>
-								{doc.fullName} ({MEDICAL_STAFF_ROLES[doc.role]?.nameRu || "Врач"})
-							</option>
-						))}
-				</select>
-			</div>
+			<DenteSelect
+				id="popover-doctor-select"
+				testId="popover-doctor-select"
+				label="Врач / Специалист"
+				value={selectedDocId}
+				onChange={onSelectDocId}
+				options={doctorOptions}
+				searchable={doctorOptions.length > 6}
+			/>
 
 			{onSelectAssistantId && (
-				<div>
-					<label
-						htmlFor="popover-assistant-select"
-						className="shift-editor-select-label"
-					>
-						Ассистент (опционально)
-					</label>
-					<select
-						id="popover-assistant-select"
-						data-testid="popover-assistant-select"
-						value={selectedAssistantId}
-						onChange={(e) => onSelectAssistantId(e.target.value)}
-						className="shift-editor-select"
-						style={{ minHeight: "44px" }}
-					>
-						<option value="">-- Без ассистента (соло-приём) --</option>
-						{staffList
-							.filter((s) => s.isAssistant)
-							.map((asst) => (
-								<option key={asst.id} value={asst.id}>
-									{asst.fullName}
-								</option>
-							))}
-					</select>
-				</div>
+				<DenteSelect
+					id="popover-assistant-select"
+					testId="popover-assistant-select"
+					label="Ассистент (опционально)"
+					value={selectedAssistantId}
+					onChange={onSelectAssistantId}
+					options={assistantOptions}
+				/>
 			)}
 
-			<div>
-				<label
-					htmlFor="popover-chair-select"
-					className="shift-editor-select-label"
-				>
-					Кабинет и Кресло
-				</label>
-				<select
-					id="popover-chair-select"
-					data-testid="popover-chair-select"
-					value={selectedChairKey}
-					onChange={(e) => onSelectChairKey(e.target.value)}
-					className="shift-editor-select"
-					style={{ minHeight: "44px" }}
-				>
-					{flatChairsList.map((item) => (
-						<option
-							key={`${item.cabinetId}::${item.chairId}`}
-							value={`${item.cabinetId}::${item.chairId}`}
-						>
-							{item.cabinetName} — {item.chairName}
-						</option>
-					))}
-				</select>
-			</div>
+			<DenteSelect
+				id="popover-chair-select"
+				testId="popover-chair-select"
+				label="Кабинет и Кресло"
+				value={selectedChairKey}
+				onChange={onSelectChairKey}
+				options={chairOptions}
+			/>
 		</div>
 	);
 };

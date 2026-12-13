@@ -11,6 +11,7 @@ import {
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 interface GridAppointmentHudClinicalActionsProps {
 	appointment: Appointment;
@@ -36,9 +37,9 @@ export function GridAppointmentHudClinicalActions({
 				<span>Клинические действия</span>
 			</div>
 			<div className="grid grid-cols-3 gap-1">
-				{/* 1. Медицинская карта */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid={`hud-action-emr-${a.id}`}
 					onClick={(e) => {
 						e.stopPropagation();
@@ -49,16 +50,16 @@ export function GridAppointmentHudClinicalActions({
 						useAppStore.getState().setCurrentView("visit");
 						showToast(`Медицинская карта: ${pName}`, "info");
 					}}
-					className="h-8 px-1.5 rounded-lg text-[10px] font-bold bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
 					title="Открыть медицинскую карту пациента"
+					leftIcon={<FileText />}
+					className="px-1.5 text-[11px]"
 				>
-					<FileText size={12} className="text-cyan-600 dark:text-cyan-400 shrink-0" />
-					<span className="truncate">Медкарта</span>
-				</button>
+					Медкарта
+				</DenteButton>
 
-				{/* 2. Запланировать посещение (Re-book) */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid={`hud-action-rebook-${a.id}`}
 					onClick={(e) => {
 						e.stopPropagation();
@@ -69,16 +70,16 @@ export function GridAppointmentHudClinicalActions({
 						useAppStore.getState().setCurrentView("schedule");
 						showToast(`Запланировать визит для ${pName}`, "info");
 					}}
-					className="h-8 px-1.5 rounded-lg text-[10px] font-bold bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
-					title="Запланировать следующее посещение (Re-book)"
+					title="Запланировать следующее посещение"
+					leftIcon={<CalendarPlus />}
+					className="px-1.5 text-[11px]"
 				>
-					<CalendarPlus size={12} className="text-[var(--teal)] shrink-0" />
-					<span className="truncate">Запись +</span>
-				</button>
+					Запись +
+				</DenteButton>
 
-				{/* 3. Заполнить анкету здоровья */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid={`hud-action-health-questionnaire-${a.id}`}
 					onClick={(e) => {
 						e.stopPropagation();
@@ -92,16 +93,16 @@ export function GridAppointmentHudClinicalActions({
 						}
 						showToast(`Анкета здоровья: ${pName}`, "info");
 					}}
-					className="h-8 px-1.5 rounded-lg text-[10px] font-bold bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
 					title="Заполнить анкету здоровья / соматический анамнез"
+					leftIcon={<HeartPulse />}
+					className="px-1.5 text-[11px]"
 				>
-					<HeartPulse size={12} className="text-rose-500 shrink-0" />
-					<span className="truncate">Анкета</span>
-				</button>
+					Анкета
+				</DenteButton>
 
-				{/* 4. План лечения */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid={`hud-action-treatment-plan-${a.id}`}
 					onClick={(e) => {
 						e.stopPropagation();
@@ -115,16 +116,16 @@ export function GridAppointmentHudClinicalActions({
 						}
 						showToast(`Планы лечения: ${pName}`, "info");
 					}}
-					className="h-8 px-1.5 rounded-lg text-[10px] font-bold bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
 					title="Открыть планы лечения и сметы"
+					leftIcon={<ClipboardList />}
+					className="px-1.5 text-[11px]"
 				>
-					<ClipboardList size={12} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-					<span className="truncate">План</span>
-				</button>
+					План
+				</DenteButton>
 
-				{/* 5. Результат посещения / Расчёт */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid={`hud-action-checkout-${a.id}`}
 					onClick={(e) => {
 						e.stopPropagation();
@@ -135,16 +136,16 @@ export function GridAppointmentHudClinicalActions({
 						useAppStore.getState().setCurrentView("finance");
 						showToast(`Результат посещения и касса: ${pName}`, "info");
 					}}
-					className="h-8 px-1.5 rounded-lg text-[10px] font-bold bg-[var(--paper-soft)] hover:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
 					title="Результат посещения и кассовый расчёт"
+					leftIcon={<CreditCard />}
+					className="px-1.5 text-[11px]"
 				>
-					<CreditCard size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-					<span className="truncate">Результат</span>
-				</button>
+					Результат
+				</DenteButton>
 
-				{/* 6. В лист ожидания */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid={`hud-action-waitlist-${a.id}`}
 					onClick={(e) => {
 						e.stopPropagation();
@@ -155,12 +156,12 @@ export function GridAppointmentHudClinicalActions({
 							showToast("Слот перенесён в лист ожидания", "info");
 						}
 					}}
-					className="h-8 px-1.5 rounded-lg text-[10px] font-bold bg-[var(--paper-soft)] hover:bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
 					title="Перенести запись в лист ожидания"
+					leftIcon={<UserMinus />}
+					className="px-1.5 text-[11px]"
 				>
-					<UserMinus size={12} className="text-amber-600 dark:text-amber-400 shrink-0" />
-					<span className="truncate">В лист ож.</span>
-				</button>
+					В лист ож.
+				</DenteButton>
 			</div>
 		</div>
 	);

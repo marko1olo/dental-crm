@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, ClipboardList } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistCandidateScoring } from "../waitlistTypes";
 import {
 	generateWaitlistOfferMessage,
@@ -91,76 +92,66 @@ export function WaitlistCandidateCard({
 				</p>
 			)}
 
-			{/* КНОПКИ ДЕЙСТВИЯ: Мессенджеры + Ровно 1 Primary CTA кнопка (Apple HIG: full width on mobile) */}
-			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-[var(--line-subtle,#f1f5f9)]">
-				{/* Мессенджеры и копирование */}
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-[var(--line)]/60">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					{candidate.patientPhone ? (
 						<>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								title="Написать в WhatsApp"
 								onClick={() => {
 									if (candidate.patientPhone) {
 										openWhatsAppChat(candidate.patientPhone, offerText);
 									}
 								}}
-								className="h-9 sm:h-8 px-3 sm:px-2.5 min-h-[36px] rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f1f5f9)] text-xs font-medium text-[var(--ink,#0f172a)] flex items-center gap-1 transition-colors cursor-pointer"
 							>
-								<span>WhatsApp</span>
-							</button>
-							<button
-								type="button"
+								WhatsApp
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								title="Написать в Telegram"
 								onClick={() => {
 									if (candidate.patientPhone) {
 										openTelegramChat(candidate.patientPhone, offerText);
 									}
 								}}
-								className="h-9 sm:h-8 px-3 sm:px-2.5 min-h-[36px] rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f1f5f9)] text-xs font-medium text-[var(--ink,#0f172a)] flex items-center gap-1 transition-colors cursor-pointer"
 							>
-								<span>Telegram</span>
-							</button>
+								Telegram
+							</DenteButton>
 						</>
 					) : null}
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						title="Скопировать вежливый текст предложения"
 						onClick={() => onCopyOfferMessage(candidate)}
-						className="h-9 sm:h-8 px-3 sm:px-2.5 min-h-[36px] rounded-lg border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f1f5f9)] text-xs text-[var(--text-muted,#64748b)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+						leftIcon={copiedId === candidate.id ? <Check /> : <ClipboardList />}
 					>
-						{copiedId === candidate.id ? (
-							<>
-								<Check size={14} className="text-[var(--primary)] shrink-0" />
-								<span>Скопировано!</span>
-							</>
-						) : (
-							<>
-								<ClipboardList size={14} className="shrink-0" />
-								<span>Текст</span>
-							</>
-						)}
-					</button>
+						{copiedId === candidate.id ? "Скопировано!" : "Текст"}
+					</DenteButton>
 				</div>
 
-				{/* ЕДИНСТВЕННЫЙ PRIMARY CTA (Мандат 8am): «Записать в окно» (Apple HIG: >= 44px на мобильных) */}
 				{targetSlot ? (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						clinicalAutonomy
 						onClick={() => onBookCandidate(candidate)}
-						className="w-full sm:w-auto h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+						className="w-full sm:w-auto border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary-soft)] shrink-0"
 					>
-						<span>Записать в окно</span>
-						<span>→</span>
-					</button>
+						Записать в окно →
+					</DenteButton>
 				) : (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => onAssignCandidate?.(candidate)}
-						className="w-full sm:w-auto h-11 sm:h-8 px-4 sm:px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--primary)] hover:bg-[var(--primary-soft)] text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center"
+						className="w-full sm:w-auto text-[var(--primary)] hover:bg-[var(--primary-soft)] shrink-0"
 					>
 						Назначить
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

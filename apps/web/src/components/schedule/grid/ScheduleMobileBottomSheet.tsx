@@ -1,4 +1,5 @@
 import React from "react";
+import { ResponsiveModalSurface } from "../../ui";
 import { ScheduleMobileSheetActions } from "./scheduleMobileSheet/ScheduleMobileSheetActions";
 import { ScheduleMobileSheetAdjustControls } from "./scheduleMobileSheet/ScheduleMobileSheetAdjustControls";
 import { ScheduleMobileSheetHeader } from "./scheduleMobileSheet/ScheduleMobileSheetHeader";
@@ -40,24 +41,16 @@ export function ScheduleMobileBottomSheet(
 	if (!selectedMobileAppt || !resolved) return null;
 
 	return (
-		<div
-			className="dente-modal-backdrop fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-200"
-			onClick={onClose}
-			onKeyDown={(e) => {
-				if (e.key === "Escape") onClose();
-			}}
-			role="dialog"
-			aria-modal="true"
-			aria-label="Подробности приёма"
-			tabIndex={-1}
-			data-testid="schedule-grid-mobile-bottom-sheet"
+		<ResponsiveModalSurface
+			open={Boolean(selectedMobileAppt)}
+			onClose={onClose}
+			title={resolved.mPatName}
+			subtitle={`${resolved.mStart} – ${resolved.mEnd} · ${selectedMobileAppt.reason || "Приём"}`}
+			size="md"
+			mobilePresentation="bottom-sheet"
+			testId="schedule-grid-mobile-bottom-sheet"
 		>
-			<section
-				className="bg-[var(--paper-strong)] rounded-t-3xl border-t border-[var(--line)] p-5 pb-28 shadow-2xl max-h-[85vh] overflow-y-auto overscroll-contain space-y-4 animate-in slide-in-from-bottom duration-200 text-xs text-[var(--ink)]"
-				onClick={(e) => e.stopPropagation()}
-				onKeyDown={(e) => e.stopPropagation()}
-				aria-label="Карточка визита"
-			>
+			<div className="space-y-4 text-xs text-[var(--ink)]">
 				<ScheduleMobileSheetHeader
 					selectedMobileAppt={selectedMobileAppt}
 					mPatName={resolved.mPatName}
@@ -65,6 +58,7 @@ export function ScheduleMobileBottomSheet(
 					mEnd={resolved.mEnd}
 					appointmentLabels={appointmentLabels}
 					onClose={onClose}
+					hideModalChrome
 				/>
 				<ScheduleMobileSheetPatientInfo
 					selectedMobileAppt={selectedMobileAppt}
@@ -99,8 +93,8 @@ export function ScheduleMobileBottomSheet(
 					onQuickStatusChange={onQuickStatusChange}
 					onClose={onClose}
 				/>
-			</section>
-		</div>
+			</div>
+		</ResponsiveModalSurface>
 	);
 }
 export type { ScheduleMobileBottomSheetProps } from "./scheduleMobileSheet/types";

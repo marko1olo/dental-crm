@@ -1,5 +1,6 @@
 import React from "react";
 import { Users, Armchair } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { formatChairSpecialtyLabel } from "./toolbarConstants";
 import { formatDoctorShortName } from "../rosterMath/timeSlotGeometry";
 import type { ScheduleChair } from "./toolbarTypes";
@@ -50,33 +51,37 @@ export function ScheduleFilterChips({
 }: ScheduleFilterChipsProps) {
 	return (
 		<div
-			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center gap-1.5 flex-wrap whitespace-normal py-0.5 min-w-0"
+			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center gap-2 flex-wrap whitespace-normal pt-1.5 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
 		>
 			{/* Чип «Все записи» (сброс фильтров) */}
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				data-testid="schedule-status-filter-all"
-				className={`secondary-button quick-chip ${
+				leftIcon={<Users size={12} className="shrink-0 opacity-70" />}
+				className={`secondary-button quick-chip${isAllActive ? " active" : ""} dente-filter-chip rounded-full ${
 					isAllActive
-						? "active font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+						? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
 						: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-				} dente-filter-chip h-[30px] min-h-[30px] max-h-[30px] rounded-full px-3 text-[12px] border border-[var(--line)] shrink-0 flex-shrink-0 cursor-pointer inline-flex items-center gap-1.5 select-none whitespace-nowrap transition-all`}
+				}`}
 				onClick={onResetAll}
 				title="Все записи смены"
 				aria-label="Фильтр: Все записи"
 				aria-pressed={isAllActive}
 			>
-				<Users size={12} className="shrink-0 opacity-70" />
-				<span className="font-semibold whitespace-nowrap">Все записи</span>
-				{queueCounts?.all !== undefined && (
-					<span
-						data-testid="schedule-queue-count-all"
-						className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--line)]/60 text-[var(--muted)] whitespace-nowrap"
-					>
-						{queueCounts.all}
-					</span>
-				)}
-			</button>
+				<span className="inline-flex items-center gap-1.5">
+					<span className="font-semibold whitespace-nowrap">Все записи</span>
+					{queueCounts?.all !== undefined && (
+						<span
+							data-testid="schedule-queue-count-all"
+							className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--line)]/60 text-[var(--muted)] whitespace-nowrap"
+						>
+							{queueCounts.all}
+						</span>
+					)}
+				</span>
+			</DenteButton>
 
 			{/* Чипы кабинетов / кресел */}
 			{displayChairs.map((chair) => {
@@ -85,22 +90,24 @@ export function ScheduleFilterChips({
 				const isActive = chairFilterId === chair.id;
 
 				return (
-					<button
+					<DenteButton
 						key={chair.id}
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid={`chair-view-badge-${chair.id}`}
-						className={`secondary-button quick-chip ${
+						leftIcon={<Armchair size={12} className="shrink-0 opacity-70" />}
+						className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-overflow-chip-2xl rounded-full ${
 							isActive
-								? "active font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+								? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
 								: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-						} dente-filter-chip schedule-overflow-chip-2xl h-[30px] min-h-[30px] max-h-[30px] rounded-full px-3 text-[12px] border border-[var(--line)] shrink-0 flex-shrink-0 cursor-pointer inline-flex items-center gap-1.5 select-none whitespace-nowrap transition-all`}
+						}`}
 						onClick={() => onSelectChair(isActive ? null : chair.id)}
 						title={`Фильтр по кабинету / креслу: ${chairLabel}${chair.room ? ` (${chair.room})` : ""}`}
 						aria-label={`Фильтр по кабинету / креслу: ${chairLabel}`}
 					>
-						<Armchair size={12} className="shrink-0 opacity-70" />
-						<span className="font-medium whitespace-nowrap">{chairLabel}</span>
-					</button>
+						{chairLabel}
+					</DenteButton>
 				);
 			})}
 
@@ -111,19 +118,21 @@ export function ScheduleFilterChips({
 					const isActive = doctorFilterId === doc.id;
 
 					return (
-						<button
+						<DenteButton
 							key={doc.id}
 							type="button"
-							className={`secondary-button quick-chip ${
+							variant="secondary"
+							size="sm"
+							className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-doctor-chip rounded-full ${
 								isActive
-									? "active font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+									? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-							} dente-filter-chip schedule-doctor-chip h-[30px] min-h-[30px] max-h-[30px] rounded-full px-3 text-[12px] border border-[var(--line)] shrink-0 flex-shrink-0 cursor-pointer inline-flex items-center gap-1 select-none whitespace-nowrap transition-all`}
+							}`}
 							onClick={() => onSelectDoctor(isActive ? null : doc.id)}
 							title={`Фильтр по врачу: ${doc.fullName}`}
 						>
-							<span className="font-medium whitespace-nowrap">{shortDocName}</span>
-						</button>
+							{shortDocName}
+						</DenteButton>
 					);
 				})}
 
@@ -131,36 +140,40 @@ export function ScheduleFilterChips({
 			{hasMultipleChairs && myChair && (() => {
 				const cleanChairName = myChair.name.replace(/\s*\(.*\)/, "").trim();
 				return (
-					<button
+					<DenteButton
 						type="button"
-						className={`secondary-button quick-chip ${
+						variant="secondary"
+						size="sm"
+						leftIcon={<Armchair size={12} className="shrink-0 text-current" />}
+						className={`secondary-button quick-chip${isMyChairActive ? " active" : ""} dente-filter-chip schedule-my-chair-chip rounded-full min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] ${
 							isMyChairActive
-								? "active font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+								? "font-bold bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
 								: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
-						} dente-filter-chip schedule-my-chair-chip h-[30px] min-h-[30px] max-h-[30px] rounded-full px-2.5 text-[12px] border border-[var(--line)] shrink-0 flex-shrink-0 cursor-pointer inline-flex items-center gap-1 select-none whitespace-nowrap transition-all`}
+						}`}
 						onClick={onSelectMyChair}
 						title={`Моё дежурное кресло: ${cleanChairName}`}
 						aria-label={`Моё дежурное кресло: ${cleanChairName}`}
 						data-testid="schedule-my-chair-btn"
 					>
-						<Armchair size={12} className="shrink-0 text-current" />
-						<span className="whitespace-nowrap">Моё кресло ({cleanChairName})</span>
-					</button>
+						Моё кресло ({cleanChairName})
+					</DenteButton>
 				);
 			})()}
 
 			{/* Кнопка быстрого добавления кресла «+ Кресло» */}
 			{hasMultipleChairs && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenAddChair}
-					className="secondary-button schedule-add-chair-chip-btn dente-filter-chip min-h-[44px] min-w-[44px] sm:h-[30px] sm:min-h-[30px] sm:max-h-[30px] sm:min-w-0 rounded-full px-2.5 border border-dashed border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition-all shrink-0 whitespace-nowrap"
+					className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-full border-dashed min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)]"
 					title="Добавить кресло в расписание"
 					aria-label="Добавить кресло в расписание"
 					data-testid="schedule-add-chair-btn"
 				>
-					<span className="whitespace-nowrap font-medium">+ Кресло</span>
-				</button>
+					+ Кресло
+				</DenteButton>
 			)}
 
 			{activeFilterSummary}

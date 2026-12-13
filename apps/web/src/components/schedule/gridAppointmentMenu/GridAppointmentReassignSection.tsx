@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { getWorkplaceChairPalette, type Appointment } from "@dental/shared";
+import { DenteButton, DenteSelect } from "../../ui";
 import { formatDoctorShortName } from "../appointmentCardHelpers";
 import { showRollbackToast } from "../../GlobalToast";
 
@@ -18,6 +19,11 @@ export const GridAppointmentReassignSection: React.FC<Props> = ({
 	onReassignChair,
 	onReassignDoctor,
 }) => {
+	const doctorOptions = useMemo(
+		() => doctors.map((d) => ({ value: d.id, label: formatDoctorShortName(d.fullName) })),
+		[doctors],
+	);
+
 	const handleChair = (chId: string, chName: string) => {
 		const prevChairId = a.chairId;
 		onReassignChair(a, chId);
@@ -45,19 +51,18 @@ export const GridAppointmentReassignSection: React.FC<Props> = ({
 							const chAccent = ch.color || chPalette.bright_code;
 							const isCurrent = a.chairId === ch.id;
 							return (
-								<button
+								<DenteButton
 									key={ch.id}
-									type="button"
+									variant={isCurrent ? "primary" : "secondary"}
+									size="sm"
 									data-testid={`menu-reassign-chair-${a.id}-${ch.id}`}
 									onClick={() => handleChair(ch.id, ch.name)}
-									className={`min-h-[36px] px-2 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer truncate max-w-[140px] flex items-center gap-1 ${
-										isCurrent ? "bg-[var(--teal)] text-white border-[var(--teal)] font-bold shadow-2xs" : "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border-[var(--line)]"
-									}`}
+									className="max-w-[140px]"
 									title={`Переместить прием на кресло «${ch.name}» (${chPalette.nameRu})`}
 								>
 									<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: chAccent }} />
 									<span className="truncate">{ch.name}</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -70,38 +75,34 @@ export const GridAppointmentReassignSection: React.FC<Props> = ({
 						{doctors.slice(0, 4).map((doc) => {
 							const isCurrent = a.doctorUserId === doc.id;
 							return (
-								<button
+								<DenteButton
 									key={doc.id}
-									type="button"
+									variant={isCurrent ? "primary" : "secondary"}
+									size="sm"
 									data-testid={`menu-reassign-doctor-${a.id}-${doc.id}`}
 									onClick={() => handleDoctor(doc.id, doc.fullName)}
-									className={`min-h-[36px] px-2 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer truncate max-w-[140px] flex items-center gap-1 ${
-										isCurrent ? "bg-[var(--teal)] text-white border-[var(--teal)] font-bold shadow-2xs" : "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border-[var(--line)]"
-									}`}
+									className="max-w-[140px]"
 									title={`Передать прием врачу ${doc.fullName}`}
 								>
 									<span className="truncate">{formatDoctorShortName(doc.fullName)}</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 						{doctors.length > 4 && (
-							<select
+							<DenteSelect
 								value={a.doctorUserId || ""}
-								onChange={(e) => {
-									if (e.target.value) {
-										const found = doctors.find((d) => d.id === e.target.value);
-										handleDoctor(e.target.value, found?.fullName || e.target.value);
+								onChange={(val) => {
+									if (val) {
+										const found = doctors.find((d) => d.id === val);
+										handleDoctor(val, found?.fullName || val);
 									}
 								}}
-								className="min-h-[36px] text-xs font-semibold border border-[var(--line)] rounded-lg px-2 bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer max-w-[130px] truncate"
-								title="Выбрать другого врача"
-								data-testid={`menu-reassign-doctor-select-${a.id}`}
-							>
-								<option value="" disabled>Все врачи...</option>
-								{doctors.map((d) => (
-									<option key={d.id} value={d.id}>{formatDoctorShortName(d.fullName)}</option>
-								))}
-							</select>
+								options={doctorOptions}
+								placeholder="Все врачи..."
+								ariaLabel="Выбрать другого врача"
+								testId={`menu-reassign-doctor-select-${a.id}`}
+								className="w-[140px]"
+							/>
 						)}
 					</div>
 				</div>

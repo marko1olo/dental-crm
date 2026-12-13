@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Clock } from "lucide-react";
+import { DenteDateInput } from "../../../../ui";
 
 export interface ShiftCustomTimeIntervalProps {
 	startTime: string;
@@ -22,42 +23,24 @@ export const ShiftCustomTimeInterval: React.FC<ShiftCustomTimeIntervalProps> = (
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="shift-editor-section-title flex items-center gap-1.5">
-				<Clock size={14} className="text-[var(--muted,#64748b)]" />
+				<Clock size={14} className="text-[var(--ink-muted)]" />
 				<span>Произвольное время смены</span>
 			</div>
 			<div className="grid grid-cols-2 gap-3">
-				<div>
-					<label
-						htmlFor="shift-custom-start-time"
-						className="shift-editor-select-label"
-					>
-						Начало
-					</label>
-					<input
-						id="shift-custom-start-time"
-						type="time"
-						value={startTime}
-						onChange={(e) => onChangeStartTime(e.target.value)}
-						className="shift-editor-select"
-						style={{ minHeight: "44px" }}
-					/>
-				</div>
-				<div>
-					<label
-						htmlFor="shift-custom-end-time"
-						className="shift-editor-select-label"
-					>
-						Окончание
-					</label>
-					<input
-						id="shift-custom-end-time"
-						type="time"
-						value={endTime}
-						onChange={(e) => onChangeEndTime(e.target.value)}
-						className="shift-editor-select"
-						style={{ minHeight: "44px" }}
-					/>
-				</div>
+				<DenteDateInput
+					id="shift-custom-start-time"
+					mode="time"
+					label="Начало"
+					value={startTime}
+					onChange={onChangeStartTime}
+				/>
+				<DenteDateInput
+					id="shift-custom-end-time"
+					mode="time"
+					label="Окончание"
+					value={endTime}
+					onChange={onChangeEndTime}
+				/>
 			</div>
 		</div>
 	);

@@ -61,6 +61,10 @@ export function ScheduleViewFilterStripSection({ props }: { props: ScheduleViewT
       clinicTimezone={dashboard?.clinicSettings?.profile?.timezone}
       scheduleDateFilter={scheduleDateFilter}
       setScheduleDateFilter={setScheduleDateFilter}
+      onSelectWholeWeek={() => {
+        setScheduleDateFilter("week");
+        setScheduleViewMode("timeline");
+      }}
       stepScheduleDay={stepScheduleDay}
       activeScheduleFilterCount={activeScheduleFilterCount}
       resetScheduleFilters={resetScheduleFilters}
@@ -108,8 +112,12 @@ export function ScheduleViewFilterStripSection({ props }: { props: ScheduleViewT
       pendingOnlineBookingsCount={pendingOnlineBookingsCount}
       onOpenPendingOnlineBookings={onOpenPendingOnlineBookings}
       onQuickBooking={() => {
+        const concreteDateKey =
+          scheduleDateFilter && scheduleDateFilter !== "week" && scheduleDateFilter !== "all"
+            ? scheduleDateFilter
+            : clinicToday || todayScheduleDate();
         setQuickBookingSlot({
-          dateKey: scheduleDateFilter || clinicToday || todayScheduleDate(),
+          dateKey: concreteDateKey,
           doctorUserId: scheduleDoctorFilterId || null,
           chairId: scheduleChairFilterId || null,
           durationMinutes: 30,

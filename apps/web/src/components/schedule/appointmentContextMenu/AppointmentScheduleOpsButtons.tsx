@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { AppointmentCardContextMenuProps } from "./types";
 
 interface ScheduleOpsProps {
@@ -9,9 +10,6 @@ interface ScheduleOpsProps {
 	readonly onClose: () => void;
 }
 
-const secBtn =
-	"secondary-button w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center justify-between cursor-pointer";
-
 export const AppointmentScheduleOpsButtons: React.FC<ScheduleOpsProps> = ({
 	appointment,
 	repeatAppointment,
@@ -21,9 +19,11 @@ export const AppointmentScheduleOpsButtons: React.FC<ScheduleOpsProps> = ({
 }) => {
 	return (
 		<>
-			<button
-				type="button"
-				className={`${secBtn} appointment-repeat-button`}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-between text-[var(--ink)] appointment-repeat-button"
 				role="menuitem"
 				onClick={() => {
 					onClose();
@@ -32,12 +32,14 @@ export const AppointmentScheduleOpsButtons: React.FC<ScheduleOpsProps> = ({
 				title="Повторить запись (Клавиша R)"
 			>
 				<span>Повторить запись</span>
-				<span className="text-[10px] font-mono opacity-70">R</span>
-			</button>
+				<span className="text-[10px] font-mono opacity-70 ml-auto">R</span>
+			</DenteButton>
 			{copyAppointmentToBuffer && (
-				<button
-					type="button"
-					className={`${secBtn} appointment-buffer-button`}
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					fullWidth
+					className="justify-between text-[var(--ink)] appointment-buffer-button"
 					role="menuitem"
 					onClick={() => {
 						onClose();
@@ -46,12 +48,14 @@ export const AppointmentScheduleOpsButtons: React.FC<ScheduleOpsProps> = ({
 					title="Скопировать в буфер (Клавиша B)"
 				>
 					<span>Скопировать в буфер</span>
-					<span className="text-[10px] font-mono opacity-70">B</span>
-				</button>
+					<span className="text-[10px] font-mono opacity-70 ml-auto">B</span>
+				</DenteButton>
 			)}
-			<button
-				type="button"
-				className={`${secBtn} appointment-edit-button`}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-between text-[var(--ink)] appointment-edit-button"
 				role="menuitem"
 				onClick={() => {
 					onClose();
@@ -60,8 +64,8 @@ export const AppointmentScheduleOpsButtons: React.FC<ScheduleOpsProps> = ({
 				title="Настроить запись в редакторе (Клавиша Enter)"
 			>
 				<span>Настроить запись</span>
-				<span className="text-[10px] font-mono opacity-70">Enter</span>
-			</button>
+				<span className="text-[10px] font-mono opacity-70 ml-auto">Enter</span>
+			</DenteButton>
 		</>
 	);
 };

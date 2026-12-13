@@ -2,7 +2,7 @@ import type { Dashboard } from "@dental/shared";
 import { Check, FileText } from "lucide-react";
 import React from "react";
 import { printBlankMedicalContract } from "../../patients/blankContractPrint";
-import { DenteMaskedInput } from "../../ui/DenteMaskedInput";
+import { DenteButton, DenteDateInput, DenteInput, DenteMaskedInput } from "../../ui";
 
 export interface InlinePatientFormInputsProps {
   newPatientFullName: string;
@@ -52,19 +52,16 @@ export function InlinePatientFormInputs({
   return (
     <>
       <div className="space-y-2">
-        <div>
-          <label className="text-xs font-semibold text-[var(--muted)] block mb-1">ФИО пациента</label>
-          <input
-            ref={newPatientFullNameInputRef}
-            type="text"
-            data-testid="quick-booking-new-patient-name-input"
-            data-legacy-testid="appointment-quick-patient-name"
-            value={newPatientFullName}
-            onChange={(e) => setNewPatientFullName(e.target.value)}
-            placeholder="Фамилия Имя Отчество"
-            className="w-full p-2 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--teal)]"
-          />
-        </div>
+        <DenteInput
+          ref={newPatientFullNameInputRef}
+          label="ФИО пациента"
+          type="text"
+          data-testid="quick-booking-new-patient-name-input"
+          data-legacy-testid="appointment-quick-patient-name"
+          value={newPatientFullName}
+          onChange={(e) => setNewPatientFullName(e.target.value)}
+          placeholder="Фамилия Имя Отчество"
+        />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="min-w-0">
             <DenteMaskedInput
@@ -78,42 +75,45 @@ export function InlinePatientFormInputs({
             />
           </div>
           <div className="min-w-0">
-            <label className="text-xs font-semibold text-[var(--muted)] block mb-1">Дата рождения</label>
-            <input
-              type="date"
+            <DenteDateInput
+              mode="date"
+              label="Дата рождения"
               value={newPatientBirthDate}
-              onChange={(e) => setNewPatientBirthDate(e.target.value)}
-              className="w-full min-w-0 p-2 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              onChange={setNewPatientBirthDate}
             />
           </div>
         </div>
       </div>
       <div className="flex flex-col sm:flex-row gap-2">
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           onClick={handlePrintContract}
-          className="secondary-button flex-1 min-h-[44px] py-2 px-3 bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] border border-[var(--line)] font-semibold rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+          leftIcon={<FileText size={14} className="text-[var(--primary)] shrink-0" />}
+          className="secondary-button flex-1"
           data-testid="quick-booking-inline-print-contract-btn"
           title="Распечатать типовой медицинский договор для заполнения"
         >
-          <FileText size={14} className="text-[var(--primary)] shrink-0" />
-          <span className="truncate">Бланк договора</span>
-        </button>
-        <button
+          Бланк договора
+        </DenteButton>
+        <DenteButton
           type="submit"
+          variant="secondary"
+          size="md"
+          loading={isCreatingPatient}
+          leftIcon={<Check size={14} className="shrink-0 text-[var(--primary)]" />}
           onClick={(e) => {
             if (handleCreateInlinePatient) {
               void handleCreateInlinePatient(e);
             }
           }}
-          aria-busy={isCreatingPatient}
           data-testid="quick-booking-create-inline-patient-btn"
           data-legacy-testid="appointment-quick-patient-save-btn"
-          className="flex-1 min-h-[44px] py-2 px-3 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-bold rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+          className="flex-1 border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
         >
-          <Check size={14} className="shrink-0" />
-          <span className="truncate">{isCreatingPatient ? "Создаю пациента…" : "Создать и выбрать"}</span>
-        </button>
+          {isCreatingPatient ? "Создаю пациента…" : "Создать и выбрать"}
+        </DenteButton>
       </div>
     </>
   );

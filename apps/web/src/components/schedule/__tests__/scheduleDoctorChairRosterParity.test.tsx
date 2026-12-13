@@ -457,11 +457,9 @@ describe("Doctor-to-Chair Roster Parity Suite", () => {
 				/>,
 			);
 
-			// Quick chips for both doctors on chair-1 and chair-2
-			assert.ok(html.includes('data-testid="chair-quick-doctor-chip-chair-1-doc-1"'));
-			assert.ok(html.includes('data-testid="chair-quick-doctor-chip-chair-1-doc-2"'));
-			assert.ok(html.includes('data-testid="chair-quick-doctor-chip-chair-2-doc-1"'));
-			assert.ok(html.includes('data-testid="chair-quick-doctor-chip-chair-2-doc-2"'));
+			// Duty doctor selectors for chair-1 and chair-2 (UI Kit 2.0 DenteSelect)
+			assert.ok(html.includes('data-testid="chair-duty-doctor-select-chair-1"'));
+			assert.ok(html.includes('data-testid="chair-duty-doctor-select-chair-2"'));
 
 			// Quick popover trigger buttons on chair headers
 			assert.ok(html.includes('data-testid="btn-chair-doctor-popover-chair-1"'));

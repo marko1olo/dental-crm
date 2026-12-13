@@ -7,6 +7,7 @@
 
 import React from "react";
 import { CalendarRange, Clock } from "lucide-react";
+import { DenteButton, DenteDateInput, DenteSegmented } from "../../ui";
 import {
 	CHAIR_SHIFT_PRESETS,
 	type ChairShiftPresetId,
@@ -55,37 +56,26 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 
 	return (
 		<div className="space-y-3.5">
-			{/* Mode Tabs: Day vs Date Range */}
-			<div className="flex p-1 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)]">
-				<button
-					type="button"
-					onClick={() => onSelectTab("day")}
-					className={`flex-1 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-						activeTab === "day"
-							? "bg-[var(--paper)] text-[var(--primary)] shadow-xs border border-[var(--line)]"
-							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-					}`}
-					data-testid="tab-schedule-day"
-					style={{ minHeight: "44px" }}
-				>
-					<Clock size={15} />
-					<span>На выбранный день</span>
-				</button>
-				<button
-					type="button"
-					onClick={() => onSelectTab("range")}
-					className={`flex-1 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-						activeTab === "range"
-							? "bg-[var(--paper)] text-[var(--primary)] shadow-xs border border-[var(--line)]"
-							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-					}`}
-					data-testid="tab-schedule-range"
-					style={{ minHeight: "44px" }}
-				>
-					<CalendarRange size={15} />
-					<span>На диапазон дат (2/2, 5/2)</span>
-				</button>
-			</div>
+			<DenteSegmented<ScheduleModalTab>
+				fullWidth
+				value={activeTab}
+				onChange={onSelectTab}
+				ariaLabel="Режим назначения смены"
+				options={[
+					{
+						value: "day",
+						label: "На выбранный день",
+						icon: <Clock className="w-4 h-4" />,
+						testId: "tab-schedule-day",
+					},
+					{
+						value: "range",
+						label: "На диапазон дат (2/2, 5/2)",
+						icon: <CalendarRange className="w-4 h-4" />,
+						testId: "tab-schedule-range",
+					},
+				]}
+			/>
 
 			{/* Visual Shift Timeline Coverage Strip (08:00 - 20:00) */}
 			{activeTab === "day" && (
@@ -130,34 +120,21 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 				</div>
 			)}
 
-			{/* TAB 2: DATE RANGE & ROTATION TEMPLATES */}
 			{activeTab === "range" && (
 				<div className="space-y-3.5">
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-						<div>
-							<label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">
-								С даты:
-							</label>
-							<input
-								type="date"
-								value={rangeStartDate}
-								onChange={(e) => onChangeRangeStartDate(e.target.value)}
-								className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)]"
-								style={{ minHeight: "44px" }}
-							/>
-						</div>
-						<div>
-							<label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">
-								По дату:
-							</label>
-							<input
-								type="date"
-								value={rangeEndDate}
-								onChange={(e) => onChangeRangeEndDate(e.target.value)}
-								className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)]"
-								style={{ minHeight: "44px" }}
-							/>
-						</div>
+						<DenteDateInput
+							mode="date"
+							label="С даты:"
+							value={rangeStartDate}
+							onChange={onChangeRangeStartDate}
+						/>
+						<DenteDateInput
+							mode="date"
+							label="По дату:"
+							value={rangeEndDate}
+							onChange={onChangeRangeEndDate}
+						/>
 					</div>
 
 					<div>
@@ -168,16 +145,13 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 							{ROTATION_TEMPLATES.map((tpl) => {
 								const isSelected = rangeRotationPreset === tpl.id;
 								return (
-									<button
+									<DenteButton
 										key={tpl.id}
-										type="button"
+										variant={isSelected ? "primary" : "secondary"}
+										size="sm"
+										multiline
 										onClick={() => onSelectRangeRotationPreset(tpl.id)}
-										className={`min-h-[44px] p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
-											isSelected
-												? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-xs font-bold"
-												: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
-										}`}
-										style={{ minHeight: "44px" }}
+										className="flex-col text-center py-2"
 									>
 										<span className="text-xs font-bold">{tpl.label}</span>
 										<span
@@ -187,7 +161,7 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 										>
 											{tpl.sub}
 										</span>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>

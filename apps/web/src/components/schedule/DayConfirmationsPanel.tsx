@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { DenteButton, DenteDateInput } from "../ui";
 import {
   dayConfirmationsRequestPath,
   dayConfirmationsShownDay,
@@ -44,21 +45,26 @@ export function DayConfirmationsPanel() {
       </div>
 
       <div className="ops-toolbar">
-        <span className="ops-field">
-          <label htmlFor="confirmations-date">День</label>
-          <input id="confirmations-date" type="date" value={dayConfirmationsShownDay(requestedDate, data)} onChange={(e) => setRequestedDate(e.target.value)} />
-        </span>
-        <button
-          className="secondary-button"
-          type="button"
+        <div className="ops-field max-w-[200px]">
+          <DenteDateInput
+            id="confirmations-date"
+            mode="date"
+            label="День"
+            value={dayConfirmationsShownDay(requestedDate, data)}
+            onChange={(val) => setRequestedDate(val)}
+          />
+        </div>
+        <DenteButton
+          variant="secondary"
+          size="md"
+          loading={loading}
           onClick={() => {
             if (loading) return;
             void load();
           }}
-          aria-busy={loading || undefined}
         >
           {loading ? "Обновляю…" : "Обновить"}
-        </button>
+        </DenteButton>
       </div>
 
       {error ? <p className="ops-notice ops-notice--error" role="alert">Список не построен: {error}</p> : null}

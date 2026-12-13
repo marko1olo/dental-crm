@@ -1,5 +1,6 @@
 import React from "react";
 import { Copy, MessageSquare, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { TomorrowRemindersSummary } from "../tomorrowRemindersEngine";
 
 interface TomorrowRemindersHeaderProps {
@@ -40,25 +41,24 @@ export function TomorrowRemindersHeader({
 			<div className="flex items-center gap-2 shrink-0 order-2 sm:order-3">
 				{summary.totalAppointmentsCount > 0 && (
 					<div className="hidden sm:block">
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={onCopyAll}
-							className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
 							title="Скопировать все напоминания"
+							leftIcon={<Copy />}
 						>
-							<Copy className="w-4 h-4 text-[var(--primary)] shrink-0" />
-							<span>Копировать все</span>
-						</button>
+							Копировать все
+						</DenteButton>
 					</div>
 				)}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onClose}
-					className="h-9 w-9 max-md:min-h-[44px] max-md:min-w-[44px] rounded-lg max-md:rounded-xl flex items-center justify-center text-[var(--ink)] bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-all cursor-pointer shrink-0"
 					aria-label="Закрыть окно"
-				>
-					<X className="w-4 h-4" aria-hidden="true" />
-				</button>
+					leftIcon={<X />}
+				/>
 			</div>
 		</div>
 	);

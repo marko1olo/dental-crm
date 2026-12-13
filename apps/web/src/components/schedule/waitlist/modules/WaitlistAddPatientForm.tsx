@@ -1,6 +1,21 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../../ui";
 import type { WaitlistUrgency } from "../waitlistTypes";
 import { TREATMENT_CATEGORIES } from "../waitlistTypes";
+
+const URGENCY_OPTIONS = [
+	{ value: "routine", label: "Плановый осмотр" },
+	{ value: "urgent", label: "Острая боль / Cito" },
+	{ value: "treatment_plan", label: "По плану лечения" },
+	{ value: "hygiene", label: "Профгигиена" },
+];
+
+const TIME_OF_DAY_OPTIONS = [
+	{ value: "any", label: "Любое время" },
+	{ value: "morning", label: "Утро (08:00 - 12:00)" },
+	{ value: "day", label: "День (12:00 - 17:00)" },
+	{ value: "evening", label: "Вечер (17:00 - 21:00)" },
+];
 
 function toWaitlistUrgency(value: string): WaitlistUrgency {
 	switch (value) {
@@ -64,6 +79,30 @@ export function WaitlistAddPatientForm({
 	onNotesChange,
 	onCancel,
 }: WaitlistAddPatientFormProps) {
+	const patientOptions = useMemo(
+		() => [
+			{ value: "", label: "Выберите существующего пациента" },
+			...clinicPatients.map((p) => ({
+				value: p.id,
+				label: `${p.fullName} (${p.phone || "нет тел."})`,
+			})),
+		],
+		[clinicPatients],
+	);
+
+	const doctorOptions = useMemo(
+		() => [
+			{ value: "", label: "Любой врач клиники" },
+			...staffDoctors.map((doc) => ({ value: doc.id, label: doc.fullName })),
+		],
+		[staffDoctors],
+	);
+
+	const categoryOptions = useMemo(
+		() => TREATMENT_CATEGORIES.map((cat) => ({ value: cat, label: cat })),
+		[],
+	);
+
 	const handleFormSubmit = (e: React.FormEvent) => {
 		if (isSubmitting) {
 			e.preventDefault();
@@ -74,145 +113,85 @@ export function WaitlistAddPatientForm({
 
 	return (
 		<form onSubmit={handleFormSubmit} className="space-y-4 pt-1">
-			<div>
-				<label className="block text-xs font-semibold text-[var(--ink)] mb-1">
-					Пациент клиники *
-				</label>
-				<div className="space-y-1.5">
-					<select
-						value={newPatientId}
-						onChange={(e) => onSelectPatientId(e.target.value)}
-						className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-					>
-						<option value="">-- Выберите существующего пациента --</option>
-						{clinicPatients.map((p) => (
-							<option key={p.id} value={p.id}>
-								{p.fullName} ({p.phone || "нет тел."})
-							</option>
-						))}
-					</select>
+			<div className="space-y-2">
+				<DenteSelect
+					label="Пациент клиники *"
+					value={newPatientId}
+					onChange={onSelectPatientId}
+					options={patientOptions}
+					searchable={clinicPatients.length > 6}
+				/>
 
-					{!newPatientId && (
-						<div className="space-y-1.5 pt-1">
-							<input
-								type="text"
-								placeholder="Или введите ФИО нового пациента..."
-								value={newPatientName}
-								onChange={(e) => onPatientNameChange(e.target.value)}
-								className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)]"
+				{!newPatientId && (
+					<div className="space-y-2 pt-1">
+						<DenteInput
+							placeholder="Или введите ФИО нового пациента..."
+							value={newPatientName}
+							onChange={(e) => onPatientNameChange(e.target.value)}
+						/>
+						{onPatientPhoneChange && (
+							<DenteInput
+								type="tel"
+								placeholder="Телефон: +7 (___) ___-__-__"
+								value={newPatientPhone}
+								onChange={(e) => onPatientPhoneChange(e.target.value)}
 							/>
-							{onPatientPhoneChange && (
-								<input
-									type="tel"
-									placeholder="Телефон: +7 (___) ___-__-__"
-									value={newPatientPhone}
-									onChange={(e) => onPatientPhoneChange(e.target.value)}
-									className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)]"
-								/>
-							)}
-						</div>
-					)}
-				</div>
+						)}
+					</div>
+				)}
 			</div>
 
-			<div>
-				<label className="block text-xs font-semibold text-[var(--ink)] mb-1">
-					Желаемый врач
-				</label>
-				<select
-					value={newDoctorId}
-					onChange={(e) => onDoctorIdChange(e.target.value)}
-					className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)]"
-				>
-					<option value="">Любой врач клиники</option>
-					{staffDoctors.map((doc) => (
-						<option key={doc.id} value={doc.id}>
-							{doc.fullName}
-						</option>
-					))}
-				</select>
-			</div>
+			<DenteSelect
+				label="Желаемый врач"
+				value={newDoctorId}
+				onChange={onDoctorIdChange}
+				options={doctorOptions}
+				searchable={staffDoctors.length > 6}
+			/>
 
 			<div className="grid grid-cols-2 gap-3">
-				<div>
-					<label className="block text-xs font-semibold text-[var(--ink)] mb-1">
-						Срочность приёма
-					</label>
-					<select
-						value={newUrgency}
-						onChange={(e) => onUrgencyChange(toWaitlistUrgency(e.target.value))}
-						className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)]"
-					>
-						<option value="routine">Плановый осмотр</option>
-						<option value="urgent">Острая боль / Cito</option>
-						<option value="treatment_plan">По плану лечения</option>
-						<option value="hygiene">Профгигиена</option>
-					</select>
-				</div>
-
-				<div>
-					<label className="block text-xs font-semibold text-[var(--ink)] mb-1">
-						Направление
-					</label>
-					<select
-						value={newCategory}
-						onChange={(e) => onCategoryChange(e.target.value)}
-						className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)]"
-					>
-						{TREATMENT_CATEGORIES.map((cat) => (
-							<option key={cat} value={cat}>
-								{cat}
-							</option>
-						))}
-					</select>
-				</div>
-			</div>
-
-			<div>
-				<label className="block text-xs font-semibold text-[var(--ink)] mb-1">
-					Предпочтительное время
-				</label>
-				<select
-					value={newTimeOfDay}
-					onChange={(e) => onTimeOfDayChange(e.target.value)}
-					className="w-full h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)]"
-				>
-					<option value="any">Любое время</option>
-					<option value="morning">Утро (08:00 - 12:00)</option>
-					<option value="day">День (12:00 - 17:00)</option>
-					<option value="evening">Вечер (17:00 - 21:00)</option>
-				</select>
-			</div>
-
-			<div>
-				<label className="block text-xs font-semibold text-[var(--ink)] mb-1">
-					Клинический комментарий
-				</label>
-				<textarea
-					rows={2}
-					value={newNotes}
-					onChange={(e) => onNotesChange(e.target.value)}
-					placeholder="Например: жалуется на реакцию от холодного в зубе 3.6..."
-					className="w-full text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] p-2.5 focus:ring-1 focus:ring-[var(--primary)] resize-none"
+				<DenteSelect
+					label="Срочность приёма"
+					value={newUrgency}
+					onChange={(val) => onUrgencyChange(toWaitlistUrgency(val))}
+					options={URGENCY_OPTIONS}
+				/>
+				<DenteSelect
+					label="Направление"
+					value={newCategory}
+					onChange={onCategoryChange}
+					options={categoryOptions}
 				/>
 			</div>
 
+			<DenteSelect
+				label="Предпочтительное время"
+				value={newTimeOfDay}
+				onChange={onTimeOfDayChange}
+				options={TIME_OF_DAY_OPTIONS}
+			/>
+
+			<DenteTextarea
+				label="Клинический комментарий"
+				rows={2}
+				value={newNotes}
+				onChange={(e) => onNotesChange(e.target.value)}
+				placeholder="Например: жалуется на реакцию от холодного в зубе 3.6..."
+			/>
+
 			<div className="pt-2 flex items-center justify-end gap-2.5">
-				<button
-					type="button"
-					onClick={onCancel}
-					className="h-9 px-3.5 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
-				>
+				<DenteButton variant="secondary" size="md" onClick={onCancel}>
 					Отмена
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="submit"
-					disabled={false}
-					aria-busy={isSubmitting || undefined}
-					className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer aria-busy:opacity-60 inline-flex items-center justify-center"
+					variant="primary"
+					size="md"
+					clinicalAutonomy
+					loading={isSubmitting}
 				>
 					{isSubmitting ? "Сохранение..." : "Добавить в лист ожидания"}
-				</button>
+				</DenteButton>
 			</div>
 		</form>
 	);

@@ -1,6 +1,7 @@
 import React from "react";
 import type { Appointment, AppointmentStatus } from "@dental/shared";
 import { CheckCircle2, User, UserCheck, UserX } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface GridAppointmentHudStatusActionsProps {
 	appointment: Appointment;
@@ -20,56 +21,56 @@ export function GridAppointmentHudStatusActions({
 			</span>
 			<div className="grid grid-cols-2 gap-1.5">
 				{a.status !== "in_treatment" && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onQuickStatusChange(a.id, "in_treatment");
 						}}
-						className="secondary-button min-h-[32px] sm:min-h-[32px] pointer-coarse:min-h-[44px] px-2 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] font-semibold text-xs flex items-center justify-center gap-1.5 border border-[var(--line)] cursor-pointer transition-all"
+						leftIcon={<UserCheck />}
 					>
-						<UserCheck className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
-						<span>В кресле</span>
-					</button>
+						В кресле
+					</DenteButton>
 				)}
 				{a.status !== "completed" && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onQuickStatusChange(a.id, "completed");
 						}}
-						className="secondary-button min-h-[32px] sm:min-h-[32px] pointer-coarse:min-h-[44px] px-2 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] font-semibold text-xs flex items-center justify-center gap-1.5 border border-[var(--line)] cursor-pointer transition-all"
+						leftIcon={<CheckCircle2 />}
 					>
-						<CheckCircle2 className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
-						<span>Завершён</span>
-					</button>
+						Завершён
+					</DenteButton>
 				)}
 				{a.status !== "arrived" && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onQuickStatusChange(a.id, "arrived");
 						}}
-						className="secondary-button min-h-[32px] sm:min-h-[32px] pointer-coarse:min-h-[44px] px-2 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] font-semibold text-xs flex items-center justify-center gap-1.5 border border-[var(--line)] cursor-pointer transition-all"
+						leftIcon={<User />}
 					>
-						<User className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
-						<span>Прибыл</span>
-					</button>
+						Прибыл
+					</DenteButton>
 				)}
 				{a.status !== "no_show" && (
-					<button
-						type="button"
+					<DenteButton
+						variant="destructive"
+						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
 							onQuickStatusChange(a.id, "no_show");
 						}}
-						className="danger-button min-h-[32px] sm:min-h-[32px] pointer-coarse:min-h-[44px] px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-xs flex items-center justify-center gap-1.5 border border-rose-500/20 cursor-pointer transition-all"
+						leftIcon={<UserX />}
 					>
-						<UserX className="w-3.5 h-3.5 shrink-0" />
-						<span>Неявка</span>
-					</button>
+						Неявка
+					</DenteButton>
 				)}
 			</div>
 		</div>

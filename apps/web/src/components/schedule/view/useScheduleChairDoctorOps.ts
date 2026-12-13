@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { z } from "zod";
-import { generateUuidV7, type Dashboard } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import type { Dashboard } from "@dental/shared";
+import { saveScheduleChair, saveScheduleShifts } from "../../../services/scheduleApi";
 import {
   clinicQueryKeys,
   resolveActiveClinicQueryOrgId,
@@ -112,24 +112,17 @@ export function useScheduleChairDoctorOps({
       let isSuccess = false;
       try {
         if (isUpdate && chairId) {
-          const res = await fetch(`/api/settings/chairs/${encodeURIComponent(chairId)}`, {
-            method: "PUT",
-            headers: denteClinicalMutationHeaders({
-              "Content-Type": "application/json",
-              "Idempotency-Key": generateUuidV7(),
-            }),
-            body: JSON.stringify({
+          await saveScheduleChair(
+            {
               name: chairData.name,
               room: chairData.roomNumber || chairData.room,
               specialization: chairData.specialization,
               color: chairData.color,
               defaultDoctorId: chairData.defaultDoctorId || null,
               active: chairData.isActive,
-            }),
-          });
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
+            },
+            chairId,
+          );
         } else {
           await saveChairMutation.mutateAsync({
             body: {
@@ -224,41 +217,26 @@ export function useScheduleChairDoctorOps({
         }
         try {
           if (typeof fetch !== "undefined") {
-            const headers: Record<string, string> = {
-              "Content-Type": "application/json",
-              "Idempotency-Key": generateUuidV7(),
-              ...(auth?.denteClinicalMutationHeaders
-                ? auth.denteClinicalMutationHeaders()
-                : denteClinicalMutationHeaders()),
-            };
-            fetch("/api/schedule/shifts", {
-              method: "POST",
-              headers,
-              body: JSON.stringify({
+            void saveScheduleShifts(
+              {
                 shifts: nextShifts,
                 dateIso: currentDateKey,
                 chairId: scopedChairId,
-              }),
-            })
-              .then((res) => {
-                if (!res.ok) {
-                  logger.warn(
-                    "[ScheduleView] Async shift sync failed with HTTP",
-                    res.status,
-                  );
-                  showToast(
-                    "Не удалось сохранить смену врача на сервере",
-                    "error",
-                  );
-                }
-              })
-              .catch((syncErr: unknown) => {
-                logger.warn("[ScheduleView] Async shift sync failed:", syncErr);
-                showToast(
-                  "Ошибка сети при сохранении смены врача",
-                  "error",
-                );
-              });
+              },
+              {
+                headers: auth?.denteClinicalMutationHeaders
+                  ? auth.denteClinicalMutationHeaders()
+                  : undefined,
+              },
+            ).catch((syncErr: unknown) => {
+              logger.warn("[ScheduleView] Async shift sync failed:", syncErr);
+              showToast(
+                syncErr instanceof Error
+                  ? syncErr.message
+                  : "Не удалось сохранить смену врача на сервере",
+                "error",
+              );
+            });
           }
         } catch (networkErr: unknown) {
           logger.warn(

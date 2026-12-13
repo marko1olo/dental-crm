@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { AppointmentCardEditorProps } from "./types";
 
 export function EditorStaffChairSection({
@@ -30,10 +31,10 @@ export function EditorStaffChairSection({
 					<span className="text-xs font-semibold text-[var(--muted)] block mb-2">Ассистент</span>
 					<div className="flex flex-wrap gap-1.5 min-w-0">
 						{activeAssistants.map((member) => (
-							<button
+							<DenteButton
 								key={member.id}
-								type="button"
-								className={`quick-chip max-w-full truncate min-h-[44px] sm:min-h-0 inline-flex items-center ${appointmentDraft.assistantUserId === member.id ? "active" : ""}`}
+								variant={appointmentDraft.assistantUserId === member.id ? "primary" : "secondary"}
+								size="sm"
 								title={member.fullName}
 								onClick={() =>
 									updateAppointmentScheduleDraft(
@@ -44,25 +45,25 @@ export function EditorStaffChairSection({
 								}
 							>
 								<span className="truncate">{member.fullName}</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
 			)}
 
 			<div className="min-w-0">
-				<span className="text-xs font-semibold text-[var(--muted)] block mb-2">Кресло</span>
+				<span className="text-xs font-semibold text-[var(--ink-muted)] block mb-2">Кресло</span>
 				<div className="flex flex-wrap gap-1.5 min-w-0">
 					{activeChairs.map((chair) => (
-						<button
+						<DenteButton
 							key={chair.id}
-							type="button"
-							className={`quick-chip max-w-full truncate min-h-[44px] sm:min-h-0 inline-flex items-center ${appointmentDraft.chairId === chair.id ? "active" : ""}`}
+							variant={appointmentDraft.chairId === chair.id ? "primary" : "secondary"}
+							size="sm"
 							title={chair.name}
 							onClick={() => updateAppointmentScheduleDraft(appointment.id, "chairId", chair.id)}
 						>
 							<span className="truncate">{chair.name}</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

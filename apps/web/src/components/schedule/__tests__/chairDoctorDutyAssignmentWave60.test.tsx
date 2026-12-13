@@ -295,8 +295,10 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 
 			expect(html).toContain('data-testid="select-booking-chair"');
 			expect(html).toContain("Кабинет 1 (Терапия)");
-			expect(html).toContain("Кабинет 2 (Хирургия)");
-			assert.ok(!html.includes('data-testid="select-booking-chair" disabled'));
+			expect(html).toContain('aria-haspopup="listbox"');
+			const chairBtnMatch = html.match(/<button[^>]*data-testid="select-booking-chair"[^>]*>/);
+			assert.ok(chairBtnMatch, "Chair DenteSelect trigger must render");
+			assert.equal(/\sdisabled(?:=""|="true"|[\s>])/.test(chairBtnMatch[0]), false);
 		});
 	});
 

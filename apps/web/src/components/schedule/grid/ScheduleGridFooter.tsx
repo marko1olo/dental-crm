@@ -1,6 +1,7 @@
 import React from "react";
 import { CalendarCheck, Clock, Copy, Eye, EyeOff, PanelRight } from "lucide-react";
 import type { Chair } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { countLabel } from "../../../lib/russianPlural";
 import type { DailyScheduleTallySummary } from "../freeSlotsModules/freeSlotsTypes";
 
@@ -68,23 +69,25 @@ export function ScheduleGridFooter({
         )}
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
           onClick={handleCopyWeekShiftsToNextWeek}
-          className="h-6 px-2 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[11px] font-semibold text-[var(--ink)] flex items-center gap-1 cursor-pointer transition-all shadow-2xs hover:border-[var(--teal)]"
+          className="h-7 min-h-[28px] px-2 text-[11px]"
           title="Скопировать график смен кресел на следующую неделю (+7 дней)"
           aria-label="Скопировать график на следующую неделю"
           data-testid="btn-grid-copy-next-week"
+          leftIcon={<Copy />}
         >
-          <Copy size={12} className="shrink-0 text-[var(--teal)]" />
           <span className="hidden sm:inline">На след. неделю</span>
           <span className="sm:hidden">+7 дн.</span>
-        </button>
+        </DenteButton>
         {dailyTally.totalRevenueRub > 0 && (
-          <button
-            type="button"
+          <DenteButton
+            variant="secondary"
+            size="sm"
             onClick={handleToggleShowRevenue}
-            className="font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all shadow-2xs"
+            className="h-7 min-h-[28px] px-2 text-[11px] font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20"
             title={
               showRevenue
                 ? "Скрыть сумму выручки дня от пациентов (Режим приватности)"
@@ -92,31 +95,20 @@ export function ScheduleGridFooter({
             }
             data-testid="btn-grid-toggle-revenue-privacy"
             aria-label="Переключить приватность выручки дня"
+            leftIcon={showRevenue ? <EyeOff /> : <Eye />}
           >
-            {showRevenue ? (
-              <EyeOff
-                size={12}
-                className="shrink-0 text-emerald-600 dark:text-emerald-400"
-              />
-            ) : (
-              <Eye
-                size={12}
-                className="shrink-0 text-emerald-600 dark:text-emerald-400"
-              />
-            )}
-            <span>
-              {showRevenue
-                ? `${dailyTally.totalRevenueRub.toLocaleString("ru-RU")} ₽`
-                : "•••••• ₽"}
-            </span>
-          </button>
+            {showRevenue
+              ? `${dailyTally.totalRevenueRub.toLocaleString("ru-RU")} ₽`
+              : "•••••• ₽"}
+          </DenteButton>
         )}
         {onToggleInspector && (
-          <button
-            type="button"
+          <DenteButton
+            variant="secondary"
+            size="sm"
             onClick={onToggleInspector}
-            className={`h-6 px-2 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[11px] font-semibold text-[var(--ink)] flex items-center gap-1 cursor-pointer transition-all shadow-2xs hover:border-[var(--teal)] ${
-              isInspectorOpen ? "text-[var(--teal)] border-[var(--teal)]/40 bg-[var(--teal)]/5" : ""
+            className={`h-7 min-h-[28px] px-2 text-[11px] ${
+              isInspectorOpen ? "text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary-soft)]" : ""
             }`}
             title={
               isInspectorOpen
@@ -129,10 +121,10 @@ export function ScheduleGridFooter({
                 : "Показать панель инспектора"
             }
             data-testid="btn-grid-toggle-inspector"
+            leftIcon={<PanelRight />}
           >
-            <PanelRight size={12} className="shrink-0 text-[var(--teal)]" />
             <span className="hidden sm:inline">Инспектор</span>
-          </button>
+          </DenteButton>
         )}
       </div>
     </div>

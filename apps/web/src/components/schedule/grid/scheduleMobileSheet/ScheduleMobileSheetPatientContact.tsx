@@ -2,6 +2,7 @@ import { Copy, MessageSquare, Phone } from "lucide-react";
 import React from "react";
 import { openWhatsAppChat } from "../../../../store/telephonyStore";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 
 export interface ScheduleMobileSheetPatientContactProps {
 	phone?: string | null | undefined;
@@ -73,28 +74,24 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 						>
 							<Phone size={16} className="text-[var(--primary)]" />
 						</a>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={handleWhatsApp}
 							data-testid="mobile-sheet-whatsapp-btn"
-							className="secondary-button min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+							leftIcon={<MessageSquare />}
 						>
-							<MessageSquare
-								size={15}
-								className="text-emerald-600 dark:text-emerald-400"
-							/>
-							<span>WhatsApp</span>
-						</button>
-						<button
-							type="button"
+							WhatsApp
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={handleCopySms}
 							data-testid="mobile-sheet-copy-sms-btn"
-							className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center cursor-pointer active:scale-95 transition-all"
 							title="Скопировать SMS"
 							aria-label="Скопировать текст напоминания"
-						>
-							<Copy size={16} />
-						</button>
+							leftIcon={<Copy />}
+						/>
 					</div>
 				</div>
 			)}

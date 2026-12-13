@@ -1,5 +1,6 @@
 import { Clock, Search } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { DenteButton, DenteInput } from "../../ui";
 import { resolveChairDutyDoctor } from "../chairRosterMath";
 import { QuickFreeSlotsPanel } from "./QuickFreeSlotsPanel";
 import { QuickDurationPresetsRow } from "./QuickDurationPresetsRow";
@@ -66,21 +67,22 @@ export function QuickDurationAndSlotsSection({
 
   return (
     <div className="space-y-2 sm:space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-3">
         <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 whitespace-nowrap min-w-0">
           <Clock size={14} className="text-[var(--primary)] shrink-0" />
           <span className="whitespace-nowrap">Время и длительность *</span>
         </label>
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
+          leftIcon={<Search size={12} className="shrink-0" />}
           onClick={handleFindFreeSlots}
-          className="text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] transition-all cursor-pointer shrink-0"
           data-testid="quick-booking-find-slots-btn"
           title="Интеллектуальный поиск свободных окон"
         >
-          <Search size={12} className="shrink-0" />
-          <span className="whitespace-nowrap">Найти варианты</span>
-        </button>
+          Найти слот
+        </DenteButton>
       </div>
 
       {isSearchingSlots && (
@@ -95,13 +97,13 @@ export function QuickDurationAndSlotsSection({
         />
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-        <div className="sm:col-span-4">
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+        <div className="sm:col-span-5 min-w-0">
           <span className="text-xs font-semibold text-[var(--muted)] block mb-1">
             Начало
           </span>
-          <div className="flex items-center gap-1.5">
-            <input
+          <div className="grid grid-cols-[minmax(122px,136px)_84px] gap-2 items-center">
+            <DenteInput
               type="text"
               inputMode="numeric"
               aria-label="Дата начала (ДД.ММ.ГГГГ)"
@@ -132,9 +134,9 @@ export function QuickDurationAndSlotsSection({
                 const parsed = parseRuOrIsoDate(dateDraft);
                 setDateDraft(parsed ? isoDateToRuDisplay(parsed) : isoDateToRuDisplay(datePartRaw));
               }}
-              className="flex-1 sm:flex-none sm:w-[110px] min-w-0 px-2 py-1.5 min-h-[44px] sm:min-h-[36px] sm:h-9 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm font-mono tabular-nums text-center outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              className="px-3 font-mono tabular-nums text-left text-xs sm:text-sm"
             />
-            <input
+            <DenteInput
               type="text"
               inputMode="numeric"
               aria-label="Время начала (ЧЧ:ММ)"
@@ -153,7 +155,7 @@ export function QuickDurationAndSlotsSection({
                 const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(timeDraft.trim());
                 setTimeDraft(match ? `${match[1]}:${match[2]}` : canonicalTime);
               }}
-              className="w-[74px] sm:w-[66px] shrink-0 px-1.5 py-1.5 min-h-[44px] sm:min-h-[36px] sm:h-9 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm font-mono tabular-nums text-center outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              className="px-2.5 font-mono tabular-nums text-left text-xs sm:text-sm"
             />
           </div>
         </div>

@@ -11,6 +11,7 @@ import {
 	RotateCcw,
 	Sparkles,
 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { RosterTemplateActionsProps, RosterPresetsStripProps } from "./types";
 
 export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = React.memo(
@@ -30,145 +31,146 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 		return (
 			<div className="roster-actions-group">
 				{onCopyWeekToNextWeek && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						data-testid="roster-copy-next-week-btn"
-						className="roster-btn roster-btn-secondary"
 						onClick={onCopyWeekToNextWeek}
-						style={{ minHeight: "34px", height: "34px" }}
 						title="Копировать все смены текущей недели на следующую неделю (+7 дней)"
+						leftIcon={<Copy />}
 					>
-						<Copy size={16} />
-						<span>Копировать на след. неделю</span>
-					</button>
+						Копировать на след. неделю
+					</DenteButton>
 				)}
 				{onCopyWeekToMonth && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						data-testid="roster-copy-month-btn"
-						className="roster-btn roster-btn-secondary"
 						onClick={onCopyWeekToMonth}
-						style={{ minHeight: "34px", height: "34px" }}
 						title="Копировать график текущей недели на следующие 4 недели вперед (месяц)"
+						leftIcon={<CalendarRange />}
 					>
-						<CalendarRange size={16} />
-						<span>Копировать на 4 недели (месяц)</span>
-					</button>
+						Копировать на 4 недели (месяц)
+					</DenteButton>
 				)}
 				{onClearWeek && (
-					<button
-						type="button"
+					<DenteButton
+						variant="destructive-ghost"
+						size="sm"
 						data-testid="roster-clear-week-btn"
-						className="roster-btn roster-btn-secondary"
 						onClick={onClearWeek}
-						style={{ minHeight: "34px", height: "34px", color: "var(--bad-fg, #ef4444)" }}
 						title="Очистить все смены текущей недели"
+						leftIcon={<RotateCcw />}
 					>
-						<RotateCcw size={16} />
-						<span>Очистить неделю</span>
-					</button>
+						Очистить неделю
+					</DenteButton>
 				)}
 				{onRotateShifts && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						data-testid="roster-rotate-shifts-btn"
-						className="roster-btn roster-btn-secondary"
 						onClick={onRotateShifts}
-						style={{ minHeight: "34px", height: "34px" }}
 						title="Ротация смен (Утро ⇄ Вечер) для всех врачей недели"
+						leftIcon={<RotateCcw />}
 					>
-						<RotateCcw size={16} />
-						<span>Ротация (Утро ⇄ Вечер)</span>
-					</button>
+						Ротация (Утро ⇄ Вечер)
+					</DenteButton>
 				)}
-				<button
-					type="button"
-					className="roster-btn roster-btn-auto"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onAutoFillDefault}
-					style={{ minHeight: "34px", height: "34px" }}
 					title="Автозаполнение графика по стандартным шаблонам отделений"
+					leftIcon={<Sparkles />}
+					className="border-[var(--primary)]/40 text-[var(--primary)]"
 				>
-					<Sparkles size={16} />
-					<span>Автозаполнение по шаблону</span>
-				</button>
-				<div className="roster-preset-dropdown" style={{ position: "relative" }}>
-					<button
-						type="button"
-						className="roster-btn roster-btn-secondary"
-						style={{ minHeight: "34px", height: "34px" }}
+					Автозаполнение по шаблону
+				</DenteButton>
+				<div className="roster-preset-dropdown relative">
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						title="Применить типовой график сменности ко всем врачам"
 						onClick={onTogglePresetMenu}
 						aria-expanded={isPresetMenuOpen}
+						leftIcon={<Layers />}
 					>
-						<Layers size={16} />
-						<span>Шаблоны графиков ▾</span>
-					</button>
+						Шаблоны графиков ▾
+					</DenteButton>
 					<div
-						className="roster-preset-menu"
-						style={{
-							display: isPresetMenuOpen ? "flex" : "none",
-							position: "absolute",
-							top: "calc(100% + 4px)",
-							left: 0,
-							zIndex: 50,
-							background: "var(--paper, #ffffff)",
-							border: "1px solid var(--line, #e2e8f0)",
-							borderRadius: "8px",
-							boxShadow: "var(--shadow-3, 0 10px 15px -3px rgba(0,0,0,0.1))",
-							flexDirection: "column",
-							minWidth: "260px",
-							padding: "4px",
-						}}
+						className={`roster-preset-menu absolute top-[calc(100%+4px)] left-0 z-50 bg-[var(--paper)] border border-[var(--line)] rounded-lg shadow-lg flex-col min-w-[260px] p-1 gap-0.5 ${
+							isPresetMenuOpen ? "flex" : "hidden"
+						}`}
 						aria-hidden={!isPresetMenuOpen}
 					>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start"
 							onClick={() => {
 								onApplyPreset("five_day", "5/2");
 								onClosePresetMenu();
 							}}
 						>
 							Пятидневка (5/2, Пн-Пт 6.6ч)
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start"
 							onClick={() => {
 								onApplyPreset("two_two", "2/2");
 								onClosePresetMenu();
 							}}
 						>
 							Сменный 2 через 2 (2/2, 12ч)
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start"
 							onClick={() => {
 								onApplyPreset("morning", "Утренние смены");
 								onClosePresetMenu();
 							}}
 						>
 							Все утренние (08:30–14:30)
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start"
 							onClick={() => {
 								onApplyPreset("evening", "Вечерние смены");
 								onClosePresetMenu();
 							}}
 						>
 							Все вечерние (14:30–20:30)
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start"
 							onClick={() => {
 								onApplyPreset("full_day", "Полный день");
 								onClosePresetMenu();
 							}}
 						>
 							Полный день (12ч смены)
-						</button>
+						</DenteButton>
 						{onCopyWeekToNextWeek && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								fullWidth
+								className="justify-start"
 								data-testid="dropdown-copy-next-week"
 								onClick={() => {
 									onCopyWeekToNextWeek();
@@ -176,11 +178,14 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 								}}
 							>
 								Копировать на след. неделю (+7 дней)
-							</button>
+							</DenteButton>
 						)}
 						{onCopyWeekToMonth && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								fullWidth
+								className="justify-start"
 								data-testid="dropdown-copy-month"
 								onClick={() => {
 									onCopyWeekToMonth();
@@ -188,37 +193,33 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 								}}
 							>
 								Копировать на 4 недели (месяц)
-							</button>
+							</DenteButton>
 						)}
 						{onClearWeek && (
-							<button
-								type="button"
+							<DenteButton
+								variant="destructive-ghost"
+								size="sm"
+								fullWidth
+								className="justify-start"
 								data-testid="dropdown-clear-week"
 								onClick={() => {
 									onClearWeek();
 									onClosePresetMenu();
 								}}
-								style={{ color: "var(--bad-fg, #ef4444)" }}
 							>
 								Очистить смены недели
-							</button>
+							</DenteButton>
 						)}
 						{hasTemplateHandler && (
 							<>
-								<div
-									style={{
-										borderTop: "1px solid var(--line)",
-										margin: "0.25rem 0",
-										padding: "0.25rem 0.75rem 0.125rem",
-										fontSize: "0.6875rem",
-										fontWeight: 700,
-										color: "var(--ink-muted)",
-									}}
-								>
+								<div className="border-t border-[var(--line)] my-1 px-3 pt-1 text-[11px] font-bold text-[var(--ink-muted)]">
 									Закрепление за креслом
 								</div>
-								<button
-									type="button"
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
 									data-testid="toolbar-template-mon-wed-fri"
 									onClick={() => {
 										onApplyTemplate("mon_wed_fri_morning");
@@ -226,9 +227,12 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 									}}
 								>
 									Пн/Ср/Пт (Утро 08:00–14:00)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
 									data-testid="toolbar-template-tue-thu-sat"
 									onClick={() => {
 										onApplyTemplate("tue_thu_sat_evening");
@@ -236,9 +240,12 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 									}}
 								>
 									Вт/Чт/Сб (Вечер 14:00–20:00)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
 									data-testid="toolbar-template-two-two"
 									onClick={() => {
 										onApplyTemplate("two_two_full");
@@ -246,9 +253,12 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 									}}
 								>
 									2/2 (Полный день 08:00–20:00)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
 									data-testid="toolbar-template-daily-morning"
 									onClick={() => {
 										onApplyTemplate("daily_morning");
@@ -256,9 +266,12 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 									}}
 								>
 									Каждый день (Утро 08:00–14:00)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
 									data-testid="toolbar-template-five-day"
 									onClick={() => {
 										onApplyTemplate("five_day_standard");
@@ -266,9 +279,12 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 									}}
 								>
 									Пятидневка (09:00–18:00)
-								</button>
-								<button
-									type="button"
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
 									data-testid="toolbar-template-even-odd"
 									onClick={() => {
 										onApplyTemplate("even_odd_month");
@@ -276,12 +292,15 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 									}}
 								>
 									Чётные / Нечётные (Врач А/Б)
-								</button>
+								</DenteButton>
 							</>
 						)}
 						{onRotateShifts && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								fullWidth
+								className="justify-start"
 								data-testid="toolbar-rotate-shifts"
 								onClick={() => {
 									onRotateShifts();
@@ -289,7 +308,7 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 								}}
 							>
 								Ротация смен (Утро ⇄ Вечер)
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>
@@ -301,102 +320,55 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 export const RosterPresetsStrip: React.FC<RosterPresetsStripProps> = React.memo(
 	function RosterPresetsStrip({ onApplyPreset, children }) {
 		return (
-			<div
-				className="roster-presets-strip"
-				style={{
-					display: "flex",
-					alignItems: "center",
-					gap: "0.5rem",
-					padding: "0.5rem 1.5rem",
-					background: "var(--paper-soft, #f8fafc)",
-					borderBottom: "1px solid var(--line, #e2e8f0)",
-					flexWrap: "wrap",
-				}}
-			>
-				<span
-					style={{
-						fontSize: "0.75rem",
-						fontWeight: 700,
-						color: "var(--muted, #64748b)",
-					}}
-				>
+			<div className="roster-presets-strip flex items-center gap-2 px-6 py-2 bg-[var(--paper-soft)] border-b border-[var(--line)] flex-wrap">
+				<span className="text-xs font-bold text-[var(--ink-muted)]">
 					Шаблоны сменности:
 				</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="roster-preset-five-day"
-					className="roster-btn roster-btn-secondary"
 					onClick={() => onApplyPreset("five_day", "Пятидневка")}
-					style={{
-						minHeight: "34px",
-						height: "34px",
-						padding: "0.25rem 0.75rem",
-						fontSize: "0.8125rem",
-					}}
 					title="Пятидневка (Пн–Пт) для врачей и кресел"
 				>
-					<span>Пятидневка</span>
-				</button>
-				<button
-					type="button"
+					Пятидневка
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="roster-preset-two-two"
-					className="roster-btn roster-btn-secondary"
 					onClick={() => onApplyPreset("two_two", "2/2")}
-					style={{
-						minHeight: "34px",
-						height: "34px",
-						padding: "0.25rem 0.75rem",
-						fontSize: "0.8125rem",
-					}}
 					title="Сменный график 2 через 2 дня"
 				>
-					<span>2/2</span>
-				</button>
-				<button
-					type="button"
+					2/2
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="roster-preset-morning"
-					className="roster-btn roster-btn-secondary"
 					onClick={() => onApplyPreset("morning", "Утро 08:00–14:00")}
-					style={{
-						minHeight: "34px",
-						height: "34px",
-						padding: "0.25rem 0.75rem",
-						fontSize: "0.8125rem",
-					}}
 					title="Утренние смены 08:00–14:00"
 				>
-					<span>Утро 08:00–14:00</span>
-				</button>
-				<button
-					type="button"
+					Утро 08:00–14:00
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="roster-preset-evening"
-					className="roster-btn roster-btn-secondary"
 					onClick={() => onApplyPreset("evening", "Вечер 14:00–20:00")}
-					style={{
-						minHeight: "34px",
-						height: "34px",
-						padding: "0.25rem 0.75rem",
-						fontSize: "0.8125rem",
-					}}
 					title="Вечерние смены 14:00–20:00"
 				>
-					<span>Вечер 14:00–20:00</span>
-				</button>
-				<button
-					type="button"
+					Вечер 14:00–20:00
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="roster-preset-full-day"
-					className="roster-btn roster-btn-secondary"
 					onClick={() => onApplyPreset("full_day", "Полный день 08:00–20:00")}
-					style={{
-						minHeight: "34px",
-						height: "34px",
-						padding: "0.25rem 0.75rem",
-						fontSize: "0.8125rem",
-					}}
 					title="Полный рабочий день 08:00–20:00"
 				>
-					<span>Полный день 08:00–20:00</span>
-				</button>
+					Полный день 08:00–20:00
+				</DenteButton>
 				{children}
 			</div>
 		);

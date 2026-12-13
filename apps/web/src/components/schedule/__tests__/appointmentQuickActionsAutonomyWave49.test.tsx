@@ -202,11 +202,11 @@ describe("Wave 49 (Feature 232): Unblocked Communication Actions & Non-blocking 
 
 			const waMatch = html.match(/<button[^>]*data-testid="appointment-action-wa-reminder"[^>]*>/);
 			assert.ok(waMatch, "Must find WA reminder button");
-			assert.equal(waMatch[0].includes("disabled"), false, "WA button must not have disabled attribute");
+			assert.equal(/\sdisabled(?:=""|="true"|[\s>])/.test(waMatch[0]), false, "WA button must not have disabled attribute");
 
 			const smsMatch = html.match(/<button[^>]*data-testid="appointment-action-copy-sms"[^>]*>/);
 			assert.ok(smsMatch, "Must find SMS button");
-			assert.equal(smsMatch[0].includes("disabled"), false, "SMS button must not have disabled attribute");
+			assert.equal(/\sdisabled(?:=""|="true"|[\s>])/.test(smsMatch[0]), false, "SMS button must not have disabled attribute");
 		});
 
 		it("1.6. Satisfies touch target floor >= 44x44px and zero cartoon emojis in rendered HTML (Mandate 8c & 8d)", () => {
@@ -345,7 +345,9 @@ describe("Wave 49 (Feature 232): Unblocked Communication Actions & Non-blocking 
 				Reflect.set(globalThis, "document", prevDoc);
 			}
 			assert.ok(html.includes('data-testid="quick-booking-drawer"'));
-			assert.equal(html.includes("disabled:cursor-not-allowed"), false);
+			const saveBtnMatch = html.match(/<button[^>]*data-testid="quick-drawer-save-btn"[^>]*>/);
+			assert.ok(saveBtnMatch, "Save CTA button must render");
+			assert.equal(/\sdisabled(?:=""|="true"|[\s>])/.test(saveBtnMatch[0]), false, "Save CTA must never be disabled");
 			assert.equal(hasCartoonEmojis(html), false);
 		});
 

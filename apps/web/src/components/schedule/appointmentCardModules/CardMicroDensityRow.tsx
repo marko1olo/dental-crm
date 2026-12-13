@@ -2,6 +2,7 @@ import React from "react";
 import { Stethoscope, Zap } from "lucide-react";
 import type { Appointment, Dashboard, Patient, ScheduleSuggestion } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { AppointmentStatusBadgeSelector } from "../AppointmentPaymentBadges";
@@ -95,15 +96,31 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 
 			<div className="flex items-center gap-1 shrink-0">
 				{displayStatus === "in_treatment" ? (
-					<button type="button" onClick={(e) => { e.stopPropagation(); navigateToVisit(); showToast(`Открыта карта приёма: ${appointmentPatientName}`, "info"); }} className="h-6 px-1.5 rounded-md bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 hover:bg-[var(--primary)] hover:text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-all shrink-0" title="Открыть карту приёма пациента (#visit)" data-testid="appointment-micro-open-visit-btn">
-						<Stethoscope size={11} className="shrink-0" />
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={(e) => { e.stopPropagation(); navigateToVisit(); showToast(`Открыта карта приёма: ${appointmentPatientName}`, "info"); }}
+						className="h-6 min-h-[24px] px-1.5 text-[11px] bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						title="Открыть карту приёма пациента"
+						data-testid="appointment-micro-open-visit-btn"
+						leftIcon={<Stethoscope />}
+					>
 						<span className="hidden sm:inline">Приём</span>
-					</button>
+					</DenteButton>
 				) : (displayStatus === "arrived" || displayStatus === "planned" || displayStatus === "confirmed") ? (
-					<button type="button" disabled={false} aria-busy={isQuickStatusUpdating || undefined} onClick={(e) => { e.stopPropagation(); if (isQuickStatusUpdating) return; void handleQuickStatusChange("in_treatment"); navigateToVisit(); showToast("Пациент в кресле: открыта медицинская карта", "success"); }} className="h-6 px-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-all shrink-0" title="Начать приём в кресле (#visit)" data-testid="appointment-micro-start-visit-btn">
-						<Stethoscope size={11} className="shrink-0" />
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						clinicalAutonomy
+						loading={isQuickStatusUpdating}
+						onClick={(e) => { e.stopPropagation(); if (isQuickStatusUpdating) return; void handleQuickStatusChange("in_treatment"); navigateToVisit(); showToast("Пациент в кресле: открыта медицинская карта", "success"); }}
+						className="h-6 min-h-[24px] px-1.5 text-[11px] bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						title="Начать приём в кресле"
+						data-testid="appointment-micro-start-visit-btn"
+						leftIcon={<Stethoscope />}
+					>
 						<span className="hidden sm:inline">В кресло</span>
-					</button>
+					</DenteButton>
 				) : null}
 				<AppointmentStatusBadgeSelector appointmentId={appointment.id} displayStatus={displayStatus} appointmentLabels={appointmentLabels} isQuickStatusUpdating={isQuickStatusUpdating} isLocked={isLockedStatus} compactMicro={true} onStatusChange={(st) => void handleQuickStatusChange(st)} />
 				<AppointmentCardContextMenu appointment={appointment} dashboard={dashboard} appointmentSuggestions={appointmentSuggestions} appointmentPatient={appointmentPatient} appointmentPatientName={appointmentPatientName} appointmentDoctor={appointmentDoctor} isQuickStatusUpdating={isQuickStatusUpdating} openScheduleSuggestion={openScheduleSuggestion} handleShiftAppointmentTime={handleShiftAppointmentTime} handleQuickStatusChange={handleQuickStatusChange} repeatAppointment={repeatAppointment} copyAppointmentToBuffer={copyAppointmentToBuffer} openAppointmentEditor={openAppointmentEditor} onFreeSlotToWaitlist={effectiveOnFreeSlotToWaitlist} />

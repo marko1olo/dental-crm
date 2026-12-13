@@ -16,9 +16,13 @@
  *    - 0 блокирующих модалок, мгновенное создание с 5-секундным Rollback Toast (Gmail Undo Stack).
  */
 
-import { generateUuidV7, type Appointment } from "@dental/shared";
+import type { Appointment } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import {
+  createNextStageScheduleAppointment,
+  ScheduleSlotConflictError,
+  updateScheduleAppointmentStatus,
+} from "../../services/scheduleApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
   CLINIC_DAY_END_MINUTES,
@@ -336,54 +340,11 @@ export async function createSmartSequentialAppointment(
       window.localStorage?.getItem("dente_offline_autonomy_mode") === "true");
 
   try {
-    const url = `${apiUrlPrefix}/api/appointments/${parentAppointment.id}/next-stage`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: getDenteAuthHeaders({
-        "Content-Type": "application/json",
-        "Idempotency-Key": generateUuidV7(),
-      }),
-      body: JSON.stringify(payload),
-    });
-
     let created: Appointment;
-    if (!res.ok) {
-      if (isDemoOrOffline) {
-        created = {
-          id: `stage-${Date.now()}`,
-          organizationId: "org-default",
-          status: "planned",
-          patientId: payload.patientId,
-          doctorUserId: payload.doctorUserId || null,
-          chairId: payload.chairId || null,
-          startsAt: payload.startsAt,
-          endsAt: payload.endsAt,
-          reason: payload.reason,
-          comment: payload.comment,
-          toothNumber: payload.toothNumber,
-          diagnosisMkb10: payload.diagnosisMkb10,
-          createdAt: new Date().toISOString(),
-        };
-      } else {
-        let message = "Не удалось запланировать следующий этап";
-        try {
-          const errRaw: unknown = await res.json();
-          if (isPlainRecord(errRaw)) {
-            if (typeof errRaw.message === "string" && errRaw.message) {
-              message = errRaw.message;
-            }
-            if (Array.isArray(errRaw.suggestedSlots) && errRaw.suggestedSlots.length > 0) {
-              message += ` (свободно: ${errRaw.suggestedSlots.slice(0, 3).map(String).join(", ")})`;
-            }
-          }
-        } catch (parseErr) {
-          clientLogger.warn("[smartSequentialVisitsEngine] Failed to parse error JSON", parseErr);
-        }
-        showToast(message, "error");
-        return { success: false, error: message };
-      }
-    } else {
-      const data: unknown = await res.json();
+    try {
+      const data = await createNextStageScheduleAppointment(parentAppointment.id, payload, {
+        apiUrlPrefix,
+      });
       const unwrapped = unwrapApiEnvelope(data);
       const apptCandidate =
         isPlainRecord(unwrapped) && isPlainRecord(unwrapped.appointment)
@@ -422,6 +383,31 @@ export async function createSmartSequentialAppointment(
         reason: typeof apptCandidate.reason === "string" || apptCandidate.reason === null ? apptCandidate.reason : payload.reason,
         comment: typeof apptCandidate.comment === "string" || apptCandidate.comment === null ? apptCandidate.comment : payload.comment,
       };
+    } catch (apiErr) {
+      if (isDemoOrOffline) {
+        created = {
+          id: `stage-${Date.now()}`,
+          organizationId: "org-default",
+          status: "planned",
+          patientId: payload.patientId,
+          doctorUserId: payload.doctorUserId || null,
+          chairId: payload.chairId || null,
+          startsAt: payload.startsAt,
+          endsAt: payload.endsAt,
+          reason: payload.reason,
+          comment: payload.comment,
+          toothNumber: payload.toothNumber,
+          diagnosisMkb10: payload.diagnosisMkb10,
+          createdAt: new Date().toISOString(),
+        };
+      } else {
+        let message = apiErr instanceof Error ? apiErr.message : "Не удалось запланировать следующий этап";
+        if (apiErr instanceof ScheduleSlotConflictError && apiErr.suggestedSlots.length > 0) {
+          message += ` (свободно: ${apiErr.suggestedSlots.slice(0, 3).join(", ")})`;
+        }
+        showToast(message, "error");
+        return { success: false, error: message };
+      }
     }
 
     onSuccess?.(created);
@@ -432,23 +418,24 @@ export async function createSmartSequentialAppointment(
       toastText,
       async () => {
         try {
-          const rollbackUrl = `${apiUrlPrefix}/api/appointments/${created.id}/status`;
-          const undoRes = await fetch(rollbackUrl, {
-            method: "PATCH",
-            headers: getDenteAuthHeaders({
-              "Content-Type": "application/json",
-              "Idempotency-Key": generateUuidV7(),
-            }),
-            body: JSON.stringify({ status: "cancelled", reason: "Отмена врачом (Undo)" }),
-          });
-          if (undoRes.ok || isDemoOrOffline) {
+          await updateScheduleAppointmentStatus(
+            created.id,
+            { status: "cancelled", reason: "Отмена врачом (Undo)" },
+            { apiUrlPrefix },
+          );
+          showToast("Визит успешно отменен", "info");
+          onRollback?.(created.id);
+        } catch (undoErr) {
+          clientLogger.warn("[smartSequentialVisitsEngine] Undo next-stage failed", undoErr);
+          if (isDemoOrOffline) {
             showToast("Визит успешно отменен", "info");
             onRollback?.(created.id);
           } else {
-            showToast("Не удалось отменить запись", "warning");
+            showToast(
+              undoErr instanceof Error ? undoErr.message : "Не удалось отменить запись",
+              "warning",
+            );
           }
-        } catch {
-          showToast("Сетевая ошибка при отмене", "error");
         }
       },
       5000,

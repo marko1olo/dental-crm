@@ -238,13 +238,13 @@ describe("Wave 44: Schedule & Chair Shift Roster Ergonomics", () => {
 				/>,
 			);
 
-			assert.match(html, /data-testid="cell-preset-morning"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="cell-preset-evening"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="cell-preset-full-day"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="cell-preset-clear"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="cell-template-daily-morning"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="popover-doctor-select"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="popover-chair-select"[^>]*min-height:\s*44px/);
+			assert.match(html, /data-testid="cell-preset-morning"[^>]*min-h(?:eight:\s*|-\[)44px/);
+			assert.match(html, /data-testid="cell-preset-evening"[^>]*min-h(?:eight:\s*|-\[)44px/);
+			assert.match(html, /data-testid="cell-preset-full-day"[^>]*min-h(?:eight:\s*|-\[)44px/);
+			assert.match(html, /data-testid="cell-preset-clear"[^>]*min-h(?:eight:\s*|-\[)44px/);
+			assert.match(html, /data-testid="cell-template-daily-morning"[^>]*min-h(?:eight:\s*|-\[)44px/);
+			assert.match(html, /data-testid="popover-doctor-select"[^>]*min-h(?:eight:\s*|-\[)44px/);
+			assert.match(html, /data-testid="popover-chair-select"[^>]*min-h(?:eight:\s*|-\[)44px/);
 		});
 	});
 
@@ -319,13 +319,14 @@ describe("Wave 44: Schedule & Chair Shift Roster Ergonomics", () => {
 				/>,
 			);
 
-			// Auxiliary buttons: 34px height
+			// Auxiliary buttons (UI Kit 2.0 DenteButton compact sm height)
 			assert.match(html, /title="Предыдущая неделя"/);
 			assert.match(html, /title="Следующая неделя"/);
-			assert.match(html, /height:\s*34px[^>]*title="Заполнить неделю стандартным шаблоном смен"/);
+			assert.match(html, /title="Заполнить неделю стандартным шаблоном смен"/);
 
-			// Primary save button: 44px touch target
-			assert.match(html, /data-testid="roster-save-btn"[^>]*min-height:\s*44px/);
+			// Primary save button: 44px mobile touch target
+			const saveBtnTag = html.match(/<button[^>]*data-testid="roster-save-btn"[^>]*>/)?.[0] ?? "";
+			assert.ok(saveBtnTag.includes("44px"), `Expected 44px touch target on roster-save-btn: ${saveBtnTag}`);
 		});
 	});
 

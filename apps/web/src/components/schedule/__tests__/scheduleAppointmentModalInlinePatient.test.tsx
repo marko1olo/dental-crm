@@ -169,10 +169,9 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			document.body,
 			"appointment-patient-mode-select",
 		);
-		const modeCreateBtn = findNodeByTestId(
-			document.body,
-			"appointment-patient-mode-create",
-		);
+		const modeCreateBtn =
+			findNodeByTestId(document.body, "quick-booking-new-patient-toggle") ??
+			findNodeByTestId(document.body, "appointment-patient-mode-create");
 
 		assert.equal(modeSelectBtn?.tagName.toLowerCase(), "button");
 		assert.equal(modeCreateBtn?.tagName.toLowerCase(), "button");
@@ -181,8 +180,8 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			"appointment-patient-mode-select",
 		);
 		assert.equal(
-			modeCreateBtn?.getAttribute("data-legacy-testid") ?? modeCreateBtn?.getAttribute("data-testid"),
-			"appointment-patient-mode-create",
+			modeCreateBtn?.getAttribute("data-testid"),
+			"quick-booking-new-patient-toggle",
 		);
 	});
 
@@ -213,10 +212,9 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 			);
 		});
 
-		const modeCreateBtn = findNodeByTestId(
-			document.body,
-			"appointment-patient-mode-create",
-		);
+		const modeCreateBtn =
+			findNodeByTestId(document.body, "quick-booking-new-patient-toggle") ??
+			findNodeByTestId(document.body, "appointment-patient-mode-create");
 		assert.ok(modeCreateBtn);
 
 		await clickNode(modeCreateBtn);
@@ -286,10 +284,9 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 		});
 
 		// 1. Switch to create mode
-		const modeCreateBtn = findNodeByTestId(
-			document.body,
-			"appointment-patient-mode-create",
-		);
+		const modeCreateBtn =
+			findNodeByTestId(document.body, "quick-booking-new-patient-toggle") ??
+			findNodeByTestId(document.body, "appointment-patient-mode-create");
 		await clickNode(modeCreateBtn);
 
 		// 2. Type patient name and phone
@@ -351,10 +348,9 @@ describe("1. AppointmentModal: Inline Quick Patient Mode (Mandates 8e, 8k)", () 
 		});
 
 		// Switch to create mode and fill name
-		const modeCreateBtn = findNodeByTestId(
-			document.body,
-			"appointment-patient-mode-create",
-		);
+		const modeCreateBtn =
+			findNodeByTestId(document.body, "quick-booking-new-patient-toggle") ??
+			findNodeByTestId(document.body, "appointment-patient-mode-create");
 		await clickNode(modeCreateBtn);
 
 		const nameInput = findNodeByTestId(

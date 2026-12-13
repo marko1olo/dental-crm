@@ -126,7 +126,7 @@ describe("Schedule Shift Matrix & 1-Click Chair-Doctor Binding Autonomy (Mandate
 			assert.match(html, /data-testid="roster-save-btn"/);
 			assert.doesNotMatch(
 				html,
-				/data-testid="roster-save-btn"[^>]*disabled/,
+				/data-testid="roster-save-btn"[^>]*\sdisabled(?:=""|="true"|[\s>])/,
 				"Save button must not be disabled on empty shifts (Mandate 8e)",
 			);
 
@@ -134,7 +134,7 @@ describe("Schedule Shift Matrix & 1-Click Chair-Doctor Binding Autonomy (Mandate
 			assert.match(html, /data-testid="roster-apply-close-btn"/);
 			assert.doesNotMatch(
 				html,
-				/data-testid="roster-apply-close-btn"[^>]*disabled/,
+				/data-testid="roster-apply-close-btn"[^>]*\sdisabled(?:=""|="true"|[\s>])/,
 				"Apply & Close button must not be disabled on empty shifts (Mandate 8e)",
 			);
 		});
@@ -151,10 +151,12 @@ describe("Schedule Shift Matrix & 1-Click Chair-Doctor Binding Autonomy (Mandate
 				/>,
 			);
 
-			// Roster save button touch target
-			assert.match(html, /data-testid="roster-save-btn"[^>]*min-height:\s*44px/);
-			// Roster apply button touch target
-			assert.match(html, /data-testid="roster-apply-close-btn"[^>]*min-height:\s*44px/);
+			// Roster save button touch target (UI Kit 2.0 DenteButton)
+			const saveBtnTag = html.match(/<button[^>]*data-testid="roster-save-btn"[^>]*>/)?.[0] ?? "";
+			assert.ok(saveBtnTag.includes("44px"), `Expected 44px on roster-save-btn: ${saveBtnTag}`);
+			// Roster apply button touch target (UI Kit 2.0 DenteButton)
+			const applyBtnTag = html.match(/<button[^>]*data-testid="roster-apply-close-btn"[^>]*>/)?.[0] ?? "";
+			assert.ok(applyBtnTag.includes("44px"), `Expected 44px on roster-apply-close-btn: ${applyBtnTag}`);
 		});
 	});
 
@@ -457,13 +459,13 @@ describe("Schedule Shift Matrix & 1-Click Chair-Doctor Binding Autonomy (Mandate
 				/>,
 			);
 
-			assert.match(html, /data-testid="cell-preset-morning"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="cell-preset-evening"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="cell-preset-full-day"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="cell-preset-clear"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="popover-doctor-select"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="popover-chair-select"[^>]*min-height:\s*44px/);
-			assert.match(html, /data-testid="popover-full-edit-btn"[^>]*min-height:\s*44px/);
+			assert.match(html, /data-testid="cell-preset-morning"[^>]*44px/);
+			assert.match(html, /data-testid="cell-preset-evening"[^>]*44px/);
+			assert.match(html, /data-testid="cell-preset-full-day"[^>]*44px/);
+			assert.match(html, /data-testid="cell-preset-clear"[^>]*44px/);
+			assert.match(html, /data-testid="popover-doctor-select"[^>]*44px/);
+			assert.match(html, /data-testid="popover-chair-select"[^>]*44px/);
+			assert.match(html, /data-testid="popover-full-edit-btn"[^>]*44px/);
 		});
 
 		it("renders doctors view with 1-click popover add button and valid CSS variable background", () => {

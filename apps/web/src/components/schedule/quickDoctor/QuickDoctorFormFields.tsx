@@ -3,9 +3,9 @@
  */
 
 import React from "react";
-import { Phone, Pin, Stethoscope } from "lucide-react";
-import { DentalChairUnit } from "../../icons/DentalIcons";
+import { Phone, Pin } from "lucide-react";
 import { dentalSpecialtySchema, type DentalSpecialty } from "@dental/shared";
+import { DenteInput, DenteSelect } from "../../ui";
 import { QUICK_DOCTOR_SPECIALTIES, formatDoctorShortName } from "./quickDoctorTypes";
 
 interface QuickDoctorFormFieldsProps {
@@ -25,17 +25,30 @@ export function QuickDoctorFormFields({
 	fullName, setFullName, specialty, setSpecialty, phone, setPhone,
 	preferredChairId, setPreferredChairId, activeChairs, defaultDoctorName,
 }: QuickDoctorFormFieldsProps) {
+	const specialtyOptions = QUICK_DOCTOR_SPECIALTIES.map((spec) => ({
+		value: spec.id,
+		label: spec.label,
+	}));
+	const chairOptions = [
+		{ value: "", label: "Без закрепления (по выбору)" },
+		...activeChairs.map((ch) => ({
+			value: ch.id,
+			label: `${ch.name}${ch.room ? ` (${ch.room})` : ""}`,
+		})),
+	];
+
 	return (
 		<>
 			<div className="space-y-1.5">
-				<label htmlFor="quick-doctor-name" className="block text-xs font-semibold text-[var(--ink-muted)]">
-					ФИО врача *
-				</label>
-				<input
-					id="quick-doctor-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)}
+				<DenteInput
+					id="quick-doctor-name"
+					label="ФИО врача *"
+					type="text"
+					value={fullName}
+					onChange={(e) => setFullName(e.target.value)}
 					placeholder="Например: Иванов Иван Иванович"
-					className="w-full h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-medium focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none transition-all"
-					data-testid="quick-doctor-name" autoFocus
+					data-testid="quick-doctor-name"
+					autoFocus
 				/>
 				<p className="text-[11px] text-[var(--ink-muted)]">
 					Короткое имя для карточки:{" "}
@@ -45,55 +58,40 @@ export function QuickDoctorFormFields({
 				</p>
 			</div>
 
-			<div className="space-y-1.5">
-				<label htmlFor="quick-doctor-specialty" className="block text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-					<Stethoscope className="w-3.5 h-3.5 text-[var(--primary)]" />
-					<span>Специальность *</span>
-				</label>
-				<select
-					id="quick-doctor-specialty" value={specialty} onChange={(e) => {
-						const parsed = dentalSpecialtySchema.safeParse(e.target.value);
-						if (parsed.success) {
-							setSpecialty(parsed.data);
-						}
-					}}
-					className="w-full h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-medium focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none transition-all cursor-pointer"
-					data-testid="quick-doctor-specialty"
-				>
-					{QUICK_DOCTOR_SPECIALTIES.map((spec) => (
-						<option key={spec.id} value={spec.id}>{spec.label}</option>
-					))}
-				</select>
-			</div>
+			<DenteSelect
+				id="quick-doctor-specialty"
+				label="Специальность *"
+				value={specialty}
+				onChange={(val) => {
+					const parsed = dentalSpecialtySchema.safeParse(val);
+					if (parsed.success) {
+						setSpecialty(parsed.data);
+					}
+				}}
+				options={specialtyOptions}
+				testId="quick-doctor-specialty"
+			/>
+
+			<DenteInput
+				id="quick-doctor-phone"
+				label="Телефон (опционально)"
+				type="tel"
+				leftIcon={<Phone className="w-3.5 h-3.5" />}
+				value={phone}
+				onChange={(e) => setPhone(e.target.value)}
+				placeholder="+7 (___) ___-__-__"
+				data-testid="quick-doctor-phone"
+			/>
 
 			<div className="space-y-1.5">
-				<label htmlFor="quick-doctor-phone" className="block text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-					<Phone className="w-3.5 h-3.5 text-[var(--primary)]" />
-					<span>Телефон (опционально)</span>
-				</label>
-				<input
-					id="quick-doctor-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
-					placeholder="+7 (___) ___-__-__"
-					className="w-full h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-medium focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none transition-all"
-					data-testid="quick-doctor-phone"
+				<DenteSelect
+					id="quick-doctor-preferred-chair"
+					label="Закрепленное кресло"
+					value={preferredChairId}
+					onChange={setPreferredChairId}
+					options={chairOptions}
+					testId="quick-doctor-preferred-chair"
 				/>
-			</div>
-
-			<div className="space-y-1.5">
-				<label htmlFor="quick-doctor-preferred-chair" className="block text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-					<DentalChairUnit className="w-3.5 h-3.5 text-[var(--primary)]" />
-					<span>Закрепленное кресло</span>
-				</label>
-				<select
-					id="quick-doctor-preferred-chair" value={preferredChairId} onChange={(e) => setPreferredChairId(e.target.value)}
-					className="w-full h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-medium focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none transition-all cursor-pointer"
-					data-testid="quick-doctor-preferred-chair"
-				>
-					<option value="">-- Без закрепления (по выбору) --</option>
-					{activeChairs.map((ch) => (
-						<option key={ch.id} value={ch.id}>{ch.name} {ch.room ? `(${ch.room})` : ""}</option>
-					))}
-				</select>
 				<p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1">
 					<Pin className="w-3 h-3 text-[var(--primary)] shrink-0" />
 					<span>При выборе этого врача в записи кресло подставится автоматически</span>

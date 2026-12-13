@@ -107,7 +107,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
 
   return (
     <div
-      className="schedule-current-time-indicator pointer-events-none z-0 relative w-full flex items-center select-none"
+      className="schedule-current-time-indicator pointer-events-none z-[2] relative w-full flex items-center select-none"
       style={{
         gridColumn: "1 / -1",
         gridRow: indicatorLayout.rowIndex,

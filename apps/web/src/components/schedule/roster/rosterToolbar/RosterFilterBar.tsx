@@ -4,8 +4,18 @@
  * Filters: Chairs, Doctors, Specialties (Therapist, Orthopedist, Surgeon)
  */
 
-import React from "react";
+import React, { useMemo } from "react";
+import { DenteSelect } from "../../../ui";
 import type { RosterFilterBarProps } from "./types";
+
+const SPECIALTY_OPTIONS = [
+	{ value: "all", label: "Все специальности" },
+	{ value: "therapist", label: "Терапевт" },
+	{ value: "orthopedist", label: "Ортопед" },
+	{ value: "surgeon", label: "Хирург" },
+	{ value: "orthodontist", label: "Ортодонт" },
+	{ value: "hygienist", label: "Гигиенист" },
+];
 
 export const RosterFilterBar: React.FC<RosterFilterBarProps> = React.memo(
 	function RosterFilterBar({
@@ -19,96 +29,62 @@ export const RosterFilterBar: React.FC<RosterFilterBarProps> = React.memo(
 		specialtyFilter,
 		onSelectSpecialty,
 	}) {
+		const doctorOptions = useMemo(
+			() => doctors.map((d) => ({ value: d.id, label: d.shortName || d.fullName })),
+			[doctors],
+		);
+
+		const chairOptions = useMemo(
+			() =>
+				allChairs.map((ch) => ({
+					value: `${ch.cabinetId}:::${ch.chairId}`,
+					label: `${ch.cabinetName} — ${ch.chairName}`,
+				})),
+			[allChairs],
+		);
+
 		if (!hasTemplateHandler) {
 			return null;
 		}
 
 		return (
-			<div
-				style={{
-					display: "inline-flex",
-					alignItems: "center",
-					gap: "0.5rem",
-					borderLeft: "1px solid var(--line)",
-					paddingLeft: "0.75rem",
-					marginLeft: "0.25rem",
-				}}
-			>
+			<div className="inline-flex flex-wrap items-center gap-2 border-l border-[var(--line)] pl-3 ml-1">
 				{specialtyFilter !== undefined && onSelectSpecialty && (
 					<>
-						<span
-							style={{
-								fontSize: "0.75rem",
-								fontWeight: 600,
-								color: "var(--ink-muted)",
-							}}
-						>
+						<span className="text-xs font-semibold text-[var(--ink-muted)]">
 							Специальность:
 						</span>
-						<select
+						<DenteSelect
 							value={specialtyFilter}
-							onChange={(e) => onSelectSpecialty(e.target.value)}
-							className="roster-select h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium outline-none focus:border-[var(--primary)]"
-							title="Фильтр врачей по специальности"
-						>
-							<option value="all">Все специальности</option>
-							<option value="therapist">Терапевт</option>
-							<option value="orthopedist">Ортопед</option>
-							<option value="surgeon">Хирург</option>
-							<option value="orthodontist">Ортодонт</option>
-							<option value="hygienist">Гигиенист</option>
-						</select>
+							onChange={onSelectSpecialty}
+							options={SPECIALTY_OPTIONS}
+							ariaLabel="Фильтр врачей по специальности"
+							className="w-40"
+						/>
 					</>
 				)}
 
-				<span
-					style={{
-						fontSize: "0.75rem",
-						fontWeight: 600,
-						color: "var(--ink-muted)",
-					}}
-				>
-					Врач:
-				</span>
-				<select
-					data-testid="toolbar-doctor-select"
+				<span className="text-xs font-semibold text-[var(--ink-muted)]">Врач:</span>
+				<DenteSelect
+					testId="toolbar-doctor-select"
 					value={selectedDoctorId}
-					onChange={(e) => onSelectDoctorId(e.target.value)}
-					className="roster-select h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium outline-none focus:border-[var(--primary)]"
-					title="Выбрать врача для шаблона закрепления"
-				>
-					{doctors.map((d) => (
-						<option key={d.id} value={d.id}>
-							{d.shortName || d.fullName}
-						</option>
-					))}
-				</select>
-				<span
-					style={{
-						fontSize: "0.75rem",
-						fontWeight: 600,
-						color: "var(--ink-muted)",
-						marginLeft: "0.25rem",
-					}}
-				>
+					onChange={onSelectDoctorId}
+					options={doctorOptions}
+					ariaLabel="Выбрать врача для шаблона закрепления"
+					className="w-40"
+				/>
+
+				<span className="text-xs font-semibold text-[var(--ink-muted)] ml-1">
 					Кресло:
 				</span>
-				<select
-					data-testid="toolbar-chair-select"
+				<DenteSelect
+					testId="toolbar-chair-select"
 					value={selectedChairKey}
-					onChange={(e) => onSelectChairKey(e.target.value)}
-					className="roster-select h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium outline-none focus:border-[var(--primary)]"
-					title="Выбрать кресло и кабинет"
-				>
-					{allChairs.map((ch) => (
-						<option
-							key={`${ch.cabinetId}:::${ch.chairId}`}
-							value={`${ch.cabinetId}:::${ch.chairId}`}
-						>
-							{ch.cabinetName} — {ch.chairName}
-						</option>
-					))}
-				</select>
+					onChange={onSelectChairKey}
+					options={chairOptions}
+					ariaLabel="Выбрать кресло и кабинет"
+					className="w-48"
+				/>
 			</div>
 		);
 	},

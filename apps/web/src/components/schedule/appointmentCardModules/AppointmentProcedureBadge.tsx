@@ -113,8 +113,12 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 
 	const labBadge = resolveScheduleLabBadgeDisplay(labStatusInfo, labSlaAlert);
 
+	const nonDuplicateTeeth = teethList.filter(
+		(tooth) => !new RegExp(`(^|[^\\d])${String(tooth).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\d]|$)`).test(procedureLabel),
+	);
+
 	const hasBadges = Boolean(
-		teethList.length > 0 ||
+		nonDuplicateTeeth.length > 0 ||
 		docTheme ||
 		hasTreatmentPlan ||
 		(a?.comment && /онлайн|виджет|online|сайт/i.test(a.comment)) ||
@@ -143,11 +147,11 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 			{/* Badges Container */}
 			{hasBadges && (
 				<div className="flex items-center gap-1 min-w-0 w-full flex-wrap">
-					{/* FDI Tooth Formula Badges */}
-					{teethList.map((tooth) => (
+					{/* FDI Tooth Formula Badges (deduplicated against procedureLabel) */}
+					{nonDuplicateTeeth.map((tooth) => (
 						<span
 							key={tooth}
-							className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[var(--teal)]/10 text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/30 shrink-0"
+							className="px-1.5 py-0.5 rounded text-xs leading-4 font-bold bg-[var(--teal)]/10 text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/30 shrink-0"
 							title={`Зуб по формуле FDI: ${tooth}`}
 						>
 							Зуб {tooth}
@@ -157,7 +161,7 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 					{/* Doctor Specialty Theme Badge */}
 					{docTheme && (
 						<span
-							className={`text-[9px] px-1 py-0.5 rounded border shrink-0 font-bold ${docTheme.badgeClass}`}
+							className={`text-xs leading-4 px-1.5 py-0.5 rounded border shrink-0 font-bold ${docTheme.badgeClass}`}
 							title={`Специализация врача: ${docTheme.label}`}
 							data-testid={`card-specialty-badge-${a.id}`}
 						>

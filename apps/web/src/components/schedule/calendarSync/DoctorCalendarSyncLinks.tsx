@@ -13,6 +13,7 @@ import {
 	Smartphone,
 } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface CalendarFeedData {
 	doctorId: string;
@@ -61,33 +62,32 @@ export function DoctorCalendarSyncLinks({
 						Версия ключа: v{feedData.tokenVersion}
 					</span>
 				</div>
-				<div className="flex gap-2">
-					<input
+				<div className="flex gap-2 items-center">
+					<DenteInput
 						id="calendar-feed-url-input"
 						type="text"
 						readOnly
 						value={webcalUrl || fullFeedUrl}
-						className="flex-1 min-h-[44px] px-3 font-mono text-xs rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] select-all focus:outline-hidden"
+						containerClassName="flex-1"
+						className="font-mono text-xs select-all"
 						data-testid="calendar-feed-url-input"
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={() => onCopy(webcalUrl || fullFeedUrl, "feed")}
-						className="min-h-[44px] px-4 rounded-xl font-medium text-xs bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] flex items-center gap-1.5 transition-all cursor-pointer shrink-0 shadow-2xs active:scale-95"
+						leftIcon={
+							copiedKey === "feed" ? (
+								<Check className="w-4 h-4" />
+							) : (
+								<Copy className="w-4 h-4" />
+							)
+						}
 						data-testid="copy-calendar-link-btn"
 					>
-						{copiedKey === "feed" ? (
-							<>
-								<Check className="w-4 h-4 text-emerald-300" />
-								<span>Скопировано</span>
-							</>
-						) : (
-							<>
-								<Copy className="w-4 h-4" />
-								<span>Копировать</span>
-							</>
-						)}
-					</button>
+						{copiedKey === "feed" ? "Скопировано" : "Копировать"}
+					</DenteButton>
 				</div>
 			</div>
 

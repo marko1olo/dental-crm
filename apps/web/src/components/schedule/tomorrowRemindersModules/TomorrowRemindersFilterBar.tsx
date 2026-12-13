@@ -1,6 +1,6 @@
 import React from "react";
 import { Search } from "lucide-react";
-import { DenteSegmented } from "../../ui";
+import { DenteInput, DenteSegmented } from "../../ui";
 import type { ReminderChannel } from "../tomorrowRemindersEngine";
 
 interface TomorrowRemindersFilterBarProps {
@@ -25,16 +25,14 @@ export function TomorrowRemindersFilterBar({
 
 	return (
 		<div className="p-3 sm:p-4 border-b border-[var(--line)] bg-[var(--paper)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-			<div className="relative w-full sm:w-72">
-				<Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
-				<input
-					type="text"
-					value={searchQuery}
-					onChange={(e) => setSearchQuery(e.target.value)}
-					placeholder="Поиск по пациенту, телефону, врачу..."
-					className="w-full h-9 max-md:h-11 max-md:min-h-[44px] pl-9 pr-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs max-md:text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-				/>
-			</div>
+			<DenteInput
+				value={searchQuery}
+				onChange={(e) => setSearchQuery(e.target.value)}
+				onClear={() => setSearchQuery("")}
+				leftIcon={<Search />}
+				placeholder="Поиск по пациенту, телефону, врачу..."
+				containerClassName="w-full sm:w-72"
+			/>
 
 			<DenteSegmented<"all" | ReminderChannel>
 				size="sm"

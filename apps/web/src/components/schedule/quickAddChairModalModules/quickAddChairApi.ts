@@ -1,7 +1,5 @@
-import { generateUuidV7 } from "@dental/shared";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { saveScheduleChair } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { useSettingsStore } from "../../../store/settings";
 import { showToast } from "../../GlobalToast";
 import type { QuickAddChairData } from "./types";
 
@@ -24,38 +22,26 @@ export async function submitChairData(params: {
 			await Promise.resolve(onAddChair(payload));
 			onClose();
 		} else {
-			const endpoint = isEditMode && initialData?.id
-				? `/api/settings/chairs/${initialData.id}`
-				: "/api/settings/chairs";
-			const adminSecret = useSettingsStore.getState().settingsAdminSecretSession;
-			const res = await fetch(endpoint, {
-				method: isEditMode ? "PUT" : "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					adminSecret,
-				),
-				body: JSON.stringify({
+			await saveScheduleChair(
+				{
 					name: payload.name,
 					room: payload.room,
 					specialization: payload.specialization,
 					color: payload.color,
 					active: payload.isActive,
 					defaultDoctorId: payload.defaultDoctorId,
-				}),
-			});
-			if (!res.ok) {
-				clientLogger.warn("[quickAddChairApi] Ошибка сохранения кресла:", res.status);
-				showToast(`Не удалось сохранить кресло (${res.status})`, "error", 4000);
-				return;
-			}
+				},
+				isEditMode ? initialData?.id : undefined,
+			);
 			onClose();
 		}
 	} catch (err) {
-		clientLogger.warn("[quickAddChairApi] Сетевая ошибка сохранения кресла:", err);
-		showToast("Ошибка сети при сохранении кресла", "error", 4000);
+		clientLogger.warn("[quickAddChairApi] Ошибка сохранения кресла:", err);
+		showToast(
+			err instanceof Error ? err.message : "Ошибка сети при сохранении кресла",
+			"error",
+			4000,
+		);
 	}
 }
 
@@ -91,34 +77,22 @@ export async function duplicateChairData(params: {
 			await Promise.resolve(onAddChair(payload));
 			onClose();
 		} else {
-			const adminSecret = useSettingsStore.getState().settingsAdminSecretSession;
-			const res = await fetch("/api/settings/chairs", {
-				method: "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					adminSecret,
-				),
-				body: JSON.stringify({
-					name: payload.name,
-					room: payload.room,
-					specialization: payload.specialization,
-					color: payload.color,
-					active: payload.isActive,
-					defaultDoctorId: payload.defaultDoctorId,
-				}),
+			await saveScheduleChair({
+				name: payload.name,
+				room: payload.room,
+				specialization: payload.specialization,
+				color: payload.color,
+				active: payload.isActive,
+				defaultDoctorId: payload.defaultDoctorId,
 			});
-			if (!res.ok) {
-				clientLogger.warn("[quickAddChairApi] Ошибка дублирования кресла:", res.status);
-				showToast(`Не удалось создать копию кресла (${res.status})`, "error", 4000);
-				return;
-			}
 			onClose();
 		}
 	} catch (err) {
-		clientLogger.warn("[quickAddChairApi] Сетевая ошибка дублирования кресла:", err);
-		showToast("Ошибка сети при дублировании кресла", "error", 4000);
+		clientLogger.warn("[quickAddChairApi] Ошибка дублирования кресла:", err);
+		showToast(
+			err instanceof Error ? err.message : "Ошибка сети при дублировании кресла",
+			"error",
+			4000,
+		);
 	}
 }

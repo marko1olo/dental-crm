@@ -2,6 +2,7 @@ import { CreditCard, FileText, Printer } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { printBlankMedicalContract } from "../../patients/blankContractPrint";
 import { AppointmentScheduleOpsButtons } from "./AppointmentScheduleOpsButtons";
 import type { AppointmentCardContextMenuProps } from "./types";
@@ -10,9 +11,6 @@ import { emitClinicEvent } from "../../../lib/clinicEventBus";
 interface OpsProps extends AppointmentCardContextMenuProps {
 	readonly onClose: () => void;
 }
-
-const itemBtn =
-	"w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer";
 
 export function OperationsMenuSection({
 	appointment,
@@ -57,37 +55,43 @@ export function OperationsMenuSection({
 			<div className="px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)] border-t border-[var(--line)] mt-1 pt-1">
 				Операции с приемом
 			</div>
-			<button
-				type="button"
-				className={itemBtn}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-start text-[var(--ink)]"
 				role="menuitem"
 				onClick={onOpenCard}
 				title="Открыть медицинскую карту пациента"
+				leftIcon={<FileText />}
 			>
-				<FileText size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Медицинская карта</span>
-			</button>
-			<button
-				type="button"
-				className={itemBtn}
+				Медицинская карта
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-start text-[var(--ink)]"
 				role="menuitem"
 				data-testid="appointment-card-print-blank-contract-btn"
 				onClick={onPrintContract}
-				title="Распечатать пустой договор со строками _______ для пациента"
+				title="Распечатать пустой договор со строками для пациента"
+				leftIcon={<Printer />}
 			>
-				<Printer size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Печать бланка договора (_______)</span>
-			</button>
-			<button
-				type="button"
-				className={itemBtn}
+				Печать бланка договора
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="justify-start text-[var(--ink)]"
 				role="menuitem"
 				onClick={onOpenPayment}
 				title="Перейти в кассу для расчёта"
+				leftIcon={<CreditCard />}
 			>
-				<CreditCard size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Принять оплату / Касса</span>
-			</button>
+				Принять оплату / Касса
+			</DenteButton>
 			<AppointmentScheduleOpsButtons
 				appointment={appointment}
 				repeatAppointment={repeatAppointment}

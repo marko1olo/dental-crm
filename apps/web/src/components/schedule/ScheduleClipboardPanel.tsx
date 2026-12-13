@@ -1,5 +1,5 @@
-import React from "react";
-import { useState } from "react";
+import React, { useState } from "react";
+import { DenteDateInput } from "../ui";
 import type { ScheduleClipboardPanelProps } from "./clipboard/clipboardTypes";
 import { ScheduleClipboardHeading } from "./clipboard/ScheduleClipboardHeading";
 import { ScheduleClipboardNotices } from "./clipboard/ScheduleClipboardNotices";
@@ -24,22 +24,15 @@ export const ScheduleClipboardPanel: React.FC<ScheduleClipboardPanelProps> = ({
 
 	return (
 		<section
-			className="panel ops-panel"
+			className={[
+				"panel ops-panel fixed bottom-4 right-4 z-50 w-[min(380px,calc(100%-32px))]",
+				"rounded-xl border border-[var(--line-strong)] bg-[var(--paper)] shadow-2xl",
+				"transition-[max-height] duration-300 ease-out",
+				isCollapsed
+					? "max-h-[60px] overflow-y-hidden"
+					: "max-h-[min(500px,calc(100dvh-48px))] overflow-y-auto",
+			].join(" ")}
 			data-testid="schedule-clipboard-panel"
-			style={{
-				position: "fixed",
-				bottom: "min(24px, 16px)",
-				right: "min(24px, 16px)",
-				width: "min(380px, calc(100% - 32px))",
-				maxHeight: isCollapsed ? "60px" : "min(500px, calc(100dvh - 48px))",
-				overflowY: isCollapsed ? "hidden" : "auto",
-				zIndex: 1000,
-				boxShadow: "0 8px 30px rgba(0,0,0,0.2)",
-				transition: "max-height 0.3s ease",
-				border: "1px solid var(--line-strong)",
-				backgroundColor: "var(--surface)",
-				borderRadius: "12px",
-			}}
 		>
 			<ScheduleClipboardHeading
 				isCollapsed={isCollapsed}
@@ -56,24 +49,15 @@ export const ScheduleClipboardPanel: React.FC<ScheduleClipboardPanelProps> = ({
 
 			{!error && items.length > 0 ? (
 				<>
-					<label
-						className="ops-field"
-						style={{ display: "block", marginBottom: "12px" }}
-					>
-						<span className="ops-note">Время вставки для выбранной строки</span>
-						<input
-							type="datetime-local"
+					<div className="mb-3 max-w-[280px]">
+						<DenteDateInput
+							mode="datetime-local"
+							label="Время вставки для выбранной строки"
 							value={pasteStartsAt}
-							onChange={(e) => setPasteStartsAt(e.target.value)}
+							onChange={setPasteStartsAt}
 							data-testid="schedule-clipboard-paste-starts-at"
-							style={{
-								display: "block",
-								width: "100%",
-								maxWidth: "280px",
-								marginTop: "4px",
-							}}
 						/>
-					</label>
+					</div>
 
 					<ScheduleClipboardTable
 						items={items}

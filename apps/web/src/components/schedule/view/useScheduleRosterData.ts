@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { generateUuidV7, type Appointment, type Dashboard } from "@dental/shared";
+import type { Appointment, Dashboard } from "@dental/shared";
+import { fetchScheduleShifts, saveScheduleShifts } from "../../../services/scheduleApi";
 import {
   safeLocalStorageGetItem,
   safeLocalStorageSetItem,
@@ -68,20 +69,13 @@ export function useScheduleRosterData({
     async function hydratePersistedShifts() {
       try {
         if (typeof fetch === "undefined") return;
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json",
-          ...(auth?.denteClinicalMutationHeaders
+        const rawShifts = await fetchScheduleShifts({
+          headers: auth?.denteClinicalMutationHeaders
             ? auth.denteClinicalMutationHeaders()
-            : {}),
-        };
-        const res = await fetch("/api/schedule/shifts", { headers });
-        if (!res.ok) {
-          logger.warn("[ScheduleView] /api/schedule/shifts returned non-OK status:", res.status);
-          return;
-        }
-        const data: unknown = await res.json();
-        if (isMounted && isPlainRecord(data) && Array.isArray(data.shifts)) {
-          const shifts = data.shifts.filter(isDoctorShift);
+            : undefined,
+        });
+        if (isMounted) {
+          const shifts = rawShifts.filter(isDoctorShift);
           if (shifts.length > 0) {
             try {
               safeLocalStorageSetItem(
@@ -147,26 +141,21 @@ export function useScheduleRosterData({
     }
     try {
       if (typeof fetch !== "undefined") {
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json",
-          "Idempotency-Key": generateUuidV7(),
-          ...(auth?.denteClinicalMutationHeaders
-            ? auth.denteClinicalMutationHeaders()
-            : {}),
-        };
-        const res = await fetch("/api/schedule/shifts", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ shifts }),
-        });
-        if (!res.ok) {
-          logger.warn("[ScheduleView] Roster shift save failed with HTTP", res.status);
-          showToast("Не удалось сохранить график смен врачей", "error");
-        }
+        await saveScheduleShifts(
+          { shifts },
+          {
+            headers: auth?.denteClinicalMutationHeaders
+              ? auth.denteClinicalMutationHeaders()
+              : undefined,
+          },
+        );
       }
     } catch (apiErr: unknown) {
       logger.warn("[ScheduleView] Error saving shifts to API:", apiErr);
-      showToast("Ошибка сети при сохранении графика смен", "error");
+      showToast(
+        apiErr instanceof Error ? apiErr.message : "Ошибка сети при сохранении графика смен",
+        "error",
+      );
     }
   }, [auth]);
 

@@ -387,16 +387,14 @@ describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics In
 				}),
 			);
 
-			const statusTestIds = [
+			const primaryStatusTestIds = [
 				"quick-status-btn-planned",
 				"quick-status-btn-confirmed",
 				"quick-status-btn-arrived",
-				"quick-status-btn-in_treatment",
-				"quick-status-btn-completed",
-				"quick-status-btn-no_show",
+				"quick-status-more-toggle-btn",
 			];
 
-			for (const testId of statusTestIds) {
+			for (const testId of primaryStatusTestIds) {
 				assert.ok(
 					html.includes(`data-testid="${testId}"`),
 					`Status button ${testId} must be rendered in QuickBookingDrawer`,
@@ -407,6 +405,28 @@ describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics In
 				assert.ok(
 					!btnChunk.includes("disabled"),
 					`Status button ${testId} must NEVER be disabled in QuickBookingDrawer`,
+				);
+			}
+
+			// Verify advanced statuses (e.g. in_treatment) are also rendered and NEVER disabled when selected
+			const inChairHtml = renderToString(
+				React.createElement(QuickBookingDrawer, {
+					isOpen: true,
+					onClose: () => {},
+					dashboard: soloDoctorDashboard,
+					initialSlot: { dateKey: "2026-09-24", startTime: "10:00", status: "in_treatment" },
+				}),
+			);
+			for (const testId of ["quick-status-btn-in_treatment", "quick-status-btn-completed", "quick-status-btn-no_show"]) {
+				assert.ok(
+					inChairHtml.includes(`data-testid="${testId}"`),
+					`Advanced status button ${testId} must render when expanded`,
+				);
+				const btnIdx = inChairHtml.indexOf(`data-testid="${testId}"`);
+				const btnChunk = inChairHtml.slice(Math.max(0, btnIdx - 150), btnIdx + 150);
+				assert.ok(
+					!btnChunk.includes("disabled"),
+					`Advanced status button ${testId} must NEVER be disabled`,
 				);
 			}
 		});

@@ -2,33 +2,33 @@
    hardwareDrawerBackdrops.css — Drawers, Toolbars & Modals Solid Backdrops (Mandate 8b, <= 110L)
    ========================================================================== */
 
-/* DENTE Drawer Backdrop & Schedule Modal semi-transparent backdrop protection */
-html [data-testid="quick-booking-drawer"],
+/* DENTE Drawer Backdrop & Schedule Modal semi-transparent backdrop protection (never target dialog surface itself) */
+html [data-testid="quick-booking-drawer-backdrop"],
 html .quick-booking-drawer-overlay,
 html[data-hardware-tier="low"] .quick-booking-drawer-overlay,
 html[data-low-spec="true"] .quick-booking-drawer-overlay,
 html.low-spec-mode .quick-booking-drawer-overlay,
-[data-testid="quick-booking-drawer"],
+[data-testid="quick-booking-drawer-backdrop"],
 .quick-booking-drawer-overlay {
-	background-color: rgba(0, 0, 0, 0.25) !important;
+	background-color: rgba(0, 0, 0, 0.45) !important;
 }
 
-html [data-testid="chair-schedule-date-range-modal"],
+html [data-testid="chair-schedule-date-range-modal"]:not([data-dente-modal-surface="true"]):not([role="dialog"]),
 html .chair-range-modal-overlay,
 html[data-hardware-tier="low"] .chair-range-modal-overlay,
 html[data-low-spec="true"] .chair-range-modal-overlay,
 html.low-spec-mode .chair-range-modal-overlay,
-[data-testid="chair-schedule-date-range-modal"],
+[data-testid="chair-schedule-date-range-modal"]:not([data-dente-modal-surface="true"]):not([role="dialog"]),
 .chair-range-modal-overlay {
 	background-color: rgba(0, 0, 0, 0.5) !important;
 }
 
-html [data-testid="doctor-shift-drawer-overlay"],
+html [data-testid="doctor-shift-drawer-overlay-backdrop"],
 html .roster-drawer-overlay,
 html[data-hardware-tier="low"] .roster-drawer-overlay,
 html[data-low-spec="true"] .roster-drawer-overlay,
 html.low-spec-mode .roster-drawer-overlay,
-[data-testid="doctor-shift-drawer-overlay"],
+[data-testid="doctor-shift-drawer-overlay-backdrop"],
 .roster-drawer-overlay {
 	background-color: rgba(0, 0, 0, 0.45) !important;
 }

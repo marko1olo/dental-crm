@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Clock, Pin, XCircle } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { ScheduleChairDoctorPopoverProps } from "./chairDoctorPopoverTypes";
 
 interface DoctorPopoverActionsProps {
@@ -27,47 +28,50 @@ export function DoctorPopoverActions({
 }: DoctorPopoverActionsProps) {
 	return (
 		<div className="flex flex-col gap-1 pt-1 border-t border-[var(--line)]">
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				fullWidth
 				onClick={() => {
 					if (targetDocId) handleBindDoctorToChair(chair.id, targetDocId);
 					onClose();
 				}}
-				className="min-h-[44px] w-full px-2 py-1 rounded-xl text-xs font-semibold text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] flex items-center gap-1.5 cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
+				className="justify-start"
 				data-testid={`chair-popover-bind-doctor-${chair.id}`}
+				leftIcon={<Pin />}
 			>
-				<Pin size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Закрепить врача за креслом</span>
-			</button>
+				Закрепить врача за креслом
+			</DenteButton>
 			{hasDoctor && (
-				<button
-					type="button"
+				<DenteButton
+					variant="destructive"
+					size="sm"
+					fullWidth
 					onClick={() => {
 						handleUnassignDoctor(chair.id);
 						onClose();
 					}}
-					className="min-h-[44px] w-full px-2 py-1 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 flex items-center gap-1.5 cursor-pointer transition-all"
-					style={{ minHeight: "44px" }}
+					className="justify-start"
 					data-testid={`chair-popover-unassign-${chair.id}`}
+					leftIcon={<XCircle />}
 				>
-					<XCircle size={14} />
-					<span>Снять врача с кресла</span>
-				</button>
+					Снять врача с кресла
+				</DenteButton>
 			)}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={() => {
 					openAssignModal(chair.id);
 					onClose();
 				}}
-				className="min-h-[44px] w-full px-2 py-1 rounded-xl text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] bg-transparent hover:bg-[var(--paper-soft)] flex items-center gap-1.5 cursor-pointer transition-all"
-				style={{ minHeight: "44px" }}
+				className="justify-start"
 				data-testid={`btn-chair-open-full-modal-${chair.id}`}
+				leftIcon={<Clock />}
 			>
-				<Clock size={14} />
-				<span>Расширенная настройка</span>
-			</button>
+				Расширенная настройка
+			</DenteButton>
 		</div>
 	);
 }

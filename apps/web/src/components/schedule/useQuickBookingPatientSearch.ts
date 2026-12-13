@@ -1,7 +1,7 @@
-import { generateUuidV7, type Dashboard, type Patient } from "@dental/shared";
+import type { Appointment, Dashboard, Patient } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { quickCreateSchedulePatient } from "../../services/scheduleApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { logger } from "../../utils/logger";
 import { normalizePhoneToNational } from "../../utils/patientSearchUtils";
@@ -17,7 +17,6 @@ import {
   type PatientReliabilityAssessment,
 } from "./patientReliabilityScore";
 import type { QuickBookingSlotInfo } from "./QuickBookingDrawerTypes";
-import type { Appointment } from "@dental/shared";
 
 export function isPatientPayload(value: unknown): value is Patient {
   return isPlainRecord(value) && typeof value.id === "string" && typeof value.fullName === "string";
@@ -102,14 +101,38 @@ export function useQuickBookingPatientSearch({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const newPatientFullNameInputRef = useRef<HTMLInputElement>(null);
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastOpenSessionKeyRef = useRef<string | null>(null);
+  const patientsRef = useRef(dashboard?.patients);
+  patientsRef.current = dashboard?.patients;
 
-  // Synchronize patient state on initialSlot or open change
+  const openSessionKey = isOpen
+    ? [
+        editingAppt?.id ?? "",
+        initialSlot?.appointmentId ?? "",
+        initialSlot?.dateKey ?? "",
+        initialSlot?.startTime ?? "",
+        initialSlot?.chairId ?? "",
+        initialSlot?.patientId ?? "",
+        initialSlot?.patientName ?? "",
+        initialSlot?.patientPhone ?? "",
+      ].join("|")
+    : null;
+
+  // Synchronize patient state strictly on drawer open / target slot change — never wipe draft on background dashboard refetch
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !openSessionKey) {
+      lastOpenSessionKeyRef.current = null;
+      return;
+    }
+    if (lastOpenSessionKeyRef.current === openSessionKey) {
+      return;
+    }
+    lastOpenSessionKeyRef.current = openSessionKey;
 
+    const currentPatients = patientsRef.current ?? [];
     const effPatientId = initialSlot?.patientId || editingAppt?.patientId;
     if (effPatientId) {
-      const found = (dashboard?.patients ?? []).find((p) => p.id === effPatientId);
+      const found = currentPatients.find((p) => p.id === effPatientId);
       if (found) {
         setPatientId(found.id);
         setSelectedPatient(found);
@@ -137,7 +160,7 @@ export function useQuickBookingPatientSearch({
       const candidateName = initialSlot.patientName?.trim() || "";
       const candidatePhone = initialSlot.patientPhone?.trim() || "";
       const found = candidateName
-        ? (dashboard?.patients ?? []).find(
+        ? currentPatients.find(
             (p) => p.status === "active" && p.fullName.toLowerCase() === candidateName.toLowerCase(),
           )
         : null;
@@ -164,7 +187,7 @@ export function useQuickBookingPatientSearch({
       setNewPatientFullName("");
       setNewPatientPhone("");
     }
-  }, [isOpen, initialSlot, editingAppt, dashboard?.patients]);
+  }, [isOpen, openSessionKey, initialSlot, editingAppt]);
 
   const debouncedSearchQuery = useDebounce(searchQuery);
 
@@ -257,62 +280,28 @@ export function useQuickBookingPatientSearch({
 
       if (!createdPatient) {
         try {
-          const resp = await fetch("/api/patients", {
-            method: "POST",
-            headers: denteClinicalMutationHeaders({
-              "Content-Type": "application/json",
-              "Idempotency-Key": generateUuidV7(),
-            }),
-            body: JSON.stringify({
+          const result = await quickCreateSchedulePatient({
+            fullName: nameCandidate,
+            phone: cleanPhone || newPatientPhone.trim() || null,
+            birthDate: newPatientBirthDate.trim() || null,
+            allowDuplicate: true,
+          });
+          if (result.patient) {
+            createdPatient = result.patient;
+          } else if (result.wasConflict && result.existingPatientId) {
+            createdPatient = buildMinimalSchedulePatient({
+              id: result.existingPatientId,
               fullName: nameCandidate,
               phone: cleanPhone || newPatientPhone.trim() || null,
               birthDate: newPatientBirthDate.trim() || null,
-              allowDuplicate: true,
-            }),
-          });
-          if (resp.ok) {
-            const rawBody: unknown = await resp.json();
-            const body = unwrapApiEnvelope(rawBody);
-            const candidate = isPlainRecord(body) && "patient" in body ? body.patient : body;
-            if (isPatientPayload(candidate)) {
-              createdPatient = candidate;
-            }
-          } else if (resp.status === 409) {
-            let existingPatient: Patient | null = null;
-            let existingPatientId: string | undefined;
-            try {
-              const parsed: unknown = await resp.json();
-              const payload = unwrapApiEnvelope(parsed);
-              if (isPlainRecord(payload)) {
-                if (isPatientPayload(payload.existingPatient)) {
-                  existingPatient = payload.existingPatient;
-                }
-                if (typeof payload.existingPatientId === "string") {
-                  existingPatientId = payload.existingPatientId;
-                }
-              }
-            } catch (parseErr) {
-              clientLogger.warn("[useQuickBookingPatientSearch] Failed to parse 409 JSON", parseErr);
-            }
-            const existing =
-              existingPatient ??
-              (existingPatientId
-                ? buildMinimalSchedulePatient({
-                    id: existingPatientId,
-                    fullName: nameCandidate,
-                    phone: cleanPhone || newPatientPhone.trim() || null,
-                    birthDate: newPatientBirthDate.trim() || null,
-                  })
-                : null);
-            if (existing?.id) {
-              createdPatient = existing;
-            }
-          } else {
-            showToast(`Не удалось создать пациента (HTTP ${resp.status})`, "error");
+            });
           }
         } catch (err) {
           clientLogger.warn("[useQuickBookingPatientSearch] POST /api/patients failed:", err);
-          showToast("Ошибка сети при создании пациента", "error");
+          showToast(
+            err instanceof Error ? err.message : "Ошибка сети при создании пациента",
+            "error",
+          );
         }
       }
 

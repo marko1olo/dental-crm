@@ -1,6 +1,7 @@
 import React from "react";
 import { CreditCard, Stethoscope } from "lucide-react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import type { AppointmentStatusPopupProps } from "./types";
@@ -28,10 +29,13 @@ export function AppointmentHoverHudStatusActions({
       />
 
       <div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-[var(--line)]">
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
+          clinicalAutonomy
           data-testid="hover-start-visit-btn"
           id={`timeline-hover-start-visit-${appointment.id}`}
+          className="border-[var(--primary)]/50 text-[var(--primary)] hover:bg-[var(--primary-soft)] font-semibold"
           onClick={(e) => {
             e.stopPropagation();
             onCloseHover();
@@ -46,15 +50,15 @@ export function AppointmentHoverHudStatusActions({
             }
             showToast(`Приём начат: ${appointmentPatientName} в кресле`, "success");
           }}
-          className="primary-button min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
           title="Начать приём: перевести в статус «В кресле» и открыть медицинскую карту"
+          leftIcon={<Stethoscope />}
         >
-          <Stethoscope size={14} className="shrink-0" />
-          <span className="whitespace-nowrap">Начать приём</span>
-        </button>
+          Начать приём
+        </DenteButton>
 
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
           data-testid="hover-pay-54fz-btn"
           id={`timeline-hover-pay-54fz-${appointment.id}`}
           onClick={(e) => {
@@ -69,12 +73,11 @@ export function AppointmentHoverHudStatusActions({
             useAppStore.getState().setCurrentView("finance");
             showToast(`Быстрый расчёт: ${appointmentPatientName}`, "info");
           }}
-          className="secondary-button min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
           title="Быстрый расчёт: перейти к оплате"
+          leftIcon={<CreditCard />}
         >
-          <CreditCard size={14} className="text-[var(--teal)] shrink-0" />
-          <span className="whitespace-nowrap">Быстрый расчёт</span>
-        </button>
+          Быстрый расчёт
+        </DenteButton>
       </div>
     </div>
   );

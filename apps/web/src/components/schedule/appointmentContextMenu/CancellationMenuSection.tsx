@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, Sparkles, UserX, XCircle } from "lucide-react";
 import { APPOINTMENT_REFUSAL_REASONS_CATALOG, type Appointment } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export function CancellationMenuSection({
 	appointment,
@@ -22,48 +23,51 @@ export function CancellationMenuSection({
 			<div className="px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)] border-t border-[var(--line)] mt-1 pt-1">
 				Статус и отмена
 			</div>
-			<button
-				type="button"
-				disabled={false}
-				aria-busy={isQuickStatusUpdating || undefined}
-				className="w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] sm:h-8 sm:min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors flex items-center justify-between cursor-pointer"
+			<DenteButton
+				variant="destructive-ghost"
+				size="sm"
+				fullWidth
+				loading={isQuickStatusUpdating}
+				clinicalAutonomy
 				role="menuitem"
 				onClick={() => setIsRefusalReasonsOpen((prev) => !prev)}
 				title="Отменить приём"
 				data-testid="appointment-card-refusal-menu-trigger"
+				leftIcon={<XCircle />}
+				rightIcon={<ChevronDown className={`transition-transform ${isRefusalReasonsOpen ? "rotate-180" : ""}`} />}
+				className="justify-between"
 			>
-				<div className="flex items-center gap-2">
-					<XCircle size={14} className="text-[var(--bad-fg,var(--rose))] shrink-0" />
-					<span>Отменить приём</span>
-				</div>
-				<ChevronDown size={14} className={`text-[var(--bad-fg,var(--rose))] shrink-0 transition-transform ${isRefusalReasonsOpen ? "rotate-180" : ""}`} />
-			</button>
+				Отменить приём
+			</DenteButton>
 			{isRefusalReasonsOpen && (
 				<div className="p-1 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-0.5 my-1 max-h-[190px] overflow-y-auto [scrollbar-width:thin]" data-testid="appointment-card-refusal-reasons-dropdown">
 					<div className="text-[11px] font-semibold text-rose-800 dark:text-rose-200 px-1">Причины отмены:</div>
 					{APPOINTMENT_REFUSAL_REASONS_CATALOG.map((refuse) => (
-						<button
+						<DenteButton
 							key={refuse.id}
-							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
 							onClick={() => {
 								onClose();
 								setIsRefusalReasonsOpen(false);
 								const statusToSet = refuse.code.startsWith("no_show") ? "no_show" : "cancelled";
 								void handleQuickStatusChange(statusToSet, `[Отмена: ${refuse.nameRu}]`);
 							}}
-							className="w-full text-left px-2 py-1 h-7 min-h-[28px] sm:h-7 sm:min-h-[28px] touch:min-h-[36px] rounded-lg text-[11px] font-medium text-[var(--ink)] hover:bg-rose-500/15 dark:hover:bg-rose-950/40 transition-colors flex items-center justify-between cursor-pointer"
+							className="justify-start text-[11px] text-[var(--ink)]"
 							data-testid={`appointment-card-refusal-reason-${refuse.code}`}
 							title={`${refuse.nameRu} (${refuse.responsibility === "clinic" ? "Клиника" : refuse.responsibility === "patient" ? "Пациент" : "Система"})`}
 						>
-							<span className="truncate">{refuse.nameRu}</span>
-						</button>
+							{refuse.nameRu}
+						</DenteButton>
 					))}
 				</div>
 			)}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				disabled={isQuickStatusUpdating}
-				className="w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] sm:h-8 sm:min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors flex items-center justify-between cursor-pointer disabled:opacity-40"
 				role="menuitem"
 				data-testid="appointment-card-free-to-waitlist-btn"
 				onClick={() => {
@@ -72,41 +76,43 @@ export function CancellationMenuSection({
 					if (onFreeSlotToWaitlist) onFreeSlotToWaitlist(appointment);
 				}}
 				title="Отменить приём и подобрать пациента из листа ожидания"
+				leftIcon={<Sparkles />}
+				className="justify-between text-[var(--primary)]"
 			>
-				<div className="flex items-center gap-2">
-					<Sparkles size={14} className="text-[var(--teal)] shrink-0" />
-					<span>В лист ожидания (отмена)</span>
-				</div>
-				<span className="text-[10px] font-bold text-[var(--teal)]">Авто</span>
-			</button>
-			<button
-				type="button"
+				<span>В лист ожидания (отмена)</span>
+			</DenteButton>
+			<DenteButton
+				variant="destructive-ghost"
+				size="sm"
+				fullWidth
 				disabled={isQuickStatusUpdating}
-				className="w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] sm:h-8 sm:min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-40"
 				role="menuitem"
 				onClick={() => {
 					onClose();
 					void handleQuickStatusChange("cancelled");
 				}}
 				title="Отменить приём без указания причины"
+				leftIcon={<XCircle />}
+				className="justify-start"
 			>
-				<XCircle size={14} className="text-[var(--bad-fg,var(--rose))] shrink-0 opacity-60" />
-				<span>Отменить без причины</span>
-			</button>
-			<button
-				type="button"
+				Отменить без причины
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				disabled={isQuickStatusUpdating}
-				className="w-full text-left px-2.5 py-1.5 h-8 min-h-[32px] sm:h-8 sm:min-h-[32px] touch:min-h-[44px] rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-hover,var(--paper-soft))] transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-40"
 				role="menuitem"
 				onClick={() => {
 					onClose();
 					void handleQuickStatusChange("no_show");
 				}}
 				title="Отметить: пациент не явился"
+				leftIcon={<UserX />}
+				className="justify-start text-[var(--ink)]"
 			>
-				<UserX size={14} className="text-[var(--warn-fg,var(--amber))] shrink-0" />
-				<span>Не явился (No-show)</span>
-			</button>
+				Не явился
+			</DenteButton>
 		</>
 	);
 }

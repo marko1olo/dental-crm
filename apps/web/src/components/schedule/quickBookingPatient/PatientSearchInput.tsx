@@ -1,6 +1,7 @@
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import React from "react";
 import type { Patient } from "@dental/shared";
+import { DenteInput } from "../../ui";
 
 export interface PatientSearchInputProps {
   searchInputRef: React.RefObject<HTMLInputElement | null>;
@@ -42,40 +43,31 @@ export function PatientSearchInput({
   };
 
   return (
-    <div className="dente-search-wrap">
-      <Search className="dente-search-icon" />
-      <input
-        ref={searchInputRef}
-        type="text"
-        data-testid="quick-booking-patient-search-input"
-        data-legacy-testid="select-appointment-patient"
-        value={searchQuery}
-        placeholder="Поиск по ФИО, телефону или дате рождения…"
-        onChange={(e) => {
-          setSearchQuery(e.target.value);
-          setIsTypeaheadOpen(true);
-          setHighlightedIndex(0);
-        }}
-        onFocus={() => setIsTypeaheadOpen(true)}
-        onKeyDown={handleKeyDown}
-        className="dente-search-input"
-        aria-autocomplete="list"
-        aria-expanded={isTypeaheadOpen}
-      />
-      {searchQuery && (
-        <button
-          type="button"
-          onClick={() => {
-            setSearchQuery("");
-            setIsTypeaheadOpen(false);
-          }}
-          className="dente-search-clear"
-          title="Очистить поиск"
-          aria-label="Очистить поиск"
-        >
-          <X size={13} />
-        </button>
-      )}
-    </div>
+    <DenteInput
+      ref={searchInputRef}
+      type="text"
+      leftIcon={<Search className="w-4 h-4" />}
+      data-testid="quick-booking-patient-search-input"
+      data-legacy-testid="select-appointment-patient"
+      value={searchQuery}
+      placeholder="ФИО, телефон или дата рождения"
+      onChange={(e) => {
+        setSearchQuery(e.target.value);
+        setIsTypeaheadOpen(true);
+        setHighlightedIndex(0);
+      }}
+      onFocus={() => setIsTypeaheadOpen(true)}
+      onKeyDown={handleKeyDown}
+      onClear={
+        searchQuery
+          ? () => {
+              setSearchQuery("");
+              setIsTypeaheadOpen(false);
+            }
+          : undefined
+      }
+      aria-autocomplete="list"
+      aria-expanded={isTypeaheadOpen}
+    />
   );
 }

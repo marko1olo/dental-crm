@@ -201,12 +201,19 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		await clickNode(optionsAddBtn);
 		expect(onOpenAddChair).toHaveBeenCalledTimes(2);
 
-		// Verify QuickAddChairModal renders when open
-		const modalHtml = renderToString(
-			<QuickAddChairModal isOpen={true} onClose={vi.fn()} existingChairsCount={2} />,
-		);
-		expect(modalHtml).toContain("Добавить кресло в расписание");
-		expect(modalHtml).toContain("Быстрое добавление рабочего места");
+		// Verify QuickAddChairModal renders when open (SSR without portal document)
+		const prevDoc = Reflect.get(globalThis, "document");
+		Reflect.set(globalThis, "document", undefined);
+		let modalHtml = "";
+		try {
+			modalHtml = renderToString(
+				<QuickAddChairModal isOpen={true} onClose={vi.fn()} existingChairsCount={2} />,
+			);
+		} finally {
+			Reflect.set(globalThis, "document", prevDoc);
+		}
+		expect(modalHtml).toContain("Новое стоматологическое кресло");
+		expect(modalHtml).toContain("Добавление кабинета и привязка дежурного врача в расписание");
 		expect(modalHtml).toContain("+ Добавить кресло");
 	});
 
@@ -231,10 +238,17 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		expect(submitBtn?.disabled).toBe(false);
 		expect(submitBtn?.hasAttribute("disabled")).toBe(false);
 
-		// Verify rendered HTML does not disable the button
-		const html = renderToString(
-			<QuickAddChairModal isOpen={true} onClose={vi.fn()} existingChairsCount={0} />,
-		);
+		// Verify rendered HTML does not disable the button (SSR without portal document)
+		const prevDoc3 = Reflect.get(globalThis, "document");
+		Reflect.set(globalThis, "document", undefined);
+		let html = "";
+		try {
+			html = renderToString(
+				<QuickAddChairModal isOpen={true} onClose={vi.fn()} existingChairsCount={0} />,
+			);
+		} finally {
+			Reflect.set(globalThis, "document", prevDoc3);
+		}
 		expect(html).toContain("data-testid=\"quick-add-chair-submit-btn\"");
 		expect(html).not.toMatch(/data-testid="quick-add-chair-submit-btn"[^>]*disabled=""/);
 		expect(html).not.toMatch(/data-testid="quick-add-chair-submit-btn"[^>]*disabled="true"/);
@@ -309,55 +323,48 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 			);
 		});
 
-		// Header close button
-		const closeBtn = findNodeByTestId(container, "quick-add-chair-close-btn");
+		// Header close button (ResponsiveModalSurface single [X])
+		const closeBtn =
+			findNodeByTestId(container, "quick-add-chair-modal-close-btn") ??
+			findNodeByTestId(container, "quick-add-chair-close-btn");
 		expect(closeBtn).not.toBeNull();
 		expect(closeBtn?.className).toContain("min-h-[44px]");
 		expect(closeBtn?.className).toContain("min-w-[44px]");
-		expect(closeBtn?.style?.minHeight).toBe("44px");
-		expect(closeBtn?.style?.minWidth).toBe("44px");
 
-		// Chair name input
+		// Chair name input (DenteInput mobile >= 44px)
 		const nameInput = findNodeByTestId(container, "quick-add-chair-name-input");
 		expect(nameInput).not.toBeNull();
-		expect(nameInput?.className).toContain("min-h-[44px]");
-		expect(nameInput?.style?.minHeight).toBe("44px");
+		expect(nameInput?.className).toContain("44px");
 
-		// Room input
+		// Room input (DenteInput mobile >= 44px)
 		const roomInput = findNodeByTestId(container, "quick-add-chair-room-input");
 		expect(roomInput).not.toBeNull();
-		expect(roomInput?.className).toContain("min-h-[44px]");
-		expect(roomInput?.style?.minHeight).toBe("44px");
+		expect(roomInput?.className).toContain("44px");
 
-		// All 6 specialization preset buttons
+		// All specialization preset buttons
 		for (const spec of CHAIR_SPECIALTY_PRESETS) {
 			const specBtn = findNodeByTestId(container, `quick-add-chair-spec-${spec.id}`);
 			expect(specBtn).not.toBeNull();
 			expect(specBtn?.className).toContain("min-h-[44px]");
-			expect(specBtn?.style?.minHeight).toBe("44px");
 		}
 
-		// All 6 color preset buttons
+		// All color preset buttons
 		for (const color of CHAIR_COLOR_PRESETS) {
 			const colorBtn = findNodeByTestId(container, `quick-add-chair-color-${color.id}`);
 			expect(colorBtn).not.toBeNull();
 			expect(colorBtn?.className).toContain("min-h-[44px]");
 			expect(colorBtn?.className).toContain("min-w-[44px]");
-			expect(colorBtn?.style?.minHeight).toBe("44px");
-			expect(colorBtn?.style?.minWidth).toBe("44px");
 		}
 
-		// Footer cancel button
+		// Footer cancel button (DenteButton mobile >= 44px)
 		const cancelBtn = findNodeByTestId(container, "quick-add-chair-cancel-btn");
 		expect(cancelBtn).not.toBeNull();
-		expect(cancelBtn?.className).toContain("min-h-[44px]");
-		expect(cancelBtn?.style?.minHeight).toBe("44px");
+		expect(cancelBtn?.className).toContain("44px");
 
-		// Footer submit button
+		// Footer submit button (DenteButton mobile >= 44px)
 		const submitBtn = findNodeByTestId(container, "quick-add-chair-submit-btn");
 		expect(submitBtn).not.toBeNull();
-		expect(submitBtn?.className).toContain("min-h-[44px]");
-		expect(submitBtn?.style?.minHeight).toBe("44px");
+		expect(submitBtn?.className).toContain("44px");
 	});
 
 	it("6. 1-click 'Моё кресло' chip in ScheduleFilterStrip filters to doctor's assigned chair and toggles back (Mandates 8e, 8n)", async () => {

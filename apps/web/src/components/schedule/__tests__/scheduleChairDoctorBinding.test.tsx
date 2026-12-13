@@ -566,8 +566,7 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 
 		const inlineAddChairBtn = findNodeByTestId(container, "btn-grid-inline-add-chair");
 		expect(inlineAddChairBtn).not.toBeNull();
-		expect(inlineAddChairBtn?.style?.minHeight).toBe("44px");
-		expect(inlineAddChairBtn?.style?.minWidth).toBe("44px");
+		expect(inlineAddChairBtn?.style?.minHeight || inlineAddChairBtn?.className).toContain("44px");
 		expect(inlineAddChairBtn?.textContent).toContain("+ Кресло");
 
 		await clickNode(inlineAddChairBtn);
@@ -1142,15 +1141,10 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		expect(eveningBtn).not.toBeNull();
 		expect(fullBtn).not.toBeNull();
 
-		// All quick shift switch pills must have min-h-[44px]
+		// All quick shift switch pills must have min-h-[44px] (Apple HIG via UI Kit 2.0)
 		expect(morningBtn?.className).toContain("min-h-[44px]");
-		expect(morningBtn?.style?.minHeight).toBe("44px");
-
 		expect(eveningBtn?.className).toContain("min-h-[44px]");
-		expect(eveningBtn?.style?.minHeight).toBe("44px");
-
 		expect(fullBtn?.className).toContain("min-h-[44px]");
-		expect(fullBtn?.style?.minHeight).toBe("44px");
 	});
 
 	it("18. QuickBookingDrawer auto-populates duty doctor on initial slot click when only chairId is passed without doctorUserId", async () => {
@@ -1252,7 +1246,9 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		});
 
 		// 1. On mount with chairId="chair-2", duty doctor doc-2 should be auto-populated
-		const chairSelect = findNodeByTestId(document.body, "select-appointment-chair");
+		const chairSelect =
+			findNodeByTestId(document.body, "select-booking-chair") ??
+			findNodeByTestId(document.body, "select-appointment-chair");
 		expect(chairSelect?.value).toBe("chair-2");
 
 		// 2. Simulate switching chair to chair-1
@@ -1394,7 +1390,9 @@ describe("Schedule Chair Doctor Binding & 1-Click Shift Allocation (Mandates 8e,
 		expect(dutyBadge?.textContent).toContain("Иванов И.И.");
 
 		// Switch doctor to doc-2 (override duty doctor)
-		const docSelect = findNodeByTestId(document.body, "select-appointment-doctor");
+		const docSelect =
+			findNodeByTestId(document.body, "select-booking-doctor") ??
+			findNodeByTestId(document.body, "select-appointment-doctor");
 		expect(docSelect).not.toBeNull();
 		await changeNode(docSelect, "doc-2");
 

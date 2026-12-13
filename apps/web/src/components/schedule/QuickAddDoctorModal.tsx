@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { Check } from "lucide-react";
 import type { DentalSpecialty } from "@dental/shared";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 import {
 	QUICK_DOCTOR_SPECIALTIES, DOCTOR_COLOR_PRESETS, DOCTOR_COLOR_PALETTE, formatDoctorShortName,
 	type QuickAddDoctorData, type QuickAddDoctorModalProps,
 	type DoctorSpecialtyOption, type DoctorColorPreset,
 } from "./quickDoctor/quickDoctorTypes";
-import { QuickDoctorModalHeader } from "./quickDoctor/QuickDoctorModalHeader";
 import { QuickDoctorFormFields } from "./quickDoctor/QuickDoctorFormFields";
 import { QuickDoctorColorPicker } from "./quickDoctor/QuickDoctorColorPicker";
 import { useQuickAddDoctorSubmit } from "./quickDoctor/useQuickAddDoctorSubmit";
@@ -40,54 +40,51 @@ export function QuickAddDoctorModal({
 		}
 	}, [isOpen, defaultChairId, setIsSubmitting]);
 
-	useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && isOpen) onClose();
-		};
-		if (isOpen) window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, onClose]);
-
 	if (!isOpen) return null;
 
 	return (
-		<div
-			className="dente-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-[2px] animate-in fade-in duration-150"
-			role="dialog" aria-modal="true" aria-labelledby="quick-add-doctor-modal-title"
-			data-testid="quick-doctor-modal"
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Новый врач в расписание"
+			subtitle="Быстрое добавление специалиста с привязкой к креслу"
+			size="md"
+			testId="quick-doctor-modal"
+			footer={
+				<>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={onClose}
+						data-testid="quick-doctor-cancel-btn"
+					>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						loading={isSubmitting}
+						leftIcon={<Check className="w-4 h-4" aria-hidden="true" />}
+						onClick={() => void handleSubmit()}
+						data-testid="quick-doctor-submit-btn"
+						title="Сохранить врача в расписание"
+					>
+						{isSubmitting ? "Сохранение..." : "Сохранить врача"}
+					</DenteButton>
+				</>
+			}
 		>
-			<div
-				className="relative w-full max-w-lg rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-in zoom-in-95 duration-150 text-[var(--ink)]"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<QuickDoctorModalHeader selectedColor={selectedColor} onClose={onClose} />
-				<form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
-					<QuickDoctorFormFields
-						fullName={fullName} setFullName={setFullName} specialty={specialty} setSpecialty={setSpecialty}
-						phone={phone} setPhone={setPhone} preferredChairId={preferredChairId} setPreferredChairId={setPreferredChairId}
-						activeChairs={activeChairs} defaultDoctorName={defaultDoctorName}
-					/>
-					<QuickDoctorColorPicker selectedColor={selectedColor} onSelectColor={setSelectedColor} />
-					<div className="pt-2 border-t border-[var(--line)] flex items-center justify-end gap-2.5">
-						<button
-							type="button" onClick={onClose}
-							className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-[var(--line)] transition-all cursor-pointer"
-							data-testid="quick-doctor-cancel-btn" style={{ minHeight: "44px" }}
-						>
-							Отмена
-						</button>
-						<button
-							type="submit"
-							className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5"
-							data-testid="quick-doctor-submit-btn" style={{ minHeight: "44px" }} title="Сохранить врача в расписание"
-						>
-							<Check className="w-4 h-4" aria-hidden="true" />
-							<span>{isSubmitting ? "Сохранение..." : "Сохранить врача"}</span>
-						</button>
-					</div>
-				</form>
-			</div>
-		</div>
+			<form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+				<QuickDoctorFormFields
+					fullName={fullName} setFullName={setFullName} specialty={specialty} setSpecialty={setSpecialty}
+					phone={phone} setPhone={setPhone} preferredChairId={preferredChairId} setPreferredChairId={setPreferredChairId}
+					activeChairs={activeChairs} defaultDoctorName={defaultDoctorName}
+				/>
+				<QuickDoctorColorPicker selectedColor={selectedColor} onSelectColor={setSelectedColor} />
+			</form>
+		</ResponsiveModalSurface>
 	);
 }
 

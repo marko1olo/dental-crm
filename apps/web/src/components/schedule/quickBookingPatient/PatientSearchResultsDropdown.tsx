@@ -1,6 +1,7 @@
 import type { Dashboard, Patient } from "@dental/shared";
 import { AlertTriangle, ShieldCheck, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { calculatePatientReliability } from "../patientReliabilityScore";
 
 export interface PatientSearchResultsDropdownProps {
@@ -51,12 +52,15 @@ export function PatientSearchResultsDropdown({
           const p = item.patient;
           const itemReliability = calculatePatientReliability(p, dashboard?.appointments);
           return (
-            <button
+            <DenteButton
               key={p.id}
-              type="button"
+              variant="ghost"
+              size="md"
+              fullWidth
+              multiline
               onClick={() => selectPatient(p)}
-              className={`w-full p-3 text-left flex items-center justify-between transition-colors min-h-[44px] cursor-pointer ${
-                idx === highlightedIndex ? "bg-[var(--teal-surface)] text-[var(--ink)]" : "bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
+              className={`rounded-none justify-between text-left px-3 py-2.5 ${
+                idx === highlightedIndex ? "bg-[var(--primary-soft)] text-[var(--ink)]" : "bg-[var(--paper)] text-[var(--ink)]"
               }`}
               role="option"
               aria-selected={idx === highlightedIndex}
@@ -72,7 +76,7 @@ export function PatientSearchResultsDropdown({
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-[var(--muted)] flex gap-2 mt-0.5">
+                <div className="text-xs text-[var(--ink-muted)] flex gap-2 mt-0.5">
                   {p.phone && <span>{p.phone}</span>}
                   {p.birthDate && <span>д.р. {p.birthDate}</span>}
                 </div>
@@ -96,19 +100,20 @@ export function PatientSearchResultsDropdown({
                   </span>
                 )}
               </div>
-            </button>
+            </DenteButton>
           );
         })
       ) : (
-        <div className="p-4 text-center text-xs text-[var(--muted)]">
-          <span>Пациент не найден в базе.</span>
-          <button
-            type="button"
+        <div className="p-4 text-center text-xs text-[var(--ink-muted)] space-y-2">
+          <div className="block">Пациент не найден в базе.</div>
+          <DenteButton
+            variant="ghost"
+            size="sm"
             onClick={handleCreateNewFromSearch}
-            className="block mx-auto mt-2 text-xs font-bold text-[var(--teal)] hover:underline min-h-[44px] px-3 py-2 rounded-lg cursor-pointer"
+            className="text-[var(--primary)]"
           >
             + Создать «{searchQuery || "Нового пациента"}»
-          </button>
+          </DenteButton>
         </div>
       )}
     </div>

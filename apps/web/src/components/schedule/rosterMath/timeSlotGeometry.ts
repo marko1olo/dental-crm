@@ -8,11 +8,10 @@
  */
 
 import {
-	generateUuidV7,
 	shiftCalendarDay,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { saveScheduleShifts } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { safeLocalStorageGetJson } from "../../../lib/safeLocalStorage";
 import {
@@ -307,15 +306,8 @@ export async function syncShiftsWithServer(
 
 	if (typeof window !== "undefined" && typeof fetch === "function") {
 		try {
-			const response = await fetch("/api/schedule/shifts", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ shifts: shiftsToSend, dateIso: targetDateKey }),
-			});
-			return response.ok;
+			await saveScheduleShifts({ shifts: shiftsToSend, dateIso: targetDateKey });
+			return true;
 		} catch (networkErr: unknown) {
 			clientLogger.warn("syncShiftsWithServer network error", networkErr, { module: "timeSlotGeometry" });
 			// Soft fallback per Mandate 8n & 8e (offline / isolated / network degradation)

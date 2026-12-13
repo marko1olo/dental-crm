@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Clock, User, Phone, Stethoscope, Armchair, FileText, Check } from "lucide-react";
 import type { Appointment, Dashboard } from "@dental/shared";
+import { DenteButton } from "../ui";
 import { formatDateTime, getDoctorName, getChairName, getPatientInfo } from "./pendingOnlineBookingsHelpers";
 
 export interface PendingOnlineBookingCardProps {
@@ -82,31 +83,28 @@ export const PendingOnlineBookingCard: React.FC<PendingOnlineBookingCardProps> =
 
       <div className="flex items-center justify-end gap-2 pt-1 border-t border-[var(--line)]/50">
         {onSelectAppointment && (
-          <button
-            type="button"
+          <DenteButton
+            variant="secondary"
+            size="sm"
             onClick={() => onSelectAppointment(booking)}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--line)]/50 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer min-h-[36px] max-md:min-h-[44px]"
             data-testid={`view-online-booking-details-btn-${booking.id}`}
           >
             Детали записи
-          </button>
+          </DenteButton>
         )}
-        <button
-          type="button"
-          disabled={false}
+        <DenteButton
+          variant="secondary"
+          size="sm"
+          clinicalAutonomy
+          loading={isConfirming}
           onClick={handleDebouncedConfirm}
-          aria-busy={isConfirming}
-          className="primary-button dente-btn dente-btn-primary px-3.5 py-1.5 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer min-h-[36px] max-md:min-h-[44px] bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+          leftIcon={<Check />}
+          className="border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary-soft)]"
           data-testid={`confirm-online-booking-btn-${booking.id}`}
           data-test-confirm="slot"
         >
-          {isConfirming ? (
-            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
-          ) : (
-            <Check size={13} className="shrink-0" />
-          )}
-          <span>{isConfirming ? "Подтверждение…" : "Подтвердить и занять слот"}</span>
-        </button>
+          {isConfirming ? "Подтверждение…" : "Подтвердить и занять слот"}
+        </DenteButton>
       </div>
     </div>
   );

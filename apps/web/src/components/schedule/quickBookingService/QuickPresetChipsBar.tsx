@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton, DenteInput } from "../../ui";
 import {
   appendReasonPreset,
   COMMON_REASONS,
@@ -34,76 +35,82 @@ export function QuickPresetChipsBar({
 
   return (
     <div className="space-y-1">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
             <label className="text-xs font-medium text-[var(--ink-muted)]">
               Повод обращения / Услуга
             </label>
             {collapsibleChips && (
-              <button
+              <DenteButton
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setChipsExpanded((v) => !v)}
-                className="px-2 py-0.5 rounded-md border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] cursor-pointer transition-colors"
                 data-testid="toggle-quick-reason-chips-btn"
+                className="text-[var(--ink-muted)] hover:text-[var(--ink)] !h-6 !min-h-[24px] px-1.5"
               >
-                {chipsExpanded ? "Скрыть шаблоны" : "Шаблоны поводов"}
-              </button>
+                {chipsExpanded
+                  ? "Скрыть шаблоны"
+                  : `Шаблоны (${COMMON_REASONS.length + TECHNICAL_BREAK_PRESETS.length})`}
+              </DenteButton>
             )}
           </div>
-          <input
+          <DenteInput
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Например: Осмотр, Кариес, Консультация"
-            className="w-full px-3 py-1.5 min-h-[44px] sm:min-h-[36px] sm:h-9 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
           />
         </div>
         <div>
-          <label className="text-xs font-medium text-[var(--ink-muted)] block mb-1">
-            Комментарий для врача / регистратуры
-          </label>
-          <textarea
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-xs font-medium text-[var(--ink-muted)]">
+              Комментарий для врача / регистратуры
+            </label>
+          </div>
+          <DenteInput
+            type="text"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Примечание к приёму"
-            rows={1}
-            className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] sm:h-9 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"
           />
         </div>
       </div>
       {chipsExpanded && (
-        <details className="w-full pt-0.5">
-          <summary className="inline-flex items-center gap-1 list-none text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer select-none py-0.5">
-            <span>Шаблоны поводов ▾</span>
-          </summary>
-          <div data-testid="appointment-quick-reasons" className="flex flex-wrap gap-1.5 pt-1.5">
+        <div className="w-full pt-1">
+          <div data-testid="appointment-quick-reasons" className="flex flex-wrap gap-1.5">
             {visibleReasons.map((r) => (
-              <button
+              <DenteButton
                 key={r}
                 type="button"
+                variant="secondary"
+                size="sm"
                 data-testid={`chip-reason-${r}`}
                 onClick={() => setReason(appendReasonPreset(reason, r))}
-                className="min-h-[44px] sm:min-h-[28px] sm:h-7 px-3 sm:px-2 py-2 sm:py-0 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer select-none active:scale-95 transition-all inline-flex items-center"
               >
                 + {r}
-              </button>
+              </DenteButton>
             ))}
             {hiddenTemplatesCount > 0 && (
-              <button
+              <DenteButton
                 type="button"
+                variant="ghost"
+                size="sm"
                 data-testid="toggle-more-reasons-btn"
                 onClick={() => setShowAllReasons((prev) => !prev)}
-                className="min-h-[44px] sm:min-h-[28px] sm:h-7 px-3 sm:px-2 py-2 sm:py-0 rounded-lg text-xs font-medium border border-dashed border-[var(--line)] bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer select-none transition-all inline-flex items-center"
+                className="border border-dashed border-[var(--line)]"
               >
                 {showAllReasons ? "Свернуть шаблоны" : `Ещё шаблоны (${hiddenTemplatesCount})`}
-              </button>
+              </DenteButton>
             )}
             <div data-testid="appointment-doctor-blocks" className="contents">
               {visibleBreakPresets.map((preset) => (
-                <button
+                <DenteButton
                   key={preset.label}
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   data-testid={`chip-block-${preset.label}`}
                   onClick={() => {
                     setReason(preset.reason);
@@ -111,14 +118,13 @@ export function QuickPresetChipsBar({
                       setComment(preset.comment);
                     }
                   }}
-                  className="min-h-[44px] sm:min-h-[28px] sm:h-7 px-3 sm:px-2 py-2 sm:py-0 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer select-none active:scale-95 transition-all inline-flex items-center"
                 >
                   + {preset.label}
-                </button>
+                </DenteButton>
               ))}
             </div>
           </div>
-        </details>
+        </div>
       )}
       {isTechBreak && (
         <div data-testid="technical-break-patient-free-banner" className="text-xs text-[var(--primary)] bg-[var(--primary-soft)] p-2 rounded-xl font-medium">

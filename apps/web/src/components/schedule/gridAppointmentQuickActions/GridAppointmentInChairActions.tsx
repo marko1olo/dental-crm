@@ -4,6 +4,7 @@ import React from "react";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { isAppointmentInChair } from "../appointmentCardHelpers";
 
 export interface GridAppointmentInChairActionsProps {
@@ -51,39 +52,39 @@ export function GridAppointmentInChairActions({
 		<>
 			{isAppointmentInChair(a.status) && (
 				<>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleOpenVisit}
-						className="icon-button primary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-[var(--primary)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-xs shrink-0"
-						title="Открыть карту приёма пациента у кресла (#visit)"
+						className="h-6 w-6 min-h-[24px] min-w-[24px] p-0 bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						title="Открыть карту приёма пациента у кресла"
+						aria-label="Приём"
 						data-testid={`dente-quick-open-visit-${a.id}`}
-					>
-						<Stethoscope size={12} className="shrink-0" />
-						<span className="sr-only">Приём</span>
-					</button>
-					<button
-						type="button"
+						leftIcon={<Stethoscope />}
+					/>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleComplete}
-						className="icon-button secondary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0"
+						className="h-6 w-6 min-h-[24px] min-w-[24px] p-0 shrink-0"
 						title="Завершить приём у кресла и отправить на оплату"
+						aria-label="Завершить"
 						data-testid={`dente-quick-complete-${a.id}`}
-					>
-						<Check size={12} className="stroke-[3]" />
-						<span className="sr-only">Завершить</span>
-					</button>
+						leftIcon={<Check />}
+					/>
 				</>
 			)}
 			{a.status === "completed" && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenFinance}
-					className="icon-button secondary-button h-6 w-6 min-h-[24px] min-w-[24px] p-0 rounded-md text-[10px] font-extrabold bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] border border-[var(--line)] transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-2xs shrink-0 touch:min-h-[44px] touch:min-w-[44px]"
+					className="h-6 w-6 min-h-[24px] min-w-[24px] p-0 shrink-0"
 					title="Перейти к оплате на кассе"
+					aria-label="Касса"
 					data-testid={`dente-quick-pay-${a.id}`}
-				>
-					<CreditCard size={12} className="text-[var(--primary)] shrink-0" />
-					<span className="sr-only">Касса</span>
-				</button>
+					leftIcon={<CreditCard />}
+				/>
 			)}
 		</>
 	);

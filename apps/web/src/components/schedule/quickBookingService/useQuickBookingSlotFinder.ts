@@ -6,8 +6,7 @@ import {
   findDoctorFreeSlots,
   todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { fetchScheduleTimeReservations } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { deriveClinicWorkingHours } from "../freeSlotsModules";
@@ -39,24 +38,8 @@ export function useQuickBookingSlotFinder({
       return [];
     }
     try {
-      const res = await fetch("/api/schedule/time-reservations", {
-        headers: getDenteAuthHeaders(),
-      });
-      if (!res.ok) return [];
-      const rawJson: unknown = await res.json();
-      const payload = unwrapApiEnvelope(rawJson);
-      const listRaw = Array.isArray(payload)
-        ? payload
-        : isPlainRecord(rawJson) && Array.isArray(rawJson.data)
-          ? rawJson.data
-          : [];
-      const list = listRaw.filter(
-        (r): r is ScheduleTimeReservationItem =>
-          isPlainRecord(r) &&
-          typeof r.id === "string" &&
-          typeof r.startsAt === "string" &&
-          typeof r.endsAt === "string" &&
-          r.bookingLocked !== false,
+      const list = (await fetchScheduleTimeReservations()).filter(
+        (r) => r.bookingLocked !== false,
       );
       setReservations(list);
       return list;

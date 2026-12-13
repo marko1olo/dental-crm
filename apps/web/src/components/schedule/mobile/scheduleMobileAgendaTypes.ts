@@ -91,12 +91,14 @@ export const getStatusTheme = (status: Appointment["status"], labels: Record<App
         badgeBg: "bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/40",
         label: "В кресле",
       };
-    case "confirmed":
+    case "confirmed": {
+      const rawConfirmed = labels[status] || "Подтверждён";
       return {
         stripe: "bg-emerald-500",
         badgeBg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40",
-        label: labels[status] || "Подтвержден",
+        label: rawConfirmed === "Подтвержден" ? "Подтверждён" : rawConfirmed,
       };
+    }
     case "arrived":
       return {
         stripe: "bg-amber-500",
@@ -110,12 +112,14 @@ export const getStatusTheme = (status: Appointment["status"], labels: Record<App
         label: "Завершен",
       };
     case "cancelled":
-    case "no_show":
+    case "no_show": {
+      const rawCancelled = labels[status] || "Отменён";
       return {
         stripe: "bg-rose-500",
         badgeBg: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40",
-        label: labels[status] || "Отменен",
+        label: rawCancelled === "Отменен" ? "Отменён" : rawCancelled,
       };
+    }
     default:
       return {
         stripe: "bg-sky-500",

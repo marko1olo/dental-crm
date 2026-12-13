@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface ScheduleMiniMonthCalendarProps {
   selectedDate: string; // YYYY-MM-DD
@@ -173,58 +174,42 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
 
   return (
     <div
-      className="schedule-mini-calendar p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 select-none text-xs"
+      className="schedule-mini-calendar p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] select-none text-xs"
       data-testid="schedule-mini-month-calendar"
     >
       {/* Month Header with Navigation */}
       <div className="flex items-center justify-between gap-1 mb-2">
-        <span className="font-bold text-[13px] text-[var(--ink)] tracking-tight">
+        <span className="font-bold text-[13px] text-[var(--ink)] tracking-tight whitespace-nowrap">
           {`${MONTH_NAMES_RU[viewMonth]} ${viewYear}`}
         </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
+        <div className="flex items-center gap-0.5 shrink-0">
+          <DenteButton
+            variant="ghost"
+            size="sm"
             onClick={handlePrevMonth}
-            className="w-7 h-7 min-w-[28px] min-h-[28px] rounded-md bg-transparent hover:bg-[var(--paper)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
             title="Предыдущий месяц"
             aria-label="Предыдущий месяц"
-          >
-            <ChevronLeft size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const todayKey = todayDateKeyInTimeZone(timezone);
-              const [yPart, mPart] = todayKey.split("-").map(Number);
-              if (yPart && mPart) {
-                setViewYear(yPart);
-                setViewMonth(mPart - 1);
-              }
-              onSelectDate(todayKey);
-            }}
-            className="h-7 min-h-[28px] px-2 rounded-md text-xs leading-snug font-semibold bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
-            title="Текущий месяц"
-          >
-            Сегодня
-          </button>
-          <button
-            type="button"
+            className="!px-0 !min-w-0 w-7 h-7"
+            leftIcon={<ChevronLeft />}
+          />
+          <DenteButton
+            variant="ghost"
+            size="sm"
             onClick={handleNextMonth}
-            className="w-7 h-7 min-w-[28px] min-h-[28px] rounded-md bg-transparent hover:bg-[var(--paper)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
             title="Следующий месяц"
             aria-label="Следующий месяц"
-          >
-            <ChevronRight size={14} />
-          </button>
+            className="!px-0 !min-w-0 w-7 h-7"
+            leftIcon={<ChevronRight />}
+          />
         </div>
       </div>
 
       {/* Weekday Labels (Пн..Вс) */}
-      <div className="grid grid-cols-7 gap-1 text-center mb-1">
+      <div className="grid grid-cols-7 gap-0.5 text-center mb-1">
         {WEEKDAYS_SHORT_RU.map((wd, i) => (
           <span
             key={wd}
-            className={`text-xs leading-snug font-bold ${
+            className={`text-[11px] leading-snug font-bold ${
               i >= 5 ? "text-rose-500/80 dark:text-rose-400/80" : "text-[var(--muted)]"
             }`}
           >
@@ -234,7 +219,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
       </div>
 
       {/* Days Grid */}
-      <div className="grid grid-cols-7 gap-1 text-center">
+      <div className="grid grid-cols-7 gap-0.5 text-center">
         {calendarCells.map((cell) => {
           const loadBarColor =
             cell.isSelected
@@ -255,40 +240,43 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
                     : ""
               : "";
           return (
-            <button
+            <DenteButton
               key={cell.dateIso}
-              type="button"
+              variant={cell.isSelected ? "primary" : "ghost"}
+              size="sm"
+              multiline
               onClick={() => onSelectDate(cell.dateIso)}
               data-clinic-load={cell.loadLevel}
-              className={`h-7 rounded-md flex flex-col items-center justify-center relative cursor-pointer transition-all ${
-                cell.isSelected
-                  ? "bg-[var(--primary)] text-white font-bold shadow-xs hover:opacity-90"
-                  : cell.isCurrentMonth
-                    ? `${loadTintClass || "bg-transparent"} hover:bg-[var(--paper)] text-[var(--ink)]`
-                    : "bg-transparent text-[var(--muted)]/40 hover:bg-[var(--paper)]/50"
-              } ${cell.isToday && !cell.isSelected ? "ring-1 ring-[var(--primary)]/60 font-bold" : ""}`}
+              className={`!px-0 !py-0 !min-w-0 h-7 min-h-[28px] w-full justify-center ${
+                !cell.isSelected && cell.isCurrentMonth
+                  ? `${loadTintClass} text-[var(--ink)]`
+                  : !cell.isSelected
+                    ? "text-[var(--ink-muted)]/75"
+                    : ""
+              } ${cell.isToday && !cell.isSelected ? "ring-1 ring-[var(--primary)]/70 font-bold" : ""}`}
               title={`${cell.dateIso}${cell.clinicLoadCount > 0 ? ` · записей: ${cell.clinicLoadCount}` : ""}`}
               aria-label={`Дата ${cell.dateIso}`}
             >
-              <span className="text-xs leading-snug tabular-nums">{cell.dayNumber}</span>
-              {cell.hasAppointments && (
-                <span
-                  className={`mt-0.5 rounded-full ${
-                    showClinicLoad ? "w-3 h-[3px]" : "w-1 h-1"
-                  } ${loadBarColor}`}
-                />
-              )}
-            </button>
+              <span className="flex flex-col items-center justify-center w-full text-center leading-none">
+                <span className="text-[11px] leading-none tabular-nums whitespace-nowrap">{cell.dayNumber}</span>
+                {cell.hasAppointments && (
+                  <span
+                    className={`mt-0.5 rounded-full ${
+                      showClinicLoad ? "w-3 h-[3px]" : "w-1 h-1"
+                    } ${loadBarColor}`}
+                  />
+                )}
+              </span>
+            </DenteButton>
           );
         })}
       </div>
 
       {showClinicLoad && (
         <div
-          className="mt-2 pt-1.5 border-t border-[var(--line)] flex items-center justify-between text-xs leading-snug text-[var(--ink-muted)]"
+          className="mt-2 pt-1.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] leading-snug text-[var(--ink-muted)]"
           data-testid="schedule-mini-calendar-load-legend"
         >
-          <span>Загрузка дня:</span>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-1 rounded-full bg-[var(--primary)]" />
@@ -303,6 +291,23 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
               плотно
             </span>
           </div>
+          <DenteButton
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const todayKey = todayDateKeyInTimeZone(timezone);
+              const [yPart, mPart] = todayKey.split("-").map(Number);
+              if (yPart && mPart) {
+                setViewYear(yPart);
+                setViewMonth(mPart - 1);
+              }
+              onSelectDate(todayKey);
+            }}
+            title="Перейти на сегодня"
+            className="!h-6 !min-h-[24px] !px-1.5 text-[11px] font-semibold text-[var(--primary)]"
+          >
+            Сегодня
+          </DenteButton>
         </div>
       )}
     </div>

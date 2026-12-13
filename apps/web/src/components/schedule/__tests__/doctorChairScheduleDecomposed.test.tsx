@@ -59,9 +59,12 @@ describe("DoctorChairScheduleModal Decomposed Suite", () => {
 		);
 
 		assert.ok(html.includes('data-testid="chair-doctor-assignment-modal"'), "Modal container must exist");
-		assert.ok(html.includes('id="chair-doctor-modal-title"'), "Title anchor must exist");
 		assert.ok(html.includes("Закрепление врача за установкой"), "Russian title must render");
-		assert.ok(html.includes('data-testid="btn-close-chair-doctor-modal"'), "Close button anchor must exist");
+		assert.ok(
+			html.includes('data-testid="chair-doctor-assignment-modal-close-btn"') ||
+				html.includes('data-testid="btn-close-chair-doctor-modal"'),
+			"Close button anchor must exist",
+		);
 		assert.ok(html.includes('data-testid="tab-schedule-day"'), "Day tab must exist");
 		assert.ok(html.includes('data-testid="tab-schedule-range"'), "Range tab must exist");
 		assert.ok(html.includes('data-testid="chair-shift-visual-timeline"'), "Visual timeline must exist");

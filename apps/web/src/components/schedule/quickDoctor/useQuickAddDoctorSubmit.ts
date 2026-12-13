@@ -3,13 +3,11 @@
  */
 
 import { useState } from "react";
-import { generateUuidV7, type DentalSpecialty } from "@dental/shared";
+import type { DentalSpecialty } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { quickCreateScheduleDoctor } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../../lib/safeLocalStorage";
-import { useSettingsStore } from "../../../store/settings";
-import { isPlainRecord } from "../../../utils/typeGuards";
 import {
 	QUICK_DOCTOR_SPECIALTIES,
 	formatDoctorShortName,
@@ -74,31 +72,12 @@ export function useQuickAddDoctorSubmit({
 			if (addDoctorFn) {
 				await Promise.resolve(addDoctorFn(doctorData));
 			} else if (typeof fetch === "function") {
-				const res = await fetch("/api/settings/staff", {
-					method: "POST",
-					headers: denteAdminSecretRequestHeaders(
-						{
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-						},
-						useSettingsStore.getState().settingsAdminSecretSession,
-					),
-					body: JSON.stringify({
-						fullName: finalName, role: "doctor", specialties: [specialty], phone: phone.trim() || null,
-					}),
+				await quickCreateScheduleDoctor({
+					fullName: finalName,
+					role: "doctor",
+					specialties: [specialty],
+					phone: phone.trim() || null,
 				});
-				if (!res.ok) {
-					let message = "";
-					try {
-						const errRaw: unknown = await res.json();
-						if (isPlainRecord(errRaw) && typeof errRaw.message === "string") {
-							message = errRaw.message;
-						}
-					} catch (parseErr) {
-						clientLogger.warn("[useQuickAddDoctorSubmit] Failed to parse error JSON", parseErr);
-					}
-					throw new Error(message || `Ошибка добавления врача (${res.status})`);
-				}
 			}
 
 			showToast(`Врач ${shortName} успешно добавлен и доступен в расписании`, "success", 4000);

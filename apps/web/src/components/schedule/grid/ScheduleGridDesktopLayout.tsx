@@ -45,7 +45,7 @@ export function ScheduleGridDesktopLayout({
   } = props;
 
   const [selectedInspectorAppt, setSelectedInspectorAppt] = React.useState<Appointment | null>(null);
-  const [isInspectorOpen, setIsInspectorOpen] = React.useState<boolean>(true);
+  const [isInspectorOpen, setIsInspectorOpen] = React.useState<boolean>(false);
   const [isCockpitOpen, setIsCockpitOpen] = React.useState<boolean>(() => {
     const saved = safeLocalStorageGetItem("dente_schedule_left_cockpit_open");
     return saved === "false" ? false : true;

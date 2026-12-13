@@ -45,7 +45,7 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
 
     expect(html).toContain('data-testid="confirm-online-booking-btn-online-booking-1"');
     expect(html).toContain('data-test-confirm="slot"');
-    expect(html).not.toMatch(/disabled=""|disabled(?!=false)/);
+    expect(html).not.toMatch(/\sdisabled(?:=""|\s|>)/);
   });
 
   it("2. Touch ergonomics: action buttons enforce mobile-scoped max-md:min-h-[44px] without desktop coarse bloat (Mandate 8am)", () => {
@@ -78,7 +78,7 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
 
     expect(htmlBusy).toContain('aria-busy="true"');
     expect(htmlBusy).toContain("animate-spin");
-    expect(htmlBusy).not.toContain("disabled");
+    expect(htmlBusy).not.toMatch(/\sdisabled(?:=""|\s|>)/);
   });
 
   it("4. Mandate 8b Anti-monolith verification: decomposed modules render concrete modal, card, and empty-state markup", async () => {

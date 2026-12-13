@@ -4,6 +4,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { generateAppointmentWhatsAppMessage } from "../generateAppointmentWhatsAppMessage";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { showRollbackToast, showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 interface Props {
 	appointment: Appointment;
@@ -74,35 +75,41 @@ export const GridAppointmentCommunicationSubmenu: React.FC<Props> = ({
 					<div className="px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
 						Связь
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						fullWidth
 						onClick={handleWhatsApp}
-						className="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium transition-colors cursor-pointer"
+						className="justify-start text-[var(--ink)]"
+						leftIcon={<MessageSquare />}
 					>
-						<MessageSquare size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-						<span>WhatsApp напоминание</span>
-					</button>
-					<button
-						type="button"
+						WhatsApp напоминание
+					</DenteButton>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						fullWidth
 						onClick={handleCopySms}
-						className="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium transition-colors cursor-pointer"
+						className="justify-start text-[var(--ink)]"
+						leftIcon={<Copy />}
 					>
-						<Copy size={14} className="text-[var(--teal)]" />
-						<span>Скопировать SMS</span>
-					</button>
+						Скопировать SMS
+					</DenteButton>
 				</div>
 			)}
 			<div className="border-t border-[var(--line)] pt-1 space-y-0.5">
-				<button
-					type="button"
+				<DenteButton
+					variant="destructive-ghost"
+					size="sm"
+					fullWidth
 					data-testid={`menu-free-slot-waitlist-${a.id}`}
 					onClick={handleFreeSlot}
-					className="w-full text-left min-h-[44px] px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 font-bold transition-colors cursor-pointer"
-					title="Освободить слот -> в лист ожидания"
+					className="justify-start font-semibold"
+					title="Освободить слот в лист ожидания"
+					leftIcon={<UserMinus />}
 				>
-					<UserMinus size={14} className="text-rose-600 dark:text-rose-400 shrink-0" />
-					<span>Освободить слот -&gt; в лист ожидания</span>
-				</button>
+					Освободить слот в лист ожидания
+				</DenteButton>
 			</div>
 		</>
 	);

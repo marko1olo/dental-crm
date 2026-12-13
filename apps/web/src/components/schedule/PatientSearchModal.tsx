@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarPlus, MessageSquare, FileText, Plus, UserPlus, Phone } from "lucide-react";
 import { generateUuidV7, type Patient } from "@dental/shared";
 import { parseSearchQueryForQuickPatient, searchPatientsQuick } from "./patientSearchEngine";
 import { showToast } from "../GlobalToast";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { ResponsiveModalSurface } from "../ui";
+import { quickCreateSchedulePatient } from "../../services/scheduleApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { getOptimizedTiming } from "../../utils/lowSpecHddOptimizer";
 import type { PatientSearchModalProps } from "./patientSearch/types";
@@ -83,25 +83,18 @@ export function PatientSearchModal({
 		};
 
 		// Background asynchronous persistence to Fastify PostgreSQL
-		fetch("/api/patients", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify({
-				fullName: trimmedName,
-				phone: trimmedPhone,
-			}),
-		}).then((res) => {
-			if (!res.ok) {
-				clientLogger.warn("Background patient creation returned HTTP error", { status: res.status }, { module: "PatientSearchModal" });
-				notify("Пациент создан локально, но сервер не подтвердил сохранение", "warning", 4000);
-			}
+		void quickCreateSchedulePatient({
+			fullName: trimmedName,
+			phone: trimmedPhone,
 		}).catch((err) => {
 			clientLogger.warn("Background patient creation failed, using local UUIDv7", err, { module: "PatientSearchModal" });
-			notify("Сетевая ошибка сохранения пациента на сервере — создана локальная карточка", "warning", 4000);
+			notify(
+				err instanceof Error
+					? `Пациент создан локально: ${err.message}`
+					: "Сетевая ошибка сохранения пациента на сервере — создана локальная карточка",
+				"warning",
+				4000,
+			);
 		});
 
 		if (onSelectPatientForBooking) onSelectPatientForBooking(newPatient);
@@ -136,15 +129,22 @@ export function PatientSearchModal({
 	};
 
 	return (
-		<div className="fixed inset-0 z-[60] flex items-start justify-center pt-16 px-4 pb-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150" role="dialog" aria-modal="true" aria-label="Мгновенный поиск пациента" onClick={onClose}>
-			<div className="bg-[var(--paper)] w-full max-w-2xl rounded-2xl shadow-2xl border border-[var(--line)] flex flex-col max-h-[85vh] overflow-hidden animate-in zoom-in-95 duration-150" data-testid="patient-search-modal" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
-				<PatientSearchInputBar rawQuery={rawQuery} setRawQuery={setRawQuery} inputRef={inputRef} onClose={onClose} />
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Поиск пациента"
+			size="lg"
+			mobilePresentation="bottom-sheet"
+			testId="patient-search-modal"
+		>
+			<div className="-m-4 sm:-m-5 flex flex-col max-h-[75dvh]" onKeyDown={handleKeyDown}>
+				<PatientSearchInputBar rawQuery={rawQuery} setRawQuery={setRawQuery} inputRef={inputRef} onClose={onClose} hideCloseButton />
 				<PatientQuickCreateToolbar onQuickCreate={handleQuickCreate} />
 				{isInlineQuickCreate && (
 					<PatientQuickCreateInlineForm quickFullName={quickFullName} setQuickFullName={setQuickFullName} quickPhone={quickPhone} setQuickPhone={setQuickPhone} quickNameRef={quickNameRef} onCancel={() => setIsInlineQuickCreate(false)} onSubmit={handleQuickSubmit} />
 				)}
 				<PatientSearchResultsList searchResults={searchResults} selectedIndex={selectedIndex} setSelectedIndex={setSelectedIndex} rawQuery={rawQuery} onQuickCreate={handleQuickCreate} onQuickSubmit={handleQuickSubmit} onSelectPatient={(p) => { if (onSelectPatientForBooking) onSelectPatientForBooking(p); else if (onOpenPatientCard) onOpenPatientCard(p.id); onClose(); }} onOpenPatientCard={(id) => { onOpenPatientCard?.(id); onClose(); }} notify={notify} />
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 }

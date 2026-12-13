@@ -40,61 +40,74 @@ export function QuickBookingServiceSection(props: QuickBookingServiceSectionProp
   return (
     <>
       {showPrimary && (
-        <>
-          <QuickServiceTopSelectors
-            appointmentType={appointmentType}
-            handleSelectAppointmentType={handleSelectAppointmentType}
-            status={status}
-            setStatus={setStatus}
-            reason={reason}
-            setReason={setReason}
-            initialSlot={initialSlot}
-            hideSegmentedHeader={sectionGroup === "primary"}
-            hideTypeSelector={sectionGroup === "primary"}
-          />
-
-          <QuickDurationAndSlotsSection
-            startsAtLocal={startsAtLocal}
-            setStartsAtLocal={setStartsAtLocal}
-            durationMinutes={durationMinutes}
-            handleSelectDuration={handleSelectDuration}
-            chairId={chairId}
-            setChairId={setChairId}
-            doctorUserId={doctorUserId}
-            setDoctorUserId={setDoctorUserId}
-            chairDoctorAssignments={chairDoctorAssignments}
-            isSearchingSlots={isSearchingSlots}
-            setIsSearchingSlots={setIsSearchingSlots}
-            freeSlotsList={freeSlotsList}
-            handleFindFreeSlots={handleFindFreeSlots}
-          />
-        </>
+        <QuickServiceTopSelectors
+          appointmentType={appointmentType}
+          handleSelectAppointmentType={handleSelectAppointmentType}
+          status={status}
+          setStatus={setStatus}
+          reason={reason}
+          setReason={setReason}
+          initialSlot={initialSlot}
+          hideSegmentedHeader={true}
+          hideTypeSelector={true}
+        />
       )}
 
-      {showDetails && (
-        <>
-          {sectionGroup === "details" && (
-            <QuickAppointmentTypeSelector
-              appointmentType={appointmentType}
-              handleSelectAppointmentType={handleSelectAppointmentType}
+      {/* Зона 2: Время, длительность и кабинет/врач */}
+      {(showPrimary || showDetails) && (
+        <section
+          className="px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-2"
+          aria-label="Время, длительность и кабинет"
+        >
+          {showPrimary && (
+            <QuickDurationAndSlotsSection
+              startsAtLocal={startsAtLocal}
+              setStartsAtLocal={setStartsAtLocal}
+              durationMinutes={durationMinutes}
+              handleSelectDuration={handleSelectDuration}
+              chairId={chairId}
+              setChairId={setChairId}
+              doctorUserId={doctorUserId}
+              setDoctorUserId={setDoctorUserId}
+              chairDoctorAssignments={chairDoctorAssignments}
+              isSearchingSlots={isSearchingSlots}
+              setIsSearchingSlots={setIsSearchingSlots}
+              freeSlotsList={freeSlotsList}
+              handleFindFreeSlots={handleFindFreeSlots}
             />
           )}
-          <QuickResourceAllocationSection
-            chairId={chairId}
-            setChairId={setChairId}
-            chairs={chairs}
-            startsAtLocal={startsAtLocal}
-            chairDoctorAssignments={chairDoctorAssignments}
-            isSoloClinic={isSoloClinic}
-            doctors={doctors}
-            doctorUserId={doctorUserId}
-            setDoctorUserId={setDoctorUserId}
-            dutyDoc={dutyDoc}
-            dutyDoctorHours={dutyDoctorHours}
-            currentChair={currentChair}
-            assistantUserId={assistantUserId}
-            setAssistantUserId={setAssistantUserId}
-            assistants={assistants}
+
+          {showDetails && (
+            <QuickResourceAllocationSection
+              chairId={chairId}
+              setChairId={setChairId}
+              chairs={chairs}
+              startsAtLocal={startsAtLocal}
+              chairDoctorAssignments={chairDoctorAssignments}
+              isSoloClinic={isSoloClinic}
+              doctors={doctors}
+              doctorUserId={doctorUserId}
+              setDoctorUserId={setDoctorUserId}
+              dutyDoc={dutyDoc}
+              dutyDoctorHours={dutyDoctorHours}
+              currentChair={currentChair}
+              assistantUserId={assistantUserId}
+              setAssistantUserId={setAssistantUserId}
+              assistants={assistants}
+            />
+          )}
+        </section>
+      )}
+
+      {/* Зона 3: Тип приёма, повод и статус */}
+      {showDetails && (
+        <section
+          className="px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)]/50 border border-[var(--line)] space-y-2"
+          aria-label="Детали приёма"
+        >
+          <QuickAppointmentTypeSelector
+            appointmentType={appointmentType}
+            handleSelectAppointmentType={handleSelectAppointmentType}
           />
 
           <QuickNotesAndConflictSection
@@ -117,7 +130,7 @@ export function QuickBookingServiceSection(props: QuickBookingServiceSectionProp
             startsAtLocal={startsAtLocal}
             setStartsAtLocal={setStartsAtLocal}
           />
-        </>
+        </section>
       )}
     </>
   );

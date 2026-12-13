@@ -218,28 +218,28 @@ export function useAppointmentCardActions(options: AppointmentActionsOptions) {
 				else if (cur === "in_treatment") nextStatus = "completed";
 				else nextStatus = "confirmed";
 				void handleQuickStatusChange(nextStatus);
-			} else if (e.key === "1") {
+			} else if (e.key === "1" || e.code === "Digit1") {
 				e.preventDefault();
 				void handleQuickStatusChange("arrived");
-			} else if (e.key === "2") {
+			} else if (e.key === "2" || e.code === "Digit2") {
 				e.preventDefault();
 				void handleQuickStatusChange("in_treatment");
-			} else if (e.key === "3") {
+			} else if (e.key === "3" || e.code === "Digit3") {
 				e.preventDefault();
 				void handleQuickStatusChange("completed");
-			} else if (e.key === "4") {
+			} else if (e.key === "4" || e.code === "Digit4") {
 				e.preventDefault();
 				void handleQuickStatusChange("no_show", "Опоздание");
-			} else if (e.key === "5") {
+			} else if (e.key === "5" || e.code === "Digit5") {
 				e.preventDefault();
 				void handleQuickStatusChange("no_show");
-			} else if ((e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") && !e.ctrlKey && !e.metaKey) {
+			} else if ((e.code === "KeyR" || e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") && !e.ctrlKey && !e.metaKey) {
 				e.preventDefault();
 				repeatAppointment(appointment);
-			} else if ((e.key === "b" || e.key === "B" || e.key === "и" || e.key === "И") && !e.ctrlKey && !e.metaKey && copyAppointmentToBuffer) {
+			} else if ((e.code === "KeyB" || e.key === "b" || e.key === "B" || e.key === "и" || e.key === "И") && !e.ctrlKey && !e.metaKey && copyAppointmentToBuffer) {
 				e.preventDefault();
 				copyAppointmentToBuffer(appointment);
-			} else if ((e.key === "x" || e.key === "X" || e.key === "ч" || e.key === "Ч") && !e.ctrlKey && !e.metaKey) {
+			} else if ((e.code === "KeyX" || e.key === "x" || e.key === "X" || e.key === "ч" || e.key === "Ч") && !e.ctrlKey && !e.metaKey) {
 				e.preventDefault();
 				if (typeof window !== "undefined") {
 					if (appointmentPatient?.id) usePatientStore.getState().setSelectedPatientId(appointmentPatient.id);

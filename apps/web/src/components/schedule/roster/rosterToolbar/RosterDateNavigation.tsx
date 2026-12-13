@@ -13,6 +13,7 @@ import {
 	Sparkles,
 	Users,
 } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../../ui";
 import type { RosterDateNavigationProps } from "./types";
 
 export interface RosterWeekNavProps {
@@ -33,30 +34,28 @@ export const RosterWeekNav: React.FC<RosterWeekNavProps> = React.memo(
 	}) {
 		return (
 			<div className="roster-week-nav">
-				<button
-					type="button"
-					className="roster-btn-icon"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onPrevWeek}
 					title="Предыдущая неделя"
-					style={{ minHeight: "34px", minWidth: "34px", height: "34px" }}
-				>
-					<ChevronLeft size={18} />
-				</button>
+					aria-label="Предыдущая неделя"
+					leftIcon={<ChevronLeft />}
+				/>
 				<div className="roster-week-label">
 					<span className="roster-week-dates">
 						{weekStartDateIso} — {weekEndDateIso}
 					</span>
 					<span className="roster-week-year">{selectedYear} г.</span>
 				</div>
-				<button
-					type="button"
-					className="roster-btn-icon"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onNextWeek}
 					title="Следующая неделя"
-					style={{ minHeight: "34px", minWidth: "34px", height: "34px" }}
-				>
-					<ChevronRight size={18} />
-				</button>
+					aria-label="Следующая неделя"
+					leftIcon={<ChevronRight />}
+				/>
 			</div>
 		);
 	},
@@ -86,99 +85,51 @@ export const RosterNavBar: React.FC<RosterNavBarProps> = React.memo(
 	}) {
 		return (
 			<div className="roster-nav-bar">
-				<div className="roster-tab-group">
-					<button
-						type="button"
-						className={`roster-tab-btn ${activeTab === "cabinets" ? "active" : ""}`}
-						onClick={() => onSelectTab("cabinets")}
-						style={{ minHeight: "34px", height: "34px" }}
-					>
-						<Layers size={16} />
-						<span>По кабинетам</span>
-					</button>
-					<button
-						type="button"
-						className={`roster-tab-btn ${activeTab === "doctors" ? "active" : ""}`}
-						onClick={() => onSelectTab("doctors")}
-						style={{ minHeight: "34px", height: "34px" }}
-					>
-						<Users size={16} />
-						<span>Расписание врачей</span>
-					</button>
-					<button
-						type="button"
-						className={`roster-tab-btn ${activeTab === "t13" ? "active" : ""}`}
-						onClick={() => onSelectTab("t13")}
-						style={{ minHeight: "34px", height: "34px" }}
-						title="Учет рабочих смен врача"
-					>
-						<FileSpreadsheet size={16} />
-						<span>Учет рабочих смен врача</span>
-					</button>
-					<button
-						type="button"
-						className={`roster-tab-btn ${activeTab === "utilization" ? "active" : ""}`}
-						onClick={() => onSelectTab("utilization")}
-						style={{ minHeight: "34px", height: "34px" }}
-					>
-						<Clock size={16} />
-						<span>Загрузка кресел</span>
-					</button>
-				</div>
+				<DenteSegmented<"cabinets" | "doctors" | "t13" | "utilization">
+					size="sm"
+					value={activeTab}
+					onChange={onSelectTab}
+					ariaLabel="Разделы графика смен"
+					options={[
+						{ value: "cabinets", label: "По кабинетам", icon: <Layers className="w-3.5 h-3.5" /> },
+						{ value: "doctors", label: "Расписание врачей", icon: <Users className="w-3.5 h-3.5" /> },
+						{ value: "t13", label: "Учет рабочих смен врача", icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
+						{ value: "utilization", label: "Загрузка кресел", icon: <Clock className="w-3.5 h-3.5" /> },
+					]}
+				/>
 
-				{/* Period Selector */}
 				<div className="roster-period-controls">
-					<button
-						type="button"
-						className="roster-btn roster-btn-secondary"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onPrevWeek}
-						style={{
-							padding: "0.25rem 0.5rem",
-							minHeight: "34px",
-							minWidth: "34px",
-							height: "34px",
-						}}
 						title="Предыдущая неделя"
-					>
-						<ChevronLeft size={18} />
-					</button>
-					<div
-						style={{
-							fontWeight: 700,
-							fontSize: "0.875rem",
-							minWidth: "13rem",
-							textAlign: "center",
-						}}
-					>
+						aria-label="Предыдущая неделя"
+						leftIcon={<ChevronLeft />}
+					/>
+					<div className="font-bold text-sm min-w-[13rem] text-center">
 						{weekStartDateIso.substring(8, 10)}.
 						{weekStartDateIso.substring(5, 7)} —{" "}
 						{weekEndDateIso.substring(8, 10)}.
 						{weekEndDateIso.substring(5, 7)}.{selectedYear}
 					</div>
-					<button
-						type="button"
-						className="roster-btn roster-btn-secondary"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onNextWeek}
-						style={{
-							padding: "0.25rem 0.5rem",
-							minHeight: "34px",
-							minWidth: "34px",
-							height: "34px",
-						}}
 						title="Следующая неделя"
-					>
-						<ChevronRight size={18} />
-					</button>
-					<button
-						type="button"
-						className="roster-btn roster-btn-secondary"
+						aria-label="Следующая неделя"
+						leftIcon={<ChevronRight />}
+					/>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onAutoFillDefault}
-						style={{ minHeight: "34px", height: "34px", fontSize: "0.75rem" }}
 						title="Заполнить неделю стандартным шаблоном смен"
+						leftIcon={<Sparkles />}
 					>
-						<Sparkles size={14} />
-						<span>Авто-шаблон</span>
-					</button>
+						Авто-шаблон
+					</DenteButton>
 				</div>
 			</div>
 		);

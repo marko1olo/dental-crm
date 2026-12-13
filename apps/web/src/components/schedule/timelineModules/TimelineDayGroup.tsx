@@ -14,7 +14,9 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 	return (
 		<Fragment key={group.dateKey}>
 			<div className="schedule-day-heading flex flex-wrap items-baseline gap-2 my-4 pt-1 pb-1.5 border-b border-[var(--line)]" data-testid="schedule-day-heading">
-				<strong className="text-sm font-bold text-[var(--ink)] capitalize">{group.title}</strong>
+				<strong className="text-sm font-bold text-[var(--ink)]">
+					{group.title ? group.title.charAt(0).toUpperCase() + group.title.slice(1) : ""}
+				</strong>
 				{group.relativeLabel && (
 					<span className={`status-pill ${group.relation === "today" ? "status-confirmed" : "status-planned"}`}>
 						{group.relativeLabel}

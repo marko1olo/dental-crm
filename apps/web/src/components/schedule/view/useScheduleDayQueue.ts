@@ -158,7 +158,9 @@ export function useScheduleDayQueue<T extends DayGroupingAppointment = DayGroupi
   scheduleChairFilterId,
   dashboard,
 }: UseScheduleDayQueueParams<T>) {
-  const effectiveSelectedDay = scheduleDateFilter.trim() || clinicToday;
+  const normalizedDateFilter = scheduleDateFilter.trim();
+  const isWholeWeekMode = normalizedDateFilter === "week" || normalizedDateFilter === "all";
+  const effectiveSelectedDay = isWholeWeekMode ? "" : normalizedDateFilter || clinicToday;
   const selectedDayKey = effectiveSelectedDay;
   const visibleDayGroups = selectedDayKey
     ? scheduleDayGroups.filter((group) => group.dateKey === selectedDayKey)

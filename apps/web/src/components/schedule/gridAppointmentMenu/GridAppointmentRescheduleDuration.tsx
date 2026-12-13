@@ -2,6 +2,7 @@ import React from "react";
 import { Clock, FastForward } from "lucide-react";
 import type { Appointment } from "@dental/shared";
 import { showRollbackToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 interface Props {
 	appointment: Appointment;
@@ -44,17 +45,18 @@ export const GridAppointmentRescheduleDuration: React.FC<Props> = ({
 						{ delta: 30, label: "+30 мин", testId: `menu-duration-plus-30-${a.id}` },
 						{ delta: -15, label: "-15 мин", testId: `menu-duration-minus-15-${a.id}` },
 					].map((item) => (
-						<button
+						<DenteButton
 							key={item.label}
-							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid={item.testId}
 							onClick={() => handleAdjust(item.delta)}
-							className="min-h-[44px] px-1.5 py-1 rounded-lg text-xs font-bold bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+							className="px-1.5"
 							title={item.label}
+							leftIcon={<Clock />}
 						>
-							<Clock size={12} className="text-[var(--teal)] shrink-0" />
-							<span>{item.label}</span>
-						</button>
+							{item.label}
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -62,16 +64,18 @@ export const GridAppointmentRescheduleDuration: React.FC<Props> = ({
 				<div className="px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
 					Опоздание
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					fullWidth
 					data-testid={`menu-shift-late-15-${a.id}`}
 					onClick={() => handleLateness(15)}
-					className="w-full text-left min-h-[44px] px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 font-bold transition-colors cursor-pointer"
+					className="justify-start text-amber-700 dark:text-amber-300 font-semibold"
 					title="Сдвинуть на +15 мин (опоздание)"
+					leftIcon={<FastForward />}
 				>
-					<FastForward size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
-					<span>Сдвинуть на +15 мин (опоздание)</span>
-				</button>
+					Сдвинуть на +15 мин (опоздание)
+				</DenteButton>
 			</div>
 		</>
 	);

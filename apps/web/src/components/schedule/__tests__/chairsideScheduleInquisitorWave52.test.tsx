@@ -138,7 +138,7 @@ describe("Chairside Schedule Inquisitor Wave 52: 4-Stage Transitions, >=44px Tou
 					`Button ${testId} must enforce min-h-[44px]`,
 				);
 				assert.equal(
-					btnMatch[0].includes("disabled"),
+					/\sdisabled(?:=""|="true"|[\s>])/.test(btnMatch[0]),
 					false,
 					`Button ${testId} must not be disabled`,
 				);

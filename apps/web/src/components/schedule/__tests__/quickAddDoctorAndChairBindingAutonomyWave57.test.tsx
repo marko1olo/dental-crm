@@ -138,7 +138,9 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 		const phoneInput = findNodeByTestId(modal, "quick-doctor-phone");
 		const chairSelect = findNodeByTestId(modal, "quick-doctor-preferred-chair");
 		const submitBtn = findNodeByTestId(modal, "quick-doctor-submit-btn");
-		const closeBtn = findNodeByTestId(modal, "quick-doctor-close-btn");
+		const closeBtn =
+			findNodeByTestId(modal, "quick-doctor-modal-close-btn") ??
+			findNodeByTestId(modal, "quick-doctor-close-btn");
 		const cancelBtn = findNodeByTestId(modal, "quick-doctor-cancel-btn");
 		const colorContainer = findNodeByTestId(modal, "quick-doctor-color");
 

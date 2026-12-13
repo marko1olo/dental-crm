@@ -4,6 +4,7 @@ import type { Appointment } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 interface Props {
 	appointment: Appointment;
@@ -31,45 +32,51 @@ export const GridAppointmentPatientActions: React.FC<Props> = ({
 
 	return (
 		<div className="space-y-0.5 pb-1 border-b border-[var(--line)]">
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={() => {
 					onAppointmentClick(a);
 					onCloseMenu();
 				}}
-				className="w-full text-left min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-lg flex items-center gap-2 hover:bg-[var(--paper-soft)] text-[var(--teal-dark,var(--teal))] font-bold transition-colors cursor-pointer"
+				className="justify-start text-[var(--primary)] font-semibold"
 				title={`Открыть профиль ${pName}`}
 				aria-label={`Открыть профиль ${pName}`}
 				data-testid={`menu-profile-btn-${a.id}`}
+				leftIcon={<User />}
 			>
-				<User size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Профиль пациента</span>
-			</button>
-			<button
-				type="button"
+				Профиль пациента
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={() => {
 					onAppointmentClick(a);
 					onCloseMenu();
 				}}
-				className="w-full text-left min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-lg flex items-center gap-2 hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium transition-colors cursor-pointer"
+				className="justify-start text-[var(--ink)]"
 				title={`Открыть прием ${pName}`}
 				aria-label={`Открыть прием ${pName}`}
 				data-testid={`menu-treatment-btn-${a.id}`}
+				leftIcon={<CalendarCheck />}
 			>
-				<CalendarCheck size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Прием (детали)</span>
-			</button>
-			<button
-				type="button"
+				Приём (детали)
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
 				onClick={handleCheckout}
-				className="w-full text-left min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-lg flex items-center gap-2 hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium transition-colors cursor-pointer"
+				className="justify-start text-[var(--ink)]"
 				title={`Оплата визита (касса): ${pName}`}
 				aria-label={`Оплата визита ${pName}`}
 				data-testid={`menu-pay-btn-${a.id}`}
+				leftIcon={<CreditCard />}
 			>
-				<CreditCard size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Оплата на кассе</span>
-			</button>
+				Оплата на кассе
+			</DenteButton>
 			{patObj?.phone && (
 				<a
 					href={`tel:${patObj.phone}`}

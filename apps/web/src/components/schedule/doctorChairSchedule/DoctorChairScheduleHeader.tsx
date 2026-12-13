@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Check, X, Zap } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { DentalChairUnit } from "../../icons/DentalIcons";
 import { formatDoctorShortName } from "../chairRosterMath";
 import type { ChairModalChairItem, ChairModalDoctorItem } from "./types";
@@ -18,6 +19,7 @@ export interface DoctorChairScheduleHeaderProps {
 	isSoloDoctor?: boolean | undefined;
 	doctors: readonly ChairModalDoctorItem[];
 	onSoloDoctorQuickAnchor: () => void;
+	hideHeaderBar?: boolean | undefined;
 }
 
 export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps> = ({
@@ -27,50 +29,53 @@ export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps>
 	isSoloDoctor = false,
 	doctors,
 	onSoloDoctorQuickAnchor,
+	hideHeaderBar = false,
 }) => {
 	const soloDoctor = doctors[0];
 
+	if (hideHeaderBar && (!isSoloDoctor || !soloDoctor)) {
+		return null;
+	}
+
 	return (
 		<div className="space-y-3">
-			{/* Modal Header Strip */}
-			<div className="flex items-center justify-between gap-3 border-b border-[var(--line,#e2e8f0)] pb-3">
-				<div className="flex items-center gap-2.5">
-					<div className="w-10 h-10 rounded-2xl bg-[var(--teal-soft,#ccfbf1)] border border-[var(--teal,#0d9488)]/30 flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0">
-						<DentalChairUnit size={20} />
+			{!hideHeaderBar && (
+				<div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+					<div className="flex items-center gap-2.5">
+						<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] shrink-0">
+							<DentalChairUnit size={20} />
+						</div>
+						<div className="min-w-0">
+							<h3
+								id="chair-doctor-modal-title"
+								className="text-base sm:text-lg font-bold text-[var(--ink)] truncate leading-tight"
+							>
+								Закрепление врача за установкой
+							</h3>
+							<p className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
+								{activeChair.name} · {dateKey}
+							</p>
+						</div>
 					</div>
-					<div className="min-w-0">
-						<h3
-							id="chair-doctor-modal-title"
-							className="text-base sm:text-lg font-bold text-[var(--ink,#0f172a)] truncate leading-tight"
-						>
-							Закрепление врача за установкой
-						</h3>
-						<p className="text-xs text-[var(--muted,#64748b)] truncate mt-0.5">
-							{activeChair.name} · {dateKey}
-						</p>
-					</div>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onClose}
+						aria-label="Закрыть окно назначения"
+						data-testid="btn-close-chair-doctor-modal"
+						leftIcon={<X />}
+					/>
 				</div>
-				<button
-					type="button"
-					onClick={onClose}
-					className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:bg-[var(--paper,#ffffff)] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-					aria-label="Закрыть окно назначения"
-					data-testid="btn-close-chair-doctor-modal"
-					style={{ minHeight: "44px", minWidth: "44px" }}
-				>
-					<X size={18} />
-				</button>
-			</div>
+			)}
 
-			{/* Solo Doctor Fast Anchor Card (Mandate 8n) */}
 			{isSoloDoctor && soloDoctor && (
 				<div
 					className="p-3 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/40 flex items-center justify-between gap-3"
 					data-testid="solo-doctor-quick-anchor-card"
 				>
-					<div className="flex items-center gap-2">
+					<div className="flex items-center gap-2 min-w-0">
 						<Zap className="w-5 h-5 text-[var(--primary)] shrink-0" />
-						<div>
+						<div className="min-w-0">
 							<span className="text-xs font-bold text-[var(--ink)] block">
 								Соло-врач:
 							</span>
@@ -79,16 +84,16 @@ export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps>
 							</span>
 						</div>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onSoloDoctorQuickAnchor}
-						className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
 						data-testid="btn-solo-doctor-quick-anchor"
-						style={{ minHeight: "44px" }}
+						leftIcon={<Check />}
+						className="border-[var(--primary)]/40 text-[var(--primary)] shrink-0"
 					>
-						<Check size={15} />
-						<span>Закрепить меня</span>
-					</button>
+						Закрепить меня
+					</DenteButton>
 				</div>
 			)}
 		</div>

@@ -50,24 +50,31 @@ export function AppointmentAlertBadges({
 
 export function AppointmentMedicalBadges({
 	cardTeeth = [],
+	reasonText,
 	allergyAlert = null,
 	somaticAlert = null,
 	labReadinessAlert = null,
 }: {
 	cardTeeth?: string[] | undefined;
+	reasonText?: string | null | undefined;
 	allergyAlert?: string | null | undefined;
 	somaticAlert?: string | null | undefined;
 	labReadinessAlert?: string | null | undefined;
 }) {
+	const visibleTeeth = reasonText
+		? cardTeeth.filter(
+				(tooth) => !new RegExp(`(^|[^\\d])${String(tooth).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\d]|$)`).test(reasonText),
+			)
+		: cardTeeth;
 	return (
 		<>
-			{cardTeeth.length > 0 && (
+			{visibleTeeth.length > 0 && (
 				<span
 					className="px-1.5 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] text-[11px] font-bold font-mono shrink-0"
-					title={`Зубы: ${cardTeeth.join(", ")}`}
+					title={`Зубы: ${visibleTeeth.join(", ")}`}
 					data-testid="appointment-teeth-badge"
 				>
-					Зуб {cardTeeth.join(", ")}
+					Зуб {visibleTeeth.join(", ")}
 				</span>
 			)}
 			{labReadinessAlert && (

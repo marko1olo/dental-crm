@@ -75,7 +75,7 @@ describe("QuickBookingDrawer", () => {
 		assert.ok(html.includes("data-testid=\"quick-booking-drawer\""), "должен быть testid");
 		assert.ok(html.includes("30 мин"), "должна быть кнопка длительности 30 мин");
 		assert.ok(html.includes("60 мин"), "должна быть кнопка длительности 60 мин");
-		assert.ok(html.includes("Поиск по ФИО, телефону или дате рождения"), "должен быть placeholder поиска");
+		assert.ok(html.includes("ФИО, телефон или дата рождения"), "должен быть placeholder поиска");
 		assert.ok(html.includes("+ Новый пациент"), "должна быть кнопка inline создания пациента");
 	});
 
@@ -108,8 +108,8 @@ describe("QuickBookingDrawer", () => {
 			"должен быть бейдж Острая боль",
 		);
 		assert.ok(
-			html.includes("+ Срочный пациент (острая боль)"),
-			"должна быть кнопка быстрого создания пациента",
+			html.includes("quick-booking-cito-express-btn"),
+			"должна быть кнопка быстрого создания срочного пациента",
 		);
 	});
 	it("renders all receptionist duration presets with service hints", () => {
@@ -323,7 +323,7 @@ describe("QuickBookingDrawer", () => {
 		);
 
 		assert.ok(html.includes("quick-booking-print-blank-contract-btn"), "должна быть кнопка печати чистого договора");
-		assert.ok(html.includes("Бланк договора (_______)"), "должно содержать подпись бланка со строками");
+		assert.ok(html.includes("Бланк договора"), "должно содержать подпись бланка договора без мусорных подчёркиваний");
 	});
 
 	it("guarantees 5-second booking flow: optional assistant, 1-click status chips and enabled save button per Mandates 8e, 8n", () => {

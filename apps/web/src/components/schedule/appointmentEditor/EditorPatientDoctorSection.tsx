@@ -1,16 +1,15 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { DenteButton, DenteSelect } from "../../ui";
 import type { AppointmentCardEditorProps } from "./types";
 
 export function EditorPatientDoctorSection({
 	appointment,
 	dashboard,
 	appointmentDraft,
-	appointmentHasOpenVisit,
 	activePatients,
 	activeDoctors,
 	useManualSelects,
 	updateAppointmentScheduleDraft,
-	appointmentHandoffNoteId,
 }: Pick<
 	AppointmentCardEditorProps,
 	| "appointment"
@@ -23,6 +22,22 @@ export function EditorPatientDoctorSection({
 	| "updateAppointmentScheduleDraft"
 > & { appointmentHandoffNoteId: string }) {
 	const isPatientLocked = appointment.id === dashboard?.activeVisit?.appointmentId;
+
+	const patientOptions = useMemo(
+		() => [
+			{ value: "", label: "Выберите пациента" },
+			...activePatients.map((p) => ({ value: p.id, label: p.fullName })),
+		],
+		[activePatients],
+	);
+
+	const doctorOptions = useMemo(
+		() => [
+			{ value: "", label: "Выберите врача" },
+			...activeDoctors.map((m) => ({ value: m.id, label: m.fullName })),
+		],
+		[activeDoctors],
+	);
 
 	const handleDoctorChange = (newDocId: string) => {
 		updateAppointmentScheduleDraft(appointment.id, "doctorUserId", newDocId);
@@ -40,63 +55,68 @@ export function EditorPatientDoctorSection({
 	return (
 		<>
 			<div className="min-w-0">
-				<span className="text-xs font-semibold text-[var(--muted)] block mb-2">Пациент</span>
+				<span className="text-xs font-semibold text-[var(--ink-muted)] block mb-2">Пациент</span>
 				{useManualSelects || (dashboard?.patients ?? []).length > 20 ? (
-					<select
+					<DenteSelect
 						value={String(appointmentDraft.patientId ?? "")}
-						onChange={(e) => updateAppointmentScheduleDraft(appointment.id, "patientId", e.target.value)}
+						onChange={(val) => updateAppointmentScheduleDraft(appointment.id, "patientId", val)}
+						options={patientOptions}
+						placeholder="Выберите пациента"
+						searchable={activePatients.length > 6}
 						disabled={isPatientLocked}
-						className="w-full p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none truncate"
-						aria-describedby={appointmentHasOpenVisit ? appointmentHandoffNoteId : undefined}
-					>
-						<option value="">-- Выберите пациента --</option>
-						{activePatients.map((p) => (
-							<option key={p.id} value={p.id}>{p.fullName}</option>
-						))}
-					</select>
+						ariaLabel="Пациент"
+					/>
 				) : (
 					<div className="flex flex-wrap gap-1.5 min-w-0">
 						{activePatients.map((patient) => (
-							<button
+							<DenteButton
 								key={patient.id}
-								type="button"
-								className={`quick-chip max-w-full truncate min-h-[44px] sm:min-h-0 inline-flex items-center ${appointmentDraft.patientId === patient.id ? "active" : ""}`}
+								variant="secondary"
+								size="sm"
+								className={
+									appointmentDraft.patientId === patient.id
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+										: ""
+								}
 								title={patient.fullName}
 								onClick={() => updateAppointmentScheduleDraft(appointment.id, "patientId", patient.id)}
 								disabled={isPatientLocked}
 							>
 								<span className="truncate">{patient.fullName}</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}
 			</div>
 
 			<div className="min-w-0">
-				<span className="text-xs font-semibold text-[var(--muted)] block mb-2">Врач</span>
+				<span className="text-xs font-semibold text-[var(--ink-muted)] block mb-2">Врач</span>
 				{useManualSelects ? (
-					<select
+					<DenteSelect
 						value={String(appointmentDraft.doctorUserId ?? "")}
-						onChange={(e) => handleDoctorChange(e.target.value)}
-						className="w-full min-h-[44px] p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm outline-none truncate"
-					>
-						<option value="">-- Выберите врача --</option>
-						{activeDoctors.map((m) => (
-							<option key={m.id} value={m.id}>{m.fullName}</option>
-						))}
-					</select>
+						onChange={handleDoctorChange}
+						options={doctorOptions}
+						placeholder="Выберите врача"
+						searchable={activeDoctors.length > 6}
+						ariaLabel="Врач"
+					/>
 				) : (
 					<div className="flex flex-wrap gap-1.5 min-w-0">
 						{activeDoctors.map((member) => (
-							<button
+							<DenteButton
 								key={member.id}
-								type="button"
-								className={`quick-chip max-w-full truncate min-h-[44px] sm:min-h-0 inline-flex items-center ${appointmentDraft.doctorUserId === member.id ? "active" : ""}`}
+								variant="secondary"
+								size="sm"
+								className={
+									appointmentDraft.doctorUserId === member.id
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+										: ""
+								}
 								title={member.fullName}
 								onClick={() => handleDoctorChange(member.id)}
 							>
 								<span className="truncate">{member.fullName}</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}

@@ -89,10 +89,10 @@ describe("Schedule Free Slots Drilldown & Tomorrow Reminders Patient Locale Suit
 
 		assert.ok(html.includes('data-testid="doctor-free-slots-modal"'));
 		assert.ok(html.includes("15.12.2026 (1 дн.)"));
-		assert.ok(html.includes("Кресло: <strong>Кресло 2 (Хирургия)</strong>"));
-		assert.ok(
-			html.includes('class="dente-filter-chip active" data-testid="filter-chair-chair-2"'),
-		);
+		assert.ok(html.includes("Кресло 2 (Хирургия)") && html.includes("Кресло:"));
+		const chair2ChipMatch = html.match(/<button[^>]*data-testid="filter-chair-chair-2"[^>]*>/);
+		assert.ok(chair2ChipMatch, "Chair 2 filter chip must render");
+		assert.ok(chair2ChipMatch[0].includes("dente-filter-chip") && chair2ChipMatch[0].includes("active"));
 	});
 
 	it("compileTomorrowReminders & TomorrowRemindersModal auto-substitute patient.preferredLocale per patient", () => {

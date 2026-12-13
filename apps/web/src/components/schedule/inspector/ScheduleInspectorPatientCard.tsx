@@ -1,6 +1,7 @@
 import React from "react";
 import { Phone, MessageSquare, Copy, Check, ExternalLink, AlertTriangle } from "lucide-react";
 import type { Patient } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface ScheduleInspectorPatientCardProps {
   pName: string;
@@ -44,14 +45,15 @@ export const ScheduleInspectorPatientCard: React.FC<ScheduleInspectorPatientCard
           </span>
         )}
       </div>
-      <button
-        type="button"
+      <DenteButton
+        variant="ghost"
+        size="sm"
         onClick={onOpenPatientCard}
-        className="p-1 rounded-md text-[var(--muted)] hover:text-sky-600 hover:bg-[var(--paper-soft)] transition-colors cursor-pointer shrink-0"
         title="Перейти в карту пациента"
-      >
-        <ExternalLink size={14} />
-      </button>
+        aria-label="Перейти в карту пациента"
+        leftIcon={<ExternalLink />}
+        className="shrink-0"
+      />
     </div>
 
     {pPhone ? (
@@ -65,22 +67,22 @@ export const ScheduleInspectorPatientCard: React.FC<ScheduleInspectorPatientCard
           <span>{pPhone}</span>
         </a>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
+          <DenteButton
+            variant="ghost"
+            size="sm"
             onClick={onCopyPhone}
-            className="p-1 rounded hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
             title="Скопировать номер телефона"
-          >
-            {isCopiedPhone ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-          </button>
-          <button
-            type="button"
+            aria-label="Скопировать номер телефона"
+            leftIcon={isCopiedPhone ? <Check /> : <Copy />}
+          />
+          <DenteButton
+            variant="ghost"
+            size="sm"
             onClick={onWhatsApp}
-            className="p-1 rounded hover:bg-[var(--paper-soft)] text-emerald-600 hover:text-emerald-500 transition-colors cursor-pointer"
             title="Написать в WhatsApp"
-          >
-            <MessageSquare size={13} />
-          </button>
+            aria-label="Написать в WhatsApp"
+            leftIcon={<MessageSquare />}
+          />
         </div>
       </div>
     ) : (

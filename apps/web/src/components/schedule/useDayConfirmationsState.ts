@@ -4,10 +4,13 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import {
+  fetchDayConfirmationsRaw,
+  updateScheduleAppointmentStatus,
+} from "../../services/scheduleApi";
 import { actionFailureToast } from "../../lib/panelStateText";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { showToast } from "../GlobalToast";
 import {
   type ConfirmationRow,
@@ -16,6 +19,10 @@ import {
 } from "./dayConfirmationsTypes";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { isPlainRecord } from "../../utils/typeGuards";
+
+function isDayConfirmationsPayload(value: unknown): value is DayConfirmations {
+  return isPlainRecord(value) && Array.isArray(value.rows) && isPlainRecord(value.summary);
+}
 
 function readErrorStatus(err: unknown): number | null {
   if (!isPlainRecord(err)) return null;
@@ -41,10 +48,12 @@ export function useDayConfirmationsState() {
     setLoading(true);
     setError(null);
     try {
-      const headers = authRef.current ? authRef.current.denteClinicalReadHeaders() : {};
-      const res = await fetch(dayConfirmationsRequestPath(requestedDate), { headers });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload?.message || `Сервер ответил ${res.status}`);
+      const headers = authRef.current ? authRef.current.denteClinicalReadHeaders() : undefined;
+      const raw = await fetchDayConfirmationsRaw(dayConfirmationsRequestPath(requestedDate), { headers });
+      const payload = unwrapApiEnvelope(raw);
+      if (!isDayConfirmationsPayload(payload)) {
+        throw new Error("Некорректный формат списка подтверждений");
+      }
       setData(payload);
       setHandled(new Set());
     } catch (loadError) {
@@ -75,17 +84,12 @@ export function useDayConfirmationsState() {
     try {
       const baseHeaders = authRef.current?.denteClinicalMutationHeaders
         ? authRef.current.denteClinicalMutationHeaders()
-        : denteClinicalMutationHeaders();
-      const res = await fetch(`/api/appointments/${row.appointmentId}/status`, {
-        method: "PATCH",
-        headers: {
-          ...baseHeaders,
-          "Content-Type": "application/json",
-          "Idempotency-Key": generateUuidV7(),
-        },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      if (!res.ok) throw new Error(`Ошибка смены статуса: ${res.status}`);
+        : undefined;
+      await updateScheduleAppointmentStatus(
+        row.appointmentId,
+        { status: newStatus },
+        { headers: baseHeaders },
+      );
 
       setData((prev) => {
         if (!prev) return prev;

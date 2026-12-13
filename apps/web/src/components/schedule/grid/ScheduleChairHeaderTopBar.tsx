@@ -1,5 +1,6 @@
 import React from "react";
-import { Settings, UserCheck, UserPlus } from "lucide-react";
+import { Settings, UserPlus } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { DEFAULT_SOLO_CHAIR } from "./gridConstants";
 import type { QuickAddChairData } from "../QuickAddChairModal";
 import type { ScheduleChairItem } from "./scheduleChairHeaderTypes";
@@ -56,47 +57,48 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
       </div>
 
       <div className="flex items-center gap-1 shrink-0">
-        {/* Кнопка быстрого выбора врача (поповер) с тач-таргетом >=44x44px по Apple HIG */}
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
           onClick={(e) => {
             e.stopPropagation();
             setActiveHeaderDoctorPopoverChairId(
               activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
             );
           }}
-          className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-7 md:min-h-[28px] md:min-w-[28px] px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)] text-[var(--ink)] flex items-center justify-center gap-1 text-xs font-medium cursor-pointer transition-colors touch-manipulation"
+          className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-7 md:min-h-[28px] px-2 text-[var(--primary)]"
           title={`Быстрый выбор врача для ${chair.name}`}
           aria-label={`Быстрый выбор врача для ${chair.name}`}
           data-testid={`btn-chair-doctor-popover-${chair.id}`}
+          leftIcon={<UserPlus />}
         >
-          <UserPlus size={12} className="text-[var(--primary)] shrink-0" />
-          {!hasDoctor && (
-            <span
-              className="text-xs font-bold text-[var(--primary)] leading-snug"
-              data-testid={`chair-grid-unstaffed-badge-${chair.id}`}
-            >
-              + Врач
-            </span>
-          )}
-        </button>
+          {!hasDoctor ? (
+            <span data-testid={`chair-grid-unstaffed-badge-${chair.id}`}>+ Врач</span>
+          ) : null}
+        </DenteButton>
 
         {onEditChair && chair.id !== DEFAULT_SOLO_CHAIR.id && (
-          <button type="button" onClick={(e) => {
-            e.stopPropagation();
-            onEditChair({
-              id: chair.id,
-              name: chair.name,
-              roomNumber: chair.roomNumber || chair.room || "",
-              branchId: chair.branchId || undefined,
-              color: chair.color || "var(--teal, #0d9488)",
-              specialization: chair.specialization || undefined,
-              isActive: chair.active ?? chair.isActive ?? true,
-            });
-          }} className="min-h-[28px] min-w-[28px] h-7 w-7 p-0 rounded-lg hover:bg-[var(--line)]/50 text-[var(--muted)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-          title={`Редактировать параметры кресла «${chair.name}»`} aria-label={`Редактировать параметры кресла ${chair.name}`} data-testid={`btn-edit-chair-${chair.id}`}>
-            <Settings size={14} className="opacity-75 hover:opacity-100 shrink-0" />
-          </button>
+          <DenteButton
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditChair({
+                id: chair.id,
+                name: chair.name,
+                roomNumber: chair.roomNumber || chair.room || "",
+                branchId: chair.branchId || undefined,
+                color: chair.color || "var(--teal, #0d9488)",
+                specialization: chair.specialization || undefined,
+                isActive: chair.active ?? chair.isActive ?? true,
+              });
+            }}
+            className="md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px]"
+            title={`Редактировать параметры кресла «${chair.name}»`}
+            aria-label={`Редактировать параметры кресла ${chair.name}`}
+            data-testid={`btn-edit-chair-${chair.id}`}
+            leftIcon={<Settings />}
+          />
         )}
       </div>
     </div>

@@ -12,13 +12,13 @@
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W15 DB-01` (`DDL 0341` `38→0 CASCADE→RESTRICT` + `moneyBigint.ts` — `🟡 PARTIAL 2a088633f3`) & `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
   - `W18` (`hamiltonAllocator.ts` 10k корзин + `MINE-26/27` — `✅ DONE d516ca6c2a`)
-  - `W17 + W09` (`H-13 + H-8`: `DDL 0343` СНГ i18n/6 валют/17-зн. ИКПУ + `Swiss Print Kit A4` КНД `1151156` Код 1/2 + ПДн `420-ФЗ` + Отказ ЕГИСЗ + `documents/**` UI Kit, `57/57` тестов, `2× flash ACCEPT` по 8 PNG — `✅ DONE`)
+  - `W07` (`#schedule` UI Kit 2.0 + `QuickBookingDrawer` spatial overhaul + `0` secret leaks/`fetch` + `12/12` PNG `2× flash ACCEPT` — `✅ DONE`)
+  - `W17 + W09` (`H-13 + H-8`: `DDL 0343` СНГ i18n/6 валют/17-зн. ИКПУ + `Swiss Print Kit A4` КНД `1151156` Код 1/2 + ПДн `420-ФЗ` + Отказ ЕГИСЗ + `documents/**` UI Kit, `57/57` тестов, `2× flash ACCEPT` по 8 PNG — `✅ DONE a433cb1b36`)
   - `W19 + W20` (`H-14`: `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP` — `✅ DONE d2882cb881`)
   - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов + `2× flash ACCEPT` — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
 - **🔒 СЕЙЧАС В РАБОТЕ У НЕОНОВ (СТОП-ЗОНЫ!):**
-  - `W07` (`a80c754c`: `components/schedule/**`, `scheduleApi.ts`)
   - `H-29` (`fe8f16eb`: `W57A+W57B` Wheeler 2.0 + 8-layer realign в `odontogram/gate0/**`)
   - `H-30` (`6338c432`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay` в `odontogram/gate0/hybrid3d/**`, `anatomicalDualArch/**`)
 - **🟡 PARTIAL (код/UI DONE, остался только DDL-хвост):**

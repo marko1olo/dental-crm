@@ -34,12 +34,5 @@ export function AppointmentBalanceBadge({
 			</span>
 		);
 	}
-	return (
-		<span
-			className="px-2 py-0.5 rounded-xl text-xs font-medium font-mono text-[var(--muted)] bg-[var(--paper-soft)] border border-[var(--line)] shrink-0 whitespace-nowrap"
-			title="Баланс пациента: 0 ₽"
-		>
-			Баланс: 0 ₽
-		</span>
-	);
+	return null;
 }
