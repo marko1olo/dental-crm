@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { getErrorStatus, HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { fetchPatientFamilyGroupRawApi } from "../../../services/patientsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { FamilyGroupData } from "../familyWidget/familyWidgetTypes";
@@ -57,33 +57,28 @@ export function usePatientFamilyLoader(
 			return;
 		}
 		const requestedPatientId = selectedPatientId;
-		const headers = appLogic?.auth ? appLogic.auth.denteClinicalReadHeaders() : denteClinicalReadHeaders();
-		fetch(`/api/finance/family/patient/${requestedPatientId}`, { headers })
-			.then(async (res) => {
+		const headers = appLogic?.auth ? appLogic.auth.denteClinicalReadHeaders() : undefined;
+		fetchPatientFamilyGroupRawApi(requestedPatientId, { headers })
+			.then((res) => {
 				if (selectedPatientIdRef.current !== requestedPatientId) return;
-				if (res.ok) {
-					let raw: unknown = null;
-					try {
-						raw = await res.json();
-					} catch (err: unknown) {
-						logger.error(err);
-						const status = getErrorStatus(err);
-						showToast(actionFailureToast("Ошибка чтения ответа", status), "error");
-						setFamilyData(null);
-						setFamilyLoadFailure({ status: res.status });
-						return;
-					}
-					const family = parseFamilyGroupData(raw);
+				if (!res.notFound) {
+					const family = parseFamilyGroupData(res.payload);
 					setFamilyData(family);
 					setFamilyLoadFailure(null);
 					return;
 				}
 				setFamilyData(null);
-				setFamilyLoadFailure(res.status === 404 ? null : { status: res.status });
+				setFamilyLoadFailure(null);
 			})
 			.catch((err: unknown) => {
 				logger.error(err);
-				const status = getErrorStatus(err);
+				const status = err instanceof HttpResponseError ? err.status : getErrorStatus(err);
+				if (err instanceof HttpResponseError) {
+					if (selectedPatientIdRef.current !== requestedPatientId) return;
+					setFamilyData(null);
+					setFamilyLoadFailure({ status });
+					return;
+				}
 				showToast(actionFailureToast("Ошибка загрузки семьи", status), "error");
 				if (selectedPatientIdRef.current !== requestedPatientId) return;
 				setFamilyData(null);

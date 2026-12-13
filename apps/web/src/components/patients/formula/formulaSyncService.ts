@@ -8,9 +8,9 @@ import { generateUuidV7, toCanonicalToothState } from "@dental/shared";
 import type { ToothData, ToothState } from "../../odontogram/ToothChart";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
+	fetchPatientToothStatesRawApi,
+	savePatientToothStatesBatchRawApi,
+} from "../../../services/patientsApi";
 import {
 	generateSoapFromOdontogramFinding,
 	type OdontogramFindingInput,
@@ -33,13 +33,10 @@ export async function fetchPatientToothStates(
 	signal?: AbortSignal,
 ): Promise<ToothData[] | null> {
 	try {
-		const init: RequestInit = { headers: denteClinicalReadHeaders() };
-		if (signal) init.signal = signal;
-		const res = await fetch(`/api/patients/${patientId}/tooth-states`, init);
-		if (!res.ok) return null;
-		const rawJson: unknown = await res.json();
-		if (!isPlainRecord(rawJson) || Reflect.get(rawJson, "success") !== true) return null;
+		const rawJson = await fetchPatientToothStatesRawApi(patientId, signal ? { signal } : undefined);
+		if (!rawJson) return null;
 		const rawStates = Reflect.get(rawJson, "states");
+		if (Reflect.get(rawJson, "success") !== true && !Array.isArray(rawStates)) return null;
 		if (!Array.isArray(rawStates) || rawStates.length === 0) return null;
 		const mapped: ToothData[] = [];
 		for (const item of rawStates) {
@@ -88,14 +85,7 @@ export async function savePatientToothStatesBatch(
 		updatedAt: nowIso,
 	};
 	try {
-		const res = await fetch(endpoint, {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": idempotencyKey,
-			}),
-			body: JSON.stringify(payload),
-		});
+		const res = await savePatientToothStatesBatchRawApi(endpoint, payload, idempotencyKey);
 		if (!res.ok) {
 			if (res.status >= 500 || res.status === 429 || res.status === 408) {
 				await enqueueOfflineMutation({

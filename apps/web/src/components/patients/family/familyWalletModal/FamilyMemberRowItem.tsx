@@ -7,6 +7,7 @@
 import { Trash2, UserCheck, UserX } from "lucide-react";
 import React from "react";
 import { money } from "../../../../AppHelpers";
+import { DenteButton } from "../../../ui";
 import type { FamilyMemberItem } from "./types";
 
 export interface FamilyMemberRowItemProps {
@@ -78,8 +79,10 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 						</span>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onTogglePermission(member.id)}
 						title={
 							canSpend
@@ -87,36 +90,28 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 								: "Разрешить списание с общего счета"
 						}
 						aria-label={`Переключить права списания для ${member.fullName}`}
-						className={`min-h-[44px] sm:min-h-[32px] h-8 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+						className={`rounded-xl whitespace-nowrap ${
 							canSpend
 								? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-								: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+								: "text-[var(--muted)]"
 						}`}
+						leftIcon={canSpend ? <UserCheck className="w-3.5 h-3.5 shrink-0" /> : <UserX className="w-3.5 h-3.5 shrink-0" />}
 					>
-						{canSpend ? (
-							<>
-								<UserCheck className="w-3.5 h-3.5" />
-								<span>Списание разрешено</span>
-							</>
-						) : (
-							<>
-								<UserX className="w-3.5 h-3.5" />
-								<span>Списание закрыто</span>
-							</>
-						)}
-					</button>
+						<span>{canSpend ? "Списание разрешено" : "Списание закрыто"}</span>
+					</DenteButton>
 
 					{onRemoveMember && !isHead && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onRemoveMember(member.id)}
 							title={`Исключить ${member.fullName} из семьи`}
 							aria-label={`Исключить ${member.fullName} из семьи`}
-							className="h-8 w-8 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-rose-600 hover:border-rose-500/30 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+							className="h-8 w-8 p-0 rounded-xl text-[var(--muted)] hover:text-rose-600 hover:border-rose-500/30 shrink-0"
 							data-testid={`btn-remove-family-member-${member.id}`}
-						>
-							<Trash2 className="w-3.5 h-3.5" />
-						</button>
+							leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+						/>
 					)}
 				</div>
 			</div>

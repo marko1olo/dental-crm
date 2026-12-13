@@ -1,6 +1,6 @@
 import React from "react";
 import { Tag } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteTextarea } from "../../../ui";
 import { REGISTRY_SERVICE_TAGS } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
@@ -41,9 +41,9 @@ export const RegistryNotesCard: React.FC<RegistryNotesCardProps> = ({
 				})}
 			</div>
 
-			<textarea
+			<DenteTextarea
 				rows={2}
-				className="w-full p-2.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--teal)] transition-colors"
+				className="text-xs"
 				value={patient?.registryNotes ?? patient?.notes ?? ""}
 				onChange={(e) => {
 					onUpdatePatient?.("registryNotes", e.target.value);

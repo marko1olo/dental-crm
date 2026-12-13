@@ -1,5 +1,6 @@
 import { Megaphone } from "lucide-react";
 import React from "react";
+import { DenteSelect } from "../../ui";
 import { DENTAL_ADVERTISING_SOURCES } from "../patientFieldRequirementsConfig";
 
 export interface PatientAdvertisingSourceSelectProps {
@@ -33,31 +34,21 @@ export function PatientAdvertisingSourceSelect({
 					</span>
 				)}
 			</label>
-			<select
+			<DenteSelect
 				id="patient-create-advertising-source"
+				testId="patient-create-advertising-source-select"
 				value={advertisingSource}
-				onChange={(e) => onAdvertisingSourceChange(e.target.value)}
-				className={`create-patient-input ${error ? "border-rose-500" : ""}`}
-				aria-invalid={!!error}
-				data-testid="patient-create-advertising-source-select"
-			>
-				<option value="">— Выберите источник обращения —</option>
-				<optgroup label="Онлайн-самозапись (Автоматические каналы)">
-					{DENTAL_ADVERTISING_SOURCES.filter((s) => s.isOnlineSelfBooking).map((s) => (
-						<option key={s.key} value={s.key}>
-							{s.label}
-						</option>
-					))}
-				</optgroup>
-				<optgroup label="Администратор, Сарафан и Офлайн">
-					{DENTAL_ADVERTISING_SOURCES.filter((s) => !s.isOnlineSelfBooking).map((s) => (
-						<option key={s.key} value={s.key}>
-							{s.label}
-						</option>
-					))}
-				</optgroup>
-			</select>
-			{error && <span className="text-xs text-rose-500 font-semibold mt-1">{error}</span>}
+				onChange={onAdvertisingSourceChange}
+				error={error}
+				options={[
+					{ value: "", label: "— Выберите источник обращения —" },
+					...DENTAL_ADVERTISING_SOURCES.map((s) => ({
+						value: s.key,
+						label: s.label,
+						description: s.category,
+					})),
+				]}
+			/>
 		</div>
 	);
 }

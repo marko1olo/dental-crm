@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { usePatientResource } from "../../../hooks/usePatientResource";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { applyPatientArchiveOrBlacklistApi } from "../../../services/patientsApi";
 import { actionFailureToast, resolvePanelPhase, unconfirmedActionToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -55,23 +55,17 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 		}
 
 		try {
-			const res = await fetch(endpoint, {
-				method: "POST",
-				headers: auth ? { ...auth.denteClinicalMutationHeaders(), "Content-Type": "application/json" } : { "Content-Type": "application/json" },
-				body: JSON.stringify(bodyPayload),
-			});
-			if (!res.ok) {
-				showToast(actionFailureToast(newStatus ? "Пациент не добавлен в черный список" : "Блокировка записи не снята", res.status), "error");
+			const result = await applyPatientArchiveOrBlacklistApi(
+				targetPatientId,
+				newStatus,
+				bodyPayload,
+				auth ? { headers: auth.denteClinicalMutationHeaders() } : undefined,
+			);
+			if (!result.ok) {
+				showToast(actionFailureToast(newStatus ? "Пациент не добавлен в черный список" : "Блокировка записи не снята", result.status), "error");
 				return;
 			}
-			let data: Record<string, unknown> = {};
-			try {
-				const raw: unknown = await res.json();
-				if (isPlainRecord(raw)) data = raw;
-			} catch (err) {
-				logger.error(err);
-				showToast(actionFailureToast("Ошибка ответа сервера", res.status ?? null), "error");
-			}
+			const data = result.data;
 			if (!(data.success || data.isBlacklisted !== undefined)) {
 				showToast(unconfirmedActionToast(newStatus ? "Пациент не добавлен в черный список" : "Блокировка записи не снята"), "error");
 				return;

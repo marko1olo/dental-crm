@@ -17,12 +17,12 @@ import {
 	patientFieldRequirementsSchema,
 	validateStaffSnils,
 } from "@dental/shared";
-import { isPlainRecord } from "../../lib/apiResponseHandler";
 import {
-	safeLocalStorageGetItem,
-	safeLocalStorageSetItem,
-} from "../../lib/safeLocalStorage";
+	fetchPatientFieldRequirementsApi,
+	updatePatientFieldRequirementsApi,
+} from "../../services/patientsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 
 export {
 	DEFAULT_PATIENT_FIELD_REQUIREMENTS,
@@ -180,16 +180,12 @@ export async function fetchPatientFieldRequirementsFromServer(
 	requestHeaders?: HeadersInit,
 ): Promise<PatientFieldRequirements> {
 	try {
-		const res = await fetch("/api/marketing/patient-field-requirements", {
-			...(requestHeaders ? { headers: requestHeaders } : {}),
+		const validated = await fetchPatientFieldRequirementsApi({
+			headers: requestHeaders,
 		});
-		if (res.ok) {
-			const data: unknown = await res.json();
-			const validated = patientFieldRequirementsSchema.safeParse(data);
-			if (validated.success) {
-				savePatientFieldRequirements(validated.data);
-				return validated.data;
-			}
+		if (validated) {
+			savePatientFieldRequirements(validated);
+			return validated;
 		}
 	} catch (err) {
 		clientLogger.warn("[patientFieldRequirementsConfig] Failed to fetch requirements from server:", err);
@@ -203,24 +199,12 @@ export async function syncPatientFieldRequirementsToServer(
 ): Promise<PatientFieldRequirements> {
 	savePatientFieldRequirements(requirements);
 	try {
-		const res = await fetch("/api/marketing/patient-field-requirements", {
-			method: "PUT",
-			headers: {
-				"Content-Type": "application/json",
-				...(requestHeaders || {}),
-			},
-			body: JSON.stringify(requirements),
+		const validated = await updatePatientFieldRequirementsApi(requirements, {
+			headers: requestHeaders,
 		});
-		if (res.ok) {
-			const data: unknown = await res.json();
-			const reqPayload = isPlainRecord(data) ? Reflect.get(data, "requirements") : undefined;
-			if (reqPayload !== undefined) {
-				const validated = patientFieldRequirementsSchema.safeParse(reqPayload);
-				if (validated.success) {
-					savePatientFieldRequirements(validated.data);
-					return validated.data;
-				}
-			}
+		if (validated) {
+			savePatientFieldRequirements(validated);
+			return validated;
 		}
 	} catch (err) {
 		clientLogger.warn("[patientFieldRequirementsConfig] Failed to sync requirements to server:", err);

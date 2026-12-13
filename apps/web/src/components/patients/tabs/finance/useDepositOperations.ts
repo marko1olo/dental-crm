@@ -1,26 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../../lib/denteRequestHeaders";
+	createCashboxRefundApi,
+	createFinancePaymentApi,
+	fetchFamilyWalletHistoryRawApi,
+	fetchPatientBillingPaymentsApi,
+	spendFamilyWalletApi,
+	topupFamilyWalletApi,
+} from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useOfflineStore } from "../../../../store/offlineStore";
 import type { DepositOperationRecord, OperationMode, PaymentMethod, TargetWallet } from "./types";
 import type { PatientGeneralInfo } from "../PatientGeneralInfoTab";
-
-async function safeReadJsonBody(res: Response): Promise<unknown> {
-	try {
-		const text = await res.text();
-		if (!text.trim()) return null;
-		return JSON.parse(text);
-	} catch (err) {
-		clientLogger.warn("[useDepositOperations] Failed to parse JSON response", err, { status: res.status });
-		return null;
-	}
-}
 
 function toPaymentMethod(value: unknown): PaymentMethod {
 	switch (value) {
@@ -31,14 +24,6 @@ function toPaymentMethod(value: unknown): PaymentMethod {
 		default:
 			return "card";
 	}
-}
-
-function extractApiErrorMessage(raw: unknown, fallback: string): string {
-	if (isPlainRecord(raw)) {
-		if (typeof raw.message === "string" && raw.message) return raw.message;
-		if (typeof raw.error === "string" && raw.error) return raw.error;
-	}
-	return fallback;
 }
 
 function isNetworkFailure(err: unknown): boolean {
@@ -73,28 +58,19 @@ export async function fetchDepositOperationsHistory(
 	}
 
 	let warningError: string | null = null;
-	const headers = { "Content-Type": "application/json", ...denteClinicalReadHeaders() };
-	const billingPromise = fetch(`/api/billing/payments?patientId=${encodeURIComponent(patient.id)}`, { headers });
+	const billingPromise = fetchPatientBillingPaymentsApi(patient.id);
 	const familyPromise = patient.familyGroupId
-		? fetch(`/api/finance/family/${encodeURIComponent(patient.familyGroupId)}/history`, { headers })
+		? fetchFamilyWalletHistoryRawApi(patient.familyGroupId).catch((err: unknown) => {
+				const status = err instanceof HttpResponseError ? err.status : null;
+				clientLogger.warn("[useDepositOperations] Семейная история недоступна", { status, err });
+				warningError = status
+					? `Не удалось загрузить семейную историю (HTTP ${status})`
+					: "Не удалось загрузить семейную историю";
+				return null;
+			})
 		: Promise.resolve(null);
 
-	const [billingHttpRes, familyHttpRes] = await Promise.all([billingPromise, familyPromise]);
-
-	if (!billingHttpRes.ok) {
-		throw new Error(`Ошибка загрузки истории операций аванса (HTTP ${billingHttpRes.status})`);
-	}
-
-	const billingRes = await safeReadJsonBody(billingHttpRes);
-	let familyRes: unknown = null;
-	if (familyHttpRes) {
-		if (!familyHttpRes.ok) {
-			clientLogger.warn("[useDepositOperations] Семейная история недоступна", { status: familyHttpRes.status });
-			warningError = `Не удалось загрузить семейную историю (HTTP ${familyHttpRes.status})`;
-		} else {
-			familyRes = await safeReadJsonBody(familyHttpRes);
-		}
-	}
+	const [billingRes, familyRes] = await Promise.all([billingPromise, familyPromise]);
 
 	const records: DepositOperationRecord[] = [];
 	const seenIds = new Set<string>();
@@ -228,17 +204,10 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 					};
 			pendingEndpoint = endpoint;
 			pendingPayload = familyBody;
-			const resp = await fetch(endpoint, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": mutationId,
-				}),
-				body: JSON.stringify(familyBody),
-			});
-			if (!resp.ok) {
-				const errBody = await safeReadJsonBody(resp);
-				throw new Error(extractApiErrorMessage(errBody, `Ошибка операции с семейным авансом (код ${resp.status})`));
+			if (isTopup) {
+				await topupFamilyWalletApi(familyBody, { idempotencyKey: mutationId });
+			} else {
+				await spendFamilyWalletApi(familyBody, { idempotencyKey: mutationId });
 			}
 		} else if (patient?.id) {
 			if (isTopup) {
@@ -252,18 +221,7 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 				};
 				pendingEndpoint = "/api/finance/payments";
 				pendingPayload = topupPayload;
-				const resp = await fetch("/api/finance/payments", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": mutationId,
-					}),
-					body: JSON.stringify(topupPayload),
-				});
-				if (!resp.ok) {
-					const errBody = await safeReadJsonBody(resp);
-					throw new Error(extractApiErrorMessage(errBody, `Ошибка проведения финансовой операции (код ${resp.status})`));
-				}
+				await createFinancePaymentApi(topupPayload, { idempotencyKey: mutationId });
 			} else {
 				const refundMethod = method === "sbp" ? "sbp" : method === "cash" ? "cash" : "card";
 				const refundPayload = {
@@ -275,18 +233,7 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 				};
 				pendingEndpoint = "/api/cashbox/refund";
 				pendingPayload = refundPayload;
-				const refundResp = await fetch("/api/cashbox/refund", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": mutationId,
-					}),
-					body: JSON.stringify(refundPayload),
-				});
-				if (!refundResp.ok) {
-					const errBody = await safeReadJsonBody(refundResp);
-					throw new Error(extractApiErrorMessage(errBody, `Ошибка списания аванса (код ${refundResp.status})`));
-				}
+				await createCashboxRefundApi(refundPayload, { idempotencyKey: mutationId });
 			}
 		}
 		return { queuedOffline: false, mutationId, amountKopecks, amountRub, delta };

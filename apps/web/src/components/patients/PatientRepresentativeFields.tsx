@@ -1,6 +1,6 @@
 import React, { type ChangeEvent } from "react";
 import { formatPhoneNumber, formatRussianPassport } from "../../utils/inputSanitation";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput } from "../ui";
 import type { PatientAdministrativeProfileDraft } from "./patientsViewModules";
 
 type TextFieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
@@ -31,7 +31,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 		<>
 			<label>
 				ФИО представителя
-				<input
+				<DenteInput
 					autoComplete="off"
 					value={draft.legalRepresentativeFullName}
 					onChange={(e: TextFieldChangeEvent) => updateDraft("legalRepresentativeFullName", e.target.value)}
@@ -66,7 +66,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 						);
 					})}
 				</div>
-				<input
+				<DenteInput
 					autoComplete="off"
 					value={draft.legalRepresentativeRelationship}
 					onChange={(e: TextFieldChangeEvent) => updateDraft("legalRepresentativeRelationship", e.target.value)}
@@ -75,7 +75,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 			</label>
 			<label>
 				Паспорт представителя
-				<input
+				<DenteInput
 					autoComplete="off"
 					value={draft.legalRepresentativeIdentityDocument}
 					onChange={(e: TextFieldChangeEvent) => updateDraft("legalRepresentativeIdentityDocument", formatRussianPassport(e.target.value))}
@@ -84,7 +84,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 			</label>
 			<label>
 				Телефон представителя
-				<input
+				<DenteInput
 					type="tel"
 					inputMode="tel"
 					autoComplete="tel"
@@ -95,7 +95,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 			</label>
 			<label className="form-span-2">
 				Кому выдавать документы
-				<input
+				<DenteInput
 					autoComplete="off"
 					value={draft.preferredDocumentRecipient}
 					onChange={(e: TextFieldChangeEvent) => updateDraft("preferredDocumentRecipient", e.target.value)}
@@ -105,7 +105,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 			<p className="field-note form-span-2">Получатель документов печатается в договоре, согласии и акте.</p>
 			<label className="form-span-2">
 				Основание обработки персональных данных
-				<input
+				<DenteInput
 					autoComplete="off"
 					value={draft.dataProcessingBasisNote}
 					onChange={(e: TextFieldChangeEvent) => updateDraft("dataProcessingBasisNote", e.target.value)}

@@ -1,13 +1,12 @@
-import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
+import {
+	fetchCommunicationConsentsRawApi,
+	saveCommunicationConsentsRawApi,
+} from "../../../services/patientsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import { CHANNELS, SCOPES, cellKey, type Channel, type ConsentMatrix, type ConsentState, type Scope } from "./types";
@@ -37,9 +36,9 @@ export function useCommunicationConsents(patientId?: string | null) {
 		if (!pid) { setMatrix({}); setBaseline({}); setLoaded(false); setError(null); return; }
 		setLoading(true); setError(null);
 		try {
-			const headers = auth && typeof auth.denteClinicalReadHeaders === "function" ? auth.denteClinicalReadHeaders() : denteClinicalReadHeaders();
-			const res = await fetch(`/api/communications/consents/${encodeURIComponent(pid)}`, { method: "GET", headers });
-			const raw = await res.text();
+			const headers = auth && typeof auth.denteClinicalReadHeaders === "function" ? auth.denteClinicalReadHeaders() : undefined;
+			const res = await fetchCommunicationConsentsRawApi(pid, { headers });
+			const raw = res.rawText;
 			const json = jsonObjectOrNull(raw);
 			if (!res.ok) {
 				logger.error(`[comm-consents] GET ${res.status} ${raw.slice(0, 300)}`);
@@ -91,10 +90,9 @@ export function useCommunicationConsents(patientId?: string | null) {
 		}
 		setSaving(true); setError(null);
 		try {
-			const extraHeaders = { "Content-Type": "application/json", "Idempotency-Key": generateUuidV7() };
-			const headers = auth && typeof auth.denteClinicalMutationHeaders === "function" ? auth.denteClinicalMutationHeaders(extraHeaders) : denteClinicalMutationHeaders(extraHeaders);
-			const res = await fetch(`/api/communications/consents/${encodeURIComponent(pid)}`, { method: "PUT", headers, body: JSON.stringify({ entries }) });
-			const raw = await res.text();
+			const headers = auth && typeof auth.denteClinicalMutationHeaders === "function" ? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }) : undefined;
+			const res = await saveCommunicationConsentsRawApi(pid, entries, { headers });
+			const raw = res.rawText;
 			const json = jsonObjectOrNull(raw);
 			if (!res.ok) {
 				logger.error(`[comm-consents] PUT ${res.status} ${raw.slice(0, 300)}`);

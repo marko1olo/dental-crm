@@ -38,7 +38,7 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 							<Tag className="w-4 h-4" />
 						</div>
 						<div className="min-w-0">
-							<span className="text-xs sm:text-sm font-bold text-[var(--ink)] block truncate">
+							<span className="text-xs sm:text-sm font-bold text-[var(--ink)] block leading-snug whitespace-normal">
 								Заметки и особенности обслуживания
 							</span>
 							<span className="text-xs text-[var(--muted)] block truncate font-normal sm:hidden">

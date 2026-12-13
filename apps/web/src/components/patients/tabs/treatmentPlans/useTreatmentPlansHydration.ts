@@ -24,7 +24,7 @@ import type {
 import type { AnyTreatmentPlanItem } from "../../plansList/treatmentPlansListTypes";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import { fetchPatientTreatmentPlansRawApi } from "../../../../services/patientsApi";
 import {
 	type TierCategory,
 	type TreatmentTierOption,
@@ -190,19 +190,7 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 		setIsLoading(true);
 		setFetchError(null);
 
-		const authHeaders = getDenteAuthHeaders({ "Content-Type": "application/json" });
-
-		fetch(`/api/patients/${effectivePatientId}/treatment-plans`, { headers: authHeaders })
-			.then(async (res) => {
-				if (!res.ok) {
-					const altRes = await fetch(`/api/treatment-plans/patient/${effectivePatientId}`, { headers: authHeaders });
-					if (!altRes.ok) {
-						throw new Error(`Ошибка загрузки планов лечения: HTTP ${res.status}`);
-					}
-					return altRes.json();
-				}
-				return res.json();
-			})
+		fetchPatientTreatmentPlansRawApi(effectivePatientId)
 			.then((data: unknown) => {
 				if (!isMounted) return;
 				const fetchedPlans = parseFetchedPlansResponse(data);

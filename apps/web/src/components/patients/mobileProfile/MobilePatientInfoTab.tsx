@@ -7,7 +7,7 @@ import type { Patient } from "@dental/shared";
 import React from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 import { MobilePatientToothQuadrantSelector } from "./MobilePatientToothQuadrantSelector";
 
 export interface MobilePatientInfoTabProps {
@@ -66,9 +66,9 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 						+ Норма
 					</DenteButton>
 				</div>
-				<textarea
+				<DenteTextarea
 					rows={3}
-					className="w-full p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] outline-none focus:border-[var(--primary)] transition-all resize-none"
+					className="text-xs resize-none"
 					value={patientCoreDraft?.notes ?? patient.notes ?? ""}
 					onChange={(e) => updatePatientCoreDraft?.("notes", e.target.value)}
 					placeholder="Клинические особенности, аллергии, дентофобия..."

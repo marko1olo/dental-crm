@@ -1,7 +1,7 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
 import { formatSnils, formatTaxpayerInn } from "../../../../utils/inputSanitation";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
 interface SnilsOmsFieldsProps {
@@ -37,9 +37,9 @@ export const SnilsOmsFields: React.FC<SnilsOmsFieldsProps> = ({
 						)}
 					</span>
 				</label>
-				<input
+				<DenteInput
 					type="text"
-					className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--teal)] transition-colors"
+					className="text-xs font-mono"
 					value={patient?.snils ?? ""}
 					onChange={(e) => onUpdatePatient?.("snils", formatSnils(e.target.value))}
 					placeholder="123-456-789 00 (необязательно)"
@@ -54,9 +54,9 @@ export const SnilsOmsFields: React.FC<SnilsOmsFieldsProps> = ({
 					<span>ИНН пациента</span>
 					<span className="text-[9px] text-[var(--muted)]">Необязательно (по желанию)</span>
 				</label>
-				<input
+				<DenteInput
 					type="text"
-					className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--teal)] transition-colors"
+					className="text-xs font-mono"
 					value={patient?.inn ?? ""}
 					onChange={(e) => onUpdatePatient?.("inn", formatTaxpayerInn(e.target.value))}
 					placeholder="10 или 12 цифр (по желанию)"

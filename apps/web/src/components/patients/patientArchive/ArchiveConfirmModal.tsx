@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox, DenteInput, DenteTextarea } from "../../ui";
 
 interface ArchiveConfirmModalProps {
 	isBlacklisted: boolean;
@@ -43,44 +43,34 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 
 			{!isBlacklisted && (
 				<div className="space-y-3 mt-2">
-					<div>
-						<label htmlFor="patient-archive-reason" className="block text-xs font-semibold text-[var(--ink)] mb-1">
-							Причина архивации *
-						</label>
-						<input
-							id="patient-archive-reason"
-							type="text"
-							className="w-full text-xs p-2 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-							value={archiveReason}
-							onChange={(e) => setArchiveReason(e.target.value)}
-							placeholder="Например: Переезд, дубль..."
-						/>
-					</div>
-					<label className="flex items-center space-x-2 cursor-pointer">
-						<input
-							type="checkbox"
-							className="rounded border-[var(--line)]"
-							checked={modalIsBlacklisted}
-							onChange={(e) => setModalIsBlacklisted(e.target.checked)}
-						/>
-						<span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
-							Добавить в Черный Список (запрет записи)
-						</span>
-					</label>
+					<DenteInput
+						id="patient-archive-reason"
+						label="Причина архивации *"
+						type="text"
+						className="text-xs"
+						value={archiveReason}
+						onChange={(e) => setArchiveReason(e.target.value)}
+						placeholder="Например: Переезд, дубль..."
+					/>
+					<DenteCheckbox
+						checked={modalIsBlacklisted}
+						onCheckedChange={setModalIsBlacklisted}
+						label={
+							<span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+								Добавить в Черный Список (запрет записи)
+							</span>
+						}
+					/>
 					{modalIsBlacklisted && (
-						<div>
-							<label htmlFor="patient-blacklist-reason" className="block text-xs font-semibold text-[var(--ink)] mb-1">
-								Причина занесения в ЧС
-							</label>
-							<textarea
-								id="patient-blacklist-reason"
-								className="w-full text-xs p-2 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-								value={blacklistReason}
-								onChange={(e) => setBlacklistReason(e.target.value)}
-								placeholder="Например: Агрессивное поведение, долг..."
-								rows={2}
-							/>
-						</div>
+						<DenteTextarea
+							id="patient-blacklist-reason"
+							label="Причина занесения в ЧС"
+							className="text-xs"
+							value={blacklistReason}
+							onChange={(e) => setBlacklistReason(e.target.value)}
+							placeholder="Например: Агрессивное поведение, долг..."
+							rows={2}
+						/>
 					)}
 				</div>
 			)}

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteSelect } from "../../ui";
 import { FDI_TEETH_LIST, type TimelineDatePreset } from "./types";
 
 export interface TimelineDropdownFiltersProps {
@@ -27,62 +28,63 @@ export const TimelineDropdownFilters: React.FC<TimelineDropdownFiltersProps> = (
 }) => {
 	return (
 		<>
-			<div className="flex items-center gap-1 text-slate-300">
+			<div className="flex items-center gap-1.5 text-slate-300">
 				<span className="text-[#00C853] font-black">●</span>
 				<span className="font-semibold text-slate-300">Дата:</span>
-				<select
+				<DenteSelect
 					value={selectedDateFilter}
-					onChange={(e) => {
-						onSelectDateFilter(e.target.value);
-						if (e.target.value !== "all") onSelectDatePreset("all");
+					onChange={(val) => {
+						onSelectDateFilter(val);
+						if (val !== "all") onSelectDatePreset("all");
 					}}
-					className="h-7 px-2 rounded-md bg-[#131f33] border border-[#233554] text-white text-xs outline-none cursor-pointer hover:border-emerald-500"
-					data-testid="timeline-date-filter"
-				>
-					<option value="all">Все даты</option>
-					{availableDates.map((dateStr) => (
-						<option key={dateStr} value={dateStr}>
-							{dateStr}
-						</option>
-					))}
-				</select>
+					className="min-w-[120px]"
+					testId="timeline-date-filter"
+					ariaLabel="Фильтр по дате снимка"
+					options={[
+						{ value: "all", label: "Все даты" },
+						...availableDates.map((dateStr) => ({ value: dateStr, label: dateStr })),
+					]}
+				/>
 			</div>
 
-			<div className="flex items-center gap-1 text-slate-300">
+			<div className="flex items-center gap-1.5 text-slate-300">
 				<span className="text-[#00C853] font-black">●</span>
 				<span className="font-semibold text-slate-300">Зуб:</span>
-				<select
+				<DenteSelect
 					value={selectedToothFilter}
-					onChange={(e) => onSelectToothFilter(e.target.value)}
-					className="h-7 px-2 rounded-md bg-[#131f33] border border-[#233554] text-white text-xs outline-none cursor-pointer hover:border-emerald-500"
-					data-testid="timeline-tooth-filter"
-				>
-					<option value="all">Все зубы</option>
-					{FDI_TEETH_LIST.map((tooth) => (
-						<option key={tooth} value={tooth}>
-							#{tooth} {availableTeeth.includes(tooth) ? "● (есть)" : ""}
-						</option>
-					))}
-				</select>
+					onChange={onSelectToothFilter}
+					className="min-w-[120px]"
+					testId="timeline-tooth-filter"
+					ariaLabel="Фильтр по зубу"
+					options={[
+						{ value: "all", label: "Все зубы" },
+						...FDI_TEETH_LIST.map((tooth) => ({
+							value: tooth,
+							label: `#${tooth} ${availableTeeth.includes(tooth) ? "● (есть)" : ""}`.trim(),
+						})),
+					]}
+				/>
 			</div>
 
-			<div className="flex items-center gap-1 text-slate-300">
+			<div className="flex items-center gap-1.5 text-slate-300">
 				<span className="text-[#00C853] font-black">●</span>
 				<span className="font-semibold text-slate-300">Режим:</span>
-				<select
+				<DenteSelect
 					value={selectedModalityFilter}
-					onChange={(e) => onSelectModalityFilter(e.target.value)}
-					className="h-7 px-2 rounded-md bg-[#131f33] border border-[#233554] text-white text-xs outline-none cursor-pointer hover:border-emerald-500"
-					data-testid="timeline-modality-filter"
-				>
-					<option value="all">Все режимы</option>
-					<option value="io">IO-сенсор (RVG)</option>
-					<option value="opg">Панорама (ОПТГ)</option>
-					<option value="cbct">КТ 3D (КЛКТ)</option>
-					<option value="ceph">Цефалостат (ТРГ)</option>
-					<option value="camera">IO-камера (Видео)</option>
-					<option value="other">Другое (TWAIN/Фото)</option>
-				</select>
+					onChange={onSelectModalityFilter}
+					className="min-w-[150px]"
+					testId="timeline-modality-filter"
+					ariaLabel="Фильтр по режиму снимка"
+					options={[
+						{ value: "all", label: "Все режимы" },
+						{ value: "io", label: "IO-сенсор (RVG)" },
+						{ value: "opg", label: "Панорама (ОПТГ)" },
+						{ value: "cbct", label: "КТ 3D (КЛКТ)" },
+						{ value: "ceph", label: "Цефалостат (ТРГ)" },
+						{ value: "camera", label: "IO-камера (Видео)" },
+						{ value: "other", label: "Другое (TWAIN/Фото)" },
+					]}
+				/>
 			</div>
 		</>
 	);

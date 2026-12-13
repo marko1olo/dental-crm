@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteInput, DenteSelect } from "../../../ui";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
 interface RepresentativeFullModeExtrasProps {
@@ -14,35 +15,27 @@ export const RepresentativeFullModeExtras: React.FC<RepresentativeFullModeExtras
 }) => {
 	return (
 		<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-			<div className="flex flex-col gap-1">
-				<label className="text-xs font-bold text-[var(--ink)]">
-					Кому выдавать медицинскую документацию и справки:
-				</label>
-				<select
-					className="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)]"
-					value={patient?.preferredDocumentRecipient ?? "Лично пациенту"}
-					onChange={(e) => onUpdatePatient?.("preferredDocumentRecipient", e.target.value)}
-					disabled={disabled}
-				>
-					<option value="Лично пациенту">Лично пациенту</option>
-					<option value="Законному представителю">Законному представителю</option>
-					<option value="По нотариальной доверенности">По нотариальной доверенности</option>
-				</select>
-			</div>
+			<DenteSelect
+				label="Кому выдавать медицинскую документацию и справки:"
+				value={patient?.preferredDocumentRecipient ?? "Лично пациенту"}
+				onChange={(val) => onUpdatePatient?.("preferredDocumentRecipient", val)}
+				disabled={disabled}
+				options={[
+					{ value: "Лично пациенту", label: "Лично пациенту" },
+					{ value: "Законному представителю", label: "Законному представителю" },
+					{ value: "По нотариальной доверенности", label: "По нотариальной доверенности" },
+				]}
+			/>
 
-			<div className="flex flex-col gap-1">
-				<label className="text-xs font-bold text-[var(--ink)]">
-					Основание обработки персональных данных:
-				</label>
-				<input
-					type="text"
-					className="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)]"
-					value={patient?.dataProcessingBasisNote ?? "Согласие на ОПД от первичного приема"}
-					onChange={(e) => onUpdatePatient?.("dataProcessingBasisNote", e.target.value)}
-					placeholder="Согласие на ОПД №..."
-					disabled={disabled}
-				/>
-			</div>
+			<DenteInput
+				label="Основание обработки персональных данных:"
+				type="text"
+				className="text-xs"
+				value={patient?.dataProcessingBasisNote ?? "Согласие на ОПД от первичного приема"}
+				onChange={(e) => onUpdatePatient?.("dataProcessingBasisNote", e.target.value)}
+				placeholder="Согласие на ОПД №..."
+				disabled={disabled}
+			/>
 		</div>
 	);
 };

@@ -13,8 +13,11 @@ import {
 import React, { useEffect, useMemo, useState } from "react";
 import { DenteButton } from "../ui";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import {
+	PatientNoShowInsufficientHistoryError,
+	predictPatientNoShowRiskRawApi,
+} from "../../services/patientsApi";
 import type { PanelSubject } from "../../lib/panelStateText";
 import { logger } from "../../utils/logger";
 import { PanelLoadFailure } from "../PanelLoadFailure";
@@ -184,15 +187,15 @@ export function PatientNoShowRiskStats({ riskData }: PatientNoShowRiskStatsProps
 	return (
 		<div>
 			{history && (
-				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
-						<div className="text-xs font-medium text-[var(--muted)]">Визитов</div>
+				<div className="grid grid-cols-2 gap-2 mb-3">
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] min-w-0">
+						<div className="text-xs font-medium text-[var(--muted)] whitespace-nowrap">Визитов</div>
 						<div className={`text-[15px] font-bold font-mono tabular-nums ${hasHistory ? "text-[var(--primary-text,var(--accent-text))]" : "text-[var(--ink)]"}`}>
 							{history.attended}
 						</div>
 					</div>
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
-						<div className="text-xs font-medium text-[var(--muted)]">Неявок</div>
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] min-w-0">
+						<div className="text-xs font-medium text-[var(--muted)] whitespace-nowrap">Неявок</div>
 						<div
 							className={`text-[15px] font-bold font-mono tabular-nums ${
 								history.noShows > 0 ? "text-rose-600 dark:text-rose-400" : "text-[var(--ink)]"
@@ -201,18 +204,18 @@ export function PatientNoShowRiskStats({ riskData }: PatientNoShowRiskStatsProps
 							{history.noShows}
 						</div>
 					</div>
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
-						<div className="text-xs font-medium text-[var(--muted)]">Отмен</div>
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] min-w-0">
+						<div className="text-xs font-medium text-[var(--muted)] whitespace-nowrap">Отмен</div>
 						<div className="text-[15px] font-bold font-mono tabular-nums text-[var(--ink)]">{history.cancellations}</div>
 					</div>
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
-						<div className="text-xs font-medium text-[var(--muted)]">Дисциплина</div>
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] min-w-0">
+						<div className="text-xs font-medium text-[var(--muted)] whitespace-nowrap">Дисциплина</div>
 						{hasHistory ? (
-							<div className="text-[15px] font-bold font-mono tabular-nums text-[var(--primary-text,var(--accent-text))]">
+							<div className="text-[15px] font-bold font-mono tabular-nums whitespace-nowrap text-[var(--primary-text,var(--accent-text))]">
 								{`${Math.round((history.attended / considered) * 100)}%`}
 							</div>
 						) : (
-							<div className="text-[13px] font-semibold text-[var(--muted)]">Нет истории</div>
+							<div className="text-[13px] font-semibold whitespace-nowrap text-[var(--muted)]">Нет истории</div>
 						)}
 					</div>
 				</div>
@@ -289,44 +292,21 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId,
 
 		(async () => {
 			try {
-				const res = await fetch("/api/ai/predict-no-show", {
-					method: "POST",
-					headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
-					body: JSON.stringify({ patientId }),
+				const raw = await predictPatientNoShowRiskRawApi(patientId, {
 					signal: controller.signal,
 				});
 				if (cancelled) return;
-				if (res.ok) {
-					let data: PatientNoShowRiskData | null = null;
-					try {
-						const raw: unknown = await res.json();
-						data = parsePatientNoShowRiskData(raw);
-					} catch (err: unknown) {
-						logger.error(err);
-					}
-					if (cancelled) return;
-					if (data) setRiskData(data);
-					else setFailure({ status: res.status });
-				} else if (res.status === 422) {
-					let considered = 0;
-					try {
-						const raw: unknown = await res.json();
-						const unwrapped = unwrapApiEnvelope(raw);
-						if (isPlainRecord(unwrapped) && typeof unwrapped.consideredAppointments === "number") {
-							considered = unwrapped.consideredAppointments;
-						}
-					} catch (err: unknown) {
-						logger.warn("[PatientNoShowRisk] Non-JSON 422 response", err);
-					}
-					if (cancelled) return;
-					setRiskData(createNewPatientFallbackRisk(considered));
-				} else {
-					setFailure({ status: res.status });
-				}
+				const data = parsePatientNoShowRiskData(raw);
+				if (data) setRiskData(data);
+				else setFailure({ status: null });
 			} catch (e: unknown) {
 				if (cancelled || (e instanceof Error && e.name === "AbortError")) return;
+				if (e instanceof PatientNoShowInsufficientHistoryError) {
+					setRiskData(createNewPatientFallbackRisk(e.consideredAppointments));
+					return;
+				}
 				logger.error("Failed to fetch no-show discipline statistics", e);
-				setFailure({ status: null });
+				setFailure({ status: e instanceof HttpResponseError ? e.status : null });
 			} finally {
 				if (!cancelled) setLoading(false);
 			}

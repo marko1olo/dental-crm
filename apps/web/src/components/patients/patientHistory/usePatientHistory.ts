@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dashboard } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchPatientClinicalRecordsApi } from "../../../services/patientsApi";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ClinicalSpecialty, ClinicalVisitItem } from "./types";
@@ -72,18 +72,11 @@ export function usePatientHistory({
 
 		async function fetchRecords() {
 			try {
-				const res = await fetch(`/api/patients/${encodeURIComponent(cleanId)}/records`, {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) {
-					if (isMounted) setServerVisits([]);
-					return;
-				}
-				const rawJson: unknown = await res.json();
+				const rawJson = await fetchPatientClinicalRecordsApi(cleanId);
 				if (!isMounted) return;
 
-				const rawVisits = isPlainRecord(rawJson) ? Reflect.get(rawJson, "visits") : undefined;
-				const rawDiaries = isPlainRecord(rawJson) ? Reflect.get(rawJson, "diaries") : undefined;
+				const rawVisits = Reflect.get(rawJson, "visits");
+				const rawDiaries = Reflect.get(rawJson, "diaries");
 				const visits = Array.isArray(rawVisits) ? rawVisits.filter(isApiVisitRow) : [];
 				const diaries = Array.isArray(rawDiaries) ? rawDiaries.filter(isApiDiaryRow) : [];
 

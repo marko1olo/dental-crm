@@ -1,7 +1,7 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { Camera } from "lucide-react";
 import { DocumentCameraScannerModal } from "../scanner/DocumentCameraScannerModal";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteFileDropzone } from "../ui";
 import { usePatientAttachmentsLogic } from "./attachments/usePatientAttachmentsLogic";
 import { PatientAttachmentsList } from "./attachments/PatientAttachmentsList";
 
@@ -16,7 +16,6 @@ export const PatientAttachmentsPanel: React.FC<PatientAttachmentsPanelProps> = (
 }) => {
 	const pid = (patientId ?? "").trim();
 	const [scannerModalOpen, setScannerModalOpen] = useState(false);
-	const inputRef = useRef<HTMLInputElement | null>(null);
 
 	const {
 		files,
@@ -24,7 +23,7 @@ export const PatientAttachmentsPanel: React.FC<PatientAttachmentsPanelProps> = (
 		uploading,
 		error,
 		downloadingId,
-		onUpload,
+		uploadFile,
 		onDownload,
 		reload,
 	} = usePatientAttachmentsLogic(patientId);
@@ -59,18 +58,21 @@ export const PatientAttachmentsPanel: React.FC<PatientAttachmentsPanelProps> = (
 					>
 						<span>Скан камерой</span>
 					</DenteButton>
-					<label className="cursor-pointer inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[32px] min-w-[44px] px-3.5 py-2 text-xs font-bold rounded-xl bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white border border-[var(--teal)] transition-colors shadow-sm disabled:opacity-50">
-						{uploading ? "Загружаю…" : "Прикрепить файл"}
-						<input
-							ref={inputRef}
-							type="file"
-							className="hidden"
-							data-testid="patient-attachments-input"
-							disabled={uploading || loading}
-							onChange={(ev) => void onUpload(ev)}
-						/>
-					</label>
 				</div>
+			</div>
+
+			<div className="mb-3">
+				<DenteFileDropzone
+					testId="patient-attachments-input"
+					title={uploading ? "Загружаю файл…" : "Перетащите документ сюда или выберите файл"}
+					description="Сканы договоров, согласий и выписок"
+					selectLabel={uploading ? "Загружаю…" : "Прикрепить файл"}
+					disabled={uploading || loading}
+					onFilesSelected={(selected) => {
+						const first = selected[0];
+						if (first) void uploadFile(first);
+					}}
+				/>
 			</div>
 
 			{error && (

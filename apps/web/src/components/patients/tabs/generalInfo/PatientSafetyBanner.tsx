@@ -7,7 +7,7 @@ import {
 	type PatientSafetyEvaluationResult,
 } from "../../safetyMath";
 import { SomaticAnamnesisCard } from "../../../clinical/SomaticAnamnesisCard";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteTextarea } from "../../../ui";
 import { SafetyStatusBadge } from "./SafetyStatusBadge";
 import { AllergyChipsGrid } from "./AllergyChipsGrid";
 import type { PatientSafetyBannerProps } from "./types";
@@ -73,12 +73,15 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 				<AllergyChipsGrid currentProfile={currentProfile} disabled={disabled} onToggleAllergy={onToggleAllergy} variant="full" />
 
 				<div className="mt-1">
-					<label className="text-xs font-bold text-[var(--muted)] block mb-1">Соматический анамнез:</label>
-					<textarea
-						className="w-full p-2.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--teal,var(--brand-primary))]"
-						rows={2} value={currentProfile.customChronicNotes ?? ""}
+					<DenteTextarea
+						label="Соматический анамнез:"
+						className="text-xs"
+						rows={2}
+						value={currentProfile.customChronicNotes ?? ""}
 						onChange={(e) => onUpdateSafetyProfile?.({ ...currentProfile, customChronicNotes: e.target.value })}
-						placeholder="Соматически здоров. Аллергический статус не отягощен..." disabled={disabled} data-testid="textarea-somatic-notes"
+						placeholder="Соматически здоров. Аллергический статус не отягощен..."
+						disabled={disabled}
+						data-testid="textarea-somatic-notes"
 					/>
 				</div>
 			</div>

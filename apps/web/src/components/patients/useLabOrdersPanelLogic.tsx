@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
-import { readApiErrorMessage } from "../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	fetchLabOrdersRawApi,
+	patchLabOrderStatusApi,
+} from "../../services/patientsApi";
 import { showToast } from "../GlobalToast";
 import type { DentalLabOrderData, Canonical5LabStatus } from "../lab/labMath";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
@@ -91,14 +90,14 @@ export function useLabOrdersPanelLogic(patientId?: string) {
 		setLoading(true);
 		setError(null);
 		try {
-			const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : "";
-			const res = await fetch(`/api/lab/orders${query}`, {
-				headers: denteClinicalReadHeaders(),
+			const data = await fetchLabOrdersRawApi(patientId, {
 				signal: controller.signal,
 			});
-			if (!res.ok) throw new Error("Не удалось загрузить заказы ЗТЛ");
-			const data = await res.json();
-			const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data?.orders) ? data.orders : []));
+			const list = Array.isArray(data)
+				? data
+				: (isPlainRecord(data) && Array.isArray(data.data)
+					? data.data
+					: (isPlainRecord(data) && Array.isArray(data.orders) ? data.orders : []));
 			if (!controller.signal.aborted) {
 				setOrders(list);
 			}
@@ -270,20 +269,7 @@ export function useLabOrdersPanelLogic(patientId?: string) {
 					...(parts.length > 0 ? { notes: `Даты примерок: ${parts.join("; ")}` } : {}),
 				};
 
-				const res = await fetch(`/api/lab/orders/${orderId}/status`, {
-					method: "PATCH",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify(body),
-				});
-
-				if (!res.ok) {
-					const errMsg = await readApiErrorMessage(res, "Ошибка обновления дат примерок");
-					clientLogger.warn("[useLabOrdersPanelLogic] Ошибка обновления дат примерок", { status: res.status, message: errMsg }, { module: "Lab" });
-					throw new Error(errMsg);
-				}
+				await patchLabOrderStatusApi(orderId, body);
 				void fetchOrders();
 			} catch (err: unknown) {
 				clientLogger.warn("[useLabOrdersPanelLogic] Сбой сохранения дат примерок", err, { module: "Lab" });
@@ -310,18 +296,7 @@ export function useLabOrdersPanelLogic(patientId?: string) {
 			}
 			if (photoUrl?.trim()) {
 				try {
-					const res = await fetch(`/api/lab/orders/${targetId}/status`, {
-						method: "PATCH",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-						}),
-						body: JSON.stringify({ notes: `Фото прикуса: ${photoUrl.trim()}` }),
-					});
-					if (!res.ok) {
-						const errMsg = await readApiErrorMessage(res, "Ошибка сохранения фото");
-						throw new Error(errMsg);
-					}
+					await patchLabOrderStatusApi(targetId, { notes: `Фото прикуса: ${photoUrl.trim()}` });
 					showToast("Фото прикуса сохранено в аудит-логе наряда", "success");
 					void fetchOrders();
 				} catch (err: unknown) {
@@ -341,18 +316,7 @@ export function useLabOrdersPanelLogic(patientId?: string) {
 			}
 			const noteText = comment?.trim() || "Комментарий клиники передан технику ЗТЛ";
 			try {
-				const res = await fetch(`/api/lab/orders/${targetId}/status`, {
-					method: "PATCH",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({ notes: noteText, labComments: noteText }),
-				});
-				if (!res.ok) {
-					const errMsg = await readApiErrorMessage(res, "Ошибка отправки комментария технику");
-					throw new Error(errMsg);
-				}
+				await patchLabOrderStatusApi(targetId, { notes: noteText, labComments: noteText });
 				showToast("Комментарий технику сохранен в наряде и журнале аудита", "success");
 				void fetchOrders();
 			} catch (err: unknown) {
@@ -369,22 +333,11 @@ export function useLabOrdersPanelLogic(patientId?: string) {
 				return;
 			}
 			try {
-				const res = await fetch(`/api/lab/orders/${targetId}/status`, {
-					method: "PATCH",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						status: "fitting",
-						stage: "correction_required",
-						notes: reason?.trim() ? `Повторная примерка: ${reason.trim()}` : "Назначена повторная примерка (требуется коррекция конструкции)",
-					}),
+				await patchLabOrderStatusApi(targetId, {
+					status: "fitting",
+					stage: "correction_required",
+					notes: reason?.trim() ? `Повторная примерка: ${reason.trim()}` : "Назначена повторная примерка (требуется коррекция конструкции)",
 				});
-				if (!res.ok) {
-					const errMsg = await readApiErrorMessage(res, "Ошибка перевода статуса наряда");
-					throw new Error(errMsg);
-				}
 				showToast("Наряд переведен на повторную примерку (статус: fitting)", "info");
 				void fetchOrders();
 			} catch (err: unknown) {
@@ -401,22 +354,11 @@ export function useLabOrdersPanelLogic(patientId?: string) {
 				return;
 			}
 			try {
-				const res = await fetch(`/api/lab/orders/${targetId}/status`, {
-					method: "PATCH",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						status: "refitting",
-						stage: "correction_remake",
-						notes: reason?.trim() ? `Рекламация в ЗТЛ (0 ₽): ${reason.trim()}` : "Рекламация: гарантийная переделка конструкции в ЗТЛ (0 ₽)",
-					}),
+				await patchLabOrderStatusApi(targetId, {
+					status: "refitting",
+					stage: "correction_remake",
+					notes: reason?.trim() ? `Рекламация в ЗТЛ (0 ₽): ${reason.trim()}` : "Рекламация: гарантийная переделка конструкции в ЗТЛ (0 ₽)",
 				});
-				if (!res.ok) {
-					const errMsg = await readApiErrorMessage(res, "Ошибка отправки рекламации в ЗТЛ");
-					throw new Error(errMsg);
-				}
 				showToast("Рекламация успешно направлена в ЗТЛ (статус: переделка / refitting)", "warning");
 				void fetchOrders();
 			} catch (err: unknown) {

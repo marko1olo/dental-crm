@@ -1,7 +1,6 @@
-import React, { useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useMemo, useState } from "react";
 import { Crown, UserCheck, Clock, ShieldAlert, X } from "lucide-react";
-import { DenteButton } from "../ui";
+import { DenteButton, DentePopover } from "../ui";
 import {
 	computePatientSentiment,
 	type PatientSentimentType,
@@ -41,56 +40,74 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 }) => {
 	const info = useMemo(() => computePatientSentiment(patient, { sentiment, ltvRub, complianceScore }), [patient, sentiment, ltvRub, complianceScore]);
 	const [isOpen, setIsOpen] = useState(false);
-	const popoverId = useId();
-	const btnRef = useRef<HTMLButtonElement | null>(null);
 
 	const formattedLtv = info.calculatedLtvRub > 0 ? `${info.calculatedLtvRub.toLocaleString("ru-RU")} ₽` : "";
 
+	const triggerButton = (
+		<DenteButton
+			type="button"
+			variant="secondary"
+			size="sm"
+			onClick={(e) => {
+				if (onClick) {
+					e.stopPropagation();
+					onClick();
+					return;
+				}
+				e.stopPropagation();
+			}}
+			className="font-bold px-2.5 shadow-2xs hover:border-[var(--teal)] gap-1.5 text-xs"
+			data-testid={`sentiment-badge-${info.type}`}
+			title={`${info.label} • ${info.shortLabel}`}
+			leftIcon={
+				info.type === "loyal_vip" ? (
+					<Crown className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+				) : info.type === "cancellation_risk" ? (
+					<Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+				) : info.type === "strict_ids_required" ? (
+					<ShieldAlert className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+				) : (
+					<UserCheck className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
+				)
+			}
+		>
+			<span>{info.shortLabel}</span>
+			{showLtv && formattedLtv && <span className="font-mono text-[10px] opacity-75">{formattedLtv}</span>}
+		</DenteButton>
+	);
+
 	return (
 		<div className={`inline-flex items-center shrink-0 ${className}`} data-testid="patient-sentiment-badge-root">
-			<DenteButton
-				ref={btnRef}
-				type="button"
-				variant="secondary"
-				size="sm"
-				onClick={(e) => {
-					if (onClick) { onClick(); return; }
-					e.stopPropagation();
-					setIsOpen((v) => !v);
-				}}
-				className="font-bold px-2.5 shadow-2xs hover:border-[var(--teal)] gap-1.5 text-xs"
-				data-testid={`sentiment-badge-${info.type}`}
-				title={`${info.label} • ${info.shortLabel}`}
-				leftIcon={info.type === "loyal_vip" ? <Crown className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : undefined}
-			>
-				{info.type === "cancellation_risk" && <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-				{info.type === "strict_ids_required" && <ShieldAlert className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
-				{info.type === "standard" && <UserCheck className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
-				<span>{info.shortLabel}</span>
-				{showLtv && formattedLtv && <span className="font-mono text-[10px] opacity-75">{formattedLtv}</span>}
-			</DenteButton>
-
-			{isOpen && typeof document !== "undefined" && createPortal(
-				<>
-					<div className="fixed inset-0 z-[40] bg-black/20 backdrop-blur-2xs" onClick={() => setIsOpen(false)} aria-hidden="true" />
-					<div
-						id={popoverId}
-						role="dialog"
-						className="fixed z-[50] top-1/3 left-1/2 -translate-x-1/2 w-80 p-4 rounded-xl bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xl space-y-3"
-						onClick={(e) => e.stopPropagation()}
-						data-testid="patient-sentiment-popover"
-					>
-						<div className="flex items-center justify-between pb-2 border-b border-[var(--line-subtle)]">
-							<div className="font-bold text-sm">{info.label}</div>
-							<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsOpen(false)} className="w-7 h-7 min-h-0 p-0 text-[var(--muted)]" aria-label="Закрыть">
-								<X size={16} />
-							</DenteButton>
+			{onClick ? (
+				triggerButton
+			) : (
+				<DentePopover
+					open={isOpen}
+					onOpenChange={setIsOpen}
+					align="center"
+					widthPx={320}
+					ariaLabel={info.label}
+					trigger={triggerButton}
+				>
+					{(close) => (
+						<div className="space-y-3" data-testid="patient-sentiment-popover">
+							<div className="flex items-center justify-between pb-2 border-b border-[var(--line-subtle)]">
+								<div className="font-bold text-sm">{info.label}</div>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={close}
+									className="w-7 h-7 min-h-0 p-0 text-[var(--muted)]"
+									aria-label="Закрыть"
+									leftIcon={<X className="w-4 h-4 shrink-0" />}
+								/>
+							</div>
+							<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{info.description}</p>
+							<div className="text-xs font-medium text-[var(--teal)] bg-[var(--paper-soft)] p-2 rounded-lg">{info.clinicalDirective}</div>
 						</div>
-						<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{info.description}</p>
-						<div className="text-xs font-medium text-[var(--teal)] bg-[var(--paper-soft)] p-2 rounded-lg">{info.clinicalDirective}</div>
-					</div>
-				</>,
-				document.body
+					)}
+				</DentePopover>
 			)}
 		</div>
 	);

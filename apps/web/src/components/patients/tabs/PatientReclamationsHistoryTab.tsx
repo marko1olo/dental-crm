@@ -4,14 +4,17 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
+import { generateUuidV7 } from "@dental/shared";
 import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, ShieldAlert, ShieldCheck, Wrench, X } from "lucide-react";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import {
+	createPatientReclamationApi,
+	fetchPatientReclamationsApi,
+} from "../../../services/patientsApi";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { ReclamationMedLegalActions } from "../../../features/medlegal/patient/ReclamationMedLegalActions";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
 
 export interface PatientReclamationRecord {
 	readonly id: string;
@@ -55,13 +58,6 @@ function parseReclamationRecord(raw: unknown): PatientReclamationRecord | null {
 		resolvedAt: typeof raw.resolvedAt === "string" ? raw.resolvedAt : null,
 		createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
 	};
-}
-
-function extractApiErrorMessage(raw: unknown): string | null {
-	if (!isPlainRecord(raw)) return null;
-	if (typeof raw.message === "string" && raw.message.trim().length > 0) return raw.message;
-	if (typeof raw.error === "string" && raw.error.trim().length > 0) return raw.error;
-	return null;
 }
 
 export const RECLAMATION_DEFECT_TYPES = [
@@ -110,24 +106,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 			setIsLoading(true);
 			setLoadError(null);
 			try {
-				const response = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reclamations`, {
-					method: "GET",
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!response.ok) {
-					let msg = `Сервер ответил статусом ${response.status}`;
-					try {
-						const errorJson: unknown = await response.json();
-						const parsedMsg = extractApiErrorMessage(errorJson);
-						if (parsedMsg) msg = parsedMsg;
-					} catch (parseErr) {
-						clientLogger.warn("[PatientReclamationsHistoryTab] Non-JSON error on load:", parseErr);
-					}
-					throw new Error(msg);
-				}
-				const jsonPayload: unknown = await response.json();
-				const unwrapped = unwrapApiEnvelope(jsonPayload);
-				const listRaw = Array.isArray(unwrapped) ? unwrapped : [];
+				const listRaw = await fetchPatientReclamationsApi(patientId);
 				const parsedList = listRaw
 					.map(parseReclamationRecord)
 					.filter((item): item is PatientReclamationRecord => item !== null);
@@ -169,41 +148,22 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				? parsedTooth
 				: null;
 
-			const idempotencyKey = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-				? crypto.randomUUID()
-				: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+			const idempotencyKey = generateUuidV7();
 
 			setIsSubmitting(true);
 			try {
-				const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reclamations`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": idempotencyKey,
-					}),
-					body: JSON.stringify({
+				const createdPayload = await createPatientReclamationApi(
+					patientId,
+					{
 						complicationDetails: trimmedDetails,
 						proposedAction: proposedAction.trim() || null,
 						toothNumber: validTooth,
 						defectType: defectType.trim() || null,
 						...(effectiveDoctorId ? { doctorId: effectiveDoctorId } : {}),
-					}),
-				});
-
-				if (!res.ok) {
-					let msg = `Ошибка сохранения (${res.status})`;
-					try {
-						const errorJson: unknown = await res.json();
-						const parsedMsg = extractApiErrorMessage(errorJson);
-						if (parsedMsg) msg = parsedMsg;
-					} catch (parseErr) {
-						clientLogger.warn("[PatientReclamationsHistoryTab] Non-JSON error on create:", parseErr);
-					}
-					throw new Error(msg);
-				}
-
-				const createdPayload: unknown = await res.json();
-				const created = parseReclamationRecord(unwrapApiEnvelope(createdPayload));
+					},
+					{ idempotencyKey },
+				);
+				const created = parseReclamationRecord(createdPayload);
 				if (!created) {
 					throw new Error("Сервер вернул некорректные данные созданной рекламации");
 				}
@@ -297,9 +257,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							className="w-8 px-0 max-sm:w-11 max-sm:h-11 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Обновить список рекламаций"
 							aria-label="Обновить"
-						>
-							<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin text-teal-600" : ""}`} />
-						</DenteButton>
+							leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin text-teal-600" : ""}`} />}
+						/>
 					</div>
 				</div>
 
@@ -349,74 +308,58 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 								onClick={() => setIsCreateFormOpen(false)}
 								className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								aria-label="Закрыть форму"
-							>
-								<X className="w-4 h-4 shrink-0" />
-							</DenteButton>
-						</div>
-
-						<div className="flex flex-col gap-1.5">
-							<label htmlFor="reclamation-details-field" className="text-xs font-semibold text-[var(--ink)]">
-								Суть клинического осложнения или претензии пациента: <span className="text-rose-500">*</span>
-							</label>
-							<textarea
-								id="reclamation-details-field"
-								value={complicationDetails}
-								onChange={(e) => setComplicationDetails(e.target.value)}
-								placeholder="Например: Выпадение пломбы на зубе 1.6 через 4 месяца после лечения. Скол керамики на коронке 2.4."
-								rows={3}
-								required
-								className="w-full p-2.5 text-xs sm:text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-colors resize-y min-h-[70px]"
+								leftIcon={<X className="w-4 h-4 shrink-0" />}
 							/>
 						</div>
 
+						<DenteTextarea
+							id="reclamation-details-field"
+							label="Суть клинического осложнения или претензии пациента: *"
+							value={complicationDetails}
+							onChange={(e) => setComplicationDetails(e.target.value)}
+							placeholder="Например: Выпадение пломбы на зубе 1.6 через 4 месяца после лечения. Скол керамики на коронке 2.4."
+							rows={3}
+							required
+							className="text-xs sm:text-sm min-h-[70px]"
+						/>
+
 						<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
 							<div className="sm:col-span-2 flex flex-col gap-1.5">
-								<label htmlFor="reclamation-defect-type-field" className="text-xs font-semibold text-[var(--ink)]">
-									Тип клинического дефекта:
-								</label>
-								<select
+								<DenteSelect
 									id="reclamation-defect-type-field"
+									label="Тип клинического дефекта:"
 									value={defectType}
-									onChange={(e) => setDefectType(e.target.value)}
-									className="w-full h-9 px-2.5 text-xs sm:text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-colors min-h-[36px]"
-								>
-									{RECLAMATION_DEFECT_TYPES.map((type) => (
-										<option key={type} value={type}>
-											{type}
-										</option>
-									))}
-								</select>
+									onChange={setDefectType}
+									options={RECLAMATION_DEFECT_TYPES.map((type) => ({
+										value: type,
+										label: type,
+									}))}
+								/>
 							</div>
 
 							<div className="flex flex-col gap-1.5">
-								<label htmlFor="reclamation-tooth-field" className="text-xs font-semibold text-[var(--ink)]">
-									Зуб (FDI 11–48):
-								</label>
-								<input
+								<DenteInput
 									id="reclamation-tooth-field"
+									label="Зуб (FDI 11–48):"
 									type="text"
 									value={toothNumber}
 									onChange={(e) => setToothNumber(e.target.value)}
 									placeholder="Напр. 16 или 24"
 									maxLength={2}
-									className="w-full h-9 px-2.5 text-xs sm:text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-colors min-h-[36px] font-mono"
+									className="text-xs sm:text-sm font-mono"
 								/>
 							</div>
 						</div>
 
-						<div className="flex flex-col gap-1.5">
-							<label htmlFor="reclamation-action-field" className="text-xs font-semibold text-[var(--ink)]">
-								Предложенное клиническое действие или гарантийное решение:
-							</label>
-							<input
-								id="reclamation-action-field"
-								type="text"
-								value={proposedAction}
-								onChange={(e) => setProposedAction(e.target.value)}
-								placeholder="Например: Гарантийная переделка (0 ₽), повторная фиксация пломбы"
-								className="w-full h-9 px-2.5 text-xs sm:text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-colors min-h-[36px]"
-							/>
-						</div>
+						<DenteInput
+							id="reclamation-action-field"
+							label="Предложенное клиническое действие или гарантийное решение:"
+							type="text"
+							value={proposedAction}
+							onChange={(e) => setProposedAction(e.target.value)}
+							placeholder="Например: Гарантийная переделка (0 ₽), повторная фиксация пломбы"
+							className="text-xs sm:text-sm"
+						/>
 
 						<div className="flex items-center justify-end gap-2 pt-1">
 							<DenteButton

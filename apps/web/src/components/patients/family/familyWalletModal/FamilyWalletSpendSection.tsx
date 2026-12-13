@@ -7,6 +7,7 @@
 import { ArrowDownRight } from "lucide-react";
 import React from "react";
 import { money } from "../../../../AppHelpers";
+import { DenteButton, DenteInput, DenteSelect } from "../../../ui";
 import type { FamilyGroupDetails, FamilyMemberItem } from "./types";
 
 export interface FamilyWalletSpendSectionProps {
@@ -48,58 +49,42 @@ export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
 					</span>
 				</div>
 
-				<div>
-					<label
-						htmlFor={spendPatientSelectId}
-						className="text-xs font-semibold text-[var(--ink)] block mb-1"
-					>
-						Пациент, получающий лечение:
-					</label>
-					<select
-						id={spendPatientSelectId}
-						value={spendPatientId}
-						onChange={(e) => setSpendPatientId(e.target.value)}
-						className="w-full min-h-[44px] sm:min-h-[36px] h-9 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium outline-none focus:border-[var(--primary)] cursor-pointer shadow-2xs"
-					>
-						{membersList.map((m) => (
-							<option key={m.id} value={m.id}>
-								{m.fullName}{" "}
-								{m.id === familyData?.headPatientId ? "(Глава семьи)" : ""}
-							</option>
-						))}
-					</select>
-				</div>
+				<DenteSelect
+					id={spendPatientSelectId}
+					label="Пациент, получающий лечение:"
+					value={spendPatientId}
+					onChange={setSpendPatientId}
+					options={membersList.map((m) => ({
+						value: m.id,
+						label: `${m.fullName}${m.id === familyData?.headPatientId ? " (Глава семьи)" : ""}`,
+					}))}
+				/>
 
-				<div>
-					<label
-						htmlFor={spendAmountInputId}
-						className="text-xs font-semibold text-[var(--ink)] block mb-1"
-					>
-						Сумма к списанию (₽):
-					</label>
-					<input
-						id={spendAmountInputId}
-						data-testid="family-spend-amount-input"
-						type="number"
-						step="any"
-						placeholder="Сумма по плану лечения или чеку"
-						value={spendAmount}
-						onChange={(e) => setSpendAmount(e.target.value)}
-						className="w-full min-h-[44px] sm:min-h-[36px] h-9 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-semibold outline-none focus:border-[var(--primary)] shadow-2xs font-mono"
-					/>
-				</div>
+				<DenteInput
+					id={spendAmountInputId}
+					data-testid="family-spend-amount-input"
+					label="Сумма к списанию (₽):"
+					type="number"
+					step="any"
+					placeholder="Сумма по плану лечения или чеку"
+					value={spendAmount}
+					onChange={(e) => setSpendAmount(e.target.value)}
+					className="font-semibold font-mono"
+				/>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					data-testid="family-spend-submit-btn"
 					onClick={onSubmitSpend}
-					className="h-9 px-3.5 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] rounded-lg text-sm font-medium shadow-xs w-full min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+					className="w-full"
+					leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}
 				>
-					<ArrowDownRight className="w-4 h-4 shrink-0" />
 					<span>
 						{submitting ? "Списание..." : "Списать с семейного баланса"}
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 		);
 	});

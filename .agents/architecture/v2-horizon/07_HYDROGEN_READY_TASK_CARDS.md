@@ -18,13 +18,13 @@
   - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
-  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (CloudKassir/Комтет/МодульКасса/LifePay + 1С EnterpriseData XML + ЭДО Диадок/СБИС, `15/15 PASS`, `api tsc=0`, `openapi:check=0`) — **`✅ DONE`**!
+  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`patientsApi.ts` + UI Kit 2.0 `124→0` + 6 UI-фиксов, `244/244` PASS, `web tsc=0`, `2× flash ACCEPT`) — **`✅ DONE`**!
 - **🔒 СЕЙЧАС В РАБОТЕ (`5/6` кодовых слотов + 1 майнер чатов — СТОП-ЗОНЫ!):**
   - `H-7` (`f73732ef`: `W08` `settings/` & `settings-onboarding/`)
-  - `H-9` (`e8e646b3`: `W10` `patients/` + 6 UI-дефектов)
-  - `H-30` (`ff22f379`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay`, доработка после L1 `REJECT`)
-  - `H-33 P1` (`6ecbbd95`: `W61` Фаза 1 — CSV `escapeCsvCell`, `DenteChartCard`, A4 PDF, `@layer` CSS; Фаза 2 `useSettingsV2` ждёт `H-7`)
-  - `W07-R / H-34 UI` (`3c58acf5`: `#schedule` редизайн по `Wave 10` + `W62` Swap/`Было → Станет`/`Ожидают даты`)
+  - `H-24` (`3c7aaaf8`: `W50` Агрегаторы Яндекс Карты/Медицина, 2ГИС, СберЗдоровье, НаПоправку)
+  - `H-30` (`ff22f379`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay`)
+  - `H-33 P1` (`6ecbbd95`: `W61` Фаза 1 — CSV/charts/A4 PDF/scale, доработка по `REJECT` `aff05e87`)
+  - `W07-R / H-34 UI` (`3c58acf5`: `#schedule` редизайн единым каноном карточек и шкалы времени)
   - `Dentist-Chats-Verbatim-Miner` (`36f695a9`: полный дословный дамп `stomat_bot.db` + `endo_bot.db` + ветка Татьяны)
 - **🟡 PARTIAL (код/UI DONE, остался только DDL-хвост):**
   - `H-15` (`W21` — `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `offlineMergeReconcilerService` + `OfflineConflictResolutionDialog` в `main`; остаётся DDL `0345_sync_outbox_tombstones_and_backfill.sql` + `syncTombstonesService`/`mediaBackfillWorker`)
@@ -91,11 +91,10 @@
 
 ### Карточка `H-8` · ✅ DONE (`W09`) · UI Kit 2.0 `documents/` + `Swiss Print Kit A4` + КНД `1151156` + ПДн `420-ФЗ` + Отказ ЕГИСЗ (`45/45` тестов, 8/8 PNG `2× flash ACCEPT`)
 
-### Карточка `H-9` · ⏳ OPEN · UI Kit 2.0 `patients/` (`117` raw + `51` `fetch`, `W10`)
+### Карточка `H-9` · ✅ DONE (`W10`) · UI Kit 2.0 `patients/` + `patientsApi.ts` (`51→0` прямых `fetch`, `124→0` raw контролов, `244/244` PASS, `web tsc = 0`, 8/8 PNG `2× flash ACCEPT`)
 - **Том-опора:** [`08A` (`W10`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md) + [`08E` (Экран 5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md)
-- **Скоуп:** `apps/web/src/components/patients/**`, `apps/web/src/services/patientsApi.ts`.
-- **Цель:** Перевести `51` `fetch` в `patientsApi.ts`, заменить `117` raw контролов, сохранить шапку `<= 93px` и `0,00 ₽` скрытым, гарантировать `<PatientCardModal key={patientId} />` без потери черновика при переключении табов и видимую строку `⚠️ Аллергии`. Дополнительно закрыть 6 реальных UI-дефектов `#patients` из L1-аудита `W22`: (1) убрать 2-ю залитую `--primary` кнопку (`Отправить в WhatsApp` → Secondary); (2) починить обрезанную кнопку `..` → `MoreHorizontal`; (3) убрать канцелярит `"Омниканальная отправка..."`; (4) отформатировать бейдж телефона `+7 (916) ...` и поднять его контраст в Dark Mode; (5) убрать 3-строчный перенос `"Дисциплина Нет истории"`; (6) свернуть 5 мобильных пилюль фильтров в 1 горизонтальную скролл-полосу.
-- **DoD:** `0` прямых `fetch`, `0` raw в `patients/`, 6Г-тест сохранности черновика + `4-State PNG` + `flash` = **`ACCEPT`**.
+- **Скоуп:** `apps/web/src/components/patients/**`, `apps/web/src/services/patientsApi.ts`, `apps/web/src/styles/modules/mobile-patients-list.css`, `docs/proofs/w10-patients-uikit/`.
+- **DoD:** `0` прямых `fetch`, `0` raw в `patients/`, 6Г-тест сохранности черновика + `244/244` тестов + `web tsc = 0` + `8/8` `4-State PNG` + **`2× flash ACCEPT`**.
 
 ### Карточка `H-10` · ⏳ OPEN · UI Kit 2.0 `imaging/`, `diagnostics/` & `photography/` (`W11` без `radiology/` и `PhotoTriageBadge.tsx`)
 - **Том-опора:** [`08A` (`W11`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)

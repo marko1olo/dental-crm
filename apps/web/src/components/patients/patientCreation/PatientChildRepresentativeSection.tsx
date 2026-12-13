@@ -1,6 +1,6 @@
 import { Users } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import { CHILD_REPRESENTATIVE_ROLES } from "./constants";
 
 export interface PatientChildRepresentativeSectionProps {
@@ -55,16 +55,14 @@ export function PatientChildRepresentativeSection({
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 				<div className="create-patient-form-field">
-					<label htmlFor="patient-create-parent-name" className="create-patient-label text-xs">
-						Имя родителя
-					</label>
-					<input
+					<DenteInput
 						id="patient-create-parent-name"
+						label="Имя родителя"
 						type="text"
 						placeholder="Например: Анна Смирнова"
 						value={parentName}
 						onChange={(e) => onParentNameChange(e.target.value)}
-						className="create-patient-input text-xs"
+						className="text-xs"
 						data-testid="input-child-parent-name"
 					/>
 				</div>
@@ -88,14 +86,14 @@ export function PatientChildRepresentativeSection({
 							</DenteButton>
 						)}
 					</div>
-					<input
+					<DenteInput
 						id="patient-create-parent-phone"
 						type="tel"
 						inputMode="tel"
 						placeholder="+7 (999) 000-00-00"
 						value={parentPhone}
 						onChange={(e) => onParentPhoneChange(e.target.value)}
-						className="create-patient-input text-xs"
+						className="text-xs"
 						data-testid="input-child-parent-phone"
 					/>
 				</div>

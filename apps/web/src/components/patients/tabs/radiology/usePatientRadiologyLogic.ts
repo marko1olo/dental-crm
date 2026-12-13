@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { imagingStudySchema, type ImagingStudy } from "@dental/shared";
+import { type ImagingStudy } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
-import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
+import { HttpResponseError } from "../../../../lib/apiResponseHandler";
+import { fetchPatientImagingStudiesApi } from "../../../../services/patientsApi";
 import { routeOpenCbctPopout } from "../../../../utils/runtimeRouter";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { is3DScanUrl } from "../../../lab/LabAttachScanModal";
@@ -52,30 +53,18 @@ export function usePatientRadiologyLogic({
 		setIsLoading(true);
 		setError(null);
 		try {
-			const res = await fetch(`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`, {
-				headers: denteClinicalReadHeaders(),
+			const parsedStudies = await fetchPatientImagingStudiesApi(patientId, {
 				signal: controller.signal,
 			});
-			if (res.ok) {
-				const raw: unknown = await res.json();
-				const parsedStudies = Array.isArray(raw)
-					? raw
-							.map((item) => imagingStudySchema.safeParse(item))
-							.filter((r): r is { success: true; data: ImagingStudy } => r.success)
-							.map((r) => r.data)
-					: [];
-				if (parsedStudies.length > 0) setStudies(parsedStudies);
-				else if (isDemo) setStudies(DEMO_PATIENT_STUDIES);
-				else setStudies([]);
-			} else {
-				if (isDemo) setStudies(DEMO_PATIENT_STUDIES);
-				else setError("Не удалось загрузить снимки с сервера");
-			}
+			if (parsedStudies.length > 0) setStudies(parsedStudies);
+			else if (isDemo) setStudies(DEMO_PATIENT_STUDIES);
+			else setStudies([]);
 		} catch (err) {
 			if (err instanceof DOMException && err.name === "AbortError") {
 				return;
 			}
 			if (isDemo) setStudies(DEMO_PATIENT_STUDIES);
+			else if (err instanceof HttpResponseError) setError("Не удалось загрузить снимки с сервера");
 			else setError("Ошибка сетевого соединения с архивом снимков");
 		} finally {
 			if (!controller.signal.aborted) {

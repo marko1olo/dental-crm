@@ -96,9 +96,8 @@ export function PatientTopHeaderActions({
 					aria-label="Дополнительные действия"
 					aria-expanded={isMenuOpen}
 					data-testid="header-actions-menu-btn"
-				>
-					<MoreHorizontal size={15} />
-				</DenteButton>
+					leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
+				/>
 
 				{isMenuOpen && (
 					<PatientTopHeaderMenu

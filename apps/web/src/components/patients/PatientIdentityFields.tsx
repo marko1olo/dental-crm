@@ -5,6 +5,7 @@ import {
 	formatSnils,
 	formatTaxpayerInn,
 } from "../../utils/inputSanitation";
+import { DenteInput } from "../ui";
 import type { PatientAdministrativeProfileDraft } from "./patientsViewModules";
 
 type TextFieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
@@ -21,7 +22,7 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 	<>
 		<label>
 			Паспорт / Документ
-			<input
+			<DenteInput
 				autoComplete="off"
 				value={draft.identityDocument}
 				onChange={(e: TextFieldChangeEvent) => updateDraft("identityDocument", formatRussianPassport(e.target.value))}
@@ -30,7 +31,7 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 		</label>
 		<label>
 			ИНН пациента
-			<input
+			<DenteInput
 				inputMode="numeric"
 				autoComplete="off"
 				pattern="[0-9]*"
@@ -42,7 +43,7 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 		</label>
 		<label>
 			Полис ДМС / ОМС
-			<input
+			<DenteInput
 				autoComplete="off"
 				value={draft.insurancePolicyNumber}
 				onChange={(e: TextFieldChangeEvent) => updateDraft("insurancePolicyNumber", formatOmsPolicy(e.target.value))}
@@ -51,7 +52,7 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 		</label>
 		<label>
 			СНИЛС
-			<input
+			<DenteInput
 				inputMode="numeric"
 				autoComplete="off"
 				pattern="[0-9 -]*"
@@ -62,7 +63,7 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 		</label>
 		<label>
 			Адрес регистрации
-			<input
+			<DenteInput
 				autoComplete="street-address"
 				value={draft.registrationAddress}
 				onChange={(e: TextFieldChangeEvent) => updateDraft("registrationAddress", e.target.value)}
@@ -71,7 +72,7 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 		</label>
 		<label>
 			Адрес проживания
-			<input
+			<DenteInput
 				autoComplete="street-address"
 				value={draft.residentialAddress}
 				onChange={(e: TextFieldChangeEvent) => updateDraft("residentialAddress", e.target.value)}

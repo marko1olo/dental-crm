@@ -1,5 +1,6 @@
 import React from "react";
 import { MapPin } from "lucide-react";
+import { DenteCheckbox, DenteInput } from "../../../ui";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
 interface IdentityAddressFieldsProps {
@@ -22,9 +23,9 @@ export const IdentityAddressFields: React.FC<IdentityAddressFieldsProps> = ({
 						<span>Адрес регистрации (по паспорту)</span>
 					</span>
 				</label>
-				<input
+				<DenteInput
 					type="text"
-					className="min-h-[44px] sm:min-h-[32px] h-8 px-3 py-1.5 text-xs sm:text-sm rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--teal)] transition-colors"
+					className="text-xs sm:text-sm"
 					value={patient?.registrationAddress ?? patient?.address ?? ""}
 					onChange={(e) => {
 						const val = e.target.value;
@@ -41,33 +42,28 @@ export const IdentityAddressFields: React.FC<IdentityAddressFieldsProps> = ({
 			</div>
 
 			<div className="flex flex-col gap-1">
-				<div className="flex items-center justify-between">
+				<div className="flex items-center justify-between gap-2">
 					<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<MapPin className="w-3.5 h-3.5 text-[var(--muted)]" />
 						<span>Адрес фактического проживания</span>
 					</label>
-					<label className="flex items-center gap-1 text-[11px] text-[var(--muted)] cursor-pointer select-none">
-						<input
-							type="checkbox"
-							className="rounded text-[var(--teal)] cursor-pointer"
-							checked={addressesMatchState}
-							onChange={(e) => {
-								const checked = e.target.checked;
-								setAddressesMatchState(checked);
-								onUpdatePatient?.("addressesMatch", checked);
-								if (checked) {
-									onUpdatePatient?.("residentialAddress", patient?.registrationAddress || patient?.address || "");
-								}
-							}}
-							data-testid="checkbox-addresses-match"
-						/>
-						<span>Совпадает с регистрацией</span>
-					</label>
+					<DenteCheckbox
+						checked={addressesMatchState}
+						onCheckedChange={(checked) => {
+							setAddressesMatchState(checked);
+							onUpdatePatient?.("addressesMatch", checked);
+							if (checked) {
+								onUpdatePatient?.("residentialAddress", patient?.registrationAddress || patient?.address || "");
+							}
+						}}
+						label={<span className="text-[11px] text-[var(--muted)]">Совпадает с регистрацией</span>}
+						data-testid="checkbox-addresses-match"
+					/>
 				</div>
-				<input
+				<DenteInput
 					type="text"
-					className={`min-h-[44px] sm:min-h-[32px] h-8 px-3 py-1.5 text-xs sm:text-sm rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--teal)] transition-colors ${
-						addressesMatchState ? "opacity-60 bg-[var(--paper-soft)] cursor-not-allowed" : ""
+					className={`text-xs sm:text-sm ${
+						addressesMatchState ? "opacity-60 cursor-not-allowed" : ""
 					}`}
 					value={addressesMatchState ? (patient?.registrationAddress ?? patient?.address ?? "") : (patient?.residentialAddress ?? "")}
 					onChange={(e) => onUpdatePatient?.("residentialAddress", e.target.value)}

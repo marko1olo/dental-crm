@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteTextarea } from "../ui";
 import type { PatientWhatsappSendPanelProps } from "./whatsapp/types";
 import { usePatientWhatsappSend } from "./whatsapp/usePatientWhatsappSend";
 import { WhatsappStatusHeader } from "./whatsapp/WhatsappStatusHeader";
@@ -37,19 +38,18 @@ export const PatientWhatsappSendPanel: React.FC<PatientWhatsappSendPanelProps> =
 				onApplyTemplate={state.applyTemplate}
 			/>
 
-			<label className="block mb-2">
-				<span className="sr-only">Текст сообщения</span>
-				<textarea
-					data-testid="patient-whatsapp-send-message"
-					value={state.message}
-					onChange={(e) => state.setMessage(e.target.value)}
-					disabled={state.busy}
-					rows={4}
-					maxLength={4000}
-					placeholder="Введите текст сообщения или выберите быстрый шаблон выше…"
-					className="w-full min-h-[96px] px-3 py-2 text-sm rounded-xl border border-[var(--glass-border)] bg-[var(--paper-strong)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
-				/>
-			</label>
+			<DenteTextarea
+				data-testid="patient-whatsapp-send-message"
+				aria-label="Текст сообщения"
+				value={state.message}
+				onChange={(e) => state.setMessage(e.target.value)}
+				disabled={state.busy}
+				rows={4}
+				maxLength={4000}
+				placeholder="Введите текст сообщения или выберите быстрый шаблон выше…"
+				containerClassName="mb-2"
+				className="min-h-[96px]"
+			/>
 
 			<WhatsappSendActions
 				busy={state.busy}

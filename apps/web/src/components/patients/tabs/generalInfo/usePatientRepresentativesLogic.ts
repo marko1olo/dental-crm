@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { fetchPatientRelationshipsRawApi } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { REPRESENTATIVE_RELATIONSHIP_CATALOG } from "./constants";
 import type { PatientGeneralInfo } from "./types";
@@ -55,26 +55,15 @@ export function usePatientRepresentativesLogic(patient?: PatientGeneralInfo | nu
 			setLoadError(null);
 			return;
 		}
+		const activePatientId: string = patientId;
 		let cancelled = false;
 		const controller = new AbortController();
 
 		async function loadRelationships() {
 			try {
-				const res = await fetch(`/api/patients/${patientId}/relationships`, {
-					headers: denteClinicalReadHeaders(),
+				const rawJson = await fetchPatientRelationshipsRawApi(activePatientId, {
 					signal: controller.signal,
 				});
-				if (!res.ok) {
-					const errMsg = await readApiErrorMessage(res, "Не удалось загрузить семейные связи");
-					clientLogger.warn("[usePatientRepresentativesLogic] HTTP error loading relationships", {
-						status: res.status,
-						patientId,
-						errMsg,
-					});
-					if (!cancelled) setLoadError(errMsg);
-					return;
-				}
-				const rawJson: unknown = await res.json();
 				const parsed = parseFamilyRelationshipsPayload(rawJson);
 				if (!cancelled) {
 					if (parsed) {
@@ -86,11 +75,11 @@ export function usePatientRepresentativesLogic(patient?: PatientGeneralInfo | nu
 				}
 			} catch (err: unknown) {
 				if (err instanceof Error && err.name === "AbortError") return;
-				clientLogger.warn("[usePatientRepresentativesLogic] Network error loading relationships", err, {
+				clientLogger.warn("[usePatientRepresentativesLogic] Error loading relationships", err, {
 					module: "PatientRepresentatives",
 				});
 				if (!cancelled) {
-					setLoadError("Ошибка сети при загрузке семейных связей");
+					setLoadError(err instanceof Error ? err.message : "Ошибка сети при загрузке семейных связей");
 				}
 			}
 		}

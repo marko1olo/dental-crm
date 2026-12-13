@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus, Search, SquareMinus, SquarePlus, X } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import { type ClinicalSpecialty } from "./types";
 import { HistorySpecialtyFilterChips } from "./HistorySpecialtyFilterChips";
 
@@ -43,27 +43,29 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 
 				<div className="clinical-timeline-actions">
 					<div className="clinical-timeline-search">
-						<Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-						<input
+						<DenteInput
 							type="text"
 							value={searchQuery}
 							onChange={(e) => onSearchQueryChange(e.target.value)}
 							placeholder="Поиск по зубу (напр. 16), диагнозу или врачу..."
 							className="clinical-search-input"
 							data-testid="timeline-search-input"
+							leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
+							rightSlot={
+								searchQuery ? (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={onClearSearch}
+										className="clinical-search-clear-btn min-h-0 h-6 w-6 p-0"
+										title="Очистить поиск"
+										aria-label="Очистить поиск"
+										leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
+									/>
+								) : undefined
+							}
 						/>
-						{searchQuery && (
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={onClearSearch}
-								className="clinical-search-clear-btn min-h-0 h-6 w-6 p-0"
-								title="Очистить поиск"
-							>
-								<X className="w-3.5 h-3.5" />
-							</DenteButton>
-						)}
 					</div>
 
 					<div className="clinical-timeline-toggle-group" data-testid="timeline-accordion-controls">

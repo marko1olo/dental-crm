@@ -44,7 +44,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 		return (
 			<div
 				data-testid="patient-card-modal-footer"
-				className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between px-3 py-2.5 sm:px-4 sm:py-2.5 max-sm:pb-[max(10px,env(safe-area-inset-bottom))] border-t border-[var(--glass-border)] bg-[var(--paper-strong)] gap-2 print:hidden shrink-0"
+				className="w-full relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 print:hidden"
 			>
 				<span
 					data-testid="patient-card-save-status"

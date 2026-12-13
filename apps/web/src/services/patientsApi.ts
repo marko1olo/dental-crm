@@ -1,0 +1,880 @@
+/**
+ * patientsApi.ts — Единый типизированный HTTP-транспорт картотеки пациентов DENTE CRM (H-9 / W10 SSOT).
+ *
+ * Инварианты:
+ * - Авторизация строго через `denteClinicalReadHeaders` / `denteClinicalMutationHeaders` (`staffToken || clinicToken`),
+ *   0 вызовов `denteAdminSecretRequestHeaders` и 0 заголовков `x-dente-admin-secret`.
+ * - Каждая мутация (`POST` / `PUT` / `PATCH` / `DELETE`) несёт RFC 9562 UUIDv7 `Idempotency-Key`.
+ * - Честный разбор ответа: строгая проверка `res.ok`, `unwrapApiEnvelope`, валидаторы/type-guards
+ *   и `readApiErrorMessage` — никаких тихих `.catch(() => null/[])` и ложных успехов при 4xx/5xx.
+ */
+
+import {
+	generateUuidV7,
+	imagingStudySchema,
+	patientFieldRequirementsSchema,
+	patientSchema,
+	type ImagingStudy,
+	type Patient,
+	type PatientFieldRequirements,
+} from "@dental/shared";
+import {
+	HttpResponseError,
+	isPlainRecord,
+	readApiErrorMessage,
+	readApiErrorPayload,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+import { clientLogger } from "./logging/clientLogger";
+
+export interface PatientsRequestOptions {
+	readonly headers?: HeadersInit | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export class PatientConflictError extends HttpResponseError {
+	public readonly duplicateData: unknown;
+
+	constructor(message: string, status: number, duplicateData: unknown) {
+		super(message, status, { code: "PATIENT_CONFLICT" });
+		this.name = "PatientConflictError";
+		this.duplicateData = duplicateData;
+	}
+}
+
+export class PatientNoShowInsufficientHistoryError extends HttpResponseError {
+	public readonly consideredAppointments: number;
+
+	constructor(message: string, consideredAppointments: number) {
+		super(message, 422, { code: "INSUFFICIENT_HISTORY" });
+		this.name = "PatientNoShowInsufficientHistoryError";
+		this.consideredAppointments = consideredAppointments;
+	}
+}
+
+function headersInitToRecord(headers: HeadersInit | undefined): Record<string, string> {
+	const result: Record<string, string> = {};
+	if (!headers) return result;
+	if (headers instanceof Headers) {
+		headers.forEach((value, key) => {
+			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
+				result[key] = value;
+			}
+		});
+		return result;
+	}
+	if (Array.isArray(headers)) {
+		for (const [key, value] of headers) {
+			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
+				result[key] = value;
+			}
+		}
+		return result;
+	}
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		if (typeof value === "string") {
+			result[key] = value;
+		}
+	}
+	return result;
+}
+
+export function buildPatientsReadHeaders(
+	extra?: HeadersInit | undefined,
+): Record<string, string> {
+	return denteClinicalReadHeaders({
+		Accept: "application/json",
+		...headersInitToRecord(extra),
+	});
+}
+
+export function buildPatientsMutationHeaders(
+	extra?: HeadersInit | undefined,
+	idempotencyKey?: string | undefined,
+	options?: { readonly omitJsonContentType?: boolean | undefined },
+): Record<string, string> {
+	const cleaned = headersInitToRecord(extra);
+	const merged: Record<string, string> = {
+		Accept: "application/json",
+		...(options?.omitJsonContentType ? {} : { "Content-Type": "application/json" }),
+		...cleaned,
+	};
+	const resolvedIdempotency =
+		idempotencyKey?.trim() ||
+		cleaned["Idempotency-Key"]?.trim() ||
+		generateUuidV7();
+	merged["Idempotency-Key"] = resolvedIdempotency;
+	return denteClinicalMutationHeaders(merged);
+}
+
+async function readJsonPayloadStrict(
+	res: Response,
+	fallbackErrorMessage: string,
+): Promise<unknown> {
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, fallbackErrorMessage);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const text = typeof res.text === "function" ? await res.text() : "";
+	if (text.trim().length > 0) {
+		try {
+			return JSON.parse(text);
+		} catch (err: unknown) {
+			clientLogger.warn("[patientsApi] Некорректный JSON-ответ сервера", err, {
+				module: "PatientsApi",
+			});
+			throw new HttpResponseError(
+				`${fallbackErrorMessage}: некорректный JSON-ответ сервера`,
+				res.status,
+			);
+		}
+	}
+	if (typeof res.json === "function" && typeof res.text !== "function") {
+		return res.json();
+	}
+	return null;
+}
+
+// ============================================================================
+// 1. PATIENTS SEARCH, CREATE & PROFILE PERSISTENCE
+// ============================================================================
+
+export interface PatientSearchCandidate {
+	readonly id: string;
+	readonly fullName: string;
+	readonly phone?: string | null | undefined;
+}
+
+export async function searchPatientsList(
+	search: string,
+	limit = 10,
+	options?: PatientsRequestOptions,
+): Promise<PatientSearchCandidate[]> {
+	const qs = new URLSearchParams({
+		search: search.trim(),
+		limit: String(limit),
+	});
+	const res = await fetch(`/api/patients?${qs.toString()}`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось выполнить поиск пациентов");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const rows = Array.isArray(unwrapped)
+		? unwrapped
+		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.patients)
+			? unwrapped.patients
+			: isPlainRecord(unwrapped) && Array.isArray(unwrapped.items)
+				? unwrapped.items
+				: [];
+
+	const results: PatientSearchCandidate[] = [];
+	for (const row of rows) {
+		if (!isPlainRecord(row)) continue;
+		if (typeof row.id !== "string" || typeof row.fullName !== "string") continue;
+		results.push({
+			id: row.id,
+			fullName: row.fullName,
+			...(typeof row.phone === "string" || row.phone === null ? { phone: row.phone } : {}),
+		});
+	}
+	return results;
+}
+
+export async function createPatientRecord(
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/patients", {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const errorBody = await readApiErrorPayload(res);
+		let errorMsg = `Ошибка создания пациента (${res.status})`;
+		if (isPlainRecord(errorBody)) {
+			const rawMsg = Reflect.get(errorBody, "message");
+			if (typeof rawMsg === "string" && rawMsg.trim()) {
+				errorMsg = rawMsg;
+			}
+		}
+		throw new PatientConflictError(errorMsg, res.status, errorBody);
+	}
+	const raw = await readJsonPayloadStrict(res, "Ошибка создания пациента");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}
+
+export async function updatePatientCoreRecord(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<Patient | null> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}`, {
+		method: "PUT",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Ошибка сохранения данных пациента");
+	const candidate = unwrapApiEnvelope(raw);
+	const parsed = patientSchema.safeParse(candidate);
+	if (parsed.success) return parsed.data;
+	return null;
+}
+
+export async function updatePatientAdministrativeProfileRecord(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<Patient | null> {
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(patientId)}/administrative-profile`,
+		{
+			method: "PUT",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(
+		res,
+		"Ошибка сохранения административного профиля",
+	);
+	const candidate = unwrapApiEnvelope(raw);
+	const parsed = patientSchema.safeParse(candidate);
+	if (parsed.success) return parsed.data;
+	return null;
+}
+
+// ============================================================================
+// 2. PATIENT FIELD REQUIREMENTS (MARKETING CONFIG)
+// ============================================================================
+
+export async function fetchPatientFieldRequirementsApi(
+	options?: PatientsRequestOptions,
+): Promise<PatientFieldRequirements | null> {
+	const res = await fetch("/api/marketing/patient-field-requirements", {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить настройки полей карты");
+	const candidate = unwrapApiEnvelope(raw);
+	const parsed = patientFieldRequirementsSchema.safeParse(candidate);
+	return parsed.success ? parsed.data : null;
+}
+
+export async function updatePatientFieldRequirementsApi(
+	requirements: PatientFieldRequirements,
+	options?: PatientsRequestOptions,
+): Promise<PatientFieldRequirements | null> {
+	const res = await fetch("/api/marketing/patient-field-requirements", {
+		method: "PUT",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(requirements),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось сохранить настройки полей карты");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const reqPayload = isPlainRecord(unwrapped)
+		? Reflect.get(unwrapped, "requirements") ?? unwrapped
+		: unwrapped;
+	const parsed = patientFieldRequirementsSchema.safeParse(reqPayload);
+	return parsed.success ? parsed.data : null;
+}
+
+// ============================================================================
+// 3. RECORDS, PHOTOS, ATTACHMENTS, RECLAMATIONS & TOOTH STATES
+// ============================================================================
+
+export async function fetchPatientClinicalRecordsApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/records`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить историю приёмов");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}
+
+export async function fetchPatientPhotosApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/photos`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Ошибка загрузки фото");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}
+
+export async function fetchPatientAttachmentsRawApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly ok: boolean; readonly status: number; readonly rawText: string }> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/attachments`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const rawText = await res.text();
+	return { ok: res.ok, status: res.status, rawText };
+}
+
+export async function uploadPatientAttachmentRawApi(
+	patientId: string,
+	formData: FormData,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly ok: boolean; readonly status: number; readonly rawText: string }> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/attachments`, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey, {
+			omitJsonContentType: true,
+		}),
+		body: formData,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const rawText = await res.text();
+	return { ok: res.ok, status: res.status, rawText };
+}
+
+export async function fetchPatientReclamationsApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<unknown[]> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reclamations`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить рекламации пациента");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export async function createPatientReclamationApi(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reclamations`, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Ошибка сохранения рекламации");
+	return unwrapApiEnvelope(raw);
+}
+
+export async function fetchPatientToothStatesRawApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown> | null> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/tooth-states`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) return null;
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+}
+
+export async function savePatientToothStatesBatchRawApi(
+	endpoint: string,
+	payload: Record<string, unknown>,
+	idempotencyKey: string,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly ok: boolean; readonly status: number }> {
+	const res = await fetch(endpoint, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return { ok: res.ok, status: res.status };
+}
+
+// ============================================================================
+// 4. ARCHIVE / BLACKLIST & RELATIONSHIPS
+// ============================================================================
+
+export async function applyPatientArchiveOrBlacklistApi(
+	patientId: string,
+	isBlacklisted: boolean,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly ok: boolean; readonly status: number; readonly data: Record<string, unknown> }> {
+	const endpoint = isBlacklisted
+		? `/api/patients/${encodeURIComponent(patientId)}/archive`
+		: `/api/patients/${encodeURIComponent(patientId)}/archive-status`;
+	const res = await fetch(endpoint, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		return { ok: false, status: res.status, data: {} };
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const base = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+	return {
+		ok: true,
+		status: res.status,
+		data: {
+			...base,
+			...(isPlainRecord(raw) && raw.success === true ? { success: true } : {}),
+		},
+	};
+}
+
+export async function fetchPatientRelationshipsRawApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/relationships`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Не удалось загрузить семейные связи");
+}
+
+export async function updatePatientRelationshipApi(
+	patientId: string,
+	relationshipId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<void> {
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(patientId)}/relationships/${encodeURIComponent(relationshipId)}`,
+		{
+			method: "PATCH",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Ошибка сохранения родственной связи");
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export async function createPatientRelationshipApi(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly conflict: boolean }> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/relationships`, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (res.status === 409) {
+		return { conflict: true };
+	}
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Ошибка связывания пациентов");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return { conflict: false };
+}
+
+// ============================================================================
+// 5. COMMUNICATIONS (CONSENTS & MESSENGERS)
+// ============================================================================
+
+export async function fetchCommunicationConsentsRawApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly ok: boolean; readonly status: number; readonly rawText: string }> {
+	const res = await fetch(`/api/communications/consents/${encodeURIComponent(patientId)}`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const rawText = await res.text();
+	return { ok: res.ok, status: res.status, rawText };
+}
+
+export async function saveCommunicationConsentsRawApi(
+	patientId: string,
+	entries: readonly Record<string, unknown>[],
+	options?: PatientsRequestOptions,
+): Promise<{ readonly ok: boolean; readonly status: number; readonly rawText: string }> {
+	const res = await fetch(`/api/communications/consents/${encodeURIComponent(patientId)}`, {
+		method: "PUT",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ entries }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const rawText = await res.text();
+	return { ok: res.ok, status: res.status, rawText };
+}
+
+export async function sendPatientMessengerRawApi(
+	params: {
+		readonly patientId: string;
+		readonly channel: "whatsapp" | "max" | "telegram";
+		readonly message: string;
+	},
+	options?: PatientsRequestOptions,
+): Promise<{ readonly ok: boolean; readonly status: number; readonly rawText: string }> {
+	const endpoint =
+		params.channel === "whatsapp"
+			? "/api/whatsapp/send"
+			: params.channel === "max"
+				? "/api/max/send"
+				: `/api/communications/inbox/${encodeURIComponent(params.patientId)}/send`;
+	const payload =
+		params.channel === "whatsapp" || params.channel === "max"
+			? { patientId: params.patientId, message: params.message }
+			: { message: params.message, channel: "telegram" };
+
+	const res = await fetch(endpoint, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const rawText = await res.text();
+	return { ok: res.ok, status: res.status, rawText };
+}
+
+// ============================================================================
+// 6. FAMILY WALLET, TAX CERTIFICATES & BILLING/DEPOSIT
+// ============================================================================
+
+export async function fetchPatientFamilyGroupRawApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly notFound: boolean; readonly payload: unknown }> {
+	const res = await fetch(`/api/finance/family/patient/${encodeURIComponent(patientId)}`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (res.status === 404) {
+		return { notFound: true, payload: null };
+	}
+	const payload = await readJsonPayloadStrict(res, "Не удалось загрузить данные семейного счёта");
+	return { notFound: false, payload };
+}
+
+export async function fetchFamilyWalletHistoryRawApi(
+	familyGroupId: string,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(`/api/finance/family/${encodeURIComponent(familyGroupId)}/history`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Не удалось загрузить историю семейного счёта");
+}
+
+export async function createFamilyGroupApi(
+	payload: { readonly name: string; readonly headPatientId: string },
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/finance/family", {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Ошибка создания семьи");
+}
+
+export async function addFamilyMemberApi(
+	familyGroupId: string,
+	payload: { readonly patientId: string; readonly canSpendFamilyWallet: boolean },
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(`/api/finance/family/${encodeURIComponent(familyGroupId)}/members`, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Ошибка добавления члена семьи");
+}
+
+export async function removeFamilyMemberApi(
+	familyGroupId: string,
+	memberPatientId: string,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(
+		`/api/finance/family/${encodeURIComponent(familyGroupId)}/members/${encodeURIComponent(memberPatientId)}`,
+		{
+			method: "DELETE",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readJsonPayloadStrict(res, "Ошибка исключения из семьи");
+}
+
+export async function updateFamilyPermissionsBatchApi(
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<boolean> {
+	const res = await fetch("/api/finance/family/permissions", {
+		method: "PATCH",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return res.ok;
+}
+
+export async function topupFamilyWalletApi(
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/finance/family/topup", {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Ошибка пополнения");
+}
+
+export async function spendFamilyWalletApi(
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/finance/family/pay", {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Ошибка списания");
+}
+
+export async function fetchFamilyTaxCertificatesApi(
+	familyGroupId: string,
+	taxYear: number,
+	options?: PatientsRequestOptions,
+): Promise<unknown[]> {
+	const res = await fetch(
+		`/api/finance/family/${encodeURIComponent(familyGroupId)}/tax-certificates?taxYear=${taxYear}`,
+		{
+			method: "GET",
+			headers: buildPatientsReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить справки");
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (isPlainRecord(unwrapped) && Array.isArray(unwrapped.certificates)) {
+		return unwrapped.certificates;
+	}
+	return [];
+}
+
+export async function fetchPatientBillingPaymentsApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(
+		`/api/billing/payments?patientId=${encodeURIComponent(patientId)}`,
+		{
+			method: "GET",
+			headers: buildPatientsReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readJsonPayloadStrict(res, "Ошибка загрузки истории операций аванса");
+}
+
+export async function createFinancePaymentApi(
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/finance/payments", {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Ошибка проведения финансовой операции");
+}
+
+export async function createCashboxRefundApi(
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/cashbox/refund", {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Ошибка списания аванса");
+}
+
+// ============================================================================
+// 7. TREATMENT PLANS, INSURANCE, RADIOLOGY, LAB ORDERS & NO-SHOW
+// ============================================================================
+
+export async function fetchPatientTreatmentPlansRawApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const headers = buildPatientsReadHeaders(options?.headers);
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/treatment-plans`, {
+		method: "GET",
+		headers,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (res.ok) {
+		return readJsonPayloadStrict(res, "Ошибка загрузки планов лечения");
+	}
+	const altRes = await fetch(`/api/treatment-plans/patient/${encodeURIComponent(patientId)}`, {
+		method: "GET",
+		headers,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!altRes.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки планов лечения: HTTP ${res.status}`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return readJsonPayloadStrict(altRes, "Ошибка загрузки планов лечения");
+}
+
+export async function fetchInsuranceContractsApi(
+	options?: PatientsRequestOptions,
+): Promise<Array<{ readonly id: string; readonly companyName: string; readonly insurerKey?: string | undefined }>> {
+	const res = await fetch("/api/insurance/contracts", {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить список договоров ДМС");
+	const data = unwrapApiEnvelope(raw);
+	if (!Array.isArray(data)) return [];
+	const list: Array<{ id: string; companyName: string; insurerKey?: string | undefined }> = [];
+	for (const item of data) {
+		if (isPlainRecord(item) && "id" in item && "companyName" in item) {
+			list.push({
+				id: String(item.id),
+				companyName: String(item.companyName),
+				insurerKey: item.insurerKey ? String(item.insurerKey) : undefined,
+			});
+		}
+	}
+	return list;
+}
+
+export async function fetchPatientImagingStudiesApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<ImagingStudy[]> {
+	const res = await fetch(`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить снимки с сервера");
+	const data = unwrapApiEnvelope(raw);
+	if (!Array.isArray(data)) return [];
+	return data
+		.map((item) => imagingStudySchema.safeParse(item))
+		.filter((r): r is { success: true; data: ImagingStudy } => r.success)
+		.map((r) => r.data);
+}
+
+export async function fetchLabOrdersRawApi(
+	patientId?: string | undefined,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : "";
+	const res = await fetch(`/api/lab/orders${query}`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Не удалось загрузить заказы ЗТЛ");
+}
+
+export async function patchLabOrderStatusApi(
+	orderId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(`/api/lab/orders/${encodeURIComponent(orderId)}/status`, {
+		method: "PATCH",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Ошибка изменения статуса наряда ЗТЛ");
+}
+
+export async function deleteLabOrderApi(
+	orderId: string,
+	options?: PatientsRequestOptions,
+): Promise<void> {
+	const res = await fetch(`/api/lab/orders/${encodeURIComponent(orderId)}`, {
+		method: "DELETE",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `Ошибка удаления (${res.status})`);
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export async function predictPatientNoShowRiskRawApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/ai/predict-no-show", {
+		method: "POST",
+		headers: buildPatientsReadHeaders({
+			"Content-Type": "application/json",
+			...headersInitToRecord(options?.headers),
+		}),
+		body: JSON.stringify({ patientId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (res.status === 422) {
+		let considered = 0;
+		const payload = await readApiErrorPayload(res);
+		const unwrapped = unwrapApiEnvelope(payload);
+		if (isPlainRecord(unwrapped) && typeof unwrapped.consideredAppointments === "number") {
+			considered = unwrapped.consideredAppointments;
+		}
+		throw new PatientNoShowInsufficientHistoryError("Недостаточно истории визитов", considered);
+	}
+	return readJsonPayloadStrict(res, "Не удалось рассчитать статистику визитов");
+}

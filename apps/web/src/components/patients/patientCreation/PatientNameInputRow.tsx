@@ -5,7 +5,7 @@ import { DictationHints } from "../../../DictationHints";
 import { parsePatientDictationLocal } from "../../../lib/smartPatientParser";
 import { type SmartParsedPayload, SmartParsePreview } from "../../../SmartParsePreview";
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface PatientNameInputRowProps {
 	readonly newPatientName: string;
@@ -71,7 +71,7 @@ export function PatientNameInputRow({
 			</div>
 
 			<div className="smart-input-wrapper">
-				<input
+				<DenteInput
 					ref={nameInputRef}
 					id="patient-create-full-name"
 					data-testid="patient-creation-fullname-input"
@@ -80,7 +80,7 @@ export function PatientNameInputRow({
 					onChange={(event: ChangeEvent<HTMLInputElement>) => onNameChange(event.target.value)}
 					onKeyDown={onQuickCreateKeyDown}
 					placeholder="Фамилия Имя Отчество"
-					className={`create-patient-input ${fullNameError ? "border-rose-500" : ""}`}
+					className={`create-patient-input pr-11 ${fullNameError ? "border-rose-500" : ""}`}
 					aria-invalid={!!fullNameError}
 				/>
 				<span data-testid="express-patient-name-input" style={{ display: "none" }} aria-hidden="true" />

@@ -24,7 +24,7 @@ export const PatientCardSomaticAlert: React.FC<PatientCardSomaticAlertProps> = R
 
 		return (
 			<div
-				className={`px-3.5 sm:px-4 py-2 flex items-center justify-between gap-2.5 border-b shrink-0 flex-wrap sm:flex-nowrap print:hidden ${
+				className={`px-3.5 sm:px-4 py-1.5 flex items-center justify-between gap-2.5 border-b shrink-0 flex-wrap sm:flex-nowrap print:hidden ${
 					safetyEvaluation.hasCriticalStopFlags
 						? "bg-[var(--danger-soft)] border-[var(--danger-line)] text-[var(--danger-ink)]"
 						: "bg-[var(--warning-soft)] border-[var(--warning-line)] text-[var(--warning-ink)]"

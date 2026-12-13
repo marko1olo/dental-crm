@@ -10,9 +10,10 @@ import { AlertCircle, Download, FileText, Loader2, Printer, RefreshCw, Users } f
 import React, { useCallback, useEffect, useState } from "react";
 import { money } from "../../../../AppHelpers";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
+import { fetchFamilyTaxCertificatesApi } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useAppStore } from "../../../../store/appStore";
+import { DenteButton } from "../../../ui";
 import { showToast } from "../../../GlobalToast";
 import { DentePrintEngine } from "../../../print/DentePrintEngine";
 import type { FamilyGroupDetails } from "./types";
@@ -159,26 +160,14 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 			setLoading(true);
 			setError(null);
 			try {
-				const res = await fetch(
-					`/api/finance/family/${familyData.id}/tax-certificates?taxYear=${year}`,
-					{
-						headers: denteClinicalReadHeaders(),
-					},
+				const rawList = await fetchFamilyTaxCertificatesApi(familyData.id, year);
+				const parsed = rawList.filter(
+					(item): item is FamilyTaxCertificateItem =>
+						isPlainRecord(item) &&
+						typeof item.certificateNumber === "string" &&
+						typeof item.patientId === "string",
 				);
-				if (!res.ok) {
-					let msg = `Ошибка сервера (${res.status})`;
-					try {
-						const rawErr: unknown = await res.json();
-						const rawMsg = isPlainRecord(rawErr) ? Reflect.get(rawErr, "message") : undefined;
-						if (typeof rawMsg === "string" && rawMsg) msg = rawMsg;
-					} catch (parseErr) {
-						clientLogger.warn("[FamilyWalletTaxSection] Non-JSON error response:", parseErr);
-					}
-					throw new Error(msg);
-				}
-				const raw = await res.json();
-				const result = raw?.data ?? raw;
-				setCertificates(Array.isArray(result?.certificates) ? result.certificates : []);
+				setCertificates(parsed);
 			} catch (err: unknown) {
 				const msg = err instanceof Error ? err.message : "Не удалось загрузить справки";
 				setError(msg);
@@ -219,19 +208,17 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 							Год:
 						</span>
 						{AVAILABLE_TAX_YEARS.map((yr) => (
-							<button
+							<DenteButton
 								key={yr}
 								type="button"
+								variant={selectedYear === yr ? "primary" : "secondary"}
+								size="sm"
 								data-testid={`tax-year-btn-${yr}`}
 								onClick={() => setSelectedYear(yr)}
-								className={`min-h-[44px] sm:min-h-[32px] h-8 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer select-none ${
-									selectedYear === yr
-										? "bg-[var(--primary)] text-white shadow-xs"
-										: "border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
+								className="font-bold"
 							>
 								{yr}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -281,13 +268,15 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 							<AlertCircle className="w-4 h-4 shrink-0" />
 							<span>{error}</span>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => loadCertificates(selectedYear)}
-							className="px-2.5 py-1 rounded-lg bg-[var(--paper)] border border-rose-500/30 font-semibold cursor-pointer text-xs"
+							className="border-rose-500/30 font-semibold text-xs"
 						>
 							Повторить
-						</button>
+						</DenteButton>
 					</div>
 				)}
 
@@ -314,14 +303,16 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 							<span className="text-xs font-bold text-[var(--ink)]">
 								Справки членов семьи ({certificates.length} шт.)
 							</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => loadCertificates(selectedYear)}
-								className="text-[11px] text-[var(--teal)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+								className="text-[11px] text-[var(--teal)]"
+								leftIcon={<RefreshCw className="w-3 h-3 shrink-0" />}
 							>
-								<RefreshCw className="w-3 h-3" />
 								<span>Обновить</span>
-							</button>
+							</DenteButton>
 						</div>
 
 						<div className="border border-[var(--line)] rounded-xl divide-y divide-[var(--line)] bg-[var(--paper)] overflow-hidden shadow-2xs">
@@ -370,27 +361,31 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 										</div>
 
 										<div className="flex items-center gap-1.5 shrink-0">
-											<button
+											<DenteButton
 												type="button"
+												variant="secondary"
+												size="sm"
 												data-testid={`btn-download-xml-${cert.patientId}`}
 												onClick={() => downloadXmlPayload(cert.xmlPayload, cert.xmlFileName)}
-												className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+												className="font-semibold"
 												title="Скачать официальный XML-файл для отправки в налоговую"
+												leftIcon={<Download className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />}
 											>
-												<Download className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
 												<span className="hidden sm:inline">XML</span>
-											</button>
+											</DenteButton>
 
-											<button
+											<DenteButton
 												type="button"
+												variant="secondary"
+												size="sm"
 												data-testid={`btn-print-tax-${cert.patientId}`}
 												onClick={() => printTaxCertificateHtml(cert, clinicProfile)}
-												className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+												className="font-semibold"
 												title="Печать справки об оплате медицинских услуг"
+												leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 											>
-												<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
 												<span className="hidden sm:inline">Печать</span>
-											</button>
+											</DenteButton>
 										</div>
 									</div>
 								</div>

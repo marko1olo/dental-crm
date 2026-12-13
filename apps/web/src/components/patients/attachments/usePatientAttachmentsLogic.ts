@@ -1,13 +1,12 @@
-import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { AUTHED_API_FILE_FAILURE, fetchAuthedApiFileObjectUrl } from "../../../lib/authedApiFile";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
+import {
+	fetchPatientAttachmentsRawApi,
+	uploadPatientAttachmentRawApi,
+} from "../../../services/patientsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import { type AttachmentFile, jsonObjectOrNull, parseFilesPayload } from "./attachmentTypes";
@@ -25,10 +24,8 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 		setLoading(true);
 		setError(null);
 		try {
-			const res = await fetch(`/api/patients/${encodeURIComponent(id)}/attachments`, {
-				headers: denteClinicalReadHeaders(),
-			});
-			const raw = await res.text();
+			const res = await fetchPatientAttachmentsRawApi(id);
+			const raw = res.rawText;
 			if (!res.ok) {
 				logger.error(`[patient-attachments] GET ${res.status} ${raw.slice(0, 300)}`);
 				const json = jsonObjectOrNull(raw);
@@ -51,21 +48,16 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 
 	useEffect(() => { void load(); }, [load]);
 
-	const onUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const uploadFile = useCallback(async (file: File) => {
 		const id = (patientId ?? "").trim();
-		if (!file || !id || uploading) { e.target.value = ""; return; }
+		if (!id || uploading) return;
 		setUploading(true);
 		setError(null);
 		try {
 			const formData = new FormData();
 			formData.append("file", file, file.name);
-			const res = await fetch(`/api/patients/${encodeURIComponent(id)}/attachments`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({ "Idempotency-Key": generateUuidV7() }),
-				body: formData,
-			});
-			const raw = await res.text();
+			const res = await uploadPatientAttachmentRawApi(id, formData);
+			const raw = res.rawText;
 			const json = jsonObjectOrNull(raw);
 			const serverMsg = typeof json?.message === "string" ? json.message.trim() : "";
 			const detail = operatorReadableErrorDetail(serverMsg || null);
@@ -92,9 +84,15 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 			showToast(msg, "error", 12000);
 		} finally {
 			setUploading(false);
-			e.target.value = "";
 		}
 	}, [load, patientId, uploading]);
+
+	const onUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		if (!file) { e.target.value = ""; return; }
+		await uploadFile(file);
+		e.target.value = "";
+	}, [uploadFile]);
 
 	const onDownload = useCallback(async (att: AttachmentFile) => {
 		setDownloadingId(att.id);
@@ -119,5 +117,5 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 		}
 	}, []);
 
-	return { files, loading, uploading, error, downloadingId, onUpload, onDownload, reload: load };
+	return { files, loading, uploading, error, downloadingId, onUpload, uploadFile, onDownload, reload: load };
 }

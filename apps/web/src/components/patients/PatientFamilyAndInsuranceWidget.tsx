@@ -47,22 +47,20 @@ export function PatientFamilyAndInsuranceWidget({
 					title="Перейти к счетам и кассе"
 				>
 					<span>Касса и оплата</span>
-					<span
-						data-testid="patient-quick-balance-btn"
-						className={`font-mono font-bold px-1.5 py-0.2 rounded ${
-							patientBalance > 0
-								? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-								: patientBalance < 0
-									? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
-									: "text-[var(--muted)]"
-						}`}
-					>
-						{patientBalance > 0
-							? `+${patientBalance.toLocaleString("ru-RU")} ₽`
-							: patientBalance < 0
-								? `-${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`
-								: "0 ₽"}
-					</span>
+					{patientBalance !== 0 && (
+						<span
+							data-testid="patient-quick-balance-btn"
+							className={`font-mono font-bold px-1.5 py-0.2 rounded ${
+								patientBalance > 0
+									? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+									: "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+							}`}
+						>
+							{patientBalance > 0
+								? `+${patientBalance.toLocaleString("ru-RU")} ₽`
+								: `-${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`}
+						</span>
+					)}
 				</DenteButton>
 			</div>
 

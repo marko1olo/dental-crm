@@ -59,6 +59,12 @@ export const PatientGeneralAccordionsGroup: React.FC<PatientGeneralAccordionsGro
 				onUpdateSafetyProfile={onUpdateSafetyProfile}
 			/>
 
+			<div className="px-1 pt-2 pb-1 max-md:pt-4 max-md:pb-10">
+				<h4 className="text-xs font-bold text-[var(--ink-muted)] m-0">
+					Дополнительные разделы карты
+				</h4>
+			</div>
+
 			<PatientIdentitySection
 				patient={patient}
 				onUpdatePatient={onUpdatePatient}

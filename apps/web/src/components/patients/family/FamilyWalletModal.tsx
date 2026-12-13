@@ -6,12 +6,13 @@
  * Тонкий канонический фасад, делегирующий логику модулям в ./familyWalletModal.
  */
 
-import React, { useEffect } from "react";
-import { createPortal } from "react-dom";
+import React from "react";
+import { ResponsiveModalSurface } from "../../ui";
 import {
 	type FamilyGroupDetails,
 	type FamilyMemberItem,
 	type FamilyWalletModalProps,
+	FamilyWalletModalFooterActions,
 	FamilyWalletModalView,
 	type FamilyWalletTab,
 	useFamilyWalletLogic,
@@ -29,17 +30,6 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 		const { isOpen, onClose, patientId, patientName, className = "" } = props;
 		const logic = useFamilyWalletLogic(props);
 
-		// Закрытие по Escape
-		useEffect(() => {
-			const handleKeyDown = (e: KeyboardEvent) => {
-				if (e.key === "Escape" && isOpen) {
-					onClose();
-				}
-			};
-			window.addEventListener("keydown", handleKeyDown);
-			return () => window.removeEventListener("keydown", handleKeyDown);
-		}, [isOpen, onClose]);
-
 		if (!isOpen) return null;
 
 		if (props.inline) {
@@ -56,36 +46,41 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 			);
 		}
 
-		const modalContent = (
-			<div
-				className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs"
-				style={{
-					backgroundColor: "rgba(15, 23, 42, 0.45)",
-					backdropFilter: "blur(3px)",
-				}}
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="family-wallet-modal-title"
-				onClick={(e) => {
-					if (e.target === e.currentTarget) onClose();
-				}}
-				onKeyDown={(e) => {
-					if (e.key === "Escape") onClose();
-				}}
-				data-testid="family-wallet-modal-backdrop"
+		const modalTitle = logic.familyData?.name?.trim() || "Семейный депозит";
+		const modalSubtitle = patientName
+			? `Пациент: ${patientName}`
+			: "Общий семейный депозит и баланс родственников";
+
+		return (
+			<ResponsiveModalSurface
+				open={isOpen}
+				onClose={onClose}
+				title={modalTitle}
+				subtitle={modalSubtitle}
+				size="lg"
+				mobilePresentation="bottom-sheet"
+				testId="family-wallet-modal"
+				footer={
+					<FamilyWalletModalFooterActions
+						activeTab={logic.activeTab}
+						savingPermissions={logic.savingPermissions}
+						inline={false}
+						onNavigateTab={logic.setActiveTab}
+						onSavePermissions={logic.handleSavePermissions}
+						onClose={onClose}
+					/>
+				}
 			>
 				<FamilyWalletModalView
 					logic={logic}
 					patientId={patientId}
 					patientName={patientName}
+					inline={false}
+					hostedInModalSurface={true}
 					className={className}
 				/>
-			</div>
+			</ResponsiveModalSurface>
 		);
-
-		return typeof document !== "undefined" && document.body
-			? createPortal(modalContent, document.body)
-			: modalContent;
 	},
 );
 

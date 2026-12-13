@@ -1,13 +1,12 @@
 import React, { type ChangeEvent } from "react";
 import type { PatientAdministrativeProfile } from "@dental/shared";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteDateInput, DenteInput, DenteSelect } from "../ui";
 import type {
 	PatientAdministrativeProfileDraft,
 	WeekdayOption,
 } from "./patientsViewModules";
 
 type TextFieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
-type SelectChangeEvent = ChangeEvent<HTMLSelectElement>;
 
 const loyaltyTierLabels: Record<
 	NonNullable<PatientAdministrativeProfile["loyaltyTier"]>,
@@ -62,18 +61,18 @@ export const PatientSchedulePreferencesFields: React.FC<PatientSchedulePreferenc
 		</div>
 		<label>
 			Удобно приходить с
-			<input
-				type="time"
+			<DenteDateInput
+				mode="time"
 				value={draft.preferredAppointmentStart}
-				onChange={(e: TextFieldChangeEvent) => updateDraft("preferredAppointmentStart", e.target.value)}
+				onChange={(val) => updateDraft("preferredAppointmentStart", val)}
 			/>
 		</label>
 		<label>
 			Удобно приходить до
-			<input
-				type="time"
+			<DenteDateInput
+				mode="time"
 				value={draft.preferredAppointmentEnd}
-				onChange={(e: TextFieldChangeEvent) => updateDraft("preferredAppointmentEnd", e.target.value)}
+				onChange={(val) => updateDraft("preferredAppointmentEnd", val)}
 			/>
 		</label>
 		<p className="field-note form-span-2">
@@ -81,25 +80,23 @@ export const PatientSchedulePreferencesFields: React.FC<PatientSchedulePreferenc
 		</p>
 		<label className="form-span-2">
 			Комментарий к записи
-			<input
+			<DenteInput
 				autoComplete="off"
 				value={draft.preferredAppointmentNote}
 				onChange={(e: TextFieldChangeEvent) => updateDraft("preferredAppointmentNote", e.target.value)}
 				placeholder="Например: только утро, не звонить после 19:00"
 			/>
 		</label>
-		<label>
+		<label data-loyalty-tier={draft.loyaltyTier}>
 			Уровень лояльности
-			<select
+			<DenteSelect
 				value={draft.loyaltyTier}
-				onChange={(e: SelectChangeEvent) => updateDraft("loyaltyTier", e.target.value)}
-			>
-				{Object.entries(loyaltyTierLabels).map(([tier, label]) => (
-					<option key={`patient-loyalty-${tier}`} value={tier}>
-						{label}
-					</option>
-				))}
-			</select>
+				onChange={(val) => updateDraft("loyaltyTier", val)}
+				options={Object.entries(loyaltyTierLabels).map(([tier, label]) => ({
+					value: tier,
+					label,
+				}))}
+			/>
 		</label>
 		<p className="field-note form-span-2">
 			Уровень — пометка для сотрудников: скидку назначайте вручную при оплате.

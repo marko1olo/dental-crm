@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchPatientFamilyGroupRawApi } from "../../../services/patientsApi";
 import { logger } from "../../../utils/logger";
 import type { FamilyGroupData } from "./familyWidgetTypes";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
@@ -57,15 +57,11 @@ export function useFamilyGroupData(patientId?: string | null) {
 		const controller = new AbortController();
 		abortControllerRef.current = controller;
 		setIsLoadingFamily(true);
-		fetch(`/api/finance/family/patient/${encodeURIComponent(patientId)}`, {
-			headers: denteClinicalReadHeaders(),
-			signal: controller.signal,
-		})
-			.then(async (res) => {
+		fetchPatientFamilyGroupRawApi(patientId, { signal: controller.signal })
+			.then((res) => {
 				if (controller.signal.aborted) return;
-				if (res.ok) {
-					const raw: unknown = await res.json();
-					setFamilyData(parseFamilyGroupData(raw));
+				if (!res.notFound) {
+					setFamilyData(parseFamilyGroupData(res.payload));
 				} else {
 					setFamilyData(null);
 				}

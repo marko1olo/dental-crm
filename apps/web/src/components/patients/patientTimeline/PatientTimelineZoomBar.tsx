@@ -1,6 +1,7 @@
 import React from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
+import { DenteSlider } from "../../ui";
 import { formatStudyDateKey } from "./types";
 
 export interface PatientTimelineZoomBarProps {
@@ -43,17 +44,16 @@ export const PatientTimelineZoomBar: React.FC<PatientTimelineZoomBarProps> = ({
 			>
 				<span className="text-[11px] text-slate-400 font-semibold">Масштаб превью:</span>
 				<ZoomOut className="w-3.5 h-3.5 text-slate-400" />
-				<input
-					type="range"
-					min="90"
-					max="260"
-					step="10"
+				<DenteSlider
+					min={90}
+					max={260}
+					step={10}
 					value={cardWidth}
-					onChange={(e) => onCardWidthChange(Number(e.target.value))}
-					className="w-24 sm:w-32 h-1.5 bg-[#17253d] accent-[#00C853] rounded-lg cursor-pointer"
-					title="Регулировка размера карточек снимков (90px - 260px)"
-					data-testid="timeline-preview-zoom-slider"
-					aria-label="Масштаб превью снимков"
+					onChange={onCardWidthChange}
+					showValueBadge={false}
+					className="w-24 sm:w-32"
+					testId="timeline-preview-zoom-slider"
+					ariaLabel="Масштаб превью снимков"
 				/>
 				<ZoomIn className="w-3.5 h-3.5 text-slate-400" />
 				<span className="text-[10px] font-mono text-emerald-400 w-10 text-right">

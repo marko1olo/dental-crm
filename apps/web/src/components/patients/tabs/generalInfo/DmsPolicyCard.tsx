@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
-import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders.js";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { fetchInsuranceContractsApi } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import { POPULAR_DMS_COMPANIES } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
@@ -25,27 +24,9 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 		let isMounted = true;
 		void (async () => {
 			try {
-				const res = await fetch("/api/insurance/contracts", {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) {
-					clientLogger.warn("[DmsPolicyCard] Insurance contracts fetch failed", { status: res.status });
-					return;
-				}
-				const raw: unknown = await res.json();
-				const data = unwrapApiEnvelope(raw);
-				if (!isMounted || !Array.isArray(data)) return;
-				const list: Array<{ id: string; companyName: string; insurerKey?: string | undefined }> = [];
-				for (const item of data) {
-					if (isPlainRecord(item) && "id" in item && "companyName" in item) {
-						list.push({
-							id: String(item.id),
-							companyName: String(item.companyName),
-							insurerKey: item.insurerKey ? String(item.insurerKey) : undefined,
-						});
-					}
-				}
-				setContracts(list);
+				const list = await fetchInsuranceContractsApi();
+				if (!isMounted) return;
+				setContracts([...list]);
 			} catch (err) {
 				clientLogger.warn("[DmsPolicyCard] Не удалось загрузить список договоров ДМС", err, {
 					module: "DmsPolicyCard",
@@ -110,9 +91,10 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 			<div className="flex flex-col gap-1.5">
 				<label className="text-[11px] font-bold text-[var(--muted)]">Страховая компания ДМС</label>
 				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-					<input
+					<DenteInput
 						type="text"
-						className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] flex-1 focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-colors"
+						containerClassName="flex-1"
+						className="text-xs"
 						value={patient?.dmsInsuranceCompany ?? ""}
 						onChange={(e) => handleSelectCompany(e.target.value)}
 						placeholder="СОГАЗ, Ингосстрах, АльфаСтрахование..." disabled={disabled} data-testid="input-dms-company"
@@ -140,43 +122,50 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-				<div className="flex flex-col gap-1">
-					<label className="text-[11px] font-bold text-[var(--muted)]">Номер полиса ДМС</label>
-					<input
-						type="text" className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-						value={patient?.dmsPolicyNumber ?? ""} onChange={(e) => onUpdatePatient?.("dmsPolicyNumber", e.target.value)}
-						placeholder="ДМС-2026/00123" disabled={disabled} data-testid="input-dms-policy"
-					/>
-				</div>
-				<div className="flex flex-col gap-1">
-					<label className="text-[11px] font-bold text-[var(--muted)]">Номер гарантийного письма</label>
-					<input
-						type="text" className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-						value={patient?.dmsGuaranteeLetterNumber ?? ""} onChange={(e) => onUpdatePatient?.("dmsGuaranteeLetterNumber", e.target.value)}
-						placeholder="ГП-8841/26" disabled={disabled} data-testid="input-dms-letter-number"
-					/>
-				</div>
-				<div className="flex flex-col gap-1">
-					<label className="text-[11px] font-bold text-[var(--muted)]">Лимит покрытия (₽)</label>
-					<input
-						type="number" className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-						value={patient?.dmsCoverageLimitRub ?? ""}
-						onChange={(e) => {
-							const val = e.target.value ? parseFloat(e.target.value) : undefined;
-							onUpdatePatient?.("dmsCoverageLimitRub", val);
-							onUpdatePatient?.("dmsCoverageLimitKopecks", val !== undefined ? rublesToKopecks(val) : undefined);
-						}}
-						placeholder="50000" disabled={disabled} data-testid="input-dms-coverage-limit"
-					/>
-				</div>
-				<div className="flex flex-col gap-1">
-					<label className="text-[11px] font-bold text-[var(--muted)]">Программа ДМС</label>
-					<input
-						type="text" className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 py-1 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-colors"
-						value={patient?.dmsProgramName ?? ""} onChange={(e) => onUpdatePatient?.("dmsProgramName", e.target.value)}
-						placeholder="Стоматология Стандарт" disabled={disabled} data-testid="input-dms-program"
-					/>
-				</div>
+				<DenteInput
+					label="Номер полиса ДМС"
+					type="text"
+					className="text-xs font-mono"
+					value={patient?.dmsPolicyNumber ?? ""}
+					onChange={(e) => onUpdatePatient?.("dmsPolicyNumber", e.target.value)}
+					placeholder="ДМС-2026/00123"
+					disabled={disabled}
+					data-testid="input-dms-policy"
+				/>
+				<DenteInput
+					label="Номер гарантийного письма"
+					type="text"
+					className="text-xs font-mono"
+					value={patient?.dmsGuaranteeLetterNumber ?? ""}
+					onChange={(e) => onUpdatePatient?.("dmsGuaranteeLetterNumber", e.target.value)}
+					placeholder="ГП-8841/26"
+					disabled={disabled}
+					data-testid="input-dms-letter-number"
+				/>
+				<DenteInput
+					label="Лимит покрытия (₽)"
+					type="number"
+					className="text-xs font-mono"
+					value={patient?.dmsCoverageLimitRub ?? ""}
+					onChange={(e) => {
+						const val = e.target.value ? parseFloat(e.target.value) : undefined;
+						onUpdatePatient?.("dmsCoverageLimitRub", val);
+						onUpdatePatient?.("dmsCoverageLimitKopecks", val !== undefined ? rublesToKopecks(val) : undefined);
+					}}
+					placeholder="50000"
+					disabled={disabled}
+					data-testid="input-dms-coverage-limit"
+				/>
+				<DenteInput
+					label="Программа ДМС"
+					type="text"
+					className="text-xs"
+					value={patient?.dmsProgramName ?? ""}
+					onChange={(e) => onUpdatePatient?.("dmsProgramName", e.target.value)}
+					placeholder="Стоматология Стандарт"
+					disabled={disabled}
+					data-testid="input-dms-program"
+				/>
 			</div>
 		</div>
 	);

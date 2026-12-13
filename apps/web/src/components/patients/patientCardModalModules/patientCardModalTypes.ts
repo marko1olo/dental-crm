@@ -1,19 +1,16 @@
 import type { PatientClinicalSafetyProfile } from "../safetyMath";
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "../safetyMath";
 import type { PatientGeneralInfo } from "../tabs/PatientGeneralInfoTab";
-import { generateUuidV7, type Dashboard, type Patient } from "@dental/shared";
+import { type Dashboard, type Patient } from "@dental/shared";
 import type { UsePatientCreationFormOptions } from "../patientCreation/types";
 import type { PatientCoreDraft } from "../coreEditor/usePatientCoreDraftDebounce";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 import type { ClinicalVisitItem } from "../patientHistory/types";
 import type { PatientAdministrativeProfileDraft } from "../../../constants/onboardingConstants";
 import { usePatientStore } from "../../../store/patientStore";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
-import { fetchWithHandling } from "../../../utils/networkUtils";
+import { createPatientRecord, PatientConflictError } from "../../../services/patientsApi";
 import { buildPatientAdministrativeProfilePayload } from "../../../utils/clinicProfileUtils";
 import { showToast } from "../../GlobalToast";
-import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	DENTE_REPRESENTATIVE_RELATIONSHIP_CATALOG,
 	REPRESENTATIVE_RELATIONSHIP_CATALOG,
@@ -164,39 +161,7 @@ export async function createPatientCanonicalApiFallback(
 		allowDuplicate: Boolean(options?.allowDuplicate),
 	};
 
-	const response = await fetchWithHandling("/api/patients", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(payload),
-	});
-
-	if (!response.ok) {
-		let errorBody: unknown = null;
-		let errorMsg = "Ошибка создания пациента";
-		try {
-			errorBody = await response.json();
-			if (isPlainRecord(errorBody)) {
-				const rawMsg = Reflect.get(errorBody, "message");
-				if (typeof rawMsg === "string" && rawMsg) errorMsg = rawMsg;
-			}
-		} catch (parseErr) {
-			clientLogger.warn("[patientCardModalTypes] Failed to parse conflict error JSON:", parseErr);
-		}
-		interface PatientConflictError extends Error {
-			status?: number;
-			duplicateData?: unknown;
-		}
-		const conflictError: PatientConflictError = new Error(errorMsg);
-		conflictError.status = response.status;
-		conflictError.duplicateData = errorBody;
-		throw conflictError;
-	}
-
-	const rawPatient: unknown = await response.json();
-	const patientRec = isPlainRecord(rawPatient) ? rawPatient : {};
+	const patientRec = await createPatientRecord(payload);
 	const readPatientStr = (key: string): string | undefined => {
 		const v = Reflect.get(patientRec, key);
 		return typeof v === "string" ? v : undefined;

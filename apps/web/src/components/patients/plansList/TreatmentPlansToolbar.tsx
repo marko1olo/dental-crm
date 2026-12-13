@@ -1,6 +1,6 @@
 import { Plus, Search, X } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import type { AnyTreatmentPlanItem, TreatmentPlanStatusFilter } from "./treatmentPlansListTypes";
 
 export interface TreatmentPlansToolbarProps {
@@ -92,20 +92,29 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 
 			<div className="flex items-center gap-2 flex-1 max-w-sm min-w-[200px] justify-end">
 				<div className="dente-search-wrap max-w-xs">
-					<Search className="dente-search-icon" aria-hidden="true" />
-					<input
+					<DenteInput
 						type="text"
 						value={searchQuery}
 						onChange={(e) => onSearchQueryChange(e.target.value)}
 						placeholder="Поиск по услуге или зубу..."
 						className="dente-search-input text-xs"
 						data-testid="plans-search-input"
+						leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						rightSlot={
+							searchQuery ? (
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => onSearchQueryChange("")}
+									className="dente-search-clear min-h-0 h-6 w-6 p-0"
+									title="Очистить"
+									aria-label="Очистить поиск"
+									leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
+								/>
+							) : undefined
+						}
 					/>
-					{searchQuery && (
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => onSearchQueryChange("")} className="dente-search-clear min-h-0 h-6 w-6 p-0" title="Очистить">
-							<X size={13} />
-						</DenteButton>
-					)}
 				</div>
 				{onNewPlanItem && (
 					<DenteButton

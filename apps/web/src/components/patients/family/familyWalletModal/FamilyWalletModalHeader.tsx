@@ -6,6 +6,7 @@
 
 import { Users, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type { FamilyGroupDetails } from "./types";
 
 export interface FamilyWalletModalHeaderProps {
@@ -47,15 +48,16 @@ export const FamilyWalletModalHeader: React.FC<FamilyWalletModalHeaderProps> =
 				</div>
 
 				{!inline && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="family-wallet-close-btn"
 						onClick={onClose}
-						className="border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] min-h-[44px] sm:min-h-[36px] h-9 w-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
+						className="min-h-[44px] sm:min-h-[36px] h-9 w-9 p-0 rounded-xl shrink-0"
 						aria-label="Закрыть окно"
-					>
-						<X className="w-4 h-4" />
-					</button>
+						leftIcon={<X className="w-4 h-4 shrink-0" />}
+					/>
 				)}
 			</div>
 		);

@@ -1,8 +1,8 @@
 import type { Patient } from "@dental/shared";
 import { User, Users, Settings } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { fetchPatientFamilyGroupRawApi } from "../../../services/patientsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteButton } from "../../ui";
 import { FamilyWalletModal } from "../family/FamilyWalletModal";
@@ -60,17 +60,9 @@ export function MobilePatientFamilySection({
 			return;
 		}
 		try {
-			const res = await fetch(`/api/finance/family/patient/${patient.id}`, {
-				headers: denteClinicalReadHeaders(),
-			});
-			if (res.ok) {
-				let raw: unknown = null;
-				try {
-					raw = await res.json();
-				} catch (parseErr) {
-					clientLogger.warn("[MobilePatientFamilySection] Failed to parse family JSON", parseErr);
-				}
-				const data = unwrapApiEnvelope(raw);
+			const res = await fetchPatientFamilyGroupRawApi(patient.id);
+			if (!res.notFound) {
+				const data = unwrapApiEnvelope(res.payload);
 				setFamilyData(parseFamilyGroupData(data));
 			} else {
 				setFamilyData(null);
@@ -129,9 +121,8 @@ export function MobilePatientFamilySection({
 						title="Настройка семейного кошелька"
 						aria-label="Настройка семейного кошелька"
 						data-testid="btn-mobile-family-settings"
-					>
-						<Settings size={13} />
-					</DenteButton>
+						leftIcon={<Settings className="w-3.5 h-3.5 shrink-0" />}
+					/>
 				</div>
 			</div>
 

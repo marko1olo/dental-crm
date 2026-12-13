@@ -1,10 +1,9 @@
-import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useMemo, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
+import { sendPatientMessengerRawApi } from "../../../services/patientsApi";
 import { openWhatsAppChat, resolvePatientUpcomingAppointment } from "../../../store/telephonyStore";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -60,26 +59,12 @@ export function usePatientWhatsappSend({ patientId, patientPhone, patientName }:
 		if (busy) return;
 		setBusy(true); setError(null); setLastOk(null);
 		try {
-			const endpoint =
-				channel === "whatsapp"
-					? "/api/whatsapp/send"
-					: channel === "max"
-						? "/api/max/send"
-						: `/api/communications/inbox/${encodeURIComponent(id)}/send`;
-			const payload =
-				channel === "whatsapp" || channel === "max"
-					? { patientId: id, message: text }
-					: { message: text, channel: "telegram" };
-
-			const res = await fetch(endpoint, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify(payload),
+			const res = await sendPatientMessengerRawApi({
+				patientId: id,
+				channel,
+				message: text,
 			});
-			const raw = await res.text();
+			const raw = res.rawText;
 			const json = jsonObjectOrNull(raw);
 			const serverMsg = typeof json?.message === "string" ? json.message.trim() : "";
 			const detail = operatorReadableErrorDetail(serverMsg || null);

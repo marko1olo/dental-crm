@@ -85,9 +85,8 @@ export const PatientRadiologyToolbar: React.FC<PatientRadiologyToolbarProps> = (
 					title="Обновить список исследований"
 					aria-label="Обновить список исследований"
 					data-testid="btn-refresh-patient-radiology"
-				>
-					<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin" : ""}`} />
-				</DenteButton>
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin" : ""}`} />}
+				/>
 			</div>
 		</div>
 	);

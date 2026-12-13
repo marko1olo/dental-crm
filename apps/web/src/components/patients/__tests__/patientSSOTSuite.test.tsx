@@ -172,8 +172,13 @@ describe("Patient SSOT, Express Registration & Family Wallet Suite (Mandates 8e,
 			/>,
 		);
 
-		// Проверка: мобильный хэндл для шторки iOS
-		assert.ok(markup.includes("w-9 h-1 bg-[var(--line-strong)] rounded-full"), "Должен присутствовать Drag Handle для iOS");
+		// Проверка: мобильный хэндл для шторки iOS (ResponsiveModalSurface: w-9 h-1.5 rounded-full bg-[var(--line-strong)])
+		assert.ok(
+			markup.includes("w-9 h-1") &&
+				markup.includes("bg-[var(--line-strong)]") &&
+				markup.includes("rounded-full"),
+			"Должен присутствовать Drag Handle для iOS",
+		);
 
 		// Проверка: touch-targets >= 44px
 		assert.ok(markup.includes("min-h-[44px]"), "Primary CTA обязана иметь сенсорную высоту >= 44px");

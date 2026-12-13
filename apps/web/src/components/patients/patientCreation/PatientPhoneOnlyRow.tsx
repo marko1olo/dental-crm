@@ -1,5 +1,6 @@
 import React, { type ChangeEvent, type KeyboardEvent } from "react";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { DenteInput } from "../../ui";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 
 export interface PatientPhoneOnlyRowProps {
@@ -29,7 +30,7 @@ export function PatientPhoneOnlyRow({
 					<span className="text-xs text-[var(--muted)] font-normal">(опция)</span>
 				)}
 			</label>
-			<input
+			<DenteInput
 				id="patient-create-phone"
 				data-testid="patient-creation-phone-input"
 				type="tel"
@@ -42,11 +43,9 @@ export function PatientPhoneOnlyRow({
 					onPhoneChange(formatPhoneNumber(event.target.value))
 				}
 				onKeyDown={onQuickCreateKeyDown}
-				className={`create-patient-input ${phoneError ? "border-rose-500" : ""}`}
-				aria-invalid={!!phoneError}
+				error={phoneError}
 			/>
 			<span data-testid="express-patient-phone-input" style={{ display: "none" }} aria-hidden="true" />
-			{phoneError && <span className="text-xs text-rose-500 font-semibold mt-1">{phoneError}</span>}
 		</div>
 	);
 }

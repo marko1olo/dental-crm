@@ -28,7 +28,7 @@ export function WhatsappSendActions({
 			<div className="flex items-center gap-2 flex-wrap">
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					size="sm"
 					data-testid="patient-whatsapp-send-submit"
 					disabled={busy}

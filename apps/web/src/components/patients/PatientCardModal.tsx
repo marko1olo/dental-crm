@@ -11,13 +11,13 @@
  */
 
 import React, { useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
 import { kopecksToRubles, rublesToKopecks, type WorkspaceOverlayStudio } from "@dental/shared";
 import {
 	Activity, Camera, ChevronDown, ClipboardList, FileCheck, FileText, FlaskConical,
 	HeartPulse, History, Scan, ShieldAlert, ShieldCheck, Users, Wallet,
 } from "lucide-react";
 import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
+import { formatBirthDate } from "../../utils/dateUtils";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
@@ -27,7 +27,7 @@ import { deleteOfflineDraft } from "../../services/offline/storage/idbDraftOps";
 import { ToothMolar } from "../icons/DentalIcons";
 import { SomaticAnamnesisCard } from "../clinical/SomaticAnamnesisCard";
 import { PerioStudioModal } from "../perio/PerioStudioModal";
-import { DenteButton, DenteDropdownMenu, DenteSelect } from "../ui";
+import { DenteButton, DenteDropdownMenu, DenteSelect, ResponsiveModalSurface } from "../ui";
 import { PatientGeneralInfoTab } from "./tabs/PatientGeneralInfoTab";
 import { PatientFinanceTab } from "./tabs/PatientFinanceTab";
 import { PatientRadiologyTab } from "./tabs/PatientRadiologyTab";
@@ -39,7 +39,8 @@ import { PatientHistoryTab } from "./PatientHistoryTab";
 import { PatientFamilyAndInsuranceWidget } from "./PatientFamilyAndInsuranceWidget";
 import { PatientReclamationsHistoryTab } from "./tabs/PatientReclamationsHistoryTab";
 import { LabOrdersPanel } from "./LabOrdersPanel";
-import { PatientCardModalHeader } from "./patientCardModalModules/PatientCardModalHeader";
+import { PatientCardModalHeaderActions } from "./patientCardModalModules/PatientCardModalHeader";
+import { formatPhoneDisplay } from "./patientCatalogData";
 import { PatientCardModalFooter } from "./patientCardModalModules/PatientCardModalFooter";
 import { PatientCardSomaticAlert } from "./patientCardModalModules/PatientCardSomaticAlert";
 import { usePatientCardModalState } from "./patientCardModalModules/usePatientCardModalState";
@@ -211,18 +212,6 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		[patientData?.id, propPatientId, initialPatientId, activeMode, activeTab, isOverlayHosted, onClose],
 	);
 
-	// Global Escape listener
-	React.useEffect(() => {
-		if (!isOpen) return;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				handleClose();
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, handleClose]);
-
 	// Состояние для режима создания пациента (стабильные зависимости, без inline props объекта)
 	const creationOptions = useMemo(
 		() =>
@@ -246,62 +235,86 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 
 	if (!isOpen) return null;
 
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs select-none print:p-0 print:bg-white print:static overflow-x-clip"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="patient-card-modal-title"
-			data-testid="patient-card-modal-backdrop"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) handleClose();
-			}}
-		>
-			<div
-				data-testid="patient-card-modal"
-				className={`bg-[var(--paper-strong)] border border-[var(--glass-border)] rounded-t-[24px] sm:rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90dvh] sm:max-h-[92vh] flex flex-col overflow-hidden text-[var(--ink)] print:border-none print:shadow-none print:max-h-none print:rounded-none ${className}`}
-				onClick={(e) => e.stopPropagation()}
-			>
-				{/* Алиас контейнера для канонической студии картотеки пациентов (SSOT) */}
-				<div data-testid="patient-studio-modal" className="flex flex-col flex-1 min-h-0 overflow-hidden">
-					{/* Мобильный хэндл шторки (Apple HIG Bottom Sheet: 36x4px / w-9 h-1) */}
-					<div className="sm:hidden w-9 h-1 bg-[var(--line-strong)] rounded-full mx-auto my-2 shrink-0" aria-hidden="true" />
+	const modalTitle = isCreateMode
+		? "Первичная регистрация пациента"
+		: patientData.fullName || "Медицинская карта пациента";
+	const subtitleParts: string[] = [];
+	if (isCreateMode) {
+		subtitleParts.push("Быстрое оформление пациента без лишних полей");
+	} else {
+		if (patientData.phone) {
+			subtitleParts.push(`Тел: ${formatPhoneDisplay(patientData.phone)}`);
+		} else {
+			subtitleParts.push("Паспортная карточка и клинический статус");
+		}
+		if (patientData.birthDate) {
+			subtitleParts.push(formatBirthDate(patientData.birthDate));
+		}
+		if (patientData.medicalCardNumber || patientData.cardNumber) {
+			subtitleParts.push(`Карта: №${patientData.medicalCardNumber || patientData.cardNumber}`);
+		}
+	}
+	const modalSubtitle = subtitleParts.join(" • ");
+	const showFooter =
+		isCreateMode ||
+		isDirty ||
+		(activeTab !== "documents" && activeTab !== "reclamations" && activeTab !== "visits");
 
-					{/* ── ШАПКА КАРТОЧКИ ПАЦИЕНТА (Мандат 8b: декомпозированный компонент) ── */}
-					<PatientCardModalHeader
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleClose}
+			title={modalTitle}
+			subtitle={modalSubtitle}
+			size="studio"
+			mobilePresentation="bottom-sheet"
+			testId="patient-card-modal"
+			headerActions={
+				<PatientCardModalHeaderActions
+					isCreateMode={isCreateMode}
+					mode={mode}
+					patientData={patientData}
+					isChildPatient={isChildPatient}
+					hideCloseButton={true}
+					onSetActiveMode={setActiveMode}
+					onOpenDiplomaModal={() => openFlatStudio({ kind: "pediatric", patientId: patientData.id ?? undefined, mode: "diploma" })}
+					onOpenPhotoModal={() => openFlatStudio({ kind: "photo_protocol", patientId: patientData.id ?? undefined, mode: "grid" })}
+					onOpenTaxDeductionModal={() =>
+						openFlatStudio({
+							kind: "consents",
+							patientId: patientData.id ?? undefined,
+							docId: "tax_deduction:form",
+						})
+					}
+					onOpenMedicalRecordStudio={() =>
+						openFlatStudio({ kind: "emr_record", patientId: patientData.id ?? undefined, initialTab: "overview" })
+					}
+					onPrintBlankContract={creationForm.handlePrintBlankContract}
+					onPrintPatientCard={handlePrint}
+					onClose={handleClose}
+				/>
+			}
+			footer={
+				showFooter ? (
+					<PatientCardModalFooter
 						isCreateMode={isCreateMode}
-						mode={mode}
-						patientData={patientData}
-						isChildPatient={isChildPatient}
-						isAnySubModalOpen={false}
-						onSetActiveMode={setActiveMode}
-						onOpenDiplomaModal={() => openFlatStudio({ kind: "pediatric", patientId: patientData.id ?? undefined, mode: "diploma" })}
-						onOpenPhotoModal={() => openFlatStudio({ kind: "photo_protocol", patientId: patientData.id ?? undefined, mode: "grid" })}
-						onOpenTaxDeductionModal={() =>
-							openFlatStudio({
-								kind: "consents",
-								patientId: patientData.id ?? undefined,
-								docId: "tax_deduction:form",
-							})
-						}
-						onOpenMedicalRecordStudio={() =>
-							openFlatStudio({ kind: "emr_record", patientId: patientData.id ?? undefined, initialTab: "overview" })
-						}
-						onPrintBlankContract={creationForm.handlePrintBlankContract}
-						onPrintPatientCard={handlePrint}
+						creationForm={creationForm}
+						isDirty={isDirty}
+						saveState={saveState}
 						onClose={handleClose}
+						onSave={handleSave}
 					/>
-
-					{/* ── СОМАТИЧЕСКИЙ АЛЕРТ (Мандат 8y — Пассивная безопасность, sentence case) ── */}
-					{!isCreateMode && (
+				) : undefined
+			}
+		>
+			{/* Алиас контейнера для канонической студии картотеки пациентов (SSOT) */}
+			<div data-testid="patient-studio-modal" className={`flex flex-col flex-1 min-h-0 ${className}`}>
+				{!isCreateMode && (
+					<div className="sticky -top-6 max-md:-top-4 -mx-6 max-md:-mx-4 -mt-6 max-md:-mt-4 mb-3 max-md:mb-2 z-10 bg-[var(--paper)]">
 						<PatientCardSomaticAlert safetyEvaluation={safetyEvaluation} onOpenAnamnesis={setActiveTab} />
-					)}
-
-					{/* ── ТАБЫ НАВИГАЦИИ КАРТОЧКИ (ПК: 1 компактный горизонтальный ряд без переноса, Мобайл: DenteSelect 44px) ── */}
-					{!isCreateMode && (
 						<div
 							data-testid="patient-card-tabs-bar"
-							className="flex items-center gap-2 px-3 sm:px-4 py-1 border-b border-[var(--glass-border)] bg-[var(--paper-soft)]/60 shrink-0 print:hidden"
+							className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--glass-border)] bg-[var(--paper-soft)]/80 shrink-0 print:hidden"
 						>
 							<div className="sm:hidden flex-1 min-w-0">
 								<DenteSelect
@@ -322,7 +335,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								<div
 									role="tablist"
 									aria-label="Разделы карты пациента"
-									className="flex items-center flex-nowrap gap-1 h-8 min-w-0"
+									className="flex items-center flex-nowrap gap-1 h-8 min-w-0 flex-1 overflow-x-auto no-scrollbar"
 								>
 									{visibleTabs
 										.filter((tab) => tab.primary)
@@ -369,6 +382,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 													variant="ghost"
 													size="sm"
 													data-testid="patient-card-more-tabs-btn"
+													title={`Дополнительные разделы: ${overflowTabs.map((t) => t.label).join(", ")}`}
 													className={`min-h-[30px] h-[30px] px-2 text-xs rounded-lg gap-1 shrink-0 whitespace-nowrap border ${
 														activeOverflow
 															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
@@ -408,13 +422,14 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								<span className="shrink-0 whitespace-nowrap">Норма</span>
 							</DenteButton>
 						</div>
-					)}
+					</div>
+				)}
 
-					{/* ── ТЕЛО МОДАЛКИ (ОСНОВНОЙ КОНТЕНТ) ── */}
-					<div
-						data-testid={isCreateMode ? "patient-express-registration-form" : "patient-studio-detail-view"}
-						className="p-2.5 sm:p-3 overflow-y-auto overflow-x-hidden flex-1 min-h-0 overscroll-contain"
-					>
+				{/* ── ТЕЛО МОДАЛКИ (ОСНОВНОЙ КОНТЕНТ) ── */}
+				<div
+					data-testid={isCreateMode ? "patient-express-registration-form" : "patient-studio-detail-view"}
+					className="flex-1 min-h-0 overflow-x-clip"
+				>
 						{isCreateMode ? (
 							<PatientCreationModalBody
 								form={creationForm}
@@ -585,25 +600,10 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								}
 							/>
 						)}
-					</div>
-
-					{/* ── ЕДИНЫЙ ФУТЕР МОДАЛКИ (1 ЗАКРЕПЛЁННЫЙ ФУТЕР, РОВНО 1 PRIMARY CTA) ── */}
-					{!(!isCreateMode && !isDirty && (activeTab === "documents" || activeTab === "reclamations" || activeTab === "visits")) && (
-						<PatientCardModalFooter
-							isCreateMode={isCreateMode}
-							creationForm={creationForm}
-							isDirty={isDirty}
-							saveState={saveState}
-							onClose={handleClose}
-							onSave={handleSave}
-						/>
-					)}
 				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" && document.body ? createPortal(modalContent, document.body) : modalContent;
 });
 
 export default PatientCardModal;

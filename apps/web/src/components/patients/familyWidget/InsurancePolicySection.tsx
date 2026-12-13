@@ -1,6 +1,6 @@
 import { Building2, FileCheck, ShieldCheck, X } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import { formatDmsPolicy } from "../../../utils/inputSanitation";
 import { showToast } from "../../GlobalToast";
 
@@ -49,20 +49,26 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 
 			{isEditing ? (
 				<div className="flex items-center gap-1.5 mt-1 min-w-0">
-					<input
+					<DenteInput
 						type="text"
 						value={policy}
 						onChange={(e) => setPolicy(formatDmsPolicy(e.target.value))}
 						placeholder="Номер полиса ДМС / ОМС"
-						className="flex-1 min-w-0 h-11 sm:h-9 px-2.5 text-sm sm:text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+						containerClassName="flex-1 min-w-0"
+						className="text-sm sm:text-xs"
 						autoFocus
 					/>
 					<DenteButton type="button" variant="secondary" size="sm" onClick={handleSave}>
 						Сохранить
 					</DenteButton>
-					<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsEditing(false)} aria-label="Отменить редактирование полиса">
-						<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => setIsEditing(false)}
+						aria-label="Отменить редактирование полиса"
+						leftIcon={<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					/>
 				</div>
 			) : (
 				<div className="flex flex-wrap items-center justify-between gap-2 mt-0.5">

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Camera, RefreshCw, Sparkles, ExternalLink, Image as ImageIcon } from "lucide-react";
+import { AlertTriangle, Camera, RefreshCw, Sparkles, ExternalLink } from "lucide-react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchPatientPhotosApi } from "../../../services/patientsApi";
 import { DenteButton } from "../../ui";
 
 export interface PatientPhotoItem {
@@ -40,18 +40,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 		setError(null);
 
 		try {
-			const res = await fetch(`/api/patients/${patientId}/photos`, {
-				headers: denteClinicalReadHeaders({
-					Accept: "application/json",
-				}),
-			});
-
-			if (!res.ok) {
-				throw new Error(`Ошибка загрузки фото: HTTP ${res.status}`);
-			}
-
-			const rawData: unknown = await res.json();
-			const data = isPlainRecord(rawData) ? rawData : {};
+			const data = await fetchPatientPhotosApi(patientId);
 			const combined: PatientPhotoItem[] = [];
 
 			// 1. Извлекаем слоты из фотопротокола
@@ -163,9 +152,8 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 						className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						title="Обновить снимки"
 						aria-label="Обновить снимки"
-					>
-						<RefreshCw className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin text-[var(--teal,#0d9488)]" : ""}`} />
-					</DenteButton>
+						leftIcon={<RefreshCw className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin text-[var(--teal,#0d9488)]" : ""}`} />}
+					/>
 					<DenteButton
 						type="button"
 						variant="primary"
@@ -185,6 +173,22 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 				<div className="flex flex-col items-center justify-center p-12 text-[var(--muted)] gap-3">
 					<RefreshCw className="w-6 h-6 animate-spin text-[var(--teal,#0d9488)]" />
 					<span className="text-xs font-semibold">Загрузка снимков пациента...</span>
+				</div>
+			) : error ? (
+				<div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-100 flex items-center justify-between gap-3">
+					<div className="flex items-center gap-2 min-w-0">
+						<AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+						<span className="text-xs font-medium">{error}</span>
+					</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={loadPhotos}
+						className="shrink-0"
+					>
+						Повторить
+					</DenteButton>
 				</div>
 			) : photos.length === 0 ? (
 				<div className="flex flex-col items-center justify-center gap-3 text-center py-10 px-4">

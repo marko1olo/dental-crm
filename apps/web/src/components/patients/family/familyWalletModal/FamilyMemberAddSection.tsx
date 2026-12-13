@@ -6,9 +6,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Plus, UserPlus, Users, Search, Check, X } from "lucide-react";
-import {
-	denteClinicalReadHeaders,
-} from "../../../../lib/denteRequestHeaders";
+import { searchPatientsList } from "../../../../services/patientsApi";
+import { DenteButton, DenteCheckbox, DenteInput } from "../../../ui";
 import { logger } from "../../../../utils/logger";
 import { showToast } from "../../../GlobalToast";
 
@@ -64,23 +63,11 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 
 			searchTimeoutRef.current = setTimeout(async () => {
 				try {
-					const res = await fetch(
-						`/api/patients?search=${encodeURIComponent(searchQuery.trim())}&limit=10`,
-						{ headers: denteClinicalReadHeaders() },
+					const patientsList = await searchPatientsList(searchQuery, 10);
+					const filtered = patientsList.filter(
+						(p) => p.id !== currentPatientId && !existingMemberIds.includes(p.id),
 					);
-					if (res.ok) {
-						const data = await res.json();
-						const patientsList: PatientSearchResult[] = Array.isArray(data)
-							? data
-							: Array.isArray(data?.patients)
-								? data.patients
-								: [];
-
-						const filtered = patientsList.filter(
-							(p) => p.id !== currentPatientId && !existingMemberIds.includes(p.id),
-						);
-						setSearchResults(filtered);
-					}
+					setSearchResults(filtered);
 				} catch (err) {
 					logger.warn("Patient search for family member failed", err);
 				}
@@ -146,23 +133,25 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 					</div>
 
 					<form onSubmit={handleCreateGroup} className="flex flex-col sm:flex-row gap-2 mt-1">
-						<input
+						<DenteInput
 							type="text"
 							value={groupName}
 							onChange={(e) => setGroupName(e.target.value)}
 							placeholder="Название (например, Семейный счёт)"
-							className="h-9 px-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:border-[var(--primary)] outline-none flex-1"
+							containerClassName="flex-1"
 							data-testid="input-create-family-group-name"
 						/>
-						<button
+						<DenteButton
 							type="submit"
+							variant="primary"
+							size="md"
 							aria-busy={isSubmitting}
-							className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs transition-all cursor-pointer"
+							className="shrink-0"
 							data-testid="btn-submit-create-family-group"
+							leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 						>
-							<Plus className="w-4 h-4" />
 							<span>Создать семью</span>
-						</button>
+						</DenteButton>
 					</form>
 				</div>
 			);
@@ -171,15 +160,16 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 		return (
 			<div className="pt-2">
 				{!isOpen ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsOpen(true)}
-						className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-colors cursor-pointer shadow-2xs"
 						data-testid="btn-open-add-family-member"
+						leftIcon={<UserPlus className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 					>
-						<UserPlus className="w-3.5 h-3.5 text-[var(--primary)]" />
 						<span>Добавить родственника</span>
-					</button>
+					</DenteButton>
 				) : (
 					<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/60 flex flex-col gap-3">
 						<div className="flex items-center justify-between">
@@ -187,18 +177,20 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 								<UserPlus className="w-3.5 h-3.5 text-[var(--primary)]" />
 								Добавить пациента в семью
 							</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => {
 									setIsOpen(false);
 									setSelectedPatient(null);
 									setSearchQuery("");
 								}}
-								className="text-[var(--muted)] hover:text-[var(--ink)] p-1 rounded-md"
+								className="w-7 h-7 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--ink)]"
 								title="Отмена"
-							>
-								<X className="w-4 h-4" />
-							</button>
+								aria-label="Отменить добавление родственника"
+								leftIcon={<X className="w-4 h-4 shrink-0" />}
+							/>
 						</div>
 
 						{selectedPatient ? (
@@ -214,70 +206,69 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 											</span>
 										)}
 									</div>
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => setSelectedPatient(null)}
-										className="text-xs text-[var(--muted)] hover:text-rose-600 transition-colors cursor-pointer px-2 py-1"
+										className="text-xs text-[var(--muted)] hover:text-rose-600"
 									>
 										Сменить
-									</button>
+									</DenteButton>
 								</div>
 
-								<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer select-none">
-									<input
-										type="checkbox"
-										checked={canSpend}
-										onChange={(e) => setCanSpend(e.target.checked)}
-										className="rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)] w-4 h-4"
-									/>
-									<span>Разрешить списание с общего семейного счета</span>
-								</label>
+								<DenteCheckbox
+									checked={canSpend}
+									onCheckedChange={setCanSpend}
+									label="Разрешить списание с общего семейного счета"
+								/>
 
 								<div className="flex items-center justify-end gap-2 pt-1">
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => {
 											setIsOpen(false);
 											setSelectedPatient(null);
 										}}
-										className="h-8 px-3 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
 									>
 										Отмена
-									</button>
-									<button
+									</DenteButton>
+									<DenteButton
 										type="submit"
+										variant="primary"
+										size="sm"
 										aria-busy={isSubmitting}
-										className="h-8 px-3.5 rounded-lg text-xs font-medium gap-1.5 inline-flex items-center justify-center bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs transition-all cursor-pointer"
 										data-testid="btn-confirm-add-family-member"
+										leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
 									>
-										<Check className="w-3.5 h-3.5" />
 										<span>Прикрепить к семье</span>
-									</button>
+									</DenteButton>
 								</div>
 							</form>
 						) : (
 							<div className="flex flex-col gap-2">
-								<div className="relative">
-									<Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-									<input
-										type="text"
-										value={searchQuery}
-										onChange={(e) => setSearchQuery(e.target.value)}
-										placeholder="Поиск по ФИО или телефону пациента..."
-										className="h-9 pl-8 pr-3 text-sm rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:border-[var(--primary)] outline-none w-full"
-										data-testid="input-search-family-member"
-										autoFocus
-									/>
-								</div>
+								<DenteInput
+									type="text"
+									value={searchQuery}
+									onChange={(e) => setSearchQuery(e.target.value)}
+									placeholder="Поиск по ФИО или телефону пациента..."
+									leftIcon={<Search className="w-3.5 h-3.5" />}
+									data-testid="input-search-family-member"
+									autoFocus
+								/>
 
 								{searchResults.length > 0 && (
 									<div className="max-h-40 overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--paper)] divide-y divide-[var(--line)] shadow-2xs">
 										{searchResults.map((p) => (
-											<button
+											<DenteButton
 												key={p.id}
 												type="button"
+												variant="ghost"
+												size="sm"
 												onClick={() => setSelectedPatient(p)}
-												className="w-full text-left p-2.5 hover:bg-[var(--paper-soft)] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+												className="w-full justify-between rounded-none p-2.5 h-auto"
 												data-testid={`btn-select-family-candidate-${p.id}`}
 											>
 												<span className="text-xs font-semibold text-[var(--ink)]">
@@ -288,7 +279,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 														{p.phone}
 													</span>
 												)}
-											</button>
+											</DenteButton>
 										))}
 									</div>
 								)}

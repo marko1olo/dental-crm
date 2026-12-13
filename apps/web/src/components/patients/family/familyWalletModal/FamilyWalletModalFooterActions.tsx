@@ -4,8 +4,9 @@
  * Mandate 8b: strictly <= 120 lines.
  */
 
-import { Check, Loader2, Plus, X } from "lucide-react";
+import { Check, Loader2, Plus } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type { FamilyWalletTab } from "./types";
 
 export interface FamilyWalletModalFooterActionsProps {
@@ -27,52 +28,59 @@ export const FamilyWalletModalFooterActions: React.FC<FamilyWalletModalFooterAct
 		onClose,
 	}) {
 		return (
-			<div className="flex flex-col sm:flex-row items-center justify-between px-4 py-3 border-t border-[var(--glass-border)] bg-[var(--paper-strong)] gap-3 shrink-0">
+			<div className="flex flex-col sm:flex-row items-center justify-between w-full gap-3">
 				<span className="text-[11px] text-[var(--muted)] text-center sm:text-left">
 					Семейная группа • Точный финансовый учет без копеечного дрифта
 				</span>
 
 				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto justify-end shrink-0">
 					{!inline && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={onClose}
-							className="min-h-[44px] sm:min-h-[36px] h-9 px-3.5 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold rounded-xl cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 shadow-2xs w-full sm:w-auto whitespace-nowrap"
+							className="w-full sm:w-auto whitespace-nowrap"
 						>
-							<X className="w-3.5 h-3.5 shrink-0" />
-							<span>Закрыть</span>
-						</button>
+							Отмена
+						</DenteButton>
 					)}
 
 					{(activeTab === "info" || activeTab === "overview") && (
 						<div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => {
 									if (!savingPermissions) onSavePermissions();
 								}}
 								aria-busy={savingPermissions}
-								className="min-h-[44px] sm:min-h-[36px] h-9 px-3 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold rounded-xl cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
+								className="whitespace-nowrap"
+								leftIcon={
+									savingPermissions ? (
+										<Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+									) : (
+										<Check className="w-3.5 h-3.5 shrink-0" />
+									)
+								}
 							>
-								{savingPermissions ? (
-									<Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-								) : (
-									<Check className="w-3.5 h-3.5 shrink-0" />
-								)}
 								<span>{savingPermissions ? "Сохранение..." : "Сохранить права"}</span>
-							</button>
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="md"
 								onClick={() => onNavigateTab("topup")}
-								className="min-h-[44px] sm:min-h-[36px] h-9 px-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold rounded-xl cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+								className="whitespace-nowrap"
+								leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Plus className="w-3.5 h-3.5 shrink-0" />
 								<span className="hidden sm:inline">
 									Пополнить семейный счет
 								</span>
 								<span className="sm:hidden inline">Пополнить</span>
-							</button>
+							</DenteButton>
 						</div>
 					)}
 				</div>

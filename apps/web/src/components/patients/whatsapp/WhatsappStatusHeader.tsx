@@ -1,6 +1,7 @@
 import { Bot, MessageSquare, Send } from "lucide-react";
 import React from "react";
 import type { PatientChatChannel } from "./types";
+import { formatPhoneDisplay } from "../patientCatalogData";
 import { DenteButton } from "../../ui";
 
 interface WhatsappStatusHeaderProps {
@@ -91,15 +92,14 @@ export function WhatsappStatusHeader({
 						</div>
 
 						{phoneHint && (
-							<span className="text-xs font-mono font-medium text-[var(--success)] bg-[var(--success-soft)] px-2.5 py-1 rounded-lg border border-[var(--line)] whitespace-nowrap shrink-0">
-								{phoneHint}
+							<span className="text-xs font-mono font-medium text-[var(--success-ink)] bg-[var(--success-soft)] px-2.5 py-1 rounded-lg border border-[var(--success-line)] whitespace-nowrap shrink-0">
+								{formatPhoneDisplay(phoneHint)}
 							</span>
 						)}
 					</div>
 				</div>
 				<p className="text-xs text-[var(--muted)] mt-1 leading-relaxed">
-					Омниканальная отправка через WhatsApp, Telegram и национальный мессенджер MAX. Подставляются имя пациента
-					{nameHint ? ` (${nameHint})` : ""}, лечащий врач и параметры записи.
+					Быстрая отправка уведомления пациенту{nameHint ? ` (${nameHint})` : ""}: подставляются ФИО, лечащий врач и параметры записи.
 				</p>
 			</div>
 

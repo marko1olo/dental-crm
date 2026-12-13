@@ -158,9 +158,8 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 					aria-expanded={isRowMenuOpen}
 					data-testid={`patient-row-more-btn-${patient.id}`}
 					onClick={(e) => { e.stopPropagation(); onSelectPatient(patient.id); onToggleRowMenu(); }}
-				>
-					<MoreHorizontal size={14} className="text-[var(--ink)]" />
-				</DenteButton>
+					leftIcon={<MoreHorizontal className="w-4 h-4 text-[var(--ink)] shrink-0" />}
+				/>
 				{isRowMenuOpen && (
 					<PatientRowContextMenu
 						patient={patient}
@@ -181,9 +180,8 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 				aria-label={`Открыть карточку: ${patient.fullName}`}
 				data-testid={`patient-row-open-btn-${patient.id}`}
 				onClick={(e) => { e.stopPropagation(); onSelectPatient(patient.id); }}
-			>
-				<ChevronRight size={15} className="shrink-0" aria-hidden="true" />
-			</DenteButton>
+				leftIcon={<ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
+			/>
 		</div>
 		<DenteContextMenu
 			open={contextMenu.isOpen}

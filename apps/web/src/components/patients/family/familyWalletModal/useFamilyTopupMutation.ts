@@ -14,8 +14,7 @@ import {
 import { useCallback, useRef, useState } from "react";
 import { money } from "../../../../AppHelpers";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
-import { clientLogger } from "../../../../services/logging/clientLogger";
+import { topupFamilyWalletApi } from "../../../../services/patientsApi";
 import { showToast } from "../../../GlobalToast";
 import type { FamilyGroupDetails, TopupPaymentMethod } from "./types";
 
@@ -52,13 +51,8 @@ export function useFamilyTopupMutation({
 			const payerId = topupPayerId || patientId;
 			const clientMutationId = generateUuidV7();
 
-			const res = await fetch("/api/finance/family/topup", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": clientMutationId,
-				}),
-				body: JSON.stringify({
+			const parsedRaw = await topupFamilyWalletApi(
+				{
 					familyGroupId: familyData.id,
 					amountRub: num,
 					amountKopecks,
@@ -66,31 +60,12 @@ export function useFamilyTopupMutation({
 					method: topupMethod === "sbp" ? "online" : topupMethod,
 					comment: topupComment.trim() || undefined,
 					clientMutationId,
-				}),
-			});
-
-			let parsedRaw: unknown = null;
-			try {
-				parsedRaw = await res.json();
-			} catch (parseErr) {
-				clientLogger.warn("[useFamilyTopupMutation] Response JSON parse failed", {
-					status: res.status,
-					error: String(parseErr),
-				});
-			}
+				},
+				{ idempotencyKey: clientMutationId },
+			);
 			const rawRec = isPlainRecord(parsedRaw) ? parsedRaw : null;
 			const unwrapped = unwrapApiEnvelope(parsedRaw);
 			const resObj = isPlainRecord(unwrapped) ? unwrapped : rawRec;
-
-			if (!res.ok) {
-				const rawMsg = rawRec ? Reflect.get(rawRec, "message") : undefined;
-				const rawErr = rawRec ? Reflect.get(rawRec, "error") : undefined;
-				throw new Error(
-					(typeof rawMsg === "string" && rawMsg) ||
-						(typeof rawErr === "string" && rawErr) ||
-						`Ошибка пополнения (${res.status})`,
-				);
-			}
 
 			showToast(`Семейный счет пополнен на ${money(num)}`, "success");
 			setTopupAmount("");

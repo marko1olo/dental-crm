@@ -81,20 +81,25 @@ export function PatientTopHeader({
 				allergyText={allergyText}
 			/>
 
-			<div className="flex items-center justify-between gap-2.5 flex-wrap pt-2.5 border-t border-[var(--line)]">
-				<div
-					className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold shrink-0 shadow-2xs ${
-						patientBalance < 0
-							? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-							: patientBalance > 0
-								? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-								: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)]"
-					}`}
-					title={`Баланс пациента: ${patientBalance.toLocaleString("ru-RU")} ₽`}
-					data-testid="patient-workspace-balance-badge"
-				>
-					Баланс: {patientBalance > 0 ? "+" : ""}{patientBalance.toLocaleString("ru-RU")} ₽
-				</div>
+			<div
+				className={`flex items-center gap-2.5 flex-wrap pt-2.5 border-t border-[var(--line)] ${
+					patientBalance !== 0 ? "justify-between" : "justify-end"
+				}`}
+			>
+				{patientBalance !== 0 && (
+					<div
+						className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold shrink-0 shadow-2xs ${
+							patientBalance < 0
+								? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+								: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+						}`}
+						title={`Баланс пациента: ${patientBalance.toLocaleString("ru-RU")} ₽`}
+						data-testid="patient-workspace-balance-badge"
+					>
+						Баланс: {patientBalance > 0 ? "+" : ""}
+						{patientBalance.toLocaleString("ru-RU")} ₽
+					</div>
+				)}
 
 				<PatientTopHeaderActions
 					phone={phone}

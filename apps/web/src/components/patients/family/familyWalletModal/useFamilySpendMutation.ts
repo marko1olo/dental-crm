@@ -10,9 +10,7 @@ import {
 } from "@dental/shared";
 import { useCallback, useRef, useState } from "react";
 import { money } from "../../../../AppHelpers";
-import { isPlainRecord } from "../../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
-import { clientLogger } from "../../../../services/logging/clientLogger";
+import { spendFamilyWalletApi } from "../../../../services/patientsApi";
 import { showToast } from "../../../GlobalToast";
 import type { UseFamilySpendMutationArgs } from "./types";
 
@@ -57,44 +55,17 @@ export function useFamilySpendMutation(args: UseFamilySpendMutationArgs) {
 			const payerId = familyData.headPatientId || patientId;
 			const clientMutationId = generateUuidV7();
 
-			const res = await fetch("/api/finance/family/pay", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": clientMutationId,
-				}),
-				body: JSON.stringify({
+			await spendFamilyWalletApi(
+				{
 					familyGroupId: familyData.id,
 					patientId: targetPatientId,
 					payerPatientId: payerId,
 					amountRub: num,
 					amountKopecks,
 					clientMutationId,
-				}),
-			});
-
-			if (!res.ok) {
-				let errorMessage: string | undefined;
-				try {
-					const rawErr: unknown = await res.json();
-					if (isPlainRecord(rawErr)) {
-						const msg = Reflect.get(rawErr, "message");
-						const errStr = Reflect.get(rawErr, "error");
-						errorMessage =
-							(typeof msg === "string" && msg) ||
-							(typeof errStr === "string" && errStr) ||
-							undefined;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[useFamilySpendMutation] Spend error JSON parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					});
-				}
-				throw new Error(
-					errorMessage || `Ошибка списания (${res.status})`,
-				);
-			}
+				},
+				{ idempotencyKey: clientMutationId },
+			);
 
 			showToast(`Списано ${money(num)} с семейного баланса`, "success");
 			setSpendAmount("");

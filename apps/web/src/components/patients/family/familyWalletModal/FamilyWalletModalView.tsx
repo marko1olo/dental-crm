@@ -15,6 +15,7 @@ export interface FamilyWalletModalViewProps {
 	readonly patientId: string;
 	readonly patientName?: string | null | undefined;
 	readonly inline?: boolean | undefined;
+	readonly hostedInModalSurface?: boolean | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -24,6 +25,7 @@ export const FamilyWalletModalView: React.FC<FamilyWalletModalViewProps> =
 		patientId,
 		patientName,
 		inline = false,
+		hostedInModalSurface = false,
 		className = "",
 	}) {
 		const {
@@ -34,24 +36,26 @@ export const FamilyWalletModalView: React.FC<FamilyWalletModalViewProps> =
 			onClose,
 		} = logic;
 
+		if (hostedInModalSurface) {
+			return (
+				<div className={`flex flex-col gap-3 text-[var(--ink)] ${className}`}>
+					<FamilyWalletNavTabs
+						activeTab={activeTab}
+						setActiveTab={setActiveTab}
+						inline={inline}
+					/>
+					<FamilyWalletTabBody logic={logic} patientId={patientId} />
+				</div>
+			);
+		}
+
 		return (
 			<div
 				data-testid="family-wallet-modal"
-				role={inline ? "region" : "dialog"}
-				aria-label={inline ? "Семейный депозит" : undefined}
-				aria-modal={inline ? undefined : "true"}
-				style={{ width: "100%", maxWidth: "820px" }}
-				className={`bg-[var(--paper-strong)] border border-b-0 sm:border-b border-[var(--glass-border)] rounded-t-[24px] sm:rounded-2xl shadow-2xl w-full max-h-[90vh] sm:max-h-[92vh] flex flex-col overflow-hidden text-[var(--ink)] ${className}`}
-				onClick={(e) => e.stopPropagation()}
-				onKeyDown={(e) => e.stopPropagation()}
+				role="region"
+				aria-label="Семейный депозит"
+				className={`bg-[var(--paper-strong)] border border-b-0 sm:border-b border-[var(--glass-border)] rounded-t-[24px] sm:rounded-2xl shadow-2xl w-full max-w-[820px] max-h-[90vh] sm:max-h-[92vh] flex flex-col overflow-hidden text-[var(--ink)] ${className}`}
 			>
-				{!inline && (
-					<div
-						data-testid="family-wallet-mobile-handle"
-						className="w-[36px] h-[5px] bg-[var(--line-strong,#94a3b8)] rounded-full mx-auto my-2.5 sm:hidden shrink-0 opacity-60"
-					/>
-				)}
-
 				<FamilyWalletModalHeader
 					familyData={familyData}
 					patientName={patientName}

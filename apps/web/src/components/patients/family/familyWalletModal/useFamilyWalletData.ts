@@ -3,10 +3,19 @@
  * Query and state synchronization hook for family wallet details, relationships and history.
  * Mandate 8b: strictly modular and resilient.
  */
-import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders, getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import {
+	addFamilyMemberApi,
+	createFamilyGroupApi,
+	createPatientRelationshipApi,
+	fetchFamilyWalletHistoryRawApi,
+	fetchPatientFamilyGroupRawApi,
+	fetchPatientRelationshipsRawApi,
+	removeFamilyMemberApi,
+	updateFamilyPermissionsBatchApi,
+	updatePatientRelationshipApi,
+} from "../../../../services/patientsApi";
 import { logger } from "../../../../utils/logger";
 import { showToast } from "../../../GlobalToast";
 import type {
@@ -152,16 +161,9 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 
 	const loadFamilyHistory = useCallback(async (familyGroupId: string) => {
 		try {
-			const res = await fetch(`/api/finance/family/${familyGroupId}/history`, {
-				headers: getDenteAuthHeaders(),
-			});
-			if (res.ok) {
-				const raw: unknown = await res.json();
-				const unwrapped = unwrapApiEnvelope(raw);
-				if (Array.isArray(unwrapped)) setTransactions(parseFamilyTransactions(raw));
-			} else {
-				logger.warn(`Failed to fetch family wallet history: status ${res.status}`);
-			}
+			const raw = await fetchFamilyWalletHistoryRawApi(familyGroupId);
+			const unwrapped = unwrapApiEnvelope(raw);
+			if (Array.isArray(unwrapped)) setTransactions(parseFamilyTransactions(raw));
 		} catch (err) {
 			logger.warn("Failed to load family wallet history", err);
 		}
@@ -171,14 +173,10 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 		if (!patientId) return;
 		setLoading(true);
 		try {
-			const [famRes, relsRes] = await Promise.all([
-				fetch(`/api/finance/family/patient/${patientId}`, {
-					headers: getDenteAuthHeaders(),
-				}),
-				fetch(`/api/patients/${patientId}/relationships`, {
-					headers: getDenteAuthHeaders(),
-				}).then(
-					(res) => res,
+			const [famOutcome, relData] = await Promise.all([
+				fetchPatientFamilyGroupRawApi(patientId),
+				fetchPatientRelationshipsRawApi(patientId).then(
+					(data) => data,
 					(err) => {
 						logger.warn("Failed to fetch patient relationships for family wallet", err);
 						return null;
@@ -187,17 +185,13 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			]);
 
 			let activeRels: RelationshipRecord[] = [];
-			if (relsRes && relsRes.ok) {
-				const relData: unknown = await relsRes.json();
-				if (isPlainRecord(relData) && Array.isArray(relData.relationships)) {
-					activeRels = parseRelationships(relData);
-					setRelationships(activeRels);
-				}
+			if (isPlainRecord(relData) && Array.isArray(relData.relationships)) {
+				activeRels = parseRelationships(relData);
+				setRelationships(activeRels);
 			}
 
-			if (famRes.ok) {
-				const rawFam: unknown = await famRes.json();
-				const data = parseFamilyGroupDetails(rawFam);
+			if (!famOutcome.notFound) {
+				const data = parseFamilyGroupDetails(famOutcome.payload);
 				if (!data) {
 					setFamilyData(null);
 					setSpendingPermissions({});
@@ -219,7 +213,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 					}
 					return next;
 				});
-			} else if (famRes.status === 404) {
+			} else {
 				setFamilyData(null);
 			}
 		} catch (err) {
@@ -265,20 +259,13 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				canSpendFamilyWallet: spendingPermissions[m.id] ?? true,
 			}));
 
-			const batchRes = await fetch("/api/finance/family/permissions", {
-				method: "PATCH",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					familyGroupId: familyData?.id,
-					patientId,
-					permissions: permissionsPayload,
-				}),
+			const batchOk = await updateFamilyPermissionsBatchApi({
+				familyGroupId: familyData?.id,
+				patientId,
+				permissions: permissionsPayload,
 			});
 
-			if (!batchRes.ok) {
+			if (!batchOk) {
 				// Fallback к поштучному сохранению связей при необходимости
 				const promises = membersList.map(async (member) => {
 					const canSpend = spendingPermissions[member.id] ?? true;
@@ -289,36 +276,21 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 					);
 
 					if (matchingRel) {
-						const res = await fetch(
-							`/api/patients/${patientId}/relationships/${matchingRel.id}`,
-							{
-								method: "PATCH",
-								headers: denteClinicalMutationHeaders({
-									"Content-Type": "application/json",
-									"Idempotency-Key": generateUuidV7(),
-								}),
-								body: JSON.stringify({
-									canSpendFamilyWallet: canSpend,
-								}),
-							},
-						);
-						if (!res.ok) {
+						try {
+							await updatePatientRelationshipApi(patientId, matchingRel.id, {
+								canSpendFamilyWallet: canSpend,
+							});
+						} catch {
 							throw new Error(`Ошибка сохранения прав для ${member.fullName}`);
 						}
 					} else if (member.id !== patientId) {
-						const res = await fetch(`/api/patients/${patientId}/relationships`, {
-							method: "POST",
-							headers: denteClinicalMutationHeaders({
-								"Content-Type": "application/json",
-								"Idempotency-Key": generateUuidV7(),
-							}),
-							body: JSON.stringify({
+						try {
+							await createPatientRelationshipApi(patientId, {
 								relatedPatientId: member.id,
 								relationshipType: "other",
 								canSpendFamilyWallet: canSpend,
-							}),
-						});
-						if (!res.ok && res.status !== 409) {
+							});
+						} catch {
 							throw new Error(`Ошибка связывания для ${member.fullName}`);
 						}
 					}
@@ -359,27 +331,10 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			}
 			setLoading(true);
 			try {
-				const res = await fetch("/api/finance/family", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						name: trimmed,
-						headPatientId: patientId,
-					}),
+				await createFamilyGroupApi({
+					name: trimmed,
+					headPatientId: patientId,
 				});
-
-				if (!res.ok) {
-					const serverMsg = await readErrorJsonMessage(
-						res,
-						"Failed to parse create family group error JSON",
-					);
-					throw new Error(
-						serverMsg || `Ошибка создания семьи (${res.status})`,
-					);
-				}
 
 				showToast(`Семейная группа «${trimmed}» создана`, "success");
 				await loadFamilyDetails();
@@ -414,28 +369,10 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			}
 			setLoading(true);
 			try {
-				const res = await fetch(`/api/finance/family/${familyData.id}/members`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						patientId: memberPatientId,
-						canSpendFamilyWallet: canSpend,
-					}),
+				await addFamilyMemberApi(familyData.id, {
+					patientId: memberPatientId,
+					canSpendFamilyWallet: canSpend,
 				});
-
-				if (!res.ok) {
-					const serverMsg = await readErrorJsonMessage(
-						res,
-						"Failed to parse add family member error JSON",
-					);
-					throw new Error(
-						serverMsg ||
-							`Ошибка добавления члена семьи (${res.status})`,
-					);
-				}
 
 				showToast("Член семьи успешно добавлен", "success");
 				await loadFamilyDetails();
@@ -463,26 +400,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			if (!familyData?.id || !memberPatientId) return;
 			setLoading(true);
 			try {
-				const res = await fetch(
-					`/api/finance/family/${familyData.id}/members/${memberPatientId}`,
-					{
-						method: "DELETE",
-						headers: denteClinicalMutationHeaders({
-							"Idempotency-Key": generateUuidV7(),
-						}),
-					},
-				);
-
-				if (!res.ok) {
-					const serverMsg = await readErrorJsonMessage(
-						res,
-						"Failed to parse remove family member error JSON",
-					);
-					throw new Error(
-						serverMsg ||
-							`Ошибка исключения из семьи (${res.status})`,
-					);
-				}
+				await removeFamilyMemberApi(familyData.id, memberPatientId);
 
 				showToast("Пациент исключен из семейной группы", "success");
 				await loadFamilyDetails();

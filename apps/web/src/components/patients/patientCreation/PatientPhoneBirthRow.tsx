@@ -2,7 +2,7 @@ import { Baby } from "lucide-react";
 import React from "react";
 import type { ChangeEvent } from "react";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteDateInput, DenteInput } from "../../ui";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 
 export interface PatientPhoneBirthRowProps {
@@ -43,7 +43,7 @@ export function PatientPhoneBirthRow({
 						<span className="text-xs text-[var(--muted)] font-normal">(опция)</span>
 					)}
 				</label>
-				<input
+				<DenteInput
 					id="patient-create-phone"
 					data-testid="patient-creation-phone-input"
 					type="tel"
@@ -56,10 +56,8 @@ export function PatientPhoneBirthRow({
 						onPhoneChange(formatPhoneNumber(event.target.value))
 					}
 					onKeyDown={onQuickCreateKeyDown}
-					className={`create-patient-input ${phoneError ? "border-rose-500" : ""}`}
-					aria-invalid={!!phoneError}
+					error={phoneError}
 				/>
-				{phoneError && <span className="text-xs text-rose-500 font-semibold mt-1">{phoneError}</span>}
 			</div>
 
 			<div className="create-patient-form-field">
@@ -85,20 +83,16 @@ export function PatientPhoneBirthRow({
 						<span>{isChild ? "Ребёнок (<18)" : "+ Ребёнок"}</span>
 					</DenteButton>
 				</div>
-				<input
+				<DenteDateInput
 					id="patient-create-birth-date"
-					type="date"
+					mode="date"
 					autoComplete="bday"
 					title="Дата рождения нового пациента"
 					value={effectiveBirthDate}
-					onChange={(event: ChangeEvent<HTMLInputElement>) => onBirthDateChange(event.target.value)}
+					onChange={onBirthDateChange}
 					onKeyDown={onQuickCreateKeyDown}
-					className={`create-patient-input ${birthDateError ? "border-rose-500" : ""}`}
-					aria-invalid={!!birthDateError}
+					error={birthDateError}
 				/>
-				{birthDateError && (
-					<span className="text-xs text-rose-500 font-semibold mt-1">{birthDateError}</span>
-				)}
 			</div>
 		</div>
 	);

@@ -1,0 +1,87 @@
+{
+  "generatedAt": "2026-12-13T12:55:14.560Z",
+  "results": [
+    {
+      "pngName": "patients-list-pc-light.png",
+      "sizeKb": 170,
+      "passed": true,
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "UNDERSIZED_TOUCH_TARGET",
+          "message": "[patients-list 1440x900 light] Мелкие интерактивные цели (< min px): 3 шт."
+        }
+      ],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    },
+    {
+      "pngName": "patients-list-pc-dark.png",
+      "sizeKb": 163,
+      "passed": true,
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "UNDERSIZED_TOUCH_TARGET",
+          "message": "[patients-list 1440x900 dark] Мелкие интерактивные цели (< min px): 3 шт."
+        }
+      ],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    },
+    {
+      "pngName": "patient-card-modal-pc-light.png",
+      "sizeKb": 111,
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    },
+    {
+      "pngName": "patient-card-modal-pc-dark.png",
+      "sizeKb": 109,
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    },
+    {
+      "pngName": "patients-list-mobile-light.png",
+      "sizeKb": 107,
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    },
+    {
+      "pngName": "patients-list-mobile-dark.png",
+      "sizeKb": 101,
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    },
+    {
+      "pngName": "patient-card-modal-mobile-light.png",
+      "sizeKb": 123,
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    },
+    {
+      "pngName": "patient-card-modal-mobile-dark.png",
+      "sizeKb": 122,
+      "passed": true,
+      "blockers": [],
+      "warnings": [],
+      "runtimeErrors": [],
+      "horizontalOverflowPx": 0
+    }
+  ]
+}

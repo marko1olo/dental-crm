@@ -1,9 +1,9 @@
-import { type Patient, type Dashboard, patientSchema, rublesToKopecks } from "@dental/shared";
-import { readApiErrorMessage, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { type Patient, type Dashboard, rublesToKopecks } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { showToast } from "../../GlobalToast";
-import { fetchWithHandling } from "../../../utils/networkUtils";
+import {
+	updatePatientAdministrativeProfileRecord,
+	updatePatientCoreRecord,
+} from "../../../services/patientsApi";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { DEMO_SHOWCASE_MODAL_PATIENT } from "../patientCardModalModules/patientCardModalTypes";
 import {
@@ -64,28 +64,16 @@ export async function persistPatientCardModalToApi(
 	const covLimitRub = typeof patientData.dmsCoverageLimitRub === "number" ? patientData.dmsCoverageLimitRub : (patientData.dmsCoverageLimitRub ? Number(patientData.dmsCoverageLimitRub) : null);
 	const covLimitKop = patientData.dmsCoverageLimitKopecks ?? (covLimitRub !== null && !isNaN(covLimitRub) ? rublesToKopecks(covLimitRub) : null);
 	try {
-		const resCore = await fetch(`/api/patients/${patientData.id}`, {
-			method: "PUT",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify({
-				fullName: patientData.fullName?.trim() || undefined,
-				phone: patientData.phone?.trim() || null,
-				birthDate: patientData.birthDate?.trim() || null,
-				email: patientData.email?.trim() || null,
-				notes: diaryNotes,
-				allergies: safetyProfile.allergies?.trim() || safetyProfile.customAllergyNotes?.trim() || null,
-				somaticNotes: safetyProfile.somaticNotes?.trim() || safetyProfile.customChronicNotes?.trim() || null,
-				clinicalSafetyProfile: safetyProfile,
-			}),
+		await updatePatientCoreRecord(patientData.id, {
+			fullName: patientData.fullName?.trim() || undefined,
+			phone: patientData.phone?.trim() || null,
+			birthDate: patientData.birthDate?.trim() || null,
+			email: patientData.email?.trim() || null,
+			notes: diaryNotes,
+			allergies: safetyProfile.allergies?.trim() || safetyProfile.customAllergyNotes?.trim() || null,
+			somaticNotes: safetyProfile.somaticNotes?.trim() || safetyProfile.customChronicNotes?.trim() || null,
+			clinicalSafetyProfile: safetyProfile,
 		});
-		if (!resCore.ok) {
-			const errMsg = await readApiErrorMessage(resCore, "Ошибка сохранения данных пациента");
-			throw new Error(`[PatientPersistence] ${errMsg}`);
-		}
 		const adminDraft = buildAdministrativeDraftFromGeneralInfo(patientData, covLimitRub, covLimitKop);
 		const adminPayload = {
 			...buildPatientAdministrativeProfilePayload(adminDraft),
@@ -96,22 +84,14 @@ export async function persistPatientCardModalToApi(
 			dmsCoverageLimitKopecks: covLimitKop,
 			clinicalSafetyProfile: safetyProfile,
 		};
-		const resAdmin = await fetch(`/api/patients/${patientData.id}/administrative-profile`, {
-			method: "PUT",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify(adminPayload),
-		});
-		if (!resAdmin.ok) {
-			const errMsg = await readApiErrorMessage(resAdmin, "Ошибка сохранения административного профиля");
-			throw new Error(`[PatientPersistence] ${errMsg}`);
-		}
+		await updatePatientAdministrativeProfileRecord(patientData.id, adminPayload);
 	} catch (err: unknown) {
 		clientLogger.error("[PatientPersistence] Failed to persist patient card to API:", err);
-		throw err;
+		if (err instanceof Error && err.message.startsWith("[PatientPersistence]")) {
+			throw err;
+		}
+		const msg = err instanceof Error ? err.message : "Ошибка сохранения данных пациента";
+		throw new Error(`[PatientPersistence] ${msg}`);
 	}
 }
 
@@ -156,23 +136,15 @@ export async function executePatientCardModalSaveAutonomy({
 	if (updatedGeneral.dataProcessingBasisNote !== undefined) updatePatientAdministrativeProfileDraft("dataProcessingBasisNote", updatedGeneral.dataProcessingBasisNote ?? "");
 
 	try {
-		const resCore = await fetchWithHandling(`/api/patients/${selectedPatient.id}`, {
-			method: "PUT",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify({
-				fullName: updatedGeneral.fullName?.trim() || selectedPatient.fullName,
-				phone: updatedGeneral.phone?.trim() || null,
-				birthDate: updatedGeneral.birthDate?.trim() || null,
-				email: updatedGeneral.email?.trim() || selectedPatient.email || null,
-				notes: updatedGeneral.doctorClinicalNotes?.trim() || selectedPatient.notes || null,
-				allergies: updatedSafety.allergies?.trim() || updatedSafety.customAllergyNotes?.trim() || null,
-				somaticNotes: updatedSafety.somaticNotes?.trim() || updatedSafety.customChronicNotes?.trim() || null,
-				clinicalSafetyProfile: updatedSafety,
-			}),
+		const savedCore = await updatePatientCoreRecord(selectedPatient.id, {
+			fullName: updatedGeneral.fullName?.trim() || selectedPatient.fullName,
+			phone: updatedGeneral.phone?.trim() || null,
+			birthDate: updatedGeneral.birthDate?.trim() || null,
+			email: updatedGeneral.email?.trim() || selectedPatient.email || null,
+			notes: updatedGeneral.doctorClinicalNotes?.trim() || selectedPatient.notes || null,
+			allergies: updatedSafety.allergies?.trim() || updatedSafety.customAllergyNotes?.trim() || null,
+			somaticNotes: updatedSafety.somaticNotes?.trim() || updatedSafety.customChronicNotes?.trim() || null,
+			clinicalSafetyProfile: updatedSafety,
 		});
 		const covLimitRub = typeof updatedGeneral.dmsCoverageLimitRub === "number" ? updatedGeneral.dmsCoverageLimitRub : (updatedGeneral.dmsCoverageLimitRub ? Number(updatedGeneral.dmsCoverageLimitRub) : null);
 		const covLimitKop = updatedGeneral.dmsCoverageLimitKopecks ?? (covLimitRub !== null && !isNaN(covLimitRub) ? rublesToKopecks(covLimitRub) : null);
@@ -186,42 +158,13 @@ export async function executePatientCardModalSaveAutonomy({
 			dmsCoverageLimitKopecks: covLimitKop,
 			clinicalSafetyProfile: updatedSafety,
 		};
-		const resAdmin = await fetchWithHandling(`/api/patients/${selectedPatient.id}/administrative-profile`, {
-			method: "PUT",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify(adminPayload),
-		});
-		const latestRes = resAdmin.ok ? resAdmin : resCore;
-		if (!resCore.ok && !resAdmin.ok) {
-			clientLogger.error("[PatientPersistence] Patient card PUT failed", {
-				coreStatus: resCore.status,
-				adminStatus: resAdmin.status,
-			});
-			showToast("Не удалось сохранить изменения карты пациента на сервере", "error");
-			return;
-		}
-		if (latestRes.ok && setDashboard) {
-			const rawSaved: unknown = await latestRes.json();
-			const candidate = unwrapApiEnvelope(rawSaved);
-			const parsed = patientSchema.safeParse(candidate);
-			if (parsed.success) {
-				const saved = parsed.data;
-				setDashboard((curr) => curr ? { ...curr, patients: curr.patients.map((p: Patient) => (p.id === saved.id ? saved : p)) } : curr);
-			} else {
-				clientLogger.warn("[PatientPersistence] Saved patient response failed schema validation", {
-					issues: parsed.error.issues,
-				});
-			}
+		const savedAdmin = await updatePatientAdministrativeProfileRecord(selectedPatient.id, adminPayload);
+		const saved = savedAdmin ?? savedCore;
+		if (saved && setDashboard) {
+			setDashboard((curr) => curr ? { ...curr, patients: curr.patients.map((p: Patient) => (p.id === saved.id ? saved : p)) } : curr);
 		}
 	} catch (err: unknown) {
 		clientLogger.error("[PatientPersistence] Failed to execute patient card save autonomy:", err);
-		showToast(
-			err instanceof Error ? err.message : "Не удалось сохранить карту пациента",
-			"error",
-		);
+		throw err;
 	}
 }

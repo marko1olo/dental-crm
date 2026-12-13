@@ -6,6 +6,7 @@
 
 import { Coins, CreditCard, QrCode } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type { TopupPaymentMethod } from "./types";
 
 export interface FamilyDepositPaymentMethodsProps {
@@ -24,44 +25,50 @@ export const FamilyDepositPaymentMethods: React.FC<FamilyDepositPaymentMethodsPr
 					Способ внесения:
 				</span>
 				<div className="grid grid-cols-3 gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setTopupMethod("card")}
-						className={`min-h-[44px] sm:min-h-[36px] h-9 p-2 text-xs font-semibold rounded-xl border inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+						className={`rounded-xl ${
 							topupMethod === "card"
-								? "border-[var(--teal,#0d9488)] bg-[rgba(13,148,136,0.12)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#0d9488)] shadow-xs"
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+								: ""
 						}`}
+						leftIcon={<CreditCard className="w-4 h-4 shrink-0" />}
 					>
-						<CreditCard className="w-4 h-4 shrink-0" />
 						<span>Карта</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setTopupMethod("cash")}
-						className={`min-h-[44px] sm:min-h-[36px] h-9 p-2 text-xs font-semibold rounded-xl border inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+						className={`rounded-xl ${
 							topupMethod === "cash"
-								? "border-[var(--teal,#0d9488)] bg-[rgba(13,148,136,0.12)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#0d9488)] shadow-xs"
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+								: ""
 						}`}
+						leftIcon={<Coins className="w-4 h-4 shrink-0" />}
 					>
-						<Coins className="w-4 h-4 shrink-0" />
 						<span>Наличные</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setTopupMethod("sbp")}
-						className={`min-h-[44px] sm:min-h-[36px] h-9 p-2 text-xs font-semibold rounded-xl border inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+						className={`rounded-xl ${
 							topupMethod === "sbp"
-								? "border-[var(--teal,#0d9488)] bg-[rgba(13,148,136,0.12)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#0d9488)] shadow-xs"
-								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs"
+								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+								: ""
 						}`}
+						leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 					>
-						<QrCode className="w-4 h-4 shrink-0" />
 						<span>СБП QR</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		);

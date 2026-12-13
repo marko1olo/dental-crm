@@ -1,7 +1,7 @@
 import React, { useId, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Coins, CreditCard, Plus, QrCode, Receipt, Users, Wallet } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import { PRESET_CHARGE_AMOUNTS, PRESET_TOPUP_AMOUNTS } from "./constants";
 import type { OperationMode, PaymentMethod, TargetWallet } from "./types";
 
@@ -114,9 +114,17 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 			</div>
 
 			<form onSubmit={handleSubmit} className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap pt-1">
-				<div className="relative flex-1 min-w-[200px]">
-					<input id={customInputId} type="text" inputMode="numeric" data-testid="input-custom-deposit-amount" value={customAmountStr} onChange={(e) => setCustomAmountStr(e.target.value)} placeholder="Произвольная сумма (например, 7 500)" className="w-full h-11 sm:h-9 px-3.5 sm:px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-mono font-medium placeholder:text-[var(--ink-muted)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all" />
-				</div>
+				<DenteInput
+					id={customInputId}
+					type="text"
+					inputMode="numeric"
+					data-testid="input-custom-deposit-amount"
+					value={customAmountStr}
+					onChange={(e) => setCustomAmountStr(e.target.value)}
+					placeholder="Произвольная сумма (например, 7 500)"
+					containerClassName="flex-1 min-w-[200px]"
+					className="font-mono font-medium"
+				/>
 				<DenteButton type="submit" variant="primary" data-testid="btn-submit-custom-deposit" aria-busy={isSubmitting} className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-sm font-medium gap-2 shadow-sm whitespace-nowrap shrink-0" leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}>
 					<span>{activeMode === "topup" ? "Внести на счёт" : "Списать со счёта"}</span>
 				</DenteButton>

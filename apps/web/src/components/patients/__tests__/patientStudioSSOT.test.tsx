@@ -73,8 +73,8 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 		// Кнопка сохранения НЕ содержит disabled
 		assert.ok(!markup.includes('disabled=""') && !markup.includes("disabled "), "Primary CTA не должна быть disabled!");
 
-		// Ровно 1 Primary CTA кнопка bg-[var(--primary)]
-		const primaryCtaMatches = markup.match(/class="[^"]*bg-\[var\(--primary\)\](?![\w/])[^"]*"/g);
+		// Ровно 1 Primary CTA кнопка bg-[var(--primary)] (исключая визуальный квадрат DenteCheckbox <span>)
+		const primaryCtaMatches = markup.match(/<button\b[^>]*class="[^"]*bg-\[var\(--primary\)\](?![\w/])[^"]*"/g);
 		assert.equal(primaryCtaMatches?.length, 1, "Ровно 1 Primary CTA кнопка на видимый экран!");
 	});
 
@@ -180,8 +180,12 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 			<PatientCardModal isOpen={true} onClose={() => {}} initialMode="create" />,
 		);
 
-		// Мобильный drag handle iOS (36x5px / w-9 h-1)
-		assert.ok(markup.includes("w-9 h-1 bg-[var(--line-strong)] rounded-full"), "Должен быть тактильный Drag Handle для iOS");
+		// Мобильный drag handle iOS (ResponsiveModalSurface: w-9 h-1.5)
+		assert.ok(
+			markup.includes("w-9 h-1.5 rounded-full bg-[var(--line-strong)]") ||
+				markup.includes("w-9 h-1 bg-[var(--line-strong)] rounded-full"),
+			"Должен быть тактильный Drag Handle для iOS",
+		);
 
 		// Скругление верхней части шторки
 		assert.ok(markup.includes("rounded-t-[24px]"), "Шторка обязана иметь rounded-t-[24px]");
@@ -226,7 +230,7 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 		assert.ok(markup.includes('data-testid="tab-patient-finance"'), "Вкладка Счета и баланс присутствует");
 		assert.ok(markup.includes('data-testid="btn-somatic-healthy-norm"'), "Кнопка Норма присутствует");
 
-		const primaryCtaMatches = markup.match(/class="[^"]*bg-\[var\(--primary\)\](?![\w/])[^"]*"/g);
+		const primaryCtaMatches = markup.match(/<button\b[^>]*class="[^"]*bg-\[var\(--primary\)\](?![\w/])[^"]*"/g);
 		assert.equal(primaryCtaMatches?.length, 1, "В режиме просмотра должна быть ровно 1 Primary CTA");
 	});
 

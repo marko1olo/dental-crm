@@ -1,6 +1,6 @@
 import React from "react";
 import { Stethoscope } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteTextarea } from "../../../ui";
 import { DOCTOR_CLINICAL_TAGS } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
@@ -36,9 +36,9 @@ export const DoctorClinicalNotesCard: React.FC<DoctorClinicalNotesCardProps> = (
 				))}
 			</div>
 
-			<textarea
+			<DenteTextarea
 				rows={2}
-				className="w-full p-2.5 text-xs rounded-lg bg-[var(--paper)] border border-[var(--glass-border)] text-[var(--ink)] focus:outline-hidden focus:ring-2 focus:ring-[var(--teal)] transition-colors"
+				className="text-xs"
 				value={patient?.doctorClinicalNotes ?? ""}
 				onChange={(e) => onUpdatePatient?.("doctorClinicalNotes", e.target.value)}
 				placeholder="Страх лечения, седация, аллерго-настороженность, особенности артикуляции..."

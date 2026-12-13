@@ -4,6 +4,7 @@
  * Mandate 8b: strictly <= 120 lines.
  */
 import React from "react";
+import { DenteButton } from "../../../ui";
 import { PRESET_AMOUNTS } from "./types";
 
 export interface FamilyDepositPresetTilesProps {
@@ -19,14 +20,16 @@ export const FamilyDepositPresetTiles: React.FC<FamilyDepositPresetTilesProps> =
 				</span>
 				<div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
 					{PRESET_AMOUNTS.map((amt) => (
-						<button
+						<DenteButton
 							key={amt}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onSelectAmount(String(amt))}
-							className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 p-2 text-xs font-bold rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)] hover:bg-[var(--primary)]/10 hover:text-[var(--primary)] text-[var(--ink)] transition-colors cursor-pointer text-center shadow-2xs"
+							className="min-h-[44px] sm:min-h-[36px] font-bold rounded-xl hover:border-[var(--primary)] hover:bg-[var(--primary)]/10 hover:text-[var(--primary)]"
 						>
 							+{amt.toLocaleString("ru-RU")} ₽
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

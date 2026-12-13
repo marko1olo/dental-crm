@@ -37,9 +37,8 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({ visit, formattedDate
 				data-testid="history-detail-drawer-close"
 				title="Закрыть шторку"
 				aria-label="Закрыть шторку"
-			>
-				<X className="w-4 h-4" />
-			</DenteButton>
+				leftIcon={<X className="w-4 h-4 shrink-0" />}
+			/>
 		</div>
 	);
 };
