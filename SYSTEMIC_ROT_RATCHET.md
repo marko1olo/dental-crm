@@ -168,6 +168,14 @@
   2. Звено Б (Истребление старого говна): Санитарный храповик `quality-ratchet.mjs` и `check-type-ratchet.mjs` монотонно закручивают потолки вниз; статус честно рапортует остаток долга («⚠️ НЕ НАСРАНО, НО N КОСЯКОВ ЖДУТ ЗАЧИСТКИ»). Потолок `req.body as any` закручен до строгого 0!
   3. Звено В (Превентивная архитектурная мудрость): 13 уникальных манифестов падений (`docs/quality/FAILURE_MANIFESTOS.md`) стегают агентов при любом сбое, напоминая о клинической угрозе и заставляя решать проблему в корне.
 
+### ROT-019: Подтверждённые баги и недоподключённые фичи из конкурентного аудита (`13.12.2026`, `DF-BUG-01..06` → `W61–W65` / `H-33..H-37`)
+- Статус: 🔴 OPEN (подробности и ТЗ в [`DENTAL_FIRST_COMPETITIVE_DEEP_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/docs/competitive-audit/DENTAL_FIRST_COMPETITIVE_DEEP_AUDIT.md) и томе [`08M`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08M_COMPETITIVE_PARITY_PLUS_UX_PAYROLL_WAREHOUSE_AND_SECURITY_WAVES.md))
+  1. `DF-BUG-01` (**CSV Formula Injection**): `analyticsCsvUtils.ts:45-60` и `PnlActionFooter.tsx:46` не используют существующий `escapeCsvCell` (`registrySanitizer.ts:4-19`) → `W61` (`H-33`).
+  2. `DF-BUG-02` (**Мёртвые UI-настройки**): `profile.appearance.table_density` и `reduced_motion` (`profile.ts:27-61`) игнорируются в `useSettingsV2.ts:158-184` и не имеют CSS-правил; `contrast-fixes.css:395-423` ломает масштаб через `!important` → `W61` (`H-33`).
+  3. `DF-BUG-03` (**Захардкоженные `0`**): `payrollSettlementHandlers.ts:186` хардкодит `bonusesTotalKopecks: 0`, а `DoctorShiftDrawer.tsx:166-194` передаёт `breakMinutes: 0` без UI интервалов → `W62` (`H-34`) и `W64` (`H-36`).
+  4. `DF-BUG-04` (**Скрытый Склад у кресел & Перегруз `#schedule`**): `InventoryToolbarIdentity.tsx:37-53` прячет трансферы у кресел в однофилиальных клиниках за `isMultiBranch && !isSoloDoctor` (`W63` / `H-35`), `ScheduleGridDesktopLayout.tsx:49-52` держит 3 колонки (`isCockpitOpen` default `true`, нет Swap/истории переносов/отложенных без даты) (`W62` / `H-34`).
+  5. `DF-BUG-05` (**Слепые KPI Лаборатории**): `LabOrdersFilterBar.tsx:32` скрывает 4 счётчика за `hidden 2xl:flex` (не видно на `1366–1440px`) → `W65` (`H-37`).
+
 ---
 
 ## 📊 ТРЕКЕР МЕТРИК (ОБНОВЛЯЕТСЯ ПРИ КАЖДОМ СРЕЗЕ)
