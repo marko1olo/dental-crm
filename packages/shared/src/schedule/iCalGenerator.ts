@@ -488,7 +488,12 @@ export function validateIcsRFC5545(icsContent: string): RFC5545ValidationResult 
 		const delimiterIdx = (colonIdx === -1) ? semicolonIdx : (semicolonIdx === -1 ? colonIdx : Math.min(colonIdx, semicolonIdx));
 
 		const propName = (delimiterIdx !== -1 ? line.slice(0, delimiterIdx) : line).trim().toUpperCase();
-		const propValue = delimiterIdx !== -1 ? line.slice(delimiterIdx + 1).trim() : "";
+		const propValue =
+			colonIdx !== -1
+				? line.slice(colonIdx + 1).trim()
+				: delimiterIdx !== -1
+					? line.slice(delimiterIdx + 1).trim()
+					: "";
 
 		if (propName === "VERSION") {
 			if (propValue === "2.0") {

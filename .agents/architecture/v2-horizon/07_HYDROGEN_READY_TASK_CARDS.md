@@ -18,7 +18,7 @@
   - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
-  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`aggregatorsBooking6G` `5/5 PASS`, `api tsc=0`, `openapi:check=0`), **`Dentist-Chats-Verbatim-Miner`** (`DENTIST_CHATS_PAIN_MINING_VERBATIM_DOSSIER.md`) — **`✅ DONE`**!
+  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`823fd25130`), **`H-26` (`W52`)** (`48/48 + 5/5 PASS`, `api/shared/n8n tsc=0`, `openapi:check=0`, `backend-rot=0`), **`Dentist-Chats-Verbatim-Miner`** (`DENTIST_CHATS_PAIN_MINING_VERBATIM_DOSSIER.md`) — **`✅ DONE`**!
 - **🔒 СЕЙЧАС В РАБОТЕ (`5/6` кодовых слотов — СТОП-ЗОНЫ!):**
   - `H-7` (`f73732ef`: `W08` `settings/` & `settings-onboarding/`)
   - `H-10` (`6353420a`: `W11` `imaging/`, `diagnostics/`, `photography/`)
@@ -189,7 +189,7 @@
 - **Ключевые инварианты:** 100% позиций из SSOT `hamiltonAllocator.ts` (УСН 5%/7% + ст. 149), валидный XML `EnterpriseData 1.15+` (BigInt `Дт=Кт` + `422` при дисбалансе + `400` XXE, 0 XXE при чанковом парсинге УПД 5.03!), `0` PG TX на HTTP.
 - **DoD:** 6Г-тест всех 4 облачных ККТ + генерация и XSD/XXE-проверка 1С EnterpriseData XML и УПД 5.03 + `app.inject()` роутов = **`6/6 + 9/9 PASS`**.
 
-### Карточка `H-26` · ⏳ OPEN · Двусторонний Google/Apple CalDAV (Zero-PHI) + Open Platform `n8n` / `Make` / `Zapier` + Stripe/Payme/Click (`W52`)
+### Карточка `H-26` · ✅ DONE (`W52`) · Двусторонний Google/Apple CalDAV (Zero-PHI) + Open Platform `n8n` / Рецепты + Stripe/Kaspi/Payme/Click (`48/48 + 5/5 PASS`, `api/shared/n8n tsc = 0`, `openapi:check = 0`, `backend-rot = 0`, `doors = OK`)
 - **Том-опора:** [`08H` (Раздел 5.2 + Раздел 1.2)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)
 - **Скоуп:** `apps/api/src/services/calendar/calendarSyncService.ts`, `apps/api/src/services/acquiring/{stripeAdapter,paymeUzAdapter,clickUzAdapter,kaspiPayAdapter}.ts`, `packages/n8n-nodes-dente/**`, готовые JSON-рецепты для `amoCRM`/`Битрикс24`/`Roistat`.
 - **Ключевые инварианты:** CalDAV в Zero-PHI режиме по умолчанию (0 ФИО/телефонов в Google/Apple!), `Payme/Click` с 17-зн. ИКПУ, `ssrfSafeFetch` на всех вебхуках (`MINE` защита от `127.0.0.1`/`169.254.169.254`).

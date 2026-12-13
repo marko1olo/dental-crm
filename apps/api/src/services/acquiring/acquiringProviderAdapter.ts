@@ -34,6 +34,10 @@ export const ACQUIRING_PROVIDER_CODES = [
 	"yookassa",
 	"alfa",
 	"tochka",
+	"stripe",
+	"kaspi",
+	"payme",
+	"click",
 ] as const;
 
 export const acquiringProviderCodeSchema = z.enum(ACQUIRING_PROVIDER_CODES);
@@ -227,6 +231,8 @@ export interface AcquiringReceiptLineInput {
 	readonly paymentSubject?: "service" | "commodity" | "job" | "payment" | undefined;
 	readonly paymentMethod?: "full_payment" | "advance" | "prepayment" | undefined;
 	readonly markingCode?: string | undefined;
+	readonly ikpuCode17?: string | undefined;
+	readonly packageCode?: string | undefined;
 }
 
 export function fromHamiltonMixedLines(

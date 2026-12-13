@@ -12,14 +12,14 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1679,
-	"uniquePaths": 1428,
+	"totalOperations": 1689,
+	"uniquePaths": 1437,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 506,
-		"tenant_mutation": 626,
-		"stream_route": 297,
-		"public_route": 217,
+		"tenant_query": 509,
+		"tenant_mutation": 627,
+		"stream_route": 302,
+		"public_route": 218,
 		"webhook_route": 30,
 		"websocket_upgrade": 3,
 		"raw_http": 0
@@ -3739,6 +3739,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_integrations_calendar_sync_config",
+		"method": "GET",
+		"path": "/api/integrations/calendar-sync/config",
+		"factoryKind": "tenant_query",
+		"permission": "schedule.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_integrations_calendar_sync_feed_url",
+		"method": "GET",
+		"path": "/api/integrations/calendar-sync/feed-url",
+		"factoryKind": "tenant_query",
+		"permission": "schedule.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_integrations_dadata_addresses",
 		"method": "GET",
 		"path": "/api/integrations/dadata-addresses",
@@ -6231,6 +6259,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_platform_webhooks_by_idby_dlq",
+		"method": "GET",
+		"path": "/api/platform/webhooks/{id}/dlq",
+		"factoryKind": "tenant_query",
+		"permission": "settings.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "platform",
+		"hasParams": true,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_portal_appointments",
 		"method": "GET",
 		"path": "/api/portal/appointments",
@@ -7697,6 +7739,20 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "schedule",
 		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_schedule_caldav_feed_by_tokenby",
+		"method": "GET",
+		"path": "/api/schedule/caldav/feed/{token}",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "schedule",
+		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
 	},
@@ -14841,6 +14897,76 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": true
 	},
 	{
+		"operationId": "post_api_integrations_calendar_sync_config",
+		"method": "POST",
+		"path": "/api/integrations/calendar-sync/config",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(schedule.write|settings.write)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_calendar_sync_feed_url_rotate",
+		"method": "POST",
+		"path": "/api/integrations/calendar-sync/feed-url/rotate",
+		"factoryKind": "tenant_mutation",
+		"permission": "anyOf(schedule.write|settings.write|schedule.read)",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_calendar_sync_probe",
+		"method": "POST",
+		"path": "/api/integrations/calendar-sync/probe",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(schedule.read|settings.write)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_calendar_sync_pull",
+		"method": "POST",
+		"path": "/api/integrations/calendar-sync/pull",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(schedule.write|settings.write)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_calendar_sync_push",
+		"method": "POST",
+		"path": "/api/integrations/calendar-sync/push",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(schedule.write|settings.write)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "post_api_integrations_diagnocat_webhook",
 		"method": "POST",
 		"path": "/api/integrations/diagnocat/webhook",
@@ -17807,6 +17933,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": true
+	},
+	{
+		"operationId": "post_api_platform_webhooks_by_idby_deliveries_by_deliveryIdby_retry",
+		"method": "POST",
+		"path": "/api/platform/webhooks/{id}/deliveries/{deliveryId}/retry",
+		"factoryKind": "stream_route",
+		"permission": "settings.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "platform",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
 	},
 	{
 		"operationId": "post_api_platform_webhooks_by_idby_test",

@@ -702,7 +702,7 @@ describe("Wave V3-B5: Nightly Restore Drill, Hybrid Fleet Telemetry & Open Ecosy
 				eventTypes: ["payment.completed"],
 			},
 		});
-		assert.equal(metadataRes.statusCode, 400, metadataRes.body);
+		assert.equal(metadataRes.statusCode, 403, metadataRes.body);
 
 		const loopbackRes = await app.inject({
 			method: "POST",
@@ -714,7 +714,7 @@ describe("Wave V3-B5: Nightly Restore Drill, Hybrid Fleet Telemetry & Open Ecosy
 				eventTypes: ["payment.completed"],
 			},
 		});
-		assert.equal(loopbackRes.statusCode, 400, loopbackRes.body);
+		assert.equal(loopbackRes.statusCode, 403, loopbackRes.body);
 
 		await assert.rejects(
 			() =>

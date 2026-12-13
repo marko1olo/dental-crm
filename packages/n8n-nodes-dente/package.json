@@ -1,0 +1,32 @@
+{
+	"name": "n8n-nodes-dente",
+	"version": "1.0.0",
+	"description": "Official n8n community nodes and triggers for DENTE Dental CRM Open Platform",
+	"license": "MIT",
+	"type": "module",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"typecheck": "tsc -p tsconfig.json --noEmit"
+	},
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"credentials": [
+			"dist/credentials/DenteApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/Dente/Dente.node.js",
+			"dist/nodes/Dente/DenteTrigger.node.js"
+		]
+	},
+	"keywords": [
+		"n8n-community-node-package",
+		"dente",
+		"dental-crm",
+		"webhooks"
+	],
+	"engines": {
+		"node": ">=22.0.0"
+	}
+}

@@ -54,6 +54,7 @@ import { registerDiagnocatIntegrationRoutes } from "../routes/integrations/diagn
 import { registerFlexbeRoutes } from "../routes/integrations/flexbe.js";
 import { registerProdoctorovRoutes } from "../routes/integrations/prodoctorov.js";
 import { registerAggregatorsRoutes } from "../routes/integrations/aggregators.js";
+import { registerCalendarSyncRoutes } from "../routes/integrations/calendarSyncRoutes.js";
 import { registerDadataLandingIntegrationRoutes } from "../routes/integrations/dadataLandingIntegrationRoutes.js";
 import { inventoryRoutes } from "../routes/inventory.js";
 import { registerLabRoutes } from "../routes/lab/index.js";
@@ -249,6 +250,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerSpeechRoutes(app);
 	await registerSpeechLiveRoutes(app);
 	await registerYandexCalendarRoutes(app);
+	await registerCalendarSyncRoutes(app);
 	await registerClinicWorkflowsRoutes(app);
 	await registerSyncRoutes(app);
 	await registerSystemRoutes(app);

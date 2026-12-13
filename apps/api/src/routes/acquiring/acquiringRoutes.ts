@@ -19,6 +19,7 @@ import {
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -42,6 +43,19 @@ const ACQUIRING_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const createAcquiringReceiptLineSchema = z
+	.object({
+		lineId: z.string().trim().min(1).max(120),
+		name: z.string().trim().min(1).max(200),
+		quantity: z.number().int().positive(),
+		unitPriceKopecks: z.number().int().nonnegative(),
+		netKopecks: z.number().int().nonnegative(),
+		vatRate: z.string().trim().min(1).max(32).default("vat_none"),
+		ikpuCode17: z.string().trim().max(32).optional(),
+		packageCode: z.string().trim().max(64).optional(),
+	})
+	.strict();
+
 const createAcquiringPaymentBodySchema = z
 	.object({
 		provider: acquiringProviderCodeSchema,
@@ -59,6 +73,7 @@ const createAcquiringPaymentBodySchema = z
 		preferSbpQr: z.boolean().optional(),
 		isAdvanceDeposit: z.boolean().optional(),
 		fiscalizationOwner: fiscalizationOwnerSchema.optional(),
+		receiptLines: z.array(createAcquiringReceiptLineSchema).max(100).optional(),
 	})
 	.strict();
 
@@ -95,27 +110,34 @@ function extractRawBodyBuffer(request: FastifyRequest): Buffer {
 	return Buffer.from(JSON.stringify(request.body ?? {}), "utf8");
 }
 
+const logger = createApiLogger("acquiringRoutes");
+
+function tryParseJsonRecord(raw: string): Record<string, unknown> | null {
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		return isPlainRecord(parsed) ? parsed : null;
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err) },
+			"Failed to parse webhook JSON body",
+		);
+		return null;
+	}
+}
+
 function toParsedWebhookBody(
 	body: unknown,
 	rawBuffer: Buffer,
 ): Record<string, unknown> {
 	if (isPlainRecord(body)) return body;
 	if (typeof body === "string" && body.trim().startsWith("{")) {
-		try {
-			const parsed: unknown = JSON.parse(body);
-			if (isPlainRecord(parsed)) return parsed;
-		} catch {
-			return {};
-		}
+		const parsedBody = tryParseJsonRecord(body);
+		if (parsedBody) return parsedBody;
 	}
 	const rawStr = rawBuffer.toString("utf8").trim();
 	if (rawStr.startsWith("{")) {
-		try {
-			const parsed: unknown = JSON.parse(rawStr);
-			if (isPlainRecord(parsed)) return parsed;
-		} catch {
-			return {};
-		}
+		const parsedRaw = tryParseJsonRecord(rawStr);
+		if (parsedRaw) return parsedRaw;
 	}
 	return {};
 }
@@ -169,6 +191,20 @@ export async function registerAcquiringRoutes(
 							typeof request.headers.origin === "string"
 								? request.headers.origin
 								: undefined,
+						receiptLinesOverride: body.receiptLines?.map((line) => ({
+							lineId: line.lineId,
+							name: line.name,
+							quantity: BigInt(line.quantity),
+							unitPriceKopecks: BigInt(line.unitPriceKopecks),
+							netKopecks: BigInt(line.netKopecks),
+							vatRate: "vat_none" as const,
+							...(line.ikpuCode17 !== undefined
+								? { ikpuCode17: line.ikpuCode17 }
+								: {}),
+							...(line.packageCode !== undefined
+								? { packageCode: line.packageCode }
+								: {}),
+						})),
 					},
 					deps,
 				);
@@ -403,9 +439,18 @@ export async function registerAcquiringRoutes(
 		});
 
 		webhookScope.addContentTypeParser(
-			["application/jwt", "text/plain"],
+			["application/jwt", "text/plain", "application/x-www-form-urlencoded"],
 			{ parseAs: "string" },
 			(_req, body, done) => {
+				if (typeof body === "string" && body.includes("=") && !body.trim().startsWith("{")) {
+					const params = new URLSearchParams(body);
+					const record: Record<string, string> = {};
+					for (const [k, v] of params.entries()) {
+						record[k] = v;
+					}
+					done(null, record);
+					return;
+				}
 				done(null, body);
 			},
 		);

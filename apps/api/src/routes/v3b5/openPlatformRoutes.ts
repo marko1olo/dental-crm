@@ -4,8 +4,10 @@ import {
 	createOutboundWebhookSchema,
 	updateOutboundWebhookSchema,
 } from "@dental/shared";
+import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
 import {
 	definePublicRoute,
 	defineStreamRoute,
@@ -14,12 +16,17 @@ import {
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import {
+	outboundWebhookDeliveries,
+	outboundWebhookSubscriptions,
+} from "../../db/schema.js";
+import {
 	assertSafeOutboundWebhookUrl,
 	authenticateOpenApiKey,
 	createApiKeyInTx,
 	createWebhookSubscriptionInTx,
 	deleteWebhookSubscriptionInTx,
 	deliverWebhookDelivery,
+	type DnsLookupFn,
 	enqueueOutboundWebhookEventInTx,
 	listApiKeysInTx,
 	listWebhookDeliveriesInTx,
@@ -29,6 +36,7 @@ import {
 	queryBiUnitEconomicsFactsInTx,
 	queryBiVisitFactsInTx,
 	revokeApiKeyInTx,
+	toOutboundWebhookDeliveryDto,
 	updateWebhookSubscriptionInTx,
 	WebhookSsrfError,
 } from "../../services/openPlatform/index.js";
@@ -36,6 +44,13 @@ import {
 const uuidParamSchema = z
 	.object({
 		id: z.string().uuid(),
+	})
+	.strict();
+
+const retryDeliveryParamsSchema = z
+	.object({
+		id: z.string().uuid(),
+		deliveryId: z.string().uuid(),
 	})
 	.strict();
 
@@ -52,6 +67,53 @@ const testWebhookBodySchema = z
 	.strict()
 	.optional();
 
+export interface OpenPlatformRouteOptions {
+	readonly allowTestLoopback?: boolean | undefined;
+	readonly resolveDns?: DnsLookupFn | undefined;
+	readonly fetchImpl?: typeof fetch | undefined;
+}
+
+export async function validateOutboundWebhookTargetUrlStrict(
+	rawUrl: string,
+	options: OpenPlatformRouteOptions = {},
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly statusCode: 403; readonly error: string; readonly message: string }> {
+	const allowTestLoopback = options.allowTestLoopback === true;
+	const egressCheck = await validateExternalHttpUrl(rawUrl, {
+		allowPrivateLan: allowTestLoopback,
+	});
+	if (!egressCheck.valid) {
+		return {
+			ok: false,
+			statusCode: 403,
+			error: "WEBHOOK_SSRF_BLOCKED",
+			message:
+				egressCheck.error ??
+				"URL вебхука заблокирован политикой сетевой безопасности SSRF.",
+		};
+	}
+
+	if (!allowTestLoopback) {
+		try {
+			await assertSafeOutboundWebhookUrl(rawUrl, {
+				requireHttps: false,
+				resolveDns: options.resolveDns,
+			});
+		} catch (err: unknown) {
+			if (err instanceof WebhookSsrfError) {
+				return {
+					ok: false,
+					statusCode: 403,
+					error: err.code,
+					message: err.message,
+				};
+			}
+			throw err;
+		}
+	}
+
+	return { ok: true };
+}
+
 function extractBearerToken(authorizationHeader: string | undefined): string {
 	if (!authorizationHeader) return "";
 	const match = authorizationHeader.match(/^Bearer\s+(.+)$/i);
@@ -60,6 +122,7 @@ function extractBearerToken(authorizationHeader: string | undefined): string {
 
 export async function registerV3B5OpenPlatformRoutes(
 	app: FastifyInstance,
+	options: OpenPlatformRouteOptions = {},
 ): Promise<void> {
 	// --- Scoped API Keys Management ---
 
@@ -150,14 +213,13 @@ export async function registerV3B5OpenPlatformRoutes(
 		},
 		bodySchema: createOutboundWebhookSchema,
 		handler: async ({ organizationId, principal, body, runWriteTx, reply }) => {
-			try {
-				await assertSafeOutboundWebhookUrl(body.targetUrl);
-			} catch (err: unknown) {
-				if (err instanceof WebhookSsrfError) {
-					reply.code(err.statusCode);
-					return { error: err.code, message: err.message };
-				}
-				throw err;
+			const ssrfCheck = await validateOutboundWebhookTargetUrlStrict(
+				body.targetUrl,
+				options,
+			);
+			if (!ssrfCheck.ok) {
+				reply.code(ssrfCheck.statusCode);
+				return { error: ssrfCheck.error, message: ssrfCheck.message };
 			}
 
 			const created = await runWriteTx((tx) =>
@@ -191,14 +253,13 @@ export async function registerV3B5OpenPlatformRoutes(
 			reply,
 		}) => {
 			if (body.targetUrl !== undefined) {
-				try {
-					await assertSafeOutboundWebhookUrl(body.targetUrl);
-				} catch (err: unknown) {
-					if (err instanceof WebhookSsrfError) {
-						reply.code(err.statusCode);
-						return { error: err.code, message: err.message };
-					}
-					throw err;
+				const ssrfCheck = await validateOutboundWebhookTargetUrlStrict(
+					body.targetUrl,
+					options,
+				);
+				if (!ssrfCheck.ok) {
+					reply.code(ssrfCheck.statusCode);
+					return { error: ssrfCheck.error, message: ssrfCheck.message };
 				}
 			}
 
@@ -279,7 +340,42 @@ export async function registerV3B5OpenPlatformRoutes(
 		},
 		paramsSchema: uuidParamSchema,
 		bodySchema: testWebhookBodySchema,
-		handler: async ({ organizationId, params, body, runWriteTx, reply }) => {
+		handler: async ({ organizationId, params, body, runReadTx, runWriteTx, reply }) => {
+			const subscription = await runReadTx(async (tx) => {
+				const [row] = await tx
+					.select({
+						id: outboundWebhookSubscriptions.id,
+						targetUrl: outboundWebhookSubscriptions.targetUrl,
+						isActive: outboundWebhookSubscriptions.isActive,
+					})
+					.from(outboundWebhookSubscriptions)
+					.where(
+						and(
+							eq(outboundWebhookSubscriptions.organizationId, organizationId),
+							eq(outboundWebhookSubscriptions.id, params.id),
+						),
+					)
+					.limit(1);
+				return row ?? null;
+			});
+
+			if (!subscription || !subscription.isActive) {
+				reply.code(404);
+				return {
+					error: "WebhookNotFoundOrInactive",
+					message: "Активная подписка вебхука не найдена.",
+				};
+			}
+
+			const ssrfCheck = await validateOutboundWebhookTargetUrlStrict(
+				subscription.targetUrl,
+				options,
+			);
+			if (!ssrfCheck.ok) {
+				reply.code(ssrfCheck.statusCode);
+				return { error: ssrfCheck.error, message: ssrfCheck.message };
+			}
+
 			const queued = await runWriteTx((tx) =>
 				enqueueOutboundWebhookEventInTx(tx, {
 					organizationId,
@@ -302,6 +398,119 @@ export async function registerV3B5OpenPlatformRoutes(
 			const result = await deliverWebhookDelivery({
 				organizationId,
 				deliveryId: firstDelivery.id,
+				allowHttp: options.allowTestLoopback === true,
+				resolveDns: options.resolveDns,
+				fetchImpl: options.fetchImpl,
+				enqueueNextRetry: false,
+			});
+
+			return { delivery: result };
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/platform/webhooks/:id/dlq",
+		permission: "settings.read",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
+		paramsSchema: uuidParamSchema,
+		querySchema: deliveriesQuerySchema,
+		handler: async ({ tx, organizationId, params, query }) => {
+			const rows = await tx
+				.select()
+				.from(outboundWebhookDeliveries)
+				.where(
+					and(
+						eq(outboundWebhookDeliveries.organizationId, organizationId),
+						eq(outboundWebhookDeliveries.subscriptionId, params.id),
+						eq(outboundWebhookDeliveries.status, "dead_letter"),
+					),
+				)
+				.orderBy(desc(outboundWebhookDeliveries.createdAt))
+				.limit(query.limit);
+			return {
+				deliveries: rows.map(toOutboundWebhookDeliveryDto),
+			};
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/platform/webhooks/:id/deliveries/:deliveryId/retry",
+		permission: "settings.write",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
+		paramsSchema: retryDeliveryParamsSchema,
+		handler: async ({ organizationId, params, runReadTx, runWriteTx, reply }) => {
+			const loaded = await runReadTx(async (tx) => {
+				const [sub] = await tx
+					.select({
+						id: outboundWebhookSubscriptions.id,
+						targetUrl: outboundWebhookSubscriptions.targetUrl,
+					})
+					.from(outboundWebhookSubscriptions)
+					.where(
+						and(
+							eq(outboundWebhookSubscriptions.organizationId, organizationId),
+							eq(outboundWebhookSubscriptions.id, params.id),
+						),
+					)
+					.limit(1);
+				if (!sub) return null;
+				const [del] = await tx
+					.select({ id: outboundWebhookDeliveries.id })
+					.from(outboundWebhookDeliveries)
+					.where(
+						and(
+							eq(outboundWebhookDeliveries.organizationId, organizationId),
+							eq(outboundWebhookDeliveries.subscriptionId, params.id),
+							eq(outboundWebhookDeliveries.id, params.deliveryId),
+						),
+					)
+					.limit(1);
+				return del ? { sub, del } : null;
+			});
+
+			if (!loaded) {
+				reply.code(404);
+				return {
+					error: "DeliveryNotFound",
+					message: "Доставка вебхука не найдена.",
+				};
+			}
+
+			const ssrfCheck = await validateOutboundWebhookTargetUrlStrict(
+				loaded.sub.targetUrl,
+				options,
+			);
+			if (!ssrfCheck.ok) {
+				reply.code(ssrfCheck.statusCode);
+				return { error: ssrfCheck.error, message: ssrfCheck.message };
+			}
+
+			await runWriteTx((tx) =>
+				tx
+					.update(outboundWebhookDeliveries)
+					.set({ status: "retrying", nextRetryAt: new Date() })
+					.where(
+						and(
+							eq(outboundWebhookDeliveries.organizationId, organizationId),
+							eq(outboundWebhookDeliveries.id, params.deliveryId),
+						),
+					),
+			);
+
+			const result = await deliverWebhookDelivery({
+				organizationId,
+				deliveryId: params.deliveryId,
+				allowHttp: options.allowTestLoopback === true,
+				resolveDns: options.resolveDns,
+				fetchImpl: options.fetchImpl,
 				enqueueNextRetry: false,
 			});
 

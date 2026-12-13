@@ -1,0 +1,460 @@
+/**
+ * kaspiPayAdapter.ts — Kaspi Pay / Kaspi QR Acquiring Adapter (KZ / KZT, W52 / H-26).
+ *
+ * Implements:
+ * - Kaspi QR order creation in exact BigInt tiyns (`100` tiyn = `1` KZT)
+ * - Status lookup (`Processed` -> `"succeeded"`)
+ * - Refund API (`POST /payment/return`)
+ * - HMAC-SHA256 webhook verification (`X-Kaspi-Signature`) via `crypto.timingSafeEqual`
+ * - Zero `Number / 100` floats, SSRF-safe transport (`AbortController <= 10s`)
+ */
+
+import crypto from "node:crypto";
+import {
+	AcquiringConfigError,
+	AcquiringGatewayError,
+	type AcquiringCheckStatusInput,
+	type AcquiringCreateOrderInput,
+	type AcquiringCreateOrderResult,
+	type AcquiringHttpTransportOptions,
+	type AcquiringNormalizedPaymentStatus,
+	type AcquiringPaymentStatusResult,
+	type AcquiringProviderAdapter,
+	type AcquiringRefundInput,
+	type AcquiringRefundResult,
+	type AcquiringWebhookEventType,
+	type AcquiringWebhookVerifiedEvent,
+	type AcquiringWebhookVerifyInput,
+	AcquiringWebhookVerificationError,
+	assertPositiveKopecksBigInt,
+	formatKopecksDecimalString,
+	type IntegrationHealthProbeResult,
+	isAcquirerFiscalizing,
+	isPlainRecord,
+	parseDecimalStringToKopecksBigInt,
+	readBigIntProp,
+	readHeaderCaseInsensitive,
+	readStringProp,
+	safeBigIntToNumber,
+	ssrfSafeAcquiringFetch,
+} from "./acquiringProviderAdapter.js";
+
+export const KASPI_DEFAULT_BASE_URL = "https://kaspi.kz/online/api/v1";
+
+export interface KaspiPayAdapterConfig {
+	readonly apiKey: string;
+	readonly merchantId: string;
+	readonly webhookSecret: string;
+	readonly baseUrl?: string | undefined;
+	readonly transport?: AcquiringHttpTransportOptions | undefined;
+}
+
+export function computeKaspiWebhookSignatureHex(
+	rawBody: Buffer | string,
+	webhookSecret: string,
+): string {
+	const buf = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, "utf8");
+	return crypto
+		.createHmac("sha256", webhookSecret)
+		.update(buf)
+		.digest("hex");
+}
+
+function mapKaspiStatusToNormalized(
+	rawStatus: string | undefined,
+): AcquiringNormalizedPaymentStatus {
+	const lower = (rawStatus ?? "").trim().toLowerCase();
+	switch (lower) {
+		case "processed":
+		case "captured":
+		case "success":
+			return "succeeded";
+		case "returned":
+		case "refunded":
+			return "refunded";
+		case "cancelled":
+		case "canceled":
+		case "error":
+		case "rejected":
+			return "canceled";
+		default:
+			return "pending";
+	}
+}
+
+export class KaspiPayAdapter implements AcquiringProviderAdapter {
+	public readonly providerCode = "kaspi" as const;
+	private readonly config: KaspiPayAdapterConfig;
+	private readonly baseUrl: string;
+
+	constructor(config: KaspiPayAdapterConfig) {
+		if (
+			!config.apiKey.trim() ||
+			!config.merchantId.trim() ||
+			!config.webhookSecret.trim()
+		) {
+			throw new AcquiringConfigError(
+				"kaspi",
+				"Kaspi Pay не настроен: отсутствуют apiKey, merchantId или webhookSecret.",
+			);
+		}
+		this.config = config;
+		this.baseUrl = (config.baseUrl?.trim() || KASPI_DEFAULT_BASE_URL).replace(
+			/\/+$/,
+			"",
+		);
+	}
+
+	private async requestKaspi(
+		organizationId: string,
+		method: "GET" | "POST",
+		path: string,
+		body?: Record<string, unknown>,
+		idempotencyKey?: string,
+	): Promise<Record<string, unknown>> {
+		const headers: Record<string, string> = {
+			"X-Auth-Token": this.config.apiKey.trim(),
+			"X-Merchant-Id": this.config.merchantId.trim(),
+			Accept: "application/json",
+		};
+		if (method === "POST") {
+			headers["Content-Type"] = "application/json";
+			if (idempotencyKey) {
+				headers["X-Idempotency-Key"] = idempotencyKey;
+			}
+		}
+
+		const res = await ssrfSafeAcquiringFetch(
+			"kaspi",
+			`acquiring:${organizationId}:kaspi`,
+			`${this.baseUrl}${path}`,
+			{
+				method,
+				headers,
+				...(body ? { body: JSON.stringify(body) } : {}),
+			},
+			this.config.transport,
+		);
+
+		if (!res.ok) {
+			const msg =
+				readStringProp(res.data, "message") ??
+				readStringProp(res.data, "error") ??
+				`Ошибка Kaspi Pay HTTP ${res.status}`;
+			throw new AcquiringGatewayError(
+				"kaspi",
+				"ACQUIRING_HTTP_ERROR",
+				msg,
+				res.status >= 400 && res.status < 500 ? res.status : 502,
+			);
+		}
+
+		return res.data;
+	}
+
+	async createPaymentLink(
+		input: AcquiringCreateOrderInput,
+	): Promise<AcquiringCreateOrderResult> {
+		assertPositiveKopecksBigInt(input.amountKopecks, "amountKopecks");
+		const transmitReceipt = isAcquirerFiscalizing(input.fiscalizationOwner);
+		const amountTiyn = safeBigIntToNumber(
+			input.amountKopecks,
+			"kaspi.amountTiyn",
+		);
+		const amountKztDecimal = formatKopecksDecimalString(input.amountKopecks);
+
+		const payload: Record<string, unknown> = {
+			merchantId: this.config.merchantId.trim(),
+			externalOrderId: input.orderNumber,
+			amountTiyn,
+			amountKzt: amountKztDecimal,
+			currency: input.currencyCode === "KZT" ? "KZT" : input.currencyCode,
+			description: input.description.slice(0, 140),
+			returnUrl: input.returnUrl,
+			metadata: {
+				organizationId: input.organizationId,
+				patientId: input.patientId,
+				...(input.invoiceId ? { invoiceId: input.invoiceId } : {}),
+				fiscalizationOwner: input.fiscalizationOwner,
+				...(input.metadata ?? {}),
+			},
+			...(transmitReceipt
+				? {
+						receiptItems: input.receiptLines.map((line) => ({
+							name: line.name.slice(0, 128),
+							quantity: safeBigIntToNumber(line.quantity, "kaspi.qty"),
+							unitPriceTiyn: safeBigIntToNumber(
+								line.unitPriceKopecks,
+								"kaspi.unitPriceTiyn",
+							),
+							totalTiyn: safeBigIntToNumber(
+								line.netKopecks,
+								"kaspi.totalTiyn",
+							),
+						})),
+					}
+				: {}),
+		};
+
+		const data = await this.requestKaspi(
+			input.organizationId,
+			"POST",
+			"/qr/create",
+			payload,
+			input.idempotencyKeyUuidV7,
+		);
+
+		const dataNode = isPlainRecord(data.data) ? data.data : data;
+		const providerPaymentId =
+			readStringProp(dataNode, "qrPaymentId") ??
+			readStringProp(dataNode, "transactionId") ??
+			readStringProp(dataNode, "id");
+		const qrPayload =
+			readStringProp(dataNode, "qrToken") ??
+			readStringProp(dataNode, "qrPayload");
+		const confirmationUrl =
+			readStringProp(dataNode, "paymentUrl") ??
+			readStringProp(dataNode, "paymentLink") ??
+			qrPayload ??
+			"";
+
+		if (!providerPaymentId || !confirmationUrl) {
+			throw new AcquiringGatewayError(
+				"kaspi",
+				"ACQUIRING_INVALID_RESPONSE",
+				"Kaspi Pay не вернул qrPaymentId или paymentUrl.",
+				502,
+			);
+		}
+
+		const ttlSec = input.ttlSeconds ?? 300;
+		return {
+			providerCode: "kaspi",
+			providerPaymentId,
+			orderNumber: input.orderNumber,
+			confirmationUrl,
+			...(qrPayload ? { qrPayload, qrcId: providerPaymentId } : {}),
+			expiresAtIso: new Date(Date.now() + ttlSec * 1000).toISOString(),
+			fiscalReceiptTransmittedToProvider: transmitReceipt,
+			rawProviderStatus:
+				readStringProp(dataNode, "status") ?? "QRTokenCreated",
+		};
+	}
+
+	async checkPaymentStatus(
+		input: AcquiringCheckStatusInput,
+	): Promise<AcquiringPaymentStatusResult> {
+		const data = await this.requestKaspi(
+			input.organizationId,
+			"GET",
+			`/payment/status/${encodeURIComponent(input.providerPaymentId)}`,
+		);
+		const node = isPlainRecord(data.data) ? data.data : data;
+		const rawStatus = readStringProp(node, "status") ?? "Wait";
+		const amountTiyn =
+			readBigIntProp(node, "amountTiyn") ??
+			(readStringProp(node, "amountKzt")
+				? parseDecimalStringToKopecksBigInt(
+						readStringProp(node, "amountKzt") ?? "0",
+					)
+				: 0n);
+
+		return {
+			providerCode: "kaspi",
+			providerPaymentId: input.providerPaymentId,
+			status: mapKaspiStatusToNormalized(rawStatus),
+			paidKopecks: amountTiyn,
+			rawStatus,
+		};
+	}
+
+	async refundPayment(
+		input: AcquiringRefundInput,
+	): Promise<AcquiringRefundResult> {
+		assertPositiveKopecksBigInt(input.refundKopecks, "refundKopecks");
+		const amountTiyn = safeBigIntToNumber(
+			input.refundKopecks,
+			"kaspi.refundTiyn",
+		);
+		const data = await this.requestKaspi(
+			input.organizationId,
+			"POST",
+			"/payment/return",
+			{
+				merchantId: this.config.merchantId.trim(),
+				transactionId: input.providerPaymentId,
+				amountTiyn,
+				amountKzt: formatKopecksDecimalString(input.refundKopecks),
+				reason: input.reason.slice(0, 200),
+			},
+			input.idempotencyKeyUuidV7,
+		);
+
+		const node = isPlainRecord(data.data) ? data.data : data;
+		const rawStatus = (readStringProp(node, "status") ?? "Returned").toLowerCase();
+		const accepted =
+			rawStatus === "returned" ||
+			rawStatus === "refunded" ||
+			rawStatus === "processed" ||
+			rawStatus === "success";
+
+		return {
+			providerCode: "kaspi",
+			providerRefundId:
+				readStringProp(node, "returnOperationId") ??
+				readStringProp(node, "refundId") ??
+				input.idempotencyKeyUuidV7,
+			status: accepted ? "succeeded" : "rejected",
+			refundKopecks: input.refundKopecks,
+			fiscalReceiptTransmittedToProvider: isAcquirerFiscalizing(
+				input.fiscalizationOwner,
+			),
+			message: accepted
+				? "Возврат в Kaspi Pay подтверждён."
+				: "Возврат в Kaspi Pay отклонён.",
+		};
+	}
+
+	async verifyAndParseWebhook(
+		input: AcquiringWebhookVerifyInput,
+	): Promise<AcquiringWebhookVerifiedEvent> {
+		const sigHeader = readHeaderCaseInsensitive(
+			input.headers,
+			"x-kaspi-signature",
+		);
+		if (!sigHeader) {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				"Отсутствует заголовок X-Kaspi-Signature.",
+				401,
+			);
+		}
+		const cleanedSig = sigHeader.replace(/^sha256=/i, "").trim().toLowerCase();
+		if (!/^[0-9a-f]{64}$/.test(cleanedSig)) {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				"Некорректный формат подписи Kaspi Pay.",
+				401,
+			);
+		}
+		const expectedHex = computeKaspiWebhookSignatureHex(
+			input.rawBodyBuffer,
+			this.config.webhookSecret,
+		);
+		const expectedBuf = Buffer.from(expectedHex, "hex");
+		const actualBuf = Buffer.from(cleanedSig, "hex");
+		if (
+			expectedBuf.length !== actualBuf.length ||
+			!crypto.timingSafeEqual(expectedBuf, actualBuf)
+		) {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				"Неверная HMAC-SHA256 подпись Kaspi Pay.",
+				401,
+			);
+		}
+
+		const body = input.parsedBody;
+		const providerPaymentId =
+			readStringProp(body, "qrPaymentId") ??
+			readStringProp(body, "transactionId") ??
+			readStringProp(body, "id") ??
+			"";
+		if (!providerPaymentId) {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				"Отсутствует идентификатор транзакции Kaspi Pay.",
+				401,
+				"ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+
+		const metadata = isPlainRecord(body.metadata) ? body.metadata : undefined;
+		const payloadOrgId =
+			(metadata ? readStringProp(metadata, "organizationId") : undefined) ??
+			readStringProp(body, "organizationId");
+		if (
+			input.expectedOrganizationId &&
+			payloadOrgId &&
+			payloadOrgId !== input.expectedOrganizationId
+		) {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				"Уведомление Kaspi Pay принадлежит другой организации.",
+				403,
+			);
+		}
+
+		const rawStatus = readStringProp(body, "status") ?? "";
+		const lowerStatus = rawStatus.toLowerCase();
+		let eventType: AcquiringWebhookEventType;
+		if (lowerStatus === "processed" || lowerStatus === "captured") {
+			eventType = "succeeded";
+		} else if (lowerStatus === "returned" || lowerStatus === "refunded") {
+			eventType = "refunded";
+		} else if (
+			lowerStatus === "cancelled" ||
+			lowerStatus === "canceled" ||
+			lowerStatus === "error"
+		) {
+			eventType = "canceled";
+		} else {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				`Неподдерживаемый статус Kaspi Pay: ${rawStatus || "empty"}.`,
+				401,
+				"ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+
+		const amountTiyn =
+			readBigIntProp(body, "amountTiyn") ??
+			(readStringProp(body, "amountKzt")
+				? parseDecimalStringToKopecksBigInt(
+						readStringProp(body, "amountKzt") ?? "0",
+					)
+				: 0n);
+		if (amountTiyn <= 0n) {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				"Некорректная сумма платежа в уведомлении Kaspi Pay.",
+				401,
+				"ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+
+		return {
+			providerCode: "kaspi",
+			providerPaymentId,
+			...(readStringProp(body, "externalOrderId")
+				? { orderNumber: readStringProp(body, "externalOrderId") }
+				: {}),
+			eventType,
+			amountKopecks: amountTiyn,
+			...(eventType === "refunded" ? { refundedKopecks: amountTiyn } : {}),
+			...(payloadOrgId ? { organizationId: payloadOrgId } : {}),
+			occurredAtIso: new Date().toISOString(),
+			rawStatus,
+		};
+	}
+
+	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+		const startedAt = Date.now();
+		try {
+			await this.requestKaspi("probe", "GET", "/health");
+			return {
+				ok: true,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				humanMessageRu: "Связь с Kaspi Pay работает",
+			};
+		} catch (err: unknown) {
+			return {
+				ok: false,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				humanMessageRu: "Не удалось подключиться к шлюзу Kaspi Pay",
+				errorCode:
+					err instanceof AcquiringGatewayError ? err.code : "ACQUIRING_HTTP_ERROR",
+			};
+		}
+	}
+}

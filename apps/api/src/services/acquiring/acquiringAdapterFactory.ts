@@ -16,6 +16,10 @@ import {
 	normalizeFiscalizationOwner,
 } from "./acquiringProviderAdapter.js";
 import { AlfaBankAdapter, type AlfaBankAdapterConfig } from "./alfaBankAdapter.js";
+import { ClickUzAdapter, type ClickUzAdapterConfig } from "./clickUzAdapter.js";
+import { KaspiPayAdapter, type KaspiPayAdapterConfig } from "./kaspiPayAdapter.js";
+import { PaymeUzAdapter, type PaymeUzAdapterConfig } from "./paymeUzAdapter.js";
+import { StripeAdapter, type StripeAdapterConfig } from "./stripeAdapter.js";
 import { TbankEacqAdapter, type TbankEacqAdapterConfig } from "./tbankEacqAdapter.js";
 import { TochkaBankAdapter, type TochkaBankAdapterConfig } from "./tochkaBankAdapter.js";
 import { YookassaV3Adapter, type YookassaV3AdapterConfig } from "./yookassaV3Adapter.js";
@@ -26,7 +30,11 @@ export type AcquiringProviderSpecificConfig =
 	| ({ readonly providerCode: "tbank" } & TbankEacqAdapterConfig)
 	| ({ readonly providerCode: "yookassa" } & YookassaV3AdapterConfig)
 	| ({ readonly providerCode: "alfa" } & AlfaBankAdapterConfig)
-	| ({ readonly providerCode: "tochka" } & TochkaBankAdapterConfig);
+	| ({ readonly providerCode: "tochka" } & TochkaBankAdapterConfig)
+	| ({ readonly providerCode: "stripe" } & StripeAdapterConfig)
+	| ({ readonly providerCode: "kaspi" } & KaspiPayAdapterConfig)
+	| ({ readonly providerCode: "payme" } & PaymeUzAdapterConfig)
+	| ({ readonly providerCode: "click" } & ClickUzAdapterConfig);
 
 export interface ResolvedClinicAcquiringContext {
 	readonly providerCode: AcquiringProviderCode;
@@ -46,6 +54,18 @@ const ACQUIRING_SETTING_KEYS = [
 	"finance.acquiring.tochka.merchant_id",
 	"finance.acquiring.tochka.account_id",
 	"finance.acquiring.tochka.base_url",
+	"finance.acquiring.stripe.base_url",
+	"finance.acquiring.stripe.mode",
+	"finance.acquiring.kaspi.merchant_id",
+	"finance.acquiring.kaspi.base_url",
+	"finance.acquiring.payme.merchant_id",
+	"finance.acquiring.payme.base_url",
+	"finance.acquiring.payme.default_package_code",
+	"finance.acquiring.click.service_id",
+	"finance.acquiring.click.merchant_id",
+	"finance.acquiring.click.merchant_user_id",
+	"finance.acquiring.click.base_url",
+	"finance.acquiring.click.default_package_code",
 ] as const;
 
 function readSettingStr(
@@ -102,6 +122,26 @@ export function createAcquiringProviderAdapter(
 			});
 		case "tochka":
 			return new TochkaBankAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "stripe":
+			return new StripeAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "kaspi":
+			return new KaspiPayAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "payme":
+			return new PaymeUzAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "click":
+			return new ClickUzAdapter({
 				...config,
 				...(mergedTransport ? { transport: mergedTransport } : {}),
 			});
@@ -255,6 +295,176 @@ export async function loadClinicAcquiringContextInTx(
 				...(userName ? { userName } : {}),
 				...(password ? { password } : {}),
 				webhookSecret,
+				...(baseUrl ? { baseUrl } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "stripe") {
+		const secretKey =
+			(await readOptionalSecret(tx, organizationId, "acquiring.stripe.secret_key")) ??
+			process.env.STRIPE_SECRET_KEY?.trim() ??
+			"";
+		const webhookSigningSecret =
+			(await readOptionalSecret(
+				tx,
+				organizationId,
+				"acquiring.stripe.webhook_secret",
+			)) ??
+			process.env.STRIPE_WEBHOOK_SECRET?.trim() ??
+			"";
+		const baseUrl =
+			readSettingStr(settingsMap, "finance.acquiring.stripe.base_url") ??
+			process.env.STRIPE_API_BASE_URL?.trim();
+		const rawMode = readSettingStr(settingsMap, "finance.acquiring.stripe.mode");
+		const integrationMode =
+			rawMode === "payment_intent" ? "payment_intent" : "checkout_session";
+		if (!secretKey || !webhookSigningSecret) {
+			throw new AcquiringConfigError(
+				"stripe",
+				"Stripe не подключён в настройках клиники.",
+			);
+		}
+		return {
+			providerCode,
+			fiscalizationOwner,
+			providerConfig: {
+				providerCode: "stripe",
+				secretKey,
+				webhookSigningSecret,
+				integrationMode,
+				...(baseUrl ? { baseUrl } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "kaspi") {
+		const apiKey =
+			(await readOptionalSecret(tx, organizationId, "acquiring.kaspi.api_key")) ??
+			process.env.KASPI_PAY_API_KEY?.trim() ??
+			"";
+		const merchantId =
+			readSettingStr(settingsMap, "finance.acquiring.kaspi.merchant_id") ??
+			(await readOptionalSecret(tx, organizationId, "acquiring.kaspi.merchant_id")) ??
+			process.env.KASPI_PAY_MERCHANT_ID?.trim() ??
+			"";
+		const webhookSecret =
+			(await readOptionalSecret(
+				tx,
+				organizationId,
+				"acquiring.kaspi.webhook_secret",
+			)) ??
+			process.env.KASPI_PAY_WEBHOOK_SECRET?.trim() ??
+			"";
+		const baseUrl =
+			readSettingStr(settingsMap, "finance.acquiring.kaspi.base_url") ??
+			process.env.KASPI_PAY_BASE_URL?.trim();
+		if (!apiKey || !merchantId || !webhookSecret) {
+			throw new AcquiringConfigError(
+				"kaspi",
+				"Kaspi Pay не подключён в настройках клиники.",
+			);
+		}
+		return {
+			providerCode,
+			fiscalizationOwner,
+			providerConfig: {
+				providerCode: "kaspi",
+				apiKey,
+				merchantId,
+				webhookSecret,
+				...(baseUrl ? { baseUrl } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "payme") {
+		const merchantId =
+			readSettingStr(settingsMap, "finance.acquiring.payme.merchant_id") ??
+			(await readOptionalSecret(tx, organizationId, "acquiring.payme.merchant_id")) ??
+			process.env.PAYME_MERCHANT_ID?.trim() ??
+			"";
+		const secretKey =
+			(await readOptionalSecret(tx, organizationId, "acquiring.payme.secret_key")) ??
+			process.env.PAYME_SECRET_KEY?.trim() ??
+			"";
+		const defaultPackageCode = readSettingStr(
+			settingsMap,
+			"finance.acquiring.payme.default_package_code",
+		);
+		const baseUrl =
+			readSettingStr(settingsMap, "finance.acquiring.payme.base_url") ??
+			process.env.PAYME_API_BASE_URL?.trim();
+		if (!merchantId || !secretKey) {
+			throw new AcquiringConfigError(
+				"payme",
+				"Payme не подключён в настройках клиники.",
+			);
+		}
+		return {
+			providerCode,
+			fiscalizationOwner,
+			providerConfig: {
+				providerCode: "payme",
+				merchantId,
+				secretKey,
+				...(defaultPackageCode ? { defaultPackageCode } : {}),
+				...(baseUrl ? { baseUrl } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "click") {
+		const serviceId =
+			readSettingStr(settingsMap, "finance.acquiring.click.service_id") ??
+			(await readOptionalSecret(tx, organizationId, "acquiring.click.service_id")) ??
+			process.env.CLICK_SERVICE_ID?.trim() ??
+			"";
+		const merchantId =
+			readSettingStr(settingsMap, "finance.acquiring.click.merchant_id") ??
+			(await readOptionalSecret(tx, organizationId, "acquiring.click.merchant_id")) ??
+			process.env.CLICK_MERCHANT_ID?.trim() ??
+			"";
+		const merchantUserId =
+			readSettingStr(settingsMap, "finance.acquiring.click.merchant_user_id") ??
+			(await readOptionalSecret(
+				tx,
+				organizationId,
+				"acquiring.click.merchant_user_id",
+			)) ??
+			process.env.CLICK_MERCHANT_USER_ID?.trim() ??
+			"";
+		const secretKey =
+			(await readOptionalSecret(tx, organizationId, "acquiring.click.secret_key")) ??
+			process.env.CLICK_SECRET_KEY?.trim() ??
+			"";
+		const defaultPackageCode = readSettingStr(
+			settingsMap,
+			"finance.acquiring.click.default_package_code",
+		);
+		const baseUrl =
+			readSettingStr(settingsMap, "finance.acquiring.click.base_url") ??
+			process.env.CLICK_API_BASE_URL?.trim();
+		if (!serviceId || !merchantId || !secretKey) {
+			throw new AcquiringConfigError(
+				"click",
+				"Click не подключён в настройках клиники.",
+			);
+		}
+		return {
+			providerCode,
+			fiscalizationOwner,
+			providerConfig: {
+				providerCode: "click",
+				serviceId,
+				merchantId,
+				merchantUserId,
+				secretKey,
+				...(defaultPackageCode ? { defaultPackageCode } : {}),
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
 			},

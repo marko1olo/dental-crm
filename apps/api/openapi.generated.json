@@ -245,7 +245,59 @@
                   "isAdvanceDeposit": {
                     "type": {}
                   },
-                  "fiscalizationOwner": {}
+                  "fiscalizationOwner": {},
+                  "receiptLines": {
+                    "type": {},
+                    "items": {
+                      "type": {},
+                      "properties": {
+                        "lineId": {
+                          "type": {},
+                          "minLength": {},
+                          "maxLength": {}
+                        },
+                        "name": {
+                          "type": {},
+                          "minLength": {},
+                          "maxLength": {}
+                        },
+                        "quantity": {
+                          "type": {},
+                          "exclusiveMinimum": {}
+                        },
+                        "unitPriceKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "netKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "vatRate": {
+                          "type": {},
+                          "minLength": {},
+                          "maxLength": {}
+                        },
+                        "ikpuCode17": {
+                          "type": {},
+                          "maxLength": {}
+                        },
+                        "packageCode": {
+                          "type": {},
+                          "maxLength": {}
+                        }
+                      },
+                      "required": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ],
+                      "additionalProperties": {}
+                    },
+                    "maxItems": {}
+                  }
                 },
                 "required": [
                   {},
@@ -287,7 +339,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:127",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:149",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -376,7 +428,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:282",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:318",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -438,7 +490,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:217",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:253",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.read"
       }
@@ -490,7 +542,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:356",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:392",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -528,7 +580,7 @@
           }
         },
         "x-dente-factory": "webhook_route",
-        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:413",
+        "x-dente-source": "apps/api/src/routes/acquiring/acquiringRoutes.ts:458",
         "x-dente-mounted": true
       }
     },
@@ -34297,6 +34349,431 @@
         "x-dente-permission": "settings.write"
       }
     },
+    "/api/integrations/calendar-sync/config": {
+      "get": {
+        "operationId": "get_api_integrations_calendar_sync_config",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "GET /api/integrations/calendar-sync/config",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:110",
+        "x-dente-mounted": true,
+        "x-dente-permission": "schedule.read"
+      },
+      "post": {
+        "operationId": "post_api_integrations_calendar_sync_config",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/calendar-sync/config",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "doctorUserId": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "provider": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "calendarUrl": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "username": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "passwordOrToken": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "zeroPhiMode": {
+                    "type": {}
+                  },
+                  "syncEnabled": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:139",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(schedule.write|settings.write)"
+      }
+    },
+    "/api/integrations/calendar-sync/feed-url": {
+      "get": {
+        "operationId": "get_api_integrations_calendar_sync_feed_url",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "GET /api/integrations/calendar-sync/feed-url",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:196",
+        "x-dente-mounted": true,
+        "x-dente-permission": "schedule.read"
+      }
+    },
+    "/api/integrations/calendar-sync/feed-url/rotate": {
+      "post": {
+        "operationId": "post_api_integrations_calendar_sync_feed_url_rotate",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/calendar-sync/feed-url/rotate",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "doctorUserId": {
+                    "type": {},
+                    "format": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:235",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(schedule.write|settings.write|schedule.read)"
+      }
+    },
+    "/api/integrations/calendar-sync/probe": {
+      "post": {
+        "operationId": "post_api_integrations_calendar_sync_probe",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/calendar-sync/probe",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "doctorUserId": {
+                    "type": {},
+                    "format": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:351",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(schedule.read|settings.write)"
+      }
+    },
+    "/api/integrations/calendar-sync/pull": {
+      "post": {
+        "operationId": "post_api_integrations_calendar_sync_pull",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/calendar-sync/pull",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "doctorUserId": {
+                    "type": {},
+                    "format": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:310",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(schedule.write|settings.write)"
+      }
+    },
+    "/api/integrations/calendar-sync/push": {
+      "post": {
+        "operationId": "post_api_integrations_calendar_sync_push",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/calendar-sync/push",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "doctorUserId": {
+                    "type": {},
+                    "format": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:269",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(schedule.write|settings.write)"
+      }
+    },
     "/api/integrations/dadata-addresses": {
       "get": {
         "operationId": "get_api_integrations_dadata_addresses",
@@ -53547,7 +54024,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:348",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:557",
         "x-dente-mounted": true
       }
     },
@@ -53574,7 +54051,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:377",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:586",
         "x-dente-mounted": true
       }
     },
@@ -53601,7 +54078,7 @@
           }
         },
         "x-dente-factory": "public_route",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:314",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:523",
         "x-dente-mounted": true
       }
     },
@@ -61277,7 +61754,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:66",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:129",
         "x-dente-mounted": true,
         "x-dente-permission": "system.secrets.read"
       },
@@ -61379,7 +61856,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:80",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:143",
         "x-dente-mounted": true,
         "x-dente-permission": "system.secrets.write"
       }
@@ -61445,7 +61922,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:101",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:164",
         "x-dente-mounted": true,
         "x-dente-permission": "system.secrets.write"
       }
@@ -61487,7 +61964,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:126",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:189",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.read"
       },
@@ -61573,7 +62050,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:143",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:206",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -61670,7 +62147,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:175",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:237",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       },
@@ -61734,7 +62211,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:224",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:285",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -61787,7 +62264,122 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:251",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:312",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.read"
+      }
+    },
+    "/api/platform/webhooks/{id}/deliveries/{deliveryId}/retry": {
+      "post": {
+        "operationId": "post_api_platform_webhooks_by_idby_deliveries_by_deliveryIdby_retry",
+        "tags": [
+          "platform"
+        ],
+        "summary": "POST /api/platform/webhooks/{id}/deliveries/{deliveryId}/retry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:440",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.write"
+      }
+    },
+    "/api/platform/webhooks/{id}/dlq": {
+      "get": {
+        "operationId": "get_api_platform_webhooks_by_idby_dlq",
+        "tags": [
+          "platform"
+        ],
+        "summary": "GET /api/platform/webhooks/{id}/dlq",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:411",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.read"
       }
@@ -61857,7 +62449,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:272",
+        "x-dente-source": "apps/api/src/routes/v3b5/openPlatformRoutes.ts:333",
         "x-dente-mounted": true,
         "x-dente-permission": "settings.write"
       }
@@ -73906,6 +74498,45 @@
         "x-dente-source": "apps/api/src/routes/appointments/appointmentsMutationRoutes.ts:874",
         "x-dente-mounted": true,
         "x-dente-permission": "schedule.write"
+      }
+    },
+    "/api/schedule/caldav/feed/{token}": {
+      "get": {
+        "operationId": "get_api_schedule_caldav_feed_by_tokenby",
+        "tags": [
+          "schedule"
+        ],
+        "summary": "GET /api/schedule/caldav/feed/{token}",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "minLength": {},
+              "maxLength": {}
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/integrations/calendarSyncRoutes.ts:378",
+        "x-dente-mounted": true
       }
     },
     "/api/schedule/clipboard-items": {
@@ -97440,15 +98071,15 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1160,
-    "totalOperations": 1679,
-    "uniquePaths": 1428,
+    "scannedRouteFiles": 1161,
+    "totalOperations": 1689,
+    "uniquePaths": 1437,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 506,
-      "tenant_mutation": 626,
-      "stream_route": 297,
-      "public_route": 217,
+      "tenant_query": 509,
+      "tenant_mutation": 627,
+      "stream_route": 302,
+      "public_route": 218,
       "webhook_route": 30,
       "websocket_upgrade": 3,
       "raw_http": 0

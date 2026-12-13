@@ -1,0 +1,53 @@
+{
+	"name": "DENTE CRM -> Битрикс24: Передача сделок, визитов и возвратов",
+	"recipeId": "bitrix24-dente-webhooks-v1",
+	"targetSystem": "bitrix24",
+	"version": "1.0.0",
+	"denteWebhookSubscription": {
+		"name": "Битрикс24 CRM Мост",
+		"eventTypes": [
+			"patient.created",
+			"appointment.created",
+			"appointment.status_changed",
+			"payment.completed",
+			"payment.refunded"
+		],
+		"allowClinicalDiagnoses": false,
+		"signatureHeader": "X-Dente-Signature",
+		"signatureAlgorithm": "HMAC-SHA256"
+	},
+	"nodes": [
+		{
+			"id": "trigger_dente",
+			"name": "DENTE CRM Trigger",
+			"type": "n8n-nodes-dente.denteTrigger",
+			"typeVersion": 1,
+			"parameters": {
+				"events": [
+					"patient.created",
+					"appointment.created",
+					"appointment.status_changed",
+					"payment.completed",
+					"payment.refunded"
+				]
+			}
+		},
+		{
+			"id": "bitrix_deal_update",
+			"name": "Битрикс24: crm.deal.update",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 4,
+			"parameters": {
+				"method": "POST",
+				"url": "https://{{$env.BITRIX24_PORTAL}}.bitrix24.ru/rest/{{$env.BITRIX24_USER_ID}}/{{$env.BITRIX24_WEBHOOK_KEY}}/crm.deal.update.json",
+				"sendBody": true,
+				"jsonBody": "={{ { id: $json.data.externalDealId, fields: { STAGE_ID: $json.eventType === 'payment.completed' ? 'WON' : ($json.eventType === 'payment.refunded' ? 'LOSE' : 'EXECUTING'), COMMENTS: 'Событие DENTE: ' + $json.eventType + ' (' + $json.eventId + ')' } } }}"
+			}
+		}
+	],
+	"connections": {
+		"DENTE CRM Trigger": {
+			"main": [[{ "node": "Битрикс24: crm.deal.update", "type": "main", "index": 0 }]]
+		}
+	}
+}

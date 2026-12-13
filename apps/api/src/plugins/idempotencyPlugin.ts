@@ -108,6 +108,7 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/payments\/sberbank\/pos\/webhook$/,
 	/^\/api\/payments\/sberbank\/qr\/webhook$/,
 	/^\/api\/payments\/sberpos\/webhook$/,
+	/^\/api\/acquiring\/webhooks\/.+$/,
 	/^\/api\/sberbank\/webhook$/,
 	/^\/api\/sbp\/webhook$/,
 	/^\/api\/billing\/sbp\/webhook$/,

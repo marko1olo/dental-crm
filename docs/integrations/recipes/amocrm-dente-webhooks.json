@@ -1,0 +1,79 @@
+{
+	"name": "DENTE CRM -> amoCRM: Синхронизация записей, планов лечения и оплат",
+	"recipeId": "amocrm-dente-webhooks-v1",
+	"targetSystem": "amocrm",
+	"version": "1.0.0",
+	"denteWebhookSubscription": {
+		"name": "amoCRM Интеграция",
+		"eventTypes": [
+			"appointment.created",
+			"appointment.status_changed",
+			"treatment_plan.approved",
+			"payment.completed"
+		],
+		"allowClinicalDiagnoses": false,
+		"signatureHeader": "X-Dente-Signature",
+		"signatureAlgorithm": "HMAC-SHA256"
+	},
+	"nodes": [
+		{
+			"id": "trigger_dente",
+			"name": "DENTE CRM Trigger",
+			"type": "n8n-nodes-dente.denteTrigger",
+			"typeVersion": 1,
+			"parameters": {
+				"events": [
+					"appointment.created",
+					"appointment.status_changed",
+					"treatment_plan.approved",
+					"payment.completed"
+				]
+			}
+		},
+		{
+			"id": "switch_event",
+			"name": "Маршрутизация по событию",
+			"type": "n8n-nodes-base.switch",
+			"typeVersion": 3,
+			"parameters": {
+				"propertyName": "={{$json.eventType}}",
+				"rules": [
+					{ "value": "appointment.created", "output": 0 },
+					{ "value": "treatment_plan.approved", "output": 1 },
+					{ "value": "payment.completed", "output": 2 }
+				]
+			}
+		},
+		{
+			"id": "amocrm_upsert_lead",
+			"name": "amoCRM: Обновить воронку сделки",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 4,
+			"parameters": {
+				"method": "PATCH",
+				"url": "https://{{$env.AMOCRM_SUBDOMAIN}}.amocrm.ru/api/v4/leads",
+				"authentication": "predefinedCredentialType",
+				"sendHeaders": true,
+				"headerParameters": {
+					"parameters": [
+						{ "name": "Authorization", "value": "Bearer {{$env.AMOCRM_ACCESS_TOKEN}}" }
+					]
+				},
+				"sendBody": true,
+				"jsonBody": "={{ [{ id: $json.data.externalLeadId, status_id: $json.eventType === 'payment.completed' ? 142 : 42001001, price: Math.trunc(($json.data.amountKopecks || 0) / 100) }] }}"
+			}
+		}
+	],
+	"connections": {
+		"DENTE CRM Trigger": {
+			"main": [[{ "node": "Маршрутизация по событию", "type": "main", "index": 0 }]]
+		},
+		"Маршрутизация по событию": {
+			"main": [
+				[{ "node": "amoCRM: Обновить воронку сделки", "type": "main", "index": 0 }],
+				[{ "node": "amoCRM: Обновить воронку сделки", "type": "main", "index": 0 }],
+				[{ "node": "amoCRM: Обновить воронку сделки", "type": "main", "index": 0 }]
+			]
+		}
+	}
+}

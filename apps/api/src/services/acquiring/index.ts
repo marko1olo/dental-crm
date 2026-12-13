@@ -4,4 +4,8 @@ export * from "./tbankEacqAdapter.js";
 export * from "./yookassaV3Adapter.js";
 export * from "./alfaBankAdapter.js";
 export * from "./tochkaBankAdapter.js";
+export * from "./stripeAdapter.js";
+export * from "./kaspiPayAdapter.js";
+export * from "./paymeUzAdapter.js";
+export * from "./clickUzAdapter.js";
 export * from "./acquiringGatewayService.js";

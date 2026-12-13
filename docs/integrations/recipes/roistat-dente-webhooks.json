@@ -1,0 +1,51 @@
+{
+	"name": "DENTE CRM -> Roistat: Сквозная аналитика выручки и возвратов по источникам",
+	"recipeId": "roistat-dente-webhooks-v1",
+	"targetSystem": "roistat",
+	"version": "1.0.0",
+	"denteWebhookSubscription": {
+		"name": "Roistat Сквозная аналитика",
+		"eventTypes": [
+			"lead.stage_changed",
+			"appointment.created",
+			"payment.completed",
+			"payment.refunded"
+		],
+		"allowClinicalDiagnoses": false,
+		"signatureHeader": "X-Dente-Signature",
+		"signatureAlgorithm": "HMAC-SHA256"
+	},
+	"nodes": [
+		{
+			"id": "trigger_dente",
+			"name": "DENTE CRM Trigger",
+			"type": "n8n-nodes-dente.denteTrigger",
+			"typeVersion": 1,
+			"parameters": {
+				"events": [
+					"lead.stage_changed",
+					"appointment.created",
+					"payment.completed",
+					"payment.refunded"
+				]
+			}
+		},
+		{
+			"id": "roistat_order_sync",
+			"name": "Roistat: Отправка заказа и выручки",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 4,
+			"parameters": {
+				"method": "POST",
+				"url": "https://cloud.roistat.com/api/v1/project/integration/order/add?project={{$env.ROISTAT_PROJECT_ID}}&key={{$env.ROISTAT_API_KEY}}",
+				"sendBody": true,
+				"jsonBody": "={{ [{ id: $json.data.orderId || $json.data.appointmentId || $json.eventId, name: 'Визит в клинику DENTE', date_create: $json.occurredAt, status: $json.eventType === 'payment.completed' ? 'paid' : ($json.eventType === 'payment.refunded' ? 'canceled' : 'in_progress'), roistat: $json.data.roistatVisit || $json.data.utmSource || 'direct', price: String(($json.data.amountKopecks || 0) / 100) }] }}"
+			}
+		}
+	],
+	"connections": {
+		"DENTE CRM Trigger": {
+			"main": [[{ "node": "Roistat: Отправка заказа и выручки", "type": "main", "index": 0 }]]
+		}
+	}
+}

@@ -22,6 +22,7 @@ import {
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
+	countryFiscalCodes,
 	fiscalReceiptQueue,
 	invoiceItems,
 	patientInvoices,
@@ -116,6 +117,7 @@ export interface CreateAcquiringPaymentInput {
 	readonly fiscalizationOwnerOverride?: FiscalizationOwner | undefined;
 	readonly idempotencyKeyUuidV7: string;
 	readonly originHeader?: string | undefined;
+	readonly receiptLinesOverride?: readonly AcquiringReceiptLineInput[] | undefined;
 }
 
 export interface CreateAcquiringPaymentOutput {
@@ -576,6 +578,8 @@ export async function createAcquiringPaymentLinkService(
 							allowCheckDiscount: invoiceItems.allowCheckDiscount,
 							catalogFiscalCategory: serviceCatalogItems.fiscalCategory,
 							catalogVatOverride: serviceCatalogItems.vatRateOverride,
+							uzFiscalCode: countryFiscalCodes.fiscalCode,
+							uzPackageCode: countryFiscalCodes.packageCode,
 						})
 						.from(invoiceItems)
 						.leftJoin(
@@ -583,6 +587,14 @@ export async function createAcquiringPaymentLinkService(
 							and(
 								eq(invoiceItems.priceListItemId, serviceCatalogItems.id),
 								eq(serviceCatalogItems.organizationId, input.organizationId),
+							),
+						)
+						.leftJoin(
+							countryFiscalCodes,
+							and(
+								eq(countryFiscalCodes.serviceCatalogItemId, invoiceItems.priceListItemId),
+								eq(countryFiscalCodes.organizationId, input.organizationId),
+								eq(countryFiscalCodes.countryCode, "UZ"),
 							),
 						)
 						.where(
@@ -645,6 +657,8 @@ export async function createAcquiringPaymentLinkService(
 							allowCheckDiscount: row.allowCheckDiscount,
 							vatRate: resolvedTax.vatRate,
 							isMedicalArt149: resolvedTax.vatRate === "vat_none",
+							uzFiscalCode: row.uzFiscalCode ?? undefined,
+							uzPackageCode: row.uzPackageCode ?? undefined,
 						};
 					})
 				: [
@@ -660,8 +674,23 @@ export async function createAcquiringPaymentLinkService(
 							allowCheckDiscount: true,
 							vatRate: "vat_none" as const,
 							isMedicalArt149: true,
+							uzFiscalCode: undefined,
+							uzPackageCode: undefined,
 						},
 					];
+
+		const uzByLineId = new Map<
+			string,
+			{ readonly ikpuCode17?: string | undefined; readonly packageCode?: string | undefined }
+		>();
+		for (const item of mixedItems) {
+			if (item.uzFiscalCode || item.uzPackageCode) {
+				uzByLineId.set(item.lineId, {
+					ikpuCode17: item.uzFiscalCode,
+					packageCode: item.uzPackageCode,
+				});
+			}
+		}
 
 		const mixedSplit = splitMixedVatReceiptBigInt({
 			items: mixedItems,
@@ -675,13 +704,24 @@ export async function createAcquiringPaymentLinkService(
 			},
 		});
 
-		const receiptLines: AcquiringReceiptLineInput[] = fromHamiltonMixedLines(
-			mixedSplit.lines,
-			{
-				paymentMethod: input.isAdvanceDeposit ? "advance" : "full_payment",
-				paymentSubject: input.isAdvanceDeposit ? "payment" : "service",
-			},
-		);
+		const baseReceiptLines = fromHamiltonMixedLines(mixedSplit.lines, {
+			paymentMethod: input.isAdvanceDeposit ? "advance" : "full_payment",
+			paymentSubject: input.isAdvanceDeposit ? "payment" : "service",
+		}).map((line) => {
+			const uz = uzByLineId.get(line.lineId);
+			return uz
+				? {
+						...line,
+						...(uz.ikpuCode17 ? { ikpuCode17: uz.ikpuCode17 } : {}),
+						...(uz.packageCode ? { packageCode: uz.packageCode } : {}),
+					}
+				: line;
+		});
+
+		const receiptLines: AcquiringReceiptLineInput[] =
+			input.receiptLinesOverride && input.receiptLinesOverride.length > 0
+				? [...input.receiptLinesOverride]
+				: baseReceiptLines;
 
 		return {
 			kind: "ready" as const,
@@ -1271,6 +1311,41 @@ function extractRawWebhookCandidatePaymentId(
 	if (provider === "alfa") {
 		return readStringProp(parsedBody, "mdOrder") ?? readStringProp(parsedBody, "orderId");
 	}
+	if (provider === "stripe") {
+		const dataObj = isPlainRecord(parsedBody.data) ? parsedBody.data : undefined;
+		const obj = dataObj && isPlainRecord(dataObj.object) ? dataObj.object : undefined;
+		if (!obj) return undefined;
+		const eventType = readStringProp(parsedBody, "type") ?? "";
+		return eventType === "charge.refunded"
+			? readStringProp(obj, "payment_intent") ?? readStringProp(obj, "id")
+			: readStringProp(obj, "id") ?? readStringProp(obj, "payment_intent");
+	}
+	if (provider === "kaspi") {
+		return (
+			readStringProp(parsedBody, "qrPaymentId") ??
+			readStringProp(parsedBody, "transactionId") ??
+			readStringProp(parsedBody, "id")
+		);
+	}
+	if (provider === "payme") {
+		const params = isPlainRecord(parsedBody.params) ? parsedBody.params : undefined;
+		if (!params) return undefined;
+		const account = isPlainRecord(params.account) ? params.account : undefined;
+		return (
+			readStringProp(params, "id") ??
+			(account ? readStringProp(account, "order_id") : undefined)
+		);
+	}
+	if (provider === "click") {
+		const clickTransId = parsedBody.click_trans_id;
+		if (typeof clickTransId === "string" && clickTransId.trim()) {
+			return clickTransId.trim();
+		}
+		if (typeof clickTransId === "number") {
+			return String(clickTransId);
+		}
+		return readStringProp(parsedBody, "merchant_trans_id");
+	}
 	// tochka: may arrive as JSON or JWS payload
 	const dataObj = isPlainRecord(parsedBody.Data) ? parsedBody.Data : parsedBody;
 	const direct =
@@ -1291,7 +1366,11 @@ function extractRawWebhookCandidatePaymentId(
 					readStringProp(inner, "qrcId")
 				);
 			}
-		} catch {
+		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err) },
+				"Failed to decode JWT payload in acquiring webhook extraction",
+			);
 			return undefined;
 		}
 	}
