@@ -18,18 +18,17 @@
   - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
-  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`patientsApi.ts` + UI Kit 2.0 `124→0` + 6 UI-фиксов, `244/244` PASS, `web tsc=0`, `2× flash ACCEPT`) — **`✅ DONE`**!
-- **🔒 СЕЙЧАС В РАБОТЕ (`5/6` кодовых слотов + 1 майнер чатов — СТОП-ЗОНЫ!):**
+  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (`525e4b6ec9`), **`H-9` (`W10`)** (`299d27fe2f`), **`H-24` (`W50`)** (`aggregatorsBooking6G` `5/5 PASS`, `api tsc=0`, `openapi:check=0`), **`Dentist-Chats-Verbatim-Miner`** (`DENTIST_CHATS_PAIN_MINING_VERBATIM_DOSSIER.md`) — **`✅ DONE`**!
+- **🔒 СЕЙЧАС В РАБОТЕ (`5/6` кодовых слотов — СТОП-ЗОНЫ!):**
   - `H-7` (`f73732ef`: `W08` `settings/` & `settings-onboarding/`)
-  - `H-24` (`3c7aaaf8`: `W50` Агрегаторы Яндекс Карты/Медицина, 2ГИС, СберЗдоровье, НаПоправку)
+  - `H-10` (`6353420a`: `W11` `imaging/`, `diagnostics/`, `photography/`)
   - `H-30` (`ff22f379`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay`)
   - `H-33 P1` (`6ecbbd95`: `W61` Фаза 1 — CSV/charts/A4 PDF/scale, доработка по `REJECT` `aff05e87`)
   - `W07-R / H-34 UI` (`3c58acf5`: `#schedule` редизайн единым каноном карточек и шкалы времени)
-  - `Dentist-Chats-Verbatim-Miner` (`36f695a9`: полный дословный дамп `stomat_bot.db` + `endo_bot.db` + ветка Татьяны)
 - **🟡 PARTIAL (код/UI DONE, остался только DDL-хвост):**
   - `H-15` (`W21` — `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `offlineMergeReconcilerService` + `OfflineConflictResolutionDialog` в `main`; остаётся DDL `0345_sync_outbox_tombstones_and_backfill.sql` + `syncTombstonesService`/`mediaBackfillWorker`)
 - **🟢 СВОБОДНЫ В ОЧЕРЕДИ ЗАПУСКА (`⏳ OPEN`, без коллизий DDL брать строго по порядку из `00_MASTER_EXECUTION_ORDER.md`!):**
-  1. *Сразу на ближайшие свободные слоты (0 DDL):* **`H-33 Фаза 2`** (сразу после `H-7`), **`H-24`** (`W50` Агрегаторы), **`H-26`** (`W52` CalDAV/Payme/Click/n8n), **`H-28`** (`W53+W55` L0 Self-Heal + `dente-diag.zip` после `H-7`), **`H-10`** (`W11`), **`H-11`** (`W12A/B/C`), **`H-12`** (`W13+W14`), **`H-17`** (`W23A/B/C`), **`H-18`** (`W25`), **`H-4..H-6`** (`W06B–D`).
+  1. *Сразу на ближайшие свободные слоты (0 DDL):* **`H-33 Фаза 2`** (сразу после `H-7`), **`H-26`** (`W52` CalDAV/Payme/Click/Kaspi/Stripe/n8n — следующий запуск на слот `H-24`), **`H-28`** (`W53+W55` L0 Self-Heal + `dente-diag.zip` после `H-7`), **`H-11`** (`W12A/B/C`), **`H-12`** (`W13+W14`), **`H-17`** (`W23A/B/C`), **`H-18`** (`W25`), **`H-4..H-6`** (`W06B–D`).
   2. *Затем DDL-волны строго по 1 слоту на DDL-вершину (`0344+`):* `W18` (`0344`) → `H-15 tail` (`0345`) → `H-19A..F` (`W32–W37`) → `H-34 P2` (`W62` Пн–Вс графики/отпуска), `H-35` (`W63/W47` Склад ⇄ У кресел), `H-36` (`W64` СФР/премии/налоги), `H-37` (`W65` после `W57C`) → `H-31 + H-32` (`W58–W60`) → `H-20A..F` (`W38–W48`) → финал **`H-2`/`H-3`/`W30`/`W31`**!
 
 ---
@@ -96,7 +95,7 @@
 - **Скоуп:** `apps/web/src/components/patients/**`, `apps/web/src/services/patientsApi.ts`, `apps/web/src/styles/modules/mobile-patients-list.css`, `docs/proofs/w10-patients-uikit/`.
 - **DoD:** `0` прямых `fetch`, `0` raw в `patients/`, 6Г-тест сохранности черновика + `244/244` тестов + `web tsc = 0` + `8/8` `4-State PNG` + **`2× flash ACCEPT`**.
 
-### Карточка `H-10` · ⏳ OPEN · UI Kit 2.0 `imaging/`, `diagnostics/` & `photography/` (`W11` без `radiology/` и `PhotoTriageBadge.tsx`)
+### Карточка `H-10` · 🔒 IN PROGRESS (`6353420a`) · UI Kit 2.0 `imaging/`, `diagnostics/` & `photography/` (`W11` без `radiology/` и `PhotoTriageBadge.tsx`)
 - **Том-опора:** [`08A` (`W11`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08A_RELEASE_WAVES_ECHELON_1_2_HYGIENE_AND_UI_KIT.md)
 - **Скоуп:** `apps/web/src/components/imaging/**`, `apps/web/src/components/diagnostics/**`, `apps/web/src/components/photography/**` (не ломая `PhotoTriageBadge.tsx` и `usePhotoProtocolUpload.ts` из `c10203ed19`!).
 - **Цель:** Заменить `~280` raw контролов на Darkroom UI Kit 2.0, перевести `fetch` в клиенты с `AbortController`, проверить `URL.revokeObjectURL` на всех unmount и `check:med-device-redlines = EXIT 0`.
@@ -178,7 +177,7 @@
 - **Ключевые инварианты:** `Wazzup24` `PATCH /v3/webhooks` + `POST /v3/message` с `crmMessageId` (обработка `400 repeatedCrmMessageId` как идемпотентного успеха!), TX-split (`0` PG TX на внешнем HTTP), анти-бан jitter 12–25с + `isQuietHoursInClinicTz`, `41-ФЗ`/`152-ФЗ` + `clinicalSecrecyPatterns` (`0` диагнозов!), `rfMessengersOnly`.
 - **DoD:** 6Г-тест отправки, дедупликации `repeatedCrmMessageId`, блокировки диагноза и тихих часов = **`46/46 PASS`**.
 
-### Карточка `H-24` · ⏳ OPEN · Агрегаторы и Карты: Яндекс Карты / Яндекс Медицина (YML + Booking API) + 2ГИС + СберЗдоровье + НаПоправку (`W50`)
+### Карточка `H-24` · ✅ DONE (`W50`) · Агрегаторы и Карты: Яндекс Карты / Яндекс Медицина (YML + Booking API) + 2ГИС + СберЗдоровье + НаПоправку + iDoctor.kz + 103.by (`5/5` 6Г-тестов PASS, `api tsc = 0`, `openapi:check = 0`, `backend-rot = 0`, `doors = OK`)
 - **Том-опора:** [`08H` (Раздел 4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)
 - **Скоуп:** `apps/api/src/routes/integrations/aggregators/{aggregatorSlotCoordinator,yandexMapsBookingAdapter,yandexMedicineYmlFeed,twoGisBookingAdapter,sberHealthAdapter,naPopravkuAdapter}.ts`, `apps/api/src/routes/integrations/aggregators/__tests__/aggregatorsBooking6G.test.ts`.
 - **Ключевые инварианты:** `FOR UPDATE SKIP LOCKED` против двойной записи на 1 слот, `0` ПДн пациентов в YML/публичном фиде, обязательный учёт фактов записи для Яндекс Карт (требование апр. 2025), UTM-атрибут `acquisitionChannel` и синхронизация статусов `no_show`/`canceled` (чтобы клиника не платила комиссию за неявки!).

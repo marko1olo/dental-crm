@@ -32789,6 +32789,1274 @@
         "x-dente-permission": "anyOf(patients.read|finance.read|clinical.read)"
       }
     },
+    "/api/integrations/aggregators/events/slot-clicked": {
+      "post": {
+        "operationId": "post_api_integrations_aggregators_events_slot_clicked",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/aggregators/events/slot-clicked",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "channel": {
+                    "type": {}
+                  },
+                  "clinicExternalId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctorId": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "slotStartsAt": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "slotEndsAt": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "serviceId": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "clickId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "yandexBusinessPaidContract": {
+                    "type": {}
+                  },
+                  "utmSource": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "utmCampaign": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "utmMedium": {
+                    "type": {},
+                    "maxLength": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:392",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(schedule.write|settings.write)"
+      }
+    },
+    "/api/integrations/aggregators/roi": {
+      "get": {
+        "operationId": "get_api_integrations_aggregators_roi",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "GET /api/integrations/aggregators/roi",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:521",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(analytics.read|settings.read)"
+      }
+    },
+    "/api/integrations/aggregators/settings": {
+      "get": {
+        "operationId": "get_api_integrations_aggregators_settings",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "GET /api/integrations/aggregators/settings",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:334",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.read"
+      },
+      "put": {
+        "operationId": "put_api_integrations_aggregators_settings",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "PUT /api/integrations/aggregators/settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "channel": {
+                    "type": {}
+                  },
+                  "isEnabled": {
+                    "type": {}
+                  },
+                  "clinicExternalId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "orgSlug": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "webhookUrl": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "healthProbeUrl": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "apiToken": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "webhookSecret": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "autoConfirmBookings": {
+                    "type": {}
+                  },
+                  "yandexBusinessPaidContract": {
+                    "type": {}
+                  },
+                  "commissionModel": {
+                    "type": {}
+                  },
+                  "commissionKopecks": {
+                    "type": {},
+                    "minimum": {},
+                    "maximum": {}
+                  },
+                  "commissionBps": {
+                    "type": {},
+                    "minimum": {},
+                    "maximum": {}
+                  },
+                  "slotHorizonDays": {
+                    "type": {},
+                    "minimum": {},
+                    "maximum": {}
+                  },
+                  "defaultChairId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "allowTestLoopback": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:345",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.write"
+      }
+    },
+    "/api/integrations/aggregators/{channel}/health-probe": {
+      "post": {
+        "operationId": "post_api_integrations_aggregators_by_channelby_health_probe",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/aggregators/{channel}/health-probe",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {}
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "healthProbeUrl": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "allowTestLoopback": {
+                    "type": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:469",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.write"
+      }
+    },
+    "/api/integrations/aggregators/{channel}/slots": {
+      "get": {
+        "operationId": "get_api_integrations_aggregators_by_channelby_slots",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "GET /api/integrations/aggregators/{channel}/slots",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {}
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:161",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/integrations/aggregators/{channel}/status-sync": {
+      "post": {
+        "operationId": "post_api_integrations_aggregators_by_channelby_status_sync",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/aggregators/{channel}/status-sync",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {}
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "externalBookingId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "appointmentId": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "status": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "reason": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "allowTestLoopback": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:428",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(schedule.write|settings.write)"
+      }
+    },
+    "/api/integrations/aggregators/{channel}/webhook": {
+      "post": {
+        "operationId": "post_api_integrations_aggregators_by_channelby_webhook",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/aggregators/{channel}/webhook",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {}
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "event": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "action": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "status": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "organizationId": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "organization_id": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "clinicExternalId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "clinic_external_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "externalClinicId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "deliveryId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "delivery_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "bookingId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "booking_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "externalBookingId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "external_booking_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "orderId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "clickId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "click_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctorId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctor_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctorUserId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctor_user_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "chairId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "chair_id": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "startsAt": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "starts_at": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "endsAt": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "ends_at": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "durationMinutes": {
+                    "type": {},
+                    "minimum": {},
+                    "maximum": {}
+                  },
+                  "duration_minutes": {
+                    "type": {},
+                    "minimum": {},
+                    "maximum": {}
+                  },
+                  "serviceId": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "service_id": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "servicePriceKopecks": {
+                    "anyOf": [
+                      {
+                        "type": {},
+                        "minimum": {}
+                      },
+                      {
+                        "type": {}
+                      }
+                    ]
+                  },
+                  "yandexBusinessPaidContract": {
+                    "type": {}
+                  },
+                  "utmSource": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "utmCampaign": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "utmMedium": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "reason": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "comment": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patient": {
+                    "type": {},
+                    "properties": {
+                      "fullName": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "full_name": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "name": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "phone": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "birthDate": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "maxLength": {}
+                      },
+                      "birth_date": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "maxLength": {}
+                      },
+                      "email": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "maxLength": {}
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "patientName": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patient_name": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patientPhone": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patient_phone": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patientBirthDate": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "maxLength": {}
+                  },
+                  "patientEmail": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "maxLength": {}
+                  },
+                  "appointment": {
+                    "type": {},
+                    "properties": {
+                      "doctorId": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "doctor_id": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "doctorUserId": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "doctor_user_id": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "chairId": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "format": {}
+                      },
+                      "startsAt": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "starts_at": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "endsAt": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "ends_at": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "durationMinutes": {
+                        "type": {},
+                        "minimum": {},
+                        "maximum": {}
+                      },
+                      "reason": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "comment": {
+                        "type": {},
+                        "maxLength": {}
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "webhook_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:299",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/integrations/aggregators/{channel}/{clinicExternalId}/webhook": {
+      "post": {
+        "operationId": "post_api_integrations_aggregators_by_channelby_by_clinicExternalIdby_webhook",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/integrations/aggregators/{channel}/{clinicExternalId}/webhook",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {}
+            }
+          },
+          {
+            "name": "clinicExternalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "minLength": {},
+              "maxLength": {}
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "event": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "action": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "status": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "organizationId": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "organization_id": {
+                    "type": {},
+                    "format": {}
+                  },
+                  "clinicExternalId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "clinic_external_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "externalClinicId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "deliveryId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "delivery_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "bookingId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "booking_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "externalBookingId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "external_booking_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "orderId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "clickId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "click_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctorId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctor_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctorUserId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "doctor_user_id": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "chairId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "chair_id": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "startsAt": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "starts_at": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "endsAt": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "ends_at": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "durationMinutes": {
+                    "type": {},
+                    "minimum": {},
+                    "maximum": {}
+                  },
+                  "duration_minutes": {
+                    "type": {},
+                    "minimum": {},
+                    "maximum": {}
+                  },
+                  "serviceId": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "service_id": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "servicePriceKopecks": {
+                    "anyOf": [
+                      {
+                        "type": {},
+                        "minimum": {}
+                      },
+                      {
+                        "type": {}
+                      }
+                    ]
+                  },
+                  "yandexBusinessPaidContract": {
+                    "type": {}
+                  },
+                  "utmSource": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "utmCampaign": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "utmMedium": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "reason": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "comment": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patient": {
+                    "type": {},
+                    "properties": {
+                      "fullName": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "full_name": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "name": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "phone": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "birthDate": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "maxLength": {}
+                      },
+                      "birth_date": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "maxLength": {}
+                      },
+                      "email": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "maxLength": {}
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "patientName": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patient_name": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patientPhone": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patient_phone": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "patientBirthDate": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "maxLength": {}
+                  },
+                  "patientEmail": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "maxLength": {}
+                  },
+                  "appointment": {
+                    "type": {},
+                    "properties": {
+                      "doctorId": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "doctor_id": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "doctorUserId": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "doctor_user_id": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "chairId": {
+                        "type": [
+                          {},
+                          {}
+                        ],
+                        "format": {}
+                      },
+                      "startsAt": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "starts_at": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "endsAt": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "ends_at": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "durationMinutes": {
+                        "type": {},
+                        "minimum": {},
+                        "maximum": {}
+                      },
+                      "reason": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "comment": {
+                        "type": {},
+                        "maxLength": {}
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "webhook_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:315",
+        "x-dente-mounted": true
+      }
+    },
     "/api/integrations/booking-channels": {
       "get": {
         "operationId": "get_api_integrations_booking_channels",
@@ -65147,6 +66415,45 @@
         "x-dente-mounted": false
       }
     },
+    "/api/public/feeds/{orgSlug}/yandex-medicine.yml": {
+      "get": {
+        "operationId": "get_api_public_feeds_by_orgSlugby_yandex_medicine_yml",
+        "tags": [
+          "public"
+        ],
+        "summary": "GET /api/public/feeds/{orgSlug}/yandex-medicine.yml",
+        "parameters": [
+          {
+            "name": "orgSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "minLength": {},
+              "maxLength": {}
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/integrations/aggregators/aggregatorsRoutes.ts:116",
+        "x-dente-mounted": true
+      }
+    },
     "/api/public/implant-passport/{token}": {
       "get": {
         "operationId": "get_api_public_implant_passport_by_tokenby",
@@ -96133,16 +97440,16 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1146,
-    "totalOperations": 1669,
-    "uniquePaths": 1419,
+    "scannedRouteFiles": 1160,
+    "totalOperations": 1679,
+    "uniquePaths": 1428,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 504,
+      "tenant_query": 506,
       "tenant_mutation": 626,
-      "stream_route": 293,
-      "public_route": 215,
-      "webhook_route": 28,
+      "stream_route": 297,
+      "public_route": 217,
+      "webhook_route": 30,
       "websocket_upgrade": 3,
       "raw_http": 0
     },

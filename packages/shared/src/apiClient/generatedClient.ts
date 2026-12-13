@@ -12,15 +12,15 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1669,
-	"uniquePaths": 1419,
+	"totalOperations": 1679,
+	"uniquePaths": 1428,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 504,
+		"tenant_query": 506,
 		"tenant_mutation": 626,
-		"stream_route": 293,
-		"public_route": 215,
-		"webhook_route": 28,
+		"stream_route": 297,
+		"public_route": 217,
+		"webhook_route": 30,
 		"websocket_upgrade": 3,
 		"raw_http": 0
 	}
@@ -3683,6 +3683,48 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_integrations_aggregators_by_channelby_slots",
+		"method": "GET",
+		"path": "/api/integrations/aggregators/{channel}/slots",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": true,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_integrations_aggregators_roi",
+		"method": "GET",
+		"path": "/api/integrations/aggregators/roi",
+		"factoryKind": "tenant_query",
+		"permission": "anyOf(analytics.read|settings.read)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_integrations_aggregators_settings",
+		"method": "GET",
+		"path": "/api/integrations/aggregators/settings",
+		"factoryKind": "tenant_query",
+		"permission": "settings.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_integrations_booking_channels",
 		"method": "GET",
 		"path": "/api/integrations/booking-channels",
@@ -6900,6 +6942,20 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "public",
 		"hasParams": false,
 		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_public_feeds_by_orgSlugby_yandex_medicine_yml",
+		"method": "GET",
+		"path": "/api/public/feeds/{orgSlug}/yandex-medicine.yml",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "public",
+		"hasParams": true,
+		"hasQuery": true,
 		"hasBody": false
 	},
 	{
@@ -14699,6 +14755,76 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "post_api_integrations_aggregators_by_channelby_by_clinicExternalIdby_webhook",
+		"method": "POST",
+		"path": "/api/integrations/aggregators/{channel}/{clinicExternalId}/webhook",
+		"factoryKind": "webhook_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_aggregators_by_channelby_health_probe",
+		"method": "POST",
+		"path": "/api/integrations/aggregators/{channel}/health-probe",
+		"factoryKind": "stream_route",
+		"permission": "settings.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_aggregators_by_channelby_status_sync",
+		"method": "POST",
+		"path": "/api/integrations/aggregators/{channel}/status-sync",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(schedule.write|settings.write)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_aggregators_by_channelby_webhook",
+		"method": "POST",
+		"path": "/api/integrations/aggregators/{channel}/webhook",
+		"factoryKind": "webhook_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_integrations_aggregators_events_slot_clicked",
+		"method": "POST",
+		"path": "/api/integrations/aggregators/events/slot-clicked",
+		"factoryKind": "stream_route",
+		"permission": "anyOf(schedule.write|settings.write)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "post_api_integrations_booking_channels_by_channelCodeby_resync_slots",
@@ -22581,6 +22707,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "put_api_integrations_aggregators_settings",
+		"method": "PUT",
+		"path": "/api/integrations/aggregators/settings",
+		"factoryKind": "stream_route",
+		"permission": "settings.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "put_api_integrations_booking_channels_by_channelCodeby",

@@ -102,6 +102,7 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/clinical-ai\/webhook$/,
 	/^\/api\/integrations\/flexbe\/webhook$/,
 	/^\/api\/integrations\/(?:prodoctorov|medflex)(?:\/[^/]+)?\/webhook(?:\/booking)?$/,
+	/^\/api\/integrations\/aggregators\/[^/]+(?:\/[^/]+)?\/webhook$/,
 	/^\/api\/telegram\/webhook(?:\/(?:token\/[^/]+|[^/]+(?:\/[^/]+)?))?$/,
 	/^\/api\/payments\/sberbank\/webhook$/,
 	/^\/api\/payments\/sberbank\/pos\/webhook$/,
