@@ -1,0 +1,636 @@
+/**
+ * alfaBankAdapter.ts — Alfa-Bank Internet Acquiring REST Adapter (W49A / H-21).
+ *
+ * Implements:
+ * - POST /register.do (with FFD 1.2 orderBundle strictly gated by fiscalizationOwner)
+ * - POST /sbp/c2b/qr/dynamic/get.do (SBP QR generation)
+ * - POST /getOrderStatusExtended.do (status & RRN/AuthCode lookup)
+ * - POST /refund.do (full and partial refunds in exact kopecks)
+ * - HMAC-SHA256 webhook verification (`crypto.timingSafeEqual`) + strict organizationId check
+ */
+
+import crypto from "node:crypto";
+import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import {
+	AcquiringConfigError,
+	AcquiringGatewayError,
+	type AcquiringCheckStatusInput,
+	type AcquiringCreateOrderInput,
+	type AcquiringCreateOrderResult,
+	type AcquiringHttpTransportOptions,
+	type AcquiringNormalizedPaymentStatus,
+	type AcquiringPaymentStatusResult,
+	type AcquiringProviderAdapter,
+	type AcquiringReceiptLineInput,
+	type AcquiringRefundInput,
+	type AcquiringRefundResult,
+	type AcquiringTaxSystem,
+	type AcquiringWebhookEventType,
+	type AcquiringWebhookVerifiedEvent,
+	type AcquiringWebhookVerifyInput,
+	AcquiringWebhookVerificationError,
+	assertPositiveKopecksBigInt,
+	assertReceiptLinesMatchTotal,
+	type IntegrationHealthProbeResult,
+	isAcquirerFiscalizing,
+	isPlainRecord,
+	readBigIntProp,
+	readHeaderCaseInsensitive,
+	readStringProp,
+	safeBigIntToNumber,
+	ssrfSafeAcquiringFetch,
+} from "./acquiringProviderAdapter.js";
+
+export const ALFA_DEFAULT_BASE_URL = "https://pay.alfabank.ru/payment/rest";
+
+export interface AlfaBankAdapterConfig {
+	readonly userName?: string | undefined;
+	readonly password?: string | undefined;
+	readonly token?: string | undefined;
+	readonly webhookSecret: string;
+	readonly baseUrl?: string | undefined;
+	readonly transport?: AcquiringHttpTransportOptions | undefined;
+}
+
+const ALFA_SIGNATURE_EXCLUDED_KEYS = new Set([
+	"checksum",
+	"sign",
+	"signature",
+	"sign_alias",
+	"crc",
+]);
+
+function mapVatRateToAlfaTaxType(
+	vatRate: AcquiringReceiptLineInput["vatRate"],
+): number {
+	const canonical = normalizeHamiltonVatRate(vatRate);
+	switch (canonical) {
+		case "none":
+			return 0;
+		case "vat0":
+			return 1;
+		case "vat10":
+			return 2;
+		case "vat20":
+		case "vat22":
+			return 6;
+		case "vat10_110":
+			return 4;
+		case "vat20_120":
+		case "vat22_122":
+			return 7;
+		case "vat5":
+			return 8;
+		case "vat7":
+			return 9;
+		case "vat5_105":
+			return 10;
+		case "vat7_107":
+			return 11;
+		default:
+			return 0;
+	}
+}
+
+function mapTaxSystemToAlfaCode(taxSystem: AcquiringTaxSystem): number {
+	switch (taxSystem) {
+		case "osn":
+			return 0;
+		case "usn_income":
+			return 1;
+		case "usn_income_expense":
+			return 2;
+		case "eshn":
+			return 4;
+		case "patent":
+			return 5;
+		default:
+			return 1;
+	}
+}
+
+function buildAlfaOrderBundle(params: {
+	readonly taxSystem: AcquiringTaxSystem;
+	readonly customerEmail?: string | undefined;
+	readonly customerPhone?: string | undefined;
+	readonly lines: readonly AcquiringReceiptLineInput[];
+	readonly expectedTotalKopecks: bigint;
+}): Record<string, unknown> {
+	assertReceiptLinesMatchTotal(
+		params.lines,
+		params.expectedTotalKopecks,
+		"alfa",
+	);
+
+	return {
+		taxSystem: mapTaxSystemToAlfaCode(params.taxSystem),
+		customerDetails: {
+			...(params.customerEmail ? { email: params.customerEmail } : {}),
+			...(params.customerPhone ? { phone: params.customerPhone } : {}),
+			...(!params.customerEmail && !params.customerPhone
+				? { email: "receipt@clinic.local" }
+				: {}),
+		},
+		cartItems: {
+			items: params.lines.map((line, index) => ({
+				positionId: index + 1,
+				name: line.name.slice(0, 128),
+				quantity: {
+					value: safeBigIntToNumber(line.quantity, "cartItems.quantity"),
+					measure: "шт",
+				},
+				itemAmount: safeBigIntToNumber(line.netKopecks, "cartItems.itemAmount"),
+				itemCode: line.lineId.slice(0, 64),
+				itemPrice: safeBigIntToNumber(
+					line.unitPriceKopecks,
+					"cartItems.itemPrice",
+				),
+				tax: {
+					taxType: mapVatRateToAlfaTaxType(line.vatRate),
+				},
+				itemAttributes: {
+					attributes: [
+						{
+							name: "paymentMethod",
+							value: line.paymentMethod === "advance" ? "3" : "4",
+						},
+						{
+							name: "paymentObject",
+							value: line.paymentSubject === "commodity" ? "1" : "4",
+						},
+					],
+				},
+			})),
+		},
+	};
+}
+
+export function computeAlfaWebhookSigningString(
+	payload: Readonly<Record<string, unknown>>,
+): string {
+	const scalarMap = new Map<string, string>();
+	for (const [key, value] of Object.entries(payload)) {
+		if (ALFA_SIGNATURE_EXCLUDED_KEYS.has(key)) continue;
+		if (value === undefined || value === null) continue;
+		if (
+			typeof value === "string" ||
+			typeof value === "number" ||
+			typeof value === "boolean"
+		) {
+			scalarMap.set(key, String(value));
+		}
+	}
+	const sortedKeys = Array.from(scalarMap.keys()).sort();
+	if (sortedKeys.length === 0) return "";
+	return `${sortedKeys.map((k) => `${k};${scalarMap.get(k) ?? ""}`).join(";")};`;
+}
+
+export function computeAlfaWebhookHmacHex(
+	payload: Readonly<Record<string, unknown>>,
+	secret: string,
+): string {
+	const signingString = computeAlfaWebhookSigningString(payload);
+	return crypto
+		.createHmac("sha256", secret)
+		.update(signingString, "utf8")
+		.digest("hex");
+}
+
+export function verifyAlfaWebhookSignature(
+	payload: Readonly<Record<string, unknown>>,
+	rawBody: Buffer,
+	secret: string,
+	providedSig: string,
+): boolean {
+	if (!secret || !providedSig) return false;
+	const cleaned = providedSig.replace(/^sha256=/i, "").trim().toLowerCase();
+	if (!/^[0-9a-f]{64}$/.test(cleaned)) return false;
+
+	const actualBuf = Buffer.from(cleaned, "hex");
+	const expectedCanonical = computeAlfaWebhookHmacHex(payload, secret);
+	const canonicalBuf = Buffer.from(expectedCanonical, "hex");
+	if (
+		canonicalBuf.length === actualBuf.length &&
+		crypto.timingSafeEqual(canonicalBuf, actualBuf)
+	) {
+		return true;
+	}
+
+	const rawHmac = crypto
+		.createHmac("sha256", secret)
+		.update(rawBody)
+		.digest("hex");
+	const rawBuf = Buffer.from(rawHmac, "hex");
+	return (
+		rawBuf.length === actualBuf.length && crypto.timingSafeEqual(rawBuf, actualBuf)
+	);
+}
+
+function mapAlfaOrderStatusToNormalized(
+	orderStatusNum: number | undefined,
+): AcquiringNormalizedPaymentStatus {
+	switch (orderStatusNum) {
+		case 2:
+			return "succeeded";
+		case 1:
+			return "waiting_for_capture";
+		case 4:
+			return "refunded";
+		case 3:
+		case 6:
+			return "canceled";
+		case 0:
+		default:
+			return "pending";
+	}
+}
+
+export class AlfaBankAdapter implements AcquiringProviderAdapter {
+	public readonly providerCode = "alfa" as const;
+	private readonly config: AlfaBankAdapterConfig;
+	private readonly baseUrl: string;
+
+	constructor(config: AlfaBankAdapterConfig) {
+		const hasToken = Boolean(config.token?.trim());
+		const hasCreds = Boolean(
+			config.userName?.trim() && config.password?.trim(),
+		);
+		if (!hasToken && !hasCreds) {
+			throw new AcquiringConfigError(
+				"alfa",
+				"Альфа-Банк эквайринг не настроен: укажите token или логин/пароль мерчанта.",
+			);
+		}
+		this.config = config;
+		this.baseUrl = (config.baseUrl?.trim() || ALFA_DEFAULT_BASE_URL).replace(
+			/\/+$/,
+			"",
+		);
+	}
+
+	private authParams(): Record<string, string> {
+		if (this.config.token?.trim()) {
+			return { token: this.config.token.trim() };
+		}
+		return {
+			userName: this.config.userName?.trim() ?? "",
+			password: this.config.password?.trim() ?? "",
+		};
+	}
+
+	private async postForm(
+		organizationId: string,
+		endpoint: string,
+		params: Record<string, string>,
+	): Promise<Record<string, unknown>> {
+		const search = new URLSearchParams({
+			...this.authParams(),
+			...params,
+		});
+
+		const res = await ssrfSafeAcquiringFetch(
+			"alfa",
+			`acquiring:${organizationId}:alfa`,
+			`${this.baseUrl}${endpoint}`,
+			{
+				method: "POST",
+				headers: {
+					"Content-Type": "application/x-www-form-urlencoded",
+					Accept: "application/json",
+				},
+				body: search.toString(),
+			},
+			this.config.transport,
+		);
+
+		const errorCode = readStringProp(res.data, "errorCode");
+		if (!res.ok || (errorCode && errorCode !== "0")) {
+			const errorMessage =
+				readStringProp(res.data, "errorMessage") ??
+				`Ошибка Альфа-Банк API (${errorCode ?? res.status})`;
+			throw new AcquiringGatewayError(
+				"alfa",
+				"ACQUIRING_HTTP_ERROR",
+				errorMessage,
+				res.status >= 400 && res.status < 500 ? res.status : 502,
+			);
+		}
+
+		return res.data;
+	}
+
+	async createPaymentLink(
+		input: AcquiringCreateOrderInput,
+	): Promise<AcquiringCreateOrderResult> {
+		assertPositiveKopecksBigInt(input.amountKopecks, "amountKopecks");
+		const amountKopNum = safeBigIntToNumber(input.amountKopecks, "amount");
+		const transmitReceipt = isAcquirerFiscalizing(input.fiscalizationOwner);
+
+		const formParams: Record<string, string> = {
+			orderNumber: input.orderNumber.slice(0, 64),
+			amount: String(amountKopNum),
+			currency: input.currencyCode === "RUB" ? "643" : input.currencyCode,
+			returnUrl: input.returnUrl,
+			...(input.failUrl ? { failUrl: input.failUrl } : {}),
+			...(input.notificationUrl ? { dynamicCallbackUrl: input.notificationUrl } : {}),
+			description: input.description.slice(0, 256),
+			jsonParams: JSON.stringify({
+				organizationId: input.organizationId,
+				patientId: input.patientId,
+				...(input.invoiceId ? { invoiceId: input.invoiceId } : {}),
+				...(input.metadata ?? {}),
+			}),
+		};
+
+		if (transmitReceipt) {
+			const bundle = buildAlfaOrderBundle({
+				taxSystem: input.taxSystem,
+				customerEmail: input.customerEmail,
+				customerPhone: input.customerPhone,
+				lines: input.receiptLines,
+				expectedTotalKopecks: input.amountKopecks,
+			});
+			formParams.orderBundle = JSON.stringify(bundle);
+			formParams.taxSystem = String(mapTaxSystemToAlfaCode(input.taxSystem));
+		}
+
+		const data = await this.postForm(
+			input.organizationId,
+			"/register.do",
+			formParams,
+		);
+		const orderId = readStringProp(data, "orderId");
+		const formUrl = readStringProp(data, "formUrl") ?? "";
+
+		if (!orderId || (!formUrl && !input.preferSbpQr)) {
+			throw new AcquiringGatewayError(
+				"alfa",
+				"ACQUIRING_INVALID_RESPONSE",
+				"Альфа-Банк register.do не вернул orderId или formUrl.",
+				502,
+			);
+		}
+
+		let qrPayload: string | undefined;
+		let qrcId: string | undefined;
+		if (input.preferSbpQr) {
+			const sbpData = await this.postForm(
+				input.organizationId,
+				"/sbp/c2b/qr/dynamic/get.do",
+				{
+					mdOrder: orderId,
+				},
+			);
+			qrPayload = readStringProp(sbpData, "payload") ?? readStringProp(sbpData, "renderedQr");
+			qrcId = readStringProp(sbpData, "qrId") ?? orderId;
+		}
+
+		const ttlSec = input.ttlSeconds ?? 900;
+		return {
+			providerCode: "alfa",
+			providerPaymentId: orderId,
+			orderNumber: input.orderNumber,
+			confirmationUrl: formUrl || qrPayload || "",
+			...(qrPayload ? { qrPayload } : {}),
+			...(qrcId ? { qrcId } : {}),
+			expiresAtIso: new Date(Date.now() + ttlSec * 1000).toISOString(),
+			fiscalReceiptTransmittedToProvider: transmitReceipt,
+			rawProviderStatus: "0",
+		};
+	}
+
+	async checkPaymentStatus(
+		input: AcquiringCheckStatusInput,
+	): Promise<AcquiringPaymentStatusResult> {
+		const data = await this.postForm(
+			input.organizationId,
+			"/getOrderStatusExtended.do",
+			{
+				orderId: input.providerPaymentId,
+			},
+		);
+
+		const orderStatusRaw =
+			typeof data.orderStatus === "number"
+				? data.orderStatus
+				: typeof data.orderStatus === "string"
+					? Number.parseInt(data.orderStatus, 10)
+					: 0;
+		const amountKop = readBigIntProp(data, "amount") ?? 0n;
+		const paymentAmountInfo = isPlainRecord(data.paymentAmountInfo)
+			? data.paymentAmountInfo
+			: undefined;
+		const refundedKop = paymentAmountInfo
+			? readBigIntProp(paymentAmountInfo, "refundedAmount")
+			: undefined;
+		const cardAuthInfo = isPlainRecord(data.cardAuthInfo)
+			? data.cardAuthInfo
+			: undefined;
+
+		let status = mapAlfaOrderStatusToNormalized(orderStatusRaw);
+		if (
+			status === "succeeded" &&
+			refundedKop !== undefined &&
+			refundedKop > 0n &&
+			amountKop > 0n
+		) {
+			status = refundedKop < amountKop ? "partial_refunded" : "refunded";
+		}
+
+		return {
+			providerCode: "alfa",
+			providerPaymentId: input.providerPaymentId,
+			status,
+			paidKopecks: amountKop,
+			...(refundedKop !== undefined ? { refundedKopecks: refundedKop } : {}),
+			...(cardAuthInfo && readStringProp(cardAuthInfo, "approvalCode")
+				? { authCode: readStringProp(cardAuthInfo, "approvalCode") }
+				: {}),
+			...(readStringProp(data, "rrn") ? { rrn: readStringProp(data, "rrn") } : {}),
+			rawStatus: String(orderStatusRaw),
+		};
+	}
+
+	async refundPayment(
+		input: AcquiringRefundInput,
+	): Promise<AcquiringRefundResult> {
+		assertPositiveKopecksBigInt(input.refundKopecks, "refundKopecks");
+		const amountKopNum = safeBigIntToNumber(input.refundKopecks, "amount");
+		const transmitReceipt = isAcquirerFiscalizing(input.fiscalizationOwner);
+
+		const refundParams: Record<string, string> = {
+			orderId: input.providerPaymentId,
+			amount: String(amountKopNum),
+		};
+
+		if (transmitReceipt) {
+			refundParams.jsonParams = JSON.stringify({
+				refundReason: input.reason.slice(0, 128),
+				itemsCount: input.refundItems.length,
+			});
+		}
+
+		await this.postForm(input.organizationId, "/refund.do", refundParams);
+
+		return {
+			providerCode: "alfa",
+			providerRefundId: input.idempotencyKeyUuidV7,
+			status: "succeeded",
+			refundKopecks: input.refundKopecks,
+			fiscalReceiptTransmittedToProvider: transmitReceipt,
+			message: "Возврат через Альфа-Банк успешно выполнен.",
+		};
+	}
+
+	async verifyAndParseWebhook(
+		input: AcquiringWebhookVerifyInput,
+	): Promise<AcquiringWebhookVerifiedEvent> {
+		const payload = input.parsedBody;
+		const signature =
+			readStringProp(payload, "checksum") ??
+			readStringProp(payload, "sign") ??
+			readStringProp(payload, "signature") ??
+			readHeaderCaseInsensitive(input.headers, "x-alfa-signature") ??
+			readHeaderCaseInsensitive(input.headers, "x-signature") ??
+			"";
+
+		if (
+			!verifyAlfaWebhookSignature(
+				payload,
+				input.rawBodyBuffer,
+				this.config.webhookSecret,
+				signature,
+			)
+		) {
+			throw new AcquiringWebhookVerificationError(
+				"alfa",
+				"Неверная криптографическая подпись (checksum) уведомления Альфа-Банка.",
+				401,
+			);
+		}
+
+		const providerPaymentId =
+			readStringProp(payload, "mdOrder") ??
+			readStringProp(payload, "orderId") ??
+			"";
+		if (!providerPaymentId) {
+			throw new AcquiringWebhookVerificationError(
+				"alfa",
+				"Отсутствует mdOrder / orderId в уведомлении Альфа-Банка.",
+				401,
+				"ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+
+		let payloadOrgId = readStringProp(payload, "organizationId");
+		if (!payloadOrgId && typeof payload.jsonParams === "string") {
+			try {
+				const parsedParams: unknown = JSON.parse(payload.jsonParams);
+				if (isPlainRecord(parsedParams)) {
+					payloadOrgId = readStringProp(parsedParams, "organizationId");
+				}
+			} catch {
+				payloadOrgId = undefined;
+			}
+		}
+
+		if (
+			input.expectedOrganizationId &&
+			payloadOrgId &&
+			payloadOrgId !== input.expectedOrganizationId
+		) {
+			throw new AcquiringWebhookVerificationError(
+				"alfa",
+				"Уведомление Альфа-Банка относится к другой клинике.",
+				403,
+			);
+		}
+
+		const operation = (
+			readStringProp(payload, "operation") ??
+			readStringProp(payload, "status") ??
+			""
+		).toLowerCase();
+		const statusOk =
+			readStringProp(payload, "status") === "1" ||
+			readStringProp(payload, "status") === undefined;
+
+		let eventType: AcquiringWebhookEventType;
+		if (operation === "refunded" || operation === "refund") {
+			eventType = "refunded";
+		} else if (operation === "reversed" || operation === "declinedByTimeout") {
+			eventType = "canceled";
+		} else if (
+			(operation === "deposited" || operation === "paid" || operation === "success") &&
+			statusOk
+		) {
+			eventType = "succeeded";
+		} else if (operation === "approved" && statusOk) {
+			eventType = "waiting_for_capture";
+		} else {
+			eventType = "canceled";
+		}
+
+		const amountKop =
+			readBigIntProp(payload, "amount") ??
+			readBigIntProp(payload, "refundAmount") ??
+			0n;
+		if (amountKop <= 0n) {
+			throw new AcquiringWebhookVerificationError(
+				"alfa",
+				"Сумма уведомления Альфа-Банка должна быть > 0 копеек.",
+				401,
+				"ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+
+		const orderNumber = readStringProp(payload, "orderNumber");
+		return {
+			providerCode: "alfa",
+			providerPaymentId,
+			...(orderNumber ? { orderNumber } : {}),
+			eventType,
+			amountKopecks: amountKop,
+			...(eventType === "refunded" ? { refundedKopecks: amountKop } : {}),
+			...(payloadOrgId ? { organizationId: payloadOrgId } : {}),
+			...(readStringProp(payload, "rrn")
+				? { rrn: readStringProp(payload, "rrn") }
+				: {}),
+			occurredAtIso: new Date().toISOString(),
+			rawStatus: operation || "unknown",
+		};
+	}
+
+	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+		const startedAt = Date.now();
+		try {
+			await ssrfSafeAcquiringFetch(
+				"alfa",
+				"acquiring:probe:alfa",
+				`${this.baseUrl}/getOrderStatusExtended.do`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/x-www-form-urlencoded" },
+					body: new URLSearchParams({
+						...this.authParams(),
+						orderId: "00000000-0000-0000-0000-000000000000",
+					}).toString(),
+				},
+				this.config.transport,
+			);
+			return {
+				ok: true,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				humanMessageRu: "Связь с Альфа-Банком работает",
+			};
+		} catch (err: unknown) {
+			return {
+				ok: false,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				humanMessageRu: "Не удалось подключиться к шлюзу Альфа-Банка",
+				errorCode:
+					err instanceof AcquiringGatewayError ? err.code : "ACQUIRING_HTTP_ERROR",
+			};
+		}
+	}
+}

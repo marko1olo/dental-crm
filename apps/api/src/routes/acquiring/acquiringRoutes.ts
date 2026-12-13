@@ -1,0 +1,444 @@
+/**
+ * acquiringRoutes.ts — RF Out-of-the-Box Acquiring HTTP & Webhook Routes (W49A / H-21).
+ *
+ * Exposes:
+ * - POST /api/acquiring/payments                      (create payment link / SBP QR via TX-Split)
+ * - GET  /api/acquiring/payments/:provider/:providerPaymentId/status
+ * - POST /api/acquiring/payments/:provider/:providerPaymentId/refund
+ * - POST /api/acquiring/probe/:provider               (real connectivity healthProbe)
+ * - POST /api/acquiring/webhooks/:provider            (crypto-verified webhook receiver)
+ *
+ * All external bank I/O runs strictly outside PG18 transactions via `defineStreamRoute` / `defineWebhookRoute`.
+ */
+
+import { Readable } from "node:stream";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import {
+	defineStreamRoute,
+	defineWebhookRoute,
+} from "../../core/routeFactories.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { isValidUuid } from "../../utils/httpIdempotency.js";
+import {
+	AcquiringGatewayError,
+	acquiringCurrencyCodeSchema,
+	acquiringProviderCodeSchema,
+	type AcquiringServiceDeps,
+	createAcquiringPaymentLinkService,
+	fiscalizationOwnerSchema,
+	formatKopecksDecimalString,
+	getAcquiringPaymentStatusService,
+	isPlainRecord,
+	probeAcquiringProviderHealthService,
+	processAcquiringWebhookService,
+	refundAcquiringPaymentService,
+	safeBigIntToNumber,
+} from "../../services/acquiring/index.js";
+
+const ACQUIRING_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const createAcquiringPaymentBodySchema = z
+	.object({
+		provider: acquiringProviderCodeSchema,
+		patientId: z.string().uuid(),
+		invoiceId: z.string().uuid().optional().nullable(),
+		visitId: z.string().uuid().optional().nullable(),
+		amountKopecks: z.number().int().positive(),
+		currencyCode: acquiringCurrencyCodeSchema.optional(),
+		description: z.string().trim().min(1).max(256).optional(),
+		customerEmail: z.string().trim().email().max(160).optional(),
+		customerPhone: z.string().trim().min(5).max(32).optional(),
+		returnUrl: z.string().url().max(512).optional(),
+		failUrl: z.string().url().max(512).optional(),
+		notificationUrl: z.string().url().max(512).optional(),
+		preferSbpQr: z.boolean().optional(),
+		isAdvanceDeposit: z.boolean().optional(),
+		fiscalizationOwner: fiscalizationOwnerSchema.optional(),
+	})
+	.strict();
+
+const providerParamSchema = z
+	.object({
+		provider: acquiringProviderCodeSchema,
+	})
+	.strict();
+
+const paymentIdParamsSchema = z
+	.object({
+		provider: acquiringProviderCodeSchema,
+		providerPaymentId: z.string().trim().min(1).max(160),
+	})
+	.strict();
+
+const refundAcquiringBodySchema = z
+	.object({
+		refundKopecks: z.number().int().positive(),
+		reason: z.string().trim().min(1).max(240),
+		fiscalizationOwner: fiscalizationOwnerSchema.optional(),
+	})
+	.strict();
+
+const rawWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
+
+function extractRawBodyBuffer(request: FastifyRequest): Buffer {
+	const captured = rawWebhookBuffers.get(request);
+	if (captured) return captured;
+	if (Buffer.isBuffer(request.body)) return request.body;
+	if (typeof request.body === "string") {
+		return Buffer.from(request.body, "utf8");
+	}
+	return Buffer.from(JSON.stringify(request.body ?? {}), "utf8");
+}
+
+function toParsedWebhookBody(
+	body: unknown,
+	rawBuffer: Buffer,
+): Record<string, unknown> {
+	if (isPlainRecord(body)) return body;
+	if (typeof body === "string" && body.trim().startsWith("{")) {
+		try {
+			const parsed: unknown = JSON.parse(body);
+			if (isPlainRecord(parsed)) return parsed;
+		} catch {
+			return {};
+		}
+	}
+	const rawStr = rawBuffer.toString("utf8").trim();
+	if (rawStr.startsWith("{")) {
+		try {
+			const parsed: unknown = JSON.parse(rawStr);
+			if (isPlainRecord(parsed)) return parsed;
+		} catch {
+			return {};
+		}
+	}
+	return {};
+}
+
+export async function registerAcquiringRoutes(
+	app: FastifyInstance,
+	deps: AcquiringServiceDeps = {},
+): Promise<void> {
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/acquiring/payments",
+		permission: "finance.write",
+		authOptions: ACQUIRING_AUTH_OPTIONS,
+		bodySchema: createAcquiringPaymentBodySchema,
+		handler: async ({ organizationId, body, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (!idempotencyKey || !isValidUuid(idempotencyKey)) {
+				return reply.status(400).send({
+					error: "IdempotencyKeyRequired",
+					message:
+						"Заголовок Idempotency-Key (UUID/UUIDv7) обязателен для создания платежа эквайринга.",
+				});
+			}
+			reply.header("Idempotency-Key", idempotencyKey);
+
+			try {
+				const result = await createAcquiringPaymentLinkService(
+					{
+						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+					},
+					{
+						organizationId,
+						provider: body.provider,
+						patientId: body.patientId,
+						invoiceId: body.invoiceId,
+						visitId: body.visitId,
+						amountKopecks: BigInt(body.amountKopecks),
+						currencyCode: body.currencyCode,
+						description: body.description,
+						customerEmail: body.customerEmail,
+						customerPhone: body.customerPhone,
+						returnUrl: body.returnUrl,
+						failUrl: body.failUrl,
+						notificationUrl: body.notificationUrl,
+						preferSbpQr: body.preferSbpQr,
+						isAdvanceDeposit: body.isAdvanceDeposit,
+						fiscalizationOwnerOverride: body.fiscalizationOwner,
+						idempotencyKeyUuidV7: idempotencyKey,
+						originHeader:
+							typeof request.headers.origin === "string"
+								? request.headers.origin
+								: undefined,
+					},
+					deps,
+				);
+
+				return reply.status(result.deduplicated ? 200 : 201).send({
+					success: true,
+					deduplicated: result.deduplicated,
+					provider: result.provider,
+					providerPaymentId: result.providerPaymentId,
+					compositeOrderId: result.compositeOrderId,
+					confirmationUrl: result.confirmationUrl,
+					qrPayload: result.qrPayload ?? null,
+					qrcId: result.qrcId ?? null,
+					fiscalizationOwner: result.fiscalizationOwner,
+					fiscalReceiptTransmittedToProvider:
+						result.fiscalReceiptTransmittedToProvider,
+					amountKopecks: safeBigIntToNumber(
+						result.amountKopecks,
+						"response.amountKopecks",
+					),
+					amountRubString: formatKopecksDecimalString(result.amountKopecks),
+					sagaId: result.sagaId,
+				});
+			} catch (err: unknown) {
+				if (err instanceof AcquiringGatewayError) {
+					return reply.status(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
+				request.log.warn(
+					{ organizationId, provider: body.provider, err },
+					"Failed to create acquiring payment link",
+				);
+				return reply.status(502).send({
+					error: "AcquiringGatewayError",
+					message:
+						err instanceof Error
+							? err.message
+							: "Ошибка создания платежа эквайринга.",
+				});
+			}
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/acquiring/payments/:provider/:providerPaymentId/status",
+		permission: "finance.read",
+		authOptions: ACQUIRING_AUTH_OPTIONS,
+		paramsSchema: paymentIdParamsSchema,
+		handler: async ({ organizationId, params, request, reply }) => {
+			try {
+				const status = await getAcquiringPaymentStatusService(
+					{
+						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+					},
+					{
+						organizationId,
+						provider: params.provider,
+						providerPaymentId: params.providerPaymentId,
+					},
+					deps,
+				);
+				return reply.status(200).send({
+					success: true,
+					provider: status.providerCode,
+					providerPaymentId: status.providerPaymentId,
+					status: status.status,
+					paidKopecks: safeBigIntToNumber(
+						status.paidKopecks,
+						"status.paidKopecks",
+					),
+					paidRubString: formatKopecksDecimalString(status.paidKopecks),
+					...(status.refundedKopecks !== undefined
+						? {
+								refundedKopecks: safeBigIntToNumber(
+									status.refundedKopecks,
+									"status.refundedKopecks",
+								),
+							}
+						: {}),
+					rrn: status.rrn ?? null,
+					authCode: status.authCode ?? null,
+					paidAtIso: status.paidAtIso ?? null,
+					rawStatus: status.rawStatus,
+				});
+			} catch (err: unknown) {
+				if (err instanceof AcquiringGatewayError) {
+					return reply.status(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
+				request.log.warn(
+					{ organizationId, provider: params.provider, err },
+					"Failed to check acquiring payment status",
+				);
+				return reply.status(502).send({
+					error: "AcquiringGatewayError",
+					message:
+						err instanceof Error
+							? err.message
+							: "Ошибка запроса статуса платежа.",
+				});
+			}
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/acquiring/payments/:provider/:providerPaymentId/refund",
+		permission: "finance.write",
+		authOptions: ACQUIRING_AUTH_OPTIONS,
+		paramsSchema: paymentIdParamsSchema,
+		bodySchema: refundAcquiringBodySchema,
+		handler: async ({ organizationId, params, body, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (!idempotencyKey || !isValidUuid(idempotencyKey)) {
+				return reply.status(400).send({
+					error: "IdempotencyKeyRequired",
+					message:
+						"Заголовок Idempotency-Key (UUID/UUIDv7) обязателен для возврата оплаты.",
+				});
+			}
+			reply.header("Idempotency-Key", idempotencyKey);
+
+			try {
+				const result = await refundAcquiringPaymentService(
+					{
+						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+					},
+					{
+						organizationId,
+						provider: params.provider,
+						providerPaymentId: params.providerPaymentId,
+						refundKopecks: BigInt(body.refundKopecks),
+						reason: body.reason,
+						idempotencyKeyUuidV7: idempotencyKey,
+						fiscalizationOwnerOverride: body.fiscalizationOwner,
+					},
+					deps,
+				);
+
+				return reply.status(200).send({
+					success: true,
+					provider: result.provider,
+					providerPaymentId: result.providerPaymentId,
+					providerRefundId: result.providerRefundId,
+					status: result.status,
+					refundKopecks: safeBigIntToNumber(
+						result.refundKopecks,
+						"refund.refundKopecks",
+					),
+					refundRubString: formatKopecksDecimalString(result.refundKopecks),
+					isFullRefund: result.isFullRefund,
+					fiscalizationOwner: result.fiscalizationOwner,
+					fiscalReceiptTransmittedToProvider:
+						result.fiscalReceiptTransmittedToProvider,
+				});
+			} catch (err: unknown) {
+				if (err instanceof AcquiringGatewayError) {
+					return reply.status(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
+				request.log.warn(
+					{ organizationId, provider: params.provider, err },
+					"Failed to refund acquiring payment",
+				);
+				return reply.status(502).send({
+					error: "AcquiringGatewayError",
+					message:
+						err instanceof Error
+							? err.message
+							: "Ошибка возврата оплаты эквайринга.",
+				});
+			}
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/acquiring/probe/:provider",
+		permission: "settings.write",
+		authOptions: ACQUIRING_AUTH_OPTIONS,
+		paramsSchema: providerParamSchema,
+		handler: async ({ organizationId, params, reply }) => {
+			try {
+				const probe = await probeAcquiringProviderHealthService(
+					{
+						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
+					},
+					organizationId,
+					params.provider,
+					deps,
+				);
+				return reply.status(200).send(probe);
+			} catch (err: unknown) {
+				if (err instanceof AcquiringGatewayError) {
+					return reply.status(err.statusCode).send({
+						ok: false,
+						latencyMs: 0,
+						humanMessageRu: err.message,
+						errorCode: err.code,
+					});
+				}
+				return reply.status(502).send({
+					ok: false,
+					latencyMs: 0,
+					humanMessageRu: "Ошибка проверки подключения эквайринга.",
+					errorCode: "ACQUIRING_HTTP_ERROR",
+				});
+			}
+		},
+	});
+
+	await app.register(async (webhookScope) => {
+		// Preserve exact raw bytes for HMAC/JWS verification on acquiring webhooks
+		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
+			const chunks: Buffer[] = [];
+			for await (const chunk of payload) {
+				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+			}
+			const rawBuf = Buffer.concat(chunks);
+			rawWebhookBuffers.set(request, rawBuf);
+			return Readable.from(rawBuf);
+		});
+
+		webhookScope.addContentTypeParser(
+			["application/jwt", "text/plain"],
+			{ parseAs: "string" },
+			(_req, body, done) => {
+				done(null, body);
+			},
+		);
+
+		defineWebhookRoute(webhookScope, {
+			method: "POST",
+			path: "/api/acquiring/webhooks/:provider",
+			paramsSchema: providerParamSchema,
+			handler: async ({
+				params,
+				runTenantReadTx,
+				runTenantWriteTx,
+				request,
+				reply,
+			}) => {
+				const rawBodyBuffer = extractRawBodyBuffer(request);
+				const parsedBody = toParsedWebhookBody(request.body, rawBodyBuffer);
+				const outcome = await processAcquiringWebhookService(
+					(orgId) => ({
+						runReadTx: (fn) => runTenantReadTx(orgId, fn),
+						runWriteTx: (fn) => runTenantWriteTx(orgId, fn),
+					}),
+					{
+						provider: params.provider,
+						rawBodyBuffer,
+						parsedBody,
+						headers: request.headers,
+						sourceIp: request.ip,
+					},
+					deps,
+				);
+				return reply.status(outcome.statusCode).send(outcome.body);
+			},
+		});
+	});
+}

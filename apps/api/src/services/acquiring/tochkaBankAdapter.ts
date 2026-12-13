@@ -1,0 +1,637 @@
+/**
+ * tochkaBankAdapter.ts — Tochka Bank Acquiring Open API v1.0 Adapter (W49A / H-21).
+ *
+ * Implements:
+ * - POST /payments (when fiscalizationOwner === "local_kkt", zero receipt payload)
+ * - POST /payments_with_receipt (when fiscalizationOwner === "acquirer_cloud_kkt")
+ * - POST /sbp/v1.0/qr-code/merchant/{merchantId}/{accountId} (when preferSbpQr === true)
+ * - GET /payments/{operationId} (status lookup)
+ * - POST /payments/{operationId}/refund (full and partial refunds)
+ * - Webhook verification via HMAC-SHA256 or JWS (HS256/RS256) + strict organizationId / customerCode check
+ */
+
+import crypto from "node:crypto";
+import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import {
+	AcquiringConfigError,
+	AcquiringGatewayError,
+	type AcquiringCheckStatusInput,
+	type AcquiringCreateOrderInput,
+	type AcquiringCreateOrderResult,
+	type AcquiringHttpTransportOptions,
+	type AcquiringNormalizedPaymentStatus,
+	type AcquiringPaymentStatusResult,
+	type AcquiringProviderAdapter,
+	type AcquiringReceiptLineInput,
+	type AcquiringRefundInput,
+	type AcquiringRefundResult,
+	type AcquiringTaxSystem,
+	type AcquiringWebhookEventType,
+	type AcquiringWebhookVerifiedEvent,
+	type AcquiringWebhookVerifyInput,
+	AcquiringWebhookVerificationError,
+	assertPositiveKopecksBigInt,
+	assertReceiptLinesMatchTotal,
+	formatKopecksDecimalString,
+	type IntegrationHealthProbeResult,
+	isAcquirerFiscalizing,
+	isPlainRecord,
+	parseDecimalStringToKopecksBigInt,
+	readBigIntProp,
+	readHeaderCaseInsensitive,
+	readStringProp,
+	safeBigIntToNumber,
+	ssrfSafeAcquiringFetch,
+} from "./acquiringProviderAdapter.js";
+
+export const TOCHKA_DEFAULT_BASE_URL =
+	"https://enter.tochka.com/uapi/acquiring/v1.0";
+
+export interface TochkaBankAdapterConfig {
+	readonly bearerToken: string;
+	readonly customerCode: string;
+	readonly merchantId?: string | undefined;
+	readonly accountId?: string | undefined;
+	readonly webhookSecret?: string | undefined;
+	readonly webhookPublicKeyPem?: string | undefined;
+	readonly baseUrl?: string | undefined;
+	readonly transport?: AcquiringHttpTransportOptions | undefined;
+}
+
+function mapVatRateToTochkaVatType(
+	vatRate: AcquiringReceiptLineInput["vatRate"],
+): string {
+	const canonical = normalizeHamiltonVatRate(vatRate);
+	switch (canonical) {
+		case "none":
+			return "none";
+		case "vat0":
+			return "vat0";
+		case "vat5":
+			return "vat5";
+		case "vat7":
+			return "vat7";
+		case "vat5_105":
+			return "vat105";
+		case "vat7_107":
+			return "vat107";
+		case "vat10":
+			return "vat10";
+		case "vat10_110":
+			return "vat110";
+		case "vat20":
+			return "vat20";
+		case "vat20_120":
+			return "vat120";
+		case "vat22":
+			return "vat22";
+		case "vat22_122":
+			return "vat122";
+		default:
+			return "none";
+	}
+}
+
+function mapTaxSystemToTochkaCode(taxSystem: AcquiringTaxSystem): string {
+	switch (taxSystem) {
+		case "osn":
+			return "osn";
+		case "usn_income":
+			return "usn_income";
+		case "usn_income_expense":
+			return "usn_income_outcome";
+		case "eshn":
+			return "esn";
+		case "patent":
+			return "patent";
+		default:
+			return "usn_income";
+	}
+}
+
+function mapTochkaStatusToNormalized(
+	rawStatus: string | undefined,
+): AcquiringNormalizedPaymentStatus {
+	const upper = (rawStatus ?? "").trim().toUpperCase();
+	switch (upper) {
+		case "APPROVED":
+		case "EXECUTED":
+		case "PAID":
+			return "succeeded";
+		case "ON-REFUND":
+		case "REFUNDED":
+			return "refunded";
+		case "AUTHORIZED":
+			return "waiting_for_capture";
+		case "EXPIRED":
+		case "CANCELLED":
+		case "CANCELED":
+		case "DECLINED":
+		case "REJECTED":
+			return "canceled";
+		default:
+			return "pending";
+	}
+}
+
+function verifyTochkaJwtToken(
+	jwtToken: string,
+	config: TochkaBankAdapterConfig,
+): Record<string, unknown> | null {
+	const segments = jwtToken.trim().split(".");
+	if (segments.length !== 3) return null;
+	const [headerB64, payloadB64, sigB64] = segments;
+	if (!headerB64 || !payloadB64 || !sigB64) return null;
+
+	const signingInput = `${headerB64}.${payloadB64}`;
+	let alg = "HS256";
+	try {
+		const headerJson: unknown = JSON.parse(
+			Buffer.from(headerB64, "base64url").toString("utf8"),
+		);
+		if (isPlainRecord(headerJson) && typeof headerJson.alg === "string") {
+			alg = headerJson.alg.toUpperCase();
+		}
+	} catch {
+		return null;
+	}
+
+	let sigOk = false;
+	if (alg === "HS256" && config.webhookSecret) {
+		const expectedBuf = crypto
+			.createHmac("sha256", config.webhookSecret)
+			.update(signingInput, "utf8")
+			.digest();
+		const actualBuf = Buffer.from(sigB64, "base64url");
+		sigOk =
+			expectedBuf.length === actualBuf.length &&
+			crypto.timingSafeEqual(expectedBuf, actualBuf);
+	} else if (alg === "RS256" && config.webhookPublicKeyPem) {
+		try {
+			sigOk = crypto.verify(
+				"RSA-SHA256",
+				Buffer.from(signingInput, "utf8"),
+				config.webhookPublicKeyPem,
+				Buffer.from(sigB64, "base64url"),
+			);
+		} catch {
+			sigOk = false;
+		}
+	}
+
+	if (!sigOk) return null;
+	try {
+		const payloadJson: unknown = JSON.parse(
+			Buffer.from(payloadB64, "base64url").toString("utf8"),
+		);
+		return isPlainRecord(payloadJson) ? payloadJson : null;
+	} catch {
+		return null;
+	}
+}
+
+function verifyTochkaHmacSignature(
+	rawBody: Buffer,
+	headers: Readonly<Record<string, string | string[] | undefined>>,
+	secret: string,
+): boolean {
+	const sig =
+		readHeaderCaseInsensitive(headers, "x-tochka-signature") ??
+		readHeaderCaseInsensitive(headers, "x-signature");
+	if (!sig) return false;
+	const cleaned = sig.replace(/^sha256=/i, "").trim().toLowerCase();
+	if (!/^[0-9a-f]{64}$/.test(cleaned)) return false;
+
+	const expectedBuf = crypto
+		.createHmac("sha256", secret)
+		.update(rawBody)
+		.digest();
+	const actualBuf = Buffer.from(cleaned, "hex");
+	return (
+		expectedBuf.length === actualBuf.length &&
+		crypto.timingSafeEqual(expectedBuf, actualBuf)
+	);
+}
+
+export class TochkaBankAdapter implements AcquiringProviderAdapter {
+	public readonly providerCode = "tochka" as const;
+	private readonly config: TochkaBankAdapterConfig;
+	private readonly baseUrl: string;
+	private readonly sbpBaseUrl: string;
+
+	constructor(config: TochkaBankAdapterConfig) {
+		if (!config.bearerToken.trim() || !config.customerCode.trim()) {
+			throw new AcquiringConfigError(
+				"tochka",
+				"Точка Банк не настроен: отсутствуют bearerToken или customerCode.",
+			);
+		}
+		this.config = config;
+		this.baseUrl = (config.baseUrl?.trim() || TOCHKA_DEFAULT_BASE_URL).replace(
+			/\/+$/,
+			"",
+		);
+		this.sbpBaseUrl = this.baseUrl.replace(/\/acquiring\/v1\.0$/, "/sbp/v1.0");
+	}
+
+	private async requestApi(
+		organizationId: string,
+		method: "GET" | "POST",
+		fullUrl: string,
+		body?: Record<string, unknown> | undefined,
+	): Promise<Record<string, unknown>> {
+		const res = await ssrfSafeAcquiringFetch(
+			"tochka",
+			`acquiring:${organizationId}:tochka`,
+			fullUrl,
+			{
+				method,
+				headers: {
+					Authorization: `Bearer ${this.config.bearerToken.trim()}`,
+					Accept: "application/json",
+					...(body ? { "Content-Type": "application/json" } : {}),
+				},
+				...(body ? { body: JSON.stringify(body) } : {}),
+			},
+			this.config.transport,
+		);
+
+		if (!res.ok) {
+			const msg =
+				readStringProp(res.data, "message") ??
+				`Ошибка Точка Банк Open API HTTP ${res.status}`;
+			throw new AcquiringGatewayError(
+				"tochka",
+				"ACQUIRING_HTTP_ERROR",
+				msg,
+				res.status >= 400 && res.status < 500 ? res.status : 502,
+			);
+		}
+
+		return res.data;
+	}
+
+	async createPaymentLink(
+		input: AcquiringCreateOrderInput,
+	): Promise<AcquiringCreateOrderResult> {
+		assertPositiveKopecksBigInt(input.amountKopecks, "amountKopecks");
+		const transmitReceipt = isAcquirerFiscalizing(input.fiscalizationOwner);
+		const amountStr = formatKopecksDecimalString(input.amountKopecks);
+
+		const dataPayload: Record<string, unknown> = {
+			customerCode: this.config.customerCode.trim(),
+			amount: amountStr,
+			purpose: input.description.slice(0, 140),
+			redirectUrl: input.returnUrl,
+			...(input.failUrl ? { failRedirectUrl: input.failUrl } : {}),
+			paymentMode: input.preferSbpQr ? ["sbp"] : ["sbp", "card"],
+			saveCard: false,
+			consumerId: input.organizationId,
+			...(this.config.merchantId ? { merchantId: this.config.merchantId } : {}),
+			ttl: Math.max(1, Math.ceil((input.ttlSeconds ?? 900) / 60)),
+		};
+
+		if (transmitReceipt) {
+			assertReceiptLinesMatchTotal(
+				input.receiptLines,
+				input.amountKopecks,
+				"tochka",
+			);
+			dataPayload.taxSystemCode = mapTaxSystemToTochkaCode(input.taxSystem);
+			dataPayload.Client = {
+				...(input.customerEmail ? { email: input.customerEmail } : {}),
+				...(input.customerPhone ? { phone: input.customerPhone } : {}),
+				...(!input.customerEmail && !input.customerPhone
+					? { email: "receipt@clinic.local" }
+					: {}),
+			};
+			dataPayload.Items = input.receiptLines.map((line) => ({
+				name: line.name.slice(0, 128),
+				amount: formatKopecksDecimalString(line.unitPriceKopecks),
+				quantity: safeBigIntToNumber(line.quantity, "Items[].quantity"),
+				vatType: mapVatRateToTochkaVatType(line.vatRate),
+				paymentMethod:
+					line.paymentMethod === "advance" ? "advance" : "full_payment",
+				paymentObject: line.paymentSubject ?? "service",
+				measure: "шт.",
+			}));
+		}
+
+		const endpoint = transmitReceipt ? "/payments_with_receipt" : "/payments";
+		const res = await this.requestApi(
+			input.organizationId,
+			"POST",
+			`${this.baseUrl}${endpoint}`,
+			{ Data: dataPayload },
+		);
+
+		const dataObj = isPlainRecord(res.Data) ? res.Data : res;
+		const providerPaymentId =
+			readStringProp(dataObj, "operationId") ??
+			readStringProp(dataObj, "paymentId") ??
+			"";
+		const confirmationUrl =
+			readStringProp(dataObj, "paymentLink") ??
+			readStringProp(dataObj, "url") ??
+			"";
+
+		if (!providerPaymentId || !confirmationUrl) {
+			throw new AcquiringGatewayError(
+				"tochka",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Точка Банк ${endpoint} не вернул operationId или paymentLink.`,
+				502,
+			);
+		}
+
+		let qrPayload: string | undefined;
+		let qrcId: string | undefined;
+		if (input.preferSbpQr && this.config.merchantId && this.config.accountId) {
+			const sbpRes = await this.requestApi(
+				input.organizationId,
+				"POST",
+				`${this.sbpBaseUrl}/qr-code/merchant/${encodeURIComponent(this.config.merchantId)}/${encodeURIComponent(this.config.accountId)}`,
+				{
+					Data: {
+						amount: safeBigIntToNumber(input.amountKopecks, "sbp.amount"),
+						currency: input.currencyCode,
+						paymentPurpose: input.description.slice(0, 140),
+						qrcType: "02",
+						ttl: Math.max(1, Math.ceil((input.ttlSeconds ?? 900) / 60)),
+					},
+				},
+			);
+			const sbpData = isPlainRecord(sbpRes.Data) ? sbpRes.Data : sbpRes;
+			qrPayload = readStringProp(sbpData, "payload") ?? readStringProp(sbpData, "qrUrl");
+			qrcId = readStringProp(sbpData, "qrcId") ?? providerPaymentId;
+		}
+
+		const ttlSec = input.ttlSeconds ?? 900;
+		return {
+			providerCode: "tochka",
+			providerPaymentId,
+			orderNumber: input.orderNumber,
+			confirmationUrl,
+			...(qrPayload ? { qrPayload } : {}),
+			...(qrcId ? { qrcId } : {}),
+			expiresAtIso: new Date(Date.now() + ttlSec * 1000).toISOString(),
+			fiscalReceiptTransmittedToProvider: transmitReceipt,
+			rawProviderStatus: readStringProp(dataObj, "status") ?? "CREATED",
+		};
+	}
+
+	async checkPaymentStatus(
+		input: AcquiringCheckStatusInput,
+	): Promise<AcquiringPaymentStatusResult> {
+		const res = await this.requestApi(
+			input.organizationId,
+			"GET",
+			`${this.baseUrl}/payments/${encodeURIComponent(input.providerPaymentId)}`,
+		);
+		const dataObj = isPlainRecord(res.Data) ? res.Data : res;
+		const opList = Array.isArray(dataObj.Operation)
+			? dataObj.Operation
+			: Array.isArray(dataObj.Operations)
+				? dataObj.Operations
+				: [];
+		const op =
+			opList.length > 0 && isPlainRecord(opList[0]) ? opList[0] : dataObj;
+
+		const rawStatus = readStringProp(op, "status") ?? "CREATED";
+		let paidKop = 0n;
+		const amountStr = readStringProp(op, "amount");
+		if (amountStr) {
+			try {
+				paidKop = parseDecimalStringToKopecksBigInt(amountStr);
+			} catch {
+				paidKop = 0n;
+			}
+		} else {
+			paidKop = readBigIntProp(op, "amount") ?? 0n;
+		}
+
+		return {
+			providerCode: "tochka",
+			providerPaymentId: input.providerPaymentId,
+			status: mapTochkaStatusToNormalized(rawStatus),
+			paidKopecks: paidKop,
+			...(readStringProp(op, "paidAt")
+				? { paidAtIso: readStringProp(op, "paidAt") }
+				: {}),
+			rawStatus,
+		};
+	}
+
+	async refundPayment(
+		input: AcquiringRefundInput,
+	): Promise<AcquiringRefundResult> {
+		assertPositiveKopecksBigInt(input.refundKopecks, "refundKopecks");
+		const transmitReceipt = isAcquirerFiscalizing(input.fiscalizationOwner);
+
+		const res = await this.requestApi(
+			input.organizationId,
+			"POST",
+			`${this.baseUrl}/payments/${encodeURIComponent(input.providerPaymentId)}/refund`,
+			{
+				Data: {
+					amount: formatKopecksDecimalString(input.refundKopecks),
+					reason: input.reason.slice(0, 140),
+					...(transmitReceipt
+						? {
+								Items: input.refundItems.map((line) => ({
+									name: line.name.slice(0, 128),
+									amount: formatKopecksDecimalString(line.unitPriceKopecks),
+									quantity: safeBigIntToNumber(line.quantity, "Items[].quantity"),
+									vatType: mapVatRateToTochkaVatType(line.vatRate),
+								})),
+							}
+						: {}),
+				},
+			},
+		);
+
+		const dataObj = isPlainRecord(res.Data) ? res.Data : res;
+		const isSuccess =
+			dataObj.isSuccess !== false &&
+			String(dataObj.status ?? "Accepted").toUpperCase() !== "REJECTED";
+
+		return {
+			providerCode: "tochka",
+			providerRefundId:
+				readStringProp(dataObj, "requestId") ??
+				readStringProp(dataObj, "operationId") ??
+				input.idempotencyKeyUuidV7,
+			status: isSuccess ? "succeeded" : "rejected",
+			refundKopecks: input.refundKopecks,
+			fiscalReceiptTransmittedToProvider: transmitReceipt,
+			message: isSuccess
+				? "Возврат через Точка Банк подтверждён."
+				: "Возврат отклонён Точка Банком.",
+		};
+	}
+
+	async verifyAndParseWebhook(
+		input: AcquiringWebhookVerifyInput,
+	): Promise<AcquiringWebhookVerifiedEvent> {
+		const rawText = input.rawBodyBuffer.toString("utf8").trim();
+		let payload = input.parsedBody;
+
+		if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(rawText)) {
+			const verifiedJwt = verifyTochkaJwtToken(rawText, this.config);
+			if (!verifiedJwt) {
+				throw new AcquiringWebhookVerificationError(
+					"tochka",
+					"Неверная JWT-подпись уведомления Точка Банка.",
+					401,
+				);
+			}
+			payload = verifiedJwt;
+		} else {
+			if (!this.config.webhookSecret) {
+				throw new AcquiringWebhookVerificationError(
+					"tochka",
+					"Секрет вебхука Точка Банка не настроен.",
+					401,
+				);
+			}
+			const hmacOk = verifyTochkaHmacSignature(
+				input.rawBodyBuffer,
+				input.headers,
+				this.config.webhookSecret,
+			);
+			if (!hmacOk) {
+				throw new AcquiringWebhookVerificationError(
+					"tochka",
+					"Неверная HMAC-SHA256 подпись уведомления Точка Банка.",
+					401,
+				);
+			}
+		}
+
+		const dataObj = isPlainRecord(payload.Data) ? payload.Data : payload;
+		const payloadCustomerCode = readStringProp(dataObj, "customerCode");
+		if (
+			payloadCustomerCode &&
+			payloadCustomerCode !== this.config.customerCode.trim()
+		) {
+			throw new AcquiringWebhookVerificationError(
+				"tochka",
+				"customerCode уведомления Точка Банка не совпадает с клиникой.",
+				403,
+			);
+		}
+
+		const payloadOrgId =
+			readStringProp(dataObj, "consumerId") ??
+			readStringProp(dataObj, "organizationId");
+		if (
+			input.expectedOrganizationId &&
+			payloadOrgId &&
+			payloadOrgId !== input.expectedOrganizationId
+		) {
+			throw new AcquiringWebhookVerificationError(
+				"tochka",
+				"Идентификатор организации в уведомлении Точка Банка не совпадает.",
+				403,
+			);
+		}
+
+		const providerPaymentId =
+			readStringProp(dataObj, "operationId") ??
+			readStringProp(dataObj, "qrcId") ??
+			"";
+		if (!providerPaymentId) {
+			throw new AcquiringWebhookVerificationError(
+				"tochka",
+				"Отсутствует operationId в уведомлении Точка Банка.",
+				401,
+				"ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+
+		const rawStatus = (
+			readStringProp(dataObj, "status") ??
+			readStringProp(payload, "webhookType") ??
+			""
+		).toUpperCase();
+
+		let eventType: AcquiringWebhookEventType;
+		if (rawStatus === "REFUNDED" || rawStatus === "ON-REFUND") {
+			eventType = "refunded";
+		} else if (
+			rawStatus === "APPROVED" ||
+			rawStatus === "EXECUTED" ||
+			rawStatus === "PAID" ||
+			rawStatus === "ACQUIRINGINTERNETPAYMENT"
+		) {
+			eventType = "succeeded";
+		} else if (rawStatus === "AUTHORIZED") {
+			eventType = "waiting_for_capture";
+		} else {
+			eventType = "canceled";
+		}
+
+		let amountKop = 0n;
+		const amountStr = readStringProp(dataObj, "amount");
+		if (amountStr) {
+			try {
+				amountKop = parseDecimalStringToKopecksBigInt(amountStr);
+			} catch {
+				amountKop = 0n;
+			}
+		} else {
+			amountKop = readBigIntProp(dataObj, "amount") ?? 0n;
+		}
+		if (amountKop <= 0n) {
+			throw new AcquiringWebhookVerificationError(
+				"tochka",
+				"Некорректная сумма в уведомлении Точка Банка.",
+				401,
+				"ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+
+		return {
+			providerCode: "tochka",
+			providerPaymentId,
+			eventType,
+			amountKopecks: amountKop,
+			...(eventType === "refunded" ? { refundedKopecks: amountKop } : {}),
+			...(payloadOrgId ? { organizationId: payloadOrgId } : {}),
+			occurredAtIso: new Date().toISOString(),
+			rawStatus,
+		};
+	}
+
+	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+		const startedAt = Date.now();
+		try {
+			await ssrfSafeAcquiringFetch(
+				"tochka",
+				"acquiring:probe:tochka",
+				`${this.baseUrl}/retailers`,
+				{
+					method: "GET",
+					headers: {
+						Authorization: `Bearer ${this.config.bearerToken.trim()}`,
+						Accept: "application/json",
+					},
+				},
+				this.config.transport,
+			);
+			return {
+				ok: true,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				humanMessageRu: "Связь с Точка Банком работает",
+			};
+		} catch (err: unknown) {
+			return {
+				ok: false,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				humanMessageRu: "Не удалось подключиться к API Точка Банка",
+				errorCode:
+					err instanceof AcquiringGatewayError ? err.code : "ACQUIRING_HTTP_ERROR",
+			};
+		}
+	}
+}

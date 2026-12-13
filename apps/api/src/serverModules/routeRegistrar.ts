@@ -88,6 +88,7 @@ import { registerPublicBookingLegacyDoctorsRoutes } from "../routes/publicBookin
 import { registerReportRoutes } from "../routes/reports.js";
 import { registerManagerReportsRoutes } from "../routes/managerReportsRoutes.js";
 import { registerSberbankRoutes } from "../routes/sberbankRoutes/index.js";
+import { registerAcquiringRoutes } from "../routes/acquiring/index.js";
 import { registerSberPosWebhookRoutes } from "../routes/payments/sberWebhook/index.js";
 import { registerFiscalReceiptRoutes } from "../routes/fiscal/fiscalReceiptRoutes.js";
 import { registerV3F1F2FiscalAndFleetRoutes } from "../routes/fiscal/v3F1F2FiscalAndFleetRoutes.js";
@@ -153,6 +154,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerBillingRoutes(app);
 	await registerCommerceMlRoutes(app);
 	await registerSberbankRoutes(app);
+	await registerAcquiringRoutes(app);
 	await registerSberPosWebhookRoutes(app);
 	await registerClinicalRoutes(app);
 	await registerTasksRoutes(app);
