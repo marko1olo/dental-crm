@@ -19,8 +19,11 @@
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
 - **🔒 СЕЙЧАС В РАБОТЕ У НЕОНОВ (СТОП-ЗОНЫ!):**
   - `W07` (`a80c754c`: `components/schedule/**`, `scheduleApi.ts`)
-  - `H-15` (`61f36d51`, пауза: `W21` Distributed `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `OfflineConflictResolutionDialog` в `shared/src/sync/**`, `web/src/services/offline/**`, `web/src/components/offline/**`, `api/src/services/sync/**`)
-- **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, `H-21..H-28`, **`H-29..H-32`** (3D-гибрид одонтограммы + Zero-PHI Control Plane / Партнёры / Chairside Tablet OS)!
+  - `H-29` (`fe8f16eb`: `W57A+W57B` Wheeler 2.0 + 8-layer realign в `odontogram/gate0/**`)
+  - `H-30` (`6338c432`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay` в `odontogram/gate0/hybrid3d/**`, `anatomicalDualArch/**`)
+- **🟡 PARTIAL (код/UI DONE, остался только DDL-хвост):**
+  - `H-15` (`W21` — `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `offlineMergeReconcilerService` + `OfflineConflictResolutionDialog` `21/21` тестов + `2× flash ACCEPT` в `main`; остаётся только DDL `0345_sync_outbox_tombstones_and_backfill.sql` + `syncTombstonesService`/`mediaBackfillWorker`)
+- **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, `H-21..H-28`, `H-31`, `H-32`!
 
 ---
 
@@ -110,10 +113,10 @@
 ### Карточка `H-13` · ✅ DONE (`W17`, `DDL 0343`) · СНГ Мультиязычность, 6 Валют `BIGINT`, БИН/ИИН mod11 & 17-зн. ИКПУ (`check:migration-drift = 0`, `12/12` PG18/shared 6Г-тестов)
 ### Карточка `H-14` · ✅ DONE (`704eba3b` W19+W20) · `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP`
 
-### Карточка `H-15` · 🔒 IN PROGRESS (`61f36d51`, без DDL 0345) · Офлайн-Сила `W21`: `TempIdResolver`, `Per-Tooth 3-Way Merge`, `StorageQuotaGuard` & `OfflineConflictResolutionDialog`
+### Карточка `H-15` · 🟡 PARTIAL (код/UI/сервис DONE + `2× ACCEPT`; открыт только `DDL 0345`) · Офлайн-Сила `W21`: `TempIdResolver`, `Per-Tooth 3-Way Merge`, `StorageQuotaGuard` & `OfflineConflictResolutionDialog`
 - **Том-опора:** [`08B` (`W21`)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md) + [`08G` (Раздел 4 — Математика `Per-Tooth 3-Way Merge` и UI без дев-жаргона!)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08G_SECURITY_152FZ_CHAOS_TESTING_AND_CIS_GLOBAL_EXPANSION_BLUEPRINT.md)
-- **Скоуп:** `0345_sync_outbox_tombstones_and_backfill.sql`, `apps/api/src/services/sync/{syncTombstonesService,cellAllocationGuard,mediaBackfillWorker,orphanMediaGc}.ts`, `apps/web/src/services/offline/{outboxReconciler,storageQuotaGuard,perToothThreeWayMerge}.ts`.
-- **DoD:** Офлайн-цепочка `Patient(tmp)→Visit→ToothChart→Invoice` после онлайна с 1 реальным UUID; `Per-Tooth 3-Way Merge` (аллергии строго Grow-Only Set, разные зубы мёржатся без конфликта!); `concurrency = 1` + обнуление токена старой МИС; `PASS`.
+- **Сделано в `main`:** `perToothThreeWayMerge.ts` (`Grow-Only Set` аллергий, позубный merge без ложных конфликтов), `tempIdResolver.ts`, `storageQuotaGuard.ts`, `offlineMergeReconcilerService.ts`, `OfflineConflictResolutionDialog.tsx` (`PC/Mobile Light/Dark` `2× flash ACCEPT`), `21/21` 6Г-тестов PASS, `apps/api tsc = 0`.
+- **Остаток для добивки до `100% DONE`:** `0345_sync_outbox_tombstones_and_backfill.sql`, `apps/api/src/services/sync/{syncTombstonesService,cellAllocationGuard,mediaBackfillWorker,orphanMediaGc}.ts` (`concurrency = 1` + обнуление токена старой МИС).
 
 ### Карточка `H-16` · ✅ DONE (`W22`) · Распил `AppLogicContext` (`128 → 5` Zustand v5 + `useShallow`, `0` лишних ре-рендеров, `48/48` тестов, `2× flash ACCEPT`)
 

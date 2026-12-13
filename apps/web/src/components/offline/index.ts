@@ -1,0 +1,15 @@
+export {
+	DENTE_OFFLINE_CONFLICT_DIALOG_EVENT,
+	OfflineConflictResolutionDialog,
+	buildOfflineConflictResolutions,
+	createInitialConflictChoices,
+	formatConflictCountPhraseRu,
+	resolveConflictEntryValue,
+	selectConflictChoice,
+	type OfflineAutoMergedSummaryItem,
+	type OfflineConflictChoice,
+	type OfflineConflictDialogEventDetail,
+	type OfflineConflictEntry,
+	type OfflineConflictResolutionDialogProps,
+	type OfflineConflictResolutionSelection,
+} from "./OfflineConflictResolutionDialog";

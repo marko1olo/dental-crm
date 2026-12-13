@@ -29,6 +29,7 @@ import {
 	setBoundedInMemoryMap,
 } from "./idbMemory";
 import { clearSyncedOfflineMutations } from "./idbSyncQueue";
+import { ensureOfflineStorageQuotaProtectionOnce } from "../storageQuotaGuard";
 import type {
 	CachedActiveSchedule,
 	CachedIcd10Dictionary,
@@ -378,6 +379,9 @@ export function prewarmOfflineCachesToRam(): Promise<void> {
 			await yieldToMainThread();
 
 			isPrewarmComplete = true;
+			void ensureOfflineStorageQuotaProtectionOnce().catch((err: unknown) => {
+				logger.warn("[OfflineStorage] Quota guard check after prewarm failed:", err);
+			});
 			logger.info("[OfflineStorage] 0-seek L1 RAM pre-warming completed successfully.");
 		} catch (err) {
 			logger.warn("[OfflineStorage] Prewarm general error:", err);

@@ -1,25 +1,30 @@
 /**
  * NetworkStatusIndicator.tsx — DENTE CRM Clinic Network Status & Offline Buffer Capsule
  *
- * Компактный индикатор статуса сети и буферизованных клинических мутаций:
+ * Компактный индикатор статуса сети и сохранённых локально записей:
  * - Эргономика Apple HIG / Medical Density: высота 32–36px, отсутствие визуального мусора
  * - 4 состояния сети: Онлайн (зеленый), Локальная сеть LAN (янтарный), Офлайн (красный), Синхронизация (анимация)
- * - Счетчик буферизованных приемов, дневников 043/у и зубных формул в очереди
- * - 1-клик дренаж мутаций при восстановлении связи без потери данных врача
- * - Клик по индикатору открывает модальное окно деталей синхронизации (OfflineSyncGuardModal)
+ * - Счетчик сохранённых приемов, дневников визита и зубных формул в очереди
+ * - Быстрая синхронизация при восстановлении связи без потери данных врача
+ * - Клик по индикатору открывает панель деталей синхронизации (OfflineSyncGuardModal)
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	Activity,
 	AlertTriangle,
-	CheckCircle2,
 	RefreshCw,
 	Wifi,
 	WifiOff,
 } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
+import {
+	DENTE_OFFLINE_CONFLICT_DIALOG_EVENT,
+	OfflineConflictResolutionDialog,
+	type OfflineConflictDialogEventDetail,
+	type OfflineConflictResolutionSelection,
+} from "../offline/OfflineConflictResolutionDialog";
 import { OfflineSyncGuardModal } from "./OfflineSyncGuardModal";
 
 export interface NetworkStatusIndicatorProps {
@@ -35,6 +40,41 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 }) => {
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [syncError, setSyncError] = useState<string | null>(null);
+	const [conflictDialogState, setConflictDialogState] =
+		useState<OfflineConflictDialogEventDetail | null>(null);
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const handleOpenConflictDialog = (event: Event) => {
+			if (!(event instanceof CustomEvent)) return;
+			const detail: unknown = event.detail;
+			if (!detail || typeof detail !== "object") return;
+			const rawConflicts = Reflect.get(detail, "conflicts");
+			if (!Array.isArray(rawConflicts)) return;
+			const rawPatientName = Reflect.get(detail, "patientName");
+			const rawAutoMerged = Reflect.get(detail, "autoMergedItems");
+			const rawOnResolved = Reflect.get(detail, "onResolved");
+			setIsModalOpen(false);
+			setConflictDialogState({
+				patientName: typeof rawPatientName === "string" ? rawPatientName : undefined,
+				autoMergedItems: Array.isArray(rawAutoMerged) ? rawAutoMerged : [],
+				conflicts: rawConflicts,
+				onResolved: typeof rawOnResolved === "function" ? rawOnResolved : undefined,
+			});
+		};
+		window.addEventListener(DENTE_OFFLINE_CONFLICT_DIALOG_EVENT, handleOpenConflictDialog);
+		return () => {
+			window.removeEventListener(DENTE_OFFLINE_CONFLICT_DIALOG_EVENT, handleOpenConflictDialog);
+		};
+	}, []);
+
+	const handleConfirmConflictDialog = useCallback(
+		(resolutions: readonly OfflineConflictResolutionSelection[]) => {
+			conflictDialogState?.onResolved?.(resolutions);
+			setConflictDialogState(null);
+		},
+		[conflictDialogState],
+	);
 
 	const {
 		isOnline,
@@ -259,6 +299,17 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 					onClose={() => setIsModalOpen(false)}
 				/>
 			)}
+
+			{conflictDialogState ? (
+				<OfflineConflictResolutionDialog
+					open={true}
+					onClose={() => setConflictDialogState(null)}
+					patientName={conflictDialogState.patientName}
+					autoMergedItems={conflictDialogState.autoMergedItems}
+					conflicts={conflictDialogState.conflicts}
+					onConfirm={handleConfirmConflictDialog}
+				/>
+			) : null}
 		</>
 	);
 };
