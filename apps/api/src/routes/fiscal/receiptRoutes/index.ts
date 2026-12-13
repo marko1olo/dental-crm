@@ -41,6 +41,7 @@ import {
 	handleKktTestConnection,
 	handleSbpStatus,
 } from "./receiptQueryHandlers.js";
+import { registerCloudKktRoutes } from "../cloudKktRoutes.js";
 
 const fiscalAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
@@ -247,6 +248,8 @@ export async function registerFiscalReceiptRoutes(
 			return reply.status(200).send(result);
 		},
 	});
+
+	await registerCloudKktRoutes(app);
 }
 
 // Re-export all handlers, constants, and types

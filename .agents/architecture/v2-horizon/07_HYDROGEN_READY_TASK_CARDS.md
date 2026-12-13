@@ -5,25 +5,32 @@
 
 ---
 
-## 📊 Живой Дашборд Статусов Карточек (`2026-12-10`)
+## 📊 Живой Дашборд Статусов Карточек (`2026-12-13`, `HEAD = 9ed56f4d8f`)
 - **✅ УЖЕ ЗАКРЫТЫ В `origin/main` (НЕ брать повторно!):**
-  - `H-1` (`W01` OpenAPI 3.1 SDK Sync — `✅ DONE 71e279d51a`, повторно запускать только после крупных API-волн!)
+  - `H-1` (`W01` OpenAPI 3.1 SDK Sync — `✅ DONE`, периодически обновлять после API-волн!)
   - `W04 + W05` (`Sealed AI Relay + Voice OS 2026 + PhotoTriageBadge` — `✅ DONE c10203ed19`)
   - `W06A` (`apps/api/src/services/** + lib/**` ratchet debt `182 → 0` — `✅ DONE d516ca6c2a`)
   - `W15 DB-01` (`DDL 0341` `38→0 CASCADE→RESTRICT` + `moneyBigint.ts` — `🟡 PARTIAL 2a088633f3`) & `W16` (`DDL 0342` `31→0 TEXT→DATE/TIMESTAMPTZ` + `clinicTime.ts` — `✅ DONE 2a088633f3`)
-  - `W18` (`hamiltonAllocator.ts` 10k корзин + `MINE-26/27` — `✅ DONE d516ca6c2a`)
-  - `W07` (`#schedule` UI Kit 2.0 + `QuickBookingDrawer` spatial overhaul + `0` secret leaks/`fetch` + `12/12` PNG `2× flash ACCEPT` — `✅ DONE`)
-  - `W17 + W09` (`H-13 + H-8`: `DDL 0343` СНГ i18n/6 валют/17-зн. ИКПУ + `Swiss Print Kit A4` КНД `1151156` Код 1/2 + ПДн `420-ФЗ` + Отказ ЕГИСЗ + `documents/**` UI Kit, `57/57` тестов, `2× flash ACCEPT` по 8 PNG — `✅ DONE a433cb1b36`)
+  - `W18` (часть `hamiltonAllocator.ts` + `MINE-26/27` — `✅ DONE d516ca6c2a`; `DDL 0344` сага/клиринг открыта!)
+  - `W07` (`#schedule` UI Kit 2.0 + `QuickBookingDrawer` spatial overhaul + `0` secret leaks/`fetch` + `12/12` PNG `2× flash ACCEPT` — `✅ DONE 2fa065a08b`)
+  - `W17 + W09` (`H-13 + H-8`: `DDL 0343` СНГ i18n/6 валют/17-зн. ИКПУ + `Swiss Print Kit A4` КНД `1151156` Код 1/2 + ПДн `420-ФЗ` + Отказ ЕГИСЗ + `documents/**` UI Kit — `✅ DONE a433cb1b36`)
   - `W19 + W20` (`H-14`: `MINE-36` PgBouncer/`FORCE RLS` + `DENTETB2` Pass-0 `AuthTag` + `SEC-6 DLP` — `✅ DONE d2882cb881`)
-  - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов + `2× flash ACCEPT` — `✅ DONE 4dcbe4af9c`)
+  - `W22` (`H-16`: `AppLogicContext 128→5` Zustand v5 + `useShallow` + `0` ре-рендеров + `48/48` тестов — `✅ DONE 4dcbe4af9c`)
   - `W24 + W26` (Electron Supervisor/FFD 1.2 + КЛКТ Darkroom без верхней полосы — `✅ DONE 2835045fb4`)
   - `W27 + W28` (Кластер РФ `deploy/rf-prod/` + `Zero-Brick A/B` — `✅ DONE 68902be389`)
-- **🔒 СЕЙЧАС В РАБОТЕ У НЕОНОВ (СТОП-ЗОНЫ!):**
-  - `H-29` (`fe8f16eb`: `W57A+W57B` Wheeler 2.0 + 8-layer realign в `odontogram/gate0/**`)
-  - `H-30` (`6338c432`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay` в `odontogram/gate0/hybrid3d/**`, `anatomicalDualArch/**`)
+  - **`H-21` (`W49A`)** (`492da9a137`), **`H-27` (`W54+W56`)** (`f1a72eb497`), **`H-23` (`W49C`)** (`51f7c33267`), **`H-29` (`W57AB`)** (`a37acea503`+`4b4cb9b777`), **`H-22` (`W49B`)** (`9ed56f4d8f`), **`H-25` (`W51`)** (CloudKassir/Комтет/МодульКасса/LifePay + 1С EnterpriseData XML + ЭДО Диадок/СБИС, `15/15 PASS`, `api tsc=0`, `openapi:check=0`) — **`✅ DONE`**!
+- **🔒 СЕЙЧАС В РАБОТЕ (`5/6` кодовых слотов + 1 майнер чатов — СТОП-ЗОНЫ!):**
+  - `H-7` (`f73732ef`: `W08` `settings/` & `settings-onboarding/`)
+  - `H-9` (`e8e646b3`: `W10` `patients/` + 6 UI-дефектов)
+  - `H-30` (`ff22f379`: `W57C` 3D WebP Hybrid + `ArchGingivalMarginOverlay`, доработка после L1 `REJECT`)
+  - `H-33 P1` (`6ecbbd95`: `W61` Фаза 1 — CSV `escapeCsvCell`, `DenteChartCard`, A4 PDF, `@layer` CSS; Фаза 2 `useSettingsV2` ждёт `H-7`)
+  - `W07-R / H-34 UI` (`3c58acf5`: `#schedule` редизайн по `Wave 10` + `W62` Swap/`Было → Станет`/`Ожидают даты`)
+  - `Dentist-Chats-Verbatim-Miner` (`36f695a9`: полный дословный дамп `stomat_bot.db` + `endo_bot.db` + ветка Татьяны)
 - **🟡 PARTIAL (код/UI DONE, остался только DDL-хвост):**
-  - `H-15` (`W21` — `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `offlineMergeReconcilerService` + `OfflineConflictResolutionDialog` `21/21` тестов + `2× flash ACCEPT` в `main`; остаётся только DDL `0345_sync_outbox_tombstones_and_backfill.sql` + `syncTombstonesService`/`mediaBackfillWorker`)
-- **🟢 СВОБОДНЫ ДЛЯ НЕМЕДЛЕННОГО ЗАПУСКА ГИДРОГЕНОВ (`⏳ OPEN`):** `H-2`, `H-3`, `H-4`, `H-5`, `H-6`, `H-7`, `H-9`, `H-10`, `H-11`, `H-12`, `H-17`, `H-18`, `H-19A..F`, `H-20A..F`, `H-21..H-28`, `H-31`, `H-32`!
+  - `H-15` (`W21` — `Per-Tooth 3-Way Merge` + `TempIdResolver` + `StorageQuotaGuard` + `offlineMergeReconcilerService` + `OfflineConflictResolutionDialog` в `main`; остаётся DDL `0345_sync_outbox_tombstones_and_backfill.sql` + `syncTombstonesService`/`mediaBackfillWorker`)
+- **🟢 СВОБОДНЫ В ОЧЕРЕДИ ЗАПУСКА (`⏳ OPEN`, без коллизий DDL брать строго по порядку из `00_MASTER_EXECUTION_ORDER.md`!):**
+  1. *Сразу на ближайшие свободные слоты (0 DDL):* **`H-33 Фаза 2`** (сразу после `H-7`), **`H-24`** (`W50` Агрегаторы), **`H-26`** (`W52` CalDAV/Payme/Click/n8n), **`H-28`** (`W53+W55` L0 Self-Heal + `dente-diag.zip` после `H-7`), **`H-10`** (`W11`), **`H-11`** (`W12A/B/C`), **`H-12`** (`W13+W14`), **`H-17`** (`W23A/B/C`), **`H-18`** (`W25`), **`H-4..H-6`** (`W06B–D`).
+  2. *Затем DDL-волны строго по 1 слоту на DDL-вершину (`0344+`):* `W18` (`0344`) → `H-15 tail` (`0345`) → `H-19A..F` (`W32–W37`) → `H-34 P2` (`W62` Пн–Вс графики/отпуска), `H-35` (`W63/W47` Склад ⇄ У кресел), `H-36` (`W64` СФР/премии/налоги), `H-37` (`W65` после `W57C`) → `H-31 + H-32` (`W58–W60`) → `H-20A..F` (`W38–W48`) → финал **`H-2`/`H-3`/`W30`/`W31`**!
 
 ---
 
@@ -178,11 +185,11 @@
 - **Ключевые инварианты:** `FOR UPDATE SKIP LOCKED` против двойной записи на 1 слот, `0` ПДн пациентов в YML/публичном фиде, обязательный учёт фактов записи для Яндекс Карт (требование апр. 2025), UTM-атрибут `acquisitionChannel` и синхронизация статусов `no_show`/`canceled` (чтобы клиника не платила комиссию за неявки!).
 - **DoD:** 6Г PG18-тест гонки 10 параллельных броней в 1 слот (проходит ровно 1, 9 получают `409 SLOT_TAKEN`) + валидация YML-фида с 0 PHI = **`PASS`**.
 
-### Карточка `H-25` · ⏳ OPEN · Облачные ККТ 2-го Эшелона (CloudKassir/Комтет/МодульКасса/LifePay) + 1С EnterpriseData XML + ЭДО Диадок/СБИС (`W51`)
+### Карточка `H-25` · ✅ DONE (`W51`) · Облачные ККТ 2-го Эшелона (CloudKassir/Комтет/МодульКасса/LifePay) + 1С EnterpriseData XML + ЭДО Диадок/СБИС (`6/6` + `9/9` тестов PASS, `api tsc = 0`, `openapi:check = 0`)
 - **Том-опора:** [`08H` (Раздел 5.1)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)
-- **Скоуп:** `apps/api/src/services/kkt/providers/{cloudKassirAdapter,komtetKassaAdapter,modulKassaAdapter,lifePayAdapter}.ts`, `apps/api/src/services/finance/enterpriseData1cExporter.ts`, `apps/api/src/services/edo/edoDocumentsAdapter.ts`.
-- **Ключевые инварианты:** 100% позиций из SSOT `hamiltonAllocator.ts` (УСН 5%/7% + ст. 149), валидный XML `EnterpriseData 1.15+` (0 XXE при парсинге УПД 5.03!).
-- **DoD:** 6Г-тест всех 4 облачных ККТ + генерация и XSD-проверка 1С EnterpriseData XML и УПД 5.03 = **`PASS`**.
+- **Скоуп:** `apps/api/src/services/kkt/providers/{cloudKktTypes,cloudKassirAdapter,komtetKassaAdapter,modulKassaAdapter,lifePayAdapter,cloudKktFactory,index}.ts`, `apps/api/src/services/finance/enterpriseData1cExporter.ts`, `apps/api/src/services/edo/edoDocumentsAdapter.ts`, `apps/api/src/routes/{fiscal/cloudKktRoutes,finance/enterpriseData1cRoutes,supplyEdo/edoGatewayRoutes}.ts`, `apps/api/src/services/supplyEdo/edoUpdSaxParser.ts`, `apps/api/src/services/kkt/__tests__/cloudKkt1cEdo6G.test.ts`.
+- **Ключевые инварианты:** 100% позиций из SSOT `hamiltonAllocator.ts` (УСН 5%/7% + ст. 149), валидный XML `EnterpriseData 1.15+` (BigInt `Дт=Кт` + `422` при дисбалансе + `400` XXE, 0 XXE при чанковом парсинге УПД 5.03!), `0` PG TX на HTTP.
+- **DoD:** 6Г-тест всех 4 облачных ККТ + генерация и XSD/XXE-проверка 1С EnterpriseData XML и УПД 5.03 + `app.inject()` роутов = **`6/6 + 9/9 PASS`**.
 
 ### Карточка `H-26` · ⏳ OPEN · Двусторонний Google/Apple CalDAV (Zero-PHI) + Open Platform `n8n` / `Make` / `Zapier` + Stripe/Payme/Click (`W52`)
 - **Том-опора:** [`08H` (Раздел 5.2 + Раздел 1.2)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08H_INTEGRATIONS_ECOSYSTEM_RF_CIS_GLOBAL_OUT_OF_THE_BOX.md)

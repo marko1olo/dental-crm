@@ -20,15 +20,37 @@ import {
 import { createApiLogger } from "../../observability/index.js";
 import type { Ffd12ReceiptPayload } from "./FiscalReceiptFactory.js";
 import type { KktPrintResult } from "../hardware/types.js";
+import {
+	CloudKassirAdapter,
+	type CloudKktProviderCode,
+	fromFfd12ReceiptPayloadToCloudInput,
+	KomtetKassaAdapter,
+	LifePayAdapter,
+	ModulKassaAdapter,
+} from "./providers/index.js";
 
 const logger = createApiLogger("cloudFiscalProviders");
 
 export interface CloudFiscalProviderConfig {
-	readonly provider: CloudFiscalProviderId | "kkm_server" | "evotor";
+	readonly provider:
+		| CloudFiscalProviderId
+		| CloudKktProviderCode
+		| "kkm_server"
+		| "evotor";
 	readonly baseUrl: string;
 	readonly groupCode?: string | undefined;
 	readonly storeId?: string | undefined;
 	readonly authToken?: string | undefined;
+	readonly organizationId?: string | undefined;
+	readonly publicId?: string | undefined;
+	readonly apiSecret?: string | undefined;
+	readonly shopId?: string | undefined;
+	readonly secretKey?: string | undefined;
+	readonly queueId?: string | undefined;
+	readonly username?: string | undefined;
+	readonly password?: string | undefined;
+	readonly apiKey?: string | undefined;
+	readonly login?: string | undefined;
 	readonly companyInn: string;
 	readonly companyEmail?: string | undefined;
 	readonly paymentAddress?: string | undefined;
@@ -347,7 +369,76 @@ export async function dispatchCloudOrMiddlewareReceipt(
 			};
 		}
 
-		// OFD.ru Ferma / OrangeData / CloudKassir / Evotor unified JSON endpoint dispatch
+		if (
+			cfg.provider === "komtet_kassa" ||
+			cfg.provider === "modul_kassa" ||
+			cfg.provider === "life_pay" ||
+			(cfg.provider === "cloud_kassir" && cfg.publicId && cfg.apiSecret)
+		) {
+			const cloudInput = fromFfd12ReceiptPayloadToCloudInput({
+				organizationId: cfg.organizationId || "00000000-0000-0000-0000-000000000000",
+				externalRequestId: cfg.externalRequestId,
+				companyInn: cfg.companyInn,
+				companyEmail: cfg.companyEmail,
+				paymentAddress: cfg.paymentAddress,
+				receipt,
+			});
+			const transport = {
+				timeoutMs,
+				allowTestLoopback: /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/i.test(base),
+			};
+			const adapter =
+				cfg.provider === "cloud_kassir"
+					? new CloudKassirAdapter({
+							publicId: cfg.publicId ?? "",
+							apiSecret: cfg.apiSecret ?? "",
+							baseUrl: base,
+							transport,
+						})
+					: cfg.provider === "komtet_kassa"
+						? new KomtetKassaAdapter({
+								shopId: cfg.shopId ?? "",
+								secretKey: cfg.secretKey ?? cfg.apiSecret ?? "",
+								queueId: cfg.queueId ?? cfg.groupCode ?? "default",
+								baseUrl: base,
+								transport,
+							})
+						: cfg.provider === "modul_kassa"
+							? new ModulKassaAdapter({
+									username: cfg.username ?? cfg.publicId ?? "",
+									password: cfg.password ?? cfg.apiSecret ?? "",
+									baseUrl: base,
+									transport,
+								})
+							: new LifePayAdapter({
+									apiKey: cfg.apiKey ?? cfg.authToken ?? cfg.apiSecret ?? "",
+									login: cfg.login ?? cfg.username ?? "",
+									baseUrl: base,
+									transport,
+								});
+			const outcome = await adapter.createReceipt(cloudInput);
+			if (!outcome.success) {
+				return {
+					success: false,
+					status: "hardware_offline",
+					receiptIssuedAt: outcome.receiptIssuedAt,
+					errorCode: outcome.errorCode ?? `${cfg.provider.toUpperCase()}_ERROR`,
+					errorMessage: outcome.errorMessage ?? `Cloud KKT (${cfg.provider}) error`,
+				};
+			}
+			return {
+				success: true,
+				status: outcome.status === "failed" ? "hardware_offline" : "printed",
+				...(outcome.fnSerial ? { fnSerial: outcome.fnSerial } : {}),
+				...(outcome.fiscalDocumentNumber
+					? { fiscalDocumentNumber: outcome.fiscalDocumentNumber }
+					: {}),
+				...(outcome.fiscalSign ? { fiscalSign: outcome.fiscalSign } : {}),
+				receiptIssuedAt: outcome.receiptIssuedAt,
+			};
+		}
+
+		// OFD.ru Ferma / OrangeData / CloudKassir (bearer fallback) / Evotor unified JSON endpoint dispatch
 		const endpointPath =
 			cfg.provider === "ofd_ferma"
 				? "/api/kkt/cloud/receipt"

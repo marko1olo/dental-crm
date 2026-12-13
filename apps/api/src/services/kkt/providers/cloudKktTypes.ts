@@ -1,0 +1,840 @@
+/**
+ * cloudKktTypes.ts — Tier-2 RF Cloud KKT Adapter Bus, Hamilton-Hare FFD 1.2 Allocation & SSRF-Safe HTTP Transport (W51 / H-25).
+ *
+ * Enforces:
+ * - 100% receipt lines built strictly on top of `splitMixedVatReceiptBigInt` (hamiltonAllocator.ts)
+ * - Pure BigInt minor-unit arithmetic via `formatKopecksDecimalString` (zero float `/ 100` or `* 100`)
+ * - SSRF egress guard (`validateExternalHttpUrl`) + `OutboundCircuitBreakerRegistry` + `AbortSignal`
+ * - Strict Zod `.strict()` schemas, zero `any`, zero unsafe assertions
+ */
+
+import crypto from "node:crypto";
+import {
+	buildFfd12Tag2000MarkingPayload,
+	parseChestnyZnakDataMatrix,
+} from "@dental/shared";
+import {
+	type CanonicalHamiltonVatRate,
+	type Ffd12MixedReceiptSummaryBigInt,
+	HamiltonInvariantError,
+	type HamiltonVatRateInput,
+	type MixedReceiptBigIntTenders,
+	type MixedVatAllocatedLineBigInt,
+	splitMixedVatReceiptBigInt,
+} from "@dental/shared/finance";
+import { z } from "zod";
+import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
+import {
+	type OutboundCircuitBreakerOptions,
+	outboundCircuitBreakerRegistry,
+} from "../../../lib/outboundCircuitBreaker.js";
+import { formatKopecksDecimalString } from "../../../lib/moneyBigint.js";
+import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import type { Ffd12ReceiptPayload } from "../FiscalReceiptFactory.js";
+
+const logger = createApiLogger("cloudKktTypes");
+const DEFAULT_CLOUD_KKT_TIMEOUT_MS = 10_000;
+
+export const CLOUD_KKT_PROVIDER_CODES = [
+	"cloud_kassir",
+	"komtet_kassa",
+	"modul_kassa",
+	"life_pay",
+] as const;
+
+export const cloudKktProviderCodeSchema = z.enum(CLOUD_KKT_PROVIDER_CODES);
+export type CloudKktProviderCode = z.infer<typeof cloudKktProviderCodeSchema>;
+
+export const cloudKktOperationTypeSchema = z.enum([
+	"income",
+	"income_return",
+	"expense",
+	"expense_return",
+]);
+export type CloudKktOperationType = z.infer<typeof cloudKktOperationTypeSchema>;
+
+export const cloudKktTaxSystemSchema = z.enum([
+	"osn",
+	"usn_income",
+	"usn_income_expense",
+	"eshn",
+	"patent",
+]);
+export type CloudKktTaxSystem = z.infer<typeof cloudKktTaxSystemSchema>;
+
+export const cloudKktPaymentMethodSchema = z.enum([
+	"full_prepayment",
+	"prepayment",
+	"advance",
+	"full_payment",
+	"partial_payment_and_credit",
+	"credit_handover",
+	"credit_payment",
+]);
+export type CloudKktPaymentMethod = z.infer<typeof cloudKktPaymentMethodSchema>;
+
+export const cloudKktPaymentSubjectSchema = z.enum([
+	"commodity",
+	"job",
+	"service",
+	"payment",
+	"excisable_goods_without_marking",
+	"excisable_goods_with_marking",
+	"goods_without_marking",
+	"goods_with_marking",
+]);
+export type CloudKktPaymentSubject = z.infer<typeof cloudKktPaymentSubjectSchema>;
+
+export const cloudKktMeasureSchema = z.enum([
+	"piece",
+	"gram",
+	"kilogram",
+	"other",
+]);
+export type CloudKktMeasure = z.infer<typeof cloudKktMeasureSchema>;
+
+export const cloudKktVatRateSchema = z.enum([
+	"none",
+	"vat0",
+	"vat5",
+	"vat7",
+	"vat5_105",
+	"vat7_107",
+	"vat10",
+	"vat10_110",
+	"vat12",
+	"vat12_112",
+	"vat20",
+	"vat20_120",
+	"vat22",
+	"vat22_122",
+	"vat_none",
+	"vat_0",
+	"vat_5",
+	"vat_7",
+	"vat_5_105",
+	"vat_7_107",
+	"vat_10",
+	"vat_10_110",
+	"vat_12",
+	"vat_12_112",
+	"vat_20",
+	"vat_20_120",
+	"vat_22",
+	"vat_22_122",
+]);
+
+export type CloudKktErrorCode =
+	| "CLOUD_KKT_NOT_CONFIGURED"
+	| "CLOUD_KKT_SSRF_BLOCKED"
+	| "CLOUD_KKT_HTTP_ERROR"
+	| "CLOUD_KKT_INVALID_RESPONSE"
+	| "CLOUD_KKT_FISCAL_INVARIANT_ERROR"
+	| "CLOUD_KKT_WEBHOOK_INVALID_SIGNATURE";
+
+export class CloudKktGatewayError extends Error {
+	readonly code: CloudKktErrorCode;
+	readonly statusCode: number;
+	readonly providerCode: CloudKktProviderCode;
+
+	constructor(
+		providerCode: CloudKktProviderCode,
+		code: CloudKktErrorCode,
+		message: string,
+		statusCode = 502,
+	) {
+		super(message);
+		this.name = "CloudKktGatewayError";
+		this.providerCode = providerCode;
+		this.code = code;
+		this.statusCode = statusCode;
+	}
+}
+
+export class CloudKktConfigError extends CloudKktGatewayError {
+	constructor(providerCode: CloudKktProviderCode, message: string) {
+		super(providerCode, "CLOUD_KKT_NOT_CONFIGURED", message, 501);
+		this.name = "CloudKktConfigError";
+	}
+}
+
+export class CloudKktWebhookAuthError extends CloudKktGatewayError {
+	constructor(providerCode: CloudKktProviderCode, message: string) {
+		super(providerCode, "CLOUD_KKT_WEBHOOK_INVALID_SIGNATURE", message, 401);
+		this.name = "CloudKktWebhookAuthError";
+	}
+}
+
+export interface CloudKktItemInput {
+	readonly lineId: string;
+	readonly name: string;
+	readonly unitPriceKopecks: bigint;
+	readonly quantity: bigint | number;
+	readonly lineDiscountKopecks?: bigint | undefined;
+	readonly allowCheckDiscount?: boolean | undefined;
+	readonly vatRate: HamiltonVatRateInput;
+	readonly isMedicalArt149?: boolean | undefined;
+	readonly paymentSubject?: CloudKktPaymentSubject | undefined;
+	readonly paymentMethod?: CloudKktPaymentMethod | undefined;
+	readonly measure?: CloudKktMeasure | undefined;
+	readonly markingCode?: string | null | undefined;
+}
+
+export interface CloudKktReceiptInput {
+	readonly organizationId: string;
+	readonly externalRequestId: string;
+	readonly operationType: CloudKktOperationType;
+	readonly taxSystem: CloudKktTaxSystem;
+	readonly companyInn: string;
+	readonly companyEmail?: string | undefined;
+	readonly paymentAddress?: string | undefined;
+	readonly paymentPlace?: string | undefined;
+	readonly cashierName?: string | undefined;
+	readonly cashierInn?: string | undefined;
+	readonly customerContact: string;
+	readonly customerName?: string | undefined;
+	readonly customerInn?: string | undefined;
+	readonly globalDiscountKopecks?: bigint | undefined;
+	readonly loyaltyBonusKopecks?: bigint | undefined;
+	readonly partialPaymentTargetKopecks?: bigint | undefined;
+	readonly tenders: MixedReceiptBigIntTenders;
+	readonly items: readonly CloudKktItemInput[];
+	readonly additionalAttribute1192?: string | undefined;
+	readonly callbackUrl?: string | undefined;
+	readonly clinicTimeZone?: string | undefined;
+}
+
+export interface CloudKktAllocatedItem {
+	readonly lineNo: number;
+	readonly lineId: string;
+	readonly sourceLineId: string;
+	readonly name: string;
+	readonly vatRate: CanonicalHamiltonVatRate;
+	readonly tag1199: number | null;
+	readonly tag1212: number;
+	readonly tag1214: number;
+	readonly tag2108: number;
+	readonly paymentSubject: CloudKktPaymentSubject;
+	readonly paymentMethod: CloudKktPaymentMethod;
+	readonly measure: CloudKktMeasure;
+	readonly isMedicalArt149: boolean;
+	readonly quantity: bigint;
+	readonly unitPriceKopecks: bigint;
+	readonly netKopecks: bigint;
+	readonly vatAmountKopecks: bigint;
+	readonly tenders: MixedReceiptBigIntTenders;
+	readonly markingCode?: string | null | undefined;
+	readonly tag2000MarkingBase64?: string | undefined;
+}
+
+export interface HamiltonAllocatedCloudReceipt {
+	readonly lines: readonly CloudKktAllocatedItem[];
+	readonly totalGrossKopecks: bigint;
+	readonly totalDiscountKopecks: bigint;
+	readonly totalBonusKopecks: bigint;
+	readonly totalNetKopecks: bigint;
+	readonly totalVatKopecks: bigint;
+	readonly tenders: MixedReceiptBigIntTenders;
+	readonly ffd12Summary: Ffd12MixedReceiptSummaryBigInt;
+	readonly tag1054: 1 | 2 | 3 | 4;
+	readonly tag1055: number;
+}
+
+export interface CloudKktDispatchResult {
+	readonly providerCode: CloudKktProviderCode;
+	readonly success: boolean;
+	readonly status: "printed" | "pending" | "failed";
+	readonly externalRequestId: string;
+	readonly providerReceiptId?: string | undefined;
+	readonly fnSerial?: string | undefined;
+	readonly fiscalDocumentNumber?: string | undefined;
+	readonly fiscalSign?: string | undefined;
+	readonly receiptIssuedAt: string;
+	readonly totalNetKopecks: bigint;
+	readonly vatTotals: Ffd12MixedReceiptSummaryBigInt["tag1115_vatTotals"];
+	readonly withoutVatArt149Kopecks: bigint;
+	readonly errorCode?: string | undefined;
+	readonly errorMessage?: string | undefined;
+}
+
+export interface CloudKktStatusResult {
+	readonly providerCode: CloudKktProviderCode;
+	readonly providerReceiptId: string;
+	readonly status: "printed" | "pending" | "failed";
+	readonly fnSerial?: string | undefined;
+	readonly fiscalDocumentNumber?: string | undefined;
+	readonly fiscalSign?: string | undefined;
+	readonly receiptIssuedAt?: string | undefined;
+	readonly errorMessage?: string | undefined;
+}
+
+export interface CloudKktWebhookVerifyInput {
+	readonly rawBodyBuffer: Buffer;
+	readonly parsedBody: Record<string, unknown>;
+	readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+}
+
+export interface CloudKktWebhookEvent {
+	readonly providerCode: CloudKktProviderCode;
+	readonly providerReceiptId: string;
+	readonly externalRequestId?: string | undefined;
+	readonly status: "printed" | "failed";
+	readonly fnSerial?: string | undefined;
+	readonly fiscalDocumentNumber?: string | undefined;
+	readonly fiscalSign?: string | undefined;
+	readonly totalNetKopecks?: bigint | undefined;
+	readonly issuedAtIso: string;
+}
+
+export interface CloudKktHealthProbeResult {
+	readonly providerCode: CloudKktProviderCode;
+	readonly ok: boolean;
+	readonly latencyMs: number;
+	readonly humanMessageRu: string;
+	readonly errorCode?: string | undefined;
+}
+
+export interface CloudKktHttpTransportOptions {
+	readonly fetchFn?: typeof fetch | undefined;
+	readonly timeoutMs?: number | undefined;
+	readonly allowTestLoopback?: boolean | undefined;
+	readonly explicitAllowedHosts?: readonly string[] | undefined;
+	readonly circuitBreakerOptions?: OutboundCircuitBreakerOptions | undefined;
+}
+
+export interface CloudKktHttpResponse {
+	readonly ok: boolean;
+	readonly status: number;
+	readonly data: Record<string, unknown>;
+	readonly rawText: string;
+}
+
+export interface ICloudKktProviderAdapter {
+	readonly providerCode: CloudKktProviderCode;
+	createReceipt(input: CloudKktReceiptInput): Promise<CloudKktDispatchResult>;
+	getReceiptStatus(providerReceiptId: string): Promise<CloudKktStatusResult>;
+	verifyWebhook?(input: CloudKktWebhookVerifyInput): CloudKktWebhookEvent;
+	healthProbe(): Promise<CloudKktHealthProbeResult>;
+}
+
+export function isPlainRecord(val: unknown): val is Record<string, unknown> {
+	return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+export function readStringProp(
+	record: Record<string, unknown>,
+	key: string,
+): string | undefined {
+	const val = record[key];
+	if (typeof val === "string" && val.trim().length > 0) {
+		return val.trim();
+	}
+	if (typeof val === "number" && Number.isFinite(val)) {
+		return String(val);
+	}
+	return undefined;
+}
+
+export function readHeaderCaseInsensitive(
+	headers: Readonly<Record<string, string | string[] | undefined>>,
+	targetName: string,
+): string | undefined {
+	const lowerTarget = targetName.toLowerCase();
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() !== lowerTarget) continue;
+		const first = Array.isArray(value) ? value[0] : value;
+		if (typeof first === "string" && first.trim().length > 0) {
+			return first.trim();
+		}
+	}
+	return undefined;
+}
+
+export function timingSafeHexOrUtf8Equal(actual: string, expected: string): boolean {
+	const aBuf = Buffer.from(actual, "utf8");
+	const bBuf = Buffer.from(expected, "utf8");
+	if (aBuf.length !== bBuf.length) {
+		return false;
+	}
+	return crypto.timingSafeEqual(aBuf, bBuf);
+}
+
+/**
+ * Formats integer BigInt kopecks as JSON ruble number using pure BigInt string slicing.
+ * Zero IEEE-754 `/ 100` or `* 0.01` arithmetic.
+ */
+export function kopecksToJsonRubleNumber(kopecks: bigint): number {
+	const decimalStr = formatKopecksDecimalString(kopecks, 2);
+	const num = Number(decimalStr);
+	if (!Number.isFinite(num)) {
+		throw new RangeError(`kopecks value ${kopecks.toString()} overflows finite JSON number`);
+	}
+	return num;
+}
+
+export function resolveTag1054Code(opType: CloudKktOperationType): 1 | 2 | 3 | 4 {
+	switch (opType) {
+		case "income":
+			return 1;
+		case "income_return":
+			return 2;
+		case "expense":
+			return 3;
+		case "expense_return":
+			return 4;
+	}
+}
+
+export function resolveTag1055Code(taxSystem: CloudKktTaxSystem): number {
+	switch (taxSystem) {
+		case "osn":
+			return 1;
+		case "usn_income":
+			return 2;
+		case "usn_income_expense":
+			return 4;
+		case "eshn":
+			return 16;
+		case "patent":
+			return 32;
+	}
+}
+
+export function resolveTag1212Code(subject: CloudKktPaymentSubject): number {
+	switch (subject) {
+		case "commodity":
+			return 1;
+		case "job":
+			return 3;
+		case "service":
+			return 4;
+		case "payment":
+			return 10;
+		case "excisable_goods_without_marking":
+			return 30;
+		case "excisable_goods_with_marking":
+			return 31;
+		case "goods_without_marking":
+			return 32;
+		case "goods_with_marking":
+			return 33;
+	}
+}
+
+export function resolveTag1214Code(method: CloudKktPaymentMethod): number {
+	switch (method) {
+		case "full_prepayment":
+			return 1;
+		case "prepayment":
+			return 2;
+		case "advance":
+			return 3;
+		case "full_payment":
+			return 4;
+		case "partial_payment_and_credit":
+			return 5;
+		case "credit_handover":
+			return 6;
+		case "credit_payment":
+			return 7;
+	}
+}
+
+export function resolveTag2108Code(measure: CloudKktMeasure): number {
+	switch (measure) {
+		case "gram":
+			return 10;
+		case "kilogram":
+			return 11;
+		case "piece":
+		case "other":
+		default:
+			return 0;
+	}
+}
+
+function resolveTag2000Base64(markingCode: string | null | undefined): string | undefined {
+	if (!markingCode || markingCode.trim().length === 0) {
+		return undefined;
+	}
+	const parsed = parseChestnyZnakDataMatrix(markingCode);
+	if (parsed.isValid && parsed.gtin && parsed.serialNumber) {
+		const tag2000 = buildFfd12Tag2000MarkingPayload({
+			rawDataMatrix: markingCode,
+			gtin: parsed.gtin,
+			serialNumber: parsed.serialNumber,
+			cryptoKey: parsed.cryptoKey,
+			cryptoTail: parsed.cryptoTail,
+		});
+		return Buffer.from(tag2000.tag1163_markingCode, "utf8").toString("base64");
+	}
+	return Buffer.from(markingCode.trim(), "utf8").toString("base64");
+}
+
+/**
+ * Allocates all cloud KKT receipt positions strictly through `splitMixedVatReceiptBigInt`
+ * (hamiltonAllocator.ts), guaranteeing exact zero-kopeck delta on mixed Art. 149 + USN 5%/7% baskets.
+ */
+export function allocateCloudKktReceiptWithHamilton(
+	providerCode: CloudKktProviderCode,
+	input: CloudKktReceiptInput,
+): HamiltonAllocatedCloudReceipt {
+	try {
+		const itemMetaByLineId = new Map<string, CloudKktItemInput>();
+		for (const item of input.items) {
+			itemMetaByLineId.set(item.lineId, item);
+		}
+
+		const split = splitMixedVatReceiptBigInt({
+			items: input.items.map((item) => ({
+				lineId: item.lineId,
+				name: item.name,
+				unitPriceKopecks: item.unitPriceKopecks,
+				quantity: item.quantity,
+				...(item.lineDiscountKopecks !== undefined
+					? { lineDiscountKopecks: item.lineDiscountKopecks }
+					: {}),
+				...(item.allowCheckDiscount !== undefined
+					? { allowCheckDiscount: item.allowCheckDiscount }
+					: {}),
+				vatRate: item.vatRate,
+				...(item.isMedicalArt149 !== undefined
+					? { isMedicalArt149: item.isMedicalArt149 }
+					: {}),
+			})),
+			...(input.globalDiscountKopecks !== undefined
+				? { globalDiscountKopecks: input.globalDiscountKopecks }
+				: {}),
+			...(input.loyaltyBonusKopecks !== undefined
+				? { loyaltyBonusKopecks: input.loyaltyBonusKopecks }
+				: {}),
+			...(input.partialPaymentTargetKopecks !== undefined
+				? { partialPaymentTargetKopecks: input.partialPaymentTargetKopecks }
+				: {}),
+			tenders: input.tenders,
+		});
+
+		const lines: CloudKktAllocatedItem[] = split.lines.map((line: MixedVatAllocatedLineBigInt) => {
+			const src = itemMetaByLineId.get(line.sourceLineId);
+			const paymentSubject: CloudKktPaymentSubject = src?.paymentSubject ?? "service";
+			const paymentMethod: CloudKktPaymentMethod = src?.paymentMethod ?? "full_payment";
+			const measure: CloudKktMeasure = src?.measure ?? "piece";
+			const tag2000MarkingBase64 = resolveTag2000Base64(src?.markingCode);
+
+			return {
+				lineNo: line.lineNo,
+				lineId: line.lineId,
+				sourceLineId: line.sourceLineId,
+				name: line.name,
+				vatRate: line.vatRate,
+				tag1199: line.tag1199,
+				tag1212: resolveTag1212Code(paymentSubject),
+				tag1214: resolveTag1214Code(paymentMethod),
+				tag2108: resolveTag2108Code(measure),
+				paymentSubject,
+				paymentMethod,
+				measure,
+				isMedicalArt149: line.isMedicalArt149,
+				quantity: line.quantity,
+				unitPriceKopecks: line.unitPriceKopecks,
+				netKopecks: line.netKopecks,
+				vatAmountKopecks: line.vatAmountKopecks,
+				tenders: line.tenders,
+				...(src?.markingCode !== undefined ? { markingCode: src.markingCode } : {}),
+				...(tag2000MarkingBase64 !== undefined ? { tag2000MarkingBase64 } : {}),
+			};
+		});
+
+		return {
+			lines,
+			totalGrossKopecks: split.totalGrossKopecks,
+			totalDiscountKopecks: split.totalDiscountKopecks,
+			totalBonusKopecks: split.totalBonusKopecks,
+			totalNetKopecks: split.totalNetKopecks,
+			totalVatKopecks: split.totalVatKopecks,
+			tenders: split.tenders,
+			ffd12Summary: split.ffd12Summary,
+			tag1054: resolveTag1054Code(input.operationType),
+			tag1055: resolveTag1055Code(input.taxSystem),
+		};
+	} catch (err: unknown) {
+		if (err instanceof CloudKktGatewayError) {
+			throw err;
+		}
+		if (err instanceof HamiltonInvariantError || err instanceof RangeError) {
+			throw new CloudKktGatewayError(
+				providerCode,
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				err.message,
+				400,
+			);
+		}
+		throw new CloudKktGatewayError(
+			providerCode,
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			err instanceof Error ? err.message : "Ошибка фискальной аллокации чека.",
+			400,
+		);
+	}
+}
+
+function mapTag1199ToVatRate(tag1199: number): HamiltonVatRateInput {
+	switch (tag1199) {
+		case 1:
+			return "vat20";
+		case 2:
+			return "vat10";
+		case 3:
+			return "vat20_120";
+		case 4:
+			return "vat10_110";
+		case 5:
+			return "vat0";
+		case 7:
+			return "vat5";
+		case 8:
+			return "vat7";
+		case 9:
+			return "vat5_105";
+		case 10:
+			return "vat7_107";
+		case 11:
+			return "vat22";
+		case 12:
+			return "vat22_122";
+		case 6:
+		default:
+			return "none";
+	}
+}
+
+function mapTag1054ToOperation(tag1054: number): CloudKktOperationType {
+	switch (tag1054) {
+		case 2:
+			return "income_return";
+		case 3:
+			return "expense";
+		case 4:
+			return "expense_return";
+		case 1:
+		default:
+			return "income";
+	}
+}
+
+function mapTag1055ToTaxSystem(tag1055: number): CloudKktTaxSystem {
+	switch (tag1055) {
+		case 1:
+			return "osn";
+		case 4:
+			return "usn_income_expense";
+		case 16:
+			return "eshn";
+		case 32:
+			return "patent";
+		case 2:
+		default:
+			return "usn_income";
+	}
+}
+
+function mapTag1212ToSubject(tag1212: number): CloudKktPaymentSubject {
+	switch (tag1212) {
+		case 1:
+			return "commodity";
+		case 3:
+			return "job";
+		case 10:
+			return "payment";
+		case 30:
+			return "excisable_goods_without_marking";
+		case 31:
+			return "excisable_goods_with_marking";
+		case 32:
+			return "goods_without_marking";
+		case 33:
+			return "goods_with_marking";
+		case 4:
+		default:
+			return "service";
+	}
+}
+
+function mapTag1214ToMethod(tag1214: number): CloudKktPaymentMethod {
+	switch (tag1214) {
+		case 1:
+			return "full_prepayment";
+		case 2:
+			return "prepayment";
+		case 3:
+			return "advance";
+		case 5:
+			return "partial_payment_and_credit";
+		case 6:
+			return "credit_handover";
+		case 7:
+			return "credit_payment";
+		case 4:
+		default:
+			return "full_payment";
+	}
+}
+
+function mapTag2108ToMeasure(tag2108: number): CloudKktMeasure {
+	switch (tag2108) {
+		case 10:
+			return "gram";
+		case 11:
+			return "kilogram";
+		default:
+			return "piece";
+	}
+}
+
+export function fromFfd12ReceiptPayloadToCloudInput(params: {
+	readonly organizationId: string;
+	readonly externalRequestId: string;
+	readonly companyInn: string;
+	readonly companyEmail?: string | undefined;
+	readonly paymentAddress?: string | undefined;
+	readonly receipt: Ffd12ReceiptPayload;
+}): CloudKktReceiptInput {
+	const { receipt } = params;
+	const cashKop = BigInt(Math.max(0, Math.round(receipt.payments.cashKopecks)));
+	const cardKop = BigInt(Math.max(0, Math.round(receipt.payments.electronicCardKopecks)));
+	const sbpKop = BigInt(Math.max(0, Math.round(receipt.payments.sbpKopecks)));
+	const advKop = BigInt(Math.max(0, Math.round(receipt.payments.prepaidKopecks)));
+	const creditKop = BigInt(Math.max(0, Math.round(receipt.payments.creditKopecks ?? 0)));
+	const totalTarget = BigInt(Math.max(0, Math.round(receipt.totalKopecks)));
+
+	const items: CloudKktItemInput[] = receipt.items.map((it, idx) => {
+		const qtyNum = Math.max(1, Math.round(it.quantity));
+		const lineAmount = BigInt(Math.max(0, Math.round(it.amountKopecks)));
+		const unitPrice = BigInt(Math.max(0, Math.round(it.priceKopecks)));
+		const gross = unitPrice * BigInt(qtyNum);
+		const lineDiscount = gross > lineAmount ? gross - lineAmount : 0n;
+
+		return {
+			lineId: `line-${idx + 1}`,
+			name: it.tag1030_subjectName,
+			unitPriceKopecks: unitPrice,
+			quantity: BigInt(qtyNum),
+			...(lineDiscount > 0n ? { lineDiscountKopecks: lineDiscount } : {}),
+			vatRate: mapTag1199ToVatRate(it.tag1199_vatRate),
+			paymentSubject: mapTag1212ToSubject(it.tag1212_paymentSubject),
+			paymentMethod: mapTag1214ToMethod(it.tag1214_paymentMethod),
+			measure: mapTag2108ToMeasure(it.tag2108_quantityMeasure),
+			markingCode: it.markingCode ?? it.tag2000_markingPayload?.tag1163_markingCode ?? null,
+		};
+	});
+
+	return {
+		organizationId: params.organizationId,
+		externalRequestId: params.externalRequestId,
+		operationType: mapTag1054ToOperation(receipt.tag1054_operationType),
+		taxSystem: mapTag1055ToTaxSystem(receipt.tag1055_taxationSystem),
+		companyInn: params.companyInn,
+		...(params.companyEmail ? { companyEmail: params.companyEmail } : {}),
+		paymentAddress: params.paymentAddress ?? receipt.tag1009_paymentAddress,
+		paymentPlace: receipt.tag1187_paymentPlace,
+		cashierName: receipt.tag1021_cashierName,
+		cashierInn: receipt.tag1203_cashierInn ?? undefined,
+		customerContact: receipt.tag1008_customerContact || params.companyEmail || "receipt@clinic.local",
+		customerName: receipt.tag1227_customerName ?? undefined,
+		customerInn: receipt.tag1228_customerInn ?? undefined,
+		partialPaymentTargetKopecks: totalTarget,
+		tenders: {
+			cashKopecks: cashKop,
+			cardKopecks: cardKop,
+			sbpKopecks: sbpKop,
+			advanceKopecks: advKop,
+			creditKopecks: creditKop,
+		},
+		items,
+		additionalAttribute1192: receipt.tag1192_additionalAttribute,
+	};
+}
+
+export async function ssrfSafeCloudKktFetch(
+	providerCode: CloudKktProviderCode,
+	circuitKey: string,
+	rawUrl: string,
+	init: Omit<RequestInit, "signal" | "redirect">,
+	transport: CloudKktHttpTransportOptions = {},
+): Promise<CloudKktHttpResponse> {
+	const urlCheck = await validateExternalHttpUrl(rawUrl, {
+		allowPrivateLan: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+	});
+	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+		throw new CloudKktGatewayError(
+			providerCode,
+			"CLOUD_KKT_SSRF_BLOCKED",
+			urlCheck.error ?? "Адрес облачной кассы заблокирован политикой SSRF.",
+			403,
+		);
+	}
+
+	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
+	const timeoutMs = Math.max(500, transport.timeoutMs ?? DEFAULT_CLOUD_KKT_TIMEOUT_MS);
+
+	const response = await outboundCircuitBreakerRegistry.execute<Response>(
+		circuitKey,
+		async (breakerSignal) => {
+			const timeoutController = new AbortController();
+			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+			const combinedSignal =
+				typeof AbortSignal.any === "function"
+					? AbortSignal.any([breakerSignal, timeoutController.signal])
+					: timeoutController.signal;
+			try {
+				return await fetchImpl(urlCheck.normalizedUrl ?? rawUrl, {
+					...init,
+					redirect: "error",
+					signal: combinedSignal,
+				});
+			} finally {
+				clearTimeout(timer);
+			}
+		},
+		{
+			requestTimeoutMs: timeoutMs,
+			...transport.circuitBreakerOptions,
+			classifyResultFailure: (res) =>
+				res.status >= 500 || res.status === 429
+					? {
+							failed: true,
+							reason: `Cloud KKT HTTP ${res.status}`,
+							statusCode: res.status,
+						}
+					: null,
+		},
+	);
+
+	const rawText = await response.text();
+	let parsedData: Record<string, unknown> = {};
+	if (rawText.trim().length > 0) {
+		try {
+			const decoded: unknown = JSON.parse(rawText);
+			if (isPlainRecord(decoded)) {
+				parsedData = decoded;
+			}
+		} catch (err: unknown) {
+			logger.warn(
+				{
+					providerCode,
+					status: response.status,
+					err: safeLogError(err),
+				},
+				"Non-JSON response received from cloud KKT provider",
+			);
+		}
+	}
+
+	return {
+		ok: response.ok,
+		status: response.status,
+		data: parsedData,
+		rawText,
+	};
+}

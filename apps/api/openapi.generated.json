@@ -6790,7 +6790,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:458",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:459",
         "x-dente-mounted": true,
         "x-dente-permission": "customCheck"
       }
@@ -22555,6 +22555,382 @@
         "x-dente-permission": "analytics.read"
       }
     },
+    "/api/fiscal/cloud/receipts": {
+      "post": {
+        "operationId": "post_api_fiscal_cloud_receipts",
+        "tags": [
+          "fiscal"
+        ],
+        "summary": "POST /api/fiscal/cloud/receipts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "provider": {},
+                  "externalRequestId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "operationType": {},
+                  "taxSystem": {},
+                  "companyInn": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "companyEmail": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "paymentAddress": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "paymentPlace": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "cashierName": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "cashierInn": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "customerContact": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "customerName": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "customerInn": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "globalDiscountKopecks": {
+                    "type": {},
+                    "minimum": {}
+                  },
+                  "loyaltyBonusKopecks": {
+                    "type": {},
+                    "minimum": {}
+                  },
+                  "partialPaymentTargetKopecks": {
+                    "type": {},
+                    "exclusiveMinimum": {}
+                  },
+                  "visitId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "paymentId": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "format": {}
+                  },
+                  "callbackUrl": {
+                    "type": {},
+                    "format": {},
+                    "maxLength": {}
+                  },
+                  "additionalAttribute1192": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "tenders": {
+                    "type": {},
+                    "properties": {
+                      "cashKopecks": {
+                        "type": {},
+                        "minimum": {}
+                      },
+                      "cardKopecks": {
+                        "type": {},
+                        "minimum": {}
+                      },
+                      "sbpKopecks": {
+                        "type": {},
+                        "minimum": {}
+                      },
+                      "advanceKopecks": {
+                        "type": {},
+                        "minimum": {}
+                      },
+                      "creditKopecks": {
+                        "type": {},
+                        "minimum": {}
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "items": {
+                    "type": {},
+                    "items": {
+                      "type": {},
+                      "properties": {
+                        "lineId": {
+                          "type": {},
+                          "minLength": {},
+                          "maxLength": {}
+                        },
+                        "name": {
+                          "type": {},
+                          "minLength": {},
+                          "maxLength": {}
+                        },
+                        "unitPriceKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "quantity": {
+                          "type": {},
+                          "exclusiveMinimum": {}
+                        },
+                        "lineDiscountKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "allowCheckDiscount": {
+                          "type": {}
+                        },
+                        "vatRate": {},
+                        "isMedicalArt149": {
+                          "type": {}
+                        },
+                        "paymentSubject": {},
+                        "paymentMethod": {},
+                        "measure": {},
+                        "markingCode": {
+                          "type": [
+                            {},
+                            {}
+                          ],
+                          "maxLength": {}
+                        }
+                      },
+                      "required": [
+                        {},
+                        {},
+                        {},
+                        {}
+                      ],
+                      "additionalProperties": {}
+                    },
+                    "minItems": {},
+                    "maxItems": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/fiscal/cloudKktRoutes.ts:194",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.write"
+      }
+    },
+    "/api/fiscal/cloud/webhooks/{provider}": {
+      "post": {
+        "operationId": "post_api_fiscal_cloud_webhooks_by_providerby",
+        "tags": [
+          "fiscal"
+        ],
+        "summary": "POST /api/fiscal/cloud/webhooks/{provider}",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "webhook_route",
+        "x-dente-source": "apps/api/src/routes/fiscal/cloudKktRoutes.ts:464",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/fiscal/cloud/{provider}/probe": {
+      "post": {
+        "operationId": "post_api_fiscal_cloud_by_providerby_probe",
+        "tags": [
+          "fiscal"
+        ],
+        "summary": "POST /api/fiscal/cloud/{provider}/probe",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/fiscal/cloudKktRoutes.ts:404",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.write"
+      }
+    },
+    "/api/fiscal/cloud/{provider}/status/{providerReceiptId}": {
+      "get": {
+        "operationId": "get_api_fiscal_cloud_by_providerby_status_by_providerReceiptIdby",
+        "tags": [
+          "fiscal"
+        ],
+        "summary": "GET /api/fiscal/cloud/{provider}/status/{providerReceiptId}",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providerReceiptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "minLength": {},
+              "maxLength": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/fiscal/cloudKktRoutes.ts:354",
+        "x-dente-mounted": true,
+        "x-dente-permission": "finance.read"
+      }
+    },
     "/api/fiscal/correction": {
       "post": {
         "operationId": "post_api_fiscal_correction",
@@ -22592,7 +22968,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:158",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:159",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22634,7 +23010,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:174",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:175",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22676,7 +23052,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:166",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:167",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22718,7 +23094,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:113",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:114",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.read"
       }
@@ -22760,7 +23136,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:120",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:121",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22802,7 +23178,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:231",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:232",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22844,7 +23220,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:184",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:185",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.read"
       }
@@ -22901,7 +23277,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:208",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:209",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -22958,7 +23334,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:217",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:218",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -23000,7 +23376,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:200",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:201",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -23052,7 +23428,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:192",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:193",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.write"
       }
@@ -23495,7 +23871,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:103",
+        "x-dente-source": "apps/api/src/routes/fiscal/receiptRoutes/index.ts:104",
         "x-dente-mounted": true,
         "x-dente-permission": "finance.read"
       }
@@ -79720,7 +80096,280 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:152",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:153",
+        "x-dente-mounted": true,
+        "x-dente-permission": "inventory.write"
+      }
+    },
+    "/api/supply/edo/upd/generate": {
+      "post": {
+        "operationId": "post_api_supply_edo_upd_generate",
+        "tags": [
+          "supply"
+        ],
+        "summary": "POST /api/supply/edo/upd/generate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "fileId": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "documentFunction": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "documentNumber": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "documentDateIso": {
+                    "type": {}
+                  },
+                  "clinicTimeZone": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "seller": {
+                    "type": {},
+                    "properties": {
+                      "kind": {
+                        "type": {},
+                        "enum": [
+                          {},
+                          {},
+                          {}
+                        ]
+                      },
+                      "name": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "inn": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "kpp": {
+                        "type": {}
+                      },
+                      "regionCode": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "address": {
+                        "type": {},
+                        "maxLength": {}
+                      }
+                    },
+                    "required": [
+                      {},
+                      {}
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "buyer": {
+                    "type": {},
+                    "properties": {
+                      "kind": {
+                        "type": {},
+                        "enum": [
+                          {},
+                          {},
+                          {}
+                        ]
+                      },
+                      "name": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "inn": {
+                        "type": {},
+                        "minLength": {},
+                        "maxLength": {}
+                      },
+                      "kpp": {
+                        "type": {}
+                      },
+                      "regionCode": {
+                        "type": {},
+                        "maxLength": {}
+                      },
+                      "address": {
+                        "type": {},
+                        "maxLength": {}
+                      }
+                    },
+                    "required": [
+                      {},
+                      {}
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "signatoryName": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "signatoryPosition": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "currencyCode": {
+                    "type": {}
+                  },
+                  "basisDocumentName": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "basisDocumentNumber": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "basisDocumentDateIso": {
+                    "type": {}
+                  },
+                  "lines": {
+                    "type": {},
+                    "items": {
+                      "type": {},
+                      "properties": {
+                        "lineNumber": {
+                          "type": {},
+                          "exclusiveMinimum": {}
+                        },
+                        "name": {
+                          "type": {},
+                          "minLength": {},
+                          "maxLength": {}
+                        },
+                        "sku": {
+                          "type": {},
+                          "maxLength": {}
+                        },
+                        "unitCode": {
+                          "type": {},
+                          "maxLength": {}
+                        },
+                        "unitName": {
+                          "type": {},
+                          "maxLength": {}
+                        },
+                        "quantity": {
+                          "type": {},
+                          "exclusiveMinimum": {}
+                        },
+                        "unitPriceExclVatKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "netExclVatKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "vatRateLabel": {
+                          "type": {},
+                          "enum": [
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                            {}
+                          ]
+                        },
+                        "vatAmountKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "totalWithVatKopecks": {
+                          "type": {},
+                          "minimum": {}
+                        },
+                        "kizCodes": {
+                          "type": {},
+                          "items": {},
+                          "maxItems": {}
+                        },
+                        "batchNumber": {
+                          "type": {},
+                          "maxLength": {}
+                        },
+                        "expiryDateIso": {
+                          "type": {}
+                        }
+                      },
+                      "required": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ],
+                      "additionalProperties": {}
+                    },
+                    "minItems": {},
+                    "maxItems": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {},
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/edoGatewayRoutes.ts:126",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -79762,7 +80411,259 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:88",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:89",
+        "x-dente-mounted": true,
+        "x-dente-permission": "inventory.write"
+      }
+    },
+    "/api/supply/edo/upd/validate": {
+      "post": {
+        "operationId": "post_api_supply_edo_upd_validate",
+        "tags": [
+          "supply"
+        ],
+        "summary": "POST /api/supply/edo/upd/validate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "xml": {
+                    "type": {},
+                    "minLength": {}
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/edoGatewayRoutes.ts:220",
+        "x-dente-mounted": true,
+        "x-dente-permission": "inventory.read"
+      }
+    },
+    "/api/supply/edo/{provider}/inbound": {
+      "get": {
+        "operationId": "get_api_supply_edo_by_providerby_inbound",
+        "tags": [
+          "supply"
+        ],
+        "summary": "GET /api/supply/edo/{provider}/inbound",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/edoGatewayRoutes.ts:350",
+        "x-dente-mounted": true,
+        "x-dente-permission": "inventory.read"
+      }
+    },
+    "/api/supply/edo/{provider}/probe": {
+      "post": {
+        "operationId": "post_api_supply_edo_by_providerby_probe",
+        "tags": [
+          "supply"
+        ],
+        "summary": "POST /api/supply/edo/{provider}/probe",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/edoGatewayRoutes.ts:432",
+        "x-dente-mounted": true,
+        "x-dente-permission": "settings.write"
+      }
+    },
+    "/api/supply/edo/{provider}/send": {
+      "post": {
+        "operationId": "post_api_supply_edo_by_providerby_send",
+        "tags": [
+          "supply"
+        ],
+        "summary": "POST /api/supply/edo/{provider}/send",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "counterpartyBoxId": {
+                    "type": {},
+                    "minLength": {},
+                    "maxLength": {}
+                  },
+                  "updXml": {
+                    "type": {},
+                    "minLength": {}
+                  },
+                  "fileName": {
+                    "type": {},
+                    "maxLength": {}
+                  },
+                  "comment": {
+                    "type": {},
+                    "maxLength": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/edoGatewayRoutes.ts:289",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -79868,7 +80769,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:438",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:439",
         "x-dente-mounted": true,
         "x-dente-permission": "clinical.write"
       }
@@ -79910,7 +80811,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:172",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:173",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       }
@@ -79952,7 +80853,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:210",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:211",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       }
@@ -80040,7 +80941,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:190",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:191",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -80082,7 +80983,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:368",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:369",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -80174,7 +81075,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:394",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:395",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -80216,7 +81117,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:266",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:267",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.read"
       },
@@ -80338,7 +81239,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:281",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:282",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -80467,7 +81368,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:311",
+        "x-dente-source": "apps/api/src/routes/supplyEdo/supplyEdoRoutes.ts:312",
         "x-dente-mounted": true,
         "x-dente-permission": "inventory.write"
       }
@@ -87847,6 +88748,169 @@
         "x-dente-permission": "dynamic"
       }
     },
+    "/api/v1/integrations/1c/enterprise-data/export": {
+      "get": {
+        "operationId": "get_api_v1_integrations_1c_enterprise_data_export",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "GET /api/v1/integrations/1c/enterprise-data/export",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/finance/enterpriseData1cRoutes.ts:70",
+        "x-dente-mounted": true,
+        "x-dente-permission": "analytics.read"
+      },
+      "post": {
+        "operationId": "post_api_v1_integrations_1c_enterprise_data_export",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/v1/integrations/1c/enterprise-data/export",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "format": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/finance/enterpriseData1cRoutes.ts:156",
+        "x-dente-mounted": true,
+        "x-dente-permission": "analytics.read"
+      }
+    },
+    "/api/v1/integrations/1c/enterprise-data/validate": {
+      "post": {
+        "operationId": "post_api_v1_integrations_1c_enterprise_data_validate",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "POST /api/v1/integrations/1c/enterprise-data/validate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "xml": {
+                    "type": {},
+                    "minLength": {}
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/finance/enterpriseData1cRoutes.ts:234",
+        "x-dente-mounted": true,
+        "x-dente-permission": "analytics.read"
+      }
+    },
     "/api/v1/manager/reports/chair-occupancy": {
       "get": {
         "operationId": "get_api_v1_manager_reports_chair_occupancy",
@@ -95069,16 +96133,16 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1143,
-    "totalOperations": 1657,
-    "uniquePaths": 1408,
+    "scannedRouteFiles": 1146,
+    "totalOperations": 1669,
+    "uniquePaths": 1419,
     "duplicateCount": 3,
     "factoryBreakdown": {
       "tenant_query": 504,
       "tenant_mutation": 626,
-      "stream_route": 282,
+      "stream_route": 293,
       "public_route": 215,
-      "webhook_route": 27,
+      "webhook_route": 28,
       "websocket_upgrade": 3,
       "raw_http": 0
     },

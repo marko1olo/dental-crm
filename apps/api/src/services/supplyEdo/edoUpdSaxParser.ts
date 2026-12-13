@@ -8,7 +8,8 @@ import { SupplyEdoDomainError } from "./supplyEdoErrors.js";
 const MAX_XML_BYTES = 12 * 1024 * 1024;
 const MAX_XML_DEPTH = 64;
 const STREAM_CHUNK_BYTES = 64 * 1024;
-const FORBIDDEN_XXE_PATTERN = /<!(?:DOCTYPE|ENTITY)\b/i;
+const XXE_CHUNK_OVERLAP_CHARS = 32;
+const FORBIDDEN_XXE_PATTERN = /<!(?:DOCTYPE|ENTITY)\b|\b(?:SYSTEM|PUBLIC)\s+["']/i;
 
 export interface RawSaxUpdLine {
 	lineNumber: number;
@@ -180,6 +181,20 @@ export async function parseEdoUpdXmlStream(
 			400,
 			"InvalidUpdXml",
 			`Ошибка разбора XML-документа: ${err.message}`,
+		);
+	};
+	saxParser.ondoctype = () => {
+		throw new SupplyEdoDomainError(
+			400,
+			"ForbiddenXmlEntity",
+			"Обнаружены запрещённые XML-конструкции DOCTYPE или ENTITY.",
+		);
+	};
+	saxParser.onsgmldeclaration = () => {
+		throw new SupplyEdoDomainError(
+			400,
+			"ForbiddenXmlEntity",
+			"Обнаружены запрещённые XML-конструкции DOCTYPE или ENTITY.",
 		);
 	};
 
@@ -360,6 +375,7 @@ export async function parseEdoUpdXmlStream(
 		stack.pop();
 	};
 
+	let xxeScanTail = "";
 	for await (const rawChunk of stream) {
 		const buf =
 			typeof rawChunk === "string"
@@ -383,13 +399,15 @@ export async function parseEdoUpdXmlStream(
 			? textDecoder.decode(buf, { stream: true })
 			: buf.toString("utf8");
 
-		if (FORBIDDEN_XXE_PATTERN.test(decoded)) {
+		const combinedForXxe = xxeScanTail + decoded;
+		if (FORBIDDEN_XXE_PATTERN.test(combinedForXxe)) {
 			throw new SupplyEdoDomainError(
 				400,
 				"ForbiddenXmlEntity",
 				"Обнаружены запрещённые XML-конструкции DOCTYPE или ENTITY.",
 			);
 		}
+		xxeScanTail = combinedForXxe.slice(-XXE_CHUNK_OVERLAP_CHARS);
 		if (decoded.length > 0) {
 			saxParser.write(decoded);
 		}

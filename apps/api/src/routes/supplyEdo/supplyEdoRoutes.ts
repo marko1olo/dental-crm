@@ -38,6 +38,7 @@ import {
 	stringToChunkedStream,
 	SupplyEdoDomainError,
 } from "../../services/supplyEdo/index.js";
+import { registerEdoGatewayRoutes } from "./edoGatewayRoutes.js";
 
 const STREAM_DECODE_CHUNK_BYTES = 64 * 1024;
 const DENIED_UNIT_ECONOMICS_ROLES = new Set([
@@ -474,4 +475,6 @@ export async function registerSupplyEdoRoutes(
 			return { ok: true, data };
 		},
 	});
+
+	await registerEdoGatewayRoutes(app);
 }

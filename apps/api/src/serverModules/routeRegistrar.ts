@@ -11,6 +11,7 @@ import { registerBillingRoutes } from "../routes/billingRoutes/index.js";
 import { registerBootstrapRoutes } from "../routes/bootstrapRoutes.js";
 import { registerCatalogsRoutes } from "../routes/catalogsRoutes.js";
 import { registerCommerceMlRoutes } from "../routes/commerceMl.js";
+import { registerEnterpriseData1cRoutes } from "../routes/finance/enterpriseData1cRoutes.js";
 import { registerChatRoutes } from "../routes/chat.js";
 import { registerClinicalRoutes } from "../routes/clinical.js";
 import { registerClinicalImplantRoutes } from "../routes/clinicalImplants.js";
@@ -153,6 +154,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerRecognitionRoutes(app);
 	await registerBillingRoutes(app);
 	await registerCommerceMlRoutes(app);
+	await registerEnterpriseData1cRoutes(app);
 	await registerSberbankRoutes(app);
 	await registerAcquiringRoutes(app);
 	await registerSberPosWebhookRoutes(app);

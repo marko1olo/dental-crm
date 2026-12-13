@@ -12,15 +12,15 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1657,
-	"uniquePaths": 1408,
+	"totalOperations": 1669,
+	"uniquePaths": 1419,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
 		"tenant_query": 504,
 		"tenant_mutation": 626,
-		"stream_route": 282,
+		"stream_route": 293,
 		"public_route": 215,
-		"webhook_route": 27,
+		"webhook_route": 28,
 		"websocket_upgrade": 3,
 		"raw_http": 0
 	}
@@ -3063,6 +3063,20 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "finance",
 		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_fiscal_cloud_by_providerby_status_by_providerReceiptIdby",
+		"method": "GET",
+		"path": "/api/fiscal/cloud/{provider}/status/{providerReceiptId}",
+		"factoryKind": "stream_route",
+		"permission": "finance.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "fiscal",
+		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
 	},
@@ -8401,6 +8415,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_supply_edo_by_providerby_inbound",
+		"method": "GET",
+		"path": "/api/supply/edo/{provider}/inbound",
+		"factoryKind": "stream_route",
+		"permission": "inventory.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "supply",
+		"hasParams": true,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_supply_procurement_forecast",
 		"method": "GET",
 		"path": "/api/supply/procurement/forecast",
@@ -9336,6 +9364,20 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "integrations",
 		"hasParams": false,
 		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_v1_integrations_1c_enterprise_data_export",
+		"method": "GET",
+		"path": "/api/v1/integrations/1c/enterprise-data/export",
+		"factoryKind": "stream_route",
+		"permission": "analytics.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": true,
 		"hasBody": false
 	},
 	{
@@ -13256,6 +13298,48 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "finance",
 		"hasParams": false,
 		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_fiscal_cloud_by_providerby_probe",
+		"method": "POST",
+		"path": "/api/fiscal/cloud/{provider}/probe",
+		"factoryKind": "stream_route",
+		"permission": "settings.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "fiscal",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_fiscal_cloud_receipts",
+		"method": "POST",
+		"path": "/api/fiscal/cloud/receipts",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "fiscal",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_fiscal_cloud_webhooks_by_providerby",
+		"method": "POST",
+		"path": "/api/fiscal/cloud/webhooks/{provider}",
+		"factoryKind": "webhook_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "fiscal",
+		"hasParams": true,
+		"hasQuery": true,
 		"hasBody": false
 	},
 	{
@@ -20091,12 +20175,54 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_supply_edo_by_providerby_probe",
+		"method": "POST",
+		"path": "/api/supply/edo/{provider}/probe",
+		"factoryKind": "stream_route",
+		"permission": "settings.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "supply",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_supply_edo_by_providerby_send",
+		"method": "POST",
+		"path": "/api/supply/edo/{provider}/send",
+		"factoryKind": "stream_route",
+		"permission": "inventory.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "supply",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "post_api_supply_edo_upd_commit",
 		"method": "POST",
 		"path": "/api/supply/edo/upd/commit",
 		"factoryKind": "tenant_mutation",
 		"permission": "inventory.write",
 		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "supply",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_supply_edo_upd_generate",
+		"method": "POST",
+		"path": "/api/supply/edo/upd/generate",
+		"factoryKind": "stream_route",
+		"permission": "inventory.write",
+		"idempotency": null,
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "supply",
@@ -20117,6 +20243,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "post_api_supply_edo_upd_validate",
+		"method": "POST",
+		"path": "/api/supply/edo/upd/validate",
+		"factoryKind": "stream_route",
+		"permission": "inventory.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "supply",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "post_api_supply_implants_scan_margin",
@@ -21307,6 +21447,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "post_api_v1_integrations_1c_enterprise_data_export",
+		"method": "POST",
+		"path": "/api/v1/integrations/1c/enterprise-data/export",
+		"factoryKind": "stream_route",
+		"permission": "analytics.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_v1_integrations_1c_enterprise_data_validate",
+		"method": "POST",
+		"path": "/api/v1/integrations/1c/enterprise-data/validate",
+		"factoryKind": "stream_route",
+		"permission": "analytics.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "integrations",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "post_api_v1_message_templates",
