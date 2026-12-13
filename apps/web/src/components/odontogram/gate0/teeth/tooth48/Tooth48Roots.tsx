@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke, TOOTH_STROKE_WIDTH } from "../../toothNaturalPalette";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
 import { TOOTH48_GEOMETRY } from "./tooth48Geometry";
 
@@ -24,9 +25,7 @@ export const Tooth48Roots: React.FC<Tooth48RootsProps> = ({
 	const tNum = useToothNumber() ?? 48;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const strokeColor = isDark
-		? "rgba(203, 213, 225, 0.55)"
-		: "rgba(71, 85, 105, 0.40)";
+	const strokeColor = getToothStroke(isDark);
 
 	return (
 		<g id={sid(`tooth${tNum}-roots`)} {...(className ? { className } : {})}>
@@ -37,10 +36,10 @@ export const Tooth48Roots: React.FC<Tooth48RootsProps> = ({
 			{/* Fused Conical Root Mass with Distal Curvature */}
 			<path
 				d={TOOTH48_GEOMETRY.rootMonolithPath}
-				fill={`url(#${sid("dente-root-dentin")})`}
+				fill={`url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`}
 				fillOpacity="1.0"
 				stroke={strokeColor}
-				strokeWidth="0.8"
+				strokeWidth={TOOTH_STROKE_WIDTH}
 				strokeLinejoin="round"
 				vectorEffect="non-scaling-stroke"
 			/>
@@ -54,14 +53,17 @@ export const Tooth48Roots: React.FC<Tooth48RootsProps> = ({
 				/>
 			</g>
 			{showCej && (
-				<path
+				<>
+					<path d={TOOTH48_GEOMETRY.cejCurve} fill="none" stroke={`url(#${sid(isDark ? "dente-cej-feather-blend-dark" : "dente-cej-feather-blend")})`} strokeWidth="8" strokeLinecap="round" opacity="0.55" pointerEvents="none" />
+					<path
 					d={TOOTH48_GEOMETRY.cejCurve}
 					fill="none"
 					stroke={strokeColor}
-					strokeWidth="0.8"
+					strokeWidth={TOOTH_STROKE_WIDTH}
 					strokeLinecap="round"
 					vectorEffect="non-scaling-stroke"
 				/>
+				</>
 			)}
 		</g>
 	);

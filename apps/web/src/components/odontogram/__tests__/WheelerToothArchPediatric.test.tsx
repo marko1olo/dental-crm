@@ -11,6 +11,10 @@ import test, { describe } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { WheelerToothArch } from "../WheelerToothArch";
 import { AnatomicalTooth } from "../gate0/AnatomicalTooth";
+import {
+	PEDIATRIC_LOWER_MOLAR_GEOMETRY,
+	PEDIATRIC_UPPER_MOLAR_GEOMETRY,
+} from "../anatomicalPediatricGeometries";
 
 describe("WheelerToothArch Pediatric & Mixed Dentition Suite", () => {
 	test("В режиме dentitionMode='pediatric' рендерит 20 молочных зубов и динамические заголовки", () => {
@@ -101,7 +105,7 @@ describe("WheelerToothArch Pediatric & Mixed Dentition Suite", () => {
 			const html = renderToStaticMarkup(<AnatomicalTooth toothNumber={toothNum} />);
 			// Верхние моляры содержат разметку трех корней детской геометрии
 			assert.ok(
-				html.includes('data-testid="pediatric-roots"') && html.includes("M 18 84 C 10 64, 10 38, 16 18"),
+				html.includes('data-testid="pediatric-roots"') && html.includes(PEDIATRIC_UPPER_MOLAR_GEOMETRY.root),
 				`Верхний молочный моляр ${toothNum} обязан иметь честную трехкорневую анатомию детского моляра (3 корня)`,
 			);
 			// Не должен содержать премолярный или взрослый молярный ID
@@ -117,7 +121,7 @@ describe("WheelerToothArch Pediatric & Mixed Dentition Suite", () => {
 			const html = renderToStaticMarkup(<AnatomicalTooth toothNumber={toothNum} />);
 			// Нижние моляры содержат двухкорневую систему (M, D) честной детской корневой геометрии
 			assert.ok(
-				html.includes('data-testid="pediatric-roots"') && html.includes("M 18 76 C 10 96, 10 122, 16 142"),
+				html.includes('data-testid="pediatric-roots"') && html.includes(PEDIATRIC_LOWER_MOLAR_GEOMETRY.root),
 				`Нижний молочный моляр ${toothNum} обязан иметь анатомию нижнего детского моляра (2 корня PEDIATRIC_LOWER_MOLAR_GEOMETRY)`,
 			);
 			// Не должен содержать премолярный или взрослый молярный ID

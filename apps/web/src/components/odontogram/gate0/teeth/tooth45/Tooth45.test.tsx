@@ -33,16 +33,16 @@ describe("Tooth45 Wheeler Ch. 11 Second Mandibular Premolar Anatomical Invariant
 		assert.ok(html.includes(expectedFissuresPath), "Rendered SVG must include classical Y-fissure geometry path");
 	});
 
-	it("maintains Wheeler anatomical scale (50px width, 7.0mm scale)", () => {
+	it("maintains Wheeler 2.0 parabolic CEJ (X=28..72, Y=62 -> 71)", () => {
 		const path = TOOTH45_GEOMETRY.crownMonolithPath;
-		assert.ok(path.includes("28.0,74.0"));
-		assert.ok(path.includes("72.0,74.0"));
+		assert.ok(path.includes("28.0,62.0"));
+		assert.ok(path.includes("72.0,62.0"));
 	});
 
-	it("models 1 powerful single conical root with developmental depression", () => {
+	it("models 1 powerful single conical root with developmental depression (Y=153, ratio 1.72x)", () => {
 		const apex = TOOTH45_GEOMETRY.apex;
-		assert.equal(apex.x, 42.0);
-		assert.equal(apex.y, 147.5);
+		assert.equal(apex.x, 46.0);
+		assert.equal(apex.y, 153.0);
 		assert.ok(TOOTH45_GEOMETRY.rootSulcus);
 		assert.ok(TOOTH45_GEOMETRY.rootSulcusHighlight);
 	});
@@ -51,8 +51,8 @@ describe("Tooth45 Wheeler Ch. 11 Second Mandibular Premolar Anatomical Invariant
 		const canals = TOOTH45_PULP_GEOMETRY.canals;
 		assert.equal(canals.length, 1);
 		assert.equal(canals[0]?.id, "Main");
-		assert.equal(canals[0]?.orifice.x, 50.2);
-		assert.equal(canals[0]?.apex.x, 42.0);
+		assert.equal(canals[0]?.orifice.x, 50.0);
+		assert.equal(canals[0]?.apex.x, 46.1);
 	});
 
 	it("renders Tooth45Container with default precision badge (R=14, cy=176)", () => {

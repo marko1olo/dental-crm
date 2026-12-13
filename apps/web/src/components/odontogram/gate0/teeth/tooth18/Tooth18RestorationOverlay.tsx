@@ -37,11 +37,15 @@ export const Tooth18RestorationOverlay: React.FC<Tooth18RestorationOverlayProps>
 		crownMaterial === "gold"
 			? "dente-crown-gold"
 			: crownMaterial === "metal_ceramic"
-				? "dente-crown-metal-ceramic"
-				: `dente-zirconia-ceramic-${tNum}`,
+				? isDark
+					? "dente-crown-pfm-dark"
+					: "dente-crown-metal-ceramic"
+				: isDark
+					? "dente-zirconia-crown-dark"
+					: "dente-zirconia-ceramic",
 	)})`;
 
-	const glazeColor = isDark ? "rgba(255, 255, 255, 0.70)" : "rgba(255, 255, 255, 0.85)";
+	const glazeColor = isDark ? "rgba(232, 222, 206, 0.30)" : "rgba(255, 255, 255, 0.85)";
 	const fissureColor = isDark ? "rgba(148, 163, 184, 0.55)" : "rgba(100, 116, 139, 0.50)";
 
 	return (
@@ -49,13 +53,13 @@ export const Tooth18RestorationOverlay: React.FC<Tooth18RestorationOverlayProps>
 			{/* 1. Palatal Post & Core with Ferrule and Prepared Stump */}
 			{showPostCore && (
 				<g id={sid(`tooth${tNum}-post-core`)}>
-					<path d={r.ferruleCollar} fill={`url(#${sid(`dente-root-dentin-${tNum}`)})`} stroke={isDark ? "#64748b" : "#94a3b8"} strokeWidth="0.7" />
+					<path d={r.ferruleCollar} fill={`url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`} stroke={isDark ? "#64748b" : "#94a3b8"} strokeWidth="0.7" />
 					<path d={r.chamferMarginLine} fill="none" stroke={isDark ? "#94a3b8" : "#64748b"} strokeWidth="0.6" />
 					<path d={r.postCore.palatalShaft} fill={`url(#${sid("dente-fiber-post")})`} stroke="#94a3b8" strokeWidth="0.6" />
 					{postCore.mesialPin && (
 						<path d={postCore.mesialPin} fill={`url(#${sid("dente-fiber-post")})`} stroke="#94a3b8" strokeWidth="0.5" />
 					)}
-					<path d={r.postCore.coreStump} fill={`url(#${sid(`dente-core-composite-${tNum}`)})`} stroke={isDark ? "rgba(245, 158, 11, 0.85)" : "rgba(180, 83, 9, 0.85)"} strokeWidth="0.75" strokeLinejoin="round" />
+					<path d={r.postCore.coreStump} fill={`url(#${sid("dente-core-composite")})`} stroke={isDark ? "rgba(245, 158, 11, 0.85)" : "rgba(180, 83, 9, 0.85)"} strokeWidth="0.75" strokeLinejoin="round" />
 				</g>
 			)}
 
@@ -67,7 +71,7 @@ export const Tooth18RestorationOverlay: React.FC<Tooth18RestorationOverlayProps>
 						d={r.crownShell}
 						fill={crownFill}
 						fillOpacity={translucent ? 0.86 : 1.0}
-						stroke={isDark ? "rgba(255,255,255,0.75)" : "rgba(71,85,105,0.65)"}
+						stroke={isDark ? "rgba(205, 194, 176, 0.45)" : "rgba(71,85,105,0.65)"}
 						strokeWidth="0.85"
 						strokeLinejoin="round"
 					/>

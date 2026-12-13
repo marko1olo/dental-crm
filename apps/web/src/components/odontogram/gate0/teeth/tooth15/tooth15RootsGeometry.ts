@@ -1,46 +1,38 @@
 /**
- * Anatomical Single Conical Root Geometry for Upper Second Premolar 15 (Wheeler Ch. 10)
- * Features:
- * 1. Single conical tapering root (90-95% incidence) with apex at (50.5, 13.0).
- * 2. Subtle distal apical inclination.
- * 3. Smooth transition from CEJ without bifurcation crotch.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Anatomical Single Oval Root Geometry for Upper Second Premolar 15 (Wheeler 2.0 — Wave W57B)
+ * Powerful single oval root with subtle distal tilt to (48.5, 19.0), Root:Crown = 1.71x.
  */
 
 export const TOOTH15_ROOTS_GEOMETRY = {
-	rootApex: { x: 50.5, y: 13.0 },
-	palatalApex: { x: 50.5, y: 13.0 },
-	singleApex: { x: 50.5, y: 13.0 },
+	rootApex: { x: 48.5, y: 19.0 },
+	palatalApex: { x: 48.5, y: 19.0 },
+	singleApex: { x: 48.5, y: 19.0 },
 
-	// 1. Single Conical Root Monolith (Tapering from CEJ at Y=96 to slender apex at Y=13.0)
 	rootMonolithPath:
-		"M 24.5,96 " +
-		"C 26.5,80 33.5,56 41.5,36 " +
-		"C 45.5,26 48.0,17 50.0,13.0 " +
-		"C 51.0,13.0 52.5,15.5 54.5,24.5 " +
-		"C 58.5,37 65.5,58 72.0,80 " +
-		"C 74.0,88 75.0,93 75.5,96 " +
-		"C 67,94 58,93.5 50,93.5 " +
-		"C 42,93.5 33,94 24.5,96 Z",
+		"M 27.0,115.0 " +
+		"C 28.0,92.0 32.0,62.0 38.0,38.0 " +
+		"C 41.2,26.0 44.5,20.0 46.8,19.3 " +
+		"C 47.8,18.8 49.4,18.8 50.6,19.5 " +
+		"C 53.8,21.5 57.5,29.0 61.5,42.0 " +
+		"C 67.5,64.0 71.8,92.0 73.0,115.0 " +
+		"C 65.5,108.5 57.8,106.0 50.0,106.0 " +
+		"C 42.2,106.0 34.5,108.5 27.0,115.0 Z",
 
-	// 2. Combined Root Silhouette for Clipping (Identical for single root)
 	combinedRootsSilhouette:
-		"M 24.5,96 " +
-		"C 26.5,80 33.5,56 41.5,36 " +
-		"C 45.5,26 48.0,17 50.0,13.0 " +
-		"C 51.0,13.0 52.5,15.5 54.5,24.5 " +
-		"C 58.5,37 65.5,58 72.0,80 " +
-		"C 74.0,88 75.0,93 75.5,96 " +
-		"C 67,94 58,93.5 50,93.5 " +
-		"C 42,93.5 33,94 24.5,96 Z",
+		"M 27.0,115.0 " +
+		"C 28.0,92.0 32.0,62.0 38.0,38.0 " +
+		"C 41.2,26.0 44.5,20.0 46.8,19.3 " +
+		"C 47.8,18.8 49.4,18.8 50.6,19.5 " +
+		"C 53.8,21.5 57.5,29.0 61.5,42.0 " +
+		"C 67.5,64.0 71.8,92.0 73.0,115.0 " +
+		"C 65.5,108.5 57.8,106.0 50.0,106.0 " +
+		"C 42.2,106.0 34.5,108.5 27.0,115.0 Z",
 
-	// 3. Longitudinal Developmental Depressions
-	mesialRadicularGroove: "M 32,92 C 34,74 38,52 44,32",
-	distalRadicularGroove: "M 68,92 C 66,74 62,52 57,32",
-	centralAxisLight: "M 50,94 C 50.2,70 50.4,42 50.5,15",
+	mesialRadicularGroove: "M 34.0,106.0 C 36.5,82.0 40.5,54.0 45.2,30.0",
+	distalRadicularGroove: "M 66.0,106.0 C 63.0,82.0 58.0,54.0 52.5,30.0",
+	centralAxisLight: "M 50.0,106.0 C 49.6,78.0 49.0,48.0 48.6,23.0",
 
-	// 4. Clinical Periapical Apex (Single apex at 50.5, 13.0)
 	apices: [
-		{ id: "P", nameRu: "Верхушка корня (магистральный канал)", x: 50.5, y: 13.0, r: 14 },
+		{ id: "P", nameRu: "Верхушка корня второго премоляра", x: 48.5, y: 19.0, r: 14 },
 	],
 } as const;

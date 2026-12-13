@@ -24,15 +24,15 @@ export const Tooth46PostCoreOverlay: React.FC<Tooth46PostCoreOverlayProps> = ({
 	const tNum = useToothNumber() ?? 46;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const rootFill = `url(#${sid("dente-root-dentin")})`;
+	const rootFill = `url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`;
 	const metalFill = `url(#${sid("dente-crown-metal")})`;
 	const g = TOOTH46_POST_CORE_GEOMETRY;
 	const ferruleStroke = isDark
-		? "rgba(203, 213, 225, 0.60)"
-		: "rgba(71, 85, 105, 0.45)";
+		? "rgba(218, 202, 178, 0.36)"
+		: "rgba(138, 114, 84, 0.34)";
 	const chamferStroke = isDark
-		? "rgba(148, 163, 184, 0.85)"
-		: "rgba(100, 116, 139, 0.70)";
+		? "rgba(218, 202, 178, 0.55)"
+		: "rgba(138, 114, 84, 0.50)";
 
 	return (
 		<g id={sid(`tooth${tNum}-post-core-assembly`)} className={className}>

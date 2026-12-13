@@ -1,5 +1,8 @@
 import React from "react";
+import { getToothStroke } from "../../toothNaturalPalette";
+import { getCrownFill, getCrownStroke, getGlazeStroke } from "../../Tooth46CrownMaps";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
+import type { CrownMaterial, RestorationCondition } from "../../tooth46Types";
 import { TOOTH11_RESTORATION_GEOMETRY } from "./tooth11RestorationGeometry";
 
 export interface Tooth11RestorationOverlayProps {
@@ -7,6 +10,8 @@ export interface Tooth11RestorationOverlayProps {
 	showCore?: boolean | undefined;
 	showCrown?: boolean | undefined;
 	showComposite?: boolean | undefined;
+	crownMaterial?: CrownMaterial | undefined;
+	crownCondition?: RestorationCondition | undefined;
 	isDark?: boolean | undefined;
 	className?: string | undefined;
 }
@@ -21,6 +26,8 @@ export const Tooth11RestorationOverlay: React.FC<Tooth11RestorationOverlayProps>
 	showCore = true,
 	showCrown = true,
 	showComposite = false,
+	crownMaterial = "zirconia",
+	crownCondition = "adequate",
 	isDark = false,
 	className,
 }) => {
@@ -28,7 +35,10 @@ export const Tooth11RestorationOverlay: React.FC<Tooth11RestorationOverlayProps>
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
 	const r = TOOTH11_RESTORATION_GEOMETRY;
-	const strokeColor = isDark ? "rgba(226, 232, 240, 0.75)" : "rgba(51, 65, 85, 0.60)";
+	const strokeColor = getToothStroke(isDark);
+	const crownFill = getCrownFill(crownMaterial, prefix, isDark);
+	const crownStroke = getCrownStroke(crownMaterial, isDark);
+	const glazeStroke = getGlazeStroke(crownMaterial, isDark);
 
 	return (
 		<g id={sid(`tooth${tNum}-restoration-overlay`)} {...(className ? { className } : {})}>
@@ -36,10 +46,10 @@ export const Tooth11RestorationOverlay: React.FC<Tooth11RestorationOverlayProps>
 			{showComposite && (
 				<g id={sid(`tooth${tNum}-composite-filling`)}>
 					<path
-						d="M 58,140 C 65,140 73,143 74,152 L 62,152 C 58,148 58,142 58,140 Z"
+						d="M 60.5,147.0 C 67.5,146.5 75.5,149.5 76.8,163.5 L 65.5,163.5 C 61.5,157.5 60.5,150.5 60.5,147.0 Z"
 						fill={`url(#${sid(isDark ? "dente-composite-filling-dark" : "dente-composite-filling")})`}
-						stroke="rgba(130, 95, 55, 0.65)"
-						strokeWidth="0.6"
+						stroke="rgba(138, 114, 84, 0.45)"
+						strokeWidth="0.5"
 					/>
 				</g>
 			)}
@@ -48,7 +58,7 @@ export const Tooth11RestorationOverlay: React.FC<Tooth11RestorationOverlayProps>
 				<g id={sid(`tooth${tNum}-endo-post`)}>
 					<path
 						d={r.centralPostPath}
-						fill={`url(#${sid(`dente-fiber-post-${tNum}`)})`}
+						fill={`url(#${sid("dente-fiber-post")})`}
 						stroke="#64748b"
 						strokeWidth="0.6"
 						strokeLinejoin="round"
@@ -63,23 +73,23 @@ export const Tooth11RestorationOverlay: React.FC<Tooth11RestorationOverlayProps>
 			{/* 2. Ferrule Collar & Core Build-up */}
 			{showCore && (
 				<g id={sid(`tooth${tNum}-ferrule-and-core`)}>
-					<path d={r.ferruleCollarPath} fill={isDark ? "#334155" : "#e2e8f0"} stroke={strokeColor} strokeWidth="0.7" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-					<path d={r.coreBuildUpPath} fill={`url(#${sid("dente-composite-core")})`} stroke={isDark ? "rgba(245, 158, 11, 0.85)" : "rgba(180, 83, 9, 0.85)"} strokeWidth="0.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+					<path d={r.ferruleCollarPath} fill={`url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`} stroke={strokeColor} strokeWidth="0.45" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+					<path d={r.coreBuildUpPath} fill={`url(#${sid("dente-composite-core")})`} stroke={isDark ? "rgba(180, 128, 64, 0.58)" : "rgba(160, 108, 48, 0.58)"} strokeWidth="0.65" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
 				</g>
 			)}
 
 			{/* 3. Monolithic Translucent Zirconia Crown */}
 			{showCrown && (
-				<g id={sid(`tooth${tNum}-zirconia-crown`)}>
-					<path d={r.zirconiaCrownPath} fill={`url(#${sid(isDark ? `dente-zirconia-crown-${tNum}-dark` : `dente-zirconia-crown-${tNum}`)})`} stroke={strokeColor} strokeWidth="0.8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+				<g id={sid(`tooth${tNum}-zirconia-crown`)} data-crown-material={crownMaterial} data-crown-condition={crownCondition}>
+					<path d={r.zirconiaCrownPath} fill={crownFill} stroke={crownStroke} strokeWidth="0.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
 					<g clipPath={`url(#${sid(`tooth${tNum}-crown-clip`)})`}>
 						<path d={r.zirconiaCrownPath} fill={`url(#${sid(isDark ? "dente-proximal-contour-dark" : "dente-proximal-contour")})`} vectorEffect="non-scaling-stroke" />
-						<path d={r.zirconiaCrownPath} fill={`url(#${sid("dente-zirconia-glaze")})`} opacity={0.65} pointerEvents="none" />
+						<path d={r.zirconiaCrownPath} fill={`url(#${sid(isDark ? "dente-zirconia-glaze-dark" : "dente-zirconia-glaze")})`} opacity={isDark ? 0.25 : 0.55} pointerEvents="none" />
 					</g>
 					{/* Circular Chamfer Preparation Finish Line */}
-					<path d={r.ferruleCollarPath} fill={`url(#${sid("dente-zirconia-chamfer")})`} opacity={isDark ? "0.60" : "0.75"} stroke="none" vectorEffect="non-scaling-stroke" />
+					<path d={r.ferruleCollarPath} fill={crownCondition === "defective" ? `url(#${sid("dente-caries-lesion")})` : `url(#${sid("dente-zirconia-chamfer")})`} opacity={crownCondition === "defective" ? 0.92 : isDark ? "0.35" : "0.62"} stroke={crownCondition === "defective" ? "#78350f" : "none"} strokeWidth={crownCondition === "defective" ? "0.55" : undefined} vectorEffect="non-scaling-stroke" />
 					{/* Incisal Edge Delicate Highlight Refraction */}
-					<path d="M 26.0,150.5 C 34.0,152.0 44.0,152.0 50.0,152.0 C 60.0,152.0 68.0,152.2 74.0,152.5" fill="none" stroke={isDark ? "rgba(255, 255, 255, 0.45)" : "rgba(255, 255, 255, 0.75)"} strokeWidth="0.75" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+					<path d="M 26.5,160.2 C 35.5,162.0 44.0,162.6 50.5,162.6 C 60.0,162.6 68.5,162.8 75.5,162.8" fill="none" stroke={glazeStroke} strokeWidth="0.65" opacity={isDark ? 0.35 : 0.72} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
 				</g>
 			)}
 		</g>

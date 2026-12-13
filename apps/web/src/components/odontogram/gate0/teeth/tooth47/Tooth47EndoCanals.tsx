@@ -40,30 +40,32 @@ export const Tooth47EndoCanals: React.FC<Tooth47EndoCanalsProps> = ({
 				<Tooth47PulpChamber condition={canalCondition} isDark={isDark} />
 			)}
 
-			{/* 3 Parallel Radicular Canals (MB, ML, D) */}
+			{/* 3 Parallel Radicular Canals (MB, ML, D) clipped strictly to root silhouette */}
 			{showCanals && (
 				<g id={sid(`tooth${tNum}-canals-tract`)}>
-					{p.canals.map((canal) => (
-						<Tooth46SingleCanal
-							key={canal.id}
-							canal={canal}
-							showGuttaPercha={showGuttaPercha}
-							isNecrotic={isNecrotic}
-							isUnderfill={isUnderfill}
-						/>
-					))}
+					<g clipPath={`url(#${sid(`tooth${tNum}-root-clip`)})`}>
+						{p.canals.map((canal) => (
+							<Tooth46SingleCanal
+								key={canal.id}
+								canal={canal}
+								showGuttaPercha={showGuttaPercha}
+								isNecrotic={isNecrotic}
+								isUnderfill={isUnderfill}
+							/>
+						))}
+					</g>
 
-					{/* Overfilled Apical Sealer Mushroom Puffs at parallel root apices */}
+					{/* Overfilled Apical Sealer Mushroom Puffs at parallel root apices (27,150 & 61,148) */}
 					{showGuttaPercha && isOverfill && (
 						<g id={sid(`tooth${tNum}-overfill-puffs`)}>
 							<path
-								d="M 22.0,145.5 C 20.5,147.0 21.0,149.5 23.5,149.0 C 25.5,148.5 25.0,146.0 23.5,145.5 Z"
+								d="M 25.5,149.0 C 24.0,150.5 24.5,153.0 27.0,152.5 C 29.2,152.0 28.8,149.5 27.0,149.0 Z"
 								fill={sealerFill}
 								stroke="#881337"
 								strokeWidth="0.6"
 							/>
 							<path
-								d="M 56.5,144.5 C 55.0,146.0 55.5,148.5 58.0,148.0 C 60.0,147.5 59.5,145.0 58.0,144.5 Z"
+								d="M 59.5,147.0 C 58.0,148.5 58.5,151.0 61.0,150.5 C 63.2,150.0 62.8,147.5 61.0,147.0 Z"
 								fill={sealerFill}
 								stroke="#881337"
 								strokeWidth="0.6"
@@ -75,11 +77,11 @@ export const Tooth47EndoCanals: React.FC<Tooth47EndoCanalsProps> = ({
 					{isBrokenFile && (
 						<ToothBrokenFileMarker
 							toothId={String(tNum)}
-							path="M 24.5,134.0 L 23.5,145.5"
-							fracturePoint={{ x: 24.5, y: 134.0 }}
+							path="M 27.4,136.5 L 26.8,149.0"
+							fracturePoint={{ x: 27.4, y: 136.5 }}
 							flutes={[
-								"M 23.5,137.0 L 25.5,139.0",
-								"M 23.0,141.0 L 25.0,143.0",
+								"M 26.2,140.0 L 28.2,142.0",
+								"M 25.8,144.5 L 27.8,146.5",
 							]}
 							isDark={isDark}
 						/>

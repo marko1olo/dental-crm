@@ -14,12 +14,12 @@ import {
 } from "./index";
 
 describe("Tooth 17 Stage 4 - Upper Second Molar Full Spectrum Anatomy", () => {
-	it("enforces convergent roots (Y=11.0 palatal apex, higher Y=78.0 crotch) and distal sweep", () => {
+	it("enforces convergent roots (Y=20.0 palatal apex, Y=81.0 crotch) and distal sweep", () => {
 		const g = TOOTH17_ROOTS_GEOMETRY;
 		assert.equal(g.apices.length, 4);
-		assert.equal(g.palatalApex.y, 11.0);
-		assert.equal(g.trifurcationCrotch.y, 78.0);
-		// More convergent root spread than 16 (38 vs 55.5)
+		assert.equal(g.palatalApex.y, 20.0);
+		assert.equal(g.trifurcationCrotch.y, 81.0);
+		// More convergent root spread than 16 (38 vs 53)
 		const rootSpread = Math.abs(g.dbApex.x - g.mbApex.x);
 		assert.ok(rootSpread < 52, `Root spread ${rootSpread} must be < 52 for tooth 17`);
 	});
@@ -36,7 +36,7 @@ describe("Tooth 17 Stage 4 - Upper Second Molar Full Spectrum Anatomy", () => {
 		const db = c.find((x) => x.id === "DB");
 		assert.ok(mb && db);
 		assert.ok(db.apex.y < mb.apex.y, "DB cusp apex Y must be lower than MB cusp");
-		assert.equal(TOOTH17_GEOMETRY.fissures.buccalPit.cy, 122.0);
+		assert.equal(TOOTH17_GEOMETRY.fissures.buccalPit.cy, 136.5);
 	});
 
 	it("renders caries spectrum (Class I with buccal pit, Class II MOD, Class V)", () => {

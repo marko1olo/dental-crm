@@ -13,29 +13,33 @@ import {
 	Tooth11Container,
 } from "./index";
 
-describe("Tooth 11 Stage 9 - Upper Central Incisor Full Spectrum Anatomy", () => {
-	it("enforces straight, massive conical root (apex Y=12.5) centered at X=50.0", () => {
+describe("Tooth 11 Wheeler 2.0 - Upper Central Incisor Full Spectrum Anatomy", () => {
+	it("enforces conical root with subtle distal tilt (apex 48.5, 16.0) and parabolic CEJ", () => {
 		const g = TOOTH11_ROOTS_GEOMETRY;
 		assert.equal(g.apices.length, 1);
-		assert.equal(g.centralApex.y, 12.5);
-		assert.equal(g.centralApex.x, 50.0);
-		assert.equal(g.centralApex.x, 50.0, "Central incisor root apex must be strictly centered at facial midline");
+		assert.equal(g.centralApex.y, 16.0);
+		assert.equal(g.centralApex.x, 48.5);
+		assert.ok(TOOTH11_GEOMETRY.cejCurve.includes("50.0,104.0"), "CEJ must form parabolic crest at Y=104");
+		assert.ok(TOOTH11_PERIAPICAL_GEOMETRY.radicularCyst.central.lumen.length > 20);
+		assert.ok(TOOTH11_CARIES_GEOMETRY.class5.media.crater.length > 20);
+		assert.ok(TOOTH11_RESTORATION_GEOMETRY.centralPostPath.length > 20);
 	});
 
-	it("enforces single wide root canal and coronal pulp chamber with 3 incisal horns", () => {
+	it("enforces single wide root canal aligned to apex and coronal pulp chamber with 3 incisal horns", () => {
 		const p = TOOTH11_PULP_GEOMETRY;
 		assert.equal(p.canals.length, 1);
 		assert.equal(p.canals[0]?.id, "M");
-		assert.equal(p.canals[0]?.apex.y, 12.5);
+		assert.equal(p.canals[0]?.apex.x, TOOTH11_ROOTS_GEOMETRY.centralApex.x);
+		assert.equal(p.canals[0]?.apex.y, TOOTH11_ROOTS_GEOMETRY.centralApex.y);
 	});
 
-	it("enforces incisal edge with strict 90° mesio-incisal corner at facial midline (75.0, 153.0)", () => {
+	it("enforces shovel-shaped incisal edge with sharp mesio-incisal corner at (77.0, 164.0)", () => {
 		const c = TOOTH11_CUSPS;
 		const incisal = c.find((x) => x.id === "I");
 		assert.ok(incisal);
-		assert.equal(incisal.apex.x, 75.0);
-		assert.equal(incisal.apex.y, 153.0);
-		assert.ok(incisal.ridgePath.includes("25.0,151.0"), "Must include slightly rounded distal corner at (25, 151)");
+		assert.equal(incisal.apex.x, 77.0);
+		assert.equal(incisal.apex.y, 164.0);
+		assert.ok(incisal.ridgePath.includes("25.0,161.5"), "Must include softly rounded distal corner at (25.0, 161.5)");
 	});
 
 	it("renders caries spectrum (Class I, Class II/III, Class IV, Class V)", () => {
@@ -62,7 +66,7 @@ describe("Tooth 11 Stage 9 - Upper Central Incisor Full Spectrum Anatomy", () =>
 		assert.ok(html.includes('id="tooth11-zirconia-crown"'));
 	});
 
-	it("renders periapical lesion on single centered apex (Y=12.5)", () => {
+	it("renders periapical lesion anchored to central apex", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth11Container, {
 				layers: { periapicalCondition: "cyst" },
@@ -73,7 +77,7 @@ describe("Tooth 11 Stage 9 - Upper Central Incisor Full Spectrum Anatomy", () =>
 		assert.ok(html.includes('id="tooth11-radicular-cyst"'));
 	});
 
-	it("renders Tooth11Container in Dark mode with full clinical stack", () => {
+	it("renders Tooth11Container in Dark mode with warm VITA shaders and full clinical stack", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth11Container, {
 				isDark: true,
@@ -93,5 +97,6 @@ describe("Tooth 11 Stage 9 - Upper Central Incisor Full Spectrum Anatomy", () =>
 		assert.ok(html.includes('id="tooth11-natural-crown-group"'));
 		assert.ok(html.includes('id="tooth11-endodontics"'));
 		assert.ok(html.includes('id="tooth11-apical-granuloma"'));
+		assert.ok(!html.includes("#dbeafe"), "Zero cold plastic blue in base shaders");
 	});
 });

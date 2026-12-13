@@ -55,20 +55,20 @@ describe("Anatomical Adult & Pediatric Teeth Morphology Suite (Wheeler 2.5D SSOT
 			if (pos === 4 || pos === 5) {
 				if (isTop) {
 					assert.ok(
-						html.includes("M 18 84 C 12 96, 10 128, 28 138"),
+						html.includes(PEDIATRIC_UPPER_MOLAR_GEOMETRY.crown),
 						`Верхний молочный моляр ${toothNum} обязан рендерить уникальную детскую коронку PEDIATRIC_UPPER_MOLAR_GEOMETRY`,
 					);
 					assert.ok(
-						html.includes("M 18 84 C 10 64, 10 38, 16 18"),
+						html.includes(PEDIATRIC_UPPER_MOLAR_GEOMETRY.root),
 						`Верхний молочный моляр ${toothNum} обязан иметь 3 дивергирующих корня PEDIATRIC_UPPER_MOLAR_GEOMETRY`,
 					);
 				} else {
 					assert.ok(
-						html.includes("M 18 76 C 12 64, 10 32, 28 22"),
+						html.includes(PEDIATRIC_LOWER_MOLAR_GEOMETRY.crown),
 						`Нижний молочный моляр ${toothNum} обязан рендерить уникальную детскую коронку PEDIATRIC_LOWER_MOLAR_GEOMETRY`,
 					);
 					assert.ok(
-						html.includes("M 18 76 C 10 96, 10 122, 16 142"),
+						html.includes(PEDIATRIC_LOWER_MOLAR_GEOMETRY.root),
 						`Нижний молочный моляр ${toothNum} обязан иметь 2 дивергирующих корня PEDIATRIC_LOWER_MOLAR_GEOMETRY`,
 					);
 				}

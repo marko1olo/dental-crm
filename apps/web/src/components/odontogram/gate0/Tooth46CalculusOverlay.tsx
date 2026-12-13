@@ -34,7 +34,7 @@ export const Tooth46CalculusOverlay: React.FC = () => {
 			<path
 				d={c.subgingival}
 				fill={`url(#${sid("dente-calculus-sub")})`}
-				stroke="#2e1f10"
+				stroke="rgba(78, 56, 30, 0.65)"
 				strokeWidth="0.5"
 				strokeLinejoin="round"
 			/>

@@ -1,7 +1,7 @@
 /**
  * Anatomical Constants and Reference Geometry for Tooth 12 (Upper Right Lateral Incisor)
- * Wheeler Ch. 7: Slender root with distal hook (apex Y=14.0) + delicate crown (42px) + sharp mesial 90° / rounded distal angle.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Wheeler 2.0: 18% narrower than 11, incisal edge 4px higher (Y=160), rounded disto-incisal corner,
+ * parabolic CEJ (sag 11px), slender distally curved root (ratio 1.73x).
  */
 import { TOOTH12_CUSPS, type Tooth12CuspDef } from "./tooth12CuspGeometry";
 import { TOOTH12_ROOTS_GEOMETRY } from "./tooth12RootsGeometry";
@@ -10,31 +10,39 @@ export type { Tooth12CuspDef } from "./tooth12CuspGeometry";
 export { TOOTH12_ROOTS_GEOMETRY } from "./tooth12RootsGeometry";
 
 export const TOOTH12_GEOMETRY = {
-	viewBox: "0 0 100 170",
+	viewBox: "0 0 100 218",
 	crownMonolithPath:
-		"M 29.0,96.0 C 27.5,108.0 27.0,120.0 27.8,132.0 C 28.0,138.0 28.5,143.0 29.0,146.0 " +
-		"C 34.0,148.5 44.0,150.0 50.0,150.5 C 60.0,151.0 67.0,151.0 71.0,151.0 " +
-		"L 71.8,132.0 C 72.2,120.0 71.8,106.0 71.0,96.0 " +
-		"C 64.0,94.0 57.0,93.0 50.0,93.0 C 43.0,93.0 36.0,94.0 29.0,96.0 Z",
+		"M 33.0,115.0 " +
+		"C 29.0,124.5 26.8,136.5 27.0,147.0 " +
+		"C 27.2,151.8 27.8,154.5 29.5,155.8 " +
+		"C 36.0,158.5 44.0,159.6 51.0,159.8 " +
+		"C 60.0,160.0 66.5,160.0 72.0,160.0 " +
+		"C 73.2,150.5 73.5,138.0 72.5,128.5 " +
+		"C 71.2,121.5 69.5,117.5 67.0,115.0 " +
+		"C 61.0,107.2 55.5,104.0 50.0,104.0 " +
+		"C 44.5,104.0 39.0,107.2 33.0,115.0 Z",
 	crownMonolithPathWithAbfraction:
-		"M 29.0,96.0 L 29.0,96.5 L 33.0,99.2 L 27.5,102.8 " +
-		"C 27.5,108.0 27.0,120.0 27.8,132.0 C 28.0,138.0 28.5,143.0 29.0,146.0 " +
-		"C 34.0,148.5 44.0,150.0 50.0,150.5 C 60.0,151.0 67.0,151.0 71.0,151.0 " +
-		"L 71.8,132.0 C 72.2,120.0 71.8,106.0 71.0,96.0 " +
-		"C 64.0,94.0 57.0,93.0 50.0,93.0 C 43.0,93.0 36.0,94.0 29.0,96.0 Z",
-	// Roots
+		"M 33.0,115.0 L 33.2,116.0 L 37.0,118.8 L 30.8,122.0 " +
+		"C 28.5,130.0 26.8,139.0 27.0,147.0 " +
+		"C 27.2,151.8 27.8,154.5 29.5,155.8 " +
+		"C 36.0,158.5 44.0,159.6 51.0,159.8 " +
+		"C 60.0,160.0 66.5,160.0 72.0,160.0 " +
+		"C 73.2,150.5 73.5,138.0 72.5,128.5 " +
+		"C 71.2,121.5 69.5,117.5 67.0,115.0 " +
+		"C 61.0,107.2 55.5,104.0 50.0,104.0 " +
+		"C 44.5,104.0 39.0,107.2 33.0,115.0 Z",
 	palatalRootPath: TOOTH12_ROOTS_GEOMETRY.rootMonolithPath,
 	buccalRootsMonolithPath: TOOTH12_ROOTS_GEOMETRY.rootMonolithPath,
 	rootMonolithPath: TOOTH12_ROOTS_GEOMETRY.rootMonolithPath,
 	combinedRootsSilhouette: TOOTH12_ROOTS_GEOMETRY.combinedRootsSilhouette,
-	cejPath: "M 29.0,96.0 C 36.0,94.0 43.0,93.0 50.0,93.0 C 57.0,93.0 64.0,94.0 71.0,96.0",
-	cejCurve: "M 29.0,96.0 C 36.0,94.0 43.0,93.0 50.0,93.0 C 57.0,93.0 64.0,94.0 71.0,96.0",
+	cejPath: "M 33.0,115.0 C 39.0,107.2 44.5,104.0 50.0,104.0 C 55.5,104.0 61.0,107.2 67.0,115.0",
+	cejCurve: "M 33.0,115.0 C 39.0,107.2 44.5,104.0 50.0,104.0 C 55.5,104.0 61.0,107.2 67.0,115.0",
 	saddleShadowPath: "",
 	mbCastShadowPath: "",
 	trifurcationShadowPath: "",
 	bifurcationShadowPath: "",
-	furcationApex: { x: 50.0, y: 96.0 },
-	bifurcationCrotch: { x: 50.0, y: 96.0 },
+	furcationApex: { x: 50.0, y: 104.0 },
+	bifurcationCrotch: { x: 50.0, y: 104.0 },
 	lateralApex: TOOTH12_ROOTS_GEOMETRY.lateralApex,
 	singleApex: TOOTH12_ROOTS_GEOMETRY.lateralApex,
 	palatalApex: TOOTH12_ROOTS_GEOMETRY.lateralApex,
@@ -42,22 +50,22 @@ export const TOOTH12_GEOMETRY = {
 	distalApex: TOOTH12_ROOTS_GEOMETRY.lateralApex,
 	apices: TOOTH12_ROOTS_GEOMETRY.apices,
 	buccalCervicalRidge:
-		"M 29.0,96.0 C 32.0,101.5 40.0,105.5 50.0,105.5 C 60.0,105.5 68.0,101.5 71.0,96.0 C 64.0,97.5 36.0,97.5 29.0,96.0 Z",
-	cervicalRidgeHighlight: "M 30.5,98.0 C 34.0,102.5 41.0,104.5 50.0,104.5 C 59.0,104.5 66.0,102.5 69.5,98.0",
+		"M 33.0,115.0 C 37.5,119.5 43.5,122.0 50.0,122.0 C 56.5,122.0 62.5,119.5 67.0,115.0 C 61.0,110.0 55.5,107.2 50.0,107.2 C 44.5,107.2 39.0,110.0 33.0,115.0 Z",
+	cervicalRidgeHighlight: "M 34.5,116.5 C 39.5,111.5 44.5,109.0 50.0,109.0 C 55.5,109.0 60.5,111.5 65.5,116.5",
 	fissures: {
-		centralGroove: "M 50.0,150.5 C 50.0,138.0 50.0,126.0 50.0,114.0",
-		sulcusMesialis: "M 71.0,151.0 L 71.0,136.0",
-		sulcusDistalis: "M 29.0,146.0 C 33.0,148.5 45.0,150.0 50.0,150.5",
+		centralGroove: "M 50.5,159.5 C 50.5,147.0 50.2,135.0 50.0,124.0",
+		sulcusMesialis: "M 72.0,160.0 L 72.0,145.0",
+		sulcusDistalis: "M 29.5,155.8 C 36.0,158.5 44.0,159.6 51.0,159.8",
 	},
 	fissuresMaxillary: [
-		{ id: "labial-ridge-crest", d: "M 50.0,150.5 C 50.0,138.0 50.0,126.0 50.0,114.0" },
+		{ id: "labial-ridge-crest", d: "M 50.5,159.5 C 50.5,147.0 50.2,135.0 50.0,124.0" },
 	],
 	fissuresY5: [
-		{ id: "mamelon-mesial", d: "M 59.0,150.5 C 59.0,138.0 58.5,128.0 58.0,118.0" },
-		{ id: "mamelon-distal", d: "M 41.0,148.0 C 41.0,136.0 41.5,126.0 42.0,116.0" },
+		{ id: "mamelon-mesial", d: "M 60.0,159.5 C 60.0,147.0 59.2,136.0 58.5,127.0" },
+		{ id: "mamelon-distal", d: "M 40.5,157.5 C 40.5,146.0 41.2,136.0 42.0,126.0" },
 	],
 	cusps: TOOTH12_CUSPS,
 	endoCanals: [
-		{ id: "L", nameRu: "Магистральный канал латерального резца", apex: { x: 43.0, y: 14.0 } },
+		{ id: "L", nameRu: "Магистральный канал латерального резца", apex: TOOTH12_ROOTS_GEOMETRY.lateralApex },
 	],
 } as const;

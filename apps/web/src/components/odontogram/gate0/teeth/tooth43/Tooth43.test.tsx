@@ -10,27 +10,27 @@ import {
 } from "./index";
 
 describe("Tooth43 Wheeler Ch. 11 Mandibular Canine Anatomical Invariants", () => {
-	it("enforces spear crown with sharp tearing cusp apex (Y=8)", () => {
-		assert.equal(TOOTH43_GEOMETRY.labialRidge.startsWith("M 50.0,8.0"), true);
-		assert.equal(TOOTH43_GEOMETRY.labialRidgeHighlight.startsWith("M 48.5,10.0"), true);
-		assert.equal(TOOTH43_GEOMETRY.crownMonolithPath.includes("50.0,8.0"), true);
+	it("enforces spear crown with sharp tearing cusp apex (Y=15)", () => {
+		assert.equal(TOOTH43_GEOMETRY.labialRidge.startsWith("M 50.0,15.0"), true);
+		assert.equal(TOOTH43_GEOMETRY.labialRidgeHighlight.startsWith("M 48.5,17.0"), true);
+		assert.equal(TOOTH43_GEOMETRY.crownMonolithPath.includes("50.0,15.0"), true);
 	});
 
-	it("maintains Wheeler Ch. 11 massive crown width (54px, 7.0mm scale)", () => {
+	it("maintains Wheeler 2.0 parabolic CEJ (X=30..70, Y=61 -> 72)", () => {
 		const path = TOOTH43_GEOMETRY.crownMonolithPath;
-		assert.ok(path.includes("23.0,73.0"));
-		assert.ok(path.includes("77.0,73.0"));
+		assert.ok(path.includes("30.0,61.0"));
+		assert.ok(path.includes("70.0,61.0"));
 	});
 
-	it("models longest human root down to Y=161.5", () => {
+	it("models longest mandibular root down to Y=159.0 (ratio 1.72x)", () => {
 		const apex = TOOTH43_GEOMETRY.apex;
-		assert.equal(apex.x, 39.0);
-		assert.equal(apex.y, 161.5);
-		assert.equal(TOOTH43_GEOMETRY.rootSulcus.startsWith("M 50.0,78.0"), true);
-		assert.equal(TOOTH43_GEOMETRY.rootMonolithPath.includes("39.0,161.5"), true);
+		assert.equal(apex.x, 45.0);
+		assert.equal(apex.y, 159.0);
+		assert.equal(TOOTH43_GEOMETRY.rootSulcus.startsWith("M 50.0,74.5"), true);
+		assert.equal(TOOTH43_GEOMETRY.rootMonolithPath.includes("45.0,159.0"), true);
 	});
 
-	it("defines 1 massive canal down to Y=158", () => {
+	it("defines 1 massive canal down to Y=158.0", () => {
 		const canals = TOOTH43_PULP_GEOMETRY.canals;
 		assert.equal(canals.length, 1);
 		assert.equal(canals[0]?.id, "Main");

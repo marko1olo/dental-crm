@@ -1,73 +1,124 @@
 /**
- * DENTE Dental CRM — Pediatric Molar SVG Geometries
- * Compliant with Mandate 8b (<= 120 lines).
+ * DENTE Dental CRM — Pediatric Molar SVG Geometries (Wheeler 2.0, Wave W57B)
+ * Bulbous deciduous BL4/B1 crowns with cervical constriction, parabolic CEJ (sag 9px),
+ * and widely divergent slender roots embracing the permanent premolar germ (ratio 1.54x-1.65x).
  */
 
 import type { AnatomicalTemplateData } from "../anatomicalGeometriesTypes";
 
 export const PEDIATRIC_UPPER_MOLAR_GEOMETRY: AnatomicalTemplateData = {
-	crown: "M 18 84 C 12 96, 10 128, 28 138 C 36 142, 48 140, 50 134 C 52 140, 64 142, 72 138 C 90 128, 88 96, 82 84 Q 50 80 18 84 Z",
-	root: "M 18 84 C 10 64, 10 38, 16 18 C 24 30, 32 48, 36 66 C 42 48, 46 28, 50 14 C 54 28, 58 48, 64 66 C 68 48, 76 30, 84 18 C 90 38, 90 64, 82 84 Z",
-	cej: "M 18 84 Q 50 80 82 84",
-	fissures: "M 30 124 Q 50 130 70 124 M 50 110 L 50 132",
-	pulpChamber: "M 30 114 C 28 104, 32 94, 38 86 C 44 82, 56 82, 62 86 C 68 94, 72 104, 70 114 C 64 118, 36 118, 30 114 Z",
+	crown:
+		"M 22.0,105.0 " +
+		"C 13.5,114.0 11.5,134.0 24.0,146.5 " +
+		"C 31.5,150.5 42.5,150.0 50.0,147.5 " +
+		"C 57.5,150.0 68.5,150.5 76.0,146.5 " +
+		"C 88.5,134.0 86.5,114.0 78.0,105.0 " +
+		"C 68.5,98.8 59.5,96.0 50.0,96.0 " +
+		"C 40.5,96.0 31.5,98.8 22.0,105.0 Z",
+	// 3 widely divergent anatomically tapered roots with smooth rounded apices (apices 18,21 / 50,17 / 82,21; furcation 50,74 at 35%)
+	root:
+		"M 22.0,105.0 " +
+		"C 14.5,82.0 11.2,52.0 13.8,26.0 " +
+		"C 14.4,21.5 16.0,19.8 18.0,19.8 " +
+		"C 20.2,19.8 21.8,21.8 22.6,26.5 " +
+		"C 25.5,42.0 30.2,59.0 35.8,74.5 " +
+		"C 39.8,56.0 43.2,34.0 45.2,21.5 " +
+		"C 46.2,17.2 48.0,16.0 50.0,16.0 " +
+		"C 52.0,16.0 53.8,17.2 54.8,21.5 " +
+		"C 56.8,34.0 60.2,56.0 64.2,74.5 " +
+		"C 69.8,59.0 74.5,42.0 77.4,26.5 " +
+		"C 78.2,21.8 79.8,19.8 82.0,19.8 " +
+		"C 84.0,19.8 85.6,21.5 86.2,26.0 " +
+		"C 88.8,52.0 85.5,82.0 78.0,105.0 " +
+		"C 68.5,98.8 59.5,96.0 50.0,96.0 " +
+		"C 40.5,96.0 31.5,98.8 22.0,105.0 Z",
+	cej: "M 22.0,105.0 C 31.5,98.8 40.5,96.0 50.0,96.0 C 59.5,96.0 68.5,98.8 78.0,105.0",
+	fissures: "M 30,136 Q 50,141 70,136 M 50,122 L 50,144",
+	pulpChamber:
+		"M 34.5,117.0 C 33.0,112.0 33.8,105.5 36.2,102.0 C 38.8,101.2 44.0,101.5 47.8,100.5 " +
+		"C 49.2,99.8 50.8,99.8 52.2,100.5 C 56.0,101.5 61.2,101.2 63.8,102.0 " +
+		"C 66.2,105.5 67.0,112.0 65.5,117.0 C 61.5,119.8 55.0,118.2 50.0,118.2 " +
+		"C 45.0,118.2 38.5,119.8 34.5,117.0 Z",
 	canals: [
-		{ id: "MB", nameRu: "Медиально-щечный (MB)", path: "M 36 92 C 30 70, 20 44, 16 18", apex: { x: 16, y: 18 }, defaultLengthMm: 16.5 },
-		{ id: "P", nameRu: "Нёбный (Palatal)", path: "M 50 92 C 50 70, 50 38, 50 14", apex: { x: 50, y: 14 }, defaultLengthMm: 17.5 },
-		{ id: "DB", nameRu: "Дистально-щечный (DB)", path: "M 64 92 C 70 70, 80 44, 84 18", apex: { x: 84, y: 18 }, defaultLengthMm: 16.0 },
+		{ id: "MB", nameRu: "Медиально-щечный (MB)", path: "M 36.2,104.5 C 28.5,82.0 21.8,54.0 18.2,22.0", apex: { x: 18.2, y: 22.0 }, defaultLengthMm: 16.5 },
+		{ id: "P", nameRu: "Нёбный (Palatal)", path: "M 50.0,102.5 C 50.0,78.0 50.0,48.0 50.0,18.0", apex: { x: 50.0, y: 18.0 }, defaultLengthMm: 17.5 },
+		{ id: "DB", nameRu: "Дистально-щечный (DB)", path: "M 63.8,104.5 C 71.5,82.0 78.2,54.0 81.8,22.0", apex: { x: 81.8, y: 22.0 }, defaultLengthMm: 16.0 },
 	],
-	apexHalos: [{ x: 16, y: 18 }, { x: 50, y: 14 }, { x: 84, y: 18 }],
+	apexHalos: [{ x: 18.0, y: 21.0 }, { x: 50.0, y: 17.0 }, { x: 82.0, y: 21.0 }],
 	periodontal: {
-		boneCrestNormal: "M 14 76 Q 50 72 86 76",
-		boneResorptionMild: "M 14 66 Q 50 62 86 66",
-		boneResorptionModerate: "M 14 54 Q 50 50 86 54",
-		boneResorptionSevere: "M 14 38 Q 50 34 86 38",
+		boneCrestNormal: "M 16,96 Q 50,90 84,96",
+		boneResorptionMild: "M 16,84 Q 50,78 84,84",
+		boneResorptionModerate: "M 16,68 Q 50,62 84,68",
+		boneResorptionSevere: "M 16,46 Q 50,40 84,46",
 		furcationSites: [
-			{ id: "Pediatric_Trifurcation", nameRu: "Дивергирующая трифуркация молочного моляра", position: { x: 50, y: 66 }, type: "trifurcation_buccal" as const },
+			{ id: "Pediatric_Trifurcation", nameRu: "Дивергирующая трифуркация молочного моляра", position: { x: 50, y: 74 }, type: "trifurcation_buccal" as const },
 		],
 	},
 	surfaces: {
-		O: "M 32 110 Q 50 116 68 110 L 64 130 Q 50 134 36 130 Z",
-		V: "M 18 84 C 32 81, 68 81, 82 84 L 68 110 Q 50 116 32 110 Z",
-		L: "M 36 130 Q 50 134 64 130 L 72 138 C 64 142, 36 142, 28 138 Z",
-		M: "M 18 84 L 32 110 L 36 130 L 28 138 C 12 128, 12 96, 18 84 Z",
-		D: "M 82 84 C 88 96, 88 128, 72 138 L 64 130 L 68 110 Z",
-		C: "M 18 84 Q 50 80 82 84 L 76 96 Q 50 92 24 96 Z",
+		O: "M 32,122 Q 50,127 68,122 L 64,142 Q 50,146 36,142 Z",
+		V: "M 22,105 C 34,100 66,100 78,105 L 68,122 Q 50,127 32,122 Z",
+		L: "M 36,142 Q 50,146 64,142 L 74,147 C 64,150 36,150 26,147 Z",
+		M: "M 22,105 L 32,122 L 36,142 L 26,147 C 13,136 14,114 22,105 Z",
+		D: "M 78,105 C 86,114 87,136 74,147 L 64,142 L 68,122 Z",
+		C: "M 22,105 C 32,99 41,96 50,96 C 59,96 68,99 78,105 L 74,115 Q 50,108 26,115 Z",
 	},
-	viewBox: { x: 0, y: 0, width: 100, height: 160 },
+	viewBox: { x: 0, y: 0, width: 100, height: 218 },
 	standardWidthPx: 78,
 	standardHeightPx: 140,
 };
 
 export const PEDIATRIC_LOWER_MOLAR_GEOMETRY: AnatomicalTemplateData = {
-	crown: "M 18 76 C 12 64, 10 32, 28 22 C 36 18, 48 20, 50 26 C 52 20, 64 18, 72 22 C 90 32, 88 64, 82 76 Q 50 80 18 76 Z",
-	root: "M 18 76 C 10 96, 10 122, 16 142 C 26 130, 36 110, 50 90 C 64 110, 74 130, 84 142 C 90 122, 90 96, 82 76 Z",
-	cej: "M 18 76 Q 50 80 82 76",
-	fissures: "M 30 36 Q 50 30 70 36 M 50 50 L 50 28",
-	pulpChamber: "M 30 46 C 28 56, 32 66, 38 74 C 44 78, 56 78, 62 74 C 68 66, 72 56, 70 46 C 64 42, 36 42, 30 46 Z",
+	crown:
+		"M 22.0,67.0 " +
+		"C 13.5,58.0 11.5,38.0 24.0,25.5 " +
+		"C 31.5,21.5 42.5,22.0 50.0,24.5 " +
+		"C 57.5,22.0 68.5,21.5 76.0,25.5 " +
+		"C 88.5,38.0 86.5,58.0 78.0,67.0 " +
+		"C 68.5,73.2 59.5,76.0 50.0,76.0 " +
+		"C 40.5,76.0 31.5,73.2 22.0,67.0 Z",
+	// 2 widely divergent tapered roots with rounded apices (apices 18,149 & 82,149; furcation 50,96 at 35%)
+	root:
+		"M 22.0,67.0 " +
+		"C 14.5,90.0 12.0,118.0 14.0,144.0 " +
+		"C 14.5,148.2 16.0,149.8 18.0,149.8 " +
+		"C 20.0,149.8 21.8,148.0 22.8,144.0 " +
+		"C 28.5,126.0 37.5,108.0 46.8,97.5 " +
+		"C 48.6,95.5 51.4,95.5 53.2,97.5 " +
+		"C 62.5,108.0 71.5,126.0 77.2,144.0 " +
+		"C 78.2,148.0 80.0,149.8 82.0,149.8 " +
+		"C 84.0,149.8 85.5,148.2 86.0,144.0 " +
+		"C 88.0,118.0 85.5,90.0 78.0,67.0 " +
+		"C 68.5,73.2 59.5,76.0 50.0,76.0 " +
+		"C 40.5,76.0 31.5,73.2 22.0,67.0 Z",
+	cej: "M 22.0,67.0 C 31.5,73.2 40.5,76.0 50.0,76.0 C 59.5,76.0 68.5,73.2 78.0,67.0",
+	fissures: "M 30,36 Q 50,31 70,36 M 50,50 L 50,28",
+	pulpChamber:
+		"M 34.5,55.0 C 33.0,60.0 33.8,66.5 36.2,70.0 C 39.2,71.2 44.5,69.5 50.0,69.5 " +
+		"C 55.5,69.5 60.8,71.2 63.8,70.0 C 66.2,66.5 67.0,60.0 65.5,55.0 " +
+		"C 61.5,52.2 55.0,53.8 50.0,53.8 C 45.0,53.8 38.5,52.2 34.5,55.0 Z",
 	canals: [
-		{ id: "M", nameRu: "Медиальный канал (M)", path: "M 36 68 C 28 88, 20 116, 16 142", apex: { x: 16, y: 142 }, defaultLengthMm: 16.0 },
-		{ id: "D", nameRu: "Дистальный канал (D)", path: "M 64 68 C 72 88, 80 116, 84 142", apex: { x: 84, y: 142 }, defaultLengthMm: 16.0 },
+		{ id: "M", nameRu: "Медиальный канал (M)", path: "M 35.5,67.5 C 27.5,92.0 22.2,120.0 18.2,147.8", apex: { x: 18.2, y: 147.8 }, defaultLengthMm: 16.0 },
+		{ id: "D", nameRu: "Дистальный канал (D)", path: "M 64.5,67.5 C 72.5,92.0 77.8,120.0 81.8,147.8", apex: { x: 81.8, y: 147.8 }, defaultLengthMm: 16.0 },
 	],
-	apexHalos: [{ x: 16, y: 142 }, { x: 84, y: 142 }],
+	apexHalos: [{ x: 18.0, y: 149.0 }, { x: 82.0, y: 149.0 }],
 	periodontal: {
-		boneCrestNormal: "M 14 84 Q 50 88 86 84",
-		boneResorptionMild: "M 14 94 Q 50 98 86 94",
-		boneResorptionModerate: "M 14 106 Q 50 110 86 106",
-		boneResorptionSevere: "M 14 122 Q 50 126 86 122",
+		boneCrestNormal: "M 16,76 Q 50,82 84,76",
+		boneResorptionMild: "M 16,88 Q 50,94 84,88",
+		boneResorptionModerate: "M 16,104 Q 50,110 84,104",
+		boneResorptionSevere: "M 16,126 Q 50,132 84,126",
 		furcationSites: [
-			{ id: "Pediatric_Bifurcation", nameRu: "Дивергирующая бифуркация нижнего молочного моляра", position: { x: 50, y: 90 }, type: "bifurcation" as const },
+			{ id: "Pediatric_Bifurcation", nameRu: "Дивергирующая бифуркация нижнего молочного моляра", position: { x: 50, y: 96 }, type: "bifurcation" as const },
 		],
 	},
 	surfaces: {
-		O: "M 32 50 Q 50 44 68 50 L 64 30 Q 50 26 36 30 Z",
-		V: "M 18 76 C 32 79, 68 79, 82 76 L 68 50 Q 50 44 32 50 Z",
-		L: "M 36 30 Q 50 26 64 30 L 72 22 C 64 18, 36 18, 28 22 Z",
-		M: "M 18 76 L 32 50 L 36 30 L 28 22 C 12 32, 12 64, 18 76 Z",
-		D: "M 82 76 C 88 64, 88 32, 72 22 L 64 30 L 68 50 Z",
-		C: "M 18 76 Q 50 80 82 76 L 76 64 Q 50 68 24 64 Z",
+		O: "M 32,50 Q 50,45 68,50 L 64,30 Q 50,26 36,30 Z",
+		V: "M 22,67 C 34,72 66,72 78,67 L 68,50 Q 50,45 32,50 Z",
+		L: "M 36,30 Q 50,26 64,30 L 74,25 C 64,22 36,22 26,25 Z",
+		M: "M 22,67 L 32,50 L 36,30 L 26,25 C 13,36 14,58 22,67 Z",
+		D: "M 78,67 C 86,58 87,36 74,25 L 64,30 L 68,50 Z",
+		C: "M 22,67 C 32,73 41,76 50,76 C 59,76 68,73 78,67 L 74,57 Q 50,64 26,57 Z",
 	},
-	viewBox: { x: 0, y: 0, width: 100, height: 160 },
+	viewBox: { x: 0, y: 0, width: 100, height: 218 },
 	standardWidthPx: 78,
 	standardHeightPx: 140,
 };

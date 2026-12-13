@@ -30,7 +30,7 @@ export const Tooth14PeriapicalArea: React.FC<Tooth14PeriapicalAreaProps> = ({
 
 	if (!isCyst && !isGranuloma) return null;
 
-	const rimStroke = isDark ? "rgba(248, 250, 252, 0.85)" : "rgba(15, 23, 42, 0.75)";
+	const rimStroke = isDark ? "rgba(251, 191, 36, 0.48)" : "rgba(185, 28, 28, 0.48)";
 
 	return (
 		<g id={sid(`tooth${tNum}-periapical-area`)} {...(className ? { className } : {})}>
@@ -38,10 +38,10 @@ export const Tooth14PeriapicalArea: React.FC<Tooth14PeriapicalAreaProps> = ({
 				<g id={sid(`tooth${tNum}-radicular-cyst`)}>
 					{/* Buccal Apex Cyst */}
 					<path d={p.radicularCyst.buccal.corticalRim} fill="none" stroke={rimStroke} strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
-					<path d={p.radicularCyst.buccal.lumen} fill={`url(#${sid(`dente-periapical-cyst-${tNum}`)})`} />
+					<path d={p.radicularCyst.buccal.lumen} fill={`url(#${sid("dente-cyst-fluid")})`} />
 					{/* Palatal Apex Cyst */}
 					<path d={p.radicularCyst.palatal.corticalRim} fill="none" stroke={rimStroke} strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
-					<path d={p.radicularCyst.palatal.lumen} fill={`url(#${sid(`dente-periapical-cyst-${tNum}`)})`} />
+					<path d={p.radicularCyst.palatal.lumen} fill={`url(#${sid("dente-cyst-fluid")})`} />
 				</g>
 			)}
 

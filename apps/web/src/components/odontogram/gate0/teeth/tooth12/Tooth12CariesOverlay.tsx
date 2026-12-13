@@ -35,7 +35,7 @@ export const Tooth12CariesOverlay: React.FC<Tooth12CariesOverlayProps> = ({
 	const isDestruct = cariesDepth === "destructive" || cariesType === "destructive";
 	const lesionFill = `url(#${sid(isChronic ? "dente-caries-chronic" : "dente-caries-lesion")})`;
 	const necroticFill = isChronic ? "#0c0a09" : `url(#${sid("dente-caries-necrotic")})`;
-	const haloFill = `url(#${sid(isSuper ? "dente-caries-demin" : `dente-caries-halo-${tNum}`)})`;
+	const haloFill = `url(#${sid(isSuper ? "dente-caries-demin" : "dente-caries-halo")})`;
 	const haloStroke = isDark ? "rgba(245, 158, 11, 0.70)" : "rgba(180, 83, 9, 0.85)";
 	const deminStroke = isDark ? "rgba(253, 224, 71, 0.80)" : "rgba(217, 119, 6, 0.85)";
 
@@ -51,7 +51,7 @@ export const Tooth12CariesOverlay: React.FC<Tooth12CariesOverlayProps> = ({
 		cariesSurface === "D" || cariesSurface === "distal";
 
 	return (
-		<g id={sid(`tooth${tNum}-caries-overlay`)} {...(className ? { className } : {})}>
+		<g id={sid(`tooth${tNum}-caries-overlay`)} clipPath={`url(#${sid(`tooth${tNum}-crown-clip`)})`} {...(className ? { className } : {})}>
 			{isWhiteSpot && (
 				<g id={sid(`tooth${tNum}-caries-white-spot`)}>
 					<path d={g.whiteSpot.halo} fill={`url(#${sid("dente-caries-white-spot")})`} stroke="rgba(255, 255, 255, 0.75)" strokeWidth="0.5" />

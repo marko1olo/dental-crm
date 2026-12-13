@@ -1,10 +1,9 @@
 /**
- * Anatomical Unified Endodontic System Geometry for Upper Central Incisor 11
- * Wheeler Ch. 6 & Cohen's Pathways of the Pulp:
- * - Wide, straight, centered single root canal (apex 50.0, 12.5).
- * - Broad coronal pulp chamber with 3 incisal horns.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Anatomical Unified Endodontic System Geometry for Upper Central Incisor 11 (Wheeler 2.0)
+ * - Centered coronal pulp chamber (Y=114..141) with 3 subtle mamelon micro-horns (>= 12% enamel clearance).
+ * - Single root canal strictly following root centerline from orifice (50, 114) to apex (48.5, 16.0).
  */
+import { TOOTH11_ROOTS_GEOMETRY } from "./tooth11RootsGeometry";
 
 export interface Tooth11CanalAnatomy {
 	id: "M";
@@ -15,43 +14,40 @@ export interface Tooth11CanalAnatomy {
 	taperedLumen: string;
 }
 
+const APEX = TOOTH11_ROOTS_GEOMETRY.centralApex;
+
 export const TOOTH11_PULP_GEOMETRY = {
-	// 1. SEAMLESS MONOLITHIC PULP SYSTEM
 	unifiedPulpSystemPath:
-		"M 50.5,12.5 " +
-		"C 51.5,35.0 52.5,68.0 53.0,99.5 " +
-		"C 54.5,108.0 55.5,118.0 54.0,126.0 " +
-		"C 53.0,128.0 51.0,127.5 50.0,126.0 " +
-		"C 49.0,127.5 47.0,128.0 46.0,126.0 " +
-		"C 44.5,118.0 45.5,108.0 47.0,99.5 " +
-		"C 47.5,68.0 48.5,35.0 49.5,12.5 L 50.5,12.5 Z",
+		`M ${APEX.x + 0.6},${APEX.y + 1.5} ` +
+		"C 50.8,44.0 52.0,80.0 53.2,114.0 " +
+		"C 55.2,123.0 56.0,132.5 54.4,140.0 " +
+		"C 53.2,142.0 51.2,141.2 50.0,139.5 " +
+		"C 48.8,141.2 46.8,142.0 45.6,140.0 " +
+		"C 44.0,132.5 44.8,123.0 46.8,114.0 " +
+		`C 47.2,80.0 47.6,44.0 ${APEX.x - 0.6},${APEX.y + 1.5} Z`,
 
-	// 2. CORONAL PULP CHAMBER (Broad chamber with 3 incisal horns)
 	coronalPulpChamber:
-		"M 47.0,99.5 " +
-		"C 45.5,108.0 44.5,118.0 46.0,126.0 " +
-		"C 47.0,128.0 49.0,127.5 50.0,126.0 " +
-		"C 51.0,127.5 53.0,128.0 54.0,126.0 " +
-		"C 55.5,118.0 54.5,108.0 53.0,99.5 " +
-		"C 51.5,101.5 48.5,101.5 47.0,99.5 Z",
+		"M 46.8,114.0 " +
+		"C 44.8,123.0 44.0,132.5 45.6,140.0 " +
+		"C 46.8,142.0 48.8,141.2 50.0,139.5 " +
+		"C 51.2,141.2 53.2,142.0 54.4,140.0 " +
+		"C 56.0,132.5 55.2,123.0 53.2,114.0 " +
+		"C 51.6,115.8 48.4,115.8 46.8,114.0 Z",
 
-	// 3. SINGLE CANAL DEFINITION
 	canals: [
 		{
 			id: "M",
 			nameRu: "Магистральный канал центрального резца",
-			orifice: { x: 50.0, y: 100.5 },
-			apex: { x: 50.0, y: 12.5 },
-			centerLine: "M 50.0,100.5 C 50.0,70.0 50.0,40.0 50.0,12.5",
+			orifice: { x: 50.0, y: 114.0 },
+			apex: APEX,
+			centerLine: `M 50.0,114.0 C 49.8,82.0 49.2,48.0 ${APEX.x},${APEX.y}`,
 			taperedLumen:
-				"M 47.0,99.5 C 47.5,68.0 48.5,35.0 49.5,12.5 " +
-				"L 50.5,12.5 C 51.5,35.0 52.5,68.0 53.0,99.5 Z",
+				`M 47.0,114.0 C 47.4,82.0 47.7,48.0 ${APEX.x - 0.6},${APEX.y + 1.5} ` +
+				`L ${APEX.x + 0.6},${APEX.y + 1.5} C 50.8,48.0 52.0,82.0 53.0,114.0 Z`,
 		},
 	] satisfies readonly Tooth11CanalAnatomy[],
 
 	rostrumMap: {
-		orifices: [
-			{ id: "M", x: 50.0, y: 100.5, r: 1.4 },
-		],
+		orifices: [{ id: "M", x: 50.0, y: 114.0, r: 1.4 }],
 	},
 } as const;

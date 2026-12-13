@@ -34,8 +34,8 @@ export const Tooth46CrownOverlay: React.FC<Tooth46CrownOverlayProps> = ({
 	const r = TOOTH46_RESTORATION_GEOMETRY;
 	const stroke = getCrownStroke(material, isDark);
 	const fissureColor = getCrownFissureStroke(material, isDark);
-	const glazeStroke = getGlazeStroke(material);
-	const slopes = getCuspSlopeColors(material, prefix);
+	const glazeStroke = getGlazeStroke(material, isDark);
+	const slopes = getCuspSlopeColors(material, prefix, isDark);
 	const shell = isImplant ? r.implantCrownShell : r.zirconiaCrownShell;
 	const shoulder = isImplant
 		? r.implantCervicalShoulder
@@ -44,6 +44,7 @@ export const Tooth46CrownOverlay: React.FC<Tooth46CrownOverlayProps> = ({
 	const equator = isImplant
 		? r.implantEquatorHighlight
 		: r.crownEquatorHighlight;
+	const shellClipId = sid(`tooth${tNum}-crown-shell-clip`);
 
 	return (
 		<g
@@ -53,65 +54,75 @@ export const Tooth46CrownOverlay: React.FC<Tooth46CrownOverlayProps> = ({
 			data-implant-crown={isImplant ? "true" : undefined}
 			className={className}
 		>
+			<clipPath id={shellClipId}>
+				<path d={shell} />
+			</clipPath>
 			<path
 				id={sid(`tooth${tNum}-crown-shell`)}
 				d={shell}
-				fill={getCrownFill(material, prefix)}
+				fill={getCrownFill(material, prefix, isDark)}
 				fillOpacity={translucent ? "0.62" : undefined}
 				stroke={stroke}
 				strokeWidth="0.8"
 				strokeLinejoin="round"
 				vectorEffect="non-scaling-stroke"
 			/>
-			{material === "pfm" && (
-				<path d={pfmCollar} fill={`url(#${sid("dente-pfm-metal-collar")})`} stroke="none" />
-			)}
-			{(material === "zirconia" || material === "emax") && (
-				<path d={shoulder} fill={`url(#${sid("dente-zirconia-chamfer")})`} stroke="none" />
-			)}
-			{r.zirconiaCuspSlopes.map((s) => (
+			<g clipPath={`url(#${shellClipId})`}>
 				<path
-					key={`slope-${s.id}`}
-					id={sid(`tooth${tNum}-cusp-slope-${s.id}`)}
-					d={s.d}
-					fill={s.type === "highlight" ? slopes.highlight : slopes.shadow}
-					stroke="none"
+					d={shell}
+					fill={`url(#${sid(isDark ? "dente-proximal-contour-dark" : "dente-proximal-contour")})`}
+					pointerEvents="none"
 				/>
-			))}
-			{r.zirconiaMilledFissures.map((f) => (
+				{material === "pfm" && (
+					<path d={pfmCollar} fill={`url(#${sid("dente-pfm-metal-collar")})`} stroke="none" />
+				)}
+				{(material === "zirconia" || material === "emax") && (
+					<path d={shoulder} fill={`url(#${sid("dente-zirconia-chamfer")})`} stroke="none" />
+				)}
+				{r.zirconiaCuspSlopes.map((s) => (
+					<path
+						key={`slope-${s.id}`}
+						id={sid(`tooth${tNum}-cusp-slope-${s.id}`)}
+						d={s.d}
+						fill={s.type === "highlight" ? slopes.highlight : slopes.shadow}
+						stroke="none"
+					/>
+				))}
+				{r.zirconiaMilledFissures.map((f) => (
+					<path
+						key={`mf-${f.id}`}
+						d={f.d}
+						fill="none"
+						stroke={fissureColor}
+						strokeWidth="0.55"
+						strokeLinecap="round"
+						vectorEffect="non-scaling-stroke"
+					/>
+				))}
+				{material !== "pmma" &&
+					r.zirconiaSpecularRidges.map((g) => (
+						<path
+							key={`glaze-${g.id}`}
+							id={sid(`tooth${tNum}-glaze-${g.id}`)}
+							d={g.d}
+							fill="none"
+							stroke={glazeStroke}
+							strokeWidth="0.7"
+							strokeLinecap="round"
+							vectorEffect="non-scaling-stroke"
+							opacity={isDark ? "0.55" : material === "emax" ? "0.95" : "0.85"}
+						/>
+					))}
 				<path
-					key={`mf-${f.id}`}
-					d={f.d}
+					d={equator}
 					fill="none"
-					stroke={fissureColor}
-					strokeWidth="0.55"
+					stroke={glazeStroke}
+					strokeWidth="0.6"
+					opacity={isDark ? "0.24" : "0.35"}
 					strokeLinecap="round"
 					vectorEffect="non-scaling-stroke"
 				/>
-			))}
-			{material !== "pmma" &&
-				r.zirconiaSpecularRidges.map((g) => (
-					<path
-						key={`glaze-${g.id}`}
-						id={sid(`tooth${tNum}-glaze-${g.id}`)}
-						d={g.d}
-						fill="none"
-						stroke={glazeStroke}
-						strokeWidth="0.8"
-						strokeLinecap="round"
-						vectorEffect="non-scaling-stroke"
-						opacity={material === "emax" ? "0.95" : "0.85"}
-					/>
-				))}
-			<path
-				d={equator}
-				fill="none"
-				stroke={glazeStroke}
-				strokeWidth="0.6"
-				opacity="0.35"
-				strokeLinecap="round"
-				vectorEffect="non-scaling-stroke"
-			/>
+			</g>
 			{condition === "defective" && (
 				<Tooth46CrownDefects material={material} isDark={isDark} />
 			)}

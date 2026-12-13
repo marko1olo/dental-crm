@@ -24,7 +24,7 @@ export const Tooth14SingleCusp: React.FC<Tooth14SingleCuspProps> = ({
 	const tNum = useToothNumber() ?? 14;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const rs = isDark ? "rgba(241, 245, 249, 0.65)" : "rgba(255, 255, 255, 0.80)";
+	const rs = isDark ? "rgba(232, 222, 206, 0.28)" : "rgba(255, 255, 255, 0.80)";
 	const df = `url(#${sid(isDark ? "dente-cusp-slope-distal-radial-dark" : "dente-cusp-slope-distal-radial")})`;
 	const mf = `url(#${sid(isDark ? "dente-cusp-slope-mesial-radial-dark" : "dente-cusp-slope-mesial-radial")})`;
 

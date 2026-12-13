@@ -29,7 +29,7 @@ export const Tooth11PeriapicalArea: React.FC<Tooth11PeriapicalAreaProps> = ({
 
 	if (!isCyst && !isGranuloma) return null;
 
-	const rimStroke = isDark ? "rgba(248, 250, 252, 0.85)" : "rgba(15, 23, 42, 0.75)";
+	const rimStroke = isDark ? "rgba(251, 191, 36, 0.48)" : "rgba(185, 28, 28, 0.48)";
 
 	return (
 		<g id={sid(`tooth${tNum}-periapical-area`)} {...(className ? { className } : {})}>
@@ -44,7 +44,7 @@ export const Tooth11PeriapicalArea: React.FC<Tooth11PeriapicalAreaProps> = ({
 					/>
 					<path
 						d={p.radicularCyst.central.lumen}
-						fill={`url(#${sid(`dente-periapical-cyst-${tNum}`)})`}
+						fill={`url(#${sid("dente-cyst-fluid")})`}
 					/>
 				</g>
 			)}

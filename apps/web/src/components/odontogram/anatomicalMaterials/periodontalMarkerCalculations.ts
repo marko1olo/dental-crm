@@ -23,41 +23,41 @@ export function getPeriodontalBoneLevelPath(
 	const factor = clampedLoss * 0.01;
 
 	if (isTop) {
-		const baseY = 96 - factor * 68;
+		const baseY = 110 - factor * 82;
 		if (pattern === "vertical") {
 			return {
 				boneLine: `M 14 ${baseY + 12} L 36 ${baseY} L 64 ${baseY - 10} L 86 ${baseY + 6}`,
-				resorptionArea: `M 14 96 L 14 ${baseY + 12} L 36 ${baseY} L 64 ${baseY - 10} L 86 ${baseY + 6} L 86 96 Z`,
+				resorptionArea: `M 14 110 L 14 ${baseY + 12} L 36 ${baseY} L 64 ${baseY - 10} L 86 ${baseY + 6} L 86 110 Z`,
 			};
 		}
 		return {
-			boneLine: `M 14 ${baseY} Q 50 ${baseY - 4} 86 ${baseY}`,
-			resorptionArea: `M 14 96 L 14 ${baseY} Q 50 ${baseY - 4} 86 ${baseY} L 86 96 Z`,
+			boneLine: `M 14 ${baseY} Q 50 ${baseY - 6} 86 ${baseY}`,
+			resorptionArea: `M 14 110 L 14 ${baseY} Q 50 ${baseY - 6} 86 ${baseY} L 86 110 Z`,
 		};
 	}
-	const baseY = 64 + factor * 68;
+	const baseY = 66 + factor * 82;
 	if (pattern === "vertical") {
 		return {
 			boneLine: `M 14 ${baseY - 12} L 36 ${baseY} L 64 ${baseY + 10} L 86 ${baseY - 6}`,
-			resorptionArea: `M 14 64 L 14 ${baseY - 12} L 36 ${baseY} L 64 ${baseY + 10} L 86 ${baseY - 6} L 86 64 Z`,
+			resorptionArea: `M 14 66 L 14 ${baseY - 12} L 36 ${baseY} L 64 ${baseY + 10} L 86 ${baseY - 6} L 86 66 Z`,
 		};
 	}
 	return {
-		boneLine: `M 14 ${baseY} Q 50 ${baseY + 4} 86 ${baseY}`,
-		resorptionArea: `M 14 64 L 14 ${baseY} Q 50 ${baseY + 4} 86 ${baseY} L 86 64 Z`,
+		boneLine: `M 14 ${baseY} Q 50 ${baseY + 6} 86 ${baseY}`,
+		resorptionArea: `M 14 66 L 14 ${baseY} Q 50 ${baseY + 6} 86 ${baseY} L 86 66 Z`,
 	};
 }
 
 export function getGingivalRecessionPath(fdiNumber: number, recessionMm: number): string {
 	if (recessionMm <= 0) return "";
 	const isTop = isMaxillaryArch(fdiNumber);
-	const offset = Math.min(26, Math.max(0, recessionMm * 3.2));
+	const offset = Math.min(28, Math.max(0, recessionMm * 3.2));
 	if (isTop) {
-		const y = 96 - offset;
-		return `M 16 ${y + 3} Q 50 ${y - 4} 84 ${y + 3}`;
+		const y = 110 - offset;
+		return `M 18 ${y + 4} Q 50 ${y - 6} 82 ${y + 4}`;
 	}
-	const y = 64 + offset;
-	return `M 16 ${y - 3} Q 50 ${y + 4} 84 ${y - 3}`;
+	const y = 66 + offset;
+	return `M 18 ${y - 4} Q 50 ${y + 6} 82 ${y - 4}`;
 }
 
 export function getFurcationMarkerSvg(

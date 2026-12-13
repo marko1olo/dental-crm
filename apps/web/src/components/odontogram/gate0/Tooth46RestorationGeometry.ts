@@ -25,29 +25,32 @@ export const TOOTH46_RESTORATION_GEOMETRY = {
 		{ id: "lng", d: "M 52,22 C 51,19 49,17.5 48.5,17" },
 	] as const,
 
-	// Monolithic Multilayer Zirconia Crown Outer Shell (Natural Tooth Prep)
+	// Monolithic Multilayer Zirconia Crown Outer Shell (Parabolic CEJ 20..80, Y=63 -> 72)
 	zirconiaCrownShell:
-		"M 16,73 C 13,61 11,47 12,37 C 13,27 17,19 22,15 C 25,13 28,10 32,9 " +
-		"C 38,10 44,13 47,13 C 52,12 57,10 62,10 C 68,11 73,14 76,16 C 79,18 82,21 83,23 " +
-		"C 85,28 86,32 86,35 C 87,41 88,47 88,53 C 87,61 86,67 84,73 C 68,78 32,78 16,73 Z",
+		"M 20.0,63.0 C 14.8,54.0 12.2,44.0 13.0,35.0 C 13.8,26.0 17.5,18.0 22.5,15.5 C 25.5,13.5 28.5,10.5 32.0,9.5 " +
+		"C 38.0,10.5 44.0,13.0 47.0,13.0 C 52.0,12.0 57.0,10.5 62.0,10.5 C 68.0,11.5 73.0,14.5 76.0,16.5 C 79.0,18.5 82.0,21.0 83.2,23.5 " +
+		"C 85.0,28.0 86.0,32.0 86.0,35.5 C 86.5,44.5 84.8,54.5 80.0,63.0 C 70.0,69.2 60.0,72.0 50.0,72.0 C 40.0,72.0 30.0,69.2 20.0,63.0 Z",
 
-	// Specialized Anatomical Crown Shell on Implant (Authentic Tulip Emergence Profile)
+	// Specialized Anatomical Crown Shell on Implant (Authentic Tulip Emergence Profile to Y=70.0)
 	implantCrownShell:
-		"M 35,72.5 C 33.5,72 31,70 27,66 C 22,60 18,54 14,45 C 13,42 12.5,39.5 12,37 " +
-		"C 13,27 17,19 22,15 C 25,13 28,10 32,9 C 38,10 44,13 47,13 C 52,12 57,10 62,10 " +
-		"C 68,11 73,14 76,16 C 79,18 82,21 83,23 C 85,28 86,32 86,35 C 86.5,38 86.5,42 86,45 " +
-		"C 82,54 78,60 73,66 C 69,70 66.5,72 65,72.5 L 35,72.5 Z",
+		"M 35,70.0 C 33.5,69.5 30.5,67.5 26.5,63.5 C 21.5,58.0 17.5,52.0 14.0,44.0 C 13.0,41.0 12.5,38.5 12.5,36.0 " +
+		"C 13.5,26.5 17.5,18.5 22.5,15.5 C 25.5,13.5 28.5,10.5 32.0,9.5 C 38.0,10.5 44.0,13.0 47.0,13.0 C 52.0,12.0 57.0,10.5 62.0,10.5 " +
+		"C 68.0,11.5 73.0,14.5 76.0,16.5 C 79.0,18.5 82.0,21.0 83.2,23.5 C 85.0,28.0 86.0,32.0 86.0,35.5 C 86.5,38.5 86.5,41.5 86.0,44.0 " +
+		"C 82.5,52.0 78.5,58.0 73.5,63.5 C 69.5,67.5 66.5,69.5 65.0,70.0 L 35.0,70.0 Z",
 
-	// Natural Tooth Cervical Shoulders & Collars
+	// Natural Tooth Cervical Shoulders & Collars hugging parabolic CEJ
 	zirconiaCervicalShoulder:
-		"M 16,73 C 34,77 50,78 84,73 C 78,75.5 52,77 50,77 C 48,77 22,75.5 16,73 Z",
-	pfmMetalCollar: "M 16,73 C 34,77 50,78 84,73 C 81,74.5 50,76 16,73 Z",
+		"M 20.0,63.0 C 30.0,69.2 40.0,72.0 50.0,72.0 C 60.0,72.0 70.0,69.2 80.0,63.0 " +
+		"C 70.0,67.0 60.0,69.5 50.0,69.5 C 40.0,69.5 30.0,67.0 20.0,63.0 Z",
+	pfmMetalCollar:
+		"M 20.0,63.0 C 30.0,69.2 40.0,72.0 50.0,72.0 C 60.0,72.0 70.0,69.2 80.0,63.0 " +
+		"C 70.0,66.2 60.0,68.8 50.0,68.8 C 40.0,68.8 30.0,66.2 20.0,63.0 Z",
 
-	// Implant Platform Chamfer Shoulder & PFM Collar (Hermetic Fit at Y=72.5)
+	// Implant Platform Chamfer Shoulder & PFM Collar (Hermetic Fit at Y=70.0)
 	implantCervicalShoulder:
-		"M 35,72.5 C 42,73.5 58,73.5 65,72.5 C 60,71.8 40,71.8 35,72.5 Z",
+		"M 35,70.0 C 42,71.0 58,71.0 65,70.0 C 60,69.2 40,69.2 35,70.0 Z",
 	implantPfmMetalCollar:
-		"M 35,72.5 C 42,73.5 58,73.5 65,72.5 C 59,72.0 41,72.0 35,72.5 Z",
+		"M 35,70.0 C 42,71.0 58,71.0 65,70.0 C 59,69.5 41,69.5 35,70.0 Z",
 
 	// CAD/CAM milled monolithic occlusal fissures (Dryopithecus Y-5 pattern)
 	zirconiaMilledFissures: [
@@ -67,12 +70,12 @@ export const TOOTH46_RESTORATION_GEOMETRY = {
 	// CAD/CAM milled anatomical cusp slopes (mesial light / distal shadow facets)
 	zirconiaCuspSlopes: ZIRCONIA_CUSP_SLOPES,
 
-	// High-luster specular light paths strictly following 3D cusp crest trajectories
+	// High-luster specular light paths strictly inside 3D crown shell
 	zirconiaSpecularRidges: [
-		{ id: "mb", d: "M 24,17 C 27.8,19 32.8,20.8 38,22.5" },
-		{ id: "ml", d: "M 32,9.5 C 35.5,13.5 39,18 42,21.8" },
-		{ id: "db", d: "M 50,18 C 50.8,19.5 51.5,21 52,22.2" },
-		{ id: "dl", d: "M 62,10.5 C 59,14 56,18 53,21.8" },
-		{ id: "d", d: "M 75,21.5 C 73,22 71,22.4 68,22.6" },
+		{ id: "mb", d: "M 24.5,17.2 C 28.0,19.0 32.8,20.8 38.0,22.5" },
+		{ id: "ml", d: "M 33.4,11.4 C 36.2,14.6 39.2,18.4 42.0,21.8" },
+		{ id: "db", d: "M 50.0,18.0 C 50.8,19.5 51.5,21.0 52.0,22.2" },
+		{ id: "dl", d: "M 60.8,12.0 C 58.2,15.0 55.6,18.4 53.0,21.8" },
+		{ id: "d", d: "M 74.5,21.5 C 72.8,22.0 70.8,22.4 68.0,22.6" },
 	] as const,
 } as const;

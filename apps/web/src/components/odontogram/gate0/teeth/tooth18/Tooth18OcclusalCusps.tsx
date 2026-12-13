@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke, getToothFissureStroke, TOOTH_STROKE_WIDTH } from "../../toothNaturalPalette";
 import { Tooth18SingleCusp } from "./Tooth18SingleCusp";
 import { TOOTH18_GEOMETRY } from "./tooth18GeometryConstants";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
@@ -25,16 +26,12 @@ export const Tooth18OcclusalCusps: React.FC<Tooth18OcclusalCuspsProps> = ({
 	const tNum = useToothNumber() ?? 18;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const stroke = isDark
-		? "rgba(203, 213, 225, 0.70)"
-		: "rgba(71, 85, 105, 0.45)";
-	const fShadow = isDark ? "rgba(15, 23, 42, 0.55)" : "rgba(100, 116, 139, 0.28)";
-	const fCore = isDark
-		? "rgba(203, 213, 225, 0.70)"
-		: "rgba(71, 85, 105, 0.55)";
-	const crFill = `url(#${sid(isDark ? `dente-cervical-ridge-${tNum}-dark` : `dente-cervical-ridge-${tNum}`)})`;
+	const stroke = getToothStroke(isDark);
+	const fShadow = isDark ? "rgba(42, 31, 20, 0.30)" : "rgba(138, 107, 68, 0.16)";
+	const fCore = getToothFissureStroke(isDark);
+	const crFill = `url(#${sid(isDark ? "dente-cervical-ridge-upper-dark" : "dente-cervical-ridge-upper")})`;
 	const crHighlight = isDark
-		? "rgba(255, 255, 255, 0.28)"
+		? "rgba(232, 222, 206, 0.16)"
 		: "rgba(255, 255, 255, 0.60)";
 	const fissures = TOOTH18_GEOMETRY.fissuresY5.map((f) => f.d).join(" ");
 
@@ -43,9 +40,9 @@ export const Tooth18OcclusalCusps: React.FC<Tooth18OcclusalCuspsProps> = ({
 			{renderBaseCrown && (
 				<path
 					d={TOOTH18_GEOMETRY.crownMonolithPath}
-					fill={`url(#${sid(`dente-enamel-porcelain-${tNum}`)})`}
+					fill={`url(#${sid(isDark ? "dente-enamel-porcelain-upper-dark" : "dente-enamel-porcelain-upper")})`}
 					stroke={stroke}
-					strokeWidth="0.8"
+					strokeWidth={TOOTH_STROKE_WIDTH}
 					strokeLinejoin="round"
 					vectorEffect="non-scaling-stroke"
 				/>
@@ -78,7 +75,7 @@ export const Tooth18OcclusalCusps: React.FC<Tooth18OcclusalCuspsProps> = ({
 						d={fissures}
 						fill="none"
 						stroke={fShadow}
-						strokeWidth="0.8"
+						strokeWidth={TOOTH_STROKE_WIDTH}
 						strokeLinecap="round"
 						vectorEffect="non-scaling-stroke"
 					/>

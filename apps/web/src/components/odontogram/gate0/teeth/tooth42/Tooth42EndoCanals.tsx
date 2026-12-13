@@ -39,24 +39,26 @@ export const Tooth42EndoCanals: React.FC<Tooth42EndoCanalsProps> = ({
 				<Tooth42PulpChamber condition={canalCondition} isDark={isDark} />
 			)}
 
-			{/* Slender Single Canal Tract */}
+			{/* Slender Single Canal Tract (clipped to root silhouette; overfill puff outside) */}
 			{showCanals && (
 				<g id={sid(`tooth${tNum}-canals-tract`)}>
-					{p.canals.map((canal) => (
-						<Tooth46SingleCanal
-							key={canal.id}
-							canal={canal}
-							showGuttaPercha={showGuttaPercha}
-							isNecrotic={isNecrotic}
-							isUnderfill={isUnderfill}
-						/>
-					))}
+					<g clipPath={`url(#${sid(`tooth${tNum}-root-clip`)})`}>
+						{p.canals.map((canal) => (
+							<Tooth46SingleCanal
+								key={canal.id}
+								canal={canal}
+								showGuttaPercha={showGuttaPercha}
+								isNecrotic={isNecrotic}
+								isUnderfill={isUnderfill}
+							/>
+						))}
+					</g>
 
-					{/* Overfilled Apical Sealer Puff at Lateral Incisor Apex */}
+					{/* Overfilled Apical Sealer Puff at Lateral Incisor Apex (46.0, 152.0) */}
 					{showGuttaPercha && isOverfill && (
 						<g id={sid(`tooth${tNum}-overfill-puffs`)}>
 							<path
-								d="M 40.8,143.0 C 39.1,144.5 40.1,147.0 42.6,146.5 C 44.8,146.0 44.6,143.5 42.6,143.0 Z"
+								d="M 44.8,151.2 C 43.1,152.8 44.1,155.2 46.5,154.8 C 48.6,154.3 48.6,151.8 46.8,151.2 Z"
 								fill={`url(#${sid("dente-sealer-puff")})`}
 								stroke="#881337"
 								strokeWidth="0.6"
@@ -68,11 +70,11 @@ export const Tooth42EndoCanals: React.FC<Tooth42EndoCanalsProps> = ({
 					{isBrokenFile && (
 						<ToothBrokenFileMarker
 							toothId={String(tNum)}
-							path="M 44.0,132.0 L 42.3,142.8"
-							fracturePoint={{ x: 44.0, y: 132.0 }}
+							path="M 47.0,139.0 L 46.1,151.2"
+							fracturePoint={{ x: 47.0, y: 139.0 }}
 							flutes={[
-								"M 42.8,135.0 L 44.8,137.0",
-								"M 41.8,139.0 L 43.8,141.0",
+								"M 45.6,142.5 L 47.6,144.5",
+								"M 45.2,146.8 L 47.2,148.8",
 							]}
 							isDark={isDark}
 						/>

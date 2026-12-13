@@ -32,16 +32,16 @@ describe("Tooth44 Wheeler Ch. 11 First Mandibular Premolar Anatomical Invariants
 		assert.ok(fossae.some((f) => f.id === "sulcus-distalis"));
 	});
 
-	it("maintains Wheeler anatomical scale (48px width, 7.0mm scale)", () => {
+	it("maintains Wheeler 2.0 parabolic CEJ (X=29..71, Y=62 -> 71)", () => {
 		const path = TOOTH44_GEOMETRY.crownMonolithPath;
-		assert.ok(path.includes("26,74"));
-		assert.ok(path.includes("74,74"));
+		assert.ok(path.includes("29.0,62.0"));
+		assert.ok(path.includes("71.0,62.0"));
 	});
 
-	it("models 1 single conical root with developmental depression", () => {
+	it("models 1 single conical root with developmental depression (Y=153, ratio 1.69x)", () => {
 		const apex = TOOTH44_GEOMETRY.apex;
-		assert.equal(apex.x, 43.0);
-		assert.equal(apex.y, 147.5);
+		assert.equal(apex.x, 46.5);
+		assert.equal(apex.y, 153.0);
 		assert.ok(TOOTH44_GEOMETRY.rootSulcus);
 		assert.ok(TOOTH44_GEOMETRY.rootSulcusHighlight);
 	});
@@ -50,8 +50,8 @@ describe("Tooth44 Wheeler Ch. 11 First Mandibular Premolar Anatomical Invariants
 		const canals = TOOTH44_PULP_GEOMETRY.canals;
 		assert.equal(canals.length, 1);
 		assert.equal(canals[0]?.id, "Main");
-		assert.equal(canals[0]?.orifice.x, 50.2);
-		assert.equal(canals[0]?.apex.x, 43.0);
+		assert.equal(canals[0]?.orifice.x, 50.0);
+		assert.equal(canals[0]?.apex.x, 46.6);
 	});
 
 	it("renders Tooth44Container with default precision badge (R=14, cy=176)", () => {

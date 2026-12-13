@@ -24,15 +24,15 @@ export const TOOTH46_DEFECT_GEOMETRY = {
 			"M 23,20.5 " +
 			"C 26,17.5 30,18.5 29,23.5 " +
 			"C 27,25.5 24,24.5 23,20.5 Z",
-		// Cervical cement washout & recurrent caries along prep shoulder at CEJ
+		// Cervical cement washout & recurrent caries along parabolic prep shoulder at CEJ
 		cervicalWashoutGap:
-			"M 16,73 " + "C 24,76.5 34,77.5 42,76 " + "C 36,78.5 24,78.5 16,73 Z",
+			"M 20.0,63.0 C 27.0,68.2 35.0,70.8 43.0,70.5 C 36.5,72.2 25.5,69.5 20.0,63.0 Z",
 		// Occlusal wear perforation on DB cusp facet
 		occlusalPerforationHole:
 			"M 50.5,21.5 " +
 			"C 53.5,20.5 56,22 55,24.8 " +
 			"C 52.5,26 49.5,24.5 50.5,21.5 Z",
 		// Overhanging proximal margin into mesial interdental embrasure
-		overhangingMargin: "M 15.5,73 C 12,74 11,76 13,78 C 15,79 17,76 15.5,73 Z",
+		overhangingMargin: "M 19.5,63.0 C 16.0,64.0 15.0,66.0 17.0,68.0 C 19.0,69.0 21.0,66.0 19.5,63.0 Z",
 	},
 } as const;

@@ -1,7 +1,7 @@
 /**
  * Anatomical Constants and Reference Geometry for Tooth 18 (Upper Right Third Molar)
- * Wheeler Ch. 12: Fused conical roots (distal hook, zero open window) + compact crown + buccal pit.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Wheeler 2.0 (Wave W57B): Parabolic CEJ (24..76, Y=114 -> 105, sag 9px),
+ * fused conical distally-hooked roots (ratio 1.59x), zero canal/apex X-drift.
  */
 import { TOOTH18_CUSPS, type Tooth18CuspDef } from "./tooth18CuspGeometry";
 import { TOOTH18_ROOTS_GEOMETRY } from "./tooth18RootsGeometry";
@@ -10,26 +10,34 @@ export type { Tooth18CuspDef } from "./tooth18CuspGeometry";
 export { TOOTH18_ROOTS_GEOMETRY } from "./tooth18RootsGeometry";
 
 export const TOOTH18_GEOMETRY = {
-	viewBox: "0 0 100 170",
+	viewBox: "0 0 100 218",
 	crownMonolithPath:
-		"M 19.0,96 C 17.5,103 16,117 17.5,128 C 18.5,136 21.5,144 34,149 " +
-		"C 40.5,149 46,145.5 50.5,142 C 55,145 60,146 65,145 " +
-		"C 71,144 76.5,139 79.5,128 C 81,117 80.5,103 80.0,96 " +
-		"C 70,94 60,93.5 50,93.5 C 40,93.5 30,94 19.0,96 Z",
+		"M 24.0,114.0 " +
+		"C 20.0,122.0 18.8,134.5 20.5,146.0 " +
+		"C 22.5,153.0 28.0,158.0 35.5,159.0 " +
+		"C 41.5,159.0 46.5,156.5 50.5,154.0 " +
+		"C 55.0,156.0 60.0,156.5 64.5,155.5 " +
+		"C 71.5,154.2 76.8,150.0 79.0,145.0 " +
+		"C 81.2,134.5 80.0,122.0 76.0,114.0 " +
+		"C 68.0,107.8 59.0,105.0 50.0,105.0 " +
+		"C 41.0,105.0 32.0,107.8 24.0,114.0 Z",
 	crownMonolithPathWithAbfraction:
-		"M 19.0,96 L 19.0,96.5 L 23.5,99.2 L 17.0,102.8 " +
-		"C 17.5,103 16,117 17.5,128 C 18.5,136 21.5,144 34,149 " +
-		"C 40.5,149 46,145.5 50.5,142 C 55,145 60,146 65,145 " +
-		"C 71,144 76.5,139 79.5,128 C 81,117 80.5,103 80.0,96 " +
-		"C 70,94 60,93.5 50,93.5 C 40,93.5 30,94 19.0,96 Z",
-	// Roots (Fused Monolith with Distal Hook)
+		"M 24.0,114.0 L 24.2,115.0 L 28.5,118.0 L 21.5,121.5 " +
+		"C 19.8,128.0 19.0,137.0 20.5,146.0 " +
+		"C 22.5,153.0 28.0,158.0 35.5,159.0 " +
+		"C 41.5,159.0 46.5,156.5 50.5,154.0 " +
+		"C 55.0,156.0 60.0,156.5 64.5,155.5 " +
+		"C 71.5,154.2 76.8,150.0 79.0,145.0 " +
+		"C 81.2,134.5 80.0,122.0 76.0,114.0 " +
+		"C 68.0,107.8 59.0,105.0 50.0,105.0 " +
+		"C 41.0,105.0 32.0,107.8 24.0,114.0 Z",
 	palatalRootPath: TOOTH18_ROOTS_GEOMETRY.palatalRootPath,
 	buccalRootsMonolithPath: TOOTH18_ROOTS_GEOMETRY.buccalRootsMonolithPath,
 	fusedConicalRootPath: TOOTH18_ROOTS_GEOMETRY.fusedConicalRootPath,
 	rootMonolithPath: TOOTH18_ROOTS_GEOMETRY.combinedRootsSilhouette,
 	combinedRootsSilhouette: TOOTH18_ROOTS_GEOMETRY.combinedRootsSilhouette,
-	cejPath: "M 19.0,96 C 30,94 40,93.5 50,93.5 C 60,93.5 70,94 80.0,96",
-	cejCurve: "M 19.0,96 C 30,94 40,93.5 50,93.5 C 60,93.5 70,94 80.0,96",
+	cejPath: "M 24.0,114.0 C 32.0,107.8 41.0,105.0 50.0,105.0 C 59.0,105.0 68.0,107.8 76.0,114.0",
+	cejCurve: "M 24.0,114.0 C 32.0,107.8 41.0,105.0 50.0,105.0 C 59.0,105.0 68.0,107.8 76.0,114.0",
 	saddleShadowPath: TOOTH18_ROOTS_GEOMETRY.saddleShadowPath,
 	mbCastShadowPath: "",
 	trifurcationShadowPath: TOOTH18_ROOTS_GEOMETRY.saddleShadowPath,
@@ -42,29 +50,29 @@ export const TOOTH18_GEOMETRY = {
 	fusedClusterApex: TOOTH18_ROOTS_GEOMETRY.fusedClusterApex,
 	apices: TOOTH18_ROOTS_GEOMETRY.apices,
 	buccalCervicalRidge:
-		"M 19.0,96 C 22,102 35,108 50,108 C 65,108 77,102 80.0,96 C 68,98 32,98 19.0,96 Z",
-	cervicalRidgeHighlight: "M 20.0,98 C 24,104 35,107 50,107 C 65,107 75,103 79.0,98",
+		"M 24.0,114.0 C 29.0,119.5 39.0,123.5 50.0,123.5 C 61.0,123.5 71.0,119.5 76.0,114.0 C 68.0,110.5 59.0,108.5 50.0,108.5 C 41.0,108.5 32.0,110.5 24.0,114.0 Z",
+	cervicalRidgeHighlight: "M 26.0,115.8 C 32.0,111.5 40.5,110.0 50.0,110.0 C 59.5,110.0 68.0,111.5 74.0,115.8",
 	fissures: {
-		sulcusBuccalis: "M 50.5,142 C 50.8,136 50.6,128 50.5,122",
-		buccalPit: { cx: 50.5, cy: 122, r: 1.0 },
-		sulcusMesiobuccalis: "M 19,134 C 22.5,142 28,147.5 34,149",
-		sulcusDistobuccalis: "M 65,145 C 71,144 76.5,139 79.5,133",
-		sulcusCentralis: "M 34,149 C 40.5,149 46,145.5 50.5,142 C 55,145 60,146 65,145",
+		sulcusBuccalis: "M 50.5,154.0 C 50.8,148.0 50.6,142.0 50.5,136.5",
+		buccalPit: { cx: 50.5, cy: 136.5, r: 1.0 },
+		sulcusMesiobuccalis: "M 20.5,146.0 C 24.0,153.5 29.5,158.0 35.5,159.0",
+		sulcusDistobuccalis: "M 64.5,155.5 C 70.5,154.5 76.0,150.5 79.0,145.0",
+		sulcusCentralis: "M 35.5,159.0 C 41.5,159.0 46.5,156.5 50.5,154.0 C 55.0,156.0 60.0,156.5 64.5,155.5",
 	},
 	fissuresMaxillary: [
-		{ id: "buccal-groove", d: "M 50.5,142 C 50.8,136 50.6,128 50.5,122" },
-		{ id: "mesial-slope", d: "M 19,134 C 22.5,142 28,147.5 34,149" },
-		{ id: "distal-slope", d: "M 65,145 C 71,144 76.5,139 79.5,133" },
-		{ id: "central-crest", d: "M 34,149 C 40.5,149 46,145.5 50.5,142 C 55,145 60,146 65,145" },
+		{ id: "buccal-groove", d: "M 50.5,154.0 C 50.8,148.0 50.6,142.0 50.5,136.5" },
+		{ id: "mesial-slope", d: "M 20.5,146.0 C 24.0,153.5 29.5,158.0 35.5,159.0" },
+		{ id: "distal-slope", d: "M 64.5,155.5 C 70.5,154.5 76.0,150.5 79.0,145.0" },
+		{ id: "central-crest", d: "M 35.5,159.0 C 41.5,159.0 46.5,156.5 50.5,154.0 C 55.0,156.0 60.0,156.5 64.5,155.5" },
 	],
 	fissuresY5: [
-		{ id: "buccal-groove", d: "M 50.5,142 C 50.8,136 50.6,128 50.5,122" },
-		{ id: "central-crest", d: "M 34,149 C 40.5,149 46,145.5 50.5,142 C 55,145 60,146 65,145" },
+		{ id: "buccal-groove", d: "M 50.5,154.0 C 50.8,148.0 50.6,142.0 50.5,136.5" },
+		{ id: "central-crest", d: "M 35.5,159.0 C 41.5,159.0 46.5,156.5 50.5,154.0 C 55.0,156.0 60.0,156.5 64.5,155.5" },
 	],
 	cusps: TOOTH18_CUSPS,
 	endoCanals: [
-		{ id: "P", nameRu: "Нёбный канал (слитная верхушка)", apex: { x: 55.0, y: 19.0 } },
-		{ id: "MB1", nameRu: "Мезиобуккальный канал (сходящийся)", apex: { x: 48.5, y: 22.5 } },
-		{ id: "DB", nameRu: "Дистобуккальный канал (сходящийся)", apex: { x: 59.5, y: 23.5 } },
+		{ id: "P", nameRu: "Нёбный канал (слитная верхушка)", apex: TOOTH18_ROOTS_GEOMETRY.palatalApex },
+		{ id: "MB1", nameRu: "Мезиобуккальный канал (сходящийся)", apex: TOOTH18_ROOTS_GEOMETRY.mbApex },
+		{ id: "DB", nameRu: "Дистобуккальный канал (сходящийся)", apex: TOOTH18_ROOTS_GEOMETRY.dbApex },
 	],
 } as const;

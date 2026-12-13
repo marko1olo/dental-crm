@@ -89,7 +89,7 @@ export const Tooth46SingleCanal: React.FC<Tooth46SingleCanalProps> = ({
 					d={canal.taperedLumen}
 					fill={`url(#${sid(isNecrotic ? "dente-pulp-necrotic" : "dente-pulp-vital")})`}
 					stroke={
-						isNecrotic ? "rgba(87, 83, 78, 0.70)" : "rgba(153, 27, 27, 0.60)"
+						isNecrotic ? "rgba(146, 64, 14, 0.68)" : "rgba(153, 27, 27, 0.60)"
 					}
 					strokeWidth="0.6"
 					strokeLinejoin="round"
@@ -100,7 +100,7 @@ export const Tooth46SingleCanal: React.FC<Tooth46SingleCanalProps> = ({
 				d={canal.centerLine}
 				fill="none"
 				stroke={
-					isNecrotic ? "rgba(120, 113, 108, 0.50)" : "rgba(254, 202, 202, 0.70)"
+					isNecrotic ? "rgba(253, 230, 138, 0.50)" : "rgba(254, 202, 202, 0.70)"
 				}
 				strokeWidth="0.45"
 				strokeLinecap="round"

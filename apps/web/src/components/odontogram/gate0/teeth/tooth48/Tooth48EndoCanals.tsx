@@ -39,24 +39,26 @@ export const Tooth48EndoCanals: React.FC<Tooth48EndoCanalsProps> = ({
 				<Tooth48PulpChamber condition={canalCondition} isDark={isDark} />
 			)}
 
-			{/* Converging Canals into Distal Curved Apex */}
+			{/* Converging Canals into Distal Curved Apex (clipped to root silhouette) */}
 			{showCanals && (
 				<g id={sid(`tooth${tNum}-canals-tract`)}>
-					{p.canals.map((canal) => (
-						<Tooth46SingleCanal
-							key={canal.id}
-							canal={canal}
-							showGuttaPercha={showGuttaPercha}
-							isNecrotic={isNecrotic}
-							isUnderfill={isUnderfill}
-						/>
-					))}
+					<g clipPath={`url(#${sid(`tooth${tNum}-root-clip`)})`}>
+						{p.canals.map((canal) => (
+							<Tooth46SingleCanal
+								key={canal.id}
+								canal={canal}
+								showGuttaPercha={showGuttaPercha}
+								isNecrotic={isNecrotic}
+								isUnderfill={isUnderfill}
+							/>
+						))}
+					</g>
 
-					{/* Overfilled Apical Sealer Puff at Distally-Curved Apex */}
+					{/* Overfilled Apical Sealer Puff at Distally-Curved Apex (39.0, 146.5) */}
 					{showGuttaPercha && isOverfill && (
 						<g id={sid(`tooth${tNum}-overfill-puffs`)}>
 							<path
-								d="M 38.0,146.5 C 36.5,148.0 38.0,150.5 41.0,150.0 C 43.5,149.5 43.0,147.0 41.0,146.5 Z"
+								d="M 37.5,146.0 C 36.0,147.5 37.5,150.0 40.5,149.5 C 43.0,149.0 42.5,146.5 40.5,146.0 Z"
 								fill={`url(#${sid("dente-sealer-puff")})`}
 								stroke="#881337"
 								strokeWidth="0.6"
@@ -68,11 +70,11 @@ export const Tooth48EndoCanals: React.FC<Tooth48EndoCanalsProps> = ({
 					{isBrokenFile && (
 						<ToothBrokenFileMarker
 							toothId={String(tNum)}
-							path="M 44.0,132.0 C 43.0,138.0 42.0,142.0 41.5,146.0"
-							fracturePoint={{ x: 44.0, y: 132.0 }}
+							path="M 43.0,133.0 C 42.0,138.0 40.8,142.0 39.8,145.5"
+							fracturePoint={{ x: 43.0, y: 133.0 }}
 							flutes={[
-								"M 42.0,135.5 L 44.0,137.5",
-								"M 41.0,140.0 L 43.0,142.0",
+								"M 41.2,136.5 L 43.2,138.5",
+								"M 40.0,140.8 L 42.0,142.8",
 							]}
 							isDark={isDark}
 						/>

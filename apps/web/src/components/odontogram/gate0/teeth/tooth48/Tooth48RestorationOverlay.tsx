@@ -48,7 +48,7 @@ export const Tooth48RestorationOverlay: React.FC<
 				<g id={sid(`tooth${tNum}-post-core`)}>
 					<path
 						d={geo.cervicalShoulderPath}
-						fill={`url(#${sid("dente-root-dentin")})`}
+						fill={`url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`}
 						stroke={isDark ? "rgba(203, 213, 225, 0.60)" : "rgba(71, 85, 105, 0.45)"}
 						strokeWidth="0.7"
 						strokeLinejoin="round"

@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke, getToothFissureStroke, TOOTH_STROKE_WIDTH } from "../../toothNaturalPalette";
 import { Tooth12SingleCusp } from "./Tooth12SingleCusp";
 import { TOOTH12_GEOMETRY } from "./tooth12GeometryConstants";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
@@ -26,15 +27,11 @@ export const Tooth12OcclusalCusps: React.FC<Tooth12OcclusalCuspsProps> = ({
 	const tNum = useToothNumber() ?? 12;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const stroke = isDark
-		? "rgba(203, 213, 225, 0.70)"
-		: "rgba(71, 85, 105, 0.45)";
-	const fissureStroke = isDark
-		? "rgba(255, 255, 255, 0.12)"
-		: "rgba(148, 163, 184, 0.14)";
-	const crFill = `url(#${sid(isDark ? `dente-cervical-ridge-${tNum}-dark` : `dente-cervical-ridge-${tNum}`)})`;
+	const stroke = getToothStroke(isDark);
+	const fissureStroke = getToothFissureStroke(isDark);
+	const crFill = `url(#${sid(isDark ? "dente-cervical-ridge-upper-dark" : "dente-cervical-ridge-upper")})`;
 	const crHighlight = isDark
-		? "rgba(255, 255, 255, 0.16)"
+		? "rgba(232, 222, 206, 0.14)"
 		: "rgba(255, 255, 255, 0.35)";
 	const fissures = TOOTH12_GEOMETRY.fissuresY5.map((f) => f.d).join(" ");
 
@@ -43,9 +40,9 @@ export const Tooth12OcclusalCusps: React.FC<Tooth12OcclusalCuspsProps> = ({
 			{renderBaseCrown && (
 				<path
 					d={TOOTH12_GEOMETRY.crownMonolithPath}
-					fill={`url(#${sid(`dente-enamel-porcelain-${tNum}`)})`}
+					fill={`url(#${sid(isDark ? "dente-enamel-porcelain-upper-dark" : "dente-enamel-porcelain-upper")})`}
 					stroke={stroke}
-					strokeWidth="0.8"
+					strokeWidth={TOOTH_STROKE_WIDTH}
 					strokeLinejoin="round"
 					vectorEffect="non-scaling-stroke"
 				/>

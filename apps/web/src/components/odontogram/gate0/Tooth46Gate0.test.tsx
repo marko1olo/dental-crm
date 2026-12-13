@@ -6,13 +6,13 @@ import { renderToString } from "react-dom/server";
 import { TOOTH46_GEOMETRY, Tooth46Container } from "./index";
 
 describe("Gate 0 First Article — Tooth 46 Monolithic Anatomical Odontogram", () => {
-	it("satisfies Wheeler Dental Anatomy 2.5D geometric invariants", () => {
-		assert.equal(TOOTH46_GEOMETRY.viewBox, "0 0 100 170");
+	it("satisfies Wheeler 2.0 Dental Anatomy 2.5D geometric invariants", () => {
+		assert.equal(TOOTH46_GEOMETRY.viewBox, "0 0 100 218");
 		assert.equal(TOOTH46_GEOMETRY.cusps.length, 5, "Must have exactly 5 cusps");
 		assert.equal(TOOTH46_GEOMETRY.endoCanals.length, 3, "3 canals");
-		assert.deepEqual(TOOTH46_GEOMETRY.bifurcationCrotch, { x: 50, y: 96 });
-		assert.deepEqual(TOOTH46_GEOMETRY.mesialApex, { x: 23, y: 149 });
-		assert.deepEqual(TOOTH46_GEOMETRY.distalApex, { x: 79, y: 147 });
+		assert.deepEqual(TOOTH46_GEOMETRY.bifurcationCrotch, { x: 50, y: 91 });
+		assert.deepEqual(TOOTH46_GEOMETRY.mesialApex, { x: 26, y: 155 });
+		assert.deepEqual(TOOTH46_GEOMETRY.distalApex, { x: 74, y: 152 });
 
 		for (const cusp of TOOTH46_GEOMETRY.cusps) {
 			assert.ok(cusp.ridgePath.startsWith("M "), `${cusp.id} ridge`);
@@ -86,9 +86,9 @@ describe("Gate 0 First Article — Tooth 46 Monolithic Anatomical Odontogram", (
 		}
 	});
 
-	it("renders Wheeler Ch. 11 buccal cervical ridge, Y-5 triangular fossae, and occlusal fissures", () => {
-		assert.ok(TOOTH46_GEOMETRY.buccalCervicalRidge.startsWith("M 16,74"));
-		assert.ok(TOOTH46_GEOMETRY.cervicalRidgeHighlight.startsWith("M 17,72"));
+	it("renders Wheeler 2.0 buccal cervical ridge, Y-5 triangular fossae, and occlusal fissures", () => {
+		assert.ok(TOOTH46_GEOMETRY.buccalCervicalRidge.startsWith("M 20.0,63.0"));
+		assert.ok(TOOTH46_GEOMETRY.cervicalRidgeHighlight.startsWith("M 22.0,61.5"));
 		assert.equal(TOOTH46_GEOMETRY.fissures.buccalPit.cx, 34);
 		assert.equal(TOOTH46_GEOMETRY.fissures.buccalPit.cy, 44);
 

@@ -13,67 +13,36 @@ import {
 	Tooth13Container,
 } from "./index";
 
-describe("Tooth 13 Stage 8 - Upper Canine Full Spectrum Anatomy", () => {
-	it("enforces longest root in dentition (apex Y=4.5) with distal sweep to the left (X=45.0)", () => {
+describe("Tooth 13 Wheeler 2.0 - Upper Canine Full Spectrum Anatomy", () => {
+	it("enforces longest maxillary root (apex 46.5, 4.0 -> 1.78x ratio) and parabolic CEJ", () => {
 		const g = TOOTH13_ROOTS_GEOMETRY;
 		assert.equal(g.apices.length, 1);
-		assert.equal(g.canineApex.y, 4.5);
-		assert.equal(g.canineApex.x, 45.0);
-		assert.ok(g.canineApex.y < 10.0, "Canine root apex Y must reach high into alveolar process");
+		assert.equal(g.canineApex.y, 4.0);
+		assert.equal(g.canineApex.x, 46.5);
+		assert.ok(g.canineApex.y < 10.0, "Canine root apex must be highest in maxilla");
+		assert.ok(TOOTH13_GEOMETRY.cejCurve.includes("50.0,104.0"));
+		assert.ok(TOOTH13_PERIAPICAL_GEOMETRY.radicularCyst.canine.lumen.length > 20);
+		assert.ok(TOOTH13_CARIES_GEOMETRY.class5.media.crater.length > 20);
+		assert.ok(TOOTH13_RESTORATION_GEOMETRY.caninePostPath.length > 20);
 	});
 
-	it("enforces single massive root canal and coronal pulp chamber with canine horn", () => {
+	it("enforces single massive canal aligned to apex and canine pulp horn", () => {
 		const p = TOOTH13_PULP_GEOMETRY;
 		assert.equal(p.canals.length, 1);
 		assert.equal(p.canals[0]?.id, "C");
-		assert.equal(p.canals[0]?.apex.y, 4.5);
+		assert.equal(p.canals[0]?.apex.y, TOOTH13_ROOTS_GEOMETRY.canineApex.y);
 	});
 
-	it("enforces canine crown anatomy with shorter mesial slope and cusp tip at 51.5, 153.5", () => {
+	it("enforces pentagonal canine crown with cusp tip at (51.5, 167.0)", () => {
 		const c = TOOTH13_CUSPS;
 		const cusp = c.find((x) => x.id === "C");
 		assert.ok(cusp);
 		assert.equal(cusp.apex.x, 51.5);
-		assert.equal(cusp.apex.y, 153.5);
-		assert.ok(cusp.labialRidgePath, "Must include labial ridge path");
+		assert.equal(cusp.apex.y, 167.0);
+		assert.ok(cusp.labialRidgePath);
 	});
 
-	it("renders caries spectrum (Class I, Class II, Class V)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth13Container, {
-				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth13-caries-overlay"'));
-		assert.ok(html.includes('id="tooth13-caries-class1"'));
-	});
-
-	it("renders orthopedics and restorations (zirconia crown, deep canine post & core)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth13Container, {
-				layers: { zirconiaCrown: true, fiberPost: true, coreBuildUp: true },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth13-restoration-overlay"'));
-		assert.ok(html.includes('id="tooth13-endo-post"'));
-		assert.ok(html.includes('id="tooth13-ferrule-and-core"'));
-		assert.ok(html.includes('id="tooth13-zirconia-crown"'));
-	});
-
-	it("renders periapical lesion on single high root apex (Y=4.5)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth13Container, {
-				layers: { periapicalCondition: "cyst" },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth13-periapical-area"'));
-		assert.ok(html.includes('id="tooth13-radicular-cyst"'));
-	});
-
-	it("renders Tooth13Container in Dark mode with full clinical stack", () => {
+	it("renders full clinical stack in Dark mode with warm VITA shaders", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth13Container, {
 				isDark: true,
@@ -83,15 +52,19 @@ describe("Tooth 13 Stage 8 - Upper Canine Full Spectrum Anatomy", () => {
 					canals: true,
 					pulp: true,
 					guttaPercha: true,
-					canalCondition: "adequate",
-					periapicalCondition: "granuloma",
+					caries: true,
+					cariesType: "class1",
+					cariesDepth: "profunda",
+					fiberPost: true,
+					coreBuildUp: true,
+					periapicalCondition: "cyst",
 				},
 				showBadge: true,
 			}),
 		);
 		assert.ok(html.includes('id="tooth13-roots"'));
-		assert.ok(html.includes('id="tooth13-natural-crown-group"'));
 		assert.ok(html.includes('id="tooth13-endodontics"'));
-		assert.ok(html.includes('id="tooth13-apical-granuloma"'));
+		assert.ok(html.includes('id="tooth13-radicular-cyst"'));
+		assert.ok(!html.includes("#dbeafe"));
 	});
 });

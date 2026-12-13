@@ -46,9 +46,12 @@ export const Tooth17EndoCanals: React.FC<Tooth17EndoCanalsProps> = ({
 				/>
 			)}
 
-			{/* 4 Root Canals (Palatal, MB1, MB2, DB) */}
+			{/* 4 Root Canals (Palatal, MB1, MB2, DB) clipped strictly to root silhouette */}
 			{showCanals && (
-				<g id={sid(`tooth${tNum}-canals-tract`)}>
+				<g
+					id={sid(`tooth${tNum}-canals-tract`)}
+					clipPath={`url(#${sid(`tooth${tNum}-root-clip`)})`}
+				>
 					{p.canals.map((canal) => (
 						<Tooth17SingleCanal
 							key={canal.id}

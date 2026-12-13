@@ -1,100 +1,22 @@
 /**
- * DENTE Dental CRM — Periapical Pathology Geometry for Tooth 46
- * Authentic osteolytic patterns for Radicular Cyst, Granuloma, and Bi-radicular Resorption.
- * Wheeler Ch. 11/12 root apices: Mesial (23, 149), Distal (79, 147).
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * DENTE Dental CRM — Periapical Pathology Geometry for Tooth 46 (Wheeler 2.0, Wave W57B)
+ * Computed directly from TOOTH46_GEOMETRY apices (26, 155) & (74, 152) — zero drift.
  */
+import {
+	buildDetailedRadicularCyst,
+	buildGranulomaFromApex,
+	buildLowerApicalResorption,
+} from "./odontogramPeriapicalBuilder";
+import { TOOTH46_GEOMETRY } from "./teeth/tooth46/tooth46GeometryConstants";
 
 export const TOOTH46_PERIAPICAL_GEOMETRY = {
-	// Circumscribed Chronic Periapical Granuloma with Inflammatory Trabecular Halo
 	granuloma: {
-		mesial: {
-			core:
-				"M 23,136.5 " +
-				"C 29.5,136.5 35.0,141.5 34.5,148.5 " +
-				"C 34.0,155.5 28.5,161.5 22.0,161.5 " +
-				"C 14.5,161.5 10.5,154.5 10.5,147.5 " +
-				"C 10.5,140.5 16.0,136.5 23,136.5 Z",
-			capsuleRim:
-				"M 23,134.5 " +
-				"C 31.0,134.5 36.5,140.5 36.0,148.5 " +
-				"C 35.5,157.0 29.5,163.5 22.0,163.5 " +
-				"C 13.0,163.5 8.5,155.5 8.5,147.5 " +
-				"C 8.5,139.5 14.5,134.5 23,134.5 Z",
-		},
-		distal: {
-			core:
-				"M 79,135.5 " +
-				"C 85.5,135.5 89.5,140.5 89.5,147.0 " +
-				"C 89.5,153.5 84.5,158.5 78.5,158.5 " +
-				"C 72.0,158.5 67.5,153.5 67.5,146.5 " +
-				"C 67.5,139.5 72.5,135.5 79,135.5 Z",
-			capsuleRim:
-				"M 79,133.5 " +
-				"C 87.0,133.5 91.5,139.5 91.5,147.0 " +
-				"C 91.5,155.0 85.5,160.5 78.5,160.5 " +
-				"C 70.5,160.5 65.5,154.5 65.5,146.5 " +
-				"C 65.5,138.5 71.0,133.5 79,133.5 Z",
-		},
+		mesial: buildGranulomaFromApex(TOOTH46_GEOMETRY.mesialApex, false, 9.5, 8.5),
+		distal: buildGranulomaFromApex(TOOTH46_GEOMETRY.distalApex, false, 9.0, 8.2),
 	},
-
-	// Radicular Cyst with Hyperostotic Radiopaque Cortical Rim & Trabecular Halo
-	radicularCyst: {
-		lumen:
-			"M 23,134.5 " +
-			"C 32.5,134.0 39.5,141.0 39.0,151.0 " +
-			"C 38.5,160.5 31.5,167.5 21.5,167.0 " +
-			"C 12.0,166.5 6.0,159.0 6.5,149.5 " +
-			"C 7.0,140.0 14.0,135.0 23,134.5 Z",
-		corticalBorder:
-			"M 23,133.0 " +
-			"C 34.0,132.5 41.0,140.0 40.5,151.0 " +
-			"C 40.0,162.0 32.5,169.0 21.5,168.5 " +
-			"C 10.5,168.0 4.5,160.0 5.0,149.5 " +
-			"C 5.5,138.5 13.0,133.5 23,133.0 Z",
-		corticalInnerGlow:
-			"M 23,134.5 " +
-			"C 32.5,134.0 38.5,141.0 38.0,150.5 " +
-			"C 37.5,159.5 31.0,166.0 21.5,165.5 " +
-			"C 12.5,165.0 7.5,158.0 8.0,149.5 " +
-			"C 8.5,141.0 14.5,135.0 23,134.5 Z",
-		trabeculaeSpicules: [
-			"M 38.5,144 C 42,143 44,146 43,148",
-			"M 37.0,158 C 40,160 41,163 39,165",
-			"M 7.5,144 C 4,143 3,146 5,148",
-			"M 9.0,158 C 6,160 5,163 7,165",
-		] as const,
-	},
-
-	// Apical Root Resorption: Shortened, blunted apices with Howship's lacunae (Both Roots)
+	radicularCyst: buildDetailedRadicularCyst(TOOTH46_GEOMETRY.mesialApex, false, 10.5, 9.2),
 	resorption: {
-		mesial: {
-			bluntedApexCrater:
-				"M 15.5,137.5 C 18.0,140.5 21.0,140.0 22.8,138.5 C 24.5,141.0 27.0,140.0 29.2,137.0 Z",
-			howshipLacunae: [
-				"M 16.5,137.0 C 17.8,139.2 19.5,138.8 20.2,137.6",
-				"M 20.8,137.6 C 22.2,140.2 24.2,139.2 24.8,137.6",
-				"M 25.4,137.6 C 26.6,139.6 28.2,138.6 28.8,137.0",
-			] as const,
-			resorptionHalo:
-				"M 13.5,134.0 C 17.5,143.5 27.0,143.5 31.5,134.0 C 33.5,146.5 11.5,146.5 13.5,134.0 Z",
-			amputationMask:
-				"M 14.5,137.5 C 18.0,141.0 26.5,141.0 30.0,137.0 " +
-				"L 30.0,152.0 L 14.5,152.0 Z",
-		},
-		distal: {
-			bluntedApexCrater:
-				"M 72.5,136.0 C 74.8,139.0 77.5,138.5 79.2,137.0 C 81.0,139.5 83.2,138.5 85.0,135.5 Z",
-			howshipLacunae: [
-				"M 73.2,135.5 C 74.5,137.8 76.2,137.4 77.0,136.2",
-				"M 77.5,136.2 C 78.8,138.8 80.8,137.8 81.5,136.2",
-				"M 82.0,136.2 C 83.2,138.2 84.5,137.2 85.0,135.5",
-			] as const,
-			resorptionHalo:
-				"M 70.5,133.0 C 74.5,142.5 83.5,142.5 87.5,133.0 C 89.5,145.5 68.5,145.5 70.5,133.0 Z",
-			amputationMask:
-				"M 71.5,136.0 C 75.0,139.5 83.5,139.5 86.5,136.0 " +
-				"L 86.5,150.0 L 71.5,150.0 Z",
-		},
+		mesial: buildLowerApicalResorption(TOOTH46_GEOMETRY.mesialApex),
+		distal: buildLowerApicalResorption(TOOTH46_GEOMETRY.distalApex),
 	},
 } as const;

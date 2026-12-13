@@ -54,9 +54,28 @@ import {
 /** Layer 1: Base presence and anatomical architecture. Returns false if tooth is completely absent. */
 function applyBaseAnatomy(flags: Tooth46LayerFlags, tooth: ToothData, clin: Record<string, unknown>): boolean {
 	const state = String(tooth.state ?? "Healthy");
-	const isPontic = tooth.bridgeRole === "pontic" || (state === "Bridge" && tooth.bridgeRole !== "pillar") || state === "bridge";
+	const bridgeRole = typeof tooth.bridgeRole === "string" ? tooth.bridgeRole.toLowerCase() : "";
+	const clinBridgeRole = typeof clin.bridgeRole === "string" ? clin.bridgeRole.toLowerCase() : "";
+	const isExplicitAbutment =
+		bridgeRole === "pillar" ||
+		bridgeRole === "cantilever" ||
+		bridgeRole === "abutment" ||
+		clinBridgeRole === "pillar" ||
+		clinBridgeRole === "cantilever" ||
+		clinBridgeRole === "abutment" ||
+		clin.isAbutment === true ||
+		clin.prostheticType === "bridge_abutment";
+	const isPontic =
+		bridgeRole === "pontic" ||
+		clinBridgeRole === "pontic" ||
+		clin.isPontic === true ||
+		clin.prostheticType === "bridge_pontic" ||
+		state === "Bridge_Pontic" ||
+		state === "bridge_pontic" ||
+		((state === "Bridge" || state === "bridge") && !isExplicitAbutment);
 	const isMissingState = state === "Missing" || state === "missing" || state === "Extracted" || state === "extracted" || state === "О";
-	const isImplantState = state === "Implant" || state === "implant" || state === "Planned_Implant" ||
+	const isPlannedImplant = state === "Planned_Implant" || state === "planned_implant" || state === "Ип";
+	const isImplantState = state === "Implant" || state === "implant" || isPlannedImplant ||
 		state === "И" || state === "Ик" || state === "Ив" || Boolean(clin.isImplant) || tooth.material === "titanium_implant";
 	const isRootState = state === "Root" || state === "root" || state === "R" || state === "Корень";
 
@@ -81,11 +100,15 @@ function applyBaseAnatomy(flags: Tooth46LayerFlags, tooth: ToothData, clin: Reco
 		return false;
 	}
 
-	// Dental implant fixture
+	// Dental implant fixture (Planned_Implant renders unloaded titanium fixture unless explicit stage provided)
 	if (isImplantState) {
 		flags.implant = true;
 		flags.roots = false;
-		flags.implantStage = isStringUnionValue(clin.stage, IMPLANT_STAGES) ? clin.stage : "crown";
+		flags.implantStage = isStringUnionValue(clin.stage, IMPLANT_STAGES)
+			? clin.stage
+			: isPlannedImplant
+				? "pure"
+				: "crown";
 		return true;
 	}
 
@@ -109,10 +132,28 @@ function applyCoronalRestoration(flags: Tooth46LayerFlags, tooth: ToothData, cli
 		(state === "Root" || state === "root" || state === "R" || state === "Корень");
 
 	// 1. Orthopedic Crowns & Veneers
-	const isCrownState = state === "Crown" || state === "crown" || state === "Planned_Crown" ||
-		state === "Temporary_Crown" || state === "К" || state === "Кд" || state === "Дк";
+	const bridgeRole = typeof tooth.bridgeRole === "string" ? tooth.bridgeRole.toLowerCase() : "";
+	const clinBridgeRole = typeof clin.bridgeRole === "string" ? clin.bridgeRole.toLowerCase() : "";
+	const hasSecondaryCaries = Boolean(
+		tooth.hasSecondaryCaries ||
+			tooth.secondaryCariesUnderFilling ||
+			clin.hasSecondaryCaries ||
+			clin.secondaryCaries,
+	);
+	const isCrownState = state === "Crown" || state === "crown" || state === "Planned_Crown" || state === "planned_crown" ||
+		state === "Temporary_Crown" || state === "К" || state === "Кд" || state === "Дк" || state === "Кп";
 	const isVeneerState = state === "Veneer" || state === "veneer";
-	const isBridgeAbutment = state === "Bridge_Abutment" || tooth.bridgeRole === "pillar";
+	const isBridgeAbutment =
+		state === "Bridge_Abutment" ||
+		state === "bridge_abutment" ||
+		bridgeRole === "pillar" ||
+		bridgeRole === "cantilever" ||
+		bridgeRole === "abutment" ||
+		clinBridgeRole === "pillar" ||
+		clinBridgeRole === "cantilever" ||
+		clinBridgeRole === "abutment" ||
+		clin.isAbutment === true ||
+		clin.prostheticType === "bridge_abutment";
 	const hasCrownMaterial = tooth.material === "pfm_crown" || tooth.material === "zirconia" ||
 		(tooth.material === "ceramic_emax" && clin.type !== "inlay" && clin.type !== "onlay" && state !== "Inlay" && state !== "inlay");
 	const hasExplicitCrown = Boolean(clin.hasCrown || clin.crown || clin.restoration === "crown" || clin.crownMaterial);
@@ -126,7 +167,7 @@ function applyCoronalRestoration(flags: Tooth46LayerFlags, tooth: ToothData, cli
 		flags.fissures = false;
 		if (state === "Temporary_Crown" || clin.temporary) {
 			flags.crownMaterial = "pmma";
-		} else if (isVeneerState) {
+		} else if (isVeneerState || ((state === "Planned_Crown" || state === "planned_crown") && !tooth.material && !clin.crownMaterial && !clin.material)) {
 			flags.crownMaterial = "emax";
 		} else {
 			flags.crownMaterial = mapRestorativeToCrownMaterial(
@@ -135,7 +176,7 @@ function applyCoronalRestoration(flags: Tooth46LayerFlags, tooth: ToothData, cli
 					readOptionalStringProp(clin, "material"),
 			);
 		}
-		flags.crownCondition = (clin.condition === "defective" || clin.defective || isDefectiveCrownState) ? "defective" : "adequate";
+		flags.crownCondition = (clin.condition === "defective" || clin.defective || hasSecondaryCaries || isDefectiveCrownState) ? "defective" : "adequate";
 		return;
 	}
 
@@ -163,7 +204,7 @@ function applyCoronalRestoration(flags: Tooth46LayerFlags, tooth: ToothData, cli
 
 	if (!isRootOnly && (isFilledState || hasFillingClin || hasCompositeMaterial || isDefectiveCompositeState)) {
 		flags.composite = true;
-		flags.compositeCondition = (clin.condition === "defective" || clin.defective || clin.hasSecondaryCaries || isDefectiveCompositeState)
+		flags.compositeCondition = (clin.condition === "defective" || clin.defective || hasSecondaryCaries || isDefectiveCompositeState)
 			? "defective"
 			: "adequate";
 	}
@@ -234,7 +275,12 @@ function applyPathologiesAndLesions(flags: Tooth46LayerFlags, tooth: ToothData, 
 	// 1. Caries & Secondary Recurrent Caries
 	const isCariesState = state === "Caries" || state === "caries" || state === "C1m" ||
 		state === "Cm" || state === "Cp" || state === "Cds" || state === "Cs";
-	const hasSecondaryCaries = Boolean(clin.hasSecondaryCaries || clin.secondaryCaries);
+	const hasSecondaryCaries = Boolean(
+		tooth.hasSecondaryCaries ||
+			tooth.secondaryCariesUnderFilling ||
+			clin.hasSecondaryCaries ||
+			clin.secondaryCaries,
+	);
 	const hasExplicitCaries = Boolean(clin.cariesType);
 
 	// MODBL Surface Isolation: определяем поверхности пломбы и кариеса для предотвращения взаимного затирания

@@ -19,7 +19,7 @@ export const Tooth17SingleCusp: React.FC<Tooth17SingleCuspProps> = ({
 	const tNum = useToothNumber() ?? 17;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const rs = isDark ? "rgba(241, 245, 249, 0.65)" : "rgba(255, 255, 255, 0.80)";
+	const rs = isDark ? "rgba(232, 222, 206, 0.28)" : "rgba(255, 255, 255, 0.80)";
 
 	return (
 		<g id={sid(`tooth${tNum}-cusp-${c.id}`)}>

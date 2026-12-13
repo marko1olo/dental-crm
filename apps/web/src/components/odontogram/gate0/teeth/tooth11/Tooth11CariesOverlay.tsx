@@ -50,7 +50,7 @@ export const Tooth11CariesOverlay: React.FC<Tooth11CariesOverlayProps> = ({
 		cariesSurface === "D" || cariesSurface === "distal";
 
 	return (
-		<g id={sid(`tooth${tNum}-caries-overlay`)} {...(className ? { className } : {})}>
+		<g id={sid(`tooth${tNum}-caries-overlay`)} clipPath={`url(#${sid(`tooth${tNum}-crown-clip`)})`} {...(className ? { className } : {})}>
 			{isWhiteSpot && (
 				<g id={sid(`tooth${tNum}-caries-white-spot`)}>
 					<path d={g.whiteSpot.halo} fill={`url(#${sid("dente-caries-white-spot")})`} stroke="rgba(255, 255, 255, 0.75)" strokeWidth="0.5" />
@@ -68,7 +68,7 @@ export const Tooth11CariesOverlay: React.FC<Tooth11CariesOverlayProps> = ({
 			)}
 			{cariesType === "class1" && (
 				<g id={sid(`tooth${tNum}-caries-class1`)}>
-					<path d={g.class2.mesial.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : `dente-caries-halo-${tNum}`)})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
+					<path d={g.class2.mesial.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : "dente-caries-halo")})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
 					{!isSuper && <path d={g.class2.mesial.core} fill={lesionFill} stroke="rgba(69, 26, 3, 0.90)" strokeWidth="0.75" />}
 					{isProfunda && <path d={g.class2.mesial.necrotic} fill={necroticFill} stroke="#0c0a09" strokeWidth="0.5" />}
 				</g>
@@ -77,14 +77,14 @@ export const Tooth11CariesOverlay: React.FC<Tooth11CariesOverlayProps> = ({
 				<g id={sid(`tooth${tNum}-caries-class2`)}>
 					{hasM && (
 						<g id={sid(`tooth${tNum}-c2-mesial`)}>
-							<path d={g.class2.mesial.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : `dente-caries-halo-${tNum}`)})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
+							<path d={g.class2.mesial.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : "dente-caries-halo")})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
 							{!isSuper && <path d={g.class2.mesial.core} fill={lesionFill} stroke="rgba(69, 26, 3, 0.90)" strokeWidth="0.75" />}
 							{isProfunda && <path d={g.class2.mesial.necrotic} fill={necroticFill} stroke="#0c0a09" strokeWidth="0.5" />}
 						</g>
 					)}
 					{hasD && (
 						<g id={sid(`tooth${tNum}-c2-distal`)}>
-							<path d={g.class2.distal.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : `dente-caries-halo-${tNum}`)})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
+							<path d={g.class2.distal.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : "dente-caries-halo")})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
 							{!isSuper && <path d={g.class2.distal.core} fill={lesionFill} stroke="rgba(69, 26, 3, 0.90)" strokeWidth="0.75" />}
 							{isProfunda && <path d={g.class2.distal.necrotic} fill={necroticFill} stroke="#0c0a09" strokeWidth="0.5" />}
 						</g>
@@ -93,14 +93,14 @@ export const Tooth11CariesOverlay: React.FC<Tooth11CariesOverlayProps> = ({
 			)}
 			{isClass4 && (
 				<g id={sid(`tooth${tNum}-caries-class4`)}>
-					<path d={g.class4.angleDefect.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : `dente-caries-halo-${tNum}`)})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
+					<path d={g.class4.angleDefect.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : "dente-caries-halo")})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
 					{!isSuper && <path d={g.class4.angleDefect.core} fill={lesionFill} stroke="rgba(69, 26, 3, 0.90)" strokeWidth="0.75" />}
 					{isProfunda && <path d={g.class4.angleDefect.necrotic} fill={necroticFill} stroke="#0c0a09" strokeWidth="0.5" />}
 				</g>
 			)}
 			{isClass5 && (
 				<g id={sid(`tooth${tNum}-caries-class5`)}>
-					<path d={isProfunda ? g.class5.profunda.halo : isSuper ? g.class5.superficial.halo : g.class5.media.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : `dente-caries-halo-${tNum}`)})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
+					<path d={isProfunda ? g.class5.profunda.halo : isSuper ? g.class5.superficial.halo : g.class5.media.halo} fill={`url(#${sid(isSuper ? "dente-caries-demin" : "dente-caries-halo")})`} stroke={isSuper ? deminStroke : haloStroke} strokeWidth="0.5" />
 					{!isSuper && <path d={isProfunda ? g.class5.profunda.crater : g.class5.media.crater} fill={lesionFill} stroke="rgba(69, 26, 3, 0.90)" strokeWidth="0.75" />}
 					{isProfunda && <path d={g.class5.profunda.necrotic} fill={necroticFill} stroke="#0c0a09" strokeWidth="0.5" />}
 				</g>

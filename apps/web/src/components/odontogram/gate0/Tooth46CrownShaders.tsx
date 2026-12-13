@@ -18,6 +18,35 @@ export const Tooth46CrownShaders: React.FC = () => {
 		<>
 			{/* Clinical Crown Shader Aliases */}
 			<linearGradient id={sid("dente-zirconia-crown")} href={`#${sid("dente-zirconia-ceramic")}`} />
+			<linearGradient id={sid("dente-zirconia-crown-dark")} x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0%" stopColor="#C9BFAE" stopOpacity="0.98" />
+				<stop offset="32%" stopColor="#BCAE9A" stopOpacity="0.97" />
+				<stop offset="72%" stopColor="#A99A83" stopOpacity="0.96" />
+				<stop offset="100%" stopColor="#95846C" stopOpacity="0.96" />
+			</linearGradient>
+			<linearGradient id={sid("dente-crown-pfm-dark")} x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0%" stopColor="#C7BEB1" stopOpacity="0.98" />
+				<stop offset="32%" stopColor="#B8ADA0" stopOpacity="0.96" />
+				<stop offset="70%" stopColor="#A49887" stopOpacity="0.95" />
+				<stop offset="100%" stopColor="#8F826E" stopOpacity="0.93" />
+			</linearGradient>
+			<linearGradient id={sid("dente-crown-emax-dark")} x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0%" stopColor="#BAC5CC" stopOpacity="0.95" />
+				<stop offset="32%" stopColor="#AAB8C1" stopOpacity="0.92" />
+				<stop offset="70%" stopColor="#97A8B4" stopOpacity="0.90" />
+				<stop offset="100%" stopColor="#8497A5" stopOpacity="0.88" />
+			</linearGradient>
+			<linearGradient id={sid("dente-emax-opalescent-dark")} x1="0" y1="0" x2="1" y2="1">
+				<stop offset="0%" stopColor="#93c5fd" stopOpacity="0.12" />
+				<stop offset="50%" stopColor="#c7d2fe" stopOpacity="0.07" />
+				<stop offset="100%" stopColor="#e2e8f0" stopOpacity="0.03" />
+			</linearGradient>
+			<linearGradient id={sid("dente-crown-pmma-dark")} x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0%" stopColor="#CCC09E" stopOpacity="0.96" />
+				<stop offset="40%" stopColor="#BEAF86" stopOpacity="0.94" />
+				<stop offset="75%" stopColor="#AD9B6E" stopOpacity="0.92" />
+				<stop offset="100%" stopColor="#99865A" stopOpacity="0.90" />
+			</linearGradient>
 			<linearGradient id={sid("dente-pfm-crown")} href={`#${sid("dente-crown-pfm")}`} />
 			<linearGradient id={sid("dente-gold-crown")} href={`#${sid("dente-crown-gold")}`} />
 			{/* 1. Monolithic Multilayer Zirconia (Katana ML / ZirCAD) */}
@@ -34,9 +63,9 @@ export const Tooth46CrownShaders: React.FC = () => {
 				<stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
 			</linearGradient>
 			<linearGradient id={sid("dente-zirconia-glaze-dark")} x1="0" y1="0" x2="1" y2="0.5">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
-				<stop offset="40%" stopColor="#94a3b8" stopOpacity="0.22" />
-				<stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
+				<stop offset="0%" stopColor="#EFE7D8" stopOpacity="0.22" />
+				<stop offset="40%" stopColor="#D6CAB6" stopOpacity="0.10" />
+				<stop offset="100%" stopColor="#EFE7D8" stopOpacity="0.0" />
 			</linearGradient>
 			<linearGradient id={sid("dente-crown-metal-ceramic")} href={`#${sid("dente-crown-pfm")}`} />
 			<linearGradient id={sid("dente-zirconia-chamfer")} x1="0" y1="0" x2="0" y2="1">
@@ -59,15 +88,15 @@ export const Tooth46CrownShaders: React.FC = () => {
 
 			{/* 3. IPS e.max Glass Ceramic (Lithium Disilicate) */}
 			<linearGradient id={sid("dente-crown-emax")} x1="0" y1="0" x2="0" y2="1">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="0.99" />
-				<stop offset="25%" stopColor="#f0f9ff" stopOpacity="0.95" />
-				<stop offset="65%" stopColor="#e0f2fe" stopOpacity="0.93" />
-				<stop offset="100%" stopColor="#dbeafe" stopOpacity="0.90" />
+				<stop offset="0%" stopColor="#FAF8F4" stopOpacity="0.96" />
+				<stop offset="28%" stopColor="#EFF5F8" stopOpacity="0.93" />
+				<stop offset="68%" stopColor="#E4EEF3" stopOpacity="0.90" />
+				<stop offset="100%" stopColor="#D7E5EE" stopOpacity="0.88" />
 			</linearGradient>
 			<linearGradient id={sid("dente-emax-opalescent")} x1="0" y1="0" x2="1" y2="1">
-				<stop offset="0%" stopColor="#bae6fd" stopOpacity="0.75" />
-				<stop offset="50%" stopColor="#e0e7ff" stopOpacity="0.55" />
-				<stop offset="100%" stopColor="#fbcfe8" stopOpacity="0.40" />
+				<stop offset="0%" stopColor="#bae6fd" stopOpacity="0.22" />
+				<stop offset="50%" stopColor="#e0e7ff" stopOpacity="0.14" />
+				<stop offset="100%" stopColor="#fbcfe8" stopOpacity="0.06" />
 			</linearGradient>
 
 			{/* 4. Full Cast Gold (18K/24K Aurum) */}

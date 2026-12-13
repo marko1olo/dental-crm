@@ -45,7 +45,7 @@ export const Tooth13EndoCanals: React.FC<Tooth13EndoCanalsProps> = ({
 			)}
 
 			{showCanals && (
-				<g id={sid(`tooth${tNum}-canals-tract`)}>
+				<g id={sid(`tooth${tNum}-canals-tract`)} clipPath={`url(#${sid(`tooth${tNum}-root-clip`)})`}>
 					{p.canals.map((canal) => (
 						<Tooth13SingleCanal
 							key={canal.id}

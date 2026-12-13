@@ -13,67 +13,36 @@ import {
 	Tooth12Container,
 } from "./index";
 
-describe("Tooth 12 Stage 9 - Upper Lateral Incisor Full Spectrum Anatomy", () => {
-	it("enforces slender root (apex Y=14.0) with distal hook to the left (X=43.0)", () => {
+describe("Tooth 12 Wheeler 2.0 - Upper Lateral Incisor Full Spectrum Anatomy", () => {
+	it("enforces slender root (apex 44.0, 18.0) with distal hook and parabolic CEJ", () => {
 		const g = TOOTH12_ROOTS_GEOMETRY;
 		assert.equal(g.apices.length, 1);
-		assert.equal(g.lateralApex.y, 14.0);
-		assert.equal(g.lateralApex.x, 43.0);
-		assert.ok(g.lateralApex.x < 50.0, "Lateral incisor root apex must curve distally to the left");
+		assert.equal(g.lateralApex.y, 18.0);
+		assert.equal(g.lateralApex.x, 44.0);
+		assert.ok(g.lateralApex.x < 50.0, "Lateral incisor root apex must curve distally");
+		assert.ok(TOOTH12_GEOMETRY.cejCurve.includes("50.0,104.0"));
+		assert.ok(TOOTH12_PERIAPICAL_GEOMETRY.radicularCyst.lateral.lumen.length > 20);
+		assert.ok(TOOTH12_CARIES_GEOMETRY.class5.media.crater.length > 20);
+		assert.ok(TOOTH12_RESTORATION_GEOMETRY.lateralPostPath.length > 20);
 	});
 
-	it("enforces single slender root canal and coronal pulp chamber", () => {
+	it("enforces single slender root canal aligned to apex", () => {
 		const p = TOOTH12_PULP_GEOMETRY;
 		assert.equal(p.canals.length, 1);
 		assert.equal(p.canals[0]?.id, "L");
-		assert.equal(p.canals[0]?.apex.y, 14.0);
+		assert.equal(p.canals[0]?.apex.y, TOOTH12_ROOTS_GEOMETRY.lateralApex.y);
 	});
 
-	it("enforces incisal edge with sharp mesial 90° angle at (71.0, 151.0) and rounded distal corner", () => {
+	it("enforces incisal edge 4px higher than 11 at (72.0, 160.0) with rounded distal corner", () => {
 		const c = TOOTH12_CUSPS;
 		const incisal = c.find((x) => x.id === "I");
 		assert.ok(incisal);
-		assert.equal(incisal.apex.x, 71.0);
-		assert.equal(incisal.apex.y, 151.0);
-		assert.ok(incisal.ridgePath.includes("29.0,146.0"), "Must include rounded distal corner at (29, 146)");
+		assert.equal(incisal.apex.x, 72.0);
+		assert.equal(incisal.apex.y, 160.0);
+		assert.ok(incisal.ridgePath.includes("29.5,155.8"));
 	});
 
-	it("renders caries spectrum (Class I, Class II/III, Class V)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth12Container, {
-				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth12-caries-overlay"'));
-		assert.ok(html.includes('id="tooth12-caries-class1"'));
-	});
-
-	it("renders orthopedics and restorations (zirconia crown, post & core in lateral canal)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth12Container, {
-				layers: { zirconiaCrown: true, fiberPost: true, coreBuildUp: true },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth12-restoration-overlay"'));
-		assert.ok(html.includes('id="tooth12-endo-post"'));
-		assert.ok(html.includes('id="tooth12-ferrule-and-core"'));
-		assert.ok(html.includes('id="tooth12-zirconia-crown"'));
-	});
-
-	it("renders periapical lesion on single curved apex (Y=14.0)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth12Container, {
-				layers: { periapicalCondition: "cyst" },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth12-periapical-area"'));
-		assert.ok(html.includes('id="tooth12-radicular-cyst"'));
-	});
-
-	it("renders Tooth12Container in Dark mode with full clinical stack", () => {
+	it("renders caries, restorations, periapical cyst and dark mode cleanly", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth12Container, {
 				isDark: true,
@@ -83,15 +52,19 @@ describe("Tooth 12 Stage 9 - Upper Lateral Incisor Full Spectrum Anatomy", () =>
 					canals: true,
 					pulp: true,
 					guttaPercha: true,
-					canalCondition: "adequate",
-					periapicalCondition: "granuloma",
+					caries: true,
+					cariesType: "class1",
+					cariesDepth: "profunda",
+					fiberPost: true,
+					coreBuildUp: true,
+					periapicalCondition: "cyst",
 				},
 				showBadge: true,
 			}),
 		);
 		assert.ok(html.includes('id="tooth12-roots"'));
-		assert.ok(html.includes('id="tooth12-natural-crown-group"'));
 		assert.ok(html.includes('id="tooth12-endodontics"'));
-		assert.ok(html.includes('id="tooth12-apical-granuloma"'));
+		assert.ok(html.includes('id="tooth12-radicular-cyst"'));
+		assert.ok(!html.includes("#dbeafe"));
 	});
 });

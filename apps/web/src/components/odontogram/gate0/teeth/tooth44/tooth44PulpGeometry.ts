@@ -1,8 +1,8 @@
 /**
- * DENTE Dental CRM — Wheeler Ch. 11 Mandibular First Premolar (Tooth 44) Pulp & Canal
- * Narrow coronal pulp chamber with asymmetric horns & conical root canal down to Y=144.5.
- * Mandate 8b: Strictly <= 120 lines. ViewBox: "0 0 100 170".
+ * DENTE Dental CRM — Wheeler 2.0 Mandibular First Premolar (Tooth 44) Pulp & Canal (Wave W57B)
+ * Synchronized directly with TOOTH44_GEOMETRY apex (46.5, 153.0) & parabolic CEJ (Y=62 -> 71).
  */
+import { TOOTH44_GEOMETRY } from "./tooth44Geometry";
 
 export interface Tooth44CanalAnatomy {
 	id: "Main";
@@ -13,34 +13,34 @@ export interface Tooth44CanalAnatomy {
 	taperedLumen: string;
 }
 
+const rootApex = TOOTH44_GEOMETRY.apex;
+
 export const TOOTH44_PULP_GEOMETRY = {
-	// Compact anatomical coronal pulp chamber inside cervical half (Wheeler Ch. 11)
 	coronalPulpChamber:
-		"M 48.4,74.5 " +
-		"C 46.0,72.5 44.5,64.0 44.5,56.0 " +
-		"C 44.5,48.0 45.5,43.0 47.5,39.0 " + // Buccal Horn at 39.0
-		"C 48.5,42.0 50.0,46.0 51.5,45.0 " + // Crista Transversa Saddle Dip
-		"C 52.5,44.0 53.5,45.5 53.5,47.0 " + // Diminutive Lingual Horn at 47.0
-		"C 53.5,52.0 54.5,64.0 52.0,72.5 " +
-		"C 51.2,74.5 49.5,74.5 48.4,74.5 Z",
+		"M 48.4,68.0 " +
+		"C 46.0,65.5 44.8,57.5 44.8,50.5 " +
+		"C 44.8,43.5 45.8,39.0 47.8,35.5 " +
+		"C 48.8,38.5 50.0,42.0 51.5,41.0 " +
+		"C 52.5,40.0 53.5,41.5 53.5,43.0 " +
+		"C 53.5,48.0 54.2,58.5 52.0,65.5 " +
+		"C 51.2,68.0 49.5,68.5 48.4,68.0 Z",
 	canals: [
 		{
 			id: "Main",
 			nameRu: "Центральный корневой канал",
-			orifice: { x: 50.2, y: 74.5 },
-			apex: { x: 43.0, y: 144.5 },
-			centerLine:
-				"M 50.2,74.5 C 48.5,95.0 46.0,120.0 43.0,144.5",
+			orifice: { x: 50.0, y: 68.5 },
+			apex: { x: rootApex.x + 0.1, y: rootApex.y - 1.0 },
+			centerLine: "M 50.0,68.5 C 49.2,96.0 48.0,125.0 46.6,152.0",
 			taperedLumen:
-				"M 48.4,74.5 C 46.8,95.0 44.8,120.0 42.3,144.5 " +
-				"L 43.7,144.5 C 46.5,120.0 50.5,95.0 52.0,74.5 Z",
+				"M 48.4,68.5 C 47.6,96.0 46.8,125.0 46.0,152.0 " +
+				"L 47.2,152.0 C 48.8,125.0 50.8,96.0 51.6,68.5 Z",
 		},
 	] satisfies readonly Tooth44CanalAnatomy[],
 	rostrumMap: {
-		grooves: "M 48.4,74.5 C 49.5,76.0 51.0,76.0 52.0,74.5",
-		orifices: [{ id: "Main", x: 50.2, y: 74.5, r: 1.1 }],
+		grooves: "M 48.4,68.0 C 49.5,69.5 51.0,69.5 52.0,68.0",
+		orifices: [{ id: "Main", x: 50.0, y: 68.5, r: 1.1 }],
 	},
 	neuroPlexus: [
-		{ id: "buccal_trunk", d: "M 48.0,40.0 C 48.5,52.0 49.5,62.0 50.2,74.5" },
+		{ id: "buccal_trunk", d: "M 48.0,36.5 C 48.5,47.0 49.4,57.0 50.0,68.5" },
 	] as const,
 } as const;

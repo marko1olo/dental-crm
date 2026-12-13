@@ -252,4 +252,56 @@ describe("Gate 0 — Real CRM ToothData & Domain Adapter Integration", () => {
 		assert.equal(clinEndoTooth.canals, true);
 		assert.equal(clinEndoTooth.guttaPercha, true);
 	});
+
+	it("ensures Dual-Mode 3D/Vector parity for Planned_Implant, Planned_Crown (33), top-level secondary caries, and bridge variants", () => {
+		const secTopLevel = toothDataToGate0Flags({
+			toothNumber: 11,
+			state: "Filled",
+			surfaces: ["M"],
+			material: "composite",
+			hasSecondaryCaries: true,
+		});
+		assert.equal(secTopLevel.composite, true);
+		assert.equal(secTopLevel.compositeCondition, "defective");
+		assert.equal(secTopLevel.caries, true);
+
+		const plannedImp = toothDataToGate0Flags({ toothNumber: 45, state: "Planned_Implant" });
+		assert.equal(plannedImp.implant, true);
+		assert.equal(plannedImp.implantStage, "pure");
+		assert.equal(plannedImp.roots, false);
+
+		const plannedCrown33 = toothDataToGate0Flags({ toothNumber: 33, state: "Planned_Crown" });
+		assert.equal(plannedCrown33.zirconiaCrown, true);
+		assert.equal(plannedCrown33.crown, false);
+		assert.equal(plannedCrown33.crownMaterial, "emax");
+
+		const cantilever = toothDataToGate0Flags({
+			toothNumber: 24,
+			state: "Bridge",
+			bridgeRole: "cantilever",
+			material: "zirconia",
+		});
+		assert.equal(cantilever.zirconiaCrown, true);
+		assert.equal(cantilever.roots, true);
+
+		const clinPontic = toothDataToGate0Flags({
+			toothNumber: 25,
+			state: "Missing",
+			clinicalData: { isPontic: true },
+		});
+		assert.equal(clinPontic.zirconiaCrown, true);
+		assert.equal(clinPontic.roots, false);
+		assert.equal(clinPontic.missing, false);
+
+		const bridgePonticState = toothDataToGate0Flags({
+			toothNumber: 36,
+			state: "Bridge",
+			bridgeRole: "pontic",
+			material: "pfm_crown",
+		});
+		assert.equal(bridgePonticState.zirconiaCrown, true);
+		assert.equal(bridgePonticState.crownMaterial, "pfm");
+		assert.equal(bridgePonticState.roots, false);
+		assert.equal(bridgePonticState.missing, false);
+	});
 });

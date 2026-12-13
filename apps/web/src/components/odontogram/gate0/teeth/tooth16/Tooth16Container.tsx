@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke } from "../../toothNaturalPalette";
 import { Tooth16ShaderDefs } from "./Tooth16ShaderDefs";
 import { Tooth16Roots } from "./Tooth16Roots";
 import { Tooth16EnamelCrown } from "./Tooth16EnamelCrown";
@@ -39,7 +40,7 @@ export const Tooth16Container: React.FC<Tooth16ContainerProps> = ({
 	if (showBadge === false) a.showBadge = false;
 	const num = toothNumber ?? 16;
 	const isFlipped = isFlippedProp ?? (num >= 21 && num <= 38);
-	const stroke = isDark ? "rgba(203, 213, 225, 0.70)" : "rgba(71, 85, 105, 0.45)";
+	const stroke = getToothStroke(isDark);
 	const isEndo = Boolean(a.canals || a.pulp);
 	const noCrown = Boolean(a.implant && (a.implantStage === "pure" || a.implantStage === "healing_abutment"));
 	const r = badgeRadius ?? 8.5;

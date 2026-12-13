@@ -1,11 +1,9 @@
 /**
- * Anatomical Unified Endodontic System Geometry for Upper Third Molar 18
- * Wheeler Ch. 12 & Cohen's Pathways of the Pulp:
- * - Seamless unified pulp system: coronal chamber + 3 tightly convergent fused canals (P, MB, DB).
- * - Canals converge into a dense cluster with DISTAL HOOK TO THE LEFT (DB: 37.0, P: 41.0, MB: 48.0).
- * - Inverted physiological dome: 2 rounded horns.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Anatomical Unified Endodontic System Geometry for Upper Third Molar 18 (Wheeler 2.0, Wave W57B)
+ * - 3 tightly convergent canals sweeping LEFT directly to TOOTH18_ROOTS_GEOMETRY apices:
+ *   DB (38.0, 32.0), P (43.0, 28.0), MB1 (49.0, 31.0).
  */
+import { TOOTH18_ROOTS_GEOMETRY } from "./tooth18RootsGeometry";
 
 export interface Tooth18CanalAnatomy {
 	id: "P" | "MB1" | "DB";
@@ -16,74 +14,75 @@ export interface Tooth18CanalAnatomy {
 	taperedLumen: string;
 }
 
+const pApex = TOOTH18_ROOTS_GEOMETRY.palatalApex;
+const mbApex = TOOTH18_ROOTS_GEOMETRY.mbApex;
+const dbApex = TOOTH18_ROOTS_GEOMETRY.dbApex;
+
 export const TOOTH18_PULP_GEOMETRY = {
-	// 1. SEAMLESS MONOLITHIC PULP SYSTEM (Chamber + 3 tightly convergent canals hooked left)
 	unifiedPulpSystemPath:
-		"M 36.4,23.0 " +
-		"C 35.0,45 36.5,70 38.0,98.0 " +
-		"C 37.0,103.0 36.5,109.0 38.0,113.0 " +
-		"C 39.2,116.5 42.5,116.5 44.5,114.5 " +
-		"C 47.5,110.5 52.5,110.5 54.8,115.0 " +
-		"C 56.0,119.0 59.0,119.0 60.0,116.0 " +
-		"C 61.2,111.5 61.8,105.0 61.5,98.0 " +
-		"C 59.0,70 54.0,42 48.1,22.5 L 46.9,22.5 " +
-		"C 51.0,42 55.0,70 57.0,98.5 " +
-		"C 56.6,99.2 56.0,99.8 55.5,100.5 " +
-		"C 49.0,70 46.0,42 41.6,19.0 L 40.4,19.0 " +
-		"C 42.0,42 43.5,70 44.5,100.5 " +
-		"C 42.5,102.0 39.5,101.5 38.5,98.0 " +
-		"C 38.0,70 37.5,45 37.1,23.0 L 36.4,23.0 Z",
+		"M 37.4,32.0 " +
+		"C 37.6,56.0 38.2,84.0 39.2,112.5 " +
+		"C 38.5,117.5 38.8,123.5 40.0,127.0 " +
+		"C 41.2,130.0 44.0,130.0 46.0,128.0 " +
+		"C 48.5,124.5 52.8,124.5 55.2,128.0 " +
+		"C 56.8,131.0 59.5,131.0 60.5,128.0 " +
+		"C 61.5,124.0 61.8,118.0 61.0,112.5 " +
+		"C 58.2,84.0 54.0,55.0 49.6,31.0 L 48.4,31.0 " +
+		"C 51.8,55.0 55.2,84.0 57.2,112.5 " +
+		"C 55.0,114.2 52.0,114.8 49.2,114.5 " +
+		"C 47.4,84.0 45.2,55.0 43.6,28.0 L 42.4,28.0 " +
+		"C 43.6,55.0 45.0,84.0 46.8,114.5 " +
+		"C 44.5,115.2 42.0,114.5 40.8,112.5 " +
+		"C 39.8,84.0 39.2,56.0 38.6,32.0 L 37.4,32.0 Z",
 
-	// 2. COMPACT CORONAL PULP CHAMBER (2 rounded horns)
 	coronalPulpChamber:
-		"M 38.0,98.0 " +
-		"C 37.0,104.0 37.5,111.0 38.5,114.0 " +
-		"C 39.5,117.0 42.0,117.0 44.0,114.5 " +
-		"C 46.5,111.0 51.5,111.0 54.5,114.5 " +
-		"C 56.5,116.5 59.0,116.5 60.0,113.5 " +
-		"C 61.5,109.5 61.8,103.0 61.5,98.0 " +
-		"C 57.0,101.5 53.5,102.0 49.5,102.0 " +
-		"C 45.5,102.0 42.0,101.5 38.0,98.0 Z",
+		"M 39.2,112.5 " +
+		"C 38.5,117.5 38.8,123.5 40.0,127.0 " +
+		"C 41.2,130.0 44.0,130.0 46.0,128.0 " +
+		"C 48.5,124.5 52.8,124.5 55.2,128.0 " +
+		"C 56.8,131.0 59.5,131.0 60.5,128.0 " +
+		"C 61.5,124.0 61.8,118.0 61.0,112.5 " +
+		"C 57.0,115.2 53.5,115.8 49.8,115.8 " +
+		"C 46.0,115.8 42.5,115.2 39.2,112.5 Z",
 
-	// 3. 3 TIGHTLY CONVERGENT ROOT CANALS (Distal hook to the LEFT, cluster spread 11px)
 	canals: [
 		{
 			id: "P",
 			nameRu: "Нёбный канал (центральный слитный)",
-			orifice: { x: 47.0, y: 100.5 },
-			apex: { x: 41.0, y: 19.0 },
-			centerLine: "M 47.0,100.5 C 46.0,70 44.0,40 41.0,19.0",
+			orifice: { x: 48.0, y: 114.5 },
+			apex: pApex,
+			centerLine: "M 48.0,114.5 C 46.4,84.0 44.6,55.0 43.0,28.0",
 			taperedLumen:
-				"M 45.8,99.5 C 45.0,70 43.2,40 40.4,19.0 " +
-				"L 41.6,19.0 C 44.5,40 46.8,70 48.0,99.5 Z",
+				"M 46.8,114.5 C 45.2,84.0 43.6,55.0 42.4,28.0 " +
+				"L 43.6,28.0 C 45.2,55.0 47.4,84.0 49.2,114.5 Z",
 		},
 		{
 			id: "MB1",
 			nameRu: "Мезиобуккальный канал (сходящийся влево)",
-			orifice: { x: 57.5, y: 98.2 },
-			apex: { x: 48.0, y: 22.5 },
-			centerLine: "M 57.5,98.2 C 55.0,70 51.5,42 48.0,22.5",
+			orifice: { x: 58.5, y: 112.5 },
+			apex: mbApex,
+			centerLine: "M 58.5,112.5 C 56.0,84.0 52.5,55.0 49.0,31.0",
 			taperedLumen:
-				"M 56.5,98.0 C 54.0,70 50.8,42 47.4,22.5 " +
-				"L 48.6,22.5 C 52.0,42 55.5,70 58.5,98.5 Z",
+				"M 57.3,112.5 C 55.0,84.0 51.8,55.0 48.4,31.0 " +
+				"L 49.6,31.0 C 53.2,55.0 57.0,84.0 59.7,112.5 Z",
 		},
 		{
 			id: "DB",
 			nameRu: "Дистобуккальный канал (крючок влево)",
-			orifice: { x: 39.5, y: 98.0 },
-			apex: { x: 37.0, y: 23.0 },
-			centerLine: "M 39.5,98.0 C 39.0,70 38.2,45 37.0,23.0",
+			orifice: { x: 40.0, y: 112.5 },
+			apex: dbApex,
+			centerLine: "M 40.0,112.5 C 39.2,84.0 38.6,56.0 38.0,32.0",
 			taperedLumen:
-				"M 38.5,98.0 C 38.0,70 37.5,45 36.4,23.0 " +
-				"L 37.6,23.0 C 38.8,45 39.5,70 40.5,98.0 Z",
+				"M 39.0,112.5 C 38.4,84.0 37.8,56.0 37.4,32.0 " +
+				"L 38.6,32.0 C 39.2,56.0 40.0,84.0 41.0,112.5 Z",
 		},
 	] satisfies readonly Tooth18CanalAnatomy[],
 
 	rostrumMap: {
 		orifices: [
-			{ id: "P", x: 47.0, y: 100.5, r: 1.3 },
-			{ id: "MB1", x: 57.5, y: 98.2, r: 1.1 },
-			{ id: "DB", x: 39.5, y: 98.0, r: 1.1 },
+			{ id: "P", x: 48.0, y: 114.5, r: 1.3 },
+			{ id: "MB1", x: 58.5, y: 112.5, r: 1.1 },
+			{ id: "DB", x: 40.0, y: 112.5, r: 1.1 },
 		],
 	},
 } as const;

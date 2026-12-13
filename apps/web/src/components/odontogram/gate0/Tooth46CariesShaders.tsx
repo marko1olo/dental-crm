@@ -59,19 +59,31 @@ export const Tooth46CariesShaders: React.FC = () => {
 				<stop offset="100%" stopColor="#0c0a09" stopOpacity="1" />
 			</linearGradient>
 
+			{/* Caries Crater & Halo Shaders (Shared SSOT) */}
+			<radialGradient id={sid("dente-caries-crater")} cx="50%" cy="50%" r="50%">
+				<stop offset="0%" stopColor="#291205" stopOpacity="1" />
+				<stop offset="65%" stopColor="#54260a" stopOpacity="0.95" />
+				<stop offset="100%" stopColor="#854d0e" stopOpacity="0.90" />
+			</radialGradient>
+			<radialGradient id={sid("dente-caries-halo")} cx="50%" cy="50%" r="50%">
+				<stop offset="0%" stopColor="#ca8a04" stopOpacity="0.80" />
+				<stop offset="70%" stopColor="#eab308" stopOpacity="0.45" />
+				<stop offset="100%" stopColor="#fef08a" stopOpacity="0.0" />
+			</radialGradient>
+
 			{/* Ceramic Inlay / Onlay Aesthetic Shaders */}
 			<linearGradient id={sid("dente-inlay-ceramic")} x1="0" y1="0" x2="0.8" y2="1">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
-				<stop offset="40%" stopColor="#f8fafc" stopOpacity="0.95" />
-				<stop offset="70%" stopColor="#e2e8f0" stopOpacity="0.90" />
-				<stop offset="100%" stopColor="#cbd5e1" stopOpacity="0.88" />
+				<stop offset="0%" stopColor="#FFFDF9" stopOpacity="0.98" />
+				<stop offset="40%" stopColor="#FAF4E8" stopOpacity="0.95" />
+				<stop offset="70%" stopColor="#EFE4D0" stopOpacity="0.92" />
+				<stop offset="100%" stopColor="#E0CEB0" stopOpacity="0.90" />
 			</linearGradient>
 
 			<linearGradient id={sid("dente-onlay-ceramic")} x1="0" y1="0" x2="0.5" y2="1">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-				<stop offset="35%" stopColor="#f1f5f9" stopOpacity="0.98" />
-				<stop offset="75%" stopColor="#e2e8f0" stopOpacity="0.95" />
-				<stop offset="100%" stopColor="#94a3b8" stopOpacity="0.90" />
+				<stop offset="0%" stopColor="#FFFDF9" stopOpacity="1" />
+				<stop offset="35%" stopColor="#F8F1E3" stopOpacity="0.98" />
+				<stop offset="75%" stopColor="#EBE0CA" stopOpacity="0.95" />
+				<stop offset="100%" stopColor="#D6C3A3" stopOpacity="0.92" />
 			</linearGradient>
 		</>
 	);

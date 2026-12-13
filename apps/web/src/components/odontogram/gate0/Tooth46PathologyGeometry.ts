@@ -1,77 +1,60 @@
 /**
- * DENTE Dental CRM — Clinical Pathology Geometry for Tooth 46
- * Authentic morphology for 6 advanced clinical states (Mandate 8b <= 120 lines):
- * 1. Abfraction (Cervical wedge defect at buccal CEJ margin)
- * 2. Post & Core (Glass-fiber & cast metal core stump)
- * 3. Dental Calculus (Supragingival nodular & subgingival tenacious calculus)
- * 4. Tooth Infraction (Sub-millimeter 0.5px micro-crack from central pit)
- * 5. Grade-5 Titanium Implant CAD/CAM Fixture & Abutment
- * 6. Extracted Tooth (Surgical cross & alveolar socket ghost contour)
+ * DENTE Dental CRM — Clinical Pathology Geometry for Tooth 46 (Wheeler 2.0, Wave W57B)
+ * Synchronized with parabolic CEJ (20..80, Y=63 -> 72) and slender asymmetric roots (26,155 & 74,152).
  */
 
 import { TOOTH46_IMPLANT_GEOMETRY } from "./Tooth46ImplantGeometry";
+import { TOOTH46_GEOMETRY } from "./teeth/tooth46/tooth46GeometryConstants";
 
 export const TOOTH46_PATHOLOGY_GEOMETRY = {
-	// 1. Cervical Abfraction: Sharp V-shaped wedge defect at buccal CEJ margin
 	abfraction: {
 		notch:
-			"M 13.8,67.2 " +
-			"L 21.0,70.8 " + // Occlusal beveled enamel margin into dentin apex
-			"L 16.0,73.5 " + // Cervical horizontal shelf
-			"C 14.8,71.5 14.0,69.0 13.8,67.2 Z", // Outer tooth margin
-		dentinFloor: "M 15.0,68.2 L 20.2,70.8 L 16.2,73.0 Z",
-		stressApexLine: "M 13.8,67.2 L 21.0,70.8 L 16.0,73.5",
-		enamelBevelHighlight: "M 13.8,67.2 L 21.0,70.8",
+			"M 17.2,55.5 L 24.8,59.2 L 20.0,62.2 C 18.6,60.2 17.6,57.8 17.2,55.5 Z",
+		dentinFloor: "M 18.4,56.5 L 23.8,59.2 L 20.2,61.6 Z",
+		stressApexLine: "M 17.2,55.5 L 24.8,59.2 L 20.0,62.2",
+		enamelBevelHighlight: "M 17.2,55.5 L 24.8,59.2",
 	},
 
-	// 2. Post & Core: Glass fiber post inside distal canal + anatomical core stump
 	postAndCore: {
 		postShaft:
-			"M 64,52 L 67,52 C 68,75 73,100 75.5,116 L 73.5,116 C 71,100 66,75 64,52 Z",
+			"M 59.0,50.0 C 60.0,58.5 60.6,64.5 60.6,68.5 C 65.2,85.0 69.8,106.0 72.0,124.0 L 73.8,124.0 C 71.6,106.0 66.8,85.0 62.2,68.5 C 62.2,64.5 62.0,58.5 61.6,50.0 Z",
 		coreStump:
-			"M 28,45 C 28,34 33,32 37,32 C 42,32 46,36 50,36 C 54,36 58,32 63,32 " +
-			"C 67,32 72,34 72,45 C 70,54 67,58 63,58 C 58,58 54,56 50,56 " +
-			"C 46,56 42,58 37,58 C 33,58 30,54 28,45 Z",
+			"M 28,44 C 28,35 33,32.5 38,32.5 C 43,32.5 46,35 50,35 C 54,35 57,32.5 62,32.5 " +
+			"C 67,32.5 72,35 72,44 C 70,52 67,56 63,56 C 58,56 54,55 50,55 " +
+			"C 46,55 42,56 37,56 C 33,56 30,52 28,44 Z",
 	},
 
-	// 3. Dental Calculus: Mineralized nodular supragingival & tenacious subgingival ledges
+	// Dental Calculus tucked cleanly inside cervical profile (22.5..77.5, Y=62 -> 72, zero lateral whiskers)
 	calculus: {
 		supragingival:
-			"M 16.0,73.8 " +
-			"C 16.2,70.5 19.5,69.0 23.5,69.5 " +
-			"C 27.0,70.0 31.0,71.5 36.0,71.8 " +
-			"C 41.0,72.0 46.0,71.2 50.0,71.5 " +
-			"C 54.5,71.8 59.0,72.2 64.0,71.8 " +
-			"C 69.0,71.2 73.0,70.0 77.0,69.5 " +
-			"C 81.0,69.0 83.8,70.5 84.0,73.8 " +
-			"C 81.0,74.5 76.0,75.2 68.0,75.8 " +
-			"C 58.0,76.5 48.0,76.5 38.0,75.8 " +
-			"C 28.0,75.2 20.0,74.5 16.0,73.8 Z",
+			"M 22.8,63.2 " +
+			"C 26.5,61.6 31.0,63.0 35.5,64.8 " +
+			"C 40.5,66.6 45.2,67.6 50.0,67.8 " +
+			"C 54.8,67.6 59.5,66.6 64.5,64.8 " +
+			"C 69.0,63.0 73.5,61.6 77.2,63.2 " +
+			"C 71.5,67.0 61.5,71.6 50.0,71.8 " +
+			"C 38.5,71.6 28.5,67.0 22.8,63.2 Z",
 		subgingival:
-			"M 16.2,74.0 C 17.5,76.0 19.5,77.5 21.0,77.5 C 19.5,78.5 17.5,78.5 16.2,76.0 Z " +
-			"M 44.0,76.0 C 47.0,78.5 50.0,81.5 50.0,81.5 C 50.0,81.5 53.0,78.5 56.0,76.0 " +
-			"C 53.5,76.8 50.0,77.2 46.5,76.8 Z " +
-			"M 83.8,74.0 C 82.5,76.0 80.5,77.5 79.0,77.5 C 80.5,78.5 82.5,78.5 83.8,76.0 Z",
+			"M 24.5,65.2 C 28.0,67.5 32.5,69.6 37.5,70.5 C 33.5,70.4 28.5,68.8 24.5,65.2 Z " +
+			"M 45.0,71.2 C 47.5,72.4 50.0,73.2 50.0,73.2 C 50.0,73.2 52.5,72.4 55.0,71.2 " +
+			"C 52.5,71.6 47.5,71.6 45.0,71.2 Z " +
+			"M 75.5,65.2 C 72.0,67.5 67.5,69.6 62.5,70.5 C 66.5,70.4 71.5,68.8 75.5,65.2 Z",
 		nodularTexture: [
-			"M 18.0,71.2 C 20.5,72.2 23.5,72.0 25.5,71.0",
-			"M 30.0,72.5 C 33.5,73.5 37.0,73.2 40.0,72.2",
-			"M 45.0,72.5 C 48.5,73.5 52.0,73.5 55.0,72.5",
-			"M 60.0,72.5 C 63.5,73.5 67.0,73.2 70.0,72.0",
-			"M 74.5,71.0 C 77.0,72.0 80.0,72.2 82.0,71.2",
+			"M 26.0,64.2 C 29.0,65.8 32.0,66.8 34.5,67.0",
+			"M 37.5,67.8 C 40.5,68.8 43.5,69.3 46.0,69.4",
+			"M 47.5,69.6 C 49.2,70.1 50.8,70.1 52.5,69.6",
+			"M 54.0,69.4 C 56.5,69.3 59.5,68.8 62.5,67.8",
+			"M 65.5,67.0 C 68.0,66.8 71.0,65.8 74.0,64.2",
 		] as const,
 	},
 
-	// 4. Craze Line / Infraction: Fine 0.5px micro-crack zig-zagging from central pit to CEJ
 	crack: {
 		mainLine:
-			"M 52,22 " + // Origin: Central fossa pit
-			"L 57.5,24.2 L 63.8,28.5 L 68.0,36.0 L 71.2,44.5 " + // Transits DB cusp slope
-			"L 73.0,55.8 L 74.5,64.5 L 75.5,72.0", // Reaches cervical third
+			"M 52,22 L 57.5,24.2 L 63.8,28.5 L 68.0,36.0 L 71.2,44.5 L 73.0,54.5 L 74.2,63.0",
 		branchLine: "M 68.0,36.0 L 65.5,40.2 L 63.8,46.5",
 		shimmerLine: "M 52.5,22.2 L 58.0,24.4 L 64.2,28.7 L 68.4,36.2",
 	},
 
-	// 5. Grade-5 Titanium Implant Fixture & Abutment (Mapped from CAD/CAM engine)
 	implant: {
 		fixtureBody: TOOTH46_IMPLANT_GEOMETRY.fixture.coreBody,
 		abutment: TOOTH46_IMPLANT_GEOMETRY.healingAbutment.body,
@@ -92,13 +75,9 @@ export const TOOTH46_PATHOLOGY_GEOMETRY = {
 		implantCrownShell: TOOTH46_IMPLANT_GEOMETRY.implantCrownShell,
 	},
 
-	// 6. Extracted Tooth: Clinical X-cross and ghost alveolar socket bed
 	missing: {
-		crossLine1: "M 10,10 L 90,154",
-		crossLine2: "M 90,10 L 10,154",
-		socketGhost:
-			"M 16,74 C 13,88 12,108 14,124 C 15,134 18,144 23,149 C 26,149 27,143 29,132 " +
-			"C 34,116 43,105 46,100 C 48,97 52,97 54,100 C 57,105 67,116 72,130 C 75,142 77,147 79,147 " +
-			"C 82,147 84,141 85,128 C 87,110 86,88 84,74 Z",
+		crossLine1: "M 10,12 L 90,156",
+		crossLine2: "M 90,12 L 10,156",
+		socketGhost: TOOTH46_GEOMETRY.rootMonolithPath,
 	},
 } as const;

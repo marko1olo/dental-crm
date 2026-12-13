@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke, getToothGrooveStroke, getToothCejStroke, TOOTH_STROKE_WIDTH, TOOTH_CEJ_STROKE_WIDTH } from "../../toothNaturalPalette";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
 import { TOOTH11_GEOMETRY, TOOTH11_ROOTS_GEOMETRY } from "./tooth11GeometryConstants";
 
@@ -24,9 +25,9 @@ export const Tooth11Roots: React.FC<Tooth11RootsProps> = ({
 	const tNum = useToothNumber() ?? 11;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const strokeColor = isDark ? "#94a3b8" : "rgba(71, 85, 105, 0.45)";
-	const grooveStroke = isDark ? "rgba(148, 163, 184, 0.35)" : "rgba(100, 116, 139, 0.16)";
-	const cejStroke = isDark ? "#cbd5e1" : "rgba(100, 116, 139, 0.35)";
+	const strokeColor = getToothStroke(isDark);
+	const grooveStroke = getToothGrooveStroke(isDark);
+	const cejStroke = getToothCejStroke(isDark);
 	const g = TOOTH11_ROOTS_GEOMETRY;
 
 	return (
@@ -35,9 +36,9 @@ export const Tooth11Roots: React.FC<Tooth11RootsProps> = ({
 			<path
 				id={sid(`tooth${tNum}-root-monolith`)}
 				d={g.rootMonolithPath}
-				fill={`url(#${sid(`dente-root-dentin-${tNum}`)})`}
+				fill={`url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`}
 				stroke={strokeColor}
-				strokeWidth="0.8"
+				strokeWidth={TOOTH_STROKE_WIDTH}
 				strokeLinejoin="round"
 				vectorEffect="non-scaling-stroke"
 			/>
@@ -74,15 +75,18 @@ export const Tooth11Roots: React.FC<Tooth11RootsProps> = ({
 
 			{/* LAYER 3: Cementoenamel Junction (CEJ) */}
 			{showCej && (
-				<path
+				<>
+					<path d={TOOTH11_GEOMETRY.cejCurve} fill="none" stroke={`url(#${sid(isDark ? "dente-cej-feather-blend-dark" : "dente-cej-feather-blend")})`} strokeWidth="8" strokeLinecap="round" opacity="0.55" pointerEvents="none" />
+					<path
 					id={sid(`tooth${tNum}-cej`)}
 					d={TOOTH11_GEOMETRY.cejCurve}
 					fill="none"
 					stroke={cejStroke}
-					strokeWidth="0.75"
+					strokeWidth={TOOTH_CEJ_STROKE_WIDTH}
 					strokeLinecap="round"
 					vectorEffect="non-scaling-stroke"
 				/>
+				</>
 			)}
 		</g>
 	);

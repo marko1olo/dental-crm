@@ -14,10 +14,10 @@ import {
 } from "./index";
 
 describe("Tooth 18 Stage 5 - Upper Third Molar Full Spectrum Anatomy", () => {
-	it("enforces fused conical roots (Y=19.0 palatal apex, tight 11px cluster spread) and distal hook", () => {
+	it("enforces fused conical roots (Y=28.0 palatal apex, tight 11px cluster spread) and distal hook", () => {
 		const g = TOOTH18_ROOTS_GEOMETRY;
 		assert.equal(g.apices.length, 3);
-		assert.equal(g.palatalApex.y, 19.0);
+		assert.equal(g.palatalApex.y, 28.0);
 		// Tightly fused root cluster spread (11.0px) - zero through-hole
 		const clusterSpread = Math.abs(g.dbApex.x - g.mbApex.x);
 		assert.ok(clusterSpread <= 15, `Fused cluster spread ${clusterSpread} must be <= 15 for tooth 18`);
@@ -35,7 +35,7 @@ describe("Tooth 18 Stage 5 - Upper Third Molar Full Spectrum Anatomy", () => {
 		const db = c.find((x) => x.id === "DB");
 		assert.ok(mb && db);
 		assert.ok(db.apex.y < mb.apex.y, "DB cusp apex Y must be lower than MB cusp");
-		assert.equal(TOOTH18_GEOMETRY.fissures.buccalPit.cy, 122);
+		assert.equal(TOOTH18_GEOMETRY.fissures.buccalPit.cy, 136.5);
 	});
 
 	it("renders caries spectrum (Class I with buccal pit, Class II MOD, Class V)", () => {

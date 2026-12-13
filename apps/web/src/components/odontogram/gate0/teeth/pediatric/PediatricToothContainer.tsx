@@ -9,6 +9,14 @@ import {
 	ToothNumberContext,
 	useOdontogramIdPrefix,
 } from "../../OdontogramSharedDefsContext";
+import {
+	getPediatricEnamelFillId,
+	getRootDentinFillId,
+	getToothCejStroke,
+	getToothFissureStroke,
+	getToothStroke,
+	TOOTH_STROKE_WIDTH,
+} from "../../toothNaturalPalette";
 import type { AnatomicalTemplateData, RootResorptionStage } from "../../../anatomicalGeometriesTypes";
 import {
 	PEDIATRIC_UPPER_MOLAR_GEOMETRY,
@@ -70,9 +78,11 @@ export const PediatricToothContainer: React.FC<
 	const baseHeight = 218;
 	const viewBox = "0 0 100 218";
 
-	const stroke = isDark ? "rgba(203, 213, 225, 0.70)" : "rgba(71, 85, 105, 0.45)";
-	const enamelFill = `url(#${sid("dente-enamel-porcelain")})`;
-	const rootFill = `url(#${sid("dente-root-dentin")})`;
+	const stroke = getToothStroke(isDark);
+	const cejStroke = getToothCejStroke(isDark);
+	const fissureStroke = getToothFissureStroke(isDark);
+	const enamelFill = `url(#${sid(getPediatricEnamelFillId(isDark))})`;
+	const rootFill = `url(#${sid(getRootDentinFillId(isDark))})`;
 
 	const isMetalCrown = a.crownMaterial === "metal";
 	const isZirconiaCrown = Boolean(a.zirconiaCrown || a.crownMaterial === "zirconia");
@@ -80,8 +90,8 @@ export const PediatricToothContainer: React.FC<
 	const crownFill = isMetalCrown
 		? `url(#${sid("dente-crown-metal")})`
 		: a.crownMaterial
-			? getCrownFill(a.crownMaterial, prefix)
-			: `url(#${sid("dente-zirconia-crown")})`;
+			? getCrownFill(a.crownMaterial, prefix, isDark)
+			: `url(#${sid(isDark ? "dente-zirconia-crown-dark" : "dente-zirconia-crown")})`;
 
 	// Физиологическая резорбция корней
 	const resorptionStage: RootResorptionStage = a.rootResorptionStage ?? (a.periapicalCondition === "resorption" ? 50 : 0);
@@ -105,6 +115,15 @@ export const PediatricToothContainer: React.FC<
 				onClick={onClick}
 			>
 			<Tooth46ShaderDefs toothNumber={num} />
+			<defs>
+				<clipPath id={sid(`ped-${num}-crown-clip`)}>
+					<path d={geom.crown} />
+				</clipPath>
+				<clipPath id={sid(`ped-${num}-endo-clip`)}>
+					<path d={geom.crown} />
+					<path d={activeRootPath} />
+				</clipPath>
+			</defs>
 			<g transform={isTop ? (isFlipped ? "translate(100, 32) scale(-1, 1)" : "translate(0, 32)") : (isFlipped ? "translate(100, 0) scale(-1, 1)" : undefined)}>
 				{/* 1. Периапикальная зона / верхушечные очаги */}
 				{a.periapicalHalo && (
@@ -130,19 +149,29 @@ export const PediatricToothContainer: React.FC<
 							d={activeRootPath}
 							fill={rootFill}
 							stroke={stroke}
-							strokeWidth={1.4}
+							strokeWidth={TOOTH_STROKE_WIDTH}
 							strokeLinejoin="round"
 						/>
 						{/* Анатомическая пришеечная граница CEJ */}
 						{geom.cej && (
-							<path
-								d={geom.cej}
-								fill="none"
-								stroke={stroke}
-								strokeWidth={1.2}
-								strokeDasharray="2,2"
-								opacity={0.6}
-							/>
+							<>
+								<path
+									d={geom.cej}
+									fill="none"
+									stroke={`url(#${sid(isDark ? "dente-cej-feather-blend-dark" : "dente-cej-feather-blend")})`}
+									strokeWidth={7}
+									strokeLinecap="round"
+									opacity={0.55}
+								/>
+								<path
+									d={geom.cej}
+									fill="none"
+									stroke={cejStroke}
+									strokeWidth={0.65}
+									strokeLinecap="round"
+									opacity={0.75}
+								/>
+							</>
 						)}
 					</g>
 				)}
@@ -153,26 +182,52 @@ export const PediatricToothContainer: React.FC<
 						<path
 							d={geom.crown}
 							fill={isCrown ? crownFill : enamelFill}
-							stroke={isMetalCrown ? (isDark ? "rgba(203, 213, 225, 0.85)" : "rgba(51, 65, 85, 0.70)") : stroke}
-							strokeWidth={isMetalCrown ? 1.6 : 1.5}
+							stroke={isMetalCrown ? (isDark ? "rgba(203, 213, 225, 0.85)" : "rgba(71, 85, 105, 0.60)") : stroke}
+							strokeWidth={isMetalCrown ? 1.2 : 0.6}
 							strokeLinejoin="round"
 						/>
+						{!isCrown && (
+							<>
+								<path
+									d={geom.crown}
+									fill={`url(#${sid(isDark ? "dente-proximal-contour-dark" : "dente-proximal-contour")})`}
+									pointerEvents="none"
+								/>
+								<path
+									d={geom.crown}
+									fill={`url(#${sid(isDark ? "dente-enamel-specular-dark" : "dente-enamel-specular")})`}
+									pointerEvents="none"
+								/>
+							</>
+						)}
 						{/* Окклюзионные фиссуры молочного зуба */}
 						{geom.fissures && !isCrown && (
 							<path
 								d={geom.fissures}
 								fill="none"
-								stroke={isDark ? "rgba(148, 163, 184, 0.6)" : "rgba(100, 116, 139, 0.5)"}
-								strokeWidth={1.1}
+								stroke={fissureStroke}
+								strokeWidth={0.75}
 								strokeLinecap="round"
 							/>
 						)}
 					</g>
 				)}
 
-				{/* 4. Пульпа и корневые каналы молочного зуба */}
+				{/* 4. Пульпа и корневые каналы молочного зуба (unified crown + root silhouette clip, 0 gaps) */}
 				{isEndo && !a.missing && (
 					<g data-testid="pediatric-endo">
+						<g clipPath={`url(#${sid(`ped-${num}-endo-clip`)})`}>
+							{(resorptionGeom.isResorbed ? resorptionGeom.canals : geom.canals).map((c) => (
+								<path
+									key={`canal-${c.id}`}
+									d={c.path}
+									fill="none"
+									stroke={a.guttaPercha ? "#f43f5e" : "#fb7185"}
+									strokeWidth={2.0}
+									strokeLinecap="round"
+								/>
+							))}
+						</g>
 						{geom.pulpChamber && a.pulp && (
 							<path
 								d={geom.pulpChamber}
@@ -181,22 +236,12 @@ export const PediatricToothContainer: React.FC<
 								strokeWidth={1}
 							/>
 						)}
-						{geom.canals.map((c) => (
-							<path
-								key={`canal-${c.id}`}
-								d={c.path}
-								fill="none"
-								stroke={a.guttaPercha ? "#f43f5e" : "#fb7185"}
-								strokeWidth={2.2}
-								strokeLinecap="round"
-							/>
-						))}
 					</g>
 				)}
 
 				{/* 5. Патологии: кариес молочного зуба */}
 				{a.caries && !isCrown && !a.missing && (
-					<g data-testid="pediatric-caries">
+					<g data-testid="pediatric-caries" clipPath={`url(#${sid(`ped-${num}-crown-clip`)})`}>
 						{(() => {
 							const surfs = geom.surfaces;
 							const cType = a.cariesType;
@@ -236,7 +281,7 @@ export const PediatricToothContainer: React.FC<
 
 				{/* 6. Реставрация: композитная пломба молочного зуба (Wheeler MODBL-изоляция) */}
 				{a.composite && !isCrown && !a.missing && (
-					<g data-testid="pediatric-composite">
+					<g data-testid="pediatric-composite" clipPath={`url(#${sid(`ped-${num}-crown-clip`)})`}>
 						{(() => {
 							const surfs = geom.surfaces;
 							const paths: string[] = [];
@@ -277,8 +322,8 @@ export const PediatricToothContainer: React.FC<
 									key={`pediatric-comp-surf-${idx}`}
 									d={p}
 									fill={`url(#${sid("dente-composite-body")})`}
-									stroke="rgba(148, 163, 184, 0.8)"
-									strokeWidth={1.2}
+									stroke={stroke}
+									strokeWidth={0.9}
 								/>
 							));
 						})()}

@@ -1,12 +1,17 @@
 import React from "react";
+import { getToothStroke } from "../../toothNaturalPalette";
+import { getCrownFill, getCrownStroke } from "../../Tooth46CrownMaps";
 import { TOOTH14_RESTORATION_GEOMETRY } from "./tooth14RestorationGeometry";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
+import type { CrownMaterial, RestorationCondition } from "../../tooth46Types";
 
 export interface Tooth14RestorationOverlayProps {
 	showPost?: boolean | undefined;
 	showCore?: boolean | undefined;
 	showCrown?: boolean | undefined;
 	showComposite?: boolean | undefined;
+	crownMaterial?: CrownMaterial | undefined;
+	crownCondition?: RestorationCondition | undefined;
 	isDark?: boolean | undefined;
 	className?: string | undefined;
 }
@@ -21,6 +26,8 @@ export const Tooth14RestorationOverlay: React.FC<Tooth14RestorationOverlayProps>
 	showCore = true,
 	showCrown = true,
 	showComposite = false,
+	crownMaterial = "zirconia",
+	crownCondition = "adequate",
 	isDark = false,
 	className,
 }) => {
@@ -28,7 +35,9 @@ export const Tooth14RestorationOverlay: React.FC<Tooth14RestorationOverlayProps>
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
 	const r = TOOTH14_RESTORATION_GEOMETRY;
-	const strokeColor = isDark ? "rgba(226, 232, 240, 0.75)" : "rgba(51, 65, 85, 0.60)";
+	const strokeColor = getToothStroke(isDark);
+	const crownFill = getCrownFill(crownMaterial, prefix, isDark);
+	const crownStroke = getCrownStroke(crownMaterial, isDark);
 
 	return (
 		<g id={sid(`tooth${tNum}-restoration-overlay`)} {...(className ? { className } : {})}>
@@ -48,7 +57,7 @@ export const Tooth14RestorationOverlay: React.FC<Tooth14RestorationOverlayProps>
 				<g id={sid(`tooth${tNum}-endo-post`)}>
 					<path
 						d={r.palatalFiberPostPath}
-						fill={`url(#${sid(`dente-fiber-post-${tNum}`)})`}
+						fill={`url(#${sid("dente-fiber-post")})`}
 						stroke="#64748b"
 						strokeWidth="0.6"
 						strokeLinejoin="round"
@@ -74,17 +83,17 @@ export const Tooth14RestorationOverlay: React.FC<Tooth14RestorationOverlayProps>
 				<g id={sid(`tooth${tNum}-ferrule-and-core`)}>
 					<path
 						d={r.ferruleCollarPath}
-						fill={isDark ? "#334155" : "#e2e8f0"}
+						fill={`url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`}
 						stroke={strokeColor}
-						strokeWidth="0.7"
+						strokeWidth="0.45"
 						strokeLinejoin="round"
 						vectorEffect="non-scaling-stroke"
 					/>
 					<path
 						d={r.coreBuildUpPath}
 						fill={`url(#${sid("dente-composite-core")})`}
-						stroke={isDark ? "rgba(245, 158, 11, 0.85)" : "rgba(180, 83, 9, 0.85)"}
-						strokeWidth="0.75"
+						stroke={isDark ? "rgba(180, 128, 64, 0.58)" : "rgba(160, 108, 48, 0.58)"}
+						strokeWidth="0.7"
 						strokeLinejoin="round"
 						vectorEffect="non-scaling-stroke"
 					/>
@@ -93,27 +102,32 @@ export const Tooth14RestorationOverlay: React.FC<Tooth14RestorationOverlayProps>
 
 			{/* 3. Monolithic Translucent Zirconia Crown */}
 			{showCrown && (
-				<g id={sid(`tooth${tNum}-zirconia-crown`)}>
+				<g id={sid(`tooth${tNum}-zirconia-crown`)} data-crown-material={crownMaterial} data-crown-condition={crownCondition}>
 					<path
 						d={r.zirconiaCrownPath}
-						fill={`url(#${sid(isDark ? `dente-zirconia-crown-${tNum}-dark` : `dente-zirconia-crown-${tNum}`)})`}
-						stroke={strokeColor}
-						strokeWidth="0.8"
+						fill={crownFill}
+						stroke={crownStroke}
+						strokeWidth="0.7"
 						strokeLinejoin="round"
 						vectorEffect="non-scaling-stroke"
 					/>
-					<path
-						d={r.zirconiaCrownPath}
-						fill={`url(#${sid(isDark ? "dente-proximal-contour-dark" : "dente-proximal-contour")})`}
-						vectorEffect="non-scaling-stroke"
-						pointerEvents="none"
-					/>
-					<path
-						d={r.zirconiaCrownPath}
-						fill={`url(#${sid(isDark ? "dente-zirconia-glaze-dark" : "dente-zirconia-glaze")})`}
-						opacity={0.70}
-						pointerEvents="none"
-					/>
+					<g clipPath={`url(#${sid(`tooth${tNum}-crown-clip`)})`}>
+						<path
+							d={r.zirconiaCrownPath}
+							fill={`url(#${sid(isDark ? "dente-proximal-contour-dark" : "dente-proximal-contour")})`}
+							vectorEffect="non-scaling-stroke"
+							pointerEvents="none"
+						/>
+						<path
+							d={r.zirconiaCrownPath}
+							fill={`url(#${sid(isDark ? "dente-zirconia-glaze-dark" : "dente-zirconia-glaze")})`}
+							opacity={isDark ? 0.25 : 0.55}
+							pointerEvents="none"
+						/>
+					</g>
+					{crownCondition === "defective" && (
+						<path d={r.ferruleCollarPath} fill={`url(#${sid("dente-caries-lesion")})`} stroke="#78350f" strokeWidth="0.55" />
+					)}
 				</g>
 			)}
 		</g>

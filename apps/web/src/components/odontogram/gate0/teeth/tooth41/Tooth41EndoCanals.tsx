@@ -39,24 +39,26 @@ export const Tooth41EndoCanals: React.FC<Tooth41EndoCanalsProps> = ({
 				<Tooth41PulpChamber condition={canalCondition} isDark={isDark} />
 			)}
 
-			{/* Slender Straight Single Canal Tract */}
+			{/* Slender Straight Single Canal Tract (clipped to root silhouette; overfill puff outside) */}
 			{showCanals && (
 				<g id={sid(`tooth${tNum}-canals-tract`)}>
-					{p.canals.map((canal) => (
-						<Tooth46SingleCanal
-							key={canal.id}
-							canal={canal}
-							showGuttaPercha={showGuttaPercha}
-							isNecrotic={isNecrotic}
-							isUnderfill={isUnderfill}
-						/>
-					))}
+					<g clipPath={`url(#${sid(`tooth${tNum}-root-clip`)})`}>
+						{p.canals.map((canal) => (
+							<Tooth46SingleCanal
+								key={canal.id}
+								canal={canal}
+								showGuttaPercha={showGuttaPercha}
+								isNecrotic={isNecrotic}
+								isUnderfill={isUnderfill}
+							/>
+						))}
+					</g>
 
-					{/* Overfilled Apical Sealer Puff at Central Incisor Apex */}
+					{/* Overfilled Apical Sealer Puff at Central Incisor Apex (47.5, 150.0) */}
 					{showGuttaPercha && isOverfill && (
 						<g id={sid(`tooth${tNum}-overfill-puffs`)}>
 							<path
-								d="M 43.8,142.0 C 42.0,143.5 43.0,146.0 45.0,145.5 C 47.0,145.0 47.5,142.5 45.5,142.0 Z"
+								d="M 46.2,149.2 C 44.5,150.8 45.5,153.2 47.6,152.8 C 49.6,152.3 50.0,149.8 48.2,149.2 Z"
 								fill={`url(#${sid("dente-sealer-puff")})`}
 								stroke="#881337"
 								strokeWidth="0.6"
@@ -68,11 +70,11 @@ export const Tooth41EndoCanals: React.FC<Tooth41EndoCanalsProps> = ({
 					{isBrokenFile && (
 						<ToothBrokenFileMarker
 							toothId={String(tNum)}
-							path="M 46.5,131.0 L 45.2,141.8"
-							fracturePoint={{ x: 46.5, y: 131.0 }}
+							path="M 48.2,137.0 L 47.5,149.2"
+							fracturePoint={{ x: 48.2, y: 137.0 }}
 							flutes={[
-								"M 45.0,134.0 L 47.0,136.0",
-								"M 44.5,138.0 L 46.5,140.0",
+								"M 46.8,140.5 L 48.8,142.5",
+								"M 46.4,144.8 L 48.4,146.8",
 							]}
 							isDark={isDark}
 						/>

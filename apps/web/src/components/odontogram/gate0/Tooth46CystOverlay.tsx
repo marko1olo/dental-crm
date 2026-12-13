@@ -29,10 +29,10 @@ export const Tooth46CystOverlay: React.FC<Tooth46CystOverlayProps> = ({
 
 	if (condition === "cyst") {
 		const cyst = geo.radicularCyst;
-		const outerBorder = isDark ? "#ffffff" : "#f1f5f9";
+		const outerBorder = isDark ? "rgba(251, 191, 36, 0.48)" : "rgba(185, 28, 28, 0.48)";
 		const spiculeStroke = isDark
-			? "rgba(226, 232, 240, 0.5)"
-			: "rgba(100, 116, 139, 0.5)";
+			? "rgba(251, 191, 36, 0.28)"
+			: "rgba(185, 28, 28, 0.26)";
 
 		return (
 			<g
@@ -40,21 +40,21 @@ export const Tooth46CystOverlay: React.FC<Tooth46CystOverlayProps> = ({
 				data-testid="tooth46-radicular-cyst"
 				className={className}
 			>
-				{/* Inner Cystic Amber-Dark Osteolytic Fluid */}
+				{/* Inner Cystic Translucent Crimson Osteolytic Fluid */}
 				<path d={cyst.lumen} fill={`url(#${sid("dente-cyst-fluid")})`} stroke="none" />
 				{/* Inner Diffuse Border */}
 				<path
 					d={cyst.corticalInnerGlow}
 					fill="none"
-					stroke="rgba(148, 163, 184, 0.40)"
-					strokeWidth="0.8"
+					stroke={isDark ? "rgba(251, 113, 133, 0.28)" : "rgba(190, 18, 60, 0.24)"}
+					strokeWidth="0.65"
 				/>
-				{/* Hyperostotic Sclerotic Radiopaque Cortical Rim */}
+				{/* Soft Clinical Cortical Rim (no harsh white ring) */}
 				<path
 					d={cyst.corticalBorder}
 					fill="none"
 					stroke={outerBorder}
-					strokeWidth="1.2"
+					strokeWidth="0.9"
 					strokeLinecap="round"
 					vectorEffect="non-scaling-stroke"
 				/>

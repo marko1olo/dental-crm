@@ -1,50 +1,43 @@
 /**
- * Anatomical Root Geometry for Upper Lateral Incisor 12 (Wheeler Ch. 7)
- * Features:
- * 1. Slender, delicate single conical root (apex Y=14.0).
- * 2. Marked distal apical hook to the LEFT (X < 50): apex at (43.0, 14.0).
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Anatomical Root Geometry for Upper Lateral Incisor 12 (Wheeler 2.0 — Wave W57B)
+ * Slender tapered root from parabolic CEJ (33..67, Y=115, vertex 104) with distal hook to (44.0, 18.0).
  */
 
 export const TOOTH12_ROOTS_GEOMETRY = {
-	lateralApex: { x: 43.0, y: 14.0 },
-	singleApex: { x: 43.0, y: 14.0 },
-	palatalApex: { x: 43.0, y: 14.0 },
+	lateralApex: { x: 44.0, y: 18.0 },
+	singleApex: { x: 44.0, y: 18.0 },
+	palatalApex: { x: 44.0, y: 18.0 },
 
-	// 1. Single Slender Root Monolith with Distal Apical Bend to the Left
 	rootMonolithPath:
-		"M 29.0,96.0 " +
-		"C 29.8,80.0 32.5,58.0 37.0,38.0 " +
-		"C 39.5,27.0 41.5,18.0 42.5,14.0 " +
-		"C 43.5,14.0 45.0,17.0 47.0,24.0 " +
-		"C 51.5,38.0 58.5,58.0 65.0,78.0 " +
-		"C 68.0,86.0 70.0,92.0 71.0,96.0 " +
-		"C 63.5,94.0 56.5,93.0 50.0,93.0 " +
-		"C 43.0,93.0 36.0,94.0 29.0,96.0 Z",
+		"M 33.0,115.0 " +
+		"C 34.0,92.0 36.2,64.0 39.2,40.0 " +
+		"C 40.5,29.0 41.8,20.5 43.0,18.4 " +
+		"C 43.8,17.8 45.2,17.8 46.2,18.6 " +
+		"C 48.8,21.0 52.8,30.0 56.5,44.0 " +
+		"C 62.0,66.0 66.0,92.0 67.0,115.0 " +
+		"C 61.0,107.2 55.5,104.0 50.0,104.0 " +
+		"C 44.5,104.0 39.0,107.2 33.0,115.0 Z",
 
-	// 2. Combined Root Silhouette for Clipping
 	combinedRootsSilhouette:
-		"M 29.0,96.0 " +
-		"C 29.8,80.0 32.5,58.0 37.0,38.0 " +
-		"C 39.5,27.0 41.5,18.0 42.5,14.0 " +
-		"C 43.5,14.0 45.0,17.0 47.0,24.0 " +
-		"C 51.5,38.0 58.5,58.0 65.0,78.0 " +
-		"C 68.0,86.0 70.0,92.0 71.0,96.0 " +
-		"C 63.5,94.0 56.5,93.0 50.0,93.0 " +
-		"C 43.0,93.0 36.0,94.0 29.0,96.0 Z",
+		"M 33.0,115.0 " +
+		"C 34.0,92.0 36.2,64.0 39.2,40.0 " +
+		"C 40.5,29.0 41.8,20.5 43.0,18.4 " +
+		"C 43.8,17.8 45.2,17.8 46.2,18.6 " +
+		"C 48.8,21.0 52.8,30.0 56.5,44.0 " +
+		"C 62.0,66.0 66.0,92.0 67.0,115.0 " +
+		"C 61.0,107.2 55.5,104.0 50.0,104.0 " +
+		"C 44.5,104.0 39.0,107.2 33.0,115.0 Z",
 
-	// 3. Longitudinal Developmental Grooves
-	mesialRadicularGroove: "M 64.0,92.0 C 59.0,72.0 53.0,48.0 46.0,24.0",
-	distalRadicularGroove: "M 35.0,92.0 C 36.5,72.0 39.0,48.0 42.0,24.0",
-	labialRootRidge: "M 50.0,93.0 C 48.5,68.0 46.0,42.0 43.5,16.0",
+	mesialRadicularGroove: "M 61.0,104.0 C 57.5,80.0 52.5,52.0 47.0,28.0",
+	distalRadicularGroove: "M 39.0,104.0 C 40.5,80.0 42.0,52.0 43.5,28.0",
+	centralRootRidge: "M 50.0,104.0 C 48.8,76.0 46.8,48.0 44.4,22.0",
 
 	saddleShadowPath: "",
 	trifurcationShadowPath: "",
 	mbCastShadowPath: "",
-	bifurcationCrotch: { x: 50.0, y: 96.0 },
+	bifurcationCrotch: { x: 50.0, y: 104.0 },
 
-	// 4. Clinical Periapical Apex (Single apex at 43.0, 14.0)
 	apices: [
-		{ id: "L", nameRu: "Верхушка латерального резца (загиб влево)", x: 43.0, y: 14.0, r: 12 },
+		{ id: "L", nameRu: "Верхушка бокового резца (дистальный изгиб)", x: 44.0, y: 18.0, r: 12 },
 	],
 } as const;

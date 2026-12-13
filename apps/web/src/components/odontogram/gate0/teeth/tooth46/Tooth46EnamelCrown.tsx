@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke, TOOTH_STROKE_WIDTH } from "../../toothNaturalPalette";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
 import { Tooth46OcclusalCusps } from "./Tooth46OcclusalCusps";
 import { TOOTH46_GEOMETRY } from "./tooth46GeometryConstants";
@@ -80,10 +81,10 @@ export const Tooth46EnamelCrown: React.FC<Tooth46EnamelCrownProps> = ({
 			<path
 				id={sid(`tooth${tNum}-crown-monolith`)}
 				d={crownPath}
-				fill={`url(#${sid("dente-enamel-porcelain")})`}
+				fill={`url(#${sid(isDark ? "dente-enamel-porcelain-dark" : "dente-enamel-porcelain")})`}
 				fillOpacity={crownOpacity}
-				stroke={stroke}
-				strokeWidth="0.8"
+				stroke={stroke ?? getToothStroke(isDark)}
+				strokeWidth={TOOTH_STROKE_WIDTH}
 				strokeLinejoin="round"
 				vectorEffect="non-scaling-stroke"
 			/>
@@ -94,6 +95,8 @@ export const Tooth46EnamelCrown: React.FC<Tooth46EnamelCrownProps> = ({
 					fill={`url(#${sid(isDark ? "dente-proximal-contour-dark" : "dente-proximal-contour")})`}
 					vectorEffect="non-scaling-stroke"
 				/>
+				<path d={crownPath} fill={`url(#${sid(isDark ? "dente-enamel-incisal-halo-dark" : "dente-enamel-incisal-halo")})`} pointerEvents="none" />
+				<path d={crownPath} fill={`url(#${sid(isDark ? "dente-enamel-specular-dark" : "dente-enamel-specular")})`} pointerEvents="none" />
 			</g>
 			<Tooth46OcclusalCusps
 				showCusps={showCusps}

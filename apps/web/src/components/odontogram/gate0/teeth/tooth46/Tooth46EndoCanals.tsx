@@ -49,20 +49,22 @@ export const Tooth46EndoCanals: React.FC<Tooth46EndoCanalsProps> = ({
 				/>
 			)}
 
-			{/* 3 Radicular Canals (MB, ML, D) Seamlessly Integrated with Chamber Floor */}
+			{/* 3 Radicular Canals (MB, ML, D) Clipped Strictly to Root Silhouette */}
 			{showCanals && (
 				<g id={sid(`tooth${tNum}-canals-tract`)}>
-					{p.canals.map((canal, idx) => (
-						<Tooth46SingleCanal
-							key={canal.id}
-							canal={canal}
-							showGuttaPercha={showGuttaPercha}
-							isNecrotic={isNecrotic}
-							isUnderfill={isUnderfill}
-							underfillData={pathGeo.underfill[idx]}
-							isUnifiedLumen={isUnified}
-						/>
-					))}
+					<g clipPath={`url(#${sid(`tooth${tNum}-root-clip`)})`}>
+						{p.canals.map((canal, idx) => (
+							<Tooth46SingleCanal
+								key={canal.id}
+								canal={canal}
+								showGuttaPercha={showGuttaPercha}
+								isNecrotic={isNecrotic}
+								isUnderfill={isUnderfill}
+								underfillData={pathGeo.underfill[idx]}
+								isUnifiedLumen={isUnified}
+							/>
+						))}
+					</g>
 
 					{/* Overfilled Apical Sealer Mushroom Puffs */}
 					{showGuttaPercha &&

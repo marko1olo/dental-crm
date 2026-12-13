@@ -27,12 +27,12 @@ export const Tooth46EndoShaders: React.FC = () => {
 				<stop offset="100%" stopColor="#991b1b" stopOpacity="1" />
 			</linearGradient>
 
-			{/* Devitalized Gangrenous Necrotic Pulp Chamber & Canals */}
+			{/* Devitalized Pulp Chamber & Canals (warm dry umber-amber, zero coal-black blotch) */}
 			<linearGradient id={sid("dente-pulp-necrotic")} x1="0" y1="0" x2="0" y2="1">
-				<stop offset="0%" stopColor="#44403c" stopOpacity="0.95" />
-				<stop offset="35%" stopColor="#292524" stopOpacity="0.98" />
-				<stop offset="70%" stopColor="#1c1917" stopOpacity="0.99" />
-				<stop offset="100%" stopColor="#0c0a09" stopOpacity="1" />
+				<stop offset="0%" stopColor="#D97706" stopOpacity="0.68" />
+				<stop offset="38%" stopColor="#B45309" stopOpacity="0.74" />
+				<stop offset="72%" stopColor="#92400E" stopOpacity="0.78" />
+				<stop offset="100%" stopColor="#78350F" stopOpacity="0.82" />
 			</linearGradient>
 
 			{/* Devitalized / Sealed Coronal Pulp Cavity Post-Endo (Clean Dentin Chamber) */}

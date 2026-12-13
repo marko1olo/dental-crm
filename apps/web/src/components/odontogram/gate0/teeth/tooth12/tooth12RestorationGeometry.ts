@@ -1,49 +1,41 @@
 /**
- * Orthopedic & Restoration Geometry for Upper Lateral Incisor 12
- * - Post entering slender lateral canal (apex 43.0, 14.0).
- * - Circular Chamfer finish line & 2mm Ferrule collar.
- * - Monolithic zirconia crown / aesthetic laminate veneer.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Orthopedic & Restoration Geometry for Upper Lateral Incisor 12 (Wheeler 2.0)
  */
 import { TOOTH12_GEOMETRY } from "./tooth12GeometryConstants";
 
 export const TOOTH12_RESTORATION_GEOMETRY = {
-	// 1. Zirconia Crown Outer Silhouette
 	zirconiaCrownPath: TOOTH12_GEOMETRY.crownMonolithPath,
 
-	// 2. Circular Chamfer Preparation Finish Line & 2mm Ferrule Collar
 	ferruleCollarPath:
-		"M 30.5,97.5 " +
-		"C 37.0,95.5 44.0,95.0 50.0,95.0 " +
-		"C 56.0,95.0 63.0,95.5 69.5,97.5 " +
-		"C 69.5,99.5 68.5,101.5 67.5,103.0 " +
-		"C 61.5,101.0 55.5,100.5 50.0,100.5 " +
-		"C 44.5,100.5 38.5,101.0 32.5,103.0 " +
-		"C 31.5,101.5 30.5,99.5 30.5,97.5 Z",
+		"M 33.0,115.0 " +
+		"C 39.0,107.2 44.5,104.0 50.0,104.0 " +
+		"C 55.5,104.0 61.0,107.2 67.0,115.0 " +
+		"C 66.2,117.4 65.4,119.4 64.4,121.0 " +
+		"C 59.5,113.8 54.8,110.8 50.0,110.8 " +
+		"C 45.2,110.8 40.5,113.8 35.6,121.0 " +
+		"C 34.6,119.4 33.8,117.4 33.0,115.0 Z",
 
-	// 3. Anatomical Core Build-up
 	coreBuildUpPath:
-		"M 33.0,101.0 " +
-		"C 32.0,108.0 32.5,118.0 38.0,124.0 " +
-		"C 43.5,126.5 50.0,126.5 55.5,125.0 " +
-		"C 61.5,121.0 66.0,113.0 67.0,101.0 " +
-		"C 61.5,102.5 55.5,103.0 50.0,103.0 " +
-		"C 44.5,103.0 38.5,102.5 33.0,101.0 Z",
+		"M 35.0,118.5 " +
+		"C 33.2,126.5 34.0,136.0 39.0,142.0 " +
+		"C 44.0,145.5 50.0,145.8 56.0,144.2 " +
+		"C 61.8,140.5 66.5,132.0 65.0,118.5 " +
+		"C 60.0,112.2 55.0,110.0 50.0,110.0 " +
+		"C 45.0,110.0 40.0,112.2 35.0,118.5 Z",
 
-	// 4. Slender Endodontic Post in Lateral Canal (Apex at 43.0, 14.0)
+	// Post spanning 2/3 of new curved lateral canal (Y=50..113)
 	lateralPostPath:
-		"M 45.0,40.0 " +
-		"L 47.5,40.0 " +
-		"C 47.5,60.0 48.5,80.0 51.0,98.0 " +
-		"L 48.5,98.0 " +
-		"C 46.5,80.0 45.5,60.0 45.0,40.0 Z",
+		"M 45.4,50.0 " +
+		"L 47.8,50.0 " +
+		"C 48.8,71.0 50.2,92.0 51.6,113.0 " +
+		"L 48.4,113.0 " +
+		"C 47.4,92.0 46.2,71.0 45.4,50.0 Z",
 
-	// Post retentive serrations
 	postSerrations: [
-		{ y: 50, x1: 45.5, x2: 47.8 },
-		{ y: 60, x1: 46.0, x2: 48.2 },
-		{ y: 70, x1: 46.5, x2: 48.8 },
-		{ y: 80, x1: 47.2, x2: 49.5 },
-		{ y: 90, x1: 48.0, x2: 50.2 },
+		{ y: 60, x1: 45.8, x2: 48.2 },
+		{ y: 72, x1: 46.4, x2: 48.8 },
+		{ y: 84, x1: 47.0, x2: 49.5 },
+		{ y: 96, x1: 47.6, x2: 50.3 },
+		{ y: 106, x1: 48.1, x2: 51.0 },
 	],
 } as const;

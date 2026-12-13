@@ -1,7 +1,7 @@
 /**
  * Anatomical Constants and Reference Geometry for Tooth 14 (Upper Right First Premolar)
- * Wheeler Ch. 9: Bifurcated roots (Buccal + Palatal) + angular crown (54px) + longer mesial cusp slope.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Wheeler 2.0: Ovoid crown with prominent buccal cusp + palatal cusp hint,
+ * parabolic CEJ (27..73, Y=115 -> 106, sag 9px), 2 distinct slender roots (ratio 1.70x).
  */
 import { TOOTH14_CUSPS, type Tooth14CuspDef } from "./tooth14CuspGeometry";
 import { TOOTH14_ROOTS_GEOMETRY } from "./tooth14RootsGeometry";
@@ -10,24 +10,30 @@ export type { Tooth14CuspDef } from "./tooth14CuspGeometry";
 export { TOOTH14_ROOTS_GEOMETRY } from "./tooth14RootsGeometry";
 
 export const TOOTH14_GEOMETRY = {
-	viewBox: "0 0 100 170",
+	viewBox: "0 0 100 218",
 	crownMonolithPath:
-		"M 23.5,96.0 C 22.0,105.0 20.5,118.0 21.5,126.0 C 22.5,131.0 24.0,135.0 51.5,152.0 " +
-		"C 70.0,141.0 75.5,134.0 77.5,126.0 C 79.0,118.0 78.0,105.0 76.5,96.0 " +
-		"C 68.0,94.0 59.0,93.5 50.0,93.5 C 41.0,93.5 32.0,94.0 23.5,96.0 Z",
+		"M 27.0,115.0 " +
+		"C 23.0,124.0 21.0,134.5 22.5,143.5 " +
+		"C 24.0,149.5 34.0,157.5 51.5,163.0 " +
+		"C 66.5,157.5 75.5,149.5 77.5,142.5 " +
+		"C 79.0,133.5 77.0,123.5 73.0,115.0 " +
+		"C 65.5,108.5 57.8,106.0 50.0,106.0 " +
+		"C 42.2,106.0 34.5,108.5 27.0,115.0 Z",
 	crownMonolithPathWithAbfraction:
-		"M 23.5,96.0 L 23.5,96.5 L 28.0,99.2 L 22.0,102.8 " +
-		"C 22.0,105.0 20.5,118.0 21.5,126.0 C 22.5,131.0 24.0,135.0 51.5,152.0 " +
-		"C 70.0,141.0 75.5,134.0 77.5,126.0 C 79.0,118.0 78.0,105.0 76.5,96.0 " +
-		"C 68.0,94.0 59.0,93.5 50.0,93.5 C 41.0,93.5 32.0,94.0 23.5,96.0 Z",
-	// Roots
+		"M 27.0,115.0 L 27.2,116.0 L 31.5,118.8 L 25.0,122.0 " +
+		"C 22.5,129.0 21.0,136.5 22.5,143.5 " +
+		"C 24.0,149.5 34.0,157.5 51.5,163.0 " +
+		"C 66.5,157.5 75.5,149.5 77.5,142.5 " +
+		"C 79.0,133.5 77.0,123.5 73.0,115.0 " +
+		"C 65.5,108.5 57.8,106.0 50.0,106.0 " +
+		"C 42.2,106.0 34.5,108.5 27.0,115.0 Z",
 	palatalRootPath: TOOTH14_ROOTS_GEOMETRY.palatalRootPath,
 	buccalRootsMonolithPath: TOOTH14_ROOTS_GEOMETRY.buccalRootMonolithPath,
 	rootMonolithPath: TOOTH14_ROOTS_GEOMETRY.buccalRootMonolithPath,
 	combinedRootsSilhouette: TOOTH14_ROOTS_GEOMETRY.combinedRootsSilhouette,
 	saddleShadowPath: TOOTH14_ROOTS_GEOMETRY.saddleShadowPath,
-	cejPath: "M 23.5,96.0 C 32.0,94.0 41.0,93.5 50.0,93.5 C 59.0,93.5 68.0,94.0 76.5,96.0",
-	cejCurve: "M 23.5,96.0 C 32.0,94.0 41.0,93.5 50.0,93.5 C 59.0,93.5 68.0,94.0 76.5,96.0",
+	cejPath: "M 27.0,115.0 C 34.5,108.5 42.2,106.0 50.0,106.0 C 57.8,106.0 65.5,108.5 73.0,115.0",
+	cejCurve: "M 27.0,115.0 C 34.5,108.5 42.2,106.0 50.0,106.0 C 57.8,106.0 65.5,108.5 73.0,115.0",
 	mbCastShadowPath: "",
 	trifurcationShadowPath: "",
 	bifurcationShadowPath: TOOTH14_ROOTS_GEOMETRY.saddleShadowPath,
@@ -40,28 +46,28 @@ export const TOOTH14_GEOMETRY = {
 	singleApex: TOOTH14_ROOTS_GEOMETRY.buccalApex,
 	apices: TOOTH14_ROOTS_GEOMETRY.apices,
 	buccalCervicalRidge:
-		"M 23.5,96.0 C 27.5,102.0 38.0,107.0 50.0,107.0 C 62.0,107.0 72.5,102.0 76.5,96.0 C 67.0,97.5 33.0,97.5 23.5,96.0 Z",
-	cervicalRidgeHighlight: "M 25.0,98.0 C 29.5,103.0 39.0,106.0 50.0,106.0 C 61.0,106.0 70.5,103.0 75.0,98.0",
+		"M 27.0,115.0 C 32.0,120.5 40.5,123.5 50.0,123.5 C 59.5,123.5 68.0,120.5 73.0,115.0 C 65.5,111.0 57.8,109.0 50.0,109.0 C 42.2,109.0 34.5,111.0 27.0,115.0 Z",
+	cervicalRidgeHighlight: "M 28.5,116.5 C 34.5,112.0 42.0,110.5 50.0,110.5 C 58.0,110.5 65.5,112.0 71.5,116.5",
 	fissures: {
-		centralGroove: "M 51.5,152.0 C 51.2,142.0 51.0,132.0 50.5,124.0",
-		sulcusMesialis: "M 23.5,133.0 C 31.0,141.0 41.0,148.0 51.5,152.0",
-		sulcusDistalis: "M 51.5,152.0 C 61.0,148.0 69.0,142.0 76.5,135.0",
-		mesialPit: { cx: 36.0, cy: 140.0, r: 0.95 },
-		distalPit: { cx: 66.5, cy: 138.0, r: 0.95 },
+		centralGroove: "M 51.5,163.0 C 51.2,152.0 51.0,141.0 50.5,132.0",
+		sulcusMesialis: "M 22.5,143.5 C 31.0,151.5 41.0,158.5 51.5,163.0",
+		sulcusDistalis: "M 51.5,163.0 C 61.5,158.5 70.5,151.5 77.5,142.5",
+		mesialPit: { cx: 36.0, cy: 150.0, r: 0.95 },
+		distalPit: { cx: 66.5, cy: 148.0, r: 0.95 },
 	},
 	fissuresMaxillary: [
-		{ id: "mesial-depression", d: "M 36.0,140.0 C 35.0,132.0 34.5,124.0 35.5,118.0" },
-		{ id: "distal-depression", d: "M 66.5,138.0 C 67.5,130.0 68.0,123.0 67.0,118.0" },
-		{ id: "occlusal-sulcus", d: "M 42.0,147.0 C 47.0,149.5 52.0,150.0 57.0,148.5" },
+		{ id: "mesial-depression", d: "M 36.0,150.0 C 35.0,142.0 34.5,134.0 35.5,127.0" },
+		{ id: "distal-depression", d: "M 66.5,148.0 C 67.5,140.0 68.0,133.0 67.0,127.0" },
+		{ id: "occlusal-sulcus", d: "M 42.0,157.5 C 47.0,160.0 52.0,160.5 57.0,159.0" },
 	],
 	fissuresY5: [
-		{ id: "mesial-depression", d: "M 36.0,140.0 C 35.0,132.0 34.5,124.0 35.5,118.0" },
-		{ id: "distal-depression", d: "M 66.5,138.0 C 67.5,130.0 68.0,123.0 67.0,118.0" },
-		{ id: "occlusal-sulcus", d: "M 42.0,147.0 C 47.0,149.5 52.0,150.0 57.0,148.5" },
+		{ id: "mesial-depression", d: "M 36.0,150.0 C 35.0,142.0 34.5,134.0 35.5,127.0" },
+		{ id: "distal-depression", d: "M 66.5,148.0 C 67.5,140.0 68.0,133.0 67.0,127.0" },
+		{ id: "occlusal-sulcus", d: "M 42.0,157.5 C 47.0,160.0 52.0,160.5 57.0,159.0" },
 	],
 	cusps: TOOTH14_CUSPS,
 	endoCanals: [
-		{ id: "B", nameRu: "Щечный корневой канал", apex: { x: 44.0, y: 12.0 } },
-		{ id: "P", nameRu: "Нёбный корневой канал", apex: { x: 54.5, y: 10.5 } },
+		{ id: "B", nameRu: "Щечный корневой канал", apex: TOOTH14_ROOTS_GEOMETRY.buccalApex },
+		{ id: "P", nameRu: "Нёбный корневой канал", apex: TOOTH14_ROOTS_GEOMETRY.palatalApex },
 	],
 } as const;

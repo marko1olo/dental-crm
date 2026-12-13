@@ -29,13 +29,13 @@ describe("Tooth47 Wheeler Ch. 11 Second Mandibular Molar Anatomical Invariants",
 		assert.equal(TOOTH47_GEOMETRY.foramenCaecum.cx, 50);
 	});
 
-	it("models tighter, parallel roots with apex distance strictly narrower than Tooth 46 (34px vs 56px)", () => {
+	it("models tighter, parallel roots with apex distance strictly narrower than Tooth 46 (34px vs 48px)", () => {
 		const m = TOOTH47_GEOMETRY.mesialApex;
 		const d = TOOTH47_GEOMETRY.distalApex;
 		const apexDistance = Math.abs(d.x - m.x);
 		assert.equal(apexDistance, 34);
-		// Wheeler invariant: second molar furcation is deeper/lower than first molar
-		assert.equal(TOOTH47_GEOMETRY.furcationApex.y, 104);
+		// Wheeler 2.0: furcation at 33% of root length (Y=92)
+		assert.equal(TOOTH47_GEOMETRY.furcationApex.y, 92);
 	});
 
 	it("defines exactly 3 radicular canals (MB, ML, D) inside 2 parallel roots", () => {

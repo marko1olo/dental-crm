@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke } from "../../toothNaturalPalette";
 import type { Tooth46ContainerProps } from "../../tooth46Types";
 import { Tooth46CariesOverlay } from "./Tooth46CariesOverlay";
 import { Tooth46EnamelCrown } from "./Tooth46EnamelCrown";
@@ -26,7 +27,7 @@ export const Tooth46Container: React.FC<Tooth46ContainerProps> = ({
 	if (showBadge === false) a.showBadge = false;
 	const num = toothNumber ?? 46;
 	const isFlipped = isFlippedProp ?? (num >= 21 && num <= 38);
-	const stroke = isDark ? "rgba(203, 213, 225, 0.70)" : "rgba(71, 85, 105, 0.45)";
+	const stroke = getToothStroke(isDark);
 	const isEndo = Boolean(a.canals || a.pulp);
 	const noCrown = Boolean(a.implant && (a.implantStage === "pure" || a.implantStage === "healing_abutment"));
 	const cariesType = a.cariesType ?? "class1";

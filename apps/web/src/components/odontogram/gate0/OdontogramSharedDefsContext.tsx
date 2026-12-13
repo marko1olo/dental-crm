@@ -1,11 +1,11 @@
 /**
- * OdontogramSharedDefsContext.tsx — Контекст глобальных SVG-шейдеров Wheeler 2.5D.
- * Позволяет выносить 250+ дублирующихся <linearGradient>/<radialGradient>/<filter>
- * из 32/52 <svg>-элементов челюсти в один корневой <defs> в WheelerToothArch,
- * сохраняя 100% автономность рендера для одиночных зубов и unit-тестов.
+ * OdontogramSharedDefsContext.tsx — Контекст глобальных SVG-шейдеров Wheeler 2.0 (Wave W57A).
+ * Единый SSOT всех тёплых градиентов VITA A1/A2, молочных BL4/B1, матового цемента корней,
+ * Rim Bounce Light и мягкого перехода CEJ — 0 локальных дублей, 0 голубого пластика.
  */
 
 import React, { createContext, useContext } from "react";
+import { TOOTH_NATURAL_PALETTE, type GradientStopSpec } from "./toothNaturalPalette";
 import { ToothAnteriorShaders } from "./ToothAnteriorShaders";
 import { Tooth46CariesShaders } from "./Tooth46CariesShaders";
 import { Tooth46CrownShaders } from "./Tooth46CrownShaders";
@@ -39,67 +39,128 @@ export function scopeOdontogramId(prefix: string, id: string): string {
 	return prefix ? `${prefix}-${id}` : id;
 }
 
+function renderStops(stops: readonly GradientStopSpec[]): React.ReactNode {
+	return stops.map((s) => (
+		<stop key={`${s.offset}-${s.color}`} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+	));
+}
+
 export const OdontogramBaseToothShaders: React.FC = () => {
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
+	const p = TOOTH_NATURAL_PALETTE;
 	return (
 		<>
-			<radialGradient id={sid("dente-furcation-shadow")} cx="50%" cy="30%" r="55%">
-				<stop offset="0%" stopColor="#334155" stopOpacity="0.45" />
-				<stop offset="60%" stopColor="#475569" stopOpacity="0.15" />
-				<stop offset="100%" stopColor="#64748b" stopOpacity="0" />
+			{/* Warm umber furcation & fossa shadows */}
+			<radialGradient id={sid("dente-furcation-shadow")} cx="50%" cy="32%" r="55%">
+				{renderStops(p.furcationShadow)}
 			</radialGradient>
 
-			<linearGradient id={sid("dente-enamel-porcelain")} x1="0" y1="0" x2="1" y2="1">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-				<stop offset="30%" stopColor="#f8fafc" stopOpacity="0.98" />
-				<stop offset="70%" stopColor="#f1f5f9" stopOpacity="0.95" />
-				<stop offset="100%" stopColor="#dbeafe" stopOpacity="0.92" />
-			</linearGradient>
-
-			<linearGradient id={sid("dente-root-dentin")} x1="0" y1="0" x2="1" y2="0.3">
-				<stop offset="0%" stopColor="#faf6ef" stopOpacity="1" />
-				<stop offset="25%" stopColor="#f2e6d6" stopOpacity="1" />
-				<stop offset="55%" stopColor="#e5d0b9" stopOpacity="1" />
-				<stop offset="85%" stopColor="#d2b390" stopOpacity="1" />
-				<stop offset="100%" stopColor="#b6946e" stopOpacity="1" />
-			</linearGradient>
-
-			<linearGradient id={sid("dente-root-sulcus-shadow")} x1="0" y1="0" x2="1" y2="0">
-				<stop offset="0%" stopColor="#8c6b46" stopOpacity="0.0" />
-				<stop offset="50%" stopColor="#735230" stopOpacity="0.22" />
-				<stop offset="100%" stopColor="#8c6b46" stopOpacity="0.0" />
-			</linearGradient>
-
-			<linearGradient id={sid("dente-root-sulcus-shadow-dark")} x1="0" y1="0" x2="1" y2="0">
-				<stop offset="0%" stopColor="#0f172a" stopOpacity="0.0" />
-				<stop offset="50%" stopColor="#020617" stopOpacity="0.38" />
-				<stop offset="100%" stopColor="#0f172a" stopOpacity="0.0" />
-			</linearGradient>
-
 			<linearGradient id={sid("dente-fossa-shadow")} x1="0" y1="0" x2="0" y2="1">
-				<stop offset="0%" stopColor="#334155" stopOpacity="0.30" />
-				<stop offset="60%" stopColor="#475569" stopOpacity="0.15" />
-				<stop offset="100%" stopColor="#64748b" stopOpacity="0.0" />
+				{renderStops(p.fossaShadow)}
 			</linearGradient>
 
-			<linearGradient id={sid("dente-cervical-ridge")} x1="0" y1="0" x2="0" y2="1">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
-				<stop offset="60%" stopColor="#fef3c7" stopOpacity="0.25" />
-				<stop offset="100%" stopColor="#f8fafc" stopOpacity="0.05" />
+			{/* Natural VITA A1/A2 Enamel — Lower Arch (incisal top -> cervical bottom) */}
+			<linearGradient id={sid("dente-enamel-porcelain")} x1="0.15" y1="0" x2="0.85" y2="1">
+				{renderStops(p.enamelLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-enamel-porcelain-dark")} x1="0.15" y1="0" x2="0.85" y2="1">
+				{renderStops(p.enamelDark)}
 			</linearGradient>
 
-			<linearGradient id={sid("dente-cervical-ridge-dark")} x1="0" y1="0" x2="0" y2="1">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="0.25" />
-				<stop offset="60%" stopColor="#94a3b8" stopOpacity="0.12" />
-				<stop offset="100%" stopColor="#0f172a" stopOpacity="0.02" />
+			{/* Natural VITA A1/A2 Enamel — Upper Arch (incisal bottom -> cervical top) */}
+			<linearGradient id={sid("dente-enamel-porcelain-upper")} x1="0.15" y1="1" x2="0.85" y2="0">
+				{renderStops(p.enamelLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-enamel-porcelain-upper-dark")} x1="0.15" y1="1" x2="0.85" y2="0">
+				{renderStops(p.enamelDark)}
+			</linearGradient>
+
+			{/* Pediatric Milky-White BL4/B1 Enamel */}
+			<linearGradient id={sid("dente-enamel-pediatric")} x1="0.2" y1="0" x2="0.8" y2="1">
+				{renderStops(p.enamelPediatricLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-enamel-pediatric-dark")} x1="0.2" y1="0" x2="0.8" y2="1">
+				{renderStops(p.enamelPediatricDark)}
+			</linearGradient>
+
+			{/* Matte Warm Ivory Root Cementum / Dentin */}
+			<linearGradient id={sid("dente-root-dentin")} x1="0" y1="0" x2="1" y2="0.28">
+				{renderStops(p.rootDentinLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-root-dentin-dark")} x1="0" y1="0" x2="1" y2="0.28">
+				{renderStops(p.rootDentinDark)}
+			</linearGradient>
+
+			{/* Recessed Palatal Root Depth Shading */}
+			<linearGradient id={sid("dente-root-palatal-dentin")} x1="0" y1="0" x2="1" y2="0.28">
+				{renderStops(p.rootPalatalLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-root-palatal-dentin-dark")} x1="0" y1="0" x2="1" y2="0.28">
+				{renderStops(p.rootPalatalDark)}
+			</linearGradient>
+
+			{/* CEJ Feather Blend (dissolves sharp crown-root seam) */}
+			<linearGradient id={sid("dente-cej-feather-blend")} x1="0" y1="0" x2="0" y2="1">
+				{renderStops(p.cejFeatherLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-cej-feather-blend-dark")} x1="0" y1="0" x2="0" y2="1">
+				{renderStops(p.cejFeatherDark)}
+			</linearGradient>
+
+			{/* Incisal Opalescence Halo (translucent pearly edge on final 14%) */}
+			<linearGradient id={sid("dente-enamel-incisal-halo")} x1="0" y1="0" x2="0" y2="1">
+				{renderStops(p.incisalHaloLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-enamel-incisal-halo-dark")} x1="0" y1="0" x2="0" y2="1">
+				{renderStops(p.incisalHaloDark)}
+			</linearGradient>
+			<linearGradient id={sid("dente-enamel-incisal-halo-upper")} x1="0" y1="1" x2="0" y2="0">
+				{renderStops(p.incisalHaloLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-enamel-incisal-halo-upper-dark")} x1="0" y1="1" x2="0" y2="0">
+				{renderStops(p.incisalHaloDark)}
+			</linearGradient>
+
+			{/* Wet Softbox Specular Highlight on Convex Enamel (contrasts matte root) */}
+			<linearGradient id={sid("dente-enamel-specular")} x1="0.1" y1="0" x2="0.85" y2="0.35">
+				{renderStops(p.enamelSpecularLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-enamel-specular-dark")} x1="0.1" y1="0" x2="0.85" y2="0.35">
+				{renderStops(p.enamelSpecularDark)}
+			</linearGradient>
+
+			{/* Root Sulcus Longitudinal Shadow */}
+			<linearGradient id={sid("dente-root-sulcus-shadow")} x1="0" y1="0" x2="1" y2="0">
+				<stop offset="0%" stopColor="#8A6B44" stopOpacity="0.0" />
+				<stop offset="50%" stopColor="#735230" stopOpacity="0.20" />
+				<stop offset="100%" stopColor="#8A6B44" stopOpacity="0.0" />
+			</linearGradient>
+			<linearGradient id={sid("dente-root-sulcus-shadow-dark")} x1="0" y1="0" x2="1" y2="0">
+				<stop offset="0%" stopColor="#2A1F14" stopOpacity="0.0" />
+				<stop offset="50%" stopColor="#1B130B" stopOpacity="0.34" />
+				<stop offset="100%" stopColor="#2A1F14" stopOpacity="0.0" />
+			</linearGradient>
+
+			{/* Cervical Ridge Warm Subsurface Glow (anchored strictly at cervical neck) */}
+			<linearGradient id={sid("dente-cervical-ridge")} x1="0" y1="1" x2="0" y2="0">
+				{renderStops(p.cervicalRidgeLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-cervical-ridge-dark")} x1="0" y1="1" x2="0" y2="0">
+				{renderStops(p.cervicalRidgeDark)}
+			</linearGradient>
+			<linearGradient id={sid("dente-cervical-ridge-upper")} x1="0" y1="0" x2="0" y2="1">
+				{renderStops(p.cervicalRidgeLight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-cervical-ridge-upper-dark")} x1="0" y1="0" x2="0" y2="1">
+				{renderStops(p.cervicalRidgeDark)}
 			</linearGradient>
 
 			<linearGradient id={sid("dente-ridge-highlight")} x1="0" y1="0" x2="0" y2="1">
-				<stop offset="0%" stopColor="#ffffff" stopOpacity="0.90" />
-				<stop offset="40%" stopColor="#f8fafc" stopOpacity="0.55" />
-				<stop offset="75%" stopColor="#cbd5e1" stopOpacity="0.15" />
-				<stop offset="100%" stopColor="#cbd5e1" stopOpacity="0.0" />
+				{renderStops(p.ridgeHighlight)}
+			</linearGradient>
+			<linearGradient id={sid("dente-ridge-highlight-dark")} x1="0" y1="0" x2="0" y2="1">
+				{renderStops(p.ridgeHighlightDark)}
 			</linearGradient>
 		</>
 	);

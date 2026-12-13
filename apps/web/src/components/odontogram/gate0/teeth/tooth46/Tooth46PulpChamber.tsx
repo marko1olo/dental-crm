@@ -47,7 +47,7 @@ export const Tooth46PulpChamber: React.FC<Tooth46PulpChamberProps> = ({
 				: "dente-pulp-vital")})`;
 
 	const chamberStroke = isNecrotic
-		? "rgba(68, 64, 60, 0.85)"
+		? "rgba(146, 64, 14, 0.72)"
 		: isPulpitis
 			? "#ef4444"
 			: isObturated
@@ -80,7 +80,7 @@ export const Tooth46PulpChamber: React.FC<Tooth46PulpChamberProps> = ({
 				fill="none"
 				stroke={
 					isNecrotic
-						? "rgba(28, 25, 23, 0.90)"
+						? "rgba(120, 53, 15, 0.65)"
 						: isPulpitis
 							? "rgba(153, 27, 27, 0.80)"
 							: isObturated

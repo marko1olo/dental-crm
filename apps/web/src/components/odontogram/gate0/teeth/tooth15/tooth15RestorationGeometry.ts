@@ -1,57 +1,48 @@
 /**
- * Anatomical Restoration & Prosthetic Geometry for Upper Right Second Premolar 15
- * Post & Core in single central canal, Ferrule, Chamfer, Milled Zirconia Crown, Inlay/Onlay.
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Anatomical Restoration & Prosthetic Geometry for Upper Right Second Premolar 15 (Wheeler 2.0)
  */
+import { TOOTH15_GEOMETRY } from "./tooth15GeometryConstants";
 
 export const TOOTH15_RESTORATION_GEOMETRY = {
-	// 1. Natural Prepared Ferrule Collar (1.5-2mm dentin band above/below CEJ)
 	ferruleCollar:
-		"M 24.5,96 C 23.5,98.5 25.0,100.5 27.0,101.5 " +
-		"C 38,100.5 50,100.0 73.0,101.5 " +
-		"C 75.0,100.5 76.5,98.5 75.5,96 " +
-		"C 67,94 50,93.5 24.5,96 Z",
-	chamferMarginLine: "M 27.0,101.5 C 38,100.2 50,99.8 73.0,101.5",
+		"M 27.0,115.0 C 26.2,117.5 27.5,119.5 29.5,120.5 " +
+		"C 38.5,114.5 44.5,112.2 50.0,112.2 C 55.5,112.2 61.5,114.5 70.5,120.5 " +
+		"C 72.5,119.5 73.8,117.5 73.0,115.0 " +
+		"C 65.5,108.5 57.8,106.0 50.0,106.0 C 42.2,106.0 34.5,108.5 27.0,115.0 Z",
+	chamferMarginLine: "M 29.5,120.5 C 38.5,114.5 44.5,112.2 50.0,112.2 C 55.5,112.2 61.5,114.5 70.5,120.5",
 
-	// 2. Post & Core (Single central post + Anatomical prepared stump)
 	postCore: {
-		// Conical fiber post centered in single canal (Y=35..100.5)
+		// Post spanning 2/3 of central canal (Y=50..113)
 		palatalShaft:
-			"M 49.5,35 L 51.5,35 " +
-			"C 51.6,56 51.8,78 51.8,100.5 L 48.2,100.5 " +
-			"C 48.4,78 48.8,56 49.5,35 Z",
+			"M 48.0,50.0 L 50.6,50.0 " +
+			"C 51.0,71.0 51.4,92.0 51.8,113.0 L 48.2,113.0 " +
+			"C 48.0,92.0 48.0,71.0 48.0,50.0 Z",
 		mesialPin: "",
-		// Anatomical prepared premolar stump (6-8° convergence, central crest)
 		coreStump:
-			"M 28.5,101.5 C 30.0,110 32.5,120 37.0,128 " +
-			"C 39.0,131 44.0,132.5 50.0,132.5 C 56.0,132.5 61.0,131 63.0,128 " +
-			"C 67.5,120 70.0,110 71.5,101.5 C 60.0,100.5 50.0,100.0 28.5,101.5 Z",
+			"M 30.0,120.0 C 31.0,128.5 33.5,137.0 38.0,143.5 " +
+			"C 40.5,146.5 45.0,148.0 50.0,148.0 C 55.0,148.0 59.5,146.5 62.0,143.5 " +
+			"C 66.5,137.0 69.0,128.5 70.0,120.0 C 61.5,114.5 55.5,112.2 50.0,112.2 C 44.5,112.2 38.5,114.5 30.0,120.0 Z",
 	},
 
-	// 3. Milled Anatomical Zirconia Crown Details (Reflecting Tooth 15 contours)
-	crownShell:
-		"M 24.5,96 C 22.5,104 21.0,118 22.5,130 C 24.0,140 28.5,147 50.0,151 " +
-		"C 71.5,147 76.0,140 77.5,130 C 79.0,118 77.5,104 75.5,96 " +
-		"C 67,94 58,93.5 50,93.5 C 42,93.5 33,94 24.5,96 Z",
+	crownShell: TOOTH15_GEOMETRY.crownMonolithPath,
 	cervicalShoulder:
-		"M 24.5,96 C 33,94 50,93.5 75.5,96 C 67,96.5 50,96 24.5,96 Z",
+		"M 27.0,115.0 C 34.5,108.5 42.2,106.0 50.0,106.0 C 57.8,106.0 65.5,108.5 73.0,115.0 " +
+		"C 65.5,112.0 57.8,109.8 50.0,109.8 C 42.2,109.8 34.5,112.0 27.0,115.0 Z",
 	glazeHighlights: [
-		{ id: "buccal_crest", d: "M 42,148 C 47,150.5 53,150.5 58,148" },
-		{ id: "equator", d: "M 32,118 C 42,119.5 58,119.5 68,118" },
+		{ id: "buccal_crest", d: "M 42,158 C 47,160.5 53,160.5 58,158" },
+		{ id: "equator", d: "M 32,130 C 42,132 58,132 68,130" },
 	],
 	milledFissures: [
-		{ id: "central_ridge", d: "M 50,151 C 50,140 50,128 50,116" },
+		{ id: "central_ridge", d: "M 50,162 C 50,150 50,138 50,126" },
 	],
-
-	// 4. Inlay / Onlay / Composite Restorations
 	compositeFilling:
-		"M 33,136 C 38,138 44,142 50,144 C 56,142 62,138 67,136 " +
-		"C 65,143 58,148 50,151 C 42,148 35,143 33,136 Z",
+		"M 33,146 C 38,148 44,152 50,154 C 56,152 62,148 67,146 " +
+		"C 65,153 58,159 50,162 C 42,159 35,153 33,146 Z",
 	inlay:
-		"M 36,138 C 42,140 46,143 50,143 C 54,143 58,140 64,138 " +
-		"C 62,144 57,146 50,146 C 43,146 38,144 36,138 Z",
+		"M 36,148 C 42,150 46,153 50,153 C 54,153 58,150 64,148 " +
+		"C 62,154 57,157 50,157 C 43,157 38,154 36,148 Z",
 	onlay:
-		"M 24.5,132 C 30,139 38,146 50,151 C 62,146 70,139 75.5,132 " +
-		"C 70,130 63,133 50,132 C 37,133 30,130 24.5,132 Z",
-	abfractionDefect: "M 24.5,96 L 29,99.2 L 23.0,102.8 C 23.8,99.5 24.2,97.5 24.5,96 Z",
+		"M 24.5,143 C 30,150 38,157 50,162 C 62,157 70,150 75.5,143 " +
+		"C 70,141 63,144 50,143 C 37,144 30,141 24.5,143 Z",
+	abfractionDefect: "M 27.0,115.0 L 31.5,118.8 L 25.0,122.0 C 25.8,118.8 26.5,116.5 27.0,115.0 Z",
 } as const;

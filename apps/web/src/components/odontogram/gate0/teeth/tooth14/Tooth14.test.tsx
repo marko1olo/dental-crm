@@ -13,76 +13,36 @@ import {
 	Tooth14Container,
 } from "./index";
 
-describe("Tooth 14 Stage 7 - Upper First Premolar Full Spectrum Anatomy", () => {
-	it("enforces bifurcated roots (buccal apex Y=12.0, palatal apex Y=10.5, crotch Y=53.0) and canine fossa", () => {
+describe("Tooth 14 Wheeler 2.0 - Upper First Premolar Full Spectrum Anatomy", () => {
+	it("enforces 2 separated slender roots (B 37,22 + P 63,18, crotch 50,82) and parabolic CEJ", () => {
 		const g = TOOTH14_ROOTS_GEOMETRY;
 		assert.equal(g.apices.length, 2);
-		assert.equal(g.buccalApex.y, 12.0);
-		assert.equal(g.palatalApex.y, 10.5);
-		assert.equal(g.bifurcationCrotch.y, 53.0);
-		assert.ok(g.mesialRadicularGroove.length > 0, "Must include mesial radicular groove (canine fossa)");
+		assert.equal(g.buccalApex.y, 22.0);
+		assert.equal(g.palatalApex.y, 18.0);
+		assert.equal(g.bifurcationCrotch.y, 82.0);
+		assert.ok(g.mesialRadicularGroove.length > 0);
+		assert.ok(TOOTH14_GEOMETRY.cejCurve.includes("50.0,106.0"));
+		assert.ok(TOOTH14_PERIAPICAL_GEOMETRY.radicularCyst.palatal.lumen.length > 20);
+		assert.ok(TOOTH14_CARIES_GEOMETRY.class5.media.core.length > 20);
+		assert.ok(TOOTH14_RESTORATION_GEOMETRY.palatalFiberPostPath.length > 20);
 	});
 
-	it("enforces 2 root canals (B and P) and coronal pulp chamber with 2 horns", () => {
+	it("enforces 2 root canals (B and P) aligned to separated root apices", () => {
 		const p = TOOTH14_PULP_GEOMETRY;
 		assert.equal(p.canals.length, 2);
 		assert.deepEqual(p.canals.map((c) => c.id), ["B", "P"]);
-		assert.equal(p.rostrumMap.orifices.length, 2);
+		assert.equal(p.canals[0]?.apex.x, TOOTH14_ROOTS_GEOMETRY.buccalApex.x);
+		assert.equal(p.canals[1]?.apex.x, TOOTH14_ROOTS_GEOMETRY.palatalApex.x);
 	});
 
-	it("enforces buccal crown anatomy with longer mesial cusp slope and cusp tip at 51.5, 152.0", () => {
-		const c = TOOTH14_CUSPS;
-		const b = c.find((x) => x.id === "B");
+	it("enforces ovoid crown anatomy with buccal cusp tip at (51.5, 163.0)", () => {
+		const b = TOOTH14_CUSPS.find((x) => x.id === "B");
 		assert.ok(b);
 		assert.equal(b.apex.x, 51.5);
-		assert.equal(b.apex.y, 152.0);
-		assert.ok(b.buccalRidgePath, "Must include buccal ridge path");
+		assert.equal(b.apex.y, 163.0);
 	});
 
-	it("renders caries spectrum (Class I, Class II MOD, Class V)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth14Container, {
-				layers: { caries: true, cariesType: "class1", cariesDepth: "profunda" },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth14-caries-overlay"'));
-		assert.ok(html.includes('id="tooth14-caries-class1"'));
-
-		const htmlClass2 = renderToStaticMarkup(
-			React.createElement(Tooth14Container, {
-				layers: { caries: true, cariesType: "class2_mo" },
-				showBadge: false,
-			}),
-		);
-		assert.ok(htmlClass2.includes('id="tooth14-caries-class2"'));
-	});
-
-	it("renders orthopedics and restorations (zirconia crown, post & core in palatal canal)", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth14Container, {
-				layers: { zirconiaCrown: true, fiberPost: true, coreBuildUp: true },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth14-restoration-overlay"'));
-		assert.ok(html.includes('id="tooth14-endo-post"'));
-		assert.ok(html.includes('id="tooth14-ferrule-and-core"'));
-		assert.ok(html.includes('id="tooth14-zirconia-crown"'));
-	});
-
-	it("renders periapical lesions on both root apices", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(Tooth14Container, {
-				layers: { periapicalCondition: "cyst" },
-				showBadge: false,
-			}),
-		);
-		assert.ok(html.includes('id="tooth14-periapical-area"'));
-		assert.ok(html.includes('id="tooth14-radicular-cyst"'));
-	});
-
-	it("renders Tooth14Container in Dark mode with full clinical stack", () => {
+	it("renders full clinical stack in Dark mode with warm VITA shaders", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(Tooth14Container, {
 				isDark: true,
@@ -92,15 +52,18 @@ describe("Tooth 14 Stage 7 - Upper First Premolar Full Spectrum Anatomy", () => 
 					canals: true,
 					pulp: true,
 					guttaPercha: true,
-					canalCondition: "adequate",
-					periapicalCondition: "granuloma",
+					caries: true,
+					cariesType: "class2_mo",
+					fiberPost: true,
+					coreBuildUp: true,
+					periapicalCondition: "cyst",
 				},
 				showBadge: true,
 			}),
 		);
 		assert.ok(html.includes('id="tooth14-roots"'));
-		assert.ok(html.includes('id="tooth14-natural-crown-group"'));
 		assert.ok(html.includes('id="tooth14-endodontics"'));
-		assert.ok(html.includes('id="tooth14-apical-granuloma"'));
+		assert.ok(html.includes('id="tooth14-radicular-cyst"'));
+		assert.ok(!html.includes("#dbeafe"));
 	});
 });

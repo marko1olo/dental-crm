@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke } from "../../toothNaturalPalette";
 import { Tooth11ShaderDefs } from "./Tooth11ShaderDefs";
 import { Tooth11Roots } from "./Tooth11Roots";
 import { Tooth11EnamelCrown } from "./Tooth11EnamelCrown";
@@ -39,7 +40,7 @@ export const Tooth11Container: React.FC<Tooth11ContainerProps> = ({
 	if (showBadge === false) a.showBadge = false;
 	const num = toothNumber ?? 11;
 	const isFlipped = isFlippedProp ?? (num >= 21 && num <= 38);
-	const stroke = isDark ? "rgba(203, 213, 225, 0.70)" : "rgba(71, 85, 105, 0.45)";
+	const stroke = getToothStroke(isDark);
 	const isEndo = Boolean(a.canals || a.pulp);
 	const noCrown = Boolean(a.implant && (a.implantStage === "pure" || a.implantStage === "healing_abutment"));
 	const r = badgeRadius ?? 8.5;
@@ -100,6 +101,8 @@ export const Tooth11Container: React.FC<Tooth11ContainerProps> = ({
 							showPost={Boolean(a.postCore || a.fiberPost)}
 							showCore={Boolean(a.postCore || a.coreBuildUp)}
 							showCrown={Boolean(a.zirconiaCrown)}
+							crownMaterial={a.crownMaterial}
+							crownCondition={a.crownCondition}
 							isDark={isDark}
 						/>
 					)}

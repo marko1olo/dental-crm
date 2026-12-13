@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke, getToothGrooveStroke, TOOTH_STROKE_WIDTH } from "../../toothNaturalPalette";
 import { TOOTH15_GEOMETRY, TOOTH15_ROOTS_GEOMETRY } from "./tooth15GeometryConstants";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
 
@@ -24,8 +25,8 @@ export const Tooth15Roots: React.FC<Tooth15RootsProps> = ({
 	const tNum = useToothNumber() ?? 15;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const strokeColor = isDark ? "#94a3b8" : "rgba(71, 85, 105, 0.45)";
-	const grooveStroke = isDark ? "rgba(148, 163, 184, 0.30)" : "rgba(100, 116, 139, 0.10)";
+	const strokeColor = getToothStroke(isDark);
+	const grooveStroke = getToothGrooveStroke(isDark);
 	const g = TOOTH15_ROOTS_GEOMETRY;
 
 	return (
@@ -34,9 +35,9 @@ export const Tooth15Roots: React.FC<Tooth15RootsProps> = ({
 			<path
 				id={sid(`tooth${tNum}-root-monolith`)}
 				d={g.rootMonolithPath}
-				fill={`url(#${sid(`dente-root-dentin-${tNum}`)})`}
+				fill={`url(#${sid(isDark ? "dente-root-dentin-dark" : "dente-root-dentin")})`}
 				stroke={strokeColor}
-				strokeWidth="0.8"
+				strokeWidth={TOOTH_STROKE_WIDTH}
 				strokeLinejoin="round"
 				vectorEffect="non-scaling-stroke"
 			/>
@@ -59,15 +60,18 @@ export const Tooth15Roots: React.FC<Tooth15RootsProps> = ({
 
 			{/* Cementoenamel Junction (CEJ) Cervical Curvature */}
 			{showCej && (
-				<path
+				<>
+					<path d={TOOTH15_GEOMETRY.cejCurve} fill="none" stroke={`url(#${sid(isDark ? "dente-cej-feather-blend-dark" : "dente-cej-feather-blend")})`} strokeWidth="8" strokeLinecap="round" opacity="0.55" pointerEvents="none" />
+					<path
 					id={sid(`tooth${tNum}-cej`)}
 					d={TOOTH15_GEOMETRY.cejCurve}
 					fill="none"
 					stroke={strokeColor}
-					strokeWidth="0.8"
+					strokeWidth={TOOTH_STROKE_WIDTH}
 					strokeLinecap="round"
 					vectorEffect="non-scaling-stroke"
 				/>
+				</>
 			)}
 		</g>
 	);

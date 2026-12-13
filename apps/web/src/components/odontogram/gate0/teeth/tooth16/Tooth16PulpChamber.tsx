@@ -43,7 +43,7 @@ export const Tooth16PulpChamber: React.FC<Tooth16PulpChamberProps> = ({
 				: `url(#${sid("dente-pulp-vital")})`;
 
 	const chamberStroke = isNecrotic
-		? "rgba(68, 64, 60, 0.85)"
+		? "rgba(146, 64, 14, 0.72)"
 		: isPulpitis
 			? "#ef4444"
 			: isObturated

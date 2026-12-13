@@ -67,7 +67,7 @@ export const Tooth16SingleCanal: React.FC<Tooth16SingleCanalProps> = ({
 				<path
 					d={canal.centerLine}
 					fill="none"
-					stroke={isNecrotic ? "#78716c" : "#fecdd3"}
+					stroke={isNecrotic ? "rgba(253, 230, 138, 0.55)" : "#fecdd3"}
 					strokeWidth="0.50"
 					strokeOpacity="0.80"
 					strokeLinecap="round"
@@ -84,7 +84,7 @@ export const Tooth16SingleCanal: React.FC<Tooth16SingleCanalProps> = ({
 			: `url(#${sid("dente-pulp-vital")})`;
 
 	const canalStroke = isNecrotic
-		? "rgba(68, 64, 60, 0.85)"
+		? "rgba(146, 64, 14, 0.72)"
 		: isPulpitis
 			? "#ef4444"
 			: "rgba(159, 18, 57, 0.70)";
@@ -102,7 +102,7 @@ export const Tooth16SingleCanal: React.FC<Tooth16SingleCanalProps> = ({
 			<path
 				d={canal.centerLine}
 				fill="none"
-				stroke={isNecrotic ? "#78716c" : "#fecdd3"}
+				stroke={isNecrotic ? "rgba(253, 230, 138, 0.55)" : "#fecdd3"}
 				strokeWidth="0.50"
 				strokeOpacity="0.80"
 				strokeLinecap="round"

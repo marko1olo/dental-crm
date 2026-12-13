@@ -37,7 +37,7 @@ export const Tooth46SingleCusp: React.FC<Tooth46SingleCuspProps> = ({
 	const sf = `url(#${sid(isDark ? "dente-cusp-slope-shadow-dark" : "dente-cusp-slope-shadow")})`;
 	const blf = `url(#${sid(isDark ? "dente-buccal-lobe-light-dark" : "dente-buccal-lobe-light")})`;
 	const bsf = `url(#${sid(isDark ? "dente-buccal-lobe-shadow-dark" : "dente-buccal-lobe-shadow")})`;
-	const rs = isDark ? "rgba(241, 245, 249, 0.65)" : "rgba(255, 255, 255, 0.80)";
+	const rs = isDark ? "rgba(232, 222, 206, 0.28)" : "rgba(255, 255, 255, 0.80)";
 
 	return (
 		<g id={sid(`${cuspPrefix}cusp-${c.id}`)}>
@@ -47,7 +47,7 @@ export const Tooth46SingleCusp: React.FC<Tooth46SingleCuspProps> = ({
 				<path
 					d={c.buccalRidgePath}
 					fill="none"
-					stroke={`url(#${sid("dente-ridge-highlight")})`}
+					stroke={`url(#${sid(isDark ? "dente-ridge-highlight-dark" : "dente-ridge-highlight")})`}
 					strokeWidth="0.4"
 					strokeLinecap="round"
 					vectorEffect="non-scaling-stroke"

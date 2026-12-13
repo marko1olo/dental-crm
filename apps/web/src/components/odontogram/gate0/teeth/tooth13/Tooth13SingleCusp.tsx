@@ -19,7 +19,7 @@ export const Tooth13SingleCusp: React.FC<Tooth13SingleCuspProps> = ({
 	const tNum = useToothNumber() ?? 13;
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const rs = isDark ? "rgba(255, 255, 255, 0.40)" : "rgba(255, 255, 255, 0.70)";
+	const rs = isDark ? "rgba(232, 222, 206, 0.24)" : "rgba(255, 255, 255, 0.70)";
 
 	return (
 		<g id={sid(`tooth${tNum}-cusp-${c.id}`)}>
@@ -28,7 +28,7 @@ export const Tooth13SingleCusp: React.FC<Tooth13SingleCuspProps> = ({
 				<path
 					d={c.labialRidgePath}
 					fill="none"
-					stroke={`url(#${sid(`dente-ridge-highlight-${tNum}`)})`}
+					stroke={`url(#${sid(isDark ? "dente-ridge-highlight-dark" : "dente-ridge-highlight")})`}
 					strokeWidth="0.45"
 					strokeLinecap="round"
 					vectorEffect="non-scaling-stroke"

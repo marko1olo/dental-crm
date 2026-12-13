@@ -19,10 +19,10 @@ export const ToothPeriapicalCyst: React.FC<ToothPeriapicalCystProps> = ({
 }) => {
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
-	const outerBorder = isDark ? "#ffffff" : "#f1f5f9";
+	const outerBorder = isDark ? "rgba(251, 191, 36, 0.48)" : "rgba(185, 28, 28, 0.48)";
 	const spiculeStroke = isDark
-		? "rgba(226, 232, 240, 0.5)"
-		: "rgba(100, 116, 139, 0.5)";
+		? "rgba(251, 191, 36, 0.28)"
+		: "rgba(185, 28, 28, 0.26)";
 	const lacunaeStroke = isDark
 		? "rgba(248, 113, 113, 0.95)"
 		: "rgba(220, 38, 38, 0.90)";
@@ -83,9 +83,9 @@ export const ToothPeriapicalCyst: React.FC<ToothPeriapicalCystProps> = ({
 				const r = apex.r ?? 9.5;
 				return (
 					<g key={`cyst-apex-${i}-${apex.x}`}>
-						<ellipse cx={apex.x} cy={apex.y + 1} rx={r * 1.15} ry={r * 1.15} fill={`url(#${sid("dente-cyst-fluid")})`} />
-						<ellipse cx={apex.x} cy={apex.y + 1} rx={r * 1.15} ry={r * 1.15} fill="none" stroke="rgba(148, 163, 184, 0.40)" strokeWidth="0.8" />
-						<ellipse cx={apex.x} cy={apex.y + 1} rx={r * 1.25} ry={r * 1.25} fill="none" stroke={outerBorder} strokeWidth="1.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+						<ellipse cx={apex.x} cy={apex.y + 1} rx={r * 1.1} ry={r * 1.0} fill={`url(#${sid("dente-cyst-fluid")})`} />
+						<ellipse cx={apex.x} cy={apex.y + 1} rx={r * 1.1} ry={r * 1.0} fill="none" stroke="rgba(190, 18, 60, 0.28)" strokeWidth="0.7" />
+						<ellipse cx={apex.x} cy={apex.y + 1} rx={r * 1.2} ry={r * 1.1} fill="none" stroke={outerBorder} strokeWidth="0.9" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
 						<path data-component="cyst-spicule" d={`M ${apex.x + r * 1.1},${apex.y - r * 0.5} L ${apex.x + r * 1.5},${apex.y - r * 0.7}`} fill="none" stroke={spiculeStroke} strokeWidth="0.6" strokeLinecap="round" />
 						<path data-component="cyst-spicule" d={`M ${apex.x - r * 1.1},${apex.y - r * 0.5} L ${apex.x - r * 1.5},${apex.y - r * 0.7}`} fill="none" stroke={spiculeStroke} strokeWidth="0.6" strokeLinecap="round" />
 						<path data-component="cyst-spicule" d={`M ${apex.x + r * 0.9},${apex.y + r * 1.1} L ${apex.x + r * 1.3},${apex.y + r * 1.4}`} fill="none" stroke={spiculeStroke} strokeWidth="0.6" strokeLinecap="round" />

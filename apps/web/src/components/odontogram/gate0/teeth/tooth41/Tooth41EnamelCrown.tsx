@@ -1,4 +1,5 @@
 import React from "react";
+import { getToothStroke, getToothGrooveStroke, TOOTH_STROKE_WIDTH } from "../../toothNaturalPalette";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "../../OdontogramSharedDefsContext";
 import type { CariesDepth, CariesType } from "../../tooth46PresetTypes";
 import { TOOTH41_GEOMETRY } from "./tooth41Geometry";
@@ -19,7 +20,7 @@ export interface Tooth41EnamelCrownProps {
 }
 
 export const Tooth41EnamelCrown: React.FC<Tooth41EnamelCrownProps> = ({
-	stroke = "rgba(71, 85, 105, 0.45)",
+	stroke,
 	crownOpacity = "1.0",
 	isDark = false,
 	destructive = false,
@@ -31,7 +32,7 @@ export const Tooth41EnamelCrown: React.FC<Tooth41EnamelCrownProps> = ({
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
 	const g = TOOTH41_GEOMETRY;
-	const grooveStroke = isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(148, 163, 184, 0.15)";
+	const grooveStroke = getToothGrooveStroke(isDark);
 	const isC5 = cariesType === "class5";
 	const isC3 = cariesType === "class3";
 	const isDistal = cariesSurface === "distal" || cariesSurface === "D";
@@ -61,9 +62,9 @@ export const Tooth41EnamelCrown: React.FC<Tooth41EnamelCrownProps> = ({
 			</defs>
 			<path
 				d={g.crownMonolithPath}
-				fill={`url(#${sid("dente-enamel-porcelain")})`}
-				stroke={stroke}
-				strokeWidth="0.8"
+				fill={`url(#${sid(isDark ? "dente-enamel-porcelain-dark" : "dente-enamel-porcelain")})`}
+				stroke={stroke ?? getToothStroke(isDark)}
+				strokeWidth={TOOTH_STROKE_WIDTH}
 				strokeLinejoin="round"
 				vectorEffect="non-scaling-stroke"
 			/>
@@ -73,6 +74,8 @@ export const Tooth41EnamelCrown: React.FC<Tooth41EnamelCrownProps> = ({
 					fill={`url(#${sid(isDark ? "dente-proximal-contour-dark" : "dente-proximal-contour")})`}
 					vectorEffect="non-scaling-stroke"
 				/>
+				<path d={g.crownMonolithPath} fill={`url(#${sid(isDark ? "dente-enamel-incisal-halo-dark" : "dente-enamel-incisal-halo")})`} pointerEvents="none" />
+				<path d={g.crownMonolithPath} fill={`url(#${sid(isDark ? "dente-enamel-specular-dark" : "dente-enamel-specular")})`} pointerEvents="none" />
 				<path
 					d={g.crownMonolithPath}
 					fill={`url(#${sid(isDark ? "dente-cervical-ridge-dark" : "dente-cervical-ridge")})`}
@@ -80,7 +83,7 @@ export const Tooth41EnamelCrown: React.FC<Tooth41EnamelCrownProps> = ({
 				/>
 				<path d={g.labialGrooveMesial} fill="none" stroke={grooveStroke} strokeWidth="0.45" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
 				<path d={g.labialGrooveDistal} fill="none" stroke={grooveStroke} strokeWidth="0.45" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-				<path d={g.incisalHighlight} fill="none" stroke={isDark ? "rgba(255, 255, 255, 0.40)" : "rgba(255, 255, 255, 0.70)"} strokeWidth="0.75" strokeLinecap="round" />
+				<path d={g.incisalHighlight} fill="none" stroke={isDark ? "rgba(232, 222, 206, 0.20)" : "rgba(255, 255, 255, 0.70)"} strokeWidth="0.75" strokeLinecap="round" />
 			</g>
 		</g>
 	);

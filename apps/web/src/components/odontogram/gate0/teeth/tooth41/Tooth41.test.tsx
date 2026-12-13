@@ -10,9 +10,9 @@ import {
 
 describe("Tooth41 Wheeler Ch. 10 Mandibular Central Incisor Anatomical Invariants", () => {
 	it("enforces symmetrical chisel-shaped crown with labial grooves in geometry and SVG DOM", () => {
-		assert.ok(TOOTH41_GEOMETRY.labialGrooveMesial.startsWith("M 42.0,23.5"));
-		assert.ok(TOOTH41_GEOMETRY.labialGrooveDistal.startsWith("M 58.0,23.5"));
-		assert.strictEqual(TOOTH41_GEOMETRY.incisalHighlight, "M 35.5,22.0 L 64.5,22.0");
+		assert.ok(TOOTH41_GEOMETRY.labialGrooveMesial.startsWith("M 42.0,21.0"));
+		assert.ok(TOOTH41_GEOMETRY.labialGrooveDistal.startsWith("M 58.0,21.0"));
+		assert.strictEqual(TOOTH41_GEOMETRY.incisalHighlight, "M 35.8,19.2 L 64.2,19.2");
 
 		const html = renderToStaticMarkup(React.createElement(Tooth41Container, { presetId: "intact" }));
 		assert.ok(html.includes(TOOTH41_GEOMETRY.labialGrooveMesial));
@@ -20,26 +20,26 @@ describe("Tooth41 Wheeler Ch. 10 Mandibular Central Incisor Anatomical Invariant
 		assert.ok(html.includes(TOOTH41_GEOMETRY.incisalHighlight));
 	});
 
-	it("maintains Wheeler Ch. 10 anatomical crown width corridor (38px, 5.0mm scale)", () => {
+	it("maintains Wheeler 2.0 parabolic CEJ (X=34..66, Y=62 -> 72)", () => {
 		const path = TOOTH41_GEOMETRY.crownMonolithPath;
-		assert.ok(path.includes("32.0,69.5"));
-		assert.ok(path.includes("68.0,69.5"));
+		assert.ok(path.includes("34.0,62.0"));
+		assert.ok(path.includes("66.0,62.0"));
 	});
 
-	it("models slender single straight root (Y=144)", () => {
+	it("models slender single straight root (Y=150, ratio 1.63x)", () => {
 		const apex = TOOTH41_GEOMETRY.apex;
-		assert.equal(apex.x, 45.0);
-		assert.equal(apex.y, 144.0);
+		assert.equal(apex.x, 47.5);
+		assert.equal(apex.y, 150.0);
 		assert.ok(TOOTH41_GEOMETRY.rootSulcus);
 	});
 
-	it("defines 1 slender central straight canal down to Y=141", () => {
+	it("defines 1 slender central straight canal down to Y=149.2", () => {
 		const canals = TOOTH41_PULP_GEOMETRY.canals;
 		assert.equal(canals.length, 1);
 		assert.equal(canals[0]?.id, "Main");
 		assert.equal(canals[0]?.orifice.x, 50.0);
-		assert.equal(canals[0]?.apex.y, 141.0);
-		assert.equal(canals[0]?.apex.x, 45.2);
+		assert.equal(canals[0]?.apex.y, 149.2);
+		assert.equal(canals[0]?.apex.x, 47.5);
 	});
 
 	it("renders Tooth41Container with precision badge clearance (cy=176, height=218)", () => {

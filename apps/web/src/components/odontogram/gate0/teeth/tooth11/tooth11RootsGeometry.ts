@@ -1,50 +1,48 @@
 /**
- * Anatomical Root Geometry for Upper Central Incisor 11 (Wheeler Ch. 6)
- * Features:
- * 1. Straight, massive, centered conical root (apex Y=12.5).
- * 2. Blunt rounded apex centered at (50.0, 12.5) with zero curvature (symmetrical midline anchor).
- * Mandate 8b <= 120 lines. ViewBox: "0 0 100 170".
+ * Anatomical Root Geometry for Upper Central Incisor 11 (Wheeler 2.0 — Wave W57B)
+ * - Smooth conical root from parabolic CEJ (30..70, Y=116, vertex Y=104) to rounded apex (48.5, 16.0)
+ * - Subtle physiological distal curve, Root:Crown = 1.67x, zero pencil tip.
  */
 
 export const TOOTH11_ROOTS_GEOMETRY = {
-	centralApex: { x: 50.0, y: 12.5 },
-	singleApex: { x: 50.0, y: 12.5 },
-	palatalApex: { x: 50.0, y: 12.5 },
+	centralApex: { x: 48.5, y: 16.0 },
+	singleApex: { x: 48.5, y: 16.0 },
+	palatalApex: { x: 48.5, y: 16.0 },
 
-	// 1. Single Massive Symmetrical Conical Root (Apex Y=12.5)
+	// 1. Conical Root Monolith with Rounded Apex (R=5) & Subtle Distal Tilt
 	rootMonolithPath:
-		"M 25.0,96.0 " +
-		"C 26.5,80.0 31.0,56.0 38.0,34.0 " +
-		"C 42.0,22.0 46.5,14.5 48.5,12.5 " +
-		"C 49.5,12.0 50.5,12.0 51.5,12.5 " +
-		"C 53.5,14.5 58.0,22.0 62.0,34.0 " +
-		"C 69.0,56.0 73.5,80.0 75.0,96.0 " +
-		"C 67.0,94.0 58.0,93.0 50.0,93.0 " +
-		"C 42.0,93.0 33.0,94.0 25.0,96.0 Z",
+		"M 30.0,116.0 " +
+		"C 30.8,94.0 33.8,64.0 38.8,38.0 " +
+		"C 41.2,26.0 44.2,17.8 46.8,16.4 " +
+		"C 47.8,15.8 49.4,15.8 50.6,16.5 " +
+		"C 53.5,18.2 56.5,26.5 59.5,39.0 " +
+		"C 65.2,64.0 69.0,94.0 70.0,116.0 " +
+		"C 63.0,107.5 56.5,104.0 50.0,104.0 " +
+		"C 43.5,104.0 37.0,107.5 30.0,116.0 Z",
 
 	// 2. Combined Root Silhouette for Clipping
 	combinedRootsSilhouette:
-		"M 25.0,96.0 " +
-		"C 26.5,80.0 31.0,56.0 38.0,34.0 " +
-		"C 42.0,22.0 46.5,14.5 48.5,12.5 " +
-		"C 49.5,12.0 50.5,12.0 51.5,12.5 " +
-		"C 53.5,14.5 58.0,22.0 62.0,34.0 " +
-		"C 69.0,56.0 73.5,80.0 75.0,96.0 " +
-		"C 67.0,94.0 58.0,93.0 50.0,93.0 " +
-		"C 42.0,93.0 33.0,94.0 25.0,96.0 Z",
+		"M 30.0,116.0 " +
+		"C 30.8,94.0 33.8,64.0 38.8,38.0 " +
+		"C 41.2,26.0 44.2,17.8 46.8,16.4 " +
+		"C 47.8,15.8 49.4,15.8 50.6,16.5 " +
+		"C 53.5,18.2 56.5,26.5 59.5,39.0 " +
+		"C 65.2,64.0 69.0,94.0 70.0,116.0 " +
+		"C 63.0,107.5 56.5,104.0 50.0,104.0 " +
+		"C 43.5,104.0 37.0,107.5 30.0,116.0 Z",
 
-	// 3. Longitudinal Developmental Grooves
-	mesialRadicularGroove: "M 67.0,92.0 C 63.0,72.0 58.0,46.0 53.0,22.0",
-	distalRadicularGroove: "M 33.0,92.0 C 37.0,72.0 42.0,46.0 47.0,22.0",
-	centralRootRidge: "M 50.0,93.0 C 50.0,66.0 50.0,38.0 50.0,15.0",
+	// 3. Subtle Longitudinal Developmental Grooves
+	mesialRadicularGroove: "M 63.0,104.0 C 60.0,80.0 55.5,52.0 51.5,26.0",
+	distalRadicularGroove: "M 37.0,104.0 C 39.5,80.0 43.0,52.0 46.2,26.0",
+	centralRootRidge: "M 50.0,104.0 C 49.8,76.0 49.2,46.0 48.6,20.0",
 
 	saddleShadowPath: "",
 	trifurcationShadowPath: "",
 	mbCastShadowPath: "",
-	bifurcationCrotch: { x: 50.0, y: 96.0 },
+	bifurcationCrotch: { x: 50.0, y: 104.0 },
 
-	// 4. Clinical Periapical Apex (Single centered apex at 50.0, 12.5)
+	// 4. Clinical Periapical Apex SSOT
 	apices: [
-		{ id: "M", nameRu: "Верхушка центрального резца (прямой конус)", x: 50.0, y: 12.5, r: 13 },
+		{ id: "M", nameRu: "Верхушка центрального резца (округлый конус)", x: 48.5, y: 16.0, r: 13 },
 	],
 } as const;

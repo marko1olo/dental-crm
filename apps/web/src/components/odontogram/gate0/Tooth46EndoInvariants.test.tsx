@@ -18,12 +18,12 @@ describe("Gate 0 Red Team — Tooth 46 Pulp & Endodontic System Invariants", () 
 		assert.ok(canal0);
 		assert.ok(canal1);
 		assert.ok(canal2);
-		assert.equal(canal0.orifice.y, 71.5);
-		assert.equal(canal1.orifice.y, 68.0);
-		assert.equal(canal2.orifice.y, 71.5);
+		assert.equal(canal0.orifice.y, 68.5);
+		assert.equal(canal1.orifice.y, 66.0);
+		assert.equal(canal2.orifice.y, 68.5);
 
 		// Verify 0px junction points in unified path
-		for (const pt of "32.5,71.5 35.5,71.5 39.2,68.0 41.8,68.0 57.0,71.5 61.0,71.5".split(
+		for (const pt of "33.0,68.5 36.0,68.5 39.2,66.0 41.8,66.0 58.5,68.5 62.5,68.5".split(
 			" ",
 		)) {
 			assert.ok(p.unifiedPulpSystemPath.includes(pt));
@@ -45,8 +45,8 @@ describe("Gate 0 Red Team — Tooth 46 Pulp & Endodontic System Invariants", () 
 		const p = TOOTH46_PULP_GEOMETRY;
 		assert.equal(p.neuroPlexus.length, 2, "Exactly 2 neurovascular trunks");
 		assert.ok(p.coronalPulpChamber.includes("35.0,49.0"), "Mesial dome Y=49");
-		assert.ok(p.coronalPulpChamber.includes("55.0,53.0"), "Distal dome Y=53");
-		assert.ok(p.coronalPulpChamber.includes("55.5"), "Saddle Y=55.5");
+		assert.ok(p.coronalPulpChamber.includes("55.0,51.5"), "Distal dome Y=51.5");
+		assert.ok(p.coronalPulpChamber.includes("54.5"), "Saddle Y=54.5");
 		for (const oldY of ["19.5", "20.0", "22.0", "32.0"]) {
 			assert.ok(!p.coronalPulpChamber.includes(oldY), `No old Y=${oldY}`);
 		}
