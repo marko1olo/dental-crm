@@ -161,15 +161,16 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 					/>
 				</div>
 
-				<div className="flex items-center gap-2 shrink-0">
+				<div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="md"
+						multiline={true}
 						onClick={() => void handleSave()}
 						loading={isSaving}
 						data-testid={`secret-vault-save-${secretKey}`}
-						className="max-sm:min-h-[44px] flex-1 sm:flex-initial"
+						className="max-sm:min-h-[44px] w-full sm:w-auto"
 						leftIcon={<KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
 						<span>{existingSecret ? "Обновить" : "Сохранить"}</span>
@@ -180,11 +181,12 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 							type="button"
 							variant="ghost"
 							size="md"
+							multiline={true}
 							onClick={() => void handleDelete()}
 							loading={isDeleting}
 							aria-label={`Удалить ключ ${label}`}
 							data-testid={`secret-vault-delete-${secretKey}`}
-							className="max-sm:min-h-[44px]"
+							className="max-sm:min-h-[44px] w-full sm:w-auto"
 							leftIcon={<Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
 							<span>Удалить</span>

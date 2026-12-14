@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import type { ServiceCatalogItem } from "@dental/shared";
+import { escapeCsvCell } from "@dental/shared";
+import {
+	buildCatalogCsvFromServiceItems,
+	exportCatalogToCsvDownload,
+} from "../pricesExportPrintHelpers";
+
+const ORIG_DOCUMENT = globalThis.document;
+const ORIG_URL_CREATE = globalThis.URL.createObjectURL;
+const ORIG_URL_REVOKE = globalThis.URL.revokeObjectURL;
+
+afterEach(() => {
+	globalThis.document = ORIG_DOCUMENT;
+	globalThis.URL.createObjectURL = ORIG_URL_CREATE;
+	globalThis.URL.revokeObjectURL = ORIG_URL_REVOKE;
+});
+
+function makeCatalogItem(
+	overrides: Partial<ServiceCatalogItem>,
+): ServiceCatalogItem {
+	return {
+		id: overrides.id ?? "srv-csv-1",
+		organizationId: "org-1",
+		code: overrides.code ?? "A16.07.002",
+		title: overrides.title ?? "Лечение кариеса",
+		category: overrides.category ?? "therapy",
+		specialty: overrides.specialty ?? "therapist",
+		basePriceRub: overrides.basePriceRub ?? 4500,
+		priceKopecks: overrides.priceKopecks ?? 450_000,
+		durationMinutes: overrides.durationMinutes ?? 45,
+		active: overrides.active ?? true,
+		aliases: overrides.aliases ?? [],
+		...overrides,
+	};
+}
+
+describe("Prices Tab CSV Export — Formula Injection & RFC 4180 (H-33 Phase 2)", () => {
+	it("neutralizes Excel formula payloads (=, +, -, @, tab, cr, leading spaces) via shared escapeCsvCell", () => {
+		const dangerousCatalog: ServiceCatalogItem[] = [
+			makeCatalogItem({
+				id: "s-eq",
+				code: "=CMD('calc')",
+				title: '=HYPERLINK("http://evil.example","Скидка")',
+			}),
+			makeCatalogItem({
+				id: "s-plus",
+				code: "+1+1",
+				title: "+cmd|' /C calc'!A0",
+			}),
+			makeCatalogItem({
+				id: "s-at",
+				code: "@SUM(1+1)*cmd",
+				title: "@IMPORTXML()",
+			}),
+			makeCatalogItem({
+				id: "s-minus-cmd",
+				code: "-2+3",
+				title: " -CMD('notepad')",
+			}),
+			makeCatalogItem({
+				id: "s-ws",
+				code: "\t=1+1",
+				title: "\r+2*3",
+			}),
+		];
+
+		const csv = buildCatalogCsvFromServiceItems(dangerousCatalog);
+		assert.ok(
+			csv.startsWith("\uFEFF"),
+			"CSV обязан начинаться с UTF-8 BOM для кириллицы в Excel",
+		);
+
+		const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
+		assert.equal(lines.length, 6, "Должны быть 1 заголовок и 5 строк данных");
+
+		const rowEq = lines[1] ?? "";
+		const rowPlus = lines[2] ?? "";
+		const rowAt = lines[3] ?? "";
+		const rowMinusCmd = lines[4] ?? "";
+		const rowWs = lines[5] ?? "";
+
+		assert.ok(rowEq.startsWith("'=CMD('calc');"), `Ожидалась нейтрализация =CMD, получено: ${rowEq}`);
+		assert.ok(
+			rowEq.includes(`"'=HYPERLINK(""http://evil.example"",""Скидка"")"`),
+			`Ожидалось экранирование кавычек и формулы HYPERLINK, получено: ${rowEq}`,
+		);
+		assert.ok(rowPlus.startsWith("'+1+1;"), `Ожидалась нейтрализация +1+1, получено: ${rowPlus}`);
+		assert.ok(rowPlus.includes("'+cmd|"), `Ожидалась нейтрализация +cmd, получено: ${rowPlus}`);
+		assert.ok(rowAt.startsWith("'@SUM(1+1)*cmd;"), `Ожидалась нейтрализация @SUM, получено: ${rowAt}`);
+		assert.ok(rowMinusCmd.startsWith("'-2+3;"), `Ожидалась нейтрализация -2+3, получено: ${rowMinusCmd}`);
+		assert.ok(rowMinusCmd.includes("' -CMD('notepad')"), `Ожидалась нейтрализация пробела перед -, получено: ${rowMinusCmd}`);
+		assert.ok(rowWs.includes("'\t=1+1"), `Ожидалась нейтрализация ведущего \\t, получено: ${rowWs}`);
+		assert.ok(rowWs.includes(`"'\r+2*3"`), `Ожидалась нейтрализация ведущего \\r, получено: ${rowWs}`);
+	});
+
+	it("preserves explicit negative numbers and quotes RFC 4180 delimiters cleanly", () => {
+		const catalog: ServiceCatalogItem[] = [
+			makeCatalogItem({
+				id: "s-num",
+				code: "A16.07.010",
+				title: 'Коррекция; пломба "Премиум"\nэтап 2',
+				basePriceRub: -1500.5,
+				priceKopecks: -150_050,
+			}),
+		];
+
+		const csv = buildCatalogCsvFromServiceItems(catalog);
+		const dataLine = csv.replace(/^\uFEFF/, "").split("\r\n")[1] ?? "";
+
+		assert.ok(
+			dataLine.includes(`"Коррекция; пломба ""Премиум""\nэтап 2"`),
+			"Точка с запятой, кавычки и перенос строки должны быть корректно экранированы",
+		);
+		assert.ok(
+			dataLine.includes(";-1500.5;"),
+			"Числовая отрицательная цена -1500.5 должна сохраняться без префикса '",
+		);
+		assert.equal(escapeCsvCell("-1500.50"), "-1500.50");
+		assert.equal(escapeCsvCell(" -1500.50"), " -1500.50");
+		assert.equal(escapeCsvCell("=1+1"), "'=1+1");
+	});
+
+	it("exportCatalogToCsvDownload always revokes ObjectURL and detaches link even if click throws", async () => {
+		const createdBlobs: Blob[] = [];
+		const revokedUrls: string[] = [];
+		let appended = false;
+		let removed = false;
+
+		const fakeLink: {
+			href: string;
+			download: string;
+			parentNode: { removeChild: (node: unknown) => void } | null;
+			click: () => void;
+		} = {
+			href: "",
+			download: "",
+			parentNode: null,
+			click: () => {
+				throw new Error("Blocked download in headless test");
+			},
+		};
+
+		const fakeBody = {
+			appendChild: (node: unknown) => {
+				appended = node === fakeLink;
+				fakeLink.parentNode = fakeBody;
+			},
+			removeChild: (node: unknown) => {
+				if (node === fakeLink) {
+					removed = true;
+					fakeLink.parentNode = null;
+				}
+			},
+		};
+
+		Reflect.set(globalThis, "document", {
+			body: fakeBody,
+			createElement: (tag: string) => {
+				assert.equal(tag, "a");
+				return fakeLink;
+			},
+		});
+		globalThis.URL.createObjectURL = (obj: Blob | MediaSource) => {
+			if (obj instanceof Blob) createdBlobs.push(obj);
+			return "blob:dente-csv-test-1";
+		};
+		globalThis.URL.revokeObjectURL = (url: string) => {
+			revokedUrls.push(url);
+		};
+
+		const catalog = [makeCatalogItem({ title: "=CMD('evil')" })];
+
+		assert.throws(
+			() => exportCatalogToCsvDownload(catalog),
+			/Blocked download in headless test/,
+		);
+		assert.equal(appended, true);
+		assert.equal(removed, true);
+		assert.deepEqual(revokedUrls, ["blob:dente-csv-test-1"]);
+		assert.equal(createdBlobs.length, 1);
+		const text = await createdBlobs[0]!.text();
+		assert.ok(text.includes("'=CMD('evil')"), "Blob должен содержать санитайзнутую строку");
+	});
+});

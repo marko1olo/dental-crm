@@ -216,6 +216,9 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 		const isNumberLiteralEnum =
 			enumValues !== null &&
 			def.schema instanceof z.ZodUnion;
+		const hasLongEnumOption =
+			enumValues !== null &&
+			enumValues.some((opt) => (ENUM_LABELS_RU[opt] ?? opt).length > 13);
 		const currentVal = entry.value ?? def.defaultValue;
 
 		const handleCopyKey = () => {
@@ -232,13 +235,13 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 				data-setting-key={def.key}
 				data-highlighted={isHighlighted ? "true" : undefined}
 				className={[
-					"rounded-xl border p-4 transition-all duration-300 min-w-0",
+					"rounded-xl border p-3 sm:p-4 transition-all duration-300 min-w-0",
 					isHighlighted
 						? "border-[var(--primary)] bg-[var(--teal-surface)] ring-2 ring-[var(--primary)]/40"
 						: "border-[var(--line)] bg-[var(--paper)]",
 				].join(" ")}
 			>
-				<div className="flex flex-wrap items-start justify-between gap-3">
+				<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
 					<div className="min-w-0 flex-1 space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
@@ -301,7 +304,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 						className={
 							def.isSecret
 								? "shrink-0 max-w-full w-full sm:w-[360px]"
-								: "shrink-0 max-w-full w-full sm:w-auto sm:min-w-[200px] flex items-center sm:justify-end"
+								: "shrink-0 max-w-full w-full sm:w-auto sm:min-w-[220px] flex items-center sm:justify-end"
 						}
 					>
 						{def.schema instanceof z.ZodBoolean ? (
@@ -314,7 +317,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 								size="sm"
 							/>
 						) : enumValues !== null ? (
-							enumValues.length <= 3 ? (
+							enumValues.length <= 3 && !hasLongEnumOption ? (
 								<DenteSegmented
 									size="sm"
 									ariaLabel={def.titleRu}
@@ -427,6 +430,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 		<DenteCard
 			title="Параметры раздела"
 			subtitle="Автоматическое наследование значений по уровням клиники и мгновенный поиск"
+			className="max-md:p-3"
 		>
 			<div className="space-y-3" data-testid={`settings-registry-list-${sectionId}`}>
 				{primaryDefs.map(renderFieldCard)}
@@ -437,6 +441,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 							type="button"
 							variant="ghost"
 							size="sm"
+							multiline={true}
 							onClick={() => setShowPowerUser((prev) => !prev)}
 							data-testid={`toggle-power-user-${sectionId}`}
 							rightIcon={

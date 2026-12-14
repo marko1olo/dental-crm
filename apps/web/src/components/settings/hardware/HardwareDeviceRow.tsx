@@ -76,6 +76,7 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 					type="button"
 					variant="secondary"
 					size="sm"
+					multiline={true}
 					className={`hw-btn-test-connection ${dev.status}`}
 					onClick={onTestConnection}
 					title="Проверить связь с аппаратом"

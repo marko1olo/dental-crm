@@ -96,14 +96,19 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 
 	const renderBody = () => {
 		switch (sectionId) {
-			case "profile":
+			case "profile": {
+				const densityVal = getEffectiveEntry("profile.appearance.table_density").value;
+				const reducedMotionVal = getEffectiveEntry("profile.appearance.reduced_motion").value;
 				return (
 					<ProfileSection
 						resolvedSubTab={resolvedSubTab}
 						settingsProps={settingsProps}
 						renderRegistryList={renderRegistryList}
+						tableDensity={typeof densityVal === "string" ? densityVal : undefined}
+						reducedMotion={typeof reducedMotionVal === "boolean" ? reducedMotionVal : undefined}
 					/>
 				);
+			}
 
 			case "clinic":
 				return (
@@ -268,8 +273,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 							mobileLayout="default"
 							className={
 								useGridMobileSubtabs
-									? "max-md:flex max-md:w-full [&>[role=tab]]:max-md:flex-1 [&>[role=tab]]:max-md:px-1.5"
-									: "max-md:flex-wrap max-md:w-full"
+									? "flex-wrap max-w-full max-md:flex max-md:w-full [&>[role=tab]]:max-md:flex-1 [&>[role=tab]]:max-md:px-1.5"
+									: "flex-wrap max-w-full max-md:w-full"
 							}
 							ariaLabel={subTabsAriaLabel}
 							value={resolvedSubTab}

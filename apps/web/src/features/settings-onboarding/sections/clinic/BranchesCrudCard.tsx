@@ -40,11 +40,24 @@ const branchItemSchema = z.object({
 	chairCount: z.number().int().nonnegative().optional(),
 });
 
-const branchesListResponseSchema = z.object({
-	success: z.boolean().optional(),
-	data: z.array(branchItemSchema).default([]),
-	total: z.number().optional(),
-});
+const branchesListResponseSchema = z.union([
+	z.array(branchItemSchema),
+	z.object({
+		success: z.boolean().optional(),
+		data: z.array(branchItemSchema).default([]),
+		total: z.number().optional(),
+	}),
+]);
+
+export type BranchesQueryPayload = z.infer<typeof branchesListResponseSchema>;
+
+export function extractBranchesFromQueryData(
+	raw: BranchesQueryPayload | undefined,
+): readonly BranchItemDto[] {
+	if (!raw) return [];
+	if (Array.isArray(raw)) return raw;
+	return raw.data ?? [];
+}
 
 export type BranchItemDto = z.infer<typeof branchItemSchema>;
 
@@ -76,6 +89,12 @@ const TIMEZONE_OPTIONS: ReadonlyArray<{ readonly value: string; readonly label: 
 	{ value: "Asia/Irkutsk", label: "Иркутск (UTC+8)" },
 	{ value: "Asia/Vladivostok", label: "Владивосток (UTC+10)" },
 ];
+
+export function formatBranchTimezoneLabel(timezone: string | null | undefined): string {
+	const raw = timezone?.trim() || "Europe/Moscow";
+	const found = TIMEZONE_OPTIONS.find((opt) => opt.value === raw);
+	return found ? found.label : raw;
+}
 
 export interface BranchesCrudCardProps {
 	readonly organizationId?: string | undefined;
@@ -115,7 +134,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 	});
 
 	const branches = useMemo(
-		() => branchesQuery.data?.data ?? [],
+		() => extractBranchesFromQueryData(branchesQuery.data),
 		[branchesQuery.data],
 	);
 
@@ -341,8 +360,8 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 							data-testid={`branch-card-${branch.id}`}
 						>
 							<div className="space-y-1.5 min-w-0">
-								<div className="flex items-center justify-between gap-2">
-									<span className="text-sm font-semibold text-[var(--ink)] truncate">
+								<div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+									<span className="text-sm font-semibold text-[var(--ink)] break-words min-w-0">
 										{branch.name}
 									</span>
 									{typeof branch.chairCount === "number" && (
@@ -351,18 +370,23 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 										</DenteBadge>
 									)}
 								</div>
-								<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-									<MapPin className="w-3.5 h-3.5 shrink-0" />
-									<span className="truncate">
+								<div className="flex items-start gap-1.5 text-xs text-[var(--ink-muted)] min-w-0">
+									<MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+									<span className="break-words min-w-0">
 										{branch.address?.trim() || "Адрес не указан"}
 									</span>
 								</div>
-								<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-									<span className="inline-flex items-center gap-1.5 truncate">
+								<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+									<span className="inline-flex items-center gap-1.5 min-w-0 break-words">
 										<Phone className="w-3.5 h-3.5 shrink-0" />
 										{branch.phone?.trim() || "Телефон не указан"}
 									</span>
-									<span className="shrink-0">{branch.timezone ?? "Europe/Moscow"}</span>
+									<span
+										className="shrink-0"
+										title={branch.timezone ?? "Europe/Moscow"}
+									>
+										{formatBranchTimezoneLabel(branch.timezone)}
+									</span>
 								</div>
 							</div>
 

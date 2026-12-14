@@ -23,10 +23,10 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 	onTestHealth,
 }) => {
 	return (
-		<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] mb-4 space-y-3" data-testid="universal-sensor-gateway-card">
+		<div className="p-2 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] mb-4 space-y-3" data-testid="universal-sensor-gateway-card">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
-					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold">
+					<div className="w-8 h-8 shrink-0 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold">
 						<Scan size={16} />
 					</div>
 					<div>
@@ -40,6 +40,8 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 						type="button"
 						variant="secondary"
 						size="sm"
+						multiline={true}
+						className="max-w-full"
 						onClick={onAutoDetect}
 						loading={isDetectingSensor}
 						data-testid="hw-btn-auto-detect-sensor"
@@ -53,6 +55,8 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 						type="button"
 						variant="secondary"
 						size="sm"
+						multiline={true}
+						className="max-w-full"
 						onClick={onTestHealth}
 						data-testid="hw-btn-test-sensor-connection"
 						title="Диагностическая проверка отклика сенсора"
@@ -63,8 +67,8 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-				<div className="p-2.5 rounded-lg bg-[var(--paper)] space-y-1">
+			<div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 pt-1">
+				<div className="p-1.5 sm:p-2.5 rounded-lg bg-[var(--paper)] space-y-1">
 					<DenteSelect
 						label="Активная модель визиографа"
 						value={activeGatewaySensorId}
@@ -73,14 +77,16 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 						testId="hw-select-gateway-sensor"
 						options={UNIVERSAL_SENSOR_CATALOG.map((sensor) => ({
 							value: sensor.id,
-							label: `${sensor.brandName} — ${sensor.name}`,
+							label: sensor.name.toLowerCase().startsWith(sensor.brandName.toLowerCase())
+								? sensor.name
+								: `${sensor.brandName} — ${sensor.name}`,
 						}))}
 					/>
 				</div>
 
 				<div className="p-2.5 rounded-lg bg-[var(--paper)] space-y-1">
 					<span className="text-xs font-bold text-[var(--muted)] block">Калибровка и параметры захвата</span>
-					<div className="text-xs text-[var(--ink)] flex items-center justify-between">
+					<div className="text-xs text-[var(--ink)] flex flex-wrap items-center justify-between gap-2">
 						<span className="font-mono text-teal-600 dark:text-teal-400">
 							{selectedGatewaySensor?.pixelSpacing ?? 0.035} мм/пикс · {selectedGatewaySensor?.bitDepth ?? 14}-bit
 						</span>

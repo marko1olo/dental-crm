@@ -64,7 +64,7 @@ export const ClinicChairDaysBar: React.FC<ClinicChairDaysBarProps> = ({
 			</div>
 
 			<fieldset
-				className="flex items-center gap-1"
+				className="flex items-center gap-1 flex-wrap"
 				style={{ border: "none", padding: 0, margin: 0 }}
 				aria-label={`Рабочие дни кресла: ${chairName}`}
 			>
@@ -72,7 +72,7 @@ export const ClinicChairDaysBar: React.FC<ClinicChairDaysBarProps> = ({
 					const isWorking = workingDays.includes(day.value);
 					return (
 						<DenteButton
-							className={`w-7 h-7 px-0 text-[11px] font-bold ${isWorking ? "bg-teal-600 text-white border-teal-600" : "text-[var(--muted)]"}`}
+							className={`min-w-[42px] max-md:min-w-[44px] !px-1.5 text-[11px] font-bold ${isWorking ? "bg-teal-600 text-white border-teal-600" : "text-[var(--muted)]"}`}
 							key={day.value}
 							type="button"
 							size="sm"

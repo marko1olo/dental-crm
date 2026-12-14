@@ -147,7 +147,7 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 				) : null}
 			</div>
 
-			<div className="flex items-center gap-3">
+			<div className="flex flex-col sm:flex-row sm:items-center gap-3">
 				<div className="w-16 h-16 rounded-xl bg-[var(--paper)] flex items-center justify-center overflow-hidden shrink-0">
 					{value ? (
 						<img
@@ -353,7 +353,7 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 				</DenteButton>
 			</div>
 
-			<div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+			<div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-3">
 				<MediaAssetSlot
 					label="Логотип клиники"
 					hint="Шапка счетов, планов лечения и портала пациента"

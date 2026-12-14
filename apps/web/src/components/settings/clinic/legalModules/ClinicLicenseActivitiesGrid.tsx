@@ -36,6 +36,7 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 							key={act.id}
 							type="button"
 							variant="secondary"
+							multiline={true}
 							onClick={() => toggleActivity(act.id)}
 							className={`h-auto py-2 px-3 text-left text-xs font-medium justify-between w-full ${
 								isChecked

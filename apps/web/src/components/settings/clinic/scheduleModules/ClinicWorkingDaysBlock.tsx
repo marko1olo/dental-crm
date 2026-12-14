@@ -27,6 +27,7 @@ export function ClinicWorkingDaysBlock({
 					<DenteButton
 						type="button"
 						variant="secondary"
+						size="sm"
 						onClick={() => onApplyPreset([1, 2, 3, 4, 5], "Пн–Пт")}
 					>
 						Пн–Пт
@@ -34,6 +35,7 @@ export function ClinicWorkingDaysBlock({
 					<DenteButton
 						type="button"
 						variant="secondary"
+						size="sm"
 						onClick={() => onApplyPreset([1, 2, 3, 4, 5, 6], "Пн–Сб")}
 					>
 						Пн–Сб
@@ -41,6 +43,7 @@ export function ClinicWorkingDaysBlock({
 					<DenteButton
 						type="button"
 						variant="secondary"
+						size="sm"
 						onClick={() => onApplyPreset([1, 2, 3, 4, 5, 6, 7], "Без выходных")}
 					>
 						Все 7 дней
@@ -55,10 +58,11 @@ export function ClinicWorkingDaysBlock({
 						<DenteButton
 							key={day.value}
 							type="button"
+							size="sm"
 							variant={isActive ? "primary" : "secondary"}
 							onClick={() => onToggleDay(day.value)}
 							aria-pressed={isActive}
-							className="px-3 text-xs font-bold"
+							className="min-w-[46px] max-md:min-w-[46px] !px-2 text-xs font-bold"
 						>
 							{day.label}
 						</DenteButton>

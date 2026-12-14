@@ -56,7 +56,7 @@ export const ProfilePinSection: React.FC = () => {
 	return (
 		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 shadow-xs">
 			<div className="flex items-center gap-3 pb-3 border-b border-[var(--line)] mb-4">
-				<div className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
+				<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
 					<ShieldCheck size={18} aria-hidden="true" />
 				</div>
 				<div>
@@ -91,6 +91,8 @@ export const ProfilePinSection: React.FC = () => {
 					<DenteButton
 						type="submit"
 						variant="secondary"
+						multiline={true}
+						className="max-w-full"
 						clinicalAutonomy={false}
 						disabled={pinLoading}
 						leftIcon={<ShieldCheck size={16} />}

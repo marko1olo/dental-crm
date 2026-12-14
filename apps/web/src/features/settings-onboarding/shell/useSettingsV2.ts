@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
@@ -19,6 +19,8 @@ import {
 import {
 	readDenteClinicToken,
 	readDenteStaffToken,
+	safeLocalStorageGetItem,
+	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
 import { isDemoRuntimeContext } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -155,7 +157,25 @@ function hasAuthenticatedSession(): boolean {
 	);
 }
 
-function syncImmediateClientEffects(key: string, value: unknown): void {
+export type UiTableDensity = "compact" | "comfortable";
+
+export function buildScopedAppearanceKey(
+	baseKey: string,
+	userId?: string | null | undefined,
+): string {
+	const normalized = typeof userId === "string" ? userId.trim() : "";
+	return normalized ? `${baseKey}:${normalized}` : baseKey;
+}
+
+function normalizeTableDensity(value: unknown): UiTableDensity {
+	return value === "compact" ? "compact" : "comfortable";
+}
+
+export function syncImmediateClientEffects(
+	key: string,
+	value: unknown,
+	userId?: string | null | undefined,
+): void {
 	if (typeof window === "undefined" || typeof document === "undefined") return;
 	if (key === "profile.appearance.theme_mode") {
 		const mode: ThemeMode =
@@ -171,6 +191,22 @@ function syncImmediateClientEffects(key: string, value: unknown): void {
 				isAccessibilityMode: themeState.isAccessibilityMode,
 				a11yFontSize: themeState.a11yFontSize,
 			}),
+		);
+	} else if (key === "profile.appearance.table_density") {
+		const density = normalizeTableDensity(value);
+		document.documentElement.dataset.density = density;
+		safeLocalStorageSetItem(
+			buildScopedAppearanceKey("dente_ui_density", userId),
+			density,
+			true,
+		);
+	} else if (key === "profile.appearance.reduced_motion") {
+		const reduced = Boolean(value);
+		document.documentElement.dataset.reducedMotion = reduced ? "true" : "false";
+		safeLocalStorageSetItem(
+			buildScopedAppearanceKey("dente_ui_reduced_motion", userId),
+			reduced ? "true" : "false",
+			true,
 		);
 	} else if (key === "hardware.performance.low_spec_mode") {
 		if (
@@ -301,7 +337,7 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 			setLastSavedAt(new Date().toISOString());
 			for (const key of result.updatedKeys) {
 				const draft = draftChanges[key];
-				if (draft) syncImmediateClientEffects(key, draft.value);
+				if (draft) syncImmediateClientEffects(key, draft.value, options.userId);
 			}
 		},
 	});
@@ -360,6 +396,43 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 		[effectiveMap],
 	);
 
+	useEffect(() => {
+		if (typeof document === "undefined") return;
+		const storedDensity = safeLocalStorageGetItem(
+			buildScopedAppearanceKey("dente_ui_density", options.userId),
+		);
+		if (storedDensity === "compact" || storedDensity === "comfortable") {
+			document.documentElement.dataset.density = storedDensity;
+		}
+		const storedMotion = safeLocalStorageGetItem(
+			buildScopedAppearanceKey("dente_ui_reduced_motion", options.userId),
+		);
+		if (storedMotion === "true" || storedMotion === "false") {
+			document.documentElement.dataset.reducedMotion = storedMotion;
+		}
+	}, [options.userId]);
+
+	useEffect(() => {
+		const serverMap = resolvedQuery.data?.resolved;
+		if (!serverMap) return;
+		const densityEntry = serverMap["profile.appearance.table_density"];
+		if (densityEntry && !("profile.appearance.table_density" in draftChanges)) {
+			syncImmediateClientEffects(
+				"profile.appearance.table_density",
+				densityEntry.value,
+				options.userId,
+			);
+		}
+		const motionEntry = serverMap["profile.appearance.reduced_motion"];
+		if (motionEntry && !("profile.appearance.reduced_motion" in draftChanges)) {
+			syncImmediateClientEffects(
+				"profile.appearance.reduced_motion",
+				motionEntry.value,
+				options.userId,
+			);
+		}
+	}, [resolvedQuery.data?.resolved, draftChanges, options.userId]);
+
 	const effectiveOrgId = resolvedQuery.data?.organizationId ?? orgId;
 	const branches: readonly SettingsBranchOption[] = useMemo(
 		() => extractBranchesArray(branchesQuery.data),
@@ -380,7 +453,7 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 		) => {
 			if (!canFetch) {
 				for (const item of items) {
-					syncImmediateClientEffects(item.key, item.value);
+					syncImmediateClientEffects(item.key, item.value, options.userId);
 				}
 				return;
 			}
@@ -395,10 +468,10 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 				...(reason ? { reason } : {}),
 			});
 			for (const item of items) {
-				syncImmediateClientEffects(item.key, item.value);
+				syncImmediateClientEffects(item.key, item.value, options.userId);
 			}
 		},
-		[batchSaveMutation, canFetch],
+		[batchSaveMutation, canFetch, options.userId],
 	);
 
 	const updateSetting = useCallback(
@@ -411,7 +484,7 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 				userId: options.userId ?? null,
 			});
 
-			syncImmediateClientEffects(key, value);
+			syncImmediateClientEffects(key, value, options.userId);
 
 			if (def?.saveMode === "instant_optimistic") {
 				setDraftChanges((prev) => {
@@ -494,6 +567,7 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 				workstationId: selectedWorkstationId ?? workstations[0]?.id ?? null,
 				userId: options.userId ?? null,
 			});
+			syncImmediateClientEffects(key, fallbackVal, options.userId);
 			if (canFetch) {
 				await saveItemsImmediately(
 					[

@@ -159,7 +159,9 @@ export function buildModalInitialItems(
 	});
 }
 
-export function exportCatalogToCsvDownload(catalog: readonly ServiceCatalogItem[]): void {
+export function buildCatalogCsvFromServiceItems(
+	catalog: readonly ServiceCatalogItem[],
+): string {
 	const items: ServicePricelistItem[] = catalog.map((s) => {
 		const basePriceRub = extractCatalogItemPriceRub(s);
 		return {
@@ -183,19 +185,28 @@ export function exportCatalogToCsvDownload(catalog: readonly ServiceCatalogItem[
 			tags: s.aliases || [],
 		};
 	});
+	return exportPricelistToCsv(items);
+}
 
-	const blob = new Blob([exportPricelistToCsv(items)], {
+export function exportCatalogToCsvDownload(catalog: readonly ServiceCatalogItem[]): void {
+	const csvContent = buildCatalogCsvFromServiceItems(catalog);
+	const blob = new Blob([csvContent], {
 		type: "text/csv;charset=utf-8;",
 	});
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
-	a.href = url;
-	a.download = `dente_pricelist_${new Date().toISOString().slice(0, 10)}.csv`;
-	document.body.appendChild(a);
-	a.click();
-	document.body.removeChild(a);
-	URL.revokeObjectURL(url);
-	showToast(`Прейскурант (${items.length} услуг) экспортирован в CSV`, "success");
+	try {
+		a.href = url;
+		a.download = `dente_pricelist_${new Date().toISOString().slice(0, 10)}.csv`;
+		document.body.appendChild(a);
+		a.click();
+	} finally {
+		if (a.parentNode) {
+			a.parentNode.removeChild(a);
+		}
+		URL.revokeObjectURL(url);
+	}
+	showToast(`Прейскурант (${catalog.length} услуг) экспортирован в CSV`, "success");
 }
 
 export function printPricelistA4(

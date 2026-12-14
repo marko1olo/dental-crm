@@ -23,7 +23,7 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 	return (
 		<button
 			type="button"
-			className={`w-full min-h-[44px] p-4 sovereign-preset-box text-left rounded-2xl border flex flex-col items-stretch justify-between cursor-pointer transition-colors ${
+			className={`w-full min-h-[44px] p-3.5 sm:p-4 overflow-hidden sovereign-preset-box text-left rounded-2xl border flex flex-col items-stretch justify-between cursor-pointer transition-colors ${
 				isSelected
 					? "border-[var(--primary)] bg-[var(--paper-card)] shadow-[0_2px_6px_rgba(0,0,0,0.08)]"
 					: "border-[var(--line)] bg-[var(--paper-card)] hover:border-[var(--line-strong)] shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
@@ -33,32 +33,15 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 			data-testid={`preset-card-${preset.id}`}
 		>
 			<div className="w-full">
-				<div className="flex items-start justify-between gap-2 mb-2.5">
-					<div className="flex items-center gap-2.5">
-						<div
-							className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-								isSelected
-									? "bg-[var(--primary)] text-white shadow-2xs"
-									: "bg-[var(--paper-soft)] text-[var(--ink)]"
-							}`}
-						>
-							<Icon size={18} aria-hidden="true" />
-						</div>
-						<div className="min-w-0">
-							<strong className="block text-xs font-bold text-[var(--ink)]">
-								{preset.title}
-							</strong>
-							<div className="flex flex-wrap items-center gap-1 mt-1">
-								{subtitleParts.map((part) => (
-									<span
-										key={part}
-										className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[11px] text-[var(--ink-muted)] leading-tight whitespace-nowrap"
-									>
-										{part}
-									</span>
-								))}
-							</div>
-						</div>
+				<div className="flex items-center justify-between gap-2 mb-2">
+					<div
+						className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+							isSelected
+								? "bg-[var(--primary)] text-white shadow-2xs"
+								: "bg-[var(--paper-soft)] text-[var(--ink)]"
+						}`}
+					>
+						<Icon size={18} aria-hidden="true" />
 					</div>
 
 					{isSelected && (
@@ -66,6 +49,22 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 							<Check size={12} aria-hidden="true" />
 						</div>
 					)}
+				</div>
+
+				<div className="min-w-0 mb-2.5">
+					<strong className="block text-sm font-bold text-[var(--ink)] leading-snug">
+						{preset.title}
+					</strong>
+					<div className="flex flex-wrap items-center gap-1 mt-1.5">
+						{subtitleParts.map((part) => (
+							<span
+								key={part}
+								className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[11px] text-[var(--ink-muted)] leading-tight"
+							>
+								{part}
+							</span>
+						))}
+					</div>
 				</div>
 
 				<div className="mb-2.5">
@@ -86,13 +85,13 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 				)}
 			</div>
 
-			<div className="w-full pt-2.5 mt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 text-xs">
-				<span className="text-[var(--muted)] font-medium">
+			<div className="w-full pt-2.5 mt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
+				<span className="text-[var(--muted)] font-medium min-w-0">
 					{isSelected ? "Активный профиль" : "Масштаб клиники"}
 				</span>
 				<span
 					className={[
-						"inline-flex items-center justify-center gap-1.5 min-h-[36px] max-md:min-h-[44px] px-3 rounded-lg font-semibold whitespace-nowrap shrink-0 transition-colors",
+						"inline-flex items-center justify-center gap-1.5 min-h-[36px] max-md:min-h-[44px] max-w-full px-2.5 py-1.5 rounded-lg font-semibold text-center leading-tight transition-colors",
 						isSelected
 							? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
 							: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary-text)]",

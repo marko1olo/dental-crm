@@ -149,11 +149,7 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 					setQuery("");
 					inputRef.current?.focus();
 				}}
-				placeholder={
-					isMobile
-						? "Поиск настроек..."
-						: "Поиск: касса, чеки, копии, голос"
-				}
+				placeholder="Поиск..."
 				aria-label="Поиск по всем настройкам"
 				data-testid="settings-search-input"
 				leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}

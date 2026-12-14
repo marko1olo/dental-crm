@@ -132,6 +132,7 @@ export const HardwareToolbar: React.FC<Props> = ({
 					type="button"
 					variant="secondary"
 					size="sm"
+					multiline={true}
 					className="hw-btn-compact"
 					onClick={onTestAll}
 					title="Проверить связь со всеми аппаратами"
@@ -145,6 +146,7 @@ export const HardwareToolbar: React.FC<Props> = ({
 					type="button"
 					variant="primary"
 					size="sm"
+					multiline={true}
 					className="hw-btn-compact primary"
 					onClick={onTogglePresetsPicker}
 					leftIcon={<Plus size={14} />}

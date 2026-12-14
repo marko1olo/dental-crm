@@ -16,24 +16,25 @@ export function SecurityAuditDataPanel({
 }: SecurityAuditDataPanelProps) {
 	return (
 		<div className="panel audit-panel" data-testid="152fz-audit-panel">
-			<div className="panel-heading">
-				<div>
+			<div className="panel-heading flex flex-wrap items-center justify-between gap-2">
+				<div className="min-w-0 flex-1">
 					<h2>Аудит действий и журнал безопасности</h2>
 					<p className="text-xs text-[var(--muted)] m-0 mt-0.5">
 						Криптографический реестр обращений: входы сотрудников, открытие медицинских карт, выгрузка данных и отзыв сессий.
 					</p>
 				</div>
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-2 shrink-0">
 					<DenteButton
 						variant="secondary"
-						className="secondary-button gap-1.5"
+						multiline={true}
+						className="secondary-button gap-1.5 shrink-0"
 						onClick={onOpenAuditTrailModal}
 						data-testid="open-152fz-audit-modal-btn"
 						leftIcon={<FileText size={16} className="shrink-0" aria-hidden="true" />}
 					>
 						<span>Журнал безопасности данных</span>
 					</DenteButton>
-					<ShieldCheck aria-hidden="true" />
+					<ShieldCheck aria-hidden="true" className="shrink-0" />
 				</div>
 			</div>
 

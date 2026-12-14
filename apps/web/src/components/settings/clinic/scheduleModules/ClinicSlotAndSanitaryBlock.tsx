@@ -34,14 +34,15 @@ export function ClinicSlotAndSanitaryBlock({
 						{currentDuration} мин
 					</span>
 				</div>
-				<div className="flex items-center gap-1.5">
+				<div className="flex flex-wrap items-center gap-1.5">
 					{DURATION_PRESETS.map((mins) => (
 						<DenteButton
 							key={mins}
 							type="button"
+							size="sm"
 							variant={currentDuration === mins ? "primary" : "secondary"}
 							onClick={() => onApplyDuration(mins)}
-							className="flex-1 text-xs font-semibold"
+							className="flex-1 min-w-[74px] text-xs font-semibold"
 						>
 							{mins} мин
 						</DenteButton>
@@ -62,14 +63,16 @@ export function ClinicSlotAndSanitaryBlock({
 						{currentBuffer > 0 ? `+${currentBuffer} мин` : "0 мин"}
 					</span>
 				</div>
-				<div className="flex items-center gap-1.5">
+				<div className="flex flex-wrap items-center gap-1.5">
 					{BUFFER_PRESETS.map((item) => (
 						<DenteButton
 							key={item.val}
 							type="button"
+							size="sm"
+							multiline={true}
 							variant={currentBuffer === item.val ? "primary" : "secondary"}
 							onClick={() => onApplyBuffer(item.val)}
-							className="flex-1 text-xs font-semibold"
+							className="flex-1 min-w-[84px] text-xs font-semibold justify-center text-center"
 						>
 							{item.label}
 						</DenteButton>

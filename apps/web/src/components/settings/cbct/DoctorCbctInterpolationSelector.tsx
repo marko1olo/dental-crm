@@ -51,6 +51,7 @@ export function DoctorCbctInterpolationSelector({
 						<DenteButton
 							key={method.id}
 							variant={isSelected ? "primary" : "ghost"}
+							multiline={true}
 							onClick={() => onSelect(method.id)}
 							className={`h-auto min-h-0 px-3 py-2 rounded-lg text-xs font-semibold flex-col items-center justify-center text-center gap-0.5 ${
 								isSelected
@@ -62,17 +63,19 @@ export function DoctorCbctInterpolationSelector({
 							aria-checked={isSelected}
 							title={method.descriptionRu}
 						>
-							<span className="font-bold text-xs">{method.shortLabel}</span>
-							<span
-								className={`text-[10px] truncate max-w-full ${
-									isSelected ? "text-teal-100" : "text-[var(--muted)]"
-								}`}
-							>
-								{method.id === "catmull_rom"
-									? "Дефолт • Максимум деталей"
-									: method.id === "b_spline"
-										? "Шумоподавление • Импланты"
-										: "Базовый • 120+ FPS"}
+							<span className="flex flex-col items-center justify-center text-center gap-0.5 w-full">
+								<span className="font-bold text-xs">{method.shortLabel}</span>
+								<span
+									className={`text-[10px] leading-snug ${
+										isSelected ? "text-teal-100" : "text-[var(--muted)]"
+									}`}
+								>
+									{method.id === "catmull_rom"
+										? "Дефолт • Максимум деталей"
+										: method.id === "b_spline"
+											? "Шумоподавление • Импланты"
+											: "Базовый • 120+ FPS"}
+								</span>
 							</span>
 						</DenteButton>
 					);

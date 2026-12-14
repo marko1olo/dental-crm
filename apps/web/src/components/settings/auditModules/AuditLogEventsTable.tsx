@@ -181,7 +181,7 @@ export function AuditLogEventsTable({
 												variant="ghost"
 												size="sm"
 												onClick={() => onToggleExpand(row.id)}
-												className="h-7 min-h-0 w-7 px-0 text-[var(--muted,#64748b)]"
+												className="h-7 min-h-0 w-7 max-md:h-11 max-md:min-h-[44px] max-md:w-11 px-0 text-[var(--muted,#64748b)]"
 												aria-label={
 													isExpanded ? "Свернуть детали" : "Развернуть детали"
 												}
@@ -282,24 +282,25 @@ export function SecurityAudit152FzPanel({
 }: SecurityAudit152FzPanelProps) {
 	return (
 		<div className="panel audit-panel" data-testid="152fz-audit-panel">
-			<div className="panel-heading">
-				<div>
+			<div className="panel-heading flex flex-wrap items-center justify-between gap-2">
+				<div className="min-w-0 flex-1">
 					<h2>Аудит действий и журнал безопасности</h2>
 					<p className="text-xs text-[var(--muted)] m-0 mt-0.5">
 						Криптографический реестр обращений: входы сотрудников, открытие медицинских карт, выгрузка данных и отзыв сессий.
 					</p>
 				</div>
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-2 shrink-0">
 					<DenteButton
 						variant="secondary"
-						className="secondary-button gap-1.5"
+						multiline={true}
+						className="secondary-button gap-1.5 shrink-0"
 						onClick={onOpenAuditTrailModal}
 						data-testid="open-152fz-audit-modal-btn"
 						leftIcon={<FileText size={16} className="shrink-0" aria-hidden="true" />}
 					>
 						<span>Журнал безопасности данных</span>
 					</DenteButton>
-					<ShieldCheck aria-hidden="true" />
+					<ShieldCheck aria-hidden="true" className="shrink-0" />
 				</div>
 			</div>
 

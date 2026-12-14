@@ -140,8 +140,9 @@
 
 /* Action button inside 1-row toolbar (28-30px) */
 .hw-btn-compact {
-	height: 28px;
-	padding: 0 10px;
+	min-height: 28px;
+	height: auto;
+	padding: 4px 10px;
 	font-size: 12px;
 	font-weight: 600;
 	border-radius: 6px;
@@ -556,7 +557,7 @@
 		flex-direction: column;
 		align-items: stretch;
 		gap: 10px;
-		padding: 10px 12px;
+		padding: 8px;
 		min-height: auto;
 	}
 

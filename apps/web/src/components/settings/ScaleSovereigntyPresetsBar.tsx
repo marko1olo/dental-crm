@@ -234,7 +234,7 @@ export function ScaleSovereigntyPresetsBar() {
 		<div className="mb-6 rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 sm:p-5">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5">
-					<div className="w-8 h-8 rounded-xl bg-[var(--paper-card)] border border-[var(--line-subtle)] text-[var(--primary)] flex items-center justify-center">
+					<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--paper-card)] border border-[var(--line-subtle)] text-[var(--primary)] flex items-center justify-center">
 						<Sparkles size={18} />
 					</div>
 					<div>

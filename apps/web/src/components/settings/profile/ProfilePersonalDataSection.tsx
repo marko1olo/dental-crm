@@ -1,7 +1,6 @@
 import { User } from "lucide-react";
 import type React from "react";
 import { useSettingsStore } from "../../../store/settingsStore.js";
-import { DenteInput } from "../../ui";
 import { staffRoleTitle } from "../settingsInviteRoles";
 import type { StaffProfile } from "../settingsProfileLoad";
 
@@ -25,7 +24,7 @@ export const ProfilePersonalDataSection: React.FC<Props> = ({ profile }) => {
 	return (
 		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 shadow-xs">
 			<div className="flex items-center gap-3 pb-3 border-b border-[var(--line)] mb-4">
-				<div className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
+				<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
 					<User size={18} aria-hidden="true" />
 				</div>
 				<div>
@@ -35,29 +34,44 @@ export const ProfilePersonalDataSection: React.FC<Props> = ({ profile }) => {
 			</div>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<div className="md:col-span-2">
-					<DenteInput
-						label="ФИО сотрудника"
-						type="text"
-						value={profile.fullName}
-						disabled
-					/>
+				<div className="md:col-span-2 flex flex-col gap-1.5 min-w-0">
+					<span className="text-xs font-medium leading-4 text-[var(--ink-2)]">
+						ФИО сотрудника
+					</span>
+					<div
+						role="textbox"
+						aria-readonly="true"
+						aria-label="ФИО сотрудника"
+						className="min-h-[36px] max-md:min-h-[44px] w-full rounded-lg max-md:rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-sm leading-5 text-[var(--ink-muted)] break-words flex items-center"
+					>
+						{profile.fullName}
+					</div>
 				</div>
-				<div>
-					<DenteInput
-						label="Электронная почта"
-						type="email"
-						value={profile.email || "Не указана"}
-						disabled
-					/>
+				<div className="flex flex-col gap-1.5 min-w-0">
+					<span className="text-xs font-medium leading-4 text-[var(--ink-2)]">
+						Электронная почта
+					</span>
+					<div
+						role="textbox"
+						aria-readonly="true"
+						aria-label="Электронная почта"
+						className="min-h-[36px] max-md:min-h-[44px] w-full rounded-lg max-md:rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-sm leading-5 text-[var(--ink-muted)] break-all flex items-center"
+					>
+						{profile.email || "Не указана"}
+					</div>
 				</div>
-				<div>
-					<DenteInput
-						label="Роль в клинике"
-						type="text"
-						value={staffRoleTitle(profile.role)}
-						disabled
-					/>
+				<div className="flex flex-col gap-1.5 min-w-0">
+					<span className="text-xs font-medium leading-4 text-[var(--ink-2)]">
+						Роль в клинике
+					</span>
+					<div
+						role="textbox"
+						aria-readonly="true"
+						aria-label="Роль в клинике"
+						className="min-h-[36px] max-md:min-h-[44px] w-full rounded-lg max-md:rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-sm leading-5 text-[var(--ink-muted)] break-words flex items-center"
+					>
+						{staffRoleTitle(profile.role)}
+					</div>
 				</div>
 			</div>
 

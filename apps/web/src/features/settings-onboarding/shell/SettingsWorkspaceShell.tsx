@@ -223,6 +223,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			logic.setSettingsTab?.(matchingLegacy);
 			if (typeof window !== "undefined") {
 				window.location.hash = `settings/${sectionId}`;
+				window.scrollTo({ top: 0, behavior: "auto" });
 			}
 		},
 		[logic, visibility],
@@ -317,19 +318,19 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			>
 				{mobileShowDetail && activeMeta ? (
 					<div className="flex flex-col w-full min-w-0" data-settings-mobile-detail="true">
-						<div className="sticky top-0 z-30 bg-[var(--paper)] border-b border-[var(--line)] px-2 py-0 min-h-[44px] flex items-center justify-between gap-1.5">
+						<div className="bg-[var(--paper)] border-b border-[var(--line)] px-1.5 py-1.5 min-h-[44px] flex items-center justify-between gap-1">
 							<DenteButton
 								type="button"
 								variant="ghost"
-								size="md"
+								size="sm"
 								onClick={() => setMobileShowDetail(false)}
 								data-testid="btn-mobile-settings-back"
-								className="min-h-[44px] min-w-[44px] px-2.5 shrink-0"
+								className="min-h-[44px] h-11 px-1.5 max-md:text-[14px] shrink-0"
 								leftIcon={<ChevronLeft className="w-4 h-4 shrink-0" />}
 							>
 								Назад
 							</DenteButton>
-							<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] flex-1 min-w-0 truncate text-center">
+							<h2 className="m-0 text-[14px] sm:text-[15px] font-semibold leading-tight text-[var(--ink)] flex-1 min-w-0 text-center break-words">
 								{SETTINGS_MOBILE_TITLE_BY_ID[activeMeta.id] ?? activeMeta.titleRu}
 							</h2>
 							<DenteButton
@@ -338,17 +339,17 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								size="sm"
 								onClick={handleOpenAiConfigurator}
 								data-testid="mobile-detail-ai-setup-chip"
-								className="min-h-[44px] px-2.5 shrink-0 whitespace-nowrap"
+								className="min-h-[44px] h-11 px-2 max-md:text-[14px] shrink-0 whitespace-nowrap"
 								leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							>
-								<span>С ИИ</span>
+								<span>ИИ</span>
 							</DenteButton>
 						</div>
-						<div className="px-3 py-2.5 space-y-3 min-w-0">{sectionBody}</div>
+						<div className="px-1.5 sm:px-3 py-2.5 space-y-3 min-w-0">{sectionBody}</div>
 					</div>
 				) : (
 					<div className="p-2.5 space-y-2.5" data-testid="mobile-settings-grouped-list">
-						<div className="flex items-center justify-between gap-2">
+						<div className="flex flex-wrap items-center justify-between gap-2">
 							<h1 className="m-0 text-lg font-semibold text-[var(--ink)]">
 								Настройки
 							</h1>
@@ -359,10 +360,10 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									size="sm"
 									onClick={handleOpenAiConfigurator}
 									data-testid="mobile-settings-ai-setup-chip"
-									className="min-h-[44px] px-3 whitespace-nowrap"
+									className="min-h-[44px] h-11 px-2.5 max-md:text-[14px] whitespace-nowrap"
 									leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 								>
-									<span>С ИИ</span>
+									<span>Помощник</span>
 								</DenteButton>
 								<SettingsMoreActionsDropdown
 									reopenOnboarding={reopenOnboarding}
@@ -384,27 +385,30 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 										key={sec.id}
 										type="button"
 										variant="ghost"
+										multiline={true}
 										onClick={() => selectSection(sec.id)}
 										data-testid={`mobile-settings-row-${sec.id}`}
-										className="w-full min-h-[52px] h-auto px-3.5 py-2 rounded-none border-0 bg-transparent flex items-center justify-between gap-2.5 text-left hover:bg-[var(--paper-soft)]"
+										className="w-full min-h-[52px] h-auto px-3.5 py-2.5 rounded-none border-0 bg-transparent flex items-center justify-between gap-2.5 text-left hover:bg-[var(--paper-soft)]"
 									>
-										<div className="flex items-center gap-2.5 min-w-0 flex-1">
-											<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
-												<Icon className="w-4 h-4" aria-hidden="true" />
+										<span className="flex items-center justify-between gap-2.5 w-full min-w-0">
+											<span className="flex items-center gap-2.5 min-w-0 flex-1">
+												<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+													<Icon className="w-4 h-4" aria-hidden="true" />
+												</span>
+												<span className="min-w-0 flex-1 block">
+													<span className="block text-sm font-semibold text-[var(--ink)] leading-snug break-words">
+														{sec.titleRu}
+													</span>
+													<span className="block text-xs text-[var(--ink-muted)] leading-snug mt-0.5 break-words">
+														{SETTINGS_MOBILE_SUMMARY_BY_ID[sec.id] ?? sec.descriptionRu}
+													</span>
+												</span>
 											</span>
-											<div className="min-w-0 flex-1">
-												<div className="text-sm font-semibold text-[var(--ink)] leading-4">
-													{sec.titleRu}
-												</div>
-												<div className="text-xs text-[var(--ink-muted)] leading-4 mt-0.5">
-													{SETTINGS_MOBILE_SUMMARY_BY_ID[sec.id] ?? sec.descriptionRu}
-												</div>
-											</div>
-										</div>
-										<ChevronRight
-											className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
-											aria-hidden="true"
-										/>
+											<ChevronRight
+												className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
+												aria-hidden="true"
+											/>
+										</span>
 									</DenteButton>
 								);
 							})}
@@ -425,6 +429,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 										}
 									}}
 									data-testid="settings-toggle-it-admin"
+									multiline={true}
 									className="justify-between min-h-[44px]"
 									leftIcon={<Terminal className="w-4 h-4 shrink-0" />}
 									rightIcon={
@@ -462,7 +467,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					</div>
 				</div>
 
-				<div className="flex items-center gap-2.5 w-full lg:w-auto lg:min-w-[540px] shrink-0">
+				<div className="flex items-center gap-2.5 w-full lg:w-auto lg:min-w-0 lg:flex-1 lg:max-w-[740px] shrink-0">
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -487,7 +492,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				</div>
 			</header>
 
-			<div className="grid grid-cols-1 md:grid-cols-[172px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0 overflow-hidden">
+			<div className="grid grid-cols-1 md:grid-cols-[208px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0 overflow-hidden">
 				<aside
 					className="flex flex-col gap-1 min-w-0 h-full overflow-y-auto pr-1 pb-8"
 					aria-label="Разделы настроек"
@@ -505,10 +510,11 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									variant={isSelected ? "secondary" : "ghost"}
 									size="sm"
 									fullWidth
+									multiline={true}
 									onClick={() => selectSection(sec.id)}
 									data-testid={`settings-nav-${sec.id}`}
 									className={[
-										"justify-start px-2.5 h-[34px] min-h-[34px] text-[13px]",
+										"justify-start px-2.5 py-1.5 min-h-[34px] text-[13px] leading-snug",
 										isSelected
 											? "border-[var(--primary)] bg-[var(--paper-soft)] font-semibold text-[var(--ink)]"
 											: "",
@@ -534,6 +540,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								variant="ghost"
 								size="sm"
 								fullWidth
+								multiline={true}
 								onClick={() => {
 									const next = !showItAdmin;
 									setShowItAdmin(next);
@@ -542,10 +549,13 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									}
 								}}
 								data-testid="settings-toggle-it-admin"
-								className="justify-between"
+								className="justify-between px-2.5 py-1.5 min-h-[34px] text-[13px] leading-snug"
 								leftIcon={<Terminal className="w-3.5 h-3.5 shrink-0" />}
 								rightIcon={
-									<DenteBadge tone={showItAdmin ? "accent" : "neutral"}>
+									<DenteBadge
+										tone={showItAdmin ? "accent" : "neutral"}
+										className="text-[11px] leading-none px-1.5 py-0.5 shrink-0"
+									>
 										{showItAdmin ? "Вкл" : "Выкл"}
 									</DenteBadge>
 								}

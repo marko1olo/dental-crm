@@ -1,0 +1,215 @@
+[
+  {
+    "label": "01_pc_light_100_profile.png",
+    "viewport": "1440x900",
+    "fontScale": "1",
+    "rootFontSize": "16px",
+    "density": "comfortable",
+    "reducedMotion": "false",
+    "docOverflowPx": 0,
+    "asideWidth": 208,
+    "panelWidth": 912,
+    "workAreaPctOfSettings": 78.6,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "02_pc_light_150_profile_compact.png",
+    "viewport": "1440x900",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "false",
+    "docOverflowPx": 0,
+    "asideWidth": 208,
+    "panelWidth": 892,
+    "workAreaPctOfSettings": 76.9,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "03_pc_dark_150_profile.png",
+    "viewport": "1440x900",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": 208,
+    "panelWidth": 892,
+    "workAreaPctOfSettings": 76.9,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "04_pc_light_150_clinic.png",
+    "viewport": "1440x900",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": 208,
+    "panelWidth": 892,
+    "workAreaPctOfSettings": 76.9,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": [
+      {
+        "tag": "SPAN",
+        "text": "",
+        "scrollW": 28,
+        "clientW": 10
+      },
+      {
+        "tag": "SPAN",
+        "text": "",
+        "scrollW": 28,
+        "clientW": 10
+      }
+    ]
+  },
+  {
+    "label": "04b_pc_light_150_clinic_branches.png",
+    "viewport": "1440x900",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": 208,
+    "panelWidth": 892,
+    "workAreaPctOfSettings": 76.9,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": [
+      {
+        "tag": "SPAN",
+        "text": "",
+        "scrollW": 28,
+        "clientW": 10
+      },
+      {
+        "tag": "SPAN",
+        "text": "",
+        "scrollW": 28,
+        "clientW": 10
+      }
+    ]
+  },
+  {
+    "label": "05_pc_light_150_hardware.png",
+    "viewport": "1440x900",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": 208,
+    "panelWidth": 892,
+    "workAreaPctOfSettings": 76.9,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "06_pc_dark_150_audit.png",
+    "viewport": "1440x900",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": 208,
+    "panelWidth": 892,
+    "workAreaPctOfSettings": 76.9,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": [
+      {
+        "tag": "SPAN",
+        "text": "",
+        "scrollW": 31,
+        "clientW": 10
+      }
+    ]
+  },
+  {
+    "label": "07_mob_light_150_profile_account.png",
+    "viewport": "390x844",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": null,
+    "panelWidth": null,
+    "workAreaPctOfSettings": null,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "08_mob_light_150_profile_params.png",
+    "viewport": "390x844",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": null,
+    "panelWidth": null,
+    "workAreaPctOfSettings": null,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "09_mob_dark_150_profile_params.png",
+    "viewport": "390x844",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": null,
+    "panelWidth": null,
+    "workAreaPctOfSettings": null,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "10_mob_light_150_list.png",
+    "viewport": "390x844",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": null,
+    "panelWidth": null,
+    "workAreaPctOfSettings": null,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  },
+  {
+    "label": "11_mob_dark_150_hardware.png",
+    "viewport": "390x844",
+    "fontScale": "1.5",
+    "rootFontSize": "24px",
+    "density": "compact",
+    "reducedMotion": "true",
+    "docOverflowPx": 0,
+    "asideWidth": null,
+    "panelWidth": null,
+    "workAreaPctOfSettings": null,
+    "clippedButtons": [],
+    "smallTouchTargets": [],
+    "ellipsisClipped": []
+  }
+]
