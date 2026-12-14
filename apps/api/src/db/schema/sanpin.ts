@@ -107,7 +107,7 @@ export const bactericidalIrradiatorLogs = pgTable(
 			.references(() => organizations.id),
 		equipmentId: uuid("equipment_id")
 			.notNull()
-			.references(() => bactericidalEquipments.id, { onDelete: "cascade" }),
+			.references(() => bactericidalEquipments.id, { onDelete: "restrict" }),
 		date: date("date", { mode: "string" }).notNull(),
 		sessionStartTime: timestamp("session_start_time", { withTimezone: true }).notNull(),
 		sessionEndTime: timestamp("session_end_time", { withTimezone: true }).notNull(),
@@ -321,7 +321,7 @@ export const temperatureHumidityLogs = pgTable(
 			.references(() => organizations.id),
 		equipmentId: uuid("equipment_id")
 			.notNull()
-			.references(() => temperatureHumidityEquipments.id, { onDelete: "cascade" }),
+			.references(() => temperatureHumidityEquipments.id, { onDelete: "restrict" }),
 		measurementDate: date("measurement_date", { mode: "string" }).notNull(),
 		measurementPeriod: text("measurement_period").notNull().default("morning"), // morning | evening
 		temperatureCelsius: numeric("temperature_celsius", {

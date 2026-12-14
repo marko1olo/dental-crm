@@ -191,7 +191,7 @@ export const treatmentPlanItemsNew = pgTable(
 			.references(() => organizations.id),
 		planId: uuid("plan_id")
 			.notNull()
-			.references(() => treatmentPlans.id, { onDelete: "cascade" }),
+			.references(() => treatmentPlans.id, { onDelete: "restrict" }),
 		stageId: uuid("stage_id").references(() => treatmentPlanStages.id, {
 			onDelete: "set null",
 		}),

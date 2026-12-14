@@ -8,14 +8,27 @@ import {
 	createCompositeIdempotencyKey,
 	generateUuidV7,
 	getCurrentOutboxSchemaVersion,
+	isTempOfflineId,
 	syncPushBatchResponseSchema,
 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
-import { nowIsoWithMs, updateOfflineMutationStatus } from "./syncStorageBridge";
+import { nowIsoWithMs, quarantineOfflineMutations, updateOfflineMutationStatus } from "./syncStorageBridge";
 import { calculateBackoffDelay } from "./syncMetricsTracker";
 import { mapToSyncAction, mapToSyncEntityKind } from "./syncConflictResolver";
-import type { OfflineMutation, SyncBatchDrainResult, SyncConflictEvent } from "../types";
+import type { OfflineMutation, SyncBatchDrainResult } from "../types";
+
+class NonRetryableSyncHttpError extends Error {
+	public readonly status: number;
+	public readonly isQuarantinable: boolean;
+
+	constructor(status: number, message: string) {
+		super(message);
+		this.name = "NonRetryableSyncHttpError";
+		this.status = status;
+		this.isQuarantinable = status === 400 || status === 409 || status === 422 || status === 404;
+	}
+}
 
 export interface BatchProcessOptions {
 	batch: OfflineMutation[];
@@ -33,7 +46,16 @@ export interface BatchProcessOptions {
 export async function processBatchWithRetry(params: BatchProcessOptions): Promise<SyncBatchDrainResult> {
 	const { batch, clientId, gatewayUrl, headers, maxRetries, baseBackoffMs, maxBackoffMs, jitter, fetchImpl, emit } = params;
 	const result: SyncBatchDrainResult = {
-		processedCount: batch.length, appliedCount: 0, duplicateCount: 0, mergedCount: 0, rejectedCount: 0, failedCount: 0, conflicts: [], errors: [],
+		processedCount: batch.length,
+		appliedCount: 0,
+		duplicateCount: 0,
+		mergedCount: 0,
+		rejectedCount: 0,
+		quarantinedCount: 0,
+		failedCount: 0,
+		conflicts: [],
+		errors: [],
+		resolvedTempIds: {},
 	};
 
 	for (const mut of batch) await updateOfflineMutationStatus(mut.mutationId, "syncing");
@@ -46,10 +68,19 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 		const payloadSchemaVersion =
 			mut.payloadSchemaVersion ?? getCurrentOutboxSchemaVersion(entityKind);
 		const clientAppVersion = mut.clientAppVersion ?? DENTE_OUTBOX_CLIENT_APP_VERSION;
+		const payloadHash = computePayloadHash(payload);
+		const wasCompositeKey =
+			!mut.idempotencyKey ||
+			(typeof mut.payloadHash === "string" &&
+				mut.idempotencyKey === `${mut.mutationId}#${mut.payloadHash}`);
+		const idempotencyKey = wasCompositeKey
+			? createCompositeIdempotencyKey(mut.mutationId, payload)
+			: (mut.idempotencyKey ?? createCompositeIdempotencyKey(mut.mutationId, payload));
+
 		return {
 			mutationId: mut.mutationId,
-			idempotencyKey: mut.idempotencyKey || createCompositeIdempotencyKey(mut.mutationId, payload),
-			payloadHash: mut.payloadHash || computePayloadHash(payload),
+			idempotencyKey,
+			payloadHash,
 			entityKind,
 			entityId: mut.entityId,
 			action: mapToSyncAction(mut.action),
@@ -62,6 +93,12 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 			clientAppVersion,
 			...(mut.baseEntityVersion !== undefined
 				? { baseEntityVersion: mut.baseEntityVersion }
+				: {}),
+			...(mut.baseSnapshot !== undefined
+				? { baseSnapshot: mut.baseSnapshot }
+				: {}),
+			...(mut.clientTimestampLabel !== undefined
+				? { clientTimestampLabel: mut.clientTimestampLabel }
 				: {}),
 		};
 	});
@@ -88,7 +125,12 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 					} catch (readErr: unknown) {
 						logger.warn("[OfflineSyncService] Failed to read error response text", readErr);
 					}
-					if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new Error(`HTTP ${res.status}: ${errText || res.statusText}`);
+					if (res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 408) {
+						throw new NonRetryableSyncHttpError(
+							res.status,
+							`HTTP ${res.status}: ${errText || res.statusText}`,
+						);
+					}
 					throw new Error(`Server error HTTP ${res.status}: ${errText || res.statusText}`);
 				}
 				const rawJson: unknown = await res.json();
@@ -102,6 +144,9 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 			} catch (err) {
 				lastError = err instanceof Error ? err : new Error(String(err));
 				logger.warn(`[OfflineSyncService] Batch push attempt ${attempt + 1}/${maxRetries + 1} failed: ${lastError.message}`);
+				if (err instanceof NonRetryableSyncHttpError) {
+					break;
+				}
 				if (attempt < maxRetries) await new Promise((r) => setTimeout(r, calculateBackoffDelay(attempt, baseBackoffMs, maxBackoffMs, jitter)));
 			}
 		}
@@ -113,11 +158,19 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 	return result;
 }
 
-async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: SyncPushBatchResponse | null; lastError: Error | null; result: SyncBatchDrainResult; emit: (type: "conflict", data: unknown) => void }) {
+async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: SyncPushBatchResponse | null; lastError: Error | null; result: SyncBatchDrainResult; emit: (type: "conflict" | "error", data: unknown) => void }) {
 	const { batch, serverResponse, lastError, result, emit } = p;
+	const resolvedTempIds: Record<string, string> = { ...(result.resolvedTempIds ?? {}) };
 	if (serverResponse && Array.isArray(serverResponse.results)) {
 		result.serverTime = serverResponse.serverTime;
 		if (serverResponse.serverTime) calibrateClockSkew(serverResponse.serverTime);
+		if (serverResponse.resolvedTempIds) {
+			for (const [tmpId, realId] of Object.entries(serverResponse.resolvedTempIds)) {
+				if (isTempOfflineId(tmpId) && typeof realId === "string" && !isTempOfflineId(realId)) {
+					resolvedTempIds[tmpId] = realId;
+				}
+			}
+		}
 		const map = new Map(serverResponse.results.map((r) => [r.mutationId, r]));
 
 		for (const mut of batch) {
@@ -127,6 +180,20 @@ async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: 
 				result.failedCount++; result.errors.push({ mutationId: mut.mutationId, error: "No result in sync response" });
 				continue;
 			}
+
+			if (isTempOfflineId(mut.entityId)) {
+				const serverIdCandidate =
+					mutRes.resolvedEntityId ??
+					resolvedTempIds[mut.entityId] ??
+					(!isTempOfflineId(mutRes.entityId) ? mutRes.entityId : undefined) ??
+					(mutRes.currentServerEntity && typeof mutRes.currentServerEntity.id === "string"
+						? mutRes.currentServerEntity.id
+						: undefined);
+				if (serverIdCandidate && !isTempOfflineId(serverIdCandidate)) {
+					resolvedTempIds[mut.entityId] = serverIdCandidate;
+				}
+			}
+
 			if (mutRes.status === "applied" || mutRes.status === "duplicate") {
 				await updateOfflineMutationStatus(mut.mutationId, "synced");
 				if (mutRes.status === "applied") result.appliedCount++; else result.duplicateCount++;
@@ -141,18 +208,49 @@ async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: 
 				const errText = mutRes.error || "Mutation quarantined for manual schema resolution";
 				await updateOfflineMutationStatus(mut.mutationId, "quarantined", errText);
 				result.rejectedCount++;
+				result.quarantinedCount = (result.quarantinedCount ?? 0) + 1;
 				result.errors.push({ mutationId: mut.mutationId, error: errText });
 			} else if (mutRes.status === "rejected") {
 				const errText = mutRes.error || "Mutation rejected by server";
-				await updateOfflineMutationStatus(mut.mutationId, "failed", errText);
-				result.rejectedCount++; result.errors.push({ mutationId: mut.mutationId, error: errText });
+				const shouldQuarantine =
+					Boolean(mutRes.quarantineReasonCode) ||
+					isTempOfflineId(mut.entityId) ||
+					/400|409|422|validation|conflict|paid/i.test(errText);
+				await updateOfflineMutationStatus(
+					mut.mutationId,
+					shouldQuarantine ? "quarantined" : "failed",
+					errText,
+				);
+				if (shouldQuarantine) {
+					result.quarantinedCount = (result.quarantinedCount ?? 0) + 1;
+				}
+				result.rejectedCount++;
+				result.errors.push({ mutationId: mut.mutationId, error: errText });
 			}
 		}
+		result.resolvedTempIds = resolvedTempIds;
 	} else {
 		const failReason = lastError?.message || "Failed to reach sync gateway after retries";
-		for (const mut of batch) {
-			await updateOfflineMutationStatus(mut.mutationId, "failed", failReason);
-			result.failedCount++; result.errors.push({ mutationId: mut.mutationId, error: failReason });
+		const shouldQuarantineHttp =
+			lastError instanceof NonRetryableSyncHttpError && lastError.isQuarantinable;
+		if (shouldQuarantineHttp) {
+			await quarantineOfflineMutations(
+				batch.map((mut) => ({
+					mutationId: mut.mutationId,
+					reason: failReason,
+				})),
+			);
+			for (const mut of batch) {
+				result.rejectedCount++;
+				result.quarantinedCount = (result.quarantinedCount ?? 0) + 1;
+				result.errors.push({ mutationId: mut.mutationId, error: failReason });
+			}
+			emit("error", { status: lastError.status, error: failReason, quarantinedCount: batch.length });
+		} else {
+			for (const mut of batch) {
+				await updateOfflineMutationStatus(mut.mutationId, "failed", failReason);
+				result.failedCount++; result.errors.push({ mutationId: mut.mutationId, error: failReason });
+			}
 		}
 	}
 }

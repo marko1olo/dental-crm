@@ -5,10 +5,12 @@ import {
 	type SyncChangeLogEntityKind,
 	type SyncChangeLogOp,
 	syncChangeLog,
+	syncDeviceWatermarks,
 	syncEntityVectors,
 	syncIdempotencyRecords,
 	syncTombstones,
 } from "../../../db/schema.js";
+import { sql } from "drizzle-orm";
 import type { SyncQueueItem, SyncQueueStats } from "./types.js";
 
 /**
@@ -85,7 +87,7 @@ export class SyncQueueManager {
 		organizationId: string;
 		mutation: SyncMutationEnvelope;
 		calculatedHash: string;
-		currentServerEntity?: Record<string, unknown>;
+		currentServerEntity?: Record<string, unknown> | undefined;
 	}): Promise<SyncMutationResult | null> {
 		const { tx, organizationId, mutation, calculatedHash, currentServerEntity } = params;
 
@@ -169,6 +171,7 @@ export class SyncQueueManager {
 				.set({
 					vectorJson: vector,
 					currentVersion: (existing.currentVersion ?? 1) + 1,
+					rowVersion: (existing.rowVersion ?? 1) + 1,
 					lastMutationId: lastMutationId ?? existing.lastMutationId,
 					updatedAt: new Date(),
 				})
@@ -191,19 +194,25 @@ export class SyncQueueManager {
 	public static async recordEntityTombstone(params: {
 		tx: TenantDb;
 		organizationId: string;
+		clinicId?: string | null | undefined;
 		entityKind: SyncMutationEnvelope["entityKind"];
 		entityId: string;
+		hlcTs?: string | null | undefined;
+		seqId?: bigint | null | undefined;
 		deletedByUserId?: string | null | undefined;
 		reason?: string | null | undefined;
-	}): Promise<{ id: string; deletedAt: Date }> {
-		const { tx, organizationId, entityKind, entityId, deletedByUserId, reason } = params;
+	}): Promise<{ id: string; deletedAt: Date; seqId: number | null }> {
+		const { tx, organizationId, clinicId, entityKind, entityId, hlcTs, seqId, deletedByUserId, reason } = params;
 		const now = new Date();
 		const [row] = await tx
 			.insert(syncTombstones)
 			.values({
 				organizationId,
+				clinicId: clinicId ?? null,
 				entityKind,
 				entityId,
+				hlcTs: hlcTs ?? now.toISOString(),
+				seqId: seqId ?? null,
 				deletedAt: now,
 				deletedByUserId: deletedByUserId ?? null,
 				reason: reason ?? null,
@@ -215,6 +224,9 @@ export class SyncQueueManager {
 					syncTombstones.entityId,
 				],
 				set: {
+					clinicId: clinicId ?? null,
+					hlcTs: hlcTs ?? now.toISOString(),
+					seqId: seqId ?? null,
 					deletedAt: now,
 					deletedByUserId: deletedByUserId ?? null,
 					reason: reason ?? null,
@@ -223,9 +235,14 @@ export class SyncQueueManager {
 			.returning({
 				id: syncTombstones.id,
 				deletedAt: syncTombstones.deletedAt,
+				seqId: syncTombstones.seqId,
 			});
 
-		return row ?? { id: "", deletedAt: now };
+		return {
+			id: row?.id ?? "",
+			deletedAt: row?.deletedAt ?? now,
+			seqId: row?.seqId !== null && row?.seqId !== undefined ? Number(row.seqId) : null,
+		};
 	}
 
 	/**
@@ -269,15 +286,60 @@ export class SyncQueueManager {
 		entityKind: SyncChangeLogEntityKind;
 		entityId: string;
 		op: SyncChangeLogOp;
-	}): Promise<void> {
+	}): Promise<{ seqId: number }> {
 		const { tx, organizationId, entityKind, entityId, op } = params;
-		await tx.insert(syncChangeLog).values({
-			organizationId,
-			entityKind,
-			entityId,
-			op,
-			changedAt: new Date(),
-		});
+		const [inserted] = await tx
+			.insert(syncChangeLog)
+			.values({
+				organizationId,
+				entityKind,
+				entityId,
+				op,
+				changedAt: new Date(),
+			})
+			.returning({ seqId: syncChangeLog.seqId });
+		return { seqId: Number(inserted?.seqId ?? 0) };
+	}
+
+	/**
+	 * Records or advances a client device's sync watermark for HYB-05 safe retention pruning.
+	 */
+	public static async upsertDeviceWatermark(params: {
+		tx: TenantDb;
+		organizationId: string;
+		clientId: string;
+		clinicId?: string | null | undefined;
+		lastSyncedSeqId: number | bigint;
+	}): Promise<void> {
+		const { tx, organizationId, clientId, clinicId } = params;
+		const trimmedClientId = clientId.trim();
+		if (trimmedClientId.length === 0) return;
+		const seqBigInt =
+			typeof params.lastSyncedSeqId === "bigint"
+				? params.lastSyncedSeqId
+				: BigInt(Math.max(0, Math.trunc(params.lastSyncedSeqId)));
+		const now = new Date();
+
+		await tx
+			.insert(syncDeviceWatermarks)
+			.values({
+				organizationId,
+				clinicId: clinicId ?? null,
+				clientId: trimmedClientId,
+				lastSyncedSeqId: seqBigInt,
+				lastPullAt: now,
+				rowVersion: 1,
+				updatedAt: now,
+			})
+			.onConflictDoUpdate({
+				target: [syncDeviceWatermarks.organizationId, syncDeviceWatermarks.clientId],
+				set: {
+					lastSyncedSeqId: sql`GREATEST(${syncDeviceWatermarks.lastSyncedSeqId}, ${seqBigInt})`,
+					lastPullAt: now,
+					rowVersion: sql`${syncDeviceWatermarks.rowVersion} + 1`,
+					updatedAt: now,
+				},
+			});
 	}
 
 	/**

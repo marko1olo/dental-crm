@@ -21,13 +21,13 @@ export const autopilotSequences = pgTable(
 		id: uuid("id").default(sql`uuidv7()`).primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		sequenceKind: text("sequence_kind").notNull(),
 		entityType: text("entity_type").notNull(),
 		entityId: uuid("entity_id").notNull(),
@@ -62,12 +62,13 @@ export const waitlistSlotOffers = pgTable(
 		id: uuid("id").default(sql`uuidv7()`).primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),
 		sourceAppointmentId: uuid("source_appointment_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral waitlist slot offer tied to appointment
 			.references(() => appointments.id, { onDelete: "cascade" }),
 		cancelledPatientId: uuid("cancelled_patient_id").references(
 			() => patients.id,
@@ -118,12 +119,14 @@ export const waitlistSlotOfferClaims = pgTable(
 		id: uuid("id").default(sql`uuidv7()`).primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		offerId: uuid("offer_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral waitlist slot offer claim
 			.references(() => waitlistSlotOffers.id, { onDelete: "cascade" }),
 		patientId: uuid("patient_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral waitlist slot offer claim
 			.references(() => patients.id, { onDelete: "cascade" }),
 		waitlistEntryId: uuid("waitlist_entry_id").references(
 			() => appointmentWaitlists.id,
@@ -164,7 +167,7 @@ export const npsFeedbackResponses = pgTable(
 		id: uuid("id").default(sql`uuidv7()`).primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),

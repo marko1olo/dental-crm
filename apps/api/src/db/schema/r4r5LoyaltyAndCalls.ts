@@ -53,7 +53,7 @@ export const callAiAnalyses = pgTable(
 		}),
 		communicationEventId: uuid("communication_event_id")
 			.notNull()
-			.references(() => communicationEvents.id, { onDelete: "cascade" }),
+			.references(() => communicationEvents.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id").references(() => patients.id, {
 			onDelete: "set null",
 		}),
@@ -124,9 +124,9 @@ export const revenueAttributionEvents = pgTable(
 		}),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		paymentId: uuid("payment_id").references(() => payments.id, {
-			onDelete: "cascade",
+			onDelete: "restrict",
 		}),
 		appointmentId: uuid("appointment_id").references(() => appointments.id, {
 			onDelete: "set null",
@@ -194,7 +194,7 @@ export const patientAbonements = pgTable(
 		sellingLegalInn: text("selling_legal_inn").notNull(),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		familyGroupId: uuid("family_group_id").references(() => familyGroups.id, {
 			onDelete: "set null",
 		}),
@@ -258,10 +258,10 @@ export const patientAbonementUsages = pgTable(
 			.references(() => organizations.id),
 		abonementId: uuid("abonement_id")
 			.notNull()
-			.references(() => patientAbonements.id, { onDelete: "cascade" }),
+			.references(() => patientAbonements.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		redeemingClinicId: uuid("redeeming_clinic_id")
 			.notNull()
 			.references(() => clinics.id),
@@ -322,13 +322,13 @@ export const internalClinicalHandoffs = pgTable(
 		}),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		treatmentPlanId: uuid("treatment_plan_id").references(() => treatmentPlans.id, {
 			onDelete: "set null",
 		}),
 		fromDoctorId: uuid("from_doctor_id")
 			.notNull()
-			.references(() => users.id, { onDelete: "cascade" }),
+			.references(() => users.id, { onDelete: "restrict" }),
 		toDoctorId: uuid("to_doctor_id").references(() => users.id, {
 			onDelete: "set null",
 		}),
@@ -379,7 +379,7 @@ export const offlineConversionExports = pgTable(
 			.references(() => organizations.id),
 		paymentId: uuid("payment_id")
 			.notNull()
-			.references(() => payments.id, { onDelete: "cascade" }),
+			.references(() => payments.id, { onDelete: "restrict" }),
 		platform: text("platform").$type<OfflineConversionPlatform>().notNull(),
 		externalClientId: text("external_client_id"),
 		conversionTarget: text("conversion_target").notNull().default("paid_visit"),

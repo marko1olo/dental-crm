@@ -29,10 +29,10 @@ export const bookingChannelConnections = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id")
 			.notNull()
-			.references(() => clinics.id, { onDelete: "cascade" }),
+			.references(() => clinics.id, { onDelete: "restrict" }),
 		channelCode: text("channel_code").$type<BookingChannelCode>().notNull(),
 		externalClinicId: text("external_clinic_id").notNull(),
 		secretVaultKey: text("secret_vault_key"),
@@ -70,12 +70,12 @@ export const externalBookingLinks = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		channelCode: text("channel_code").$type<BookingChannelCode>().notNull(),
 		externalBookingId: text("external_booking_id").notNull(),
 		appointmentId: uuid("appointment_id")
 			.notNull()
-			.references(() => appointments.id, { onDelete: "cascade" }),
+			.references(() => appointments.id, { onDelete: "restrict" }),
 		attributedCommissionKopecks: bigint("attributed_commission_kopecks", {
 			mode: "number",
 		})
@@ -106,10 +106,10 @@ export const dmsCoverageRules = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		guaranteeLetterId: uuid("guarantee_letter_id")
 			.notNull()
-			.references(() => dmsGuaranteeLetters.id, { onDelete: "cascade" }),
+			.references(() => dmsGuaranteeLetters.id, { onDelete: "restrict" }),
 		ruleKind: text("rule_kind").$type<DmsCoverageRuleKind>().notNull(),
 		codePattern: text("code_pattern"),
 		coPayBps: integer("co_pay_bps"),
@@ -132,7 +132,7 @@ export const corporateServiceContracts = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		companyName: text("company_name").notNull(),
 		companyInn: text("company_inn"),
 		depositBalanceKopecks: bigint("deposit_balance_kopecks", { mode: "number" })
@@ -169,13 +169,13 @@ export const corporateContractMembers = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		contractId: uuid("contract_id")
 			.notNull()
-			.references(() => corporateServiceContracts.id, { onDelete: "cascade" }),
+			.references(() => corporateServiceContracts.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		personalLimitKopecks: bigint("personal_limit_kopecks", { mode: "number" }),
 		spentKopecks: bigint("spent_kopecks", { mode: "number" })
 			.notNull()
@@ -206,7 +206,7 @@ export const currencyExchangeSnapshots = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		baseCurrency: varchar("base_currency", { length: 3 })
 			.$type<CisCurrencyCode>()
 			.notNull(),

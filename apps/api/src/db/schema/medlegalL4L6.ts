@@ -25,13 +25,13 @@ export const taxDeductionSubmissions = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		documentId: uuid("document_id").references(() => generatedDocuments.id, {
 			onDelete: "set null",
 		}),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		taxYear: integer("tax_year").notNull(),
 		certificateNumber: text("certificate_number").notNull(),
 		correctionNumber: integer("correction_number").notNull().default(0),
@@ -100,10 +100,10 @@ export const taxSubmissionPaymentLinks = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		submissionId: uuid("submission_id")
 			.notNull()
-			.references(() => taxDeductionSubmissions.id, { onDelete: "cascade" }),
+			.references(() => taxDeductionSubmissions.id, { onDelete: "restrict" }),
 		paymentId: uuid("payment_id")
 			.notNull()
 			.references(() => payments.id, { onDelete: "restrict" }),
@@ -138,7 +138,7 @@ export const pdnComplianceProfiles = pgTable("pdn_compliance_profiles", {
 	organizationId: uuid("organization_id")
 		.notNull()
 		.unique()
-		.references(() => organizations.id, { onDelete: "cascade" }),
+		.references(() => organizations.id, { onDelete: "restrict" }),
 	entityLegalForm: text("entity_legal_form").notNull().default("ooo"),
 	rknRegistered: boolean("rkn_registered").notNull().default(false),
 	rknRegistryNumber: text("rkn_registry_number"),
@@ -162,7 +162,7 @@ export const pdnSecurityIncidents = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		severity: text("severity").notNull(),
 		title: text("title").notNull(),
 		description: text("description").notNull(),
@@ -213,7 +213,7 @@ export const pdnDestructionActs = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		actNumber: text("act_number").notNull(),
 		subjectPatientId: uuid("subject_patient_id").references(
 			() => patients.id,
@@ -265,7 +265,7 @@ export const vkkQualityAudits = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		quarterKey: text("quarter_key").notNull(),
 		auditMode: text("audit_mode").notNull().default("committee"),
 		status: text("status").notNull().default("draft"),

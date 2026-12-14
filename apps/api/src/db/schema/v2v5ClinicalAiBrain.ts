@@ -42,9 +42,11 @@ export const doctorClinicalStyleProfiles = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral doctor AI style preferences
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		doctorId: uuid("doctor_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral doctor AI style preferences
 			.references(() => users.id, { onDelete: "cascade" }),
 		preferredAnesthesiaCode: text("preferred_anesthesia_code"),
 		preferredCompositeBrand: text("preferred_composite_brand"),
@@ -111,10 +113,10 @@ export const radiologyAiFeedback = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		imagingStudyId: uuid("imaging_study_id")
 			.notNull()
-			.references(() => imagingStudies.id, { onDelete: "cascade" }),
+			.references(() => imagingStudies.id, { onDelete: "restrict" }),
 		findingId: uuid("finding_id").references(() => radiologyAiFindings.id, {
 			onDelete: "set null",
 		}),
@@ -177,7 +179,7 @@ export const aiActionUndoLedger = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		undoBatchId: uuid("undo_batch_id").notNull(),
 		copilotSessionId: uuid("copilot_session_id").references(
 			() => copilotSessions.id,
@@ -243,10 +245,10 @@ export const visitAmbientEvidence = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id")
 			.notNull()
-			.references(() => visits.id, { onDelete: "cascade" }),
+			.references(() => visits.id, { onDelete: "restrict" }),
 		diaryField: text("diary_field").notNull(),
 		targetEntityType: text("target_entity_type"),
 		targetEntityId: text("target_entity_id"),

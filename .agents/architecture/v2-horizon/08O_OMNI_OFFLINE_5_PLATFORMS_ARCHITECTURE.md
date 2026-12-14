@@ -1,0 +1,109 @@
+# `08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md` — Архитектура Omni-Offline: 5 платформ × 4 сетевых режима и Дельта-движок DENTE CRM
+
+> **Статус:** Каноническая инженерная библия (`W21 + HYB-05 + MINE-39`, `DDL 0345`)  
+> **Связанные документы:** [`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](./HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md), [`08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md`](./08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md), [`07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md`](./07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md)
+
+---
+
+## 1. Назначение и 5x4 Матрица Гарантий
+
+DENTE CRM обязана сохранять **нулевую потерю клинических и финансовых записей**, предсказуемое время отклика на 4 ГБ ОЗУ / 5400 RPM HDD и детерминированное схождение без ручного вмешательства на пересечении **5 платформ** и **4 сетевых режимов**:
+
+| Платформа \ Режим | 1. Solo Offline (нет WAN, 1 ПК) | 2. LAN Wi-Fi без интернета (1 клиника) | 3. Cloud SaaS (HTTPS WAN) | 4. Branch Hybrid (сеть филиалов) |
+|---|---|---|---|---|
+| **1. Desktop Browser (Chrome/Edge/Safari)** | Работа с локальным API + Outbox v5 (`dente_clinic_outbox_v1`) | Стабильный HTTPS Origin (`*.lan.dentecrm.ru:4443` / `dente.local:4443`) + Local Root CA -> `server_host` | Прямой `SyncEngine.syncBidirectional` (`sinceSeq` + `tombstones`) + WS `lastSeq` catch-up | Стриминг дельт к региональному/главному контуру с `sinceSeq` + эскроу `0334` |
+| **2. PWA (`vite-plugin-pwa`)** | App Shell из Workbox + офлайн-чтение кэша + Outbox v5 | Workbox `NetworkFirst` на LAN Origin + `navigator.storage.persist()` | Фоновый дренаж + `online`/`focus`/`visibilitychange` триггеры | Маршрутизация к активному `clinic_id` + отсечение чужих тенантов (`FORCE RLS`) |
+| **3. iOS / iPadOS (Safari / WebKit)** | Обход 7-day ITP eviction (`persist()` + компактный JSON/OPFS) + 44px Touch | Требует доверенного TLS Root CA (`.mobileconfig`) для сохранения `Origin` + `getUserMedia` | Автосинхронизация при возврате из фона (`visibilitychange`) | Тонкий клиент к центральному API/LAN шлюзу, без локального PG |
+| **4. Android Capacitor APK (v8)** | Защита от Doze/App Standby: нативное сохранение в IDB/SQLite + ручной/reconnect drain | mDNS / LAN PIN-pairing (`lanPairingStoreAndRoutes`) на HTTPS `:4443` | Foreground/Visibility drain + `online` + FCM/WS пробуждение | Филиальная привязка через `branchId` + квотный сброс тяжёлых кэшей |
+| **5. Windows Electron `.exe`** | Встроенный PG18 + локальный Fastify + нативный `DENTETB2` | `server_host` держит PG18, остальные `.exe` = `client_workstation` (без локального PG write-конфликта) | Облачный апстрим через `sync/push` + `sync/pull?sinceSeq=...` | `Branch Cache Node` + `Warm LAN Standby` + Cold Media Offload |
+
+---
+
+## 2. Поток данных, HLC / UUIDv7, `sinceSeq` и Tombstones (`DDL 0345`)
+
+```mermaid
+flowchart LR
+    UI["UI / Form 043 / Wheeler / Cashbox"] -->|"1. Enqueue tmp_* + UUIDv7 Idempotency-Key + SHA256"| Outbox["IndexedDB Outbox v5 (dente_clinic_outbox_v1)"]
+    Outbox -->|"2. TempIdChainCoordinator (Kahn FIFO + Hash Rebuild)"| Drain["syncDrainQueue + syncBatchProcessor"]
+    Drain -->|"3. POST /api/sync/gateway"| Gateway["Fastify SyncGatewayService (defineTenantMutation)"]
+    Gateway -->|"4. OutboxUpcaster (12/12) -> PG18 FORCE RLS + Savepoints"| PG["PG18: tables + sync_change_log (seq_id) + sync_tombstones"]
+    Gateway -->|"5. baseSnapshot? -> OfflineMergeReconcilerService"| Reconciler["PgOfflineReconcilerStore (3-Way Per-Tooth / Diary / Union)"]
+    Reconciler --> PG
+    PG -->|"6. DELETE -> Soft-Cancel + sync_tombstones (hlc_ts, seq_id)"| Pull["GET /api/sync/pull?sinceSeq=N"]
+    Pull -->|"7. Cursor seq_id + tombstones + latestSeqId"| SyncEngine["SyncEngine.syncBidirectional"]
+    SyncEngine -->|"8. Hydrate + Delete Tombstones + Invalidate QueryClient"| Cache["idbClinicalCache + RAM L1 + TanStack Query"]
+    WS["WS clinical:entity-sync (seqId)"] -->|"seqId > lastSyncedSeqId"| SyncEngine
+```
+
+### 2.1. Контракты времени и монотонности
+1. **RFC 9562 UUIDv7 + HLC:** Все клиентские `mutationId` и композитные `idempotencyKey` (`${mutationId}#${payloadHash}`) строятся с миллисекундной калибровкой (`calibrateClockSkew` / `clampIsoWithHlc`, окно дрейфа `HLC_MAX_DRIFT_MS`). Перевод часов на планшете вперёд/назад не ломает порядок в PG18, так как серверный порядок определяет монотонный `BIGSERIAL sync_change_log.seq_id`.
+2. **Атомарный курсор `sinceSeq`:** Вместо неточного сравнения по настенным часам `since` ISO (где миллисекундные коллизии или clock skew теряли записи), клиент сохраняет `lastSyncedSeqId` в разрезе `organizationId` (`dente_last_sync_seq_v1:<orgScope>`). При `pull`:
+   - Запрос идёт на `/api/sync/pull?sinceSeq=<lastSyncedSeqId>` (или `?cursor=seq:v2:...` при `hasMore=true`).
+   - Сервер возвращает `latestSeq` / `latestSeqId`, изменённые сущности 15 доменов и `tombstones` с `seqId > sinceSeq`.
+   - При наличии WebSocket-события `clinical:entity-sync` с `seqId > lastSyncedSeqId`, `SyncEngine.notifyServerSeq(seqId)` немедленно запускает догоняющий `syncBidirectional()`.
+3. **Запрет физического `DELETE` (`MINE-39`):**
+   - `SyncEntityHandlers.handleDeleteMutation` **никогда** не делает `tx.delete` на `tooth_states`, `clinical_tasks`, `treatment_items`, `patients`, `appointments`, `visits`.
+   - `treatment_items` с `visitId !== null || invoiceId !== null || status === "completed"` жёстко защищены от удаления (`status: "rejected"`).
+   - Открытые позиции переводятся в `cancelled` / `archived` / `voided` / `healthy` (для зуба — с обязательной записью в `tooth_state_history`), после чего пишется `sync_change_log` + `sync_tombstones (organization_id, clinic_id, entity_kind, entity_id, hlc_ts, seq_id)`.
+   - Клиент в `SyncEngine` при получении `tombstones` очищает `idbClinicalCache`, `patients_cache`, `clinicalCacheStorage` и вызывает `invalidateApiCache` + `denteQueryClient.invalidateQueries()`.
+
+### 2.2. Цепочки временных ID (`TempIdChainCoordinator`) и Карантин
+При создании офлайн-цепочки `Patient(tmp_pat_1) -> Visit(tmp_vis_1, patientId: tmp_pat_1) -> ToothChart(visitId: tmp_vis_1, patientId: tmp_pat_1) -> Invoice(tmp_inv_1, patientId: tmp_pat_1, visitId: tmp_vis_1)`:
+1. **На клиенте (`syncDrainQueue.ts` + `idbMutationCrud.ts`):**
+   - Если в очереди есть хотя бы один `tmp_*`, включается `TempIdChainCoordinator` (алгоритм Кана с детерминированным FIFO). Циклы изолируются в `quarantined` с кодом `TEMP_ID_DEPENDENCY_CYCLE`.
+   - Каждая готовая мутация отправляется строго последовательно; после получения `resolvedEntityId` / `resolvedTempIds` от шлюза, `rewriteTempIdsInPendingMutations()` переписывает `tmp_* -> serverUuid` в оставшихся записях IDB Outbox, пересчитывает `payloadHash` и композитный `idempotencyKey`, а `migrateLocalCacheTempId()` переносит локальные кэши карточки/клиники на постоянный UUID.
+   - При HTTP `400/404/409/422` (`NonRetryableSyncHttpError`) или `status: "quarantined"` мутация **НЕ удаляется (`clear()` запрещён)** и **НЕ крутится в бесконечных ретраях**, а переводится в `quarantined` с сохранением `lastError`. Все зависимые потомки `tmp_*` блокируются транзитивно (`blockedByMutationId`, `blockedByTempId`).
+2. **На сервере (`SyncGatewayService` + `PgOfflineReconcilerStore` + `OfflineMergeReconcilerService`):**
+   - Даже если клиент послал пачку `tmp_*` целиком в одном `POST /api/sync/gateway`, сервер сам запускает `TempIdChainCoordinator`, переписывает `tmp_* -> generateUuidV7()`, валидирует хэш до переписывания (`preVerifiedHashes`), выполняет мутации в savepoint-транзакции и возвращает `resolvedTempIds` в ответе.
+   - Мутации с `baseSnapshot` на `odontogram_state` / `tooth_state` / `visit` / `visit_diary` / `patient` проходят через `PgOfflineReconcilerStore` + `OfflineMergeReconcilerService`: 3-Way Per-Tooth Facet Merge, неразрушающее добавление дневника (`[Дополнение · HH:MM]`), Grow-Only Set для аллергий/стоп-факторов и append-only кассовый леджер.
+
+---
+
+## 3. Защита от сетевых и аппаратных сбоев (6 критических сценариев)
+
+1. **`F5` / Перезагрузка без сети:**
+   - При перезагрузке браузер загружает приложение из Workbox Cache (PWA) или локального сервера (Electron/LAN).
+   - `prewarmOfflineCachesToRam()` + `hydrateCatalogsFromPersistentStorage()` поднимают справочники (804н, МКБ-10, шаблоны) и черновики из `dente_clinic_outbox_v1` в L1 RAM без блокировки UI.
+   - `recoverStaleSyncingMutations(60000)` автоматически возвращает мутации, зависшие в статусе `syncing` перед падением вкладки, обратно в `pending`.
+2. **Обрыв Wi-Fi посреди HTTP-запроса (`TypeError` / таймаут / 503 / 429):**
+   - Повторная попытка идёт с тем же батчевым и элементным `Idempotency-Key` + экспоненциальным backoff с jitter.
+   - На сервере `sync_idempotency_records` проверяет ключ в той же PG18 транзакции; повторный запрос с тем же хэшем возвращает `duplicate` без повторного списания денег или дубля пациента.
+3. **Смена DHCP IP / Origin в локальной сети:**
+   - IndexedDB и LocalStorage жёстко привязаны к браузерному **Origin**. Привязка через голый `http://192.168.1.42:4100` при смене IP DHCP стирает доступ к Outbox и отключает `navigator.mediaDevices.getUserMedia`.
+   - Канон: единый доменный HTTPS Origin (`*.lan.dentecrm.ru:4443` / `dente.local:4443`) с Local Root CA и Auto-SAN обновлением без смены URL для клиента.
+4. **iOS Safari 7-day ITP Eviction & iPadOS ограничения:**
+   - Safari может очистить кэш сайта через 7 дней простоя без пользовательского взаимодействия и без `navigator.storage.persist()`.
+   - Защита: при открытии IDB и в `StorageQuotaGuard` вызывается `requestPersistentOfflineStorage()` (`navigator.storage.persist()`); установка PWA на домашний экран + периодический пинг активности сбрасывают таймер ITP; тяжёлые превью вынесены под LRU-очистку (`>= 75%` квоты -> до `60%`), но `PROTECTED_OFFLINE_QUEUE_STORES` (`mutations`, `drafts`, `pendingVisitSaves`, `pending_transcriptions`, `pending_studies`, `staff_events`) **никогда не вытесняются**.
+5. **Android Doze / App Standby (Capacitor v8):**
+   - В режиме Doze фоновые таймеры JS замораживаются ОС.
+   - Защита: триггер синхронизации вешается на `visibilitychange`, `window.online`, `desktop:network-online` и нативный lifecycle Capacitor `AppStateChange`, а при наличии FCM push — на `desktop:fcm-wake-up`.
+6. **4 ГБ RAM / HDD 5400 RPM (`Low-Spec` ПК клиник):**
+   - Пакетная запись кэшей (`idbBatchBuffer` через `requestIdleCallback` и `yieldToMainThread`), ограничение L1 RAM-карт `MAX_IN_MEMORY_MAP_ENTRIES = 500`, `concurrency = 1` для тяжёлых бинарных операций, `TOAST COMPRESSION lz4` (`DDL 0345`) для `visit_diaries`, `ai_jobs`, `audit_events` в PG18 и watermark-индексы очистки `sync_change_log` / `sync_idempotency_records`, чтобы база не деградировала на медленном шпиндельном диске.
+
+---
+
+## 4. Защита денег, чеков 54-ФЗ, расписания, 50k+ пациентов и Cold Media Offload
+
+1. **Деньги и чеки (`payments`, `cash_operations`, `fiscal_receipt_queue`):**
+   - LWW **запрещён**. Оплаты и возвраты — строго **append-only** по UUIDv7 `Idempotency-Key`.
+   - Повторный ключ или попытка изменить оплаченный счёт переводятся сервером (`PgOfflineReconcilerStore.checkFinancialAppendPreconditions`) в `quarantined` (`DUPLICATE_FINANCIAL_IDEMPOTENCY_KEY`, `FINANCIAL_OVERWRITE_FORBIDDEN`, `INVOICE_ALREADY_PAID`).
+   - Расход сетевого семейного/авансового депозита в офлайне допускается только в пределах подписанного эскроу-лизинга (`0334`), фискализация на ККТ откладывается в `fiscal_receipt_queue` с гарантией допробития после выхода из офлайна.
+2. **Расписание (защита от двойных записей на кресло):**
+   - При создании записи в офлайне оптимистически отображается слот с меткой ожидания; при синхронизации коллизия слота даёт HTTP `409` / конфликт и переводит запись в `quarantined` + открывает сверку (`ConflictResolutionSheet` / `calculateAppointmentConflictDiff`) с предложением перенести на ближайшее окно, не теряя телефон и комментарий администратора.
+3. **Масштабирование до 50 000+ пациентов и прайсов, и Cold Media Offload:**
+   - **Cold Media Offload (`migration_media_backfill_queue` из `DDL 0345`):** тяжёлые оригиналы КЛКТ/ОПТГ/фото переносятся в `DENTEMV1` (`Tier 2`) / S3-архив с шифрованием URL (`external_url_encrypted`) и проверкой `sha256`, оставляя на рабочем ПК компактный скаут-снимок `<= 1 МБ` (`Tier 1`) и метаданные в PG18 (`Tier 0`). При обращении к старому исследованию фоновая очередь докачивает оригинал с экспоненциальным backoff (`attempts`, `next_retry_at`).
+   - **OPFS + SQLite-WASM (горизонт `H-48`):** для клиник с базой `>= 50 000` пациентов и прайсом `> 10 000` позиций `O(N)` `getAll()` в IndexedDB заменяется на индексированный локальный движок SQLite-WASM поверх OPFS с FTS5-поиском за `< 5 мс` и дельта-инкрементальным обновлением через `sinceSeq`.
+
+---
+
+## 5. Карта реализованных в `W21 + DDL 0345` контуров vs Открытые Гидроген-волны
+
+| Компонент | Статус на `2026-12-14` | Артефакт / Точка входа |
+|---|---|---|
+| `DDL 0345`: `sync_tombstones`, `migration_media_backfill_queue`, `sync_device_watermarks`, `lz4` TOAST, watermark-индексы | ✅ Реализовано (`0` drift) | `apps/api/drizzle/0345_sync_outbox_tombstones_and_backfill.sql`, `apps/api/src/db/schema/sync.ts` |
+| `MINE-39`: Запрет `tx.delete` -> soft-cancel + защита оплаченных/визитных позиций | ✅ Реализовано + PG18 6G тест | `apps/api/src/services/sync/syncGateway/syncEntityHandlers.ts` |
+| `PgOfflineReconcilerStore` + `OfflineMergeReconcilerService` в `SyncGateway` и `/api/sync/reconcile` | ✅ Реализовано + PG18 6G тест | `apps/api/src/services/sync/pgOfflineReconcilerStore.ts`, `apps/api/src/services/sync/syncGateway/index.ts`, `apps/api/src/routes/sync/index.ts` |
+| `OutboxUpcasterRegistry` на `12/12` `entityKind` + strict Zod v2 | ✅ Реализовано + 6G тест | `apps/api/src/services/sync/outboxUpcasterRegistry.ts` |
+| `HYB-GAP-1` + `HYB-GAP-2`: `TempIdChainCoordinator` в `syncDrainQueue` + `sinceSeq` pull & tombstones в `SyncEngine` + `useOfflineSync` + `4xx` карантин | ✅ Реализовано + 6G тест | `apps/web/src/services/offline/sync/syncDrainQueue.ts`, `syncBatchProcessor.ts`, `apps/web/src/services/sync/syncEngine.ts`, `apps/web/src/hooks/useOfflineSync.ts` |
+| `HYB-GAP-5` (частично): Унификация `OpgModelStorage` в `dente_clinic_outbox_v1` + `StorageQuotaGuard` в `persistentStorage.ts` | ✅ Реализовано | `apps/web/src/services/offline/opgModelStorage.ts`, `apps/web/src/lib/apiCache/persistentStorage.ts` |
+| Финализация Cold Media Offload, SQLite-WASM 50k+, полная унификация оставшихся IDB, Electron LAN/Standby демоны, Multi-Platform Network E2E | 📋 Карточки Гидрогенам | См. `07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` (`H-47 .. H-52`) |

@@ -10,7 +10,7 @@ export const bankStatements = pgTable(
 	"bank_statements",
 	{
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "restrict" }),
 		uploadedByUserId: uuid("uploaded_by_user_id").references(() => users.id, { onDelete: "set null" }),
 		sourceFilename: text("source_filename").notNull(),
 		sourceHash: text("source_hash").notNull(),
@@ -38,8 +38,8 @@ export const bankStatementTransactions = pgTable(
 	"bank_statement_transactions",
 	{
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-		statementId: uuid("statement_id").notNull().references(() => bankStatements.id, { onDelete: "cascade" }),
+		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "restrict" }),
+		statementId: uuid("statement_id").notNull().references(() => bankStatements.id, { onDelete: "restrict" }),
 		txFingerprint: text("tx_fingerprint").notNull(),
 		documentNumber: text("document_number").notNull(),
 		documentDate: date("document_date", { mode: "string" }).notNull(),

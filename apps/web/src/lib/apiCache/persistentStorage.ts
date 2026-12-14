@@ -9,6 +9,10 @@ import type { CachedApiResponse } from "./types";
 import { logger } from "../../utils/logger";
 import { normalizeApiUrl } from "./cacheKeyAndTiming";
 import {
+	ensureOfflineStorageQuotaProtectionOnce,
+	requestPersistentOfflineStorage,
+} from "../../services/offline/storageQuotaGuard";
+import {
 	parseJsonNonBlocking,
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
@@ -46,6 +50,12 @@ export function openCatalogDb(): Promise<IDBDatabase | null> {
 				db.onclose = () => {
 					catalogDbPromise = null;
 				};
+				void requestPersistentOfflineStorage().catch((persistErr: unknown) => {
+					logger.debug("[CatalogCache] navigator.storage.persist check skipped:", persistErr);
+				});
+				void ensureOfflineStorageQuotaProtectionOnce().catch((quotaErr: unknown) => {
+					logger.debug("[CatalogCache] StorageQuotaGuard pre-check skipped:", quotaErr);
+				});
 				resolve(db);
 			};
 			request.onerror = () => {

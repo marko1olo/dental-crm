@@ -1,3 +1,9 @@
+import {
+	computePayloadHash,
+	createCompositeIdempotencyKey,
+	isTempOfflineId,
+	rewriteTempIdsDeep,
+} from "@dental/shared";
 import { logger } from "../../../../utils/logger";
 import { MUTATIONS_STORE_NAME } from "../constants";
 import { inMemoryMutationsMap } from "../idbMemory";
@@ -35,6 +41,33 @@ function filterMutations(list: OfflineMutation[], filter?: { entityType?: Mutati
 	}).sort((a, b) => a.timestampMs - b.timestampMs);
 }
 
+export async function listQuarantinedOfflineMutations(filter?: {
+	entityType?: MutationEntityType | undefined;
+	organizationId?: string | undefined;
+}): Promise<OfflineMutation[]> {
+	let all: OfflineMutation[] = [];
+	try {
+		all = await withIdbTransactionRetry(async (db) => new Promise<OfflineMutation[]>((res, rej) => {
+			const req = db.transaction(MUTATIONS_STORE_NAME, "readonly").objectStore(MUTATIONS_STORE_NAME).getAll();
+			req.onsuccess = () => res(Array.isArray(req.result) ? req.result : []);
+			req.onerror = () => rej(req.error ?? new Error("Failed to read quarantined mutations from IDB"));
+		}));
+	} catch (err) {
+		logger.warn("[OfflineStorage] IDB listQuarantined failed, using LocalStorage fallback", err);
+		const list = getLocalStorageMutations();
+		const mapItems = Array.from(inMemoryMutationsMap.values());
+		all = list.length > 0 ? [...list, ...mapItems.filter((m) => !list.some((l) => l.mutationId === m.mutationId))] : mapItems;
+	}
+	return all
+		.filter((m) => {
+			if (m.status !== "quarantined") return false;
+			if (filter?.entityType && m.entityType !== filter.entityType) return false;
+			if (filter?.organizationId && m.organizationId && m.organizationId !== filter.organizationId) return false;
+			return true;
+		})
+		.sort((a, b) => a.timestampMs - b.timestampMs);
+}
+
 export async function getOfflineMutationById(id: string): Promise<OfflineMutation | null> {
 	try {
 		return await withIdbTransactionRetry(async (db) => new Promise<OfflineMutation | null>((res, rej) => {
@@ -47,12 +80,42 @@ export async function getOfflineMutationById(id: string): Promise<OfflineMutatio
 	}
 }
 
-export async function updateOfflineMutationStatus(mutationId: string, status: MutationStatus, error?: string): Promise<void> {
+function applyMutationStatusFields(
+	item: OfflineMutation,
+	status: MutationStatus,
+	error?: string,
+	blockMeta?: {
+		blockedByMutationId?: string | undefined;
+		blockedByTempId?: string | undefined;
+	},
+): void {
+	item.status = status;
+	if (status === "failed") {
+		item.retryCount = (item.retryCount || 0) + 1;
+		item.lastError = error || "Unknown error";
+	} else if (status === "quarantined") {
+		item.lastError = error || "Mutation quarantined";
+		if (blockMeta?.blockedByMutationId !== undefined) {
+			item.blockedByMutationId = blockMeta.blockedByMutationId;
+		}
+		if (blockMeta?.blockedByTempId !== undefined) {
+			item.blockedByTempId = blockMeta.blockedByTempId;
+		}
+	} else if (status === "synced") {
+		item.lastError = undefined;
+		item.blockedByMutationId = undefined;
+		item.blockedByTempId = undefined;
+	}
+}
+
+export async function updateOfflineMutationStatus(
+	mutationId: string,
+	status: MutationStatus,
+	error?: string,
+): Promise<void> {
 	const memMut = inMemoryMutationsMap.get(mutationId);
 	if (memMut) {
-		memMut.status = status;
-		if (status === "failed") { memMut.retryCount = (memMut.retryCount || 0) + 1; memMut.lastError = error || "Unknown error"; }
-		else if (status === "synced") { memMut.lastError = undefined; }
+		applyMutationStatusFields(memMut, status, error);
 	}
 	try {
 		await withIdbTransactionRetry(async (db) => new Promise<void>((res, rej) => {
@@ -62,25 +125,173 @@ export async function updateOfflineMutationStatus(mutationId: string, status: Mu
 			req.onsuccess = () => {
 				const item = req.result as OfflineMutation | undefined;
 				if (!item) { res(); return; }
-				item.status = status;
-				if (status === "failed") { item.retryCount = (item.retryCount || 0) + 1; item.lastError = error || "Unknown error"; }
-				else if (status === "synced") { item.lastError = undefined; }
+				applyMutationStatusFields(item, status, error);
 				const putReq = store.put(item);
 				putReq.onsuccess = () => res();
 				putReq.onerror = () => rej(putReq.error);
 			};
 			req.onerror = () => rej(req.error);
 		}));
-	} catch {
+	} catch (idbErr: unknown) {
+		logger.debug("[OfflineStorage] IDB updateOfflineMutationStatus fell back to localStorage:", idbErr);
 		const list = getLocalStorageMutations();
 		const item = list.find((m) => m.mutationId === mutationId);
 		if (item) {
-			item.status = status;
-			if (status === "failed") { item.retryCount = (item.retryCount || 0) + 1; item.lastError = error || "Unknown error"; }
-			else if (status === "synced") { item.lastError = undefined; }
+			applyMutationStatusFields(item, status, error);
 			saveLocalStorageMutations(list);
 		}
 	}
+}
+
+export interface QuarantineMutationDirective {
+	readonly mutationId: string;
+	readonly reason: string;
+	readonly blockedByMutationId?: string | undefined;
+	readonly blockedByTempId?: string | undefined;
+}
+
+export async function quarantineOfflineMutations(
+	directives: readonly QuarantineMutationDirective[],
+): Promise<void> {
+	if (directives.length === 0) return;
+	const byId = new Map(directives.map((d) => [d.mutationId, d]));
+
+	for (const [id, dir] of byId.entries()) {
+		const memMut = inMemoryMutationsMap.get(id);
+		if (memMut) {
+			applyMutationStatusFields(memMut, "quarantined", dir.reason, {
+				blockedByMutationId: dir.blockedByMutationId,
+				blockedByTempId: dir.blockedByTempId,
+			});
+		}
+	}
+
+	try {
+		await withIdbTransactionRetry(async (db) => new Promise<void>((res, rej) => {
+			const tx = db.transaction(MUTATIONS_STORE_NAME, "readwrite");
+			const store = tx.objectStore(MUTATIONS_STORE_NAME);
+			const req = store.getAll();
+			req.onsuccess = () => {
+				const all = Array.isArray(req.result) ? (req.result as OfflineMutation[]) : [];
+				for (const item of all) {
+					const dir = byId.get(item.mutationId);
+					if (!dir) continue;
+					applyMutationStatusFields(item, "quarantined", dir.reason, {
+						blockedByMutationId: dir.blockedByMutationId,
+						blockedByTempId: dir.blockedByTempId,
+					});
+					store.put(item);
+				}
+			};
+			req.onerror = () => rej(req.error ?? new Error("Failed to read mutations for quarantine"));
+			tx.oncomplete = () => res();
+			tx.onerror = () => rej(tx.error ?? new Error("Failed to persist quarantined mutations"));
+		}));
+	} catch (idbErr: unknown) {
+		logger.warn("[OfflineStorage] IDB quarantineOfflineMutations fell back to localStorage:", idbErr);
+		const list = getLocalStorageMutations();
+		let changed = false;
+		for (const item of list) {
+			const dir = byId.get(item.mutationId);
+			if (!dir) continue;
+			applyMutationStatusFields(item, "quarantined", dir.reason, {
+				blockedByMutationId: dir.blockedByMutationId,
+				blockedByTempId: dir.blockedByTempId,
+			});
+			changed = true;
+		}
+		if (changed) saveLocalStorageMutations(list);
+	}
+}
+
+function isPlainObjectRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function rewriteSingleMutationTempIds(
+	item: OfflineMutation,
+	tempToRealMap: ReadonlyMap<string, string>,
+): boolean {
+	if (item.status === "synced" || tempToRealMap.size === 0) return false;
+	let changed = false;
+
+	if (isTempOfflineId(item.entityId)) {
+		const mappedEntityId = tempToRealMap.get(item.entityId);
+		if (mappedEntityId && mappedEntityId !== item.entityId) {
+			item.entityId = mappedEntityId;
+			changed = true;
+		}
+	}
+
+	if (Array.isArray(item.dependsOnTempIds) && item.dependsOnTempIds.length > 0) {
+		const filtered = item.dependsOnTempIds.filter((dep) => !tempToRealMap.has(dep));
+		if (filtered.length !== item.dependsOnTempIds.length) {
+			item.dependsOnTempIds = filtered;
+			changed = true;
+		}
+	}
+
+	if (isPlainObjectRecord(item.payload)) {
+		const rewrittenPayload = rewriteTempIdsDeep(item.payload, tempToRealMap);
+		if (JSON.stringify(rewrittenPayload) !== JSON.stringify(item.payload)) {
+			item.payload = rewrittenPayload;
+			const oldHash = item.payloadHash;
+			const nextHash = computePayloadHash(rewrittenPayload);
+			item.payloadHash = nextHash;
+			if (!item.idempotencyKey || (oldHash && item.idempotencyKey === `${item.mutationId}#${oldHash}`)) {
+				item.idempotencyKey = createCompositeIdempotencyKey(item.mutationId, rewrittenPayload);
+			}
+			changed = true;
+		}
+	}
+
+	return changed;
+}
+
+export async function rewriteTempIdsInPendingMutations(
+	tempToRealMap: ReadonlyMap<string, string>,
+): Promise<string[]> {
+	if (tempToRealMap.size === 0) return [];
+	const rewrittenIds = new Set<string>();
+
+	for (const memMut of inMemoryMutationsMap.values()) {
+		if (rewriteSingleMutationTempIds(memMut, tempToRealMap)) {
+			rewrittenIds.add(memMut.mutationId);
+		}
+	}
+
+	try {
+		await withIdbTransactionRetry(async (db) => new Promise<void>((res, rej) => {
+			const tx = db.transaction(MUTATIONS_STORE_NAME, "readwrite");
+			const store = tx.objectStore(MUTATIONS_STORE_NAME);
+			const req = store.getAll();
+			req.onsuccess = () => {
+				const all = Array.isArray(req.result) ? (req.result as OfflineMutation[]) : [];
+				for (const item of all) {
+					if (rewriteSingleMutationTempIds(item, tempToRealMap)) {
+						rewrittenIds.add(item.mutationId);
+						store.put(item);
+					}
+				}
+			};
+			req.onerror = () => rej(req.error ?? new Error("Failed to read mutations for tempId rewrite"));
+			tx.oncomplete = () => res();
+			tx.onerror = () => rej(tx.error ?? new Error("Failed to persist tempId rewrite in IDB"));
+		}));
+	} catch (idbErr: unknown) {
+		logger.warn("[OfflineStorage] IDB rewriteTempIdsInPendingMutations fell back to localStorage:", idbErr);
+		const list = getLocalStorageMutations();
+		let lsChanged = false;
+		for (const item of list) {
+			if (rewriteSingleMutationTempIds(item, tempToRealMap)) {
+				rewrittenIds.add(item.mutationId);
+				lsChanged = true;
+			}
+		}
+		if (lsChanged) saveLocalStorageMutations(list);
+	}
+
+	return Array.from(rewrittenIds);
 }
 
 export async function markMutationSynced(id: string): Promise<void> { await updateOfflineMutationStatus(id, "synced"); }

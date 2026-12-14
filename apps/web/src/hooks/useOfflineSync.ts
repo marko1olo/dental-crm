@@ -14,14 +14,39 @@ import {
 	type EnqueueMutationInput,
 	type MutationEntityType,
 	type OfflineDraft,
-	type OfflineMutation,
 	type SyncBatchDrainOptions,
 	type SyncBatchDrainResult,
 	type SyncConflictEvent,
 	offlineSyncService,
 } from "../services/offline";
+import { syncEngine } from "../services/sync/syncEngine";
 import { useOfflineStore } from "../store/offlineStore";
 import { useNetworkConnectivity } from "./useNetworkConnectivity";
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isSyncConflictEvent(value: unknown): value is SyncConflictEvent {
+	return (
+		isPlainObject(value) &&
+		typeof value.mutationId === "string" &&
+		typeof value.entityKind === "string" &&
+		typeof value.entityId === "string" &&
+		Array.isArray(value.conflicts) &&
+		typeof value.appliedAt === "string"
+	);
+}
+
+function isSyncBatchDrainResult(value: unknown): value is SyncBatchDrainResult {
+	return (
+		isPlainObject(value) &&
+		typeof value.processedCount === "number" &&
+		typeof value.appliedCount === "number" &&
+		Array.isArray(value.conflicts) &&
+		Array.isArray(value.errors)
+	);
+}
 
 export interface UseOfflineSyncOptions extends SyncBatchDrainOptions {
 	autoSyncOnReconnect?: boolean | undefined;
@@ -89,14 +114,14 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}) {
 	useEffect(() => {
 		const unsubscribe = offlineSyncService.subscribe((event) => {
 			if (!isMountedRef.current) return;
-			if (event.type === "conflict") {
-				const conflict = event.data as SyncConflictEvent;
+			if (event.type === "conflict" && isSyncConflictEvent(event.data)) {
+				const conflict = event.data;
 				setRecentConflicts((prev) => [conflict, ...prev].slice(0, 50));
 				if (onConflictResolved) {
 					onConflictResolved(conflict);
 				}
-			} else if (event.type === "complete") {
-				const result = event.data as SyncBatchDrainResult;
+			} else if (event.type === "complete" && isSyncBatchDrainResult(event.data)) {
+				const result = event.data;
 				setLastDrainResult(result);
 				if (onSyncCompleted) {
 					onSyncCompleted(result);
@@ -146,7 +171,9 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}) {
 	// 3. Выполнение синхронизации (разрешено как при доступе к облаку, так и при локальной сети LAN клиники)
 	const syncNow = useCallback(
 		async (drainOptions?: SyncBatchDrainOptions): Promise<SyncBatchDrainResult> => {
-			if (!isOnline && !isLan) {
+			const liveNet = useOfflineStore.getState().networkState;
+			const liveConnected = liveNet.isOnline || liveNet.isLan;
+			if (!liveConnected && (!isOnline && !isLan || !liveNet.isOnline && !liveNet.isLan)) {
 				return {
 					processedCount: 0,
 					appliedCount: 0,
@@ -189,10 +216,27 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}) {
 					...drainOptions,
 				};
 
-				// 1. Единый канонический шлюз синхронизации (Sync Gateway) для Outbox
-				// Доменные очереди (appointments, payments) пишутся в этот же unified outbox,
-				// поэтому повторные вызовы flushOffline* внутри syncNow вызывали 3x дренаж.
-				const result = await offlineSyncService.drainOutbox(mergedOptions);
+				// Единый двусторонний конвейер SyncEngine:
+				// 1) Дренаж Outbox через TempIdChainCoordinator -> /api/sync/gateway
+				// 2) Дельта-пулл GET /api/sync/pull?sinceSeq=... + применение tombstones + invalidation
+				const biResult = await syncEngine.syncBidirectional(mergedOptions);
+				const result: SyncBatchDrainResult = {
+					processedCount: biResult.pushedBatch.processedCount,
+					appliedCount: biResult.pushedBatch.appliedCount,
+					duplicateCount: biResult.pushedBatch.duplicateCount,
+					mergedCount: biResult.pushedBatch.mergedCount,
+					rejectedCount: biResult.pushedBatch.rejectedCount,
+					...(biResult.pushedBatch.quarantinedCount !== undefined
+						? { quarantinedCount: biResult.pushedBatch.quarantinedCount }
+						: {}),
+					failedCount: biResult.pushedBatch.failedCount,
+					conflicts: biResult.pushedBatch.conflicts,
+					errors: biResult.pushedBatch.errors,
+					...(biResult.pushedBatch.resolvedTempIds !== undefined
+						? { resolvedTempIds: biResult.pushedBatch.resolvedTempIds }
+						: {}),
+					...(biResult.serverTime !== undefined ? { serverTime: biResult.serverTime } : {}),
+				};
 
 				await refresh();
 				return result;

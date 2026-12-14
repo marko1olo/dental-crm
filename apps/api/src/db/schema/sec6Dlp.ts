@@ -14,7 +14,7 @@ import { patients } from "./patientsSchema/patientCore.js";
 export const dlpClinicPolicies = pgTable("dlp_clinic_policies", {
 	organizationId: uuid("organization_id")
 		.primaryKey()
-		.references(() => organizations.id, { onDelete: "cascade" }),
+		.references(() => organizations.id, { onDelete: "restrict" }),
 	enabled: boolean("enabled").notNull().default(true),
 	autoBypassSoloDoctor: boolean("auto_bypass_solo_doctor").notNull().default(true),
 	maskPhonesInLists: boolean("mask_phones_in_lists").notNull().default(true),
@@ -39,14 +39,14 @@ export const dlpPhoneRevealLogs = pgTable(
 		id: uuid("id").default(sql`uuidv7()`).primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, { onDelete: "set null" }),
 		actorUserId: uuid("actor_user_id")
 			.notNull()
-			.references(() => users.id, { onDelete: "cascade" }),
+			.references(() => users.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		reason: text("reason").notNull(),
 		wasInActorSchedule: boolean("was_in_actor_schedule").notNull().default(false),
 		ipAddress: text("ip_address"),
@@ -67,10 +67,10 @@ export const dlpExfiltrationIncidents = pgTable(
 		id: uuid("id").default(sql`uuidv7()`).primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		actorUserId: uuid("actor_user_id")
 			.notNull()
-			.references(() => users.id, { onDelete: "cascade" }),
+			.references(() => users.id, { onDelete: "restrict" }),
 		triggerKind: text("trigger_kind").notNull(),
 		observedCount: integer("observed_count").notNull(),
 		thresholdValue: integer("threshold_value").notNull(),
@@ -97,10 +97,10 @@ export const dlpExportApprovals = pgTable(
 		id: uuid("id").default(sql`uuidv7()`).primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		ownerUserId: uuid("owner_user_id")
 			.notNull()
-			.references(() => users.id, { onDelete: "cascade" }),
+			.references(() => users.id, { onDelete: "restrict" }),
 		exportScope: text("export_scope").notNull(),
 		verificationMethod: text("verification_method").notNull(),
 		approvalTokenHash: text("approval_token_hash").notNull().unique(),

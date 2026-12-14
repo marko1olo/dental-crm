@@ -26,6 +26,7 @@ export const clinicSettingsV2 = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: scoped clinic settings configuration
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		scopeType: text("scope_type").notNull(),
 		scopeId: uuid("scope_id").notNull(),
@@ -71,6 +72,7 @@ export const clinicEncryptedSecrets = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: scoped encrypted provider credentials config
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		scopeType: text("scope_type").notNull(),
 		scopeId: uuid("scope_id").notNull(),
@@ -121,6 +123,7 @@ export const workstationProfiles = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: workstation hardware profile config
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
@@ -182,7 +185,7 @@ export const settingsAuditLog = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		batchId: uuid("batch_id").notNull(),
 		scopeType: text("scope_type").notNull(),
 		scopeId: uuid("scope_id").notNull(),
@@ -229,9 +232,11 @@ export const userOnboardingProgress = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral user onboarding progress state
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		userId: uuid("user_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral user onboarding progress state
 			.references(() => users.id, { onDelete: "cascade" }),
 		roleTrackId: text("role_track_id").notNull(),
 		status: text("status").notNull().default("not_started"),

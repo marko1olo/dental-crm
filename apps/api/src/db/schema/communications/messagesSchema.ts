@@ -199,7 +199,7 @@ export const crmLeadStageHistory = pgTable(
 			.references(() => organizations.id),
 		leadId: uuid("lead_id")
 			.notNull()
-			.references(() => crmLeads.id, { onDelete: "cascade" }),
+			.references(() => crmLeads.id, { onDelete: "restrict" }),
 		fromStage: text("from_stage"),
 		toStage: text("to_stage").notNull(),
 		changedByUserId: uuid("changed_by_user_id").references(() => users.id),

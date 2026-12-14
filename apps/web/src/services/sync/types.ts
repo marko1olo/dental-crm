@@ -65,6 +65,7 @@ export interface SyncProgressState {
 	mergedCount: number;
 	failedCount: number;
 	lastSyncTimestampIso: string | null;
+	lastSyncedSeqId?: number | null | undefined;
 	lastSyncError: string | null;
 	activeTier: SyncTierMode;
 }
@@ -76,13 +77,17 @@ export interface BidirectionalSyncResult {
 		duplicateCount: number;
 		mergedCount: number;
 		rejectedCount: number;
+		quarantinedCount?: number | undefined;
 		failedCount: number;
 		conflicts: FieldConflictDetail[];
 		errors: Array<{ mutationId: string; error: string }>;
+		resolvedTempIds?: Record<string, string> | undefined;
 	};
 	pulledChanges: {
 		receivedCount: number;
 		appliedLocallyCount: number;
+		tombstonesAppliedCount?: number | undefined;
+		latestSeqId?: number | undefined;
 		conflicts: FieldConflictDetail[];
 	};
 	serverTime?: string | undefined;

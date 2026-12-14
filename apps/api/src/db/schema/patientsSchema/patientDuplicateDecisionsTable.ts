@@ -21,10 +21,10 @@ export const patientDuplicateDecisions = pgTable(
 			.references(() => organizations.id),
 		leftPatientId: uuid("left_patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		rightPatientId: uuid("right_patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		decision: text("decision").notNull(),
 		decidedByUserId: uuid("decided_by_user_id").references(() => users.id),
 		decidedAt: timestamp("decided_at", { withTimezone: true })

@@ -29,13 +29,13 @@ export const clinicServicePriceOverrides = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id")
 			.notNull()
-			.references(() => clinics.id, { onDelete: "cascade" }),
+			.references(() => clinics.id, { onDelete: "restrict" }),
 		serviceId: uuid("service_id")
 			.notNull()
-			.references(() => serviceCatalogItems.id, { onDelete: "cascade" }),
+			.references(() => serviceCatalogItems.id, { onDelete: "restrict" }),
 		priceKopecks: bigint("price_kopecks", { mode: "number" }),
 		salaryPriceKopecks: bigint("salary_price_kopecks", { mode: "number" }),
 		isActive: boolean("is_active").notNull().default(true),
@@ -69,7 +69,7 @@ export const interBranchClearingEntries = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		fromClinicId: uuid("from_clinic_id")
 			.notNull()
 			.references(() => clinics.id),
@@ -137,7 +137,7 @@ export const branchStockTransfers = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		fromClinicId: uuid("from_clinic_id")
 			.notNull()
 			.references(() => clinics.id),
@@ -194,10 +194,10 @@ export const branchStockTransferItems = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		transferId: uuid("transfer_id")
 			.notNull()
-			.references(() => branchStockTransfers.id, { onDelete: "cascade" }),
+			.references(() => branchStockTransfers.id, { onDelete: "restrict" }),
 		inventoryItemId: uuid("inventory_item_id")
 			.notNull()
 			.references(() => inventoryItems.id),
@@ -237,10 +237,10 @@ export const franchiseNetworkLinks = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		hqOrganizationId: uuid("hq_organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		franchiseeOrganizationId: uuid("franchisee_organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		royaltyRateBps: integer("royalty_rate_bps").notNull().default(0),
 		allowCrossOrgEmrWithConsent: boolean("allow_cross_org_emr_with_consent")
 			.notNull()
@@ -273,13 +273,13 @@ export const crossOrgEmrConsents = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		targetOrganizationId: uuid("target_organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		scope: text("scope").notNull().default("full_emr"),
 		status: text("status").notNull().default("active"),
 		grantedAt: timestamp("granted_at", { withTimezone: true })

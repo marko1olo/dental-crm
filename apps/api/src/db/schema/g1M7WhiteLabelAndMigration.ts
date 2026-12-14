@@ -22,7 +22,7 @@ export const clinicMobileApps = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, { onDelete: "set null" }),
 		clinicSlug: text("clinic_slug").notNull(),
 		appName: text("app_name").notNull(),
@@ -67,8 +67,11 @@ export const pushSubscriptions = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral push notification device token
 			.references(() => organizations.id, { onDelete: "cascade" }),
+		// SAFE CASCADE: ephemeral push notification device token
 		patientId: uuid("patient_id").references(() => patients.id, { onDelete: "cascade" }),
+		// SAFE CASCADE: ephemeral push notification device token
 		userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
 		platform: text("platform").notNull().default("webpush"),
 		endpoint: text("endpoint"),
@@ -114,13 +117,13 @@ export const migrationSourceMerges = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		primaryBundleId: uuid("primary_bundle_id")
 			.notNull()
-			.references(() => migrationBundles.id, { onDelete: "cascade" }),
+			.references(() => migrationBundles.id, { onDelete: "restrict" }),
 		secondaryBundleId: uuid("secondary_bundle_id")
 			.notNull()
-			.references(() => migrationBundles.id, { onDelete: "cascade" }),
+			.references(() => migrationBundles.id, { onDelete: "restrict" }),
 		secondarySourceType: text("secondary_source_type").notNull(),
 		matchedExactPhoneCount: integer("matched_exact_phone_count").notNull().default(0),
 		matchedFuzzyNameBirthdateCount: integer("matched_fuzzy_name_birthdate_count").notNull().default(0),
@@ -162,10 +165,10 @@ export const migrationMediaBackfillJobs = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		bundleId: uuid("bundle_id")
 			.notNull()
-			.references(() => migrationBundles.id, { onDelete: "cascade" }),
+			.references(() => migrationBundles.id, { onDelete: "restrict" }),
 		mode: text("mode").notNull().default("night_window"),
 		status: text("status").notNull().default("queued"),
 		hotWindowDays: integer("hot_window_days").notNull().default(14),
@@ -208,10 +211,10 @@ export const migrationRevenueAuditReports = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		bundleId: uuid("bundle_id")
 			.notNull()
-			.references(() => migrationBundles.id, { onDelete: "cascade" }),
+			.references(() => migrationBundles.id, { onDelete: "restrict" }),
 		orphanCompletedWorkKopecks: bigint("orphan_completed_work_kopecks", { mode: "number" }).notNull().default(0),
 		uncollectedPlansKopecks: bigint("uncollected_plans_kopecks", { mode: "number" }).notNull().default(0),
 		unclosedAdvancesKopecks: bigint("unclosed_advances_kopecks", { mode: "number" }).notNull().default(0),

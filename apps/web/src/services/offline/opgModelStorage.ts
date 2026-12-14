@@ -11,6 +11,9 @@
  */
 
 import { logger } from "../../utils/logger";
+import { MEDIA_BLOBS_STORE_NAME } from "./storage/constants";
+import { isIndexedDbAvailable, withIdbTransactionRetry } from "./storage/idbDatabase";
+import { ensureOfflineStorageQuotaProtectionOnce } from "./storageQuotaGuard";
 
 export interface OpgModelMetadata {
 	id: string;
@@ -46,9 +49,8 @@ export interface ModelLoadingProgress {
 }
 
 const CACHE_NAME = "dente-ai-models-v1";
-const IDB_NAME = "dente_ai_models_db";
-const IDB_VERSION = 1;
-const IDB_STORE = "model_blobs";
+const OPG_MODEL_IDB_PREFIX = "ai_model:";
+const LEGACY_OPG_MODELS_IDB_NAME = "dente_ai_models_db";
 
 export type OpgModelId = "liodon_detector_yolo11n" | "abychkov_fdi_transformer" | (string & {});
 
@@ -301,8 +303,8 @@ export class OpgModelStorage {
 			}
 		}
 
-		// 2. Check local IDB store
-		if (typeof globalThis.indexedDB !== "undefined") {
+		// 2. Check unified local IDB store (dente_clinic_outbox_v1 / media_blobs)
+		if (isIndexedDbAvailable()) {
 			try {
 				const inIdb = await this.getFromIdb(modelId);
 				if (inIdb) return true;
@@ -365,8 +367,8 @@ export class OpgModelStorage {
 			}
 		}
 
-		// 2. Try local IDB store
-		if (typeof globalThis.indexedDB !== "undefined") {
+		// 2. Try unified local IDB store (dente_clinic_outbox_v1 / media_blobs)
+		if (isIndexedDbAvailable()) {
 			try {
 				const idbBuf = await this.getFromIdb(modelId);
 				if (idbBuf && idbBuf.byteLength === meta.fileSize) {
@@ -492,11 +494,14 @@ export class OpgModelStorage {
 			}
 		}
 
-		if (typeof globalThis.indexedDB !== "undefined") {
+		if (isIndexedDbAvailable()) {
 			try {
+				await ensureOfflineStorageQuotaProtectionOnce().catch((quotaErr: unknown) => {
+					logger.debug("[OpgModelStorage] StorageQuotaGuard pre-check skipped:", quotaErr);
+				});
 				await this.putToIdb(modelId, arrayBuffer);
 			} catch (err) {
-				logger.debug("[OpgModelStorage] Local IDB write failed:", err);
+				logger.debug("[OpgModelStorage] Unified IDB write failed:", err);
 			}
 		}
 
@@ -512,58 +517,60 @@ export class OpgModelStorage {
 	}
 
 	/**
-	 * Local IDB Storage Helper (Get)
+	 * Unified IDB Storage Helper (Get from dente_clinic_outbox_v1 / media_blobs)
 	 */
 	private async getFromIdb(key: string): Promise<ArrayBuffer | null> {
-		return new Promise((resolve) => {
-			const req = globalThis.indexedDB.open(IDB_NAME, IDB_VERSION);
-			req.onupgradeneeded = () => {
-				const db = req.result;
-				if (!db.objectStoreNames.contains(IDB_STORE)) {
-					db.createObjectStore(IDB_STORE);
-				}
-			};
-			req.onsuccess = () => {
-				const db = req.result;
-				const tx = db.transaction(IDB_STORE, "readonly");
-				const store = tx.objectStore(IDB_STORE);
-				const getReq = store.get(key);
+		if (!isIndexedDbAvailable()) return null;
+		return withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(MEDIA_BLOBS_STORE_NAME)) return null;
+			return new Promise<ArrayBuffer | null>((resolve) => {
+				const tx = db.transaction(MEDIA_BLOBS_STORE_NAME, "readonly");
+				const store = tx.objectStore(MEDIA_BLOBS_STORE_NAME);
+				const getReq = store.get(`${OPG_MODEL_IDB_PREFIX}${key}`);
 				getReq.onsuccess = () => {
 					const val: unknown = getReq.result;
-					resolve(val instanceof ArrayBuffer ? val : null);
+					if (val instanceof ArrayBuffer) {
+						resolve(val);
+						return;
+					}
+					if (isObjectRecord(val) && val.buffer instanceof ArrayBuffer) {
+						resolve(val.buffer);
+						return;
+					}
+					resolve(null);
 				};
 				getReq.onerror = () => resolve(null);
-			};
-			req.onerror = () => resolve(null);
+			});
 		});
 	}
 
 	/**
-	 * Local IDB Storage Helper (Put)
+	 * Unified IDB Storage Helper (Put into dente_clinic_outbox_v1 / media_blobs with LRU metadata)
 	 */
 	private async putToIdb(key: string, data: ArrayBuffer): Promise<void> {
-		return new Promise((resolve, reject) => {
-			const req = globalThis.indexedDB.open(IDB_NAME, IDB_VERSION);
-			req.onupgradeneeded = () => {
-				const db = req.result;
-				if (!db.objectStoreNames.contains(IDB_STORE)) {
-					db.createObjectStore(IDB_STORE);
-				}
-			};
-			req.onsuccess = () => {
-				const db = req.result;
-				const tx = db.transaction(IDB_STORE, "readwrite");
-				const store = tx.objectStore(IDB_STORE);
-				const putReq = store.put(data, key);
+		if (!isIndexedDbAvailable()) return;
+		await withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(MEDIA_BLOBS_STORE_NAME)) return;
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction(MEDIA_BLOBS_STORE_NAME, "readwrite");
+				const store = tx.objectStore(MEDIA_BLOBS_STORE_NAME);
+				const putReq = store.put(
+					{
+						buffer: data,
+						sizeBytes: data.byteLength,
+						lastAccessedAtMs: Date.now(),
+						syncStatus: "synced",
+					},
+					`${OPG_MODEL_IDB_PREFIX}${key}`,
+				);
 				putReq.onsuccess = () => resolve();
-				putReq.onerror = () => reject(putReq.error);
-			};
-			req.onerror = () => reject(req.error);
+				putReq.onerror = () => reject(putReq.error ?? new Error("Failed to store model blob in unified IDB"));
+			});
 		});
 	}
 
 	/**
-	 * Clears model caches (CacheStorage + local IDB).
+	 * Clears model caches (CacheStorage + unified IDB model entries; cleans up legacy DB if present).
 	 */
 	public async clearCache(): Promise<void> {
 		if (typeof caches !== "undefined") {
@@ -573,15 +580,41 @@ export class OpgModelStorage {
 				logger.debug("[OpgModelStorage] Failed to clear CacheStorage:", err);
 			}
 		}
-		if (typeof globalThis.indexedDB !== "undefined") {
+		if (isIndexedDbAvailable()) {
 			try {
-				const req = globalThis.indexedDB.deleteDatabase(IDB_NAME);
-				await new Promise((resolve) => {
-					req.onsuccess = () => resolve(true);
-					req.onerror = () => resolve(false);
+				await withIdbTransactionRetry(async (db) => {
+					if (!db.objectStoreNames.contains(MEDIA_BLOBS_STORE_NAME)) return;
+					await new Promise<void>((resolve, reject) => {
+						const tx = db.transaction(MEDIA_BLOBS_STORE_NAME, "readwrite");
+						const store = tx.objectStore(MEDIA_BLOBS_STORE_NAME);
+						const cursorReq = store.openCursor();
+						cursorReq.onsuccess = () => {
+							const cursor = cursorReq.result;
+							if (!cursor) return;
+							if (String(cursor.key).startsWith(OPG_MODEL_IDB_PREFIX)) {
+								cursor.delete();
+							}
+							cursor.continue();
+						};
+						cursorReq.onerror = () => reject(cursorReq.error ?? new Error("Failed to scan model blobs"));
+						tx.oncomplete = () => resolve();
+						tx.onerror = () => reject(tx.error ?? new Error("Failed to clear model blobs"));
+					});
 				});
 			} catch (err) {
-				logger.debug("[OpgModelStorage] Failed to delete local IDB cache:", err);
+				logger.debug("[OpgModelStorage] Failed to clear unified IDB model entries:", err);
+			}
+		}
+		if (typeof globalThis.indexedDB !== "undefined" && typeof globalThis.indexedDB.deleteDatabase === "function") {
+			try {
+				const req = globalThis.indexedDB.deleteDatabase(LEGACY_OPG_MODELS_IDB_NAME);
+				await new Promise<void>((resolve) => {
+					req.onsuccess = () => resolve();
+					req.onerror = () => resolve();
+					req.onblocked = () => resolve();
+				});
+			} catch (err) {
+				logger.debug("[OpgModelStorage] Legacy AI models DB cleanup skipped:", err);
 			}
 		}
 	}

@@ -75,7 +75,14 @@ test("Backend AST rot inquisitor catches all 22 rot rules with detailed Russian 
 	`;
 
 	const findings = scanBackendRotAst("apps/api/src/routes/payroll/badRoute.ts", rottenApiRoute);
-	const rules = new Set(findings.map((f) => f.rule));
+	const rottenSchema = `
+		export const badTable = pgTable("bad_table", {
+			orgId: uuid("org_id").references(() => organizations.id, { onDelete: "cascade" }),
+			birthDate: text("birth_date"),
+		});
+	`;
+	const schemaFindings = scanBackendRotAst("apps/api/src/db/schema/badSchema.ts", rottenSchema);
+	const rules = new Set([...findings, ...schemaFindings].map((f) => f.rule));
 	for (const expected of BACKEND_ROT_RULE_KEYS) {
 		assert.ok(
 			rules.has(expected),
@@ -299,4 +306,41 @@ test("Backend AST rot inquisitor catches utc_date_slice_shift inside apps/api/sr
 		findings.some((f) => f.rule === "utc_date_slice_shift"),
 		"utc_date_slice_shift must be detected in apps/api/src/db/** files",
 	);
+});
+
+test("W15/H-54: cascade_delete_in_protected_schema blocks unannotated cascades everywhere and any cascade in protected schemas", () => {
+	const unannotated = `
+		export const t = pgTable("t", {
+			orgId: uuid("org_id").references(() => organizations.id, { onDelete: "cascade" }),
+		});
+	`;
+	const fUnannotated = scanBackendRotAst("apps/api/src/db/schema/anyModule.ts", unannotated);
+	assert.equal(fUnannotated.filter((f) => f.rule === "cascade_delete_in_protected_schema").length, 1);
+
+	const emptyComment = `
+		export const t = pgTable("t", {
+			// SAFE CASCADE:
+			orgId: uuid("org_id").references(() => organizations.id, { onDelete: "cascade" }),
+		});
+	`;
+	const fEmpty = scanBackendRotAst("apps/api/src/db/schema/anyModule.ts", emptyComment);
+	assert.equal(fEmpty.filter((f) => f.rule === "cascade_delete_in_protected_schema").length, 1);
+
+	const protectedEvenWithComment = `
+		export const t = pgTable("t", {
+			// SAFE CASCADE: tried to bypass protected schema
+			patientId: uuid("patient_id").references(() => patients.id, { onDelete: "cascade" }),
+		});
+	`;
+	const fProtected = scanBackendRotAst("apps/api/src/db/schema/medlegalL2L3.ts", protectedEvenWithComment);
+	assert.equal(fProtected.filter((f) => f.rule === "cascade_delete_in_protected_schema").length, 1);
+
+	const safeAnnotated = `
+		export const t = pgTable("t", {
+			// SAFE CASCADE: ephemeral staff auth session token
+			orgId: uuid("org_id").references(() => organizations.id, { onDelete: "cascade" }),
+		});
+	`;
+	const fSafe = scanBackendRotAst("apps/api/src/db/schema/auth.ts", safeAnnotated);
+	assert.deepEqual(fSafe, []);
 });

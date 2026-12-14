@@ -545,28 +545,53 @@ export class SyncStreamTransport {
 						)
 						.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
 						.limit(limit),
-					deletedIds.length > 0
+					explicitSinceSeq !== undefined
 						? tx
 								.select()
 								.from(syncTombstones)
 								.where(
-									and(
-										eq(syncTombstones.organizationId, organizationId),
-										inArray(syncTombstones.entityId, deletedIds),
-									),
+									deletedIds.length > 0
+										? and(
+												eq(syncTombstones.organizationId, organizationId),
+												or(
+													inArray(syncTombstones.entityId, deletedIds),
+													gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
+												),
+											)
+										: and(
+												eq(syncTombstones.organizationId, organizationId),
+												gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
+											),
 								)
 								.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
-						: tx
-								.select()
-								.from(syncTombstones)
-								.where(
-									since.getTime() > 0
-										? and(eq(syncTombstones.organizationId, organizationId), gte(syncTombstones.deletedAt, since))
-										: eq(syncTombstones.organizationId, organizationId),
-								)
-								.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
-								.limit(limit),
+								.limit(limit)
+						: deletedIds.length > 0
+							? tx
+									.select()
+									.from(syncTombstones)
+									.where(
+										and(
+											eq(syncTombstones.organizationId, organizationId),
+											inArray(syncTombstones.entityId, deletedIds),
+										),
+									)
+									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
+							: tx
+									.select()
+									.from(syncTombstones)
+									.where(
+										since.getTime() > 0
+											? and(eq(syncTombstones.organizationId, organizationId), gte(syncTombstones.deletedAt, since))
+											: eq(syncTombstones.organizationId, organizationId),
+									)
+									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
+									.limit(limit),
 				] as const);
+
+				const serializedTombstones = changedTombstones.map((tomb) => ({
+					...tomb,
+					seqId: tomb.seqId !== null && tomb.seqId !== undefined ? Number(tomb.seqId) : null,
+				}));
 
 				return {
 					serverTime,
@@ -576,6 +601,7 @@ export class SyncStreamTransport {
 						: null,
 					nextSeqId: pageMaxSeq,
 					latestSeqId,
+					latestSeq: latestSeqId,
 					hasMore,
 					limit,
 					patients: changedPatients,
@@ -585,7 +611,7 @@ export class SyncStreamTransport {
 					appointments: changedAppointments,
 					toothStates: changedToothStates,
 					vectors: changedVectors,
-					tombstones: changedTombstones,
+					tombstones: serializedTombstones,
 					invoices: changedInvoices,
 					treatmentPlans: changedPlans,
 					treatmentItems: changedItems,
@@ -707,12 +733,18 @@ export class SyncStreamTransport {
 					})
 				: null;
 
+			const serializedTombstones = changedTombstones.map((tomb) => ({
+				...tomb,
+				seqId: tomb.seqId !== null && tomb.seqId !== undefined ? Number(tomb.seqId) : null,
+			}));
+
 			return {
 				serverTime,
 				serverTimeMs,
 				nextCursor,
 				nextSeqId: latestSeqId,
 				latestSeqId,
+				latestSeq: latestSeqId,
 				hasMore,
 				limit,
 				patients: changedPatients,
@@ -722,7 +754,7 @@ export class SyncStreamTransport {
 				appointments: changedAppointments,
 				toothStates: changedToothStates,
 				vectors: changedVectors,
-				tombstones: changedTombstones,
+				tombstones: serializedTombstones,
 				invoices: changedInvoices,
 				treatmentPlans: rawPlans,
 				treatmentItems: rawItems,

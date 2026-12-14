@@ -202,6 +202,7 @@ export const doctorShiftRosters = pgTable(
 		id: text("id").primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: auxiliary schedule shift roster cache
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",

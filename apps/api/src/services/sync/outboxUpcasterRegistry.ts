@@ -16,14 +16,32 @@ import {
 	type SyncMutationEntityKind,
 	type SyncMutationEnvelope,
 	isValidFdiToothNumber,
+	patientAdministrativeProfileBaseSchema,
 	resolveEnvelopeSchemaVersion,
 	rubToKopecks,
 } from "@dental/shared";
 import { sanitizeZodIssuesToFieldErrors, type ApiFieldIssue } from "@dental/shared/errors";
 import { z } from "zod";
 
+export type SyncUpcasterEntityKind = SyncMutationEntityKind | "invoice" | "tooth_state";
+
+export const SUPPORTED_UPCASTER_ENTITY_KINDS: readonly SyncUpcasterEntityKind[] = [
+	"visit",
+	"visit_diary",
+	"odontogram_state",
+	"tooth_state",
+	"payment",
+	"patient",
+	"appointment",
+	"patient_invoice",
+	"invoice",
+	"treatment_item",
+	"clinical_task",
+	"patient_administrative_profile",
+] as const;
+
 export interface OutboxUpcasterContext {
-	readonly entityKind: SyncMutationEntityKind;
+	readonly entityKind: SyncUpcasterEntityKind;
 	readonly entityId?: string | undefined;
 	readonly clientAppVersion?: string | undefined;
 }
@@ -34,7 +52,7 @@ export type OutboxPayloadUpcasterFn = (
 ) => Record<string, unknown>;
 
 export interface OutboxUpcasterRegistration {
-	readonly entityKind: SyncMutationEntityKind;
+	readonly entityKind: SyncUpcasterEntityKind;
 	readonly fromVersion: number;
 	readonly toVersion: number;
 	readonly description: string;
@@ -121,15 +139,26 @@ function toFiniteNumber(value: unknown): number | null {
  */
 export class OutboxUpcasterRegistry {
 	private readonly stepsByEntity: Partial<
-		Record<SyncMutationEntityKind, Record<number, OutboxUpcasterRegistration>>
+		Record<SyncUpcasterEntityKind, Record<number, OutboxUpcasterRegistration>>
 	> = {};
 
 	private readonly validatorsByEntity: Partial<
 		Record<
-			SyncMutationEntityKind,
+			SyncUpcasterEntityKind,
 			{ readonly version: number; readonly schema: z.ZodType<Record<string, unknown>> }
 		>
 	> = {};
+
+	public listRegisteredEntityKinds(): SyncUpcasterEntityKind[] {
+		const kinds = new Set<SyncUpcasterEntityKind>();
+		for (const key of Object.keys(this.stepsByEntity)) {
+			kinds.add(key as SyncUpcasterEntityKind);
+		}
+		for (const key of Object.keys(this.validatorsByEntity)) {
+			kinds.add(key as SyncUpcasterEntityKind);
+		}
+		return Array.from(kinds);
+	}
 
 	/**
 	 * Registers a pure `fromVersion -> toVersion` upcaster step.
@@ -163,7 +192,7 @@ export class OutboxUpcasterRegistry {
 	 * Registers the canonical `.strict()` Zod validator for the latest schema version of an entity.
 	 */
 	public registerStrictValidator(
-		entityKind: SyncMutationEntityKind,
+		entityKind: SyncUpcasterEntityKind,
 		targetVersion: number,
 		schema: z.ZodType<Record<string, unknown>>,
 	): this {
@@ -174,7 +203,7 @@ export class OutboxUpcasterRegistry {
 		return this;
 	}
 
-	public getTargetVersion(entityKind: SyncMutationEntityKind): number {
+	public getTargetVersion(entityKind: SyncUpcasterEntityKind): number {
 		const validatorEntry = this.validatorsByEntity[entityKind];
 		if (validatorEntry) {
 			return validatorEntry.version;
@@ -201,7 +230,7 @@ export class OutboxUpcasterRegistry {
 	 * and then validates the resulting payload against the registered `.strict()` Zod schema.
 	 */
 	public upcastPayload(
-		entityKind: SyncMutationEntityKind,
+		entityKind: SyncUpcasterEntityKind,
 		fromVersion: number,
 		rawPayload: unknown,
 		context?: Omit<OutboxUpcasterContext, "entityKind">,
@@ -345,6 +374,11 @@ export class OutboxUpcasterRegistry {
 // STRICT V2 PAYLOAD SCHEMAS FOR CORE CLINICAL & FINANCIAL ENTITIES
 // ============================================================================
 
+const integerKopecksFieldSchema = z.union([
+	z.number().int().nonnegative(),
+	z.string().regex(/^\d+$/, "Kopecks string must contain non-negative integer digits"),
+]);
+
 export const visitOutboxPayloadV2Schema = z
 	.object({
 		organizationId: z.string().min(1).optional(),
@@ -355,11 +389,17 @@ export const visitOutboxPayloadV2Schema = z
 		complaints: z.string().optional(),
 		anamnesis: z.string().optional(),
 		objective: z.string().optional(),
+		statusLocalis: z.string().optional(),
 		diagnosisIcd10: z.string().optional(),
+		diagnosisTooth: z.string().optional(),
 		diagnosis: z.string().optional(),
 		treatmentNotes: z.string().optional(),
+		treatmentDescription: z.string().optional(),
 		clinicalNotes: z.string().optional(),
 		recommendations: z.string().optional(),
+		complications: z.string().optional(),
+		comorbidities: z.string().optional(),
+		content: z.string().optional(),
 		status: z.string().optional(),
 		toothNotation: z.enum(["fdi", "universal", "palmer"]).optional(),
 		updatedAt: z.string().optional(),
@@ -383,7 +423,14 @@ export const odontogramOutboxPayloadV2Schema = z
 		state: z.string().min(1).optional(),
 		surfaces: z.array(z.string().min(1)).optional(),
 		notes: z.string().nullable().optional(),
-		teeth: z.array(z.record(z.string(), z.unknown())).optional(),
+		clinicalData: z.record(z.string(), z.unknown()).optional(),
+		canalMeasurements: z.record(z.string(), z.unknown()).optional(),
+		teeth: z
+			.union([
+				z.array(z.record(z.string(), z.unknown())),
+				z.record(z.string(), z.record(z.string(), z.union([z.string(), z.null()]))),
+			])
+			.optional(),
 		updatedAt: z.string().optional(),
 		schemaMigratedFrom: z.number().int().positive().optional(),
 	})
@@ -395,13 +442,19 @@ export const paymentOutboxPayloadV2Schema = z
 		patientId: z.string().min(1).optional(),
 		visitId: z.string().min(1).optional(),
 		invoiceId: z.string().min(1).optional(),
-		amountKopecks: z.number().int().nonnegative(),
+		documentId: z.string().min(1).optional(),
+		amountKopecks: integerKopecksFieldSchema,
 		paymentMethod: z.string().min(1),
 		currencyCode: z.string().min(3).max(3).optional(),
 		cashboxId: z.string().min(1).optional(),
 		fiscalSign: z.string().optional(),
 		isFiscalized: z.boolean().optional(),
+		isRefund: z.boolean().optional(),
+		action: z.string().optional(),
+		status: z.string().optional(),
+		payerFullName: z.string().optional(),
 		notes: z.string().optional(),
+		note: z.string().optional(),
 		updatedAt: z.string().optional(),
 		schemaMigratedFrom: z.number().int().positive().optional(),
 	})
@@ -416,10 +469,13 @@ export const patientOutboxPayloadV2Schema = z
 		middleName: z.string().optional(),
 		phone: z.string().optional(),
 		email: z.string().optional(),
+		address: z.string().optional(),
 		birthDate: z.string().optional(),
 		preferredLocale: z.string().optional(),
 		notes: z.string().optional(),
 		allergies: z.array(z.string()).optional(),
+		stopFactors: z.array(z.string()).optional(),
+		status: z.string().optional(),
 		updatedAt: z.string().optional(),
 		schemaMigratedFrom: z.number().int().positive().optional(),
 	})
@@ -430,19 +486,104 @@ export const appointmentOutboxPayloadV2Schema = z
 		organizationId: z.string().min(1).optional(),
 		patientId: z.string().min(1).optional(),
 		doctorId: z.string().min(1).optional(),
+		doctorUserId: z.string().min(1).optional(),
+		assistantUserId: z.string().min(1).optional(),
 		chairId: z.string().min(1).optional(),
 		scheduledAt: z.string().min(1).optional(),
+		startsAt: z.string().min(1).optional(),
+		endsAt: z.string().min(1).optional(),
 		date: z.string().optional(),
 		startTime: z.string().optional(),
 		endTime: z.string().optional(),
 		durationMinutes: z.number().int().positive().optional(),
 		serviceTitle: z.string().optional(),
+		reason: z.string().optional(),
+		comment: z.string().optional(),
 		status: z.string().optional(),
+		isOverbooking: z.boolean().optional(),
 		notes: z.string().optional(),
 		updatedAt: z.string().optional(),
 		schemaMigratedFrom: z.number().int().positive().optional(),
 	})
 	.strict();
+
+export const patientInvoiceOutboxPayloadV2Schema = z
+	.object({
+		organizationId: z.string().min(1).optional(),
+		clinicId: z.string().min(1).optional(),
+		patientId: z.string().min(1).optional(),
+		treatmentPlanId: z.string().min(1).optional(),
+		visitId: z.string().min(1).optional(),
+		totalPriceKopecks: integerKopecksFieldSchema.optional(),
+		amountKopecks: integerKopecksFieldSchema.optional(),
+		currencyCode: z.string().min(3).max(3).optional(),
+		status: z.string().min(1).optional(),
+		issuedAt: z.string().optional(),
+		paidAt: z.string().optional(),
+		notes: z.string().optional(),
+		updatedAt: z.string().optional(),
+		schemaMigratedFrom: z.number().int().positive().optional(),
+	})
+	.strict();
+
+export const treatmentItemOutboxPayloadV2Schema = z
+	.object({
+		organizationId: z.string().min(1).optional(),
+		patientId: z.string().min(1).optional(),
+		visitId: z.string().min(1).nullable().optional(),
+		treatmentPlanId: z.string().min(1).nullable().optional(),
+		treatmentPlanItemId: z.string().min(1).nullable().optional(),
+		invoiceId: z.string().min(1).nullable().optional(),
+		serviceId: z.string().min(1).nullable().optional(),
+		toothCode: z.string().nullable().optional(),
+		title: z.string().min(1).optional(),
+		quantity: z.union([z.number().positive(), z.string().min(1)]).optional(),
+		priceKopecks: integerKopecksFieldSchema.optional(),
+		unitPriceKopecks: integerKopecksFieldSchema.optional(),
+		discountKopecks: integerKopecksFieldSchema.optional(),
+		status: z
+			.enum(["proposed", "approved", "in_progress", "completed", "cancelled"])
+			.optional(),
+		plannedDoctorUserId: z.string().min(1).nullable().optional(),
+		plannedChairId: z.string().min(1).nullable().optional(),
+		notes: z.string().nullable().optional(),
+		updatedAt: z.string().optional(),
+		schemaMigratedFrom: z.number().int().positive().optional(),
+	})
+	.strict();
+
+export const clinicalTaskOutboxPayloadV2Schema = z
+	.object({
+		organizationId: z.string().min(1).optional(),
+		patientId: z.string().min(1).optional(),
+		treatmentPlanId: z.string().min(1).nullable().optional(),
+		assignedDoctorId: z.string().min(1).nullable().optional(),
+		taskType: z.string().min(1).optional(),
+		status: z.enum(["pending", "in_progress", "completed", "cancelled"]).optional(),
+		title: z.string().min(1).optional(),
+		description: z.string().nullable().optional(),
+		dueAt: z.string().nullable().optional(),
+		completedAt: z.string().nullable().optional(),
+		updatedAt: z.string().optional(),
+		schemaMigratedFrom: z.number().int().positive().optional(),
+	})
+	.strict();
+
+export const patientAdminProfileOutboxPayloadV2Schema =
+	patientAdministrativeProfileBaseSchema
+		.partial()
+		.extend({
+			id: z.string().min(1).optional(),
+			patientId: z.string().min(1).optional(),
+			organizationId: z.string().min(1).optional(),
+			updatedAt: z.string().optional(),
+			createdAt: z.string().optional(),
+			version: z.number().int().nonnegative().optional(),
+			administrativeProfile: patientAdministrativeProfileBaseSchema.partial().optional(),
+			preferredLocale: z.string().optional(),
+			schemaMigratedFrom: z.number().int().positive().optional(),
+		})
+		.strict();
 
 // ============================================================================
 // BUILT-IN V1 -> V2 UPCASTERS
@@ -542,6 +683,8 @@ function upcastPaymentV1ToV2(payload: Readonly<Record<string, unknown>>): Record
 			next.paymentMethod = next.paymentType.trim();
 		} else if (typeof next.method === "string" && next.method.trim().length > 0) {
 			next.paymentMethod = next.method.trim();
+		} else {
+			next.paymentMethod = "card";
 		}
 	}
 	delete next.paymentType;
@@ -603,9 +746,153 @@ function upcastAppointmentV1ToV2(
 	return next;
 }
 
+function upcastPatientInvoiceV1ToV2(
+	payload: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+	const next: Record<string, unknown> = { ...payload };
+
+	if (next.totalPriceKopecks === undefined) {
+		const legacyKopecks = toFiniteNumber(next.totalKopecks ?? next.amountKopecks);
+		if (legacyKopecks !== null) {
+			next.totalPriceKopecks = Math.round(legacyKopecks);
+		} else {
+			const legacyRub = toFiniteNumber(
+				next.totalAmountRub ?? next.totalRub ?? next.amountRub,
+			);
+			if (legacyRub !== null) {
+				next.totalPriceKopecks = rubToKopecks(legacyRub);
+			}
+		}
+	}
+	delete next.totalKopecks;
+	delete next.totalAmountRub;
+	delete next.totalRub;
+	delete next.amountRub;
+
+	if ("currency" in next && next.currencyCode === undefined) {
+		if (typeof next.currency === "string" && next.currency.trim().length === 3) {
+			next.currencyCode = next.currency.trim().toUpperCase();
+		}
+	}
+	delete next.currency;
+
+	if (next.currencyCode === undefined) {
+		next.currencyCode = "RUB";
+	}
+	next.schemaMigratedFrom = LEGACY_OUTBOX_SCHEMA_VERSION;
+	return next;
+}
+
+function upcastTreatmentItemV1ToV2(
+	payload: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+	const next: Record<string, unknown> = { ...payload };
+
+	if ("name" in next && next.title === undefined && typeof next.name === "string") {
+		next.title = next.name;
+	}
+	delete next.name;
+
+	if (next.toothCode === undefined) {
+		const legacyTooth = next.tooth ?? next.toothNumber;
+		if (typeof legacyTooth === "number" && Number.isFinite(legacyTooth)) {
+			next.toothCode = String(Math.trunc(legacyTooth));
+		} else if (typeof legacyTooth === "string" && legacyTooth.trim().length > 0) {
+			next.toothCode = legacyTooth.trim();
+		}
+	}
+	delete next.tooth;
+	delete next.toothNumber;
+
+	if (next.priceKopecks === undefined) {
+		const legacyRub = toFiniteNumber(next.priceRub);
+		if (legacyRub !== null) {
+			next.priceKopecks = rubToKopecks(legacyRub);
+		}
+	}
+	delete next.priceRub;
+
+	if (next.unitPriceKopecks === undefined) {
+		const legacyUnitRub = toFiniteNumber(next.unitPriceRub);
+		if (legacyUnitRub !== null) {
+			next.unitPriceKopecks = rubToKopecks(legacyUnitRub);
+		}
+	}
+	delete next.unitPriceRub;
+
+	if (next.discountKopecks === undefined) {
+		const legacyDiscRub = toFiniteNumber(next.discountRub);
+		if (legacyDiscRub !== null) {
+			next.discountKopecks = rubToKopecks(legacyDiscRub);
+		}
+	}
+	delete next.discountRub;
+
+	next.schemaMigratedFrom = LEGACY_OUTBOX_SCHEMA_VERSION;
+	return next;
+}
+
+function upcastClinicalTaskV1ToV2(
+	payload: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+	const next: Record<string, unknown> = { ...payload };
+
+	if ("type" in next && next.taskType === undefined && typeof next.type === "string") {
+		next.taskType = next.type;
+	}
+	delete next.type;
+
+	if ("summary" in next && next.title === undefined && typeof next.summary === "string") {
+		next.title = next.summary;
+	}
+	delete next.summary;
+
+	if ("dueDate" in next && next.dueAt === undefined && typeof next.dueDate === "string") {
+		next.dueAt = next.dueDate;
+	}
+	delete next.dueDate;
+
+	if ("doctorId" in next && next.assignedDoctorId === undefined && typeof next.doctorId === "string") {
+		next.assignedDoctorId = next.doctorId;
+	}
+	delete next.doctorId;
+
+	next.schemaMigratedFrom = LEGACY_OUTBOX_SCHEMA_VERSION;
+	return next;
+}
+
+function upcastPatientAdminProfileV1ToV2(
+	payload: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+	const next: Record<string, unknown> = { ...payload };
+
+	if ("preferred_locale" in next && next.preferredLocale === undefined) {
+		next.preferredLocale = next.preferred_locale;
+	}
+	delete next.preferred_locale;
+
+	if ("lead_source" in next && next.leadSource === undefined) {
+		next.leadSource = next.lead_source;
+	}
+	delete next.lead_source;
+
+	if ("preferred_appointment_start" in next && next.preferredAppointmentStart === undefined) {
+		next.preferredAppointmentStart = next.preferred_appointment_start;
+	}
+	delete next.preferred_appointment_start;
+
+	if ("preferred_appointment_end" in next && next.preferredAppointmentEnd === undefined) {
+		next.preferredAppointmentEnd = next.preferred_appointment_end;
+	}
+	delete next.preferred_appointment_end;
+
+	next.schemaMigratedFrom = LEGACY_OUTBOX_SCHEMA_VERSION;
+	return next;
+}
+
 /**
- * Creates a fresh registry pre-populated with all canonical DENTE CRM v1 -> v2 upcasters
- * and `.strict()` v2 validators.
+ * Creates a fresh registry pre-populated with all 12/12 canonical DENTE CRM v1 -> v2 upcasters
+ * and `.strict()` v2 validators covering 100% of `SyncGatewayService` entity kinds.
  */
 export function createDefaultOutboxUpcasterRegistry(): OutboxUpcasterRegistry {
 	const registry = new OutboxUpcasterRegistry();
@@ -636,6 +923,18 @@ export function createDefaultOutboxUpcasterRegistry(): OutboxUpcasterRegistry {
 		})
 		.registerStrictValidator(
 			"odontogram_state",
+			CURRENT_OUTBOX_SCHEMA_VERSION,
+			odontogramOutboxPayloadV2Schema,
+		)
+		.registerUpcaster({
+			entityKind: "tooth_state",
+			fromVersion: 1,
+			toVersion: 2,
+			description: "normalize legacy tooth_state alias fields to canonical FDI v2 contract",
+			upcast: upcastOdontogramV1ToV2,
+		})
+		.registerStrictValidator(
+			"tooth_state",
 			CURRENT_OUTBOX_SCHEMA_VERSION,
 			odontogramOutboxPayloadV2Schema,
 		)
@@ -674,6 +973,66 @@ export function createDefaultOutboxUpcasterRegistry(): OutboxUpcasterRegistry {
 			"appointment",
 			CURRENT_OUTBOX_SCHEMA_VERSION,
 			appointmentOutboxPayloadV2Schema,
+		)
+		.registerUpcaster({
+			entityKind: "patient_invoice",
+			fromVersion: 1,
+			toVersion: 2,
+			description: "convert legacy totalAmountRub/totalRub/totalKopecks to integer totalPriceKopecks",
+			upcast: upcastPatientInvoiceV1ToV2,
+		})
+		.registerStrictValidator(
+			"patient_invoice",
+			CURRENT_OUTBOX_SCHEMA_VERSION,
+			patientInvoiceOutboxPayloadV2Schema,
+		)
+		.registerUpcaster({
+			entityKind: "invoice",
+			fromVersion: 1,
+			toVersion: 2,
+			description: "convert legacy invoice alias fields to integer totalPriceKopecks",
+			upcast: upcastPatientInvoiceV1ToV2,
+		})
+		.registerStrictValidator(
+			"invoice",
+			CURRENT_OUTBOX_SCHEMA_VERSION,
+			patientInvoiceOutboxPayloadV2Schema,
+		)
+		.registerUpcaster({
+			entityKind: "treatment_item",
+			fromVersion: 1,
+			toVersion: 2,
+			description: "convert legacy ruble prices/tooth/name to canonical treatment_item v2 contract",
+			upcast: upcastTreatmentItemV1ToV2,
+		})
+		.registerStrictValidator(
+			"treatment_item",
+			CURRENT_OUTBOX_SCHEMA_VERSION,
+			treatmentItemOutboxPayloadV2Schema,
+		)
+		.registerUpcaster({
+			entityKind: "clinical_task",
+			fromVersion: 1,
+			toVersion: 2,
+			description: "normalize legacy type/summary/dueDate/doctorId fields to clinical_task v2 contract",
+			upcast: upcastClinicalTaskV1ToV2,
+		})
+		.registerStrictValidator(
+			"clinical_task",
+			CURRENT_OUTBOX_SCHEMA_VERSION,
+			clinicalTaskOutboxPayloadV2Schema,
+		)
+		.registerUpcaster({
+			entityKind: "patient_administrative_profile",
+			fromVersion: 1,
+			toVersion: 2,
+			description: "normalize legacy snake_case administrative profile fields to v2 contract",
+			upcast: upcastPatientAdminProfileV1ToV2,
+		})
+		.registerStrictValidator(
+			"patient_administrative_profile",
+			CURRENT_OUTBOX_SCHEMA_VERSION,
+			patientAdminProfileOutboxPayloadV2Schema,
 		);
 
 	return registry;

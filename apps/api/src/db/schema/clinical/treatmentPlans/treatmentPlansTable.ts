@@ -35,7 +35,7 @@ export const treatmentPlanStages = pgTable(
 			.references(() => organizations.id),
 		planId: uuid("plan_id")
 			.notNull()
-			.references(() => treatmentPlans.id, { onDelete: "cascade" }),
+			.references(() => treatmentPlans.id, { onDelete: "restrict" }),
 		stageOrder: integer("stage_order").default(1).notNull(),
 		stageName: text("stage_name").notNull(),
 		completionPercentage: integer("completion_percentage").default(0).notNull(),

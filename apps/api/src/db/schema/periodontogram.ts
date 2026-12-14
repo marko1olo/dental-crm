@@ -102,7 +102,7 @@ export const periodontogramTeeth = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		snapshotId: uuid("snapshot_id")
 			.notNull()
-			.references(() => periodontogramSnapshots.id, { onDelete: "cascade" }),
+			.references(() => periodontogramSnapshots.id, { onDelete: "restrict" }),
 		toothNumber: integer("tooth_number").notNull(), // 11..48
 		isPresent: boolean("is_present").notNull().default(true),
 		isImplant: boolean("is_implant").notNull().default(false),
@@ -135,9 +135,9 @@ export const periodontogramSites = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		snapshotId: uuid("snapshot_id")
 			.notNull()
-			.references(() => periodontogramSnapshots.id, { onDelete: "cascade" }),
+			.references(() => periodontogramSnapshots.id, { onDelete: "restrict" }),
 		toothId: uuid("tooth_id").references(() => periodontogramTeeth.id, {
-			onDelete: "cascade",
+			onDelete: "restrict",
 		}),
 		toothNumber: integer("tooth_number").notNull(),
 		siteCode: text("site_code").notNull(), // 'MV' | 'V' | 'DV' | 'ML' | 'L' | 'DL'

@@ -249,7 +249,7 @@ export const labItems = pgTable(
 			.references(() => organizations.id),
 		labOrderId: uuid("lab_order_id")
 			.notNull()
-			.references(() => labOrders.id, { onDelete: "cascade" }),
+			.references(() => labOrders.id, { onDelete: "restrict" }),
 		toothFdi: integer("tooth_fdi").notNull(),
 		restorationType: text("restoration_type").notNull().default("crown_monolithic"),
 		material: text("material").notNull().default("zirconia_multilayer_gradient"),
@@ -295,7 +295,7 @@ export const labOrderEvents = pgTable(
 			.references(() => organizations.id),
 		labOrderId: uuid("lab_order_id")
 			.notNull()
-			.references(() => labOrders.id, { onDelete: "cascade" }),
+			.references(() => labOrders.id, { onDelete: "restrict" }),
 		milestone: text("milestone").notNull(),
 		actorType: text("actor_type").notNull().default("clinic_doctor"),
 		actorId: uuid("actor_id"),
@@ -364,7 +364,7 @@ export const patientImplantInstallations = pgTable(
 			.references(() => organizations.id),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		surgeonDoctorId: uuid("surgeon_doctor_id").references(() => users.id, {
 			onDelete: "set null",
 		}),
@@ -454,7 +454,7 @@ export const implantIsqMeasurements = pgTable(
 		installationId: uuid("installation_id")
 			.notNull()
 			.references(() => patientImplantInstallations.id, {
-				onDelete: "cascade",
+				onDelete: "restrict",
 			}),
 		measuredByDoctorId: uuid("measured_by_doctor_id").references(
 			() => users.id,

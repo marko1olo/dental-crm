@@ -8,10 +8,42 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { OfflineMergeReconcilerService } from "../../services/sync/offlineMergeReconcilerService.js";
+import { PgOfflineReconcilerStore } from "../../services/sync/pgOfflineReconcilerStore.js";
 import { SyncStreamTransport } from "../../services/sync/syncGateway/syncStreamTransport.js";
 import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
 import { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
 import { RouteSyncQueueManager } from "./syncQueueManager.js";
+
+const syncReconcileMutationSchema = z
+	.object({
+		mutationId: z.string().min(1).max(128),
+		idempotencyKey: z.string().min(1).max(256),
+		entityKind: z.enum([
+			"patient",
+			"visit",
+			"visit_diary",
+			"odontogram_state",
+			"treatment_plan",
+			"patient_invoice",
+			"payment",
+			"refund",
+		]),
+		entityId: z.string().min(1).max(128),
+		action: z.enum(["create", "update", "delete", "upsert"]),
+		payload: z.record(z.string(), z.unknown()),
+		baseSnapshot: z.record(z.string(), z.unknown()).optional(),
+		createdTempId: z.string().min(1).max(128).optional(),
+		dependsOnTempIds: z.array(z.string().min(1).max(128)).optional(),
+		clientTimestampLabel: z.string().min(1).max(64).optional(),
+	})
+	.strict();
+
+const syncReconcileBatchRequestSchema = z
+	.object({
+		mutations: z.array(syncReconcileMutationSchema).min(1).max(200),
+	})
+	.strict();
 
 const syncPullQuerySchema = z
 	.object({
@@ -47,7 +79,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		authOptions: SYNC_AUTH_OPTIONS,
 		idempotency: "domain_managed",
 		bodyLimit: 16 * 1024 * 1024,
-		handler: async ({ principal, organizationId, request, reply }) => {
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
 			const parsed = syncPushBatchRequestSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -62,7 +94,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				organizationId,
 				parsed.data,
 				principal?.userId || undefined,
-				{ logger: request.log },
+				{ logger: request.log, tx },
 			);
 
 			reply.header(SERVER_TIME_HEADER, String(Date.now()));
@@ -80,7 +112,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		authOptions: SYNC_AUTH_OPTIONS,
 		idempotency: "domain_managed",
 		bodyLimit: 16 * 1024 * 1024,
-		handler: async ({ principal, organizationId, request, reply }) => {
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
 			const parsed = syncPushBatchRequestSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -95,11 +127,41 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				organizationId,
 				parsed.data,
 				principal?.userId || undefined,
-				{ logger: request.log },
+				{ logger: request.log, tx },
 			);
 
 			reply.header(SERVER_TIME_HEADER, String(Date.now()));
 			return reply.code(200).send(result);
+		},
+	});
+
+	/**
+	 * Детерминированный 3-Way Merge + TempIdChainCoordinator реконсилятор (W21 / MINE-39).
+	 * Использует реальный PgOfflineReconcilerStore поверх tenant-транзакции PG18 (FORCE RLS).
+	 */
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/sync/reconcile",
+		permission: SYNC_WRITE_PERMISSION,
+		authOptions: SYNC_AUTH_OPTIONS,
+		idempotency: "domain_managed",
+		bodyLimit: 16 * 1024 * 1024,
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
+			const parsed = syncReconcileBatchRequestSchema.safeParse(request.body);
+			if (!parsed.success) {
+				return reply.code(400).send({
+					error: "SyncReconcileValidationError",
+					message: "Пакет 3-Way реконсиляции не прошёл валидацию схемы.",
+					issues: parsed.error.issues,
+				});
+			}
+
+			const store = new PgOfflineReconcilerStore(tx, principal?.userId || undefined);
+			const reconciler = new OfflineMergeReconcilerService(store, request.log);
+			const report = await reconciler.reconcileBatch(organizationId, parsed.data.mutations);
+
+			reply.header(SERVER_TIME_HEADER, String(Date.now()));
+			return reply.code(200).send(report);
 		},
 	});
 

@@ -38,7 +38,7 @@ export const dmsBillingRegistries = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),
@@ -134,10 +134,10 @@ export const dmsRegistryItems = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		registryId: uuid("registry_id")
 			.notNull()
-			.references(() => dmsBillingRegistries.id, { onDelete: "cascade" }),
+			.references(() => dmsBillingRegistries.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id").references(() => patients.id, {
 			onDelete: "set null",
 		}),

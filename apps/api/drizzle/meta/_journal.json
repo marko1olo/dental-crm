@@ -624,6 +624,20 @@
       "when": 1787905000000,
       "tag": "0344_fiscal_saga_clearing_and_acquiring",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1787906000000,
+      "tag": "0345_sync_outbox_tombstones_and_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1787907000000,
+      "tag": "0346_restrict_remaining_clinical_finance_fk",
+      "breakpoints": true
     }
   ]
 }

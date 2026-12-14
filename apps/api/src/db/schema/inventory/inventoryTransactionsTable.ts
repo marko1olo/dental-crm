@@ -30,7 +30,7 @@ export const stockBatches = pgTable(
 		}),
 		inventoryItemId: uuid("inventory_item_id")
 			.notNull()
-			.references(() => inventoryItems.id, { onDelete: "cascade" }),
+			.references(() => inventoryItems.id, { onDelete: "restrict" }),
 		batchNumber: text("batch_number").notNull(), // Номер серии / партии / lot
 		expirationDate: date("expiration_date", { mode: "string" }).notNull(), // Срок годности YYYY-MM-DD
 		manufactureDate: date("manufacture_date", { mode: "string" }),

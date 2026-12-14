@@ -30,7 +30,7 @@ export const inventorySuppliers = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		name: text("name").notNull(),
 		inn: varchar("inn", { length: 12 }),
 		kpp: varchar("kpp", { length: 9 }),
@@ -74,15 +74,15 @@ export const supplierSkuMappings = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		supplierId: uuid("supplier_id")
 			.notNull()
-			.references(() => inventorySuppliers.id, { onDelete: "cascade" }),
+			.references(() => inventorySuppliers.id, { onDelete: "restrict" }),
 		supplierSku: text("supplier_sku").notNull(),
 		supplierItemName: text("supplier_item_name").notNull(),
 		inventoryItemId: uuid("inventory_item_id")
 			.notNull()
-			.references(() => inventoryItems.id, { onDelete: "cascade" }),
+			.references(() => inventoryItems.id, { onDelete: "restrict" }),
 		packMultiplier: numeric("pack_multiplier", {
 			precision: 12,
 			scale: 4,
@@ -128,7 +128,7 @@ export const purchaseOrders = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),
@@ -182,10 +182,10 @@ export const purchaseOrderItems = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		purchaseOrderId: uuid("purchase_order_id")
 			.notNull()
-			.references(() => purchaseOrders.id, { onDelete: "cascade" }),
+			.references(() => purchaseOrders.id, { onDelete: "restrict" }),
 		inventoryItemId: uuid("inventory_item_id")
 			.notNull()
 			.references(() => inventoryItems.id, { onDelete: "restrict" }),
@@ -242,10 +242,10 @@ export const visitUnitEconomics = pgTable(
 	{
 		visitId: uuid("visit_id")
 			.primaryKey()
-			.references(() => visits.id, { onDelete: "cascade" }),
+			.references(() => visits.id, { onDelete: "restrict" }),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),

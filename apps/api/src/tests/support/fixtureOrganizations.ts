@@ -464,6 +464,53 @@ async function purgeOneFixtureOrganization(
 			await tx.execute(sql`RELEASE SAVEPOINT fixture_purge_supplier_items`);
 		}
 
+		for (const childCleanup of [
+			{
+				sp: "fixture_purge_perio_sites",
+				table: "periodontogram_sites",
+				query: sql`
+					DELETE FROM periodontogram_sites
+					WHERE snapshot_id IN (
+						SELECT id FROM periodontogram_snapshots WHERE organization_id = ${organizationId}::uuid
+					)
+				`,
+			},
+			{
+				sp: "fixture_purge_perio_teeth",
+				table: "periodontogram_teeth",
+				query: sql`
+					DELETE FROM periodontogram_teeth
+					WHERE snapshot_id IN (
+						SELECT id FROM periodontogram_snapshots WHERE organization_id = ${organizationId}::uuid
+					)
+				`,
+			},
+			{
+				sp: "fixture_purge_tech_card_items",
+				table: "procedure_tech_card_items",
+				query: sql`
+					DELETE FROM procedure_tech_card_items
+					WHERE tech_card_id IN (
+						SELECT id FROM procedure_tech_cards WHERE organization_id = ${organizationId}::uuid
+					)
+				`,
+			},
+		]) {
+			await tx.execute(sql.raw(`SAVEPOINT ${childCleanup.sp}`));
+			try {
+				const deletedChild = await tx.execute(childCleanup.query);
+				await tx.execute(sql.raw(`RELEASE SAVEPOINT ${childCleanup.sp}`));
+				const removedChild = deletedChild.rowCount ?? 0;
+				if (removedChild > 0) {
+					rowsRemoved += removedChild;
+					tablesTouched.push(childCleanup.table);
+				}
+			} catch {
+				await tx.execute(sql.raw(`ROLLBACK TO SAVEPOINT ${childCleanup.sp}`));
+				await tx.execute(sql.raw(`RELEASE SAVEPOINT ${childCleanup.sp}`));
+			}
+		}
+
 		let remaining = [...deletable];
 		let lastFailure: unknown = null;
 

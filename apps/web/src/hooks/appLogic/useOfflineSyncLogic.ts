@@ -26,9 +26,10 @@ import {
 import type { ClinicalEntityChangedPayload } from "../../services/storage/storageTypes";
 import { invalidateApiCache } from "../../lib/apiCacheEngine";
 import { logger } from "../../utils/logger";
+import { syncEngine } from "../../services/sync/syncEngine";
 import type { OfflineSyncLogicSlice } from "./types";
 import { useShallow } from "zustand/react/shallow";
-import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { emitClinicEvent, onClinicEvent } from "../../lib/clinicEventBus";
 
 const ENTITY_CACHE_INVALIDATION_PATTERNS: Readonly<Record<string, readonly RegExp[]>> = {
 	visit: [/^\/api\/(?:visits|appointments|schedule)/i],
@@ -434,14 +435,26 @@ export function useOfflineSyncLogic({
 		});
 		const unSubEntity = onCrossTabClinicalEntityChange((event) => {
 			invalidateCacheForClinicalEntity(event);
+			if (typeof event === "object" && event !== null && "seqId" in event) {
+				const rawSeq = Reflect.get(event, "seqId");
+				if (typeof rawSeq === "number" && Number.isFinite(rawSeq)) {
+					syncEngine.notifyServerSeq(rawSeq);
+				}
+			}
 			if (typeof window !== "undefined") {
 				emitClinicEvent("clinical:entity-sync", event);
 			}
+		});
+		const unSubNetOnline = onClinicEvent("desktop:network-online", () => {
+			void syncEngine.syncBidirectional().catch((syncErr: unknown) => {
+				logger.warn("[OfflineSyncLogic] Reconnect bidirectional sync failed:", syncErr);
+			});
 		});
 		return () => {
 			unSubVisit();
 			unSubBal();
 			unSubEntity();
+			unSubNetOnline();
 		};
 	}, []);
 

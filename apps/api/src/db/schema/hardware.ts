@@ -39,6 +39,7 @@ export const clinicHardwareDevices = pgTable(
 		}),
 		workstationId: uuid("workstation_id").references(
 			() => workstationProfiles.id,
+			// SAFE CASCADE: workstation-scoped peripheral device config
 			{ onDelete: "cascade" },
 		),
 		chairId: uuid("chair_id").references(() => chairs.id, {
@@ -83,7 +84,7 @@ export const dicomAeRoutes = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),
@@ -130,7 +131,7 @@ export const fiscalMarkingChecks = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		fiscalQueueId: uuid("fiscal_queue_id").references(
 			() => fiscalReceiptQueue.id,
 			{ onDelete: "set null" },
@@ -166,14 +167,14 @@ export const paymentExecutionSagas = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		workstationId: uuid("workstation_id").references(
 			() => workstationProfiles.id,
 			{ onDelete: "set null" },
 		),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		invoiceId: uuid("invoice_id").references(() => patientInvoices.id, {
 			onDelete: "set null",
 		}),
@@ -239,12 +240,15 @@ export const workstationUsbBindings = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral workstation USB PnP binding
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		workstationId: uuid("workstation_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral workstation USB PnP binding
 			.references(() => workstationProfiles.id, { onDelete: "cascade" }),
 		hardwareDeviceId: uuid("hardware_device_id").references(
 			() => clinicHardwareDevices.id,
+			// SAFE CASCADE: ephemeral workstation USB PnP binding
 			{ onDelete: "cascade" },
 		),
 		deviceRole: text("device_role").notNull(),
@@ -284,7 +288,7 @@ export const autoclaveImportBatches = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		workstationId: uuid("workstation_id").references(
 			() => workstationProfiles.id,
 			{ onDelete: "set null" },

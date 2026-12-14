@@ -48,6 +48,7 @@ export const agentSkills = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: org AI skill configuration
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		slug: text("slug").notNull(),
 		title: text("title").notNull(),
@@ -96,6 +97,7 @@ export const agentRules = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: org AI rule configuration
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		layer: text("layer").notNull().default("org"),
 		scopeId: text("scope_id"),
@@ -134,6 +136,7 @@ export const clinicAgentHooks = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: org AI hook configuration
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		hookEvent: text("hook_event").notNull(),
 		matcherToolOrTopic: text("matcher_tool_or_topic").notNull(),
@@ -174,12 +177,14 @@ export const clinicMcpServers = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: org MCP server configuration
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		slug: text("slug").notNull(),
 		title: text("title").notNull(),
 		transportType: text("transport_type").notNull(),
 		workstationId: uuid("workstation_id").references(
 			() => workstationProfiles.id,
+			// SAFE CASCADE: workstation-scoped MCP server configuration
 			{ onDelete: "cascade" },
 		),
 		endpointUrl: text("endpoint_url"),
@@ -257,10 +262,10 @@ export const agentScheduledTasks = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		ownerUserId: uuid("owner_user_id")
 			.notNull()
-			.references(() => users.id, { onDelete: "cascade" }),
+			.references(() => users.id, { onDelete: "restrict" }),
 		title: text("title").notNull(),
 		cronExpression: text("cron_expression").notNull(),
 		sqlPrecheckKey: text("sql_precheck_key"),

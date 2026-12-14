@@ -216,9 +216,11 @@ export const staffSessions = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral staff auth session
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		userId: uuid("user_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral staff auth session
 			.references(() => users.id, { onDelete: "cascade" }),
 		sessionKey: text("session_key").notNull(),
 		tokenHash: text("token_hash").notNull(),
@@ -371,6 +373,7 @@ export const clinicWorkflows = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: clinic automation workflow definition
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		name: varchar("name", { length: 255 }).notNull(),
 		trigger: varchar("trigger", { length: 255 }).notNull(),

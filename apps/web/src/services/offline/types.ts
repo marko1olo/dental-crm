@@ -56,6 +56,11 @@ export interface OfflineMutation<T = unknown> {
 	payloadSchemaVersion?: number | undefined;
 	clientAppVersion?: string | undefined;
 	baseEntityVersion?: number | undefined;
+	baseSnapshot?: Record<string, unknown> | undefined;
+	clientTimestampLabel?: string | undefined;
+	dependsOnTempIds?: string[] | undefined;
+	blockedByMutationId?: string | undefined;
+	blockedByTempId?: string | undefined;
 	entityType: MutationEntityType;
 	entityId: string;
 	action: MutationAction;
@@ -88,6 +93,9 @@ export interface EnqueueMutationInput<T = unknown> {
 	payloadSchemaVersion?: number | undefined;
 	clientAppVersion?: string | undefined;
 	baseEntityVersion?: number | undefined;
+	baseSnapshot?: Record<string, unknown> | undefined;
+	clientTimestampLabel?: string | undefined;
+	dependsOnTempIds?: string[] | undefined;
 	entityType: MutationEntityType;
 	entityId: string;
 	action?: MutationAction | undefined;
@@ -125,9 +133,11 @@ export interface SyncBatchDrainResult {
 	duplicateCount: number;
 	mergedCount: number;
 	rejectedCount: number;
+	quarantinedCount?: number | undefined;
 	failedCount: number;
 	conflicts: FieldConflictDetail[];
 	errors: Array<{ mutationId: string; error: string }>;
+	resolvedTempIds?: Record<string, string> | undefined;
 	serverTime?: string | undefined;
 }
 

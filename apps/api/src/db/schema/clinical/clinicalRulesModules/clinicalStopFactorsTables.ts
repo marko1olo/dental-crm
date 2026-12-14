@@ -170,7 +170,7 @@ export const anesthesiaLogs = pgTable(
 		}),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		doctorId: uuid("doctor_id").references(() => users.id, {
 			onDelete: "set null",
 		}),

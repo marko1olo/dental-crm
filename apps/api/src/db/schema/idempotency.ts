@@ -27,6 +27,7 @@ export const idempotencyKeys = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		clinicId: uuid("clinic_id")
 			.notNull()
+			// SAFE CASCADE: expiring idempotency replay cache
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		key: text("key").notNull(),
 		status: text("status")

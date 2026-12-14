@@ -121,10 +121,10 @@ export const patientImplantPassports = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
@@ -218,10 +218,10 @@ export const implantOsseointegrationCheckpoints = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		passportId: uuid("passport_id")
 			.notNull()
-			.references(() => patientImplantPassports.id, { onDelete: "cascade" }),
+			.references(() => patientImplantPassports.id, { onDelete: "restrict" }),
 		milestoneType: text("milestone_type")
 			.notNull()
 			.$type<OsseointegrationMilestoneType>(),
@@ -269,10 +269,10 @@ export const orthoTreatmentCourses = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		treatmentPlanId: uuid("treatment_plan_id").references(
 			() => treatmentPlans.id,
 			{ onDelete: "set null" },
@@ -380,10 +380,10 @@ export const orthoCourseMilestones = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		courseId: uuid("course_id")
 			.notNull()
-			.references(() => orthoTreatmentCourses.id, { onDelete: "cascade" }),
+			.references(() => orthoTreatmentCourses.id, { onDelete: "restrict" }),
 		milestoneNo: integer("milestone_no").notNull(),
 		title: text("title").notNull(),
 		milestoneKind: text("milestone_kind")

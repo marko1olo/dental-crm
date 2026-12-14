@@ -34,7 +34,7 @@ export const aiUsageLedger = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		userId: uuid("user_id").references(() => users.id, {
 			onDelete: "set null",
 		}),
@@ -98,10 +98,12 @@ export const proactiveClinicalAlerts = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral expiring proactive alert cache
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		alertDomain: text("alert_domain").notNull(),
 		dedupeKey: text("dedupe_key").notNull(),
 		patientId: uuid("patient_id").references(() => patients.id, {
+			// SAFE CASCADE: ephemeral expiring proactive alert cache
 			onDelete: "cascade",
 		}),
 		appointmentId: uuid("appointment_id"),

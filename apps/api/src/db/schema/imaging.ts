@@ -188,7 +188,7 @@ export const imagingSeries = pgTable(
 			.references(() => organizations.id),
 		studyId: uuid("study_id")
 			.notNull()
-			.references(() => imagingStudies.id, { onDelete: "cascade" }),
+			.references(() => imagingStudies.id, { onDelete: "restrict" }),
 		dicomSeriesUid: text("dicom_series_uid").notNull(),
 		seriesNumber: integer("series_number"),
 		modality: text("modality"),
@@ -223,7 +223,7 @@ export const imagingInstances = pgTable(
 			.references(() => organizations.id),
 		seriesId: uuid("series_id")
 			.notNull()
-			.references(() => imagingSeries.id, { onDelete: "cascade" }),
+			.references(() => imagingSeries.id, { onDelete: "restrict" }),
 		dicomSopInstanceUid: text("dicom_sop_instance_uid").notNull(),
 		sopInstanceUid: text("sop_instance_uid"),
 		instanceNumber: integer("instance_number"),
@@ -279,9 +279,9 @@ export const imagingAnnotations = pgTable(
 			.references(() => organizations.id),
 		studyId: uuid("study_id")
 			.notNull()
-			.references(() => imagingStudies.id, { onDelete: "cascade" }),
+			.references(() => imagingStudies.id, { onDelete: "restrict" }),
 		seriesId: uuid("series_id").references(() => imagingSeries.id, {
-			onDelete: "cascade",
+			onDelete: "restrict",
 		}),
 		patientId: uuid("patient_id")
 			.notNull()

@@ -386,6 +386,7 @@ export const migrationStagingRecords = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		runId: uuid("run_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral migration staging buffer for run
 			.references(() => migrationRuns.id, { onDelete: "cascade" }),
 		organizationId: uuid("organization_id")
 			.notNull()
@@ -440,12 +441,14 @@ export const migrationQuarantineRecords = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		runId: uuid("run_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral migration quarantine buffer for run
 			.references(() => migrationRuns.id, { onDelete: "cascade" }),
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
 		stagingRecordId: uuid("staging_record_id").references(
 			() => migrationStagingRecords.id,
+			// SAFE CASCADE: ephemeral migration quarantine buffer for staging row
 			{ onDelete: "cascade" },
 		),
 		entityKind: migrationEntityKind("entity_kind").notNull().default("unknown"),
@@ -549,7 +552,7 @@ export const migrationReconciliations = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		runId: uuid("run_id")
 			.notNull()
-			.references(() => migrationRuns.id, { onDelete: "cascade" }),
+			.references(() => migrationRuns.id, { onDelete: "restrict" }),
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
@@ -601,6 +604,7 @@ export const systemBackgroundJobs = pgTable(
 	{
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
+			// SAFE CASCADE: ephemeral background job queue item
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		queueName: varchar("queue_name", { length: 64 }).notNull(),
 		taskName: varchar("task_name", { length: 128 }).notNull(),
@@ -651,6 +655,7 @@ export const migrationBundleSources = pgTable(
 			.references(() => organizations.id),
 		bundleId: uuid("bundle_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral migration bundle source descriptor
 			.references(() => migrationBundles.id, { onDelete: "cascade" }),
 		runId: uuid("run_id").references(() => migrationRuns.id, {
 			onDelete: "set null",
@@ -740,6 +745,7 @@ export const publicRouteIndex = pgTable(
 		kind: text("kind").notNull(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: rebuildable public route token index
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		resourceId: uuid("resource_id"),
 		metadataJson: jsonb("metadata_json")

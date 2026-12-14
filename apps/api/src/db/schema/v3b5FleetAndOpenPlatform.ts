@@ -28,7 +28,7 @@ export const drRestoreDrillRuns = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		backupFileName: text("backup_file_name").notNull(),
 		backupMigrationHead: text("backup_migration_head").notNull(),
 		authTagVerified: boolean("auth_tag_verified").notNull().default(false),
@@ -71,7 +71,7 @@ export const fleetNodes = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),
@@ -120,7 +120,7 @@ export const organizationApiKeys = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		name: text("name").notNull(),
 		keyPrefix: text("key_prefix").notNull(),
 		keyHash: text("key_hash").notNull(),
@@ -158,7 +158,7 @@ export const outboundWebhookSubscriptions = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		name: text("name").notNull(),
 		targetUrl: text("target_url").notNull(),
 		signingSecretVaultKey: text("signing_secret_vault_key").notNull(),
@@ -198,11 +198,11 @@ export const outboundWebhookDeliveries = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		subscriptionId: uuid("subscription_id")
 			.notNull()
 			.references(() => outboundWebhookSubscriptions.id, {
-				onDelete: "cascade",
+				onDelete: "restrict",
 			}),
 		eventId: uuid("event_id").notNull(),
 		eventType: text("event_type").$type<OutboundWebhookEventType>().notNull(),

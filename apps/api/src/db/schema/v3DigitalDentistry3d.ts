@@ -68,10 +68,10 @@ export const cbctStlRegistrations = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		imagingStudyId: uuid("imaging_study_id")
 			.notNull()
-			.references(() => imagingStudies.id, { onDelete: "cascade" }),
+			.references(() => imagingStudies.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id").references(() => patients.id, {
 			onDelete: "set null",
 		}),
@@ -126,10 +126,10 @@ export const cbctMultiImplantPlans = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		imagingStudyId: uuid("imaging_study_id")
 			.notNull()
-			.references(() => imagingStudies.id, { onDelete: "cascade" }),
+			.references(() => imagingStudies.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id").references(() => patients.id, {
 			onDelete: "set null",
 		}),
@@ -210,10 +210,10 @@ export const cbctSinusGbrAssessments = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		imagingStudyId: uuid("imaging_study_id")
 			.notNull()
-			.references(() => imagingStudies.id, { onDelete: "cascade" }),
+			.references(() => imagingStudies.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id").references(() => patients.id, {
 			onDelete: "set null",
 		}),
@@ -286,10 +286,10 @@ export const cbctSurgicalGuideExports = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		imagingStudyId: uuid("imaging_study_id")
 			.notNull()
-			.references(() => imagingStudies.id, { onDelete: "cascade" }),
+			.references(() => imagingStudies.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id").references(() => patients.id, {
 			onDelete: "set null",
 		}),

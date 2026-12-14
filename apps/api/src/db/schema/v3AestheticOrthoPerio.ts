@@ -90,10 +90,10 @@ export const dsdAestheticDesigns = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
@@ -177,10 +177,10 @@ export const cephAnalyses = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
@@ -243,12 +243,12 @@ export const orthoActivationLogs = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		courseId: uuid("course_id").references(() => orthoTreatmentCourses.id, {
-			onDelete: "cascade",
+			onDelete: "restrict",
 		}),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
@@ -316,10 +316,10 @@ export const patientAlignerHomeCheckins = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		orthoCourseId: uuid("ortho_course_id").references(
 			() => orthoTreatmentCourses.id,
 			{ onDelete: "set null" },
@@ -400,10 +400,10 @@ export const orthoTimelapseExports = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		courseId: uuid("course_id").references(() => orthoTreatmentCourses.id, {
 			onDelete: "set null",
 		}),
@@ -455,10 +455,10 @@ export const gnathoTmjAssessments = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),

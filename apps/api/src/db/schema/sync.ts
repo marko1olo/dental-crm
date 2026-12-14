@@ -1,6 +1,7 @@
 import type { MutationVector, SyncMutationEntityKind } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import {
+	bigint,
 	bigserial,
 	check,
 	index,
@@ -11,8 +12,10 @@ import {
 	timestamp,
 	uniqueIndex,
 	uuid,
+	varchar,
 } from "drizzle-orm/pg-core";
-import { organizations } from "./auth.js";
+import { clinics, organizations } from "./auth.js";
+import { patients } from "./patients.js";
 
 /**
  * Server-side idempotency log for all synchronized and direct mutations.
@@ -52,6 +55,10 @@ export const syncIdempotencyRecords = pgTable(
 			t.entityKind,
 			t.entityId,
 		),
+		orgCreatedIdx: index("idx_sync_idempotency_records_org_created").on(
+			t.organizationId,
+			t.createdAt,
+		),
 	}),
 );
 
@@ -74,6 +81,7 @@ export const syncEntityVectors = pgTable(
 		entityKind: text("entity_kind").$type<SyncMutationEntityKind>().notNull(),
 		entityId: text("entity_id").notNull(),
 		currentVersion: integer("current_version").notNull().default(1),
+		rowVersion: integer("row_version").notNull().default(1),
 		vectorJson: jsonb("vector_json").$type<MutationVector>().notNull().default({}),
 		lastMutationId: text("last_mutation_id"),
 		createdAt: timestamp("created_at", { withTimezone: true })
@@ -107,8 +115,13 @@ export const syncTombstones = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id, { onDelete: "cascade" }),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "restrict",
+		}),
 		entityKind: text("entity_kind").$type<SyncMutationEntityKind>().notNull(),
 		entityId: text("entity_id").notNull(),
+		hlcTs: text("hlc_ts"),
+		seqId: bigint("seq_id", { mode: "bigint" }),
 		deletedAt: timestamp("deleted_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -123,6 +136,15 @@ export const syncTombstones = pgTable(
 			t.organizationId,
 			t.deletedAt,
 			t.id,
+		),
+		orgClinicHlcIdx: index("idx_sync_tombstones_org_clinic_hlc").on(
+			t.organizationId,
+			t.clinicId,
+			t.hlcTs,
+		),
+		orgSeqIdx: index("idx_sync_tombstones_org_seq").on(
+			t.organizationId,
+			t.seqId,
 		),
 	}),
 );
@@ -167,9 +189,125 @@ export const syncChangeLog = pgTable(
 			t.entityKind,
 			t.entityId,
 		),
+		orgChangedSeqIdx: index("idx_sync_change_log_org_changed_seq").on(
+			t.organizationId,
+			t.changedAt,
+			t.seqId,
+		),
 		opCheck: check("sync_change_log_op_check", sql`${t.op} IN ('upsert', 'delete')`),
 	}),
 );
 
 export type SyncChangeLogRow = typeof syncChangeLog.$inferSelect;
 export type NewSyncChangeLogRow = typeof syncChangeLog.$inferInsert;
+
+export type MediaBackfillJobState =
+	| "pending"
+	| "in_progress"
+	| "completed"
+	| "failed"
+	| "quarantined"
+	| "cancelled";
+
+/**
+ * M6 / W21 Streaming Media Backfill Queue (concurrency=1, opt-in encrypted source URL).
+ * Stores queued external CRM media assets for low-RAM night-window backfill with SHA-256 deduplication.
+ */
+export const migrationMediaBackfillQueue = pgTable(
+	"migration_media_backfill_queue",
+	{
+		jobId: uuid("job_id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "restrict" }),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "restrict",
+		}),
+		externalUrlEncrypted: text("external_url_encrypted").notNull(),
+		targetPatientId: uuid("target_patient_id")
+			.notNull()
+			.references(() => patients.id, { onDelete: "restrict" }),
+		sha256: varchar("sha256", { length: 64 }),
+		state: varchar("state", { length: 32 })
+			.$type<MediaBackfillJobState>()
+			.notNull()
+			.default("pending"),
+		attempts: integer("attempts").notNull().default(0),
+		nextRetryAt: timestamp("next_retry_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		lastError: text("last_error"),
+		rowVersion: integer("row_version").notNull().default(1),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgClinicStateRetryIdx: index(
+			"idx_migration_media_backfill_org_clinic_state_retry",
+		).on(t.organizationId, t.clinicId, t.state, t.nextRetryAt),
+		orgPatientIdx: index("idx_migration_media_backfill_org_patient").on(
+			t.organizationId,
+			t.targetPatientId,
+		),
+		orgSha256Idx: index("idx_migration_media_backfill_org_sha256").on(
+			t.organizationId,
+			t.sha256,
+		),
+		stateCheck: check(
+			"chk_migration_media_backfill_state",
+			sql`${t.state} IN ('pending', 'in_progress', 'completed', 'failed', 'quarantined', 'cancelled')`,
+		),
+	}),
+);
+
+export type MigrationMediaBackfillJob =
+	typeof migrationMediaBackfillQueue.$inferSelect;
+export type NewMigrationMediaBackfillJob =
+	typeof migrationMediaBackfillQueue.$inferInsert;
+
+/**
+ * HYB-05 Per-device sync cursor watermark for safe retention pruning of `sync_change_log`.
+ */
+export const syncDeviceWatermarks = pgTable(
+	"sync_device_watermarks",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "restrict" }),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "restrict",
+		}),
+		clientId: text("client_id").notNull(),
+		lastSyncedSeqId: bigint("last_synced_seq_id", { mode: "bigint" })
+			.notNull()
+			.default(sql`0`),
+		lastPullAt: timestamp("last_pull_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		rowVersion: integer("row_version").notNull().default(1),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgClientUq: uniqueIndex("uq_sync_device_watermarks_org_client").on(
+			t.organizationId,
+			t.clientId,
+		),
+		orgSeqIdx: index("idx_sync_device_watermarks_org_seq").on(
+			t.organizationId,
+			t.lastSyncedSeqId,
+		),
+	}),
+);
+
+export type SyncDeviceWatermark = typeof syncDeviceWatermarks.$inferSelect;
+export type NewSyncDeviceWatermark = typeof syncDeviceWatermarks.$inferInsert;

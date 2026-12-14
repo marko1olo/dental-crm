@@ -36,11 +36,11 @@ export const treatmentConsumables = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		catalogItemCode: text("catalog_item_code").notNull(),
 		inventoryItemId: uuid("inventory_item_id")
 			.notNull()
-			.references(() => inventoryItems.id, { onDelete: "cascade" }),
+			.references(() => inventoryItems.id, { onDelete: "restrict" }),
 		quantity: numeric("quantity", { precision: 12, scale: 4 })
 			.notNull()
 			.default("1.0000"),
@@ -80,7 +80,7 @@ export const treatmentConsumableDeductions = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		treatmentReferenceId: text("treatment_reference_id").notNull(),
 		visitId: uuid("visit_id"),
 		doctorId: uuid("doctor_id").references(() => users.id, {

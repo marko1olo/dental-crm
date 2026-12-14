@@ -53,6 +53,8 @@ export const syncMutationEnvelopeSchema = z.object({
 	baseEntityVersion: z.number().int().nonnegative().optional(),
 	payloadSchemaVersion: z.number().int().positive().max(1000).optional(),
 	clientAppVersion: z.string().min(1).max(64).optional(),
+	baseSnapshot: z.record(z.string(), z.unknown()).optional(),
+	clientTimestampLabel: z.string().min(1).max(64).optional(),
 }).strict();
 export type SyncMutationEnvelope = z.infer<typeof syncMutationEnvelopeSchema>;
 
@@ -107,6 +109,7 @@ export const syncMutationResultSchema = z
 		status: syncMutationStatusSchema,
 		entityKind: syncMutationEntityKindSchema,
 		entityId: z.string(),
+		resolvedEntityId: z.string().optional(),
 		appliedAt: z.string(),
 		mergedFields: z.array(z.string()).optional(),
 		conflictDetails: z.array(fieldConflictDetailSchema).optional(),
@@ -126,6 +129,7 @@ export const syncPushBatchResponseSchema = z.object({
 	duplicateCount: z.number().int().nonnegative(),
 	mergedCount: z.number().int().nonnegative(),
 	rejectedCount: z.number().int().nonnegative(),
+	resolvedTempIds: z.record(z.string(), z.string()).optional(),
 	results: z.array(syncMutationResultSchema),
 	serverTime: z.string(),
 });

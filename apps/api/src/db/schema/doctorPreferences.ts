@@ -20,8 +20,10 @@ export const doctorPreferences = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral doctor UI/clinical defaults
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		doctorId: uuid("doctor_id").references(() => users.id, {
+			// SAFE CASCADE: ephemeral doctor UI/clinical defaults
 			onDelete: "cascade",
 		}),
 		specialty: text("specialty").notNull().default("therapist"),

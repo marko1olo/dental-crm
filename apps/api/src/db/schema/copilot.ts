@@ -20,6 +20,7 @@ export const copilotSessions = pgTable(
 		id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral AI copilot dialogue session
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
 		patientId: uuid("patient_id").references(() => patients.id, { onDelete: "set null" }),
@@ -55,6 +56,7 @@ export const copilotMessages = pgTable(
 		id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
 		sessionId: uuid("session_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral AI copilot session message
 			.references(() => copilotSessions.id, { onDelete: "cascade" }),
 		role: text("role").notNull(), // 'user' | 'assistant' | 'system' | 'tool'
 		content: text("content").notNull(),
@@ -83,6 +85,7 @@ export const copilotPendingActions = pgTable(
 		sessionId: text("session_id").notNull(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral copilot pending confirmation state
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
 		toolName: text("tool_name").notNull(),

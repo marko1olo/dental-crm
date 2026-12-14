@@ -20,6 +20,7 @@ export const appointmentActionCodes = pgTable(
 			.references(() => organizations.id),
 		appointmentId: uuid("appointment_id")
 			.notNull()
+			// SAFE CASCADE: ephemeral one-time appointment action token
 			.references(() => appointments.id, { onDelete: "cascade" }),
 		action: text("action").notNull(),
 		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

@@ -28,10 +28,10 @@ export const pepAgreements = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		representativeId: uuid("representative_id"),
 		signerRole: text("signer_role").notNull().default("patient"),
 		trustedPhoneE164: text("trusted_phone_e164").notNull(),
@@ -83,10 +83,10 @@ export const signingPackets = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
@@ -149,13 +149,13 @@ export const visitLegalEvidenceSnapshots = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id")
 			.notNull()
-			.references(() => visits.id, { onDelete: "cascade" }),
+			.references(() => visits.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		clinicalProfile: text("clinical_profile").notNull(),
 		ageRegime: text("age_regime").notNull().default("adult_18_plus"),
 		isDmsVisit: boolean("is_dms_visit").notNull().default(false),
@@ -201,13 +201,13 @@ export const warrantyCheckupCycles = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		warrantyCertificateId: uuid("warranty_certificate_id")
 			.notNull()
-			.references(() => warrantyCertificates.id, { onDelete: "cascade" }),
+			.references(() => warrantyCertificates.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		patientRecallId: uuid("patient_recall_id").references(
 			() => patientRecalls.id,
 			{ onDelete: "set null" },
@@ -273,14 +273,14 @@ export const warrantyClaims = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		warrantyCertificateId: uuid("warranty_certificate_id").references(
 			() => warrantyCertificates.id,
 			{ onDelete: "set null" },
 		),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		visitId: uuid("visit_id").references(() => visits.id, {
 			onDelete: "set null",
 		}),
@@ -342,10 +342,10 @@ export const judicialDossierExports = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		caseReference: text("case_reference"),
 		purpose: text("purpose").notNull().default("court_defense"),
 		status: text("status").notNull().default("ready"),
@@ -391,13 +391,13 @@ export const orthodonticHandoverActs = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		courseId: uuid("course_id")
 			.notNull()
-			.references(() => orthoTreatmentCourses.id, { onDelete: "cascade" }),
+			.references(() => orthoTreatmentCourses.id, { onDelete: "restrict" }),
 		handoverType: text("handover_type").notNull(),
 		reason: text("reason").notNull(),
 		previousDoctorId: uuid("previous_doctor_id").references(() => users.id, {
@@ -483,10 +483,10 @@ export const medicalRecordCopyRequests = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		patientId: uuid("patient_id")
 			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+			.references(() => patients.id, { onDelete: "restrict" }),
 		requesterKind: text("requester_kind").notNull().default("patient"),
 		requesterFullName: text("requester_full_name").notNull(),
 		requesterDocumentRef: text("requester_document_ref"),

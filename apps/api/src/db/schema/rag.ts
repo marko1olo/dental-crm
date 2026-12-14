@@ -58,6 +58,7 @@ export const clinicalKnowledgeEmbeddings = pgTable(
 		id: uuid("id").primaryKey().defaultRandom(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: rebuildable RAG vector embedding index
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		category: text("category").notNull().$type<KnowledgeCategory>(),
 		title: text("title").notNull(),

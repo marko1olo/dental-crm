@@ -550,6 +550,9 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 	const hasSomaticConflicts = conflicts.some(
 		(c) => c.strategy === "somatic_safety_union",
 	);
+	if (typeof merged.id !== "string" && entityId) {
+		merged.id = entityId;
+	}
 	const resolvedId = typeof merged.id === "string" ? merged.id : entityId;
 	if (!isValidMergedEntity<T>(merged, resolvedId, serverEntity)) {
 		throw new Error("Нарушение инварианта полей при слиянии CRDT");

@@ -19,6 +19,7 @@ export type {
 };
 
 import type { FastifyBaseLogger } from "fastify";
+import type { TenantDb } from "../../../db/rls.js";
 
 /**
  * Standard replication logger contract for audit and telemetry.
@@ -34,6 +35,7 @@ export interface SyncLogger {
  */
 export interface SyncProcessOptions {
 	logger?: SyncLogger | FastifyBaseLogger | undefined;
+	tx?: TenantDb | undefined;
 }
 
 /**
@@ -128,6 +130,7 @@ export interface SyncPullResult {
 	nextCursor: string | null;
 	nextSeqId?: number | undefined;
 	latestSeqId?: number | undefined;
+	latestSeq?: number | undefined;
 	hasMore: boolean;
 	limit: number;
 	patients: unknown[];

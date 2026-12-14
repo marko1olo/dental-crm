@@ -21,9 +21,11 @@ export const analyticsDailyFacts = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
+			// SAFE CASCADE: rebuildable BI daily facts materialized cache
 			.references(() => organizations.id, { onDelete: "cascade" }),
 		clinicId: uuid("clinic_id")
 			.notNull()
+			// SAFE CASCADE: rebuildable BI daily facts materialized cache
 			.references(() => clinics.id, { onDelete: "cascade" }),
 		factDate: date("fact_date", { mode: "string" }).notNull(),
 		doctorUserId: uuid("doctor_user_id").references(() => users.id, {
@@ -102,7 +104,7 @@ export const accountingAdjustmentNotes = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		noteNumber: varchar("note_number", { length: 40 }).notNull(),
 		noteKind: text("note_kind").notNull(),
 		targetClosedPeriodYm: varchar("target_closed_period_ym", {
@@ -147,10 +149,10 @@ export const cashShiftHandoverDiscrepancies = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		cashShiftId: uuid("cash_shift_id")
 			.notNull()
-			.references(() => cashBoxShifts.id, { onDelete: "cascade" }),
+			.references(() => cashBoxShifts.id, { onDelete: "restrict" }),
 		cashBoxId: uuid("cash_box_id")
 			.notNull()
 			.references(() => cashBoxes.id, { onDelete: "restrict" }),
@@ -196,7 +198,7 @@ export const acquiringShiftReconciliations = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		cashShiftId: uuid("cash_shift_id").references(() => cashBoxShifts.id, {
 			onDelete: "set null",
 		}),
@@ -245,11 +247,11 @@ export const acquiringReconciliationItems = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		reconciliationId: uuid("reconciliation_id")
 			.notNull()
 			.references(() => acquiringShiftReconciliations.id, {
-				onDelete: "cascade",
+				onDelete: "restrict",
 			}),
 		matchStatus: text("match_status").notNull(),
 		paymentId: uuid("payment_id").references(() => payments.id, {
@@ -287,7 +289,7 @@ export const clinicAnomalyAlerts = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		clinicId: uuid("clinic_id").references(() => clinics.id, {
 			onDelete: "set null",
 		}),

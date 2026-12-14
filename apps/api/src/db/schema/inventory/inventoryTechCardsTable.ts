@@ -59,7 +59,7 @@ export const procedureTechCards = pgTable(
 			.notNull()
 			.references(() => organizations.id),
 		serviceId: uuid("service_id").references(() => serviceCatalogItems.id, {
-			onDelete: "cascade",
+			onDelete: "restrict",
 		}),
 		serviceCode: text("service_code"), // Код по Номенклатуре Минздрава РФ (напр. A16.07.002.001)
 		title: text("title").notNull(), // "Техкарта: Лечение кариеса дентина световой композит"
@@ -87,10 +87,10 @@ export const procedureTechCardItems = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		techCardId: uuid("tech_card_id")
 			.notNull()
-			.references(() => procedureTechCards.id, { onDelete: "cascade" }),
+			.references(() => procedureTechCards.id, { onDelete: "restrict" }),
 		inventoryItemId: uuid("inventory_item_id")
 			.notNull()
-			.references(() => inventoryItems.id, { onDelete: "cascade" }),
+			.references(() => inventoryItems.id, { onDelete: "restrict" }),
 		quantity: numeric("quantity", { precision: 12, scale: 4 })
 			.notNull()
 			.default("1.0000"),

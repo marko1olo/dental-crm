@@ -9,7 +9,7 @@ export const commercemlExportedPackages = pgTable(
 	"commerceml_exported_packages",
 	{
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "restrict" }),
 		packageId: text("package_id").notNull(),
 		packageKind: text("package_kind").notNull().default("shift_export"),
 		documentCount: integer("document_count").notNull().default(0),
@@ -29,7 +29,7 @@ export const commercemlSyncJournal = pgTable(
 	"commerceml_sync_journal",
 	{
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+		organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "restrict" }),
 		syncId: text("sync_id").notNull(),
 		packageId: text("package_id"),
 		direction: text("direction").notNull().default("inbound"),

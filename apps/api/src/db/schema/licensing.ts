@@ -26,7 +26,7 @@ export const organizationSubscriptions = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		planTier: text("plan_tier")
 			.$type<LicensePlanTier>()
 			.notNull()

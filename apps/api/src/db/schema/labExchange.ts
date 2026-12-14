@@ -29,7 +29,7 @@ export const dentalLabPartners = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		name: text("name").notNull(),
 		legalName: text("legal_name"),
 		inn: text("inn"),
@@ -76,10 +76,10 @@ export const labPartnerAccessTokens = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		labPartnerId: uuid("lab_partner_id")
 			.notNull()
-			.references(() => dentalLabPartners.id, { onDelete: "cascade" }),
+			.references(() => dentalLabPartners.id, { onDelete: "restrict" }),
 		tokenHash: text("token_hash").notNull().unique(),
 		tokenPrefix: text("token_prefix").notNull(),
 		label: text("label").notNull(),
@@ -114,7 +114,7 @@ export const labSettlementActs = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		labPartnerId: uuid("lab_partner_id")
 			.notNull()
 			.references(() => dentalLabPartners.id, { onDelete: "restrict" }),
@@ -182,10 +182,10 @@ export const labOrderRevisions = pgTable(
 		id: uuid("id").primaryKey().default(sql`uuidv7()`),
 		organizationId: uuid("organization_id")
 			.notNull()
-			.references(() => organizations.id, { onDelete: "cascade" }),
+			.references(() => organizations.id, { onDelete: "restrict" }),
 		labOrderId: uuid("lab_order_id")
 			.notNull()
-			.references(() => labOrders.id, { onDelete: "cascade" }),
+			.references(() => labOrders.id, { onDelete: "restrict" }),
 		labPartnerId: uuid("lab_partner_id").references(
 			() => dentalLabPartners.id,
 			{ onDelete: "set null" },

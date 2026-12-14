@@ -1060,6 +1060,7 @@ export class SyncAdministrativeHandlers {
 			"updatedAt",
 			"createdAt",
 			"version",
+			"schemaMigratedFrom",
 		]);
 		const sanitizedPatch: Record<string, unknown> = {};
 		for (const [k, v] of Object.entries(rawSource)) {

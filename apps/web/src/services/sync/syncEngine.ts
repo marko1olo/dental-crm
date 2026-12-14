@@ -2,53 +2,83 @@
  * DENTE CRM — Client-Side Bidirectional Synchronization Engine
  *
  * Provides:
- * 1. Automatic draining of IndexedDB outbox queue to sync gateway
+ * 1. Automatic draining of IndexedDB outbox queue to sync gateway (with TempIdResolver chains)
  * 2. Idempotency Key validation (RFC 9562 UUIDv7 + SHA-256 state payload hash)
  * 3. Exponential backoff with full jitter on network / 5xx transient failures
- * 4. Bidirectional pull/push reconciliation with clinical audit trail
- * 5. Lifecycle event auto-drain (online, focus, visibility, battery awareness)
+ * 4. Bidirectional seq-based delta pull (`sinceSeq` + `tombstones`) & clinical cache hydration
+ * 5. Lifecycle + WebSocket `lastSeq` catch-up auto-drain
  */
 
-import {
-	type FieldConflictDetail,
-	type SyncMutationAction,
-	type SyncMutationEntityKind,
-	type SyncMutationEnvelope,
-	type SyncPushBatchRequest,
-	type SyncPushBatchResponse,
-	calibrateClockSkew,
-	computePayloadHash,
-	createCompositeIdempotencyKey,
-} from "@dental/shared";
+import { z } from "zod";
 import { logger } from "../../utils/logger";
-import {
-	clearSyncedOfflineMutations,
-	generateMutationUuid,
-	getPendingOfflineMutations,
-	nowIsoWithMs,
-	updateOfflineMutationStatus,
-} from "../offline/offlineStorage";
-import {
-	calculateBackoffDelay,
-	getOrCreateClientId,
-	mapToSyncAction,
-	mapToSyncEntityKind,
-	offlineSyncService,
-} from "../offline/offlineSyncService";
-import type { OfflineMutation } from "../offline/types";
+import { offlineSyncService } from "../offline/offlineSyncService";
+import { resolveActiveOfflineOrgScope } from "../offline/storage/constants";
 import { recordConflictAudit } from "./conflictResolver";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { invalidateApiCache } from "../../lib/apiCacheEngine";
 import { denteQueryClient } from "../../lib/queryClient";
 import {
 	cachePatientCard,
+	deleteCachedPatientCard,
+	deletePatientClinicalCache,
 	savePatientClinicalCache,
 } from "../offline/storage/idbClinicalCache";
+import { removeCachedEntity } from "../storage";
 import type {
 	BidirectionalSyncResult,
 	SyncEngineEventListener,
 	SyncEngineOptions,
 	SyncProgressState,
 } from "./types";
+
+const LAST_SYNC_TIMESTAMP_KEY = "dente_last_sync_timestamp";
+const LAST_SYNC_SEQ_KEY_PREFIX = "dente_last_sync_seq_v1:";
+const MAX_PULL_PAGES = 10;
+
+const syncTombstonePullItemSchema = z.object({
+	id: z.string().optional(),
+	entityKind: z.string(),
+	entityId: z.string(),
+	deletedAt: z.union([z.string(), z.date()]).optional(),
+	seqId: z.number().nullable().optional(),
+});
+
+const syncPullResponseSchema = z.object({
+	serverTime: z.string().optional(),
+	serverTimeMs: z.number().optional(),
+	nextCursor: z.string().nullable().optional(),
+	nextSeqId: z.number().optional(),
+	latestSeqId: z.number().optional(),
+	latestSeq: z.number().optional(),
+	hasMore: z.boolean().optional(),
+	limit: z.number().optional(),
+	patients: z.array(z.unknown()).optional(),
+	visits: z.array(z.unknown()).optional(),
+	visitDiaries: z.array(z.unknown()).optional(),
+	payments: z.array(z.unknown()).optional(),
+	appointments: z.array(z.unknown()).optional(),
+	toothStates: z.array(z.unknown()).optional(),
+	vectors: z.array(z.unknown()).optional(),
+	tombstones: z.array(syncTombstonePullItemSchema).optional(),
+	invoices: z.array(z.unknown()).optional(),
+	treatmentPlans: z.array(z.unknown()).optional(),
+	treatmentItems: z.array(z.unknown()).optional(),
+	clinicalTasks: z.array(z.unknown()).optional(),
+	serviceCatalogItems: z.array(z.unknown()).optional(),
+	chairs: z.array(z.unknown()).optional(),
+	users: z.array(z.unknown()).optional(),
+	familyGroups: z.array(z.unknown()).optional(),
+	dmsGuaranteeLetters: z.array(z.unknown()).optional(),
+});
+
+function isSyncRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function buildSeqStorageKey(organizationId?: string): string {
+	return `${LAST_SYNC_SEQ_KEY_PREFIX}${resolveActiveOfflineOrgScope(organizationId)}`;
+}
 
 export class SyncEngine {
 	private static instance: SyncEngine | null = null;
@@ -68,23 +98,84 @@ export class SyncEngine {
 	private boundAutoTrigger: (() => void) | null = null;
 	private boundVisibilityHandler: (() => void) | null = null;
 	private lastSyncTimestampIso: string | null = null;
+	private lastSyncedSeqId: number | null = null;
 	private lastSyncError: string | null = null;
 
 	constructor(opts?: SyncEngineOptions) {
 		if (opts) {
 			this.options = { ...this.options, ...opts };
 		}
+		this.restoreCursors(this.options.organizationId);
+		this.initAutoSync();
+	}
+
+	private restoreCursors(organizationId?: string): void {
+		if (typeof localStorage === "undefined") return;
+		try {
+			const storedTs = localStorage.getItem(LAST_SYNC_TIMESTAMP_KEY);
+			if (storedTs) {
+				this.lastSyncTimestampIso = storedTs;
+			}
+			const storedSeq = localStorage.getItem(buildSeqStorageKey(organizationId));
+			if (storedSeq) {
+				const parsed = Number.parseInt(storedSeq, 10);
+				if (Number.isFinite(parsed) && parsed >= 0) {
+					this.lastSyncedSeqId = parsed;
+				}
+			}
+		} catch (err: unknown) {
+			logger.warn("[SyncEngine] Failed to read stored sync cursors:", err);
+		}
+	}
+
+	private persistSyncCursors(organizationId: string | undefined, seqId: number | null, serverTimeIso: string | null): void {
+		if (seqId !== null && Number.isFinite(seqId) && seqId >= 0) {
+			this.lastSyncedSeqId = Math.max(this.lastSyncedSeqId ?? 0, Math.trunc(seqId));
+		}
+		if (serverTimeIso) {
+			this.lastSyncTimestampIso = serverTimeIso;
+		}
+		if (typeof localStorage === "undefined") return;
+		try {
+			if (serverTimeIso) {
+				localStorage.setItem(LAST_SYNC_TIMESTAMP_KEY, serverTimeIso);
+			}
+			if (this.lastSyncedSeqId !== null) {
+				localStorage.setItem(buildSeqStorageKey(organizationId), String(this.lastSyncedSeqId));
+			}
+		} catch (storageErr: unknown) {
+			logger.debug("[SyncEngine] localStorage sync cursor save skipped:", storageErr);
+		}
+	}
+
+	public getLastSyncedSeqId(): number | null {
+		return this.lastSyncedSeqId;
+	}
+
+	public resetCursors(organizationId?: string): void {
+		this.lastSyncTimestampIso = null;
+		this.lastSyncedSeqId = null;
 		if (typeof localStorage !== "undefined") {
 			try {
-				const stored = localStorage.getItem("dente_last_sync_timestamp");
-				if (stored) {
-					this.lastSyncTimestampIso = stored;
-				}
+				localStorage.removeItem(LAST_SYNC_TIMESTAMP_KEY);
+				localStorage.removeItem(buildSeqStorageKey(organizationId));
 			} catch (err: unknown) {
-				logger.warn("[SyncEngine] Failed to read last sync timestamp:", err);
+				logger.debug("[SyncEngine] Failed to reset cursors in localStorage:", err);
 			}
 		}
-		this.initAutoSync();
+	}
+
+	public notifyServerSeq(seqId: number, organizationId?: string): void {
+		if (!Number.isFinite(seqId) || seqId <= 0) return;
+		const currentSeq = this.lastSyncedSeqId ?? 0;
+		if (seqId <= currentSeq) return;
+		if (this.isRunning) return;
+		if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+		void this.syncBidirectional(
+			organizationId !== undefined ? { organizationId } : undefined,
+		).catch((err: unknown) => {
+			logger.warn("[SyncEngine] WS seq catch-up sync failed:", err);
+		});
 	}
 
 	public static getInstance(opts?: SyncEngineOptions): SyncEngine {
@@ -114,6 +205,7 @@ export class SyncEngine {
 			mergedCount: 0,
 			failedCount: 0,
 			lastSyncTimestampIso: this.lastSyncTimestampIso,
+			lastSyncedSeqId: this.lastSyncedSeqId,
 			lastSyncError: this.lastSyncError,
 			activeTier: "cloud_postgresql",
 		};
@@ -270,9 +362,15 @@ export class SyncEngine {
 				duplicateCount: drainResult.duplicateCount,
 				mergedCount: drainResult.mergedCount,
 				rejectedCount: drainResult.rejectedCount,
+				...(drainResult.quarantinedCount !== undefined
+					? { quarantinedCount: drainResult.quarantinedCount }
+					: {}),
 				failedCount: drainResult.failedCount,
 				conflicts: drainResult.conflicts,
 				errors: drainResult.errors,
+				...(drainResult.resolvedTempIds !== undefined
+					? { resolvedTempIds: drainResult.resolvedTempIds }
+					: {}),
 			};
 			if (drainResult.serverTime) {
 				result.serverTime = drainResult.serverTime;
@@ -291,57 +389,64 @@ export class SyncEngine {
 				this.emit("conflict_detected", { conflicts: drainResult.conflicts });
 			}
 
-			// 3. Real Delta Pull Execution: fetch server mutations since last sync timestamp
+			// 3. Real Delta Pull Execution: fetch server mutations since last seqId/timestamp + apply tombstones
 			const fetcher = mergedOpts.fetchImpl || (typeof fetch !== "undefined" ? fetch : undefined);
 			if (fetcher) {
 				try {
-					const sinceParam = this.lastSyncTimestampIso
-						? `?since=${encodeURIComponent(this.lastSyncTimestampIso)}`
-						: "";
-					const pullRes = await fetcher(`/api/sync/pull${sinceParam}`, {
-						method: "GET",
-						headers: getDenteAuthHeaders({
-							"Content-Type": "application/json",
-							...(mergedOpts.headers || {}),
-						}),
-					});
+					let totalReceived = 0;
+					let totalHydrated = 0;
+					let totalTombstonesApplied = 0;
+					let nextCursor: string | null = null;
+					let pageCount = 0;
+					let latestPulledSeqId = this.lastSyncedSeqId ?? 0;
+					let latestPulledServerTime: string | null = null;
 
-					if (pullRes.ok) {
-						const rawPullData = (await pullRes.json()) as {
-							data?: {
-								serverTime?: string;
-								patients?: unknown[];
-								visits?: unknown[];
-								visitDiaries?: unknown[];
-								payments?: unknown[];
-								appointments?: unknown[];
-								toothStates?: unknown[];
-								vectors?: unknown[];
-								invoices?: unknown[];
-							};
-							serverTime?: string;
-							patients?: unknown[];
-							visits?: unknown[];
-							visitDiaries?: unknown[];
-							payments?: unknown[];
-							appointments?: unknown[];
-							toothStates?: unknown[];
-							vectors?: unknown[];
-							invoices?: unknown[];
-						};
-						const pullData = rawPullData?.data ?? rawPullData;
+					while (pageCount < MAX_PULL_PAGES) {
+						pageCount++;
+						const queryParams = new URLSearchParams();
+						if (nextCursor) {
+							queryParams.set("cursor", nextCursor);
+						} else if (this.lastSyncedSeqId !== null && this.lastSyncedSeqId > 0) {
+							queryParams.set("sinceSeq", String(this.lastSyncedSeqId));
+						} else if (this.lastSyncTimestampIso) {
+							queryParams.set("since", this.lastSyncTimestampIso);
+						}
+						const querySuffix = queryParams.toString();
+						const pullUrl = querySuffix ? `/api/sync/pull?${querySuffix}` : "/api/sync/pull";
 
-						const patientsList = Array.isArray(pullData.patients) ? pullData.patients : [];
-						const visitsList = Array.isArray(pullData.visits) ? pullData.visits : [];
-						const diariesList = Array.isArray(pullData.visitDiaries) ? pullData.visitDiaries : [];
-						const paymentsList = Array.isArray(pullData.payments) ? pullData.payments : [];
-						const appointmentsList = Array.isArray(pullData.appointments) ? pullData.appointments : [];
-						const toothStatesList = Array.isArray(pullData.toothStates) ? pullData.toothStates : [];
-						const invoicesList = Array.isArray(pullData.invoices) ? pullData.invoices : [];
+						const pullRes = await fetcher(pullUrl, {
+							method: "GET",
+							headers: getDenteAuthHeaders({
+								"Content-Type": "application/json",
+								...(mergedOpts.headers || {}),
+							}),
+						});
 
-						let hydratedCount = 0;
-const isSyncRecord = (value: unknown): value is Record<string, unknown> =>
-							typeof value === "object" && value !== null && !Array.isArray(value);
+						if (!pullRes.ok) {
+							logger.warn(`[SyncEngine] Delta pull returned HTTP ${pullRes.status}`);
+							break;
+						}
+
+						const rawJson: unknown = await pullRes.json();
+						const unwrapped = unwrapApiEnvelope(rawJson);
+						const parsedPull = syncPullResponseSchema.safeParse(unwrapped);
+						if (!parsedPull.success) {
+							logger.warn("[SyncEngine] Delta pull payload failed schema check", parsedPull.error);
+							break;
+						}
+
+						const pullData = parsedPull.data;
+						const patientsList = pullData.patients ?? [];
+						const visitsList = pullData.visits ?? [];
+						const diariesList = pullData.visitDiaries ?? [];
+						const paymentsList = pullData.payments ?? [];
+						const appointmentsList = pullData.appointments ?? [];
+						const toothStatesList = pullData.toothStates ?? [];
+						const invoicesList = pullData.invoices ?? [];
+						const treatmentPlansList = pullData.treatmentPlans ?? [];
+						const treatmentItemsList = pullData.treatmentItems ?? [];
+						const clinicalTasksList = pullData.clinicalTasks ?? [];
+						const tombstonesList = pullData.tombstones ?? [];
 
 						const hydrateItems = async (
 							entityKind: string,
@@ -358,7 +463,7 @@ const isSyncRecord = (value: unknown): value is Record<string, unknown> =>
 								} else {
 									await savePatientClinicalCache(`${entityKind}_${entityId}`, entityKind, entityId, rec, orgId);
 								}
-								hydratedCount++;
+								totalHydrated++;
 							}
 						};
 
@@ -384,43 +489,85 @@ const isSyncRecord = (value: unknown): value is Record<string, unknown> =>
 							hydrateItems("appointment", appointmentsList),
 							hydrateItems("tooth_state", toothStatesList),
 							hydrateItems("invoice", invoicesList),
+							hydrateItems("treatment_plan", treatmentPlansList),
+							hydrateItems("treatment_item", treatmentItemsList),
+							hydrateItems("clinical_task", clinicalTasksList),
 						]);
 
-						const totalReceived =
+						// Apply tombstones so deleted server entities disappear from local offline cache
+						for (const tomb of tombstonesList) {
+							const kind = tomb.entityKind.trim().toLowerCase();
+							const targetId = tomb.entityId.trim();
+							if (!targetId) continue;
+
+							if (kind === "patient" || kind === "patient_administrative_profile") {
+								await deleteCachedPatientCard(targetId);
+							}
+							await deletePatientClinicalCache(`${kind}_${targetId}`);
+							await removeCachedEntity(kind, targetId);
+							if (kind === "odontogram_state") {
+								await deletePatientClinicalCache(`tooth_state_${targetId}`);
+								await removeCachedEntity("tooth_state", targetId);
+							} else if (kind === "patient_invoice") {
+								await deletePatientClinicalCache(`invoice_${targetId}`);
+								await removeCachedEntity("invoice", targetId);
+							}
+							invalidateApiCache(targetId);
+							totalTombstonesApplied++;
+						}
+
+						totalReceived +=
 							patientsList.length +
 							visitsList.length +
 							diariesList.length +
 							paymentsList.length +
 							appointmentsList.length +
 							toothStatesList.length +
-							invoicesList.length;
+							invoicesList.length +
+							treatmentPlansList.length +
+							treatmentItemsList.length +
+							clinicalTasksList.length;
 
-						if (totalReceived > 0) {
-							try {
-								await denteQueryClient.invalidateQueries();
-							} catch (invErr) {
-								logger.warn("[SyncEngine] QueryClient invalidation warning:", invErr);
-							}
+						const pageSeqCandidate =
+							pullData.latestSeqId ?? pullData.latestSeq ?? pullData.nextSeqId;
+						if (typeof pageSeqCandidate === "number" && Number.isFinite(pageSeqCandidate)) {
+							latestPulledSeqId = Math.max(latestPulledSeqId, Math.trunc(pageSeqCandidate));
+						}
+						if (pullData.serverTime) {
+							latestPulledServerTime = pullData.serverTime;
 						}
 
-						result.pulledChanges = {
-							receivedCount: totalReceived,
-							appliedLocallyCount: hydratedCount,
-							conflicts: [],
-						};
-
-						if (pullData.serverTime) {
-							result.serverTime = pullData.serverTime;
-							this.lastSyncTimestampIso = pullData.serverTime;
-							try {
-								if (typeof localStorage !== "undefined") {
-									localStorage.setItem("dente_last_sync_timestamp", pullData.serverTime);
-								}
-							} catch (storageErr) {
-								logger.debug("[SyncEngine] localStorage sync timestamp save skipped:", storageErr);
-							}
+						if (pullData.hasMore && pullData.nextCursor) {
+							nextCursor = pullData.nextCursor;
+						} else {
+							break;
 						}
 					}
+
+					if (totalReceived > 0 || totalTombstonesApplied > 0) {
+						try {
+							await denteQueryClient.invalidateQueries();
+						} catch (invErr) {
+							logger.warn("[SyncEngine] QueryClient invalidation warning:", invErr);
+						}
+					}
+
+					result.pulledChanges = {
+						receivedCount: totalReceived,
+						appliedLocallyCount: totalHydrated,
+						tombstonesAppliedCount: totalTombstonesApplied,
+						...(latestPulledSeqId > 0 ? { latestSeqId: latestPulledSeqId } : {}),
+						conflicts: [],
+					};
+
+					if (latestPulledServerTime) {
+						result.serverTime = latestPulledServerTime;
+					}
+					this.persistSyncCursors(
+						mergedOpts.organizationId,
+						latestPulledSeqId > 0 ? latestPulledSeqId : null,
+						latestPulledServerTime,
+					);
 				} catch (pullErr) {
 					logger.warn("[SyncEngine] Delta pull non-fatal error:", pullErr);
 				}

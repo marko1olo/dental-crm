@@ -13,7 +13,7 @@ import { registerAuthRoutes } from "../../routes/auth.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import * as schema from "../../db/schema.js";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -327,6 +327,16 @@ describe("Red Team: Автономия врача и объединение ма
 
 		// Окончательно удаляем тестовую услугу и связанные техкарты из базы
 		await withFixtureTenant(testOrgId, async (tx) => {
+			const cards = await tx
+				.select({ id: schema.procedureTechCards.id })
+				.from(schema.procedureTechCards)
+				.where(eq(schema.procedureTechCards.serviceId, createdServiceId));
+			const cardIds = cards.map((card) => card.id);
+			if (cardIds.length > 0) {
+				await tx
+					.delete(schema.procedureTechCardItems)
+					.where(inArray(schema.procedureTechCardItems.techCardId, cardIds));
+			}
 			await tx.delete(schema.procedureTechCards).where(eq(schema.procedureTechCards.serviceId, createdServiceId));
 			await tx.delete(schema.serviceCatalogItems).where(eq(schema.serviceCatalogItems.id, createdServiceId));
 		});

@@ -28,6 +28,15 @@ export function createMutationEnvelope<T>(input: EnqueueMutationInput<T>): Offli
 		...(input.baseEntityVersion !== undefined
 			? { baseEntityVersion: input.baseEntityVersion }
 			: {}),
+		...(input.baseSnapshot !== undefined
+			? { baseSnapshot: input.baseSnapshot }
+			: {}),
+		...(input.clientTimestampLabel !== undefined
+			? { clientTimestampLabel: input.clientTimestampLabel }
+			: {}),
+		...(input.dependsOnTempIds !== undefined
+			? { dependsOnTempIds: input.dependsOnTempIds }
+			: {}),
 		entityType: input.entityType,
 		entityId: input.entityId,
 		action: input.action || "update",
