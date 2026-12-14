@@ -236,7 +236,7 @@ CREATE TABLE IF NOT EXISTS "partner_payouts" (
    - Happy path с mock `fetchFn` в `AgentRouterClient`: подтверждает `0` байт ПДн на проводе, реальный HTTP-вызов, `mode === "lite_model"`, восстановление ФИО в результате и реальные `promptTokens > 0` в `ai_usage_ledger`.
    - Failure path (сеть упала / `503`): подтверждает честный откат на `mode: "offline_extractive_summary"` и `0` зависших `__quota_reservation__` в БД.
 
-### 3.2. Стратегия разбора `679` неподключённых роутов (`check:route-callers`) (`H-57`)
+### 3.2. Стратегия разбора `665` неподключённых роутов (`check:route-callers`) (`H-57` → детализирован в томе [`05C`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md))
 
 **Живой срез `node scripts/check-route-callers.mjs` (проверено `2026-12-14`):**
 - Всего сервером зарегистрировано: `1 542` маршрутов `/api/*` (в `1 163` файлах).

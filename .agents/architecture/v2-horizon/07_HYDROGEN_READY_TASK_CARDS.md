@@ -421,19 +421,13 @@
 - **Том-опора:** [`05B` (§3.1)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L221-L238)
 - **Почему Неону:** Требуется строгая связка `withAiOutboundGuard` + `152-ФЗ` обезличивание + вызов `agentRouterClient.createChatCompletion` строго вне PG TX без двойного резерва квоты + гарантированный откат резерва при `503` на `offline_extractive_summary`.
 
-### Карточка `H-57` · 🟡 PARTIAL (`MINE-41` Часть 2, `check:route-callers`) · Триаж Неподключённых Роутов, Снос Дублей & Подключение UI
-- **Том-опора:** [`05B` (§3.2)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L239-L261) + `scripts/check-route-callers.mjs`
-- **Уже сделано L1 (`14.12`):** (1) По мандату `8y` после 2FP-графа снесён мёртвый `POST /api/anesthesia/calculate-safety` (`logsCreateRoute.ts`, `schemas.ts`); (2) В `scripts/lib/route-topology.mjs` `classifySurface` отделил 91 внешнюю/интеграционную поверхность (Mini App, 1С/S2S, iCal/CalDAV, OpenBI, OTA mobile, partner ЗТЛ, короткие ссылки `/api/p|g/`) — внутренний список снижен **`681 → 643`**; (3) Из `KNOWN_DEAD_ROUTES` удалены все **`58` закрытых маршрутов** (`check:route-callers` переведён в честный ratchet-контроль без фонового шума!).
-- **Осталось (для следующих волн Hydrogen по доменам):**
-  1. **2FP-аудит явных дублей маршрутных семейств** (`codebase-memory search_graph` + перенос логики в SSOT → `git rm`):
-     - `/api/clinical/lab-orders/*` vs `/api/lab/orders/*`
-     - `/api/clinical/visits/:param/perio` & `/api/perio/*` vs `/api/periodontogram/*`
-     - `/api/sanpin/sterilization-cycles/*` & `/api/sanpin/sterilization/*` vs `/api/sterilization/*`
-     - `/api/patients/:param/imaging|radiology|studies` vs `/api/radiology/*`
-     - `/api/clinical/egisz/outbox/*` vs `/api/egisz/outbox/*` vs `/api/egisz/n3health/*`
-     - `/api/telephony/:organizationId/*` vs `/api/telephony/*` (одноразовые alias без `:organizationId` при `FORCE RLS`).
-  2. **Подключить ценные API к живому UI (`Wire to UI`):** `PUT /api/agent/memory`, `PUT /api/agent/settings`, `GET /api/agent/proactive/pending`, `POST /api/agent/tier0/route`, `GET /api/ai/models/availability`, `acquiring/payments/*`, `orthodontics/ceph-*` & `activations`, `PUT /api/settings/clinic/currency`, `PUT /api/settings/mobile-app`.
-  3. **Разобрать `254` динамических `fetch(url)`** в `apps/web/src` (явные пути или typed API clients).
+### Карточка `H-57` · 🟡 PARTIAL (`MINE-41` Часть 2, `check:route-callers` + [`05C`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md)) · Триаж `665` Неподключённых Роутов, `314` Динамических `fetch(url)`, Снос `302` Дублей & `Wire to UI`
+- **Том-опора:** [`05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md) + [`05B` (§3.2)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L239-L261) + `scripts/check-route-callers.mjs`
+- **Уже сделано L1 (`14.12`, Этап А `2647f6cbfd`):** (1) По мандату `8y` после 2FP-графа снесён мёртвый `POST /api/anesthesia/calculate-safety` (`logsCreateRoute.ts`, `schemas.ts`); (2) В `scripts/lib/route-topology.mjs` `classifySurface` отделил `91` внешнюю/интеграционную поверхность (Mini App, 1С/S2S, iCal/CalDAV, OpenBI, OTA mobile, partner ЗТЛ, короткие ссылки `/api/p|g/`) — внутренний список снижен `681 → 643`; (3) Из `KNOWN_DEAD_ROUTES` удалены **`58` закрытых маршрутов**. **После UI-волн зафиксирован откат сканера (`643 → 665`, `254 → 314` динамических `fetch(url)` из-за обёрток `*Api.ts`, `302` мульти-вызовов в UI).** Разбито в [`05C`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md) на 4 подволны:
+  1. **`H-57A` (Сканер `route-topology.mjs`):** научить [`scripts/lib/route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) трассировать URL в `*Api.ts` обёртках (`requestJson(url)` / `buildUrl()`) и `generatedClient` + включить `electron/**` (`dynFetch` **`314 → <=20`**, `unparsedMethod` **`7 → 0`**).
+  2. **`H-57B` (Снос 2FP Path-Alias клонов + фикс `studies` `400`):** перевести редких вызывающих и удалить дубли-близнецы (`studiesRegistration.ts` 29, `sterilizationRoutes.ts` 19, `visitPerioRoutes.ts` 6, `next-stage`, `lab/*`, `pricelist`, `egisz`) + починить `GET /api/imaging/studies` (`?offset=0` `400` против `.strict()` cursor-схемы в `studiesQueryHandler.ts`).
+  3. **`H-57C` (Консолидация `302` клиентских мульти-вызовов):** свести `15x 804n/icd10`, `14x emr/templates`, `12x patients/templates`, `9x imaging/studies` к единым SSOT `*Api.ts`.
+  4. **`H-57D` (`Wire to UI` V3/V4):** подключить `PUT /api/agent/memory`, `PUT /api/agent/settings`, `GET /api/agent/proactive/pending`, `POST /api/agent/tier0/route`, `GET /api/ai/models/availability`, `supplyEdo`, `whitelabel`, `egisz/outbox`, `dmsAndCorporate`, `aestheticOrthoPerioRoutes`, `financialArmorRoutes`, `staff-chat` до **`0`** в `KNOWN_DEAD_ROUTES`.
 
 ### Карточка `H-58` · 🟡 PARTIAL (`MINE-43`) · Зачистка `silent-catch`, Подпись Вебхука `rfVpbxRoutes`, Санация `scripts/` & `check:ratchet`
 - **Том-опора:** [`05B` (§4)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L262-L312)
@@ -442,3 +436,27 @@
   2. Добавлен `verifySignature` anti-DoS + structural verifier на `defineWebhookRoute` в `rfVpbxRoutes.ts:293` (`audit:dice = 200/200`, `api tsc = 0`, `26/26` `vpbx+acquiring+cloudKkt` тестов PASS);
   3. Вычищено **`1 620`** одноразовых скриптов из `scripts/` (`1 954 → ~334`), добавлен гейт [`scripts/check-scripts-budget.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/check-scripts-budget.mjs) и тест [`scripts/tests/canonicalScriptsIntegrity.test.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/tests/canonicalScriptsIntegrity.test.mjs).
 - **Осталось (вместе с `W06B/C/D` и `W25`):** Снизить оставшиеся `69` `silent-catch` (лидеры в `apps/web/src/components/radiology/`), сжечь остаток долга `quality-ratchet` (`5 126 → 0`), и в отдельном окне добить `scripts/` с `~334` до финальных `<= 75` путём выноса оставшихся `smoke-*.mjs` в единый runner.
+
+---
+
+## 🌐 ОБОЙМА XVIII — Zero-IT Инсталлятор, LAN HTTPS `:4443`, Warm Standby UI & Единый Офлайн (`08N`, `H-59 → H-62`)
+
+### Карточка `H-59` · ⏳ OPEN · Windows Zero-IT Installer & Служба (`DenteClinicServerSvc`, Firewall `:4443`, Defender)
+- **Том-опора:** [`08N` (§1, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
+- **Скоуп:** `installer/windows/DenteSetup.iss`, `installer/windows/Setup-DenteLanNetwork.ps1`, `installer/windows/DenteService.xml`, `installer/windows/db-preflight.ps1`.
+- **Ключевые инварианты:** Замена устаревших портов `4000/4100` на единый HTTPS `:4443` + `UDP :4101` + `UDP :5353` (при закрытом `TCP :5432`), авто-импорт `ca-cert.pem` в Trusted Root Store Windows, исключения Defender для `pgdata`/`media-vault`/`postgres.exe`, автостарт `DenteClinicServerSvc` в Session 0 + crash recovery после `taskkill /F /IM postgres.exe`.
+
+### Карточка `H-60` · ⏳ OPEN · Pre-Login Topology Step & UI `Warm Standby` / `Branch Cache` (`4-State PNG`)
+- **Том-опора:** [`08N` (§0, §3, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
+- **Скоуп:** `apps/web/src/features/settings-onboarding/onboarding/*`, `apps/web/src/components/settings/hardware/WorkstationPassportAndSelfHealCard.tsx`, `apps/web/src/components/sync/BranchOfflineLeaseAndStandbyCard.tsx`.
+- **Ключевые инварианты:** При чистом старте `.exe` (`getWorkstationIdentity().needsTopologySetup === true`) `AuthHub` открывает `PreLoginTopologyStep` (4 роли); подключение IPC `warmStandbyGetStatus`/`SyncNow`/`PromoteToMainHost` и `branchLeaseGetStatus`/`Refresh`/`Settle` + `4-State PNG` + `2× flash ACCEPT`.
+
+### Карточка `H-61` · ⏳ OPEN · Раздача Root CA (`.crt` / `.mobileconfig`) & LAN TLS Fastify Listener `:4443`
+- **Том-опора:** [`08N` (§2, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
+- **Скоуп:** `apps/api/src/routes/lanNetworkModules/*`, `apps/api/src/server.ts`, `android/app/src/main/res/xml/network_security_config.xml`.
+- **Ключевые инварианты:** На `server_host` Fastify читает `DENTE_LAN_TLS_CERT_PATH` / `DENTE_LAN_TLS_KEY_PATH` и поднимает HTTPS/WSS `:4443`; эндпоинты `GET /api/network/lan-ca.crt` и `GET /api/network/lan-ca.mobileconfig` (для iPad/iPhone и `useLanConnection.ts`); `<certificates src="user" />` в `network_security_config.xml` для Android APK.
+
+### Карточка `H-62` · ⏳ OPEN · Единый Service Worker (`sw.js`) & Склейка Разрозненных `IndexedDB` в `dente_clinic_outbox_v1` (`HYB-GAP-5`)
+- **Том-опора:** [`08N` (§4, §5)](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md)
+- **Скоуп:** `apps/web/public/sw.js`, `apps/web/src/pwa/patientOfflineStorage.ts`, `apps/web/src/services/offline/*`, `apps/web/src/components/sync/NetworkStatusIndicator.tsx`.
+- **Ключевые инварианты:** `public/sw.js` с 4 стратегиями `resolveSwCacheStrategy` (0 кэша для `/api/fiscal`, `/api/payments`, `/api/cash`, `/api/auth`), индикация `detectClinicNetworkMode` + iOS Safari ITP (`requestPersistentStorageGuard`), перенос `indexedDB.open()` из `patientOfflineStorage`, `persistentStorage`, `opgModelStorage`, `offlineDictationSpool` в единый Outbox `dente_clinic_outbox_v1`.

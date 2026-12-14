@@ -12,14 +12,14 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1696,
-	"uniquePaths": 1443,
+	"totalOperations": 1699,
+	"uniquePaths": 1446,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 512,
-		"tenant_mutation": 625,
+		"tenant_query": 511,
+		"tenant_mutation": 627,
 		"stream_route": 308,
-		"public_route": 218,
+		"public_route": 220,
 		"webhook_route": 30,
 		"websocket_upgrade": 3,
 		"raw_http": 0
@@ -5377,6 +5377,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_odontogram_tooth_connections_by_patientIdby_by_toothIdby",
+		"method": "GET",
+		"path": "/api/odontogram/tooth-connections/{patientId}/{toothId}",
+		"factoryKind": "tenant_query",
+		"permission": "clinical.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "odontogram",
+		"hasParams": true,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_odontogram_tooth_history_by_patientIdby_by_toothIdby",
 		"method": "GET",
 		"path": "/api/odontogram/tooth-history/{patientId}/{toothId}",
@@ -5387,7 +5401,7 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "odontogram",
 		"hasParams": true,
-		"hasQuery": false,
+		"hasQuery": true,
 		"hasBody": false
 	},
 	{
@@ -6465,6 +6479,34 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "portal",
 		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_portal_odontogram",
+		"method": "GET",
+		"path": "/api/portal/odontogram",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "portal",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_portal_odontogram_tooth_by_toothNumberby",
+		"method": "GET",
+		"path": "/api/portal/odontogram/tooth/{toothNumber}",
+		"factoryKind": "public_route",
+		"permission": null,
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "portal",
+		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
 	},
@@ -11579,20 +11621,6 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": true
 	},
 	{
-		"operationId": "post_api_anesthesia_calculate_safety",
-		"method": "POST",
-		"path": "/api/anesthesia/calculate-safety",
-		"factoryKind": "tenant_query",
-		"permission": "clinical.read",
-		"idempotency": null,
-		"deprecated": false,
-		"duplicateOf": null,
-		"tag": "anesthesia",
-		"hasParams": false,
-		"hasQuery": false,
-		"hasBody": false
-	},
-	{
 		"operationId": "post_api_anesthesia_logs",
 		"method": "POST",
 		"path": "/api/anesthesia/logs",
@@ -16048,9 +16076,9 @@ export const DENTE_API_OPERATIONS = [
 		"operationId": "post_api_mdlp_disposal_act",
 		"method": "POST",
 		"path": "/api/mdlp/disposal-act",
-		"factoryKind": "tenant_query",
+		"factoryKind": "tenant_mutation",
 		"permission": "dynamic",
-		"idempotency": null,
+		"idempotency": "optional_header",
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "mdlp",
@@ -20752,6 +20780,20 @@ export const DENTE_API_OPERATIONS = [
 		"operationId": "post_api_sync_push",
 		"method": "POST",
 		"path": "/api/sync/push",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "domain_managed",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "sync",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_sync_reconcile",
+		"method": "POST",
+		"path": "/api/sync/reconcile",
 		"factoryKind": "tenant_mutation",
 		"permission": "dynamic",
 		"idempotency": "domain_managed",

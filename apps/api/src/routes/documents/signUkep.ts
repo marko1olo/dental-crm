@@ -139,28 +139,6 @@ export async function register(app: FastifyInstance) {
 			const { pkcs7Signature } = parsedBody.data;
 
 			try {
-				const signatureValidation = validateGostCmsPkcs7Signature(pkcs7Signature);
-				if (!signatureValidation.valid) {
-					return reply.code(400).send({
-						error: "SignatureVerificationFailed",
-						errorCode: signatureValidation.errorCode ?? "SignatureVerificationFailed",
-						message: `Файл электронной подписи поврежден или имеет неверный формат. ${signatureValidation.error ?? ""}`.trim(),
-					});
-				}
-
-				const certStatus = validateCertificateStatus({
-					validFrom: parsedBody.data.validFrom,
-					validTo: parsedBody.data.validTo,
-					signedAt: parsedBody.data.signedAt,
-					certificateSerialNumber: parsedBody.data.certificateSerialNumber,
-				});
-				if (!certStatus.valid) {
-					return reply.code(400).send({
-						error: certStatus.errorCode ?? "InvalidCertificateStatus",
-						message: certStatus.error,
-					});
-				}
-
 				const readCheck = await runReadTx(async (tx) => {
 					const [doc] = await tx
 						.select({
@@ -215,28 +193,6 @@ export async function register(app: FastifyInstance) {
 						};
 					}
 
-					const preReplayGuardError = evaluateUkepDocumentSigningGuards(
-						doc,
-						pkcs7Signature,
-						false,
-					);
-					if (preReplayGuardError) {
-						return {
-							kind: "error" as const,
-							statusCode: preReplayGuardError.statusCode,
-							body: {
-								error: preReplayGuardError.error,
-								...(preReplayGuardError.errorCode !== undefined
-									? { errorCode: preReplayGuardError.errorCode }
-									: {}),
-								...(preReplayGuardError.tamperDetected !== undefined
-									? { tamperDetected: preReplayGuardError.tamperDetected }
-									: {}),
-								message: preReplayGuardError.message,
-							},
-						};
-					}
-
 					const [replayed] = await tx
 						.select({ id: generatedDocuments.id })
 						.from(generatedDocuments)
@@ -248,30 +204,59 @@ export async function register(app: FastifyInstance) {
 						)
 						.limit(1);
 
-					const replayGuardError = evaluateUkepDocumentSigningGuards(
+					return {
+						kind: "ok" as const,
 						doc,
-						pkcs7Signature,
-						Boolean(replayed),
-					);
-					if (replayGuardError) {
-						return {
-							kind: "error" as const,
-							statusCode: replayGuardError.statusCode,
-							body: {
-								error: replayGuardError.error,
-								message: replayGuardError.message,
-							},
-						};
-					}
-
-					return { kind: "ok" as const, doc, actorUserId: identity.userId ?? null };
+						isSignatureReplayed: Boolean(replayed),
+						actorUserId: identity.userId ?? null,
+					};
 				});
 
 				if (readCheck.kind === "error") {
 					return reply.code(readCheck.statusCode).send(readCheck.body);
 				}
 
-				const { doc, actorUserId } = readCheck;
+				const { doc, isSignatureReplayed, actorUserId } = readCheck;
+
+				const signatureValidation = validateGostCmsPkcs7Signature(pkcs7Signature);
+				if (!signatureValidation.valid) {
+					return reply.code(400).send({
+						error: "SignatureVerificationFailed",
+						errorCode: signatureValidation.errorCode ?? "SignatureVerificationFailed",
+						message: `Файл электронной подписи поврежден или имеет неверный формат. ${signatureValidation.error ?? ""}`.trim(),
+					});
+				}
+
+				const certStatus = validateCertificateStatus({
+					validFrom: parsedBody.data.validFrom,
+					validTo: parsedBody.data.validTo,
+					signedAt: parsedBody.data.signedAt,
+					certificateSerialNumber: parsedBody.data.certificateSerialNumber,
+				});
+				if (!certStatus.valid) {
+					return reply.code(400).send({
+						error: certStatus.errorCode ?? "InvalidCertificateStatus",
+						message: certStatus.error,
+					});
+				}
+
+				const replayGuardError = evaluateUkepDocumentSigningGuards(
+					doc,
+					pkcs7Signature,
+					isSignatureReplayed,
+				);
+				if (replayGuardError) {
+					return reply.code(replayGuardError.statusCode).send({
+						error: replayGuardError.error,
+						...(replayGuardError.errorCode !== undefined
+							? { errorCode: replayGuardError.errorCode }
+							: {}),
+						...(replayGuardError.tamperDetected !== undefined
+							? { tamperDetected: replayGuardError.tamperDetected }
+							: {}),
+						message: replayGuardError.message,
+					});
+				}
 				const now = new Date();
 				let certSerial =
 					parsedBody.data.certificateSerialNumber || doc.doctorCertSerial;

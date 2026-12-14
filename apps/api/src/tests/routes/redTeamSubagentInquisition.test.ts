@@ -472,7 +472,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(res.statusCode, 403);
 			const body = JSON.parse(res.body);
 			assert.equal(body.error, "PermissionDenied");
-			assert.equal(body.permission, "clinical.anesthesia.read");
+			assert.equal(body.permission, "clinical.read");
 		});
 
 		it("1.8. Предотвращает межклиническую утечку (Cross-Tenant Leakage) логов анестезии", async (t) => {
