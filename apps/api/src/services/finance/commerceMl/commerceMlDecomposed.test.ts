@@ -9,6 +9,7 @@ import {
 	COMMERCEML_VERSION_209,
 	COMMERCEML_XMLNS,
 	DEFAULT_OKEI_PIECE_CODE,
+	computeCommerceMlSha256,
 } from "@dental/shared";
 import { db } from "../../../db/client.js";
 import { organizations } from "../../../db/schema.js";
@@ -176,6 +177,9 @@ describe("CommerceML Decomposed Modular Architecture Tests", () => {
 	});
 
 	it("CommerceMlService facade delegates methods transparently", async () => {
+		assert.equal(CommerceMlService.buildCatalogXml, buildCatalogXml);
+		assert.equal(CommerceMlService.buildOffersXml, buildOffersXml);
+
 		const catalogInput = {
 			organizationId: TEST_ORG_ID,
 			classifierName: "Классификатор стоматологических услуг",
@@ -189,8 +193,12 @@ describe("CommerceML Decomposed Modular Architecture Tests", () => {
 		]);
 		assert.equal(catalogRes.sha256.length, 64);
 		assert.match(catalogRes.sha256, /^[0-9a-f]{64}$/);
+		assert.equal(catalogRes.sha256, computeCommerceMlSha256(catalogRes.xml));
 		assert.equal(catalogRes.groupsCount, directCatalog.groupsCount);
-		assert.equal(catalogRes.sha256, directCatalog.sha256);
+		assert.equal(
+			catalogRes.xml.replace(/ДатаФормирования="[^"]+"/, 'ДатаФормирования="X"'),
+			directCatalog.xml.replace(/ДатаФормирования="[^"]+"/, 'ДатаФормирования="X"'),
+		);
 		assert.equal(catalogRes.xml.includes("<Классификатор>"), true);
 
 		const offersInput = {
@@ -205,7 +213,11 @@ describe("CommerceML Decomposed Modular Architecture Tests", () => {
 		]);
 		assert.equal(offersRes.sha256.length, 64);
 		assert.match(offersRes.sha256, /^[0-9a-f]{64}$/);
-		assert.equal(offersRes.sha256, directOffers.sha256);
+		assert.equal(offersRes.sha256, computeCommerceMlSha256(offersRes.xml));
+		assert.equal(
+			offersRes.xml.replace(/ДатаФормирования="[^"]+"/, 'ДатаФормирования="X"'),
+			directOffers.xml.replace(/ДатаФормирования="[^"]+"/, 'ДатаФормирования="X"'),
+		);
 		assert.equal(offersRes.xml.includes("Основной склад клиники"), true);
 	});
 });
