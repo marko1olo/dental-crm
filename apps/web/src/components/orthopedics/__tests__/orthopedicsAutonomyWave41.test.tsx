@@ -75,7 +75,7 @@ describe("Wave 41: Doctor Autonomy & Eradication of Locked Disabled States (Mand
 			const unsubs: Array<() => void> = [];
 
 			try {
-				(globalThis as unknown as { window: unknown }).window = {};
+				Reflect.set(globalThis, "window", {});
 				unsubs.push(
 					onClinicEvent("soap:apply-protocol", (detail) => dispatchedEvents.push({ type: "dente-apply-soap-protocol", detail })),
 					onClinicEvent("billing:add-services-to-invoice", (detail) => dispatchedEvents.push({ type: "dente-add-services-to-invoice", detail })),
@@ -116,7 +116,11 @@ describe("Wave 41: Doctor Autonomy & Eradication of Locked Disabled States (Mand
 				);
 			} finally {
 				for (const unsub of unsubs) unsub();
-				globalThis.window = originalWindow;
+				if (originalWindow === undefined) {
+					Reflect.deleteProperty(globalThis, "window");
+				} else {
+					Reflect.set(globalThis, "window", originalWindow);
+				}
 			}
 		});
 	});

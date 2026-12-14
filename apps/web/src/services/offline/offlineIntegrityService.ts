@@ -185,8 +185,11 @@ export async function verifyLocalCacheIntegrity(options?: {
 											autoRepaired: false,
 										});
 									}
-								} catch {
-									// ignore hash calc error
+								} catch (hashErr) {
+									logger.warn(
+										`[OfflineIntegrity] Payload hash check failed for ${mutation.mutationId}`,
+										hashErr,
+									);
 								}
 							}
 

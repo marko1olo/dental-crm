@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { type AnamnesisDraftPayload, saveAnamnesisDraft } from "./anamnesisDraftStorage";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface SyncAnamnesisParams {
 	allergiesMap: Record<string, string>;
@@ -104,8 +105,8 @@ export function useAnamnesisAutosave(
 					appLogic.updateVisitNoteField("complaint", payload.selectedComplaints.join(", "));
 				}
 			}
-		} catch {
-			// Silent safety
+		} catch (err) {
+			clientLogger.warn("[useAnamnesisAutosave] Failed to sync anamnesis with patient", err);
 		}
 	}, [appLogic]);
 

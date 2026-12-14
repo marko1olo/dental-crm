@@ -14,6 +14,7 @@ import {
 } from "../orthopedicProtocols.js";
 import {
 	calculateOrthopedicEconomics,
+	STANDARD_ZTL_ORDER_PRESETS,
 	VITA_CLASSIC_SHADES as CATALOG_VITA_CLASSIC_SHADES,
 } from "../orthopedicCatalogData.js";
 
@@ -91,7 +92,7 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		const originalWindow = globalThis.window;
 		const unsubs: Array<() => void> = [];
 		try {
-			(globalThis as unknown as { window: unknown }).window = {};
+			Reflect.set(globalThis, "window", {});
 			unsubs.push(
 				onClinicEvent("soap:apply-protocol", (detail) => eventsDispatched.push({ type: "dente-apply-soap-protocol", detail })),
 				onClinicEvent("odontogram:update", (detail) => eventsDispatched.push({ type: "dente-odontogram-update", detail })),
@@ -151,8 +152,8 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 				assert.ok(s.name, "Услуга должна содержать name");
 				assert.equal(typeof s.priceRub, "number", "priceRub должен быть числом");
 				assert.ok(s.priceRub > 0, "priceRub должен быть > 0");
-				assert.equal(typeof (s as Record<string, unknown>).priceKopecks, "number", "priceKopecks должен быть числом");
-				assert.equal(typeof (s as Record<string, unknown>).amountKopecks, "bigint", "amountKopecks должен быть bigint");
+				assert.ok("priceKopecks" in s && typeof s.priceKopecks === "number", "priceKopecks должен быть числом");
+				assert.ok("amountKopecks" in s && typeof s.amountKopecks === "bigint", "amountKopecks должен быть bigint");
 				assert.equal(s.toothNumber, 21, "toothNumber должен совпадать с зубом");
 				assert.equal(s.stageKind, "stage_3_orthopedics");
 			}
@@ -162,7 +163,11 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 			assert.equal((callbackServices as Array<unknown>).length, 3);
 		} finally {
 			for (const unsub of unsubs) unsub();
-			(globalThis as unknown as { window: unknown }).window = originalWindow;
+			if (originalWindow === undefined) {
+				Reflect.deleteProperty(globalThis, "window");
+			} else {
+				Reflect.set(globalThis, "window", originalWindow);
+			}
 		}
 	});
 
@@ -173,7 +178,7 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		const originalWindow = globalThis.window;
 		const unsubs: Array<() => void> = [];
 		try {
-			(globalThis as unknown as { window: unknown }).window = {};
+			Reflect.set(globalThis, "window", {});
 			unsubs.push(
 				onClinicEvent("billing:add-services-to-invoice", (detail) => eventsDispatched.push({ type: "dente-add-services-to-invoice", detail })),
 			);
@@ -224,7 +229,11 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 			assert.equal(a16Service.materialName, "ZrO2 Multi-Layer");
 			assert.equal(a16Service.warrantyPassport, "ГП-ЗТЛ-402");
 		} finally {
-			(globalThis as unknown as { window: unknown }).window = originalWindow;
+			if (originalWindow === undefined) {
+				Reflect.deleteProperty(globalThis, "window");
+			} else {
+				Reflect.set(globalThis, "window", originalWindow);
+			}
 		}
 	});
 
@@ -316,6 +325,15 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 	});
 
 	test("calculateOrthopedicEconomics считает экономику нарядов строго в копейках без float-дрейфа", () => {
+		for (const preset of STANDARD_ZTL_ORDER_PRESETS) {
+			assert.equal(typeof preset.pricePatientKopecks, "number", `${preset.id}: pricePatientKopecks должен быть в копейках`);
+			assert.equal(typeof preset.amountKopecks, "number", `${preset.id}: amountKopecks должен быть в копейках`);
+			assert.equal(typeof preset.costMaterialsKopecks, "number", `${preset.id}: costMaterialsKopecks должен быть в копейках`);
+			assert.equal("pricePatientRub" in preset, false, `${preset.id}: float pricePatientRub должен быть удалён`);
+			assert.equal("costZtlRub" in preset, false, `${preset.id}: float costZtlRub должен быть удалён`);
+			assert.equal("costMaterialsRub" in preset, false, `${preset.id}: float costMaterialsRub должен быть удалён`);
+		}
+
 		const single = calculateOrthopedicEconomics("zirconia", 1);
 		assert.equal(single.unitsCount, 1);
 		assert.equal(single.grossPriceKopecks, 2400000n);
@@ -323,6 +341,7 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		assert.equal(single.materialsCostKopecks, 120000n);
 		assert.equal(single.netMarginKopecks, 1530000n);
 		assert.equal(single.marginPercent, 64);
+		assert.equal("grossPriceRub" in single, false);
 
 		const triple = calculateOrthopedicEconomics("zirconia", 3);
 		assert.equal(triple.unitsCount, 3);
@@ -331,6 +350,12 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		assert.equal(triple.materialsCostKopecks, 360000n);
 		assert.equal(triple.netMarginKopecks, 4590000n);
 		assert.equal(triple.marginPercent, 64);
+
+		const allOn4 = calculateOrthopedicEconomics("all_on_4", 1);
+		assert.equal(allOn4.grossPriceKopecks, 18000000n);
+		assert.equal(allOn4.ztlCostKopecks, 5500000n);
+		assert.equal(allOn4.materialsCostKopecks, 850000n);
+		assert.equal(allOn4.netMarginKopecks, 11650000n);
 
 		const fallback = calculateOrthopedicEconomics("non_existent_preset", 0);
 		assert.equal(fallback.unitsCount, 1);

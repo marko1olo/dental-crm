@@ -77,7 +77,7 @@ export const resolveMobileAllergyBadge = (appt: Appointment, pat: Dashboard["pat
 
 export type StatusTheme = ReturnType<typeof getStatusTheme>;
 
-export const getStatusTheme = (status: Appointment["status"], labels: Record<Appointment["status"], string>) => {
+export const getStatusTheme = (status: Appointment["status"], labels: Record<string, string>) => {
   switch (status) {
     case "in_treatment":
       return {

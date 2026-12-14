@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { getConsentTemplate, renderConsentTemplate, type ConsentTemplateKey, type ConsentSubstitutionContext } from "../../../consents/consentTemplates";
 import { CLINICAL_CONSENTS_LIST, type ConsentStatusType, type ConsentRecordState } from "../visitConsentTypes";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 interface UseConsentStatusResolverParams {
 	consentRecords: Record<string, ConsentRecordState>;
@@ -30,8 +31,8 @@ export function useConsentStatusResolver({
 			try {
 				const tpl = getConsentTemplate(item.key);
 				renderedTemplate = renderConsentTemplate(tpl, substitutionContext);
-			} catch {
-				// template missing fallback
+			} catch (err) {
+				clientLogger.warn("[useConsentStatusResolver] Consent template missing fallback", err);
 			}
 
 			return {

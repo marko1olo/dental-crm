@@ -224,12 +224,6 @@ export async function recordMedicalRecordAccessAudit(
 	}
 }
 
-interface AuthenticatedAuditRequest extends FastifyRequest {
-	user?: FastifyRequest["user"] & {
-		fullName?: string | null;
-	};
-}
-
 /**
  * Извлекает контекст сотрудника из входящего HTTP-запроса Fastify и регистрирует аудит доступа.
  */
@@ -245,7 +239,6 @@ export async function auditMedicalAccessFromRequest(
 	},
 ): Promise<void> {
 	const identity = getRequestIdentity(request);
-	const authReq = request as AuthenticatedAuditRequest;
 
 	const forwardedFor = request.headers["x-forwarded-for"];
 	const ipAddress =
@@ -259,9 +252,11 @@ export async function auditMedicalAccessFromRequest(
 	const userAgent =
 		typeof userAgentHeader === "string" ? userAgentHeader : null;
 
-	const actorUserId = identity.userId ?? authReq.user?.id ?? null;
-	const actorLogin = identity.fullName ?? authReq.user?.fullName ?? null;
-	const actorRole = identity.role ?? authReq.user?.role ?? null;
+	const reqUserFullName =
+		typeof request.user?.fullName === "string" ? request.user.fullName : null;
+	const actorUserId = identity.userId ?? request.user?.id ?? null;
+	const actorLogin = identity.fullName ?? reqUserFullName;
+	const actorRole = identity.role ?? request.user?.role ?? null;
 
 	// Если диагноз не передан явно, ищем активный диагноз пациента в базе
 	let diagnosis = options.diagnosis ?? null;

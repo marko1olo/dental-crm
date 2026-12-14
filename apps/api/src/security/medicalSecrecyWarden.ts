@@ -25,7 +25,10 @@ import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { clinicalAdminSecret } from "./authSecret.js";
 import { isDevelopmentSyntheticAdminSecret } from "./bypass.js";
 import { getRequestIdentity } from "./identity.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
+
+const logger = createApiLogger("medicalSecrecyWarden");
 
 /**
  * Запрещенные поля медицинской тайны (в нижнем регистре для регистронезависимого сопоставления).
@@ -667,7 +670,11 @@ export function stripDiagnosisJsonString(
 		const parsed: unknown = JSON.parse(jsonStr);
 		const stripped = stripDiagnosisPayload(parsed, options);
 		return JSON.stringify(stripped);
-	} catch {
+	} catch (err) {
+		logger.debug(
+			{ err: safeLogError(err) },
+			"[medicalSecrecyWarden] Non-JSON string skipped during diagnosis stripping",
+		);
 		return jsonStr;
 	}
 }

@@ -9,6 +9,17 @@ import {
 	type RecallContactStatus,
 } from "./patientRecallEngine";
 
+const CANONICAL_WORKFLOW_STATUSES: readonly CanonicalRecallWorkflowStatus[] = [
+	"not_called", "reached", "declined", "scheduled",
+];
+
+function toCanonicalWorkflowStatus(value: string): CanonicalRecallWorkflowStatus {
+	for (const status of CANONICAL_WORKFLOW_STATUSES) {
+		if (status === value) return status;
+	}
+	return "not_called";
+}
+
 export interface PatientRecallsKanbanDropdownMenuProps {
 	readonly candidate: PatientRecallRecord;
 	readonly isOpen: boolean;
@@ -79,7 +90,7 @@ export const PatientRecallsKanbanDropdownMenu: React.FC<PatientRecallsKanbanDrop
 					className="w-full px-1 py-1 rounded border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)]"
 					value={toCanonicalRecallStatus(candidate.status)}
 					onChange={(e) => {
-						onStatusUpdate(candidate.id, fromCanonicalRecallStatus(e.target.value as CanonicalRecallWorkflowStatus));
+						onStatusUpdate(candidate.id, fromCanonicalRecallStatus(toCanonicalWorkflowStatus(e.target.value)));
 						onClose();
 					}}
 					aria-label="Изменить статус в канбане"

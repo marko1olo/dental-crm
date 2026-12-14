@@ -795,6 +795,9 @@ export function useStudioPlanLifecycle({
 		try {
 			savedId = await savePlanToApi("Draft");
 		} catch (err: unknown) {
+			clientLogger.warn("[useStudioPlanLifecycle] Failed to save treatment plan draft to server", err, {
+				module: "TreatmentPlans",
+			});
 			serverSaveError = err instanceof Error ? err.message : "Ошибка сохранения плана на сервере";
 		}
 

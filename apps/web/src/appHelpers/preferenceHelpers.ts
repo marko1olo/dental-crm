@@ -49,6 +49,7 @@ import {
 	isUiLanguage,
 	responseErrorMessage,
 	isRecordKey,
+	isStringUnionValue,
 } from "./uiFormatters.js";
 import { isAppointmentStatusFilterPreference } from "./appointmentHelpers.js";
 import {
@@ -128,10 +129,7 @@ export const aiJobKindLabels: Record<AiJobKind, string> = {
 };
 
 export function isAiJobKind(value: unknown): value is AiJobKind {
-	return (
-		typeof value === "string" &&
-		aiJobKindPreferenceValues.includes(value as AiJobKind)
-	);
+	return isStringUnionValue(value, aiJobKindPreferenceValues);
 }
 
 export function isAiRecognitionTarget(
@@ -167,10 +165,7 @@ export function isNullablePreferenceString(
 export function isOnboardingStepPreference(
 	value: unknown,
 ): value is OnboardingStep {
-	return (
-		typeof value === "string" &&
-		onboardingStepValues.includes(value as OnboardingStep)
-	);
+	return isStringUnionValue(value, onboardingStepValues);
 }
 
 export function pickUiPreference<T>(

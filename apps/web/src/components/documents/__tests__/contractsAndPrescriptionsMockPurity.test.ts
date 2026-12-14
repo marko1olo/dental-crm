@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
+import { toExactKopecks } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -161,34 +162,64 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 		const htmlCert = generateWarrantyCertificateHtml({
 			certificateId: "WAR-2026-001",
 			issueDate: "2026-09-29",
-			clinic: { name: "ДЕНТЕ" } as any,
-			doctor: { fullName: "" } as any,
-			patient: { fullName: "" } as any,
+			clinic: { name: "ДЕНТЕ", legalName: "", licenseNumber: "", address: "", phone: "" },
+			doctor: { fullName: "", specialty: "" },
+			patient: { fullName: "", cardNumber: "" },
 			items: [],
 			calculation: {
+				baseWarrantyMonths: 12,
+				baseServiceLifeMonths: 24,
 				adjustedWarrantyMonths: 12,
 				adjustedServiceLifeMonths: 24,
 				totalRiskMultiplier: 1.0,
+				riskLevel: "low",
+				warrantyStatus: "full",
+				checkupIntervalMonths: 6,
+				issueDate: "2026-09-29",
+				warrantyExpirationDate: "2027-09-29",
+				serviceLifeExpirationDate: "2028-09-29",
+				nextCheckupDueDate: "2027-03-29",
 				checkupSchedule: [],
-			} as any,
+				riskFactorsApplied: [],
+				clinicalRationale: [],
+				specialProvisions: [],
+			},
+			verificationUrl: "https://dente.local/verify/WAR-2026-001",
 			qrCodeSvg: "<svg></svg>",
 			integrityHash: "abc123hash",
-		} as any);
+			signedByDoctor: true,
+			signedByChief: false,
+			attachedToMedicalRecord: false,
+		});
 		assert.ok(!htmlCert.includes("undefined •"), "Warranty certificate must never leak raw undefined in clinic header");
 		assert.ok(!htmlCert.includes("Тел: undefined"), "Warranty certificate must never leak undefined phone");
 		assert.ok(htmlCert.includes("break-inside: avoid;"), "signatures-block must include break-inside: avoid;");
 
 		const htmlAct = generateWarrantyRemediationActHtml({
+			id: "rem-1",
 			orderNumber: "ACT-001",
 			performedAtIso: "2026-09-29T10:00:00Z",
-			defectType: "chipping",
+			defectType: "ceramic_chip",
 			defectTitle: "Скол композита",
 			clinicalFinding: "Дефект пломбы",
 			remediationAction: "Шлифовка и реставрация",
-			toothNumber: 16,
+			toothNumber: "16",
+			originalWorkTitle: "Реставрация зуба",
 			certificateId: "WAR-2026-001",
+			amountKopecks: 0n,
+			costToPatientKopecks: 0,
+			costToPatientRub: 0,
+			discountPercent: 100,
+			isFreeWarrantyService: true,
+			requiresMasterPassword: false,
+			warehouseDeductOnExecution: true,
 			materialsDeducted: [],
-		} as any);
+			doctorName: "Др. Смирнов",
+			patientFullName: "Петров Алексей",
+			patientCardNumber: "1001",
+			clinicName: "ДЕНТЕ",
+			status: "completed",
+		});
 		assert.ok(!htmlAct.includes("undefined •"), "Remediation act must not leak undefined");
 		assert.ok(htmlAct.includes("break-inside: avoid;"), "signatures in remediation act must include break-inside: avoid;");
 	});
@@ -229,9 +260,9 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 					completedProcedures: [],
 					writtenOffMaterials: [],
 					totalServiceRub: 5000,
-					totalServiceKopecks: 500000 as never,
+					totalServiceKopecks: toExactKopecks(500000),
 					totalMaterialCostRub: 500,
-					totalMaterialCostKopecks: 50000 as never,
+					totalMaterialCostKopecks: toExactKopecks(50000),
 					marginRub: 4500,
 					marginPercent: 90,
 					status: "signed",
@@ -254,33 +285,46 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 			import("react"),
 			import("../../treatment-plans/TreatmentPlanContractPrint"),
 		]);
+		const stage1 = {
+			id: "stage-1",
+			stageNumber: 1,
+			stageKind: "stage_1_therapy",
+			title: "Этап 1: Терапия",
+			subtitle: "Комплексное лечение",
+			clinicalGoal: "Санация полости рта",
+			totalRub: 5000,
+			totalKopecks: toExactKopecks(500000),
+			estimatedVisits: 1,
+			estimatedWeeks: 2,
+			items: [
+				{
+					id: "item-1",
+					serviceCode: "srv-1",
+					name: "Лечение кариеса",
+					code804n: "A16.07.002",
+					toothNumber: 16,
+					priceRub: 5000,
+					priceKopecks: 500000,
+					quantity: 1,
+					discountRub: 0,
+					stageKind: "stage_1_therapy",
+					isCompleted: false,
+				},
+			],
+		};
 		const html = renderToStaticMarkup(
 			React.createElement(TreatmentPlanContractPrint, {
 				isOpen: true,
 				tier: {
-					id: "optimum",
+					tierId: "optimum",
 					title: "Оптимум",
 					subtitle: "Комплексное лечение",
 					warrantyYears: 3,
-					estimatedDurationRu: "2 недели",
-					badgeColor: "teal",
-					clinicalPros: [],
-					items: [
-						{
-							id: "item-1",
-							serviceId: "srv-1",
-							serviceName: "Лечение кариеса",
-							code804n: "A16.07.002",
-							toothNumber: 16,
-							priceRub: 5000,
-							priceKopecks: 500000 as never,
-							quantity: 1,
-							discountRub: 0,
-							stageNumber: 1,
-						},
-					],
+					totalRub: 5000,
+					totalKopecks: toExactKopecks(500000),
+					stages: [stage1],
 				},
-				stages: [],
+				stages: [stage1],
 				patientName: "Петров Алексей",
 				patientId: "p-1",
 				doctorFullName: "Др. Смирнов",

@@ -15,6 +15,7 @@ import {
 	ShieldAlert,
 } from "lucide-react";
 import { getSomaticBadgeInfo } from "../../../utils/somaticNorm";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteButton } from "../../ui";
 import type { Appointment } from "@dental/shared";
 import type { IntakeDoctorInfo, IntakePatientExtended } from "./intakeCockpitTypes";
@@ -76,7 +77,8 @@ export function formatQueueTime(isoStr?: string | null): string {
 			hour: "2-digit",
 			minute: "2-digit",
 		});
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[IntakeQueueListColumn] Invalid queue time", err);
 		return "—:—";
 	}
 }
@@ -98,7 +100,8 @@ export function calculatePatientAge(birthDate?: string | null): string | null {
 			else if (mod10 >= 2 && mod10 <= 4) suffix = "года";
 		}
 		return `${years} ${suffix}`;
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[IntakeQueueListColumn] Invalid patient birthDate", err);
 		return null;
 	}
 }
@@ -158,13 +161,15 @@ export function IntakeQueueListColumn({
 					className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] self-start sm:self-auto"
 					role="tablist"
 				>
-					{[
-						{ id: "all", label: "Все визиты" },
-						{ id: "waiting", label: "В очереди / В кресле" },
-						...(activeDoctor
-							? [{ id: "my_doctor", label: "Мои пациенты" }]
-							: []),
-					].map((tab) => {
+					{(
+						[
+							{ id: "all", label: "Все визиты" },
+							{ id: "waiting", label: "В очереди / В кресле" },
+							...(activeDoctor
+								? ([{ id: "my_doctor", label: "Мои пациенты" }] as const)
+								: []),
+						] as const
+					).map((tab) => {
 						const isActive = queueFilter === tab.id;
 						return (
 							<DenteButton
@@ -174,9 +179,7 @@ export function IntakeQueueListColumn({
 								variant="ghost"
 								size="sm"
 								aria-selected={isActive}
-								onClick={() =>
-									setQueueFilter(tab.id as "all" | "waiting" | "my_doctor")
-								}
+								onClick={() => setQueueFilter(tab.id)}
 								className={`h-7 px-3 ${
 									isActive
 										? "bg-[var(--paper)] text-[var(--teal)] shadow-xs font-bold"
@@ -223,7 +226,7 @@ export function IntakeQueueListColumn({
 											{formatQueueTime(apt.startsAt)}
 										</div>
 										<div className="text-[10px] text-[var(--muted)] font-medium truncate">
-											Каб. {formatQueueCabinet((apt as { room?: string | null | undefined }).room, apt.chairId)}
+											Каб. {formatQueueCabinet("room" in apt && typeof apt.room === "string" ? apt.room : undefined, apt.chairId)}
 										</div>
 									</div>
 

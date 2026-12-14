@@ -12,6 +12,51 @@ import type { RecallHubActiveTab } from "./RecallHubHeader";
 import type { QuickBookingSlotInfo } from "../schedule/QuickBookingDrawerTypes";
 import { calculateRecallStatusCounts, extractUniqueDoctors } from "./useRecallHubSelectors";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+
+function optionalString(rec: Record<string, unknown>, key: string): string | null | undefined {
+	const v = rec[key];
+	return typeof v === "string" ? v : v === null ? null : undefined;
+}
+
+function optionalNumber(rec: Record<string, unknown>, key: string): number | null | undefined {
+	const v = rec[key];
+	return typeof v === "number" ? v : v === null ? null : undefined;
+}
+
+function mapRawRecallCandidate(rawItem: unknown): PatientRecallRecord | null {
+	if (!isPlainRecord(rawItem)) return null;
+	const rawLastCompleted = rawItem.lastCompletedAt;
+	const lastCompletedAt =
+		typeof rawLastCompleted === "string" || rawLastCompleted instanceof Date
+			? rawLastCompleted
+			: rawLastCompleted === null
+				? null
+				: undefined;
+	return mapRecallCandidateToRecord({
+		patientId: optionalString(rawItem, "patientId"),
+		id: optionalString(rawItem, "id"),
+		fullName: optionalString(rawItem, "fullName"),
+		phone: optionalString(rawItem, "phone"),
+		email: optionalString(rawItem, "email"),
+		lastCompletedAt,
+		monthsSinceLastVisit: optionalNumber(rawItem, "monthsSinceLastVisit"),
+		band: optionalString(rawItem, "band"),
+		reason: optionalString(rawItem, "reason"),
+		suggestedIntervalMonths: optionalNumber(rawItem, "suggestedIntervalMonths"),
+		cohortType: optionalString(rawItem, "cohortType"),
+		cycleType: optionalString(rawItem, "cycleType"),
+		status: optionalString(rawItem, "status"),
+		notes: optionalString(rawItem, "notes"),
+		lastContactChannel: optionalString(rawItem, "lastContactChannel"),
+		attendingDoctorId: optionalString(rawItem, "attendingDoctorId"),
+		attendingDoctorName: optionalString(rawItem, "attendingDoctorName"),
+		lastProcedureCategory: optionalString(rawItem, "lastProcedureCategory"),
+		historicalRevenueRub: optionalNumber(rawItem, "historicalRevenueRub"),
+		dueDate: optionalString(rawItem, "dueDate"),
+		daysOverdue: optionalNumber(rawItem, "daysOverdue"),
+	});
+}
 
 export function useRecallHubState(
 	isOpen: boolean,
@@ -50,13 +95,16 @@ export function useRecallHubState(
 				headers: { ...denteClinicalReadHeaders, Accept: "application/json" },
 			});
 			if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
-			const raw = await res.json();
-			const payload = (
-				raw && typeof raw === "object" && "data" in raw
-					? (raw as { data: RecallReport }).data
-					: raw
-			) as RecallReport;
-			setCandidates((payload.candidates || []).map(mapRecallCandidateToRecord));
+			const raw: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(raw);
+			const rawList = isPlainRecord(unwrapped) && Array.isArray(unwrapped.candidates)
+				? unwrapped.candidates
+				: [];
+			setCandidates(
+				rawList
+					.map(mapRawRecallCandidate)
+					.filter((item): item is PatientRecallRecord => item !== null),
+			);
 		} catch (err) {
 			setCandidates([]);
 			setFetchError(err instanceof Error ? err.message : "Не удалось загрузить пациентов.");

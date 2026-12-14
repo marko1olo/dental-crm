@@ -14,7 +14,47 @@ import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { WarrantyItem, WarrantyRemediationOrder } from "../warrantyEngine.js";
-import type { WarrantyCategory } from "../warrantyPresets.js";
+import type { WarrantyCategory, WarrantyDefectType } from "../warrantyPresets.js";
+
+const WARRANTY_CATEGORIES: readonly WarrantyCategory[] = [
+	"composite_restoration",
+	"ceramic_crown_veneer",
+	"implant_fixture",
+	"orthodontic_aligners",
+	"removable_prosthesis",
+	"endodontic_treatment",
+	"periodontal_splinting",
+	"temporary_prosthesis",
+];
+
+function toWarrantyCategory(value: unknown): WarrantyCategory {
+	if (typeof value === "string") {
+		for (const cat of WARRANTY_CATEGORIES) {
+			if (cat === value) return cat;
+		}
+	}
+	return "ceramic_crown_veneer";
+}
+
+const WARRANTY_DEFECT_TYPES: readonly WarrantyDefectType[] = [
+	"filling_loss",
+	"crown_decementation",
+	"ceramic_chip",
+	"screw_loosening",
+	"denture_fracture",
+	"retainer_debonding",
+	"occlusal_discomfort",
+	"custom_defect",
+];
+
+function toWarrantyDefectType(value: unknown): WarrantyDefectType {
+	if (typeof value === "string") {
+		for (const defect of WARRANTY_DEFECT_TYPES) {
+			if (defect === value) return defect;
+		}
+	}
+	return "custom_defect";
+}
 
 function parseHistoricalCertificateItems(rawItems: unknown): WarrantyItem[] {
 	if (!Array.isArray(rawItems)) return [];
@@ -47,7 +87,7 @@ function parseHistoricalCertificateItems(rawItems: unknown): WarrantyItem[] {
 					: "Конструкционный материал";
 		const manufacturer = typeof rec.manufacturer === "string" ? rec.manufacturer : "Производитель клиники";
 		const country = typeof rec.country === "string" ? rec.country : "РФ / Импорт";
-		const category = (typeof rec.category === "string" ? rec.category : "orthopedics") as WarrantyCategory;
+		const category = toWarrantyCategory(rec.category);
 		const vitaShade =
 			typeof rec.vitaShade === "string"
 				? rec.vitaShade
@@ -231,7 +271,7 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 											: String(rec.toothNumber))
 								: "—";
 
-							const defectType = (rec.defectType as WarrantyRemediationOrder["defectType"]) || "custom_defect";
+							const defectType = toWarrantyDefectType(rec.defectType);
 
 							return {
 								id: rec.id,

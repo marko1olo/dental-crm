@@ -11,6 +11,7 @@ import { SignatureSmsBlock } from "./SignatureSmsBlock";
 import { ResponsiveModalSurface } from "../../ui/ResponsiveModalSurface";
 import type { TreatmentPlanSignatureModalProps } from "./types";
 import { useSignatureModalLogic } from "./useSignatureModalLogic";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export const TreatmentPlanSignatureModalView: React.FC<TreatmentPlanSignatureModalProps> = (props) => {
 	const { isOpen, tier, patientName, patientId, planId, onClose, doctorFullName = "Лечащий врач стоматолог", clinicName = "Стоматологическая клиника ДЕНТЕ" } = props;
@@ -25,7 +26,8 @@ export const TreatmentPlanSignatureModalView: React.FC<TreatmentPlanSignatureMod
 			const targetPlanId = planId || tier.tierId || "draft";
 			const verifyUrl = `https://dente.clinic/portal/sign?planId=${encodeURIComponent(targetPlanId)}&patientId=${encodeURIComponent(patientId)}`;
 			return generateQrCodeSvg(verifyUrl, { size: 160 });
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[TreatmentPlanSignatureModalView] Failed to render verification QR SVG", err);
 			return "";
 		}
 	}, [planId, tier?.tierId, patientId]);

@@ -6,6 +6,74 @@ export function hasCartoonEmojis(text: string): boolean {
 	return CARTOON_EMOJI_REGEX.test(text);
 }
 
+interface MockStyle {
+	setProperty(k: string, v: string): void;
+	removeProperty(k: string): void;
+	getPropertyValue(k: string): string;
+	[prop: string]: unknown;
+}
+
+interface MockDomEvent {
+	type: string;
+	target?: MockDomNode;
+	currentTarget?: MockDomNode;
+	[key: string]: unknown;
+}
+
+export interface MockDomNode {
+	nodeType: number;
+	tagName?: string;
+	nodeName?: string;
+	style?: MockStyle;
+	dataset?: Record<string, string>;
+	children?: MockDomNode[];
+	childNodes?: MockDomNode[];
+	attributes?: unknown[];
+	ownerDocument: MockDocument | null;
+	parentNode: MockDomNode | null;
+	textContent: string;
+	nodeValue?: string;
+	_val?: string;
+	disabled?: boolean;
+	value?: string;
+	className?: string;
+	multiple?: boolean;
+	selected?: boolean;
+	appendChild?: (c: MockDomNode) => MockDomNode;
+	insertBefore?: (c: MockDomNode, b: MockDomNode | null) => MockDomNode;
+	removeChild?: (c: MockDomNode) => MockDomNode;
+	addEventListener?: (t: string, fn: EventListener) => void;
+	removeEventListener?: (t: string, fn: EventListener) => void;
+	setAttribute?: (n: string, v: string) => void;
+	getAttribute?: (n: string) => string | null;
+	hasAttribute?: (n: string) => boolean;
+	removeAttribute?: (n: string) => void;
+	dispatchEvent?: (ev: MockDomEvent) => boolean;
+	getBoundingClientRect?: () => { top: number; left: number; right: number; bottom: number; width: number; height: number };
+	focus?: () => void;
+	blur?: () => void;
+	contains?: (other: MockDomNode | null) => boolean;
+	[key: string]: unknown;
+}
+
+interface MockDocument {
+	nodeType: number;
+	createTextNode(text: string): MockDomNode;
+	createComment(): MockDomNode;
+	createElement(tagName: string): MockDomNode;
+	createElementNS(_ns: string, tagName: string): MockDomNode;
+	addEventListener(type: string, fn: EventListener): void;
+	removeEventListener(type: string, fn: EventListener): void;
+	activeElement: MockDomNode | null;
+	body?: MockDomNode;
+	documentElement?: MockDomNode;
+	defaultView?: unknown;
+}
+
+function hasOnClickHandler(val: unknown): val is { onClick: (ev: unknown) => void } {
+	return typeof val === "object" && val !== null && "onClick" in val && typeof (val as { onClick: unknown }).onClick === "function";
+}
+
 // Minimal DOM mock for React client render & createPortal
 export function setupMockDom() {
 	const winListeners: Record<string, EventListener[]> = {};
@@ -14,49 +82,60 @@ export function setupMockDom() {
 	class FakeElement {}
 	class FakeNode {}
 
-	function createMockStyle(): any {
-		const s: any = {
-			setProperty(k: string, v: string) { s[k] = v; },
-			removeProperty(k: string) { delete s[k]; },
-			getPropertyValue(k: string) { return s[k] || ""; },
+	function createMockStyle(): MockStyle {
+		const values: Record<string, string> = {};
+		const s: MockStyle = {
+			setProperty(k: string, v: string) {
+				values[k] = v;
+				s[k] = v;
+			},
+			removeProperty(k: string) {
+				delete values[k];
+				delete s[k];
+			},
+			getPropertyValue(k: string) {
+				return values[k] || "";
+			},
 		};
 		return s;
 	}
 
-	function createMockNode(tagName: string): any {
+	function createMockNode(tagName: string): MockDomNode {
 		const listeners: Record<string, EventListener[]> = {};
 		const attrs: Record<string, string> = {};
-		const children: any[] = [];
-		const node: any = {
+		const children: MockDomNode[] = [];
+		const dataset: Record<string, string> = {};
+		const node: MockDomNode = {
 			nodeType: 1, tagName: tagName.toUpperCase(), nodeName: tagName.toUpperCase(),
-			style: createMockStyle(), dataset: {}, children, childNodes: children,
+			style: createMockStyle(), dataset, children, childNodes: children,
 			attributes: [], ownerDocument: null, parentNode: null, textContent: "",
 			disabled: false, value: "", className: "",
-			appendChild(c: any) { c.parentNode = node; c.ownerDocument = node.ownerDocument; children.push(c); return c; },
-			insertBefore(c: any, b: any) {
+			appendChild(c: MockDomNode) { c.parentNode = node; c.ownerDocument = node.ownerDocument; children.push(c); return c; },
+			insertBefore(c: MockDomNode, b: MockDomNode | null) {
 				c.parentNode = node; c.ownerDocument = node.ownerDocument;
-				const idx = children.indexOf(b);
+				const idx = b ? children.indexOf(b) : -1;
 				if (idx >= 0) children.splice(idx, 0, c); else children.push(c);
 				return c;
 			},
-			removeChild(c: any) { const idx = children.indexOf(c); if (idx >= 0) { children.splice(idx, 1); c.parentNode = null; } return c; },
+			removeChild(c: MockDomNode) { const idx = children.indexOf(c); if (idx >= 0) { children.splice(idx, 1); c.parentNode = null; } return c; },
 			addEventListener(t: string, fn: EventListener) { listeners[t] = listeners[t] || []; listeners[t].push(fn); },
 			removeEventListener(t: string, fn: EventListener) { if (listeners[t]) listeners[t] = listeners[t].filter((l) => l !== fn); },
 			setAttribute(n: string, v: string) {
 				attrs[n] = String(v); if (n === "class") node.className = String(v); if (n === "disabled") node.disabled = true;
-				if (n.startsWith("data-")) node.dataset[n.slice(5).replace(/-([a-z])/g, (_, x) => x.toUpperCase())] = String(v);
+				if (n.startsWith("data-")) dataset[n.slice(5).replace(/-([a-z])/g, (_, x) => x.toUpperCase())] = String(v);
 			},
 			getAttribute: (n: string) => attrs[n] ?? null,
 			hasAttribute: (n: string) => n in attrs,
 			removeAttribute(n: string) { delete attrs[n]; if (n === "disabled") node.disabled = false; },
-			dispatchEvent(ev: any) {
-				for (const fn of listeners[ev.type] || []) fn.call(node, { ...ev, target: node, currentTarget: node });
+			dispatchEvent(ev: MockDomEvent) {
+				for (const fn of listeners[ev.type] || []) fn.call(node, Object.assign({}, ev, { target: node, currentTarget: node }) as unknown as Event);
 				if (ev.type === "click") {
-					let curr = node;
+					let curr: MockDomNode | null = node;
 					while (curr) {
 						const k = Object.keys(curr).find((x) => x.startsWith("__reactProps$"));
-						if (k && curr[k]?.onClick) {
-							curr[k].onClick({ type: "click", preventDefault() {}, stopPropagation() {}, target: node, currentTarget: curr });
+						const reactProps = k ? Reflect.get(curr, k) : undefined;
+						if (hasOnClickHandler(reactProps)) {
+							reactProps.onClick({ type: "click", preventDefault() {}, stopPropagation() {}, target: node, currentTarget: curr });
 							break;
 						}
 						curr = curr.parentNode;
@@ -66,23 +145,23 @@ export function setupMockDom() {
 			},
 			getBoundingClientRect: () => ({ top: 0, left: 0, right: 100, bottom: 44, width: 100, height: 44 }),
 			focus() {}, blur() {},
-			contains: (other: any) => { let c = other; while (c) { if (c === node) return true; c = c.parentNode; } return false; },
+			contains: (other: MockDomNode | null) => { let c: MockDomNode | null = other; while (c) { if (c === node) return true; c = c.parentNode; } return false; },
 		};
 		if (tagName.toUpperCase() === "SELECT") {
 			node.multiple = false;
-			Object.defineProperty(node, "options", { get: () => children.filter((c: any) => c.tagName === "OPTION") });
+			Object.defineProperty(node, "options", { get: () => children.filter((c) => c.tagName === "OPTION") });
 		}
 		if (tagName.toUpperCase() === "OPTION") { node.selected = false; }
 		return node;
 	}
 
-	const doc: any = {
+	const doc: MockDocument = {
 		nodeType: 9,
 		createTextNode(text: string) {
-			const tn: any = { nodeType: 3, _val: String(text ?? ""), get textContent() { return this._val; }, set textContent(v: string) { this._val = String(v ?? ""); }, get nodeValue() { return this._val; }, set nodeValue(v: string) { this._val = String(v ?? ""); }, parentNode: null, ownerDocument: null };
+			const tn: MockDomNode = { nodeType: 3, _val: String(text ?? ""), get textContent() { return this._val ?? ""; }, set textContent(v: string) { this._val = String(v ?? ""); }, get nodeValue() { return this._val ?? ""; }, set nodeValue(v: string) { this._val = String(v ?? ""); }, parentNode: null, ownerDocument: null };
 			return tn;
 		},
-		createComment() { return { nodeType: 8, parentNode: null, ownerDocument: null }; },
+		createComment() { return { nodeType: 8, textContent: "", parentNode: null, ownerDocument: null }; },
 		createElement(tagName: string) { const n = createMockNode(tagName); n.ownerDocument = doc; return n; },
 		createElementNS(_ns: string, tagName: string) { const n = createMockNode(tagName); n.ownerDocument = doc; return n; },
 		addEventListener(type: string, fn: EventListener) { winListeners[type] = winListeners[type] || []; winListeners[type].push(fn); },
@@ -91,21 +170,24 @@ export function setupMockDom() {
 	};
 	const body = createMockNode("body");
 	body.ownerDocument = doc; doc.body = body; doc.documentElement = body;
-	const win: any = {
+	const win = {
 		document: doc, addEventListener(t: string, f: EventListener) { winListeners[t] = winListeners[t] || []; winListeners[t].push(f); },
 		removeEventListener(t: string, f: EventListener) { if (winListeners[t]) winListeners[t] = winListeners[t].filter((l) => l !== f); },
 		HTMLIFrameElement: FakeHTMLIFrameElement, HTMLElement: FakeHTMLElement, Element: FakeElement, Node: FakeNode,
 		getComputedStyle: () => ({ getPropertyValue: () => "" }), setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout,
 	};
 	doc.defaultView = win;
-	(globalThis as any).window = win; (globalThis as any).document = doc;
-	(globalThis as any).HTMLIFrameElement = FakeHTMLIFrameElement; (globalThis as any).HTMLElement = FakeHTMLElement;
-	(globalThis as any).Element = FakeElement; (globalThis as any).Node = FakeNode;
-	(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+	Reflect.set(globalThis, "window", win);
+	Reflect.set(globalThis, "document", doc);
+	Reflect.set(globalThis, "HTMLIFrameElement", FakeHTMLIFrameElement);
+	Reflect.set(globalThis, "HTMLElement", FakeHTMLElement);
+	Reflect.set(globalThis, "Element", FakeElement);
+	Reflect.set(globalThis, "Node", FakeNode);
+	Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 	return { doc, win, body };
 }
 
-export function findNodeByTestId(rootNode: any, testId: string): any {
+export function findNodeByTestId(rootNode: MockDomNode | null, testId: string): MockDomNode | null {
 	if (!rootNode) return null;
 	if (rootNode.getAttribute && rootNode.getAttribute("data-testid") === testId) return rootNode;
 	for (const child of rootNode.childNodes || rootNode.children || []) {
@@ -115,7 +197,7 @@ export function findNodeByTestId(rootNode: any, testId: string): any {
 	return null;
 }
 
-export function collectAllText(node: any): string {
+export function collectAllText(node: MockDomNode | null): string {
 	if (!node) return "";
 	let text = node.textContent || node._val || "";
 	for (const child of node.childNodes || node.children || []) text += ` ${collectAllText(child)}`;

@@ -543,6 +543,33 @@ describe("Wave B5 — OutboundCircuitBreaker, BackgroundGovernor, ProactiveAlert
 			assert.equal(serializedLog.includes("AAHSecretBotToken12345"), false);
 			assert.equal(serializedLog.includes("KEY_SECRET_777"), false);
 			assert.equal(serializedLog.includes("TOK_SECRET_888"), false);
+
+			// Verify execute() classifyResultFailure and direct recordFailure() also redact inline secrets & passwords
+			await registry.execute(
+				"sms_gateway",
+				async () => ({ ok: false }),
+				{
+					failureThreshold: 1,
+					classifyResultFailure: () => ({
+						failed: true,
+						statusCode: 502,
+						reason: "https://svc:Pass999@sms.local/send?password=PW_SECRET_42&access_token=AT_SECRET_55 Authorization: Basic dXNlcjpzZWNyZXQ=",
+					}),
+				},
+			);
+			const smsSnap = registry.getSnapshot("sms_gateway");
+			assert.ok(smsSnap?.lastError);
+			assert.equal(smsSnap.lastError.includes("Pass999"), false);
+			assert.equal(smsSnap.lastError.includes("PW_SECRET_42"), false);
+			assert.equal(smsSnap.lastError.includes("AT_SECRET_55"), false);
+			assert.equal(smsSnap.lastError.includes("dXNlcjpzZWNyZXQ"), false);
+
+			assert.equal(loggedWarnings.length, 2, "Second circuit trip must emit structured warn log");
+			const secondLog = JSON.stringify(loggedWarnings[1]);
+			assert.equal(secondLog.includes("Pass999"), false);
+			assert.equal(secondLog.includes("PW_SECRET_42"), false);
+			assert.equal(secondLog.includes("AT_SECRET_55"), false);
+			assert.equal(secondLog.includes("dXNlcjpzZWNyZXQ"), false);
 		} finally {
 			bindServerLogger(null);
 			globalThis.fetch = prevFetch;

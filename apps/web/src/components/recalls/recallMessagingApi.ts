@@ -1,5 +1,6 @@
 import type { PatientRecallRecord } from "./recallRecordTypes";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import type { RecallInviteRequest, RecallInviteResponse } from "@dental/shared/recalls";
 import {
 	checkNotificationSpamCollision,
@@ -78,22 +79,20 @@ export async function sendRecallCandidateInvite(
 	} catch (parseErr) {
 		clientLogger.warn("[recallMessagingApi] Failed to parse response JSON:", parseErr);
 	}
-	const payload = (
-		raw && typeof raw === "object" && "data" in raw
-			? (raw as { data: Record<string, unknown> }).data
-			: raw
-	) as {
-		ok?: boolean; outboxId?: string; duplicate?: boolean; message?: string; error?: string;
-	};
+	const unwrapped = unwrapApiEnvelope(raw);
+	const payload = isPlainRecord(unwrapped) ? unwrapped : null;
+	const payloadMessage = typeof payload?.message === "string" ? payload.message : undefined;
 	if (!response.ok) {
-		throw new Error(payload.message || `Сервер ответил ошибкой ${response.status}`);
+		throw new Error(payloadMessage || `Сервер ответил ошибкой ${response.status}`);
 	}
 
+	const outboxId = typeof payload?.outboxId === "string" ? payload.outboxId : undefined;
+	const duplicate = typeof payload?.duplicate === "boolean" ? payload.duplicate : undefined;
 	return {
-		ok: Boolean(payload.ok),
-		outboxId: payload.outboxId,
-		duplicate: payload.duplicate,
-		message: payload.message || (payload.duplicate
+		ok: Boolean(payload?.ok),
+		outboxId,
+		duplicate,
+		message: payloadMessage || (duplicate
 			? "Этого пациента уже приглашали в этом месяце — повторное сообщение не отправлено."
 			: "Приглашение поставлено в очередь."),
 	};

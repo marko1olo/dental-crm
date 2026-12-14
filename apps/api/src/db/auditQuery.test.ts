@@ -5,7 +5,6 @@ import { type AuditInsertExecutor, recordAuditEventInDb } from "./auditQuery.js"
 import { auditEvents, organizations, users } from "./schema.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../tests/support/fixtureOrganizations.js";
@@ -14,11 +13,11 @@ function createInsertExecutor(
 	returningRows: Array<typeof auditEvents.$inferSelect>,
 ): AuditInsertExecutor {
 	return {
-		insert: (() => ({
+		insert: () => ({
 			values: () => ({
 				returning: async () => returningRows,
 			}),
-		})) as unknown as AuditInsertExecutor["insert"],
+		}),
 	};
 }
 
@@ -127,61 +126,53 @@ describe("recordAuditEventInDb", () => {
 		const ACTOR_ID = fixtureUuid(NS, 2);
 		const entityId = `doc-${Date.now()}`;
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Audit Query PG Test" })
-					.onConflictDoUpdate({
-						target: organizations.id,
-						set: { name: "Audit Query PG Test" },
-					});
-				await tx
-					.insert(users)
-					.values({
-						id: ACTOR_ID,
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Audit Query PG Test" })
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: { name: "Audit Query PG Test" },
+				});
+			await tx
+				.insert(users)
+				.values({
+					id: ACTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Врач Аудитов",
+					role: "doctor",
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
 						organizationId: ORG_ID,
 						fullName: "Врач Аудитов",
 						role: "doctor",
-					})
-					.onConflictDoUpdate({
-						target: users.id,
-						set: {
-							organizationId: ORG_ID,
-							fullName: "Врач Аудитов",
-							role: "doctor",
-						},
-					});
-
-				const created = await recordAuditEventInDb(
-					ORG_ID,
-					{
-						entityType: "document",
-						entityId,
-						action: "document_issued",
-						reason: "Проверка транзакционной записи",
-						actorUserId: ACTOR_ID,
 					},
-					tx,
-				);
+				});
 
-				assert.strictEqual(created.actorUserId, ACTOR_ID);
+			const created = await recordAuditEventInDb(
+				ORG_ID,
+				{
+					entityType: "document",
+					entityId,
+					action: "document_issued",
+					reason: "Проверка транзакционной записи",
+					actorUserId: ACTOR_ID,
+				},
+				tx,
+			);
 
-				const rows = await tx
-					.select()
-					.from(auditEvents)
-					.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.id, created.id)));
-				assert.strictEqual(rows.length, 1);
-				assert.strictEqual(rows[0]!.actorUserId, ACTOR_ID);
-			});
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				t.skip("PostgreSQL unavailable");
-				return;
-			}
-			throw err;
-		}
+			assert.strictEqual(created.actorUserId, ACTOR_ID);
+
+			const rows = await tx
+				.select()
+				.from(auditEvents)
+				.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.id, created.id)));
+			assert.strictEqual(rows.length, 1);
+			assert.strictEqual(rows[0]!.actorUserId, ACTOR_ID);
+		});
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 });

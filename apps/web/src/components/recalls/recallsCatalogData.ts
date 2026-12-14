@@ -196,9 +196,9 @@ export const ORTHO_AND_RESTORATIVE_CYCLES: Readonly<Partial<Record<RecallCycleTy
 	},
 };
 
-export const RECALL_CYCLE_CATALOG: Readonly<Record<RecallCycleType, RecallCycleDefinition>> = {
-	...(PROPHYLAXIS_RECALL_CYCLES as Record<RecallCycleType, RecallCycleDefinition>),
-	...(ORTHO_AND_RESTORATIVE_CYCLES as Record<RecallCycleType, RecallCycleDefinition>),
+export const RECALL_CYCLE_CATALOG: Readonly<Partial<Record<RecallCycleType, RecallCycleDefinition>>> = {
+	...PROPHYLAXIS_RECALL_CYCLES,
+	...ORTHO_AND_RESTORATIVE_CYCLES,
 };
 
 // ============================================================================

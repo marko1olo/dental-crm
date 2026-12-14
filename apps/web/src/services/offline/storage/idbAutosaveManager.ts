@@ -286,8 +286,8 @@ export function emergencyFlushAllOfflineData(): { draftsSaved: number; mutations
 		if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 			try {
 				emitClinicEvent("desktop:emergency-flush", { draftsSaved, mutationsSaved, timestamp: Date.now() });
-			} catch {
-				// Event dispatching during teardown may be restricted
+			} catch (dispatchErr) {
+				logger.warn("[OfflineStorage] Emergency flush event dispatch skipped during teardown", dispatchErr);
 			}
 		}
 	} catch (err) {

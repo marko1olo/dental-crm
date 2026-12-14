@@ -12,6 +12,7 @@ import type { CanonicalManufacturing5StageItem } from "../../lab/labMath";
 import { calculateDueDateStr, type OrthopedicsChairsidePanelProps } from "./orthopedicsChairsideTypes";
 import type { OrthopedicsChairsideState } from "./useOrthopedicsChairsideState";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { PARTNER_LABS } from "../../lab/dentalLabCatalogData";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -92,11 +93,9 @@ export function useOrthopedicsChairsideActions(
 			dueDate: state.dueDate,
 			patientId: validPatientId,
 			patientName: props.patientName || undefined,
-			priceRub: state.isWarrantyRework ? 0 : state.grossPriceRub,
 			priceKopecks: state.isWarrantyRework ? 0 : toExactKopecks(state.grossPriceKopecks),
 			patientPriceKopecks: state.isWarrantyRework ? 0 : toExactKopecks(state.grossPriceKopecks),
 			amountKopecks: state.isWarrantyRework ? 0 : toExactKopecks(state.grossPriceKopecks),
-			costRub: state.isWarrantyRework && state.warrantyLiabilityType === "lab_defect" ? 0 : state.ztlCostRub,
 			labCostKopecks: state.isWarrantyRework && state.warrantyLiabilityType === "lab_defect" ? 0 : toExactKopecks(state.ztlCostKopecks),
 			isWarrantyRework: state.isWarrantyRework,
 			isWarranty: state.isWarrantyRework,
@@ -115,22 +114,20 @@ export function useOrthopedicsChairsideActions(
 				body: JSON.stringify(labOrderPayload),
 			});
 			if (res.ok) {
-				let json: { data?: { id?: string; orderNumber?: string }; id?: string; orderNumber?: string } | null = null;
+				let rawJson: unknown = null;
 				try {
-					json = (await res.json()) as {
-						data?: { id?: string; orderNumber?: string };
-						id?: string;
-						orderNumber?: string;
-					} | null;
+					rawJson = await res.json();
 				} catch (parseErr) {
 					clientLogger.warn("Lab order response JSON parse failed", {
 						error: String(parseErr),
 					}, { module: "useOrthopedicsChairsideActions" });
 				}
-				const payload = json?.data ?? json;
-				const serverOrderId = payload?.id;
-				const serverOrderNumber = payload?.orderNumber
-					|| (serverOrderId ? `ЗТЛ-${String(serverOrderId).slice(0, 6).toUpperCase()}` : "ЗТЛ");
+				const unwrapped = unwrapApiEnvelope(rawJson);
+				const payload = isPlainRecord(unwrapped) ? unwrapped : null;
+				const serverOrderId = typeof payload?.id === "string" ? payload.id : undefined;
+				const serverOrderNumber =
+					(typeof payload?.orderNumber === "string" && payload.orderNumber ? payload.orderNumber : undefined)
+					|| (serverOrderId ? `ЗТЛ-${serverOrderId.slice(0, 6).toUpperCase()}` : "ЗТЛ");
 				if (serverOrderId) state.setActiveOrderId(serverOrderId);
 				state.setLabOrderSentNumber(serverOrderNumber);
 				showToast(`Наряд ${serverOrderNumber} в ЗТЛ успешно отправлен!`, "success", 3000);

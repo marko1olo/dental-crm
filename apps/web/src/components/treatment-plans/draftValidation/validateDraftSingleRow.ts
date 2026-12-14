@@ -12,6 +12,7 @@ import {
 	validateRubAmountInput,
 } from "../../../rubAmountInput.js";
 import type { DraftPlanRow, PlanItemForApi } from "./planDraftTypes.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export function safeKopecks(
 	value: number | string | null | undefined,
@@ -20,7 +21,8 @@ export function safeKopecks(
 	if (typeof value === "number" && !Number.isFinite(value)) return null;
 	try {
 		return parseKopecks(value);
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[validateDraftSingleRow] Invalid kopecks input", err);
 		return null;
 	}
 }

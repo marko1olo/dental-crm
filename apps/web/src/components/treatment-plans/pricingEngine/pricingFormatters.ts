@@ -1,4 +1,5 @@
-import { type Kopecks, parseKopecks, kopecksToRubles } from "@dental/shared";
+import { type Kopecks, parseKopecks, kopecksToRubles, toExactKopecks } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 /**
  * Разбор денежного значения без исключения посреди отрисовки.
@@ -10,12 +11,13 @@ export function safeKopecks(
 	options: { allowEmptyAsZero?: boolean } = { allowEmptyAsZero: true },
 ): Kopecks | null {
 	if (value === null || value === undefined || value === "") {
-		return options.allowEmptyAsZero ? (0 as Kopecks) : null;
+		return options.allowEmptyAsZero ? toExactKopecks(0) : null;
 	}
 	if (typeof value === "number" && !Number.isFinite(value)) return null;
 	try {
 		return parseKopecks(value);
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[pricingFormatters] Invalid kopecks input", err);
 		return null;
 	}
 }

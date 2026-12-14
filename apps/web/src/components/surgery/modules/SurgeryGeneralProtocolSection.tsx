@@ -16,6 +16,15 @@ import { SurgeryImplantParametersSection, type ToothImplantSpec } from "../Surge
 
 export const FREQUENT_SURGERY_TEETH = [16, 26, 36, 46, 11, 21, 14, 24, 34, 44, 18, 28, 38, 48] as const;
 
+const BONE_DENSITIES: readonly MischBoneDensity[] = ["D1", "D2", "D3", "D4"];
+
+function toBoneDensityOrEmpty(value: string): MischBoneDensity | "" {
+	for (const d of BONE_DENSITIES) {
+		if (d === value) return d;
+	}
+	return "";
+}
+
 export interface SurgeryGeneralProtocolSectionProps {
 	readonly activeScenario: SurgeryScenarioType;
 	readonly scenarioConfig: SurgeryScenarioConfig;
@@ -168,7 +177,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 						/>
 						<select
 							value={boneDensity}
-							onChange={(e) => onSelectBoneDensity?.(e.target.value as MischBoneDensity | "")}
+							onChange={(e) => onSelectBoneDensity?.(toBoneDensityOrEmpty(e.target.value))}
 							aria-label="Плотность кости"
 							className="w-full h-7 px-1.5 text-[11px] rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
 						>

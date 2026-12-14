@@ -11,6 +11,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
 import type { PregnancyTrimester } from "./types";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface AnamnesisDraftPayload {
 	selectedAllergies: Record<string, string>;
@@ -59,7 +60,8 @@ export function loadAnamnesisDraft(storageKey: string): AnamnesisDraftPayload | 
 			customNotes: typeof parsed.customNotes === "string" ? parsed.customNotes : "",
 			updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : undefined,
 		};
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[anamnesisDraftStorage] Failed to parse anamnesis draft", err);
 		return null;
 	}
 }
@@ -74,8 +76,8 @@ export function saveAnamnesisDraft(
 			updatedAt: new Date().toISOString(),
 		};
 		safeLocalStorageSetItem(storageKey, JSON.stringify(toSave));
-	} catch {
-		// Silent safety: QuotaExceeded or disabled localStorage
+	} catch (err) {
+		clientLogger.warn("[anamnesisDraftStorage] Failed to save anamnesis draft", err);
 	}
 }
 
@@ -83,7 +85,7 @@ export function clearAnamnesisDraft(patientId?: string | null): void {
 	try {
 		const key = getAnamnesisStorageKey(patientId);
 		safeLocalStorageRemoveItem(key);
-	} catch {
-		// Silent safety
+	} catch (err) {
+		clientLogger.warn("[anamnesisDraftStorage] Failed to clear anamnesis draft", err);
 	}
 }

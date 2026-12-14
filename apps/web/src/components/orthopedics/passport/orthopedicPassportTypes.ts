@@ -33,11 +33,17 @@ export interface OrthopedicPassportData {
 	readonly canonicalPassport?: ProstheticWarrantyPassport | undefined;
 }
 
+function isCanonicalWarrantyPassport(
+	input: OrthopedicPassportData | ProstheticWarrantyPassport,
+): input is ProstheticWarrantyPassport {
+	return "patientFullName" in input && "doctorFullName" in input;
+}
+
 export function normalizeToOrthopedicPassportData(
 	input: OrthopedicPassportData | ProstheticWarrantyPassport,
 ): OrthopedicPassportData {
-	if ("patientFullName" in input && "doctorFullName" in input) {
-		const p = input as ProstheticWarrantyPassport;
+	if (isCanonicalWarrantyPassport(input)) {
+		const p = input;
 		return {
 			orderNumber: p.orderNumber,
 			passportNumber: p.certificateNumber ? `ГП-${p.certificateNumber}` : `ГП-${p.orderNumber}`,
@@ -61,7 +67,7 @@ export function normalizeToOrthopedicPassportData(
 			canonicalPassport: p,
 		};
 	}
-	return input as OrthopedicPassportData;
+	return input;
 }
 
 export interface OrthopedicPassportA4ModalProps {

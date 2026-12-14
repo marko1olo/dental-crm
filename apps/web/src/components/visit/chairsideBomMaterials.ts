@@ -4,6 +4,7 @@
  */
 
 import { getDefaultBomLinksForService804n } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface ServiceBomMaterial {
 	name: string;
@@ -30,8 +31,8 @@ export function getServiceBomMaterials(
 					unit: l.unit === "шприц_гр" ? "г" : l.unit === "dose" ? "доза" : l.unit || "ед.",
 				}));
 			}
-		} catch {
-			// fallback to heuristics
+		} catch (err) {
+			clientLogger.warn("[chairsideBomMaterials] Failed to resolve default BOM links, falling back to heuristics", err);
 		}
 	}
 

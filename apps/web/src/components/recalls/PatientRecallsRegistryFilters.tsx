@@ -3,6 +3,17 @@ import { LayoutGrid, List, Search, X } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import type { RecallPeriodFilter } from "./patientRecallEngine";
 
+const RECALL_PERIOD_FILTERS: readonly RecallPeriodFilter[] = [
+	"all", "overdue", "this_month", "next_month", "next_30_days",
+];
+
+function toRecallPeriodFilter(value: string): RecallPeriodFilter {
+	for (const f of RECALL_PERIOD_FILTERS) {
+		if (f === value) return f;
+	}
+	return "all";
+}
+
 export interface PatientRecallsRegistryFiltersProps {
 	readonly searchQuery: string;
 	readonly onSearchChange: (q: string) => void;
@@ -61,7 +72,7 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 					className="recall-filter-select w-full sm:w-auto min-w-0"
 					data-testid="period-filter-select"
 					value={selectedPeriod}
-					onChange={(e) => onPeriodChange(e.target.value as RecallPeriodFilter)}
+					onChange={(e) => onPeriodChange(toRecallPeriodFilter(e.target.value))}
 				>
 					<option value="all">Все периоды</option>
 					<option value="overdue">Просрочено</option>

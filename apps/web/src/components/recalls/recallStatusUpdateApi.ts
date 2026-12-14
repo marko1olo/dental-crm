@@ -1,4 +1,5 @@
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 
 export interface RecallStatusUpdateRequest {
 	readonly patientId: string;
@@ -38,21 +39,17 @@ export async function sendRecallCandidateStatusUpdate(
 	} catch (parseErr) {
 		clientLogger.warn("[recallStatusUpdateApi] Failed to parse response JSON:", parseErr);
 	}
-	const payload = (
-		raw && typeof raw === "object" && "data" in raw
-			? (raw as { data: Record<string, unknown> }).data
-			: raw
-	) as {
-		ok?: boolean; patientId?: string; status?: string; updatedAt?: string; message?: string;
-	};
+	const unwrapped = unwrapApiEnvelope(raw);
+	const payload = isPlainRecord(unwrapped) ? unwrapped : null;
+	const payloadMessage = typeof payload?.message === "string" ? payload.message : undefined;
 	if (!response.ok) {
-		throw new Error(payload.message || `Сервер ответил ошибкой ${response.status}`);
+		throw new Error(payloadMessage || `Сервер ответил ошибкой ${response.status}`);
 	}
 	return {
-		ok: Boolean(payload.ok),
-		patientId: payload.patientId ?? params.patientId,
-		status: payload.status ?? params.status,
-		updatedAt: payload.updatedAt ?? new Date().toISOString(),
-		message: payload.message,
+		ok: Boolean(payload?.ok),
+		patientId: typeof payload?.patientId === "string" ? payload.patientId : params.patientId,
+		status: typeof payload?.status === "string" ? payload.status : params.status,
+		updatedAt: typeof payload?.updatedAt === "string" ? payload.updatedAt : new Date().toISOString(),
+		message: payloadMessage,
 	};
 }

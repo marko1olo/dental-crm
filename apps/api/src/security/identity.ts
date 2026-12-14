@@ -7,6 +7,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { apiLogger, safeLogError } from "../observability/logger.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import { clinicalAdminSecret } from "./authSecret.js";
 import { verifyTokenWithKeyRing } from "./keyRing.js";
@@ -81,8 +82,12 @@ export function resolveIdentityFromTokens(
 		try {
 			clinicPayload = clinicToken ? verifyTokenWithKeyRing(clinicToken) : null;
 			staffPayload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
-		} catch {
+		} catch (err) {
 			// Секрет не настроен или невалидный KeyRing в production — токены не принимаем вовсе.
+			apiLogger.debug(
+				{ err: safeLogError(err) },
+				"[identity] Token verification failed during KeyRing resolution",
+			);
 			return identity;
 		}
 

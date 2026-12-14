@@ -5,7 +5,13 @@ import { tenantAlsStorage, transactionStorage } from "./client.js";
 import { type TenantDb, withTenantWriteCtx } from "./rls.js";
 import { auditEvents } from "./schema.js";
 
-export type AuditInsertExecutor = Pick<TenantDb, "insert">;
+export interface AuditInsertExecutor {
+	insert: (table: typeof auditEvents) => {
+		values: (row: typeof auditEvents.$inferInsert) => {
+			returning: () => PromiseLike<Array<typeof auditEvents.$inferSelect>>;
+		};
+	};
+}
 
 const logger = createApiLogger("auditQuery");
 

@@ -1,5 +1,6 @@
 import type { Chair, ClinicMode, Dashboard, StaffMember } from "@dental/shared";
 import { DEMO_CHIEF_DOCTOR } from "../../../components/auth/staffUnlockState";
+import { logger } from "../../../utils/logger";
 import {
 	DEMO_CHAIR_1_ID,
 	DEMO_CHAIR_2_ID,
@@ -52,8 +53,8 @@ export function cacheClinicDashboard(dashboard: Dashboard | null | undefined): v
 				true,
 			);
 		}
-	} catch {
-		// Ограничение хранилища не должно ронять приложение
+	} catch (err) {
+		logger.warn("[OfflineStorage] Failed to cache clinic dashboard", err);
 	}
 }
 
@@ -85,8 +86,8 @@ export function cacheActiveStaffUser(user: unknown): void {
 	if (!user || typeof user !== "object") return;
 	try {
 		safeLocalStorageSetJson(DENTE_CACHED_ACTIVE_STAFF_USER_KEY, user, true);
-	} catch {
-		// ignore
+	} catch (err) {
+		logger.warn("[OfflineStorage] Failed to cache active staff user", err);
 	}
 }
 

@@ -163,7 +163,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 										})();
 										const statusTheme = getStatusTheme(
 											a.status,
-											appointmentLabels as Record<Appointment["status"], string>,
+											appointmentLabels,
 										);
 										const patObj = a.patientId
 											? dashboard?.patients?.find((p) => p.id === a.patientId)

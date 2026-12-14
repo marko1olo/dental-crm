@@ -89,7 +89,7 @@ describe("DocumentsStudioModal & documentsCatalogData Red Team Audit", () => {
 
 	it("3. Zero competitor mentions in rendered DocumentsStudioModal & catalog", () => {
 		const modalHtml = renderToString(
-			<DocumentsStudioModal isOpen={true} onClose={() => {}} patient={mockPatient as any} initialTemplate="intake" />,
+			<DocumentsStudioModal isOpen={true} onClose={() => {}} patient={mockPatient} initialTemplate="intake" />,
 		);
 		const catalogText = JSON.stringify(getDocumentsCatalogData());
 		const competitors = ["stomx", "dentalpro", "ident", "istom"];
@@ -105,7 +105,7 @@ describe("DocumentsStudioModal & documentsCatalogData Red Team Audit", () => {
 			<DocumentsStudioModal
 				isOpen={true}
 				onClose={() => {}}
-				patient={mockPatient as any}
+				patient={mockPatient}
 				initialTemplate="intake"
 			/>,
 		);

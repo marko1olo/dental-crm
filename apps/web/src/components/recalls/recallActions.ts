@@ -99,10 +99,11 @@ export function processVisitForPatientRecalls(
 		const intervalMonths = recall.customIntervalValue && recall.customIntervalValue > 0 ? recall.customIntervalValue : (cycleDef?.defaultIntervalMonths ?? 6);
 		const newDueDate = addCalendarMonthsSafe(visit.visitDate, intervalMonths);
 		const formattedDueDate = formatIsoDateOnly(newDueDate);
+		const dueStatus: RecallContactStatus = "due_now";
 		return {
 			...recall, lastVisitDate: visit.visitDate, dueDate: formattedDueDate,
 			daysOverdue: calculateDaysOverdue(newDueDate, ref), urgencyStatus: resolveUrgencyStatus(newDueDate, ref, false),
-			status: "due_now" as RecallContactStatus,
+			status: dueStatus,
 		};
 	});
 

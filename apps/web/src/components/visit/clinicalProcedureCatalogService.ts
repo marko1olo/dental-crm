@@ -14,6 +14,7 @@ import {
 	loadCanonicalPricelist,
 	type PricelistStudioItem,
 } from "../catalog/pricelistCatalogData";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface ClinicalProcedureService {
 	id: string;
@@ -305,8 +306,8 @@ export function inferProcedureServiceFromStamp(
 					resolvedPrice = matchedPrice;
 				}
 			}
-		} catch {
-			// Мягкий фолбек на эталонный дефолт при ошибках парсинга
+		} catch (err) {
+			clientLogger.warn("[clinicalProcedureCatalogService] Failed to read local pricelist, using default price", err);
 		}
 	}
 

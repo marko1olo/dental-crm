@@ -39,9 +39,11 @@ describe("Surgery Chairside 1-Click Express Protocols & Invoice Dispatch (Mandat
 	});
 
 	it("4. dispatches dente-add-services-to-invoice with valid items and tooth number", () => {
-		let capturedEvent: CustomEvent | null = null;
+		const capturedEvents: CustomEvent[] = [];
 		const listener = (e: Event) => {
-			capturedEvent = e as CustomEvent;
+			if (e instanceof CustomEvent) {
+				capturedEvents.push(e);
+			}
 		};
 
 		if (typeof window !== "undefined") {
@@ -53,9 +55,11 @@ describe("Surgery Chairside 1-Click Express Protocols & Invoice Dispatch (Mandat
 		assert.ok(services.length >= 3, "Complex extraction must provide at least 3 billable services");
 		assert.ok(services.some((s) => s.code === "A16.07.001.002"), "Must include primary extraction code");
 
-		if (capturedEvent) {
-			assert.equal((capturedEvent as any).detail.toothFdi, 48);
-			assert.ok((capturedEvent as any).detail.services.length >= 3);
+		const firstEvent = capturedEvents[0];
+		if (firstEvent && typeof firstEvent.detail === "object" && firstEvent.detail !== null) {
+			const detail = firstEvent.detail;
+			assert.equal("toothFdi" in detail ? detail.toothFdi : undefined, 48);
+			assert.ok("services" in detail && Array.isArray(detail.services) && detail.services.length >= 3);
 		}
 
 		if (typeof window !== "undefined") {

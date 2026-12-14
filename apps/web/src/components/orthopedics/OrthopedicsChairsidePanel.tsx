@@ -2,6 +2,7 @@ import React, { useId, useMemo, useState } from "react";
 import { useOrthopedicsChairsideState } from "./chairside/useOrthopedicsChairsideState";
 import { useOrthopedicsChairsideActions } from "./chairside/useOrthopedicsChairsideActions";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import type { OrthopedicsChairsidePanelProps } from "./chairside/orthopedicsChairsideTypes";
 import { OrthopedicsChairsideTopBar, OrthopedicsChairsideLabOrderBanner, OrthopedicsChairsideFooterBar, type LinkedChairsideLabOrderInfo } from "./OrthopedicsChairsideLabOrderBanner";
@@ -38,28 +39,34 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 					headers: denteClinicalReadHeaders({ "Content-Type": "application/json" }),
 				});
 				if (res.ok) {
-					const json = await res.json();
-					const payload = json?.data ?? json;
-					const p = payload?.passport;
+					const rawJson: unknown = await res.json();
+					const payload = unwrapApiEnvelope(rawJson);
+					const p = isPlainRecord(payload) && isPlainRecord(payload.passport) ? payload.passport : null;
 					if (p) {
+						const orderNum = typeof p.orderNumber === "string" ? p.orderNumber : undefined;
+						const certNum = typeof p.certificateNumber === "string" ? p.certificateNumber : undefined;
+						const warrantyMonths = typeof p.warrantyMonths === "number" ? p.warrantyMonths : undefined;
+						const warrantyYears = typeof p.warrantyYears === "number" ? p.warrantyYears : undefined;
 						setServerPassportData({
-							orderNumber: p.orderNumber,
-							passportNumber: p.certificateNumber || (p.orderNumber ? `ГП-${p.orderNumber}` : undefined),
-							batchLotNumber: p.batchCode,
-							integritySha256: payload?.integritySha256 || p.integritySha256,
-							clinicName: p.clinicName,
-							labName: p.technicianLabName,
-							patientName: p.patientFullName,
-							doctorName: p.doctorFullName,
-							technicianName: p.technicianLabName,
-							issueDate: p.fixationDate,
-							toothFdi: p.toothFdi,
-							constructionName: p.restorationType,
-							material: p.frameworkMaterial,
-							colorVita: p.shade,
-							stumpShade: p.shadeStump,
-							warrantyMonths: p.warrantyMonths,
-							warrantyLabelRu: p.warrantyYears ? `${p.warrantyYears} лет (${p.warrantyMonths} мес.)` : undefined,
+							orderNumber: orderNum,
+							passportNumber: certNum || (orderNum ? `ГП-${orderNum}` : undefined),
+							batchLotNumber: typeof p.batchCode === "string" ? p.batchCode : undefined,
+							integritySha256:
+								(isPlainRecord(payload) && typeof payload.integritySha256 === "string" ? payload.integritySha256 : undefined) ||
+								(typeof p.integritySha256 === "string" ? p.integritySha256 : undefined),
+							clinicName: typeof p.clinicName === "string" ? p.clinicName : undefined,
+							labName: typeof p.technicianLabName === "string" ? p.technicianLabName : undefined,
+							patientName: typeof p.patientFullName === "string" ? p.patientFullName : undefined,
+							doctorName: typeof p.doctorFullName === "string" ? p.doctorFullName : undefined,
+							technicianName: typeof p.technicianLabName === "string" ? p.technicianLabName : undefined,
+							issueDate: typeof p.fixationDate === "string" ? p.fixationDate : undefined,
+							toothFdi: typeof p.toothFdi === "string" ? p.toothFdi : undefined,
+							constructionName: typeof p.restorationType === "string" ? p.restorationType : undefined,
+							material: typeof p.frameworkMaterial === "string" ? p.frameworkMaterial : undefined,
+							colorVita: typeof p.shade === "string" ? p.shade : undefined,
+							stumpShade: typeof p.shadeStump === "string" ? p.shadeStump : undefined,
+							warrantyMonths,
+							warrantyLabelRu: warrantyYears !== undefined ? `${warrantyYears} лет (${warrantyMonths ?? warrantyYears * 12} мес.)` : undefined,
 						});
 					}
 				}
@@ -84,7 +91,7 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 		material: state.selectedMaterial,
 		colorVita: state.selectedShade,
 		constructionType: activePreset?.name ?? "Коронка",
-		priceRub: state.grossPriceRub,
+		patientPriceKopecks: state.isWarrantyRework ? 0 : Number(state.grossPriceKopecks),
 		isWarrantyRework: state.isWarrantyRework,
 	}), [
 		props.initialLabOrder,
@@ -99,7 +106,7 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 		state.selectedMaterial,
 		state.selectedShade,
 		activePreset,
-		state.grossPriceRub,
+		state.grossPriceKopecks,
 		state.isWarrantyRework,
 	]);
 
@@ -141,10 +148,10 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 				fixationType={state.fixationType} onSelectFixationType={state.setFixationType}
 				cementBrand={state.cementBrand} onSelectCementBrand={state.setCementBrand}
 				hasAntagonists={state.hasAntagonists} onToggleAntagonists={state.setHasAntagonists}
-				grossPriceRub={state.grossPriceRub} grossPriceKopecks={state.grossPriceKopecks}
-				ztlCostRub={state.ztlCostRub} ztlCostKopecks={state.ztlCostKopecks}
-				materialsCostRub={state.materialsCostRub} materialsCostKopecks={state.materialsCostKopecks}
-				netMarginRub={state.netMarginRub} netMarginKopecks={state.netMarginKopecks}
+				grossPriceKopecks={state.grossPriceKopecks}
+				ztlCostKopecks={state.ztlCostKopecks}
+				materialsCostKopecks={state.materialsCostKopecks}
+				netMarginKopecks={state.netMarginKopecks}
 				marginPercent={state.marginPercent} dueDate={state.dueDate} onChangeDueDate={state.setDueDate}
 			/>
 			<OrthopedicsVitaShadePicker

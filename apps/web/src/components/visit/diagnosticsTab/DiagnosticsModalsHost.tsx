@@ -20,6 +20,13 @@ import { IntraoralScan3DViewerModal } from "../../radiology/IntraoralScan3DViewe
 import { RadiologyConsultationSplit } from "../../radiology/RadiologyConsultationSplit";
 import type { RadiologyFilmstripItem } from "../../radiology/filmstrip/filmstripTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { clientLogger } from "../../../services/logging/clientLogger";
+
+function readStudyEntityId(study: unknown): string | undefined {
+	if (typeof study !== "object" || study === null || !("id" in study)) return undefined;
+	const rawId = Reflect.get(study, "id");
+	return rawId !== undefined && rawId !== null ? String(rawId) : undefined;
+}
 
 export interface DiagnosticsPatientContext {
 	readonly id?: string | undefined;
@@ -180,8 +187,8 @@ export function DiagnosticsModalsHost({
 												},
 												mode: "smart_append",
 											});
-								} catch {
-									// ignore
+								} catch (err) {
+									clientLogger.warn("[DiagnosticsModalsHost] Failed to emit photo protocol event", err);
 								}
 							}
 						}
@@ -199,15 +206,19 @@ export function DiagnosticsModalsHost({
 					patientCardNumber={activePatient?.cardNumber || activePatient?.medCardNumber}
 					doctorName={dashboard?.activeDoctor?.fullName || ctx?.auth?.currentUser?.name}
 					clinicName={dashboard?.clinicSettings?.profile?.brandName || "Клиника ДЕНТЕ"}
-					initialImages={patientStudies
-						.filter((s) => s.previewUrl || s.viewerUrl)
-						.map((s) => ({
-							imageUrl: (s.previewUrl || s.viewerUrl)!,
-							modalityLabel: s.kind === "cbct" ? "3D КЛКТ" : s.kind === "cephalometric" ? "ТРГ" : "Рентген RVG",
-							dapDoseDgyCm2: (s.effectiveDoseMicrosv || 2) * 0.05,
-							...(s.toothCode ? { toothFdi: s.toothCode } : {}),
-							...(s.capturedAt ? { capturedAt: s.capturedAt } : {}),
-						}))}
+					initialImages={patientStudies.flatMap((s) => {
+						const imageUrl = s.previewUrl || s.viewerUrl;
+						if (!imageUrl) return [];
+						return [
+							{
+								imageUrl,
+								modalityLabel: s.kind === "cbct" ? "3D КЛКТ" : s.kind === "cephalometric" ? "ТРГ" : "Рентген RVG",
+								dapDoseDgyCm2: (s.effectiveDoseMicrosv || 2) * 0.05,
+								...(s.toothCode ? { toothFdi: s.toothCode } : {}),
+								...(s.capturedAt ? { capturedAt: s.capturedAt } : {}),
+							},
+						];
+					})}
 				/>
 			)}
 
@@ -306,10 +317,7 @@ export function DiagnosticsModalsHost({
 					studies={patientStudies}
 					onSelectStudy={(study, launchMode) => {
 						setIsCtSelectorModalOpen(false);
-						const sId =
-							typeof study === "object" && study !== null && "id" in study
-								? String((study as { id: unknown }).id)
-								: undefined;
+						const sId = readStudyEntityId(study);
 						if (launchMode === "crm_window" || launchMode === "standalone_window") {
 							routeOpenCbctPopout({
 								patientId: visitPatientId ?? activePatient?.id,
@@ -321,10 +329,7 @@ export function DiagnosticsModalsHost({
 					}}
 					onOpenCbctStudio={(study) => {
 						setIsCtSelectorModalOpen(false);
-						const sId =
-							typeof study === "object" && study !== null && "id" in study
-								? String((study as { id: unknown }).id)
-								: undefined;
+						const sId = readStudyEntityId(study);
 						routeOpenCbctPopout({
 							patientId: visitPatientId ?? activePatient?.id,
 							patientName: visitPatientName ?? activePatient?.fullName,
@@ -334,10 +339,7 @@ export function DiagnosticsModalsHost({
 					}}
 					onImagesLoaded={(_imageIds, studyMeta) => {
 						setIsCtSelectorModalOpen(false);
-						const mId =
-							typeof studyMeta === "object" && studyMeta !== null && "id" in studyMeta
-								? String((studyMeta as { id: unknown }).id)
-								: undefined;
+						const mId = readStudyEntityId(studyMeta);
 						routeOpenCbctPopout({
 							patientId: visitPatientId ?? activePatient?.id,
 							patientName: visitPatientName ?? activePatient?.fullName,

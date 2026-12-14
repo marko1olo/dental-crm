@@ -253,7 +253,14 @@ describe("Wave 65 (Feature 254): Blank Contract 1-Click Print & Non-blocking Pat
 	it("7. PaidContractRequiredFieldsPanel renders blank contract print button with >= 44px touch target & unlocked state", () => {
 		const html = renderToString(
 			<PaidContractRequiredFieldsPanel
-				review={{ requiredCount: 3, filledCount: 1, missing: ["Паспорт", "Адрес"] } as any}
+				review={{
+					requiredCount: 3,
+					canPrint: true,
+					missing: [
+						{ field: "passport", label: "Паспорт", hint: "серия и номер" },
+						{ field: "address", label: "Адрес", hint: "адрес регистрации" },
+					],
+				}}
 				fieldsBlockTitle="Реквизиты договора"
 				patient={{ fullName: "Тестов Иван" }}
 				doctorName="Доктор Петров"

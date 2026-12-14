@@ -10,6 +10,7 @@ import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
 import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { DentePrintEngine } from "../print/DentePrintEngine";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton } from "../ui/DenteButton";
 import { showToast } from "../GlobalToast";
 import { DentalImplant } from "../icons/DentalIcons";
@@ -251,7 +252,8 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				margin: 1,
 				title: `QR-код паспорта ${data.passportId || ""}`,
 			});
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[ImplantPassportCard] Failed to generate QR SVG", err);
 			return "";
 		}
 	}, [qrVerificationUrl, data.passportId]);
@@ -264,7 +266,8 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				showText: false,
 				barColor: "currentColor",
 			});
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[ImplantPassportCard] Failed to generate Code128 SVG", err);
 			return "";
 		}
 	}, [barcodeRawValue]);

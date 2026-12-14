@@ -33,6 +33,17 @@ export interface LogStaffActionParams {
 	organizationId?: string | undefined;
 }
 
+function cloneDetailsRecord(
+	details: StaffActionDetails | Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+	if (!details) return undefined;
+	const out: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(details)) {
+		out[key] = value;
+	}
+	return out;
+}
+
 export class StaffActionAuditService {
 	/**
 	 * Базовый метод регистрации действия персонала.
@@ -48,14 +59,15 @@ export class StaffActionAuditService {
 				actorUserId: params.actorUserId ?? null,
 				actorRole: params.actorRole ?? null,
 				actorName: params.actorName ?? null,
-				details: params.details as Record<string, unknown> | undefined,
+				details: cloneDetailsRecord(params.details),
 				reason: params.reason ? sanitizeString(params.reason) : null,
 				organizationId: params.organizationId,
 			});
 		} catch (err) {
 			try {
 				clientLogger.warn("[StaffAuditService] Не удалось зафиксировать действие персонала:", err);
-			} catch {
+			} catch (warnErr) {
+				console.warn("[StaffAuditService] Secondary logger failure", warnErr, err);
 				return null;
 			}
 			return null;

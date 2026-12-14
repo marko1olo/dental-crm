@@ -1,3 +1,5 @@
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+
 /**
  * Мандат 8e: Защита от потери клинических фотоснимков при обрыве связи
  */
@@ -12,7 +14,7 @@ export async function savePhotoOfflineDraft(
 		);
 		const reader = new FileReader();
 		reader.onloadend = () => {
-			const base64 = reader.result as string;
+			const base64 = typeof reader.result === "string" ? reader.result : "";
 			if (base64) {
 				void saveOfflineDraft(
 					`photo_attachment_${diaryId}_${Date.now()}`,
@@ -28,7 +30,7 @@ export async function savePhotoOfflineDraft(
 			}
 		};
 		reader.readAsDataURL(blob);
-	} catch {
-		/* non-fatal offline draft */
+	} catch (err) {
+		clientLogger.warn("[savePhotoOfflineDraft] Failed to persist offline photo draft", err);
 	}
 }

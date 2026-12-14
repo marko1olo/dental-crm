@@ -74,7 +74,7 @@ describe("Documents & FNS Tax Inquisitor Verification Suite", () => {
 			<FnsTaxCertificateModal
 				isOpen={true}
 				onClose={() => {}}
-				patient={mockPatient as any}
+				patient={mockPatient}
 				clinicProfileDraft={mockClinic}
 				initialYear={2026}
 				payments={[]}

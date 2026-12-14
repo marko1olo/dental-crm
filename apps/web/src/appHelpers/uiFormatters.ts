@@ -162,15 +162,17 @@ export async function responseErrorMessage(
 	fallback: string,
 ): Promise<string> {
 	try {
-		const payload = (await response.clone().json()) as {
-			error?: unknown;
-			message?: unknown;
-		};
+		const rawPayload: unknown = await response.clone().json();
+		const payload =
+			typeof rawPayload === "object" && rawPayload !== null ? rawPayload : null;
+		const rawMessage =
+			payload && "message" in payload ? payload.message : undefined;
+		const rawError = payload && "error" in payload ? payload.error : undefined;
 		const detail =
-			typeof payload.message === "string"
-				? payload.message
-				: typeof payload.error === "string"
-					? payload.error
+			typeof rawMessage === "string"
+				? rawMessage
+				: typeof rawError === "string"
+					? rawError
 					: null;
 		const operatorDetail = operatorReadableErrorDetail(detail);
 		return operatorDetail

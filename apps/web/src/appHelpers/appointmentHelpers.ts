@@ -19,6 +19,8 @@ import type {
 	AcceptVisitDraftResponse,
 } from "@dental/shared";
 import { buildRuleBasedVisitDraftFromTranscript } from "@dental/shared";
+import { isPlainRecord } from "../lib/apiResponseHandler";
+import { logger } from "../utils/logger";
 import { defaultUiPreferences } from "../utils/preferencesUtils";
 import {
 	defaultAppointmentStartLocal,
@@ -555,10 +557,9 @@ export function appointmentScheduleMissingFields(
 }
 
 export function isVisitNoteForm(value: unknown): value is VisitNoteForm {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<Record<VisitNoteField, unknown>>;
+	if (!isPlainRecord(value)) return false;
 	return visitNoteFieldDefinitions.every(
-		({ key }) => typeof candidate[key] === "string",
+		({ key }) => typeof value[key] === "string",
 	);
 }
 
@@ -574,8 +575,9 @@ export function loadVisitLocalDraft(
 				? safeLocalStorageGetItem(visitLocalDraftKey(visitId))
 				: null);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as Partial<VisitLocalDraft>;
+		const parsed: unknown = JSON.parse(raw);
 		if (
+			!isPlainRecord(parsed) ||
 			parsed.version !== 1 ||
 			parsed.visitId !== visitId ||
 			typeof parsed.savedAt !== "string" ||
@@ -591,8 +593,16 @@ export function loadVisitLocalDraft(
 				safeLocalStorageRemoveItem(visitLocalDraftKey(visitId));
 			return null;
 		}
-		return parsed as VisitLocalDraft;
-	} catch {
+		return {
+			version: 1,
+			visitId,
+			savedAt: parsed.savedAt,
+			transcript: parsed.transcript,
+			selectedSpecialty: parsed.selectedSpecialty,
+			visitNoteForm: parsed.visitNoteForm,
+		};
+	} catch (err) {
+		logger.warn("[appointmentHelpers] Failed to load visit local draft:", err);
 		return null;
 	}
 }
@@ -609,16 +619,15 @@ export function saveVisitLocalDraft(
 }
 
 export function isVisitNoteDraft(value: unknown): value is VisitNoteDraft {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<VisitNoteDraft>;
+	if (!isPlainRecord(value)) return false;
 	return (
-		isNullableString(candidate.complaint) &&
-		isNullableString(candidate.anamnesis) &&
-		isNullableString(candidate.objectiveStatus) &&
-		isNullableString(candidate.diagnosis) &&
-		isNullableString(candidate.treatmentPlan) &&
-		Array.isArray(candidate.warnings) &&
-		candidate.warnings.every((warning) => typeof warning === "string")
+		isNullableString(value.complaint) &&
+		isNullableString(value.anamnesis) &&
+		isNullableString(value.objectiveStatus) &&
+		isNullableString(value.diagnosis) &&
+		isNullableString(value.treatmentPlan) &&
+		Array.isArray(value.warnings) &&
+		value.warnings.every((warning) => typeof warning === "string")
 	);
 }
 

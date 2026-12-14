@@ -131,6 +131,10 @@ export function getCachedRoleMatrixOverrides(
  * 401 — сотрудник не опознан (нет токена), 403 — опознан, но роль не даёт права.
  * Фиксирует аудит-событие попытки доступа (granted/denied) в audit_events.
  */
+function isFastifyRequest(value: unknown): value is FastifyRequest {
+	return typeof value === "object" && value !== null && "headers" in value && "method" in value;
+}
+
 export async function requirePermission(
 	tx: TenantDb,
 	request: FastifyRequest,
@@ -154,16 +158,25 @@ export async function requirePermission(
 	let reply: FastifyReply;
 	let permission: Permission;
 
-	if (typeof third === "string") {
-		request = first as FastifyRequest;
-		reply = second as FastifyReply;
-		permission = third as Permission;
-		tx = fourth as TenantDb | undefined;
+	if (!isFastifyRequest(first)) {
+		if (typeof fourth !== "string" || isFastifyRequest(second) === false || typeof third === "string") {
+			throw new TypeError("Invalid requirePermission(tx, request, reply, permission) arguments");
+		}
+		tx = first;
+		request = second;
+		reply = third;
+		permission = fourth;
 	} else {
-		tx = first as TenantDb;
-		request = second as FastifyRequest;
-		reply = third as FastifyReply;
-		permission = fourth as Permission;
+		if (typeof third !== "string" || typeof fourth === "string") {
+			throw new TypeError("Invalid requirePermission(request, reply, permission, tx?) arguments");
+		}
+		if ("headers" in second) {
+			throw new TypeError("Invalid FastifyReply passed to requirePermission");
+		}
+		request = first;
+		reply = second;
+		permission = third;
+		tx = fourth;
 	}
 
 	const identity = getRequestIdentity(request);

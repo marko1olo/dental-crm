@@ -19,22 +19,23 @@ import ReactDOMServer from "react-dom/server";
 import { PatientHeaderIdentity } from "../../patients/headerModules/PatientHeaderIdentity";
 import { PatientCardModal } from "../../patients/PatientCardModal";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
+import { createTestAppContext, createTestDashboard } from "../../schedule/__tests__/scheduleTestFixtures";
 
 // Cartoon emoji regex targeting pictorial emojis (faces, hands, items) per Mandate 8d
 const CARTOON_EMOJI_REGEX = /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FAFF}]/u;
 
-const mockAppLogic = {
-	dashboard: {
-		patients: [],
-		documents: [],
+const mockAppLogic: Partial<AppLogicContextType> = createTestAppContext({
+	dashboard: createTestDashboard({
 		clinicSettings: {
 			profile: {
 				legalName: 'ООО "ДЕНТЕ КЛИНИКА"',
 			},
 		},
-	},
+		patients: [],
+		documents: [],
+	}),
 	selectedPatient: null,
-} as unknown as AppLogicContextType;
+});
 
 describe("Patient Legal Document Status Badges (SSOT ПП РФ № 736 & 323-ФЗ)", () => {
 	it("1. PatientHeaderIdentity renders 'Договор: Подписан' and 'ИДС: Подписано' when issued", () => {

@@ -294,7 +294,10 @@ async function runLegacyReenteredTenantTx<T>(
 					sql`SELECT set_config('app.current_tenant', ${previousTenant}, true)`,
 				);
 			} catch (err) {
-				void err; // Transaction already aborted; setting dies with it.
+				logger.debug(
+					{ err: safeLogError(err) },
+					"Failed to restore previous tenant GUC on aborted transaction",
+				);
 			}
 		}
 		if (bypassActive) {
@@ -303,7 +306,10 @@ async function runLegacyReenteredTenantTx<T>(
 					sql`SELECT set_config('app.superuser_bypass', 'on', true)`,
 				);
 			} catch (err) {
-				void err; // Outer bypass scope handles cleanup; ignore on aborted tx.
+				logger.debug(
+					{ err: safeLogError(err) },
+					"Failed to restore superuser_bypass GUC on aborted transaction",
+				);
 			}
 		}
 	}
@@ -504,7 +510,10 @@ export async function withSuperuserBypass<T>(
 					sql`SELECT set_config('app.superuser_bypass', 'off', true)`,
 				);
 			} catch (err) {
-				void err; // Cleanup failed, likely because the transaction is aborted. Ignore.
+				logger.debug(
+					{ err: safeLogError(err) },
+					"Failed to reset superuser_bypass GUC on aborted transaction",
+				);
 			}
 		}
 	}

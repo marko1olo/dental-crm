@@ -1,7 +1,31 @@
 import type { RecallCandidate } from "@dental/shared";
 import { addCalendarMonthsSafe, formatIsoDateOnly } from "./recallDateMath";
 import type { PatientRecallRecord } from "./recallRecordTypes";
-import type { RecallCycleType, RecallUrgencyStatus } from "./recallCycleTypes";
+import type { RecallChannel, RecallContactStatus, RecallCycleType, RecallUrgencyStatus } from "./recallCycleTypes";
+
+const RECALL_CHANNELS: readonly RecallChannel[] = ["whatsapp", "telegram", "sms", "phone"];
+
+function toRecallChannel(value: unknown): RecallChannel | undefined {
+	if (typeof value === "string") {
+		for (const ch of RECALL_CHANNELS) {
+			if (ch === value) return ch;
+		}
+	}
+	return undefined;
+}
+
+const RECALL_CONTACT_STATUSES: readonly RecallContactStatus[] = [
+	"due_now", "invited", "scheduled", "completed", "declined", "pending", "contacted",
+];
+
+function toRecallContactStatus(value: unknown): RecallContactStatus {
+	if (typeof value === "string") {
+		for (const st of RECALL_CONTACT_STATUSES) {
+			if (st === value) return st;
+		}
+	}
+	return "due_now";
+}
 
 export function mapRecallCandidateToRecord(candidate: {
 	patientId?: string | null | undefined;
@@ -69,9 +93,7 @@ export function mapRecallCandidateToRecord(candidate: {
 		cycleType = "orthodontic_braces";
 	}
 
-	const validChannel = candidate.lastContactChannel && ["whatsapp", "telegram", "sms", "phone"].includes(candidate.lastContactChannel)
-		? (candidate.lastContactChannel as "whatsapp" | "telegram" | "sms" | "phone")
-		: undefined;
+	const validChannel = toRecallChannel(candidate.lastContactChannel);
 
 	return {
 		id: patientId,
@@ -86,7 +108,7 @@ export function mapRecallCandidateToRecord(candidate: {
 		dueDate,
 		daysOverdue,
 		urgencyStatus,
-		status: (candidate.status as PatientRecallRecord["status"]) ?? "due_now",
+		status: toRecallContactStatus(candidate.status),
 		clinicalNotes: candidate.notes ?? candidate.reason ?? undefined,
 		lastContactChannel: validChannel,
 		historicalRevenueRub: candidate.historicalRevenueRub ?? 0,

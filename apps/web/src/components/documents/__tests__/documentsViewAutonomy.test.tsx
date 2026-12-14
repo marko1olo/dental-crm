@@ -14,14 +14,20 @@ import { describe, it } from "node:test";
 import "../../../../testCssStub.mjs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { documentKindMetadata } from "@dental/shared";
-import { AppLogicProvider } from "../../../contexts/AppLogicContext";
+import { documentKindMetadata, type GeneratedDocument } from "@dental/shared";
+import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
 import {
 	DocumentsView,
 	executeOpenLatestDocumentAutonomy,
 } from "../../../DocumentsView";
 import { TaxDeductionCertificateModal } from "../DocumentsStudioModal";
-import { documentSourceStatusClassNames } from "../../../workspaceUiLabels";
+import { documentActionLabels, documentLabels, documentSourceStatusClassNames } from "../../../workspaceUiLabels";
+import {
+	createTestAppContext,
+	createTestDashboard,
+	createTestPatient,
+	createTestStaffMember,
+} from "../../schedule/__tests__/scheduleTestFixtures";
 
 type MockFn = {
 	(...args: any[]): any;
@@ -94,41 +100,32 @@ function expect(actual: any, customMsg = "") {
 	};
 }
 
-function createMockAppLogic(overrides: Record<string, unknown> = {}) {
-	const labels = {
-		treatment_plan: "План лечения",
-		dental_medical_card_043u: "Карта 043/у",
-		paid_medical_services_contract: "Договор на оказание платных медицинских услуг",
-	};
+function createMockAppLogic(overrides: Partial<AppLogicContextType> = {}): Partial<AppLogicContextType> {
+	const testPatient = createTestPatient({
+		id: "patient-1",
+		fullName: "Иванов Иван Иванович",
+		birthDate: "1988-04-12",
+		phone: "+7 999 111-22-33",
+	});
+	const testDoctor = createTestStaffMember({
+		id: "doc-1",
+		fullName: "Д-р Смирнов Алексей Владимирович",
+		role: "doctor",
+	});
 
-	return {
-		dashboard: {
+	return createTestAppContext({
+		dashboard: createTestDashboard({
 			clinicSettings: {
 				profile: {
 					clinicName: "Стоматология ДЕНТЕ",
 					organizationId: "org-test-1",
 				},
 			},
-			patients: [
-				{
-					id: "patient-1",
-					fullName: "Иванов Иван Иванович",
-					phone: "+7 999 111-22-33",
-				},
-			],
+			patients: [testPatient],
 			serviceCatalog: [],
-		},
-		activeDoctor: {
-			id: "doc-1",
-			fullName: "Д-р Смирнов Алексей Владимирович",
-			role: "doctor",
-		},
-		activePatient: {
-			id: "patient-1",
-			fullName: "Иванов Иван Иванович",
-			birthDate: "1988-04-12",
-			phone: "+7 999 111-22-33",
-		},
+		}),
+		activeDoctor: testDoctor,
+		activePatient: testPatient,
 		activeDocuments: [],
 		activeUsableDocuments: [],
 		activeIssuedPaidContracts: [],
@@ -136,76 +133,27 @@ function createMockAppLogic(overrides: Record<string, unknown> = {}) {
 		eligibleRefundCorrectionPayments: [],
 		eligibleTaxPayments: [],
 		issuedMedicalCopyRequestDocuments: [],
-		patientIntakePregnancyStatusOptions: [],
-		photoVideoMaterialOptions: [],
-		postVisitCareTopicOptions: [],
-		procedureSpecificConsentProcedureOptions: [],
-		taxApplicationDeliveryChannelOptions: [],
-		taxApplicationFormOptions: [],
-		taxApplicationRelationshipOptions: [],
+		selectedEligibleTaxPayments: [],
 		taxDocumentPayerOptions: [],
-		xrayPregnancyStatusOptions: [],
-		xrayStudyTypeOptions: [],
-		selectedDocumentMetadata: documentKindMetadata.dental_medical_card_043u,
 		documentSourceStatusClassNames,
-		structuredPayloadDocumentKinds: new Set(),
-		treatmentAcceptancePlannedTotalRub: () => 0,
-		completedActContractReferenceForUi: () => "",
-		completedActFiscalReceiptLines: () => [],
-		completedActPaidRubValue: () => 0,
-		installmentScheduleBaseDocumentTitleValue: () => "",
-		installmentScheduleInstallmentRows: () => [],
-		installmentSchedulePrepaidRubValue: () => 0,
-		installmentScheduleRemainingRubValue: () => 0,
-		installmentScheduleTotalRubValue: () => 0,
-		minorConsentDiagnosisOrIndicationValue: () => "",
-		minorConsentInterventionScopeValue: () => "",
-		minorConsentPatientBirthDateValue: () => "",
-		minorConsentPatientFullNameValue: () => "",
-		minorRepresentativeFullNameValue: () => "",
-		minorRepresentativeIdentityDocumentValue: () => "",
-		minorRepresentativePhoneValue: () => "",
-		minorRepresentativeRelationshipValue: () => "",
-		paidContractTotalRubValue: () => 0,
-		paymentFiscalReceiptLabelForUi: () => "",
-		paymentInvoiceTotalRubValue: () => 0,
-		paymentReceiptFiscalReceiptLines: () => [],
-		paymentReceiptIssuedByValue: () => "",
-		paymentReceiptPayerBirthDateValue: () => "",
-		paymentReceiptPayerFullNameValue: () => "",
-		paymentReceiptPayerIdentityDocumentValue: () => "",
-		paymentReceiptPayerInnValue: () => "",
-		paymentReceiptPayerRelationshipValue: () => "",
-		plannedServiceLinesForFinancialPayload: () => [],
-		releaseProtectionNote: () => "",
-		treatmentEstimatePatientOrPayerFullNameValue: () => "",
-		treatmentEstimateTotalRubValue: () => 0,
-		treatmentEstimateTreatmentBasisValue: () => "",
-		warrantyLinkedActOrContractValue: () => "",
-		warrantyServiceOrWorkNameValue: () => "",
-		warrantyTeethOrAreaValue: () => "",
-		renderToothRowsEditor: () => null,
-		renderClinicalToothRowsEditor: () => null,
-		documentActionLabels: new Proxy({}, { get: () => "Действие с документом" }) as any,
-		documentLabels: new Proxy(labels, {
-			get: (target: any, prop: string) => target[prop] ?? prop,
-		}) as any,
+		documentActionLabels,
+		documentLabels,
 		documentStatusLabels: {
 			draft: "Черновик",
 			issued: "Выдан",
 			voided: "Аннулирован",
 		},
-		patientName: (_patients: unknown[], id: string) =>
+		patientName: (_patients, id) =>
 			id === "patient-1" ? "Иванов Иван Иванович" : id,
-		formatShortDate: (val: string) => val,
-		formatDateTime: (val: string) => val,
-		money: (val: number) => `${val} ₽`,
+		formatShortDate: (val) => val ?? "",
+		formatDateTime: (val) => val ?? "",
+		money: (val) => `${val ?? 0} ₽`,
 		openIssuedDocumentHtml: vi.fn(),
 		downloadIssuedDocumentPdf: vi.fn(),
 		downloadIssuedDocumentHtml: vi.fn(),
 		createDocument: vi.fn(),
 		...overrides,
-	};
+	});
 }
 
 describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (Mandates 8e, 8k, 8n)", () => {
@@ -216,7 +164,7 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 		});
 
 		const html = renderToStaticMarkup(
-			<AppLogicProvider value={mockContext as any}>
+			<AppLogicProvider value={mockContext}>
 				<DocumentsView />
 			</AppLogicProvider>,
 		);
@@ -311,31 +259,24 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 	});
 
 	it("guarantees min-height 36px on desktop and 44px on touch for toolbar and document cards", () => {
+		const cardDoc: GeneratedDocument = {
+			id: "doc-card-1",
+			organizationId: "org-test-1",
+			patientId: "patient-1",
+			visitId: null,
+			kind: "dental_medical_card_043u",
+			title: documentKindMetadata.dental_medical_card_043u.label,
+			status: "issued",
+			issuedAt: "2026-09-01",
+			totalAmountRub: 5000,
+		};
 		const mockContext = createMockAppLogic({
-			activeDocuments: [
-				{
-					id: "doc-card-1",
-					kind: "dental_medical_card_043u",
-					status: "issued",
-					patientId: "patient-1",
-					issuedAt: "2026-09-01",
-					totalAmountRub: 5000,
-				},
-			],
-			activeUsableDocuments: [
-				{
-					id: "doc-card-1",
-					kind: "dental_medical_card_043u",
-					status: "issued",
-					patientId: "patient-1",
-					issuedAt: "2026-09-01",
-					totalAmountRub: 5000,
-				},
-			],
+			activeDocuments: [cardDoc],
+			activeUsableDocuments: [cardDoc],
 		});
 
 		const html = renderToStaticMarkup(
-			<AppLogicProvider value={mockContext as any}>
+			<AppLogicProvider value={mockContext}>
 				<DocumentsView />
 			</AppLogicProvider>,
 		);

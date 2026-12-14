@@ -1,44 +1,28 @@
 import React from "react";
 import { DollarSign, Calendar } from "lucide-react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { formatKopecksToRub } from "@dental/shared";
 
 export interface ZtlSoloEconomicsCardProps {
-	readonly grossPriceRub?: number | undefined;
 	readonly grossPriceKopecks?: bigint | undefined;
-	readonly ztlCostRub?: number | undefined;
 	readonly ztlCostKopecks?: bigint | undefined;
-	readonly materialsCostRub?: number | undefined;
 	readonly materialsCostKopecks?: bigint | undefined;
-	readonly netMarginRub?: number | undefined;
 	readonly netMarginKopecks?: bigint | undefined;
 	readonly marginPercent: number;
 	readonly dueDate?: string | undefined;
 }
 
 export function ZtlSoloEconomicsCard({
-	grossPriceRub,
-	grossPriceKopecks,
-	ztlCostRub,
-	ztlCostKopecks,
-	materialsCostRub,
-	materialsCostKopecks,
-	netMarginRub,
-	netMarginKopecks,
+	grossPriceKopecks = 2_400_000n,
+	ztlCostKopecks = 750_000n,
+	materialsCostKopecks = 120_000n,
+	netMarginKopecks = 1_530_000n,
 	marginPercent,
 	dueDate,
 }: ZtlSoloEconomicsCardProps) {
-	const effectiveGrossKopecks = grossPriceKopecks !== undefined
-		? grossPriceKopecks
-		: BigInt(rublesToKopecks(grossPriceRub ?? 0));
-	const effectiveZtlKopecks = ztlCostKopecks !== undefined
-		? ztlCostKopecks
-		: BigInt(rublesToKopecks(ztlCostRub ?? 0));
-	const effectiveMaterialsKopecks = materialsCostKopecks !== undefined
-		? materialsCostKopecks
-		: BigInt(rublesToKopecks(materialsCostRub ?? 0));
-	const effectiveNetMarginKopecks = netMarginKopecks !== undefined
-		? netMarginKopecks
-		: BigInt(rublesToKopecks(netMarginRub ?? 0));
+	const effectiveGrossKopecks = grossPriceKopecks;
+	const effectiveZtlKopecks = ztlCostKopecks;
+	const effectiveMaterialsKopecks = materialsCostKopecks;
+	const effectiveNetMarginKopecks = netMarginKopecks;
 
 	return (
 		<div className="mb-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] min-w-0 overflow-hidden" data-testid="solo-economics-section">

@@ -288,8 +288,8 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 					try {
 						sessionStorage.setItem("dente_pending_checkout", JSON.stringify(pendingCheckout));
 						localStorage.setItem("dente_pending_checkout", JSON.stringify(pendingCheckout));
-					} catch {
-						// Safe
+					} catch (storageErr) {
+						logger.warn("[useVisitCompletion] Failed to save pending checkout to storage", storageErr);
 					}
 
 					if (typeof window !== "undefined") {

@@ -4,6 +4,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import type { VisitSpecialtyFocusProps } from "../VisitSpecialtyFocus";
 import { SPECIALTY_DICTIONARY, computePatientAgeYears, formatInvoiceServices } from "./specialtyFocusHelpers";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 	const { isDrawerOpen: propIsDrawerOpen, onToggleDrawer: propOnToggleDrawer, activePatient: propActivePatient, activeDoctor: propActiveDoctor, selectedSpecialty: propSelectedSpecialty, setSelectedSpecialty: propSetSelectedSpecialty } = props;
@@ -63,7 +64,9 @@ export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 		if (typeof context?.appendToTranscript === "function") context.appendToTranscript(`\n\n${text}`);
 		try {
 			emitClinicEvent("soap:apply-protocol", { soap: { treatmentDescription: text }, mode: "smart_append" });
-		} catch { /* ignore */ }
+		} catch (err) {
+			clientLogger.warn("[useSpecialtyFocusState] Failed to emit soap protocol event", err);
+		}
 	};
 
 	const handleAddToInvoice = (services: unknown) => {
@@ -73,7 +76,9 @@ export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 			if (formatted.length > 0) {
 				emitClinicEvent("billing:add-services-to-invoice", { toothNumber: activeTooth ? Number(activeTooth) || activeTooth : undefined, toothCode: activeTooth ? String(activeTooth) : undefined, services: formatted });
 			}
-		} catch { /* ignore */ }
+		} catch (err) {
+			clientLogger.warn("[useSpecialtyFocusState] Failed to emit invoice services event", err);
+		}
 	};
 
 	const currentSpecialtyLabel = (selectedSpecialty && ((SPECIALTY_DICTIONARY as Record<string, string>)[selectedSpecialty] || specialtyLabels[selectedSpecialty])) || selectedSpecialty || "Терапия";

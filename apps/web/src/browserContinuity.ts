@@ -2,6 +2,7 @@ import {
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "./lib/safeLocalStorage";
+import { clientLogger } from "./services/logging/clientLogger";
 export type BrowserContinuityRegistrationState =
 	| "unsupported"
 	| "not_registered"
@@ -53,11 +54,6 @@ export type BrowserContinuityStatus = {
 	warnings: string[];
 };
 
-type BrowserFileAccessWindow = Window & {
-	showDirectoryPicker?: unknown;
-	showOpenFilePicker?: unknown;
-};
-
 type BrowserStorageManagerWithOpfs = StorageManager & {
 	getDirectory?: unknown;
 };
@@ -99,7 +95,8 @@ export async function browserIndexedDbWritable(): Promise<boolean> {
 		idb.close();
 		window.indexedDB.deleteDatabase("test-dente-db-support");
 		idbWorks = true;
-	} catch (_e) {
+	} catch (err) {
+		clientLogger.warn("[browserContinuity] Browser storage availability check failed", err);
 		idbWorks = false;
 	}
 	return idbWorks;
@@ -130,17 +127,14 @@ export async function inspectBrowserContinuity(): Promise<BrowserContinuityStatu
 	const indexedDbSupported = await browserIndexedDbWritable();
 	const cacheStorageSupported =
 		typeof window !== "undefined" && "caches" in window;
-	const fileAccessWindow =
-		typeof window !== "undefined" ? (window as BrowserFileAccessWindow) : null;
 	const directoryPickerSupported =
-		typeof fileAccessWindow?.showDirectoryPicker === "function";
+		typeof window !== "undefined" && typeof Reflect.get(window, "showDirectoryPicker") === "function";
 	const filePickerSupported =
-		typeof fileAccessWindow?.showOpenFilePicker === "function";
-	const storageManager =
-		typeof navigator !== "undefined" && navigator.storage
-			? (navigator.storage as BrowserStorageManagerWithOpfs)
-			: null;
-	const opfsSupported = typeof storageManager?.getDirectory === "function";
+		typeof window !== "undefined" && typeof Reflect.get(window, "showOpenFilePicker") === "function";
+	const opfsSupported =
+		typeof navigator !== "undefined" &&
+		Boolean(navigator.storage) &&
+		typeof Reflect.get(navigator.storage, "getDirectory") === "function";
 	const serviceWorkerSupported =
 		typeof navigator !== "undefined" && "serviceWorker" in navigator;
 	let serviceWorkerControlled = false;
@@ -157,7 +151,8 @@ export async function inspectBrowserContinuity(): Promise<BrowserContinuityStatu
 			else if (registration?.installing)
 				serviceWorkerRegistrationState = "installing";
 			else serviceWorkerRegistrationState = "not_registered";
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[browserContinuity] Service worker registration probe failed", err);
 			serviceWorkerRegistrationState = "error";
 			warnings.push("Проверка работы без сети недоступна");
 		}
@@ -175,7 +170,8 @@ export async function inspectBrowserContinuity(): Promise<BrowserContinuityStatu
 				typeof navigator.storage.persisted === "function"
 					? await navigator.storage.persisted()
 					: null;
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[browserContinuity] Storage estimate probe failed", err);
 			warnings.push("Оценка хранилища браузера недоступна");
 		}
 	}

@@ -22,6 +22,9 @@ import {
 } from "@dental/shared";
 import { sanitizeZodIssuesToFieldErrors, type ApiFieldIssue } from "@dental/shared/errors";
 import { z } from "zod";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("outboxUpcasterRegistry");
 
 export type SyncUpcasterEntityKind = SyncMutationEntityKind | "invoice" | "tooth_state";
 
@@ -101,6 +104,10 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isSupportedUpcasterEntityKind(value: string): value is SyncUpcasterEntityKind {
+	return SUPPORTED_UPCASTER_ENTITY_KINDS.some((k) => k === value);
+}
+
 function normalizeSurfacesToken(raw: unknown): string[] | undefined {
 	if (Array.isArray(raw)) {
 		const cleaned = raw
@@ -152,10 +159,10 @@ export class OutboxUpcasterRegistry {
 	public listRegisteredEntityKinds(): SyncUpcasterEntityKind[] {
 		const kinds = new Set<SyncUpcasterEntityKind>();
 		for (const key of Object.keys(this.stepsByEntity)) {
-			kinds.add(key as SyncUpcasterEntityKind);
+			if (isSupportedUpcasterEntityKind(key)) kinds.add(key);
 		}
 		for (const key of Object.keys(this.validatorsByEntity)) {
-			kinds.add(key as SyncUpcasterEntityKind);
+			if (isSupportedUpcasterEntityKind(key)) kinds.add(key);
 		}
 		return Array.from(kinds);
 	}
@@ -303,6 +310,10 @@ export class OutboxUpcasterRegistry {
 				currentVersion = step.toVersion;
 				hops++;
 			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), entityKind, fromVersion: currentVersion },
+					"[OutboxUpcasterRegistry] Upcaster execution failed, quarantining payload",
+				);
 				return {
 					ok: false,
 					quarantine: true,

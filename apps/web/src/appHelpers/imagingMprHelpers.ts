@@ -27,12 +27,20 @@ import {
 import { logger } from "../utils/logger";
 import { showToast } from "../components/GlobalToast";
 import { actionFailureToast } from "../lib/panelStateText";
+import { isPlainRecord } from "../lib/apiResponseHandler";
 import {
 	offlineDraftOrganizationKey,
 	normalizedLocalOrganizationId,
 	sensitiveLocalDraftRetentionMs,
 	isOptionValue,
 } from "./uiFormatters.js";
+
+function extractErrorStatus(err: unknown): number | null {
+	if (typeof err === "object" && err !== null && "status" in err && typeof err.status === "number") {
+		return err.status;
+	}
+	return null;
+}
 import {
 	openSpeechChunkDb,
 	speechChunkIndexedDbAvailable,
@@ -116,16 +124,15 @@ export function resolveMprWorkbenchProjection(
 export function normalizeMprWorkbenchState(
 	value: unknown,
 ): MprWorkbenchState | null {
-	if (!value || typeof value !== "object") return null;
-	const source = value as Partial<MprWorkbenchState>;
+	if (!isPlainRecord(value)) return null;
 	if (
-		!isMprProjection(source.projection) ||
-		!isMprWindowPreset(source.windowPreset)
+		!isMprProjection(value.projection) ||
+		!isMprWindowPreset(value.windowPreset)
 	)
 		return null;
-	const axisDeg = Number(source.axisDeg);
-	const slabMm = Number(source.slabMm);
-	const sliceIndex = Number(source.sliceIndex ?? 0);
+	const axisDeg = Number(value.axisDeg);
+	const slabMm = Number(value.slabMm);
+	const sliceIndex = Number(value.sliceIndex ?? 0);
 	if (
 		!Number.isFinite(axisDeg) ||
 		!Number.isFinite(slabMm) ||
@@ -133,13 +140,13 @@ export function normalizeMprWorkbenchState(
 	)
 		return null;
 	return {
-		projection: source.projection,
+		projection: value.projection,
 		axisDeg: clampMprAxisDeg(axisDeg),
 		slabMm: clampMprSlabMm(slabMm),
 		sliceIndex: clampMprSliceIndex(sliceIndex, 100000),
-		windowPreset: source.windowPreset,
-		crosshair: source.crosshair !== false,
-		linkedPlanes: source.linkedPlanes !== false,
+		windowPreset: value.windowPreset,
+		crosshair: value.crosshair !== false,
+		linkedPlanes: value.linkedPlanes !== false,
 	};
 }
 
@@ -156,10 +163,12 @@ export function loadLocalMprWorkbenchDraftFromLocalStorage(
 				? safeLocalStorageGetItem(mprWorkbenchLocalKey(seriesKey))
 				: null);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as MprWorkbenchLocalDraft;
+		const parsed: unknown = JSON.parse(raw);
 		if (
-			parsed?.version !== 1 ||
+			!isPlainRecord(parsed) ||
+			parsed.version !== 1 ||
 			parsed.seriesKey !== seriesKey ||
+			typeof parsed.clientSavedAt !== "string" ||
 			!parsed.clientSavedAt
 		)
 			return null;
@@ -172,7 +181,7 @@ export function loadLocalMprWorkbenchDraftFromLocalStorage(
 			return null;
 		}
 		const state = normalizeMprWorkbenchState(parsed.state);
-		return state ? { ...parsed, state } : null;
+		return state ? { version: 1, seriesKey, clientSavedAt: parsed.clientSavedAt, state } : null;
 	} catch (error) {
 		logger.warn(error);
 		return null;
@@ -197,7 +206,8 @@ export function saveLocalMprWorkbenchDraftToLocalStorage(
 			} satisfies MprWorkbenchLocalDraft),
 		);
 		return true;
-	} catch {
+	} catch (err) {
+		logger.warn("[imagingMprHelpers] Failed to save local MPR workbench draft to localStorage:", err);
 		return false;
 	}
 }
@@ -206,19 +216,18 @@ export function normalizeMprWorkbenchDraft(
 	value: unknown,
 	seriesKey: string,
 ): MprWorkbenchLocalDraft | null {
-	if (!value || typeof value !== "object") return null;
-	const parsed = value as Partial<MprWorkbenchLocalDraft>;
+	if (!isPlainRecord(value)) return null;
 	if (
-		parsed?.version !== 1 ||
-		parsed.seriesKey !== seriesKey ||
-		typeof parsed.clientSavedAt !== "string"
+		value.version !== 1 ||
+		value.seriesKey !== seriesKey ||
+		typeof value.clientSavedAt !== "string"
 	)
 		return null;
-	if (!localSavedAtFresh(parsed.clientSavedAt, sensitiveLocalDraftRetentionMs))
+	if (!localSavedAtFresh(value.clientSavedAt, sensitiveLocalDraftRetentionMs))
 		return null;
-	const state = normalizeMprWorkbenchState(parsed.state);
+	const state = normalizeMprWorkbenchState(value.state);
 	return state
-		? { version: 1, seriesKey, state, clientSavedAt: parsed.clientSavedAt }
+		? { version: 1, seriesKey, state, clientSavedAt: value.clientSavedAt }
 		: null;
 }
 
@@ -254,7 +263,7 @@ export async function readLocalMprWorkbenchDraftFromIndexedDb(
 			showToast(
 				actionFailureToast(
 					"Не удалось удалить черновик MPR",
-					(err as { status?: number })?.status ?? null,
+					extractErrorStatus(err),
 				),
 				"error",
 			);
@@ -339,7 +348,7 @@ export async function migrateLocalMprWorkbenchDraftFromLocalStorage(
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения черновика MPR",
-				(err as { status?: number })?.status ?? null,
+				extractErrorStatus(err),
 			),
 			"error",
 		);
@@ -382,7 +391,8 @@ export async function loadLocalMprWorkbenchDraft(
 			seriesKey,
 			organizationId,
 		);
-	} catch {
+	} catch (err) {
+		logger.warn("[imagingMprHelpers] Failed to load MPR draft from browser store, falling back to localStorage:", err);
 		return loadLocalMprWorkbenchDraftFromLocalStorage(
 			seriesKey,
 			organizationId,
@@ -412,8 +422,9 @@ export async function saveLocalMprWorkbenchDraft(
 					safeLocalStorageRemoveItem(mprWorkbenchLocalKey(seriesKey));
 			}
 			return true;
-		} catch {
+		} catch (err) {
 			// Keep MPR recovery available on restricted browsers.
+			logger.warn("[imagingMprHelpers] Failed to save MPR draft to browser store, falling back to localStorage:", err);
 		}
 	}
 	return saveLocalMprWorkbenchDraftToLocalStorage(

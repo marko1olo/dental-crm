@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { DentalCrown } from "../components/icons/DentalIcons";
 import { DenteButton } from "../components/ui/DenteButton";
+import { isPlainRecord } from "../lib/apiResponseHandler";
 import { clientLogger } from "../services/logging/clientLogger";
 
 interface PublicWarrantyItem {
@@ -59,7 +60,8 @@ function formatDateRu(isoStr?: string | null): string {
 			month: "long",
 			year: "numeric",
 		});
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[PublicWarrantyVerificationPage] Failed to format warranty date", err);
 		return isoStr;
 	}
 }
@@ -90,14 +92,32 @@ export function PublicWarrantyVerificationPage({
 			let parsedJson: { message?: string; certificate?: PublicWarrantyCertificate } | null = null;
 			try {
 				const raw: unknown = await res.json();
-				if (raw && typeof raw === "object") {
-					const obj = raw as { message?: unknown; certificate?: unknown };
-					const certCandidate =
-						obj.certificate && typeof obj.certificate === "object"
-							? (obj.certificate as PublicWarrantyCertificate)
-							: undefined;
+				if (isPlainRecord(raw)) {
+					const certCandidate = isPlainRecord(raw.certificate)
+						? {
+								certificateNumber: typeof raw.certificate.certificateNumber === "string" ? raw.certificate.certificateNumber : "",
+								status: typeof raw.certificate.status === "string" ? raw.certificate.status : "unknown",
+								clinicName: typeof raw.certificate.clinicName === "string" ? raw.certificate.clinicName : "",
+								...(typeof raw.certificate.clinicLegalName === "string" ? { clinicLegalName: raw.certificate.clinicLegalName } : {}),
+								...(typeof raw.certificate.clinicPhone === "string" ? { clinicPhone: raw.certificate.clinicPhone } : {}),
+								...(typeof raw.certificate.clinicAddress === "string" ? { clinicAddress: raw.certificate.clinicAddress } : {}),
+								...(typeof raw.certificate.clinicWebsite === "string" ? { clinicWebsite: raw.certificate.clinicWebsite } : {}),
+								warrantyMonths: typeof raw.certificate.warrantyMonths === "number" ? raw.certificate.warrantyMonths : 0,
+								serviceLifeMonths: typeof raw.certificate.serviceLifeMonths === "number" ? raw.certificate.serviceLifeMonths : 0,
+								issuedAt: typeof raw.certificate.issuedAt === "string" ? raw.certificate.issuedAt : "",
+								expiresAt: typeof raw.certificate.expiresAt === "string" ? raw.certificate.expiresAt : "",
+								...(typeof raw.certificate.nextRecallDate === "string" || raw.certificate.nextRecallDate === null
+									? { nextRecallDate: raw.certificate.nextRecallDate }
+									: {}),
+								...(Array.isArray(raw.certificate.items) ? { items: raw.certificate.items.filter(isPlainRecord) } : {}),
+								integritySha256: typeof raw.certificate.integritySha256 === "string" ? raw.certificate.integritySha256 : "",
+								...(typeof raw.certificate.notes === "string" || raw.certificate.notes === null
+									? { notes: raw.certificate.notes }
+									: {}),
+						  }
+						: undefined;
 					parsedJson = {
-						...(typeof obj.message === "string" ? { message: obj.message } : {}),
+						...(typeof raw.message === "string" ? { message: raw.message } : {}),
 						...(certCandidate ? { certificate: certCandidate } : {}),
 					};
 				}
@@ -119,6 +139,7 @@ export function PublicWarrantyVerificationPage({
 				setCertificate(null);
 			}
 		} catch (err) {
+			clientLogger.warn("[PublicWarrantyVerificationPage] Network error verifying warranty", err);
 			setError("Ошибка сети при проверке гарантийного сертификата. Повторите попытку позже.");
 			setCertificate(null);
 		} finally {

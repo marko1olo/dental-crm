@@ -1,6 +1,7 @@
 import React from "react";
 import { showToast } from "../GlobalToast";
 import { useVisitStore } from "../../store/visitStore";
+import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	CLINICAL_PRESETS,
 	CLINICAL_SOAP_PRESETS,
@@ -60,7 +61,11 @@ export const ClinicalQuickPresetsBar: React.FC<ClinicalQuickPresetsBarProps> = (
 
 	const handleToothSelect = (t: number) => {
 		setLocalTooth(t);
-		try { useVisitStore.getState().setActiveToothNumber(t); } catch { /* test env */ }
+		try {
+			useVisitStore.getState().setActiveToothNumber(t);
+		} catch (err) {
+			clientLogger.warn("[ClinicalQuickPresetsBar] Failed to sync active tooth in store", err);
+		}
 		onSelectActiveTooth?.(t);
 	};
 

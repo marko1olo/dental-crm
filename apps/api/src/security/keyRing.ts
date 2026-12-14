@@ -23,7 +23,7 @@ import {
 	registerAuthSecretResetHook,
 } from "./authSecret.js";
 import { namedDevelopmentModeActive } from "./bypass.js";
-import { createApiLogger } from "../observability/logger.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { verifyToken, signToken } from "../utils/cryptoHelper.js";
 
 const logger = createApiLogger("keyRing");
@@ -624,7 +624,11 @@ function decryptLegacyVaultHexEnvelope(
 				"utf8",
 			);
 		} catch (err) {
-			attemptFailures += err instanceof Error ? 1 : 1;
+			attemptFailures += 1;
+			logger.debug(
+				{ err: safeLogError(err), attemptFailures },
+				"[keyRing] Legacy enc:v1 key attempt failed",
+			);
 		}
 	}
 	throw new KeyRingCryptoError(

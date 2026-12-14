@@ -84,7 +84,8 @@ export async function getOfflineQueueMetrics(): Promise<OfflineQueueMetrics> {
 				tx.onerror = () => reject(tx.error ?? new Error("Failed to get metrics"));
 			});
 		});
-	} catch {
+	} catch (err) {
+		logger.warn("[OfflineStorage] Failed to read queue metrics from IDB, falling back to localStorage", err);
 		const list = getLocalStorageMutations();
 		for (const m of list) {
 			if (m.status === "pending") pendingCount++;
@@ -148,8 +149,8 @@ export async function getStorageEstimate(): Promise<StorageEstimateInfo> {
 				usageFormatted: formatBytesHuman(usage),
 				isWarning: percentUsed > 80,
 			};
-		} catch {
-			// fallback
+		} catch (err) {
+			logger.warn("[OfflineStorage] navigator.storage.estimate failed", err);
 		}
 	}
 

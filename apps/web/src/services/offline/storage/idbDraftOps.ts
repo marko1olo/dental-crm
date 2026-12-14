@@ -368,7 +368,8 @@ export async function listOfflineDrafts(filter?: {
 				return true;
 			})
 			.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
-	} catch {
+	} catch (err) {
+		logger.warn("[OfflineStorage] IDB listOfflineDrafts failed, falling back to localStorage", err);
 		const list: OfflineDraft[] = Array.from(inMemoryDraftsMap.values());
 		if (typeof window !== "undefined" && window.localStorage) {
 			try {
@@ -382,8 +383,8 @@ export async function listOfflineDrafts(filter?: {
 						}
 					}
 				}
-			} catch {
-				// ignore
+			} catch (lsErr) {
+				logger.warn("[OfflineStorage] localStorage draft fallback scan failed", lsErr);
 			}
 		}
 		return list

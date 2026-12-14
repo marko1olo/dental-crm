@@ -7,6 +7,7 @@ import {
 	flushPendingOfflineDrafts,
 	saveVisitDraft,
 } from "../../../services/offline/offlineStorage";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 interface UseVisitSaveUnloadFlushParams {
 	isMountedRef: MutableRefObject<boolean>;
@@ -78,8 +79,8 @@ export function useVisitSaveUnloadFlush(params: UseVisitSaveUnloadFlushParams): 
 							clientSavedAt: new Date().toISOString(),
 						});
 						navigator.sendBeacon(`/api/visits/${effVisitId}/draft/autosave`, new Blob([beaconPayload], { type: "application/json" }));
-					} catch {
-						// Ignored safely
+					} catch (err) {
+						clientLogger.warn("[useVisitSaveUnloadFlush] sendBeacon autosave failed on unload", err);
 					}
 				}
 			}

@@ -40,6 +40,17 @@ function isPlainRecord(val: unknown): val is Record<string, unknown> {
 	return typeof val === "object" && val !== null && !Array.isArray(val);
 }
 
+const BONE_DENSITIES: readonly MischBoneDensity[] = ["D1", "D2", "D3", "D4"];
+
+function toMischBoneDensity(val: unknown): MischBoneDensity | null {
+	if (typeof val === "string") {
+		for (const d of BONE_DENSITIES) {
+			if (d === val) return d;
+		}
+	}
+	return null;
+}
+
 export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const {
 		isOpen, onClose,
@@ -215,16 +226,18 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 					if (passport.lengthMm) setLengthMm(Number(passport.lengthMm));
 					if (passport.torqueNcm) setTorqueNcm(Number(passport.torqueNcm));
 					if (passport.baselineIsq) setIsqValue(Number(passport.baselineIsq));
-					if (typeof passport.boneDensityClass === "string" && ["D1", "D2", "D3", "D4"].includes(passport.boneDensityClass)) {
-						setBoneDensity(passport.boneDensityClass as MischBoneDensity);
+					const passportBoneDensity = toMischBoneDensity(passport.boneDensityClass);
+					if (passportBoneDensity) {
+						setBoneDensity(passportBoneDensity);
 					}
 				}
 				if (resolvedBrandName) setSelectedBrand(resolvedBrandName);
 				if (matched.implantDiameterMm != null && Number(matched.implantDiameterMm) > 0) setDiameterMm(Number(matched.implantDiameterMm));
 				if (matched.implantLengthMm != null && Number(matched.implantLengthMm) > 0) setLengthMm(Number(matched.implantLengthMm));
 				if (matched.finalInsertionTorqueNcm != null && Number(matched.finalInsertionTorqueNcm) > 0) setTorqueNcm(Number(matched.finalInsertionTorqueNcm));
-				if (typeof matched.boneDensityClass === "string" && ["D1", "D2", "D3", "D4"].includes(matched.boneDensityClass)) {
-					setBoneDensity(matched.boneDensityClass as MischBoneDensity);
+				const matchedBoneDensity = toMischBoneDensity(matched.boneDensityClass);
+				if (matchedBoneDensity) {
+					setBoneDensity(matchedBoneDensity);
 				}
 				if (matched.lotNumber) setLotNumber(String(matched.lotNumber));
 				if (matched.serialNumber) setSerialNumber(String(matched.serialNumber));

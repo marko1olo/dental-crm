@@ -72,7 +72,8 @@ class ClientLoggerService {
 		if (data !== undefined) {
 			try {
 				sanitizedData = sanitizePayload(data);
-			} catch {
+			} catch (err) {
+				console.warn("[clientLogger] Failed to sanitize log payload", err);
 				sanitizedData = "[UNSANITIZABLE_DATA]";
 			}
 		}
@@ -100,8 +101,8 @@ class ClientLoggerService {
 		for (const listener of this.logListeners) {
 			try {
 				listener(entry);
-			} catch {
-				// Ignore listener errors to protect main thread
+			} catch (err) {
+				console.warn("[clientLogger] Log listener threw error", err);
 			}
 		}
 
@@ -145,8 +146,8 @@ class ClientLoggerService {
 		for (const listener of this.networkListeners) {
 			try {
 				listener(fullEntry);
-			} catch {
-				// Ignore listener errors
+			} catch (err) {
+				console.warn("[clientLogger] Network listener threw error", err);
 			}
 		}
 
@@ -345,8 +346,8 @@ class ClientLoggerService {
 				OFFLINE_STAFF_AUDIT_STORAGE_KEY,
 				JSON.stringify(this.offlineStaffAuditBuffer.slice(-300)),
 			);
-		} catch {
-			// Ignore quota exceeded or storage disabled
+		} catch (err) {
+			console.warn("[clientLogger] Failed to persist offline staff audit buffer", err);
 		}
 	}
 
@@ -515,14 +516,26 @@ class ClientLoggerService {
 					usageBytes: usage,
 					percentUsed: quota > 0 ? Number(((usage / quota) * 100).toFixed(1)) : 0,
 				};
-			} catch {
-				// Ignore storage estimate failure
+			} catch (err) {
+				this.warn("[clientLogger] navigator.storage.estimate failed", err, { module: "ClientLogger" });
 			}
 		}
 
-		const navConnection = typeof navigator !== "undefined"
-			? (navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string; rtt?: number } }).connection
-			: undefined;
+		const rawConn =
+			typeof navigator !== "undefined" && "connection" in navigator
+				? Reflect.get(navigator, "connection")
+				: undefined;
+		let navConnection: { downlink?: number | undefined; effectiveType?: string | undefined; rtt?: number | undefined } | undefined;
+		if (typeof rawConn === "object" && rawConn !== null) {
+			const dl = Reflect.get(rawConn, "downlink");
+			const et = Reflect.get(rawConn, "effectiveType");
+			const rttVal = Reflect.get(rawConn, "rtt");
+			navConnection = {
+				downlink: typeof dl === "number" ? dl : undefined,
+				effectiveType: typeof et === "string" ? et : undefined,
+				rtt: typeof rttVal === "number" ? rttVal : undefined,
+			};
+		}
 
 		return {
 			appName: "DENTE Dental CRM",
@@ -561,7 +574,8 @@ class ClientLoggerService {
 		let jsonString: string;
 		try {
 			jsonString = JSON.stringify(sanitizePayload(report), null, 2);
-		} catch {
+		} catch (err) {
+			this.warn("[clientLogger] Failed to serialize diagnostic report", err, { module: "ClientLogger" });
 			jsonString = JSON.stringify({
 				error: "Failed to serialize complete diagnostic report",
 				generatedAt: new Date().toISOString(),

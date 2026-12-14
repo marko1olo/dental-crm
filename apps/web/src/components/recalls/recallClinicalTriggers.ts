@@ -312,43 +312,53 @@ export function evaluateMultiRecallChannels(clinicalData: PatientClinicalStatusI
 	const isPeriodontal = (clinicalData.maxPocketDepthMm !== undefined && clinicalData.maxPocketDepthMm >= 4) || clinicalData.hasBleedingOnProbing === true;
 	const cleaningDate = clinicalData.lastCleaningDate ?? lastDate;
 
-	if (isPeriodontal) {
-		const trig = calculatePeriodontalRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 3);
-		triggers.push({ ...trig, channelId: "hygiene_periodontal" });
-	} else {
-		const trig = calculateHygieneRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 6);
-		triggers.push({ ...trig, channelId: "hygiene_periodontal" });
-	}
+	const hygieneTrigger: ClinicalRecallTriggerInfo & { channelId: ClinicalRecallChannelId } = isPeriodontal
+		? { ...calculatePeriodontalRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 3), channelId: "hygiene_periodontal" }
+		: { ...calculateHygieneRecallTrigger(cleaningDate, clinicalData.customHygieneMonths ?? 6), channelId: "hygiene_periodontal" };
+	triggers.push(hygieneTrigger);
 	activeChannels.push("hygiene_periodontal");
 
 	const hasImplants = clinicalData.hasImplants || (clinicalData.implantsCount !== undefined && clinicalData.implantsCount > 0) || clinicalData.implantSurgeryDate !== undefined;
+	let implantTrigger: (ClinicalRecallTriggerInfo & { channelId: ClinicalRecallChannelId }) | undefined;
 	if (hasImplants || clinicalData.hasCrownsOrVeneers || clinicalData.hasProsthetics) {
-		const trig = calculateImplantProstheticRecallTrigger(clinicalData.implantSurgeryDate ?? lastDate, clinicalData.customImplantMonths ?? (hasImplants ? 6 : 12));
-		triggers.push({ ...trig, channelId: "implant_monitoring" });
+		implantTrigger = {
+			...calculateImplantProstheticRecallTrigger(clinicalData.implantSurgeryDate ?? lastDate, clinicalData.customImplantMonths ?? (hasImplants ? 6 : 12)),
+			channelId: "implant_monitoring",
+		};
+		triggers.push(implantTrigger);
 		activeChannels.push("implant_monitoring");
 	}
 
 	const hasOrtho = clinicalData.hasBraces || clinicalData.hasAligners || clinicalData.hasOrthodonticAppliance;
+	let orthoTrigger: (ClinicalRecallTriggerInfo & { channelId: ClinicalRecallChannelId }) | undefined;
 	if (hasOrtho) {
-		const trig = calculateOrthoActivationRecallTrigger(clinicalData.lastOrthoAdjustmentDate ?? lastDate, clinicalData.customOrthoWeeks ?? (clinicalData.hasAligners ? 6 : 4));
-		triggers.push({ ...trig, channelId: "orthodontic_activation" });
+		orthoTrigger = {
+			...calculateOrthoActivationRecallTrigger(clinicalData.lastOrthoAdjustmentDate ?? lastDate, clinicalData.customOrthoWeeks ?? (clinicalData.hasAligners ? 6 : 4)),
+			channelId: "orthodontic_activation",
+		};
+		triggers.push(orthoTrigger);
 		activeChannels.push("orthodontic_activation");
 	}
 
 	const isChild = clinicalData.isChildUnder14 === true || (clinicalData.age !== undefined && clinicalData.age < 14);
+	let pediatricTrigger: (ClinicalRecallTriggerInfo & { channelId: ClinicalRecallChannelId }) | undefined;
 	if (isChild) {
-		const trig = calculatePediatricRecallTrigger(clinicalData.lastPediatricVisitDate ?? lastDate, (clinicalData.customPediatricMonths === 4 ? 4 : 3) as 3 | 4);
-		triggers.push({ ...trig, channelId: "pediatric_prophylaxis" });
+		const pediatricInterval: 3 | 4 = clinicalData.customPediatricMonths === 4 ? 4 : 3;
+		pediatricTrigger = {
+			...calculatePediatricRecallTrigger(clinicalData.lastPediatricVisitDate ?? lastDate, pediatricInterval),
+			channelId: "pediatric_prophylaxis",
+		};
+		triggers.push(pediatricTrigger);
 		activeChannels.push("pediatric_prophylaxis");
 	}
 
-	let primaryTrigger = triggers[0]!;
-	if (isChild && triggers.some((t) => t.channelId === "pediatric_prophylaxis")) {
-		primaryTrigger = triggers.find((t) => t.channelId === "pediatric_prophylaxis")!;
-	} else if (hasOrtho && triggers.some((t) => t.channelId === "orthodontic_activation")) {
-		primaryTrigger = triggers.find((t) => t.channelId === "orthodontic_activation")!;
-	} else if (hasImplants && triggers.some((t) => t.channelId === "implant_monitoring")) {
-		primaryTrigger = triggers.find((t) => t.channelId === "implant_monitoring")!;
+	let primaryTrigger: ClinicalRecallTriggerInfo = hygieneTrigger;
+	if (isChild && pediatricTrigger) {
+		primaryTrigger = pediatricTrigger;
+	} else if (hasOrtho && orthoTrigger) {
+		primaryTrigger = orthoTrigger;
+	} else if (hasImplants && implantTrigger) {
+		primaryTrigger = implantTrigger;
 	}
 
 	return { triggers, activeChannels, hasMultipleRecalls: triggers.length > 1, primaryTrigger };

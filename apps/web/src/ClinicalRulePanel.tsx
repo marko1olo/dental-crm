@@ -13,10 +13,17 @@
  * ответ не пришёл.
  */
 
-import type { Dashboard, StaffRole } from "@dental/shared";
+import {
+	clinicalRuleEvaluationSchema,
+	clinicalRuleSummarySchema,
+	type Dashboard,
+	type StaffRole,
+} from "@dental/shared";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
+import { isPlainRecord } from "./lib/apiResponseHandler";
+import { clientLogger } from "./services/logging/clientLogger";
 
 type ClinicalRuleEvaluation = Dashboard["clinicalRuleEvaluations"][number];
 type ClinicalRuleSeverity = ClinicalRuleEvaluation["severity"];
@@ -111,7 +118,7 @@ export function ClinicalRulePanel({
 }: ClinicalRulePanelProps) {
 	const appLogic = useAppLogicContext();
 	const auth = appLogic?.auth;
-	const dashboard = appLogic?.dashboard as Dashboard | null | undefined;
+	const dashboard = appLogic?.dashboard;
 
 	const [liveEvaluations, setLiveEvaluations] = useState<
 		ClinicalRuleEvaluation[] | null
@@ -216,7 +223,8 @@ export function ClinicalRulePanel({
 							enforceBlockers,
 						}),
 					});
-				} catch {
+				} catch (fetchErr) {
+					clientLogger.warn("[ClinicalRulePanel] Network error evaluating clinical rules", fetchErr);
 					setEvaluateError(
 						"Нет связи с сервером клиники: пересчёт клинических правил не выполнен.",
 					);
@@ -226,13 +234,11 @@ export function ClinicalRulePanel({
 				let payload: unknown = null;
 				try {
 					payload = await response.json();
-				} catch {
+				} catch (parseErr) {
+					clientLogger.warn("[ClinicalRulePanel] Non-JSON clinical rules evaluate response", parseErr);
 					payload = null;
 				}
-				const body =
-					payload && typeof payload === "object"
-						? (payload as Record<string, unknown>)
-						: null;
+				const body = isPlainRecord(payload) ? payload : null;
 				const serverMessage =
 					body && typeof body.message === "string" ? body.message : null;
 
@@ -244,23 +250,23 @@ export function ClinicalRulePanel({
 					response.status === 400 &&
 					body &&
 					(body.code === "ClinicalRuleBlocker" ||
-						body.error === "ClinicalRuleBlocker") &&
-					body.evaluation &&
-					typeof body.evaluation === "object"
+						body.error === "ClinicalRuleBlocker")
 				) {
-					const blocker = body.evaluation as ClinicalRuleEvaluation;
-					const list = [blocker];
-					setLiveEvaluations(list);
-					setLiveSummary(
-						summarizeEvaluations(
-							list,
-							dashboard?.clinicalRuleSummary?.activeRules ?? 0,
-						),
-					);
-					setLiveAt(new Date().toISOString());
-					setEvaluateError(serverMessage ?? blocker.message);
-					setEvaluateNotice(null);
-					return;
+					const parsedBlocker = clinicalRuleEvaluationSchema.safeParse(body.evaluation);
+					if (parsedBlocker.success) {
+						const list = [parsedBlocker.data];
+						setLiveEvaluations(list);
+						setLiveSummary(
+							summarizeEvaluations(
+								list,
+								dashboard?.clinicalRuleSummary?.activeRules ?? 0,
+							),
+						);
+						setLiveAt(new Date().toISOString());
+						setEvaluateError(serverMessage ?? parsedBlocker.data.message);
+						setEvaluateNotice(null);
+						return;
+					}
 				}
 
 				if (!response.ok) {
@@ -268,16 +274,19 @@ export function ClinicalRulePanel({
 					return;
 				}
 
-				const nextEvaluations = Array.isArray(body?.evaluations)
-					? (body?.evaluations as ClinicalRuleEvaluation[])
-					: [];
-				const nextSummary =
-					body?.summary && typeof body.summary === "object"
-						? (body.summary as ClinicalRuleSummary)
-						: summarizeEvaluations(
-								nextEvaluations,
-								dashboard?.clinicalRuleSummary?.activeRules ?? 0,
-							);
+				const rawEvals = Array.isArray(body?.evaluations) ? body.evaluations : [];
+				const nextEvaluations: ClinicalRuleEvaluation[] = [];
+				for (const item of rawEvals) {
+					const parsed = clinicalRuleEvaluationSchema.safeParse(item);
+					if (parsed.success) nextEvaluations.push(parsed.data);
+				}
+				const parsedSummary = clinicalRuleSummarySchema.safeParse(body?.summary);
+				const nextSummary = parsedSummary.success
+					? parsedSummary.data
+					: summarizeEvaluations(
+							nextEvaluations,
+							dashboard?.clinicalRuleSummary?.activeRules ?? 0,
+						);
 				setLiveEvaluations(nextEvaluations);
 				setLiveSummary(nextSummary);
 				setLiveAt(new Date().toISOString());

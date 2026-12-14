@@ -8,10 +8,7 @@
 import {
 	calculateMarginPercentFromKopecks,
 	DENTAL_LAB_CONSTRUCTIONS,
-	formatKopecksToRub,
-	kopecksToRubles,
 	multiplyKopecks,
-	rublesToKopecks,
 	toExactKopecks,
 	VITA_CLASSICAL_PLUS_BLEACH_PALETTE,
 } from "@dental/shared";
@@ -84,11 +81,9 @@ export interface StandardZtlPreset {
 	readonly description: string;
 	readonly warrantyMonths: number;
 	readonly warrantyLabelRu: string;
-	readonly pricePatientRub: number;
 	readonly pricePatientKopecks: number | bigint;
-	readonly costZtlRub: number;
 	readonly amountKopecks: number | bigint;
-	readonly costMaterialsRub: number;
+	readonly costMaterialsKopecks: number | bigint;
 	readonly turnaroundBusinessDays: number;
 	readonly fixationType: FixationTypeId;
 	readonly hasAntagonists: boolean;
@@ -97,13 +92,9 @@ export interface StandardZtlPreset {
 
 export interface OrthopedicEconomicsCalculation {
 	readonly unitsCount: number;
-	readonly grossPriceRub: number;
 	readonly grossPriceKopecks: bigint;
-	readonly ztlCostRub: number;
 	readonly ztlCostKopecks: bigint;
-	readonly materialsCostRub: number;
 	readonly materialsCostKopecks: bigint;
-	readonly netMarginRub: number;
 	readonly netMarginKopecks: bigint;
 	readonly marginPercent: number;
 }
@@ -222,10 +213,8 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		description: "Монолитный диоксид циркония многослойной градиентной прозрачности",
 		warrantyMonths: 60, warrantyLabelRu: "5 лет",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks,
-		pricePatientRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks),
-		costZtlRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks),
 		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks,
-		costMaterialsRub: 1200,
+		costMaterialsKopecks: 120_000,
 		turnaroundBusinessDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
 		fixationType: "cement", hasAntagonists: true,
 	},
@@ -235,10 +224,8 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		description: "Прессованная дисиликатная стеклокерамика высокой эстетики для фронта",
 		warrantyMonths: 36, warrantyLabelRu: "3 года",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultPatientPriceKopecks,
-		pricePatientRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultPatientPriceKopecks),
-		costZtlRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultZtlCostKopecks),
 		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultZtlCostKopecks,
-		costMaterialsRub: 1300,
+		costMaterialsKopecks: 130_000,
 		turnaroundBusinessDays: DENTAL_LAB_CONSTRUCTIONS.crown_emax.standardTurnaroundDays,
 		fixationType: "cement", hasAntagonists: true,
 	},
@@ -247,11 +234,9 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		constructionType: "veneer", badge: "Винир керамика",
 		description: "Микропротезирование зоны улыбки с минимальным препарированием эмали",
 		warrantyMonths: 36, warrantyLabelRu: "3 года",
-		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultPatientPriceKopecks + 200000,
-		pricePatientRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultPatientPriceKopecks + 200000),
-		costZtlRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultZtlCostKopecks + 50000),
-		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultZtlCostKopecks + 50000,
-		costMaterialsRub: 1500,
+		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultPatientPriceKopecks + 200_000,
+		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultZtlCostKopecks + 50_000,
+		costMaterialsKopecks: 150_000,
 		turnaroundBusinessDays: 6, fixationType: "cement", hasAntagonists: true,
 	},
 	{
@@ -260,10 +245,8 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		description: "Мостовидный протез из диоксида циркония с промывным седловидным пространством",
 		warrantyMonths: 60, warrantyLabelRu: "5 лет",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks * 2,
-		pricePatientRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks * 2),
-		costZtlRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks * 2),
 		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks * 2,
-		costMaterialsRub: 2200,
+		costMaterialsKopecks: 220_000,
 		turnaroundBusinessDays: 7, fixationType: "cement", hasAntagonists: true,
 	},
 	{
@@ -272,10 +255,8 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		description: "Классическая металлокерамика на биосовместимом CoCr каркасе",
 		warrantyMonths: 24, warrantyLabelRu: "2 года",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.defaultPatientPriceKopecks,
-		pricePatientRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.defaultPatientPriceKopecks),
-		costZtlRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.defaultZtlCostKopecks),
 		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.defaultZtlCostKopecks,
-		costMaterialsRub: 1100,
+		costMaterialsKopecks: 110_000,
 		turnaroundBusinessDays: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.standardTurnaroundDays,
 		fixationType: "cement", hasAntagonists: true,
 	},
@@ -284,7 +265,7 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		constructionType: "temporary_crown", badge: "PMMA фрез.",
 		description: "Фрезерованная провизорная коронка на период интеграции и моделирования десны",
 		warrantyMonths: 6, warrantyLabelRu: "6 месяцев (провизорная)",
-		pricePatientKopecks: 500000, pricePatientRub: 5000, costZtlRub: 1500, amountKopecks: 150000, costMaterialsRub: 600,
+		pricePatientKopecks: 500_000, amountKopecks: 150_000, costMaterialsKopecks: 60_000,
 		turnaroundBusinessDays: 2, fixationType: "cement", hasAntagonists: true,
 	},
 	{
@@ -293,10 +274,8 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		description: "Дуговой съемный протез с опорно-удерживающими кламмерами или замками",
 		warrantyMonths: 24, warrantyLabelRu: "2 года",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.defaultPatientPriceKopecks,
-		pricePatientRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.clasp_denture.defaultPatientPriceKopecks),
-		costZtlRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.clasp_denture.defaultZtlCostKopecks),
 		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.defaultZtlCostKopecks,
-		costMaterialsRub: 2500,
+		costMaterialsKopecks: 250_000,
 		turnaroundBusinessDays: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.standardTurnaroundDays,
 		fixationType: "clasp", hasAntagonists: true,
 	},
@@ -305,7 +284,7 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		constructionType: "all_on_4", badge: "All-on-4",
 		description: "Несъемная конструкция на 4 имплантатах с винтовой фиксацией на мультиюнитах",
 		warrantyMonths: 120, warrantyLabelRu: "10 лет",
-		pricePatientKopecks: 18000000, pricePatientRub: 180000, costZtlRub: 55000, amountKopecks: 5500000, costMaterialsRub: 8500,
+		pricePatientKopecks: 18_000_000, amountKopecks: 5_500_000, costMaterialsKopecks: 850_000,
 		turnaroundBusinessDays: 14, fixationType: "screw", hasAntagonists: true,
 	},
 ] as const;
@@ -324,19 +303,13 @@ export function calculateOrthopedicEconomics(presetId: string, count: number = 1
 		id: "zirconia",
 		name: "Коронка диоксид циркония",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks,
-		pricePatientRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks),
-		costZtlRub: kopecksToRubles(DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks),
 		amountKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks,
-		costMaterialsRub: 1200,
+		costMaterialsKopecks: 120_000,
 	};
 	const preset = getZtlPresetById(presetId) ?? fallbackPreset;
-	const unitPriceKopecks = toExactKopecks(
-		preset.pricePatientKopecks ?? rublesToKopecks(preset.pricePatientRub),
-	);
-	const unitZtlCostKopecks = toExactKopecks(
-		preset.amountKopecks ?? rublesToKopecks(preset.costZtlRub),
-	);
-	const unitMaterialsKopecks = rublesToKopecks(preset.costMaterialsRub);
+	const unitPriceKopecks = toExactKopecks(preset.pricePatientKopecks);
+	const unitZtlCostKopecks = toExactKopecks(preset.amountKopecks);
+	const unitMaterialsKopecks = toExactKopecks(preset.costMaterialsKopecks);
 
 	const grossPriceKopecks = BigInt(multiplyKopecks(unitPriceKopecks, safeCount));
 	const ztlCostKopecks = BigInt(multiplyKopecks(unitZtlCostKopecks, safeCount));
@@ -346,10 +319,6 @@ export function calculateOrthopedicEconomics(presetId: string, count: number = 1
 		? grossPriceKopecks - totalCostsKopecks
 		: 0n;
 
-	const grossPriceRub = kopecksToRubles(grossPriceKopecks);
-	const ztlCostRub = kopecksToRubles(ztlCostKopecks);
-	const materialsCostRub = kopecksToRubles(materialsCostKopecks);
-	const netMarginRub = kopecksToRubles(netMarginKopecks);
 	const marginPercent = calculateMarginPercentFromKopecks(
 		netMarginKopecks,
 		grossPriceKopecks,
@@ -358,13 +327,9 @@ export function calculateOrthopedicEconomics(presetId: string, count: number = 1
 
 	return {
 		unitsCount: safeCount,
-		grossPriceRub,
 		grossPriceKopecks,
-		ztlCostRub,
 		ztlCostKopecks,
-		materialsCostRub,
 		materialsCostKopecks,
-		netMarginRub,
 		netMarginKopecks,
 		marginPercent,
 	};

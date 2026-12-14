@@ -258,58 +258,66 @@ export function redactedDicomDownloadWarnings(warnings: string[]): string[] {
 export function redactedDicomViewerToolStateBundleForDownload(
 	bundle: DicomViewerToolStateBundleResponse,
 ): DicomViewerToolStateBundleResponse {
-	const clone = (typeof structuredClone === "function"
-		? structuredClone(bundle)
-		: JSON.parse(JSON.stringify(bundle))) as DicomViewerToolStateBundleResponse;
-	clone.seriesRef.firstFilePath = redactedLocalDicomDownloadPath(
-		clone.seriesRef.firstFilePath,
-	);
-	clone.viewports = clone.viewports.map((viewport) => ({
-		...viewport,
-		referencedImageId: redactedDicomDownloadReferenceId(
-			viewport.referencedImageId,
-		),
-	}));
-	clone.annotations = clone.annotations.map((annotation) => ({
-		...annotation,
-		referencedImageId: redactedDicomDownloadReferenceId(
-			annotation.referencedImageId,
-		),
-		warnings: redactedDicomDownloadWarnings(annotation.warnings),
-	}));
-	clone.warnings = uniqueDicomDownloadWarnings([
-		...redactedDicomDownloadWarnings(clone.warnings),
-		dicomDownloadRedactionWarning,
-	]).slice(0, 16);
-	return clone;
+	return {
+		...bundle,
+		seriesRef: {
+			...bundle.seriesRef,
+			firstFilePath: redactedLocalDicomDownloadPath(
+				bundle.seriesRef.firstFilePath,
+			),
+		},
+		viewports: bundle.viewports.map((viewport) => ({
+			...viewport,
+			referencedImageId: redactedDicomDownloadReferenceId(
+				viewport.referencedImageId,
+			),
+		})),
+		annotations: bundle.annotations.map((annotation) => ({
+			...annotation,
+			referencedImageId: redactedDicomDownloadReferenceId(
+				annotation.referencedImageId,
+			),
+			warnings: redactedDicomDownloadWarnings(annotation.warnings),
+		})),
+		warnings: uniqueDicomDownloadWarnings([
+			...redactedDicomDownloadWarnings(bundle.warnings),
+			dicomDownloadRedactionWarning,
+		]).slice(0, 16),
+	};
 }
 
 export function redactedDicomWorkbenchManifestForDownload(
 	manifest: DicomViewerWorkbenchManifestResponse,
 ): DicomViewerWorkbenchManifestResponse {
-	const clone = (typeof structuredClone === "function"
-		? structuredClone(manifest)
-		: JSON.parse(JSON.stringify(manifest))) as DicomViewerWorkbenchManifestResponse;
-	clone.toolStateBundle = redactedDicomViewerToolStateBundleForDownload(
-		clone.toolStateBundle,
-	);
-	clone.launchManifest.viewerUrl = redactedLocalDicomDownloadPath(
-		clone.launchManifest.viewerUrl,
-	);
-	clone.warnings = uniqueDicomDownloadWarnings([
-		...redactedDicomDownloadWarnings(clone.warnings),
-		dicomDownloadRedactionWarning,
-	]).slice(0, 16);
-	clone.readiness.warnings = redactedDicomDownloadWarnings(
-		clone.readiness.warnings,
-	);
-	clone.renderCachePlan.warnings = redactedDicomDownloadWarnings(
-		clone.renderCachePlan.warnings,
-	);
-	clone.launchManifest.warnings = redactedDicomDownloadWarnings(
-		clone.launchManifest.warnings,
-	);
-	return clone;
+	return {
+		...manifest,
+		toolStateBundle: redactedDicomViewerToolStateBundleForDownload(
+			manifest.toolStateBundle,
+		),
+		launchManifest: {
+			...manifest.launchManifest,
+			viewerUrl: redactedLocalDicomDownloadPath(
+				manifest.launchManifest.viewerUrl,
+			),
+			warnings: redactedDicomDownloadWarnings(
+				manifest.launchManifest.warnings,
+			),
+		},
+		warnings: uniqueDicomDownloadWarnings([
+			...redactedDicomDownloadWarnings(manifest.warnings),
+			dicomDownloadRedactionWarning,
+		]).slice(0, 16),
+		readiness: {
+			...manifest.readiness,
+			warnings: redactedDicomDownloadWarnings(manifest.readiness.warnings),
+		},
+		renderCachePlan: {
+			...manifest.renderCachePlan,
+			warnings: redactedDicomDownloadWarnings(
+				manifest.renderCachePlan.warnings,
+			),
+		},
+	};
 }
 
 export function dicomWorkbenchManifestHasRedactedSource(

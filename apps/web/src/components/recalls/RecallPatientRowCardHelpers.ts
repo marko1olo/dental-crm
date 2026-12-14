@@ -1,3 +1,5 @@
+import { clientLogger } from "../../services/logging/clientLogger";
+
 export function getRecommendedProcedureTitle(cycleType: string): string {
 	switch (cycleType) {
 		case "implant_monitoring":
@@ -24,7 +26,8 @@ export function formatVisitDate(dateStr?: string): string {
 		const d = new Date(dateStr);
 		if (Number.isNaN(d.getTime())) return dateStr;
 		return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
-	} catch {
+	} catch (err) {
+		clientLogger.warn("Failed to format recall visit date", err, { module: "RecallPatientRowCardHelpers" });
 		return dateStr;
 	}
 }

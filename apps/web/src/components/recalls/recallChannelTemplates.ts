@@ -55,10 +55,14 @@ export function generateWhatsAppRecallMessage(candidate: PatientRecallRecord, op
 		campaign: `recall_${candidate.cycleType}`,
 	});
 	const template = WHATSAPP_TEMPLATES[candidate.cycleType] || WHATSAPP_TEMPLATES.standard_prophylaxis;
-	const intervalDescription = cycleDef.intervalUnit === "weeks" ? `${cycleDef.defaultIntervalValue} нед.` : `${cycleDef.defaultIntervalValue} мес.`;
+	const intervalDescription = cycleDef
+		? cycleDef.intervalUnit === "weeks"
+			? `${cycleDef.defaultIntervalValue} нед.`
+			: `${cycleDef.defaultIntervalValue} мес.`
+		: "6 мес.";
 	const vars: RecallTemplateVariables = {
 		patientFirstName: firstName, patientFullName: candidate.fullName, doctorName, clinicName,
-		serviceName: cycleDef.title, lastVisitDateFormatted: candidate.lastVisitDate, dueDateFormatted: candidate.dueDate,
+		serviceName: cycleDef?.title ?? "Плановый профилактический осмотр", lastVisitDateFormatted: candidate.lastVisitDate, dueDateFormatted: candidate.dueDate,
 		intervalDescription, bookingUrl, phone: candidate.phone || "",
 	};
 	return interpolateRecallTemplate(template, vars);
@@ -82,10 +86,14 @@ export function generateSmsRecallMessage(candidate: PatientRecallRecord, options
 		campaign: `recall_sms_${candidate.cycleType}`,
 	});
 	const template = SMS_TEMPLATES[candidate.cycleType] || SMS_TEMPLATES.standard_prophylaxis;
-	const intervalDescription = cycleDef.intervalUnit === "weeks" ? `${cycleDef.defaultIntervalValue} нед.` : `${cycleDef.defaultIntervalValue} мес.`;
+	const intervalDescription = cycleDef
+		? cycleDef.intervalUnit === "weeks"
+			? `${cycleDef.defaultIntervalValue} нед.`
+			: `${cycleDef.defaultIntervalValue} мес.`
+		: "6 мес.";
 	const vars: RecallTemplateVariables = {
 		patientFirstName: firstName, patientFullName: candidate.fullName, doctorName, clinicName,
-		serviceName: cycleDef.shortTitle, lastVisitDateFormatted: candidate.lastVisitDate, dueDateFormatted: candidate.dueDate,
+		serviceName: cycleDef?.shortTitle ?? "Профосмотр", lastVisitDateFormatted: candidate.lastVisitDate, dueDateFormatted: candidate.dueDate,
 		intervalDescription, bookingUrl, phone: candidate.phone || "",
 	};
 	return interpolateRecallTemplate(template, vars);

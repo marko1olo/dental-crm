@@ -10,6 +10,7 @@ import { showToast } from "../../GlobalToast";
 import { useVisitStore } from "../../../store/visitStore";
 import { useUnifiedDictation } from "../../../hooks/useUnifiedDictation";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { PlanStageItem } from "../visitPlanStageHandoff";
 import type {
   MobileChairsideBillingItem,
@@ -58,7 +59,7 @@ export function useChairsideVisitWorkspace({
       triggerHaptic("success");
       setRecognizedVoiceSnippet(transcript);
       const step = currentStepRef.current;
-      const form = visitNoteFormRef.current as Record<string, unknown> | null | undefined;
+      const form = isPlainRecord(visitNoteFormRef.current) ? visitNoteFormRef.current : null;
 
       let baseline = "";
       if (dictationBaselineRef.current && dictationBaselineRef.current.step === step) {
@@ -111,8 +112,8 @@ export function useChairsideVisitWorkspace({
           toothCode: it.toothNumber ? String(it.toothNumber) : it.toothCode,
         }));
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      clientLogger.warn("Failed to read completedServices from visit store", err, { module: "useChairsideVisitWorkspace" });
     }
 
     if (loadedTreatmentPlan?.stages?.[0]?.items?.length) {
@@ -156,8 +157,8 @@ export function useChairsideVisitWorkspace({
       const parsedNewItems: MobileChairsideBillingItem[] = [];
 
       for (let idx = 0; idx < rawItems.length; idx++) {
-        const raw = rawItems[idx] as Record<string, unknown> | null | undefined;
-        if (!raw || typeof raw !== "object") continue;
+        const raw = rawItems[idx];
+        if (!isPlainRecord(raw)) continue;
 
         const titleCandidate =
           (typeof raw.title === "string" && raw.title.trim()) ||
@@ -563,13 +564,15 @@ export function useChairsideVisitWorkspace({
       try {
         const stored = sessionStorage.getItem("dente_pending_checkout");
         if (stored) {
-          const parsed = JSON.parse(stored) as Record<string, unknown>;
-          parsed.paymentMethod = paymentMethod;
-          sessionStorage.setItem("dente_pending_checkout", JSON.stringify(parsed));
-          localStorage.setItem("dente_pending_checkout", JSON.stringify(parsed));
+          const parsedRaw: unknown = JSON.parse(stored);
+          if (isPlainRecord(parsedRaw)) {
+            const updated = { ...parsedRaw, paymentMethod };
+            sessionStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
+            localStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
+          }
         }
-      } catch {
-        // ignore
+      } catch (err) {
+        clientLogger.warn("Failed to store preferred payment method before visit finish", err, { module: "useChairsideVisitWorkspace" });
       }
 
       if (handleFinishVisitAction) {
@@ -583,13 +586,15 @@ export function useChairsideVisitWorkspace({
       try {
         const stored = sessionStorage.getItem("dente_pending_checkout");
         if (stored) {
-          const parsed = JSON.parse(stored) as Record<string, unknown>;
-          parsed.paymentMethod = paymentMethod;
-          sessionStorage.setItem("dente_pending_checkout", JSON.stringify(parsed));
-          localStorage.setItem("dente_pending_checkout", JSON.stringify(parsed));
+          const parsedRaw: unknown = JSON.parse(stored);
+          if (isPlainRecord(parsedRaw)) {
+            const updated = { ...parsedRaw, paymentMethod };
+            sessionStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
+            localStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
+          }
         }
-      } catch {
-        // ignore
+      } catch (err) {
+        clientLogger.warn("Failed to store preferred payment method after visit finish", err, { module: "useChairsideVisitWorkspace" });
       }
 
       showToast("Приём завершён, счёт сформирован", "success");

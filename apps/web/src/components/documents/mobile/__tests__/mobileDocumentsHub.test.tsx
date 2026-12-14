@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import "../../../../../testCssStub.mjs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { GeneratedDocument } from "@dental/shared";
+import type { GeneratedDocument, Patient } from "@dental/shared";
 import { MobileDocumentsHub } from "../MobileDocumentsHub";
 import { MobileDocumentPreviewSheet } from "../MobileDocumentPreviewSheet";
 
@@ -57,19 +57,29 @@ const mockDocuments: GeneratedDocument[] = [
 	},
 ];
 
+const activeMockPatient: Patient = {
+	id: "pat-1111-2222-3333-444455556666",
+	organizationId: "org-1111-2222-3333-444455556666",
+	status: "active",
+	fullName: "Смирнов Алексей Петрович",
+	birthDate: null,
+	gender: null,
+	phone: "+7 999 123-45-67",
+	email: null,
+	notes: null,
+	administrativeProfile: null,
+	balanceRub: 0,
+	balanceKopecks: 0,
+	createdAt: "2026-01-01T00:00:00Z",
+	updatedAt: "2026-01-01T00:00:00Z",
+};
+
 describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 	it("renders mobile hub with grouped cards, status badges and category chips", () => {
 		const html = renderToStaticMarkup(
 			<MobileDocumentsHub
 				documents={mockDocuments}
-				activePatient={{
-					id: "pat-1111-2222-3333-444455556666",
-					organizationId: "org-1111-2222-3333-444455556666",
-					fullName: "Смирнов Алексей Петрович",
-					phone: "+7 999 123-45-67",
-					createdAt: "2026-01-01T00:00:00Z",
-					updatedAt: "2026-01-01T00:00:00Z",
-				} as any}
+				activePatient={activeMockPatient}
 				onDownloadPdf={() => {}}
 				onOpenHtml={() => {}}
 			/>,

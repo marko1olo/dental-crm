@@ -259,8 +259,9 @@ export function AppointmentTimeSlotCell({
       ? props.chairSlotCellMap.get(`${chair.id}_${prevStartMin}`)
       : undefined;
     const prevWasEmptyOffDuty =
-      Boolean(prevSlot) &&
-      !props.getDoctorForChairAndHour(chair.id, prevSlot as string) &&
+      prevSlot !== undefined &&
+      prevSlot !== null &&
+      !props.getDoctorForChairAndHour(chair.id, prevSlot) &&
       (!prevCell ||
         (prevCell.cellAppointments.length === 0 &&
           prevCell.continuingAppointments.length === 0 &&

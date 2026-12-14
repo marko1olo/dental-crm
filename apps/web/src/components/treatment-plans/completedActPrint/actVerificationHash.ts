@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { sha256Hex, type Kopecks } from "@dental/shared";
 import type { CompletedWorksActAndWriteOffData } from "../types";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export function useActVerificationHash(
 	actData: CompletedWorksActAndWriteOffData,
@@ -69,8 +70,8 @@ export function useActVerificationHash(
 					}
 					return;
 				}
-			} catch (e) {
-				// Web Crypto fallback to sha256Hex
+			} catch (err) {
+				clientLogger.warn("[actVerificationHash] Web Crypto digest failed, falling back to sha256Hex", err);
 			}
 			if (!isCancelled) {
 				setVerificationHash(`SHA-256: ${sha256Hex(canonicalActPayload)}`);

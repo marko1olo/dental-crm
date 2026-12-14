@@ -20,13 +20,20 @@ export interface SurgeryHubNavigationProps {
 	readonly onSelectTab: (tab: SurgeryHubTab) => void;
 }
 
+const SURGERY_SCENARIO_ORDER: readonly SurgeryScenarioType[] = [
+	"extraction",
+	"resection_periostotomy",
+	"sinus_gbr",
+	"implant",
+];
+
 export const SurgeryHubNavigation: React.FC<SurgeryHubNavigationProps> = ({
 	activeScenario,
 	onSelectScenario,
 	activeTab,
 	onSelectTab,
 }) => {
-	const scenarioKeys = Object.keys(SURGERY_SCENARIOS) as SurgeryScenarioType[];
+	const scenarioKeys = SURGERY_SCENARIO_ORDER;
 
 	return (
 		<>
