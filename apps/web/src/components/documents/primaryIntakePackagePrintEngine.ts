@@ -185,7 +185,7 @@ export function usePrimaryIntakePrint({
 			doctorFullName: doctorFullName || null,
 			intakeNormApplied: false,
 		});
-		showToast("Чистый первичный пакет («________») отправлен на печать", "info", 4000);
+		showToast("Чистый первичный пакет документов отправлен на печать", "info", 4000);
 	};
 
 	return {

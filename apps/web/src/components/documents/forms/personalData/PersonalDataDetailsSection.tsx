@@ -1,7 +1,7 @@
 import React from "react";
 import { Lock } from "lucide-react";
 import { PERSONAL_DATA_EGISZ_CONSENT_PRESET } from "@dental/shared";
-import { DenteButton } from "../../../ui/index.js";
+import { DenteButton, DenteTextarea } from "../../../ui/index.js";
 
 interface PersonalDataDetailsSectionProps {
 	personalDataPurposes: string;
@@ -50,22 +50,30 @@ export const PersonalDataDetailsSection: React.FC<PersonalDataDetailsSectionProp
 					Заполнить стандартные формулировки (Защита персональных данных)
 				</DenteButton>
 			</div>
-			<label>
-				Цели обработки
-				<textarea value={personalDataPurposes} onChange={(e) => setPersonalDataPurposes(e.target.value)} rows={4} />
-			</label>
-			<label>
-				Категории данных
-				<textarea value={personalDataCategories} onChange={(e) => setPersonalDataCategories(e.target.value)} rows={4} />
-			</label>
-			<label>
-				Действия с данными
-				<textarea value={personalDataActions} onChange={(e) => setPersonalDataActions(e.target.value)} rows={4} />
-			</label>
-			<label>
-				Передача третьим лицам
-				<textarea value={personalDataTransferRules} onChange={(e) => setPersonalDataTransferRules(e.target.value)} rows={3} />
-			</label>
+			<DenteTextarea
+				label="Цели обработки"
+				value={personalDataPurposes}
+				onChange={(e) => setPersonalDataPurposes(e.target.value)}
+				rows={4}
+			/>
+			<DenteTextarea
+				label="Категории данных"
+				value={personalDataCategories}
+				onChange={(e) => setPersonalDataCategories(e.target.value)}
+				rows={4}
+			/>
+			<DenteTextarea
+				label="Действия с данными"
+				value={personalDataActions}
+				onChange={(e) => setPersonalDataActions(e.target.value)}
+				rows={4}
+			/>
+			<DenteTextarea
+				label="Передача третьим лицам"
+				value={personalDataTransferRules}
+				onChange={(e) => setPersonalDataTransferRules(e.target.value)}
+				rows={3}
+			/>
 		</>
 	);
 };

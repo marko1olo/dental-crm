@@ -1,5 +1,6 @@
 import React from "react";
 import { useDocumentStore } from "../../../store/documentStore";
+import { DenteInput } from "../../ui/index.js";
 import { money } from "../../../utils/financeUtils";
 import { useShallow } from "zustand/react/shallow";
 
@@ -33,75 +34,59 @@ export const PaidContractRequisitesSection = React.memo(
 		return (
 			<>
 				<div className="document-payload-row">
-					<label>
-						Номер договора
-						<input
-							value={paidContractNumber}
-							onChange={(e) => setPaidContractNumber(e.target.value)}
-							placeholder="например: ДПМУ-2026-001"
-						/>
-					</label>
-					<label>
-						Дата договора
-						<input
-							value={paidContractDate}
-							onChange={(e) => setPaidContractDate(e.target.value)}
-						/>
-					</label>
+					<DenteInput
+						label="Номер договора"
+						value={paidContractNumber}
+						onChange={(e) => setPaidContractNumber(e.target.value)}
+						placeholder="например: ДПМУ-2026-001"
+					/>
+					<DenteInput
+						label="Дата договора"
+						value={paidContractDate}
+						onChange={(e) => setPaidContractDate(e.target.value)}
+					/>
 				</div>
 				<div className="document-payload-row">
-					<label>
-						Начало оказания
-						<input
-							value={paidContractServiceStart}
-							onChange={(e) => setPaidContractServiceStart(e.target.value)}
-							placeholder="дата и время первого этапа"
-						/>
-					</label>
-					<label>
-						Завершение
-						<input
-							value={paidContractServiceEnd}
-							onChange={(e) => setPaidContractServiceEnd(e.target.value)}
-						/>
-					</label>
+					<DenteInput
+						label="Начало оказания"
+						value={paidContractServiceStart}
+						onChange={(e) => setPaidContractServiceStart(e.target.value)}
+						placeholder="дата и время первого этапа"
+					/>
+					<DenteInput
+						label="Завершение"
+						value={paidContractServiceEnd}
+						onChange={(e) => setPaidContractServiceEnd(e.target.value)}
+					/>
 				</div>
 				<div className="document-payload-row">
-					<label>
-						Заказчик
-						<input
-							value={paidContractCustomerFullName}
-							onChange={(e) => setPaidContractCustomerFullName(e.target.value)}
-							placeholder={documentPatientFullName ?? "если не отличается от пациента"}
-						/>
-					</label>
-					<label>
-						Представитель
-						<input
-							value={paidContractRepresentativeFullName}
-							onChange={(e) => setPaidContractRepresentativeFullName(e.target.value)}
-							placeholder="если действует представитель"
-						/>
-					</label>
+					<DenteInput
+						label="Заказчик"
+						value={paidContractCustomerFullName}
+						onChange={(e) => setPaidContractCustomerFullName(e.target.value)}
+						placeholder={documentPatientFullName ?? "если не отличается от пациента"}
+					/>
+					<DenteInput
+						label="Представитель"
+						value={paidContractRepresentativeFullName}
+						onChange={(e) => setPaidContractRepresentativeFullName(e.target.value)}
+						placeholder="если действует представитель"
+					/>
 				</div>
 				<div className="document-payload-row">
-					<label>
-						Сумма договора
-						<input
-							inputMode="numeric"
-							value={paidContractTotalRub}
-							onChange={(e) => setPaidContractTotalRub(e.target.value)}
-							placeholder={totalPlaceholder}
-						/>
-					</label>
-					<label>
-						Ответственный врач
-						<input
-							value={paidContractDoctorFullName}
-							onChange={(e) => setPaidContractDoctorFullName(e.target.value)}
-							placeholder={activeDoctorFullName ?? "лечащий врач"}
-						/>
-					</label>
+					<DenteInput
+						label="Сумма договора"
+						inputMode="numeric"
+						value={paidContractTotalRub}
+						onChange={(e) => setPaidContractTotalRub(e.target.value)}
+						placeholder={totalPlaceholder}
+					/>
+					<DenteInput
+						label="Ответственный врач"
+						value={paidContractDoctorFullName}
+						onChange={(e) => setPaidContractDoctorFullName(e.target.value)}
+						placeholder={activeDoctorFullName ?? "лечащий врач"}
+					/>
 				</div>
 			</>
 		);

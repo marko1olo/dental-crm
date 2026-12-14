@@ -1,6 +1,7 @@
 import React from "react";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
+import { DenteCheckbox } from "../../../ui/index.js";
 
 export const PaidContractChecklist: React.FC = React.memo(function PaidContractChecklist() {
 	const {
@@ -12,38 +13,30 @@ export const PaidContractChecklist: React.FC = React.memo(function PaidContractC
 
 	return (
 		<>
-			<label className="document-payload-checkbox">
-				<input
-					checked={paidContractClinicInfoConfirmed}
-					type="checkbox"
-					onChange={(e) => setPaidContractClinicInfoConfirmed(e.target.checked)}
-				/>
-				Пациент получил сведения о клинике, лицензии и исполнителе
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={paidContractServiceListConfirmed}
-					type="checkbox"
-					onChange={(e) => setPaidContractServiceListConfirmed(e.target.checked)}
-				/>
-				Перечень услуг и стоимость переданы пациенту до подписания
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={paidContractPaidBasisConfirmed}
-					type="checkbox"
-					onChange={(e) => setPaidContractPaidBasisConfirmed(e.target.checked)}
-				/>
-				Пациент понимает платную основу оказания услуг
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={paidContractWrittenChangesConfirmed}
-					type="checkbox"
-					onChange={(e) => setPaidContractWrittenChangesConfirmed(e.target.checked)}
-				/>
-				Изменения состава или стоимости оформляются письменно
-			</label>
+			<DenteCheckbox
+				checked={paidContractClinicInfoConfirmed}
+				onCheckedChange={setPaidContractClinicInfoConfirmed}
+				label="Пациент получил сведения о клинике, лицензии и исполнителе"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={paidContractServiceListConfirmed}
+				onCheckedChange={setPaidContractServiceListConfirmed}
+				label="Перечень услуг и стоимость переданы пациенту до подписания"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={paidContractPaidBasisConfirmed}
+				onCheckedChange={setPaidContractPaidBasisConfirmed}
+				label="Пациент понимает платную основу оказания услуг"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={paidContractWrittenChangesConfirmed}
+				onCheckedChange={setPaidContractWrittenChangesConfirmed}
+				label="Изменения состава или стоимости оформляются письменно"
+				className="document-payload-checkbox"
+			/>
 		</>
 	);
 });

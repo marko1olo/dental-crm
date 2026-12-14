@@ -37,7 +37,7 @@ export function PaidContractRequiredFieldsPanel({
 				<strong className="text-[var(--ink,#0f172a)] font-semibold">
 					Подсказка для стойки регистрации: не заполнено {missing.length} из {requiredCount} реквизитов
 				</strong>
-				<span className="text-[11px] text-[var(--muted,#64748b)]">Печать не блокируется (линии _______)</span>
+				<span className="text-[11px] text-[var(--muted,#64748b)]">Печать не блокируется (пустые поля заполняются вручную)</span>
 			</div>
 			<ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-secondary,#334155)] text-[11px]">
 				{missing.slice(0, 5).map((entry) => (
@@ -62,10 +62,10 @@ export function PaidContractRequiredFieldsPanel({
 						if (onPrintBlankContract) onPrintBlankContract();
 						else void printBlankMedicalContract(patient, { doctorName: doctorName ?? undefined });
 					}}
-					title="Распечатать пустой бланк договора со строками _______ для ручного заполнения"
+					title="Распечатать пустой бланк договора для ручного заполнения"
 					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 				>
-					Бланк со строками _______
+					Бланк для ручного заполнения
 				</DenteButton>
 				<span className="text-[11px] text-[var(--ink-muted)]">Ручная подпись на бумаге до приёма</span>
 			</div>

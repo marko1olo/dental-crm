@@ -10,10 +10,12 @@
  */
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { Patient } from "@dental/shared";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { fetchPatientRecordById } from "./services/documentsApiClient";
 import { useAppStore } from "../../store/appStore";
 import { readOptionalStringProp } from "../../utils/typeGuards";
 import { formatKopecksToRubles } from "../consents/consentCatalogData";
@@ -157,10 +159,25 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 			state.dashboard?.patients?.find((item) => item.id === effectivePatientId) ?? null
 		);
 	});
+	const needsPatientHydration = Boolean(
+		isOpen &&
+		effectivePatientId &&
+		!patientContext &&
+		!directPatient &&
+		!storeMatchedPatient,
+	);
+	const { data: fetchedPatient = null, isLoading: isFetchingPatient } = useQuery<Patient | null>({
+		queryKey: ["documents-studio-patient", effectivePatientId],
+		queryFn: ({ signal }) =>
+			effectivePatientId ? fetchPatientRecordById(effectivePatientId, signal) : Promise.resolve(null),
+		enabled: needsPatientHydration && typeof window !== "undefined",
+		staleTime: 30_000,
+		retry: 1,
+	});
+	const resolvedDirectPatient = directPatient ?? storeMatchedPatient ?? fetchedPatient;
 	const savedPatientLocale =
 		resolvePatientPreferredLocale(patientContext) ??
-		resolvePatientPreferredLocale(directPatient) ??
-		resolvePatientPreferredLocale(storeMatchedPatient);
+		resolvePatientPreferredLocale(resolvedDirectPatient);
 	const {
 		clinicDefaultLocale,
 		patientPreferredLocale,
@@ -227,7 +244,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		renderedDocumentText,
 	} = useDocumentsStudioModel({
 		patientContext,
-		directPatient,
+		directPatient: resolvedDirectPatient,
 		directPatientId,
 		directPatientName,
 		directPatientBirthDate,
@@ -369,7 +386,9 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 
 				{/* Каноническая шапка: 1 строка <= 52px */}
 				<DocumentsStudioHeader
-					patientFullName={patient.fullName || "Пациент не выбран"}
+					patientFullName={patient.fullName.trim() || "Пациент не выбран"}
+					hasPatientSelected={Boolean(patient.fullName.trim())}
+					isPatientLoading={needsPatientHydration && isFetchingPatient}
 					patientId={effectivePatientId}
 					savedPreferredLocale={savedPatientLocale}
 					onLocaleChange={handleStudioLocaleChange}

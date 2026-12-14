@@ -62,6 +62,12 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 				{CANONICAL_CLINIC_PACKAGES.map((pkg) => {
 					const isActive = activePackage === pkg.id;
 					const isMobileFullWidth = !isActive && pkg.id === mobileTrailingOddId;
+					const displayTitle =
+						pkg.id === "egisz_refusal" ? "Отказ от передачи в госреестр" : pkg.titleRu;
+					const displayDescription =
+						pkg.id === "egisz_refusal"
+							? "Официальное заявление пациента об отказе от предоставления СНИЛС и передачи сведений в государственный реестр"
+							: pkg.descriptionRu;
 					return (
 						<div
 							key={pkg.id}
@@ -77,10 +83,10 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 							}}
 						>
 							<div className="dente-docs-package-header">
-								<span className="dente-docs-package-title">{pkg.titleRu}</span>
+								<span className="dente-docs-package-title">{displayTitle}</span>
 								<span className="dente-docs-package-badge">{pkg.badgeRu}</span>
 							</div>
-							<p className="dente-docs-package-desc">{pkg.descriptionRu}</p>
+							<p className="dente-docs-package-desc">{displayDescription}</p>
 
 							{/* Подкатегории для согласий */}
 							{pkg.id === "informed_consent" && isActive && (
@@ -90,12 +96,12 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 											key={sub.id}
 											type="button"
 											variant="ghost"
-											size="sm"
+											size="md"
 											onClick={(e) => {
 												e.stopPropagation();
 												onSelectConsentSubKind(sub.id);
 											}}
-											className={`dente-subkind-chip h-auto ${activeConsentSubKind === sub.id ? "is-active" : ""}`}
+											className={`dente-subkind-chip max-md:min-h-[44px] max-md:h-11 max-md:px-3 ${activeConsentSubKind === sub.id ? "is-active" : ""}`}
 										>
 											{sub.label}
 										</DenteButton>

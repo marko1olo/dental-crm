@@ -1,6 +1,6 @@
 import React from "react";
 import { Edit3 } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteTextarea } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { appendChipToText } from "../documentChipText";
 import type { DocumentPlannedServiceLine } from "../tabs/formSwitch/documentFormSwitchTypes";
@@ -100,56 +100,40 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 						}}
 					>
 						<div className="document-payload-row">
-							<label>
-								Номер сметы
-								<input
-									value={treatmentEstimateNumber}
-									onChange={(event) =>
-										setTreatmentEstimateNumber(event.target.value)
-									}
-									placeholder="например: СМ-2026-001"
-								/>
-							</label>
-							<label>
-								Дата сметы
-								<input
-									value={treatmentEstimateDate}
-									onChange={(event) =>
-										setTreatmentEstimateDate(event.target.value)
-									}
-								/>
-							</label>
+							<DenteInput
+								label="Номер сметы"
+								value={treatmentEstimateNumber}
+								onChange={(event) => setTreatmentEstimateNumber(event.target.value)}
+								placeholder="например: СМ-2026-001"
+							/>
+							<DenteInput
+								label="Дата сметы"
+								value={treatmentEstimateDate}
+								onChange={(event) => setTreatmentEstimateDate(event.target.value)}
+							/>
 						</div>
 						<div className="document-payload-row">
-							<label>
-								Пациент или плательщик
-								<input
-									value={treatmentEstimatePatientOrPayerFullName}
-									onChange={(event) =>
-										setTreatmentEstimatePatientOrPayerFullName(
-											event.target.value,
-										)
-									}
-									placeholder={
-										treatmentEstimatePatientOrPayerFullNameValue() ||
-										"ФИО пациента или плательщика"
-									}
-								/>
-							</label>
-							<label>
-								Смета действует до
-								<input
-									value={treatmentEstimateValidUntil}
-									onChange={(event) =>
-										setTreatmentEstimateValidUntil(event.target.value)
-									}
-									placeholder="дата или условие действия сметы"
-								/>
-							</label>
+							<DenteInput
+								label="Пациент или плательщик"
+								value={treatmentEstimatePatientOrPayerFullName}
+								onChange={(event) =>
+									setTreatmentEstimatePatientOrPayerFullName(event.target.value)
+								}
+								placeholder={
+									treatmentEstimatePatientOrPayerFullNameValue() ||
+									"ФИО пациента или плательщика"
+								}
+							/>
+							<DenteInput
+								label="Смета действует до"
+								value={treatmentEstimateValidUntil}
+								onChange={(event) => setTreatmentEstimateValidUntil(event.target.value)}
+								placeholder="дата или условие действия сметы"
+							/>
 						</div>
-						<label>
-							Основание лечения
-							<textarea
+						<div className="flex flex-col gap-1">
+							<DenteTextarea
+								label="Основание лечения"
 								value={treatmentEstimateTreatmentBasis}
 								onChange={(event) =>
 									setTreatmentEstimateTreatmentBasis(event.target.value)
@@ -187,47 +171,39 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 									</DenteButton>
 								))}
 							</div>
-						</label>
-						<div className="document-payload-row">
-							<label>
-								Итого по смете
-								<input
-									inputMode="numeric"
-									value={treatmentEstimateTotalRub}
-									onChange={(event) =>
-										setTreatmentEstimateTotalRub(event.target.value)
-									}
-									placeholder={
-										treatmentEstimateTotalRubValue()
-											? money(treatmentEstimateTotalRubValue())
-											: "сумма цифрами, копейки после запятой"
-									}
-								/>
-							</label>
-							<label>
-								Ответственный врач
-								<input
-									value={treatmentEstimateDoctorFullName}
-									onChange={(event) =>
-										setTreatmentEstimateDoctorFullName(event.target.value)
-									}
-									placeholder={activeDoctorFullName ?? "лечащий врач"}
-								/>
-							</label>
 						</div>
-						<label>
-							Правила изменения цены
-							<textarea
-								value={treatmentEstimatePriceChangeRules}
-								onChange={(event) =>
-									setTreatmentEstimatePriceChangeRules(event.target.value)
+						<div className="document-payload-row">
+							<DenteInput
+								label="Итого по смете"
+								inputMode="numeric"
+								value={treatmentEstimateTotalRub}
+								onChange={(event) => setTreatmentEstimateTotalRub(event.target.value)}
+								placeholder={
+									treatmentEstimateTotalRubValue()
+										? money(treatmentEstimateTotalRubValue())
+										: "сумма цифрами, копейки после запятой"
 								}
-								rows={3}
 							/>
-						</label>
-						<label>
-							Не входит в текущую смету
-							<textarea
+							<DenteInput
+								label="Ответственный врач"
+								value={treatmentEstimateDoctorFullName}
+								onChange={(event) =>
+									setTreatmentEstimateDoctorFullName(event.target.value)
+								}
+								placeholder={activeDoctorFullName ?? "лечащий врач"}
+							/>
+						</div>
+						<DenteTextarea
+							label="Правила изменения цены"
+							value={treatmentEstimatePriceChangeRules}
+							onChange={(event) =>
+								setTreatmentEstimatePriceChangeRules(event.target.value)
+							}
+							rows={3}
+						/>
+						<div className="flex flex-col gap-1">
+							<DenteTextarea
+								label="Не входит в текущую смету"
 								value={treatmentEstimateExcludedItems}
 								onChange={(event) =>
 									setTreatmentEstimateExcludedItems(event.target.value)
@@ -264,15 +240,13 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 									</DenteButton>
 								))}
 							</div>
-						</label>
-						<label>
-							Условия оплаты
-							<textarea
+						</div>
+						<div className="flex flex-col gap-1">
+							<DenteTextarea
+								label="Условия оплаты"
 								value={treatmentEstimatePaymentMilestoneNotes}
 								onChange={(event) =>
-									setTreatmentEstimatePaymentMilestoneNotes(
-										event.target.value,
-									)
+									setTreatmentEstimatePaymentMilestoneNotes(event.target.value)
 								}
 								rows={3}
 							/>
@@ -306,79 +280,57 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 									</DenteButton>
 								))}
 							</div>
-						</label>
+						</div>
 						<div className="document-payload-row">
-							<label>
-								Ответственный администратор
-								<input
-									value={treatmentEstimateAdminFullName}
-									onChange={(event) =>
-										setTreatmentEstimateAdminFullName(event.target.value)
-									}
-									placeholder="если отличается от врача"
-								/>
-							</label>
-							<label>
-								Ознакомление
-								<input
-									value={treatmentEstimateSignedAt}
-									onChange={(event) =>
-										setTreatmentEstimateSignedAt(event.target.value)
-									}
-								/>
-							</label>
+							<DenteInput
+								label="Ответственный администратор"
+								value={treatmentEstimateAdminFullName}
+								onChange={(event) =>
+									setTreatmentEstimateAdminFullName(event.target.value)
+								}
+								placeholder="если отличается от врача"
+							/>
+							<DenteInput
+								label="Ознакомление"
+								value={treatmentEstimateSignedAt}
+								onChange={(event) => setTreatmentEstimateSignedAt(event.target.value)}
+							/>
 						</div>
 						<small>
 							Состав услуг берется из плана лечения:{" "}
 							{plannedServiceLinesForFinancialPayload().length} строк, сумма{" "}
 							{money(treatmentEstimateTotalRubValue())}.
 						</small>
-						<label className="document-payload-checkbox">
-							<input
-								checked={treatmentEstimatePreliminaryConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setTreatmentEstimatePreliminaryConfirmed(
-										event.target.checked,
-									)
-								}
-							/>
-							Пациент понимает предварительный характер сметы и срок действия
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={treatmentEstimateScopeConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setTreatmentEstimateScopeConfirmed(event.target.checked)
-								}
-							/>
-							Состав услуг сметы сверён с планом лечения
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={treatmentEstimateFiscalNoticeConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setTreatmentEstimateFiscalNoticeConfirmed(
-										event.target.checked,
-									)
-								}
-							/>
-							Смета не заменяет договор, акт и кассовый чек
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={treatmentEstimateChangeRulesConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setTreatmentEstimateChangeRulesConfirmed(
-										event.target.checked,
-									)
-								}
-							/>
-							При изменениях нужна обновленная смета или отдельное согласование
-						</label>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={treatmentEstimatePreliminaryConfirmed}
+							label="Пациент понимает предварительный характер сметы и срок действия"
+							onCheckedChange={(checked) =>
+								setTreatmentEstimatePreliminaryConfirmed(checked)
+							}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={treatmentEstimateScopeConfirmed}
+							label="Состав услуг сметы сверён с планом лечения"
+							onCheckedChange={(checked) => setTreatmentEstimateScopeConfirmed(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={treatmentEstimateFiscalNoticeConfirmed}
+							label="Смета не заменяет договор, акт и кассовый чек"
+							onCheckedChange={(checked) =>
+								setTreatmentEstimateFiscalNoticeConfirmed(checked)
+							}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={treatmentEstimateChangeRulesConfirmed}
+							label="При изменениях нужна обновленная смета или отдельное согласование"
+							onCheckedChange={(checked) =>
+								setTreatmentEstimateChangeRulesConfirmed(checked)
+							}
+						/>
 					</div>
 				</details>
 			</article>

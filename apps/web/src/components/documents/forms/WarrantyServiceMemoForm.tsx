@@ -1,6 +1,6 @@
 import { WARRANTY_POLICY_PRESETS } from "@dental/shared";
 import React from "react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteTextarea } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import type { DocumentVisitHints } from "./documentFormTypes";
@@ -181,165 +181,107 @@ export const WarrantyServiceMemoForm = React.memo(
 					</div>
 				</div>
 
-				<label>
-					Работа или услуга
-					<textarea
-						value={warrantyServiceOrWorkName}
-						onChange={(event) =>
-							setWarrantyServiceOrWorkName(event.target.value)
-						}
+				<DenteTextarea
+					label="Работа или услуга"
+					value={warrantyServiceOrWorkName}
+					onChange={(event) => setWarrantyServiceOrWorkName(event.target.value)}
+					placeholder={
+						resolveValue(warrantyServiceOrWorkNameValue) ||
+						"название работы, реставрации или конструкции"
+					}
+					rows={2}
+				/>
+				<div className="document-payload-row">
+					<DenteInput
+						label="Дата завершения"
+						value={warrantyCompletedAt}
+						onChange={(event) => setWarrantyCompletedAt(event.target.value)}
+						placeholder="дата финального этапа"
+					/>
+					<DenteInput
+						label="Зубы или область"
+						value={warrantyTeethOrArea}
+						onChange={(event) => setWarrantyTeethOrArea(event.target.value)}
 						placeholder={
-							resolveValue(warrantyServiceOrWorkNameValue) ||
-							"название работы, реставрации или конструкции"
+							resolveValue(warrantyTeethOrAreaValue) || "зубы / зона лечения"
 						}
-						rows={2}
 					/>
-				</label>
-				<div className="document-payload-row">
-					<label>
-						Дата завершения
-						<input
-							value={warrantyCompletedAt}
-							onChange={(event) =>
-								setWarrantyCompletedAt(event.target.value)
-							}
-							placeholder="дата финального этапа"
-						/>
-					</label>
-					<label>
-						Зубы или область
-						<input
-							value={warrantyTeethOrArea}
-							onChange={(event) =>
-								setWarrantyTeethOrArea(event.target.value)
-							}
-							placeholder={
-								resolveValue(warrantyTeethOrAreaValue) || "зубы / зона лечения"
-							}
-						/>
-					</label>
 				</div>
-				<label>
-					Материалы или системы
-					<textarea
-						value={warrantyMaterialsOrSystems}
-						onChange={(event) =>
-							setWarrantyMaterialsOrSystems(event.target.value)
-						}
-						placeholder="материал реставрации, конструкция, имплант-система"
-						rows={2}
-					/>
-				</label>
-				<label>
-					Гарантийный срок и условия
-					<textarea
-						value={warrantyPeriod}
-						onChange={(event) => setWarrantyPeriod(event.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Контрольные визиты
-					<textarea
-						value={warrantyControlVisitSchedule}
-						onChange={(event) =>
-							setWarrantyControlVisitSchedule(event.target.value)
-						}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Обязанности пациента
-					<textarea
-						value={warrantyPatientObligations}
-						onChange={(event) =>
-							setWarrantyPatientObligations(event.target.value)
-						}
-						rows={3}
-					/>
-				</label>
-				<label>
-					Исключения и ограничения гарантии
-					<textarea
-						value={warrantyExcludedRiskFactors}
-						onChange={(event) =>
-							setWarrantyExcludedRiskFactors(event.target.value)
-						}
-						rows={3}
-					/>
-				</label>
-				<label>
-					Поводы для срочного обращения
-					<textarea
-						value={warrantyUrgentContactReasons}
-						onChange={(event) =>
-							setWarrantyUrgentContactReasons(event.target.value)
-						}
-						rows={2}
-					/>
-				</label>
+				<DenteTextarea
+					label="Материалы или системы"
+					value={warrantyMaterialsOrSystems}
+					onChange={(event) => setWarrantyMaterialsOrSystems(event.target.value)}
+					placeholder="материал реставрации, конструкция, имплант-система"
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Гарантийный срок и условия"
+					value={warrantyPeriod}
+					onChange={(event) => setWarrantyPeriod(event.target.value)}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Контрольные визиты"
+					value={warrantyControlVisitSchedule}
+					onChange={(event) => setWarrantyControlVisitSchedule(event.target.value)}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Обязанности пациента"
+					value={warrantyPatientObligations}
+					onChange={(event) => setWarrantyPatientObligations(event.target.value)}
+					rows={3}
+				/>
+				<DenteTextarea
+					label="Исключения и ограничения гарантии"
+					value={warrantyExcludedRiskFactors}
+					onChange={(event) => setWarrantyExcludedRiskFactors(event.target.value)}
+					rows={3}
+				/>
+				<DenteTextarea
+					label="Поводы для срочного обращения"
+					value={warrantyUrgentContactReasons}
+					onChange={(event) => setWarrantyUrgentContactReasons(event.target.value)}
+					rows={2}
+				/>
 				<div className="document-payload-row">
-					<label>
-						Связанный акт или договор
-						<input
-							value={warrantyLinkedActOrContract}
-							onChange={(event) =>
-								setWarrantyLinkedActOrContract(event.target.value)
-							}
-							placeholder="номер акта или договора"
-						/>
-					</label>
-					<label>
-						Врач
-						<input
-							value={warrantyDoctorFullName}
-							onChange={(event) =>
-								setWarrantyDoctorFullName(event.target.value)
-							}
-							placeholder={activeDoctorFullName ?? "врач, выдавший талон"}
-						/>
-					</label>
-					<label>
-						Дата выдачи
-						<input
-							value={warrantyIssuedAt}
-							onChange={(event) =>
-								setWarrantyIssuedAt(event.target.value)
-							}
-						/>
-					</label>
+					<DenteInput
+						label="Связанный акт или договор"
+						value={warrantyLinkedActOrContract}
+						onChange={(event) => setWarrantyLinkedActOrContract(event.target.value)}
+						placeholder="номер акта или договора"
+					/>
+					<DenteInput
+						label="Врач"
+						value={warrantyDoctorFullName}
+						onChange={(event) => setWarrantyDoctorFullName(event.target.value)}
+						placeholder={activeDoctorFullName ?? "врач, выдавший талон"}
+					/>
+					<DenteInput
+						label="Дата выдачи"
+						value={warrantyIssuedAt}
+						onChange={(event) => setWarrantyIssuedAt(event.target.value)}
+					/>
 				</div>
 				<div className="document-payload-checkboxes">
-					<label className="document-payload-checkbox">
-						<input
-							checked={warrantyPolicyApplied}
-							type="checkbox"
-							onChange={(event) =>
-								setWarrantyPolicyApplied(event.target.checked)
-							}
-						/>
-						Положение о гарантиях клиники применено
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={warrantyAftercareReceived}
-							type="checkbox"
-							onChange={(event) =>
-								setWarrantyAftercareReceived(event.target.checked)
-							}
-						/>
-						Памятка по уходу и гигиене вручена пациенту
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={warrantyControlVisitsUnderstood}
-							type="checkbox"
-							onChange={(event) =>
-								setWarrantyControlVisitsUnderstood(event.target.checked)
-							}
-						/>
-						Обязательность профосмотра каждые 6 месяцев разъяснена
-					</label>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={warrantyPolicyApplied}
+						label="Положение о гарантиях клиники применено"
+						onCheckedChange={(checked) => setWarrantyPolicyApplied(checked)}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={warrantyAftercareReceived}
+						label="Памятка по уходу и гигиене вручена пациенту"
+						onCheckedChange={(checked) => setWarrantyAftercareReceived(checked)}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={warrantyControlVisitsUnderstood}
+						label="Обязательность профосмотра каждые 6 месяцев разъяснена"
+						onCheckedChange={(checked) => setWarrantyControlVisitsUnderstood(checked)}
+					/>
 				</div>
 			</DocumentPayloadCard>
 		);

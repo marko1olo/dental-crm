@@ -9,6 +9,7 @@ import {
 } from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
+import { DenteCheckbox, DenteInput, DenteSelect, DenteTextarea } from "../../../ui/index.js";
 
 export interface XrayReferralFieldsProps {
 	renderClinicalToothRowsEditor?: (() => React.ReactNode) | undefined;
@@ -65,70 +66,88 @@ export const XrayReferralFields: React.FC<XrayReferralFieldsProps> = React.memo(
 		return (
 			<div className="document-payload-collapsed-content" style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "16px" }}>
 				{typeof renderClinicalToothRowsEditor === "function" ? renderClinicalToothRowsEditor() : null}
-				<label>
-					Вид исследования
-					<select value={xrayStudyType} onChange={(e) => setXrayStudyType(normalizedXrayStudyType(e.target.value))}>
-						{typedXrayStudyTypeOptions.map((o) => (
-							<option key={o.value} value={o.value}>{o.label}</option>
-						))}
-					</select>
-				</label>
-				<label>
-					Область
-					<input value={xrayArea} onChange={(e) => setXrayArea(e.target.value)} placeholder={inferredTreatmentArea || "зуб / сегмент / челюсть"} />
-				</label>
-				<label>
-					Клинический вопрос
-					<textarea value={xrayClinicalQuestion} onChange={(e) => setXrayClinicalQuestion(e.target.value)} placeholder="что нужно подтвердить или исключить" rows={2} />
-				</label>
-				<label>
-					Показание
-					<textarea value={xrayIndication} onChange={(e) => setXrayIndication(e.target.value)} placeholder="эндодонтия / имплантация / хирургия / ортодонтия / контроль" rows={2} />
-				</label>
+				<DenteSelect
+					label="Вид исследования"
+					options={typedXrayStudyTypeOptions}
+					value={xrayStudyType}
+					onChange={(value) => setXrayStudyType(normalizedXrayStudyType(value))}
+				/>
+				<DenteInput
+					label="Область"
+					value={xrayArea}
+					onChange={(e) => setXrayArea(e.target.value)}
+					placeholder={inferredTreatmentArea || "зуб / сегмент / челюсть"}
+				/>
+				<DenteTextarea
+					label="Клинический вопрос"
+					value={xrayClinicalQuestion}
+					onChange={(e) => setXrayClinicalQuestion(e.target.value)}
+					placeholder="что нужно подтвердить или исключить"
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Показание"
+					value={xrayIndication}
+					onChange={(e) => setXrayIndication(e.target.value)}
+					placeholder="эндодонтия / имплантация / хирургия / ортодонтия / контроль"
+					rows={2}
+				/>
 				<div className="document-payload-row">
-					<label>
-						Срочность
-						<select value={xrayPriority} onChange={(e) => setXrayPriority(normalizedXrayPriority(e.target.value))}>
-							<option value="routine">Планово</option>
-							<option value="urgent">Срочно</option>
-						</select>
-					</label>
-					<label>
-						Беременность
-						<select value={xrayPregnancyStatus} onChange={(e) => setXrayPregnancyStatus(normalizedXrayPregnancyStatus(e.target.value))}>
-							{typedXrayPregnancyStatusOptions.map((o) => (
-								<option key={o.value} value={o.value}>{o.label}</option>
-							))}
-						</select>
-					</label>
+					<DenteSelect
+						label="Срочность"
+						options={[
+							{ value: "routine", label: "Планово" },
+							{ value: "urgent", label: "Срочно" },
+						]}
+						value={xrayPriority}
+						onChange={(value) => setXrayPriority(normalizedXrayPriority(value))}
+					/>
+					<DenteSelect
+						label="Беременность"
+						options={typedXrayPregnancyStatusOptions}
+						value={xrayPregnancyStatus}
+						onChange={(value) => setXrayPregnancyStatus(normalizedXrayPregnancyStatus(value))}
+					/>
 				</div>
-				<label>
-					Ограничения и защита
-					<textarea value={xraySafetyNotes} onChange={(e) => setXraySafetyNotes(e.target.value)} rows={2} />
-				</label>
+				<DenteTextarea
+					label="Ограничения и защита"
+					value={xraySafetyNotes}
+					onChange={(e) => setXraySafetyNotes(e.target.value)}
+					rows={2}
+				/>
 				<div className="document-payload-row">
-					<label className="document-payload-checkbox">
-						<input checked={xrayIncludeDicomExport} type="checkbox" onChange={(e) => setXrayIncludeDicomExport(e.target.checked)} />
-						Нужны исходные файлы снимков
-					</label>
-					<label className="document-payload-checkbox">
-						<input checked={xrayIncludeRadiologistReport} type="checkbox" onChange={(e) => setXrayIncludeRadiologistReport(e.target.checked)} />
-						Нужен отчет рентгенолога
-					</label>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={xrayIncludeDicomExport}
+						label="Нужны исходные файлы снимков"
+						onCheckedChange={(checked) => setXrayIncludeDicomExport(checked)}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={xrayIncludeRadiologistReport}
+						label="Нужен отчет рентгенолога"
+						onCheckedChange={(checked) => setXrayIncludeRadiologistReport(checked)}
+					/>
 				</div>
-				<label>
-					Назначил
-					<input value={xrayRequestedBy} onChange={(e) => setXrayRequestedBy(e.target.value)} placeholder={activeDoctorFullName ?? "лечащий врач"} />
-				</label>
+				<DenteInput
+					label="Назначил"
+					value={xrayRequestedBy}
+					onChange={(e) => setXrayRequestedBy(e.target.value)}
+					placeholder={activeDoctorFullName ?? "лечащий врач"}
+				/>
 				<div className="document-payload-row">
-					<label>
-						Куда направить
-						<input value={xrayRecipientClinic} onChange={(e) => setXrayRecipientClinic(e.target.value)} placeholder="свой кабинет / партнерский центр" />
-					</label>
-					<label>
-						Срок
-						<input value={xrayDueDate} onChange={(e) => setXrayDueDate(e.target.value)} placeholder="например: до имплантации" />
-					</label>
+					<DenteInput
+						label="Куда направить"
+						value={xrayRecipientClinic}
+						onChange={(e) => setXrayRecipientClinic(e.target.value)}
+						placeholder="свой кабинет / партнерский центр"
+					/>
+					<DenteInput
+						label="Срок"
+						value={xrayDueDate}
+						onChange={(e) => setXrayDueDate(e.target.value)}
+						placeholder="например: до имплантации"
+					/>
 				</div>
 			</div>
 		);

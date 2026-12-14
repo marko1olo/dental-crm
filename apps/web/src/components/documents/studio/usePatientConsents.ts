@@ -5,21 +5,9 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { isPlainRecord, parseJsonEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
-
-interface PatientConsentsResponse {
-	consents?: Array<{ kind?: string; grantedAt?: string }>;
-}
-
-function isPatientConsentsResponse(value: unknown): value is PatientConsentsResponse {
-	if (!isPlainRecord(value)) return false;
-	if ("consents" in value && value.consents !== undefined && !Array.isArray(value.consents)) {
-		return false;
-	}
-	return true;
-}
+import { fetchPatientConsents } from "../services/documentsApiClient";
 
 export function usePatientConsents(isOpen: boolean, patientId?: string) {
 	const [patientConsentsMap, setPatientConsentsMap] = useState<Record<string, { grantedAt: string }>>({});
@@ -31,15 +19,7 @@ export function usePatientConsents(isOpen: boolean, patientId?: string) {
 
 		void (async () => {
 			try {
-				const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
-					headers: denteClinicalReadHeaders(),
-					signal: controller.signal,
-				});
-				const data = await parseJsonEnvelope(
-					res,
-					isPatientConsentsResponse,
-					"Не удалось загрузить согласия пациента",
-				);
+				const data = await fetchPatientConsents(patientId, controller.signal);
 				if (!isMounted || !data.consents) return;
 				const map: Record<string, { grantedAt: string }> = {};
 				for (const item of data.consents) {

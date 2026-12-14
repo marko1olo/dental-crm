@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { useDocumentStore } from "../../../store/documentStore";
+import { DenteInput, DenteTextarea } from "../../ui/index.js";
 import { AnamnesisField } from "../AnamnesisField";
 import { anesthesiaTextLimitsReview } from "../anesthesiaTextLimits";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
@@ -61,44 +62,36 @@ export const AnesthesiaConsentLogForm = React.memo(
 				/>
 
 				<div className="document-payload-row">
-					<label>
-						Время
-						<input
-							value={anesthesiaDoseTime}
-							onChange={(e) => setAnesthesiaDoseTime(e.target.value)}
-							placeholder="время введения, часы:минуты"
-						/>
-					</label>
-					<label>
-						Доза, мл
-						<input
-							value={anesthesiaDoseMl}
-							onChange={(e) => setAnesthesiaDoseMl(e.target.value)}
-							placeholder="например: 1,7"
-						/>
-					</label>
+					<DenteInput
+						label="Время"
+						value={anesthesiaDoseTime}
+						onChange={(e) => setAnesthesiaDoseTime(e.target.value)}
+						placeholder="время введения, часы:минуты"
+					/>
+					<DenteInput
+						label="Доза, мл"
+						value={anesthesiaDoseMl}
+						onChange={(e) => setAnesthesiaDoseMl(e.target.value)}
+						placeholder="например: 1,7"
+					/>
 				</div>
 
 				<AnesthesiaVitalsAndBatchFields />
 
-				<label>
-					Реакция
-					<textarea
-						value={anesthesiaReaction}
-						onChange={(e) => setAnesthesiaReaction(e.target.value)}
-						placeholder="заполняется после введения"
-						rows={2}
-					/>
-				</label>
-				<label>
-					Ограничения
-					<textarea
-						value={anesthesiaRestrictionNotes}
-						onChange={(e) => setAnesthesiaRestrictionNotes(e.target.value)}
-						placeholder="например: без вазоконстриктора / контроль АД"
-						rows={2}
-					/>
-				</label>
+				<DenteTextarea
+					label="Реакция"
+					value={anesthesiaReaction}
+					onChange={(e) => setAnesthesiaReaction(e.target.value)}
+					placeholder="заполняется после введения"
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Ограничения"
+					value={anesthesiaRestrictionNotes}
+					onChange={(e) => setAnesthesiaRestrictionNotes(e.target.value)}
+					placeholder="например: без вазоконстриктора / контроль АД"
+					rows={2}
+				/>
 
 				<AnesthesiaCheckboxes />
 			</DocumentPayloadCard>

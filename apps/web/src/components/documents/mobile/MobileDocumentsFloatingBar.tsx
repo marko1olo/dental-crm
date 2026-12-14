@@ -24,7 +24,7 @@ export function MobileDocumentsFloatingBar({
 			<DenteButton
 				type="button"
 				variant="primary"
-				size="lg"
+				size="md"
 				onClick={() => {
 					triggerTactile();
 					if (onDirectPrintPrimaryIntake) {
@@ -44,14 +44,14 @@ export function MobileDocumentsFloatingBar({
 				<DenteButton
 					type="button"
 					variant="secondary"
-					size="lg"
+					size="md"
 					onClick={() => {
 						triggerTactile();
 						onOpenCreateDocumentModal("paid_medical_services_contract");
 					}}
 					data-testid="btn-mobile-create-doc"
 					title="Создать новый бланк"
-					leftIcon={<FilePlus className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
+					leftIcon={<FilePlus className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
 				>
 					+ Бланк
 				</DenteButton>

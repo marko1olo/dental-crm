@@ -106,9 +106,9 @@ flowchart TD
 | 1 | `Neon-OmniOffline-W21` (`834b22a9`) | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `08O_*` | `W21` + `HYB-05` (`syncEngine` pull + `TempIdResolver` + `MINE-39`) |
 | 2 | `Neon-DeepMines` (`10c0e7fa`) | `serverModules/index.ts`, `daemonScheduler`, `ai/privacy/**`, `speech*`, `mdlp`, `aesthetic*`, `05B_*` | разминирование `MINE-37`, `MINE-38`, `MINE-42` + доки |
 | 3 | `Neon-ElectronLanMobile` (`00d66436`) | `electron/**`, `native/mobile/**`, `pwa/**`, `omniPlatform/**`, `components/network/**`, `08N_*` | `HYB-GAP-3..4` (`:4443`, Standby/Branch демоны, мобилы/PWA) |
-| ⏸️ | Активные Hydrogen (`H-10`, `H-11`, `W12B`, `W12D`, `Radiology`) | `imaging/diag/photo`, `emr/visit/plans`, `documents`, `doctor`, `radiology` | `H-7` (`d7ec64b3c7`), `H-33 P2` и `W57C` (`777176f58c`) закрыты в `main` |
+| ⏸️ | Активные Hydrogen (`H-10` DSD fix, `H-11` accept, `W12D`, `Radiology`) | `photography/dsd`, `emr/visit/plans`, `doctor`, `radiology` | `H-7`, `H-33 P2`, `W57C`, `Shell 150%` (`ba0db4fca7`), `W12B` закрыты в `main` |
 
-**Очередь на освободившийся слот:** Фикс глобального `.topbar` `150%` → `W12B` → `H-10` → `W11-Radiology` → `W12A`/`W12D` → `W12C`/`W13` → `H-42` → `W62`/`H-34` (`0361`).
+**Очередь на освободившийся слот:** `H-11 / W12A` (приёмка L1) → `H-10` (после DSD) → `W11-Radiology` → `W12D` → `W12C` (`egisz/communications/portal/marketing`) → `W13` → `H-42` → `W62`/`H-34` (`0361`).
 
 #### История среза `2026-12-09` (все слоты закрыты, оставлено для трассировки)
 1. **Дожиг слотов (закрыты: `b173ca5dc1`, `4df04f2869`):**

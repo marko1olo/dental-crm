@@ -41,9 +41,6 @@ export function CatalogCard({
 						<h3 className="text-xs font-bold tracking-tight text-[var(--ink,#0f172a)] leading-snug">
 							{item.titleRu}
 						</h3>
-						<div className="text-xs font-semibold text-[var(--primary,#0f766e)] mt-0.5">
-							{item.regulationRu}
-						</div>
 					</div>
 				</div>
 				<span className="text-xs font-semibold px-2 py-0.5 rounded-md shrink-0 bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink)]">
@@ -95,7 +92,7 @@ export function CatalogCard({
 							onClick={item.onQuickAction}
 							title="Печать бланка"
 							data-testid={`btn-print-${item.id}`}
-							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 						>
 							Печать
 						</DenteButton>

@@ -1,5 +1,6 @@
 import React from "react";
 import { UserCheck } from "lucide-react";
+import { DenteDateInput, DenteInput, DenteSelect } from "../../../ui/index.js";
 import type { ElnPatientAndJobSectionProps } from "./types";
 
 export function ElnPatientAndJobSection({
@@ -14,10 +15,9 @@ export function ElnPatientAndJobSection({
 			</h4>
 			<div className="sick-leave-grid-3">
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">ФИО Пациента</label>
-					<input
+					<DenteInput
 						type="text"
-						className="sick-leave-input"
+						label="ФИО пациента"
 						value={patientData.patientFio}
 						onChange={(e) =>
 							onPatientDataChange((prev) => ({ ...prev, patientFio: e.target.value }))
@@ -25,10 +25,9 @@ export function ElnPatientAndJobSection({
 					/>
 				</div>
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">СНИЛС (11 цифр)</label>
-					<input
+					<DenteInput
 						type="text"
-						className="sick-leave-input"
+						label="СНИЛС (11 цифр)"
 						value={patientData.patientSnils}
 						onChange={(e) =>
 							onPatientDataChange((prev) => ({ ...prev, patientSnils: e.target.value }))
@@ -36,13 +35,12 @@ export function ElnPatientAndJobSection({
 					/>
 				</div>
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Дата рождения</label>
-					<input
-						type="date"
-						className="sick-leave-input"
+					<DenteDateInput
+						mode="date"
+						label="Дата рождения"
 						value={patientData.patientBirthDate}
-						onChange={(e) =>
-							onPatientDataChange((prev) => ({ ...prev, patientBirthDate: e.target.value }))
+						onChange={(val) =>
+							onPatientDataChange((prev) => ({ ...prev, patientBirthDate: val }))
 						}
 					/>
 				</div>
@@ -50,10 +48,9 @@ export function ElnPatientAndJobSection({
 
 			<div className="sick-leave-grid-2">
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Место работы (Наименование организации)</label>
-					<input
+					<DenteInput
 						type="text"
-						className="sick-leave-input"
+						label="Место работы (наименование организации)"
 						value={patientData.employerName}
 						onChange={(e) =>
 							onPatientDataChange((prev) => ({ ...prev, employerName: e.target.value }))
@@ -61,20 +58,20 @@ export function ElnPatientAndJobSection({
 					/>
 				</div>
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Вид занятости</label>
-					<select
-						className="sick-leave-select"
-						value={patientData.isPrimaryWorkplace ? 'primary' : 'secondary'}
-						onChange={(e) =>
+					<DenteSelect
+						label="Вид занятости"
+						options={[
+							{ value: "primary", label: "Основное место работы" },
+							{ value: "secondary", label: "По совместительству" },
+						]}
+						value={patientData.isPrimaryWorkplace ? "primary" : "secondary"}
+						onChange={(val) =>
 							onPatientDataChange((prev) => ({
 								...prev,
-								isPrimaryWorkplace: e.target.value === 'primary'
+								isPrimaryWorkplace: val === "primary",
 							}))
 						}
-					>
-						<option value="primary">Основное место работы</option>
-						<option value="secondary">По совместительству</option>
-					</select>
+					/>
 				</div>
 			</div>
 		</div>

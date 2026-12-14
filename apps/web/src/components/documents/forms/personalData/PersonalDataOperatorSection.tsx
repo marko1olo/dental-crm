@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteInput } from "../../../ui/index.js";
 import { CLINIC_REQUISITES_LOCATION } from "../../personalDataOperatorRequisites";
 import type { DocumentClinicOperator } from "../PersonalDataProcessingConsentForm";
 
@@ -38,31 +39,25 @@ export const PersonalDataOperatorSection: React.FC<PersonalDataOperatorSectionPr
 				</div>
 			)}
 			<div className="document-payload-row">
-				<label>
-					Оператор
-					<input
-						value={safeOperator.legalName || safeOperator.clinicName}
-						readOnly
-						placeholder={`пусто — заполните в «${CLINIC_REQUISITES_LOCATION}»`}
-					/>
-				</label>
-				<label>
-					ИНН оператора
-					<input
-						value={safeOperator.inn}
-						readOnly
-						placeholder={`пусто — заполните в «${CLINIC_REQUISITES_LOCATION}»`}
-					/>
-				</label>
-			</div>
-			<label>
-				Адрес оператора
-				<input
-					value={safeOperator.address}
+				<DenteInput
+					label="Оператор"
+					value={safeOperator.legalName || safeOperator.clinicName}
 					readOnly
 					placeholder={`пусто — заполните в «${CLINIC_REQUISITES_LOCATION}»`}
 				/>
-			</label>
+				<DenteInput
+					label="ИНН оператора"
+					value={safeOperator.inn}
+					readOnly
+					placeholder={`пусто — заполните в «${CLINIC_REQUISITES_LOCATION}»`}
+				/>
+			</div>
+			<DenteInput
+				label="Адрес оператора"
+				value={safeOperator.address}
+				readOnly
+				placeholder={`пусто — заполните в «${CLINIC_REQUISITES_LOCATION}»`}
+			/>
 		</>
 	);
 };

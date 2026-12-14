@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { CheckCircle2, Download, Send, ShieldCheck, X } from "lucide-react";
+import { Clock, Download, Send, ShieldCheck, UserRound, X } from "lucide-react";
 import type { SupportedUiLocale } from "../../../i18n/types.js";
 import { DenteBadge, DenteButton } from "../../ui/index.js";
 import { DentePatientLocaleQuickSwitcher } from "../../print/DentePatientLocaleQuickSwitcher.js";
@@ -14,6 +14,8 @@ import type { DocumentPackageKey } from "../../consents/consentCatalogData";
 
 export interface DocumentsStudioHeaderProps {
 	readonly patientFullName: string;
+	readonly hasPatientSelected?: boolean | undefined;
+	readonly isPatientLoading?: boolean | undefined;
 	readonly patientId?: string | null | undefined;
 	readonly savedPreferredLocale?: SupportedUiLocale | null | undefined;
 	readonly onLocaleChange?: ((locale: SupportedUiLocale) => void) | undefined;
@@ -26,6 +28,8 @@ export interface DocumentsStudioHeaderProps {
 
 export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 	patientFullName,
+	hasPatientSelected,
+	isPatientLoading = false,
 	patientId = null,
 	savedPreferredLocale,
 	onLocaleChange,
@@ -39,6 +43,9 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 	const isConsent = activePackage === "informed_consent";
 	const isPdn = activePackage === "pdn_consent";
 	const isEgiszRefusal = activePackage === "egisz_refusal";
+	const resolvedHasPatient =
+		hasPatientSelected ??
+		(Boolean(patientFullName.trim()) && patientFullName.trim() !== "Пациент не выбран");
 
 	return (
 		<header className="dente-docs-studio-header">
@@ -53,7 +60,7 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 							: isPdn
 								? "Согласие на обработку данных"
 								: isEgiszRefusal
-									? "Отказ от передачи в ЕГИСЗ"
+									? "Отказ от передачи в госреестр"
 									: isConsent
 										? "Согласия и договоры"
 										: "Студия документов и печати"}
@@ -64,7 +71,7 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 							: isPdn
 								? "Согласие ПДн"
 								: isEgiszRefusal
-									? "Отказ ЕГИСЗ"
+									? "Отказ от госреестра"
 									: isConsent
 										? "Согласия"
 										: "Документы"}
@@ -73,10 +80,20 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 
 				{stampBadge}
 
-				<div className="dente-docs-header-badge-wrap hidden md:inline-flex shrink-0">
-					<DenteBadge tone="success" icon={<CheckCircle2 className="w-3 h-3" />}>
-						{patientFullName}
-					</DenteBadge>
+				<div className="dente-docs-header-badge-wrap inline-flex shrink-0">
+					{isPatientLoading ? (
+						<DenteBadge tone="neutral" icon={<Clock className="w-3 h-3" />}>
+							Загрузка пациента...
+						</DenteBadge>
+					) : resolvedHasPatient ? (
+						<DenteBadge tone="neutral" icon={<UserRound className="w-3 h-3 text-[var(--ink-muted)]" />}>
+							{patientFullName}
+						</DenteBadge>
+					) : (
+						<DenteBadge tone="warning" icon={<UserRound className="w-3 h-3" />}>
+							Пациент не выбран
+						</DenteBadge>
+					)}
 				</div>
 			</div>
 

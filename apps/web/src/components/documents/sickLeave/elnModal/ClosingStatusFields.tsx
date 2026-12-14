@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { DenteDateInput, DenteSelect } from "../../../ui/index.js";
 import {
 	SICK_LEAVE_CLOSING_CODES,
 	REGIME_VIOLATION_CODES,
@@ -13,6 +14,18 @@ interface Props {
 }
 
 export function ClosingStatusFields({ formState, setFormState }: Props) {
+	const closingOptions = Object.values(SICK_LEAVE_CLOSING_CODES).map((c) => ({
+		value: c.code,
+		label: c.titleRu,
+	}));
+	const violationOptions = [
+		{ value: "", label: "Без нарушений" },
+		...Object.values(REGIME_VIOLATION_CODES).map((v) => ({
+			value: v.code,
+			label: v.titleRu,
+		})),
+	];
+
 	return (
 		<div className="sick-leave-section">
 			<h4 className="sick-leave-section-title">
@@ -21,12 +34,11 @@ export function ClosingStatusFields({ formState, setFormState }: Props) {
 			</h4>
 			<div className="sick-leave-grid-3">
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Итоговый статус</label>
-					<select
-						className="sick-leave-select"
+					<DenteSelect
+						label="Итоговый статус"
+						options={closingOptions}
 						value={formState.closingCode}
-						onChange={(e) => {
-							const val = e.target.value;
+						onChange={(val) => {
 							if (isRecordKey(val, SICK_LEAVE_CLOSING_CODES)) {
 								setFormState((prev) => ({
 									...prev,
@@ -34,49 +46,34 @@ export function ClosingStatusFields({ formState, setFormState }: Props) {
 								}));
 							}
 						}}
-					>
-						{Object.values(SICK_LEAVE_CLOSING_CODES).map((c) => (
-							<option key={c.code} value={c.code}>
-								{c.titleRu}
-							</option>
-						))}
-					</select>
+					/>
 				</div>
 
-				{formState.closingCode === '31' && (
+				{formState.closingCode === "31" && (
 					<div className="sick-leave-field">
-						<label className="sick-leave-label">Приступить к работе с</label>
-						<input
-							type="date"
-							className="sick-leave-input"
-							value={formState.workResumeDate || ''}
-							onChange={(e) =>
-								setFormState((prev) => ({ ...prev, workResumeDate: e.target.value }))
+						<DenteDateInput
+							mode="date"
+							label="Приступить к работе с"
+							value={formState.workResumeDate || ""}
+							onChange={(val) =>
+								setFormState((prev) => ({ ...prev, workResumeDate: val }))
 							}
 						/>
 					</div>
 				)}
 
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Отметка о нарушении режима</label>
-					<select
-						className="sick-leave-select"
-						value={formState.violationCode || ''}
-						onChange={(e) => {
-							const val = e.target.value;
+					<DenteSelect
+						label="Отметка о нарушении режима"
+						options={violationOptions}
+						value={formState.violationCode || ""}
+						onChange={(val) => {
 							setFormState((prev) => ({
 								...prev,
 								violationCode: val && isRecordKey(val, REGIME_VIOLATION_CODES) ? val : undefined,
 							}));
 						}}
-					>
-						<option value="">Без нарушений</option>
-						{Object.values(REGIME_VIOLATION_CODES).map((v) => (
-							<option key={v.code} value={v.code}>
-								{v.titleRu}
-							</option>
-						))}
-					</select>
+					/>
 				</div>
 			</div>
 		</div>

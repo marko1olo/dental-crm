@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FileEdit } from "lucide-react";
 
 /**
@@ -45,6 +45,15 @@ export function DocumentPayloadCard({
 	defaultOpen = true,
 	children,
 }: DocumentPayloadCardProps) {
+	const detailsRef = useRef<HTMLDetailsElement | null>(null);
+	const [isExpanded, setIsExpanded] = useState(false);
+
+	useEffect(() => {
+		if (detailsRef.current) {
+			setIsExpanded(detailsRef.current.open);
+		}
+	}, [defaultOpen]);
+
 	return (
 		<article className="document-payload-card">
 			<div>
@@ -52,10 +61,19 @@ export function DocumentPayloadCard({
 				<p>{description}</p>
 			</div>
 			{notice ?? null}
-			<details className="document-manual-override" open={defaultOpen ? true : undefined}>
+			<details
+				ref={detailsRef}
+				className="document-manual-override"
+				open={defaultOpen ? true : undefined}
+				onToggle={(e) => setIsExpanded(e.currentTarget.open)}
+			>
 				<summary className="inline-flex items-center gap-1.5 cursor-pointer">
-					<FileEdit size={14} className="text-slate-500 shrink-0" aria-hidden="true" />
-					<span>Ручная корректировка полей (развернуть)</span>
+					<FileEdit size={14} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
+					<span>
+						{isExpanded
+							? "Ручная корректировка полей (свернуть)"
+							: "Ручная корректировка полей (развернуть)"}
+					</span>
 				</summary>
 				<div className="document-payload-collapsed-content">{children}</div>
 			</details>

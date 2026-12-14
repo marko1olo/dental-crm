@@ -1,6 +1,5 @@
 import React from "react";
 import { CatalogCard } from "./catalog/CatalogCard";
-import { CatalogExpressBar } from "./catalog/CatalogExpressBar";
 import { CatalogModals } from "./catalog/CatalogModals";
 import { CatalogToolbar } from "./catalog/CatalogToolbar";
 import type { DocumentsCatalogViewProps } from "./catalog/types";
@@ -42,7 +41,7 @@ export const DocumentsCatalogView: React.FC<DocumentsCatalogViewProps> = (
 
 	return (
 		<div
-			className={`flex flex-col gap-3 text-[var(--ink,#0f172a)] ${className}`}
+			className={`flex flex-col gap-2 text-[var(--ink,#0f172a)] ${className}`}
 			data-testid="documents-catalog-view"
 		>
 			<CatalogToolbar
@@ -56,11 +55,6 @@ export const DocumentsCatalogView: React.FC<DocumentsCatalogViewProps> = (
 				onOpenAutoclaveLog={onOpenAutoclaveLog}
 				handleOpenIntake={s.handleOpenIntake}
 				setIsDiplomaModalOpen={s.setIsDiplomaModalOpen}
-			/>
-
-			<CatalogExpressBar
-				onFastPrintPrimaryIntake={s.handleFastPrintPrimaryIntake}
-				onOpenTax={() => s.handleOpenTax("form")}
 			/>
 
 			<div

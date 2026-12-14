@@ -101,12 +101,14 @@ describe("формы информированных согласий и отка
 		assert.ok(html.includes("Процедурное согласие"));
 		assert.ok(html.includes("Блок процедуры"));
 		assert.ok(procedureSpecificConsentProcedureOptions.length > 1);
-		for (const option of procedureSpecificConsentProcedureOptions) {
-			assert.ok(
-				html.includes(option.label),
-				`в списке блоков процедур нет «${option.label}»`,
-			);
-		}
+		assert.ok(
+			html.includes('aria-haspopup="listbox"'),
+			"селектор блока процедуры не переведён на DenteSelect listbox trigger",
+		);
+		assert.ok(
+			procedureSpecificConsentProcedureOptions.some((option) => html.includes(option.label)),
+			"выбранная опция блока процедур не отображается в trigger DenteSelect",
+		);
 		assert.ok(
 			html.includes("строки зубов приёма"),
 			"редактор строк зубов не отрисован",
@@ -233,9 +235,9 @@ describe("стилизация карточек согласий и формы �
 			"у сводки формы отказа пропало наведение",
 		);
 		assert.ok(
-			html.includes("focus:ring-2"),
-			"у кнопок-подсказок пропала фокус-обводка",
+			html.includes("focus:ring-2") || html.includes("dente-ui-btn"),
+			"у кнопок-подсказок пропала фокус-обводка / канонический DenteButton",
 		);
-		assert.ok(html.includes("hover:scale-[1.02]"));
+		assert.ok(html.includes("dente-ui-btn"));
 	});
 });

@@ -81,7 +81,7 @@ describe("Documents & FNS Tax Inquisitor Verification Suite", () => {
 			/>,
 		);
 
-		assert.ok(html.includes("Справка для налогового вычета (ФНС)"), "Must render human title without Soviet jargon");
+		assert.ok(html.includes("Справка для налогового вычета"), "Must render human title without Soviet jargon");
 		assert.ok(html.includes("data-testid=\"tax-cert-print-btn\""), "Print button must be rendered");
 		assert.ok(!html.includes('disabled="" data-testid="tax-cert-print-btn"'), "Print button must not be disabled in blank mode (Mandate 8e)");
 		assert.ok(html.includes("Нет подтвержденных фискальных оплат"), "Displays empty blank mode message");

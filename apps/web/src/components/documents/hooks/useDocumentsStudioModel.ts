@@ -198,10 +198,10 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		bridgedDoctorName ||
 		storeDoctorName ||
 		firstDashboardStaffName ||
-		(isDemo ? "Смирнова Елена Сергеевна" : "______________________");
+		(isDemo ? "Смирнова Елена Сергеевна" : "");
 
 	const clinicRequisites = useMemo(() => {
-		const fallbackName = isDemo ? DEFAULT_CLINIC_REQUISITES.name : "________________________________________";
+		const fallbackName = isDemo ? DEFAULT_CLINIC_REQUISITES.name : "";
 		const fallbackEmpty = isDemo ? undefined : "";
 		return {
 			name:
@@ -376,9 +376,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		: (Array.isArray(payments) && payments.length === 0) && (!effectiveServices || effectiveServices.length === 0);
 
 	const renderedDocumentText = useMemo(() => {
-		const blankNotice = (!isDemo && !patient.fullName.trim() && !hasNoConfirmedPayments)
-			? `${NO_PATIENT_SELECTED_PLACEHOLDER}\n\n`
-			: "";
+		const blankNotice = "";
 
 		switch (activePackage) {
 			case "pdn_consent":

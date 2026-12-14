@@ -1,6 +1,6 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
-import { DenteButton } from "../../../ui/index.js";
+import { DenteButton, DenteCheckbox } from "../../../ui/index.js";
 
 export interface DocumentIssueChecklistSectionProps {
 	identityChecked: boolean;
@@ -51,22 +51,26 @@ export const DocumentIssueChecklistSection: React.FC<DocumentIssueChecklistSecti
 					</DenteButton>
 				</div>
 				<div className="document-issue-checkboxes flex flex-col gap-1.5">
-					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-						<input type="checkbox" checked={identityChecked} onChange={(e) => onIdentityCheckedChange(e.target.checked)} />
-						<span>Личность получателя проверена</span>
-					</label>
-					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-						<input type="checkbox" checked={documentOpened} onChange={(e) => onDocumentOpenedChange(e.target.checked)} />
-						<span>HTML/PDF открыт и проверен</span>
-					</label>
-					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-						<input type="checkbox" checked={recipientSigned} onChange={(e) => onRecipientSignedChange(e.target.checked)} />
-						<span>Получатель подписал выдачу</span>
-					</label>
-					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-						<input type="checkbox" checked={clinicSigned} onChange={(e) => onClinicSignedChange(e.target.checked)} />
-						<span>Представитель клиники подписал</span>
-					</label>
+					<DenteCheckbox
+						checked={identityChecked}
+						onCheckedChange={onIdentityCheckedChange}
+						label="Личность получателя проверена"
+					/>
+					<DenteCheckbox
+						checked={documentOpened}
+						onCheckedChange={onDocumentOpenedChange}
+						label="HTML/PDF открыт и проверен"
+					/>
+					<DenteCheckbox
+						checked={recipientSigned}
+						onCheckedChange={onRecipientSignedChange}
+						label="Получатель подписал выдачу"
+					/>
+					<DenteCheckbox
+						checked={clinicSigned}
+						onCheckedChange={onClinicSignedChange}
+						label="Представитель клиники подписал"
+					/>
 				</div>
 				{allChecked ? (
 					<div className="flex items-center gap-1.5 text-[11px] text-[var(--teal)] font-medium pt-1 border-t border-[var(--line)]">

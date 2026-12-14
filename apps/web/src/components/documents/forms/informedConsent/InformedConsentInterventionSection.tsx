@@ -1,4 +1,6 @@
 import React from "react";
+import { Calendar } from "lucide-react";
+import { DenteButton, DenteInput, DenteTextarea } from "../../../ui/index.js";
 
 export interface InformedConsentInterventionStoreSlice {
 	informedConsentIntervention: string;
@@ -33,65 +35,66 @@ export const InformedConsentInterventionSection: React.FC<InformedConsentInterve
 	}) {
 		return (
 			<>
-				<label>
-					Планируемое вмешательство
-					<textarea
-						value={docStore.informedConsentIntervention}
-						onChange={(e) => docStore.setInformedConsentIntervention(e.target.value)}
-						placeholder="что именно делаем: например, лечение кариеса зуба 36 с постановкой пломбы"
-						rows={2}
-					/>
-				</label>
+				<DenteTextarea
+					label="Планируемое вмешательство"
+					value={docStore.informedConsentIntervention}
+					onChange={(e) => docStore.setInformedConsentIntervention(e.target.value)}
+					placeholder="Что именно делаем: например, лечение кариеса зуба 36 с постановкой пломбы"
+					rows={2}
+				/>
 				<div className="document-payload-row">
-					<label>
-						Область или зубы
-						<input
-							value={docStore.informedConsentToothOrArea}
-							onChange={(e) => docStore.setInformedConsentToothOrArea(e.target.value)}
-							placeholder={inferredTreatmentArea || "FDI / зона лечения"}
-						/>
-					</label>
-					<label>
-						Врач
-						<input
-							value={docStore.informedConsentDoctorFullName}
-							onChange={(e) => docStore.setInformedConsentDoctorFullName(e.target.value)}
-							placeholder={activeDoctorFullName ?? "врач, проводивший разъяснение"}
-						/>
-					</label>
+					<DenteInput
+						label="Область или зубы"
+						value={docStore.informedConsentToothOrArea}
+						onChange={(e) => docStore.setInformedConsentToothOrArea(e.target.value)}
+						placeholder={inferredTreatmentArea || "FDI / зона лечения"}
+					/>
+					<DenteInput
+						label="Врач"
+						value={docStore.informedConsentDoctorFullName}
+						onChange={(e) => docStore.setInformedConsentDoctorFullName(e.target.value)}
+						placeholder={activeDoctorFullName ?? "Врач, проводивший разъяснение"}
+					/>
 				</div>
-				<label>
-					Диагноз или клиническое показание
-					<textarea
-						value={docStore.informedConsentDiagnosisOrIndication}
-						onChange={(e) => docStore.setInformedConsentDiagnosisOrIndication(e.target.value)}
-						placeholder={activeVisitComplaint ?? "показание к вмешательству"}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Ожидаемая польза
-					<textarea
-						value={docStore.informedConsentExpectedBenefit}
-						onChange={(e) => docStore.setInformedConsentExpectedBenefit(e.target.value)}
-						rows={2}
-					/>
-				</label>
+				<DenteTextarea
+					label="Диагноз или клиническое показание"
+					value={docStore.informedConsentDiagnosisOrIndication}
+					onChange={(e) => docStore.setInformedConsentDiagnosisOrIndication(e.target.value)}
+					placeholder={activeVisitComplaint ?? "Показание к вмешательству"}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Ожидаемая польза"
+					value={docStore.informedConsentExpectedBenefit}
+					onChange={(e) => docStore.setInformedConsentExpectedBenefit(e.target.value)}
+					rows={2}
+				/>
 				<div className="document-payload-row">
-					<label>
-						Анестезия
-						<input
-							value={docStore.informedConsentAnesthesia}
-							onChange={(e) => docStore.setInformedConsentAnesthesia(e.target.value)}
-						/>
-					</label>
-					<label>
-						Дата подтверждения
-						<input
+					<DenteInput
+						label="Анестезия"
+						value={docStore.informedConsentAnesthesia}
+						onChange={(e) => docStore.setInformedConsentAnesthesia(e.target.value)}
+					/>
+					<div className="flex items-end gap-2 min-w-0">
+						<DenteInput
+							label="Дата подтверждения"
 							value={docStore.informedConsentConfirmedAt}
 							onChange={(e) => docStore.setInformedConsentConfirmedAt(e.target.value)}
+							placeholder="ДД.ММ.ГГГГ"
+							leftIcon={<Calendar className="w-4 h-4" aria-hidden="true" />}
+							containerClassName="flex-1 min-w-0"
 						/>
-					</label>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={() =>
+								docStore.setInformedConsentConfirmedAt(new Date().toLocaleDateString("ru-RU"))
+							}
+						>
+							Сегодня
+						</DenteButton>
+					</div>
 				</div>
 			</>
 		);

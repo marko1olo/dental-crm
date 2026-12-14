@@ -1,6 +1,7 @@
 import React from "react";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
+import { DenteCheckbox } from "../../../ui/index.js";
 
 export const AnesthesiaCheckboxes: React.FC = React.memo(
 	function AnesthesiaCheckboxes() {
@@ -12,30 +13,24 @@ export const AnesthesiaCheckboxes: React.FC = React.memo(
 
 		return (
 			<>
-				<label className="document-payload-checkbox">
-					<input
-						checked={anesthesiaRisksExplained}
-						type="checkbox"
-						onChange={(e) => setAnesthesiaRisksExplained(e.target.checked)}
-					/>
-					Пациенту объяснены риски и ограничения анестезии
-				</label>
-				<label className="document-payload-checkbox">
-					<input
-						checked={anesthesiaAllergyRestrictionsChecked}
-						type="checkbox"
-						onChange={(e) => setAnesthesiaAllergyRestrictionsChecked(e.target.checked)}
-					/>
-					Аллергии, лекарства и ограничения проверены до введения
-				</label>
-				<label className="document-payload-checkbox">
-					<input
-						checked={anesthesiaConsentConfirmed}
-						type="checkbox"
-						onChange={(e) => setAnesthesiaConsentConfirmed(e.target.checked)}
-					/>
-					Пациент согласен на выбранную местную анестезию
-				</label>
+				<DenteCheckbox
+					checked={anesthesiaRisksExplained}
+					onCheckedChange={setAnesthesiaRisksExplained}
+					label="Пациенту объяснены риски и ограничения анестезии"
+					className="document-payload-checkbox"
+				/>
+				<DenteCheckbox
+					checked={anesthesiaAllergyRestrictionsChecked}
+					onCheckedChange={setAnesthesiaAllergyRestrictionsChecked}
+					label="Аллергии, лекарства и ограничения проверены до введения"
+					className="document-payload-checkbox"
+				/>
+				<DenteCheckbox
+					checked={anesthesiaConsentConfirmed}
+					onCheckedChange={setAnesthesiaConsentConfirmed}
+					label="Пациент согласен на выбранную местную анестезию"
+					className="document-payload-checkbox"
+				/>
 			</>
 		);
 	},

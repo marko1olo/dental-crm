@@ -2,7 +2,7 @@ import React from "react";
 import { Edit3 } from "lucide-react";
 import type { GeneratedDocument } from "@dental/shared";
 import { kopecksToWordsRu, parseKopecks } from "@dental/shared";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect, DenteTextarea } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
 import { useShallow } from "zustand/react/shallow";
@@ -106,117 +106,94 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 						}}
 					>
 						<div className="document-payload-row">
-							<label>
-								Номер акта
-								<input
-									value={completedActNumber}
-									onChange={(event) =>
-										setCompletedActNumber(event.target.value)
-									}
-									placeholder="например: АВР-2026-001"
-								/>
-							</label>
-							<label>
-								Дата акта
-								<input
-									value={completedActDate}
-									onChange={(event) => setCompletedActDate(event.target.value)}
-								/>
-							</label>
-						</div>
-						<label>
-							Договор
-							<input
-								value={completedActContractNumber}
-								onChange={(event) =>
-									setCompletedActContractNumber(event.target.value)
-								}
-								placeholder="номер и дата договора"
+							<DenteInput
+								label="Номер акта"
+								value={completedActNumber}
+								onChange={(event) => setCompletedActNumber(event.target.value)}
+								placeholder="например: АВР-2026-001"
 							/>
-						</label>
-						<label>
-							Выданный договор
-							<select
-								value={selectedCompletedActContractDocumentId}
-								onChange={(event) => {
-									setCompletedActLinkedContractDocumentId(event.target.value);
+							<DenteInput
+								label="Дата акта"
+								value={completedActDate}
+								onChange={(event) => setCompletedActDate(event.target.value)}
+							/>
+						</div>
+						<DenteInput
+							label="Договор"
+							value={completedActContractNumber}
+							onChange={(event) => setCompletedActContractNumber(event.target.value)}
+							placeholder="номер и дата договора"
+						/>
+						<div className="flex flex-col gap-1">
+							<DenteSelect
+								label="Выданный договор"
+								options={[
+									...(typedActiveIssuedPaidContracts.length === 1
+										? []
+										: [{ value: "", label: "Выберите договор" }]),
+									...typedActiveIssuedPaidContracts.map((document) => ({
+										value: document.id,
+										label: completedActContractReferenceForUi(document),
+									})),
+								]}
+								value={selectedCompletedActContractDocumentId ?? ""}
+								onChange={(value) => {
+									setCompletedActLinkedContractDocumentId(value);
 									const contract = typedActiveIssuedPaidContracts.find(
-										(document) => document.id === event.target.value,
+										(document) => document.id === value,
 									);
-									if (contract && !completedActContractNumber.trim())
+									if (contract && !completedActContractNumber.trim()) {
 										setCompletedActContractNumber(
 											completedActContractReferenceForUi(contract),
 										);
+									}
 								}}
-							>
-								{typedActiveIssuedPaidContracts.length === 1 ? null : (
-									<option value="">Выберите договор</option>
-								)}
-								{typedActiveIssuedPaidContracts.map((document) => (
-									<option key={document.id} value={document.id}>
-										{completedActContractReferenceForUi(document)}
-									</option>
-								))}
-							</select>
+							/>
 							<small>
 								Акт можно выдать только после конкретного выданного договора по
 								этому пациенту и визиту.
 							</small>
-						</label>
-						<div className="document-payload-row">
-							<label>
-								Период с
-								<input
-									value={completedActServicePeriodStart}
-									onChange={(event) =>
-										setCompletedActServicePeriodStart(event.target.value)
-									}
-								/>
-							</label>
-							<label>
-								Период по
-								<input
-									value={completedActServicePeriodEnd}
-									onChange={(event) =>
-										setCompletedActServicePeriodEnd(event.target.value)
-									}
-								/>
-							</label>
 						</div>
-						<label>
-							Врач-исполнитель
-							<input
-								value={completedActDoctorFullName}
-								onChange={(event) =>
-									setCompletedActDoctorFullName(event.target.value)
-								}
-								placeholder={activeDoctorFullName ?? "лечащий врач"}
-							/>
-						</label>
-						<label>
-							Состав работ
-							<textarea
-								value={completedActServicesSummary}
-								onChange={(event) =>
-									setCompletedActServicesSummary(event.target.value)
-								}
-								placeholder={
-									dashboard?.activeVisit?.doctorSummary ||
-									dashboard?.activeVisit?.treatmentPlan ||
-									"что фактически оказано"
-								}
-								rows={3}
-							/>
-						</label>
 						<div className="document-payload-row">
-							<label>
-								Сумма по акту
-								<input
+							<DenteInput
+								label="Период с"
+								value={completedActServicePeriodStart}
+								onChange={(event) =>
+									setCompletedActServicePeriodStart(event.target.value)
+								}
+							/>
+							<DenteInput
+								label="Период по"
+								value={completedActServicePeriodEnd}
+								onChange={(event) =>
+									setCompletedActServicePeriodEnd(event.target.value)
+								}
+							/>
+						</div>
+						<DenteInput
+							label="Врач-исполнитель"
+							value={completedActDoctorFullName}
+							onChange={(event) => setCompletedActDoctorFullName(event.target.value)}
+							placeholder={activeDoctorFullName ?? "лечащий врач"}
+						/>
+						<DenteTextarea
+							label="Состав работ"
+							value={completedActServicesSummary}
+							onChange={(event) => setCompletedActServicesSummary(event.target.value)}
+							placeholder={
+								dashboard?.activeVisit?.doctorSummary ||
+								dashboard?.activeVisit?.treatmentPlan ||
+								"что фактически оказано"
+							}
+							rows={3}
+						/>
+						<div className="document-payload-row">
+							<div className="flex flex-col gap-1">
+								<DenteInput
+									label="Сумма по акту"
 									inputMode="numeric"
 									value={completedActTotalRub}
-									onChange={(event) =>
-										setCompletedActTotalRub(event.target.value)
-									}
+									onChange={(event) => setCompletedActTotalRub(event.target.value)}
 									placeholder={
 										typeof treatmentAcceptancePlannedTotalRub === "function" &&
 										Number.isFinite(treatmentAcceptancePlannedTotalRub()) &&
@@ -230,46 +207,36 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 										Прописью: {kopecksToWordsRu(parseKopecks(completedActTotalRub))}
 									</span>
 								) : null}
-							</label>
-							<label>
-								Оплачено
-								<input
-									inputMode="numeric"
-									value={completedActPaidRub}
-									onChange={(event) =>
-										setCompletedActPaidRub(event.target.value)
-									}
-									placeholder={
-										typeof completedActPaidRubValue === "function" &&
-										Number.isFinite(completedActPaidRubValue()) &&
-										completedActPaidRubValue() > 0
-											? money(completedActPaidRubValue())
-											: "сумма цифрами, копейки после запятой"
-									}
-								/>
-							</label>
-						</div>
-						<label>
-							Фискальные чеки
-							<textarea
-								value={completedActFiscalReceipts}
-								onChange={(event) =>
-									setCompletedActFiscalReceipts(event.target.value)
-								}
+							</div>
+							<DenteInput
+								label="Оплачено"
+								inputMode="numeric"
+								value={completedActPaidRub}
+								onChange={(event) => setCompletedActPaidRub(event.target.value)}
 								placeholder={
-									completedActFiscalReceiptLines().join("\n") ||
-									"номер каждого чека с новой строки"
+									typeof completedActPaidRubValue === "function" &&
+									Number.isFinite(completedActPaidRubValue()) &&
+									completedActPaidRubValue() > 0
+										? money(completedActPaidRubValue())
+										: "сумма цифрами, копейки после запятой"
 								}
-								rows={3}
 							/>
-						</label>
-						<label>
-							Замечания пациента
-							<textarea
+						</div>
+						<DenteTextarea
+							label="Фискальные чеки"
+							value={completedActFiscalReceipts}
+							onChange={(event) => setCompletedActFiscalReceipts(event.target.value)}
+							placeholder={
+								completedActFiscalReceiptLines().join("\n") ||
+								"номер каждого чека с новой строки"
+							}
+							rows={3}
+						/>
+						<div className="flex flex-col gap-1">
+							<DenteTextarea
+								label="Замечания пациента"
 								value={completedActPatientClaims}
-								onChange={(event) =>
-									setCompletedActPatientClaims(event.target.value)
-								}
+								onChange={(event) => setCompletedActPatientClaims(event.target.value)}
 								placeholder="оставьте пустым, если замечаний нет"
 								rows={3}
 							/>
@@ -294,47 +261,31 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 									</DenteButton>
 								))}
 							</div>
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={completedActLinkedContract}
-								type="checkbox"
-								onChange={(event) =>
-									setCompletedActLinkedContract(event.target.checked)
-								}
-							/>
-							Акт связан с подписанным договором
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={completedActFinalScopeConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setCompletedActFinalScopeConfirmed(event.target.checked)
-								}
-							/>
-							Финальный состав работ проверен
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={completedActFiscalReceiptsVerified}
-								type="checkbox"
-								onChange={(event) =>
-									setCompletedActFiscalReceiptsVerified(event.target.checked)
-								}
-							/>
-							Фискальные чеки и оплаты сверены
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={completedActAccepted}
-								type="checkbox"
-								onChange={(event) =>
-									setCompletedActAccepted(event.target.checked)
-								}
-							/>
-							Пациент принял работы, замечания внесены до подписания
-						</label>
+						</div>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={completedActLinkedContract}
+							label="Акт связан с подписанным договором"
+							onCheckedChange={(checked) => setCompletedActLinkedContract(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={completedActFinalScopeConfirmed}
+							label="Финальный состав работ проверен"
+							onCheckedChange={(checked) => setCompletedActFinalScopeConfirmed(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={completedActFiscalReceiptsVerified}
+							label="Фискальные чеки и оплаты сверены"
+							onCheckedChange={(checked) => setCompletedActFiscalReceiptsVerified(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={completedActAccepted}
+							label="Пациент принял работы, замечания внесены до подписания"
+							onCheckedChange={(checked) => setCompletedActAccepted(checked)}
+						/>
 					</div>
 				</details>
 			</article>

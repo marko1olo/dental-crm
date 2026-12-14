@@ -1,11 +1,12 @@
 import { responseErrorMessage } from "../../../AppHelpers";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { fetchIssuedDocumentPdfResponse } from "../services/documentsApiClient";
 import type { PdfLoadResult } from "./types";
 
 export async function loadIssuedPdfBase64(documentId: string): Promise<PdfLoadResult> {
 	let response: Response;
 	try {
-		response = await fetch(`/api/documents/${documentId}/pdf`);
+		response = await fetchIssuedDocumentPdfResponse(documentId);
 	} catch (err) {
 		clientLogger.warn("Сетевая ошибка при загрузке PDF для УКЭП", err, {
 			module: "loadIssuedPdfBase64",

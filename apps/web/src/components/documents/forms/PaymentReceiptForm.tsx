@@ -1,7 +1,7 @@
 import React from "react";
 import { Edit3 } from "lucide-react";
 import type { Payment } from "@dental/shared";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteTextarea } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { EmptyState } from "../../EmptyState";
 import { useShallow } from "zustand/react/shallow";
@@ -113,25 +113,17 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 						}}
 					>
 						<div className="document-payload-row">
-							<label>
-								Номер квитанции
-								<input
-									value={paymentReceiptNumber}
-									onChange={(event) =>
-										setPaymentReceiptNumber(event.target.value)
-									}
-									placeholder="например: КВ-2026-001"
-								/>
-							</label>
-							<label>
-								Дата квитанции
-								<input
-									value={paymentReceiptDate}
-									onChange={(event) =>
-										setPaymentReceiptDate(event.target.value)
-									}
-								/>
-							</label>
+							<DenteInput
+								label="Номер квитанции"
+								value={paymentReceiptNumber}
+								onChange={(event) => setPaymentReceiptNumber(event.target.value)}
+								placeholder="например: КВ-2026-001"
+							/>
+							<DenteInput
+								label="Дата квитанции"
+								value={paymentReceiptDate}
+								onChange={(event) => setPaymentReceiptDate(event.target.value)}
+							/>
 						</div>
 						<section
 							className="document-factory-tax-payments"
@@ -180,38 +172,29 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 										const payerLabel =
 											payment.payerFullName?.trim() || "плательщик не указан";
 										return (
-											<label
+											<DenteCheckbox
 												key={payment.id}
-												className="tax-payment-selection-item"
-											>
-												<input
-													type="checkbox"
-													checked={selectedPaymentReceiptIdSet.has(payment.id)}
-													onChange={(event) => {
-														setSelectedPaymentReceiptIds((current: string[]) =>
-															event.target.checked
-																? Array.from(
-																		new Set([...current, payment.id]),
-																	)
-																: current.filter(
-																		(paymentId: string) =>
-																			paymentId !== payment.id,
-																	),
-														);
-													}}
-												/>
-												<span>
-													<strong>
-														{money(payment.amountRub)} · чек {receiptLabel}
-													</strong>
-													<small>
-														{paymentDate ?? "дата не указана"} · {payerLabel}
-														{payment.payerInn
-															? ` · ИНН ${payment.payerInn}`
-															: " · ИНН не указан"}
-													</small>
-												</span>
-											</label>
+												containerClassName="tax-payment-selection-item"
+												checked={selectedPaymentReceiptIdSet.has(payment.id)}
+												label={`${money(payment.amountRub)} · чек ${receiptLabel}`}
+												description={`${paymentDate ?? "дата не указана"} · ${payerLabel}${
+													payment.payerInn
+														? ` · ИНН ${payment.payerInn}`
+														: " · ИНН не указан"
+												}`}
+												onCheckedChange={(checked) => {
+													setSelectedPaymentReceiptIds((current: string[]) =>
+														checked
+															? Array.from(
+																	new Set([...current, payment.id]),
+																)
+															: current.filter(
+																	(paymentId: string) =>
+																		paymentId !== payment.id,
+																),
+													);
+												}}
+											/>
 										);
 									})}
 								</div>
@@ -224,77 +207,48 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 							)}
 						</section>
 						<div className="document-payload-row">
-							<label>
-								Плательщик
-								<input
-									value={paymentReceiptPayerFullName}
-									onChange={(event) =>
-										setPaymentReceiptPayerFullName(event.target.value)
-									}
-									placeholder={paymentReceiptPayerFullNameValue()}
-								/>
-							</label>
-						</div>
-						<label className="document-payload-checkbox">
-							<input
-								checked={paymentReceiptTaxSupportRequested}
-								type="checkbox"
-								onChange={(event) =>
-									setPaymentReceiptTaxSupportRequested(event.target.checked)
-								}
+							<DenteInput
+								label="Плательщик"
+								value={paymentReceiptPayerFullName}
+								onChange={(event) => setPaymentReceiptPayerFullName(event.target.value)}
+								placeholder={paymentReceiptPayerFullNameValue()}
 							/>
-							Нужна налоговая опора: включить дату рождения, ИНН или документ
-							плательщика
-						</label>
+						</div>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={paymentReceiptTaxSupportRequested}
+							label="Нужна налоговая опора: включить дату рождения, ИНН или документ плательщика"
+							onCheckedChange={(checked) => setPaymentReceiptTaxSupportRequested(checked)}
+						/>
 						{paymentReceiptTaxSupportRequested ? (
 							<>
 								<div className="document-payload-row">
-									<label>
-										Дата рождения плательщика
-										<input
-											value={paymentReceiptPayerBirthDate}
-											onChange={(event) =>
-												setPaymentReceiptPayerBirthDate(event.target.value)
-											}
-											placeholder={paymentReceiptPayerBirthDateValue()}
-										/>
-									</label>
-									<label>
-										ИНН плательщика
-										<input
-											value={paymentReceiptPayerInn}
-											onChange={(event) =>
-												setPaymentReceiptPayerInn(event.target.value)
-											}
-											placeholder={paymentReceiptPayerInnValue()}
-										/>
-									</label>
+									<DenteInput
+										label="Дата рождения плательщика"
+										value={paymentReceiptPayerBirthDate}
+										onChange={(event) => setPaymentReceiptPayerBirthDate(event.target.value)}
+										placeholder={paymentReceiptPayerBirthDateValue()}
+									/>
+									<DenteInput
+										label="ИНН плательщика"
+										value={paymentReceiptPayerInn}
+										onChange={(event) => setPaymentReceiptPayerInn(event.target.value)}
+										placeholder={paymentReceiptPayerInnValue()}
+									/>
 								</div>
 								<div className="document-payload-row">
-									<label>
-										Связь с пациентом
-										<input
-											value={paymentReceiptPayerRelationship}
-											onChange={(event) =>
-												setPaymentReceiptPayerRelationship(
-													event.target.value,
-												)
-											}
-											placeholder={paymentReceiptPayerRelationshipValue()}
-										/>
-									</label>
-									<label>
-										Документ плательщика
-										<input
-											value={paymentReceiptPayerIdentityDocument}
-											onChange={(event) =>
-												setPaymentReceiptPayerIdentityDocument(
-													event.target.value,
-												)
-											}
-											placeholder={paymentReceiptPayerIdentityDocumentValue()}
-										/>
-									</label>
+									<DenteInput
+										label="Связь с пациентом"
+										value={paymentReceiptPayerRelationship}
+										onChange={(event) => setPaymentReceiptPayerRelationship(event.target.value)}
+										placeholder={paymentReceiptPayerRelationshipValue()}
+									/>
+									<DenteInput
+										label="Документ плательщика"
+										value={paymentReceiptPayerIdentityDocument}
+										onChange={(event) => setPaymentReceiptPayerIdentityDocument(event.target.value)}
+										placeholder={paymentReceiptPayerIdentityDocumentValue()}
+									/>
 								</div>
 							</>
 						) : (
@@ -304,26 +258,18 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 								налоговую опору здесь.
 							</p>
 						)}
-						<label>
-							Назначение оплаты
-							<textarea
-								value={paymentReceiptPurpose}
-								onChange={(event) =>
-									setPaymentReceiptPurpose(event.target.value)
-								}
-								rows={2}
-							/>
-						</label>
-						<label>
-							Выдал
-							<input
-								value={paymentReceiptIssuedBy}
-								onChange={(event) =>
-									setPaymentReceiptIssuedBy(event.target.value)
-								}
-								placeholder={paymentReceiptIssuedByValue()}
-							/>
-						</label>
+						<DenteTextarea
+							label="Назначение оплаты"
+							value={paymentReceiptPurpose}
+							onChange={(event) => setPaymentReceiptPurpose(event.target.value)}
+							rows={2}
+						/>
+						<DenteInput
+							label="Выдал"
+							value={paymentReceiptIssuedBy}
+							onChange={(event) => setPaymentReceiptIssuedBy(event.target.value)}
+							placeholder={paymentReceiptIssuedByValue()}
+						/>
 						<p className="small">
 							Номера чеков:{" "}
 							{paymentReceiptFiscalReceiptLines().length
@@ -331,36 +277,24 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 								: "у выбранных платежей нет номеров чеков"}
 							.
 						</p>
-						<label className="document-payload-checkbox">
-							<input
-								checked={paymentReceiptPaymentsVerified}
-								type="checkbox"
-								onChange={(event) =>
-									setPaymentReceiptPaymentsVerified(event.target.checked)
-								}
-							/>
-							Выбранные платежи и фискальные чеки сверены
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={paymentReceiptPayerVerified}
-								type="checkbox"
-								onChange={(event) =>
-									setPaymentReceiptPayerVerified(event.target.checked)
-								}
-							/>
-							Данные плательщика проверены
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={paymentReceiptFiscalNoticeConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setPaymentReceiptFiscalNoticeConfirmed(event.target.checked)
-								}
-							/>
-							Квитанция не заменяет кассовый чек
-						</label>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={paymentReceiptPaymentsVerified}
+							label="Выбранные платежи и фискальные чеки сверены"
+							onCheckedChange={(checked) => setPaymentReceiptPaymentsVerified(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={paymentReceiptPayerVerified}
+							label="Данные плательщика проверены"
+							onCheckedChange={(checked) => setPaymentReceiptPayerVerified(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={paymentReceiptFiscalNoticeConfirmed}
+							label="Квитанция не заменяет кассовый чек"
+							onCheckedChange={(checked) => setPaymentReceiptFiscalNoticeConfirmed(checked)}
+						/>
 					</div>
 				</details>
 			</article>

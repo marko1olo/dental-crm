@@ -1,6 +1,6 @@
 import React from "react";
 import { Trash2 } from "lucide-react";
-import { DenteButton } from "../../../ui/index.js";
+import { DenteButton, DenteDateInput, DenteInput, DenteSelect } from "../../../ui/index.js";
 import { IncapacityPeriod, calculateDaysBetween, formatDateRu } from "../sickLeaveElnEngine";
 
 interface Props {
@@ -43,27 +43,40 @@ export function IncapacityPeriodCard({
 			</div>
 			<div className="sick-leave-grid-4">
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Дата с</label>
-					<input type="date" className="sick-leave-input" value={period.dateFrom} onChange={(e) => onDateChange(index, 'dateFrom', e.target.value)} />
+					<DenteDateInput
+						mode="date"
+						label="Дата с"
+						value={period.dateFrom}
+						onChange={(val) => onDateChange(index, "dateFrom", val)}
+					/>
 				</div>
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Дата по</label>
-					<input type="date" className="sick-leave-input" value={period.dateTo} onChange={(e) => onDateChange(index, 'dateTo', e.target.value)} />
+					<DenteDateInput
+						mode="date"
+						label="Дата по"
+						value={period.dateTo}
+						onChange={(val) => onDateChange(index, "dateTo", val)}
+					/>
 				</div>
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Врач</label>
-					<input type="text" className="sick-leave-input" value={period.doctorFio} placeholder="Лечащий врач" onChange={(e) => onFioChange(index, e.target.value)} />
+					<DenteInput
+						type="text"
+						label="Врач"
+						value={period.doctorFio}
+						placeholder="Лечащий врач"
+						onChange={(e) => onFioChange(index, e.target.value)}
+					/>
 				</div>
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Полномочие</label>
-					<select
-						className="sick-leave-select"
+					<DenteSelect
+						label="Полномочие"
+						options={[
+							{ value: "attending", label: "Лечащий врач" },
+							{ value: "vk_member", label: "Согласовано с главным врачом" },
+						]}
 						value={period.doctorRole}
-						onChange={(e) => onRoleChange(index, e.target.value === "vk_member" ? "vk_member" : "attending")}
-					>
-						<option value="attending">Лечащий врач</option>
-						<option value="vk_member">Согласовано с главным врачом</option>
-					</select>
+						onChange={(val) => onRoleChange(index, val === "vk_member" ? "vk_member" : "attending")}
+					/>
 				</div>
 			</div>
 		</div>

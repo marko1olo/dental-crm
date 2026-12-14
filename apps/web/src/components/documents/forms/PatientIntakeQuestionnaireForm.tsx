@@ -1,7 +1,7 @@
 import React from "react";
 import { patientIntakePregnancyStatusSchema } from "@dental/shared";
 import { FileEdit, Zap } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect, DenteTextarea } from "../../ui/index.js";
 import { AnamnesisField } from "../AnamnesisField";
 import { useDocumentStore } from "../../../store/documentStore";
 import { showToast } from "../../GlobalToast";
@@ -150,17 +150,15 @@ export const PatientIntakeQuestionnaireForm: React.FC<
 						gap: "16px",
 					}}
 				>
-					<label>
-						Жалоба или цель визита
-						<textarea
-							value={intakeChiefComplaint}
-							onChange={(event) =>
-								setIntakeChiefComplaint(event.target.value)
-							}
-							placeholder={activeVisitComplaint ?? "со слов пациента"}
-							rows={2}
-						/>
-					</label>
+					<DenteTextarea
+						label="Жалоба или цель визита"
+						value={intakeChiefComplaint}
+						onChange={(event) =>
+							setIntakeChiefComplaint(event.target.value)
+						}
+						placeholder={activeVisitComplaint ?? "со слов пациента"}
+						rows={2}
+					/>
 					<AnamnesisField
 						label="Аллергии и нежелательные реакции"
 						value={intakeAllergyStatus}
@@ -185,33 +183,30 @@ export const PatientIntakeQuestionnaireForm: React.FC<
 						denialLabel="Со слов пациента — отрицает"
 					/>
 					<div className="document-payload-row">
-						<label>
-							Беременность/лактация
-							<select
-								value={intakePregnancyStatus}
-								onChange={(event) => {
-									const parsed = patientIntakePregnancyStatusSchema.safeParse(event.target.value);
-									if (parsed.success) setIntakePregnancyStatus(parsed.data);
-								}}
-							>
-								<option value="not_applicable">Не применимо / отрицает</option>
-								<option value="denied">Отрицает</option>
-								<option value="possible">Возможна</option>
-								<option value="confirmed">Подтверждена</option>
-								<option value="lactation">Период грудного вскармливания (лактация)</option>
-								<option value="unknown">Неизвестно</option>
-							</select>
-						</label>
-						<label>
-							Экстренный контакт
-							<input
-								value={intakeEmergencyContact}
-								onChange={(event) =>
-									setIntakeEmergencyContact(event.target.value)
-								}
-								placeholder="ФИО и телефон, если пациент сообщил"
-							/>
-						</label>
+						<DenteSelect
+							label="Беременность/лактация"
+							options={[
+								{ value: "not_applicable", label: "Не применимо / отрицает" },
+								{ value: "denied", label: "Отрицает" },
+								{ value: "possible", label: "Возможна" },
+								{ value: "confirmed", label: "Подтверждена" },
+								{ value: "lactation", label: "Период грудного вскармливания (лактация)" },
+								{ value: "unknown", label: "Неизвестно" },
+							]}
+							value={intakePregnancyStatus}
+							onChange={(nextVal) => {
+								const parsed = patientIntakePregnancyStatusSchema.safeParse(nextVal);
+								if (parsed.success) setIntakePregnancyStatus(parsed.data);
+							}}
+						/>
+						<DenteInput
+							label="Экстренный контакт"
+							value={intakeEmergencyContact}
+							onChange={(event) =>
+								setIntakeEmergencyContact(event.target.value)
+							}
+							placeholder="ФИО и телефон, если пациент сообщил"
+						/>
 					</div>
 					<AnamnesisField
 						label="Антикоагулянты и кровотечения"
@@ -229,36 +224,28 @@ export const PatientIntakeQuestionnaireForm: React.FC<
 						denialText="Инфекционные риски со слов пациента не заявлены."
 						denialLabel="Со слов пациента — не заявлены"
 					/>
-					<label>
-						Сердце, давление, диабет и системные риски
-						<textarea
-							value={intakeCardioEndocrineNotes}
-							onChange={(event) =>
-								setIntakeCardioEndocrineNotes(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
-					<label>
-						Дополнительно
-						<textarea
-							value={intakeAdditionalNotes}
-							onChange={(event) =>
-								setIntakeAdditionalNotes(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={intakeAccuracyConfirmed}
-							type="checkbox"
-							onChange={(event) =>
-								setIntakeAccuracyConfirmed(event.target.checked)
-							}
-						/>
-						Пациент подтвердил достоверность сведений
-					</label>
+					<DenteTextarea
+						label="Сердце, давление, диабет и системные риски"
+						value={intakeCardioEndocrineNotes}
+						onChange={(event) =>
+							setIntakeCardioEndocrineNotes(event.target.value)
+						}
+						rows={2}
+					/>
+					<DenteTextarea
+						label="Дополнительно"
+						value={intakeAdditionalNotes}
+						onChange={(event) =>
+							setIntakeAdditionalNotes(event.target.value)
+						}
+						rows={2}
+					/>
+					<DenteCheckbox
+						checked={intakeAccuracyConfirmed}
+						onCheckedChange={setIntakeAccuracyConfirmed}
+						label="Пациент подтвердил достоверность сведений"
+						className="document-payload-checkbox"
+					/>
 				</div>
 			</details>
 		</article>

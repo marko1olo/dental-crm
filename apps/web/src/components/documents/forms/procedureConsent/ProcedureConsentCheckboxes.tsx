@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteCheckbox } from "../../../ui/index.js";
 
 interface ProcedureConsentCheckboxesProps {
 	localFormAttached: boolean;
@@ -31,22 +32,30 @@ export const ProcedureConsentCheckboxes: React.FC<ProcedureConsentCheckboxesProp
 
 		return (
 			<>
-				<label className="document-payload-checkbox">
-					<input checked={localFormAttached} type="checkbox" onChange={(e) => setLocalFormAttached(e.target.checked)} />
-					Локальная форма клиники приложена или включена в пакет
-				</label>
-				<label className="document-payload-checkbox">
-					<input checked={questionsAnswered} type="checkbox" onChange={(e) => setQuestionsAnswered(e.target.checked)} />
-					Пациент получил ответы на вопросы по процедуре
-				</label>
-				<label className="document-payload-checkbox">
-					<input checked={exactProcedureConfirmed} type="checkbox" onChange={(e) => setExactProcedureConfirmed(e.target.checked)} />
-					Конкретная процедура, зона и объем названы пациенту
-				</label>
-				<label className="document-payload-checkbox">
-					<input checked={risksUnderstood} type="checkbox" onChange={(e) => setRisksUnderstood(e.target.checked)} />
-					Пациент понял процедурные риски и ограничения
-				</label>
+				<DenteCheckbox
+					checked={localFormAttached}
+					onCheckedChange={setLocalFormAttached}
+					label="Локальная форма клиники приложена или включена в пакет"
+					className="document-payload-checkbox"
+				/>
+				<DenteCheckbox
+					checked={questionsAnswered}
+					onCheckedChange={setQuestionsAnswered}
+					label="Пациент получил ответы на вопросы по процедуре"
+					className="document-payload-checkbox"
+				/>
+				<DenteCheckbox
+					checked={exactProcedureConfirmed}
+					onCheckedChange={setExactProcedureConfirmed}
+					label="Конкретная процедура, зона и объем названы пациенту"
+					className="document-payload-checkbox"
+				/>
+				<DenteCheckbox
+					checked={risksUnderstood}
+					onCheckedChange={setRisksUnderstood}
+					label="Пациент понял процедурные риски и ограничения"
+					className="document-payload-checkbox"
+				/>
 			</>
 		);
 	},

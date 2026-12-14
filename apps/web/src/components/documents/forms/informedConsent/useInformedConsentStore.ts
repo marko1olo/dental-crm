@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { BASE_INFORMED_CONSENT_PRESET } from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { usePatientStore } from "../../../../store/patientStore";
@@ -18,6 +18,40 @@ export function useInformedConsentStore({
 	const docStore = useDocumentStore(useShallow((s) => s));
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
 	const patientAdministrativeProfileDraft = usePatientStore((s) => s.patientAdministrativeProfileDraft);
+	const normalizedOnceRef = useRef(false);
+
+	useEffect(() => {
+		if (normalizedOnceRef.current) return;
+		normalizedOnceRef.current = true;
+		const capitalizeSentenceStart = (text: string) =>
+			text ? text.replace(/^[а-яё]/, (ch) => ch.toUpperCase()) : text;
+		const capitalizeLinesStart = (text: string) =>
+			text ? text.replace(/(^|\n)([а-яё])/g, (_, prefix: string, ch: string) => `${prefix}${ch.toUpperCase()}`) : text;
+
+		if (/^[а-яё]/.test(docStore.informedConsentExpectedBenefit)) {
+			docStore.setInformedConsentExpectedBenefit(
+				capitalizeSentenceStart(docStore.informedConsentExpectedBenefit),
+			);
+		}
+		if (/^[а-яё]/.test(docStore.informedConsentAnesthesia)) {
+			docStore.setInformedConsentAnesthesia(
+				capitalizeSentenceStart(docStore.informedConsentAnesthesia),
+			);
+		}
+		if (/^[а-яё]/.test(docStore.informedConsentRisks)) {
+			docStore.setInformedConsentRisks(capitalizeLinesStart(docStore.informedConsentRisks));
+		}
+		if (/^[а-яё]/.test(docStore.informedConsentAlternatives)) {
+			docStore.setInformedConsentAlternatives(
+				capitalizeLinesStart(docStore.informedConsentAlternatives),
+			);
+		}
+		if (/^[а-яё]/.test(docStore.informedConsentAftercare)) {
+			docStore.setInformedConsentAftercare(
+				capitalizeLinesStart(docStore.informedConsentAftercare),
+			);
+		}
+	}, [docStore]);
 
 	const isClosedOrSigned = Boolean(
 		isVisitClosed || visitStatus === "completed" || visitStatus === "closed" || visitStatus === "signed" ||

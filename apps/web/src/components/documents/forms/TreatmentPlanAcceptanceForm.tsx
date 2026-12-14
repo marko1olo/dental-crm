@@ -3,6 +3,7 @@ import { Edit3 } from "lucide-react";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
 import { useShallow } from "zustand/react/shallow";
+import { DenteCheckbox, DenteInput, DenteSelect, DenteTextarea } from "../../ui/index.js";
 
 export type TreatmentPlanAcceptanceVariant = "other" | "standard" | "urgent" | "optimal" | "staged" | "maintenance";
 
@@ -111,67 +112,60 @@ export const TreatmentPlanAcceptanceForm: React.FC<
 						gap: "16px",
 					}}
 				>
-					<label>
-						Выбранный вариант
-						<select
-							value={treatmentAcceptanceVariant}
-							onChange={(event) =>
-								setTreatmentAcceptanceVariant(
-									normalizedTreatmentPlanAcceptanceVariant(event.target.value),
-								)
-							}
-						>
-							<option value="urgent">Срочный</option>
-							<option value="standard">Стандартный</option>
-							<option value="optimal">Оптимальный</option>
-							<option value="staged">Этапный</option>
-							<option value="maintenance">Поддерживающий</option>
-							<option value="other">Индивидуальный</option>
-						</select>
-					</label>
-					<label>
-						Клиническая цель
-						<textarea
-							value={treatmentAcceptanceClinicalGoal}
-							onChange={(event) =>
-								setTreatmentAcceptanceClinicalGoal(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
-					<label>
-						Диагноз или клиническое основание
-						<textarea
-							value={treatmentAcceptanceDiagnosisSummary}
-							onChange={(event) =>
-								setTreatmentAcceptanceDiagnosisSummary(event.target.value)
-							}
-							placeholder={
-								dashboard?.activeVisit?.diagnosis ||
-								dashboard?.activeVisit?.complaint ||
-								"диагноз, показание, жалобы и клиническая причина"
-							}
-							rows={2}
-						/>
-					</label>
-					<label>
-						Зубы или область
-						<input
-							value={treatmentAcceptanceTeethOrArea}
-							onChange={(event) =>
-								setTreatmentAcceptanceTeethOrArea(event.target.value)
-							}
-							placeholder={
-								inferredTreatmentArea || "FDI-коды зубов или область лечения"
-							}
-						/>
-					</label>
+					<DenteSelect
+						label="Выбранный вариант"
+						options={[
+							{ value: "urgent", label: "Срочный" },
+							{ value: "standard", label: "Стандартный" },
+							{ value: "optimal", label: "Оптимальный" },
+							{ value: "staged", label: "Этапный" },
+							{ value: "maintenance", label: "Поддерживающий" },
+							{ value: "other", label: "Индивидуальный" },
+						]}
+						value={treatmentAcceptanceVariant}
+						onChange={(value) =>
+							setTreatmentAcceptanceVariant(
+								normalizedTreatmentPlanAcceptanceVariant(value),
+							)
+						}
+					/>
+					<DenteTextarea
+						label="Клиническая цель"
+						value={treatmentAcceptanceClinicalGoal}
+						onChange={(event) =>
+							setTreatmentAcceptanceClinicalGoal(event.target.value)
+						}
+						rows={2}
+					/>
+					<DenteTextarea
+						label="Диагноз или клиническое основание"
+						value={treatmentAcceptanceDiagnosisSummary}
+						onChange={(event) =>
+							setTreatmentAcceptanceDiagnosisSummary(event.target.value)
+						}
+						placeholder={
+							dashboard?.activeVisit?.diagnosis ||
+							dashboard?.activeVisit?.complaint ||
+							"диагноз, показание, жалобы и клиническая причина"
+						}
+						rows={2}
+					/>
+					<DenteInput
+						label="Зубы или область"
+						value={treatmentAcceptanceTeethOrArea}
+						onChange={(event) =>
+							setTreatmentAcceptanceTeethOrArea(event.target.value)
+						}
+						placeholder={
+							inferredTreatmentArea || "FDI-коды зубов или область лечения"
+						}
+					/>
 					{typeof renderClinicalToothRowsEditor === "function"
 						? renderClinicalToothRowsEditor()
 						: null}
-					<label>
-						Этапы
-						<textarea
+					<div className="flex flex-col gap-1">
+						<DenteTextarea
+							label="Этапы"
 							value={treatmentAcceptanceStages}
 							onChange={(event) =>
 								setTreatmentAcceptanceStages(event.target.value)
@@ -179,136 +173,108 @@ export const TreatmentPlanAcceptanceForm: React.FC<
 							rows={5}
 						/>
 						<small>Формат строки: этап | услуги и объем | срок | сумма</small>
-					</label>
-					<div className="document-payload-row">
-						<label>
-							Стоимость
-							<input
-								inputMode="numeric"
-								value={treatmentAcceptanceEstimatedTotalRub}
-								onChange={(event) =>
-									setTreatmentAcceptanceEstimatedTotalRub(event.target.value)
-								}
-								placeholder={
-									treatmentAcceptancePlannedTotalRub()
-										? money(treatmentAcceptancePlannedTotalRub())
-										: "сумма цифрами, копейки после запятой"
-								}
-							/>
-						</label>
-						<label>
-							Смета действует до
-							<input
-								value={treatmentAcceptanceEstimateValidUntil}
-								onChange={(event) =>
-									setTreatmentAcceptanceEstimateValidUntil(event.target.value)
-								}
-							/>
-						</label>
 					</div>
-					<label>
-						Условия оплаты
-						<textarea
-							value={treatmentAcceptancePaymentTerms}
-							onChange={(event) =>
-								setTreatmentAcceptancePaymentTerms(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
-					<label>
-						Отклоненные или отложенные альтернативы
-						<textarea
-							value={treatmentAcceptanceRejectedAlternatives}
-							onChange={(event) =>
-								setTreatmentAcceptanceRejectedAlternatives(event.target.value)
-							}
-							rows={4}
-						/>
-					</label>
-					<label>
-						Риски и ограничения
-						<textarea
-							value={treatmentAcceptanceRisks}
-							onChange={(event) =>
-								setTreatmentAcceptanceRisks(event.target.value)
-							}
-							rows={4}
-						/>
-					</label>
-					<label>
-						Гарантия и контроль
-						<textarea
-							value={treatmentAcceptanceWarrantyTerms}
-							onChange={(event) =>
-								setTreatmentAcceptanceWarrantyTerms(event.target.value)
-							}
-							rows={3}
-						/>
-					</label>
 					<div className="document-payload-row">
-						<label>
-							Врач
-							<input
-								value={treatmentAcceptanceDoctorFullName}
-								onChange={(event) =>
-									setTreatmentAcceptanceDoctorFullName(event.target.value)
-								}
-								placeholder={activeDoctorFullName ?? "лечащий врач"}
-							/>
-						</label>
-						<label>
-							Дата согласования
-							<input
-								value={treatmentAcceptanceAcceptedAt}
-								onChange={(event) =>
-									setTreatmentAcceptanceAcceptedAt(event.target.value)
-								}
-							/>
-						</label>
+						<DenteInput
+							label="Стоимость"
+							inputMode="numeric"
+							value={treatmentAcceptanceEstimatedTotalRub}
+							onChange={(event) =>
+								setTreatmentAcceptanceEstimatedTotalRub(event.target.value)
+							}
+							placeholder={
+								treatmentAcceptancePlannedTotalRub()
+									? money(treatmentAcceptancePlannedTotalRub())
+									: "сумма цифрами, копейки после запятой"
+							}
+						/>
+						<DenteInput
+							label="Смета действует до"
+							value={treatmentAcceptanceEstimateValidUntil}
+							onChange={(event) =>
+								setTreatmentAcceptanceEstimateValidUntil(event.target.value)
+							}
+						/>
 					</div>
-					<label className="document-payload-checkbox">
-						<input
-							checked={treatmentAcceptanceQuestionsAnswered}
-							type="checkbox"
+					<DenteTextarea
+						label="Условия оплаты"
+						value={treatmentAcceptancePaymentTerms}
+						onChange={(event) =>
+							setTreatmentAcceptancePaymentTerms(event.target.value)
+						}
+						rows={2}
+					/>
+					<DenteTextarea
+						label="Отклоненные или отложенные альтернативы"
+						value={treatmentAcceptanceRejectedAlternatives}
+						onChange={(event) =>
+							setTreatmentAcceptanceRejectedAlternatives(event.target.value)
+						}
+						rows={4}
+					/>
+					<DenteTextarea
+						label="Риски и ограничения"
+						value={treatmentAcceptanceRisks}
+						onChange={(event) => setTreatmentAcceptanceRisks(event.target.value)}
+						rows={4}
+					/>
+					<DenteTextarea
+						label="Гарантия и контроль"
+						value={treatmentAcceptanceWarrantyTerms}
+						onChange={(event) =>
+							setTreatmentAcceptanceWarrantyTerms(event.target.value)
+						}
+						rows={3}
+					/>
+					<div className="document-payload-row">
+						<DenteInput
+							label="Врач"
+							value={treatmentAcceptanceDoctorFullName}
 							onChange={(event) =>
-								setTreatmentAcceptanceQuestionsAnswered(event.target.checked)
+								setTreatmentAcceptanceDoctorFullName(event.target.value)
+							}
+							placeholder={activeDoctorFullName ?? "лечащий врач"}
+						/>
+						<DenteInput
+							label="Дата согласования"
+							value={treatmentAcceptanceAcceptedAt}
+							onChange={(event) =>
+								setTreatmentAcceptanceAcceptedAt(event.target.value)
 							}
 						/>
-						Пациент получил ответы на вопросы
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={treatmentAcceptanceAlternativesUnderstood}
-							type="checkbox"
-							onChange={(event) =>
-								setTreatmentAcceptanceAlternativesUnderstood(
-									event.target.checked,
-								)
-							}
-						/>
-						Альтернативы и отказ от лечения объяснены
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={treatmentAcceptanceCostChangeUnderstood}
-							type="checkbox"
-							onChange={(event) =>
-								setTreatmentAcceptanceCostChangeUnderstood(event.target.checked)
-							}
-						/>
-						Пациент понимает, что стоимость может измениться при новых данных
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={treatmentAcceptanceRevisionAcknowledged}
-							type="checkbox"
-							onChange={(event) =>
-								setTreatmentAcceptanceRevisionAcknowledged(event.target.checked)
-							}
-						/>
-						Существенное изменение плана требует нового согласования
-					</label>
+					</div>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={treatmentAcceptanceQuestionsAnswered}
+						label="Пациент получил ответы на вопросы"
+						onCheckedChange={(checked) =>
+							setTreatmentAcceptanceQuestionsAnswered(checked)
+						}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={treatmentAcceptanceAlternativesUnderstood}
+						label="Альтернативы и отказ от лечения объяснены"
+						onCheckedChange={(checked) =>
+							setTreatmentAcceptanceAlternativesUnderstood(checked)
+						}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={treatmentAcceptanceCostChangeUnderstood}
+						label="Пациент понимает, что стоимость может измениться при новых данных"
+						onCheckedChange={(checked) =>
+							setTreatmentAcceptanceCostChangeUnderstood(checked)
+						}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={treatmentAcceptanceRevisionAcknowledged}
+						label="Существенное изменение плана требует нового согласования"
+						onCheckedChange={(checked) =>
+							setTreatmentAcceptanceRevisionAcknowledged(checked)
+						}
+					/>
 				</div>
 			</details>
 		</article>

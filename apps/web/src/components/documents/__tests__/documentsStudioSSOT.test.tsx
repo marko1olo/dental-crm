@@ -242,7 +242,8 @@ describe("🏛️ DocumentsStudioModal: Mandates 8e, 8am & Apple HIG", () => {
 
 		assert.ok(html.includes("Первичный приём"), "Пакет Первичный приём должен быть доступен");
 		assert.ok(html.includes("Согласие на обработку данных"), "Отдельное согласие ПДн должно быть доступно");
-		assert.ok(html.includes("Отказ от передачи в ЕГИСЗ"), "Отказ ЕГИСЗ должен быть доступен");
+		assert.ok(html.includes("Отказ от передачи в госреестр"), "Отказ от передачи в госреестр должен быть доступен");
+		assert.ok(!html.includes("ЕГИСЗ"), "Канцелярит ЕГИСЗ запрещён в видимом UI студии документов");
 		assert.ok(html.includes("Информированное согласие на лечение"), "Пакет ИДС должен быть доступен");
 		assert.ok(html.includes("Справка для налогового вычета"), "Пакет Справка ФНС должен быть доступен");
 		assert.ok(html.includes("Медицинская карта приёма и выписка"), "Пакет Карта приёма должен быть доступен");
@@ -266,8 +267,9 @@ describe("🏛️ DocumentsStudioModal: Mandates 8e, 8am & Apple HIG", () => {
 				initialTemplate="egisz_refusal"
 			/>,
 		);
-		assert.ok(egiszHtml.includes("Официальный отказ пациента от передачи данных в ЕГИСЗ"));
-		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(egiszHtml), false, "Отказ ЕГИСЗ без СНИЛС никогда не блокирует CTA");
+		assert.ok(egiszHtml.includes("Официальный отказ пациента от передачи данных в государственный реестр"));
+		assert.ok(!egiszHtml.includes("ЕГИСЗ"), "Канцелярит ЕГИСЗ не должен протекать в превью отказа");
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(egiszHtml), false, "Отказ от передачи в госреестр без СНИЛС никогда не блокирует CTA");
 	});
 });
 

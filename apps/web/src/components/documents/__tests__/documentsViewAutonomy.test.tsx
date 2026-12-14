@@ -340,14 +340,10 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 			</AppLogicProvider>,
 		);
 
-		// Verify responsive scoped style tag is embedded without global (pointer: coarse)
-		expect(html).toContain("min-height: 36px");
-		expect(html).toContain("min-height: 44px");
-		expect(html).toContain("@media (max-width: 768px)");
+		// Verify canonical DenteButton responsive touch-target rules without global (pointer: coarse)
+		expect(html).toContain("min-h-[32px]");
+		expect(html).toContain("max-md:min-h-[44px]");
 		expect(html).not.toContain("@media (pointer: coarse)");
-
-		// Verify toolbar buttons have min-h classes
-		expect(html).toContain("min-h-[44px] sm:min-h-[36px]");
 
 		// Verify action button in document card
 		expect(html).toContain("doc-link min-h-[44px] sm:min-h-[32px]");
@@ -365,7 +361,7 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 		);
 
 		expect(draftHtml).toContain('data-testid="tax-certificate-stamp-badge"');
-		expect(draftHtml).toContain("ЧЕРНОВИК");
+		expect(draftHtml).toContain("Черновик");
 		expect(draftHtml).toContain('data-testid="btn-tax-print-blank"');
 
 		// With payments (signed / confirmed)
@@ -393,7 +389,7 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 		);
 
 		expect(withPaymentsHtml).toContain('data-testid="tax-certificate-stamp-badge"');
-		expect(withPaymentsHtml).toContain("ПОДПИСАНО ВРАЧОМ");
+		expect(withPaymentsHtml).toContain("Подписано врачом");
 		expect(withPaymentsHtml).toContain('data-testid="btn-tax-print-blank"');
 	});
 });

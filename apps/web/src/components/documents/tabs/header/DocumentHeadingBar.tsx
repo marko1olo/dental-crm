@@ -30,7 +30,7 @@ export const DocumentHeadingBar: React.FC<DocumentHeadingBarProps> = React.memo(
 					html.mobile-touch-shell .documents-panel .document-actions button { min-height: 44px; }
 				`}</style>
 				<div className="panel-heading">
-					<h2>Документы и Реестр</h2>
+					<h2>Документы и реестр</h2>
 					<div className="flex items-center gap-2 flex-wrap">
 						<DenteButton
 							variant="secondary"
@@ -39,9 +39,9 @@ export const DocumentHeadingBar: React.FC<DocumentHeadingBarProps> = React.memo(
 							type="button"
 							data-testid="open-sick-leave-eln-modal-btn"
 							onClick={() => setIsSickLeaveElnOpen?.(true)}
-							leftIcon={<Stethoscope className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+							leftIcon={<Stethoscope className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 						>
-							Больничный (ЭЛН)
+							Больничный лист
 						</DenteButton>
 						<DenteButton
 							variant="secondary"

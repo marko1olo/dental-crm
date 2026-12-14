@@ -3,6 +3,7 @@ import { Edit3 } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { useDocumentStore } from "../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
+import { DenteCheckbox, DenteInput, DenteTextarea } from "../../ui/index.js";
 
 export interface InstallmentScheduleRowItem {
 	readonly stage?: string | undefined;
@@ -103,164 +104,108 @@ export const InstallmentScheduleForm: React.FC<InstallmentScheduleFormProps> =
 						}}
 					>
 						<div className="document-payload-row">
-							<label>
-								Номер графика
-								<input
-									value={installmentScheduleNumber}
-									onChange={(event) =>
-										setInstallmentScheduleNumber(event.target.value)
-									}
-									placeholder="например: ГР-2026-001"
-								/>
-							</label>
-							<label>
-								Дата графика
-								<input
-									value={installmentScheduleDate}
-									onChange={(event) =>
-										setInstallmentScheduleDate(event.target.value)
-									}
-								/>
-							</label>
-						</div>
-						<label>
-							Основание
-							<input
-								value={installmentScheduleBaseDocumentTitle}
-								onChange={(event) =>
-									setInstallmentScheduleBaseDocumentTitle(event.target.value)
-								}
-								placeholder={installmentScheduleBaseDocumentTitleValue()}
+							<DenteInput
+								label="Номер графика"
+								value={installmentScheduleNumber}
+								onChange={(event) => setInstallmentScheduleNumber(event.target.value)}
+								placeholder="например: ГР-2026-001"
 							/>
-						</label>
+							<DenteInput
+								label="Дата графика"
+								value={installmentScheduleDate}
+								onChange={(event) => setInstallmentScheduleDate(event.target.value)}
+							/>
+						</div>
+						<DenteInput
+							label="Основание"
+							value={installmentScheduleBaseDocumentTitle}
+							onChange={(event) => setInstallmentScheduleBaseDocumentTitle(event.target.value)}
+							placeholder={installmentScheduleBaseDocumentTitleValue()}
+						/>
 						<div className="document-payload-row">
-							<label>
-								Плательщик
-								<input
-									value={installmentSchedulePayerFullName}
-									onChange={(event) =>
-										setInstallmentSchedulePayerFullName(event.target.value)
-									}
-									placeholder={documentPatient?.fullName ?? "ФИО плательщика"}
-								/>
-							</label>
-							<label>
-								Ответственный
-								<input
-									value={installmentScheduleResponsibleFullName}
-									onChange={(event) =>
-										setInstallmentScheduleResponsibleFullName(
-											event.target.value,
-										)
-									}
-									placeholder={activeDoctorFullName ?? "администратор"}
-								/>
-							</label>
+							<DenteInput
+								label="Плательщик"
+								value={installmentSchedulePayerFullName}
+								onChange={(event) => setInstallmentSchedulePayerFullName(event.target.value)}
+								placeholder={documentPatient?.fullName ?? "ФИО плательщика"}
+							/>
+							<DenteInput
+								label="Ответственный"
+								value={installmentScheduleResponsibleFullName}
+								onChange={(event) => setInstallmentScheduleResponsibleFullName(event.target.value)}
+								placeholder={activeDoctorFullName ?? "администратор"}
+							/>
 						</div>
 						<div className="document-payload-row">
-							<label>
-								Общая сумма
-								<input
-									inputMode="numeric"
-									value={installmentScheduleTotalRub}
-									onChange={(event) =>
-										setInstallmentScheduleTotalRub(event.target.value)
-									}
-									placeholder={
-										installmentScheduleTotalRubValue()
-											? money(installmentScheduleTotalRubValue())
-											: "сумма цифрами, копейки после запятой"
-									}
-								/>
-							</label>
-							<label>
-								Предоплата
-								<input
-									inputMode="numeric"
-									value={installmentSchedulePrepaidRub}
-									onChange={(event) =>
-										setInstallmentSchedulePrepaidRub(event.target.value)
-									}
-									placeholder={
-										installmentSchedulePrepaidRubValue()
-											? money(installmentSchedulePrepaidRubValue())
-											: "сумма цифрами, копейки после запятой"
-									}
-								/>
-							</label>
-						</div>
-						<label>
-							Платежи
-							<textarea
-								value={installmentScheduleRows}
-								onChange={(event) =>
-									setInstallmentScheduleRows(event.target.value)
+							<DenteInput
+								label="Общая сумма"
+								inputMode="numeric"
+								value={installmentScheduleTotalRub}
+								onChange={(event) => setInstallmentScheduleTotalRub(event.target.value)}
+								placeholder={
+									installmentScheduleTotalRubValue()
+										? money(installmentScheduleTotalRubValue())
+										: "сумма цифрами, копейки после запятой"
 								}
+							/>
+							<DenteInput
+								label="Предоплата"
+								inputMode="numeric"
+								value={installmentSchedulePrepaidRub}
+								onChange={(event) => setInstallmentSchedulePrepaidRub(event.target.value)}
+								placeholder={
+									installmentSchedulePrepaidRubValue()
+										? money(installmentSchedulePrepaidRubValue())
+										: "сумма цифрами, копейки после запятой"
+								}
+							/>
+						</div>
+						<div className="flex flex-col gap-1">
+							<DenteTextarea
+								label="Платежи"
+								value={installmentScheduleRows}
+								onChange={(event) => setInstallmentScheduleRows(event.target.value)}
 								rows={4}
 							/>
-							<span>
+							<span className="text-xs text-[var(--muted)]">
 								Формат строки: этап | срок | сумма | запланировано / оплачено /
 								просрочено / перенесено / отменено
 							</span>
-						</label>
+						</div>
 						<p className="small">
 							Остаток: {money(installmentScheduleRemainingRubValue())}.
 							Платежей: {installmentScheduleInstallmentRows().length}.
 						</p>
-						<label>
-							Правила просрочки
-							<textarea
-								value={installmentScheduleLatePolicy}
-								onChange={(event) =>
-									setInstallmentScheduleLatePolicy(event.target.value)
-								}
-								rows={2}
-							/>
-						</label>
-						<label>
-							Способы оплаты
-							<textarea
-								value={installmentSchedulePaymentMethodNotes}
-								onChange={(event) =>
-									setInstallmentSchedulePaymentMethodNotes(event.target.value)
-								}
-								rows={2}
-							/>
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={installmentScheduleAccepted}
-								type="checkbox"
-								onChange={(event) =>
-									setInstallmentScheduleAccepted(event.target.checked)
-								}
-							/>
-							Пациент или плательщик принял график
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={installmentScheduleFiscalNoticeConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setInstallmentScheduleFiscalNoticeConfirmed(
-										event.target.checked,
-									)
-								}
-							/>
-							График не заменяет кассовый чек
-						</label>
-						<label className="document-payload-checkbox">
-							<input
-								checked={installmentScheduleWrittenChangesConfirmed}
-								type="checkbox"
-								onChange={(event) =>
-									setInstallmentScheduleWrittenChangesConfirmed(
-										event.target.checked,
-									)
-								}
-							/>
-							Изменения суммы или сроков оформляются письменно
-						</label>
+						<DenteTextarea
+							label="Правила просрочки"
+							value={installmentScheduleLatePolicy}
+							onChange={(event) => setInstallmentScheduleLatePolicy(event.target.value)}
+							rows={2}
+						/>
+						<DenteTextarea
+							label="Способы оплаты"
+							value={installmentSchedulePaymentMethodNotes}
+							onChange={(event) => setInstallmentSchedulePaymentMethodNotes(event.target.value)}
+							rows={2}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={installmentScheduleAccepted}
+							label="Пациент или плательщик принял график"
+							onCheckedChange={(checked) => setInstallmentScheduleAccepted(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={installmentScheduleFiscalNoticeConfirmed}
+							label="График не заменяет кассовый чек"
+							onCheckedChange={(checked) => setInstallmentScheduleFiscalNoticeConfirmed(checked)}
+						/>
+						<DenteCheckbox
+							containerClassName="document-payload-checkbox"
+							checked={installmentScheduleWrittenChangesConfirmed}
+							label="Изменения суммы или сроков оформляются письменно"
+							onCheckedChange={(checked) => setInstallmentScheduleWrittenChangesConfirmed(checked)}
+						/>
 					</div>
 				</details>
 			</article>

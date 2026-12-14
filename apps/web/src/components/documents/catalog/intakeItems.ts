@@ -32,7 +32,7 @@ export function getIntakeItems(h: IntakeActionHandlers): DocumentCatalogItem[] {
 			descriptionRu:
 				"Договор с пациентом или заказчиком на стоматологическое лечение",
 			badgeRu: "Договор клиники",
-			regulationRu: "Договор клиники · ГОСТ",
+			regulationRu: "Договор платных услуг",
 			icon: FileText,
 			isStatutory: true,
 			printSupported: true,

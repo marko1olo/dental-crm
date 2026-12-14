@@ -8,7 +8,6 @@ import { useCallback } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import type { IcuParams } from "@dental/shared/intl";
 import type { I18nKey, SupportedUiLocale } from "../../../i18n/types.js";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useOfflineStore } from "../../../store/offlineStore";
 import {
@@ -28,22 +27,11 @@ import type {
 	PatientRequisites,
 } from "../../consents/consentCatalogData";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks, type TaxDeductionRelationship } from "@dental/shared";
+import { postDocumentMutation } from "../services/documentsApiClient";
 
 function toPlainRecord(value: unknown): Record<string, unknown> | null {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 	return Object.fromEntries(Object.entries(value));
-}
-
-async function safeReadJsonRecord(res: Response): Promise<Record<string, unknown> | null> {
-	try {
-		const text = await res.text();
-		if (!text.trim()) return null;
-		const parsed: unknown = JSON.parse(text);
-		return toPlainRecord(parsed);
-	} catch (err) {
-		clientLogger.warn("[useDocumentStudioSignAndIssue] Failed to parse response JSON", err, { status: res.status });
-		return null;
-	}
 }
 
 export interface ClinicRequisitesDto {
@@ -129,20 +117,11 @@ export async function executePaperConsentConfirm(
 	if (options.effectivePatientId) {
 		const mutationId = generateUuidV7();
 		const endpoint = `/api/patients/${encodeURIComponent(options.effectivePatientId)}/consents`;
-		const headers = denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": mutationId,
-		});
 		try {
-			const consentRes = await fetch(endpoint, {
-				method: "POST",
-				headers,
-				body: JSON.stringify(consentPayload),
-			});
+			const consentRes = await postDocumentMutation(endpoint, consentPayload, mutationId);
 			if (!consentRes.ok) {
-				const errJson = await safeReadJsonRecord(consentRes);
 				const errMsg =
-					(typeof errJson?.message === "string" && errJson.message.trim()) ||
+					consentRes.errorMessage ||
 					`Не удалось сохранить согласие на сервере (HTTP ${consentRes.status})`;
 				clientLogger.warn("[useDocumentStudioSignAndIssue] Ошибка сохранения бумажного согласия на сервере:", consentRes.status);
 				options.showToast(errMsg, "error");
@@ -212,25 +191,15 @@ export async function executeDocumentIssueAndSign(
 		const statutoryMutationId = generateUuidV7();
 		let serverPrintHtml: string | null = null;
 		try {
-			const res = await fetch(statutoryEndpoint, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": statutoryMutationId,
-				}),
-				body: JSON.stringify(statutoryBody),
-			});
+			const res = await postDocumentMutation(statutoryEndpoint, statutoryBody, statutoryMutationId);
 			if (res.ok) {
-				const parsed = await safeReadJsonRecord(res);
-				const unwrapped = toPlainRecord(parsed?.data) ?? parsed;
-				const docRec = toPlainRecord(unwrapped?.document);
+				const docRec = toPlainRecord(res.data?.document);
 				if (typeof docRec?.html === "string" && docRec.html.trim().length > 0) {
 					serverPrintHtml = docRec.html;
 				}
 				options.recordConsentLocally(options.currentConsentKey, nowIso);
 			} else {
-				const errJson = await safeReadJsonRecord(res);
-				clientLogger.warn("[useDocumentStudioSignAndIssue] Ошибка записи бланка на сервере:", res.status, errJson ?? undefined);
+				clientLogger.warn("[useDocumentStudioSignAndIssue] Ошибка записи бланка на сервере:", res.status, res.raw ?? undefined);
 			}
 		} catch (networkErr) {
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой записи бланка, ставим в офлайн-очередь:", networkErr);
@@ -265,7 +234,7 @@ export async function executeDocumentIssueAndSign(
 		options.showToast(
 			options.activePackage === "pdn_consent"
 				? "Отдельное согласие на обработку данных сформировано и отправлено на печать"
-				: "Официальный отказ от передачи данных в ЕГИСЗ зафиксирован и отправлен на печать",
+				: "Официальный отказ от передачи данных в госреестр зафиксирован и отправлен на печать",
 			"success",
 		);
 		return { nowStr, nowIso, isDigital, queuedOffline: false };
@@ -371,17 +340,9 @@ export async function executeDocumentIssueAndSign(
 
 		let createdDocId: string | undefined;
 		const createMutationId = generateUuidV7();
-		let docCreateRes: Response;
+		let docCreateRes: Awaited<ReturnType<typeof postDocumentMutation>>;
 		try {
-			const createHeaders = denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": createMutationId,
-			});
-			docCreateRes = await fetch("/api/documents", {
-				method: "POST",
-				headers: createHeaders,
-				body: JSON.stringify(createPayload),
-			});
+			docCreateRes = await postDocumentMutation("/api/documents", createPayload, createMutationId);
 		} catch (networkErr) {
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой создания документа, ставим в офлайн-очередь:", networkErr);
 			await useOfflineStore.getState().enqueue({
@@ -398,18 +359,15 @@ export async function executeDocumentIssueAndSign(
 		}
 
 		if (!docCreateRes.ok) {
-			const errJson = await safeReadJsonRecord(docCreateRes);
 			const errMsg =
-				(typeof errJson?.message === "string" && errJson.message.trim()) ||
+				docCreateRes.errorMessage ||
 				`Не удалось зарегистрировать документ на сервере (HTTP ${docCreateRes.status})`;
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Ошибка создания документа на сервере:", docCreateRes.status);
 			options.showToast(errMsg, "error");
 			throw new Error(errMsg);
 		}
 
-		const createdDoc = await safeReadJsonRecord(docCreateRes);
-		const unwrappedDoc = toPlainRecord(createdDoc?.data) ?? createdDoc;
-		const docId = typeof unwrappedDoc?.id === "string" ? unwrappedDoc.id : undefined;
+		const docId = typeof docCreateRes.data?.id === "string" ? docCreateRes.data.id : undefined;
 
 		if (docId) {
 			createdDocId = docId;
@@ -429,16 +387,13 @@ export async function executeDocumentIssueAndSign(
 				},
 				signatureSvg: signatureDataUrl ?? null,
 			};
-			let issueRes: Response;
+			let issueRes: Awaited<ReturnType<typeof postDocumentMutation>>;
 			try {
-				issueRes = await fetch(`/api/documents/${encodeURIComponent(docId)}/issue`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": issueMutationId,
-					}),
-					body: JSON.stringify(issueBody),
-				});
+				issueRes = await postDocumentMutation(
+					`/api/documents/${encodeURIComponent(docId)}/issue`,
+					issueBody,
+					issueMutationId,
+				);
 			} catch (networkErr) {
 				clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой выпуска документа, ставим в офлайн-очередь:", networkErr);
 				await useOfflineStore.getState().enqueue({
@@ -455,9 +410,8 @@ export async function executeDocumentIssueAndSign(
 			}
 
 			if (!issueRes.ok) {
-				const errJson = await safeReadJsonRecord(issueRes);
 				const errMsg =
-					(typeof errJson?.message === "string" && errJson.message.trim()) ||
+					issueRes.errorMessage ||
 					`Документ создан, но не удалось зафиксировать выпуск на сервере (HTTP ${issueRes.status})`;
 				clientLogger.warn("[useDocumentStudioSignAndIssue] Ошибка выпуска документа на сервере:", issueRes.status);
 				options.showToast(errMsg, "error");
@@ -481,16 +435,9 @@ export async function executeDocumentIssueAndSign(
 
 		const consentMutationId = generateUuidV7();
 		const consentEndpoint = `/api/patients/${encodeURIComponent(options.effectivePatientId)}/consents`;
-		let consentRes: Response;
+		let consentRes: Awaited<ReturnType<typeof postDocumentMutation>>;
 		try {
-			consentRes = await fetch(consentEndpoint, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": consentMutationId,
-				}),
-				body: JSON.stringify(consentPayload),
-			});
+			consentRes = await postDocumentMutation(consentEndpoint, consentPayload, consentMutationId);
 		} catch (networkErr) {
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой сохранения согласия, ставим в офлайн-очередь:", networkErr);
 			await useOfflineStore.getState().enqueue({
@@ -507,9 +454,8 @@ export async function executeDocumentIssueAndSign(
 		}
 
 		if (!consentRes.ok) {
-			const errJson = await safeReadJsonRecord(consentRes);
 			const errMsg =
-				(typeof errJson?.message === "string" && errJson.message.trim()) ||
+				consentRes.errorMessage ||
 				`Не удалось сохранить согласие в карте пациента на сервере (HTTP ${consentRes.status})`;
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Ошибка сохранения согласия на сервере:", consentRes.status);
 			options.showToast(errMsg, "error");
@@ -847,26 +793,17 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 			};
 
 			try {
-				const res = await fetch("/api/documents/tax-deduction/xml", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify(payload),
-				});
+				const res = await postDocumentMutation("/api/documents/tax-deduction/xml", payload);
 
 				if (!res.ok) {
-					const errJson = await safeReadJsonRecord(res);
 					const errMsg =
-						(typeof errJson?.message === "string" && errJson.message.trim()) ||
+						res.errorMessage ||
 						`Не удалось сформировать XML ФНС на сервере (HTTP ${res.status})`;
 					options.showToast(errMsg, "error");
 					return;
 				}
 
-				const rawRecord = await safeReadJsonRecord(res);
-				const rec = toPlainRecord(rawRecord?.data) ?? rawRecord ?? {};
+				const rec = res.data ?? {};
 				const xmlContent = typeof rec.xmlContent === "string" ? rec.xmlContent : "";
 				const fileName =
 					typeof rec.fileName === "string" && rec.fileName.trim()

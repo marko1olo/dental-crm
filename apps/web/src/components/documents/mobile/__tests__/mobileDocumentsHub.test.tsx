@@ -119,8 +119,8 @@ describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 		// Bottom Sheet container
 		assert.ok(html.includes('data-testid="mobile-document-preview-sheet"'));
 
-		// Close button
-		assert.ok(html.includes('data-testid="mobile-doc-preview-close"'));
+		// Close button (ResponsiveModalSurface)
+		assert.ok(html.includes('data-testid="mobile-document-preview-sheet-close-btn"'));
 
 		// Two large action buttons in lower third (Natural Thumb Zone)
 		assert.ok(html.includes('data-testid="mobile-btn-print-doc"'));

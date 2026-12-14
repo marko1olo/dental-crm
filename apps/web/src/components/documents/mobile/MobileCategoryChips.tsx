@@ -37,7 +37,7 @@ export function MobileCategoryChips({
 
 	return (
 		<div
-			className="flex flex-wrap gap-1.5 px-4 py-1"
+			className="flex flex-nowrap items-center gap-1 px-3 pr-6 py-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_0%,black_calc(100%-24px),transparent_100%)]"
 			role="tablist"
 			aria-label="Категории документов"
 		>
@@ -57,17 +57,17 @@ export function MobileCategoryChips({
 							onSelectCategory(cat.id);
 						}}
 						leftIcon={renderCategoryIcon(cat.iconName)}
-						className={`min-h-[44px] h-11 px-3 py-1.5 rounded-[12px] text-[13px] font-semibold whitespace-nowrap shrink-0 gap-1.5 ${
+						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:py-1.5 rounded-[12px] text-xs font-semibold whitespace-nowrap shrink-0 gap-1 ${
 							isActive
 								? "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)] shadow-2xs"
 								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 						}`}
 						data-testid={`mobile-chip-${cat.id}`}
 					>
-						<span className="inline-flex items-center gap-1.5">
+						<span className="inline-flex items-center gap-1">
 							<span>{cat.label}</span>
 							<span
-								className={`text-xs px-1.5 py-0.2 rounded-full font-bold tabular-nums ${
+								className={`text-xs px-1 py-0.2 rounded-full font-bold tabular-nums ${
 									isActive
 										? "bg-[var(--primary)]/15 text-[var(--primary)]"
 										: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"

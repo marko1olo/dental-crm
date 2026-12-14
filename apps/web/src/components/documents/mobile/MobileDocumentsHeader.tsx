@@ -1,7 +1,5 @@
 import React from "react";
 import type { Patient } from "@dental/shared";
-import { Printer } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
 
 interface MobileDocumentsHeaderProps {
 	totalCount: number;
@@ -13,40 +11,21 @@ interface MobileDocumentsHeaderProps {
 export function MobileDocumentsHeader({
 	totalCount,
 	activePatient,
-	onDirectPrintPrimaryIntake,
-	triggerTactile,
 }: MobileDocumentsHeaderProps) {
 	return (
-		<div className="px-4 pt-1 flex items-center justify-between">
-			<div className="min-w-0">
-				<h2 className="text-[20px] font-bold text-[var(--ink)] tracking-tight flex items-center gap-2">
-					<span>Документы</span>
-					<span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line-subtle)]">
-						{totalCount}
-					</span>
-				</h2>
-				<div className="text-[12px] text-[var(--ink-muted)] leading-tight break-words mt-0.5">
-					{activePatient ? `Пациент: ${activePatient.fullName}` : "Все пациенты клиники"}
-				</div>
+		<div className="px-4 pt-0.5 flex items-center justify-between gap-2">
+			<h2 className="text-[18px] font-bold text-[var(--ink)] tracking-tight flex items-center gap-1.5 m-0 shrink-0">
+				<span>Документы</span>
+				<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line-subtle)] tabular-nums">
+					{totalCount}
+				</span>
+			</h2>
+			<div
+				className="text-xs text-[var(--ink-muted)] truncate min-w-0 text-right"
+				title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
+			>
+				{activePatient ? activePatient.fullName : "Все пациенты клиники"}
 			</div>
-
-			{onDirectPrintPrimaryIntake && (
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="md"
-					onClick={() => {
-						triggerTactile();
-						onDirectPrintPrimaryIntake();
-					}}
-					className="mobile-quick-intake-btn"
-					data-testid="mobile-quick-print-intake-btn"
-					aria-label="Печать пакета первичного приёма"
-					leftIcon={<Printer className="w-4 h-4" aria-hidden="true" />}
-				>
-					Печать пакета
-				</DenteButton>
-			)}
 		</div>
 	);
 }

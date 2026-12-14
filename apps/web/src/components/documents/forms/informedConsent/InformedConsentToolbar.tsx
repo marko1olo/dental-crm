@@ -60,11 +60,13 @@ export const InformedConsentToolbar: React.FC<InformedConsentToolbarProps> = Rea
 							type="button"
 							variant="secondary"
 							size="md"
-							leftIcon={<MoreHorizontal className="w-4 h-4" />}
+							leftIcon={<MoreHorizontal className="w-4 h-4 text-[var(--ink-muted)]" />}
 							title="Дополнительные действия (заполнить нормой, чистый бланк, памятка)"
 							aria-label="Дополнительные действия ИДС"
 							data-testid="btn-informed-consent-more-menu"
-						/>
+						>
+							Ещё
+						</DenteButton>
 					}
 				>
 					<div className="flex flex-col gap-1" data-testid="informed-consent-dropdown-menu">
@@ -89,9 +91,9 @@ export const InformedConsentToolbar: React.FC<InformedConsentToolbarProps> = Rea
 							leftIcon={<FileText className="w-4 h-4" />}
 							data-testid="btn-print-blank-informed-consent"
 							onClick={() => { setIsMoreMenuOpen(false); onPrintBlank(); }}
-							title="Печать чистого бланка ИДС со строками «________» для ручного заполнения"
+							title="Печать пустого бланка согласия для ручного заполнения"
 						>
-							Печать чистого бланка («________»)
+							Печать пустого бланка
 						</DenteButton>
 						<DenteButton
 							type="button"

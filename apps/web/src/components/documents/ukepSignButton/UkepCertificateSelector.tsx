@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertCircle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { DenteSelect } from "../../ui/index.js";
 import type { CryptoProCertificate } from "../../../utils/cryptoPro";
 
 interface UkepCertificateSelectorProps {
@@ -21,33 +22,34 @@ export function UkepCertificateSelector({
 	isSelectedCertExpired,
 	isSelectedCertNonGost,
 }: UkepCertificateSelectorProps) {
+	const certOptions = certificates.map((cert) => {
+		const expiry = new Date(cert.validTo).toLocaleDateString("ru-RU");
+		const cleanSubject =
+			cert.subjectName
+				.split(",")
+				.find((part) => part.startsWith("CN="))
+				?.replace("CN=", "") || cert.subjectName;
+		const algBadge = cert.isGost ? "ГОСТ Р 34.10-2012" : "НЕ ГОСТ";
+		return {
+			value: cert.thumbprint,
+			label: `${cleanSubject} — ${algBadge} (до ${expiry})`,
+		};
+	});
+
 	return (
 		<>
-			<select
+			<DenteSelect
 				id="ukep-cert-select"
+				ariaLabel="Выбор сертификата электронной подписи"
+				options={certOptions}
 				value={selectedThumbprint}
-				onChange={(e) => {
+				onChange={(nextVal) => {
 					if (isSigning) return;
-					onSelectThumbprint(e.target.value);
+					onSelectThumbprint(nextVal);
 				}}
-				aria-busy={isSigning || undefined}
-				className="w-full text-xs bg-[var(--paper)] border border-[var(--line)] rounded-lg px-2.5 py-2 mb-2 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] text-[var(--ink)]"
-			>
-				{certificates.map((cert) => {
-					const expiry = new Date(cert.validTo).toLocaleDateString("ru-RU");
-					const cleanSubject =
-						cert.subjectName
-							.split(",")
-							.find((part) => part.startsWith("CN="))
-							?.replace("CN=", "") || cert.subjectName;
-					const algBadge = cert.isGost ? "ГОСТ Р 34.10-2012" : "НЕ ГОСТ";
-					return (
-						<option key={cert.thumbprint} value={cert.thumbprint}>
-							{cleanSubject} — {algBadge} (до {expiry})
-						</option>
-					);
-				})}
-			</select>
+				disabled={isSigning}
+				className="mb-2"
+			/>
 
 			{isSelectedCertExpired ? (
 				<div className="p-2.5 mb-2.5 bg-[var(--danger-soft)] border border-[var(--danger)]/30 rounded-xl text-xs text-[var(--danger)] flex items-start gap-2">

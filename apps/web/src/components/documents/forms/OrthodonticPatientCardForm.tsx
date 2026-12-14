@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { RefreshCw, CheckCircle2 } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import {
 	calculateTonnIndex,
@@ -332,16 +332,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									<div style={{ fontWeight: 600, marginBottom: "6px" }}>Верхние 4 резца (SI)</div>
 									<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "6px" }}>
 										{(["t12", "t11", "t21", "t22"] as const).map((k) => (
-											<div key={k}>
-												<label style={{ fontSize: "12px", fontWeight: 600 }}>{k.toUpperCase()}</label>
-												<input
-													type="number"
-													step="0.1"
-													className="form-control form-control-sm"
-													value={upperIncisors[k]}
-													onChange={(e) => setUpperIncisors((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
-												/>
-											</div>
+											<DenteInput
+												key={k}
+												label={k.toUpperCase()}
+												type="number"
+												step="0.1"
+												value={upperIncisors[k]}
+												onChange={(e) => setUpperIncisors((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
+											/>
 										))}
 									</div>
 								</div>
@@ -350,16 +348,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									<div style={{ fontWeight: 600, marginBottom: "6px" }}>Нижние 4 резца (Si)</div>
 									<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "6px" }}>
 										{(["t42", "t41", "t31", "t32"] as const).map((k) => (
-											<div key={k}>
-												<label style={{ fontSize: "12px", fontWeight: 600 }}>{k.toUpperCase()}</label>
-												<input
-													type="number"
-													step="0.1"
-													className="form-control form-control-sm"
-													value={lowerIncisors[k]}
-													onChange={(e) => setLowerIncisors((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
-												/>
-											</div>
+											<DenteInput
+												key={k}
+												label={k.toUpperCase()}
+												type="number"
+												step="0.1"
+												value={lowerIncisors[k]}
+												onChange={(e) => setLowerIncisors((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
+											/>
 										))}
 									</div>
 								</div>
@@ -367,26 +363,20 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 
 							<h4 style={{ margin: "10px 0" }}>Фактическая ширина зубных рядов (мм)</h4>
 							<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-								<div>
-									<label style={{ fontSize: "12px", fontWeight: 600 }}>Премолярная ширина (между 14-24 / 44-34)</label>
-									<input
-										type="number"
-										step="0.5"
-										className="form-control"
-										value={premolarWidthActual}
-										onChange={(e) => setPremolarWidthActual(Number(e.target.value))}
-									/>
-								</div>
-								<div>
-									<label style={{ fontSize: "12px", fontWeight: 600 }}>Молярная ширина (между 16-26 / 46-36)</label>
-									<input
-										type="number"
-										step="0.5"
-										className="form-control"
-										value={molarWidthActual}
-										onChange={(e) => setMolarWidthActual(Number(e.target.value))}
-									/>
-								</div>
+								<DenteInput
+									label="Премолярная ширина (между 14-24 / 44-34)"
+									type="number"
+									step="0.5"
+									value={premolarWidthActual}
+									onChange={(e) => setPremolarWidthActual(Number(e.target.value))}
+								/>
+								<DenteInput
+									label="Молярная ширина (между 16-26 / 46-36)"
+									type="number"
+									step="0.5"
+									value={molarWidthActual}
+									onChange={(e) => setMolarWidthActual(Number(e.target.value))}
+								/>
 							</div>
 						</div>
 					)}
@@ -415,36 +405,27 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 								)}
 							</div>
 							<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px", margin: "12px 0" }}>
-								<div>
-									<label style={{ fontSize: "12px", fontWeight: 600 }}>Угол SNA (Норма: 82° ± 2°)</label>
-									<input
-										type="number"
-										step="0.5"
-										className="form-control"
-										value={snaAngle}
-										onChange={(e) => setSnaAngle(Number(e.target.value))}
-									/>
-								</div>
-								<div>
-									<label style={{ fontSize: "12px", fontWeight: 600 }}>Угол SNB (Норма: 80° ± 2°)</label>
-									<input
-										type="number"
-										step="0.5"
-										className="form-control"
-										value={snbAngle}
-										onChange={(e) => setSnbAngle(Number(e.target.value))}
-									/>
-								</div>
-								<div>
-									<label style={{ fontSize: "12px", fontWeight: 600 }}>Угол ANB (Норма: 2° ± 2°)</label>
-									<input
-										type="number"
-										step="0.5"
-										className="form-control"
-										value={anbAngle}
-										onChange={(e) => setAnbAngle(Number(e.target.value))}
-									/>
-								</div>
+								<DenteInput
+									label="Угол SNA (Норма: 82° ± 2°)"
+									type="number"
+									step="0.5"
+									value={snaAngle}
+									onChange={(e) => setSnaAngle(Number(e.target.value))}
+								/>
+								<DenteInput
+									label="Угол SNB (Норма: 80° ± 2°)"
+									type="number"
+									step="0.5"
+									value={snbAngle}
+									onChange={(e) => setSnbAngle(Number(e.target.value))}
+								/>
+								<DenteInput
+									label="Угол ANB (Норма: 2° ± 2°)"
+									type="number"
+									step="0.5"
+									value={anbAngle}
+									onChange={(e) => setAnbAngle(Number(e.target.value))}
+								/>
 							</div>
 							<div style={{ fontSize: "13px", color: "var(--muted)" }}>
 								Скелетный класс: <strong>{anbAngle > 4 ? "II Скелетный класс (прогнатия в/ч или микрогнатия н/ч)" : anbAngle < 0 ? "III Скелетный класс (прогения н/ч или ретрогнатия в/ч)" : "I Скелетный класс (ортогнатическое соотношение челюстей)"}</strong>
@@ -456,40 +437,34 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 						<div className="ortho-anthropometry-section">
 							<h4>Антропометрическая оценка лица и профиля</h4>
 							<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", margin: "12px 0" }}>
-								<div>
-									<label style={{ fontSize: "12px", fontWeight: 600 }}>Тип профиля лица</label>
-									<select
-										className="form-control"
-										value={profileType}
-										onChange={(e) => {
-											const val = e.target.value;
-											if (val === "straight" || val === "convex" || val === "concave") {
-												setProfileType(val);
-											}
-										}}
-									>
-										<option value="straight">Прямой гармоничный</option>
-										<option value="convex">Выпуклый (ретрогнатия н/ч / прогнатия в/ч)</option>
-										<option value="concave">Вогнутый (прогнатия н/ч / ретрогнатия в/ч)</option>
-									</select>
-								</div>
-								<div>
-									<label style={{ fontSize: "12px", fontWeight: 600 }}>Смыкание губ</label>
-									<select
-										className="form-control"
-										value={lipCompetence}
-										onChange={(e) => {
-											const val = e.target.value;
-											if (val === "competent_closed" || val === "incompetent_open" || val === "closed_with_strain") {
-												setLipCompetence(val);
-											}
-										}}
-									>
-										<option value="competent_closed">Сомкнуты в покое без напряжения</option>
-										<option value="incompetent_open">Не смыкаются (зияние ротовой щели)</option>
-										<option value="closed_with_strain">Смыкаются с напряжением подбородочной мышцы</option>
-									</select>
-								</div>
+								<DenteSelect
+									label="Тип профиля лица"
+									options={[
+										{ value: "straight", label: "Прямой гармоничный" },
+										{ value: "convex", label: "Выпуклый (ретрогнатия н/ч / прогнатия в/ч)" },
+										{ value: "concave", label: "Вогнутый (прогнатия н/ч / ретрогнатия в/ч)" },
+									]}
+									value={profileType}
+									onChange={(val) => {
+										if (val === "straight" || val === "convex" || val === "concave") {
+											setProfileType(val);
+										}
+									}}
+								/>
+								<DenteSelect
+									label="Смыкание губ"
+									options={[
+										{ value: "competent_closed", label: "Сомкнуты в покое без напряжения" },
+										{ value: "incompetent_open", label: "Не смыкаются (зияние ротовой щели)" },
+										{ value: "closed_with_strain", label: "Смыкаются с напряжением подбородочной мышцы" },
+									]}
+									value={lipCompetence}
+									onChange={(val) => {
+										if (val === "competent_closed" || val === "incompetent_open" || val === "closed_with_strain") {
+											setLipCompetence(val);
+										}
+									}}
+								/>
 							</div>
 						</div>
 					)}
@@ -498,12 +473,21 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 						<div className="ortho-plan-section">
 							<h4>План аппаратурного и ортодонтического лечения</h4>
 							<div className="form-group" style={{ marginBottom: "10px" }}>
-								<label style={{ fontWeight: 600 }}>Выбранная аппаратура</label>
-								<select
-									className="form-control"
+								<DenteSelect
+									label="Выбранная аппаратура"
+									options={[
+										{ value: "metal_braces_self_ligating", label: "Брекет-система металлическая самолигирующая" },
+										{ value: "metal_braces_standard", label: "Брекет-система металлическая лигатурная" },
+										{ value: "ceramic_braces_aesthetic", label: "Брекет-система керамическая эстетическая" },
+										{ value: "lingual_braces", label: "Лингвальная брекет-система" },
+										{ value: "clear_aligners", label: "Прозрачные элайнеры (каппы)" },
+										{ value: "rapid_palatal_expander_haas", label: "Аппарат быстрого нёбного расширения (Haas)" },
+										{ value: "functional_twin_block", label: "Функциональный двучелюстной аппарат (Twin Block)" },
+										{ value: "plate_removable_orthodontic", label: "Пластиночный съемный аппарат" },
+										{ value: "skeletal_anchorage_miniscrews", label: "Микроимпланты / скелетный анкораж" },
+									]}
 									value={applianceType}
-									onChange={(e) => {
-										const val = e.target.value;
+									onChange={(val) => {
 										const allowed: readonly OrthodonticAppliancePlan["applianceType"][] = [
 											"metal_braces_self_ligating",
 											"metal_braces_standard",
@@ -518,25 +502,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 										const matched = allowed.find((item) => item === val);
 										if (matched) setApplianceType(matched);
 									}}
-								>
-									<option value="metal_braces_self_ligating">Брекет-система металлическая самолигирующая</option>
-									<option value="metal_braces_standard">Брекет-система металлическая лигатурная</option>
-									<option value="ceramic_braces_aesthetic">Брекет-система керамическая эстетическая</option>
-									<option value="lingual_braces">Лингвальная брекет-система</option>
-									<option value="clear_aligners">Прозрачные элайнеры (каппы)</option>
-									<option value="rapid_palatal_expander_haas">Аппарат быстрого нёбного расширения (Haas)</option>
-									<option value="functional_twin_block">Функциональный двучелюстной аппарат (Twin Block)</option>
-									<option value="plate_removable_orthodontic">Пластиночный съемный аппарат</option>
-									<option value="skeletal_anchorage_miniscrews">Микроимпланты / скелетный анкораж</option>
-								</select>
+								/>
 							</div>
 							<div className="form-group" style={{ marginBottom: "10px" }}>
-								<label style={{ fontWeight: 600 }}>Ориентировочная продолжительность активного этапа (месяцев)</label>
-								<input
+								<DenteInput
+									label="Ориентировочная продолжительность активного этапа (месяцев)"
 									type="number"
 									min={1}
 									max={60}
-									className="form-control"
 									value={durationMonths}
 									onChange={(e) => setDurationMonths(Number(e.target.value))}
 								/>

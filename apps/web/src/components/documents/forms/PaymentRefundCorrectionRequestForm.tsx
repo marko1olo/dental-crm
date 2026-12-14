@@ -9,6 +9,7 @@ import {
 import { paymentFiscalReceiptLabelForUi } from "../../../workspaceUiLabels";
 import { useDocumentStore } from "../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
+import { DenteInput, DenteSelect, DenteTextarea } from "../../ui/index.js";
 
 export interface PaymentRefundCorrectionRequestFormProps {
 	activePatient?: Patient | null | undefined;
@@ -92,48 +93,35 @@ export const PaymentRefundCorrectionRequestForm: React.FC<
 						gap: "16px",
 					}}
 				>
-					<label>
-						Действие
-						<select
-							value={refundAction}
-							onChange={(event) =>
-								setRefundAction(
-									normalizedPaymentRefundCorrectionAction(
-										event.target.value,
-									),
-								)
-							}
-						>
-							<option value="full_refund">Полный возврат</option>
-							<option value="partial_refund">Частичный возврат</option>
-							<option value="payment_transfer">Перенос оплаты</option>
-							<option value="receipt_correction">Коррекция чека</option>
-							<option value="payer_details_correction">
-								Коррекция данных плательщика
-							</option>
-						</select>
-					</label>
-					<label>
-						Исходный платеж
-						<select
-							value={refundSelectedPaymentId}
-							onChange={(event) =>
-								onSelectOriginalPayment?.(event.target.value)
-							}
-						>
-							<option value="">
-								Выберите оплату с фискальным чеком
-							</option>
-							{eligiblePayments?.map((payment) => (
-								<option key={payment.id} value={payment.id}>
-									{`${money(payment.amountRub)} · ${paymentFiscalReceiptLabelForUi(payment)} · ${
+					<DenteSelect
+						label="Действие"
+						options={[
+							{ value: "full_refund", label: "Полный возврат" },
+							{ value: "partial_refund", label: "Частичный возврат" },
+							{ value: "payment_transfer", label: "Перенос оплаты" },
+							{ value: "receipt_correction", label: "Коррекция чека" },
+							{ value: "payer_details_correction", label: "Коррекция данных плательщика" },
+						]}
+						value={refundAction}
+						onChange={(value) => setRefundAction(normalizedPaymentRefundCorrectionAction(value))}
+					/>
+					<div className="flex flex-col gap-1">
+						<DenteSelect
+							label="Исходный платеж"
+							options={[
+								{ value: "", label: "Выберите оплату с фискальным чеком" },
+								...(eligiblePayments ?? []).map((payment) => ({
+									value: payment.id,
+									label: `${money(payment.amountRub)} · ${paymentFiscalReceiptLabelForUi(payment)} · ${
 										payment.fiscalReceiptIssuedAt ||
 										payment.paidAt ||
 										"дата не указана"
-									}`}
-								</option>
-							))}
-						</select>
+									}`,
+								})),
+							]}
+							value={refundSelectedPaymentId}
+							onChange={(value) => onSelectOriginalPayment?.(value)}
+						/>
 						{selectedRefundCorrectionPayment ? (
 							<small>
 								К возврату доступно не больше{" "}
@@ -141,121 +129,77 @@ export const PaymentRefundCorrectionRequestForm: React.FC<
 								выбранному исходному платежу.
 							</small>
 						) : null}
-					</label>
-					<label>
-						Сумма
-						<input
-							inputMode="numeric"
-							value={refundAmountRub}
-							onChange={(event) =>
-								setRefundAmountRub(event.target.value)
-							}
-						/>
-					</label>
-					<label>
-						Основание
-						<textarea
-							value={refundReason}
-							onChange={(event) => setRefundReason(event.target.value)}
-							rows={2}
-						/>
-					</label>
-					<label>
-						Способ
-						<select
-							value={refundMethod}
-							onChange={(event) =>
-								setRefundMethod(
-									normalizedPaymentRefundCorrectionMethod(
-										event.target.value,
-									),
-								)
-							}
-						>
-							<option value="cash">Наличные</option>
-							<option value="card">Карта</option>
-							<option value="bank_transfer">Банковский перевод</option>
-							<option value="internal_offset">
-								Внутренний взаимозачет
-							</option>
-							<option value="no_money_movement">
-								Без движения денег
-							</option>
-						</select>
-					</label>
-					<label>
-						Получатель
-						<input
-							value={refundRecipientFullName}
-							onChange={(event) =>
-								setRefundRecipientFullName(event.target.value)
-							}
-							placeholder={
-								paymentPayerFullName ||
-								activePatient?.fullName ||
-								"фамилия, имя и отчество получателя"
-							}
-						/>
-					</label>
-					<label>
-						Документ получателя
-						<input
-							value={refundRecipientIdentityDocument}
-							onChange={(event) =>
-								setRefundRecipientIdentityDocument(event.target.value)
-							}
-							placeholder={
-								paymentPayerIdentityDocument ||
-								activePatient?.administrativeProfile
-									?.identityDocument ||
-								"паспорт"
-							}
-						/>
-					</label>
-					<label>
-						Банковские реквизиты
-						<textarea
-							value={refundBankDetails}
-							onChange={(event) =>
-								setRefundBankDetails(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
-					<label>
-						Исходный фискальный чек
-						<input
-							value={refundOriginalFiscalReceiptNumber}
-							onChange={(event) =>
-								setRefundOriginalFiscalReceiptNumber(event.target.value)
-							}
-							placeholder={
-								paymentFiscalReceiptNumber ||
-								"номер чека или данные фискального чека"
-							}
-						/>
-					</label>
-					<label>
-						Корректирующий чек
-						<input
-							value={refundCorrectionFiscalReceiptNumber}
-							onChange={(event) =>
-								setRefundCorrectionFiscalReceiptNumber(
-									event.target.value,
-								)
-							}
-						/>
-					</label>
-					<label>
-						Решение ответственного
-						<textarea
-							value={refundAccountantDecision}
-							onChange={(event) =>
-								setRefundAccountantDecision(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
+					</div>
+					<DenteInput
+						label="Сумма"
+						inputMode="numeric"
+						value={refundAmountRub}
+						onChange={(event) => setRefundAmountRub(event.target.value)}
+					/>
+					<DenteTextarea
+						label="Основание"
+						value={refundReason}
+						onChange={(event) => setRefundReason(event.target.value)}
+						rows={2}
+					/>
+					<DenteSelect
+						label="Способ"
+						options={[
+							{ value: "cash", label: "Наличные" },
+							{ value: "card", label: "Карта" },
+							{ value: "bank_transfer", label: "Банковский перевод" },
+							{ value: "internal_offset", label: "Внутренний взаимозачет" },
+							{ value: "no_money_movement", label: "Без движения денег" },
+						]}
+						value={refundMethod}
+						onChange={(value) => setRefundMethod(normalizedPaymentRefundCorrectionMethod(value))}
+					/>
+					<DenteInput
+						label="Получатель"
+						value={refundRecipientFullName}
+						onChange={(event) => setRefundRecipientFullName(event.target.value)}
+						placeholder={
+							paymentPayerFullName ||
+							activePatient?.fullName ||
+							"фамилия, имя и отчество получателя"
+						}
+					/>
+					<DenteInput
+						label="Документ получателя"
+						value={refundRecipientIdentityDocument}
+						onChange={(event) => setRefundRecipientIdentityDocument(event.target.value)}
+						placeholder={
+							paymentPayerIdentityDocument ||
+							activePatient?.administrativeProfile?.identityDocument ||
+							"паспорт"
+						}
+					/>
+					<DenteTextarea
+						label="Банковские реквизиты"
+						value={refundBankDetails}
+						onChange={(event) => setRefundBankDetails(event.target.value)}
+						rows={2}
+					/>
+					<DenteInput
+						label="Исходный фискальный чек"
+						value={refundOriginalFiscalReceiptNumber}
+						onChange={(event) => setRefundOriginalFiscalReceiptNumber(event.target.value)}
+						placeholder={
+							paymentFiscalReceiptNumber ||
+							"номер чека или данные фискального чека"
+						}
+					/>
+					<DenteInput
+						label="Корректирующий чек"
+						value={refundCorrectionFiscalReceiptNumber}
+						onChange={(event) => setRefundCorrectionFiscalReceiptNumber(event.target.value)}
+					/>
+					<DenteTextarea
+						label="Решение ответственного"
+						value={refundAccountantDecision}
+						onChange={(event) => setRefundAccountantDecision(event.target.value)}
+						rows={2}
+					/>
 				</div>
 			</details>
 		</article>

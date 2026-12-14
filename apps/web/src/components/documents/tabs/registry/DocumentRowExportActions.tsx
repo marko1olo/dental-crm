@@ -103,7 +103,7 @@ export const DocumentRowExportActions: React.FC<DocumentRowProps & { onClose: ()
 						leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
 						onClick={() => { onClose(); setIsEgiszRemdOpen?.(true); }}
 					>
-						Отправка в ЕГИСЗ
+						Передача в госреестр
 					</DenteButton>
 				)}
 				{document.status !== "voided" && (

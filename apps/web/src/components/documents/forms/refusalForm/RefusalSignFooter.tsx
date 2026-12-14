@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox, DenteInput } from "../../../ui/index.js";
 
 interface RefusalSignFooterProps {
 	refusalDoctorFullName: string;
@@ -29,45 +30,35 @@ export const RefusalSignFooter: React.FC<RefusalSignFooterProps> = ({
 }) => (
 	<>
 		<div className="document-payload-row">
-			<label>
-				Врач
-				<input
-					value={refusalDoctorFullName}
-					onChange={(e) => setRefusalDoctorFullName(e.target.value)}
-					placeholder={activeDoctorFullName ?? "врач, проводивший разъяснение"}
-				/>
-			</label>
-			<label>
-				Дата подтверждения
-				<input
-					value={refusalConfirmedAt}
-					onChange={(e) => setRefusalConfirmedAt(e.target.value)}
-				/>
-			</label>
+			<DenteInput
+				label="Врач"
+				value={refusalDoctorFullName}
+				onChange={(e) => setRefusalDoctorFullName(e.target.value)}
+				placeholder={activeDoctorFullName ?? "врач, проводивший разъяснение"}
+			/>
+			<DenteInput
+				label="Дата подтверждения"
+				value={refusalConfirmedAt}
+				onChange={(e) => setRefusalConfirmedAt(e.target.value)}
+			/>
 		</div>
-		<label className="document-payload-checkbox">
-			<input
-				checked={refusalConsequencesUnderstood}
-				type="checkbox"
-				onChange={(e) => setRefusalConsequencesUnderstood(e.target.checked)}
-			/>
-			Пациент понял последствия отказа
-		</label>
-		<label className="document-payload-checkbox">
-			<input
-				checked={refusalSecondOpinionOffered}
-				type="checkbox"
-				onChange={(e) => setRefusalSecondOpinionOffered(e.target.checked)}
-			/>
-			Пациенту предложено второе мнение или альтернатива
-		</label>
-		<label className="document-payload-checkbox">
-			<input
-				checked={refusalEmergencyCareExplained}
-				type="checkbox"
-				onChange={(e) => setRefusalEmergencyCareExplained(e.target.checked)}
-			/>
-			Пациенту объяснено, когда нужна экстренная помощь
-		</label>
+		<DenteCheckbox
+			checked={refusalConsequencesUnderstood}
+			onCheckedChange={setRefusalConsequencesUnderstood}
+			label="Пациент понял последствия отказа"
+			className="document-payload-checkbox"
+		/>
+		<DenteCheckbox
+			checked={refusalSecondOpinionOffered}
+			onCheckedChange={setRefusalSecondOpinionOffered}
+			label="Пациенту предложено второе мнение или альтернатива"
+			className="document-payload-checkbox"
+		/>
+		<DenteCheckbox
+			checked={refusalEmergencyCareExplained}
+			onCheckedChange={setRefusalEmergencyCareExplained}
+			label="Пациенту объяснено, когда нужна экстренная помощь"
+			className="document-payload-checkbox"
+		/>
 	</>
 );

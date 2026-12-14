@@ -6,9 +6,8 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { rublesToKopecks, type TaxDeductionPaymentItem } from "@dental/shared";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
-import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { fetchTaxDeductionPreview } from "../services/documentsApiClient";
 
 function parseRawReceiptItem(
 	item: unknown,
@@ -44,14 +43,8 @@ export const useTaxDeduction = (
 		queryKey: ["tax-deduction-preview", patientId, taxYear],
 		queryFn: async (): Promise<readonly TaxDeductionPaymentItem[]> => {
 			if (!isOpen || activePackage !== "tax_certificate" || !patientId) return [];
-			const headers = denteClinicalReadHeaders();
-			const res = await fetch(`/api/documents/tax-deduction/preview/${encodeURIComponent(patientId)}?year=${taxYear}`, {
-				headers,
-			});
-			if (!res.ok) throw new Error("Failed to fetch tax receipts");
-			const data: unknown = await res.json();
-			const payload = unwrapApiEnvelope(data);
-			if (isPlainRecord(payload) && Array.isArray(payload["receipts"])) {
+			const payload = await fetchTaxDeductionPreview(patientId, taxYear);
+			if (Array.isArray(payload["receipts"])) {
 				const out: TaxDeductionPaymentItem[] = [];
 				payload["receipts"].forEach((raw, idx) => {
 					const parsed = parseRawReceiptItem(raw, idx);

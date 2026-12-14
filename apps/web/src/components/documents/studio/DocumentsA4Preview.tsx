@@ -15,6 +15,8 @@ import {
 	resolvePrintI18nText,
 } from "../../print/printLocaleHelper.js";
 import { formatKopecksToRubles, type PatientRequisites } from "../../consents/consentCatalogData";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { NO_PATIENT_SELECTED_PLACEHOLDER } from "../types";
 
 export interface DocumentsA4PreviewProps {
 	readonly clinic: {
@@ -39,15 +41,40 @@ export interface DocumentsA4PreviewProps {
 	readonly className?: string | undefined;
 }
 
-function formatPreviewLine(line: string): string {
-	const trimmed = line.trim();
-	if (!trimmed) return line;
+function sanitizePreviewText(line: string, fallbackDate: string): string {
+	const cleaned = line
+		.replace(
+			/(Врач|Принял сотрудник клиники|Пациент|Законный представитель|Исполнитель)\s*:\s*_{2,}\s*\/\s*([^/\n]+?)\s*\//g,
+			(_match, role: string, signerName: string) => {
+				const trimmedName = signerName.trim();
+				return !trimmedName || /^_+$/.test(trimmedName)
+					? `${role}: данные не указаны`
+					: `${role}: ${trimmedName}`;
+			},
+		)
+		.replace(/\+7\s*\(_{2,}\)\s*_{2,}-_{2,}-_{2,}/g, "не указан")
+		.replace(/(клиник[уеаи])\s+«_{2,}»/gi, "$1")
+		.replace(/«_{2,}»\s*_{2,}\s*20_{2,}\s*г\./g, fallbackDate || "дата не указана")
+		.replace(/«_{2,}»\s*_{2,}\s*_{2,}\s*г\./g, "не указана")
+		.replace(/(?:паспорт\s*:?\s*)?серия\s*_{2,}\s*№\s*_{2,}(?:\s*,?\s*выдан\s+_{2,})?/gi, "паспортные данные не указаны")
+		.replace(/«_{2,}»/g, "данные не указаны")
+		.replace(/_{4,}/g, "данные не указаны")
+		.replace(/(?<![А-ЯЁа-яёA-Za-z0-9_])ЕГИСЗ(?:\s*\(РЭМД\))?(?![А-ЯЁа-яёA-Za-z0-9_])/g, "государственный реестр")
+		.replace(/\s{2,}(?=(?:Пациент|Принял сотрудник клиники|Врач|Исполнитель|Законный представитель)\s*:)/g, "\n")
+		.replace(/ {2,}/g, " ");
+	return cleaned;
+}
+
+function formatPreviewLine(line: string, fallbackDate: string): string {
+	const sanitized = sanitizePreviewText(line, fallbackDate);
+	const trimmed = sanitized.trim();
+	if (!trimmed) return sanitized;
 	const letters = trimmed.replace(/[^A-Za-zА-ЯЁа-яё]/g, "");
 	if (letters.length >= 6 && letters === letters.toUpperCase()) {
 		const lower = trimmed.toLowerCase();
 		return lower.replace(/[a-zа-яё]/i, (ch) => ch.toUpperCase());
 	}
-	return line;
+	return sanitized;
 }
 
 function isUnderscoreBlank(value: string | null | undefined): boolean {
@@ -121,7 +148,7 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 			},
 		);
 		if (localized) return localized;
-		return renderedDocumentText.split("\n").map(formatPreviewLine);
+		return renderedDocumentText.split("\n").map((line) => formatPreviewLine(line, currentDate));
 	}, [
 		tPatient,
 		patientPreferredLocale,
@@ -130,6 +157,7 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 		patient.fullName,
 		formattedBirthDate,
 		resolvedDoctorName,
+		currentDate,
 	]);
 
 	const phoneShortLabel = resolvePrintI18nText(tPatient, "print.phoneShortLabel", "Тел.:");
@@ -138,11 +166,11 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 	const totalAmountLabel = resolvePrintI18nText(tPatient, "print.totalAmountLabel", "Сумма");
 	const executorLabel = resolvePrintI18nText(tPatient, "print.executorLabel", "Исполнитель");
 	const patientLabel = resolvePrintI18nText(tPatient, "print.patientLabel", "Пациент");
-	const signaturePlaceholder = resolvePrintI18nText(
+	const signatureLabel = `${resolvePrintI18nText(
 		tPatient,
 		"print.signaturePlaceholder",
-		"Подпись: ______________________",
-	);
+		"Подпись:",
+	).replace(/[:\s_]+$/, "")}:`;
 	const stampShort = resolvePrintI18nText(tPatient, "print.stampShort", "М.П.");
 	const signedByPatientLabel = resolvePrintI18nText(
 		tPatient,
@@ -183,6 +211,14 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 					/>
 				</div>
 			) : null}
+			{!isDemoShowcaseMode() && !patient.fullName.trim() ? (
+				<div
+					className="no-print mb-2.5 w-full max-w-[820px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink-muted)]"
+					data-testid="a4-preview-unselected-patient-hint"
+				>
+					{NO_PATIENT_SELECTED_PLACEHOLDER}
+				</div>
+			) : null}
 			<div
 				className="dente-a4-paper-sheet print-paper-sheet"
 				dir={patientDirection}
@@ -197,7 +233,7 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 				<div className="dente-a4-sheet-header gap-3">
 					<div className="min-w-0">
 						<div className="dente-a4-clinic-name">
-							<bdi>{resolvedClinic.name}</bdi>
+							<bdi>{resolvedClinic.name || "Стоматологическая клиника"}</bdi>
 						</div>
 						{clinicAddress || clinicPhone ? (
 							<div className="dente-a4-clinic-sub">
@@ -266,10 +302,13 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 					<div>
 						<div className="font-semibold text-[var(--ink)]">{executorLabel}:</div>
 						<div className="text-[var(--ink-secondary)]">
-							<bdi>{resolvedDoctorName}</bdi>
+							<bdi>{resolvedDoctorName || "Врач не указан"}</bdi>
 						</div>
 						<div className="mt-4 flex flex-wrap items-center gap-3 text-[var(--ink-muted)]">
-							<span>{signaturePlaceholder}</span>
+							<span className="inline-flex items-center gap-1.5">
+								<span>{signatureLabel}</span>
+								<span className="text-[11px] text-[var(--ink-muted)]">подпись при печати</span>
+							</span>
 							<span>{stampShort}</span>
 						</div>
 					</div>
@@ -277,12 +316,17 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 					<div className="text-end">
 						<div className="font-semibold text-[var(--ink)]">{patientLabel}:</div>
 						<div className="text-[var(--ink-secondary)]">
-							<bdi>{patient.fullName || "______________________"}</bdi>
+							<bdi>{patient.fullName.trim() || "данные не указаны"}</bdi>
 						</div>
 						<div className="mt-4 text-[var(--ink-muted)]">
-							{effectiveHasSigned
-								? `${signedByPatientLabel} ${signedAtTimeStr ? `${signedAtTimeStr} ` : ""}[OK]`
-								: signaturePlaceholder}
+							{effectiveHasSigned ? (
+								`${signedByPatientLabel} ${signedAtTimeStr ? `${signedAtTimeStr} ` : ""}[OK]`
+							) : (
+								<span className="inline-flex items-center gap-1.5">
+									<span>{signatureLabel}</span>
+									<span className="text-[11px] text-[var(--ink-muted)]">подпись на бумаге или экране</span>
+								</span>
+							)}
 						</div>
 					</div>
 				</div>

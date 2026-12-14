@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox } from "../../../ui/index.js";
 
 export interface DocumentVoidChecklistSectionProps {
 	replacementRequired: boolean;
@@ -27,47 +28,29 @@ export const DocumentVoidChecklistSection: React.FC<DocumentVoidChecklistSection
 	missingSteps,
 	guidanceId,
 }) => {
-	const labelStyle: React.CSSProperties = {
-		minHeight: "44px",
-		display: "flex",
-		alignItems: "center",
-	};
-
 	return (
 		<>
-			<div className="document-issue-checkboxes">
-				<label style={labelStyle}>
-					<input
-						type="checkbox"
-						checked={replacementRequired}
-						onChange={(e) => setReplacementRequired(e.target.checked)}
-					/>
-					<span>Нужен новый или исправляющий документ</span>
-				</label>
-				<label style={labelStyle}>
-					<input
-						type="checkbox"
-						checked={patientNotified}
-						onChange={(e) => setPatientNotified(e.target.checked)}
-					/>
-					<span>Пациент или плательщик уведомлен</span>
-				</label>
-				<label style={labelStyle}>
-					<input
-						type="checkbox"
-						checked={archivePreserved}
-						onChange={(e) => setArchivePreserved(e.target.checked)}
-					/>
-					<span>Архивная копия и история выдачи сохранены</span>
-				</label>
-				<label style={labelStyle}>
-					<input
-						type="checkbox"
-						checked={statusReviewed}
-						onChange={(e) => setStatusReviewed(e.target.checked)}
-					/>
-					<span>Статус, налоговые и медицинские последствия проверены</span>
-				</label>
+			<div className="document-issue-checkboxes flex flex-col gap-1.5">
+				<DenteCheckbox
+					checked={replacementRequired}
+					onCheckedChange={setReplacementRequired}
+					label="Нужен новый или исправляющий документ"
+				/>
+				<DenteCheckbox
+					checked={patientNotified}
+					onCheckedChange={setPatientNotified}
+					label="Пациент или плательщик уведомлен"
+				/>
+				<DenteCheckbox
+					checked={archivePreserved}
+					onCheckedChange={setArchivePreserved}
+					label="Архивная копия и история выдачи сохранены"
+				/>
+				<DenteCheckbox
+					checked={statusReviewed}
+					onCheckedChange={setStatusReviewed}
+					label="Статус, налоговые и медицинские последствия проверены"
+				/>
 			</div>
 
 			{!ready && missingSteps.length > 0 && (

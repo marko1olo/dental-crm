@@ -1,5 +1,6 @@
 import React from "react";
 import { Stethoscope } from "lucide-react";
+import { DenteInput, DenteSelect, DenteTextarea } from "../../../ui/index.js";
 import { INCAPACITY_REASON_CODES } from "../sickLeaveElnPresets";
 import { isRecordKey } from "../../../../utils/typeGuards";
 import type { SickLeaveFormState } from "../sickLeaveElnEngine";
@@ -10,6 +11,11 @@ interface Props {
 }
 
 export function DiagnosisParametersFields({ formState, setFormState }: Props) {
+	const reasonOptions = Object.values(INCAPACITY_REASON_CODES).map((r) => ({
+		value: r.code,
+		label: r.titleRu,
+	}));
+
 	return (
 		<div className="sick-leave-section">
 			<h4 className="sick-leave-section-title">
@@ -18,12 +24,11 @@ export function DiagnosisParametersFields({ formState, setFormState }: Props) {
 			</h4>
 			<div className="sick-leave-grid-3">
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Причина нетрудоспособности</label>
-					<select
-						className="sick-leave-select"
+					<DenteSelect
+						label="Причина нетрудоспособности"
+						options={reasonOptions}
 						value={formState.reasonCode}
-						onChange={(e) => {
-							const val = e.target.value;
+						onChange={(val) => {
 							if (isRecordKey(val, INCAPACITY_REASON_CODES)) {
 								setFormState((prev) => ({
 									...prev,
@@ -31,38 +36,29 @@ export function DiagnosisParametersFields({ formState, setFormState }: Props) {
 								}));
 							}
 						}}
-					>
-						{Object.values(INCAPACITY_REASON_CODES).map((r) => (
-							<option key={r.code} value={r.code}>
-								{r.titleRu}
-							</option>
-						))}
-					</select>
+					/>
 				</div>
 
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Режим лечения</label>
-					<select
-						className="sick-leave-select"
+					<DenteSelect
+						label="Режим лечения"
+						options={[{ value: "ambulatory", label: "01 - Амбулаторный" }]}
 						value={formState.regimeType}
-						onChange={(e) => {
-							if (e.target.value === "ambulatory") {
+						onChange={(val) => {
+							if (val === "ambulatory") {
 								setFormState((prev) => ({
 									...prev,
 									regimeType: "ambulatory",
 								}));
 							}
 						}}
-					>
-						<option value="ambulatory">01 - Амбулаторный</option>
-					</select>
+					/>
 				</div>
 
 				<div className="sick-leave-field">
-					<label className="sick-leave-label">Код МКБ-10</label>
-					<input
+					<DenteInput
 						type="text"
-						className="sick-leave-input"
+						label="Код МКБ-10"
 						value={formState.icd10Code}
 						placeholder="K10.2"
 						onChange={(e) =>
@@ -73,9 +69,8 @@ export function DiagnosisParametersFields({ formState, setFormState }: Props) {
 			</div>
 
 			<div className="sick-leave-field">
-				<label className="sick-leave-label">Клиническое описание диагноза</label>
-				<textarea
-					className="sick-leave-textarea"
+				<DenteTextarea
+					label="Клиническое описание диагноза"
 					value={formState.diagnosisText}
 					onChange={(e) =>
 						setFormState((prev) => ({ ...prev, diagnosisText: e.target.value }))

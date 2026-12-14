@@ -1,6 +1,7 @@
 import React from "react";
 import { FileEdit } from "lucide-react";
 import { useDocumentStore } from "../../../store/documentStore";
+import { DenteCheckbox, DenteInput, DenteTextarea } from "../../ui/index.js";
 
 interface TreatmentPlanDocumentFormProps {
 	activeDoctorFullName?: string | null;
@@ -154,185 +155,122 @@ export const TreatmentPlanDocumentForm: React.FC<
 						gap: "16px",
 					}}
 				>
-					<label>
-						Повод обращения
-						<textarea
-							value={treatmentPlanClinicalReason}
-							onChange={(event) =>
-								setTreatmentPlanClinicalReason(event.target.value)
-							}
-							placeholder={
-								activeVisitComplaint ||
-								"жалоба, запрос пациента или причина планирования"
-							}
-							rows={2}
-						/>
-					</label>
-					<label>
-						Диагноз или клиническое основание
-						<textarea
-							value={treatmentPlanDiagnosisSummary}
-							onChange={(event) =>
-								setTreatmentPlanDiagnosisSummary(event.target.value)
-							}
-							placeholder={
-								activeVisitDiagnosis ||
-								activeVisitComplaint ||
-								"диагноз, предварительное заключение, данные осмотра"
-							}
-							rows={2}
-						/>
-					</label>
+					<DenteTextarea
+						label="Повод обращения"
+						value={treatmentPlanClinicalReason}
+						onChange={(event) => setTreatmentPlanClinicalReason(event.target.value)}
+						placeholder={
+							activeVisitComplaint ||
+							"жалоба, запрос пациента или причина планирования"
+						}
+						rows={2}
+					/>
+					<DenteTextarea
+						label="Диагноз или клиническое основание"
+						value={treatmentPlanDiagnosisSummary}
+						onChange={(event) => setTreatmentPlanDiagnosisSummary(event.target.value)}
+						placeholder={
+							activeVisitDiagnosis ||
+							activeVisitComplaint ||
+							"диагноз, предварительное заключение, данные осмотра"
+						}
+						rows={2}
+					/>
 					<div className="document-payload-row">
-						<label>
-							Зубы или область
-							<input
-								value={treatmentPlanTeethOrArea}
-								onChange={(event) =>
-									setTreatmentPlanTeethOrArea(event.target.value)
-								}
-								placeholder={
-									inferredTreatmentArea ||
-									"FDI-коды зубов или область лечения"
-								}
-							/>
-						</label>
-						<label>
-							Ориентировочная стоимость
-							<input
-								inputMode="numeric"
-								value={treatmentPlanEstimatedTotalRub}
-								onChange={(event) =>
-									setTreatmentPlanEstimatedTotalRub(event.target.value)
-								}
-								placeholder={
-									plannedTotalFormatted ||
-									"сумма цифрами, копейки после запятой"
-								}
-							/>
-						</label>
-					</div>
-					<label>
-						Цели лечения
-						<textarea
-							value={treatmentPlanGoals}
-							onChange={(event) =>
-								setTreatmentPlanGoals(event.target.value)
+						<DenteInput
+							label="Зубы или область"
+							value={treatmentPlanTeethOrArea}
+							onChange={(event) => setTreatmentPlanTeethOrArea(event.target.value)}
+							placeholder={
+								inferredTreatmentArea ||
+								"FDI-коды зубов или область лечения"
 							}
-							rows={4}
 						/>
-					</label>
-					{typeof renderToothRowsEditor === "function" ? renderToothRowsEditor() : null}
-					<label>
-						Этапы
-						<textarea
-							value={treatmentPlanStages}
-							onChange={(event) =>
-								setTreatmentPlanStages(event.target.value)
+						<DenteInput
+							label="Ориентировочная стоимость"
+							inputMode="numeric"
+							value={treatmentPlanEstimatedTotalRub}
+							onChange={(event) => setTreatmentPlanEstimatedTotalRub(event.target.value)}
+							placeholder={
+								plannedTotalFormatted ||
+								"сумма цифрами, копейки после запятой"
 							}
+						/>
+					</div>
+					<DenteTextarea
+						label="Цели лечения"
+						value={treatmentPlanGoals}
+						onChange={(event) => setTreatmentPlanGoals(event.target.value)}
+						rows={4}
+					/>
+					{typeof renderToothRowsEditor === "function" ? renderToothRowsEditor() : null}
+					<div className="flex flex-col gap-1">
+						<DenteTextarea
+							label="Этапы"
+							value={treatmentPlanStages}
+							onChange={(event) => setTreatmentPlanStages(event.target.value)}
 							rows={6}
 						/>
 						<small>
 							Формат строки: этап | услуги и объем | срок | клинические
 							заметки | сумма
 						</small>
-					</label>
-					<label>
-						Альтернативы
-						<textarea
-							value={treatmentPlanAlternatives}
-							onChange={(event) =>
-								setTreatmentPlanAlternatives(event.target.value)
-							}
-							rows={4}
-						/>
-					</label>
-					<label>
-						Риски и ограничения
-						<textarea
-							value={treatmentPlanRisks}
-							onChange={(event) =>
-								setTreatmentPlanRisks(event.target.value)
-							}
-							rows={4}
-						/>
-					</label>
-					<label>
-						Прогноз и ограничения прогноза
-						<textarea
-							value={treatmentPlanPrognosis}
-							onChange={(event) =>
-								setTreatmentPlanPrognosis(event.target.value)
-							}
-							rows={3}
-						/>
-					</label>
-					<label>
-						Контроль
-						<textarea
-							value={treatmentPlanControlPlan}
-							onChange={(event) =>
-								setTreatmentPlanControlPlan(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
-					<div className="document-payload-row">
-						<label>
-							Врач
-							<input
-								value={treatmentPlanDoctorFullName}
-								onChange={(event) =>
-									setTreatmentPlanDoctorFullName(event.target.value)
-								}
-								placeholder={activeDoctorFullName ?? "лечащий врач"}
-							/>
-						</label>
-						<label>
-							Дата плана
-							<input
-								value={treatmentPlanPlannedAt}
-								onChange={(event) =>
-									setTreatmentPlanPlannedAt(event.target.value)
-								}
-							/>
-						</label>
 					</div>
-					<label className="document-payload-checkbox">
-						<input
-							checked={treatmentPlanQuestionsAnswered}
-							type="checkbox"
-							onChange={(event) =>
-								setTreatmentPlanQuestionsAnswered(event.target.checked)
-							}
+					<DenteTextarea
+						label="Альтернативы"
+						value={treatmentPlanAlternatives}
+						onChange={(event) => setTreatmentPlanAlternatives(event.target.value)}
+						rows={4}
+					/>
+					<DenteTextarea
+						label="Риски и ограничения"
+						value={treatmentPlanRisks}
+						onChange={(event) => setTreatmentPlanRisks(event.target.value)}
+						rows={4}
+					/>
+					<DenteTextarea
+						label="Прогноз и ограничения прогноза"
+						value={treatmentPlanPrognosis}
+						onChange={(event) => setTreatmentPlanPrognosis(event.target.value)}
+						rows={3}
+					/>
+					<DenteTextarea
+						label="Контроль"
+						value={treatmentPlanControlPlan}
+						onChange={(event) => setTreatmentPlanControlPlan(event.target.value)}
+						rows={2}
+					/>
+					<div className="document-payload-row">
+						<DenteInput
+							label="Врач"
+							value={treatmentPlanDoctorFullName}
+							onChange={(event) => setTreatmentPlanDoctorFullName(event.target.value)}
+							placeholder={activeDoctorFullName ?? "лечащий врач"}
 						/>
-						Пациент получил ответы на вопросы по плану
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={treatmentPlanSeparateConsentAcknowledged}
-							type="checkbox"
-							onChange={(event) =>
-								setTreatmentPlanSeparateConsentAcknowledged(
-									event.target.checked,
-								)
-							}
+						<DenteInput
+							label="Дата плана"
+							value={treatmentPlanPlannedAt}
+							onChange={(event) => setTreatmentPlanPlannedAt(event.target.value)}
 						/>
-						План лечения не заменяет отдельное информированное согласие
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={treatmentPlanNewApprovalAcknowledged}
-							type="checkbox"
-							onChange={(event) =>
-								setTreatmentPlanNewApprovalAcknowledged(
-									event.target.checked,
-								)
-							}
-						/>
-						Изменение диагноза, объема, сроков или стоимости требует
-						нового согласования
-					</label>
+					</div>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={treatmentPlanQuestionsAnswered}
+						label="Пациент получил ответы на вопросы по плану"
+						onCheckedChange={(checked) => setTreatmentPlanQuestionsAnswered(checked)}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={treatmentPlanSeparateConsentAcknowledged}
+						label="План лечения не заменяет отдельное информированное согласие"
+						onCheckedChange={(checked) => setTreatmentPlanSeparateConsentAcknowledged(checked)}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={treatmentPlanNewApprovalAcknowledged}
+						label="Изменение диагноза, объема, сроков или стоимости требует нового согласования"
+						onCheckedChange={(checked) => setTreatmentPlanNewApprovalAcknowledged(checked)}
+					/>
 				</div>
 			</details>
 		</article>

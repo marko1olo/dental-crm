@@ -4,9 +4,14 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchUkepDocumentsList,
+	postPepDocumentSignature,
+	postUkepDocumentSignature,
+	type UkepApiDocumentItem,
+} from "../services/documentsApiClient";
 import {
 	type CryptoProCertificate,
 	checkCryptoProPlugin,
@@ -31,21 +36,7 @@ function mapDocKindToType(kind?: string): UkepDocumentType {
 	return "contract";
 }
 
-interface RawUkepApiDocumentItem {
-	readonly id: string;
-	readonly title?: string | null | undefined;
-	readonly kind?: string | null | undefined;
-	readonly createdAt?: string | null | undefined;
-	readonly issuedSnapshotSha256?: string | null | undefined;
-	readonly cryptoSignaturePkcs7?: string | null | undefined;
-	readonly signatureAttestation?: {
-		readonly staffFullName?: string | null | undefined;
-	} | null | undefined;
-	readonly doctorSignedAt?: string | null | undefined;
-	readonly issuedAt?: string | null | undefined;
-	readonly doctorCertSubject?: string | null | undefined;
-	readonly doctorCertSerial?: string | null | undefined;
-}
+type RawUkepApiDocumentItem = UkepApiDocumentItem;
 
 function isInitialDocsArray(
 	value: UseUkepSigningEngineOptions | readonly UkepDocumentItem[] | undefined,
@@ -104,30 +95,28 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 	const loadDocuments = useCallback(async () => {
 		if (initialDocs && initialDocs.length > 0) return;
 		try {
-			const queryParam = patientId ? `?patientId=${encodeURIComponent(patientId)}` : "";
-			const res = await fetch(`/api/documents${queryParam}`, {
-				headers: denteClinicalReadHeaders(),
-			});
-			if (!res.ok) {
-				clientLogger.warn("[useUkepSigningEngine] API returned error while loading documents:", res.status);
-				setErrorMessage(`Не удалось загрузить документы для подписания (${res.status})`);
-				return;
-			}
-			const data = await res.json();
-			if (data && Array.isArray(data.documents)) {
-				const mapped: UkepDocumentItem[] = data.documents.map((d: RawUkepApiDocumentItem) => ({
-					id: d.id,
-					title: d.title || "Медицинский документ",
-					type: mapDocKindToType(d.kind || undefined),
-					patientFullName: patientFullName || (patientId ? "Пациент клиники" : "Пациент"),
-					date: d.createdAt ? new Date(d.createdAt).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU"),
-					documentNumber: d.id.slice(0, 8),
-					hashHex: d.issuedSnapshotSha256 || "",
-					status: d.cryptoSignaturePkcs7 ? "signed_ukep" : (d.signatureAttestation ? "signed_pep" : "draft"),
-					signedAt: d.doctorSignedAt || d.issuedAt || undefined,
-					signerFullName: d.doctorCertSubject || d.signatureAttestation?.staffFullName || undefined,
-					certSerial: d.doctorCertSerial || undefined,
-				}));
+			const apiDocs = await fetchUkepDocumentsList(patientId);
+			if (apiDocs.length > 0 || Array.isArray(apiDocs)) {
+				const mapped: UkepDocumentItem[] = apiDocs.map((d: RawUkepApiDocumentItem): UkepDocumentItem => {
+					const status: UkepDocumentItem["status"] = d.cryptoSignaturePkcs7
+						? "signed_ukep"
+						: d.signatureAttestation
+							? "signed_pep"
+							: "draft";
+					return {
+						id: d.id,
+						title: d.title || "Медицинский документ",
+						type: mapDocKindToType(d.kind || undefined),
+						patientFullName: patientFullName || (patientId ? "Пациент клиники" : "Пациент"),
+						date: d.createdAt ? new Date(d.createdAt).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU"),
+						documentNumber: d.id.slice(0, 8),
+						hashHex: d.issuedSnapshotSha256 || "",
+						status,
+						signedAt: d.doctorSignedAt || d.issuedAt || undefined,
+						signerFullName: d.doctorCertSubject || d.signatureAttestation?.staffFullName || undefined,
+						certSerial: d.doctorCertSerial || undefined,
+					};
+				});
 				setDocuments(mapped);
 				if (mapped.length > 0) {
 					setSelectedDocId((prev) => {
@@ -181,27 +170,20 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 			const certSubject = selectedCert.subjectName || selectedCert.name || "Врач-стоматолог";
 			const certSerial = selectedCert.serialNumber || selectedCert.thumbprint;
 			const certIssuer = selectedCert.issuerName || "Удостоверяющий центр";
-			const res = await fetch(`/api/documents/${encodeURIComponent(selectedDoc.id)}/sign-ukep`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					pkcs7Signature: signature,
-					certificateSerialNumber: certSerial,
-					certificateSubject: certSubject,
-					certificateIssuer: certIssuer,
-					validFrom: selectedCert.validFrom || new Date().toISOString(),
-					validTo: selectedCert.validTo || new Date(Date.now() + 31536000000).toISOString(),
-					signedAt: new Date().toISOString(),
-					signatureType: "ukep",
-				}),
+			const res = await postUkepDocumentSignature(selectedDoc.id, {
+				pkcs7Signature: signature,
+				certificateSerialNumber: certSerial,
+				certificateSubject: certSubject,
+				certificateIssuer: certIssuer,
+				validFrom: selectedCert.validFrom || new Date().toISOString(),
+				validTo: selectedCert.validTo || new Date(Date.now() + 31536000000).toISOString(),
+				signedAt: new Date().toISOString(),
+				signatureType: "ukep",
 			});
 
-			const data = await res.json();
 			if (!res.ok) {
-				throw new Error(data.message || "Не удалось сохранить электронную подпись УКЭП");
+				const msg = await readApiErrorMessage(res, "Не удалось сохранить электронную подпись УКЭП");
+				throw new Error(msg);
 			}
 
 			setDocuments((prev) =>
@@ -239,27 +221,15 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 			const signedAt = new Date().toISOString();
 			const signatureSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='60'><text x='10' y='35' font-family='sans-serif' font-size='14' fill='%230d9488'>ПЭП врача: ${encodeURIComponent(staffName)}</text></svg>`;
 
-			const res = await fetch(`/api/documents/${encodeURIComponent(selectedDoc.id)}/signature`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					signatureSvg,
-					mode: "simple_electronic_signature",
-					signedAt,
-					recipientFullName: selectedDoc.patientFullName || "Пациент",
-					recipientRole: "пациент",
-					staffFullName: staffName,
-					staffRole: "врач",
-				}),
+			await postPepDocumentSignature(selectedDoc.id, {
+				signatureSvg,
+				mode: "simple_electronic_signature",
+				signedAt,
+				recipientFullName: selectedDoc.patientFullName || "Пациент",
+				recipientRole: "пациент",
+				staffFullName: staffName,
+				staffRole: "врач",
 			});
-
-			const data = await res.json();
-			if (!res.ok) {
-				throw new Error(data.message || "Не удалось сохранить ПЭП врача в системе");
-			}
 
 			setDocuments((prev) =>
 				prev.map((doc) =>

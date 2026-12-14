@@ -17,7 +17,7 @@ export type ProfessionalA4DocumentTab =
 	| "medical_card";
 
 export const NO_PATIENT_SELECTED_PLACEHOLDER =
-	"[Бланк для ручного заполнения — Пациент: ____________________________________]";
+	"Пациент не выбран — распечатанный бланк можно заполнить вручную при оформлении";
 
 export interface DocumentsStudioModalProps {
 	readonly isOpen: boolean;

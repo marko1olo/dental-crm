@@ -1,5 +1,6 @@
 import React from "react";
 import { useDocumentStore } from "../../../store/documentStore";
+import { DenteInput, DenteTextarea } from "../../ui/index.js";
 import { PaidContractChecklist } from "./paidContract/PaidContractChecklist";
 import { useShallow } from "zustand/react/shallow";
 
@@ -17,61 +18,47 @@ export const PaidContractClausesSection = React.memo(
 
 		return (
 			<>
-				<label>
-					Порядок оплаты
-					<textarea
-						value={paidContractPaymentTerms}
-						onChange={(e) => setPaidContractPaymentTerms(e.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Изменение цены и объема
-					<textarea
-						value={paidContractPriceChangeRules}
-						onChange={(e) => setPaidContractPriceChangeRules(e.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Уведомление о бесплатной помощи
-					<textarea
-						value={paidContractFreeCareNotice}
-						onChange={(e) => setPaidContractFreeCareNotice(e.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Предупреждение о рекомендациях врача
-					<textarea
-						value={paidContractRecommendationWarning}
-						onChange={(e) => setPaidContractRecommendationWarning(e.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Отказ и возврат
-					<textarea
-						value={paidContractRefundTerms}
-						onChange={(e) => setPaidContractRefundTerms(e.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Гарантия и претензии
-					<textarea
-						value={paidContractWarrantyTerms}
-						onChange={(e) => setPaidContractWarrantyTerms(e.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Подписано
-					<input
-						value={paidContractSignedAt}
-						onChange={(e) => setPaidContractSignedAt(e.target.value)}
-					/>
-				</label>
+				<DenteTextarea
+					label="Порядок оплаты"
+					value={paidContractPaymentTerms}
+					onChange={(e) => setPaidContractPaymentTerms(e.target.value)}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Изменение цены и объема"
+					value={paidContractPriceChangeRules}
+					onChange={(e) => setPaidContractPriceChangeRules(e.target.value)}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Уведомление о бесплатной помощи"
+					value={paidContractFreeCareNotice}
+					onChange={(e) => setPaidContractFreeCareNotice(e.target.value)}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Предупреждение о рекомендациях врача"
+					value={paidContractRecommendationWarning}
+					onChange={(e) => setPaidContractRecommendationWarning(e.target.value)}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Отказ и возврат"
+					value={paidContractRefundTerms}
+					onChange={(e) => setPaidContractRefundTerms(e.target.value)}
+					rows={2}
+				/>
+				<DenteTextarea
+					label="Гарантия и претензии"
+					value={paidContractWarrantyTerms}
+					onChange={(e) => setPaidContractWarrantyTerms(e.target.value)}
+					rows={2}
+				/>
+				<DenteInput
+					label="Подписано"
+					value={paidContractSignedAt}
+					onChange={(e) => setPaidContractSignedAt(e.target.value)}
+				/>
 				<PaidContractChecklist />
 			</>
 		);

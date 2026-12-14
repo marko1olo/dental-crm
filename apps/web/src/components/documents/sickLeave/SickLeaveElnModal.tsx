@@ -23,7 +23,7 @@ export function SickLeaveElnModal(props: SickLeaveElnModalProps) {
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
-			title="Листок нетрудоспособности и справка (ЭЛН)"
+			title="Листок нетрудоспособности и справка"
 			size="xl"
 			headerActions={
 				<div className="flex items-center gap-1.5 flex-wrap">

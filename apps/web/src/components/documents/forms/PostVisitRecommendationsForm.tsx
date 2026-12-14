@@ -1,7 +1,7 @@
 import React from "react";
 import { Edit3 } from "lucide-react";
 import { postVisitCareTopicSchema, type PostVisitCareTopic } from "@dental/shared";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect, DenteTextarea } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
 import { useShallow } from "zustand/react/shallow";
@@ -176,34 +176,23 @@ export const PostVisitRecommendationsForm: React.FC<
 					}}
 				>
 					<div className="document-payload-row">
-						<label>
-							Блок
-							<select
-								value={postVisitCareTopic}
-								onChange={(event) =>
-									handleTopicChange(
-										normalizedPostVisitCareTopic(event.target.value),
-									)
-								}
-							>
-								{typedPostVisitCareTopicOptions.map((option) => (
-									<option key={option.value} value={option.value}>
-										{option.label}
-									</option>
-								))}
-							</select>
-						</label>
-						<label>
-							Врач
-							<input
-								value={postVisitDoctorFullName}
-								onChange={(event) => {
-									handleManualEdit();
-									setPostVisitDoctorFullName(event.target.value);
-								}}
-								placeholder={activeDoctorFullName ?? "лечащий врач"}
-							/>
-						</label>
+						<DenteSelect
+							label="Блок"
+							options={typedPostVisitCareTopicOptions}
+							value={postVisitCareTopic}
+							onChange={(value) =>
+								handleTopicChange(normalizedPostVisitCareTopic(value))
+							}
+						/>
+						<DenteInput
+							label="Врач"
+							value={postVisitDoctorFullName}
+							onChange={(event) => {
+								handleManualEdit();
+								setPostVisitDoctorFullName(event.target.value);
+							}}
+							placeholder={activeDoctorFullName ?? "лечащий врач"}
+						/>
 					</div>
 					<div className="document-payload-actions">
 						<DenteButton
@@ -232,174 +221,138 @@ export const PostVisitRecommendationsForm: React.FC<
 									: "Тема автоматически подставляет готовые ограничения, уход, питание, тревожные признаки и короткий Telegram-текст."}
 						</small>
 					</div>
-					<label>
-						Процедура
-						<textarea
-							value={postVisitProcedureName}
-							onChange={(event) => {
-								handleManualEdit();
-								setPostVisitProcedureName(event.target.value);
-							}}
-							placeholder={
-								dashboard?.activeVisit?.treatmentPlan ||
-								"что выполнено на приеме"
-							}
-							rows={2}
-						/>
-					</label>
+					<DenteTextarea
+						label="Процедура"
+						value={postVisitProcedureName}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitProcedureName(event.target.value);
+						}}
+						placeholder={
+							dashboard?.activeVisit?.treatmentPlan ||
+							"что выполнено на приеме"
+						}
+						rows={2}
+					/>
 					<div className="document-payload-row">
-						<label>
-							Зубы или область
-							<input
-								value={postVisitToothOrArea}
-								onChange={(event) => {
-									handleManualEdit();
-									setPostVisitToothOrArea(event.target.value);
-								}}
-								placeholder={inferredTreatmentArea || "FDI / область лечения"}
-							/>
-						</label>
-						<label>
-							Дата приема
-							<input
-								value={postVisitPerformedAt}
-								onChange={(event) => {
-									handleManualEdit();
-									setPostVisitPerformedAt(event.target.value);
-								}}
-							/>
-						</label>
+						<DenteInput
+							label="Зубы или область"
+							value={postVisitToothOrArea}
+							onChange={(event) => {
+								handleManualEdit();
+								setPostVisitToothOrArea(event.target.value);
+							}}
+							placeholder={inferredTreatmentArea || "FDI / область лечения"}
+						/>
+						<DenteInput
+							label="Дата приема"
+							value={postVisitPerformedAt}
+							onChange={(event) => {
+								handleManualEdit();
+								setPostVisitPerformedAt(event.target.value);
+							}}
+						/>
 					</div>
-					<label>
-						Когда можно
-						<textarea
-							value={postVisitAllowedAfter}
-							onChange={(event) => {
-								handleManualEdit();
-								setPostVisitAllowedAfter(event.target.value);
-							}}
-							rows={3}
-						/>
-					</label>
-					<label>
-						Временные ограничения
-						<textarea
-							value={postVisitRestrictions}
-							onChange={(event) => {
-								handleManualEdit();
-								setPostVisitRestrictions(event.target.value);
-							}}
-							rows={4}
-						/>
-					</label>
-					<label>
-						Назначения, препараты, полоскания
-						<textarea
-							value={postVisitMedicationAndRinsePlan}
-							onChange={(event) => {
-								handleManualEdit();
-								setPostVisitMedicationAndRinsePlan(event.target.value);
-							}}
-							rows={4}
-						/>
-					</label>
-					<label>
-						Гигиена
-						<textarea
-							value={postVisitHygieneInstructions}
-							onChange={(event) => {
-								handleManualEdit();
-								setPostVisitHygieneInstructions(event.target.value);
-							}}
-							rows={3}
-						/>
-					</label>
-					<label>
-						Питание
-						<textarea
-							value={postVisitNutritionInstructions}
-							onChange={(event) => {
-								handleManualEdit();
-								setPostVisitNutritionInstructions(event.target.value);
-							}}
-							rows={3}
-						/>
-					</label>
-					<label>
-						Тревожные признаки
-						<textarea
-							value={postVisitUrgentWarningSigns}
-							onChange={(event) => {
-								handleManualEdit();
-								setPostVisitUrgentWarningSigns(event.target.value);
-							}}
-							rows={4}
-						/>
-					</label>
+					<DenteTextarea
+						label="Когда можно"
+						value={postVisitAllowedAfter}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitAllowedAfter(event.target.value);
+						}}
+						rows={3}
+					/>
+					<DenteTextarea
+						label="Временные ограничения"
+						value={postVisitRestrictions}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitRestrictions(event.target.value);
+						}}
+						rows={4}
+					/>
+					<DenteTextarea
+						label="Назначения, препараты, полоскания"
+						value={postVisitMedicationAndRinsePlan}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitMedicationAndRinsePlan(event.target.value);
+						}}
+						rows={4}
+					/>
+					<DenteTextarea
+						label="Гигиена"
+						value={postVisitHygieneInstructions}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitHygieneInstructions(event.target.value);
+						}}
+						rows={3}
+					/>
+					<DenteTextarea
+						label="Питание"
+						value={postVisitNutritionInstructions}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitNutritionInstructions(event.target.value);
+						}}
+						rows={3}
+					/>
+					<DenteTextarea
+						label="Тревожные признаки"
+						value={postVisitUrgentWarningSigns}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitUrgentWarningSigns(event.target.value);
+						}}
+						rows={4}
+					/>
 					<div className="document-payload-row">
-						<label>
-							Контрольный прием
-							<input
-								value={postVisitFollowUpAt}
-								onChange={(event) => {
-									handleManualEdit();
-									setPostVisitFollowUpAt(event.target.value);
-								}}
-								placeholder="дата или условие контроля"
-							/>
-						</label>
-						<label>
-							Контакт клиники
-							<input
-								value={postVisitClinicContactInstruction}
-								onChange={(event) => {
-									handleManualEdit();
-									setPostVisitClinicContactInstruction(event.target.value);
-								}}
-							/>
-						</label>
-					</div>
-					<label>
-						Короткий текст для Telegram
-						<textarea
-							value={postVisitTelegramSummary}
+						<DenteInput
+							label="Контрольный прием"
+							value={postVisitFollowUpAt}
 							onChange={(event) => {
 								handleManualEdit();
-								setPostVisitTelegramSummary(event.target.value);
+								setPostVisitFollowUpAt(event.target.value);
 							}}
-							rows={3}
+							placeholder="дата или условие контроля"
 						/>
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={postVisitPrintedCopyReceived}
-							type="checkbox"
-							onChange={(event) =>
-								setPostVisitPrintedCopyReceived(event.target.checked)
-							}
+						<DenteInput
+							label="Контакт клиники"
+							value={postVisitClinicContactInstruction}
+							onChange={(event) => {
+								handleManualEdit();
+								setPostVisitClinicContactInstruction(event.target.value);
+							}}
 						/>
-						Пациент получил памятку
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={postVisitUrgentSignsUnderstood}
-							type="checkbox"
-							onChange={(event) =>
-								setPostVisitUrgentSignsUnderstood(event.target.checked)
-							}
-						/>
-						Пациент понимает тревожные признаки
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={postVisitTelegramSafe}
-							type="checkbox"
-							onChange={(event) =>
-								setPostVisitTelegramSafe(event.target.checked)
-							}
-						/>
-						Telegram-текст не раскрывает лишние медицинские подробности
-					</label>
+					</div>
+					<DenteTextarea
+						label="Короткий текст для Telegram"
+						value={postVisitTelegramSummary}
+						onChange={(event) => {
+							handleManualEdit();
+							setPostVisitTelegramSummary(event.target.value);
+						}}
+						rows={3}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={postVisitPrintedCopyReceived}
+						label="Пациент получил памятку"
+						onCheckedChange={(checked) => setPostVisitPrintedCopyReceived(checked)}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={postVisitUrgentSignsUnderstood}
+						label="Пациент понимает тревожные признаки"
+						onCheckedChange={(checked) => setPostVisitUrgentSignsUnderstood(checked)}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={postVisitTelegramSafe}
+						label="Telegram-текст не раскрывает лишние медицинские подробности"
+						onCheckedChange={(checked) => setPostVisitTelegramSafe(checked)}
+					/>
 				</div>
 			</details>
 		</article>

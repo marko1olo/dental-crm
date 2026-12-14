@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import type { GeneratedDocument } from "@dental/shared";
-import { FileText } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 import { EmptyState } from "../../EmptyState";
+import { getAllCatalogItems } from "../catalog/catalogItems";
+import { MOBILE_CATEGORIES } from "./mobileDocumentsConstants";
 import { MobileDocumentPreviewSheet } from "./MobileDocumentPreviewSheet";
 import type { MobileDocumentsHubProps } from "./mobileDocumentsTypes";
 import { useMobileDocumentsFilter } from "./useMobileDocumentsFilter";
@@ -18,6 +20,59 @@ export type { MobileDocumentsHubProps } from "./mobileDocumentsTypes";
 export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.Element {
 	const [previewDoc, setPreviewDoc] = useState<GeneratedDocument | null>(null);
 	const filter = useMobileDocumentsFilter(props.documents, props.documentLabels);
+
+	const catalogTemplates = useMemo(
+		() =>
+			getAllCatalogItems({
+				setSelectedA4Tab: () => props.onOpenPrimaryIntakeModal?.(),
+				handleOpenKind: (kind) => props.onOpenCreateDocumentModal?.(kind),
+				handleOpenTax: () => props.onOpenCreateDocumentModal?.("tax_deduction_certificate"),
+				setIsDiplomaModalOpen: () => props.onOpenPrimaryIntakeModal?.(),
+				setIsConsentModalOpen: () => props.onOpenCreateDocumentModal?.("informed_consent"),
+			}),
+		[props],
+	);
+
+	const filteredTemplates = useMemo(() => {
+		let items = catalogTemplates;
+		if (filter.activeCategory !== "all") {
+			const catObj = MOBILE_CATEGORIES.find((c) => c.id === filter.activeCategory);
+			if (catObj?.kinds) {
+				const kindSet = new Set(catObj.kinds);
+				items = items.filter((item) => item.kind && kindSet.has(item.kind));
+			}
+		}
+		if (filter.searchQuery.trim()) {
+			const q = filter.searchQuery.toLowerCase().trim();
+			items = items.filter(
+				(item) =>
+					item.titleRu.toLowerCase().includes(q) ||
+					item.badgeRu.toLowerCase().includes(q) ||
+					item.descriptionRu.toLowerCase().includes(q),
+			);
+		}
+		return items;
+	}, [catalogTemplates, filter.activeCategory, filter.searchQuery]);
+
+	const effectiveCategoryCounts = useMemo(() => {
+		if (filter.effectiveDocuments.length > 0) return filter.categoryCounts;
+		const counts: Record<string, number> = { all: catalogTemplates.length };
+		for (const cat of MOBILE_CATEGORIES) {
+			if (cat.id === "all") continue;
+			if (cat.kinds) {
+				const kindSet = new Set(cat.kinds);
+				counts[cat.id] = catalogTemplates.filter((item) => item.kind && kindSet.has(item.kind)).length;
+			} else {
+				counts[cat.id] = 0;
+			}
+		}
+		return counts;
+	}, [filter.effectiveDocuments.length, filter.categoryCounts, catalogTemplates]);
+
+	const showCatalogFallback = filter.effectiveDocuments.length === 0 && filter.activeStatus === "all";
+	const displayTotalCount =
+		filter.effectiveDocuments.length > 0 ? filter.filteredDocs.length : filteredTemplates.length;
+
 	const triggerTactile = () => {
 		try {
 			if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(10);
@@ -31,15 +86,23 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 		triggerTactile();
 		setPreviewDoc(doc);
 	};
+	const handleCatalogItemActivate = (item: (typeof catalogTemplates)[number]) => {
+		triggerTactile();
+		if (item.kind && props.onOpenCreateDocumentModal) {
+			props.onOpenCreateDocumentModal(item.kind);
+		} else {
+			item.onQuickAction?.();
+		}
+	};
 
 	return (
 		<div
-			className="w-full flex flex-col space-y-3 pb-[calc(140px+env(safe-area-inset-bottom,0px))] overflow-x-clip"
+			className="w-full flex flex-col space-y-2 pb-[calc(140px+env(safe-area-inset-bottom,0px))] overflow-x-clip"
 			data-testid="mobile-documents-hub"
 			style={{ maxWidth: "100vw" }}
 		>
 			<MobileDocumentsHeader
-				totalCount={filter.effectiveDocuments.length}
+				totalCount={filter.effectiveDocuments.length > 0 ? filter.effectiveDocuments.length : catalogTemplates.length}
 				activePatient={props.activePatient}
 				onDirectPrintPrimaryIntake={props.onDirectPrintPrimaryIntake}
 				triggerTactile={triggerTactile}
@@ -51,13 +114,13 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 			/>
 			<MobileCategoryChips
 				activeCategory={filter.activeCategory}
-				categoryCounts={filter.categoryCounts}
+				categoryCounts={effectiveCategoryCounts}
 				onSelectCategory={filter.setActiveCategory}
 				triggerTactile={triggerTactile}
 			/>
 			<MobileStatusSegmentedBar
 				activeStatus={filter.activeStatus}
-				totalCount={filter.filteredDocs.length}
+				totalCount={displayTotalCount}
 				onStatusChange={filter.setActiveStatus}
 			/>
 			<MobileDocumentsFloatingBar
@@ -67,14 +130,7 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 				triggerTactile={triggerTactile}
 			/>
 			<div className="px-4 pb-20">
-				{filter.filteredDocs.length === 0 ? (
-					<EmptyState
-						title="Документы не найдены"
-						description="По заданным фильтрам нет документов. Попробуйте изменить параметры поиска или категорию."
-						icon={<FileText size={28} className="text-[var(--muted)]" aria-hidden="true" />}
-						className="my-4 py-8"
-					/>
-				) : (
+				{filter.filteredDocs.length > 0 ? (
 					<div
 						className="rounded-[18px] bg-[var(--paper)] border border-[var(--line)] shadow-sm overflow-hidden divide-y divide-[var(--line-subtle)]"
 						role="list"
@@ -91,6 +147,59 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 							/>
 						))}
 					</div>
+				) : showCatalogFallback && filteredTemplates.length > 0 ? (
+					<div className="space-y-2">
+						<div className="text-xs font-medium text-[var(--ink-muted)] px-1">
+							Доступные бланки ({filteredTemplates.length})
+						</div>
+						<div
+							className="rounded-[18px] bg-[var(--paper)] border border-[var(--line)] shadow-sm overflow-hidden divide-y divide-[var(--line-subtle)]"
+							role="list"
+							aria-label="Каталог бланков"
+						>
+							{filteredTemplates.map((item) => {
+								const IconComp = item.icon;
+								return (
+									<div
+										key={item.id}
+										role="button"
+										tabIndex={0}
+										onClick={() => handleCatalogItemActivate(item)}
+										onKeyDown={(e) => {
+											if (e.key === "Enter" || e.key === " ") {
+												e.preventDefault();
+												handleCatalogItemActivate(item);
+											}
+										}}
+										data-testid={`mobile-catalog-item-${item.id}`}
+										className="w-full min-h-[56px] px-3.5 py-3 flex items-center justify-between gap-3 text-left bg-transparent hover:bg-[var(--paper-soft)] active:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+									>
+										<div className="flex items-center gap-3 min-w-0 flex-1">
+											<span className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[var(--ink-muted)] flex items-center justify-center shrink-0">
+												<IconComp className="w-4 h-4 shrink-0" aria-hidden="true" />
+											</span>
+											<div className="min-w-0 flex-1">
+												<div className="text-[14px] font-semibold text-[var(--ink)] leading-snug">
+													{item.titleRu}
+												</div>
+												<div className="text-xs text-[var(--ink-muted)] mt-0.5 leading-snug">
+													{item.badgeRu}
+												</div>
+											</div>
+										</div>
+										<ChevronRight className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
+									</div>
+								);
+							})}
+						</div>
+					</div>
+				) : (
+					<EmptyState
+						title="Документы не найдены"
+						description="По заданным фильтрам нет документов. Попробуйте изменить параметры поиска или категорию."
+						icon={<FileText size={28} className="text-[var(--muted)]" aria-hidden="true" />}
+						className="my-4 py-8"
+					/>
 				)}
 			</div>
 			<MobileDocumentPreviewSheet

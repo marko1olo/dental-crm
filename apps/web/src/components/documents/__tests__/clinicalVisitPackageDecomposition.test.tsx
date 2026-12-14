@@ -81,7 +81,7 @@ describe("DocumentsStudioModal & documentsCatalogData Red Team Audit", () => {
 		assert.strictEqual(consentItem?.regulationRu, "Клинический стандарт согласия");
 
 		const pdItem = catalog.find((i) => i.id === "doc_personal_data_consent");
-		assert.strictEqual(pdItem?.badgeRu, "Согласие на обработку персональных данных");
+		assert.strictEqual(pdItem?.badgeRu, "Отдельный бланк");
 
 		const receiptItem = catalog.find((i) => i.id === "doc_payment_receipt");
 		assert.strictEqual(receiptItem?.regulationRu, "Кассовый чек и оплата");

@@ -1,6 +1,7 @@
 import React from "react";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
+import { DenteCheckbox } from "../../../ui/index.js";
 
 export const PhotoVideoPermissionsList: React.FC = React.memo(function PhotoVideoPermissionsList() {
 	const {
@@ -15,62 +16,48 @@ export const PhotoVideoPermissionsList: React.FC = React.memo(function PhotoVide
 
 	return (
 		<>
-			<label className="document-payload-checkbox">
-				<input
-					checked={photoVideoClinicalRecordUseConfirmed}
-					type="checkbox"
-					onChange={(e) => setPhotoVideoClinicalRecordUseConfirmed(e.target.checked)}
-				/>
-				Фото, видео и снимки вносятся в медицинскую карту пациента
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={photoVideoAnonymizationConfirmed}
-					type="checkbox"
-					onChange={(e) => setPhotoVideoAnonymizationConfirmed(e.target.checked)}
-				/>
-				Внешнее использование только после обезличивания, кроме отдельно разрешенной публикации
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={photoVideoLabTransferAllowed}
-					type="checkbox"
-					onChange={(e) => setPhotoVideoLabTransferAllowed(e.target.checked)}
-				/>
-				Можно передавать в зуботехническую лабораторию
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={photoVideoColleagueConsultationAllowed}
-					type="checkbox"
-					onChange={(e) => setPhotoVideoColleagueConsultationAllowed(e.target.checked)}
-				/>
-				Можно показывать коллегам для консультации
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={photoVideoEducationUseAllowed}
-					type="checkbox"
-					onChange={(e) => setPhotoVideoEducationUseAllowed(e.target.checked)}
-				/>
-				Можно использовать в обучении и профессиональных разборах
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={photoVideoMarketingUseAllowed}
-					type="checkbox"
-					onChange={(e) => setPhotoVideoMarketingUseAllowed(e.target.checked)}
-				/>
-				Можно использовать в маркетинге клиники
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={photoVideoRecognizablePublicationAllowed}
-					type="checkbox"
-					onChange={(e) => setPhotoVideoRecognizablePublicationAllowed(e.target.checked)}
-				/>
-				Разрешена узнаваемая публикация лица или улыбки
-			</label>
+			<DenteCheckbox
+				checked={photoVideoClinicalRecordUseConfirmed}
+				onCheckedChange={setPhotoVideoClinicalRecordUseConfirmed}
+				label="Фото, видео и снимки вносятся в медицинскую карту пациента"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={photoVideoAnonymizationConfirmed}
+				onCheckedChange={setPhotoVideoAnonymizationConfirmed}
+				label="Внешнее использование только после обезличивания, кроме отдельно разрешенной публикации"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={photoVideoLabTransferAllowed}
+				onCheckedChange={setPhotoVideoLabTransferAllowed}
+				label="Можно передавать в зуботехническую лабораторию"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={photoVideoColleagueConsultationAllowed}
+				onCheckedChange={setPhotoVideoColleagueConsultationAllowed}
+				label="Можно показывать коллегам для консультации"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={photoVideoEducationUseAllowed}
+				onCheckedChange={setPhotoVideoEducationUseAllowed}
+				label="Можно использовать в обучении и профессиональных разборах"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={photoVideoMarketingUseAllowed}
+				onCheckedChange={setPhotoVideoMarketingUseAllowed}
+				label="Можно использовать в маркетинге клиники"
+				className="document-payload-checkbox"
+			/>
+			<DenteCheckbox
+				checked={photoVideoRecognizablePublicationAllowed}
+				onCheckedChange={setPhotoVideoRecognizablePublicationAllowed}
+				label="Разрешена узнаваемая публикация лица или улыбки"
+				className="document-payload-checkbox"
+			/>
 		</>
 	);
 });

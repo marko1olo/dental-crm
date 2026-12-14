@@ -65,7 +65,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 				</div>
 
 				{!isSignPadOpen && (
-					<div className="text-xs text-[var(--ok-fg)] font-medium mt-1">
+					<div className={`text-xs font-medium mt-1 ${hasSigned ? "text-[var(--ok-fg)]" : "text-[var(--ink-muted)]"}`}>
 						{currentStatusLabel}
 					</div>
 				)}
@@ -95,7 +95,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 							>
 								Очистить роспись
 							</DenteButton>
-							<span className="text-xs text-[var(--ok-fg)] font-medium">
+							<span className={`text-xs font-medium ${hasSigned ? "text-[var(--ok-fg)]" : "text-[var(--ink-muted)]"}`}>
 								{currentStatusLabel}
 							</span>
 						</div>
@@ -107,13 +107,13 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 			<div className="text-xs text-[var(--ink-muted,#64748b)] space-y-1 pt-1.5 border-t border-[var(--line,#e2e8f0)]">
 				<div className="font-semibold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
 					<Building2 size={13} className="text-[var(--primary)] shrink-0" />
-					<span className="truncate">{clinicName}</span>
+					<span className="truncate">{clinicName.trim() || "Стоматологическая клиника"}</span>
 				</div>
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
 					{clinicLicense ? <span>Лицензия: {clinicLicense}</span> : null}
 					<span className="inline-flex items-center gap-1">
 						<User size={13} className="shrink-0" />
-						<span>Врач: {doctorFullName}</span>
+						<span>Врач: {doctorFullName || "не указан"}</span>
 					</span>
 				</div>
 				{toastNotice && (

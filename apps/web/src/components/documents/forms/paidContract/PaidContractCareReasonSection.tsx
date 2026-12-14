@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteTextarea } from "../../../ui/index.js";
 import { QuickChipsRow } from "../../QuickChipsRow";
 import { appendChipToText } from "../../documentChipText";
 
@@ -28,9 +29,9 @@ export const PaidContractCareReasonSection: React.FC<PaidContractCareReasonSecti
 	}) {
 		return (
 			<>
-				<label>
-					Основание обращения
-					<textarea
+				<div className="flex flex-col gap-1.5 min-w-0">
+					<DenteTextarea
+						label="Основание обращения"
 						value={careReason}
 						onChange={(e) => setCareReason(e.target.value)}
 						placeholder={activeVisitComplaint ?? "жалоба, диагноз или плановый повод"}
@@ -40,16 +41,14 @@ export const PaidContractCareReasonSection: React.FC<PaidContractCareReasonSecti
 						chips={PAID_CONTRACT_CARE_REASON_CHIPS}
 						onPick={(chip) => setCareReason(appendChipToText(careReason, chip))}
 					/>
-				</label>
-				<label>
-					Состав услуг
-					<textarea
-						value={serviceScope}
-						onChange={(e) => setServiceScope(e.target.value)}
-						placeholder={activeVisitTreatmentPlan || activeVisitDoctorSummary || "перечень согласованных платных услуг"}
-						rows={3}
-					/>
-				</label>
+				</div>
+				<DenteTextarea
+					label="Состав услуг"
+					value={serviceScope}
+					onChange={(e) => setServiceScope(e.target.value)}
+					placeholder={activeVisitTreatmentPlan || activeVisitDoctorSummary || "перечень согласованных платных услуг"}
+					rows={3}
+				/>
 			</>
 		);
 	},

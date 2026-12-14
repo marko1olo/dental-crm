@@ -1,6 +1,7 @@
 import type { PhotoVideoConsentMaterial } from "@dental/shared";
 import React, { useMemo } from "react";
 import { useDocumentStore } from "../../../store/documentStore";
+import { DenteCheckbox, DenteTextarea } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import { photoVideoConsentGuidanceReview } from "../photoVideoConsentGuiding";
 import type { DocumentSelectOption } from "./documentFormTypes";
@@ -55,35 +56,30 @@ export const PhotoVideoConsentForm = React.memo(function PhotoVideoConsentForm({
 		>
 			<div className="document-payload-row">
 				{materialOptions.map((option) => (
-					<label className="document-payload-checkbox" key={option.value}>
-						<input
-							checked={photoVideoMaterials.includes(option.value)}
-							type="checkbox"
-							onChange={() => toggleMaterial(option.value)}
-						/>
-						{option.label}
-					</label>
+					<DenteCheckbox
+						key={option.value}
+						checked={photoVideoMaterials.includes(option.value)}
+						onCheckedChange={() => toggleMaterial(option.value)}
+						label={option.label}
+						className="document-payload-checkbox"
+					/>
 				))}
 			</div>
 
 			<PhotoVideoPermissionsList />
 
-			<label>
-				Как пациент отзывает согласие
-				<textarea
-					value={photoVideoRevocationChannel}
-					onChange={(e) => setPhotoVideoRevocationChannel(e.target.value)}
-					rows={2}
-				/>
-			</label>
-			<label>
-				Ограничения пациента
-				<textarea
-					value={photoVideoScopeNotes}
-					onChange={(e) => setPhotoVideoScopeNotes(e.target.value)}
-					rows={2}
-				/>
-			</label>
+			<DenteTextarea
+				label="Как пациент отзывает согласие"
+				value={photoVideoRevocationChannel}
+				onChange={(e) => setPhotoVideoRevocationChannel(e.target.value)}
+				rows={2}
+			/>
+			<DenteTextarea
+				label="Ограничения пациента"
+				value={photoVideoScopeNotes}
+				onChange={(e) => setPhotoVideoScopeNotes(e.target.value)}
+				rows={2}
+			/>
 		</DocumentPayloadCard>
 	);
 });

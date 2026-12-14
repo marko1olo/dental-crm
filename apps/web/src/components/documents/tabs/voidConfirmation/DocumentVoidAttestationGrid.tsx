@@ -1,5 +1,6 @@
 import React from "react";
 import type { DocumentKind, DocumentStatus, DocumentVoidAttestation, GeneratedDocument } from "@dental/shared";
+import { DenteInput, DenteSelect, DenteTextarea } from "../../../ui/index.js";
 import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../documentAutonomy";
 
 export interface DocumentVoidAttestationGridProps {
@@ -41,67 +42,54 @@ export const DocumentVoidAttestationGrid: React.FC<DocumentVoidAttestationGridPr
 	documentVoidReasonText,
 	setDocumentVoidReasonText,
 }) => {
+	const reasonOptions = Object.entries(documentVoidReasonLabels).map(([code, label]) => ({
+		value: code,
+		label,
+	}));
+	const correctionDocOptions = [
+		{ value: "", label: "Не выбран" },
+		...activeUsableDocuments
+			.filter((doc) => doc.id !== documentId)
+			.map((doc) => ({
+				value: doc.id,
+				label: `${documentLabels?.[doc.kind] ?? doc.kind} · ${documentStatusLabels?.[doc.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status}`,
+			})),
+	];
+
 	return (
 		<div className="document-issue-attestation-grid">
-			<label>
-				<span>Причина</span>
-				<select
-					value={documentVoidReasonCode}
-					style={{ minHeight: "44px" }}
-					onChange={(e) => setDocumentVoidReasonCode(normalizedDocumentVoidReasonCode(e.target.value))}
-				>
-					{Object.entries(documentVoidReasonLabels).map(([code, label]) => (
-						<option key={code} value={code}>
-							{label}
-						</option>
-					))}
-				</select>
-			</label>
-			<label>
-				<span>Ответственный сотрудник</span>
-				<input
-					value={documentVoidStaffFullName}
-					style={{ minHeight: "44px" }}
-					onChange={(e) => setDocumentVoidStaffFullName(e.target.value)}
-					placeholder={activeDoctor?.fullName ?? "ФИО сотрудника"}
-				/>
-			</label>
-			<label>
-				<span>Роль сотрудника</span>
-				<input
-					value={documentVoidStaffRole}
-					style={{ minHeight: "44px" }}
-					onChange={(e) => setDocumentVoidStaffRole(e.target.value)}
-					placeholder="врач, администратор"
-				/>
-			</label>
-			<label>
-				<span>Исправляющий документ</span>
-				<select
-					value={documentVoidCorrectionDocumentId}
-					style={{ minHeight: "44px" }}
-					onChange={(e) => setDocumentVoidCorrectionDocumentId(e.target.value)}
-				>
-					<option value="">Не выбран</option>
-					{activeUsableDocuments
-						.filter((doc) => doc.id !== documentId)
-						?.map((doc) => (
-							<option key={doc.id} value={doc.id}>
-								{documentLabels?.[doc.kind] ?? doc.kind} ·{" "}
-								{documentStatusLabels?.[doc.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status}
-							</option>
-						))}
-				</select>
-			</label>
-			<label className="document-issue-attestation-note">
-				<span>Подробная причина</span>
-				<textarea
-					value={documentVoidReasonText}
-					style={{ minHeight: "64px" }}
-					onChange={(e) => setDocumentVoidReasonText(e.target.value)}
-					placeholder="Например: в справке указан неверный плательщик, нужна новая годовая справка после проверки чеков."
-				/>
-			</label>
+			<DenteSelect
+				label="Причина"
+				options={reasonOptions}
+				value={documentVoidReasonCode}
+				onChange={(val) => setDocumentVoidReasonCode(normalizedDocumentVoidReasonCode(val))}
+			/>
+			<DenteInput
+				label="Ответственный сотрудник"
+				value={documentVoidStaffFullName}
+				onChange={(e) => setDocumentVoidStaffFullName(e.target.value)}
+				placeholder={activeDoctor?.fullName ?? "ФИО сотрудника"}
+			/>
+			<DenteInput
+				label="Роль сотрудника"
+				value={documentVoidStaffRole}
+				onChange={(e) => setDocumentVoidStaffRole(e.target.value)}
+				placeholder="врач, администратор"
+			/>
+			<DenteSelect
+				label="Исправляющий документ"
+				options={correctionDocOptions}
+				value={documentVoidCorrectionDocumentId}
+				onChange={setDocumentVoidCorrectionDocumentId}
+			/>
+			<DenteTextarea
+				label="Подробная причина"
+				containerClassName="document-issue-attestation-note"
+				value={documentVoidReasonText}
+				rows={2}
+				onChange={(e) => setDocumentVoidReasonText(e.target.value)}
+				placeholder="Например: в справке указан неверный плательщик, нужна новая годовая справка после проверки чеков."
+			/>
 		</div>
 	);
 };

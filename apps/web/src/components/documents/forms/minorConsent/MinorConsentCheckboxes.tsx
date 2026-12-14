@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox } from "../../../ui/index.js";
 
 interface MinorConsentCheckboxesProps {
 	minorConsentIdentityVerified: boolean;
@@ -21,45 +22,35 @@ export const MinorConsentCheckboxes: React.FC<MinorConsentCheckboxesProps> = ({
 	minorConsentAgeExplanation, setMinorConsentAgeExplanation,
 }) => (
 	<div className="document-payload-checkboxes">
-		<label className="document-payload-checkbox">
-			<input
-				checked={minorConsentIdentityVerified}
-				type="checkbox"
-				onChange={(e) => setMinorConsentIdentityVerified(e.target.checked)}
-			/>
-			Личность законного представителя проверена по паспорту
-		</label>
-		<label className="document-payload-checkbox">
-			<input
-				checked={minorConsentAuthorityVerified}
-				type="checkbox"
-				onChange={(e) => setMinorConsentAuthorityVerified(e.target.checked)}
-			/>
-			Полномочия законного представителя подтверждены документом
-		</label>
-		<label className="document-payload-checkbox">
-			<input
-				checked={minorConsentExplained}
-				type="checkbox"
-				onChange={(e) => setMinorConsentExplained(e.target.checked)}
-			/>
-			Цель, риски, анестезия и уход разъяснены родителю/представителю
-		</label>
-		<label className="document-payload-checkbox">
-			<input
-				checked={minorConsentStored}
-				type="checkbox"
-				onChange={(e) => setMinorConsentStored(e.target.checked)}
-			/>
-			Согласие подшивается в медицинскую карту приёма
-		</label>
-		<label className="document-payload-checkbox">
-			<input
-				checked={minorConsentAgeExplanation}
-				type="checkbox"
-				onChange={(e) => setMinorConsentAgeExplanation(e.target.checked)}
-			/>
-			Ребенку даны понятные адаптационные разъяснения по возрасту
-		</label>
+		<DenteCheckbox
+			checked={minorConsentIdentityVerified}
+			onCheckedChange={setMinorConsentIdentityVerified}
+			label="Личность законного представителя проверена по паспорту"
+			className="document-payload-checkbox"
+		/>
+		<DenteCheckbox
+			checked={minorConsentAuthorityVerified}
+			onCheckedChange={setMinorConsentAuthorityVerified}
+			label="Полномочия законного представителя подтверждены документом"
+			className="document-payload-checkbox"
+		/>
+		<DenteCheckbox
+			checked={minorConsentExplained}
+			onCheckedChange={setMinorConsentExplained}
+			label="Цель, риски, анестезия и уход разъяснены родителю/представителю"
+			className="document-payload-checkbox"
+		/>
+		<DenteCheckbox
+			checked={minorConsentStored}
+			onCheckedChange={setMinorConsentStored}
+			label="Согласие подшивается в медицинскую карту приёма"
+			className="document-payload-checkbox"
+		/>
+		<DenteCheckbox
+			checked={minorConsentAgeExplanation}
+			onCheckedChange={setMinorConsentAgeExplanation}
+			label="Ребенку даны понятные адаптационные разъяснения по возрасту"
+			className="document-payload-checkbox"
+		/>
 	</div>
 );

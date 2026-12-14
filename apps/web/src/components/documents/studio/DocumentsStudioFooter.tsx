@@ -141,9 +141,10 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
+						className="max-md:min-h-[44px] max-md:h-11"
 						data-testid="btn-print-blank-consent"
 						onClick={onPrintBlank}
-						leftIcon={<FileText className="w-4 h-4" />}
+						leftIcon={<FileText className="w-4 h-4 text-[var(--ink-muted)]" />}
 						title="Распечатать чистый бланк согласия"
 					>
 						<span className="hidden sm:inline">Печать бланка А4 (Чистый бланк)</span>
@@ -156,9 +157,10 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
+						className="max-md:min-h-[44px] max-md:h-11"
 						data-testid="btn-confirm-paper-signed"
 						onClick={onConfirmPaper}
-						leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--ink-muted)]" />}
 						title="Подтвердить наличие физического бумажного оригинала с подписью"
 					>
 						<span className="hidden sm:inline">Подпись на бумаге</span>
@@ -172,7 +174,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						className="dente-docs-mobile-more-btn"
+						className="dente-docs-mobile-more-btn max-md:min-h-[44px] max-md:h-11"
 						data-testid="btn-docs-mobile-more"
 						aria-haspopup="menu"
 						aria-expanded={isMoreOpen}
@@ -296,7 +298,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 							: isPdn
 								? "Распечатать отдельное согласие ПДн (А4)"
 								: isEgiszRefusal
-									? "Распечатать отказ от передачи в ЕГИСЗ (А4)"
+									? "Распечатать отказ от передачи в госреестр (А4)"
 									: isConsent
 										? "Подписать пакет согласий и распечатать"
 										: hasSigned

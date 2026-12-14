@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteButton } from "../ui/index.js";
+import { DenteButton, DenteTextarea } from "../ui/index.js";
 
 /**
  * Поле анамнеза: пустое по умолчанию, с быстрой вставкой отрицательного ответа.
@@ -43,9 +43,9 @@ export function AnamnesisField({
 }: AnamnesisFieldProps) {
 	const empty = value.trim() === "";
 	return (
-		<label className="document-anamnesis-field">
-			{label}
-			<textarea
+		<div className="document-anamnesis-field flex flex-col gap-1.5 min-w-0">
+			<DenteTextarea
+				label={label}
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 				placeholder={placeholder}
@@ -56,12 +56,12 @@ export function AnamnesisField({
 					type="button"
 					variant="secondary"
 					size="sm"
-					className="document-anamnesis-quick"
+					className="document-anamnesis-quick self-start"
 					onClick={() => onChange(denialText)}
 				>
 					{denialLabel}
 				</DenteButton>
 			) : null}
-		</label>
+		</div>
 	);
 }

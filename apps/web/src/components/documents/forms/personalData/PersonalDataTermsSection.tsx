@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox, DenteInput, DenteTextarea } from "../../../ui/index.js";
 
 interface PersonalDataTermsSectionProps {
 	personalDataCrossBorderAllowed: boolean;
@@ -36,64 +37,50 @@ export const PersonalDataTermsSection: React.FC<PersonalDataTermsSectionProps> =
 	return (
 		<>
 			<div className="document-payload-row">
-				<label className="document-payload-checkbox">
-					<input
-						checked={personalDataCrossBorderAllowed}
-						type="checkbox"
-						onChange={(event) => setPersonalDataCrossBorderAllowed(event.target.checked)}
-					/>
-					Разрешена трансграничная передача
-				</label>
-				<label className="document-payload-checkbox">
-					<input
-						checked={personalDataAutomatedDecisionAllowed}
-						type="checkbox"
-						onChange={(event) => setPersonalDataAutomatedDecisionAllowed(event.target.checked)}
-					/>
-					Разрешены автоматизированные решения
-				</label>
+				<DenteCheckbox
+					containerClassName="document-payload-checkbox"
+					checked={personalDataCrossBorderAllowed}
+					label="Разрешена трансграничная передача"
+					onCheckedChange={(checked) => setPersonalDataCrossBorderAllowed(checked)}
+				/>
+				<DenteCheckbox
+					containerClassName="document-payload-checkbox"
+					checked={personalDataAutomatedDecisionAllowed}
+					label="Разрешены автоматизированные решения"
+					onCheckedChange={(checked) => setPersonalDataAutomatedDecisionAllowed(checked)}
+				/>
 			</div>
-			<label>
-				Срок хранения
-				<textarea
-					value={personalDataRetentionPeriod}
-					onChange={(event) => setPersonalDataRetentionPeriod(event.target.value)}
+			<DenteTextarea
+				label="Срок хранения"
+				value={personalDataRetentionPeriod}
+				onChange={(event) => setPersonalDataRetentionPeriod(event.target.value)}
+				rows={2}
+			/>
+			<div className="document-payload-row">
+				<DenteTextarea
+					label="Порядок отзыва"
+					value={personalDataRevocationChannel}
+					onChange={(event) => setPersonalDataRevocationChannel(event.target.value)}
 					rows={2}
 				/>
-			</label>
-			<div className="document-payload-row">
-				<label>
-					Порядок отзыва
-					<textarea
-						value={personalDataRevocationChannel}
-						onChange={(event) => setPersonalDataRevocationChannel(event.target.value)}
-						rows={2}
-					/>
-				</label>
-				<label>
-					Дата согласия
-					<input
-						value={personalDataConsentGivenAt}
-						onChange={(event) => setPersonalDataConsentGivenAt(event.target.value)}
-					/>
-				</label>
+				<DenteInput
+					label="Дата согласия"
+					value={personalDataConsentGivenAt}
+					onChange={(event) => setPersonalDataConsentGivenAt(event.target.value)}
+				/>
 			</div>
-			<label className="document-payload-checkbox">
-				<input
-					checked={personalDataVoluntaryConsentConfirmed}
-					type="checkbox"
-					onChange={(event) => setPersonalDataVoluntaryConsentConfirmed(event.target.checked)}
-				/>
-				Пациент добровольно согласен на обработку персональных данных
-			</label>
-			<label className="document-payload-checkbox">
-				<input
-					checked={personalDataMedicalProcessingAcknowledged}
-					type="checkbox"
-					onChange={(event) => setPersonalDataMedicalProcessingAcknowledged(event.target.checked)}
-				/>
-				Пациент понимает обработку медицинских данных
-			</label>
+			<DenteCheckbox
+				containerClassName="document-payload-checkbox"
+				checked={personalDataVoluntaryConsentConfirmed}
+				label="Пациент добровольно согласен на обработку персональных данных"
+				onCheckedChange={(checked) => setPersonalDataVoluntaryConsentConfirmed(checked)}
+			/>
+			<DenteCheckbox
+				containerClassName="document-payload-checkbox"
+				checked={personalDataMedicalProcessingAcknowledged}
+				label="Пациент понимает обработку медицинских данных"
+				onCheckedChange={(checked) => setPersonalDataMedicalProcessingAcknowledged(checked)}
+			/>
 		</>
 	);
 };

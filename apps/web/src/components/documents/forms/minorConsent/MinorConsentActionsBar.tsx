@@ -42,10 +42,10 @@ export const MinorConsentActionsBar: React.FC<MinorConsentActionsBarProps> = ({
 			size="md"
 			data-testid="btn-print-blank-minor-consent"
 			onClick={onPrintBlank}
-			title="Печать чистого бланка согласия представителя со строками «________» для ручного заполнения"
+			title="Печать пустого бланка согласия представителя для ручного заполнения"
 			leftIcon={<FileText className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
 		>
-			Печать чистого бланка («________»)
+			Печать пустого бланка
 		</DenteButton>
 	</div>
 );

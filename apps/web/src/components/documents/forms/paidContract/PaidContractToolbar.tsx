@@ -46,9 +46,9 @@ export const PaidContractToolbar: React.FC<PaidContractToolbarProps> = React.mem
 						onClick={() => void printBlankMedicalContract({ fullName: patientFullName || "" }, { doctorName: doctorFullName || "" })}
 						leftIcon={<FileText className="w-3.5 h-3.5" />}
 						data-testid="btn-paid-contract-print-blank"
-						title="Печать бланка договора со строками _______ для ручного заполнения"
+						title="Печать пустого бланка договора для ручного заполнения"
 					>
-						<span className="hidden sm:inline">Бланк со строками</span>
+						<span className="hidden sm:inline">Пустой бланк</span>
 					</DenteButton>
 
 					<DenteButton

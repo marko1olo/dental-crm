@@ -12,6 +12,7 @@ import {
 } from "../../../AppHelpers";
 import { useDocumentStore } from "../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
+import { DenteCheckbox, DenteInput, DenteSelect, DenteTextarea } from "../../ui/index.js";
 
 export type MedicalCopyRequestSourceDocument = GeneratedDocument & {
 	chainSummary?: {
@@ -123,152 +124,96 @@ export const MedicalDocumentReleaseReceiptForm: React.FC<
 						gap: "16px",
 					}}
 				>
-					<label>
-						Основание выдачи
-						<select
+					<div className="flex flex-col gap-1">
+						<DenteSelect
+							label="Основание выдачи"
+							options={[
+								{ value: "", label: "Выберите выданный запрос на копии" },
+								...(issuedMedicalCopyRequestDocuments ?? []).map((document) => ({
+									value: document.id,
+									label: releaseSourceRequestOptionLabel(document),
+								})),
+							]}
 							value={releaseSourceRequestDocumentId}
-							onChange={(event) =>
-								setReleaseSourceRequestDocumentId(event.target.value)
-							}
-						>
-							<option value="">
-								Выберите выданный запрос на копии
-							</option>
-							{issuedMedicalCopyRequestDocuments?.map((document) => (
-								<option key={document.id} value={document.id}>
-									{releaseSourceRequestOptionLabel(document)}
-								</option>
-							))}
-						</select>
+							onChange={(value) => setReleaseSourceRequestDocumentId(value)}
+						/>
 						<small>
 							Сначала создайте и выдайте документ «Запрос на копии
 							медицинской документации». Расписка будет привязана к
 							выбранному запросу.
 						</small>
-					</label>
-					<label>
-						Получатель
-						<input
-							value={releaseRecipientFullName}
-							onChange={(event) =>
-								setReleaseRecipientFullName(event.target.value)
-							}
-							placeholder={documentPatient?.fullName ?? "ФИО пациента"}
-						/>
-					</label>
-					<label>
-						Документ получателя
-						<input
-							value={releaseRecipientIdentityDocument}
-							onChange={(event) =>
-								setReleaseRecipientIdentityDocument(
-									event.target.value,
-								)
-							}
-							placeholder={
-								documentPatient?.administrativeProfile
-									?.identityDocument ?? "паспорт / доверенность"
-							}
-						/>
-					</label>
-					<label>
-						Основание полномочий
-						<input
-							value={releaseRecipientAuthority}
-							onChange={(event) =>
-								setReleaseRecipientAuthority(event.target.value)
-							}
-						/>
-					</label>
-					<label>
-						Канал выдачи
-						<select
-							value={releaseChannel}
-							onChange={(event) =>
-								setReleaseChannel(
-									normalizedMedicalDocumentReleaseChannel(
-										event.target.value,
-									),
-								)
-							}
-						>
-							{Object.entries(
-								medicalDocumentReleaseChannelLabels,
-							).map(([value, label]) => (
-								<option key={value} value={value}>
-									{label}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						Состав выдачи
-						<textarea
-							value={releaseDocumentTypes}
-							onChange={(event) =>
-								setReleaseDocumentTypes(event.target.value)
-							}
-							rows={3}
-						/>
-					</label>
-					<div className="document-payload-row">
-						<label>
-							Период с
-							<input
-								value={releasePeriodStart}
-								onChange={(event) =>
-									setReleasePeriodStart(event.target.value)
-								}
-							/>
-						</label>
-						<label>
-							Период по
-							<input
-								value={releasePeriodEnd}
-								onChange={(event) =>
-									setReleasePeriodEnd(event.target.value)
-								}
-							/>
-						</label>
 					</div>
-					<label>
-						Дата и время выдачи
-						<input
-							value={releaseDeliveredAt}
-							onChange={(event) =>
-								setReleaseDeliveredAt(event.target.value)
-							}
+					<DenteInput
+						label="Получатель"
+						value={releaseRecipientFullName}
+						onChange={(event) => setReleaseRecipientFullName(event.target.value)}
+						placeholder={documentPatient?.fullName ?? "ФИО пациента"}
+					/>
+					<DenteInput
+						label="Документ получателя"
+						value={releaseRecipientIdentityDocument}
+						onChange={(event) => setReleaseRecipientIdentityDocument(event.target.value)}
+						placeholder={
+							documentPatient?.administrativeProfile
+								?.identityDocument ?? "паспорт / доверенность"
+						}
+					/>
+					<DenteInput
+						label="Основание полномочий"
+						value={releaseRecipientAuthority}
+						onChange={(event) => setReleaseRecipientAuthority(event.target.value)}
+					/>
+					<DenteSelect
+						label="Канал выдачи"
+						options={Object.entries(medicalDocumentReleaseChannelLabels).map(([value, label]) => ({
+							value,
+							label,
+						}))}
+						value={releaseChannel}
+						onChange={(value) =>
+							setReleaseChannel(normalizedMedicalDocumentReleaseChannel(value))
+						}
+					/>
+					<DenteTextarea
+						label="Состав выдачи"
+						value={releaseDocumentTypes}
+						onChange={(event) => setReleaseDocumentTypes(event.target.value)}
+						rows={3}
+					/>
+					<div className="document-payload-row">
+						<DenteInput
+							label="Период с"
+							value={releasePeriodStart}
+							onChange={(event) => setReleasePeriodStart(event.target.value)}
 						/>
-					</label>
-					<label>
-						Доступ действует до
-						<input
-							value={releaseAccessExpiresAt}
-							onChange={(event) =>
-								setReleaseAccessExpiresAt(event.target.value)
-							}
+						<DenteInput
+							label="Период по"
+							value={releasePeriodEnd}
+							onChange={(event) => setReleasePeriodEnd(event.target.value)}
 						/>
-					</label>
-					<label>
-						Защита передачи
-						<textarea
-							value={propReleaseProtectionNote}
-							onChange={(event) =>
-								propSetReleaseProtectionNote?.(event.target.value)
-							}
-							rows={2}
-						/>
-					</label>
-					<label className="document-payload-checkbox">
-						<input
-							checked={releaseThirdPartyDataChecked}
-							type="checkbox"
-							onChange={(event) =>
-								setReleaseThirdPartyDataChecked(event.target.checked)
-							}
-						/>
-						Лишние данные третьих лиц исключены
-					</label>
+					</div>
+					<DenteInput
+						label="Дата и время выдачи"
+						value={releaseDeliveredAt}
+						onChange={(event) => setReleaseDeliveredAt(event.target.value)}
+					/>
+					<DenteInput
+						label="Доступ действует до"
+						value={releaseAccessExpiresAt}
+						onChange={(event) => setReleaseAccessExpiresAt(event.target.value)}
+					/>
+					<DenteTextarea
+						label="Защита передачи"
+						value={propReleaseProtectionNote ?? ""}
+						onChange={(event) => propSetReleaseProtectionNote?.(event.target.value)}
+						rows={2}
+					/>
+					<DenteCheckbox
+						containerClassName="document-payload-checkbox"
+						checked={releaseThirdPartyDataChecked}
+						label="Лишние данные третьих лиц исключены"
+						onCheckedChange={(checked) => setReleaseThirdPartyDataChecked(checked)}
+					/>
 				</div>
 			</details>
 		</article>

@@ -66,7 +66,7 @@ export const PRESET_CATEGORIES: PresetCategoryDef[] = [
 			{ type: "xray_cbct", label: "Рентген & КЛКТ" },
 			{ type: "photoprotocol", label: "Фотопротокол" },
 			{ type: "minor_general", label: "Несовершеннолетний (представитель)" },
-			{ type: "egisz_refusal", label: "Отказ от передачи в ЕГИСЗ" },
+			{ type: "egisz_refusal", label: "Отказ от передачи в госреестр" },
 			{ type: "medical_intervention_refusal", label: "Отказ от медвмешательства" },
 			{ type: "warranty_policy", label: "Гарантийные обязательства" },
 		],

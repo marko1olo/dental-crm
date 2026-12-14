@@ -88,7 +88,7 @@ export const MOBILE_CATEGORIES: readonly MobileCategoryConfig[] = [
 	},
 	{
 		id: "clinical",
-		label: "Медкарта и планы",
+		label: "Медкарта",
 		iconName: "clinical",
 		kinds: [
 			"dental_medical_card_043u",
