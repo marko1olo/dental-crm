@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it, beforeEach } from "node:test";
+import { describe, it, beforeEach } from "vitest";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import {
 	cacheUpcomingVisit,
 	getCachedUpcomingVisit,
@@ -136,24 +137,9 @@ describe("patientOfflineStorage — Subway Offline Storage & Booking Queue", () 
 
 	it("4. Automatically triggers toast event on successful flush", async () => {
 		let toastDetail: { text: string; type: string } | null = null;
-		if (typeof window === "undefined") {
-			(globalThis as any).window = {
-				dispatchEvent: (event: CustomEvent) => {
-					if (event.type === "dente-toast") {
-						toastDetail = event.detail;
-					}
-					return true;
-				},
-			};
-			(globalThis as any).CustomEvent = class {
-				type: string;
-				detail: any;
-				constructor(type: string, opts: any) {
-					this.type = type;
-					this.detail = opts?.detail;
-				}
-			};
-		}
+		const unsub = onClinicEvent("toast:show", (detail) => {
+			toastDetail = detail;
+		});
 
 		const bookingReq: OfflinePatientBookingRequest = {
 			id: "offline-book-toast-01",
@@ -173,13 +159,17 @@ describe("patientOfflineStorage — Subway Offline Storage & Booking Queue", () 
 			retryCount: 0,
 		};
 
-		await enqueueOfflinePatientBooking(bookingReq);
-		await flushOfflinePatientBookings(async () => true);
+		try {
+			await enqueueOfflinePatientBooking(bookingReq);
+			await flushOfflinePatientBookings(async () => true);
 
-		const resultToast = toastDetail as unknown as { text: string; type: string } | null;
-		assert.ok(resultToast !== null);
-		assert.equal(resultToast?.text, "Заявка синхронизирована");
-		assert.equal(resultToast?.type, "success");
+			const resultToast = toastDetail as unknown as { text: string; type: string } | null;
+			assert.ok(resultToast !== null);
+			assert.equal(resultToast?.text, "Заявка синхронизирована");
+			assert.equal(resultToast?.type, "success");
+		} finally {
+			unsub();
+		}
 	});
 
 	it("5. Dispatches canonical booking DTO to /api/public/booking/:orgId/book without syncFn", async () => {

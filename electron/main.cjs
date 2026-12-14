@@ -63,6 +63,8 @@ const {
 	pickDirectoryDialog,
 	saveWorkstationLocalConfig,
 } = require("./src/workstationIdentityBridge.cjs");
+const { createWarmStandbySyncDaemon } = require("./src/warmStandbySyncDaemon.cjs");
+const { createBranchCacheLeaseDaemon } = require("./src/branchCacheLeaseDaemon.cjs");
 const lifecycle = require("./src/windowLifecycleAndUpdater.cjs");
 
 const logger = createDesktopLogger("DesktopMain");
@@ -85,6 +87,8 @@ const dialog = electron?.dialog;
 let mainWindow = null;
 let backupScheduler = null;
 let manifestWatcher = null;
+let warmStandbyDaemon = null;
+let branchLeaseDaemon = null;
 
 function getMainWindow() {
 	return mainWindow;
@@ -153,9 +157,12 @@ async function createWindow() {
 		broadcastToRenderer("dente:startup-progress", progressPayload);
 	});
 
+	const workstationConfig = await getWorkstationIdentity({ userDataDir });
 	const embeddedStatus = await ensureEmbeddedBackendStarted({
 		userDataDir,
 		runtimeConfigPath,
+		workstationConfig,
+		startHwAgentOnThinClient: true,
 		argv: process.argv,
 		onProgress: (progressPayload) => {
 			broadcastToRenderer("dente:startup-progress", progressPayload);
@@ -292,33 +299,59 @@ if (app && app.whenReady) {
 				checkForDesktopUpdates,
 				installDesktopUpdate,
 				getUserDataDir,
+				getWarmStandbyDaemon: () => warmStandbyDaemon,
+				getBranchLeaseDaemon: () => branchLeaseDaemon,
 			});
 
 			await createWindow();
-			backupScheduler = createAutoBackupScheduler({
-				userDataDir,
-				apiBaseUrl: () => getLoopbackBaseUrl(),
-				authToken: () =>
-					process.env.DENTE_VAULT_AUTH_TOKEN ||
-					process.env.DENTE_STAFF_TOKEN ||
-					getCachedDesktopSecrets(userDataDir)?.vaultServiceToken ||
-					"",
-				encryptionKey: () =>
-					getCachedDesktopSecrets(userDataDir)?.clinicEncryptionKey ||
-					process.env.CLINIC_ENCRYPTION_KEY ||
-					"",
-				pgPassword: () =>
-					getCachedDesktopSecrets(userDataDir)?.pgPassword ||
-					process.env.DENTE_PG_PASSWORD ||
-					"",
-			});
-			backupScheduler.start();
+			const wsIdentity = await getWorkstationIdentity({ userDataDir });
+			if (wsIdentity.nodeRole === "warm_standby" && userDataDir) {
+				warmStandbyDaemon = createWarmStandbySyncDaemon({
+					userDataDir,
+					primaryServerUrl: () => wsIdentity.clinicServerUrl || resolveConfiguredClinicServerUrl(),
+					authToken: () => process.env.DENTE_STAFF_TOKEN || getCachedDesktopSecrets(userDataDir)?.vaultServiceToken || "",
+				});
+				warmStandbyDaemon.start();
+			}
+			if (wsIdentity.nodeRole === "branch_cache" && userDataDir) {
+				branchLeaseDaemon = createBranchCacheLeaseDaemon({
+					userDataDir,
+					cloudApiBaseUrl: () => wsIdentity.clinicServerUrl || process.env.DENTE_CLOUD_API_URL || "",
+					clinicId: wsIdentity.clinicId,
+					deviceId: wsIdentity.deviceFingerprint,
+					authToken: () => process.env.DENTE_STAFF_TOKEN || "",
+				});
+				branchLeaseDaemon.start();
+			}
+			if (wsIdentity.nodeRole === "solo_local" || wsIdentity.nodeRole === "server_host" || wsIdentity.nodeRole === "branch_cache") {
+				backupScheduler = createAutoBackupScheduler({
+					userDataDir,
+					apiBaseUrl: () => getLoopbackBaseUrl(),
+					authToken: () =>
+						process.env.DENTE_VAULT_AUTH_TOKEN ||
+						process.env.DENTE_STAFF_TOKEN ||
+						getCachedDesktopSecrets(userDataDir)?.vaultServiceToken ||
+						"",
+					encryptionKey: () =>
+						getCachedDesktopSecrets(userDataDir)?.clinicEncryptionKey ||
+						process.env.CLINIC_ENCRYPTION_KEY ||
+						"",
+					pgPassword: () =>
+						getCachedDesktopSecrets(userDataDir)?.pgPassword ||
+						process.env.DENTE_PG_PASSWORD ||
+						"",
+				});
+				backupScheduler.start();
+			}
 
 			manifestWatcher = createOnlineManifestSyncWatcher({
 				onOnlineRecovered: async () => {
 					broadcastToRenderer("dente:network-online-recovered", {
 						recoveredAt: new Date().toISOString(),
 					});
+					if (branchLeaseDaemon) {
+						void branchLeaseDaemon.onWanRecovered();
+					}
 					const staffToken = process.env.DENTE_STAFF_TOKEN?.trim();
 					if (!staffToken) {
 						return { synced: true, deferredToRenderer: true };
@@ -341,6 +374,8 @@ if (app && app.whenReady) {
 			closeAllWatchers();
 			if (backupScheduler) backupScheduler.stop();
 			if (manifestWatcher) manifestWatcher.stop();
+			if (warmStandbyDaemon) warmStandbyDaemon.stop();
+			if (branchLeaseDaemon) branchLeaseDaemon.stop();
 			await stopManagedServices();
 			if (process.platform !== "darwin") app.quit();
 		});

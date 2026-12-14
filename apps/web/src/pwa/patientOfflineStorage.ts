@@ -68,6 +68,33 @@ export const LOCAL_STORAGE_UPCOMING_VISIT_KEY = "dente_pwa_cached_upcoming_visit
 export const LOCAL_STORAGE_BOOKING_QUEUE_KEY = "dente_pwa_offline_booking_queue_v1";
 
 let dbInstancePromise: Promise<IDBDatabase> | null = null;
+let storagePersistRequested = false;
+
+function requestBrowserPersistentStorageOnce(): void {
+	if (storagePersistRequested || typeof navigator === "undefined" || !navigator.storage?.persist) {
+		return;
+	}
+	storagePersistRequested = true;
+	navigator.storage.persist().catch((err: unknown) => {
+		logger.warn("navigator.storage.persist() rejected in patientOfflineStorage", err);
+	});
+}
+
+function isUpcomingVisitRecord(value: unknown): value is UpcomingVisit {
+	if (!value || typeof value !== "object") return false;
+	const rec = value as { id?: unknown; patientId?: unknown; dateIso?: unknown };
+	return typeof rec.id === "string" && typeof rec.patientId === "string" && typeof rec.dateIso === "string";
+}
+
+function isOfflineBookingRecord(value: unknown): value is OfflinePatientBookingRequest {
+	if (!value || typeof value !== "object") return false;
+	const rec = value as { id?: unknown; patientFullName?: unknown; patientPhone?: unknown };
+	return (
+		typeof rec.id === "string" &&
+		typeof rec.patientFullName === "string" &&
+		typeof rec.patientPhone === "string"
+	);
+}
 
 function isIndexedDbSupported(): boolean {
 	return typeof window !== "undefined" && Boolean(window.indexedDB) && typeof window.indexedDB.open === "function";
@@ -132,6 +159,7 @@ function openPatientOfflineDb(): Promise<IDBDatabase> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function cacheUpcomingVisit(visit: UpcomingVisit): Promise<void> {
+	requestBrowserPersistentStorageOnce();
 	const enrichedVisit: UpcomingVisit = {
 		...visit,
 		cachedAtIso: new Date().toISOString(),
@@ -191,7 +219,10 @@ export async function getCachedUpcomingVisit(): Promise<UpcomingVisit | null> {
 	try {
 		const raw = safeLocalStorageGetItem(LOCAL_STORAGE_UPCOMING_VISIT_KEY);
 		if (raw) {
-			return JSON.parse(raw) as UpcomingVisit;
+			const parsed: unknown = JSON.parse(raw);
+			if (isUpcomingVisitRecord(parsed)) {
+				return parsed;
+			}
 		}
 	} catch (err) {
 		logger.warn("localStorage getCachedUpcomingVisit parse error", err);
@@ -232,6 +263,7 @@ let offlineBookingSeq = 0;
 export async function enqueueOfflinePatientBooking(
 	bookingInput: Omit<OfflinePatientBookingRequest, "id" | "createdAtIso" | "status" | "retryCount"> & { id?: string; createdAtIso?: string },
 ): Promise<OfflinePatientBookingRequest> {
+	requestBrowserPersistentStorageOnce();
 	const booking: OfflinePatientBookingRequest = {
 		...bookingInput,
 		id: bookingInput.id || `offline-book-${Date.now()}-${++offlineBookingSeq}`,
@@ -293,13 +325,36 @@ export async function getQueuedOfflinePatientBookings(): Promise<OfflinePatientB
 	try {
 		const raw = safeLocalStorageGetItem(LOCAL_STORAGE_BOOKING_QUEUE_KEY);
 		if (raw) {
-			return JSON.parse(raw) as OfflinePatientBookingRequest[];
+			const parsed: unknown = JSON.parse(raw);
+			if (Array.isArray(parsed)) {
+				return parsed.filter(isOfflineBookingRecord);
+			}
 		}
 	} catch (err) {
 		logger.warn("localStorage getQueuedOfflinePatientBookings parse error", err);
 	}
 
 	return [];
+}
+
+/**
+ * Exports cached upcoming visit + queued offline patient bookings to a portable JSON backup
+ * (protects against iOS Safari 7-day ITP cache eviction).
+ */
+export async function exportPatientOfflineBackupJson(): Promise<string> {
+	const [upcomingVisit, queuedBookings] = await Promise.all([
+		getCachedUpcomingVisit(),
+		getQueuedOfflinePatientBookings(),
+	]);
+	return JSON.stringify(
+		{
+			exportedAtIso: new Date().toISOString(),
+			upcomingVisit,
+			queuedBookings,
+		},
+		null,
+		2,
+	);
 }
 
 export async function removeQueuedOfflinePatientBooking(id: string): Promise<void> {

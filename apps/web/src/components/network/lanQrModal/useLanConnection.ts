@@ -234,11 +234,27 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 	const physicalInterfaces = useMemo(() => lanInfo?.interfaces?.filter((i) => !i.isVirtual && i.score > 0) || [], [lanInfo]);
 	const hasActiveHotspot = useMemo(() => lanInfo?.lanAddresses?.some(isWindowsHotspotIp) || isWindowsHotspotIp(selectedIp), [lanInfo, selectedIp]);
 	const formattedTime = useMemo(() => formatSecondsToTimer(timeRemainingSeconds), [timeRemainingSeconds]);
+	const canonicalBaseOrigin = useMemo(() => {
+		const httpsPort = lanInfo?.httpsPort || CANONICAL_LAN_HTTPS_PORT;
+		const ip = selectedIp || lanInfo?.primaryIp || (typeof window !== "undefined" ? window.location.hostname : "127.0.0.1");
+		return (
+			lanInfo?.lanHttpsOrigin ||
+			lanInfo?.lanMdnsOrigin ||
+			buildCanonicalLanHttpsOrigin({
+				ip,
+				clinicHexId: lanInfo?.clinicHexId,
+				port: httpsPort,
+				preferLocalMdns: !lanInfo?.clinicHexId,
+			})
+		).replace(/\/+$/, "");
+	}, [lanInfo, selectedIp]);
+	const caDownloadUrl = `${canonicalBaseOrigin}/api/network/lan-ca.crt`;
+	const mobileConfigDownloadUrl = `${canonicalBaseOrigin}/api/network/lan-ca.mobileconfig`;
 
 	return {
 		wizardMode, setWizardMode, role, lanInfo, selectedIp, activePairingToken, pairingPin, autoJoinPin, requiresAuth, loading, error, copied,
 		isRefreshing, activeTab, setActiveTab, showHotspotDetails, setShowHotspotDetails, pingMs, connectedPeersCount,
-		qrResult, physicalInterfaces, hasActiveHotspot, formattedTime,
+		qrResult, physicalInterfaces, hasActiveHotspot, formattedTime, caDownloadUrl, mobileConfigDownloadUrl,
 		handleRefreshToken, handleRoleChange, handleCopyUrl, handleSelectAdapter: setSelectedIp,
 	};
 }

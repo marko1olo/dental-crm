@@ -25,6 +25,7 @@ export const LanQrConnectionModal: React.FC<LanQrConnectionModalProps> = ({ isOp
 
 	const canonicalClientOrigin =
 		c.lanInfo?.lanHttpsOrigin ||
+		c.lanInfo?.lanMdnsOrigin ||
 		buildCanonicalLanHttpsOrigin({
 			ip: c.selectedIp || c.lanInfo?.primaryIp,
 			clinicHexId: c.lanInfo?.clinicHexId,
@@ -82,13 +83,33 @@ export const LanQrConnectionModal: React.FC<LanQrConnectionModalProps> = ({ isOp
 				</div>
 				<div className="p-4 overflow-y-auto space-y-3">
 					{c.wizardMode === "client" ? (
-						<LanClientJoinWizard initialOrigin={canonicalClientOrigin} initialRole={initialRole} onConnected={() => onClose()} onOpenDiagnostics={() => { c.setWizardMode("host"); c.setActiveTab("diagnostics"); }} />
+						<LanClientJoinWizard
+							initialOrigin={canonicalClientOrigin}
+							initialRole={initialRole}
+							onConnected={() => onClose()}
+							onOpenDiagnostics={() => {
+								c.setWizardMode("host");
+								c.setActiveTab("diagnostics");
+							}}
+						/>
 					) : c.activeTab === "qr" ? (
 						<>
 							<LanDeviceRoleTabs role={c.role} onRoleChange={c.handleRoleChange} />
 							<LanQrCodeSvg qrSvg={c.qrResult.qrSvg} role={c.role} pairingPin={c.pairingPin} autoJoinPin={c.autoJoinPin} requiresAuth={c.requiresAuth} loading={c.loading} />
 							<LanTelemetryStatus pingMs={c.pingMs} connectedPeersCount={c.connectedPeersCount} formattedTime={c.formattedTime} isRefreshing={c.isRefreshing} onRefresh={c.handleRefreshToken} />
-							<LanConnectionActions connectionUrl={c.qrResult.connectionUrl} selectedIp={c.selectedIp} requiresAuth={c.requiresAuth} copied={c.copied} onCopyUrl={c.handleCopyUrl} physicalInterfaces={c.physicalInterfaces} primaryIp={c.lanInfo?.primaryIp} onSelectAdapter={c.handleSelectAdapter} onOpenDiagnostics={() => c.setActiveTab("diagnostics")} />
+							<LanConnectionActions
+								connectionUrl={c.qrResult.connectionUrl}
+								selectedIp={c.selectedIp}
+								requiresAuth={c.requiresAuth}
+								copied={c.copied}
+								onCopyUrl={c.handleCopyUrl}
+								physicalInterfaces={c.physicalInterfaces}
+								primaryIp={c.lanInfo?.primaryIp}
+								caDownloadUrl={c.caDownloadUrl}
+								mobileConfigDownloadUrl={c.mobileConfigDownloadUrl}
+								onSelectAdapter={c.handleSelectAdapter}
+								onOpenDiagnostics={() => c.setActiveTab("diagnostics")}
+							/>
 						</>
 					) : (
 						<LanTroubleshootingGuide interfaces={c.lanInfo?.interfaces} showDetails={c.showHotspotDetails} onToggleDetails={() => c.setShowHotspotDetails(!c.showHotspotDetails)} />

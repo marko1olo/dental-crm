@@ -263,3 +263,116 @@ export function syncPlatformDomAttributes(info?: OmniPlatformInfo): void {
 		root.style.setProperty("--sar", `${platformInfo.safeArea.right}px`);
 	}
 }
+
+export type ClinicNetworkRouteMode = "lan_wifi" | "cloud_wan" | "offline";
+
+export interface ClinicNetworkModeResolution {
+	readonly mode: ClinicNetworkRouteMode;
+	readonly activeOrigin: string | null;
+	readonly lanReachable: boolean;
+	readonly cloudReachable: boolean;
+	readonly latencyMs: number | null;
+	readonly checkedAtIso: string;
+}
+
+export interface DetectClinicNetworkModeOptions {
+	readonly lanOrigin?: string | null | undefined;
+	readonly cloudOrigin?: string | null | undefined;
+	readonly timeoutMs?: number | undefined;
+	readonly navigatorOnlineOverride?: boolean | undefined;
+	readonly probeUrlFn?: ((origin: string, timeoutMs: number) => Promise<{ reachable: boolean; latencyMs: number | null }>) | undefined;
+}
+
+async function defaultProbeClinicOrigin(
+	origin: string,
+	timeoutMs: number,
+): Promise<{ reachable: boolean; latencyMs: number | null }> {
+	const clean = origin.replace(/\/+$/, "");
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	const start = Date.now();
+	try {
+		const res = await fetch(`${clean}/api/health`, {
+			method: "GET",
+			cache: "no-store",
+			signal: controller.signal,
+		});
+		return {
+			reachable: res.ok,
+			latencyMs: res.ok ? Math.max(1, Date.now() - start) : null,
+		};
+	} catch {
+		return { reachable: false, latencyMs: null };
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/**
+ * Deterministic `LAN Wi-Fi <-> 4G/Cloud <-> Full Offline` route detector for Capacitor APK & PWA.
+ * Always resolves within bounded `timeoutMs` so mobile clients never hang on a dead Wi-Fi socket.
+ */
+export async function detectClinicNetworkMode(
+	options: DetectClinicNetworkModeOptions = {},
+): Promise<ClinicNetworkModeResolution> {
+	const checkedAtIso = new Date().toISOString();
+	const isOnline =
+		options.navigatorOnlineOverride !== undefined
+			? options.navigatorOnlineOverride
+			: typeof navigator !== "undefined"
+				? navigator.onLine
+				: true;
+
+	if (!isOnline) {
+		return {
+			mode: "offline",
+			activeOrigin: null,
+			lanReachable: false,
+			cloudReachable: false,
+			latencyMs: null,
+			checkedAtIso,
+		};
+	}
+
+	const timeoutMs = Math.max(300, Math.min(5000, options.timeoutMs ?? 1500));
+	const probeFn = options.probeUrlFn ?? defaultProbeClinicOrigin;
+	const lanOrigin = options.lanOrigin?.trim().replace(/\/+$/, "") || null;
+	const cloudOrigin = options.cloudOrigin?.trim().replace(/\/+$/, "") || null;
+
+	if (lanOrigin) {
+		const lanRes = await probeFn(lanOrigin, timeoutMs);
+		if (lanRes.reachable) {
+			return {
+				mode: "lan_wifi",
+				activeOrigin: lanOrigin,
+				lanReachable: true,
+				cloudReachable: false,
+				latencyMs: lanRes.latencyMs,
+				checkedAtIso,
+			};
+		}
+	}
+
+	if (cloudOrigin) {
+		const cloudRes = await probeFn(cloudOrigin, timeoutMs);
+		if (cloudRes.reachable) {
+			return {
+				mode: "cloud_wan",
+				activeOrigin: cloudOrigin,
+				lanReachable: false,
+				cloudReachable: true,
+				latencyMs: cloudRes.latencyMs,
+				checkedAtIso,
+			};
+		}
+	}
+
+	return {
+		mode: "offline",
+		activeOrigin: null,
+		lanReachable: false,
+		cloudReachable: false,
+		latencyMs: null,
+		checkedAtIso,
+	};
+}

@@ -1,0 +1,235 @@
+# 🖥️ DENTE CRM — Спецификация Windows `.exe`, LAN HTTPS `:4443`, Warm LAN Standby и Мобильного PWA / Android Capacitor Офлайна (`HYB-01..HYB-04`)
+
+> **Статус:** `📐 HYDROGEN-READY SPECIFICATION` | **Дата среза:** `2026-12-14` | **Ветка:** `main`
+> **Связанные документы:**
+> - [`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md) (`§1`, `§2`, `§6`, `§6.1` `HYB-GAP-1..6`)
+> - [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)
+> - [`08F_LOW_LEVEL_TECH_CONTRACTS_AND_HARDWARE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08F_LOW_LEVEL_TECH_CONTRACTS_AND_HARDWARE.md)
+> - [`MOBILE_DESIGN_APPLE_HIG.md`](file:///C:/Clinic_MVP/dental-crm/.agents/MOBILE_DESIGN_APPLE_HIG.md)
+
+---
+
+## 0. Карта реализованных узлов (`HEAD`) vs целевой Zero-IT контур
+
+В ходе закрытия `HYB-GAP-3` и `HYB-GAP-4` в слое `electron/src/**` и `apps/web/src/**` уже зафиксированы следующие боевые контракты:
+
+| Узел | Реализованный файл и контракт | Что гарантирует в проде |
+|---|---|---|
+| **Изоляция 4 ролей + Pre-Login Шаг 0** | [`workstationIdentityBridge.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/workstationIdentityBridge.cjs), [`supervisorRuntimeHelpers.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/supervisorRuntimeHelpers.cjs), [`managedProcessLifecycle.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/managedProcessLifecycle.cjs), [`embeddedServerSupervisor.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/embeddedServerSupervisor.cjs) | Чистый первый старт (`nodeRole === null`) возвращает `needsTopologySetup: true` и не запускает PG18/API; тонкие роли (`client_workstation`, `cloud_saas`, `warm_standby`) аппаратно заблокированы от старта PG18/Fastify (`0` МБ лишней RAM) и поднимают только `dente-hw-agent` (`127.0.0.1:4190`); `server_host` прибивает PG18 строго к `127.0.0.1:5432` и поднимает LAN-шлюз на HTTPS `:4443`. |
+| **LAN HTTPS `:4443`, Auto-SAN Root CA & `.mobileconfig`** | [`lanTlsAndDiscovery.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/lanTlsAndDiscovery.cjs), [`lanBeaconDesktopBridge.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/lanBeaconDesktopBridge.cjs), [`denteHwAgentServer.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/denteHwAgentServer.cjs) | Генерация ECDSA P-256 `Local Root CA` + Auto-SAN Leaf (`*.<clinicHex>.lan.dentecrm.ru`, `server.<clinicHex>.lan.dentecrm.ru`, `dente.local`, текущие RFC1918 IP) без `openssl.exe`; перевыпуск Leaf при смене DHCP без ротации Root CA; `.mobileconfig` для iPad/iPhone; CORS allowlist на `https://dente.local:4443` и `https://*.lan.dentecrm.ru:4443`. |
+| **Warm LAN Standby (ПК-2)** | [`warmStandbySyncDaemon.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/warmStandbySyncDaemon.cjs) | Периодический фоновый pull `DENTETB2` + `DENTEMV1` раз в 15–30 мин с ограничением диска `<= 15 MB/s` (`TokenBucketThrottleTransform`), приоритетным арбитражем (`ElectronResourceLeaseArbitrator`), SHA-256 проверкой до атомарного rename и `promoteToMainHost` с `fencingEpoch += 1`. |
+| **Branch Offline Lease (`0334`)** | [`branchCacheLeaseDaemon.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/branchCacheLeaseDaemon.cjs) | Фоновый `POST /api/sync/branch-lease/refresh`, локальное хранение подписанной квоты с `expires_at`, строгая изоляция по `sourceLegalInn` (Cross-INN 54-ФЗ Shield), идемпотентный `consumeOfflineEscrow` и автоматический `POST /api/sync/branch-lease/settle` при восстановлении WAN. |
+| **Мобильный / PWA / Capacitor офлайн** | [`pwaServiceWorkerManager.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/lib/omniPlatform/pwaServiceWorkerManager.ts), [`environmentDetector.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/lib/omniPlatform/environmentDetector.ts), [`offlineStorageBridge.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/native/mobile/offlineStorageBridge.ts), [`patientOfflineStorage.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/pwa/patientOfflineStorage.ts), [`components/network/*`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/network/LanQrConnectionModal.tsx) | Разделение стратегий кэша SW (`resolveSwCacheStrategy`), `navigator.storage.persist()` + детектор iOS Safari 7-day ITP + экспорт черновиков, детерминированный `detectClinicNetworkMode` (`lan_wifi <-> cloud_wan <-> offline`), `Capacitor Preferences` для черновиков APK и единый UI Kit в `LanQrConnectionModal` / `LanClientJoinWizard` со ссылками на Root CA / `.mobileconfig`. |
+
+---
+
+## 1. Чертёж Windows `.exe` Zero-IT инсталлятора и службы
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ WINDOWS HOST (Windows 10/11 x64, 4 GB RAM, 5400 RPM HDD — "Tier 0 Potato")  │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 1. Binaries (Read-Only): C:\Program Files\DenteCRM\                         │
+│    ├─ electron\ (DENTE.exe + resources\{pg18, api, web/dist, shared})       │
+│    └─ service\DenteClinicServerSvc.exe (WinSW v3 x64, LocalSystem, Auto)    │
+│                                                                             │
+│ 2. Persistent Clinic Data: C:\ProgramData\DenteCRM\ (или userData)          │
+│    ├─ workstation.json (nodeRole, fencingEpoch, clinicHexId, lowSpecOverride)│
+│    ├─ runtime.json (engine, loopbackPort, clinicServerUrl)                  │
+│    ├─ lan-tls\ (ca-cert.pem, ca-key.pem, leaf-cert.pem, leaf-key.pem)       │
+│    ├─ pgdata\ (PG18 cluster + dente-hdd.conf, ТОЛЬКО 127.0.0.1:5432!)       │
+│    ├─ warm-standby\ (latest.dentetb2, state.json, media-vault/*.dentemv1)   │
+│    ├─ branch-lease\ (lease-state.json для филиальных branch_cache узлов)    │
+│    └─ vault\ (DPAPI sealed secrets: pgPassword, org-dek-v1, AI keys)        │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 1.1. Windows Firewall и сетевые порты (обязательный инвариант `server_host`)
+
+Скрипт инсталлятора и встроенная самодиагностика (`Setup-DenteLanNetwork.ps1` / `selfHealingEngine.cjs`) **строго соблюдают границу периметра**:
+
+1. **Перевод активного физического сетевого профиля клиники из `Public` в `Private`:**
+   - Выполняется только для активных не-виртуальных адаптеров (`Ethernet` / `Wi-Fi`), исключая Hyper-V, WSL, Docker, ZeroTier, Tailscale, WireGuard.
+   - Без перевода профиля из `Public` в `Private` Windows Firewall блокирует входящие LAN-подключения даже при созданных правилах.
+2. **Разрешённые входящие правила (СТРОГО `Profile = Private`):**
+   - `TCP 4443` — единый LAN HTTPS/WSS шлюз Fastify (`DENTE Clinic LAN HTTPS`).
+   - `UDP 4101` — DENTE LAN Beacon (`probeLanServersViaUdp`).
+   - `UDP 5353` — mDNS (`_dente._tcp.local`, `dente.local`).
+   - `TCP 11112` — опциональный DICOM SCP приёмник снимков (`DicomScpReceiver`), включается только при активном рентген-мосте.
+3. **Запрещённые порты (0 правил, принудительный бинд `127.0.0.1`):**
+   - **PG18 `TCP 5432` (или `5438`) НИКОГДА не открывается в Windows Firewall** и в `managedProcessLifecycle.cjs` / `pg18ProcessManager.cjs` всегда принудительно привязан к `listen_addresses = '127.0.0.1'`.
+   - **`dente-hw-agent` `TCP 4190` всегда привязан к `127.0.0.1`** и проверяет заголовок `Origin` (`127.0.0.1`, `localhost`, `https://dente.local:4443`, `https://*.dentecrm.ru`) + `X-Dente-Agent-Token`.
+4. **Конфликт порта 5432 (если на ПК уже стоит 1С / сторонний PostgreSQL):**
+   - `db-preflight.ps1` и `pg18ProcessManager.cjs` проверяют занятость `127.0.0.1:5432` до запуска; при конфликте с чужим процессом локальный PG18 переводится на порт **`5438`** без ручного вмешательства сисадмина.
+
+### 1.2. Исключения Windows Defender (и антивирусов РФ)
+
+Без исключений Windows Defender проверяет каждый `fsync` файла WAL и бэкапа, снижая производительность PG18 на HDD 5400 RPM в 4–8 раз:
+- Автоматическое добавление (при запуске инсталлятора с правами администратора, идемпотентно через `Add-MpPreference`):
+  - Пути (`ExclusionPath`): `%ProgramData%\DenteCRM\pgdata`, `%ProgramData%\DenteCRM\media-vault`, `%ProgramData%\DenteCRM\warm-standby`, `%ProgramData%\DenteCRM\backups`, папка временных распаковок КЛКТ.
+  - Процессы (`ExclusionProcess`): `postgres.exe`, `pg_ctl.exe`, `pg_dump.exe`, `pg_restore.exe`, `DENTE Dental CRM.exe`, `DenteClinicServerSvc.exe`.
+- Для **Kaspersky Endpoint Security / Dr.Web** (где WMI Defender недоступен): инсталлятор/UI диагностики выводит точную 3-строчную памятку исключений папок `pgdata` и `media-vault` без дев-жаргона.
+
+### 1.3. Системная служба `DenteClinicServerSvc` (автостарт до логина в Session 0)
+
+На Главном ПК клиники (`nodeRole === "server_host"`) база и LAN API **не имеют права падать**, если регистратор нажал `Win+L` или перезагрузил компьютер после обновления Windows:
+- Обёртка **WinSW v3.0 x64** (`DenteClinicServerSvc.xml`) регистрируется как `Automatic (Delayed Start = false)`, учётная запись `LocalSystem` (или выделенный сервисный аккаунт с правом записи в `%ProgramData%\DenteCRM`).
+- **Жизненный цикл UI vs Службы:** при запуске десктопного окна `DENTE.exe` на `server_host` супервизор (`ensureManagedPostgresStarted` / `ensureManagedApiStarted`) видит уже поднятый сервис через `probePostgresTcpSocket` / `probeApiHealth` (`external: true`) и подключается как клиент без запуска второго дубля PG18.
+- При закрытии окна `DENTE.exe` крестиком служба `DenteClinicServerSvc` **продолжает работать**, чтобы врачи в соседних кабинетах и на планшетах не потеряли связь.
+
+### 1.4. `ProcessJobObjectGuard`, профиль `Tier 0 Potato` (4 ГБ RAM + HDD 5400 RPM) и защита от потери питания
+
+1. **Защита от зомби-процессов (`processJobObjectGuard.cjs`):**
+   - Все дочерние процессы (`postgres.exe`, `dente-api`, локальный STT `sherpa-onnx`, внешние CLI-мосты КТ) запускаются строго с `windowsHide: true`, `shell: false` (жёсткий `SECURITY_BAN_SHELL_TRUE`) и флагом `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`.
+   - При старте вызывается `cleanupStalePidFiles()`, удаляющий осиротевшие `.pid`-файлы после аварийного обесточивания.
+2. **Аппаратные профили памяти (`resourceLeaseArbitrator.cjs`):**
+   - **`potato` (`<= 4.5 ГБ RAM`):**
+     - `apiMaxOldSpaceMb = 640`, `DENTE_LOW_SPEC_MODE = "1"`, `pg.poolMax = 5`, `resourcePoolBudgetMb = 448`.
+     - PG18 `dente-hdd.conf`: `shared_buffers = 128MB`, `max_connections = 15`, `work_mem = 2MB`, `maintenance_work_mem = 32MB`, `effective_cache_size = 512MB`, `wal_buffers = 4MB`, `random_page_cost = 4.0`, `synchronous_commit = on`.
+   - **`standard` (`4.5–10 ГБ RAM`):** `apiMaxOldSpaceMb = 1024`, `shared_buffers = 256MB`, `max_connections = 25`, `poolMax = 8`.
+   - **`pro` (`> 10 ГБ RAM`):** `apiMaxOldSpaceMb = 1536`, `shared_buffers = 256MB`, `max_connections = 25`, `poolMax = 10`.
+3. **Иерархия приоритетов на 4 ГБ ПК (`ElectronResourceLeaseArbitrator`):**
+   - `Priority 0`: `kkt_fiscal` (касса 54-ФЗ — никогда не вытесняется).
+   - `Priority 1`: `api_pg18` (256 МБ бюджет).
+   - `Priority 2`: `stt_on_device`, `ai_vision`.
+   - `Priority 3`: `cbct_slicer`, `backup_vault`, `media_backfill` (включая `WarmStandbySyncDaemon`!).
+   - При открытии кассы/КЛКТ или падении свободной RAM ОС `< 400 MiB` (`evaluateOsMemoryPressure`) все фоновые потоки `Priority 3` немедленно получают `onEvict` -> `AbortController.abort()` и освобождают RAM/IOPS за `< 200 мс`.
+   - Вся фоновая запись файлов (`WarmStandbySyncDaemon`, `autoBackupVaultRunner`) ограничена `TokenBucketThrottleTransform` (`<= 15 MB/s`), чтобы не душить 5400 RPM HDD во время `fsync` транзакций PG18.
+4. **Crash Recovery при выключении электричества:**
+   - **PG18 Crash Recovery:** при запуске проверяется `postmaster.pid`; если указанный PID мёртв или принадлежит другому образу, lock-файл удаляется, после чего `pg_ctl start` штатно проигрывает WAL-журнал (`synchronous_commit = on` гарантирует сохранность всех закоммиченных чеков и дневников).
+   - **Атомарность конфигов (`writeJsonDurableSync`):** запись в `.tmp-<pid>` → `fsync()` → `close()` → `rename()`. Нулевых (`0-byte`) файлов `workstation.json`, `boot-slot-state.json`, `warm-standby/state.json`, `branch-lease/lease-state.json` после сбоя питания не бывает.
+   - **Zero-Brick A/B слоты (`zeroBrickFleetGuard.cjs`):** обновление `.exe` идёт строго после `evaluateUpdateSafetyGate` (диск `>= max(2 GiB, 3 * pgdataSizeBytes)`, 0 активных фискальных саг и печати ККТ), с `runShadowPreMigrationDryRun` до боевой БД и автоматическим откатом + карантином версии при провале `/api/health/ready`.
+
+---
+
+## 2. Чертёж LAN-сети клиники (`HTTPS :4443`, Trust Store и `dente-hw-agent`)
+
+```mermaid
+sequenceDiagram
+    participant Host as Главный ПК (server_host :4443)
+    participant ClientWin as Кабинет Windows (.exe / Chrome)
+    participant ClientIpad as Планшет iPad (Safari PWA)
+    participant ClientApk as Планшет Android (.apk)
+
+    Host->>Host: ensureClinicLanTlsFiles(): Local Root CA + Auto-SAN Leaf
+    Note over Host: SAN: *.hex.lan.dentecrm.ru, dente.local, RFC1918 IPs
+    ClientWin->>Host: UDP :4101 / mDNS _dente._tcp -> 6-зн. PIN
+    Host-->>ClientWin: clinicToken + caCertPem + caFingerprintSha256
+    ClientWin->>ClientWin: certutil / Import-Certificate -> Cert:\LocalMachine\Root
+    ClientIpad->>Host: Сканирует QR / скачивает /api/network/lan-ca.mobileconfig
+    ClientIpad->>ClientIpad: Настройки -> Профиль загружен -> Доверие корневому сертификату
+    ClientApk->>Host: Android APK читает caCertPem / Network Security Config
+    Note over ClientWin,ClientApk: Стабильный HTTPS Origin https://dente.local:4443 -> WebSocket WSS + getUserMedia() + IndexedDB без сброса!
+```
+
+### 2.1. Доверие Local Root CA по платформам
+
+1. **Windows (`.exe` / Chrome / Edge):**
+   - `lanTlsAndDiscovery.cjs` генерирует `DENTE Clinic Local Root CA` один раз в `lan-tls/ca-cert.pem` (срок 10 лет) и хранит в защищённой директории.
+   - На клиентском Windows-ПК при первом вводе 6-значного PIN инсталлятор или однократный UAC-помощник импортирует `ca-cert.pem` в системное хранилище **`Cert:\LocalMachine\Root`** (либо `Cert:\CurrentUser\Root` без UAC, если пользователь без прав локального администратора):
+     ```powershell
+     Import-Certificate -FilePath "$env:ProgramData\DenteCRM\lan-ca.crt" -CertStoreLocation "Cert:\CurrentUser\Root"
+     ```
+   - При смене DHCP IP роутером на Главном ПК `ensureClinicLanTlsFiles()` за `< 50 мс` перевыпускает только `leaf-cert.pem` с новым IP в `SubjectAltName`, **не меняя Root CA** → ни один клиентский браузер и планшет не теряет доверие.
+2. **Apple iPadOS / iOS Safari PWA:**
+   - Прямой эндпоинт отдаёт профиль **`generateIosMobileConfigProfile()`** (`Content-Type: application/x-apple-aspen-config`, расширение `.mobileconfig`), встроенный в кнопку *«Профиль для iPad / iPhone»* в [`LanConnectionActions.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/network/lanQrModal/LanConnectionActions.tsx).
+   - Простая 3-шаговая памятка для медсестры/врача (0 дев-терминов): (1) Нажать *«Профиль для iPad»* → «Разрешить»; (2) Настройки → «Профиль загружен» → Установить; (3) Настройки → Основные → Об этом устройстве → Доверие сертификатам → включить переключатель для клиники.
+   - После этого `https://dente.local:4443` открывается с зелёным замком, работают **голосовая диктовка `getUserMedia()`**, Service Worker и постоянный `IndexedDB`.
+3. **Android Capacitor APK (`network_security_config.xml`):**
+   - В [`android/app/src/main/res/xml/network_security_config.xml`](file:///C:/Clinic_MVP/dental-crm/android/app/src/main/res/xml/network_security_config.xml) для внешнего трафика `cleartextTrafficPermitted="false"`.
+   - Требуется добавить `<certificates src="user" />` в `<base-config>` (или в `<domain-config>` для `dente.local` и `lan.dentecrm.ru`), чтобы Android >= 7 доверял установленному пользователем сертификату клиники (`ca-cert.pem`), а также проверять `caFingerprintSha256` на уровне пиннинга при спаривании через PIN.
+
+### 2.2. Локальный аппаратный агент `dente-hw-agent` (`127.0.0.1:4190`) на клиентском ПК
+
+На компьютере в кабинете врача (`nodeRole === "client_workstation"`) при запуске Electron `.exe` (или лёгкого фонового агента при работе из браузера Chrome/Edge):
+- **PG18 и Fastify API НЕ запускаются (`0` МБ RAM, `0` дисковых конфликтов).**
+- Поднимается только [`denteHwAgentServer.cjs`](file:///C:/Clinic_MVP/dental-crm/electron/src/denteHwAgentServer.cjs) (`~25 МБ RAM`) на `127.0.0.1:4190`.
+- Обеспечивает работу локального USB-оборудования этого кабинета прямо из браузера, открытого на `https://dente.local:4443`:
+  - `/api/hw/devices` — список локальных принтеров, COM-портов (сканеры МДЛП/ККТ), TWAIN/WIA визиографов;
+  - `/api/hw/print-escpos`, `/api/hw/print-label`, `/api/hw/pos`, `/api/hw/kkt` — локальная печать/терминал/ККТ;
+  - `/api/hw/second-display` — управление вторым экраном пациента в этом же кабинете.
+- Безопасность: строгий bind `127.0.0.1`, обязательный `X-Dente-Agent-Token` на все запросы кроме `/health`, и `isAllowedOrigin()` с допуском `https://dente.local:4443` и `https://*.dentecrm.ru`.
+
+---
+
+## 3. Протокол `Warm LAN Standby` (ПК-2) и `Branch Cache Node` (`0334`)
+
+### 3.1. `Warm LAN Standby` (резервный ПК локальной клиники)
+
+1. **Штатный режим (`nodeRole === "warm_standby"`):**
+   - Врач или второй администратор работает на ПК-2 как на обычном тонком клиенте (подключён к Главном ПК по `https://dente.local:4443`, локальный write-PG18 отключён).
+   - `warmStandbySyncDaemon.cjs` каждые 15 минут запрашивает ресурс `backup_vault` (48 МБ, Priority 3) у `ElectronResourceLeaseArbitrator`:
+     - если на ПК-2 запущен КЛКТ-просмотрщик или касса, цикл откладывается/прерывается через `AbortController` без тормозов UI;
+     - поток `GET /api/backup/snapshot` (`DENTETB2`) и инкрементальные чанки `GET /api/backup/media-vault/delta?sinceSeq=...` (`DENTEMV1`) пишутся со скоростью `<= 15 MB/s` в `warm-standby/latest.dentetb2` через `.tmp -> fsync -> rename`.
+     - перед коммитом состояния `state.json` проверяется заголовок `x-dente-snapshot-sha256` и минимальный размер заголовка `DENTETB2`.
+2. **Аварийное переключение (`promoteToMainHost` за `< 90 сек`):**
+   - При поломке Главного ПК администратор нажимает кнопку переключения на ПК-2.
+   - `promoteToMainHost()`:
+     1. Перечитывает и проверяет `SHA-256` локального файла `latest.dentetb2` (отказ `STANDBY_SNAPSHOT_CORRUPTED`, если файл повреждён).
+     2. Увеличивает **`fencingEpoch += 1`** и переписывает `workstation.json` на `nodeRole: "server_host"`.
+     3. Разворачивает `DENTETB2` в локальный `pgdata` и запускает локальный PG18 (`127.0.0.1:5432`) + LAN HTTPS `:4443`.
+   - **Защита от Split-Brain (`checkFencingEpochConflict`):** если старый Главный ПК с `fencingEpoch = 1` позже включат в сеть и узел увидит у пира/релея `epoch = 2 > 1`, старый ПК автоматически уходит в `standby_reconcile` и не принимает записи от врачей.
+
+### 3.2. `Branch Cache Node` (`nodeRole === "branch_cache"` + DDL `0334`)
+
+1. **Онлайн-режим филиала:**
+   - Локальный `branchCacheLeaseDaemon.cjs` каждые 5 минут (и сразу при восстановлении WAN через `onWanRecovered()`) вызывает `POST /api/sync/branch-lease/refresh` с `Idempotency-Key`.
+   - Получает подписанный `0334` эскроу-лизинг (`leaseId`, `leaseEpoch`, `expiresAtIso <= 24h`, `signatureEd25519`, `escrowReserves[]`) и сохраняет атомарно в `branch-lease/lease-state.json`.
+2. **Офлайн-режим при обрыве WAN в филиале:**
+   - При оплате с общего сетевого/семейного депозита касса вызывает `consumeOfflineEscrow({ walletSourceType, walletId, sourceLegalInn, amountKopecks, clientMutationId })`.
+   - Проверяется: (а) срок действия лизинга (`nowMs < expiresAtIso`); (б) **Cross-INN 54-ФЗ Shield** (`sourceLegalInn === lease.legalInn`); (в) остаток квоты (`reservedKopecks - spentOfflineKopecks >= amountKopecks`); (г) идемпотентность по `clientMutationId`.
+   - Если квота исчерпана или лизинг истёк, **кнопка оплаты не блокируется (`8e`)**: чек спокойно проводится наличными, картой или СБП в локальный ФН ККТ (который хранит чеки до 30 дней без ОФД).
+3. **Возврат WAN (`settlePendingOnReconnect`):**
+   - `onWanRecovered()` сначала отправляет накопленные `pendingSettlements` в `POST /api/sync/branch-lease/settle`, очищает их только при `200 OK` (при `409` переводит статус в `overdraft_reconciliation` для сверки с HQ) и сразу обновляет квоту через `refreshLease()`.
+
+---
+
+## 4. Чертёж мобильной (`Android Capacitor` / `iOS Safari PWA`) и браузерной неубиваемости
+
+### 4.1. Service Worker: разделение стратегий (0 белых экранов на `F5`, 0 кэшированных чеков)
+
+Контракт реализован в [`resolveSwCacheStrategy()`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/lib/omniPlatform/pwaServiceWorkerManager.ts):
+
+| Класс запросов | Стратегия SW | Поведение при офлайне / `F5` |
+|---|---|---|
+| Навигация (`/`, `/mobile`, `/schedule`) | `precache_app_shell` | Мгновенная отдача кэшированного `index.html` из App Shell Cache — **0 белых экранов при `F5` в подвале или метро**. |
+| Версионированные бандлы (`/assets/*.js`, `.css`, `.woff2`, `.svg`, `.webp`) | `cache_first_immutable_assets` | Мгновенный рендер UI и Wheeler SVG без сети. |
+| Клиническое чтение (`GET /api/patients`, `/api/appointments`, `/api/services`) | `network_first_clinical_api` | В сети — свежий ответ PG18 + обновление кэша; при обрыве сети — последняя консистентная копия из `IndexedDB` с явной индикацией `Автономный режим`. |
+| Деньги, авторизация, лизинг и мутации (`POST/PUT/PATCH/DELETE`, `/api/auth/*`, `/api/fiscal/*`, `/api/cash/*`, `/api/payments/*`, `/api/sync/branch-lease/*`) | `network_only_fiscal_and_auth` | **Никогда не кэшируются в SW CacheStorage.** Мутации без сети идут строго через `dente_clinic_outbox_v1` с `UUIDv7 Idempotency-Key`. |
+
+### 4.2. Android Capacitor APK: хранение, фотопротокол и защита от выгрузки WebView
+
+1. **Постоянное хранилище без потери черновиков при убийстве процесса Android:**
+   - Все токены и клинические/приёмные черновики дублируются через [`offlineStorageBridge.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/native/mobile/offlineStorageBridge.ts) (`saveMobileOfflineDraft` / `loadMobileOfflineDraft` / `exportMobileOfflineDraftsJson`) в нативный **`@capacitor/preferences`** (Android `SharedPreferences`), а тяжёлые структуры — в единый `IndexedDB` Outbox (и целевой `@capacitor-community/sqlite` в APK-сборке).
+2. **Офлайн-фотопротокол с камеры:**
+   - В [`cameraScannerBridge.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/native/mobile/cameraScannerBridge.ts) снимок делается через `@capacitor/camera` во временный локальный файл (`Uri` / WebP сжатие на клиенте), привязывается к 12-слотовому протоколу (`DENTAL_PHOTO_PROTOCOL_12`) и ставится в очередь фоновой досылки чанками по **4 МБ** с `SHA-256` и `concurrency = 1` при восстановлении `LAN Wi-Fi` или `4G/Cloud`.
+3. **Детерминированный роутер сети (`detectClinicNetworkMode`):**
+   - В [`environmentDetector.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/lib/omniPlatform/environmentDetector.ts) реализован ограниченный по таймауту (`300–5000 мс`) переход:
+     1. Если `navigator.onLine === false` → мгновенно `offline`.
+     2. Сначала проба `lanOrigin` (`https://dente.local:4443/api/health`, `< 1500 мс`) → `lan_wifi`.
+     3. Если ПК клиники вне досягаемости → проба `cloudOrigin` → `cloud_wan`.
+     4. Если оба не отвечают → `offline` без вечных спиннеров.
+
+### 4.3. Apple iOS / iPadOS Safari PWA (защита от 7-day ITP и HIG)
+
+1. **Защита от 7-дневного сброса Safari ITP (`requestPersistentStorageGuard`):**
+   - На каждом старте вызывается `navigator.storage.persist()`; если обнаружен `iOS/iPadOS Safari` **не** в режиме `standalone` (`isIosSafariItpRisk === true`), UI показывает спокойное предупреждение с двумя действиями: *«Добавить на экран Домой»* (`A2hsPromptModal`) и *«Сохранить резервный файл черновиков»* (`exportOfflineDraftsSnapshot()` / `exportPatientOfflineBackupJson()`).
+2. **Apple HIG вёрстка:**
+   - Тач-цели `>= 44×44px` строго в `@media (max-width: 768px)` / `html.mobile-touch-shell` (без `@media (pointer: coarse)` на ПК), `BottomSheetSurface` (`rounded-t-[24px]`), `0px` горизонтального скролла.
+
+### 4.4. Защита от двойных чеков и дублей записей
+
+- **Идентификация:** каждая офлайн-операция получает клиентский **`UUIDv7`** (`Idempotency-Key`) до постановки в очередь.
+- **Дедупликация двойного тапа:** [`idbBatchOperations.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/services/offline/storage/syncQueue/idbBatchOperations.ts) проверяет совпадение `(entityType, entityId, action, payloadHash)` в очереди `pending` до записи в `IndexedDB`.
+- **Серверный замок:** PG18 проверяет `sync_idempotency_records` строго внутри той же транзакции, что и `payments`/`appointments`; для фискальных чеков действует Append-Only Ledger (`OVERPAYMENT_OFFLINE_DUPLICATE`, без LWW).
+
+---
+
+## 5. Пошаговые карточки для Гидрогенов (`H-59..H-62`)
+
+| Карточка | Цель и точный скоуп файлов | Критерий приёмки (Definition of Done) |
+|---|---|---|
+| **H-59** | **Windows Zero-IT Installer & Service (`DenteClinicServerSvc` + Firewall + Defender)**<br>Скоуп: `installer/windows/DenteSetup.iss`, `installer/windows/Setup-DenteLanNetwork.ps1`, `installer/windows/DenteService.xml`, `installer/windows/db-preflight.ps1` | 1. Замена устаревших портов `4000/4100` в `Setup-DenteLanNetwork.ps1` и `DenteService.xml` на единый **HTTPS `:4443`** + `UDP :4101` + `UDP :5353` (`TCP 5432` закрыт).<br>2. Автоматический импорт `ca-cert.pem` в `Cert:\LocalMachine\Root` (или `CurrentUser\Root`) и добавление `Add-MpPreference` исключений Defender на `pgdata`/`media-vault`/`postgres.exe`.<br>3. Проверка автостарта службы до логина в Session 0 и восстановления после жёсткого `taskkill /F /IM postgres.exe`. |
+| **H-60** | **Подключение Pre-Login Шага 0 и `Warm LAN Standby` / `Branch Cache` в UI Настроек и AuthHub**<br>Скоуп: `apps/web/src/features/settings-onboarding/onboarding/*`, `apps/web/src/components/settings/hardware/WorkstationPassportAndSelfHealCard.tsx`, `apps/web/src/components/sync/BranchOfflineLeaseAndStandbyCard.tsx` | 1. На чистом запуске `.exe` (`getWorkstationIdentity().needsTopologySetup === true`) `AuthHub` автоматически открывает `PreLoginTopologyStep` (4 карточки: `solo_local` / `server_host` / `client_workstation` / `cloud_saas`+`branch_cache`).<br>2. В `WorkstationPassportAndSelfHealCard` и `BranchOfflineLeaseAndStandbyCard` подключены IPC-методы `warmStandbyGetStatus`, `warmStandbySyncNow`, `warmStandbyPromoteToMainHost`, `branchLeaseGetStatus`, `branchLeaseRefresh`, `branchLeaseSettle` + 4-State PNG Proof. |
+| **H-61** | **Серверная раздача Root CA (`.crt` / `.mobileconfig`) и единый LAN TLS Fastify listener `:4443`**<br>Скоуп: `apps/api/src/routes/lanNetworkModules/*`, `apps/api/src/server.ts`, `android/app/src/main/res/xml/network_security_config.xml` | 1. На `server_host` Fastify читает `DENTE_LAN_TLS_CERT_PATH` / `DENTE_LAN_TLS_KEY_PATH` и поднимает HTTPS/WSS на `:4443`.<br>2. Реализованы `GET /api/network/lan-ca.crt` (DER/PEM Root CA) и `GET /api/network/lan-ca.mobileconfig` (iOS профиль доверия), совпадающие со ссылками в `useLanConnection.ts`.<br>3. В `network_security_config.xml` разрешено доверие `<certificates src="user" />` для работы APK с локальным Root CA. |
+| **H-62** | **Единый Service Worker (`sw.js`) + Склейка `IndexedDB` Outbox (закрытие `HYB-GAP-5`)**<br>Скоуп: `apps/web/public/sw.js`, `apps/web/src/pwa/patientOfflineStorage.ts`, `apps/web/src/services/offline/*`, `apps/web/src/components/sync/NetworkStatusIndicator.tsx` | 1. `public/sw.js` реализует 4 стратегии из `resolveSwCacheStrategy` (`precache_app_shell`, `cache_first_immutable_assets`, `network_first_clinical_api`, `network_only_fiscal_and_auth`).<br>2. `NetworkStatusIndicator` интегрирует `detectClinicNetworkMode` (`В сети клиники · X мс` / `Облако` / `Автономный режим · в очереди: N`) и `requestPersistentStorageGuard` с кнопкой экспорта черновиков для iOS Safari.<br>3. Миграция разрозненных `indexedDB.open()` (`patientOfflineStorage.ts:85`, `persistentStorage.ts:33`, `opgModelStorage.ts:519`, `offlineDictationSpool.ts:124`) в единый `dente_clinic_outbox_v1` без потери данных. |

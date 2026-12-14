@@ -152,6 +152,20 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:evaluate-upgrade-safety-gate", params),
 	acquireResourceLease: async (params) =>
 		await ipcRenderer.invoke("dente:acquire-resource-lease", params),
+	ensureLanTlsMaterial: async (params) =>
+		await ipcRenderer.invoke("dente:ensure-lan-tls", params),
+	warmStandbyGetStatus: async () =>
+		await ipcRenderer.invoke("dente:warm-standby-status"),
+	warmStandbySyncNow: async (params) =>
+		await ipcRenderer.invoke("dente:warm-standby-sync-now", params),
+	warmStandbyPromoteToMainHost: async (params) =>
+		await ipcRenderer.invoke("dente:warm-standby-promote", params),
+	branchLeaseGetStatus: async () =>
+		await ipcRenderer.invoke("dente:branch-lease-status"),
+	branchLeaseRefresh: async (params) =>
+		await ipcRenderer.invoke("dente:branch-lease-refresh", params),
+	branchLeaseSettle: async (params) =>
+		await ipcRenderer.invoke("dente:branch-lease-settle", params),
 	onNetworkOnlineRecovered: (callback) =>
 		subscribeChannel("dente:network-online-recovered", callback),
 });

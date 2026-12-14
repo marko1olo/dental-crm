@@ -9,6 +9,7 @@
  */
 
 const dgram = require("node:dgram");
+const https = require("node:https");
 const os = require("node:os");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
@@ -100,9 +101,74 @@ function resolveConfiguredClinicServerUrl(runtimeConfig = {}) {
 	}
 }
 
-async function probeClinicDiscoveryEndpoint(baseUrl, timeoutMs = 1500) {
+async function probeClinicDiscoveryEndpoint(baseUrl, timeoutMs = 1500, options = {}) {
 	if (!baseUrl) return { reachable: false, error: "Empty server URL" };
 	const cleanBase = baseUrl.replace(/\/+$/, "");
+
+	if (cleanBase.startsWith("https://") && typeof options.caCertPem === "string" && options.caCertPem.trim()) {
+		return await new Promise((resolve) => {
+			let settled = false;
+			const finish = (result) => {
+				if (settled) return;
+				settled = true;
+				resolve(result);
+			};
+			try {
+				const parsed = new URL(`${cleanBase}/api/health/discovery`);
+				const req = https.request(
+					{
+						hostname: parsed.hostname,
+						port: parsed.port ? Number(parsed.port) : DEFAULT_LAN_HTTPS_PORT,
+						path: `${parsed.pathname}${parsed.search}`,
+						method: "GET",
+						ca: options.caCertPem,
+						rejectUnauthorized: true,
+						headers: { "x-dente-client": "desktop-lan-bridge" },
+						timeout: timeoutMs,
+					},
+					(res) => {
+						const chunks = [];
+						res.on("data", (chunk) => chunks.push(chunk));
+						res.on("end", () => {
+							const status = res.statusCode || 0;
+							if (status < 200 || status >= 300) {
+								finish({ reachable: false, status, baseUrl: cleanBase, error: `HTTP ${status}` });
+								return;
+							}
+							try {
+								const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+								finish({ reachable: true, baseUrl: cleanBase, discovery: data });
+							} catch (parseErr) {
+								finish({
+									reachable: false,
+									baseUrl: cleanBase,
+									error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+								});
+							}
+						});
+					},
+				);
+				req.on("timeout", () => {
+					req.destroy(new Error(`Discovery timeout (${timeoutMs}ms)`));
+				});
+				req.on("error", (err) => {
+					finish({
+						reachable: false,
+						baseUrl: cleanBase,
+						error: err instanceof Error ? err.message : String(err),
+					});
+				});
+				req.end();
+			} catch (err) {
+				finish({
+					reachable: false,
+					baseUrl: cleanBase,
+					error: err instanceof Error ? err.message : String(err),
+				});
+			}
+		});
+	}
+
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	if (typeof timer.unref === "function") timer.unref();
@@ -215,6 +281,9 @@ function probeLanServersViaUdp(options = {}) {
 
 module.exports = {
 	DEFAULT_LAN_BEACON_PORT,
+	DEFAULT_LAN_HTTPS_PORT,
+	CANONICAL_LAN_MDNS_HOST,
+	CANONICAL_LAN_DNS_SUFFIX,
 	isPrivateIpv4,
 	getLocalPhysicalLanAddresses,
 	resolveConfiguredClinicServerUrl,

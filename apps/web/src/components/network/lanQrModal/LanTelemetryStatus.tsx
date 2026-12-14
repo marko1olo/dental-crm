@@ -1,5 +1,6 @@
 import React from "react";
 import { RefreshCw, Smartphone } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface LanTelemetryStatusProps {
 	readonly pingMs: number | null;
@@ -47,20 +48,21 @@ export const LanTelemetryStatus: React.FC<LanTelemetryStatusProps> = ({
 				</span>
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={onRefresh}
 				data-testid="lan-qr-refresh-btn"
-				className="min-h-[44px] min-w-[44px] p-2.5 rounded-lg text-[var(--muted,#64748b)] hover:text-[var(--teal,#0d9488)] hover:bg-[var(--paper-card,#f1f5f9)] transition-colors flex items-center justify-center cursor-pointer"
 				title="Обновить QR-код"
 				aria-label="Обновить QR-код"
+				className="min-h-[44px] min-w-[44px] px-2.5"
 			>
 				<RefreshCw
-					className={`w-4 h-4 ${
+					className={`w-4 h-4 shrink-0 ${
 						isRefreshing ? "animate-spin text-[var(--teal,#0d9488)]" : ""
 					}`}
 				/>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

@@ -1,0 +1,447 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, it } from "node:test";
+import { createBranchCacheLeaseDaemon } from "../src/branchCacheLeaseDaemon.cjs";
+import {
+	ensureEmbeddedBackendStarted,
+	ensureManagedApiStarted,
+	ensureManagedPostgresStarted,
+	shouldRunEmbeddedBackend,
+	stopManagedServices,
+} from "../src/embeddedServerSupervisor.cjs";
+import {
+	ensureClinicLanTlsFiles,
+	generateIosMobileConfigProfile,
+} from "../src/lanTlsAndDiscovery.cjs";
+import { ElectronResourceLeaseArbitrator } from "../src/resourceLeaseArbitrator.cjs";
+import { resolveApiBaseUrl } from "../src/supervisorRuntimeHelpers.cjs";
+import {
+	checkFencingEpochConflict,
+	createWarmStandbySyncDaemon,
+} from "../src/warmStandbySyncDaemon.cjs";
+import {
+	getWorkstationIdentity,
+	saveWorkstationLocalConfig,
+} from "../src/workstationIdentityBridge.cjs";
+
+const tempDirs = [];
+
+function makeTempDir(prefix) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+	tempDirs.push(dir);
+	return dir;
+}
+
+afterEach(async () => {
+	await stopManagedServices();
+	while (tempDirs.length > 0) {
+		const dir = tempDirs.pop();
+		if (dir && fs.existsSync(dir)) {
+			fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		}
+	}
+});
+
+describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Standby & Branch Lease Daemons", () => {
+	it("1. Clean first boot signals needsTopologySetup:true and never silently starts PG18/API", async () => {
+		const userDataDir = makeTempDir("dente-hyb-clean-");
+		const identity = await getWorkstationIdentity({
+			userDataDir,
+			machineIdOverride: "CLEAN-BOOT-GUID-01",
+			hostname: "NEW-CLINIC-PC",
+			platform: "win32",
+		});
+
+		assert.equal(identity.nodeRole, null);
+		assert.equal(identity.topologyConfigured, false);
+		assert.equal(identity.needsTopologySetup, true);
+
+		const decision = shouldRunEmbeddedBackend({
+			argv: [],
+			env: {},
+			runtimeConfig: {},
+			workstationConfig: identity,
+		});
+		assert.equal(decision.enabled, false);
+		assert.equal(decision.reason, "needs_topology_setup");
+		assert.equal(decision.needsTopologySetup, true);
+
+		const status = await ensureEmbeddedBackendStarted({
+			userDataDir,
+			workstationConfig: identity,
+			argv: [],
+			env: {},
+		});
+		assert.equal(status.mode, "topology_setup_required");
+		assert.equal(status.needsTopologySetup, true);
+		assert.equal(status.pg.started, false);
+		assert.equal(status.api.started, false);
+	});
+
+	it("2. Thin clients (client_workstation, cloud_saas, warm_standby) hard-block PG18/API and run only dente-hw-agent", async () => {
+		for (const thinRole of ["client_workstation", "cloud_saas", "warm_standby"]) {
+			const decision = shouldRunEmbeddedBackend({
+				argv: [],
+				env: {},
+				runtimeConfig: {},
+				nodeRole: thinRole,
+			});
+			assert.equal(decision.enabled, false, `Role ${thinRole} must never run embedded backend`);
+			assert.equal(decision.reason, "thin_client_role_no_local_db");
+			assert.equal(decision.runHwAgentOnly, true);
+
+			const pgRes = await ensureManagedPostgresStarted({ nodeRole: thinRole, pgPort: 54999 });
+			assert.equal(pgRes.started, false);
+			assert.equal(pgRes.reason, "forbidden_for_thin_client_role");
+
+			const apiRes = await ensureManagedApiStarted({ nodeRole: thinRole, apiBaseUrl: "http://127.0.0.1:49999" });
+			assert.equal(apiRes.started, false);
+			assert.equal(apiRes.reason, "forbidden_for_thin_client_role");
+		}
+
+		// Verify thin client launches ONLY lightweight dente-hw-agent and accepts https://dente.local:4443 & *.lan.dentecrm.ru:4443
+		const userDataDir = makeTempDir("dente-hyb-thin-");
+		await saveWorkstationLocalConfig({ nodeRole: "client_workstation" }, { userDataDir });
+		const thinStatus = await ensureEmbeddedBackendStarted({
+			userDataDir,
+			startHwAgentOnThinClient: true,
+			hwAgentPort: 0,
+			argv: [],
+			env: {},
+		});
+		assert.equal(thinStatus.mode, "thin_client_hw_agent_only");
+		assert.equal(thinStatus.pg.started, false);
+		assert.equal(thinStatus.api.started, false);
+		assert.equal(thinStatus.hwAgent.started, true);
+
+		const resMdns = await fetch(`${thinStatus.hwAgent.baseUrl}/health`, {
+			headers: { Origin: "https://dente.local:4443" },
+		});
+		assert.equal(resMdns.status, 200);
+		assert.equal(resMdns.headers.get("access-control-allow-origin"), "https://dente.local:4443");
+
+		const resLanDomain = await fetch(`${thinStatus.hwAgent.baseUrl}/health`, {
+			headers: { Origin: "https://server.abc123.lan.dentecrm.ru:4443" },
+		});
+		assert.equal(resLanDomain.status, 200);
+		assert.equal(
+			resLanDomain.headers.get("access-control-allow-origin"),
+			"https://server.abc123.lan.dentecrm.ru:4443",
+		);
+	});
+
+	it("3. server_host enforces PG18 loopback 127.0.0.1, unifies LAN HTTPS :4443 with Auto-SAN Root CA & iOS .mobileconfig", async () => {
+		const userDataDir = makeTempDir("dente-hyb-host-");
+		assert.equal(resolveApiBaseUrl({ nodeRole: "server_host" }, {}), "https://127.0.0.1:4443");
+
+		const firstTls = ensureClinicLanTlsFiles({
+			userDataDir,
+			clinicHex: "cafe01",
+			httpsPort: 4443,
+			lanIps: ["192.168.1.50"],
+		});
+		assert.equal(firstTls.caCreated, true);
+		assert.equal(firstTls.leafRefreshed, true);
+		assert.equal(firstTls.httpsPort, 4443);
+		assert.equal(firstTls.mdnsOrigin, "https://dente.local:4443");
+		assert.equal(firstTls.lanOrigin, "https://server.cafe01.lan.dentecrm.ru:4443");
+		assert.ok(firstTls.dnsNames.includes("dente.local"));
+		assert.ok(firstTls.dnsNames.includes("*.cafe01.lan.dentecrm.ru"));
+		assert.ok(firstTls.ipAddresses.includes("192.168.1.50"));
+
+		// Second call with same IP must NOT rotate CA or leaf
+		const secondTls = ensureClinicLanTlsFiles({
+			userDataDir,
+			clinicHex: "cafe01",
+			httpsPort: 4443,
+			lanIps: ["192.168.1.50"],
+		});
+		assert.equal(secondTls.caCreated, false);
+		assert.equal(secondTls.leafRefreshed, false);
+		assert.equal(secondTls.caFingerprintSha256, firstTls.caFingerprintSha256);
+
+		// DHCP IP change -> leaf re-issued automatically while preserving Local Root CA
+		const dhcpTls = ensureClinicLanTlsFiles({
+			userDataDir,
+			clinicHex: "cafe01",
+			httpsPort: 4443,
+			lanIps: ["192.168.1.99"],
+		});
+		assert.equal(dhcpTls.caCreated, false);
+		assert.equal(dhcpTls.leafRefreshed, true);
+		assert.equal(dhcpTls.caFingerprintSha256, firstTls.caFingerprintSha256);
+		assert.ok(dhcpTls.ipAddresses.includes("192.168.1.99"));
+
+		const mobileConfig = generateIosMobileConfigProfile({
+			caCertPem: dhcpTls.caCertPem,
+			clinicName: "Стоматология Улыбка",
+			clinicHex: "cafe01",
+		});
+		assert.ok(mobileConfig.includes("com.apple.security.root"));
+		assert.ok(mobileConfig.includes("dente-cafe01-root-ca.cer"));
+		assert.ok(mobileConfig.includes("Стоматология Улыбка"));
+	});
+
+	it("4. WarmStandbySyncDaemon streams DENTETB2+DENTEMV1 with throttle/arbitrator, rejects corrupt SHA, and promotes with fencingEpoch+=1", async () => {
+		const userDataDir = makeTempDir("dente-hyb-standby-");
+		const snapshotPayload = Buffer.concat([
+			Buffer.from("DENTETB2\x00\x01"),
+			crypto.randomBytes(8 * 1024),
+		]);
+		const snapshotSha = crypto.createHash("sha256").update(snapshotPayload).digest("hex");
+		const mediaChunkBytes = Buffer.from("DENTEMV1-encrypted-cbct-scout-preview-chunk");
+		const mediaChunkSha = crypto.createHash("sha256").update(mediaChunkBytes).digest("hex");
+
+		let corruptSnapshotMode = false;
+		const mockFetch = async (url) => {
+			if (url.endsWith("/api/backup/snapshot")) {
+				return {
+					ok: true,
+					status: 200,
+					headers: new Headers({
+						"x-dente-snapshot-sha256": corruptSnapshotMode ? "0".repeat(64) : snapshotSha,
+						"x-dente-fencing-epoch": "1",
+					}),
+					body: snapshotPayload,
+				};
+			}
+			if (url.includes("/api/backup/media-vault/delta")) {
+				return {
+					ok: true,
+					status: 200,
+					headers: new Headers(),
+					async json() {
+						return {
+							nextSeqId: 42,
+							items: [{ sha256: mediaChunkSha }],
+						};
+					},
+				};
+			}
+			if (url.includes(`/api/backup/media-vault/chunks/${mediaChunkSha}`)) {
+				return {
+					ok: true,
+					status: 200,
+					headers: new Headers(),
+					body: mediaChunkBytes,
+				};
+			}
+			return { ok: false, status: 404, headers: new Headers() };
+		};
+
+		const arbitrator = new ElectronResourceLeaseArbitrator(400);
+		const daemon = createWarmStandbySyncDaemon({
+			userDataDir,
+			primaryServerUrl: "https://dente.local:4443",
+			authToken: "staff-token-standby",
+			throttleBytesPerSec: 15 * 1024 * 1024,
+			resourceArbitrator: arbitrator,
+			fetchFn: mockFetch,
+		});
+
+		// Pause when high-priority KKT + STT occupy the 4GB RAM pool
+		const kktLease = arbitrator.acquire({ workload: "kkt_fiscal", holderId: "kkt-1", requestedRamMb: 64 });
+		const sttLease = arbitrator.acquire({ workload: "stt_on_device", holderId: "stt-1", requestedRamMb: 320 });
+		assert.equal(kktLease.granted, true);
+		assert.equal(sttLease.granted, true);
+
+		const pausedRes = await daemon.syncOnce();
+		assert.equal(pausedRes.ok, false);
+		assert.equal(pausedRes.paused, true);
+		assert.equal(pausedRes.status.roleStatus, "paused_for_priority_workload");
+
+		// Release STT -> sync succeeds
+		arbitrator.release(sttLease.lease.leaseId);
+		const syncRes = await daemon.syncOnce();
+		assert.equal(syncRes.ok, true);
+		assert.equal(syncRes.snapshotSha256, snapshotSha);
+		assert.equal(syncRes.mediaChunksSynced, 1);
+		assert.equal(syncRes.lastSeqId, 42);
+		assert.equal(syncRes.status.canPromote, true);
+
+		// Corrupt SHA-256 must fail honestly without crashing
+		corruptSnapshotMode = true;
+		const badShaRes = await daemon.syncOnce();
+		assert.equal(badShaRes.ok, false);
+		assert.match(badShaRes.error, /SHA-256 mismatch/);
+
+		// Re-sync clean snapshot and promote to Main Host -> fencingEpoch 1 -> 2
+		corruptSnapshotMode = false;
+		const resyncOk = await daemon.syncOnce();
+		assert.equal(resyncOk.ok, true);
+
+		let restoredInPromote = false;
+		let startedServerRole = null;
+		const promoteRes = await daemon.promoteToMainHost({
+			reason: "primary_ssd_failed",
+			restoreSnapshotFn: async ({ snapshotSha256, fencingEpoch }) => {
+				assert.equal(snapshotSha256, snapshotSha);
+				assert.equal(fencingEpoch, 2);
+				restoredInPromote = true;
+				return { restored: true };
+			},
+			startServerHostFn: async ({ nodeRole }) => {
+				startedServerRole = nodeRole;
+				return { started: true };
+			},
+		});
+
+		assert.equal(promoteRes.ok, true);
+		assert.equal(promoteRes.fencingEpoch, 2);
+		assert.equal(restoredInPromote, true);
+		assert.equal(startedServerRole, "server_host");
+		assert.equal(promoteRes.workstationConfig.nodeRole, "server_host");
+		assert.equal(promoteRes.workstationConfig.fencingEpoch, 2);
+
+		// Old primary with epoch 1 must be fenced when seeing epoch 2
+		const fenceCheck = checkFencingEpochConflict(1, 2);
+		assert.equal(fenceCheck.fenced, true);
+		assert.equal(fenceCheck.code, "SPLIT_BRAIN_FENCED");
+		assert.equal(fenceCheck.action, "standby_reconcile");
+	});
+
+	it("5. BranchCacheLeaseDaemon refreshes 0334 lease, enforces Cross-INN & quota offline, and settles idempotently on WAN reconnect", async () => {
+		const userDataDir = makeTempDir("dente-hyb-branch-");
+		let wanOnline = true;
+		const receivedSettlePayloads = [];
+		const futureExpiry = new Date(Date.now() + 6 * 3600_000).toISOString();
+
+		const mockFetch = async (url, init) => {
+			if (!wanOnline) {
+				throw new Error("ENETUNREACH");
+			}
+			const parsedBody = init?.body ? JSON.parse(init.body) : {};
+			if (url.endsWith("/api/sync/branch-lease/refresh")) {
+				return {
+					ok: true,
+					status: 200,
+					async json() {
+						return {
+							lease: {
+								leaseId: "lease-0334-branch-1",
+								leaseEpoch: 3,
+								clinicId: parsedBody.clinicId,
+								deviceId: parsedBody.deviceId,
+								legalInn: parsedBody.legalInn,
+								expiresAt: futureExpiry,
+								signatureEd25519: "ed25519-sig-valid-test",
+								escrowReserves: [
+									{
+										walletSourceType: "family_deposit",
+										walletId: "fam-wallet-1",
+										sourceLegalInn: "7701234567",
+										reservedKopecks: 500_000,
+										spentOfflineKopecks: 0,
+									},
+								],
+							},
+						};
+					},
+				};
+			}
+			if (url.endsWith("/api/sync/branch-lease/settle")) {
+				receivedSettlePayloads.push(parsedBody);
+				return {
+					ok: true,
+					status: 200,
+					async json() {
+						return { ok: true, settled: parsedBody.settledMutationIds.length };
+					},
+				};
+			}
+			return { ok: false, status: 404 };
+		};
+
+		const daemon = createBranchCacheLeaseDaemon({
+			userDataDir,
+			cloudApiBaseUrl: "https://app.dentecrm.ru",
+			clinicId: "clinic-branch-spb",
+			deviceId: "dev-branch-01",
+			legalInn: "7701234567",
+			authToken: "staff-jwt-branch",
+			fetchFn: mockFetch,
+		});
+
+		const refreshRes = await daemon.refreshLease();
+		assert.equal(refreshRes.ok, true);
+		assert.equal(refreshRes.status.status, "active");
+		assert.equal(refreshRes.status.escrowReserves[0].availableKopecks, 500_000);
+
+		// Simulate WAN drop -> refresh fails cleanly, existing signed lease stays valid
+		wanOnline = false;
+		const offlineRefresh = await daemon.refreshLease();
+		assert.equal(offlineRefresh.ok, false);
+		assert.equal(offlineRefresh.status.wanOnline, false);
+		assert.equal(offlineRefresh.status.status, "active");
+
+		// Cross-INN 54-ФЗ Shield MUST reject deposit from another legal INN
+		const crossInn = daemon.consumeOfflineEscrow({
+			walletSourceType: "family_deposit",
+			walletId: "fam-wallet-1",
+			sourceLegalInn: "7809999999",
+			amountKopecks: 100_000,
+			clientMutationId: "mut-cross-inn",
+		});
+		assert.equal(crossInn.ok, false);
+		assert.equal(crossInn.code, "CROSS_INN_ESCROW_FORBIDDEN");
+
+		// Valid offline spend within quota
+		const spend1 = daemon.consumeOfflineEscrow({
+			walletSourceType: "family_deposit",
+			walletId: "fam-wallet-1",
+			sourceLegalInn: "7701234567",
+			amountKopecks: 300_000,
+			clientMutationId: "mut-spend-001",
+		});
+		assert.equal(spend1.ok, true);
+		assert.equal(spend1.remainingWalletKopecks, 200_000);
+
+		// Idempotent replay with same clientMutationId does not double-spend
+		const spend1Dup = daemon.consumeOfflineEscrow({
+			walletSourceType: "family_deposit",
+			walletId: "fam-wallet-1",
+			sourceLegalInn: "7701234567",
+			amountKopecks: 300_000,
+			clientMutationId: "mut-spend-001",
+		});
+		assert.equal(spend1Dup.ok, true);
+		assert.equal(spend1Dup.alreadyApplied, true);
+		assert.equal(daemon.getLeaseStatus().escrowReserves[0].availableKopecks, 200_000);
+
+		// Over-quota spend is cleanly rejected with remaining availableKopecks
+		const overQuota = daemon.consumeOfflineEscrow({
+			walletSourceType: "family_deposit",
+			walletId: "fam-wallet-1",
+			sourceLegalInn: "7701234567",
+			amountKopecks: 250_000,
+			clientMutationId: "mut-spend-over",
+		});
+		assert.equal(overQuota.ok, false);
+		assert.equal(overQuota.code, "ESCROW_QUOTA_EXCEEDED");
+		assert.equal(overQuota.availableKopecks, 200_000);
+
+		// Expired lease rejects offline escrow
+		const expiredSpend = daemon.consumeOfflineEscrow({
+			walletSourceType: "family_deposit",
+			walletId: "fam-wallet-1",
+			sourceLegalInn: "7701234567",
+			amountKopecks: 50_000,
+			clientMutationId: "mut-expired",
+			nowMs: Date.parse(futureExpiry) + 5_000,
+		});
+		assert.equal(expiredSpend.ok, false);
+		assert.equal(expiredSpend.code, "LEASE_EXPIRED");
+
+		// WAN returns -> onWanRecovered settles pending mutations & refreshes lease
+		wanOnline = true;
+		const recovRes = await daemon.onWanRecovered();
+		assert.equal(recovRes.ok, true);
+		assert.equal(recovRes.settleResult.settledCount, 1);
+		assert.equal(receivedSettlePayloads.length, 1);
+		assert.deepEqual(receivedSettlePayloads[0].settledMutationIds, ["mut-spend-001"]);
+		assert.equal(daemon.getLeaseStatus().pendingSettlementsCount, 0);
+	});
+});

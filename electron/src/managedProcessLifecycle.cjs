@@ -21,6 +21,8 @@ const {
 } = require("./pg18ProcessManager.cjs");
 const {
 	buildDatabaseUrl,
+	DEFAULT_LAN_HTTPS_PORT,
+	DEFAULT_LOCAL_LOOPBACK_API_PORT,
 	probeApiHealth,
 	probePostgresTcpSocket,
 	readRuntimeConfig,
@@ -28,12 +30,38 @@ const {
 	resolveDefaultApiEntryPath,
 	resolveDefaultMigrationsDir,
 } = require("./supervisorRuntimeHelpers.cjs");
+const { ensureClinicLanTlsFiles } = require("./lanTlsAndDiscovery.cjs");
+const { isThinClientRole } = require("./workstationIdentityBridge.cjs");
 
 const logger = createDesktopLogger("ManagedProcessLifecycle");
 const DEFAULT_API_STARTUP_TIMEOUT_MS = 45_000;
 
 async function ensureManagedPostgresStarted(options = {}, ctx) {
-	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
+	const effectiveRole =
+		options.nodeRole ||
+		options.workstationConfig?.nodeRole ||
+		options.runtimeConfig?.nodeRole ||
+		process.env.DENTE_NODE_ROLE ||
+		null;
+	if (effectiveRole && isThinClientRole(effectiveRole)) {
+		logger.info("Blocked local PG18 startup on thin-client role", { nodeRole: effectiveRole });
+		return {
+			started: false,
+			skipped: true,
+			reason: "forbidden_for_thin_client_role",
+			nodeRole: effectiveRole,
+		};
+	}
+
+	// Hard security invariant: managed PG18 MUST bind strictly to loopback 127.0.0.1 (port 5432 never exposed on LAN).
+	const requestedPgHost = String(options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1").trim();
+	const pgHost = requestedPgHost === "localhost" || requestedPgHost === "127.0.0.1" ? "127.0.0.1" : "127.0.0.1";
+	if (requestedPgHost !== "127.0.0.1" && requestedPgHost !== "localhost") {
+		logger.warn("Forced managed PostgreSQL 18 listen host to 127.0.0.1 (LAN exposure of :5432 is forbidden)", {
+			requestedPgHost,
+			nodeRole: effectiveRole || "solo_local",
+		});
+	}
 	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
 	const pgUser = options.pgUser || process.env.DENTE_PG_USER || "postgres";
 	const pgDatabase = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
@@ -137,10 +165,66 @@ async function ensureManagedPostgresStarted(options = {}, ctx) {
 
 async function ensureManagedApiStarted(options = {}, ctx) {
 	const runtimeConfig = options.runtimeConfig ?? readRuntimeConfig(options.runtimeConfigPath);
-	const apiBaseUrl = options.apiBaseUrl || ctx.supervisorState.apiBaseUrl || resolveApiBaseUrl(options, runtimeConfig);
-	const existingHealth = await probeApiHealth(apiBaseUrl, 300);
+	const effectiveRole =
+		options.nodeRole ||
+		options.workstationConfig?.nodeRole ||
+		runtimeConfig.nodeRole ||
+		process.env.DENTE_NODE_ROLE ||
+		null;
+
+	if (effectiveRole && isThinClientRole(effectiveRole)) {
+		logger.info("Blocked local Fastify API startup on thin-client role", { nodeRole: effectiveRole });
+		return {
+			started: false,
+			skipped: true,
+			reason: "forbidden_for_thin_client_role",
+			nodeRole: effectiveRole,
+		};
+	}
+
+	if (options.workstationConfig?.needsTopologySetup === true && !effectiveRole) {
+		return {
+			started: false,
+			skipped: true,
+			needsTopologySetup: true,
+			reason: "needs_topology_setup",
+		};
+	}
+
+	const nodeRole = effectiveRole || "solo_local";
+	const isServerHost = nodeRole === "server_host";
+	const lanHttpsPort = Number(
+		options.httpsPort ||
+			runtimeConfig.httpsPort ||
+			process.env.DENTE_LAN_HTTPS_PORT ||
+			DEFAULT_LAN_HTTPS_PORT,
+	);
+
+	let lanTlsMaterial = null;
+	if (isServerHost && options.userDataDir && !options.skipLanTls) {
+		lanTlsMaterial = ensureClinicLanTlsFiles({
+			userDataDir: options.userDataDir,
+			clinicHex: options.clinicHex || options.workstationConfig?.clinicHexId || runtimeConfig.clinicHex || "clinic",
+			httpsPort: lanHttpsPort,
+			lanIps: options.lanIps,
+		});
+		ctx.supervisorState.lanTls = lanTlsMaterial;
+	}
+
+	const apiBaseUrl =
+		options.apiBaseUrl ||
+		ctx.supervisorState.apiBaseUrl ||
+		resolveApiBaseUrl({ ...options, nodeRole, httpsPort: lanHttpsPort }, runtimeConfig);
+	const healthProbeOpts = lanTlsMaterial ? { caCertPem: lanTlsMaterial.caCertPem } : {};
+	const existingHealth = await probeApiHealth(apiBaseUrl, 300, healthProbeOpts);
 	if (existingHealth.reachable) {
-		return { started: true, external: true, apiBaseUrl };
+		return {
+			started: true,
+			external: true,
+			apiBaseUrl,
+			nodeRole,
+			...(lanTlsMaterial ? { lanOrigin: lanTlsMaterial.lanOrigin, mdnsOrigin: lanTlsMaterial.mdnsOrigin, httpsPort: lanHttpsPort } : {}),
+		};
 	}
 
 	let parsedUrl;
@@ -155,7 +239,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 
 	const runningChild = ctx.supervisorState.apiChildProcess;
 	if (runningChild && !runningChild.killed && runningChild.exitCode === null) {
-		return { started: true, external: false, pid: runningChild.pid ?? null, apiBaseUrl };
+		return { started: true, external: false, pid: runningChild.pid ?? null, apiBaseUrl, nodeRole };
 	}
 
 	const apiEntryPath = options.apiEntryPath || resolveDefaultApiEntryPath();
@@ -163,9 +247,9 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		return { started: false, apiBaseUrl, reason: "API server bundle not found" };
 	}
 
-	const apiPort = parsedUrl.port || "4100";
+	const apiPort = parsedUrl.port || String(isServerHost ? lanHttpsPort : DEFAULT_LOCAL_LOOPBACK_API_PORT);
 	const vaultSecrets = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
-	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
+	const pgHost = "127.0.0.1";
 	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
 	const pgUser = options.pgUser || process.env.DENTE_PG_USER || "postgres";
 	const pgDatabase = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
@@ -176,13 +260,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		ctx.supervisorState.loopbackUrl ||
 		(runtimeConfig.loopbackUrl ? String(runtimeConfig.loopbackUrl) : "http://127.0.0.1:5173");
 
-	const nodeRole = String(
-		options.nodeRole ||
-			runtimeConfig.nodeRole ||
-			process.env.DENTE_NODE_ROLE ||
-			"client_workstation",
-	);
-	const resolvedApiHost = nodeRole === "server_host" ? "0.0.0.0" : "127.0.0.1";
+	const resolvedApiHost = isServerHost ? "0.0.0.0" : "127.0.0.1";
 	const appDataDir = options.userDataDir ? resolveDesktopAppDataDir(options.userDataDir) : null;
 	const sttModelsDir = options.userDataDir ? resolveDesktopSttModelsDir(options.userDataDir) : null;
 	const sealedAiEnv = options.userDataDir
@@ -196,10 +274,30 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 	const childEnv = {
 		...process.env,
 		ELECTRON_RUN_AS_NODE: "1",
+		DENTE_NODE_ROLE: nodeRole,
 		API_HOST: resolvedApiHost,
 		API_PORT: String(apiPort),
+		DENTE_PG_HOST: pgHost,
 		DENTE_PG_PORT: String(pgPort),
 		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
+		...(isServerHost
+			? {
+					DENTE_LAN_HTTPS_ENABLED: "1",
+					DENTE_LAN_HTTPS_PORT: String(lanHttpsPort),
+				}
+			: {
+					DENTE_LAN_HTTPS_ENABLED: "0",
+				}),
+		...(lanTlsMaterial
+			? {
+					DENTE_LAN_TLS_CERT_PATH: lanTlsMaterial.leafCertPath,
+					DENTE_LAN_TLS_KEY_PATH: lanTlsMaterial.leafKeyPath,
+					DENTE_LAN_CA_CERT_PATH: lanTlsMaterial.caCertPath,
+					DENTE_LAN_CA_FINGERPRINT: lanTlsMaterial.caFingerprintSha256,
+					DENTE_LAN_ORIGIN: lanTlsMaterial.lanOrigin,
+					DENTE_LAN_MDNS_ORIGIN: lanTlsMaterial.mdnsOrigin,
+				}
+			: {}),
 		...memoryProfile.env,
 		...(appDataDir ? { DENTE_DATA_DIR: appDataDir } : {}),
 		...(sttModelsDir ? { DENTE_ON_DEVICE_STT_DIR: sttModelsDir } : {}),
@@ -272,7 +370,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 			if (earlyExitInfo) {
 				return { started: false, external: false, pid: null, apiBaseUrl, reason: earlyExitInfo };
 			}
-			const health = await probeApiHealth(apiBaseUrl, 300);
+			const health = await probeApiHealth(apiBaseUrl, 300, healthProbeOpts);
 			if (health.reachable) {
 				ctx.emitStartupProgress("ready", 100, "Локальный сервер DENTE готов к работе", options);
 				return {
@@ -280,8 +378,19 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 					external: false,
 					pid: child.pid ?? null,
 					apiBaseUrl,
+					nodeRole,
+					apiHost: resolvedApiHost,
+					apiPort: Number(apiPort),
 					memoryTier: memoryProfile.tier,
 					apiMaxOldSpaceMb: memoryProfile.apiMaxOldSpaceMb,
+					...(lanTlsMaterial
+						? {
+								lanOrigin: lanTlsMaterial.lanOrigin,
+								mdnsOrigin: lanTlsMaterial.mdnsOrigin,
+								caFingerprintSha256: lanTlsMaterial.caFingerprintSha256,
+								httpsPort: lanHttpsPort,
+							}
+						: {}),
 				};
 			}
 			if (Date.now() >= deadline) break;
@@ -323,6 +432,15 @@ async function stopManagedServicesLifecycle(ctx) {
 			});
 		} catch (err) {
 			logger.warn("Failed to stop managed PostgreSQL 18 cleanly", err);
+		}
+	}
+	if (ctx.supervisorState.hwAgentServer) {
+		const hwSrv = ctx.supervisorState.hwAgentServer;
+		ctx.supervisorState.hwAgentServer = null;
+		try {
+			await hwSrv.close();
+		} catch (err) {
+			logger.warn("Failed to stop dente-hw-agent cleanly", err);
 		}
 	}
 	if (ctx.supervisorState.diskSentinel) {

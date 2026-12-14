@@ -11,7 +11,14 @@
  */
 
 const crypto = require("node:crypto");
+const fs = require("node:fs");
 const os = require("node:os");
+const path = require("node:path");
+const { readJsonDurableSync, writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
+
+const DEFAULT_LAN_HTTPS_PORT = 4443;
+const CANONICAL_LAN_MDNS_HOST = "dente.local";
+const CANONICAL_LAN_DNS_SUFFIX = "lan.dentecrm.ru";
 
 // Minimal ASN.1 DER encoder for RFC 5280 X.509 v3 certificates
 function derLen(len) {
@@ -283,11 +290,204 @@ function needsSanCertificateRefresh(prevIps, currentIps) {
 	return false;
 }
 
+function writePemDurableSync(filePath, pemText, mode = 0o600) {
+	fs.mkdirSync(path.dirname(filePath), { recursive: true });
+	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
+	const fd = fs.openSync(tmpPath, "w", mode);
+	try {
+		fs.writeSync(fd, pemText, 0, "utf8");
+		fs.fsyncSync(fd);
+	} finally {
+		fs.closeSync(fd);
+	}
+	fs.renameSync(tmpPath, filePath);
+}
+
+/**
+ * Ensures persistent Local Root CA and Auto-SAN Leaf TLS files exist in `<userDataDir>/lan-tls/`.
+ * Re-issues the leaf certificate in < 50ms whenever active RFC1918 LAN IPs change (DHCP refresh)
+ * while preserving the clinic's Local Root CA so paired clients stay trusted.
+ */
+function ensureClinicLanTlsFiles({
+	userDataDir,
+	clinicHex = "clinic",
+	httpsPort = DEFAULT_LAN_HTTPS_PORT,
+	lanIps,
+	caCommonName = "DENTE Clinic Local Root CA",
+} = {}) {
+	if (!userDataDir || typeof userDataDir !== "string") {
+		throw new Error("userDataDir is required for ensureClinicLanTlsFiles");
+	}
+	const tlsDir = path.join(path.resolve(userDataDir), "lan-tls");
+	const caCertPath = path.join(tlsDir, "ca-cert.pem");
+	const caKeyPath = path.join(tlsDir, "ca-key.pem");
+	const leafCertPath = path.join(tlsDir, "leaf-cert.pem");
+	const leafKeyPath = path.join(tlsDir, "leaf-key.pem");
+	const tlsStatePath = path.join(tlsDir, "tls-state.json");
+
+	let caCertPem;
+	let caKeyPem;
+	let caFingerprintSha256;
+	let caCreated = false;
+
+	if (fs.existsSync(caCertPath) && fs.existsSync(caKeyPath)) {
+		caCertPem = fs.readFileSync(caCertPath, "utf8");
+		caKeyPem = fs.readFileSync(caKeyPath, "utf8");
+		caFingerprintSha256 = computeCaFingerprintSha256(caCertPem);
+	} else {
+		const ca = generateLocalClinicCa(caCommonName);
+		caCertPem = ca.caCertPem;
+		caKeyPem = ca.caKeyPem;
+		caFingerprintSha256 = ca.caFingerprintSha256;
+		writePemDurableSync(caCertPath, caCertPem, 0o644);
+		writePemDurableSync(caKeyPath, caKeyPem, 0o600);
+		caCreated = true;
+	}
+
+	const cleanHex = String(clinicHex || "clinic")
+		.toLowerCase()
+		.replace(/[^a-z0-9-]/g, "") || "clinic";
+	const resolvedPort = Number(httpsPort) || DEFAULT_LAN_HTTPS_PORT;
+	const activeIps = Array.from(new Set(["127.0.0.1", ...(lanIps || getActiveLanIpv4Addresses())]));
+	const existingState = readJsonDurableSync(tlsStatePath);
+
+	const leafMissing = !fs.existsSync(leafCertPath) || !fs.existsSync(leafKeyPath);
+	const sanChanged = !existingState || needsSanCertificateRefresh(existingState.ipAddresses, activeIps);
+	const configChanged =
+		!existingState ||
+		existingState.clinicHex !== cleanHex ||
+		Number(existingState.httpsPort) !== resolvedPort ||
+		existingState.caFingerprintSha256 !== caFingerprintSha256;
+
+	let leafRefreshed = false;
+	let state = existingState;
+
+	if (leafMissing || sanChanged || configChanged) {
+		const leaf = issueLanLeafCertificate({
+			caCertPem,
+			caKeyPem,
+			caCommonName,
+			clinicHex: cleanHex,
+			lanIps: activeIps,
+			httpsPort: resolvedPort,
+		});
+		writePemDurableSync(leafCertPath, leaf.certPem, 0o644);
+		writePemDurableSync(leafKeyPath, leaf.keyPem, 0o600);
+		state = {
+			clinicHex: cleanHex,
+			httpsPort: resolvedPort,
+			caCommonName,
+			caFingerprintSha256,
+			dnsNames: leaf.dnsNames,
+			ipAddresses: leaf.ipAddresses,
+			lanOrigin: leaf.lanOrigin,
+			mdnsOrigin: `https://${CANONICAL_LAN_MDNS_HOST}:${resolvedPort}`,
+			issuedAtIso: new Date().toISOString(),
+		};
+		writeJsonDurableSync(tlsStatePath, state);
+		leafRefreshed = true;
+	}
+
+	return {
+		tlsDir,
+		caCertPath,
+		caKeyPath,
+		leafCertPath,
+		leafKeyPath,
+		tlsStatePath,
+		caCertPem,
+		caFingerprintSha256,
+		clinicHex: state.clinicHex,
+		httpsPort: state.httpsPort,
+		dnsNames: state.dnsNames,
+		ipAddresses: state.ipAddresses,
+		lanOrigin: state.lanOrigin,
+		mdnsOrigin: state.mdnsOrigin,
+		caCreated,
+		leafRefreshed,
+	};
+}
+
+function escapeXml(str) {
+	return String(str || "")
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&apos;");
+}
+
+/**
+ * Generates an Apple iOS/iPadOS `.mobileconfig` XML profile embedding the clinic's Local Root CA
+ * so Safari PWA trusts `https://dente.local:4443` and enables microphone dictation (`getUserMedia`).
+ */
+function generateIosMobileConfigProfile({
+	caCertPem,
+	clinicName = "DENTE Clinic",
+	clinicHex = "clinic",
+} = {}) {
+	const derBuf = parseCertificateDerFromPem(caCertPem);
+	const derBase64 = derBuf.toString("base64");
+	const cleanHex = String(clinicHex || "clinic").toLowerCase().replace(/[^a-z0-9-]/g, "") || "clinic";
+	const rootUuid = crypto.randomUUID().toUpperCase();
+	const certUuid = crypto.randomUUID().toUpperCase();
+	const safeName = escapeXml(clinicName);
+
+	return [
+		'<?xml version="1.0" encoding="UTF-8"?>',
+		'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+		'<plist version="1.0">',
+		"<dict>",
+		"  <key>PayloadContent</key>",
+		"  <array>",
+		"    <dict>",
+		"      <key>PayloadCertificateFileName</key>",
+		`      <string>dente-${cleanHex}-root-ca.cer</string>`,
+		"      <key>PayloadContent</key>",
+		`      <data>${derBase64}</data>`,
+		"      <key>PayloadDescription</key>",
+		`      <string>Корневой сертификат локальной сети клиники ${safeName}</string>`,
+		"      <key>PayloadDisplayName</key>",
+		`      <string>${safeName} — Локальный сертификат</string>`,
+		"      <key>PayloadIdentifier</key>",
+		`      <string>ru.dentecrm.lan.${cleanHex}.ca</string>`,
+		"      <key>PayloadType</key>",
+		"      <string>com.apple.security.root</string>",
+		"      <key>PayloadUUID</key>",
+		`      <string>${certUuid}</string>`,
+		"      <key>PayloadVersion</key>",
+		"      <integer>1</integer>",
+		"    </dict>",
+		"  </array>",
+		"  <key>PayloadDescription</key>",
+		`  <string>Доверие защищённому локальному соединению клиники ${safeName} (HTTPS :4443)</string>`,
+		"  <key>PayloadDisplayName</key>",
+		`  <string>DENTE Сеть клиники (${safeName})</string>`,
+		"  <key>PayloadIdentifier</key>",
+		`  <string>ru.dentecrm.lan.${cleanHex}.profile</string>`,
+		"  <key>PayloadRemovalDisallowed</key>",
+		"  <false/>",
+		"  <key>PayloadType</key>",
+		"  <string>Configuration</string>",
+		"  <key>PayloadUUID</key>",
+		`  <string>${rootUuid}</string>`,
+		"  <key>PayloadVersion</key>",
+		"  <integer>1</integer>",
+		"</dict>",
+		"</plist>",
+	].join("\n");
+}
+
 module.exports = {
+	DEFAULT_LAN_HTTPS_PORT,
+	CANONICAL_LAN_MDNS_HOST,
+	CANONICAL_LAN_DNS_SUFFIX,
 	isRfc1918Ipv4,
 	getActiveLanIpv4Addresses,
 	computeCaFingerprintSha256,
 	generateLocalClinicCa,
 	issueLanLeafCertificate,
 	needsSanCertificateRefresh,
+	ensureClinicLanTlsFiles,
+	generateIosMobileConfigProfile,
 };

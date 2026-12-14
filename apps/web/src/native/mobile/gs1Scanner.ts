@@ -40,7 +40,8 @@ export function parseGs1DataMatrix(rawCode: string): ParsedGs1DataMatrix {
 		if (gtinMatch && !gtin) {
 			gtin = gtinMatch[1];
 			// If part continues after GTIN without FNC1, e.g. 01<14>21<serial>
-			const afterGtin = part.slice(gtinMatch.index! + gtinMatch[0].length);
+			const matchIndex = gtinMatch.index ?? 0;
+			const afterGtin = part.slice(matchIndex + gtinMatch[0].length);
 			if (afterGtin.startsWith("21") || afterGtin.startsWith("(21)")) {
 				const snMatch = afterGtin.match(/^(?:\(21\)|21)([A-Za-z0-9_-]{7,20})/);
 				if (snMatch && !serialNumber) {

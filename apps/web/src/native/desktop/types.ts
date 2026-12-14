@@ -52,8 +52,12 @@ export interface DesktopFiscalPrintResult {
 }
 
 export type WorkstationNodeRole =
+	| "solo_local"
 	| "server_host"
 	| "client_workstation"
+	| "warm_standby"
+	| "cloud_saas"
+	| "branch_cache"
 	| "kiosk"
 	| "lounge_display"
 	| "second_monitor";
@@ -68,11 +72,15 @@ export interface DesktopWorkstationIdentity {
 	platform: "electron_win" | "electron_mac" | "electron_linux";
 	arch?: string | undefined;
 	displayName: string;
-	nodeRole: WorkstationNodeRole;
+	nodeRole: WorkstationNodeRole | null;
+	topologyConfigured?: boolean | undefined;
+	needsTopologySetup?: boolean | undefined;
 	lowSpecOverride: LowSpecOverrideMode;
 	clinicId?: string | null | undefined;
+	clinicHexId?: string | null | undefined;
 	chairId?: string | null | undefined;
 	clinicServerUrl?: string | null | undefined;
+	fencingEpoch?: number | undefined;
 	peripherals?: Record<string, unknown> | undefined;
 	localBridges?: Record<string, unknown> | undefined;
 	updatedAt?: string | undefined;
@@ -81,11 +89,14 @@ export interface DesktopWorkstationIdentity {
 export interface DesktopWorkstationLocalConfigPatch {
 	workstationId?: string | null | undefined;
 	displayName?: string | undefined;
-	nodeRole?: WorkstationNodeRole | undefined;
+	nodeRole?: WorkstationNodeRole | null | undefined;
+	topologyConfigured?: boolean | undefined;
 	lowSpecOverride?: LowSpecOverrideMode | undefined;
 	clinicId?: string | null | undefined;
+	clinicHexId?: string | null | undefined;
 	chairId?: string | null | undefined;
 	clinicServerUrl?: string | null | undefined;
+	fencingEpoch?: number | undefined;
 	peripherals?: Record<string, unknown> | undefined;
 	localBridges?: Record<string, unknown> | undefined;
 }
@@ -464,6 +475,23 @@ export interface DesktopNativeApi {
 	saveWorkstationLocalConfig?: (patch: DesktopWorkstationLocalConfigPatch) => Promise<{ ok: boolean; config?: DesktopWorkstationIdentity | undefined; error?: string | undefined }>;
 	detectLocalLegacyCrms?: (options?: Record<string, unknown>) => Promise<DesktopDetectedLegacyCrm[]>;
 	exportRecoveryKeySheet?: (options?: { forceReexport?: boolean | undefined }) => Promise<DesktopRecoveryKeySheetResult>;
+	ensureLanTlsMaterial?: (options?: { clinicHex?: string | undefined; httpsPort?: number | undefined; lanIps?: string[] | undefined }) => Promise<{
+		lanOrigin: string;
+		mdnsOrigin: string;
+		httpsPort: number;
+		caFingerprintSha256: string;
+		caCertPem: string;
+		dnsNames: string[];
+		ipAddresses: string[];
+		caCreated: boolean;
+		leafRefreshed: boolean;
+	}>;
+	warmStandbyGetStatus?: () => Promise<Record<string, unknown>>;
+	warmStandbySyncNow?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	warmStandbyPromoteToMainHost?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	branchLeaseGetStatus?: () => Promise<Record<string, unknown>>;
+	branchLeaseRefresh?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	branchLeaseSettle?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 	openCbctPopoutWindow?: (params: {
 		url?: string | undefined;
 		studyId?: string | undefined;

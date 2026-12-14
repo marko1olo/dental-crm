@@ -133,6 +133,22 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		assert.equal(sttInfo.excludedFromBackup, true);
 		assert.ok(sttInfo.storageRootPath.endsWith(path.join("app_data", "models", "stt")));
 		await exposedApi.triggerAiManifestSync({ loopbackUrl: "http://127.0.0.1:1" });
+		const tlsInfo = await exposedApi.ensureLanTlsMaterial({ clinicHex: "a1b2c3", httpsPort: 4443, lanIps: ["192.168.10.20"] });
+		assert.equal(tlsInfo.httpsPort, 4443);
+		assert.equal(tlsInfo.mdnsOrigin, "https://dente.local:4443");
+		assert.equal(tlsInfo.lanOrigin, "https://server.a1b2c3.lan.dentecrm.ru:4443");
+		const standbyStatus = await exposedApi.warmStandbyGetStatus();
+		assert.equal(standbyStatus.fencingEpoch, 1);
+		const standbySyncRes = await exposedApi.warmStandbySyncNow({});
+		assert.equal(standbySyncRes.ok, false);
+		const standbyPromoteRes = await exposedApi.warmStandbyPromoteToMainHost({});
+		assert.equal(standbyPromoteRes.code, "NO_VALID_STANDBY_SNAPSHOT");
+		const leaseStatus = await exposedApi.branchLeaseGetStatus();
+		assert.equal(leaseStatus.status, "no_lease");
+		const leaseRefreshRes = await exposedApi.branchLeaseRefresh({});
+		assert.equal(leaseRefreshRes.ok, false);
+		const leaseSettleRes = await exposedApi.branchLeaseSettle({});
+		assert.equal(leaseSettleRes.ok, true);
 		try {
 			await exposedApi.saveSealedAiProviderKey({ providerId: "gemini", apiKey: "dummy-test-key" });
 		} catch (err) {
@@ -160,6 +176,13 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 			"dente:get-sealed-ai-keys-status",
 			"dente:get-stt-storage-info",
 			"dente:trigger-ai-manifest-sync",
+			"dente:ensure-lan-tls",
+			"dente:warm-standby-status",
+			"dente:warm-standby-sync-now",
+			"dente:warm-standby-promote",
+			"dente:branch-lease-status",
+			"dente:branch-lease-refresh",
+			"dente:branch-lease-settle",
 		];
 		for (const ch of requiredS5aChannels) {
 			assert.equal(registeredHandlers.has(ch), true, `Missing ipcMain handler: ${ch}`);
@@ -270,7 +293,9 @@ test("Wave S5-A workstation.json persistence, legacy CRM estimation and recovery
 		});
 		assert.equal(firstIdentity.deviceFingerprint, secondIdentity.deviceFingerprint);
 		assert.equal(firstIdentity.platform, "electron_win");
-		assert.equal(firstIdentity.nodeRole, "client_workstation");
+		assert.equal(firstIdentity.nodeRole, null);
+		assert.equal(firstIdentity.needsTopologySetup, true);
+		assert.equal(firstIdentity.topologyConfigured, false);
 		assert.equal(firstIdentity.lowSpecOverride, "auto");
 
 		const invalidSave = await workstationBridge.saveWorkstationLocalConfig(

@@ -3,15 +3,25 @@
  */
 
 const fs = require("node:fs");
+const https = require("node:https");
 const net = require("node:net");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { createLoopbackServer } = require("./loopbackHttpServer.cjs");
-const { resolveConfiguredClinicServerUrl } = require("./lanBeaconDesktopBridge.cjs");
+const {
+	DEFAULT_LAN_HTTPS_PORT,
+	resolveConfiguredClinicServerUrl,
+} = require("./lanBeaconDesktopBridge.cjs");
+const {
+	EMBEDDED_DB_NODE_ROLES,
+	THIN_CLIENT_NODE_ROLES,
+	isThinClientRole,
+} = require("./workstationIdentityBridge.cjs");
 
 const logger = createDesktopLogger("SupervisorRuntimeHelpers");
 
 const VALID_LOCAL_DB_MODES = new Set(["embedded-postgres", "postgres_native", "lan_client"]);
+const DEFAULT_LOCAL_LOOPBACK_API_PORT = 4100;
 
 function resolveDefaultWebDistDir() {
 	const electronDir = path.resolve(__dirname, "..");
@@ -58,27 +68,69 @@ function resolveDefaultMigrationsDir() {
 	return null;
 }
 
-function shouldRunEmbeddedBackend({ argv = process.argv, env = process.env, runtimeConfig = {}, activeLocalDbMode = "embedded-postgres" } = {}) {
+function shouldRunEmbeddedBackend({
+	argv = process.argv,
+	env = process.env,
+	runtimeConfig = {},
+	workstationConfig = null,
+	nodeRole = null,
+	activeLocalDbMode = "embedded-postgres",
+} = {}) {
 	if (env.DENTE_DISABLE_EMBEDDED_SERVER === "1") {
-		return { enabled: false, reason: "disabled_by_env" };
+		return { enabled: false, reason: "disabled_by_env", runHwAgentOnly: false };
 	}
 	if (Array.isArray(argv) && argv.includes("--remote")) {
-		return { enabled: false, reason: "remote_cli_flag" };
+		return { enabled: false, reason: "remote_cli_flag", runHwAgentOnly: true };
 	}
+
+	const effectiveRole =
+		(typeof nodeRole === "string" && nodeRole.trim()) ||
+		(workstationConfig && typeof workstationConfig.nodeRole === "string" && workstationConfig.nodeRole.trim()) ||
+		(typeof runtimeConfig.nodeRole === "string" && runtimeConfig.nodeRole.trim()) ||
+		(typeof env.DENTE_NODE_ROLE === "string" && env.DENTE_NODE_ROLE.trim()) ||
+		null;
+
+	// HYB-GAP-3 Hard Invariant: thin client & cloud_saas (without branch_cache) NEVER launch PG18 or Fastify API.
+	if (effectiveRole && isThinClientRole(effectiveRole)) {
+		return {
+			enabled: false,
+			reason: "thin_client_role_no_local_db",
+			nodeRole: effectiveRole,
+			runHwAgentOnly: true,
+		};
+	}
+
+	// Clean first launch without configured nodeRole MUST signal needsTopologySetup for Pre-Login Step 0.
+	if (
+		workstationConfig &&
+		workstationConfig.needsTopologySetup === true &&
+		!effectiveRole &&
+		!runtimeConfig.engine
+	) {
+		return {
+			enabled: false,
+			reason: "needs_topology_setup",
+			needsTopologySetup: true,
+			nodeRole: null,
+			runHwAgentOnly: false,
+		};
+	}
+
 	if (typeof env.DENTE_API_URL === "string" && env.DENTE_API_URL.trim().length > 0) {
-		return { enabled: false, reason: "external_api_url" };
+		return { enabled: false, reason: "external_api_url", runHwAgentOnly: true };
 	}
 	if (typeof env.DENTE_WEB_URL === "string" && env.DENTE_WEB_URL.trim().length > 0) {
-		return { enabled: false, reason: "external_web_url" };
+		return { enabled: false, reason: "external_web_url", runHwAgentOnly: true };
 	}
 	if (resolveConfiguredClinicServerUrl(runtimeConfig)) {
-		return { enabled: false, reason: "configured_clinic_server" };
+		return { enabled: false, reason: "configured_clinic_server", runHwAgentOnly: true };
 	}
 	const configuredEngine = runtimeConfig.engine || activeLocalDbMode;
 	if (configuredEngine === "lan_client") {
-		return { enabled: false, reason: "lan_client_mode" };
+		return { enabled: false, reason: "lan_client_mode", runHwAgentOnly: true };
 	}
-	return { enabled: true, reason: "standalone" };
+	const resolvedRole = effectiveRole && EMBEDDED_DB_NODE_ROLES.has(effectiveRole) ? effectiveRole : "solo_local";
+	return { enabled: true, reason: resolvedRole === "solo_local" ? "standalone" : resolvedRole, nodeRole: resolvedRole };
 }
 
 function readRuntimeConfig(runtimeConfigPath) {
@@ -116,7 +168,21 @@ function resolveApiBaseUrl(options = {}, runtimeConfig = {}) {
 	if (options.apiBaseUrl) return String(options.apiBaseUrl).replace(/\/+$/, "");
 	const clinicUrl = resolveConfiguredClinicServerUrl(runtimeConfig);
 	if (clinicUrl) return clinicUrl;
-	const apiPort = Number(options.apiPort || runtimeConfig.apiPort || process.env.API_PORT || 4100);
+	const effectiveRole =
+		options.nodeRole ||
+		runtimeConfig.nodeRole ||
+		process.env.DENTE_NODE_ROLE ||
+		null;
+	if (effectiveRole === "server_host") {
+		const httpsPort = Number(
+			options.httpsPort ||
+				runtimeConfig.httpsPort ||
+				process.env.DENTE_LAN_HTTPS_PORT ||
+				DEFAULT_LAN_HTTPS_PORT,
+		);
+		return `https://127.0.0.1:${httpsPort}`;
+	}
+	const apiPort = Number(options.apiPort || runtimeConfig.apiPort || process.env.API_PORT || DEFAULT_LOCAL_LOOPBACK_API_PORT);
 	return `http://127.0.0.1:${apiPort}`;
 }
 
@@ -151,14 +217,53 @@ async function probePostgresTcpSocket(host = "127.0.0.1", port = 5432, timeoutMs
 	});
 }
 
-async function probeApiHealth(apiBaseUrl, timeoutMs = 400) {
+async function probeApiHealth(apiBaseUrl, timeoutMs = 400, options = {}) {
 	if (!apiBaseUrl) return { reachable: false, error: "API URL не задан" };
+	const cleanBase = apiBaseUrl.replace(/\/+$/, "");
+
+	if (cleanBase.startsWith("https://") && typeof options.caCertPem === "string" && options.caCertPem.trim()) {
+		return await new Promise((resolve) => {
+			let settled = false;
+			const finish = (result) => {
+				if (settled) return;
+				settled = true;
+				resolve(result);
+			};
+			try {
+				const parsed = new URL(`${cleanBase}/api/health`);
+				const req = https.request(
+					{
+						hostname: parsed.hostname,
+						port: parsed.port ? Number(parsed.port) : DEFAULT_LAN_HTTPS_PORT,
+						path: `${parsed.pathname}${parsed.search}`,
+						method: "GET",
+						ca: options.caCertPem,
+						rejectUnauthorized: true,
+						timeout: timeoutMs,
+					},
+					(res) => {
+						res.resume();
+						const statusCode = res.statusCode || 0;
+						finish({ reachable: statusCode >= 200 && statusCode < 300, statusCode });
+					},
+				);
+				req.on("timeout", () => req.destroy(new Error(`Health probe timeout (${timeoutMs}ms)`)));
+				req.on("error", (err) => {
+					finish({ reachable: false, error: err instanceof Error ? err.message : String(err) });
+				});
+				req.end();
+			} catch (err) {
+				finish({ reachable: false, error: err instanceof Error ? err.message : String(err) });
+			}
+		});
+	}
+
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	if (typeof timer.unref === "function") timer.unref();
 
 	try {
-		const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/health`, {
+		const res = await fetch(`${cleanBase}/api/health`, {
 			method: "GET",
 			signal: controller.signal,
 		});
@@ -320,6 +425,10 @@ async function collectLocalServerStatus(options = {}, ctx) {
 
 module.exports = {
 	VALID_LOCAL_DB_MODES,
+	DEFAULT_LOCAL_LOOPBACK_API_PORT,
+	DEFAULT_LAN_HTTPS_PORT,
+	EMBEDDED_DB_NODE_ROLES,
+	THIN_CLIENT_NODE_ROLES,
 	resolveDefaultWebDistDir,
 	resolveDefaultApiEntryPath,
 	resolveDefaultMigrationsDir,

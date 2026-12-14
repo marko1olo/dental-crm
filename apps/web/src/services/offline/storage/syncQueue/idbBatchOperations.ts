@@ -42,7 +42,8 @@ export async function enqueueOfflineMutation<T = unknown>(input: EnqueueMutation
 
 export async function enqueueOfflineMutationsBatch<T = unknown>(inputs: EnqueueMutationInput<T>[]): Promise<OfflineMutation<T>[]> {
 	if (!inputs || inputs.length === 0) return [];
-	if (inputs.length === 1) return [await enqueueOfflineMutation(inputs[0]!)];
+	const firstInput = inputs[0];
+	if (inputs.length === 1 && firstInput) return [await enqueueOfflineMutation(firstInput)];
 
 	const created: OfflineMutation<T>[] = [];
 	const toWrite: OfflineMutation<T>[] = [];

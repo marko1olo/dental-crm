@@ -23,7 +23,8 @@ const logger = createDesktopLogger("DenteHwAgentServer");
 
 const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 	/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/i,
-	/^https:\/\/[a-z0-9-]+\.(?:lan\.)?dentecrm\.ru(?::\d+)?$/i,
+	/^https:\/\/dente\.local(?::\d+)?$/i,
+	/^https:\/\/(?:[a-z0-9-]+\.)+dentecrm\.ru(?::\d+)?$/i,
 ];
 
 function isAllowedOrigin(originHeader, extraOrigins = []) {

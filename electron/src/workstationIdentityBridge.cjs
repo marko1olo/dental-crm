@@ -21,18 +21,36 @@ const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("WorkstationIdentityBridge");
 
 const WORKSTATION_FILE_NAME = "workstation.json";
-const ALLOWED_NODE_ROLES = new Set([
+const EMBEDDED_DB_NODE_ROLES = new Set([
+	"solo_local",
 	"server_host",
+	"branch_cache",
+]);
+const THIN_CLIENT_NODE_ROLES = new Set([
 	"client_workstation",
+	"warm_standby",
+	"cloud_saas",
 	"kiosk",
 	"lounge_display",
 	"second_monitor",
+]);
+const ALLOWED_NODE_ROLES = new Set([
+	...EMBEDDED_DB_NODE_ROLES,
+	...THIN_CLIENT_NODE_ROLES,
 ]);
 const ALLOWED_LOW_SPEC_MODES = new Set([
 	"auto",
 	"force_low_spec",
 	"force_full",
 ]);
+
+function isEmbeddedBackendAllowedForRole(nodeRole) {
+	return typeof nodeRole === "string" && EMBEDDED_DB_NODE_ROLES.has(nodeRole);
+}
+
+function isThinClientRole(nodeRole) {
+	return typeof nodeRole === "string" && THIN_CLIENT_NODE_ROLES.has(nodeRole);
+}
 
 function mapElectronPlatform(nodePlatform) {
 	if (nodePlatform === "win32") return "electron_win";
@@ -144,9 +162,17 @@ async function getWorkstationIdentity(deps = {}) {
 			? existing.deviceFingerprint.trim()
 			: buildDeviceFingerprint(machineSeed, hostname, osPlatform);
 
+	const hasExplicitRole = Boolean(
+		existing && typeof existing.nodeRole === "string" && ALLOWED_NODE_ROLES.has(existing.nodeRole),
+	);
+	const topologyConfigured =
+		existing && typeof existing.topologyConfigured === "boolean"
+			? existing.topologyConfigured
+			: hasExplicitRole;
+
 	const nowIso = new Date().toISOString();
 	const normalized = {
-		version: 1,
+		version: 2,
 		machineSeed,
 		deviceFingerprint,
 		workstationId: existing && typeof existing.workstationId === "string" ? existing.workstationId : null,
@@ -158,10 +184,9 @@ async function getWorkstationIdentity(deps = {}) {
 			existing && typeof existing.displayName === "string" && existing.displayName.trim()
 				? existing.displayName.trim()
 				: hostname,
-		nodeRole:
-			existing && typeof existing.nodeRole === "string" && ALLOWED_NODE_ROLES.has(existing.nodeRole)
-				? existing.nodeRole
-				: "client_workstation",
+		nodeRole: hasExplicitRole ? existing.nodeRole : null,
+		topologyConfigured,
+		needsTopologySetup: !topologyConfigured,
 		lowSpecOverride:
 			existing &&
 			typeof existing.lowSpecOverride === "string" &&
@@ -169,8 +194,13 @@ async function getWorkstationIdentity(deps = {}) {
 				? existing.lowSpecOverride
 				: "auto",
 		clinicId: existing && typeof existing.clinicId === "string" ? existing.clinicId : null,
+		clinicHexId: existing && typeof existing.clinicHexId === "string" ? existing.clinicHexId : null,
 		chairId: existing && typeof existing.chairId === "string" ? existing.chairId : null,
 		clinicServerUrl: existing && typeof existing.clinicServerUrl === "string" ? existing.clinicServerUrl : null,
+		fencingEpoch:
+			existing && Number.isInteger(existing.fencingEpoch) && existing.fencingEpoch >= 1
+				? existing.fencingEpoch
+				: 1,
 		peripherals:
 			existing && existing.peripherals && typeof existing.peripherals === "object" && !Array.isArray(existing.peripherals)
 				? existing.peripherals
@@ -224,11 +254,30 @@ async function saveWorkstationLocalConfig(patch = {}, deps = {}) {
 	}
 
 	if ("nodeRole" in patch) {
-		if (typeof patch.nodeRole === "string" && ALLOWED_NODE_ROLES.has(patch.nodeRole)) {
+		if (patch.nodeRole === null) {
+			next.nodeRole = null;
+			next.topologyConfigured = false;
+			next.needsTopologySetup = true;
+		} else if (typeof patch.nodeRole === "string" && ALLOWED_NODE_ROLES.has(patch.nodeRole)) {
 			next.nodeRole = patch.nodeRole;
+			next.topologyConfigured = true;
+			next.needsTopologySetup = false;
 		} else {
 			return { ok: false, error: "Недопустимая роль рабочего места." };
 		}
+	}
+
+	if ("topologyConfigured" in patch && typeof patch.topologyConfigured === "boolean") {
+		next.topologyConfigured = patch.topologyConfigured;
+		next.needsTopologySetup = !patch.topologyConfigured;
+	}
+
+	if ("clinicHexId" in patch) {
+		next.clinicHexId = typeof patch.clinicHexId === "string" && patch.clinicHexId.trim() ? patch.clinicHexId.trim().toLowerCase() : null;
+	}
+
+	if ("fencingEpoch" in patch && Number.isInteger(patch.fencingEpoch) && patch.fencingEpoch >= 1) {
+		next.fencingEpoch = patch.fencingEpoch;
 	}
 
 	if ("lowSpecOverride" in patch) {
@@ -437,8 +486,13 @@ function exportRecoveryKeySheet(options = {}, deps = {}) {
 module.exports = {
 	WORKSTATION_FILE_NAME,
 	ALLOWED_NODE_ROLES,
+	EMBEDDED_DB_NODE_ROLES,
+	THIN_CLIENT_NODE_ROLES,
 	ALLOWED_LOW_SPEC_MODES,
+	isEmbeddedBackendAllowedForRole,
+	isThinClientRole,
 	resolveWorkstationFilePath,
+	readExistingWorkstationJson,
 	getWorkstationIdentity,
 	saveWorkstationLocalConfig,
 	pickDirectoryDialog,

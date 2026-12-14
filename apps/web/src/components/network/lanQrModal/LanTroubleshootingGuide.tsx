@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, ChevronUp, ExternalLink, Info } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { getApIsolationDiagnostics, type LanServerInterfaceItem } from "../lanQrEngine";
 
 export interface LanTroubleshootingGuideProps {
@@ -56,14 +57,21 @@ export const LanTroubleshootingGuide: React.FC<LanTroubleshootingGuideProps> = (
 			</div>
 
 			<div className="space-y-1.5">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onToggleDetails}
-					className="w-full min-h-[44px] flex items-center justify-between text-xs text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] p-2.5 rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] cursor-pointer"
+					className="w-full justify-between"
+					rightIcon={
+						showDetails ? (
+							<ChevronUp className="w-4 h-4 shrink-0" />
+						) : (
+							<ChevronDown className="w-4 h-4 shrink-0" />
+						)
+					}
 				>
 					<span>Подробная топология сетевых адаптеров сервера</span>
-					{showDetails ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
-				</button>
+				</DenteButton>
 
 				{showDetails && interfaces && (
 					<div className="p-3 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] text-[11px] space-y-2 max-h-48 overflow-y-auto font-mono">

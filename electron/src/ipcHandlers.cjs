@@ -106,6 +106,9 @@ const {
 	pickDirectoryDialog,
 	saveWorkstationLocalConfig,
 } = require("./workstationIdentityBridge.cjs");
+const { ensureClinicLanTlsFiles } = require("./lanTlsAndDiscovery.cjs");
+const { createWarmStandbySyncDaemon } = require("./warmStandbySyncDaemon.cjs");
+const { createBranchCacheLeaseDaemon } = require("./branchCacheLeaseDaemon.cjs");
 
 function registerIpcHandlers({
 	ipcMain,
@@ -119,8 +122,42 @@ function registerIpcHandlers({
 	getUserDataDir,
 	safeStorage,
 	cryptoBackend,
+	getWarmStandbyDaemon,
+	getBranchLeaseDaemon,
 } = {}) {
 	if (!ipcMain) return;
+	let fallbackStandbyDaemon = null;
+	let fallbackBranchLeaseDaemon = null;
+	const resolveStandbyDaemon = (overrides = {}) => {
+		const injected = typeof getWarmStandbyDaemon === "function" ? getWarmStandbyDaemon() : null;
+		if (injected) return injected;
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
+		if (!fallbackStandbyDaemon || overrides.primaryServerUrl) {
+			fallbackStandbyDaemon = createWarmStandbySyncDaemon({
+				userDataDir,
+				primaryServerUrl: overrides.primaryServerUrl || null,
+				authToken: overrides.authToken || "",
+				resourceArbitrator: desktopResourceArbitrator,
+			});
+		}
+		return fallbackStandbyDaemon;
+	};
+	const resolveBranchLeaseDaemon = (overrides = {}) => {
+		const injected = typeof getBranchLeaseDaemon === "function" ? getBranchLeaseDaemon() : null;
+		if (injected) return injected;
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
+		if (!fallbackBranchLeaseDaemon || overrides.cloudApiBaseUrl) {
+			fallbackBranchLeaseDaemon = createBranchCacheLeaseDaemon({
+				userDataDir,
+				cloudApiBaseUrl: overrides.cloudApiBaseUrl || "",
+				clinicId: overrides.clinicId || null,
+				deviceId: overrides.deviceId || null,
+				legalInn: overrides.legalInn || "",
+				authToken: overrides.authToken || "",
+			});
+		}
+		return fallbackBranchLeaseDaemon;
+	};
 
 	ipcMain.handle("dente:list-serial-ports", async () => await getWindowsSerialPorts());
 	ipcMain.handle("dente:list-twain-devices", async () => await getTwainDevices());
@@ -335,6 +372,44 @@ function registerIpcHandlers({
 			requestedRamMb: Number(params?.requestedRamMb || 32),
 			ttlMs: Number(params?.ttlMs || 30_000),
 		});
+	});
+	ipcMain.handle("dente:ensure-lan-tls", async (_event, params) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
+		const mat = ensureClinicLanTlsFiles({
+			userDataDir,
+			clinicHex: params?.clinicHex || "clinic",
+			httpsPort: Number(params?.httpsPort) || 4443,
+			lanIps: Array.isArray(params?.lanIps) ? params.lanIps : undefined,
+		});
+		return {
+			lanOrigin: mat.lanOrigin,
+			mdnsOrigin: mat.mdnsOrigin,
+			httpsPort: mat.httpsPort,
+			caFingerprintSha256: mat.caFingerprintSha256,
+			caCertPem: mat.caCertPem,
+			dnsNames: mat.dnsNames,
+			ipAddresses: mat.ipAddresses,
+			caCreated: mat.caCreated,
+			leafRefreshed: mat.leafRefreshed,
+		};
+	});
+	ipcMain.handle("dente:warm-standby-status", async () => {
+		return resolveStandbyDaemon().getStatus();
+	});
+	ipcMain.handle("dente:warm-standby-sync-now", async (_event, params) => {
+		return await resolveStandbyDaemon(params || {}).syncOnce(params || {});
+	});
+	ipcMain.handle("dente:warm-standby-promote", async (_event, params) => {
+		return await resolveStandbyDaemon(params || {}).promoteToMainHost(params || {});
+	});
+	ipcMain.handle("dente:branch-lease-status", async () => {
+		return resolveBranchLeaseDaemon().getLeaseStatus();
+	});
+	ipcMain.handle("dente:branch-lease-refresh", async (_event, params) => {
+		return await resolveBranchLeaseDaemon(params || {}).refreshLease(params || {});
+	});
+	ipcMain.handle("dente:branch-lease-settle", async (_event, params) => {
+		return await resolveBranchLeaseDaemon(params || {}).settlePendingOnReconnect(params || {});
 	});
 }
 

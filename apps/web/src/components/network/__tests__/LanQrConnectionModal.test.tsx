@@ -45,7 +45,8 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(htmlDoctor).toContain("Врач у кресла");
 		expect(htmlDoctor).toContain("Ассистент");
 		expect(htmlDoctor).toContain("min-h-[44px]");
-		expect(htmlDoctor).not.toContain("disabled");
+		expect(htmlDoctor).not.toContain('disabled=""');
+		expect(htmlDoctor).not.toContain("disabled>");
 
 		const htmlAssistant = renderToStaticMarkup(
 			<LanDeviceRoleTabs role="assistant" onRoleChange={() => {}} />,
@@ -107,7 +108,8 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(html).toContain("14:55");
 		expect(html).toContain('data-testid="lan-qr-refresh-btn"');
 		expect(html).toContain("min-h-[44px]");
-		expect(html).not.toContain("disabled");
+		expect(html).not.toContain('disabled=""');
+		expect(html).not.toContain("disabled>");
 	});
 
 	it("5. LanConnectionActions renders direct link, copy button >=44px, and adapter switcher", () => {
@@ -137,7 +139,8 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(html).toContain("192.168.1.100");
 		expect(html).toContain("10.0.0.5");
 		expect(html).toContain("Решение проблемы");
-		expect(html).not.toContain("disabled");
+		expect(html).not.toContain('disabled=""');
+		expect(html).not.toContain("disabled>");
 	});
 
 	it("6. LanTroubleshootingGuide renders natural Russian diagnostics and Windows 11 Hotspot guide", () => {

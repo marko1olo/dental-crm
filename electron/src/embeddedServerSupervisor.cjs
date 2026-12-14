@@ -45,6 +45,11 @@ const {
 	ensureManagedApiStarted: ensureManagedApiStartedLifecycle,
 	stopManagedServicesLifecycle,
 } = require("./managedProcessLifecycle.cjs");
+const { startDenteHwAgentServer } = require("./denteHwAgentServer.cjs");
+const {
+	readExistingWorkstationJson,
+	resolveWorkstationFilePath,
+} = require("./workstationIdentityBridge.cjs");
 
 const logger = createDesktopLogger("EmbeddedServerSupervisor");
 
@@ -65,6 +70,8 @@ const supervisorState = {
 	resourceGovernor: null,
 	diskSentinel: null,
 	bootSlotState: null,
+	lanTls: null,
+	hwAgentServer: null,
 	lastStartupProgress: {
 		stage: "idle",
 		progress: 0,
@@ -188,23 +195,83 @@ async function ensureManagedApiStarted(options = {}) {
 	return ensureManagedApiStartedLifecycle(options, buildLifecycleCtx());
 }
 
+async function ensureHwAgentStarted(options = {}) {
+	if (supervisorState.hwAgentServer) {
+		return {
+			started: true,
+			alreadyRunning: true,
+			port: supervisorState.hwAgentServer.port,
+			baseUrl: supervisorState.hwAgentServer.baseUrl,
+		};
+	}
+	try {
+		const started = await startDenteHwAgentServer({
+			port: options.hwAgentPort ?? 4190,
+			pairingToken: options.hwAgentToken,
+			extraAllowedOrigins: options.extraAllowedOrigins || [],
+		});
+		supervisorState.hwAgentServer = started;
+		return {
+			started: true,
+			alreadyRunning: false,
+			port: started.port,
+			baseUrl: started.baseUrl,
+			pairingToken: started.pairingToken,
+		};
+	} catch (err) {
+		logger.warn("Failed to start dente-hw-agent", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			started: false,
+			error: err instanceof Error ? err.message : String(err),
+		};
+	}
+}
+
 async function ensureEmbeddedBackendStarted(options = {}) {
 	const runtimeConfigPath = options.runtimeConfigPath || supervisorState.runtimeConfigPath || null;
 	const runtimeConfig = options.runtimeConfig ?? readRuntimeConfig(runtimeConfigPath);
+	const workstationConfig =
+		options.workstationConfig ??
+		(options.userDataDir ? readExistingWorkstationJson(resolveWorkstationFilePath(options.userDataDir)) : null);
 	const decision = shouldRunEmbeddedBackend({
 		argv: options.argv || process.argv,
 		env: options.env || process.env,
 		runtimeConfig,
+		workstationConfig,
+		nodeRole: options.nodeRole || null,
 	});
 	if (!decision.enabled) {
+		if (decision.needsTopologySetup) {
+			const setupStatus = {
+				mode: "topology_setup_required",
+				reason: "needs_topology_setup",
+				needsTopologySetup: true,
+				nodeRole: null,
+				pg: { started: false, skipped: true, reason: "needs_topology_setup" },
+				api: { started: false, skipped: true, reason: "needs_topology_setup" },
+				hwAgent: { started: false, skipped: true, reason: "needs_topology_setup" },
+			};
+			supervisorState.embeddedStatus = setupStatus;
+			logger.info("Embedded PG/API startup deferred: Pre-Login Topology Step 0 required");
+			return setupStatus;
+		}
+		let hwAgentResult = { started: false, skipped: true, reason: "not_requested" };
+		if (decision.runHwAgentOnly && options.startHwAgentOnThinClient) {
+			hwAgentResult = await ensureHwAgentStarted(options);
+		}
 		const skippedStatus = {
-			mode: "remote_or_disabled",
+			mode: decision.reason === "thin_client_role_no_local_db" ? "thin_client_hw_agent_only" : "remote_or_disabled",
 			reason: decision.reason,
+			nodeRole: decision.nodeRole || null,
+			runHwAgentOnly: Boolean(decision.runHwAgentOnly),
 			pg: { started: false, skipped: true, reason: decision.reason },
 			api: { started: false, skipped: true, reason: decision.reason },
+			hwAgent: hwAgentResult,
 		};
 		supervisorState.embeddedStatus = skippedStatus;
-		logger.info("Embedded PG/API startup skipped", { reason: decision.reason });
+		logger.info("Embedded PG/API startup skipped", { reason: decision.reason, nodeRole: decision.nodeRole || null });
 		return skippedStatus;
 	}
 
@@ -262,10 +329,14 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 		}
 	}
 
-	const pgResult = await ensureManagedPostgresStarted({ ...options, vaultSecrets, memoryProfile });
-	const apiBaseUrl = options.apiBaseUrl || supervisorState.apiBaseUrl || resolveApiBaseUrl(options, runtimeConfig);
+	const effectiveRole = decision.nodeRole || options.nodeRole || "solo_local";
+	const pgResult = await ensureManagedPostgresStarted({ ...options, nodeRole: effectiveRole, workstationConfig, vaultSecrets, memoryProfile });
+	const apiBaseUrl =
+		options.apiBaseUrl ||
+		supervisorState.apiBaseUrl ||
+		resolveApiBaseUrl({ ...options, nodeRole: effectiveRole }, runtimeConfig);
 	const apiResult = pgResult.started || options.startApiWithoutPg
-		? await ensureManagedApiStarted({ ...options, runtimeConfig, apiBaseUrl, vaultSecrets, memoryProfile })
+		? await ensureManagedApiStarted({ ...options, nodeRole: effectiveRole, workstationConfig, runtimeConfig, apiBaseUrl, vaultSecrets, memoryProfile })
 		: (await probeApiHealth(apiBaseUrl, 300)).reachable
 			? { started: true, external: true, apiBaseUrl }
 			: { started: false, skipped: true, apiBaseUrl, reason: pgResult.error || pgResult.reason || "postgres_unavailable" };
@@ -360,6 +431,7 @@ module.exports = {
 	probeApiHealth,
 	ensureManagedPostgresStarted,
 	ensureManagedApiStarted,
+	ensureHwAgentStarted,
 	ensureEmbeddedBackendStarted,
 	stopManagedServices,
 	getLocalServerStatus,

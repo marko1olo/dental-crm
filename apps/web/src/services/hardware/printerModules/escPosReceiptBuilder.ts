@@ -357,8 +357,8 @@ export function buildEscPosBankSlipCommandBuffer(
 	const buffer: number[] = [];
 
 	const appendBytes = (arr: number[] | Uint8Array) => {
-		for (let i = 0; i < arr.length; i++) {
-			buffer.push(arr[i]!);
+		for (const byte of arr) {
+			buffer.push(byte);
 		}
 	};
 
