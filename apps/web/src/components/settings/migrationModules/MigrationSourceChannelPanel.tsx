@@ -4,12 +4,14 @@
  * Экран №1: выбор источника для переноса (файлы/архивы, локальная база на ПК, облачная программа).
  */
 
-import { Cloud, Database, FolderSearch, UploadCloud } from "lucide-react";
+import { Cloud, Database, FolderSearch } from "lucide-react";
 import React, { useState } from "react";
 import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
+	DenteFileDropzone,
 	DenteInput,
 	DenteSegmented,
 	type DenteSegmentedOption,
@@ -26,7 +28,7 @@ const SOURCE_CHANNEL_OPTIONS: readonly DenteSegmentedOption<MigratorSourceChanne
 			value: "files",
 			label: "Файлы и архивы",
 			shortLabel: "Файлы",
-			icon: <UploadCloud className="w-4 h-4" />,
+			icon: <FolderSearch className="w-4 h-4" />,
 		},
 		{
 			value: "local_db",
@@ -53,8 +55,8 @@ export interface MigrationSourceChannelPanelProps {
 	readonly discoveryLoading: boolean;
 	readonly busy: boolean;
 	readonly busyLabel: string;
-	readonly fileInputRef: React.RefObject<HTMLInputElement | null>;
-	readonly onPickFiles: (files: FileList | null) => void;
+	readonly fileInputRef?: React.RefObject<HTMLInputElement | null> | undefined;
+	readonly onPickFiles: (files: FileList | readonly File[] | null) => void;
 	readonly onRunLocalDiscovery: () => void;
 	readonly onUploadAndProbe: (files: File[]) => void;
 	readonly onShowNotice: (msg: string) => void;
@@ -79,7 +81,6 @@ export function MigrationSourceChannelPanel({
 	onShowNotice,
 	onShowError,
 }: MigrationSourceChannelPanelProps): React.ReactElement {
-	const [isDragging, setIsDragging] = useState(false);
 	const [cloudVendorId, setCloudVendorId] = useState<string>("yclients");
 	const [cloudEndpoint, setCloudEndpoint] = useState<string>("");
 	const [cloudToken, setCloudToken] = useState<string>("");
@@ -111,7 +112,6 @@ export function MigrationSourceChannelPanel({
 									size="sm"
 									onClick={() => {
 										onChangeSourceChannel("files");
-										fileInputRef.current?.click();
 									}}
 								>
 									Выбрать выгрузку
@@ -132,90 +132,34 @@ export function MigrationSourceChannelPanel({
 
 			{sourceChannel === "files" && (
 				<div className="space-y-3">
-					<input
-						ref={fileInputRef}
-						type="file"
+					<DenteFileDropzone
 						multiple
 						accept=".csv,.tsv,.txt,.xlsx,.xls,.dbf,.sqlite,.db,.bak,.sql,.zip,.xml,.json"
-						className="hidden"
-						onChange={(e) => onPickFiles(e.target.files)}
+						files={selectedFiles}
+						onFilesSelected={(files) => onPickFiles(files)}
+						title="Перетащите файлы или архив базы"
+						description="Подходят таблицы CSV, Excel, DBF, SQLite и архивы клиники."
+						selectLabel="Выбрать файлы"
+						testId="m5-pick-files-dropzone"
 					/>
 
-					<div
-						className={`rounded-2xl border-2 border-dashed p-4 max-md:p-3 text-center transition-colors ${
-							isDragging
-								? "border-[var(--primary)] bg-[var(--paper-soft)]"
-								: "border-[var(--line)] bg-[var(--paper-soft)]/60"
-						}`}
-						onDragOver={(e) => {
-							e.preventDefault();
-							setIsDragging(true);
-						}}
-						onDragLeave={() => setIsDragging(false)}
-						onDrop={(e) => {
-							e.preventDefault();
-							setIsDragging(false);
-							onPickFiles(e.dataTransfer.files);
-						}}
-					>
-						<UploadCloud className="w-7 h-7 max-md:w-6 max-md:h-6 text-[var(--primary)] mx-auto mb-1.5" />
-						<div className="text-sm font-semibold text-[var(--ink)]">
-							Перетащите файлы или архив базы
-						</div>
-						<p className="text-xs text-[var(--muted)] mt-1 max-w-lg mx-auto">
-							Подходят таблицы CSV, Excel, DBF, SQLite и архивы клиники.
-						</p>
-						<div className="mt-2.5 flex flex-wrap justify-center gap-2">
-							<DenteButton
-								variant="secondary"
-								size="md"
-								onClick={() => fileInputRef.current?.click()}
-								data-testid="m5-pick-files-btn"
-							>
-								Выбрать файлы
-							</DenteButton>
-						</div>
-					</div>
-
-					{selectedFiles.length > 0 && (
-						<div className="rounded-xl bg-[var(--paper-soft)] p-3 space-y-2">
-							<div className="flex items-center justify-between gap-2">
-								<span className="text-xs font-semibold text-[var(--ink)]">
-									Выбрано файлов: {selectedFiles.length}
-								</span>
-								{filePreviewHead && (
-									<DenteBadge tone="success">Предпросмотр готов</DenteBadge>
-								)}
-							</div>
-							<div className="flex flex-wrap gap-1.5">
-								{selectedFiles.map((file) => (
-									<span
-										key={`${file.name}-${file.size}`}
-										className="rounded-md bg-[var(--paper)] px-2 py-1 text-xs text-[var(--ink-2)]"
-									>
-										{file.name}
-									</span>
-								))}
-							</div>
+					{selectedFiles.length > 0 && filePreviewHead && (
+						<div className="rounded-xl bg-[var(--paper-soft)] p-3 flex items-center justify-between gap-2">
+							<span className="text-xs font-semibold text-[var(--ink)]">
+								Выбрано файлов: {selectedFiles.length}
+							</span>
+							<DenteBadge tone="success">Предпросмотр готов</DenteBadge>
 						</div>
 					)}
 
-					<label className="flex items-center gap-2.5 rounded-xl bg-[var(--paper-soft)] p-3 max-md:p-2 cursor-pointer">
-						<input
-							type="checkbox"
+					<div className="rounded-xl bg-[var(--paper-soft)] p-3 max-md:p-2">
+						<DenteCheckbox
 							checked={allowSmartAssist}
-							onChange={(e) => onChangeAllowSmartAssist(e.target.checked)}
-							className="w-4 h-4 shrink-0 accent-[var(--primary)]"
+							onCheckedChange={onChangeAllowSmartAssist}
+							label="Умное сопоставление колонок"
+							description="Распознаёт нестандартные столбцы без передачи личных данных."
 						/>
-						<span className="text-xs text-[var(--ink-2)] leading-snug">
-							<strong className="font-semibold text-[var(--ink)] block">
-								Умное сопоставление колонок
-							</strong>
-							<span className="max-md:hidden">
-								Распознаёт нестандартные столбцы без передачи личных данных.
-							</span>
-						</span>
-					</label>
+					</div>
 
 					<div className="flex justify-end pt-1">
 						<DenteButton
@@ -226,7 +170,14 @@ export function MigrationSourceChannelPanel({
 							className="max-md:w-full"
 							onClick={() => {
 								if (selectedFiles.length === 0) {
-									fileInputRef.current?.click();
+									if (fileInputRef?.current) {
+										fileInputRef.current.click();
+									} else if (typeof document !== "undefined") {
+										const input = document.querySelector<HTMLInputElement>(
+											"[data-testid='m5-pick-files-dropzone'] input[type='file']",
+										);
+										input?.click();
+									}
 									return;
 								}
 								onUploadAndProbe([...selectedFiles]);
@@ -265,7 +216,7 @@ export function MigrationSourceChannelPanel({
 							size="md"
 							onClick={() => {
 								onChangeSourceChannel("files");
-								fileInputRef.current?.click();
+								fileInputRef?.current?.click();
 							}}
 						>
 							Загрузить резервную копию файлом

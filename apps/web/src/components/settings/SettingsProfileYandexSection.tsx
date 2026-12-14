@@ -1,11 +1,10 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Calendar } from "lucide-react";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { settingsMutateVoid } from "../../services/settingsApi";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
-import { generateUuidV7 } from "../warranty/warrantyIdUtils";
+import { DenteButton, DenteInput } from "../ui";
 import type { StaffProfile } from "./settingsProfileLoad";
 
 interface SettingsProfileYandexSectionProps {
@@ -45,18 +44,16 @@ export function SettingsProfileYandexSection({
 					return;
 				}
 			}
-			const r = await fetch("/api/integrations/yandex-calendar/settings", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			await settingsMutateVoid(
+				"POST",
+				"/api/integrations/yandex-calendar/settings",
+				{
 					yandexCalendarId: yandexCalendarId || null,
 					yandexCalendarToken: parsedToken,
-				}),
-			});
-			if (!r.ok) throw new Error("Settings update failed");
+				},
+				undefined,
+				"Ошибка сохранения настроек",
+			);
 			showToast("Настройки Яндекс.Календаря сохранены", "success");
 		} catch (err) {
 			logger.error("[Yandex] update failed", err);
@@ -69,13 +66,13 @@ export function SettingsProfileYandexSection({
 	const handleSyncYandexCalendar = async () => {
 		setYandexSyncLoading(true);
 		try {
-			const r = await fetch("/api/integrations/yandex-calendar/sync", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Idempotency-Key": generateUuidV7(),
-				}),
-			});
-			if (!r.ok) throw new Error("Sync failed");
+			await settingsMutateVoid(
+				"POST",
+				"/api/integrations/yandex-calendar/sync",
+				undefined,
+				undefined,
+				"Ошибка запуска синхронизации",
+			);
 			showToast("Синхронизация Яндекс.Календаря запущена", "success");
 		} catch (err) {
 			logger.error("[Yandex] sync failed", err);
@@ -102,36 +99,26 @@ export function SettingsProfileYandexSection({
 			</div>
 
 			<form onSubmit={handleUpdateYandexSettings} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-semibold text-[var(--muted)]">
-						ID Календаря
-					</label>
-					<input
-						type="text"
-						value={yandexCalendarId}
-						onChange={(e) => setYandexCalendarId(e.target.value)}
-						placeholder="Yandex Calendar ID"
-						disabled={yandexLoading}
-						className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[var(--teal)]/20 transition-all"
-					/>
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-semibold text-[var(--muted)]">
-						Токен интеграции (JSON)
-					</label>
-					<input
-						type="text"
-						value={yandexCalendarToken}
-						onChange={(e) => setYandexCalendarToken(e.target.value)}
-						placeholder='{"access_token": "...", ...}'
-						disabled={yandexLoading}
-						className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[var(--teal)]/20 transition-all"
-					/>
-				</div>
+				<DenteInput
+					type="text"
+					label="ID Календаря"
+					value={yandexCalendarId}
+					onChange={(e) => setYandexCalendarId(e.target.value)}
+					placeholder="Yandex Calendar ID"
+					disabled={yandexLoading}
+				/>
+				<DenteInput
+					type="text"
+					label="Токен интеграции (JSON)"
+					value={yandexCalendarToken}
+					onChange={(e) => setYandexCalendarToken(e.target.value)}
+					placeholder='{"access_token": "...", ...}'
+					disabled={yandexLoading}
+				/>
 				<div className="md:col-span-2 pt-2 flex items-center gap-3 flex-wrap">
 					<DenteButton
 						type="submit"
-						variant="primary"
+						variant="secondary"
 						clinicalAutonomy={false}
 						disabled={yandexLoading}
 					>

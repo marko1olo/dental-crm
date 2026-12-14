@@ -27,7 +27,7 @@ export const HardwareAndWorkstationSection: React.FC<HardwareAndWorkstationSecti
 		<div className="space-y-6" data-testid="settings-domain-hardware">
 			<HardwareSettingsTab hideCockpitBar={true} />
 
-			<section className="space-y-3 pt-24 md:pt-8" aria-label="Живая диагностика оборудования">
+			<section className="space-y-3 pt-4" aria-label="Живая диагностика оборудования">
 				<div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
 					<ConnectionTesterCard target="kkt" compact />
 					<ConnectionTesterCard target="printer" compact />

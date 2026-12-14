@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
-import type { InputChangeEvent, WeekdayOption } from "./clinicChairsTypes";
+import { DenteInput } from "../../../ui";
+import type { WeekdayOption } from "./clinicChairsTypes";
 
 interface ClinicChairPerDayHoursProps {
 	chairId: string;
@@ -44,32 +45,32 @@ export const ClinicChairPerDayHours: React.FC<ClinicChairPerDayHoursProps> = ({
 					return (
 						<div
 							key={`chair-hours-${chairId}-${day.value}`}
-							className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-1 text-xs"
+							className="p-2 rounded-lg bg-[var(--paper-soft)] flex items-center justify-between gap-1 text-xs"
 						>
 							<span className="font-bold text-[var(--ink)]">{day.label}</span>
 							<div className="flex items-center gap-1">
-								<input
+								<DenteInput
 									aria-label={`${day.label}, начало кресла`}
 									type="time"
 									value={dayHours?.start ?? defaultStart}
-									onChange={(event: InputChangeEvent) =>
+									onChange={(event) =>
 										updateChairScheduleDay(chairId, day.value, {
 											start: event.target.value,
 										})
 									}
-									className="px-1.5 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] text-xs"
+									className="text-xs px-2"
 								/>
 								<span>–</span>
-								<input
+								<DenteInput
 									aria-label={`${day.label}, конец кресла`}
 									type="time"
 									value={dayHours?.end ?? defaultEnd}
-									onChange={(event: InputChangeEvent) =>
+									onChange={(event) =>
 										updateChairScheduleDay(chairId, day.value, {
 											end: event.target.value,
 										})
 									}
-									className="px-1.5 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] text-xs"
+									className="text-xs px-2"
 								/>
 							</div>
 						</div>

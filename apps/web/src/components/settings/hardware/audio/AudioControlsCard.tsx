@@ -1,5 +1,6 @@
 import React from "react";
 import { Sparkles, Vibrate, Volume2, VolumeX } from "lucide-react";
+import { DenteCheckbox, DenteSlider } from "../../../ui";
 import type { ProceduralSignalEvent, ProceduralSignalType } from "../../../../services/audio/clinicalProceduralAudio.js";
 import { SIGNAL_LABELS } from "./audioConstants.js";
 
@@ -30,52 +31,49 @@ export const AudioControlsCard: React.FC<Props> = ({
 	return (
 		<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-4">
 			<div className="flex items-center justify-between flex-wrap gap-4">
-				<div className="flex items-center gap-4">
-					<label className="flex items-center gap-2.5 cursor-pointer select-none">
-						<input
-							type="checkbox"
-							checked={soundEnabled}
-							onChange={(e) => onToggleSound(e.target.checked)}
-							className="rounded border-[var(--line)] text-[var(--teal)] focus:ring-[var(--teal)]"
-							data-testid="hw-audio-sound-enabled-toggle"
-						/>
-						<div className="flex items-center gap-1.5">
-							{soundEnabled ? (
-								<Volume2 size={16} className="text-[var(--teal)]" />
-							) : (
-								<VolumeX size={16} className="text-[var(--muted)]" />
-							)}
-							<span className="text-xs font-bold text-[var(--ink)]">Звуковые сигналы интерфейса</span>
-						</div>
-					</label>
+				<div className="flex items-center gap-4 flex-wrap">
+					<DenteCheckbox
+						checked={soundEnabled}
+						onCheckedChange={onToggleSound}
+						data-testid="hw-audio-sound-enabled-toggle"
+						label={
+							<span className="inline-flex items-center gap-1.5">
+								{soundEnabled ? (
+									<Volume2 size={16} className="text-[var(--teal)]" />
+								) : (
+									<VolumeX size={16} className="text-[var(--muted)]" />
+								)}
+								<span className="text-xs font-bold text-[var(--ink)]">Звуковые сигналы интерфейса</span>
+							</span>
+						}
+					/>
 
-					<label className="flex items-center gap-2.5 cursor-pointer select-none">
-						<input
-							type="checkbox"
-							checked={hapticsEnabled}
-							onChange={(e) => onToggleHaptics(e.target.checked)}
-							className="rounded border-[var(--line)] text-[var(--teal)] focus:ring-[var(--teal)]"
-							data-testid="hw-audio-haptics-enabled-toggle"
-						/>
-						<div className="flex items-center gap-1.5">
-							<Vibrate size={16} className="text-amber-500" />
-							<span className="text-xs font-bold text-[var(--ink)]">Тактильная вибрация (Haptics)</span>
-						</div>
-					</label>
+					<DenteCheckbox
+						checked={hapticsEnabled}
+						onCheckedChange={onToggleHaptics}
+						data-testid="hw-audio-haptics-enabled-toggle"
+						label={
+							<span className="inline-flex items-center gap-1.5">
+								<Vibrate size={16} className="text-amber-500" />
+								<span className="text-xs font-bold text-[var(--ink)]">Тактильная вибрация</span>
+							</span>
+						}
+					/>
 				</div>
 
 				<div className="flex items-center gap-3 min-w-[200px]">
 					<span className="text-xs text-[var(--muted)] shrink-0">Громкость:</span>
-					<input
-						type="range"
-						min="0"
-						max="1"
-						step="0.05"
+					<DenteSlider
+						min={0}
+						max={1}
+						step={0.05}
 						value={volume}
 						disabled={!soundEnabled}
-						onChange={(e) => onVolumeChange(Number.parseFloat(e.target.value))}
-						className="w-full accent-[var(--teal)] cursor-pointer disabled:opacity-40"
-						data-testid="hw-audio-volume-slider"
+						onChange={onVolumeChange}
+						showValueBadge={false}
+						ariaLabel="Громкость звуковых сигналов"
+						testId="hw-audio-volume-slider"
+						className="w-full"
 					/>
 					<span className="text-xs font-mono font-bold text-[var(--ink)] w-9 text-right shrink-0">
 						{Math.round(volume * 100)}%

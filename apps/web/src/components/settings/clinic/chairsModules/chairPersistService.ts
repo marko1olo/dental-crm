@@ -1,5 +1,6 @@
 import type { Chair } from "@dental/shared";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { settingsMutateVoid } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 import type { SettingsAccessHeaders } from "../../staffMutationRequest";
 import { staffMutationHeaders } from "../../staffMutationRequest";
@@ -34,10 +35,10 @@ export async function persistChairDetails(
 
 		if (hasChanges) {
 			const resolvedActive = patch.active ?? patch.isActive;
-			const res = await fetch(`/api/settings/chairs/${chairId}`, {
-				method: "PUT",
-				headers,
-				body: JSON.stringify({
+			await settingsMutateVoid(
+				"PUT",
+				`/api/settings/chairs/${encodeURIComponent(chairId)}`,
+				{
 					name: patch.name,
 					active: resolvedActive,
 					room: patch.room,
@@ -48,21 +49,10 @@ export async function persistChairDetails(
 					hasSurgeryKit: patch.hasSurgeryKit,
 					notes: patch.notes,
 					defaultDoctorId: patch.defaultDoctorId,
-				}),
-			});
-			if (!res.ok) {
-				let errBody = "";
-				try {
-					errBody = await res.text();
-				} catch (readError) {
-					clientLogger.warn("Failed to read chair error response body:", readError);
-					showToast(
-						`Ошибка чтения ответа сервера (${res.status}) при сохранении кресла`,
-						"error",
-					);
-				}
-				throw new Error(errBody || `Не удалось сохранить параметры кресла (${res.status})`);
-			}
+				},
+				{ headers },
+				"Не удалось сохранить параметры кресла",
+			);
 		}
 	} catch (err) {
 		clientLogger.warn("Failed to persist chair profile:", err);

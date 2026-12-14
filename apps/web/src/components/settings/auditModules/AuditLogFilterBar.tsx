@@ -9,7 +9,7 @@
 
 import React from "react";
 import { Search, X } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export interface StaffAuditRow {
 	id: string;
@@ -296,8 +296,9 @@ export function AuditLogFilterBar({
 		<div className="flex flex-wrap items-center gap-2" data-testid="audit-log-filter-bar">
 			<div className="dente-search-wrap flex-1 min-w-[200px]">
 				<Search size={14} className="dente-search-icon" />
-				<input
+				<DenteInput
 					type="text"
+					aria-label="Поиск по сотруднику, причине или действию"
 					value={searchQuery}
 					onChange={(e) => onSearchQueryChange(e.target.value)}
 					placeholder="Поиск по сотруднику, причине или действию…"
@@ -316,35 +317,31 @@ export function AuditLogFilterBar({
 				)}
 			</div>
 
-			<select
+			<DenteSelect
 				value={operationFilter}
-				onChange={(e) => onOperationFilterChange(e.target.value)}
-				className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer min-h-[32px]"
-				aria-label="Фильтр по типу операции"
-				data-testid="audit-operation-type-select"
-			>
-				{CRITICAL_OPERATION_FILTERS.map((op) => (
-					<option key={op.key} value={op.key}>
-						{op.label}
-					</option>
-				))}
-			</select>
+				onChange={onOperationFilterChange}
+				ariaLabel="Фильтр по типу операции"
+				testId="audit-operation-type-select"
+				options={CRITICAL_OPERATION_FILTERS.map((op) => ({
+					value: op.key,
+					label: op.label,
+				}))}
+			/>
 
 			{availableActors.length > 0 && (
-				<select
+				<DenteSelect
 					value={actorFilter}
-					onChange={(e) => onActorFilterChange(e.target.value)}
-					className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer min-h-[32px]"
-					aria-label="Фильтр по сотруднику"
-					data-testid="audit-actor-select"
-				>
-					<option value="all">Все сотрудники</option>
-					{availableActors.map((actor) => (
-						<option key={actor} value={actor}>
-							{actor}
-						</option>
-					))}
-				</select>
+					onChange={onActorFilterChange}
+					ariaLabel="Фильтр по сотруднику"
+					testId="audit-actor-select"
+					options={[
+						{ value: "all", label: "Все сотрудники" },
+						...availableActors.map((actor) => ({
+							value: actor,
+							label: actor,
+						})),
+					]}
+				/>
 			)}
 
 			<div className="dente-filter-chips">

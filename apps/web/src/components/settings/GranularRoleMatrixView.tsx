@@ -56,7 +56,7 @@ export const GranularRoleMatrixView: React.FC<GranularRoleMatrixViewProps> = ({
 						</span>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)] m-0">
-						Настройка доступа по всем 12 должностям, готовые пресеты и гибкие правила по модулям.
+						Настройка доступа по всем должностям, готовые шаблоны и гибкие правила по модулям.
 					</p>
 				</div>
 			</div>
@@ -68,24 +68,28 @@ export const GranularRoleMatrixView: React.FC<GranularRoleMatrixViewProps> = ({
 				{RBAC_PRESET_DEFINITIONS.map((preset) => {
 					const active = s.activePresetId === preset.id;
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="secondary"
+							multiline
 							onClick={() => s.applyPreset(preset.id)}
 							data-testid={`rbac-preset-${preset.id}`}
-							className={`min-h-[44px] p-3 rounded-xl border text-left flex flex-col items-start justify-start gap-1 cursor-pointer transition-colors ${
+							className={`min-h-[44px] h-auto p-3 rounded-xl border text-left ${
 								active
 									? "border-[var(--primary)] bg-[var(--primary-soft)]/50"
 									: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--line-strong)]"
 							}`}
 						>
-							<span className="text-xs font-semibold text-[var(--ink)] leading-snug">
-								{preset.title}
+							<span className="flex flex-col items-start justify-start gap-1 w-full">
+								<span className="text-xs font-semibold text-[var(--ink)] leading-snug">
+									{preset.title}
+								</span>
+								<span className="text-xs font-normal text-[var(--ink-muted)] leading-snug">
+									{preset.summary}
+								</span>
 							</span>
-							<span className="text-xs font-normal text-[var(--ink-muted)] leading-snug">
-								{preset.summary}
-							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -61,43 +61,47 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 					const isSelected = selectedRole === canonical.id;
 					const Icon = canonical.icon;
 					return (
-						<button
+						<DenteButton
 							key={canonical.id}
 							type="button"
+							variant="secondary"
+							multiline
 							role="tab"
 							aria-selected={isSelected}
 							onClick={() => onSelectRole(canonical.id)}
 							data-testid={`canonical-role-${canonical.id}`}
-							className={`p-3 rounded-xl border text-left flex flex-col items-stretch justify-between gap-2 min-h-[56px] sm:min-h-[76px] cursor-pointer transition-colors ${
+							className={`p-3 h-auto rounded-xl border text-left min-h-[56px] sm:min-h-[76px] ${
 								isSelected
 									? "bg-[var(--paper)] border-[var(--primary)] ring-1 ring-[var(--primary)]/35"
 									: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--line-strong)]"
 							}`}
 						>
-							<div className="flex items-center justify-between gap-2 w-full">
-								<div
-									className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-										isSelected
-											? "bg-[var(--primary)] text-white"
-											: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
-									}`}
-								>
-									<Icon size={15} />
-								</div>
-								<span
-									className={`hidden sm:inline-flex text-xs px-2 py-0.5 rounded-full font-semibold leading-snug ${
-										isSelected
-											? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
-											: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
-									}`}
-								>
-									{canonical.badge}
+							<span className="flex flex-col items-stretch justify-between gap-2 w-full">
+								<span className="flex items-center justify-between gap-2 w-full">
+									<span
+										className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+											isSelected
+												? "bg-[var(--primary)] text-white"
+												: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
+										}`}
+									>
+										<Icon size={15} />
+									</span>
+									<span
+										className={`hidden sm:inline-flex text-xs px-2 py-0.5 rounded-full font-semibold leading-snug ${
+											isSelected
+												? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+												: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
+										}`}
+									>
+										{canonical.badge}
+									</span>
 								</span>
-							</div>
-							<div className="text-xs sm:text-sm font-semibold text-[var(--ink)] leading-snug">
-								{canonical.title}
-							</div>
-						</button>
+								<span className="text-xs sm:text-sm font-semibold text-[var(--ink)] leading-snug">
+									{canonical.title}
+								</span>
+							</span>
+						</DenteButton>
 					);
 				})}
 			</div>

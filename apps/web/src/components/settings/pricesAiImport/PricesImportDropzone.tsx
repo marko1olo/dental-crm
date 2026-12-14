@@ -3,23 +3,22 @@ import {
 	FileText,
 	ImageIcon,
 	Sparkles,
-	UploadCloud,
 	X,
 } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone, DenteTextarea } from "../../ui";
 import type { PricesImportDropzoneProps } from "./types";
 
 export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 	activeSourceMode,
 	setActiveSourceMode,
 	setPricelistSourceKind,
-	dragOver,
-	setDragOver,
+	dragOver: _dragOver,
+	setDragOver: _setDragOver,
 	selectedFile,
 	isParsingFile,
 	handleFileSelect,
-	fileInputRef,
+	fileInputRef: _fileInputRef,
 	pricelistText = "",
 	setPricelistText,
 	isPricelistAnalyzing = false,
@@ -75,75 +74,25 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 
 			{/* 1. Excel / CSV Dropzone Mode */}
 			{activeSourceMode === "excel_csv" && (
-				<div>
-					<div
-						className={`pricelist-dropzone ${dragOver ? "pricelist-dropzone-active" : ""}`}
-						onDragOver={(e) => {
-							e.preventDefault();
-							setDragOver(true);
-						}}
-						onDragLeave={(e) => {
-							e.preventDefault();
-							setDragOver(false);
-						}}
-						onDrop={(e) => {
-							e.preventDefault();
-							setDragOver(false);
-							const file = e.dataTransfer.files[0];
+				<div className="space-y-3 mb-4">
+					<DenteFileDropzone
+						accept=".xlsx,.xls,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+						onFilesSelected={(files) => {
+							const file = files[0];
 							if (file) handleFileSelect(file);
 						}}
-						onClick={() => fileInputRef.current?.click()}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" || e.key === " ") {
-								fileInputRef.current?.click();
-							}
-						}}
-						role="button"
-						tabIndex={0}
-					>
-						<input
-							type="file"
-							ref={fileInputRef}
-							accept=".xlsx,.xls,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-							style={{ display: "none" }}
-							onChange={(e) => {
-								const file = e.target.files?.[0];
-								if (file) handleFileSelect(file);
-							}}
-						/>
-
-						<div className="dropzone-placeholder">
-							<UploadCloud size={40} className="text-teal mb-2" />
-							<p style={{ fontWeight: 600, fontSize: "14px", margin: "4px 0" }}>
-								Перетащите сюда файл прейскуранта или нажмите для выбора
-							</p>
-							<span style={{ fontSize: "12px", color: "var(--muted)" }}>
-								Поддерживаются книги Excel (.xlsx, .xls), OpenDocument (.ods) и
-								файлы CSV (.csv)
+						title="Перетащите сюда файл прейскуранта или нажмите для выбора"
+						description="Поддерживаются книги Excel (.xlsx, .xls), OpenDocument (.ods) и файлы CSV (.csv)"
+						selectLabel="Выбрать файл"
+					/>
+					{selectedFile && (
+						<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-medium text-[var(--ink)] flex items-center justify-between gap-2">
+							<span className="truncate">{selectedFile.name}</span>
+							<span className="text-[var(--muted)] shrink-0">
+								{Math.round(selectedFile.size / 1024)} КБ
 							</span>
-
-							{selectedFile && (
-								<div
-									style={{
-										marginTop: "12px",
-										display: "inline-flex",
-										alignItems: "center",
-										gap: "8px",
-										padding: "6px 14px",
-										background: "var(--paper-soft)",
-										border: "1px solid var(--line)",
-										borderRadius: "6px",
-									}}
-								>
-									<FileSpreadsheet size={18} className="text-teal" />
-									<strong style={{ fontSize: "13px" }}>{selectedFile.name}</strong>
-									<span style={{ fontSize: "12px", color: "var(--muted)" }}>
-										({Math.round(selectedFile.size / 1024)} КБ)
-									</span>
-								</div>
-							)}
 						</div>
-					</div>
+					)}
 
 					{isParsingFile && (
 						<div style={{ marginTop: "12px", textAlign: "center" }}>
@@ -164,7 +113,7 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 			{/* 2. Text Area Mode */}
 			{activeSourceMode === "text" && (
 				<div className="pricelist-input-group">
-					<textarea
+					<DenteTextarea
 						placeholder="Вставьте сюда строки прейскуранта (например, из буфера обмена или таблицы)..."
 						rows={8}
 						value={pricelistText}
@@ -188,43 +137,35 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 
 			{/* 3. Photo / Scan Mode */}
 			{(activeSourceMode === "photo" || activeSourceMode === "scan") && (
-				<div className="pricelist-dropzone">
-					<input
-						type="file"
-						id="pricelist-file"
-						accept="image/*"
-						onChange={(e) => {
-							const file = e.target.files?.[0];
-							if (file && attachPricelistImage) attachPricelistImage(file);
-						}}
-						style={{ display: "none" }}
-					/>
-					<label htmlFor="pricelist-file" className="dropzone-label">
-						{pricelistImageName ? (
-							<div className="file-attached">
-								<ImageIcon size={32} />
+				<div className="space-y-3">
+					{pricelistImageName ? (
+						<div className="file-attached p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2">
+							<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
+								<ImageIcon size={24} className="text-[var(--teal)]" />
 								<span>{pricelistImageName}</span>
-								<DenteButton
-									type="button"
-									variant="destructive-ghost"
-									size="sm"
-									aria-label="Удалить изображение"
-									onClick={(e) => {
-										e.preventDefault();
-										clearPricelistImage?.();
-									}}
-								>
-									<X size={16} />
-								</DenteButton>
 							</div>
-						) : (
-							<div className="dropzone-placeholder">
-								<UploadCloud size={36} />
-								<p>Нажмите для загрузки фото или скана</p>
-								<span>PNG, JPG до 10MB</span>
-							</div>
-						)}
-					</label>
+							<DenteButton
+								type="button"
+								variant="destructive-ghost"
+								size="sm"
+								aria-label="Удалить изображение"
+								onClick={() => clearPricelistImage?.()}
+							>
+								<X size={16} />
+							</DenteButton>
+						</div>
+					) : (
+						<DenteFileDropzone
+							accept="image/*"
+							onFilesSelected={(files) => {
+								const file = files[0];
+								if (file && attachPricelistImage) attachPricelistImage(file);
+							}}
+							title="Нажмите для загрузки фото или скана"
+							description="PNG, JPG до 10MB"
+							selectLabel="Выбрать изображение"
+						/>
+					)}
 				</div>
 			)}
 		</div>

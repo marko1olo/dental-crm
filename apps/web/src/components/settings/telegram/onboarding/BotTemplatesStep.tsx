@@ -4,7 +4,7 @@ import {
 	type BotPreset,
 	type BotTone,
 } from "../telegramBotPresets";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput, DenteTextarea } from "../../../ui";
 import type { BotTemplatesStepProps } from "./types";
 
 export function BotTemplatesStep({
@@ -65,74 +65,58 @@ export function BotTemplatesStep({
 			</div>
 
 			<div className="bot-form-grid">
-				<div className="bot-form-group">
-					<label htmlFor={clinicNameId} className="bot-field-label">
-						Название клиники / бота в шапке
-					</label>
-					<input
-						id={clinicNameId}
-						type="text"
-						value={clinicName}
-						onChange={(e) => onClinicNameChange(e.target.value)}
-						className="bot-input"
-						placeholder="Стоматология DENTE"
-					/>
-				</div>
-
-				<div className="bot-form-group">
-					<label htmlFor={clinicPhoneId} className="bot-field-label">
-						Телефон дежурного врача / ресепшена
-					</label>
-					<input
-						id={clinicPhoneId}
-						type="tel"
-						value={clinicPhone}
-						onChange={(e) => onClinicPhoneChange(e.target.value)}
-						className="bot-input"
-						placeholder="+7 (999) 000-00-00"
-					/>
-				</div>
-			</div>
-
-			<div className="bot-form-group">
-				<label htmlFor={clinicAddressId} className="bot-field-label">
-					Адрес клиники для навигации пациентов
-				</label>
-				<input
-					id={clinicAddressId}
+				<DenteInput
+					id={clinicNameId}
+					label="Название клиники / бота в шапке"
 					type="text"
-					value={clinicAddress}
-					onChange={(e) => onClinicAddressChange(e.target.value)}
-					className="bot-input"
-					placeholder="Кутузовский проспект, 24"
+					value={clinicName}
+					onChange={(e) => onClinicNameChange(e.target.value)}
+					placeholder="Стоматология DENTE"
+				/>
+
+				<DenteInput
+					id={clinicPhoneId}
+					label="Телефон дежурного врача / ресепшена"
+					type="tel"
+					value={clinicPhone}
+					onChange={(e) => onClinicPhoneChange(e.target.value)}
+					placeholder="+7 (999) 000-00-00"
 				/>
 			</div>
 
-			{/* Tone of voice quick radio */}
+			<DenteInput
+				id={clinicAddressId}
+				label="Адрес клиники для навигации пациентов"
+				type="text"
+				value={clinicAddress}
+				onChange={(e) => onClinicAddressChange(e.target.value)}
+				placeholder="Кутузовский проспект, 24"
+			/>
+
+			{/* Tone of voice quick selector */}
 			<div className="bot-form-group">
 				<span className="bot-field-label">Тон общения виртуального ассистента:</span>
-				<div className="bot-tone-radio-row">
+				<div className="bot-tone-radio-row" role="radiogroup" aria-label="Тон общения виртуального ассистента">
 					{[
 						{ id: "premium" as BotTone, label: "Премиум и престиж", hint: "Забота, персональный координатор" },
 						{ id: "caring" as BotTone, label: "Семейный и тёплый", hint: "Адаптационный прием, без боли" },
 						{ id: "concise" as BotTone, label: "Лаконичный медицинский", hint: "Четкие факты, доказательный подход" },
 					].map((toneItem) => (
-						<label
+						<DenteButton
 							key={toneItem.id}
-							className={`bot-tone-choice-card ${selectedTone === toneItem.id ? "selected" : ""}`}
+							type="button"
+							variant="secondary"
+							multiline
+							role="radio"
+							aria-checked={selectedTone === toneItem.id}
+							onClick={() => onSelectTone(toneItem.id)}
+							className={`bot-tone-choice-card h-auto text-left ${selectedTone === toneItem.id ? "selected border-[var(--primary)]" : ""}`}
 						>
-							<input
-								type="radio"
-								name="tone_wizard_choice"
-								checked={selectedTone === toneItem.id}
-								onChange={() => onSelectTone(toneItem.id)}
-								className="sr-only"
-							/>
-							<div>
+							<span className="block">
 								<strong className="block text-xs font-semibold">{toneItem.label}</strong>
 								<span className="text-[11px] text-slate-500 dark:text-slate-400">{toneItem.hint}</span>
-							</div>
-						</label>
+							</span>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -153,27 +137,21 @@ export function BotTemplatesStep({
 						Сбросить на эталон
 					</DenteButton>
 				</div>
-				<textarea
+				<DenteTextarea
 					id={welcomeTextId}
 					rows={4}
 					value={welcomeText}
 					onChange={(e) => onWelcomeTextChange(e.target.value)}
-					className="bot-textarea"
 				/>
 			</div>
 
-			<div className="bot-form-group">
-				<label htmlFor={primaryActionId} className="bot-field-label">
-					Текст главной кнопки (CTA) на экране приветствия
-				</label>
-				<input
-					id={primaryActionId}
-					type="text"
-					value={primaryActionLabel}
-					onChange={(e) => onPrimaryActionLabelChange(e.target.value)}
-					className="bot-input"
-				/>
-			</div>
+			<DenteInput
+				id={primaryActionId}
+				label="Текст главной кнопки на экране приветствия"
+				type="text"
+				value={primaryActionLabel}
+				onChange={(e) => onPrimaryActionLabelChange(e.target.value)}
+			/>
 		</div>
 	);
 }

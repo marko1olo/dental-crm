@@ -7,7 +7,7 @@ import {
 	Layers3,
 } from "lucide-react";
 import { humanizeMigrationText } from "../../SettingsViewHelpers";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import { DicomServerConfigPanel } from "./DicomServerConfigPanel";
 import type { DicomOhifBridgePanelProps, TextInputChangeEvent } from "./types";
 
@@ -67,26 +67,22 @@ export function DicomOhifBridgePanel({
 					</span>
 				</div>
 				<div className="dicomweb-input-grid">
-					<label>
-						Адрес архива снимков
-						<input
-							value={dicomWebEndpointUrl}
-							onChange={(event: TextInputChangeEvent) => {
-								setDicomWebEndpointUrl(event.target.value);
-								onResetEndpointState();
-							}}
-						/>
-					</label>
-					<label>
-						Адрес внешнего просмотра
-						<input
-							value={ohifBaseUrl}
-							onChange={(event: TextInputChangeEvent) => {
-								setOhifBaseUrl(event.target.value);
-								onResetOhifState();
-							}}
-						/>
-					</label>
+					<DenteInput
+						label="Адрес архива снимков"
+						value={dicomWebEndpointUrl}
+						onChange={(event: TextInputChangeEvent) => {
+							setDicomWebEndpointUrl(event.target.value);
+							onResetEndpointState();
+						}}
+					/>
+					<DenteInput
+						label="Адрес внешнего просмотра"
+						value={ohifBaseUrl}
+						onChange={(event: TextInputChangeEvent) => {
+							setOhifBaseUrl(event.target.value);
+							onResetOhifState();
+						}}
+					/>
 				</div>
 				<div className="dicomweb-action-row">
 					<DenteButton

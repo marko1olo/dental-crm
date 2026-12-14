@@ -21,7 +21,7 @@ export function DoctorCbctInterpolationSelector({
 
 	return (
 		<div
-			className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2.5"
+			className="p-3 rounded-xl bg-[var(--paper)] space-y-2.5"
 			data-testid="cbct-interpolation-selector-section"
 		>
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">

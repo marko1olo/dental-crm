@@ -1,7 +1,7 @@
 import type React from "react";
-import type { ProtocolTemplate } from "@dental/shared";
+import { dentalSpecialtySchema, type ProtocolTemplate } from "@dental/shared";
 import { Check, ClipboardCheck } from "lucide-react";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../ui";
 import {
 	ICD10_CLINICAL_PRESETS,
 	PROTOCOL_CLINICAL_SNIPPETS,
@@ -55,58 +55,47 @@ export const SettingsProtocolsEditForm: React.FC<
 			)}
 
 			<div className="settings-form-grid" style={{ marginTop: "1.5rem" }}>
-				<label className="dente-label">
-					<span>Название</span>
-					<input
-						type="text"
-						className="dente-input"
-						value={editForm.title || ""}
-						onChange={(e) =>
-							setEditForm((prev) => ({ ...prev, title: e.target.value }))
-						}
-					/>
-				</label>
-				<label className="dente-label">
-					<span>Специальность</span>
-					<select
-						className="dente-input"
-						value={editForm.specialty || "universal"}
-						onChange={(e) =>
+				<DenteInput
+					label="Название"
+					type="text"
+					value={editForm.title || ""}
+					onChange={(e) =>
+						setEditForm((prev) => ({ ...prev, title: e.target.value }))
+					}
+				/>
+				<DenteSelect
+					label="Специальность"
+					value={editForm.specialty || "universal"}
+					onChange={(val) => {
+						const parsed = dentalSpecialtySchema.safeParse(val);
+						if (parsed.success) {
 							setEditForm((prev) => ({
 								...prev,
-								specialty: e.target.value as ProtocolTemplate["specialty"],
-							}))
+								specialty: parsed.data,
+							}));
 						}
-					>
-						{Object.entries((specialtyLabels ?? {}) as Record<string, string>).map(
-							([key, label]) => (
-								<option key={key} value={key}>
-									{label}
-								</option>
-							),
-						)}
-					</select>
-				</label>
-				<label className="dente-label">
-					<span>Причина визита (по умолчанию)</span>
-					<input
-						type="text"
-						className="dente-input"
-						value={editForm.visitReason || ""}
-						onChange={(e) =>
-							setEditForm((prev) => ({
-								...prev,
-								visitReason: e.target.value,
-							}))
-						}
-					/>
-				</label>
-				<label className="dente-label">
+					}}
+					options={Object.entries(specialtyLabels ?? {}).map(([key, label]) => ({
+						value: key,
+						label,
+					}))}
+				/>
+				<DenteInput
+					label="Причина визита (по умолчанию)"
+					type="text"
+					value={editForm.visitReason || ""}
+					onChange={(e) =>
+						setEditForm((prev) => ({
+							...prev,
+							visitReason: e.target.value,
+						}))
+					}
+				/>
+				<div className="dente-label">
 					<span>Длительность (мин)</span>
 					<div className="space-y-1.5">
-						<input
+						<DenteInput
 							type="number"
-							className="dente-input"
 							value={editForm.defaultDurationMinutes || 30}
 							onChange={(e) =>
 								setEditForm((prev) => ({
@@ -139,7 +128,7 @@ export const SettingsProtocolsEditForm: React.FC<
 							))}
 						</div>
 					</div>
-				</label>
+				</div>
 			</div>
 
 			<div style={{ marginTop: "1rem" }} className="space-y-4">
@@ -209,8 +198,7 @@ export const SettingsProtocolsEditForm: React.FC<
 							))}
 						</div>
 					</div>
-					<textarea
-						className="dente-input"
+					<DenteTextarea
 						rows={3}
 						value={editForm.complaintPrompt || ""}
 						onChange={(e) =>
@@ -223,10 +211,9 @@ export const SettingsProtocolsEditForm: React.FC<
 				</label>
 
 				{/* Шаблон объективного статуса */}
-				<label className="dente-label">
-					<span>Шаблон объективного статуса</span>
-					<textarea
-						className="dente-input"
+				<div className="dente-label">
+					<DenteTextarea
+						label="Шаблон объективного статуса"
 						rows={3}
 						value={editForm.objectiveTemplate || ""}
 						onChange={(e) =>
@@ -236,10 +223,10 @@ export const SettingsProtocolsEditForm: React.FC<
 							}))
 						}
 					/>
-				</label>
+				</div>
 
 				{/* Шаблон плана лечения с быстрыми блоками */}
-				<label className="dente-label">
+				<div className="dente-label">
 					<div className="flex items-center justify-between flex-wrap gap-1 mb-1">
 						<span>Шаблон плана лечения и манипуляций</span>
 						<span className="text-[11px] text-[var(--muted)]">
@@ -263,8 +250,7 @@ export const SettingsProtocolsEditForm: React.FC<
 							</DenteButton>
 						))}
 					</div>
-					<textarea
-						className="dente-input"
+					<DenteTextarea
 						rows={4}
 						value={editForm.treatmentPlanTemplate || ""}
 						onChange={(e) =>
@@ -274,7 +260,7 @@ export const SettingsProtocolsEditForm: React.FC<
 							}))
 						}
 					/>
-				</label>
+				</div>
 			</div>
 
 			<div className="mt-8 flex gap-4">

@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteSelect } from "../../ui";
 import { MigrationMappingPanel } from "../migration/MigrationMappingPanel";
 import {
 	MIGRATION_FIELD_TARGETS,
@@ -70,31 +71,25 @@ export function MigrationColumnMapperStep({
 						{csvHeaders.map((header) => {
 							const currentTarget = columnMap[header] ?? "ignore";
 							return (
-								<label
+								<div
 									key={header}
 									className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-1.5"
 								>
-									<span className="text-xs font-bold text-[var(--ink)] truncate" title={header}>
-										{header}
-									</span>
-									<select
+									<DenteSelect
+										label={header}
 										value={currentTarget}
-										onChange={(e) => {
-											if (isMigrationFieldTarget(e.target.value)) {
-												onColumnTargetChange(header, e.target.value);
+										onChange={(val) => {
+											if (isMigrationFieldTarget(val)) {
+												onColumnTargetChange(header, val);
 											}
 										}}
-										className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer"
-										data-testid={`column-map-select-${header}`}
-									>
-										{MIGRATION_FIELD_TARGETS.map((item) => (
-											<option key={item.target} value={item.target}>
-												{item.label}
-												{item.required ? " *" : ""}
-											</option>
-										))}
-									</select>
-								</label>
+										testId={`column-map-select-${header}`}
+										options={MIGRATION_FIELD_TARGETS.map((item) => ({
+											value: item.target,
+											label: `${item.label}${item.required ? " *" : ""}`,
+										}))}
+									/>
+								</div>
 							);
 						})}
 					</div>

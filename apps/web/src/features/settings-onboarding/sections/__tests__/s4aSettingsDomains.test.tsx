@@ -28,8 +28,8 @@ import { SettingsSectionContent } from "../../shell/SettingsSectionContent";
 const NOOP = () => {};
 
 describe("Horizon S4-A Behavioral Suite (Domains 1-5 & Toxicity Purge)", () => {
-	it("1. GranularRoleMatrixView renders all 12 roles, 3 presets, and individual overrides without teal-soft/bg-white", () => {
-		assert.equal(ALL_TWELVE_ROLES.length, 12);
+	it("1. GranularRoleMatrixView renders all 13 roles (12 clinical/admin + system_admin), 3 presets, and individual overrides without teal-soft/bg-white", () => {
+		assert.equal(ALL_TWELVE_ROLES.length, 13);
 		assert.equal(RBAC_PRESET_DEFINITIONS.length, 3);
 
 		const html = renderToStaticMarkup(
@@ -37,7 +37,7 @@ describe("Horizon S4-A Behavioral Suite (Domains 1-5 & Toxicity Purge)", () => {
 		);
 		assert.ok(html.includes('data-testid="all-12-roles-panel"'));
 		assert.ok(html.includes('data-testid="role-matrix-tab-marketer"'));
-		assert.ok(html.includes('data-testid="role-matrix-tab-lab_technician"'));
+		assert.ok(html.includes('data-testid="role-matrix-tab-dental_technician"'));
 		assert.ok(html.includes('data-testid="role-matrix-tab-system_admin"'));
 		assert.ok(html.includes('data-testid="rbac-preset-doctor_autonomy"'));
 		assert.ok(html.includes('data-testid="rbac-preset-clinic_standard"'));

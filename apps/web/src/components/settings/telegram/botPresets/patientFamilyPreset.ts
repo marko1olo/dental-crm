@@ -15,7 +15,7 @@ export const familyPreset: BotPreset = {
 		{ command: "help", description: "Справка и контакты" },
 	],
 	icon: "Users",
-	badge: "Забота & Семья",
+	badge: "Забота о семье",
 	targetAudience: "Семейные клиники, детское отделение, адаптационный прием",
 	description: "Внимательный тон, кнопка CITO для экстренной помощи, памятки родителям и семейные программы.",
 	tone: "caring",
@@ -41,7 +41,7 @@ export const familyPreset: BotPreset = {
 			buttons: [
 				[{ text: "Экстренная помощь CITO (острая боль)", action: "screen:cito_pain", isDanger: true }],
 				[{ text: "Записаться на семейный осмотр", action: "screen:appointment", isPrimary: true }],
-				[{ text: "Детское отделение & Адаптация", action: "screen:kids" }, { text: "Прейскурант и семейные программы", action: "screen:prices" }],
+				[{ text: "Детское отделение и адаптация", action: "screen:kids" }, { text: "Прейскурант и семейные программы", action: "screen:prices" }],
 				[{ text: "Как к нам добраться", action: "screen:location" }, { text: "Вопрос дежурному врачу", action: "screen:doctor_chat" }],
 			],
 		},

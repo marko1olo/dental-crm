@@ -20,7 +20,6 @@ import { SettingsDirtySaveBar } from "./SettingsDirtySaveBar.js";
 import { SettingsScopeSelector } from "./SettingsScopeSelector.js";
 import { SettingsSearchBar } from "./SettingsSearchBar.js";
 import { SettingsSectionContent } from "./SettingsSectionContent.js";
-import { ProgressiveSetupChecklistWidget } from "../onboarding/ProgressiveSetupChecklistWidget.js";
 import {
 	SETTINGS_MOBILE_SUMMARY_BY_ID,
 	canRoleOpenSettingsSection,
@@ -42,6 +41,32 @@ export interface SettingsWorkspaceShellProps {
 }
 
 const SETTING_FOCUS_HIGHLIGHT_DURATION_MS = 2_000;
+
+const SETTINGS_MOBILE_TITLE_BY_ID: Readonly<Partial<Record<SettingsSectionId, string>>> = {
+	profile: "Профиль",
+	clinic: "Клиника",
+	team: "Команда",
+	finance: "Финансы",
+	clinical: "Медкарта",
+	hardware: "Оборудование",
+	integrations: "Каналы связи",
+	ai: "Ассистент",
+	data: "Данные и копии",
+	it_admin: "ИТ-консоль",
+};
+
+const SETTINGS_DESKTOP_NAV_LABEL_BY_ID: Readonly<Partial<Record<SettingsSectionId, string>>> = {
+	profile: "Профиль и вход",
+	clinic: "Клиника",
+	team: "Команда и права",
+	clinical: "Медкарта и прайс",
+	finance: "Финансы и касса",
+	hardware: "Оборудование",
+	integrations: "Каналы связи",
+	ai: "ИИ и голос",
+	data: "Данные и копии",
+	it_admin: "ИТ-консоль",
+};
 
 export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	activeStaffUser,
@@ -268,12 +293,14 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 						await settingsV2.rollbackBatch(batchId);
 					}}
 					showItAdminMeta={Boolean(showItAdmin && canUseItAdmin)}
+					fieldErrors={settingsV2.fieldErrors}
 				/>
 			) : null}
 
 			<SettingsDirtySaveBar
 				dirtyCount={settingsV2.dirtyCount}
 				isSaving={settingsV2.isSaving}
+				saveError={settingsV2.saveError}
 				onSave={settingsV2.saveDraftChanges}
 				onDiscard={settingsV2.discardDraftChanges}
 			/>
@@ -286,23 +313,24 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				id="settings"
 				aria-label="Настройки клиники"
 				data-testid="settings-view"
-				className="settings-zone w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] pb-28"
+				className={`dente-settings-shell border-0 w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] ${mobileShowDetail ? "pb-8" : "pb-24"}`}
 			>
 				{mobileShowDetail && activeMeta ? (
-					<div className="flex flex-col w-full min-w-0">
-						<div className="sticky top-0 z-30 bg-[var(--paper)] border-b border-[var(--line)] px-3 py-2 flex items-center justify-between gap-2">
+					<div className="flex flex-col w-full min-w-0" data-settings-mobile-detail="true">
+						<div className="sticky top-0 z-30 bg-[var(--paper)] border-b border-[var(--line)] px-2 py-0 min-h-[44px] flex items-center justify-between gap-1.5">
 							<DenteButton
 								type="button"
 								variant="ghost"
 								size="md"
 								onClick={() => setMobileShowDetail(false)}
 								data-testid="btn-mobile-settings-back"
+								className="min-h-[44px] min-w-[44px] px-2.5 shrink-0"
 								leftIcon={<ChevronLeft className="w-4 h-4 shrink-0" />}
 							>
 								Назад
 							</DenteButton>
-							<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] flex-1 text-center">
-								{activeMeta.titleRu}
+							<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] flex-1 min-w-0 truncate text-center">
+								{SETTINGS_MOBILE_TITLE_BY_ID[activeMeta.id] ?? activeMeta.titleRu}
 							</h2>
 							<DenteButton
 								type="button"
@@ -316,7 +344,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								<span>С ИИ</span>
 							</DenteButton>
 						</div>
-						<div className="p-3 space-y-4 min-w-0">{sectionBody}</div>
+						<div className="px-3 py-2.5 space-y-3 min-w-0">{sectionBody}</div>
 					</div>
 				) : (
 					<div className="p-2.5 space-y-2.5" data-testid="mobile-settings-grouped-list">
@@ -352,12 +380,13 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 							{visibleSections.map((sec) => {
 								const Icon = sec.icon;
 								return (
-									<button
+									<DenteButton
 										key={sec.id}
 										type="button"
+										variant="ghost"
 										onClick={() => selectSection(sec.id)}
 										data-testid={`mobile-settings-row-${sec.id}`}
-										className="w-full min-h-[52px] px-3.5 py-2 border-0 bg-transparent flex items-center justify-between gap-2.5 text-left cursor-pointer hover:bg-[var(--paper-soft)] transition-colors"
+										className="w-full min-h-[52px] h-auto px-3.5 py-2 rounded-none border-0 bg-transparent flex items-center justify-between gap-2.5 text-left hover:bg-[var(--paper-soft)]"
 									>
 										<div className="flex items-center gap-2.5 min-w-0 flex-1">
 											<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
@@ -376,7 +405,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 											className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
 											aria-hidden="true"
 										/>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -404,7 +433,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 										</DenteBadge>
 									}
 								>
-									Режим ИТ-специалиста
+									ИТ-консоль
 								</DenteButton>
 							</div>
 						) : null}
@@ -419,20 +448,17 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			id="settings"
 			aria-label="Настройки клиники"
 			data-testid="settings-view"
-			className="settings-zone panel flex flex-col w-full min-w-0 max-w-[100vw] h-[calc(100dvh-118px)] min-h-[520px] !overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] p-5 pb-4"
+			className="dente-settings-shell border-0 flex flex-col w-full min-w-0 max-w-[100vw] h-[calc(100dvh-118px)] min-h-[520px] !overflow-hidden rounded-2xl bg-[var(--paper)] text-[var(--ink)] px-3.5 py-2.5 shadow-xs"
 		>
-			<header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-5 border-b border-[var(--line)] w-full min-w-0">
-				<div className="flex items-center gap-3 min-w-0 flex-1">
-					<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+			<header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2 mb-2.5 border-b border-[var(--line)] w-full min-w-0">
+				<div className="flex items-center gap-2.5 min-w-0 flex-1">
+					<div className="w-8 h-8 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
 						<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
-						<h1 className="m-0 text-xl font-semibold text-[var(--ink)]">
+						<h1 className="m-0 text-lg font-semibold leading-tight text-[var(--ink)]">
 							Настройки клиники
 						</h1>
-						<p className="m-0 text-xs text-[var(--ink-muted)] leading-5">
-							{activeMeta?.descriptionRu ?? "Единый центр конфигурации"}
-						</p>
 					</div>
 				</div>
 
@@ -461,14 +487,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				</div>
 			</header>
 
-			<div className="shrink-0">
-				<ProgressiveSetupChecklistWidget
-					variant="settings"
-					role={activeStaffUser?.role}
-				/>
-			</div>
-
-			<div className="grid grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)] gap-6 items-stretch flex-1 min-h-0 overflow-hidden">
+			<div className="grid grid-cols-1 md:grid-cols-[172px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0 overflow-hidden">
 				<aside
 					className="flex flex-col gap-1 min-w-0 h-full overflow-y-auto pr-1 pb-8"
 					aria-label="Разделы настроек"
@@ -484,12 +503,12 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									role="tab"
 									aria-selected={isSelected}
 									variant={isSelected ? "secondary" : "ghost"}
-									size="md"
+									size="sm"
 									fullWidth
 									onClick={() => selectSection(sec.id)}
 									data-testid={`settings-nav-${sec.id}`}
 									className={[
-										"justify-start",
+										"justify-start px-2.5 h-[34px] min-h-[34px] text-[13px]",
 										isSelected
 											? "border-[var(--primary)] bg-[var(--paper-soft)] font-semibold text-[var(--ink)]"
 											: "",
@@ -502,7 +521,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 										/>
 									}
 								>
-									{sec.titleRu}
+									{SETTINGS_DESKTOP_NAV_LABEL_BY_ID[sec.id] ?? sec.titleRu}
 								</DenteButton>
 							);
 						})}
@@ -531,7 +550,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									</DenteBadge>
 								}
 							>
-								Режим ИТ-специалиста
+								ИТ-консоль
 							</DenteButton>
 						</div>
 					) : null}

@@ -5,11 +5,10 @@
  * Layer 5: Canonical Facade & Orchestrator strictly <= 80 lines following Mandate 8b.
  */
 
-import React, { useId, useRef } from "react";
-import { createPortal } from "react-dom";
+import React from "react";
 import type { DoctorCbctDefaultSettings } from "../radiology/cbctLutMath";
+import { DenteBadge, ResponsiveModalSurface } from "../ui";
 import { DoctorCbctModalFooter } from "./cbct/DoctorCbctModalFooter";
-import { DoctorCbctModalHeader } from "./cbct/DoctorCbctModalHeader";
 import { DoctorCbctPreviewCanvas } from "./cbct/DoctorCbctPreviewCanvas";
 import { DoctorCbctSlidersColumn } from "./cbct/DoctorCbctSlidersColumn";
 import { useDoctorCbctModalState } from "./cbct/useDoctorCbctModalState";
@@ -22,51 +21,71 @@ export interface DoctorCbctSettingsModalProps {
 }
 
 export function DoctorCbctSettingsModal({ isOpen, onClose, onSaved }: DoctorCbctSettingsModalProps) {
-	const titleId = useId();
-	const modalRef = useRef<HTMLDivElement>(null);
 	const s = useDoctorCbctModalState(isOpen, onClose, onSaved);
 
-	if (!isOpen || typeof document === "undefined") return null;
-
-	return createPortal(
-		<div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-xs animate-in fade-in duration-150 cbct-dark-cockpit" data-cbct-cockpit="true" data-theme="dark" style={{ colorScheme: "dark" }} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={modalRef}>
-			<div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[#090d16] text-slate-100 border border-slate-700/80 shadow-2xl overflow-hidden cbct-dark-cockpit" data-cbct-cockpit="true">
-				<DoctorCbctModalHeader titleId={titleId} isCanonical={s.isCanonical} onClose={onClose} />
-				<div className="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-					<DoctorCbctPreviewCanvas
-						previewTab={s.previewTab}
-						onSelectTab={s.setPreviewTab}
-						volume={s.volume}
-						isLoading={s.isLoading}
-						loadStatus={s.loadStatus}
-						axialCanvasRef={s.axialCanvasRef}
-						panoCanvasRef={s.panoCanvasRef}
-						onAxialWheel={s.handleAxialWheel}
-						sliceZIndex={s.sliceZIndex}
-						onSliceZChange={s.setSliceZIndex}
-						mprThicknessMm={s.mprThicknessMm}
-						panoThicknessMm={s.panoThicknessMm}
-						onApplyPreset={(ww, wl, g, air) => { s.setWindowWidth(ww); s.setWindowLevel(wl); s.setGamma(g); s.setAirCutoffHU(air); }}
-					/>
-					<DoctorCbctSlidersColumn
-						windowWidth={s.windowWidth}
-						onWindowWidthChange={s.setWindowWidth}
-						windowLevel={s.windowLevel}
-						onWindowLevelChange={s.setWindowLevel}
-						gamma={s.gamma}
-						onGammaChange={s.setGamma}
-						airCutoffHU={s.airCutoffHU}
-						onAirCutoffChange={s.setAirCutoffHU}
-						mprThicknessMm={s.mprThicknessMm}
-						onMprThicknessChange={s.setMprThicknessMm}
-						panoThicknessMm={s.panoThicknessMm}
-						onPanoThicknessChange={s.setPanoThicknessMm}
-					/>
-				</div>
-				<DoctorCbctModalFooter onResetCanonical={s.handleResetCanonical} onClose={onClose} onSaveDefaults={s.handleSaveDefaults} />
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Интерактивный тюнер КЛКТ"
+			subtitle="Калибровка резкости и контраста срезов для всех КТ-исследований клиники"
+			size="xl"
+			testId="doctor-cbct-settings-modal"
+			headerActions={
+				<DenteBadge tone={s.isCanonical ? "success" : "accent"}>
+					{s.isCanonical ? "Канон (4025/525)" : "Персональный профиль"}
+				</DenteBadge>
+			}
+			footer={
+				<DoctorCbctModalFooter
+					onResetCanonical={s.handleResetCanonical}
+					onClose={onClose}
+					onSaveDefaults={s.handleSaveDefaults}
+				/>
+			}
+		>
+			<div
+				className="p-4 sm:p-5 rounded-xl bg-[#090d16] text-slate-100 border border-slate-700/80 grid grid-cols-1 lg:grid-cols-12 gap-5 cbct-dark-cockpit"
+				data-cbct-cockpit="true"
+				data-theme="dark"
+				style={{ colorScheme: "dark" }}
+			>
+				<DoctorCbctPreviewCanvas
+					previewTab={s.previewTab}
+					onSelectTab={s.setPreviewTab}
+					volume={s.volume}
+					isLoading={s.isLoading}
+					loadStatus={s.loadStatus}
+					axialCanvasRef={s.axialCanvasRef}
+					panoCanvasRef={s.panoCanvasRef}
+					onAxialWheel={s.handleAxialWheel}
+					sliceZIndex={s.sliceZIndex}
+					onSliceZChange={s.setSliceZIndex}
+					mprThicknessMm={s.mprThicknessMm}
+					panoThicknessMm={s.panoThicknessMm}
+					onApplyPreset={(ww, wl, g, air) => {
+						s.setWindowWidth(ww);
+						s.setWindowLevel(wl);
+						s.setGamma(g);
+						s.setAirCutoffHU(air);
+					}}
+				/>
+				<DoctorCbctSlidersColumn
+					windowWidth={s.windowWidth}
+					onWindowWidthChange={s.setWindowWidth}
+					windowLevel={s.windowLevel}
+					onWindowLevelChange={s.setWindowLevel}
+					gamma={s.gamma}
+					onGammaChange={s.setGamma}
+					airCutoffHU={s.airCutoffHU}
+					onAirCutoffChange={s.setAirCutoffHU}
+					mprThicknessMm={s.mprThicknessMm}
+					onMprThicknessChange={s.setMprThicknessMm}
+					panoThicknessMm={s.panoThicknessMm}
+					onPanoThicknessChange={s.setPanoThicknessMm}
+				/>
 			</div>
-		</div>,
-		document.body,
+		</ResponsiveModalSurface>
 	);
 }
 

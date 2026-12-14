@@ -13,21 +13,22 @@ import {
 	DenteCard,
 	DenteEmptyState,
 	DenteInput,
+	DenteSelect,
 	ResponsiveModalSurface,
 } from "../../../../components/ui/index.js";
-import { generateUuidV7 } from "../../../../components/warranty/warrantyIdUtils";
-import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	getDenteAuthHeaders,
-	hasAuthenticatedSession,
-} from "../../../../lib/denteRequestHeaders";
+import { hasAuthenticatedSession } from "../../../../lib/denteRequestHeaders";
 import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
 	useClinicQuery,
 } from "../../../../lib/query/index.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	fetchResolvedSettingsMapApi,
+	readSettingsErrorMessage,
+	saveClinicBranchApi,
+	saveSettingsBatchItemsApi,
+} from "../../../../services/settingsApi";
 
 const branchItemSchema = z.object({
 	id: z.string(),
@@ -151,24 +152,10 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 		setIsLoadingBranchOverrides(true);
 
 		try {
-			const res = await fetch(
-				`/api/settings/v2/resolved?branchId=${encodeURIComponent(branch.id)}&keys=${encodeURIComponent("clinic.legal.kpp,clinic.legal.medical_license_number")}`,
-				{ headers: getDenteAuthHeaders() },
+			const resolvedMap = await fetchResolvedSettingsMapApi(
+				["clinic.legal.kpp", "clinic.legal.medical_license_number"],
+				branch.id,
 			);
-			if (!res.ok) {
-				clientLogger.warn(
-					`[BranchesCrud] Failed to load branch overrides (${res.status})`,
-					{ branchId: branch.id, status: res.status },
-					{ module: "BranchesCrudCard" },
-				);
-				return;
-			}
-			const raw: unknown = await res.json();
-			const payload = unwrapApiEnvelope(raw);
-			const resolvedMap =
-				typeof payload === "object" && payload !== null
-					? Reflect.get(payload, "resolved")
-					: null;
 			setForm((prev) => ({
 				...prev,
 				kpp: extractResolvedString(resolvedMap, "clinic.legal.kpp"),
@@ -218,38 +205,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 				timezone: form.timezone || "Europe/Moscow",
 			};
 
-			const targetUrl = editingBranch
-				? `/api/branches/${encodeURIComponent(editingBranch.id)}`
-				: "/api/branches";
-			const method = editingBranch ? "PATCH" : "POST";
-
-			const res = await fetch(targetUrl, {
-				method,
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify(branchBody),
-			});
-
-			let parsed: unknown = null;
-			try {
-				parsed = await res.json();
-			} catch (jsonErr) {
-				clientLogger.warn("[BranchesCrud] Invalid branch JSON response", jsonErr, {
-					module: "BranchesCrudCard",
-				});
-			}
-
-			if (!res.ok) {
-				showToast(
-					extractServerError(unwrapApiEnvelope(parsed), "Не удалось сохранить филиал"),
-					"error",
-				);
-				return;
-			}
-
-			const outer = unwrapApiEnvelope(parsed);
+			const outer = await saveClinicBranchApi(editingBranch?.id, branchBody);
 			const savedId =
 				editingBranch?.id ??
 				(typeof outer === "object" &&
@@ -259,59 +215,49 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 					: null);
 
 			if (savedId) {
-				const overrideItems: Array<{
-					scopeType: "branch";
-					scopeId: string;
-					key: string;
-					value: unknown;
-				}> = [
-					{
-						scopeType: "branch",
-						scopeId: savedId,
-						key: "clinic.general.branch_name",
-						value: trimmedName,
-					},
-					{
-						scopeType: "branch",
-						scopeId: savedId,
-						key: "localization.timezone",
-						value: form.timezone || "Europe/Moscow",
-					},
-					{
-						scopeType: "branch",
-						scopeId: savedId,
-						key: "clinic.legal.kpp",
-						value: form.kpp.trim(),
-					},
-					{
-						scopeType: "branch",
-						scopeId: savedId,
-						key: "clinic.legal.medical_license_number",
-						value: form.medicalLicenseNumber.trim(),
-					},
-				];
-
-				const batchRes = await fetch("/api/settings/v2/batch", {
-					method: "PUT",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						items: overrideItems,
-						changeSource: "ui",
-						reason: editingBranch ? "branch_update" : "branch_create",
-					}),
-				});
-
-				if (!batchRes.ok) {
+				try {
+					await saveSettingsBatchItemsApi(
+						[
+							{
+								scopeType: "branch",
+								scopeId: savedId,
+								key: "clinic.general.branch_name",
+								value: trimmedName,
+							},
+							{
+								scopeType: "branch",
+								scopeId: savedId,
+								key: "localization.timezone",
+								value: form.timezone || "Europe/Moscow",
+							},
+							{
+								scopeType: "branch",
+								scopeId: savedId,
+								key: "clinic.legal.kpp",
+								value: form.kpp.trim(),
+							},
+							{
+								scopeType: "branch",
+								scopeId: savedId,
+								key: "clinic.legal.medical_license_number",
+								value: form.medicalLicenseNumber.trim(),
+							},
+						],
+						editingBranch ? "branch_update" : "branch_create",
+					);
+				} catch (batchErr) {
+					clientLogger.warn(
+						"[BranchesCrud] Branch saved, but legal overrides batch failed",
+						batchErr,
+						{ module: "BranchesCrudCard", branchId: savedId },
+					);
 					showToast(
-						"Филиал сохранён, но реквизиты (КПП/лицензия) не обновились",
+						readSettingsErrorMessage(
+							batchErr,
+							"Филиал сохранён, но реквизиты (КПП/лицензия) не обновились",
+						),
 						"warning",
 					);
-				} else {
-					const batchJson: unknown = await batchRes.json();
-					unwrapApiEnvelope(batchJson);
 				}
 			}
 
@@ -378,7 +324,9 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 				</div>
 			) : branches.length === 0 ? (
 				<DenteEmptyState
-					icon={<Building2 className="w-10 h-10" />}
+					compact
+					className="border-0 bg-transparent py-3"
+					icon={<Building2 className="w-7 h-7" />}
 					title="Филиалы ещё не добавлены"
 					description="Добавьте первый филиал или клинику для привязки кресел, отдельного КПП и медицинской лицензии."
 					actionLabel="Добавить филиал"
@@ -473,23 +421,13 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 							placeholder="+7 (495) 000-00-00"
 							data-testid="input-branch-phone"
 						/>
-						<label className="block space-y-1.5 text-xs font-medium text-[var(--ink)]">
-							<span>Часовой пояс</span>
-							<select
-								value={form.timezone}
-								onChange={(e) =>
-									setForm((p) => ({ ...p, timezone: e.target.value }))
-								}
-								className="w-full h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-								data-testid="select-branch-timezone"
-							>
-								{TIMEZONE_OPTIONS.map((tz) => (
-									<option key={tz.value} value={tz.value}>
-										{tz.label}
-									</option>
-								))}
-							</select>
-						</label>
+						<DenteSelect
+							label="Часовой пояс"
+							testId="select-branch-timezone"
+							value={form.timezone}
+							onChange={(val) => setForm((p) => ({ ...p, timezone: val }))}
+							options={TIMEZONE_OPTIONS}
+						/>
 					</div>
 
 					<div className="pt-2 border-t border-[var(--line)] space-y-3">

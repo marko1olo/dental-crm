@@ -9,7 +9,13 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { PriceListMappingDiffView } from "../../catalog/mappingDiff/PriceListMappingDiffView";
-import { DenteButton } from "../../ui";
+import {
+	DenteButton,
+	DenteFileDropzone,
+	DenteSelect,
+	DenteTextarea,
+	ResponsiveModalSurface,
+} from "../../ui";
 import type { PriceImportModalProps } from "./types";
 
 export function PriceImportModal({
@@ -102,73 +108,50 @@ export function PriceImportModal({
 							<span className="text-xs text-[var(--muted)] hidden sm:inline shrink-0">
 								Стратегия:
 							</span>
-							<select
+							<DenteSelect
 								value={scannerCollisionStrategy}
-								onChange={(e) =>
-									setScannerCollisionStrategy(
-										e.target.value as PricelistCollisionStrategy,
-									)
-								}
-								className="h-8 px-2 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] font-medium focus:outline-none focus:border-[var(--teal)] w-full sm:w-auto max-w-full sm:max-w-xs truncate cursor-pointer"
-								title="Стратегия сопоставления с существующим прейскурантом"
-							>
-								<option value="update_existing">
-									Обновить существующие и добавить новые
-								</option>
-								<option value="skip_duplicates">Пропускать дубликаты</option>
-								<option value="create_new">Создавать как новые позиции</option>
-							</select>
+								onChange={(val) => {
+									if (
+										val === "update_existing" ||
+										val === "skip_duplicates" ||
+										val === "create_new"
+									) {
+										setScannerCollisionStrategy(val);
+									}
+								}}
+								ariaLabel="Стратегия сопоставления с существующим прейскурантом"
+								testId="pricelist-collision-strategy-select"
+								options={[
+									{
+										value: "update_existing",
+										label: "Обновить существующие и добавить новые",
+									},
+									{
+										value: "skip_duplicates",
+										label: "Пропускать дубликаты",
+									},
+									{
+										value: "create_new",
+										label: "Создавать как новые позиции",
+									},
+								]}
+							/>
 						</div>
 					</div>
 
 					{/* Dropzone area or Textarea */}
 					{scannerMode === "file" ? (
 						<div className="flex flex-col gap-2">
-							<div
-								className={`pricelist-dropzone ${scannerDragOver ? "pricelist-dropzone-active" : ""}`}
-								onDragOver={(e) => {
-									e.preventDefault();
-									setScannerDragOver(true);
-								}}
-								onDragLeave={(e) => {
-									e.preventDefault();
-									setScannerDragOver(false);
-								}}
-								onDrop={(e) => {
-									e.preventDefault();
-									setScannerDragOver(false);
-									const file = e.dataTransfer.files[0];
+							<DenteFileDropzone
+								accept=".xlsx,.xls,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+								onFilesSelected={(files) => {
+									const file = files[0];
 									if (file) onProcessScannerFile(file);
 								}}
-								onClick={() => nativeFileInputRef.current?.click()}
-								role="button"
-								tabIndex={0}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" || e.key === " ")
-										nativeFileInputRef.current?.click();
-								}}
-								style={{ minHeight: "120px", padding: "16px" }}
-							>
-								<input
-									type="file"
-									ref={nativeFileInputRef}
-									accept=".xlsx,.xls,.ods,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-									className="hidden"
-									onChange={(e) => {
-										const file = e.target.files?.[0];
-										if (file) onProcessScannerFile(file);
-									}}
-								/>
-								<div className="dropzone-placeholder">
-									<UploadCloud size={30} className="text-[var(--teal)] mb-1" />
-									<p style={{ fontWeight: 600, fontSize: "13px", margin: "2px 0" }}>
-										Перетащите сюда файл прейскуранта или нажмите для выбора
-									</p>
-									<span style={{ fontSize: "12px", color: "var(--muted)" }}>
-										Поддерживаются книги Excel (.xlsx, .xls) и файлы CSV (.csv) [ Название | Цена ]
-									</span>
-								</div>
-							</div>
+								title="Перетащите сюда файл прейскуранта или нажмите для выбора"
+								description="Поддерживаются книги Excel (.xlsx, .xls) и файлы CSV (.csv) [ Название | Цена ]"
+								selectLabel="Выбрать файл"
+							/>
 
 							{scannerFile && (
 								<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col sm:flex-row items-center justify-between gap-2.5">
@@ -225,13 +208,13 @@ export function PriceImportModal({
 						</div>
 					) : (
 						<div className="flex flex-col gap-2">
-							<textarea
+							<DenteTextarea
 								data-testid="native-pricelist-text-input"
 								rows={4}
 								value={scannerText}
 								onChange={(e) => setScannerText(e.target.value)}
 								placeholder="Вставьте сюда строки прейскуранта клиники (например: 'Пломба световая 4500' или 'Удаление зуба сложное 6000')..."
-								className="w-full p-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] font-mono placeholder:font-sans focus:outline-none focus:border-[var(--teal)]"
+								className="font-mono text-xs placeholder:font-sans"
 							/>
 							<div className="flex items-center justify-end gap-2">
 								<DenteButton
@@ -288,79 +271,24 @@ export function PriceImportModal({
 			)}
 
 			{/* Dual-Pane Mapping Diff Modal (Mandates 8c, 8d, 8e & 8p) */}
-			{isMappingDiffOpen && (
-				<div
-					role="dialog"
-					aria-modal="true"
-					className="premium-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
-				>
-					<div
-						style={{
-							background: "var(--paper)",
-							borderRadius: "12px",
-							width: "96vw",
-							maxWidth: "1440px",
-							height: "92vh",
-							maxHeight: "920px",
-							display: "flex",
-							flexDirection: "column",
-							overflow: "hidden",
-							boxShadow: "0 24px 48px rgba(0,0,0,0.35)",
-							border: "1px solid var(--line)",
-						}}
-					>
-						<div
-							style={{
-								padding: "12px 20px",
-								borderBottom: "1px solid var(--line)",
-								display: "flex",
-								justifyContent: "space-between",
-								alignItems: "center",
-								background: "var(--paper-strong)",
-							}}
-						>
-							<div
-								style={{ display: "flex", alignItems: "center", gap: "10px" }}
-							>
-								<Sparkles size={18} className="text-[var(--teal)]" />
-								<h3
-									style={{
-										margin: 0,
-										fontSize: "15px",
-										fontWeight: 700,
-										color: "var(--ink)",
-									}}
-								>
-									Предпросмотр и проверка строк прейскуранта
-								</h3>
-							</div>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={onCloseMappingDiff}
-								title="Закрыть окно сопоставления"
-								aria-label="Закрыть окно сопоставления"
-							>
-								<X size={18} />
-							</DenteButton>
-						</div>
-
-						<div style={{ flex: 1, overflow: "hidden" }}>
-							<PriceListMappingDiffView
-								items={mappingDiffItems}
-								onItemsChange={(updated) =>
-									setMappingDiffItems([...updated])
-								}
-								onApply={handleCommitPricelistDiff}
-								onCancel={onCloseMappingDiff}
-								existingCatalog={existingCatalogReferences}
-								isLoading={isCommittingImport}
-							/>
-						</div>
-					</div>
+			<ResponsiveModalSurface
+				open={isMappingDiffOpen}
+				onClose={onCloseMappingDiff}
+				title="Предпросмотр и проверка строк прейскуранта"
+				size="studio"
+				testId="price-mapping-diff-modal"
+			>
+				<div className="h-[72dvh] overflow-hidden">
+					<PriceListMappingDiffView
+						items={mappingDiffItems}
+						onItemsChange={(updated) => setMappingDiffItems([...updated])}
+						onApply={handleCommitPricelistDiff}
+						onCancel={onCloseMappingDiff}
+						existingCatalog={existingCatalogReferences}
+						isLoading={isCommittingImport}
+					/>
 				</div>
-			)}
+			</ResponsiveModalSurface>
 		</>
 	);
 }

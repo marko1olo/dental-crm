@@ -180,15 +180,13 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 		}
 	};
 
-	const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
-		if (!file) return;
+	const processBackupFile = (file: File) => {
 		setImportFileName(file.name);
 		setInspectError(null);
 		setDryRunResult(null);
 		const reader = new FileReader();
 		reader.onload = (event) => {
-			const text = event.target?.result as string;
+			const text = typeof event.target?.result === "string" ? event.target.result : "";
 			setImportRawText(text);
 			const validation = inspectDenteBackup(text);
 			if (validation.valid && validation.header) {
@@ -198,6 +196,12 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 			}
 		};
 		reader.readAsText(file, "UTF-8");
+	};
+
+	const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		if (!file) return;
+		processBackupFile(file);
 	};
 
 	const executeDryRun = (rawText: string, pass?: string) => {
@@ -353,7 +357,7 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 			)}
 
 			{activeSection === "restore" && (
-				<OfflineBackupRestoreSection fileInputRef={fileInputRef} handleFileSelect={handleFileSelect} importFileName={importFileName} inspectError={inspectError} dryRunResult={dryRunResult} importRawText={importRawText} importPassphrase={importPassphrase} showImportPassphrase={showImportPassphrase} setShowImportPassphrase={setShowImportPassphrase} handlePassphraseChangeForDryRun={(p) => { setImportPassphrase(p); if (importRawText) executeDryRun(importRawText, p); }} executeDryRun={executeDryRun} isExecutingDryRun={isExecutingDryRun} handleRestore={handleRestore} isImporting={isImporting} restoreError={restoreError} lastRestoreResult={lastRestoreResult} />
+				<OfflineBackupRestoreSection fileInputRef={fileInputRef} handleFileSelect={handleFileSelect} onFileSelected={processBackupFile} importFileName={importFileName} inspectError={inspectError} dryRunResult={dryRunResult} importRawText={importRawText} importPassphrase={importPassphrase} showImportPassphrase={showImportPassphrase} setShowImportPassphrase={setShowImportPassphrase} handlePassphraseChangeForDryRun={(p) => { setImportPassphrase(p); if (importRawText) executeDryRun(importRawText, p); }} executeDryRun={executeDryRun} isExecutingDryRun={isExecutingDryRun} handleRestore={handleRestore} isImporting={isImporting} restoreError={restoreError} lastRestoreResult={lastRestoreResult} />
 			)}
 
 			{activeSection === "snapshots" && (

@@ -10,6 +10,7 @@
 
 import React from "react";
 import { User, FileText, CheckCircle2, X, AlertCircle, Lock } from "lucide-react";
+import { DenteInput, DenteTextarea } from "../ui";
 import type {
 	validateStaffSnils,
 	validateStaffInn,
@@ -89,9 +90,9 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 				</h4>
 
 				<div className="staff-profile-form-group">
-					<label htmlFor="staff-fullname">ФИО сотрудника *</label>
-					<input
+					<DenteInput
 						id="staff-fullname"
+						label="ФИО сотрудника *"
 						type="text"
 						value={fullName}
 						onChange={(e) => setFullName(e.target.value)}
@@ -101,26 +102,22 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 				</div>
 
 				<div className="grid grid-cols-2 gap-2">
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-phone">Телефон</label>
-						<input
-							id="staff-phone"
-							type="tel"
-							value={phone}
-							onChange={(e) => setPhone(e.target.value)}
-							placeholder="+7 (999) 000-00-00"
-						/>
-					</div>
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-email">Email (Логин)</label>
-						<input
-							id="staff-email"
-							type="email"
-							value={email}
-							onChange={(e) => setEmail(e.target.value)}
-							placeholder="doctor@clinic.ru"
-						/>
-					</div>
+					<DenteInput
+						id="staff-phone"
+						label="Телефон"
+						type="tel"
+						value={phone}
+						onChange={(e) => setPhone(e.target.value)}
+						placeholder="+7 (999) 000-00-00"
+					/>
+					<DenteInput
+						id="staff-email"
+						label="Email (Логин)"
+						type="email"
+						value={email}
+						onChange={(e) => setEmail(e.target.value)}
+						placeholder="doctor@clinic.ru"
+					/>
 				</div>
 			</section>
 
@@ -158,7 +155,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 							</span>
 						)}
 					</label>
-					<input
+					<DenteInput
 						id="staff-snils"
 						type="text"
 						value={snils}
@@ -194,7 +191,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 							</span>
 						)}
 					</label>
-					<input
+					<DenteInput
 						id="staff-inn"
 						type="text"
 						value={inn}
@@ -206,27 +203,21 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 
 				{/* Медкнижка ЛМК */}
 				<div className="grid grid-cols-2 gap-2">
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-medbook">№ Медкнижки (ЛМК)</label>
-						<input
-							id="staff-medbook"
-							type="text"
-							value={medicalBookNumber}
-							onChange={(e) => setMedicalBookNumber(e.target.value)}
-							placeholder="ЛМК-000000"
-						/>
-					</div>
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-medbook-date">Медосмотр до</label>
-						<input
-							id="staff-medbook-date"
-							type="date"
-							value={medicalBookCheckupDate}
-							onChange={(e) =>
-								setMedicalBookCheckupDate(e.target.value)
-							}
-						/>
-					</div>
+					<DenteInput
+						id="staff-medbook"
+						label="№ Медкнижки (ЛМК)"
+						type="text"
+						value={medicalBookNumber}
+						onChange={(e) => setMedicalBookNumber(e.target.value)}
+						placeholder="ЛМК-000000"
+					/>
+					<DenteInput
+						id="staff-medbook-date"
+						label="Медосмотр до"
+						type="date"
+						value={medicalBookCheckupDate}
+						onChange={(e) => setMedicalBookCheckupDate(e.target.value)}
+					/>
 				</div>
 
 				{medicalBookValidation && (
@@ -249,19 +240,13 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 				)}
 
 				{/* Периодическая аккредитация Минздрава */}
-				<div className="staff-profile-form-group">
-					<label htmlFor="staff-accreditation-date">
-						Дата аккредитации Минздрава РФ
-					</label>
-					<input
-						id="staff-accreditation-date"
-						type="date"
-						value={minzdravAccreditationDate}
-						onChange={(e) =>
-							setMinzdravAccreditationDate(e.target.value)
-						}
-					/>
-				</div>
+				<DenteInput
+					id="staff-accreditation-date"
+					label="Дата аккредитации Минздрава РФ"
+					type="date"
+					value={minzdravAccreditationDate}
+					onChange={(e) => setMinzdravAccreditationDate(e.target.value)}
+				/>
 
 				{accreditationValidation && (
 					<div
@@ -292,17 +277,13 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 					</span>
 				</h4>
 
-				<div className="staff-profile-form-group">
-					<label htmlFor="staff-clinical-notes">
-						Общие клинические заметки (видны администраторам)
-					</label>
-					<textarea
-						id="staff-clinical-notes"
-						value={clinicalNotes}
-						onChange={(e) => setClinicalNotes(e.target.value)}
-						placeholder="График стажировок, особенности ассистирования..."
-					/>
-				</div>
+				<DenteTextarea
+					id="staff-clinical-notes"
+					label="Общие клинические заметки (видны администраторам)"
+					value={clinicalNotes}
+					onChange={(e) => setClinicalNotes(e.target.value)}
+					placeholder="График стажировок, особенности ассистирования..."
+				/>
 
 				{canSeeManagementNotes ? (
 					<div className="staff-management-notes-box">
@@ -310,7 +291,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 							<Lock className="w-3.5 h-3.5" />
 							<span>Заметки руководства (Главврач / Директор)</span>
 						</div>
-						<textarea
+						<DenteTextarea
 							value={managementNotes}
 							onChange={(e) => setManagementNotes(e.target.value)}
 							placeholder="Конфиденциальные HR-заметки, испытательный срок, персональные условия..."

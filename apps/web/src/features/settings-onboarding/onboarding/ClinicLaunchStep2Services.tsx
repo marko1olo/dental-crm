@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { WEEKDAY_LABELS, kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import { Clock, CheckSquare, Square } from "lucide-react";
-import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteMoney, DenteSelect } from "../../../components/ui";
+import { DenteBadge, DenteButton, DenteCard, DenteCheckbox, DenteInput, DenteMoney, DenteSelect } from "../../../components/ui";
 import type { LaunchScaleMode, WizardEditableService, WizardScheduleDraft } from "./onboardingV2Types";
 
 export interface ClinicLaunchStep2ServicesProps {
@@ -162,25 +162,15 @@ export const ClinicLaunchStep2Services: React.FC<ClinicLaunchStep2ServicesProps>
 											: "border-[var(--line-subtle)] bg-[var(--paper-soft)]/60 opacity-75",
 									].join(" ")}
 								>
-									<label className="flex items-start gap-2.5 cursor-pointer min-w-0 flex-1">
-										<input
-											type="checkbox"
+									<div className="min-w-0 flex-1">
+										<DenteCheckbox
 											checked={svc.selected}
-											onChange={() => onToggleService(svc.code)}
-											className="mt-1 w-4 h-4 accent-[var(--primary)] shrink-0"
+											onCheckedChange={() => onToggleService(svc.code)}
 											aria-label={`Выбрать услугу ${svc.title}`}
+											label={svc.title}
+											description={`${CATEGORY_LABELS[svc.category]} · ${svc.durationMinutes} мин`}
 										/>
-										<div className="min-w-0 flex-1 space-y-0.5">
-											<div className="text-sm font-medium text-[var(--ink)] break-words">
-												{svc.title}
-											</div>
-											<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
-												<span>{CATEGORY_LABELS[svc.category]}</span>
-												<span>·</span>
-												<span>{svc.durationMinutes} мин</span>
-											</div>
-										</div>
-									</label>
+									</div>
 
 									<div className="flex items-center gap-2 shrink-0 sm:w-[175px] justify-end">
 										<DenteInput

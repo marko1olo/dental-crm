@@ -1,6 +1,6 @@
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import type React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 interface DoctorSnilsInputFormProps {
 	readonly snils: string;
@@ -30,13 +30,13 @@ export const DoctorSnilsInputForm: React.FC<DoctorSnilsInputFormProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2">
-				<input
+				<DenteInput
 					id="doctor-snils-input"
 					type="text"
 					value={snils}
 					onChange={(e) => setSnils(e.target.value)}
 					placeholder="000-000-000 00"
-					className="flex-1 text-xs px-2.5 py-1.5 h-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-colors"
+					containerClassName="flex-1"
 				/>
 				<DenteButton
 					type="button"

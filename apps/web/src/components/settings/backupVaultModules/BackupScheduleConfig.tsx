@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import React, { useState } from "react";
 import type { AutoBackupScheduleStatus } from "../../../services/offline/offlineBackupService";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export interface BackupScheduleConfigProps {
 	readonly schedulerStatus: AutoBackupScheduleStatus;
@@ -168,47 +168,32 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						</DenteButton>
 					</div>
 					{scheduleMode === "nightly" ? (
-						<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-							<span style={{ fontSize: "12px", color: "var(--muted)" }}>Время запуска:</span>
-							<input
+						<div className="flex items-center gap-2">
+							<span className="text-xs text-[var(--muted)] shrink-0">Время запуска:</span>
+							<DenteInput
 								type="time"
+								aria-label="Время запуска"
 								value={nightlyTime}
 								onChange={(e) => setNightlyTime(e.target.value)}
 								disabled={isRunning}
-								style={{
-									padding: "4px 8px",
-									borderRadius: "6px",
-									border: "1px solid var(--line)",
-									background: "var(--paper)",
-									color: "var(--ink)",
-									fontSize: "12px",
-								}}
 							/>
 						</div>
 					) : (
-						<select
-							value={schedulerIntervalMin}
-							onChange={(e) => setSchedulerIntervalMin(Number(e.target.value))}
+						<DenteSelect
+							ariaLabel="Интервал резервного копирования"
+							value={String(schedulerIntervalMin)}
+							onChange={(val) => setSchedulerIntervalMin(Number(val))}
 							disabled={isRunning}
-							style={{
-								width: "100%",
-								minHeight: "34px",
-								padding: "0 8px",
-								borderRadius: "6px",
-								border: "1px solid var(--line)",
-								background: "var(--paper)",
-								color: "var(--ink)",
-								fontSize: "12px",
-							}}
-						>
-							<option value={15}>Каждые 15 минут</option>
-							<option value={30}>Каждые 30 минут</option>
-							<option value={60}>Каждый 1 час (рекомендуется)</option>
-							<option value={180}>Каждые 3 часа</option>
-							<option value={360}>Каждые 6 часов</option>
-							<option value={720}>Каждые 12 часов</option>
-							<option value={1440}>1 раз в сутки (24 часа)</option>
-						</select>
+							options={[
+								{ value: "15", label: "Каждые 15 минут" },
+								{ value: "30", label: "Каждые 30 минут" },
+								{ value: "60", label: "Каждый 1 час (рекомендуется)" },
+								{ value: "180", label: "Каждые 3 часа" },
+								{ value: "360", label: "Каждые 6 часов" },
+								{ value: "720", label: "Каждые 12 часов" },
+								{ value: "1440", label: "1 раз в сутки (24 часа)" },
+							]}
+						/>
 					)}
 				</div>
 
@@ -235,29 +220,20 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						<ShieldCheck size={14} color="var(--teal)" />
 						<span>Хранение резервных копий</span>
 					</div>
-					<select
-						value={retentionDays}
-						onChange={(e) => setRetentionDays(Number(e.target.value))}
+					<DenteSelect
+						ariaLabel="Срок хранения резервных копий"
+						value={String(retentionDays)}
+						onChange={(val) => setRetentionDays(Number(val))}
 						disabled={isRunning}
-						style={{
-							width: "100%",
-							minHeight: "34px",
-							padding: "0 8px",
-							borderRadius: "6px",
-							border: "1px solid var(--line)",
-							background: "var(--paper)",
-							color: "var(--ink)",
-							fontSize: "12px",
-							marginBottom: "6px",
-						}}
-					>
-						<option value={7}>7 дней (быстрая ротация)</option>
-						<option value={14}>14 дней (2 недели)</option>
-						<option value={30}>30 дней (стандарт клиники РФ)</option>
-						<option value={60}>60 дней (2 месяца)</option>
-						<option value={90}>90 дней (квартальное хранение)</option>
-					</select>
-					<div style={{ fontSize: "11.5px", color: "var(--muted)" }}>
+						options={[
+							{ value: "7", label: "7 дней (быстрая ротация)" },
+							{ value: "14", label: "14 дней (2 недели)" },
+							{ value: "30", label: "30 дней (стандарт клиники РФ)" },
+							{ value: "60", label: "60 дней (2 месяца)" },
+							{ value: "90", label: "90 дней (квартальное хранение)" },
+						]}
+					/>
+					<div className="text-[11.5px] text-[var(--muted)] mt-1.5">
 						Слепки старше {retentionDays} дн. удаляются автоматически.
 					</div>
 				</div>

@@ -8,7 +8,7 @@ import {
 	RefreshCw,
 	WifiOff,
 } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import type { WabaTestResult } from "./types.js";
 
 export interface WhatsappCloudApiSectionProps {
@@ -49,11 +49,11 @@ export function WhatsappCloudApiSection({
 	return (
 		<div className="whatsapp-cloud-api-section">
 			<div className="form-group">
-				<label htmlFor="wa-phone-number-id">Phone Number ID</label>
-				<input
+				<DenteInput
 					id="wa-phone-number-id"
+					label="ID номера телефона"
 					type="text"
-					placeholder="Из Meta Business Console → WhatsApp → API Setup"
+					placeholder="Из Meta Business Console"
 					value={phoneNumberIdDraft}
 					onChange={(e) => onPhoneNumberIdChange(e.target.value)}
 					autoComplete="off"
@@ -62,12 +62,12 @@ export function WhatsappCloudApiSection({
 
 			<div className="form-group">
 				<label htmlFor="wa-access-token">
-					Access Token{" "}
+					Токен доступа{" "}
 					{hasToken && (
 						<span className="token-set-badge">установлен</span>
 					)}
 				</label>
-				<input
+				<DenteInput
 					id="wa-access-token"
 					type="password"
 					placeholder={
@@ -82,9 +82,9 @@ export function WhatsappCloudApiSection({
 			</div>
 
 			<div className="form-group">
-				<label htmlFor="wa-account-id">WABA Account ID</label>
-				<input
+				<DenteInput
 					id="wa-account-id"
+					label="ID аккаунта WABA"
 					type="text"
 					placeholder="ID аккаунта WhatsApp Business из Meta Business Suite"
 					value={wabaAccountIdDraft}
@@ -95,9 +95,9 @@ export function WhatsappCloudApiSection({
 			</div>
 
 			<div className="form-group">
-				<label htmlFor="wa-verify-token">Webhook Verify Token</label>
-				<input
+				<DenteInput
 					id="wa-verify-token"
+					label="Проверочный токен уведомлений"
 					type="text"
 					placeholder="Любая строка — вставьте то же значение в Meta Console"
 					value={webhookVerifyTokenDraft}

@@ -28,7 +28,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteCheckbox, DenteSelect, DenteSwitch } from "../ui";
 
 export interface ReminderCadenceSettings {
 	remind24hEnabled: boolean;
@@ -165,46 +165,41 @@ export const ReminderCadenceConfigPanel: React.FC = () => {
 						</div>
 					</div>
 
-					<label className="relative inline-flex items-center cursor-pointer shrink-0">
-						<input
-							type="checkbox"
-							checked={settings.remind24hEnabled}
-							onChange={(e) => updateSetting("remind24hEnabled", e.target.checked)}
-							className="sr-only peer"
-						/>
-						<div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-teal-600" />
-					</label>
+					<DenteSwitch
+						checked={settings.remind24hEnabled}
+						onCheckedChange={(checked) => updateSetting("remind24hEnabled", checked)}
+						ariaLabel="Включить напоминание за 24 часа до приёма"
+					/>
 				</div>
 
 				{settings.remind24hEnabled && (
 					<div className="pt-2 border-t border-[var(--line)] grid grid-cols-1 sm:grid-cols-2 gap-3 pl-10 text-xs">
-						<label className="flex items-center gap-2 text-[var(--ink)] cursor-pointer">
-							<input
-								type="checkbox"
-								checked={settings.remind24hWithConfirmButton}
-								onChange={(e) => updateSetting("remind24hWithConfirmButton", e.target.checked)}
-								className="rounded text-teal-600 focus:ring-teal-500"
-							/>
-							<span>Интерактивная кнопка «Подтвердить визит»</span>
-						</label>
+						<DenteCheckbox
+							checked={settings.remind24hWithConfirmButton}
+							onCheckedChange={(checked) =>
+								updateSetting("remind24hWithConfirmButton", checked)
+							}
+							label="Интерактивная кнопка «Подтвердить визит»"
+						/>
 
-						<div className="flex items-center gap-2 text-[var(--ink)]">
-							<span className="text-[var(--muted)]">Приоритетный канал:</span>
-							<select
-								value={settings.remind24hChannelPriority}
-								onChange={(e) =>
-									updateSetting(
-										"remind24hChannelPriority",
-										e.target.value as ReminderCadenceSettings["remind24hChannelPriority"],
-									)
+						<DenteSelect
+							label="Приоритетный канал"
+							value={settings.remind24hChannelPriority}
+							onChange={(val) => {
+								if (
+									val === "whatsapp_first" ||
+									val === "telegram_first" ||
+									val === "sms_first"
+								) {
+									updateSetting("remind24hChannelPriority", val);
 								}
-								className="px-2 py-1 rounded border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] focus:outline-none"
-							>
-								<option value="whatsapp_first">WhatsApp → Telegram → SMS</option>
-								<option value="telegram_first">Telegram → WhatsApp → SMS</option>
-								<option value="sms_first">Только SMS (прямой шлюз)</option>
-							</select>
-						</div>
+							}}
+							options={[
+								{ value: "whatsapp_first", label: "WhatsApp → Telegram → SMS" },
+								{ value: "telegram_first", label: "Telegram → WhatsApp → SMS" },
+								{ value: "sms_first", label: "Только SMS (прямой шлюз)" },
+							]}
+						/>
 
 						<p className="sm:col-span-2 text-[11px] text-[var(--muted)] m-0">
 							При нажатии пациентом кнопки «Подтвердить» в мессенджере статус приёма в расписании администратора мгновенно меняется на «Подтверждён» со звуковым сигналом.
@@ -235,38 +230,30 @@ export const ReminderCadenceConfigPanel: React.FC = () => {
 						</div>
 					</div>
 
-					<label className="relative inline-flex items-center cursor-pointer shrink-0">
-						<input
-							type="checkbox"
-							checked={settings.remind2hEnabled}
-							onChange={(e) => updateSetting("remind2hEnabled", e.target.checked)}
-							className="sr-only peer"
-						/>
-						<div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-teal-600" />
-					</label>
+					<DenteSwitch
+						checked={settings.remind2hEnabled}
+						onCheckedChange={(checked) => updateSetting("remind2hEnabled", checked)}
+						ariaLabel="Включить напоминание за 2 часа до приёма"
+					/>
 				</div>
 
 				{settings.remind2hEnabled && (
 					<div className="pt-2 border-t border-[var(--line)] grid grid-cols-1 sm:grid-cols-2 gap-3 pl-10 text-xs">
-						<label className="flex items-center gap-2 text-[var(--ink)] cursor-pointer">
-							<input
-								type="checkbox"
-								checked={settings.remind2hIncludeGeolocation}
-								onChange={(e) => updateSetting("remind2hIncludeGeolocation", e.target.checked)}
-								className="rounded text-teal-600 focus:ring-teal-500"
-							/>
-							<span>Включать прямую ссылку на точку на Яндекс.Картах</span>
-						</label>
+						<DenteCheckbox
+							checked={settings.remind2hIncludeGeolocation}
+							onCheckedChange={(checked) =>
+								updateSetting("remind2hIncludeGeolocation", checked)
+							}
+							label="Включать прямую ссылку на точку на Яндекс.Картах"
+						/>
 
-						<label className="flex items-center gap-2 text-[var(--ink)] cursor-pointer">
-							<input
-								type="checkbox"
-								checked={settings.remind2hIncludePassportReminder}
-								onChange={(e) => updateSetting("remind2hIncludePassportReminder", e.target.checked)}
-								className="rounded text-teal-600 focus:ring-teal-500"
-							/>
-							<span>Напомнить взять паспорт для первичного договора</span>
-						</label>
+						<DenteCheckbox
+							checked={settings.remind2hIncludePassportReminder}
+							onCheckedChange={(checked) =>
+								updateSetting("remind2hIncludePassportReminder", checked)
+							}
+							label="Напомнить взять паспорт для первичного договора"
+						/>
 					</div>
 				)}
 			</div>
@@ -293,38 +280,30 @@ export const ReminderCadenceConfigPanel: React.FC = () => {
 						</div>
 					</div>
 
-					<label className="relative inline-flex items-center cursor-pointer shrink-0">
-						<input
-							type="checkbox"
-							checked={settings.postOp24hEnabled}
-							onChange={(e) => updateSetting("postOp24hEnabled", e.target.checked)}
-							className="sr-only peer"
-						/>
-						<div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-teal-600" />
-					</label>
+					<DenteSwitch
+						checked={settings.postOp24hEnabled}
+						onCheckedChange={(checked) => updateSetting("postOp24hEnabled", checked)}
+						ariaLabel="Включить контроль самочувствия через 24 часа после операции"
+					/>
 				</div>
 
 				{settings.postOp24hEnabled && (
 					<div className="pt-2 border-t border-[var(--line)] grid grid-cols-1 sm:grid-cols-2 gap-3 pl-10 text-xs">
-						<label className="flex items-center gap-2 text-[var(--ink)] cursor-pointer">
-							<input
-								type="checkbox"
-								checked={settings.postOp24hCheckupSomatic}
-								onChange={(e) => updateSetting("postOp24hCheckupSomatic", e.target.checked)}
-								className="rounded text-teal-600 focus:ring-teal-500"
-							/>
-							<span>Опрос самочувствия (при жалобе создаётся задача администратору)</span>
-						</label>
+						<DenteCheckbox
+							checked={settings.postOp24hCheckupSomatic}
+							onCheckedChange={(checked) =>
+								updateSetting("postOp24hCheckupSomatic", checked)
+							}
+							label="Опрос самочувствия (при жалобе создаётся задача администратору)"
+						/>
 
-						<label className="flex items-center gap-2 text-[var(--ink)] cursor-pointer">
-							<input
-								type="checkbox"
-								checked={settings.postOp24hEmergencyPhoneLink}
-								onChange={(e) => updateSetting("postOp24hEmergencyPhoneLink", e.target.checked)}
-								className="rounded text-teal-600 focus:ring-teal-500"
-							/>
-							<span>Кнопка экстренного звонка дежурному врачу</span>
-						</label>
+						<DenteCheckbox
+							checked={settings.postOp24hEmergencyPhoneLink}
+							onCheckedChange={(checked) =>
+								updateSetting("postOp24hEmergencyPhoneLink", checked)
+							}
+							label="Кнопка экстренного звонка дежурному врачу"
+						/>
 					</div>
 				)}
 			</div>
@@ -339,29 +318,27 @@ export const ReminderCadenceConfigPanel: React.FC = () => {
 					Если сообщение в WhatsApp или Telegram не прочитано пациентом в течение{" "}
 					<span className="font-semibold text-[var(--ink)]">{settings.fallbackSmsDelayMinutes} минут</span>, система автоматически отправляет краткое SMS-уведомление через резервный шлюз.
 				</p>
-				<div className="flex items-center gap-4 text-xs pt-1">
-					<label className="flex items-center gap-2 text-[var(--ink)] cursor-pointer">
-						<input
-							type="checkbox"
-							checked={settings.fallbackToSmsIfUnread}
-							onChange={(e) => updateSetting("fallbackToSmsIfUnread", e.target.checked)}
-							className="rounded text-teal-600 focus:ring-teal-500"
-						/>
-						<span>Включить резервную отправку по SMS</span>
-					</label>
+				<div className="flex items-center flex-wrap gap-4 text-xs pt-1">
+					<DenteCheckbox
+						checked={settings.fallbackToSmsIfUnread}
+						onCheckedChange={(checked) => updateSetting("fallbackToSmsIfUnread", checked)}
+						label="Включить резервную отправку по SMS"
+					/>
 
 					{settings.fallbackToSmsIfUnread && (
 						<div className="flex items-center gap-1.5 text-[var(--ink)]">
-							<span className="text-[var(--muted)]">Таймаут:</span>
-							<select
-								value={settings.fallbackSmsDelayMinutes}
-								onChange={(e) => updateSetting("fallbackSmsDelayMinutes", Number(e.target.value))}
-								className="px-2 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:outline-none"
-							>
-								<option value={30}>30 минут</option>
-								<option value={60}>60 минут (рекомендуется)</option>
-								<option value={120}>2 часа</option>
-							</select>
+							<DenteSelect
+								label="Таймаут"
+								value={String(settings.fallbackSmsDelayMinutes)}
+								onChange={(val) =>
+									updateSetting("fallbackSmsDelayMinutes", Number(val) || 60)
+								}
+								options={[
+									{ value: "30", label: "30 минут" },
+									{ value: "60", label: "60 минут (рекомендуется)" },
+									{ value: "120", label: "2 часа" },
+								]}
+							/>
 						</div>
 					)}
 				</div>

@@ -214,21 +214,23 @@ export const MessageTemplatesPanel: React.FC = () => {
 												: "border-[var(--line)] bg-[var(--paper-soft)]",
 										].join(" ")}
 									>
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											multiline={true}
 											onClick={() => handleSelectTemplate(tpl)}
-											className="text-left flex-1 min-w-0 cursor-pointer"
+											className="h-auto w-full p-0 text-left flex-1 min-w-0 justify-start"
 										>
-											<div className="flex items-center gap-2">
+											<span className="flex items-center gap-2">
 												<span className="text-sm font-semibold text-[var(--ink)] truncate">
 													{tpl.title}
 												</span>
 												<DenteBadge tone="neutral">{tpl.channel}</DenteBadge>
-											</div>
-											<div className="text-xs text-[var(--ink-muted)] line-clamp-2 mt-1">
+											</span>
+											<span className="block text-xs font-normal text-[var(--ink-muted)] line-clamp-2 mt-1">
 												{tpl.templateText}
-											</div>
-										</button>
+											</span>
+										</DenteButton>
 										<DenteButton
 											type="button"
 											variant="ghost"

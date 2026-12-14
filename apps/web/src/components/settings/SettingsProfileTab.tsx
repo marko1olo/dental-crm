@@ -24,7 +24,7 @@ export function SettingsProfileTab({ props }: SettingsProfileTabProps) {
 	}
 
 	return (
-		<div className="settings-tab-pane animate-fade-in-up max-w-4xl w-full">
+		<div className="settings-tab-pane animate-fade-in-up w-full">
 			<div className="mb-6">
 				<h2 id="tabpanel-profile-title" className="text-lg md:text-xl font-bold text-[var(--ink)] tracking-tight m-0">
 					Мой профиль

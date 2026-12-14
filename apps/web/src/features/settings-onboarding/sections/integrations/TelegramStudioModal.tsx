@@ -135,24 +135,26 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 							{Object.values(CLINICAL_BOT_PRESETS).map((item) => {
 								const selected = item.id === presetId;
 								return (
-									<button
+									<DenteButton
 										key={item.id}
 										type="button"
+										variant="secondary"
+										multiline={true}
 										onClick={() => handleSelectPreset(item.id)}
 										className={[
-											"p-2.5 rounded-xl border text-left cursor-pointer transition-colors max-sm:min-h-[44px]",
+											"h-auto min-h-[44px] w-full p-2.5 rounded-xl text-left flex-col items-start",
 											selected
 												? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
-												: "border-[var(--line)] bg-[var(--paper)]",
+												: "bg-[var(--paper)]",
 										].join(" ")}
 									>
-										<div className="text-xs font-semibold text-[var(--ink)]">
+										<span className="block text-xs font-semibold text-[var(--ink)]">
 											{item.title}
-										</div>
-										<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+										</span>
+										<span className="block text-[11px] font-normal text-[var(--ink-muted)] mt-0.5">
 											{item.subtitle}
-										</div>
-									</button>
+										</span>
+									</DenteButton>
 								);
 							})}
 						</div>

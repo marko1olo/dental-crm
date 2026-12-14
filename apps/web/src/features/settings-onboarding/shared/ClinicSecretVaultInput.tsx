@@ -144,18 +144,21 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 						data-testid={`secret-vault-input-${secretKey}`}
 						className="pr-11 max-sm:min-h-[44px]"
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setIsRevealed((prev) => !prev)}
 						aria-label={isRevealed ? "Скрыть вводимый ключ" : "Показать вводимый ключ"}
-						className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 max-sm:w-10 max-sm:h-10 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					>
-						{isRevealed ? (
-							<EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-						) : (
-							<Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
-						)}
-					</button>
+						className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 max-sm:w-10 max-sm:h-10"
+						leftIcon={
+							isRevealed ? (
+								<EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+							) : (
+								<Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+							)
+						}
+					/>
 				</div>
 
 				<div className="flex items-center gap-2 shrink-0">

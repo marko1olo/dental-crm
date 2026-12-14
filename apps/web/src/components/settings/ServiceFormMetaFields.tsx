@@ -1,6 +1,7 @@
 import type React from "react";
 import { CheckCircle2, ReceiptText } from "lucide-react";
 import type { DentalSpecialty, ServiceCategory } from "@dental/shared";
+import { DenteCheckbox, DenteSelect } from "../ui";
 
 export interface ServiceFormState {
 	title: string;
@@ -37,70 +38,67 @@ export const ServiceFormMetaFields: React.FC<ServiceFormMetaFieldsProps> = ({
 		<>
 			<div className="staff-form-grid">
 				<div className="staff-form-group">
-					<label htmlFor="service-category-select">Категория</label>
-					<select
+					<DenteSelect
 						id="service-category-select"
+						label="Категория"
 						value={editServiceForm.category}
-						onChange={(e) =>
-							setEditServiceForm((prev) => ({
-								...prev,
-								category: e.target.value as ServiceCategory,
-							}))
-						}
-					>
-						{Object.entries(serviceCategoryLabels).map(([key, label]) => (
-							<option key={key} value={key}>
-								{label}
-							</option>
-						))}
-					</select>
+						onChange={(val) => {
+							if (val in serviceCategoryLabels) {
+								setEditServiceForm((prev) => ({
+									...prev,
+									category: val as ServiceCategory,
+								}));
+							}
+						}}
+						options={Object.entries(serviceCategoryLabels).map(([key, label]) => ({
+							value: key,
+							label,
+						}))}
+					/>
 				</div>
 				<div className="staff-form-group">
-					<label htmlFor="service-specialty-select">
-						Специализация врача
-					</label>
-					<select
+					<DenteSelect
 						id="service-specialty-select"
+						label="Специализация врача"
 						value={editServiceForm.specialty}
-						onChange={(e) =>
-							setEditServiceForm((prev) => ({
-								...prev,
-								specialty: e.target.value as DentalSpecialty,
-							}))
-						}
-					>
-						{Object.entries(specialtyLabels).map(([key, label]) => (
-							<option key={key} value={key}>
-								{label}
-							</option>
-						))}
-					</select>
+						onChange={(val) => {
+							if (val in specialtyLabels) {
+								setEditServiceForm((prev) => ({
+									...prev,
+									specialty: val as DentalSpecialty,
+								}));
+							}
+						}}
+						options={Object.entries(specialtyLabels).map(([key, label]) => ({
+							value: key,
+							label,
+						}))}
+					/>
 				</div>
 			</div>
 
 			<div className="staff-form-grid">
 				<div className="staff-form-group">
-					<label htmlFor="service-duration-select">
-						Длительность (мин)
-					</label>
-					<select
+					<DenteSelect
 						id="service-duration-select"
-						value={editServiceForm.durationMinutes}
-						onChange={(e) =>
+						label="Длительность (мин)"
+						value={String(editServiceForm.durationMinutes)}
+						onChange={(val) =>
 							setEditServiceForm((prev) => ({
 								...prev,
-								durationMinutes: Number.parseInt(e.target.value, 10),
+								durationMinutes: Number.parseInt(val, 10) || 30,
 							}))
 						}
-					>
-						<option value={15}>15 минут</option>
-						<option value={30}>30 минут</option>
-						<option value={45}>45 минут</option>
-						<option value={60}>1 час</option>
-						<option value={90}>1.5 часа</option>
-						<option value={120}>2 часа</option>
-						<option value={180}>3 часа</option>
-					</select>
+						options={[
+							{ value: "15", label: "15 минут" },
+							{ value: "30", label: "30 минут" },
+							{ value: "45", label: "45 минут" },
+							{ value: "60", label: "1 час" },
+							{ value: "90", label: "1.5 часа" },
+							{ value: "120", label: "2 часа" },
+							{ value: "180", label: "3 часа" },
+						]}
+					/>
 				</div>
 				<div className="staff-form-group">
 					<label htmlFor="service-tax-status">Налогообложение (НДС)</label>
@@ -115,44 +113,42 @@ export const ServiceFormMetaFields: React.FC<ServiceFormMetaFieldsProps> = ({
 			</div>
 
 			<div className="permissions-box" style={{ marginTop: "8px" }}>
-				<label className="permission-toggle">
-					<input
-						type="checkbox"
-						checked={editServiceForm.taxDeductible}
-						onChange={(e) =>
-							setEditServiceForm((prev) => ({
-								...prev,
-								taxDeductible: e.target.checked,
-							}))
-						}
-					/>
-					<span className="flex items-center gap-1.5">
-						<ReceiptText
-							size={14}
-							className="text-amber-600 dark:text-amber-400 shrink-0"
-						/>{" "}
-						Учитывать в справках на налоговый вычет
-					</span>
-				</label>
-				<label className="permission-toggle">
-					<input
-						type="checkbox"
-						checked={editServiceForm.active}
-						onChange={(e) =>
-							setEditServiceForm((prev) => ({
-								...prev,
-								active: e.target.checked,
-							}))
-						}
-					/>
-					<span className="flex items-center gap-1.5">
-						<CheckCircle2
-							size={14}
-							className="text-emerald-600 dark:text-emerald-400 shrink-0"
-						/>{" "}
-						Услуга активна (доступна для записи)
-					</span>
-				</label>
+				<DenteCheckbox
+					checked={editServiceForm.taxDeductible}
+					onCheckedChange={(checked) =>
+						setEditServiceForm((prev) => ({
+							...prev,
+							taxDeductible: checked,
+						}))
+					}
+					label={
+						<span className="flex items-center gap-1.5">
+							<ReceiptText
+								size={14}
+								className="text-amber-600 dark:text-amber-400 shrink-0"
+							/>{" "}
+							Учитывать в справках на налоговый вычет
+						</span>
+					}
+				/>
+				<DenteCheckbox
+					checked={editServiceForm.active}
+					onCheckedChange={(checked) =>
+						setEditServiceForm((prev) => ({
+							...prev,
+							active: checked,
+						}))
+					}
+					label={
+						<span className="flex items-center gap-1.5">
+							<CheckCircle2
+								size={14}
+								className="text-emerald-600 dark:text-emerald-400 shrink-0"
+							/>{" "}
+							Услуга активна (доступна для записи)
+						</span>
+					}
+				/>
 			</div>
 		</>
 	);

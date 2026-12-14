@@ -1,6 +1,6 @@
 import type { MprWindowPreset } from "@dental/shared";
 import { History, RefreshCw, RotateCcw } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSlider } from "../../../ui";
 import type { DicomMprControlPanelProps, InputChangeEvent } from "./types";
 
 export function DicomMprControlPanel({
@@ -98,21 +98,16 @@ export function DicomMprControlPanel({
 					</DenteButton>
 				))}
 			</div>
-			<label>
-				Угол оси: {mprAxisDeg}°
-				<input
-					aria-valuetext={mprAxisRangeValue}
-					disabled={!mprControlsReady}
-					min={mprAxisBounds?.min ?? -45}
-					max={mprAxisBounds?.max ?? 45}
-					step="1"
-					type="range"
-					value={mprAxisDeg}
-					onChange={(event: InputChangeEvent) =>
-						setMprAxisDeg(clampMprAxisDeg(Number(event.target.value)))
-					}
-				/>
-			</label>
+			<DenteSlider
+				label={`Угол оси: ${mprAxisDeg}°`}
+				disabled={!mprControlsReady}
+				min={mprAxisBounds?.min ?? -45}
+				max={mprAxisBounds?.max ?? 45}
+				step={1}
+				value={mprAxisDeg}
+				showValueBadge={false}
+				onChange={(val) => setMprAxisDeg(clampMprAxisDeg(val))}
+			/>
 			<div
 				role="toolbar"
 				className="mpr-stepper-row"
@@ -154,21 +149,16 @@ export function DicomMprControlPanel({
 					</DenteButton>
 				))}
 			</div>
-			<label>
-				Толщина слоя: {mprSlabMm} мм
-				<input
-					aria-valuetext={mprSlabRangeValue}
-					disabled={!mprControlsReady}
-					min={mprSlabBounds?.min ?? 1}
-					max={mprSlabBounds?.max ?? 30}
-					step="1"
-					type="range"
-					value={mprSlabMm}
-					onChange={(event: InputChangeEvent) =>
-						setMprSlabMm(clampMprSlabMm(Number(event.target.value)))
-					}
-				/>
-			</label>
+			<DenteSlider
+				label={`Толщина слоя: ${mprSlabMm} мм`}
+				disabled={!mprControlsReady}
+				min={mprSlabBounds?.min ?? 1}
+				max={mprSlabBounds?.max ?? 30}
+				step={1}
+				value={mprSlabMm}
+				showValueBadge={false}
+				onChange={(val) => setMprSlabMm(clampMprSlabMm(val))}
+			/>
 			<div
 				role="toolbar"
 				className="mpr-stepper-row"
@@ -223,82 +213,68 @@ export function DicomMprControlPanel({
 				
 				</DenteButton>
 			</div>
-			<label>
-				Положение среза: {mprSliceLabel}
-				<input
-					disabled={!mprControlsReady || mprSliceMaxIndex <= 0}
-					min="0"
-					max={mprSliceMaxIndex}
-					step="1"
-					type="range"
-					value={mprSafeSliceIndex}
-					aria-valuetext={mprSliceRangeValue}
-					onChange={(event: InputChangeEvent) =>
-						setMprSliceIndex(
-							clampMprSliceIndex(
-								Number(event.target.value),
-								mprSliceMaxIndex,
-							),
-						)
-					}
-				/>
-			</label>
+			<DenteSlider
+				label={`Положение среза: ${mprSliceLabel ?? mprSafeSliceIndex + 1}`}
+				disabled={!mprControlsReady || mprSliceMaxIndex <= 0}
+				min={0}
+				max={mprSliceMaxIndex}
+				step={1}
+				value={mprSafeSliceIndex}
+				showValueBadge={false}
+				onChange={(val) =>
+					setMprSliceIndex(clampMprSliceIndex(val, mprSliceMaxIndex))
+				}
+			/>
 			<div
 				role="toolbar"
 				className="mpr-manual-grid"
 				data-testid="ct-mpr-manual-inputs"
 				aria-label="Точные числовые настройки КТ-срезов"
 			>
-				<label>
-					Угол, °
-					<input
-						disabled={!mprControlsReady}
-						inputMode="numeric"
-						max={mprAxisBounds?.max ?? 45}
-						min={mprAxisBounds?.min ?? -45}
-						step="1"
-						type="number"
-						value={mprAxisDeg}
-						onChange={(event: InputChangeEvent) =>
-							setMprAxisDeg(clampMprAxisDeg(Number(event.target.value)))
-						}
-					/>
-				</label>
-				<label>
-					Слой, мм
-					<input
-						disabled={!mprControlsReady}
-						inputMode="numeric"
-						max={mprSlabBounds?.max ?? 30}
-						min={mprSlabBounds?.min ?? 1}
-						step="1"
-						type="number"
-						value={mprSlabMm}
-						onChange={(event: InputChangeEvent) =>
-							setMprSlabMm(clampMprSlabMm(Number(event.target.value)))
-						}
-					/>
-				</label>
-				<label>
-					Срез
-					<input
-						disabled={!mprControlsReady || mprSliceMaxIndex <= 0}
-						inputMode="numeric"
-						max={mprSliceMaxIndex + 1}
-						min="1"
-						step="1"
-						type="number"
-						value={mprSafeSliceIndex + 1}
-						onChange={(event: InputChangeEvent) =>
-							setMprSliceIndex(
-								clampMprSliceIndex(
-									Number(event.target.value) - 1,
-									mprSliceMaxIndex,
-								),
-							)
-						}
-					/>
-				</label>
+				<DenteInput
+					label="Угол, °"
+					disabled={!mprControlsReady}
+					inputMode="numeric"
+					max={mprAxisBounds?.max ?? 45}
+					min={mprAxisBounds?.min ?? -45}
+					step="1"
+					type="number"
+					value={mprAxisDeg}
+					onChange={(event: InputChangeEvent) =>
+						setMprAxisDeg(clampMprAxisDeg(Number(event.target.value)))
+					}
+				/>
+				<DenteInput
+					label="Слой, мм"
+					disabled={!mprControlsReady}
+					inputMode="numeric"
+					max={mprSlabBounds?.max ?? 30}
+					min={mprSlabBounds?.min ?? 1}
+					step="1"
+					type="number"
+					value={mprSlabMm}
+					onChange={(event: InputChangeEvent) =>
+						setMprSlabMm(clampMprSlabMm(Number(event.target.value)))
+					}
+				/>
+				<DenteInput
+					label="Срез"
+					disabled={!mprControlsReady || mprSliceMaxIndex <= 0}
+					inputMode="numeric"
+					max={mprSliceMaxIndex + 1}
+					min="1"
+					step="1"
+					type="number"
+					value={mprSafeSliceIndex + 1}
+					onChange={(event: InputChangeEvent) =>
+						setMprSliceIndex(
+							clampMprSliceIndex(
+								Number(event.target.value) - 1,
+								mprSliceMaxIndex,
+							),
+						)
+					}
+				/>
 			</div>
 			<div
 				role="toolbar"
@@ -451,31 +427,19 @@ export function DicomMprControlPanel({
 					),
 				)}
 			</div>
-			<div className="mpr-check-row">
-				<label>
-					<input
-						checked={mprCrosshairEnabled}
-						disabled={!mprControlsReady}
-						type="checkbox"
-						className="toggle-switch"
-						onChange={(event: InputChangeEvent) =>
-							setMprCrosshairEnabled(event.target.checked)
-						}
-					/>
-					Синхронный курсор
-				</label>
-				<label>
-					<input
-						checked={mprLinkedPlanesEnabled}
-						disabled={!mprControlsReady}
-						type="checkbox"
-						className="toggle-switch"
-						onChange={(event: InputChangeEvent) =>
-							setMprLinkedPlanesEnabled(event.target.checked)
-						}
-					/>
-					Связанные плоскости
-				</label>
+			<div className="mpr-check-row flex flex-wrap gap-4">
+				<DenteCheckbox
+					checked={mprCrosshairEnabled}
+					disabled={!mprControlsReady}
+					onCheckedChange={setMprCrosshairEnabled}
+					label="Синхронный курсор"
+				/>
+				<DenteCheckbox
+					checked={mprLinkedPlanesEnabled}
+					disabled={!mprControlsReady}
+					onCheckedChange={setMprLinkedPlanesEnabled}
+					label="Связанные плоскости"
+				/>
 			</div>
 			{!mprControlsReady ? (
 				<p className="mpr-control-disabled-note" role="status">

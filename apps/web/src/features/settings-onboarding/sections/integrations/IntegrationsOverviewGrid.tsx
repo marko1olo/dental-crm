@@ -111,17 +111,19 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 					{channels.map((ch) => {
 						const isActive = activeChannel === ch.id;
 						return (
-							<button
+							<DenteButton
 								key={ch.id}
 								type="button"
+								variant="secondary"
+								multiline={true}
 								onClick={() => onSelectChannel(ch.id)}
 								data-testid={`channel-overview-tile-${ch.id}`}
 								className={[
-									"dente-channel-tile cursor-pointer",
+									"dente-channel-tile h-auto w-full text-left",
 									isActive ? "dente-channel-tile--active" : "",
 								].join(" ")}
 							>
-								<div className="flex items-center justify-between gap-2 w-full">
+								<span className="flex items-center justify-between gap-2 w-full">
 									<span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
 										{renderChannelIcon(ch.id)}
 										<span>{ch.label}</span>
@@ -132,11 +134,11 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 										) : null}
 										{ch.connected ? "Активен" : ch.configured ? "Требует проверки" : "Не настроен"}
 									</DenteBadge>
-								</div>
-								<span className="text-xs text-[var(--ink-muted)] line-clamp-2">
+								</span>
+								<span className="block mt-1.5 text-xs font-normal text-[var(--ink-muted)] line-clamp-2">
 									{ch.summary || "Нажмите для настройки подключения"}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

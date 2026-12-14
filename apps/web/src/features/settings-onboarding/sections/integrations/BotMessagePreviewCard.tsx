@@ -1,6 +1,6 @@
 import { Calendar, CheckCircle2, MapPin, MessageSquare, Stethoscope, User } from "lucide-react";
 import React, { useState } from "react";
-import { DenteBadge, DenteSegmented } from "../../../../components/ui";
+import { DenteBadge, DenteButton, DenteSegmented } from "../../../../components/ui";
 import type { BotPreset } from "./botPresets";
 
 export type BotChannelType = "telegram" | "vk" | "whatsapp" | "max";
@@ -106,15 +106,17 @@ export const BotMessagePreviewCard: React.FC<BotMessagePreviewCardProps> = ({
 			{scenario === "welcome" ? (
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
 					{preset.buttons.map((btn) => (
-						<button
+						<DenteButton
 							key={btn.label}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onButtonClick?.(btn.action)}
-							className="dente-bot-preview-action hover:border-[var(--primary)] cursor-pointer transition-colors"
+							className="dente-bot-preview-action hover:border-[var(--primary)]"
+							leftIcon={renderPreviewButtonIcon(btn.icon)}
 						>
-							{renderPreviewButtonIcon(btn.icon)}
-							<span>{btn.label}</span>
-						</button>
+							{btn.label}
+						</DenteButton>
 					))}
 				</div>
 			) : null}

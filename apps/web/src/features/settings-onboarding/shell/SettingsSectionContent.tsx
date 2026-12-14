@@ -2,7 +2,8 @@ import React from "react";
 import type { SettingDefinition, SettingScopeType, SettingsSectionId } from "@dental/shared/settings";
 import { ErrorBoundary } from "../../../components/ErrorBoundary";
 import { SettingsSourcesTab } from "../../../components/settings/SettingsSourcesTab";
-import { DenteSegmented } from "../../../components/ui/index.js";
+import { DenteSegmented, DenteSelect } from "../../../components/ui/index.js";
+import { useIsMobile } from "../../../hooks/useIsMobile";
 import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import type {
 	SettingsViewFeatureFlags,
@@ -48,6 +49,7 @@ export interface SettingsSectionContentProps {
 	readonly isRollingBack: boolean;
 	readonly onRollbackBatch: (batchId: string) => void | Promise<void>;
 	readonly showItAdminMeta: boolean;
+	readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
 }
 
 export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
@@ -69,7 +71,9 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	isRollingBack,
 	onRollbackBatch,
 	showItAdminMeta,
+	fieldErrors,
 }) => {
+	const isMobile = useIsMobile(768);
 	const subTabs = getVisibleSubTabsForSection(sectionId, visibility);
 	const resolvedSubTab = subTabs.some((t) => t.id === activeSubTab)
 		? activeSubTab
@@ -86,6 +90,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 			onResetToInherited={onResetRegistrySetting}
 			showItAdminMeta={showItAdminMeta}
 			keysFilter={keysFilter}
+			fieldErrors={fieldErrors}
 		/>
 	);
 
@@ -106,6 +111,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 						resolvedSubTab={resolvedSubTab}
 						settingsProps={settingsProps}
 						renderRegistryList={renderRegistryList}
+						isSoloDoctor={visibility.isSoloDoctor}
 					/>
 				);
 
@@ -234,38 +240,52 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 				: "Подразделы настроек";
 
 	return (
-		<div className="space-y-4 min-w-0" data-testid={`settings-section-${sectionId}`}>
+		<div className="space-y-2.5 min-w-0" data-testid={`settings-section-${sectionId}`}>
 			{subTabs.length > 1 ? (
-				<div
-					className={[
-						"max-w-full pb-0.5",
-						useGridMobileSubtabs ? "" : "dente-settings-subtabs-wrap",
-					]
-						.filter(Boolean)
-						.join(" ")}
-				>
-					<DenteSegmented
-						size="sm"
-						mobileLayout="default"
-						className={
-							useGridMobileSubtabs
-								? "max-md:flex max-md:w-full [&>[role=tab]]:max-md:flex-1 [&>[role=tab]]:max-md:px-1.5"
-								: "max-md:flex-wrap max-md:w-full"
-						}
-						ariaLabel={subTabsAriaLabel}
-						value={resolvedSubTab}
-						onChange={onSelectSubTab}
-						options={subTabs.map((t) => ({
-							value: t.id,
-							label: t.label,
-							shortLabel: t.shortLabel,
-							testId: `settings-subtab-${sectionId}-${t.id}`,
-						}))}
-					/>
-				</div>
+				isMobile ? (
+					<div className="w-full max-w-full pb-0.5">
+						<DenteSelect
+							ariaLabel={subTabsAriaLabel}
+							value={resolvedSubTab}
+							onChange={onSelectSubTab}
+							options={subTabs.map((t) => ({
+								value: t.id,
+								label: t.label,
+							}))}
+						/>
+					</div>
+				) : (
+					<div
+						className={[
+							"max-w-full pb-0.5",
+							useGridMobileSubtabs ? "" : "dente-settings-subtabs-wrap",
+						]
+							.filter(Boolean)
+							.join(" ")}
+					>
+						<DenteSegmented
+							size="sm"
+							mobileLayout="default"
+							className={
+								useGridMobileSubtabs
+									? "max-md:flex max-md:w-full [&>[role=tab]]:max-md:flex-1 [&>[role=tab]]:max-md:px-1.5"
+									: "max-md:flex-wrap max-md:w-full"
+							}
+							ariaLabel={subTabsAriaLabel}
+							value={resolvedSubTab}
+							onChange={onSelectSubTab}
+							options={subTabs.map((t) => ({
+								value: t.id,
+								label: t.label,
+								shortLabel: t.shortLabel,
+								testId: `settings-subtab-${sectionId}-${t.id}`,
+							}))}
+						/>
+					</div>
+				)
 			) : null}
 
-			<div className="min-w-0 space-y-6">{renderBody()}</div>
+			<div className="min-w-0 space-y-4">{renderBody()}</div>
 		</div>
 	);
 };

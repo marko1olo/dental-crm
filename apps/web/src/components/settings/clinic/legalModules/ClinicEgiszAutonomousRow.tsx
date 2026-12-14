@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck } from "lucide-react";
+import { DenteSwitch } from "../../../ui";
 import type { UpdateClinicProfileDraftFn } from "./clinicLegalTypes";
 
 interface ClinicEgiszAutonomousRowProps {
@@ -30,18 +31,16 @@ export const ClinicEgiszAutonomousRow: React.FC<ClinicEgiszAutonomousRowProps> =
 						Для соло-врачей и небольших клиник: все интеграционные проверки носят исключительно информационный характер. Сохранение приёма, печать протоколов и касса никогда не блокируются.
 					</p>
 				</div>
-				<label className="relative inline-flex items-center cursor-pointer shrink-0">
-					<input
-						type="checkbox"
-						data-testid="toggle-egisz-autonomous-mode"
+				<div className="shrink-0">
+					<DenteSwitch
+						testId="toggle-egisz-autonomous-mode"
 						checked={isAutonomousMode}
-						onChange={(e) =>
-							updateClinicProfileDraft("egiszAutonomousMode", e.target.checked)
+						onCheckedChange={(checked) =>
+							updateClinicProfileDraft("egiszAutonomousMode", checked)
 						}
-						className="sr-only peer"
+						ariaLabel="Автономный режим (без принудительной выгрузки в ЕГИСЗ)"
 					/>
-					<div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-neutral-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
-				</label>
+				</div>
 			</div>
 
 			{isAutonomousMode && (

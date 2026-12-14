@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteSlider } from "../../ui";
 
 interface DoctorCbctThicknessSlidersProps {
 	airCutoffHU: number;
@@ -21,9 +22,14 @@ export function DoctorCbctThicknessSliders({
 					<span>Отсечение воздуха</span>
 					<span className="font-mono text-teal-300">{airCutoffHU} HU</span>
 				</div>
-				<input
-					type="range" aria-label="Отсечение воздуха" min={-1000} max={0} step={25}
-					value={airCutoffHU} onChange={(e) => onAirCutoffChange(Number(e.target.value))} className="w-full cbct-slider cbct-slider--teal"
+				<DenteSlider
+					ariaLabel="Отсечение воздуха"
+					showValueBadge={false}
+					min={-1000}
+					max={0}
+					step={25}
+					value={airCutoffHU}
+					onChange={onAirCutoffChange}
 				/>
 			</div>
 			<div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
@@ -31,9 +37,14 @@ export function DoctorCbctThicknessSliders({
 					<span>Толщина MPR</span>
 					<span className="font-mono text-teal-300">{mprThicknessMm.toFixed(1)} мм</span>
 				</div>
-				<input
-					type="range" aria-label="Толщина MPR" min={0.5} max={10.0} step={0.5}
-					value={mprThicknessMm} onChange={(e) => onMprThicknessChange(Number(Number(e.target.value).toFixed(1)))} className="w-full cbct-slider cbct-slider--teal"
+				<DenteSlider
+					ariaLabel="Толщина MPR"
+					showValueBadge={false}
+					min={0.5}
+					max={10.0}
+					step={0.5}
+					value={mprThicknessMm}
+					onChange={(v) => onMprThicknessChange(Number(v.toFixed(1)))}
 				/>
 			</div>
 			<div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
@@ -41,9 +52,14 @@ export function DoctorCbctThicknessSliders({
 					<span>Слой ОПТГ</span>
 					<span className="font-mono text-teal-300">{panoThicknessMm.toFixed(1)} мм</span>
 				</div>
-				<input
-					type="range" aria-label="Слой ОПТГ" min={1.0} max={16.0} step={0.5}
-					value={panoThicknessMm} onChange={(e) => onPanoThicknessChange(Number(Number(e.target.value).toFixed(1)))} className="w-full cbct-slider cbct-slider--teal"
+				<DenteSlider
+					ariaLabel="Слой ОПТГ"
+					showValueBadge={false}
+					min={1.0}
+					max={16.0}
+					step={0.5}
+					value={panoThicknessMm}
+					onChange={(v) => onPanoThicknessChange(Number(v.toFixed(1)))}
 				/>
 			</div>
 		</div>

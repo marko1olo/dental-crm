@@ -19,14 +19,22 @@ import {
 	ShieldCheck,
 	UserCheck,
 } from "lucide-react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	readSettingsErrorMessage,
+	settingsMutateVoid,
+	settingsRequestRawResult,
+} from "../../../services/settingsApi";
 import { showToast } from "../../GlobalToast";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
-import { DenteBadge, DenteButton, DenteEmptyState, DenteVirtualTable } from "../../ui";
-
-function getAuthHeaders(): Record<string, string> {
-	return { "Content-Type": "application/json", ...getDenteAuthHeaders() };
-}
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCheckbox,
+	DenteEmptyState,
+	DenteInput,
+	DenteVirtualTable,
+} from "../../ui";
 
 export interface MedflexSettings {
 	id?: string;
@@ -83,35 +91,90 @@ export const MedflexSettingsTab: React.FC = () => {
 	const loadData = useCallback(async () => {
 		setIsLoading(true);
 		try {
-			const headers = getAuthHeaders();
-
 			// 1. Загрузка настроек
-			const settingsRes = await fetch("/api/integrations/medflex/settings", { headers });
+			const settingsRes = await settingsRequestRawResult(
+				"GET",
+				"/api/integrations/medflex/settings",
+			);
 			if (settingsRes.ok) {
-				const settingsJson = await settingsRes.json();
-				if (settingsJson.settings) {
-					setSettings(settingsJson.settings);
+				const rawSettings = isPlainRecord(settingsRes.data)
+					? settingsRes.data.settings
+					: null;
+				if (isPlainRecord(rawSettings)) {
+					setSettings({
+						...(typeof rawSettings.id === "string" ? { id: rawSettings.id } : {}),
+						...(typeof rawSettings.organizationId === "string"
+							? { organizationId: rawSettings.organizationId }
+							: {}),
+						clinicExternalId:
+							typeof rawSettings.clinicExternalId === "string"
+								? rawSettings.clinicExternalId
+								: "",
+						apiKey: typeof rawSettings.apiKey === "string" ? rawSettings.apiKey : "",
+						webhookSecret:
+							typeof rawSettings.webhookSecret === "string"
+								? rawSettings.webhookSecret
+								: "",
+						isActive:
+							typeof rawSettings.isActive === "boolean" ? rawSettings.isActive : true,
+						autoConfirmBookings:
+							typeof rawSettings.autoConfirmBookings === "boolean"
+								? rawSettings.autoConfirmBookings
+								: true,
+						defaultChairId:
+							typeof rawSettings.defaultChairId === "string"
+								? rawSettings.defaultChairId
+								: null,
+					});
 				}
 			} else {
 				showToast(`Не удалось загрузить настройки МедФлекс (${settingsRes.status})`, "error");
 			}
 
 			// 2. Загрузка маппингов врачей
-			const mappingsRes = await fetch("/api/integrations/medflex/doctor-mappings", { headers });
-			if (mappingsRes.ok) {
-				const mappingsJson = await mappingsRes.json();
-				if (Array.isArray(mappingsJson.mappings)) {
-					setDoctors(mappingsJson.mappings);
+			const mappingsRes = await settingsRequestRawResult(
+				"GET",
+				"/api/integrations/medflex/doctor-mappings",
+			);
+			if (mappingsRes.ok && isPlainRecord(mappingsRes.data) && Array.isArray(mappingsRes.data.mappings)) {
+				const nextDoctors: DoctorMappingItem[] = [];
+				for (const item of mappingsRes.data.mappings) {
+					if (!isPlainRecord(item) || typeof item.staffId !== "string") continue;
+					nextDoctors.push({
+						staffId: item.staffId,
+						fullName: typeof item.fullName === "string" ? item.fullName : "",
+						role: typeof item.role === "string" ? item.role : "",
+						specialties: Array.isArray(item.specialties)
+							? item.specialties.filter((s): s is string => typeof s === "string")
+							: [],
+						externalDoctorId:
+							typeof item.externalDoctorId === "string" ? item.externalDoctorId : "",
+						isSyncEnabled:
+							typeof item.isSyncEnabled === "boolean" ? item.isSyncEnabled : false,
+					});
 				}
+				setDoctors(nextDoctors);
 			}
 
 			// 3. Загрузка последних вебхуков
-			const logsRes = await fetch("/api/integrations/medflex/webhook-logs?limit=15", { headers });
-			if (logsRes.ok) {
-				const logsJson = await logsRes.json();
-				if (Array.isArray(logsJson.logs)) {
-					setLogs(logsJson.logs);
+			const logsRes = await settingsRequestRawResult(
+				"GET",
+				"/api/integrations/medflex/webhook-logs?limit=15",
+			);
+			if (logsRes.ok && isPlainRecord(logsRes.data) && Array.isArray(logsRes.data.logs)) {
+				const nextLogs: WebhookLogItem[] = [];
+				for (const item of logsRes.data.logs) {
+					if (!isPlainRecord(item) || typeof item.id !== "string") continue;
+					nextLogs.push({
+						id: item.id,
+						eventType: typeof item.eventType === "string" ? item.eventType : "",
+						deliveryId: typeof item.deliveryId === "string" ? item.deliveryId : "",
+						status: typeof item.status === "string" ? item.status : "",
+						errorMessage: typeof item.errorMessage === "string" ? item.errorMessage : null,
+						createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
+					});
 				}
+				setLogs(nextLogs);
 			}
 		} catch (e) {
 			clientLogger.error("Ошибка загрузки данных MedFlex:", e);
@@ -136,17 +199,16 @@ export const MedflexSettingsTab: React.FC = () => {
 
 	const handleGenerateSecret = async () => {
 		try {
-			const headers = getAuthHeaders();
-			const res = await fetch("/api/integrations/medflex/settings/generate-secret", {
-				method: "POST",
-				headers,
-			});
-			if (res.ok) {
-				const json = await res.json();
-				if (json.secret) {
-					setSettings((prev) => ({ ...prev, webhookSecret: json.secret }));
-					showToast("Сгенерирован новый криптографический секрет", "info");
-				}
+			const res = await settingsRequestRawResult(
+				"POST",
+				"/api/integrations/medflex/settings/generate-secret",
+			);
+			if (res.ok && isPlainRecord(res.data) && typeof res.data.secret === "string") {
+				const secret = res.data.secret;
+				setSettings((prev) => ({ ...prev, webhookSecret: secret }));
+				showToast("Сгенерирован новый криптографический секрет", "info");
+			} else if (!res.ok) {
+				showToast("Не удалось сгенерировать секрет", "error");
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[MedflexSettingsTab] Ошибка генерации секрета:", err);
@@ -163,40 +225,32 @@ export const MedflexSettingsTab: React.FC = () => {
 	const handleSaveAll = async () => {
 		setIsSaving(true);
 		try {
-			const headers = getAuthHeaders();
+			await settingsMutateVoid(
+				"PUT",
+				"/api/integrations/medflex/settings",
+				settings,
+				undefined,
+				"Не удалось сохранить настройки",
+			);
 
-			// Сохранение настроек
-			const settingsRes = await fetch("/api/integrations/medflex/settings", {
-				method: "PUT",
-				headers,
-				body: JSON.stringify(settings),
-			});
-
-			if (!settingsRes.ok) {
-				throw new Error("Не удалось сохранить настройки");
-			}
-
-			// Сохранение маппингов врачей
-			const mappingsRes = await fetch("/api/integrations/medflex/doctor-mappings", {
-				method: "PUT",
-				headers,
-				body: JSON.stringify({
+			await settingsMutateVoid(
+				"PUT",
+				"/api/integrations/medflex/doctor-mappings",
+				{
 					mappings: doctors.map((d) => ({
 						staffId: d.staffId,
 						externalDoctorId: d.externalDoctorId,
 						isSyncEnabled: d.isSyncEnabled,
 					})),
-				}),
-			});
-
-			if (!mappingsRes.ok) {
-				throw new Error("Не удалось сохранить сопоставления врачей");
-			}
+				},
+				undefined,
+				"Не удалось сохранить сопоставления врачей",
+			);
 
 			showToast("Настройки интеграции успешно сохранены", "success");
 			void loadData();
 		} catch (e) {
-			showToast(e instanceof Error ? e.message : "Ошибка при сохранении", "error");
+			showToast(readSettingsErrorMessage(e, "Ошибка при сохранении"), "error");
 		} finally {
 			setIsSaving(false);
 		}
@@ -233,64 +287,51 @@ export const MedflexSettingsTab: React.FC = () => {
 					</div>
 
 					<div className="flex items-center gap-3">
-						<label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--ink)] select-none">
-							<input
-								type="checkbox"
-								checked={settings.isActive}
-								onChange={(e) => setSettings((prev) => ({ ...prev, isActive: e.target.checked }))}
-								className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
-							/>
-							<span>Включить интеграцию</span>
-						</label>
+						<DenteCheckbox
+							checked={settings.isActive}
+							onCheckedChange={(checked) =>
+								setSettings((prev) => ({ ...prev, isActive: checked }))
+							}
+							label="Включить интеграцию"
+						/>
 					</div>
 				</div>
 
 				{/* Параметры подключения */}
 				<div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-					<div>
-						<label className="mb-1.5 block text-xs font-medium text-[var(--ink-muted)]">
-							Идентификатор клиники в МедФлекс (Clinic ID)
-						</label>
-						<input
-							type="text"
-							value={settings.clinicExternalId}
-							onChange={(e) => setSettings((prev) => ({ ...prev, clinicExternalId: e.target.value }))}
-							placeholder="Например: clinic-7890"
-							className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
-						/>
-						<p className="mt-1 text-xs text-[var(--ink-muted)]">
-							Используется для персонального маршрута выгрузки прейскуранта и слотов
-						</p>
-					</div>
+					<DenteInput
+						type="text"
+						label="Идентификатор клиники в МедФлекс"
+						value={settings.clinicExternalId}
+						onChange={(e) => setSettings((prev) => ({ ...prev, clinicExternalId: e.target.value }))}
+						placeholder="Например: clinic-7890"
+						hint="Используется для персонального маршрута выгрузки прейскуранта и слотов"
+					/>
 
-					<div>
-						<label className="mb-1.5 block text-xs font-medium text-[var(--ink-muted)]">
-							API Токен интеграции (при наличии)
-						</label>
-						<input
-							type="password"
-							value={settings.apiKey}
-							onChange={(e) => setSettings((prev) => ({ ...prev, apiKey: e.target.value }))}
-							placeholder="Вставьте токен из личного кабинета"
-							className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
-						/>
-						<p className="mt-1 text-xs text-[var(--ink-muted)]">
-							Токен для защищенного доступа к внешним методам агрегатора
-						</p>
-					</div>
+					<DenteInput
+						type="password"
+						label="Токен интеграции (при наличии)"
+						value={settings.apiKey}
+						onChange={(e) => setSettings((prev) => ({ ...prev, apiKey: e.target.value }))}
+						placeholder="Вставьте токен из личного кабинета"
+						hint="Токен для защищенного доступа к внешним методам агрегатора"
+					/>
 
 					<div className="md:col-span-2">
 						<label className="mb-1.5 block text-xs font-medium text-[var(--ink-muted)]">
-							Секрет проверки подписи вебхуков (HMAC-SHA256)
+							Секрет проверки подписи вебхуков
 						</label>
 						<div className="flex flex-col sm:flex-row gap-2">
-							<input
-								type="text"
-								value={settings.webhookSecret}
-								onChange={(e) => setSettings((prev) => ({ ...prev, webhookSecret: e.target.value }))}
-								placeholder="Ключ для подписи x-medflex-signature"
-								className="h-9 flex-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 font-mono text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
-							/>
+							<div className="flex-1 min-w-0">
+								<DenteInput
+									type="text"
+									aria-label="Секрет проверки подписи вебхуков"
+									value={settings.webhookSecret}
+									onChange={(e) => setSettings((prev) => ({ ...prev, webhookSecret: e.target.value }))}
+									placeholder="Ключ для подписи вебхуков"
+									className="font-mono"
+								/>
+							</div>
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -305,21 +346,15 @@ export const MedflexSettingsTab: React.FC = () => {
 						</p>
 					</div>
 
-					<div className="md:col-span-2">
-						<label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 text-sm font-medium text-[var(--ink)] select-none">
-							<input
-								type="checkbox"
-								checked={settings.autoConfirmBookings}
-								onChange={(e) => setSettings((prev) => ({ ...prev, autoConfirmBookings: e.target.checked }))}
-								className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
-							/>
-							<div>
-								<span>Автоматически подтверждать запись</span>
-								<p className="text-xs font-normal text-[var(--ink-muted)]">
-									При включении запись сразу переходит в статус «Подтверждён». При выключении остаётся «Запланирован» для модерации регистратором.
-								</p>
-							</div>
-						</label>
+					<div className="md:col-span-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3">
+						<DenteCheckbox
+							checked={settings.autoConfirmBookings}
+							onCheckedChange={(checked) =>
+								setSettings((prev) => ({ ...prev, autoConfirmBookings: checked }))
+							}
+							label="Автоматически подтверждать запись"
+							description="При включении запись сразу переходит в статус «Подтверждён». При выключении остаётся «Запланирован» для модерации регистратором."
+						/>
 					</div>
 				</div>
 			</div>
@@ -433,13 +468,15 @@ export const MedflexSettingsTab: React.FC = () => {
 								key: "externalId",
 								header: "Внешний ID (ПроДокторов и МедФлекс)",
 								render: (doc) => (
-									<input
-										type="text"
-										value={doc.externalDoctorId}
-										onChange={(e) => handleDoctorChange(doc.staffId, e.target.value, doc.isSyncEnabled)}
-										placeholder="ID врача на ПроДокторов"
-										className="h-8 w-full max-w-xs rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
-									/>
+									<div className="max-w-xs">
+										<DenteInput
+											type="text"
+											aria-label={`Внешний ID врача ${doc.fullName}`}
+											value={doc.externalDoctorId}
+											onChange={(e) => handleDoctorChange(doc.staffId, e.target.value, doc.isSyncEnabled)}
+											placeholder="ID врача на ПроДокторов"
+										/>
+									</div>
 								),
 							},
 							{
@@ -447,15 +484,13 @@ export const MedflexSettingsTab: React.FC = () => {
 								header: "Синхронизация",
 								align: "right",
 								render: (doc) => (
-									<label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink)] select-none">
-										<input
-											type="checkbox"
-											checked={doc.isSyncEnabled}
-											onChange={(e) => handleDoctorChange(doc.staffId, doc.externalDoctorId, e.target.checked)}
-											className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
-										/>
-										<span>Активен</span>
-									</label>
+									<DenteCheckbox
+										checked={doc.isSyncEnabled}
+										onCheckedChange={(checked) =>
+											handleDoctorChange(doc.staffId, doc.externalDoctorId, checked)
+										}
+										label="Активен"
+									/>
 								),
 							},
 						]}
@@ -468,22 +503,20 @@ export const MedflexSettingsTab: React.FC = () => {
 											{doc.specialties.length > 0 ? doc.specialties.join(", ") : doc.role}
 										</div>
 									</div>
-									<label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--ink)] shrink-0 select-none">
-										<input
-											type="checkbox"
-											checked={doc.isSyncEnabled}
-											onChange={(e) => handleDoctorChange(doc.staffId, doc.externalDoctorId, e.target.checked)}
-											className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
-										/>
-										<span>Активен</span>
-									</label>
+									<DenteCheckbox
+										checked={doc.isSyncEnabled}
+										onCheckedChange={(checked) =>
+											handleDoctorChange(doc.staffId, doc.externalDoctorId, checked)
+										}
+										label="Активен"
+									/>
 								</div>
-								<input
+								<DenteInput
 									type="text"
+									aria-label={`Внешний ID врача ${doc.fullName}`}
 									value={doc.externalDoctorId}
 									onChange={(e) => handleDoctorChange(doc.staffId, e.target.value, doc.isSyncEnabled)}
 									placeholder="ID врача на ПроДокторов"
-									className="h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
 								/>
 							</div>
 						)}
@@ -617,11 +650,10 @@ export const MedflexSettingsTab: React.FC = () => {
 				</div>
 			</div>
 
-			{/* Футер: ровно 1 Primary CTA кнопка (Мандат 8am) */}
 			<div className="flex items-center justify-end gap-3 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 shadow-xs">
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					onClick={handleSaveAll}
 					loading={isSaving}
 					leftIcon={

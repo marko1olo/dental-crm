@@ -1,20 +1,15 @@
 import {
 	connectionTestResultSchema,
-	generateUuidV7,
 	type ConnectionTestResult,
 } from "@dental/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import {
-	HttpResponseError,
-	readApiErrorMessage,
-	unwrapApiEnvelope,
-} from "../../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
 import { resolveActiveClinicQueryOrgId } from "../../../lib/query/clinicQueryKeys";
+import {
+	settingsGetJson,
+	settingsMutateJson,
+	settingsMutateVoid,
+} from "../../../services/settingsApi";
 
 export const CANONICAL_TESTER_TARGETS = [
 	"kkt",
@@ -202,47 +197,27 @@ export function buildVaultSecretsQueryKey(orgId: string, providerGroup?: SecretP
 }
 
 export async function fetchTesterTargetsSummary(): Promise<readonly TesterTargetOverview[]> {
-	const res = await fetch("/api/settings/v2/test-connection", {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось загрузить статусы подключений");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const unwrapped = unwrapApiEnvelope(rawBody);
-	const parsed = testerTargetsResponseSchema.safeParse(unwrapped);
-	if (!parsed.success) {
-		throw new Error("Некорректный формат ответа списка проверок подключений");
-	}
-	return parsed.data.targets;
+	const parsed = await settingsGetJson(
+		"/api/settings/v2/test-connection",
+		(d) => testerTargetsResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось загрузить статусы подключений",
+	);
+	return parsed.targets;
 }
 
 export async function runConnectionTest(
 	target: CanonicalTesterTarget | string,
 	body?: ConnectionTestRequestBody,
 ): Promise<ConnectionTestResult> {
-	const res = await fetch(`/api/settings/v2/test-connection/${encodeURIComponent(target)}`, {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(body ?? {}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось выполнить проверку подключения");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const unwrapped = unwrapApiEnvelope(rawBody);
-	const parsed = connectionTestResultSchema.safeParse(unwrapped);
-	if (!parsed.success) {
-		throw new Error("Сервер вернул некорректный результат проверки подключения");
-	}
-	return parsed.data;
+	return settingsMutateJson(
+		"POST",
+		`/api/settings/v2/test-connection/${encodeURIComponent(target)}`,
+		body ?? {},
+		(d) => connectionTestResultSchema.safeParse(d),
+		undefined,
+		"Не удалось выполнить проверку подключения",
+	);
 }
 
 export async function fetchVaultSecrets(
@@ -251,21 +226,13 @@ export async function fetchVaultSecrets(
 	const url = providerGroup
 		? `/api/settings/v2/secrets?providerGroup=${encodeURIComponent(providerGroup)}`
 		: "/api/settings/v2/secrets";
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось загрузить сохранённые ключи");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const unwrapped = unwrapApiEnvelope(rawBody);
-	const parsed = vaultSecretsListResponseSchema.safeParse(unwrapped);
-	if (!parsed.success) {
-		throw new Error("Некорректный формат ответа хранилища ключей");
-	}
-	return parsed.data.secrets;
+	const parsed = await settingsGetJson(
+		url,
+		(d) => vaultSecretsListResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось загрузить сохранённые ключи",
+	);
+	return parsed.secrets;
 }
 
 export interface SaveVaultSecretInput {
@@ -278,14 +245,10 @@ export interface SaveVaultSecretInput {
 }
 
 export async function saveVaultSecret(input: SaveVaultSecretInput): Promise<VaultSecretItem> {
-	const res = await fetch("/api/settings/v2/secrets", {
-		method: "PUT",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({
+	const parsed = await settingsMutateJson(
+		"PUT",
+		"/api/settings/v2/secrets",
+		{
 			scopeType: input.scopeType,
 			scopeId: input.scopeId ?? null,
 			secretKey: input.secretKey,
@@ -293,33 +256,22 @@ export async function saveVaultSecret(input: SaveVaultSecretInput): Promise<Vaul
 			plaintextValue: input.plaintextValue,
 			changeSource: "ui",
 			...(input.reason ? { reason: input.reason } : {}),
-		}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось сохранить ключ в защищённое хранилище");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const unwrapped = unwrapApiEnvelope(rawBody);
-	const parsed = vaultSecretMutationResponseSchema.safeParse(unwrapped);
-	if (!parsed.success) {
-		throw new Error("Сервер вернул некорректный ответ при сохранении ключа");
-	}
-	return parsed.data.secret;
+		},
+		(d) => vaultSecretMutationResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось сохранить ключ в защищённое хранилище",
+	);
+	return parsed.secret;
 }
 
 export async function deleteVaultSecret(secretId: string): Promise<void> {
-	const res = await fetch(`/api/settings/v2/secrets/${encodeURIComponent(secretId)}`, {
-		method: "DELETE",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось удалить ключ из хранилища");
-		throw new HttpResponseError(msg, res.status);
-	}
+	await settingsMutateVoid(
+		"DELETE",
+		`/api/settings/v2/secrets/${encodeURIComponent(secretId)}`,
+		undefined,
+		undefined,
+		"Не удалось удалить ключ из хранилища",
+	);
 }
 
 export function useConnectionTestersStatus() {

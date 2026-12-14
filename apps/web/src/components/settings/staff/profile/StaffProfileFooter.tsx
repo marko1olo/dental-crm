@@ -10,7 +10,7 @@ interface FooterProps {
 
 export const StaffProfileFooter: React.FC<FooterProps> = ({ onClose, onSave, isSaving }) => {
 	return (
-		<footer className="staff-profile-modal-footer p-3.5 border-t border-[var(--line)] flex items-center justify-between flex-wrap gap-2">
+		<div className="flex items-center justify-between flex-wrap gap-2 w-full">
 			<div className="staff-profile-footer-left flex items-center gap-1.5 text-xs text-[var(--muted)]">
 				<Shield className="w-4 h-4 text-emerald-500" />
 				<span>Защита персональных данных и аудит сессий активны</span>
@@ -37,6 +37,6 @@ export const StaffProfileFooter: React.FC<FooterProps> = ({ onClose, onSave, isS
 					<span>Сохранить карточку</span>
 				</DenteButton>
 			</div>
-		</footer>
+		</div>
 	);
 };

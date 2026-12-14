@@ -9,6 +9,7 @@ import { VerificationProgressCard } from "./VerificationProgressCard";
 export interface OfflineBackupRestoreSectionProps {
 	readonly fileInputRef: React.RefObject<HTMLInputElement | null>;
 	readonly handleFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	readonly onFileSelected?: ((file: File) => void) | undefined;
 	readonly importFileName: string | null;
 	readonly inspectError: string | null;
 	readonly dryRunResult: DryRunRestoreResult | null;
@@ -30,6 +31,7 @@ export const OfflineBackupRestoreSection: React.FC<
 > = ({
 	fileInputRef,
 	handleFileSelect,
+	onFileSelected,
 	importFileName,
 	inspectError,
 	dryRunResult,
@@ -107,6 +109,7 @@ export const OfflineBackupRestoreSection: React.FC<
 			<DropzoneRestoreArea
 				fileInputRef={fileInputRef}
 				handleFileSelect={handleFileSelect}
+				onFileSelected={onFileSelected}
 				importFileName={importFileName}
 			/>
 

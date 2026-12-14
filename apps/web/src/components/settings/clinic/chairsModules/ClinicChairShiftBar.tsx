@@ -1,6 +1,5 @@
 import React from "react";
-import { DenteButton } from "../../../ui";
-import type { InputChangeEvent } from "./clinicChairsTypes";
+import { DenteButton, DenteInput } from "../../../ui";
 
 interface ClinicChairShiftBarProps {
 	chairId: string;
@@ -53,32 +52,32 @@ export const ClinicChairShiftBar: React.FC<ClinicChairShiftBarProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2 text-xs">
-				<label className="flex items-center gap-1 text-[var(--ink)] font-medium">
+				<div className="flex items-center gap-1 text-[var(--ink)] font-medium">
 					<span>С:</span>
-					<input
+					<DenteInput
 						type="time"
+						aria-label="Начало смены"
 						value={start}
-						onChange={(event: InputChangeEvent) =>
+						onChange={(event) =>
 							updateChairScheduleDraft(chairId, {
 								start: event.target.value,
 							})
 						}
-						className="px-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/40"
 					/>
-				</label>
-				<label className="flex items-center gap-1 text-[var(--ink)] font-medium">
+				</div>
+				<div className="flex items-center gap-1 text-[var(--ink)] font-medium">
 					<span>До:</span>
-					<input
+					<DenteInput
 						type="time"
+						aria-label="Окончание смены"
 						value={end}
-						onChange={(event: InputChangeEvent) =>
+						onChange={(event) =>
 							updateChairScheduleDraft(chairId, {
 								end: event.target.value,
 							})
 						}
-						className="px-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/40"
 					/>
-				</label>
+				</div>
 			</div>
 		</div>
 	);

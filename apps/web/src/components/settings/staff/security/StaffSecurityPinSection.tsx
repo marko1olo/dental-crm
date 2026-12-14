@@ -1,9 +1,10 @@
-import { generateUuidV7, type StaffProfileExtended } from "@dental/shared";
+import type { StaffProfileExtended } from "@dental/shared";
 import { KeyRound, Smartphone } from "lucide-react";
 import React, { useState } from "react";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import { settingsRequestRawResult } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 
 interface Props {
 	staffMember: StaffProfileExtended;
@@ -22,14 +23,11 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 		}
 		setIsSaving(true);
 		try {
-			const res = await fetch(`/api/settings/staff/${staffMember.id}/credentials`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ pinCode: pinDraft }),
-			});
+			const res = await settingsRequestRawResult(
+				"POST",
+				`/api/settings/staff/${encodeURIComponent(staffMember.id)}/credentials`,
+				{ pinCode: pinDraft },
+			);
 			if (!res.ok) {
 				showToast("Не удалось обновить PIN-код", "error");
 				return;
@@ -37,7 +35,8 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 			setPinDraft("");
 			showToast("PIN-код для планшета обновлён", "success");
 			onSaved?.();
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[StaffSecurityPinSection] PIN update failed", err);
 			showToast("Ошибка связи с сервером", "error");
 		} finally {
 			setIsSaving(false);
@@ -54,17 +53,20 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 				4-значный код для мгновенной авторизации врача и ассистента в планшетном интерфейсе.
 			</p>
 			<form onSubmit={handleUpdatePin} className="flex gap-2 items-center">
-				<input
-					type="password"
-					maxLength={4}
-					placeholder="••••"
-					value={pinDraft}
-					onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, ""))}
-					className="w-24 text-center tracking-widest h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)]"
-				/>
+				<div className="w-24 shrink-0">
+					<DenteInput
+						type="password"
+						aria-label="PIN-код для планшета"
+						maxLength={4}
+						placeholder="••••"
+						value={pinDraft}
+						onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, ""))}
+						className="text-center tracking-widest"
+					/>
+				</div>
 				<DenteButton
 					type="submit"
-					variant="primary"
+					variant="secondary"
 					clinicalAutonomy={false}
 					disabled={isSaving || pinDraft.length !== 4}
 					className="min-h-[44px] sm:min-h-[36px]"

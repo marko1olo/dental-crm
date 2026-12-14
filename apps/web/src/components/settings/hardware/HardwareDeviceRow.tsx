@@ -37,7 +37,7 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 		dev.protocol === "cli_launch"
 			? "Запуск программы просмотра"
 			: dev.protocol === "smb_scan"
-				? "Сетевое сканирование (МФУ)"
+				? "Сетевое сканирование"
 				: dev.protocol === "twain"
 					? "Прямое подключение"
 					: dev.protocol === "hot_folder"

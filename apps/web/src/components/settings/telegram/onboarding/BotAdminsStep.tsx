@@ -7,7 +7,7 @@ import {
 	Star,
 	Users,
 } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSwitch } from "../../../ui";
 import type { BotAdminsStepProps } from "./types";
 
 export function BotAdminsStep({
@@ -62,14 +62,11 @@ export function BotAdminsStep({
 						>
 							<span>Превью</span>
 						</DenteButton>
-						<label className="toggle-switch-wrap">
-							<input
-								type="checkbox"
-								checked={pluginBooking}
-								onChange={(e) => onToggleBooking(e.target.checked)}
-								className="toggle-switch"
-							/>
-						</label>
+						<DenteSwitch
+							checked={pluginBooking}
+							onCheckedChange={onToggleBooking}
+							ariaLabel="Онлайн-запись 24/7"
+						/>
 					</div>
 				</div>
 
@@ -101,14 +98,11 @@ export function BotAdminsStep({
 						>
 							<span>Превью</span>
 						</DenteButton>
-						<label className="toggle-switch-wrap">
-							<input
-								type="checkbox"
-								checked={pluginReminders}
-								onChange={(e) => onToggleReminders(e.target.checked)}
-								className="toggle-switch"
-							/>
-						</label>
+						<DenteSwitch
+							checked={pluginReminders}
+							onCheckedChange={onToggleReminders}
+							ariaLabel="Автоматические напоминания о приёме"
+						/>
 					</div>
 				</div>
 
@@ -140,14 +134,11 @@ export function BotAdminsStep({
 						>
 							<span>Превью</span>
 						</DenteButton>
-						<label className="toggle-switch-wrap">
-							<input
-								type="checkbox"
-								checked={pluginReviews}
-								onChange={(e) => onToggleReviews(e.target.checked)}
-								className="toggle-switch"
-							/>
-						</label>
+						<DenteSwitch
+							checked={pluginReviews}
+							onCheckedChange={onToggleReviews}
+							ariaLabel="Контроль репутации и сбор отзывов"
+						/>
 					</div>
 				</div>
 
@@ -179,14 +170,11 @@ export function BotAdminsStep({
 						>
 							<span>Превью</span>
 						</DenteButton>
-						<label className="toggle-switch-wrap">
-							<input
-								type="checkbox"
-								checked={pluginPriceFaq}
-								onChange={(e) => onTogglePriceFaq(e.target.checked)}
-								className="toggle-switch"
-							/>
-						</label>
+						<DenteSwitch
+							checked={pluginPriceFaq}
+							onCheckedChange={onTogglePriceFaq}
+							ariaLabel="Умный автоответчик по ценам"
+						/>
 					</div>
 				</div>
 
@@ -218,14 +206,11 @@ export function BotAdminsStep({
 						>
 							<span>Превью</span>
 						</DenteButton>
-						<label className="toggle-switch-wrap">
-							<input
-								type="checkbox"
-								checked={pluginAdminChat}
-								onChange={(e) => onToggleAdminChat(e.target.checked)}
-								className="toggle-switch"
-							/>
-						</label>
+						<DenteSwitch
+							checked={pluginAdminChat}
+							onCheckedChange={onToggleAdminChat}
+							ariaLabel="Перевод на живого администратора"
+						/>
 					</div>
 				</div>
 			</div>

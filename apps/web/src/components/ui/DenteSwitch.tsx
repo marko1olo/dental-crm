@@ -78,7 +78,7 @@ export const DenteSwitch: React.FC<DenteSwitchProps> = ({
 			>
 				<span
 					className={[
-						"pointer-events-none inline-block rounded-full bg-[var(--switch-thumb,#ffffff)] shadow-xs transition-transform duration-150",
+						"pointer-events-none inline-block rounded-full bg-[var(--switch-thumb)] shadow-xs transition-transform duration-150",
 						thumbSizeClass,
 						thumbTranslateClass,
 					].join(" ")}

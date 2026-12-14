@@ -15,6 +15,27 @@ interface HeaderProps {
 
 const PRESET_COLORS = ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#06b6d4"];
 
+export const StaffProfileHeaderActions: React.FC<{
+	color: string;
+	setColor: (c: string) => void;
+}> = ({ color, setColor }) => (
+	<div className="flex items-center gap-1">
+		{PRESET_COLORS.map((c) => (
+			<DenteButton
+				key={c}
+				type="button"
+				variant="ghost"
+				size="sm"
+				onClick={() => setColor(c)}
+				className={`!w-5 !h-5 !min-h-0 !p-0 rounded-full border ${color === c ? "ring-2 ring-offset-1 ring-[var(--teal)]" : "opacity-80"}`}
+				style={{ backgroundColor: c }}
+				title="Цвет маркера в расписании"
+				aria-label={`Выбрать цвет маркера ${c}`}
+			/>
+		))}
+	</div>
+);
+
 export const StaffProfileHeader: React.FC<HeaderProps> = ({
 	fullName,
 	color,

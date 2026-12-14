@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { AlertCircle, Check, RefreshCw, Send } from "lucide-react";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { settingsRequestRawResult } from "../../../services/settingsApi.js";
 import { showToast } from "../../GlobalToast.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface WhatsappTestMessageSectionProps {
 	serverBaseUrl?: string | undefined;
@@ -32,34 +33,21 @@ export function WhatsappTestMessageSection({
 		try {
 			setIsSending(true);
 			setSendResult(null);
-			const base = serverBaseUrl || "";
-			const res = await fetch(`${base}/api/whatsapp/test-message`, {
-				method: "POST",
-				headers: {
-					...denteClinicalMutationHeaders(),
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({
+			const res = await settingsRequestRawResult(
+				"POST",
+				"/api/whatsapp/test-message",
+				{
 					phone: testPhone.trim(),
 					message: testMessage.trim(),
-				}),
-			});
+				},
+				serverBaseUrl ? { apiUrlPrefix: serverBaseUrl } : undefined,
+			);
 
-			let dataOk = false;
-			let dataMessage: string | undefined;
-			try {
-				const rawData: unknown = await res.json();
-				if (typeof rawData === "object" && rawData !== null) {
-					if ("ok" in rawData && typeof rawData.ok === "boolean") {
-						dataOk = rawData.ok;
-					}
-					if ("message" in rawData && typeof rawData.message === "string") {
-						dataMessage = rawData.message;
-					}
-				}
-			} catch (parseErr) {
-				clientLogger.warn("[WhatsappTestMessageSection] Non-JSON test-message response", parseErr);
-			}
+			const dataOk = isPlainRecord(res.data) && res.data.ok === true;
+			const dataMessage =
+				isPlainRecord(res.data) && typeof res.data.message === "string"
+					? res.data.message
+					: undefined;
 			if (res.ok && dataOk) {
 				setSendResult({
 					ok: true,
@@ -121,48 +109,27 @@ export function WhatsappTestMessageSection({
 
 			<form
 				onSubmit={handleSendTest}
-				style={{
-					display: "flex",
-					flexWrap: "wrap",
-					gap: "8px",
-					alignItems: "center",
-					marginTop: "4px",
-				}}
+				className="flex flex-wrap gap-2 items-center mt-1"
 			>
-				<input
-					type="tel"
-					placeholder="+7 (999) 000-00-00"
-					value={testPhone}
-					onChange={(e) => setTestPhone(e.target.value)}
-					style={{
-						padding: "8px 12px",
-						borderRadius: "8px",
-						border: "1px solid var(--line)",
-						background: "var(--paper)",
-						fontSize: "13px",
-						minWidth: "180px",
-						minHeight: "38px",
-					}}
-					aria-label="Номер телефона получателя"
-				/>
+				<div className="min-w-[180px]">
+					<DenteInput
+						type="tel"
+						placeholder="+7 (999) 000-00-00"
+						value={testPhone}
+						onChange={(e) => setTestPhone(e.target.value)}
+						aria-label="Номер телефона получателя"
+					/>
+				</div>
 
-				<input
-					type="text"
-					placeholder="Текст тестового сообщения"
-					value={testMessage}
-					onChange={(e) => setTestMessage(e.target.value)}
-					style={{
-						padding: "8px 12px",
-						borderRadius: "8px",
-						border: "1px solid var(--line)",
-						background: "var(--paper)",
-						fontSize: "13px",
-						flex: 1,
-						minWidth: "220px",
-						minHeight: "38px",
-					}}
-					aria-label="Текст тестового сообщения"
-				/>
+				<div className="flex-1 min-w-[220px]">
+					<DenteInput
+						type="text"
+						placeholder="Текст тестового сообщения"
+						value={testMessage}
+						onChange={(e) => setTestMessage(e.target.value)}
+						aria-label="Текст тестового сообщения"
+					/>
+				</div>
 
 				<DenteButton
 					type="submit"
@@ -176,14 +143,9 @@ export function WhatsappTestMessageSection({
 
 			{sendResult && (
 				<p
-					style={{
-						margin: 0,
-						fontSize: "12px",
-						display: "flex",
-						alignItems: "center",
-						gap: "6px",
-						color: sendResult.ok ? "var(--teal)" : "var(--danger, #ef4444)",
-					}}
+					className={`m-0 text-xs flex items-center gap-1.5 ${
+						sendResult.ok ? "text-[var(--primary-text)]" : "text-[var(--bad-fg)]"
+					}`}
 				>
 					{sendResult.ok ? <Check size={14} /> : <AlertCircle size={14} />}
 					<span>{sendResult.message}</span>

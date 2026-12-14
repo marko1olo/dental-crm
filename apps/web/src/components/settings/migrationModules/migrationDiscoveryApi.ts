@@ -4,11 +4,10 @@
  * Local desktop & HTTP auto-discovery bridge for Omni-Migrator 2.0.
  */
 
-import { generateUuidV7 } from "@dental/shared";
 import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
-import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import type { DesktopDetectedLegacyCrm } from "../../../native/desktop/types";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { settingsMutateUnknown } from "../../../services/settingsApi";
 
 export interface DetectedLocalCrmSummary {
 	readonly id: string;
@@ -33,7 +32,7 @@ export function readMigrationHttpError(rawText: string, status: number): string 
 			}
 		}
 	} catch (err: unknown) {
-		console.warn("[MigrationWizard] Non-JSON error body:", err);
+		clientLogger.warn("[MigrationWizard] Non-JSON error body:", err);
 	}
 	return `Сервер вернул ошибку (${status}). Попробуйте повторить действие.`;
 }
@@ -117,22 +116,13 @@ export async function runLocalDiscoveryApi(): Promise<DetectedLocalCrmSummary[]>
 		return mapDesktopCrms(rawList);
 	}
 
-	const res = await fetch(resolveApiUrl("/api/migration/discover"), {
-		method: "POST",
-		credentials: "include",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({}),
-	});
-	const txt = await res.text();
-	if (!res.ok) {
-		throw new Error(readMigrationHttpError(txt, res.status));
-	}
-	const parsed: unknown = txt.trim() ? JSON.parse(txt) : {};
-	const unwrapped = unwrapApiEnvelope(parsed);
+	const unwrapped = await settingsMutateUnknown(
+		"POST",
+		"/api/migration/discover",
+		{},
+		{ useResolveApiUrl: true, credentials: "include" },
+		"Не удалось проверить программы клиники",
+	);
 	if (typeof unwrapped === "object" && unwrapped !== null) {
 		return extractDetectedCrmsFromRecord(
 			Object.fromEntries(Object.entries(unwrapped)),

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { showToast } from "../../GlobalToast";
 import type { SnilsValidationResult } from "./doctorSnilsTypes";
 
@@ -33,20 +36,23 @@ export function useDoctorSnilsValidation(
 					? auth.denteClinicalReadHeaders({
 							"Content-Type": "application/json",
 						})
-					: { "Content-Type": "application/json" };
-			const response = await fetch("/api/clinical/egisz/validate-doctor-snils", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({ snils }),
-			});
+					: undefined;
+			const response = await settingsRequestRawResult(
+				"POST",
+				"/api/clinical/egisz/validate-doctor-snils",
+				{ snils },
+				headers ? { headers } : undefined,
+			);
 
-			const data = await response.json();
-			const formattedSnils = data.formatted || data.snilsFormatted;
+			const data = isPlainRecord(response.data) ? response.data : {};
+			const rawFormatted = data.formatted ?? data.snilsFormatted;
+			const formattedSnils = typeof rawFormatted === "string" ? rawFormatted : undefined;
+			const serverMessage = typeof data.message === "string" ? data.message : undefined;
 
-			if (response.ok && data.ok) {
+			if (response.ok && data.ok === true) {
 				setValidationResult({
 					ok: true,
-					formatted: formattedSnils,
+					...(formattedSnils ? { formatted: formattedSnils } : {}),
 					message: "СНИЛС подтверждён в реестре медицинских работников (ФРМР).",
 				});
 				if (onValidSnils && formattedSnils) {
@@ -56,16 +62,15 @@ export function useDoctorSnilsValidation(
 				setValidationResult({
 					ok: false,
 					message:
-						data.message ||
+						serverMessage ||
 						"СНИЛС не прошёл проверку контрольного числа. Сохранение профиля врача доступно без блокировки.",
 				});
 			}
-		} catch (_err) {
+		} catch (err: unknown) {
+			clientLogger.warn("[useDoctorSnilsValidation] Failed to validate SNILS", err);
+			const errStatus = err instanceof HttpResponseError ? err.status : null;
 			showToast(
-				actionFailureToast(
-					"Ошибка проверки СНИЛС",
-					(_err as { status?: number })?.status ?? null,
-				),
+				actionFailureToast("Ошибка проверки СНИЛС", errStatus),
 				"error",
 			);
 			setValidationResult({

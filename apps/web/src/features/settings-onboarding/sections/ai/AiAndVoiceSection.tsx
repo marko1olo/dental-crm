@@ -9,6 +9,7 @@ import {
 import React, { useState } from "react";
 import type { DoctorClinicalStyleProfileDto } from "@dental/shared";
 import { CopilotSettingsMemoryTab } from "../../../../components/copilot/settings/CopilotSettingsMemoryTab";
+import { useIsMobile } from "../../../../hooks/useIsMobile";
 import { AiSkillsAndTasksPanels } from "./AiSkillsAndTasksPanels";
 import { DoctorVoiceStyleCard } from "./DoctorVoiceStyleCard";
 import { OfflineVoiceSettingsCard } from "./OfflineVoiceSettingsCard";
@@ -19,6 +20,7 @@ import {
 	DenteCard,
 	DenteSegmented,
 	DenteSelect,
+	DenteSwitch,
 } from "../../../../components/ui";
 import {
 	useCopilotStore,
@@ -62,6 +64,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	renderRegistryList,
 	initialStyleProfile = null,
 }) => {
+	const isMobile = useIsMobile(768);
 	const [subView, setSubView] = useState<AiConfiguratorSubView>("main");
 
 	const trustLevel = useCopilotStore((s) => s.settings.trustLevel);
@@ -138,7 +141,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 			<DenteCard padding="md">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="flex items-start gap-3">
-						<div className="w-10 h-10 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+						<div className="w-10 h-10 rounded-xl bg-[var(--paper-soft)] flex items-center justify-center text-[var(--primary)] shrink-0">
 							<Bot className="w-5 h-5" aria-hidden="true" />
 						</div>
 						<div>
@@ -163,27 +166,65 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 				</div>
 
 				<div className="mt-4 dente-ai-tabs-bar">
-					<DenteSegmented
-						size="sm"
-						ariaLabel="Подразделы центра ассистента"
-						value={subView}
-						onChange={(val) => {
-							if (
-								val === "main" ||
-								val === "skills_rules" ||
-								val === "connections" ||
-								val === "tasks"
-							) {
-								setSubView(val);
-							}
-						}}
-						options={[
-							{ value: "main", label: "Основные", testId: "ai-tab-main" },
-							{ value: "skills_rules", label: "Навыки и правила", shortLabel: "Навыки", testId: "ai-tab-skills" },
-							{ value: "connections", label: "Разделы", testId: "ai-tab-connections" },
-							{ value: "tasks", label: "Задания", testId: "ai-tab-tasks" },
-						]}
-					/>
+					{isMobile ? (
+						<DenteSelect
+							ariaLabel="Подразделы центра ассистента"
+							value={subView}
+							onChange={(val) => {
+								if (
+									val === "main" ||
+									val === "skills_rules" ||
+									val === "connections" ||
+									val === "tasks"
+								) {
+									setSubView(val);
+								}
+							}}
+							options={[
+								{ value: "main", label: "Основные" },
+								{ value: "skills_rules", label: "Навыки и правила" },
+								{ value: "connections", label: "Разделы" },
+								{ value: "tasks", label: "Задания" },
+							]}
+						/>
+					) : (
+						<div
+							role="tablist"
+							aria-label="Подразделы центра ассистента"
+							className="flex flex-wrap items-center gap-4 border-b border-[var(--line)]"
+						>
+							{(
+								[
+									{ value: "main", label: "Основные", testId: "ai-tab-main" },
+									{ value: "skills_rules", label: "Навыки и правила", testId: "ai-tab-skills" },
+									{ value: "connections", label: "Разделы", testId: "ai-tab-connections" },
+									{ value: "tasks", label: "Задания", testId: "ai-tab-tasks" },
+								] as const
+							).map((tab) => {
+								const selected = subView === tab.value;
+								return (
+									<DenteButton
+										key={tab.value}
+										type="button"
+										role="tab"
+										variant="ghost"
+										size="sm"
+										aria-selected={selected}
+										data-testid={tab.testId}
+										onClick={() => setSubView(tab.value)}
+										className={[
+											"rounded-none border-0 border-b-2 px-1 pb-2 pt-1 text-sm font-medium transition-colors",
+											selected
+												? "border-[var(--primary)] text-[var(--primary-text)]"
+												: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]",
+										].join(" ")}
+									>
+										{tab.label}
+									</DenteButton>
+								);
+							})}
+						</div>
+					)}
 				</div>
 			</DenteCard>
 
@@ -209,48 +250,54 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 						</div>
 
 						<div className="dente-ai-tabs-bar">
-							<DenteSegmented
-								size="sm"
-								ariaLabel="Режим обработки данных ассистентом"
-								value={privacyMode}
-								onChange={(val) => {
-									onChangeRegistryValue?.("ai.privacy.compliance_mode", val);
-								}}
-								options={[
-									{ value: "disabled", label: "Отключён", testId: "ai-privacy-disabled" },
-									{ value: "rf_only", label: "Только РФ", testId: "ai-privacy-rf" },
-									{ value: "anonymized_cloud", label: "Обезличенный", testId: "ai-privacy-cloud" },
-								]}
-							/>
+							{isMobile ? (
+								<DenteSelect
+									ariaLabel="Режим обработки данных ассистентом"
+									value={privacyMode}
+									onChange={(val) => {
+										onChangeRegistryValue?.("ai.privacy.compliance_mode", val);
+									}}
+									options={[
+										{ value: "disabled", label: "Отключён" },
+										{ value: "rf_only", label: "Только РФ" },
+										{ value: "anonymized_cloud", label: "Обезличенный" },
+									]}
+								/>
+							) : (
+								<DenteSegmented
+									size="sm"
+									ariaLabel="Режим обработки данных ассистентом"
+									value={privacyMode}
+									onChange={(val) => {
+										onChangeRegistryValue?.("ai.privacy.compliance_mode", val);
+									}}
+									options={[
+										{ value: "disabled", label: "Отключён", testId: "ai-privacy-disabled" },
+										{ value: "rf_only", label: "Только РФ", testId: "ai-privacy-rf" },
+										{ value: "anonymized_cloud", label: "Обезличенный", testId: "ai-privacy-cloud" },
+									]}
+								/>
+							)}
 						</div>
 
-						<button
-							type="button"
-							role="switch"
-							aria-checked={stripPhi}
-							data-testid="ai-strip-phi-toggle"
-							onClick={() =>
-								onChangeRegistryValue?.("ai.privacy.mask_patient_phi", !stripPhi)
-							}
+						<div
 							className={[
-								"w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-colors max-sm:min-h-[44px]",
+								"w-full p-3 rounded-xl transition-colors",
 								stripPhi
-									? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
-									: "border-[var(--line)] bg-[var(--paper-soft)]",
+									? "bg-[var(--teal-surface,var(--paper-soft))]"
+									: "bg-[var(--paper-soft)]",
 							].join(" ")}
 						>
-							<div>
-								<div className="text-sm font-medium text-[var(--ink)]">
-									Автоматически скрывать ФИО, телефоны и номера карт
-								</div>
-								<div className="text-xs text-[var(--ink-muted)]">
-									Перед отправкой текстового запроса персональные данные заменяются на обезличенные метки.
-								</div>
-							</div>
-							<DenteBadge tone={stripPhi ? "success" : "warning"}>
-								{stripPhi ? "Включено" : "Выключено"}
-							</DenteBadge>
-						</button>
+							<DenteSwitch
+								checked={stripPhi}
+								onCheckedChange={(checked) =>
+									onChangeRegistryValue?.("ai.privacy.mask_patient_phi", checked)
+								}
+								testId="ai-strip-phi-toggle"
+								label="Автоматически скрывать ФИО, телефоны и номера карт"
+								description="Перед отправкой текстового запроса персональные данные заменяются на обезличенные метки."
+							/>
+						</div>
 					</DenteCard>
 
 					<ConnectionTesterCard target="ai_voice" compact />
@@ -283,7 +330,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 								/>
 							</label>
 
-							<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2">
+							<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between gap-2">
 								<div>
 									<div className="text-xs font-medium text-[var(--ink-muted)]">
 										Месячный лимит запросов клиники

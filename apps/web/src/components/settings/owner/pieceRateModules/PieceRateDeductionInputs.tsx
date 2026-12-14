@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteInput } from "../../../ui";
 
 export interface PieceRateDeductionInputsProps {
 	readonly labCostRub: number;
@@ -43,61 +44,61 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 			{/* Лаборатория ЗТЛ */}
 			<div className="grid grid-cols-12 gap-2 items-center">
 				<span className="col-span-4 text-xs font-medium text-[var(--ink)]">Заказ-наряды ЗТЛ:</span>
-				<div className="col-span-5 relative">
-					<input
+				<div className="col-span-5">
+					<DenteInput
 						type="number"
 						value={labCostRub}
 						onChange={(e) => setLabCostRub(Number(e.target.value) || 0)}
-						className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+						aria-label="Заказ-наряды ЗТЛ"
 					/>
-					<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--muted)]">₽</span>
 				</div>
-				<div className="col-span-3 relative">
-					<input
+				<div className="col-span-3">
+					<DenteInput
 						type="number"
 						value={labDeductionPct}
 						onChange={(e) => setLabDeductionPct(Number(e.target.value) || 0)}
-						className="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">%</span>}
+						aria-label="Вычет ЗТЛ %"
 					/>
-					<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--muted)]">% вычет</span>
 				</div>
 			</div>
 
 			{/* Материалы */}
 			<div className="grid grid-cols-12 gap-2 items-center">
 				<span className="col-span-4 text-xs font-medium text-[var(--ink)]">Расходные материалы:</span>
-				<div className="col-span-5 relative">
-					<input
+				<div className="col-span-5">
+					<DenteInput
 						type="number"
 						value={materialCostRub}
 						onChange={(e) => setMaterialCostRub(Number(e.target.value) || 0)}
-						className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+						aria-label="Расходные материалы"
 					/>
-					<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--muted)]">₽</span>
 				</div>
-				<div className="col-span-3 relative">
-					<input
+				<div className="col-span-3">
+					<DenteInput
 						type="number"
 						value={materialDeductionPct}
 						onChange={(e) => setMaterialDeductionPct(Number(e.target.value) || 0)}
-						className="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">%</span>}
+						aria-label="Вычет материалов %"
 					/>
-					<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--muted)]">% вычет</span>
 				</div>
 			</div>
 
 			{/* Гарантированный оклад */}
 			<div className="grid grid-cols-12 gap-2 items-center pt-1 border-t border-[var(--line)]">
 				<span className="col-span-4 text-xs font-medium text-[var(--ink)]">Гарант за смены (оклад):</span>
-				<div className="col-span-8 relative">
-					<input
+				<div className="col-span-8">
+					<DenteInput
 						type="number"
 						value={baseSalaryRub}
 						onChange={(e) => setBaseSalaryRub(Number(e.target.value) || 0)}
 						placeholder="0 ₽"
-						className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+						aria-label="Гарант за смены (оклад)"
 					/>
-					<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--muted)]">₽</span>
 				</div>
 			</div>
 		</div>

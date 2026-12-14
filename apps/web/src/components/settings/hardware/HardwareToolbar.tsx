@@ -1,11 +1,31 @@
 import React from "react";
 import { CheckCircle2, Circle, Plus, RefreshCw, Zap } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
 import {
 	HARDWARE_CATEGORY_LABELS,
 	type HardwareDeviceCategory,
 	type HardwareDeviceConfig,
 } from "../../../services/hardware/hardwarePresets.js";
+
+const HARDWARE_CATEGORIES: readonly HardwareDeviceCategory[] = [
+	"radiography_2d",
+	"radiography_3d",
+	"intraoral_scanner",
+	"document_scanner",
+	"clinical_photo",
+];
+
+function isHardwareCategory(value: string): value is HardwareDeviceCategory {
+	return (
+		value === "radiography_2d" ||
+		value === "radiography_3d" ||
+		value === "intraoral_scanner" ||
+		value === "document_scanner" ||
+		value === "clinical_photo"
+	);
+}
+
+export type ImagingSubTab = "devices" | "dicom_ae" | "ct_import";
 
 interface Props {
 	devices: HardwareDeviceConfig[];
@@ -13,9 +33,21 @@ interface Props {
 	stats: { ready: number; notFound: number; untested: number };
 	testingDeviceIds: Set<string>;
 	isPresetsPickerOpen: boolean;
+	imagingSubTab?: ImagingSubTab | undefined;
+	onSelectImagingSubTab?: ((tab: ImagingSubTab) => void) | undefined;
 	onFilterChange: (cat: HardwareDeviceCategory | "all") => void;
 	onTestAll: () => void;
 	onTogglePresetsPicker: () => void;
+}
+
+const IMAGING_SUBTAB_OPTIONS: ReadonlyArray<{ value: ImagingSubTab; label: string }> = [
+	{ value: "devices", label: "Датчики и аппараты" },
+	{ value: "dicom_ae", label: "Сетевой приём снимков" },
+	{ value: "ct_import", label: "Импорт КТ-носителя" },
+];
+
+function isImagingSubTab(value: string): value is ImagingSubTab {
+	return value === "devices" || value === "dicom_ae" || value === "ct_import";
 }
 
 export const HardwareToolbar: React.FC<Props> = ({
@@ -24,42 +56,59 @@ export const HardwareToolbar: React.FC<Props> = ({
 	stats,
 	testingDeviceIds,
 	isPresetsPickerOpen,
+	imagingSubTab = "devices",
+	onSelectImagingSubTab,
 	onFilterChange,
 	onTestAll,
 	onTogglePresetsPicker,
 }) => {
-	const categories = Object.keys(HARDWARE_CATEGORY_LABELS) as HardwareDeviceCategory[];
+	const filterOptions = [
+		{ value: "all", label: `Все типы (${devices.length})` },
+		...HARDWARE_CATEGORIES.map((cat) => {
+			const count = devices.filter((d) => d.category === cat).length;
+			return {
+				value: cat,
+				label: `${HARDWARE_CATEGORY_LABELS[cat]}${count > 0 ? ` (${count})` : ""}`,
+			};
+		}),
+	];
 
 	return (
-		<div className="hw-studio-toolbar" role="toolbar" aria-label="Панель управления оборудованием клиники">
-			<div className="hw-studio-toolbar-left">
-				<DenteButton
-					type="button"
-					variant={filterCategory === "all" ? "secondary" : "ghost"}
-					size="sm"
-					className={`hw-studio-category-tab ${filterCategory === "all" ? "active" : ""}`}
-					onClick={() => onFilterChange("all")}
-				>
-					Все типы ({devices.length})
-				</DenteButton>
-				{categories.map((cat) => {
-					const count = devices.filter((d) => d.category === cat).length;
-					return (
-						<DenteButton
-							key={cat}
-							type="button"
-							variant={filterCategory === cat ? "secondary" : "ghost"}
-							size="sm"
-							className={`hw-studio-category-tab ${filterCategory === cat ? "active" : ""}`}
-							onClick={() => onFilterChange(cat)}
-						>
-							{HARDWARE_CATEGORY_LABELS[cat]} {count > 0 ? `(${count})` : ""}
-						</DenteButton>
-					);
-				})}
+		<div className="hw-studio-toolbar flex-wrap gap-2" role="toolbar" aria-label="Панель управления оборудованием клиники">
+			<div className="hw-studio-toolbar-left flex flex-wrap items-center gap-2 w-full sm:w-auto flex-1 min-w-0">
+				{onSelectImagingSubTab ? (
+					<div className="w-full sm:w-52 shrink-0">
+						<DenteSelect
+							ariaLabel="Подразделы приёма снимков"
+							value={imagingSubTab}
+							onChange={(val) => {
+								if (isImagingSubTab(val)) {
+									onSelectImagingSubTab(val);
+								}
+							}}
+							options={IMAGING_SUBTAB_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+						/>
+					</div>
+				) : null}
+
+				{imagingSubTab === "devices" ? (
+					<div className="w-full sm:w-52 shrink-0">
+						<DenteSelect
+							ariaLabel="Фильтр типа оборудования"
+							value={filterCategory}
+							onChange={(val) => {
+								if (val === "all" || isHardwareCategory(val)) {
+									onFilterChange(val);
+								}
+							}}
+							options={filterOptions}
+						/>
+					</div>
+				) : null}
 			</div>
 
-			<div className="hw-studio-toolbar-right">
+			{imagingSubTab === "devices" ? (
+				<div className="hw-studio-toolbar-right">
 				<div className="hw-studio-counters" title="Статус подключений оборудования">
 					<span className="hw-counter-pill ready" title="Аппараты готовы к снимкам">
 						<CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -103,6 +152,7 @@ export const HardwareToolbar: React.FC<Props> = ({
 					{isPresetsPickerOpen ? "Закрыть каталог" : "Добавить аппарат"}
 				</DenteButton>
 			</div>
+			) : null}
 		</div>
 	);
 };

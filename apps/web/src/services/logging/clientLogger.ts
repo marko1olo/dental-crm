@@ -257,6 +257,15 @@ class ClientLoggerService {
 
 				return response;
 			} catch (err: unknown) {
+				const isAborted =
+					Boolean(init?.signal?.aborted) ||
+					(err instanceof Error && err.name === "AbortError") ||
+					(typeof DOMException !== "undefined" &&
+						err instanceof DOMException &&
+						err.name === "AbortError");
+				if (isAborted) {
+					throw err;
+				}
 				const latencyMs = Number((performance.now() - startTime).toFixed(2));
 				const errorMessage = err instanceof Error ? err.message : String(err);
 

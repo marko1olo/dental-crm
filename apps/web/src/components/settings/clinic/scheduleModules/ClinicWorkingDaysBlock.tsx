@@ -23,7 +23,7 @@ export function ClinicWorkingDaysBlock({
 					Рабочие дни недели:
 				</span>
 				<div className="flex items-center gap-1.5 flex-wrap">
-					<span className="text-[11px] text-[var(--ink-muted)]">Пресеты:</span>
+					<span className="text-[11px] text-[var(--ink-muted)]">Быстрый выбор:</span>
 					<DenteButton
 						type="button"
 						variant="secondary"

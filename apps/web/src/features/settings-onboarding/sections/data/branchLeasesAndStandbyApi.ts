@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-	generateUuidV7,
 	warmStandbyHealthStatusSchema,
 	warmStandbyNodeRoleSchema,
 	type BranchOfflineLeaseRefreshRequest,
@@ -8,11 +7,7 @@ import {
 	type WarmStandbyPromoteRequest,
 	type WarmStandbyRegisterRequest,
 } from "@dental/shared";
-import { parseJsonEnvelope } from "../../../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../../lib/denteRequestHeaders";
+import { settingsGetJson, settingsMutateJson } from "../../../../services/settingsApi";
 
 export const branchLeaseItemSchema = z.object({
 	id: z.string(),
@@ -131,13 +126,10 @@ export async function fetchActiveBranchOfflineLeases(params?: {
 	}
 	const qs = search.toString();
 	const url = qs ? `/api/sync/branch-lease/active?${qs}` : "/api/sync/branch-lease/active";
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders(),
-	});
-	return parseJsonEnvelope(
-		res,
-		activeBranchLeasesPayloadSchema,
+	return settingsGetJson(
+		url,
+		(d) => activeBranchLeasesPayloadSchema.safeParse(d),
+		undefined,
 		"Не удалось загрузить состояние автономного резерва филиала",
 	);
 }
@@ -148,17 +140,12 @@ export async function refreshBranchOfflineLease(
 	readonly lease: BranchLeaseItemDto;
 	readonly reserves: readonly BranchEscrowReserveItemDto[];
 }> {
-	const res = await fetch("/api/sync/branch-lease/refresh", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(input),
-	});
-	const parsed = await parseJsonEnvelope(
-		res,
-		refreshBranchLeasePayloadSchema,
+	const parsed = await settingsMutateJson(
+		"POST",
+		"/api/sync/branch-lease/refresh",
+		input,
+		(d) => refreshBranchLeasePayloadSchema.safeParse(d),
+		undefined,
 		"Не удалось продлить автономный допуск филиала",
 	);
 	return { lease: parsed.lease, reserves: parsed.reserves };
@@ -167,30 +154,22 @@ export async function refreshBranchOfflineLease(
 export async function revokeBranchOfflineLease(
 	input: BranchOfflineLeaseRevokeRequest,
 ): Promise<BranchLeaseItemDto> {
-	const res = await fetch("/api/sync/branch-lease/revoke", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(input),
-	});
-	const parsed = await parseJsonEnvelope(
-		res,
-		revokeBranchLeasePayloadSchema,
+	const parsed = await settingsMutateJson(
+		"POST",
+		"/api/sync/branch-lease/revoke",
+		input,
+		(d) => revokeBranchLeasePayloadSchema.safeParse(d),
+		undefined,
 		"Не удалось отозвать автономный допуск филиала",
 	);
 	return parsed.lease;
 }
 
 export async function fetchWarmStandbyClusterStatus(): Promise<WarmStandbyClusterStatusDto> {
-	const res = await fetch("/api/network/lan-standby/status", {
-		method: "GET",
-		headers: denteClinicalReadHeaders(),
-	});
-	const parsed = await parseJsonEnvelope(
-		res,
-		warmStandbyStatusResponseSchema,
+	const parsed = await settingsGetJson(
+		"/api/network/lan-standby/status",
+		(d) => warmStandbyStatusResponseSchema.safeParse(d),
+		undefined,
 		"Не удалось загрузить состояние резервного компьютера клиники",
 	);
 	return parsed.status;
@@ -199,17 +178,12 @@ export async function fetchWarmStandbyClusterStatus(): Promise<WarmStandbyCluste
 export async function registerWarmStandbyWorkstation(
 	input: WarmStandbyRegisterRequest,
 ): Promise<WarmStandbyClusterStatusDto> {
-	const res = await fetch("/api/network/lan-standby/register", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(input),
-	});
-	const parsed = await parseJsonEnvelope(
-		res,
-		warmStandbyStatusResponseSchema,
+	const parsed = await settingsMutateJson(
+		"POST",
+		"/api/network/lan-standby/register",
+		input,
+		(d) => warmStandbyStatusResponseSchema.safeParse(d),
+		undefined,
 		"Не удалось зарегистрировать резервный компьютер клиники",
 	);
 	return parsed.status;
@@ -218,17 +192,12 @@ export async function registerWarmStandbyWorkstation(
 export async function promoteWarmStandbyWorkstation(
 	input: WarmStandbyPromoteRequest,
 ): Promise<WarmStandbyClusterStatusDto> {
-	const res = await fetch("/api/network/lan-standby/promote", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(input),
-	});
-	const parsed = await parseJsonEnvelope(
-		res,
-		warmStandbyPromoteResponseSchema,
+	const parsed = await settingsMutateJson(
+		"POST",
+		"/api/network/lan-standby/promote",
+		input,
+		(d) => warmStandbyPromoteResponseSchema.safeParse(d),
+		undefined,
 		"Не удалось переключить работу на резервный компьютер",
 	);
 	return parsed.status;

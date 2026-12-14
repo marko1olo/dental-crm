@@ -1,5 +1,6 @@
 import { Sliders, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteSlider } from "../../ui";
 
 interface DoctorCbctWindowSlidersProps {
 	windowWidth: number;
@@ -29,9 +30,14 @@ export function DoctorCbctWindowSliders({
 						<span className="text-[10px] text-slate-500">(базово: 4025)</span>
 					</div>
 				</div>
-				<input
-					type="range" aria-label="Ширина окна (Window Width)" min={400} max={5000} step={25}
-					value={windowWidth} onChange={(e) => onWindowWidthChange(Number(e.target.value))} className="w-full cbct-slider cbct-slider--teal"
+				<DenteSlider
+					ariaLabel="Ширина окна (Window Width)"
+					showValueBadge={false}
+					min={400}
+					max={5000}
+					step={25}
+					value={windowWidth}
+					onChange={onWindowWidthChange}
 				/>
 				<div className="flex items-center justify-between text-[10px] text-slate-500">
 					<span>400 HU (контраст)</span> <span>Динамический диапазон серого</span> <span>5000 HU (мягкий)</span>
@@ -50,9 +56,14 @@ export function DoctorCbctWindowSliders({
 						<span className="text-[10px] text-slate-500">(базово: 525)</span>
 					</div>
 				</div>
-				<input
-					type="range" aria-label="Уровень окна (Window Level)" min={-200} max={2000} step={25}
-					value={windowLevel} onChange={(e) => onWindowLevelChange(Number(e.target.value))} className="w-full cbct-slider cbct-slider--teal"
+				<DenteSlider
+					ariaLabel="Уровень окна (Window Level)"
+					showValueBadge={false}
+					min={-200}
+					max={2000}
+					step={25}
+					value={windowLevel}
+					onChange={onWindowLevelChange}
 				/>
 				<div className="flex items-center justify-between text-[10px] text-slate-500">
 					<span>-200 HU (ткани)</span> <span>Центральная яркость анатомических структур</span> <span>+2000 HU (эмаль)</span>
@@ -71,9 +82,14 @@ export function DoctorCbctWindowSliders({
 						<span className="text-[10px] text-slate-500">(базово: 1.50)</span>
 					</div>
 				</div>
-				<input
-					type="range" aria-label="Гамма-коррекция (Gamma)" min={0.5} max={2.5} step={0.05}
-					value={gamma} onChange={(e) => onGammaChange(Number(Number(e.target.value).toFixed(2)))} className="w-full cbct-slider cbct-slider--teal"
+				<DenteSlider
+					ariaLabel="Гамма-коррекция (Gamma)"
+					showValueBadge={false}
+					min={0.5}
+					max={2.5}
+					step={0.05}
+					value={gamma}
+					onChange={(v) => onGammaChange(Number(v.toFixed(2)))}
 				/>
 				<div className="flex items-center justify-between text-[10px] text-slate-500">
 					<span>0.50 (линейная)</span> <span>Выделение трабекулярного рисунка кости</span> <span>2.50 (глубокие тени)</span>

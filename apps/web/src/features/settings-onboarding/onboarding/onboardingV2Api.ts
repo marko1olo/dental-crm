@@ -1,6 +1,5 @@
 import {
 	clinicPublicLookupResponseSchema,
-	generateUuidV7,
 	onboardingV2AiPreviewBodySchema,
 	onboardingV2ChecklistResponseSchema,
 	onboardingV2CompleteBodySchema,
@@ -16,8 +15,7 @@ import {
 	type OnboardingV2TrainingSandboxResponse,
 } from "@dental/shared";
 import { z } from "zod";
-import { readApiErrorMessage, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { settingsGetJson, settingsMutateJson } from "../../../services/settingsApi";
 import {
 	onboardingV2AiPreviewResponseSchema,
 	onboardingV2CompleteResponseSchema,
@@ -86,42 +84,18 @@ export function inferRussianTimezoneFromClinicRequisites(
 	return fallback;
 }
 
-async function parseValidatedJson<TSchema extends z.ZodTypeAny>(
-	response: Response,
-	schema: TSchema,
-	fallbackError: string,
-): Promise<z.infer<TSchema>> {
-	if (!response.ok) {
-		const message = await readApiErrorMessage(response, fallbackError);
-		throw new Error(`${message} (HTTP ${response.status})`);
-	}
-	let rawBody: unknown;
-	try {
-		rawBody = await response.json();
-	} catch (err: unknown) {
-		throw new Error(
-			`Сервер вернул некорректный JSON: ${err instanceof Error ? err.message : "ошибка разбора"}`,
-		);
-	}
-	const unwrapped = unwrapApiEnvelope(rawBody);
-	const parsed = schema.safeParse(unwrapped);
-	if (!parsed.success) {
-		throw new Error(`${fallbackError}: ответ сервера не соответствует контракту данных.`);
-	}
-	return parsed.data;
+function zodValidator<TSchema extends z.ZodTypeAny>(schema: TSchema) {
+	return (data: unknown): { readonly success: true; readonly data: z.infer<TSchema> } | { readonly success: false } =>
+		schema.safeParse(data);
 }
 
 export async function fetchOnboardingChecklistV2(
 	signal?: AbortSignal,
 ): Promise<OnboardingV2ChecklistResponse> {
-	const response = await fetch("/api/onboarding/v2/checklist", {
-		method: "GET",
-		headers: denteClinicalReadHeaders(),
-		...(signal ? { signal } : {}),
-	});
-	return parseValidatedJson(
-		response,
-		onboardingV2ChecklistResponseSchema,
+	return settingsGetJson(
+		"/api/onboarding/v2/checklist",
+		zodValidator(onboardingV2ChecklistResponseSchema),
+		{ ...(signal ? { signal } : {}) },
 		"Не удалось загрузить чеклист запуска клиники",
 	);
 }
@@ -129,14 +103,10 @@ export async function fetchOnboardingChecklistV2(
 export async function fetchOnboardingMyProgressV2(
 	signal?: AbortSignal,
 ): Promise<OnboardingV2MyProgress> {
-	const response = await fetch("/api/onboarding/v2/my-progress", {
-		method: "GET",
-		headers: denteClinicalReadHeaders(),
-		...(signal ? { signal } : {}),
-	});
-	return parseValidatedJson(
-		response,
-		onboardingV2MyProgressSchema,
+	return settingsGetJson(
+		"/api/onboarding/v2/my-progress",
+		zodValidator(onboardingV2MyProgressSchema),
+		{ ...(signal ? { signal } : {}) },
 		"Не удалось загрузить персональный прогресс обучения",
 	);
 }
@@ -145,17 +115,12 @@ export async function patchOnboardingMyProgressV2(
 	patch: OnboardingV2MyProgressPatch,
 ): Promise<OnboardingV2MyProgress> {
 	const validatedBody = onboardingV2MyProgressPatchSchema.parse(patch);
-	const response = await fetch("/api/onboarding/v2/my-progress", {
-		method: "PATCH",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(validatedBody),
-	});
-	return parseValidatedJson(
-		response,
-		onboardingV2MyProgressSchema,
+	return settingsMutateJson(
+		"PATCH",
+		"/api/onboarding/v2/my-progress",
+		validatedBody,
+		zodValidator(onboardingV2MyProgressSchema),
+		undefined,
 		"Не удалось сохранить прогресс обучения",
 	);
 }
@@ -164,17 +129,12 @@ export async function previewOnboardingAiSetupV2(
 	body: OnboardingV2AiPreviewBody,
 ): Promise<OnboardingV2AiPreviewResponse> {
 	const validatedBody = onboardingV2AiPreviewBodySchema.parse(body);
-	const response = await fetch("/api/onboarding/v2/ai-preview", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(validatedBody),
-	});
-	return parseValidatedJson(
-		response,
-		onboardingV2AiPreviewResponseSchema,
+	return settingsMutateJson(
+		"POST",
+		"/api/onboarding/v2/ai-preview",
+		validatedBody,
+		zodValidator(onboardingV2AiPreviewResponseSchema),
+		undefined,
 		"Не удалось подготовить предпросмотр настройки клиники",
 	);
 }
@@ -183,47 +143,34 @@ export async function completeOnboardingV2(
 	body: OnboardingV2CompleteBody,
 ): Promise<OnboardingV2CompleteResponse> {
 	const validatedBody = onboardingV2CompleteBodySchema.parse(body);
-	const response = await fetch("/api/onboarding/v2/complete", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(validatedBody),
-	});
-	return parseValidatedJson(
-		response,
-		onboardingV2CompleteResponseSchema,
+	return settingsMutateJson(
+		"POST",
+		"/api/onboarding/v2/complete",
+		validatedBody,
+		zodValidator(onboardingV2CompleteResponseSchema),
+		undefined,
 		"Не удалось сохранить настройки запуска клиники",
 	);
 }
 
 export async function createTrainingSandboxV2(): Promise<OnboardingV2TrainingSandboxResponse> {
-	const response = await fetch("/api/onboarding/v2/training-sandbox", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({}),
-	});
-	return parseValidatedJson(
-		response,
-		onboardingV2TrainingSandboxResponseSchema,
+	return settingsMutateJson(
+		"POST",
+		"/api/onboarding/v2/training-sandbox",
+		{},
+		zodValidator(onboardingV2TrainingSandboxResponseSchema),
+		undefined,
 		"Не удалось открыть учебную карточку пациента",
 	);
 }
 
 export async function deleteTrainingSandboxV2(): Promise<OnboardingV2SandboxPurgeResponse> {
-	const response = await fetch("/api/onboarding/v2/training-sandbox", {
-		method: "DELETE",
-		headers: denteClinicalMutationHeaders({
-			"Idempotency-Key": generateUuidV7(),
-		}),
-	});
-	return parseValidatedJson(
-		response,
-		onboardingV2SandboxPurgeResponseSchema,
+	return settingsMutateJson(
+		"DELETE",
+		"/api/onboarding/v2/training-sandbox",
+		undefined,
+		zodValidator(onboardingV2SandboxPurgeResponseSchema),
+		undefined,
 		"Не удалось удалить учебную карточку",
 	);
 }
@@ -234,19 +181,15 @@ export async function lookupClinicByInnOrQueryV2(params: {
 }): Promise<ClinicPublicLookupResponse> {
 	const digits = params.inn ? params.inn.replace(/\D/g, "") : "";
 	const trimmedName = params.clinicName?.trim() || "";
-	const response = await fetch("/api/settings/v2/clinic-public-lookup", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-		}),
-		body: JSON.stringify({
+	return settingsMutateJson(
+		"POST",
+		"/api/settings/v2/clinic-public-lookup",
+		{
 			...(digits ? { inn: digits } : {}),
 			...(trimmedName ? { clinicName: trimmedName } : {}),
-		}),
-	});
-	return parseValidatedJson(
-		response,
-		clinicPublicLookupResponseSchema,
+		},
+		zodValidator(clinicPublicLookupResponseSchema),
+		undefined,
 		"Не удалось выполнить поиск реквизитов по ИНН",
 	);
 }

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteInput, DenteSelect } from "../../../ui";
 import type { PackageType } from "./printerTypes.js";
 
 interface Props {
@@ -35,63 +36,66 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 			}}
 		>
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Стерилизатор / Автоклав</span>
-				</label>
-				<input
+				<DenteInput
+					label="Стерилизатор / Автоклав"
 					type="text"
-					className="hw-field-input"
 					value={autoclaveName}
 					onChange={(e) => onAutoclaveNameChange(e.target.value)}
 				/>
 			</div>
 
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Режим стерилизации</span>
-				</label>
-				<input
+				<DenteInput
+					label="Режим стерилизации"
 					type="text"
-					className="hw-field-input"
 					value={sterilizationMode}
 					onChange={(e) => onSterilizationModeChange(e.target.value)}
 				/>
 			</div>
 
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Номер цикла / партии</span>
-				</label>
-				<input
+				<DenteInput
+					label="Номер цикла / партии"
 					type="text"
-					className="hw-field-input"
 					value={cycleNumber}
 					onChange={(e) => onCycleNumberChange(e.target.value)}
 				/>
 			</div>
 
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Тип упаковки (Срок стерильности)</span>
-				</label>
-				<select
-					className="hw-field-select"
+				<DenteSelect
+					label="Тип упаковки (Срок стерильности)"
 					value={packageType}
-					onChange={(e) => onPackageTypeChange(e.target.value as PackageType)}
-				>
-					<option value="combined_heat_seal">Комбинированный пакет (термосварка) — 60 суток</option>
-					<option value="paper_double">Двойной крафт-пакет со скрепками — 50 суток</option>
-					<option value="paper_single">Одинарный бумажный крафт-пакет — 20 суток</option>
-				</select>
+					onChange={(val) => {
+						if (
+							val === "combined_heat_seal" ||
+							val === "paper_double" ||
+							val === "paper_single"
+						) {
+							onPackageTypeChange(val);
+						}
+					}}
+					options={[
+						{
+							value: "combined_heat_seal",
+							label: "Комбинированный пакет (термосварка) — 60 суток",
+						},
+						{
+							value: "paper_double",
+							label: "Двойной крафт-пакет со скрепками — 50 суток",
+						},
+						{
+							value: "paper_single",
+							label: "Одинарный бумажный крафт-пакет — 20 суток",
+						},
+					]}
+				/>
 			</div>
 
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Ответственный сотрудник ЦСО</span>
-				</label>
-				<input
+				<DenteInput
+					label="Ответственный сотрудник ЦСО"
 					type="text"
-					className="hw-field-input"
 					value={responsibleStaff}
 					onChange={(e) => onResponsibleStaffChange(e.target.value)}
 				/>

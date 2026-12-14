@@ -1,10 +1,9 @@
 import type React from "react";
 import { useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
-import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
 import { parseStaffMutationPayload } from "../settingsInviteRoles";
 
 export function useProfilePasswordUpdate() {
@@ -33,15 +32,11 @@ export function useProfilePasswordUpdate() {
 
 		setPasswordLoading(true);
 		try {
-			const r = await fetch("/api/auth/user/update-password", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ oldPassword, newPassword }),
+			const r = await settingsRequestRawResult("POST", "/api/auth/user/update-password", {
+				oldPassword,
+				newPassword,
 			});
-			const outcome = parseStaffMutationPayload(r.status, await r.text());
+			const outcome = parseStaffMutationPayload(r.status, r.text);
 			if (!outcome.ok) {
 				logger.error("[мой профиль] пароль не изменён, ответ", outcome.status);
 				showToast(outcome.message ?? actionFailureToast("Пароль не изменён", outcome.status), "error");

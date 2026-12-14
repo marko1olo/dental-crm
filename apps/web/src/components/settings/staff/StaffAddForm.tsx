@@ -4,7 +4,7 @@ import type React from "react";
 import { DoctorSnilsValidationWidget } from "../DoctorSnilsValidationWidget";
 import { CREATABLE_STAFF_ROLES, staffRoleTitle } from "../settingsInviteRoles";
 import type { SettingsAccessHeaders } from "../staffMutationRequest";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 import { useStaffAddForm } from "./useStaffAddForm";
 
 interface StaffAddFormProps {
@@ -24,50 +24,41 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 				</h4>
 			</div>
 			<form onSubmit={handleSubmit} className="settings-card-body space-y-3">
-				<label className="block text-xs font-medium text-[var(--muted)]">
-					ФИО
-					<input
-						type="text"
-						placeholder="Иванов Иван Иванович"
-						value={name}
-						onChange={(e) => setName(e.target.value)}
-						required
-						className="w-full mt-1 h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-					/>
-				</label>
-				<label className="block text-xs font-medium text-[var(--muted)]">
-					Должность
-					<select
-						value={role}
-						onChange={(e) => setRole(e.target.value as StaffRole)}
-						className="w-full mt-1 h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-					>
-						{CREATABLE_STAFF_ROLES.map((r) => (
-							<option key={r} value={r}>{staffRoleTitle(r)}</option>
-						))}
-					</select>
-				</label>
-				<label className="block text-xs font-medium text-[var(--muted)]">
-					Телефон
-					<input
-						type="tel"
-						inputMode="tel"
-						placeholder="+7 (999) 000-00-00"
-						value={phone}
-						onChange={(e) => setPhone(e.target.value)}
-						className="w-full mt-1 h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-					/>
-				</label>
-				<label className="block text-xs font-medium text-[var(--muted)]">
-					Email (логин)
-					<input
-						type="email"
-						placeholder="doctor@clinic.com"
-						value={email}
-						onChange={(e) => setEmail(e.target.value)}
-						className="w-full mt-1 h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-					/>
-				</label>
+				<DenteInput
+					label="ФИО"
+					type="text"
+					placeholder="Иванов Иван Иванович"
+					value={name}
+					onChange={(e) => setName(e.target.value)}
+					required
+				/>
+				<DenteSelect
+					label="Должность"
+					value={role}
+					onChange={(val) => {
+						const matched = CREATABLE_STAFF_ROLES.find((r) => r === val);
+						if (matched) setRole(matched);
+					}}
+					options={CREATABLE_STAFF_ROLES.map((r) => ({
+						value: r,
+						label: staffRoleTitle(r),
+					}))}
+				/>
+				<DenteInput
+					label="Телефон"
+					type="tel"
+					inputMode="tel"
+					placeholder="+7 (999) 000-00-00"
+					value={phone}
+					onChange={(e) => setPhone(e.target.value)}
+				/>
+				<DenteInput
+					label="Email (логин)"
+					type="email"
+					placeholder="doctor@clinic.com"
+					value={email}
+					onChange={(e) => setEmail(e.target.value)}
+				/>
 				{role === "doctor" && (
 					<DoctorSnilsValidationWidget initialSnils={snils} onValidSnils={(val) => setSnils(val)} />
 				)}

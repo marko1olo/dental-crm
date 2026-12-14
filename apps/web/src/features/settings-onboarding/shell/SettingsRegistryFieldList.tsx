@@ -15,6 +15,7 @@ import {
 	DenteInput,
 	DenteSegmented,
 	DenteSelect,
+	DenteSwitch,
 } from "../../../components/ui/index.js";
 import {
 	ClinicSecretVaultInput,
@@ -141,7 +142,7 @@ function extractEnumOptions(schema: z.ZodTypeAny): readonly string[] | null {
 	if (schema instanceof z.ZodUnion) {
 		const options: unknown[] = schema._def.options;
 		if (options.every((opt) => opt instanceof z.ZodLiteral)) {
-			return options.map((opt) => String((opt as z.ZodLiteral<unknown>).value));
+			return options.map((opt) => String(Reflect.get(opt, "value")));
 		}
 	}
 	return null;
@@ -157,6 +158,7 @@ export interface SettingsRegistryFieldListProps {
 	readonly onResetToInherited: (key: string) => void;
 	readonly showItAdminMeta?: boolean | undefined;
 	readonly keysFilter?: ((def: SettingDefinition) => boolean) | undefined;
+	readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
 }
 
 export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps> = ({
@@ -169,6 +171,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 	onResetToInherited,
 	showItAdminMeta = false,
 	keysFilter,
+	fieldErrors,
 }) => {
 	const [showPowerUser, setShowPowerUser] = useState(false);
 
@@ -265,18 +268,31 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 								<span>{def.impactWarningRu}</span>
 							</p>
 						) : null}
+						{fieldErrors?.[def.key] &&
+						(def.schema instanceof z.ZodBoolean ||
+							(enumValues !== null && enumValues.length <= 3) ||
+							def.schema instanceof z.ZodArray) ? (
+							<p
+								role="alert"
+								data-testid={`setting-error-${def.key}`}
+								className="m-0 mt-1 text-xs font-medium text-[var(--bad-fg)]"
+							>
+								{fieldErrors[def.key]}
+							</p>
+						) : null}
 						{showItAdminMeta ? (
 							<div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[var(--ink-muted)]">
 								<span>{def.key}</span>
-								<button
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={handleCopyKey}
-									className="inline-flex items-center gap-1 px-1.5 py-0.5 max-md:min-h-[44px] max-md:px-3 rounded border border-[var(--line)] bg-[var(--paper-soft)] hover:text-[var(--ink)] cursor-pointer"
 									title="Скопировать ключ параметра"
+									leftIcon={<Copy className="w-3 h-3" aria-hidden="true" />}
 								>
-									<Copy className="w-3 h-3" aria-hidden="true" />
-									<span>Копировать</span>
-								</button>
+									Копировать
+								</DenteButton>
 							</div>
 						) : null}
 					</div>
@@ -289,37 +305,14 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 						}
 					>
 						{def.schema instanceof z.ZodBoolean ? (
-							<button
-								type="button"
-								role="switch"
-								aria-checked={Boolean(currentVal)}
-								aria-label={def.titleRu}
-								data-testid={`setting-control-${def.key}`}
-								onClick={() => onChangeValue(def.key, !Boolean(currentVal))}
-								className={[
-									"inline-flex items-center gap-2 h-9 min-h-[36px] max-md:min-h-[44px] max-md:h-11 px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors",
-									Boolean(currentVal)
-										? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--ink)]"
-										: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)]",
-								].join(" ")}
-							>
-								<span
-									className={[
-										"w-8 h-4 rounded-full relative transition-colors shrink-0",
-										Boolean(currentVal)
-											? "bg-[var(--primary)]"
-											: "bg-[var(--line-strong)]",
-									].join(" ")}
-								>
-									<span
-										className={[
-											"absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform",
-											Boolean(currentVal) ? "left-4" : "left-0.5",
-										].join(" ")}
-									/>
-								</span>
-								<span>{Boolean(currentVal) ? "Включено" : "Выключено"}</span>
-							</button>
+							<DenteSwitch
+								checked={Boolean(currentVal)}
+								onCheckedChange={(checked) => onChangeValue(def.key, checked)}
+								ariaLabel={def.titleRu}
+								testId={`setting-control-${def.key}`}
+								label={Boolean(currentVal) ? "Включено" : "Выключено"}
+								size="sm"
+							/>
 						) : enumValues !== null ? (
 							enumValues.length <= 3 ? (
 								<DenteSegmented
@@ -343,6 +336,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 									ariaLabel={def.titleRu}
 									testId={`setting-control-${def.key}`}
 									value={String(currentVal)}
+									error={fieldErrors?.[def.key]}
 									onChange={(val) =>
 										onChangeValue(
 											def.key,
@@ -361,6 +355,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 									type="number"
 									aria-label={def.titleRu}
 									data-testid={`setting-control-${def.key}`}
+									error={fieldErrors?.[def.key]}
 									value={String(typeof currentVal === "number" ? currentVal : def.defaultValue)}
 									onChange={(e) => {
 										const parsed = Number(e.target.value);
@@ -414,6 +409,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 								<DenteInput
 									aria-label={def.titleRu}
 									data-testid={`setting-control-${def.key}`}
+									error={fieldErrors?.[def.key]}
 									value={typeof currentVal === "string" ? currentVal : String(currentVal ?? "")}
 									onChange={(e) => onChangeValue(def.key, e.target.value)}
 								/>

@@ -7,9 +7,8 @@
 import React, { useState, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
 import { isDentalSpecialty } from "../../../../utils/clinicProfileUtils";
-import { DenteButton } from "../../../ui";
+import { DenteButton, ResponsiveModalSurface } from "../../../ui";
 import type { ChairUpdatePatch, ClinicChairEditModalProps } from "./clinicChairsTypes";
-import { ClinicChairEditModalHeader } from "./ClinicChairEditModalHeader";
 import { ClinicChairEditFormFields, CHAIR_PALETTE } from "./ClinicChairEditFormFields";
 
 export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
@@ -62,51 +61,45 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-			data-testid="clinic-chair-edit-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="chair-edit-modal-title"
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={`Настройка установки: ${chair.name}`}
+			size="md"
+			testId="clinic-chair-edit-modal"
+			footer={
+				<div className="flex items-center justify-end gap-2 w-full">
+					<DenteButton type="button" variant="secondary" onClick={onClose}>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						type="submit"
+						form="clinic-chair-edit-form"
+						variant="primary"
+						clinicalAutonomy={false}
+						disabled={isSaving}
+						leftIcon={<ShieldCheck size={14} />}
+					>
+						<span>{isSaving ? "Сохраняю..." : "Сохранить"}</span>
+					</DenteButton>
+				</div>
+			}
 		>
-			<div className="w-full max-w-md rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl overflow-hidden flex flex-col">
-				<ClinicChairEditModalHeader color={color} onClose={onClose} />
-
-				<form onSubmit={handleFormSubmit} className="p-5 space-y-4">
-					<ClinicChairEditFormFields
-						name={name}
-						setName={setName}
-						room={room}
-						setRoom={setRoom}
-						color={color}
-						setColor={setColor}
-						specialization={specialization}
-						setSpecialization={setSpecialization}
-						isActive={isActive}
-						setIsActive={setIsActive}
-						specialtyLabels={specialtyLabels}
-					/>
-
-					<div className="pt-3 border-t border-[var(--line)] flex items-center justify-end gap-2">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							onClick={onClose}
-						>
-							Отмена
-						</DenteButton>
-						<DenteButton
-							type="submit"
-							variant="primary"
-							clinicalAutonomy={false}
-							disabled={isSaving}
-							leftIcon={<ShieldCheck size={14} />}
-						>
-							<span>{isSaving ? "Сохраняю..." : "Сохранить"}</span>
-						</DenteButton>
-					</div>
-				</form>
-			</div>
-		</div>
+			<form id="clinic-chair-edit-form" onSubmit={handleFormSubmit} className="space-y-4">
+				<ClinicChairEditFormFields
+					name={name}
+					setName={setName}
+					room={room}
+					setRoom={setRoom}
+					color={color}
+					setColor={setColor}
+					specialization={specialization}
+					setSpecialization={setSpecialization}
+					isActive={isActive}
+					setIsActive={setIsActive}
+					specialtyLabels={specialtyLabels}
+				/>
+			</form>
+		</ResponsiveModalSurface>
 	);
 };

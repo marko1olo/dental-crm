@@ -1,10 +1,10 @@
 import { Camera, FileText, HeartPulse, Mic, Wand2 } from "lucide-react";
 import type React from "react";
 import {
-	type DoctorSpecialtyKey,
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
+import { DenteSelect } from "../../ui";
 import { DelimitedTileCard } from "../DelimitedTileCard";
 import { SPECIALTY_PRESET_BUTTONS } from "./doctorSettingsTypes";
 
@@ -39,24 +39,21 @@ export const DoctorAssistantsCard: React.FC = () => {
 						<span className="text-[11px] font-medium text-[var(--muted)] whitespace-nowrap">
 							Профиль:
 						</span>
-						<select
+						<DenteSelect
 							value={preferences.specialty}
-							onChange={(e) => {
-								const val = e.target.value as DoctorSpecialtyKey;
-								applySpecialtyPreset(val);
-								const label =
-									SPECIALTY_PRESET_BUTTONS.find((b) => b.key === val)?.label || val;
-								showToast(`Пресет «${label}» активирован`, "success");
+							ariaLabel="Профиль специализации врача"
+							testId="doctor-specialty-preset-select"
+							onChange={(nextVal) => {
+								const matched = SPECIALTY_PRESET_BUTTONS.find((b) => b.key === nextVal);
+								if (!matched) return;
+								applySpecialtyPreset(matched.key);
+								showToast(`Профиль «${matched.label}» активирован`, "success");
 							}}
-							className="h-7 text-xs px-2.5 py-0 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-medium cursor-pointer focus:outline-none focus:border-[var(--teal)] transition-colors"
-							data-testid="doctor-specialty-preset-select"
-						>
-							{SPECIALTY_PRESET_BUTTONS.map((spec) => (
-								<option key={spec.key} value={spec.key}>
-									{spec.label}
-								</option>
-							))}
-						</select>
+							options={SPECIALTY_PRESET_BUTTONS.map((spec) => ({
+								value: spec.key,
+								label: spec.label,
+							}))}
+						/>
 					</div>
 				</div>
 			</div>

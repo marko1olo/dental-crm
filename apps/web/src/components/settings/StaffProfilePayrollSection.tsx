@@ -11,7 +11,7 @@
 import React from "react";
 import { Building2, DollarSign, Stethoscope } from "lucide-react";
 import type { StaffRole, ClinicBranch, Chair } from "@dental/shared";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../ui";
 import { openSettingsSection } from "./settingsDeepLink";
 import { CREATABLE_STAFF_ROLES, staffRoleTitle } from "./settingsInviteRoles";
 
@@ -99,18 +99,19 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 				</h4>
 
 				<div className="staff-profile-form-group">
-					<label htmlFor="staff-role-select">Должность в клинике</label>
-					<select
+					<DenteSelect
 						id="staff-role-select"
+						label="Должность в клинике"
 						value={role}
-						onChange={(e) => setRole(e.target.value as StaffRole)}
-					>
-						{CREATABLE_STAFF_ROLES.map((r) => (
-							<option key={r} value={r}>
-								{staffRoleTitle(r)}
-							</option>
-						))}
-					</select>
+						onChange={(val) => {
+							const matched = CREATABLE_STAFF_ROLES.find((r) => r === val);
+							if (matched) setRole(matched);
+						}}
+						options={CREATABLE_STAFF_ROLES.map((r) => ({
+							value: r,
+							label: staffRoleTitle(r),
+						}))}
+					/>
 				</div>
 
 				<div className="staff-profile-form-group">
@@ -158,18 +159,12 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 							{clinicsList.map((clinic) => {
 								const checked = assignedBranches.includes(clinic.id);
 								return (
-									<label
+									<DenteCheckbox
 										key={clinic.id}
-										className="flex items-center gap-2 text-xs font-normal cursor-pointer"
-									>
-										<input
-											type="checkbox"
-											checked={checked}
-											onChange={() => handleBranchToggle(clinic.id)}
-											className="rounded border-[var(--line)] text-teal-600 focus:ring-teal-500"
-										/>
-										<span>{clinic.name || "Филиал"}</span>
-									</label>
+										checked={checked}
+										onCheckedChange={() => handleBranchToggle(clinic.id)}
+										label={clinic.name || "Филиал"}
+									/>
 								);
 							})}
 						</div>
@@ -187,20 +182,16 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 							{chairsList.map((chair) => {
 								const checked = assignedChairIds.includes(chair.id);
 								return (
-									<label
+									<div
 										key={chair.id}
-										className="flex items-center gap-2 text-xs font-normal cursor-pointer p-1.5 rounded border border-[var(--line)] bg-[var(--paper-soft)]"
+										className="p-1.5 rounded border border-[var(--line)] bg-[var(--paper-soft)]"
 									>
-										<input
-											type="checkbox"
+										<DenteCheckbox
 											checked={checked}
-											onChange={() => handleChairToggle(chair.id)}
-											className="rounded border-[var(--line)] text-teal-600 focus:ring-teal-500"
+											onCheckedChange={() => handleChairToggle(chair.id)}
+											label={chair.name || "Кресло"}
 										/>
-										<span className="truncate" title={chair.name || "Кресло"}>
-											{chair.name || "Кресло"}
-										</span>
-									</label>
+									</div>
 								);
 							})}
 						</div>
@@ -217,85 +208,67 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 				</h4>
 
 				<div className="staff-profile-form-group">
-					<label htmlFor="staff-price-category">Прайс-категория</label>
-					<select
+					<DenteSelect
 						id="staff-price-category"
+						label="Прайс-категория"
 						value={priceCategory}
-						onChange={(e) => setPriceCategory(e.target.value)}
-					>
-						{PRICE_CATEGORIES.map((cat) => (
-							<option key={cat.id} value={cat.id}>
-								{cat.label}
-							</option>
-						))}
-					</select>
+						onChange={setPriceCategory}
+						options={PRICE_CATEGORIES.map((cat) => ({
+							value: cat.id,
+							label: cat.label,
+						}))}
+					/>
 				</div>
 
 				<div className="grid grid-cols-2 gap-2">
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-salary-rub">Окладная часть (₽)</label>
-						<input
-							id="staff-salary-rub"
-							type="number"
-							min={0}
-							step={1000}
-							value={baseSalaryRub}
-							onChange={(e) =>
-								setBaseSalaryRub(Number(e.target.value) || 0)
-							}
-							placeholder="50 000"
-						/>
-					</div>
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-commission-pct">Ставка ЗП (%)</label>
-						<input
-							id="staff-commission-pct"
-							type="number"
-							min={0}
-							max={100}
-							step={0.5}
-							value={commissionPct}
-							onChange={(e) =>
-								setCommissionPct(Number(e.target.value) || 0)
-							}
-							placeholder="25 %"
-						/>
-					</div>
+					<DenteInput
+						id="staff-salary-rub"
+						label="Окладная часть (₽)"
+						type="number"
+						min={0}
+						step={1000}
+						value={baseSalaryRub}
+						onChange={(e) => setBaseSalaryRub(Number(e.target.value) || 0)}
+						placeholder="50 000"
+					/>
+					<DenteInput
+						id="staff-commission-pct"
+						label="Ставка ЗП (%)"
+						type="number"
+						min={0}
+						max={100}
+						step={0.5}
+						value={commissionPct}
+						onChange={(e) => setCommissionPct(Number(e.target.value) || 0)}
+						placeholder="25 %"
+					/>
 				</div>
 
 				<div className="grid grid-cols-2 gap-2">
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-mat-deduction">
-							Удержание расходников (%)
-						</label>
-						<input
-							id="staff-mat-deduction"
-							type="number"
-							min={0}
-							max={100}
-							value={materialCostDeductionPct}
-							onChange={(e) =>
-								setMaterialCostDeductionPct(Number(e.target.value) || 0)
-							}
-							placeholder="0 %"
-						/>
-					</div>
-					<div className="staff-profile-form-group">
-						<label htmlFor="staff-lab-deduction">
-							Удержание ЗТЛ (%)
-						</label>
-						<input
-							id="staff-lab-deduction"
-							type="number"
-							min={0}
-							max={100}
-							value={labCostDeductionPct}
-							onChange={(e) =>
-								setLabCostDeductionPct(Number(e.target.value) || 0)
-							}
-							placeholder="0 %"
-						/>
-					</div>
+					<DenteInput
+						id="staff-mat-deduction"
+						label="Удержание расходников (%)"
+						type="number"
+						min={0}
+						max={100}
+						value={materialCostDeductionPct}
+						onChange={(e) =>
+							setMaterialCostDeductionPct(Number(e.target.value) || 0)
+						}
+						placeholder="0 %"
+					/>
+					<DenteInput
+						id="staff-lab-deduction"
+						label="Удержание ЗТЛ (%)"
+						type="number"
+						min={0}
+						max={100}
+						value={labCostDeductionPct}
+						onChange={(e) =>
+							setLabCostDeductionPct(Number(e.target.value) || 0)
+						}
+						placeholder="0 %"
+					/>
 				</div>
 
 				<div className="pt-2">

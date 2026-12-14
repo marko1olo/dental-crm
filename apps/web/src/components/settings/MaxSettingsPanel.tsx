@@ -22,7 +22,7 @@ import {
 	MessengerRoutingRules,
 	messengerRoutingChanged,
 } from "./MessengerRoutingRules.js";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput, DenteSwitch } from "../ui";
 
 export const MAX_FEATURE_LABELS: Record<string, string> = {
 	chat: "Входящие сообщения и чат",
@@ -243,9 +243,9 @@ export function MaxSettingsPanel({
 
 			<div className="messenger-panel-body">
 				<div className="form-group">
-					<label htmlFor="max-bot-id">Bot ID</label>
-					<input
+					<DenteInput
 						id="max-bot-id"
+						label="ID бота"
 						type="text"
 						placeholder="ID вашего бота из business.max.ru"
 						value={botIdDraft}
@@ -256,12 +256,12 @@ export function MaxSettingsPanel({
 
 				<div className="form-group">
 					<label htmlFor="max-api-token">
-						API Token{" "}
+						Токен бота{" "}
 						{settings?.hasToken && (
 							<span className="token-set-badge">установлен</span>
 						)}
 					</label>
-					<input
+					<DenteInput
 						id="max-api-token"
 						type="password"
 						placeholder={
@@ -276,7 +276,7 @@ export function MaxSettingsPanel({
 				</div>
 
 				<div className="form-group">
-					<span>Webhook URL для MAX</span>
+					<span>Адрес приёма уведомлений для MAX</span>
 					<div className="webhook-url-row">
 						<code className="webhook-url-code">{myWebhookUrl}</code>
 						<DenteButton
@@ -285,7 +285,7 @@ export function MaxSettingsPanel({
 							size="sm"
 							onClick={copyWebhook}
 							className="btn-icon"
-							aria-label="Скопировать webhook URL"
+							aria-label="Скопировать адрес уведомлений"
 							title="Скопировать"
 						>
 							<Copy size={14} />
@@ -304,16 +304,12 @@ export function MaxSettingsPanel({
 				</div>
 
 				<div className="form-group form-group-toggle">
-					<label htmlFor="max-active">Активен</label>
-					<div className="premium-switch">
-						<input
-							id="max-active"
-							type="checkbox"
-							checked={isActiveDraft}
-							onChange={(e) => setIsActiveDraft(e.target.checked)}
-						/>
-						<span className="slider"></span>
-					</div>
+					<DenteSwitch
+						checked={isActiveDraft}
+						onCheckedChange={setIsActiveDraft}
+						label="Активен"
+						testId="max-active-switch"
+					/>
 				</div>
 
 				<div className="messenger-features-section">
@@ -330,8 +326,7 @@ export function MaxSettingsPanel({
 						{Object.entries(MAX_FEATURE_LABELS).map(([key, label]) => {
 							const enabled = enabledFeaturesDraft?.includes(key) ?? false;
 							return (
-								<label
-									htmlFor={`max-feature-${key}`}
+								<div
 									key={key}
 									className={`premium-feature-card ${enabled ? "active" : ""}`}
 								>
@@ -342,16 +337,13 @@ export function MaxSettingsPanel({
 										<h4>{label}</h4>
 										<p>Автоматическая отправка</p>
 									</div>
-									<div className="premium-switch">
-										<input
-											id={`max-feature-${key}`}
-											type="checkbox"
-											checked={enabled}
-											onChange={() => (toggleFeature ? toggleFeature(key) : null)}
-										/>
-										<span className="slider"></span>
-									</div>
-								</label>
+									<DenteSwitch
+										checked={enabled}
+										onCheckedChange={() => (toggleFeature ? toggleFeature(key) : null)}
+										ariaLabel={label}
+										testId={`max-feature-${key}`}
+									/>
+								</div>
 							);
 						})}
 					</div>

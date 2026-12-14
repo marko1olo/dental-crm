@@ -7,8 +7,11 @@
 
 import { FolderSearch, Loader2 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
-import { resolveApiUrl } from "../../lib/resolveApiUrl";
+import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	settingsDownloadText,
+	triggerBrowserBlobDownload,
+} from "../../services/settingsApi";
 import { DenteButton, DenteCard, DenteStatusBanner } from "../ui";
 import { AutopilotTrustScreen } from "./migrationModules/AutopilotTrustScreen";
 import { ExpertColumnMappingDrawer } from "./migrationModules/ExpertColumnMappingDrawer";
@@ -28,29 +31,22 @@ export function ReconciliationActDownloadButton(props: {
 		if (!props.runId || busy) return;
 		setBusy(true);
 		try {
-			const res = await fetch(
-				resolveApiUrl(`/api/migration/runs/${props.runId}/reconciliation.csv`),
+			const text = await settingsDownloadText(
+				`/api/migration/runs/${encodeURIComponent(props.runId)}/reconciliation.csv`,
 				{
-					method: "GET",
+					useResolveApiUrl: true,
 					credentials: "include",
-					headers: denteClinicalReadHeaders({ Accept: "text/csv" }),
+					accept: "text/csv",
 				},
+				"Не удалось скачать акт сверки",
 			);
-			const text = await res.text();
-			if (!res.ok) {
-				throw new Error(`HTTP ${res.status}`);
-			}
 			const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
-			const url = URL.createObjectURL(blob);
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = `akt-sverki-${props.runId.slice(0, 8)}.csv`;
-			link.click();
-			window.setTimeout(() => {
-				URL.revokeObjectURL(url);
-			}, 15_000);
+			await triggerBrowserBlobDownload(
+				blob,
+				`akt-sverki-${props.runId.slice(0, 8)}.csv`,
+			);
 		} catch (err: unknown) {
-			console.warn("[ReconciliationActDownloadButton] Download failed:", err);
+			clientLogger.warn("[ReconciliationActDownloadButton] Download failed:", err);
 		} finally {
 			setBusy(false);
 		}
@@ -71,7 +67,6 @@ export function ReconciliationActDownloadButton(props: {
 
 export function MigrationWizard(): React.ReactElement {
 	const ctrl = useMigrationWizardController();
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const sectionRef = useRef<HTMLElement | null>(null);
 	const prevStepRef = useRef(ctrl.step);
 
@@ -159,7 +154,6 @@ export function MigrationWizard(): React.ReactElement {
 					discoveryLoading={ctrl.discoveryLoading}
 					busy={ctrl.busy}
 					busyLabel={ctrl.busyLabel}
-					fileInputRef={fileInputRef}
 					onPickFiles={(fileList) => {
 						if (!fileList || fileList.length === 0) return;
 						void ctrl.previewFilesSlice(Array.from(fileList));

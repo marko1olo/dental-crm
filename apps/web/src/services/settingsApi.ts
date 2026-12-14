@@ -1,0 +1,599 @@
+/**
+ * settingsApi.ts — Единый типизированный HTTP-транспорт настроек и онбординга DENTE CRM (W08 SSOT).
+ *
+ * Инварианты:
+ * - Авторизация строго через `denteClinicalReadHeaders` / `denteClinicalMutationHeaders` (`staffToken || clinicToken`),
+ *   0 вызовов `denteAdminSecretRequestHeaders` и принудительное вырезание `x-dente-admin-secret`.
+ * - Каждая мутация (`POST` / `PUT` / `PATCH` / `DELETE`) несёт RFC 9562 UUIDv7 `Idempotency-Key`.
+ * - Все ответы проверяются по `res.ok`, проходят через `unwrapApiEnvelope` и валидируются без слепых `as T`.
+ * - Ошибки 4xx/5xx выбрасываются как `SettingsApiError` с `fieldErrors` (для подсветки полей без сброса формы).
+ */
+
+import { generateUuidV7 } from "@dental/shared";
+import {
+	extractApiFieldErrors,
+	extractErrorMessageFromPayload,
+	HttpResponseError,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../lib/apiResponseHandler";
+import { clientLogger } from "./logging/clientLogger";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+import { resolveApiUrl } from "../lib/resolveApiUrl";
+
+export interface SettingsRequestOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly apiUrlPrefix?: string | undefined;
+	readonly credentials?: RequestCredentials | undefined;
+	readonly useResolveApiUrl?: boolean | undefined;
+}
+
+export type SettingsZodLike<T> = (
+	data: unknown,
+) => { readonly success: true; readonly data: T } | { readonly success: false };
+
+export class SettingsApiError extends HttpResponseError {
+	public readonly fieldErrors: Readonly<Record<string, string>>;
+
+	constructor(
+		message: string,
+		status: number,
+		options?: {
+			readonly code?: string | undefined;
+			readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
+		},
+	) {
+		super(message, status, { ...(options?.code ? { code: options.code } : {}) });
+		this.name = "SettingsApiError";
+		this.fieldErrors = options?.fieldErrors ?? {};
+	}
+}
+
+export function stripForbiddenAdminSecret(
+	headers: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	if (!headers) return {};
+	const clean: Record<string, string> = {};
+	for (const [key, val] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[key] = val;
+	}
+	return clean;
+}
+
+export function buildSettingsReadHeaders(
+	extra?: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	return denteClinicalReadHeaders({
+		Accept: "application/json",
+		...stripForbiddenAdminSecret(extra),
+	});
+}
+
+export function buildSettingsMutationHeaders(
+	extra?: Readonly<Record<string, string>> | undefined,
+	idempotencyKey?: string | undefined,
+	includeJsonContentType = true,
+): Record<string, string> {
+	const cleaned = stripForbiddenAdminSecret(extra);
+	const merged: Record<string, string> = {
+		Accept: "application/json",
+		...(includeJsonContentType ? { "Content-Type": "application/json" } : {}),
+		...cleaned,
+		"Idempotency-Key":
+			idempotencyKey?.trim() ||
+			cleaned["Idempotency-Key"]?.trim() ||
+			generateUuidV7(),
+	};
+	return denteClinicalMutationHeaders(merged);
+}
+
+function resolveTargetUrl(path: string, options?: SettingsRequestOptions): string {
+	if (options?.apiUrlPrefix) {
+		return `${options.apiUrlPrefix}${path}`;
+	}
+	if (options?.useResolveApiUrl) {
+		return resolveApiUrl(path);
+	}
+	return path;
+}
+
+export function extractSettingsFieldErrors(err: unknown): Readonly<Record<string, string>> {
+	if (err instanceof SettingsApiError) {
+		return err.fieldErrors;
+	}
+	if (isPlainRecord(err)) {
+		const direct = extractApiFieldErrors(err);
+		if (Object.keys(direct).length > 0) return direct;
+		if ("details" in err) {
+			const nested = extractApiFieldErrors(err.details);
+			if (Object.keys(nested).length > 0) return nested;
+		}
+		if ("payload" in err) {
+			const fromPayload = extractApiFieldErrors(err.payload);
+			if (Object.keys(fromPayload).length > 0) return fromPayload;
+		}
+	}
+	return {};
+}
+
+export function readSettingsErrorMessage(err: unknown, fallback: string): string {
+	if (err instanceof Error && err.message.trim()) {
+		return err.message.trim();
+	}
+	return fallback;
+}
+
+async function buildSettingsHttpError(
+	res: Response,
+	fallbackMessage: string,
+): Promise<SettingsApiError> {
+	let rawText = "";
+	try {
+		rawText = await res.text();
+	} catch (readErr: unknown) {
+		clientLogger.warn("[settingsApi] Failed to read error response body", readErr, {
+			module: "SettingsApi",
+			status: res.status,
+		});
+		return new SettingsApiError(`${fallbackMessage} (HTTP ${res.status})`, res.status);
+	}
+
+	const trimmed = rawText.trim();
+	if (!trimmed) {
+		return new SettingsApiError(`${fallbackMessage} (HTTP ${res.status})`, res.status);
+	}
+
+	let payload: unknown = null;
+	try {
+		payload = JSON.parse(trimmed);
+	} catch (parseErr: unknown) {
+		clientLogger.debug("[settingsApi] Non-JSON error response body", parseErr, {
+			module: "SettingsApi",
+			status: res.status,
+		});
+		if (!trimmed.startsWith("<")) {
+			return new SettingsApiError(trimmed, res.status);
+		}
+		return new SettingsApiError(`${fallbackMessage} (HTTP ${res.status})`, res.status);
+	}
+
+	const fieldErrors = extractApiFieldErrors(payload);
+	const record = isPlainRecord(payload) ? payload : null;
+	const innerError = record && isPlainRecord(record.error) ? record.error : null;
+	const code =
+		(typeof record?.code === "string" ? record.code : undefined) ??
+		(typeof innerError?.code === "string" ? innerError.code : undefined);
+	const message = extractErrorMessageFromPayload(payload, fallbackMessage, res.status);
+	return new SettingsApiError(message, res.status, {
+		fieldErrors,
+		...(code ? { code } : {}),
+	});
+}
+
+function parseEnvelopeFromText(rawText: string): unknown {
+	if (!rawText.trim()) return {};
+	const parsed: unknown = JSON.parse(rawText);
+	return unwrapApiEnvelope(parsed);
+}
+
+export async function settingsGetJson<T>(
+	endpoint: string,
+	validator: (data: unknown) => { readonly success: true; readonly data: T } | { readonly success: false },
+	options?: SettingsRequestOptions,
+	fallbackMessage = "Не удалось загрузить настройки",
+): Promise<T> {
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method: "GET",
+		headers: buildSettingsReadHeaders(options?.headers),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+	const text = await res.text();
+	const unwrapped = parseEnvelopeFromText(text);
+	const parsed = validator(unwrapped);
+	if (!parsed.success) {
+		throw new Error(`${fallbackMessage}: ответ сервера не соответствует контракту данных.`);
+	}
+	return parsed.data;
+}
+
+export async function settingsGetUnknown(
+	endpoint: string,
+	options?: SettingsRequestOptions,
+	fallbackMessage = "Не удалось загрузить настройки",
+): Promise<unknown> {
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method: "GET",
+		headers: buildSettingsReadHeaders(options?.headers),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+	const text = await res.text();
+	return parseEnvelopeFromText(text);
+}
+
+export async function settingsMutateJson<T>(
+	method: "POST" | "PUT" | "PATCH" | "DELETE",
+	endpoint: string,
+	body: unknown,
+	validator: (data: unknown) => { readonly success: true; readonly data: T } | { readonly success: false },
+	options?: SettingsRequestOptions,
+	fallbackMessage = "Не удалось сохранить настройки",
+): Promise<T> {
+	const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+	const hasBody = body !== undefined;
+	const headers = buildSettingsMutationHeaders(
+		options?.headers,
+		options?.idempotencyKey,
+		hasBody && !isFormData,
+	);
+	const requestBody: BodyInit | undefined = !hasBody
+		? undefined
+		: isFormData
+			? body
+			: JSON.stringify(body);
+
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method,
+		headers,
+		...(requestBody !== undefined ? { body: requestBody } : {}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+	const text = await res.text();
+	const unwrapped = parseEnvelopeFromText(text);
+	const parsed = validator(unwrapped);
+	if (!parsed.success) {
+		throw new Error(`${fallbackMessage}: ответ сервера не соответствует контракту данных.`);
+	}
+	return parsed.data;
+}
+
+export async function settingsMutateUnknown(
+	method: "POST" | "PUT" | "PATCH" | "DELETE",
+	endpoint: string,
+	body?: unknown,
+	options?: SettingsRequestOptions,
+	fallbackMessage = "Не удалось сохранить настройки",
+): Promise<unknown> {
+	const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+	const hasBody = body !== undefined;
+	const headers = buildSettingsMutationHeaders(
+		options?.headers,
+		options?.idempotencyKey,
+		hasBody && !isFormData,
+	);
+	const requestBody: BodyInit | undefined = !hasBody
+		? undefined
+		: isFormData
+			? body
+			: JSON.stringify(body);
+
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method,
+		headers,
+		...(requestBody !== undefined ? { body: requestBody } : {}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+	const text = await res.text();
+	return parseEnvelopeFromText(text);
+}
+
+export async function settingsPostBinaryJson<T>(
+	endpoint: string,
+	body: BodyInit,
+	validator: (data: unknown) => { readonly success: true; readonly data: T } | { readonly success: false },
+	options?: SettingsRequestOptions,
+	fallbackMessage = "Не удалось загрузить файл",
+): Promise<T> {
+	const headers = buildSettingsMutationHeaders(
+		options?.headers,
+		options?.idempotencyKey,
+		false,
+	);
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method: "POST",
+		headers,
+		body,
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+	const text = await res.text();
+	const unwrapped = parseEnvelopeFromText(text);
+	const parsed = validator(unwrapped);
+	if (!parsed.success) {
+		throw new Error(`${fallbackMessage}: ответ сервера не соответствует контракту данных.`);
+	}
+	return parsed.data;
+}
+
+export async function settingsMutateVoid(
+	method: "POST" | "PUT" | "PATCH" | "DELETE",
+	endpoint: string,
+	body?: unknown,
+	options?: SettingsRequestOptions,
+	fallbackMessage = "Не удалось выполнить операцию",
+): Promise<void> {
+	const hasBody = body !== undefined;
+	const headers = buildSettingsMutationHeaders(
+		options?.headers,
+		options?.idempotencyKey,
+		hasBody,
+	);
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method,
+		headers,
+		...(hasBody ? { body: JSON.stringify(body) } : {}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+}
+
+export async function settingsRequestRawResult(
+	method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+	endpoint: string,
+	body?: unknown,
+	options?: SettingsRequestOptions,
+): Promise<{
+	readonly ok: boolean;
+	readonly status: number;
+	readonly text: string;
+	readonly data: unknown;
+}> {
+	const isRead = method === "GET";
+	const hasBody = body !== undefined;
+	const headers = isRead
+		? buildSettingsReadHeaders(options?.headers)
+		: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey, hasBody);
+
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method,
+		headers,
+		...(hasBody ? { body: JSON.stringify(body) } : {}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const text = await res.text();
+	let data: unknown = null;
+	if (text.trim()) {
+		try {
+			data = unwrapApiEnvelope(JSON.parse(text));
+		} catch (parseErr) {
+			if (res.ok) {
+				throw parseErr;
+			}
+			data = null;
+		}
+	}
+	return {
+		ok: res.ok,
+		status: res.status,
+		text,
+		data,
+	};
+}
+
+export async function settingsDownloadBlob(
+	method: "GET" | "POST",
+	endpoint: string,
+	options?: SettingsRequestOptions & {
+		readonly body?: unknown;
+		readonly accept?: string | undefined;
+	},
+	fallbackMessage = "Не удалось скачать файл",
+): Promise<{ readonly blob: Blob; readonly byteLength: number }> {
+	const acceptHeader = options?.accept ? { Accept: options.accept } : {};
+	const headers =
+		method === "GET"
+			? buildSettingsReadHeaders({ ...acceptHeader, ...options?.headers })
+			: buildSettingsMutationHeaders(
+					{ ...acceptHeader, ...options?.headers },
+					options?.idempotencyKey,
+					options?.body !== undefined,
+				);
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method,
+		headers,
+		...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+	const blob = await res.blob();
+	return { blob, byteLength: blob.size };
+}
+
+export async function settingsDownloadText(
+	endpoint: string,
+	options?: SettingsRequestOptions & { readonly accept?: string | undefined },
+	fallbackMessage = "Не удалось загрузить документ",
+): Promise<string> {
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method: "GET",
+		headers: buildSettingsReadHeaders({
+			...(options?.accept ? { Accept: options.accept } : {}),
+			...options?.headers,
+		}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const text = await res.text();
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, fallbackMessage);
+	}
+	return text;
+}
+
+export async function settingsOpenEventStream(
+	endpoint: string,
+	options?: SettingsRequestOptions,
+): Promise<Response | null> {
+	const res = await fetch(resolveTargetUrl(endpoint, options), {
+		method: "GET",
+		headers: buildSettingsReadHeaders({
+			Accept: "text/event-stream",
+			...options?.headers,
+		}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok || !res.body) {
+		return null;
+	}
+	return res;
+}
+
+// ============================================================================
+// High-Level Settings Domain Endpoints (Zero direct fetch in UI/hooks)
+// ============================================================================
+
+export async function fetchResolvedSettingsMapApi(
+	keys?: readonly string[],
+	branchId?: string | null,
+	workstationId?: string | null,
+	options?: SettingsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const params = new URLSearchParams();
+	if (branchId) params.set("branchId", branchId);
+	if (workstationId) params.set("workstationId", workstationId);
+	if (keys && keys.length > 0) params.set("keys", keys.join(","));
+	const qs = params.toString();
+	const payload = await settingsGetUnknown(
+		qs ? `/api/settings/v2/resolved?${qs}` : "/api/settings/v2/resolved",
+		options,
+		"Не удалось загрузить настройки",
+	);
+	if (isPlainRecord(payload) && isPlainRecord(payload.resolved)) {
+		return payload.resolved;
+	}
+	return {};
+}
+
+export async function saveSettingsBatchItemsApi(
+	items: ReadonlyArray<{
+		readonly scopeType: "org" | "branch" | "workstation" | "user";
+		readonly scopeId?: string | null | undefined;
+		readonly key: string;
+		readonly value: unknown;
+	}>,
+	reason?: string,
+	options?: SettingsRequestOptions,
+): Promise<unknown> {
+	return settingsMutateUnknown(
+		"PUT",
+		"/api/settings/v2/batch",
+		{
+			items: items.map((item) => ({
+				scopeType: item.scopeType,
+				...(item.scopeId ? { scopeId: item.scopeId } : {}),
+				key: item.key,
+				value: item.value,
+			})),
+			changeSource: "ui",
+			...(reason ? { reason } : {}),
+		},
+		options,
+		"Не удалось сохранить настройки",
+	);
+}
+
+export async function saveClinicBranchApi(
+	branchId: string | null | undefined,
+	body: {
+		readonly name: string;
+		readonly address: string | null;
+		readonly phone: string | null;
+		readonly timezone: string;
+	},
+	options?: SettingsRequestOptions,
+): Promise<unknown> {
+	const url = branchId
+		? `/api/branches/${encodeURIComponent(branchId)}`
+		: "/api/branches";
+	return settingsMutateUnknown(
+		branchId ? "PATCH" : "POST",
+		url,
+		body,
+		options,
+		"Не удалось сохранить филиал",
+	);
+}
+
+export async function fetchClinicBrandingSettingsApi(
+	options?: SettingsRequestOptions,
+): Promise<Record<string, unknown> | null> {
+	const inner = await settingsGetUnknown(
+		"/api/settings/branding",
+		options,
+		"Не удалось загрузить оформление клиники",
+	);
+	const branding =
+		isPlainRecord(inner) && "branding" in inner ? inner.branding : inner;
+	return isPlainRecord(branding) ? branding : null;
+}
+
+export async function saveClinicBrandingSettingsApi(
+	payload: {
+		readonly logoUrl: string | null;
+		readonly stampUrl: string | null;
+		readonly showClinicLogo: boolean;
+		readonly showStamp: boolean;
+	},
+	options?: SettingsRequestOptions,
+): Promise<unknown> {
+	return settingsMutateUnknown(
+		"PATCH",
+		"/api/settings/branding",
+		payload,
+		options,
+		"Не удалось сохранить логотип и печать",
+	);
+}
+
+export async function triggerBrowserBlobDownload(
+	blob: Blob,
+	filename: string,
+): Promise<void> {
+	if (typeof window === "undefined" || typeof document === "undefined") {
+		return;
+	}
+	const url = URL.createObjectURL(blob);
+	try {
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = filename;
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}

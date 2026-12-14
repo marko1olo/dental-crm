@@ -232,15 +232,26 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 	);
 
 	const handleSavePreferredMaterials = useCallback(() => {
+		if (!profile) return;
+		const nextAnesthesia = anesthesiaDraft.trim() || null;
+		const nextComposite = compositeDraft.trim() || null;
+		const nextImplant = implantDraft.trim() || null;
+		if (
+			nextAnesthesia === (profile.preferredAnesthesiaCode ?? null) &&
+			nextComposite === (profile.preferredCompositeBrand ?? null) &&
+			nextImplant === (profile.preferredImplantSystem ?? null)
+		) {
+			return;
+		}
 		void patchProfile(
 			{
-				preferredAnesthesiaCode: anesthesiaDraft.trim() || null,
-				preferredCompositeBrand: compositeDraft.trim() || null,
-				preferredImplantSystem: implantDraft.trim() || null,
+				preferredAnesthesiaCode: nextAnesthesia,
+				preferredCompositeBrand: nextComposite,
+				preferredImplantSystem: nextImplant,
 			},
 			"Предпочтения по материалам и анестезии сохранены",
 		);
-	}, [anesthesiaDraft, compositeDraft, implantDraft, patchProfile]);
+	}, [anesthesiaDraft, compositeDraft, implantDraft, patchProfile, profile]);
 
 	const handleAddCustomFact = useCallback(() => {
 		const trimmed = newFactText.trim();
@@ -346,7 +357,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								Тон записей в дневнике
 							</div>
 							<DenteSegmented<DiaryTone>
-								size="sm"
+								size="md"
 								fullWidth
 								ariaLabel="Тон записей в дневнике"
 								value={profile.diaryTone}
@@ -369,7 +380,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								Полнота формулировок
 							</div>
 							<DenteSegmented<DiaryBrevity>
-								size="sm"
+								size="md"
 								fullWidth
 								ariaLabel="Полнота формулировок"
 								value={profile.diaryBrevity}
@@ -404,6 +415,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								label="Предпочитаемая анестезия"
 								value={anesthesiaDraft}
 								onChange={(e) => setAnesthesiaDraft(e.target.value)}
+								onBlur={handleSavePreferredMaterials}
 								placeholder="Например: Убистезин форте"
 								data-testid="style-anesthesia-input"
 							/>
@@ -411,6 +423,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								label="Композитный материал"
 								value={compositeDraft}
 								onChange={(e) => setCompositeDraft(e.target.value)}
+								onBlur={handleSavePreferredMaterials}
 								placeholder="Например: Estelite Asteria"
 								data-testid="style-composite-input"
 							/>
@@ -418,23 +431,15 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								label="Система имплантации"
 								value={implantDraft}
 								onChange={(e) => setImplantDraft(e.target.value)}
+								onBlur={handleSavePreferredMaterials}
 								placeholder="Например: Osstem"
 								data-testid="style-implant-input"
 							/>
 						</div>
 
-						<div className="flex justify-end">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								loading={isSaving}
-								onClick={handleSavePreferredMaterials}
-								data-testid="style-save-materials-btn"
-							>
-								Сохранить материалы
-							</DenteButton>
-						</div>
+						<p className="m-0 text-[11px] text-[var(--ink-muted)]">
+							Сохраняется автоматически после ввода и используется при подсказках и диктовке.
+						</p>
 					</div>
 
 					<div className="pt-3 border-t border-[var(--line)]/60 space-y-2.5">

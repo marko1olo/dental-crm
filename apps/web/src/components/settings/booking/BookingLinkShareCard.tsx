@@ -1,7 +1,7 @@
 import { Code, Copy, ExternalLink, Globe } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteTextarea } from "../../ui";
 
 interface Props {
 	bookingUrl: string;
@@ -52,11 +52,12 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 				</div>
 			</div>
 
-			<input
+			<DenteInput
 				type="text"
+				aria-label="Ссылка на онлайн-запись"
 				readOnly
 				value={bookingUrl}
-				className="w-full h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] font-mono select-all"
+				className="font-mono select-all"
 			/>
 
 			<div className="pt-2 border-t border-[var(--line-subtle)]">
@@ -71,11 +72,12 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 				</DenteButton>
 				{showEmbedCode && (
 					<div className="mt-2 space-y-2">
-						<textarea
+						<DenteTextarea
+							aria-label="Код виджета для вставки на сайт"
 							readOnly
 							rows={3}
 							value={iframeCode}
-							className="w-full p-2.5 text-[11px] rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] font-mono resize-none select-all"
+							className="text-[11px] font-mono resize-none select-all"
 						/>
 						<DenteButton
 							variant="secondary"

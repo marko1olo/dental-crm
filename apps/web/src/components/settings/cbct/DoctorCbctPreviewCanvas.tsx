@@ -2,7 +2,7 @@ import { Activity, Layers, Scan } from "lucide-react";
 import React from "react";
 import type { CbctVoxelVolume } from "../../radiology/cbctMprMath";
 import { CBCT_QUICK_TISSUE_PRESETS } from "./cbctPreferencesTypes";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSlider } from "../../ui";
 
 interface DoctorCbctPreviewCanvasProps {
 	previewTab: "axial" | "pano";
@@ -82,9 +82,14 @@ export function DoctorCbctPreviewCanvas({
 						<span>Уровень среза (Z-ось):</span>
 						<span className="font-mono text-[var(--primary)] font-bold">#{sliceZIndex + 1} / {volume.dimensions.depth}</span>
 					</div>
-					<input
-						type="range" aria-label="Уровень среза Z" min={0} max={volume.dimensions.depth - 1} step={1}
-						value={sliceZIndex} onChange={(e) => onSliceZChange(Number(e.target.value))} className="w-full cbct-slider cbct-slider--teal"
+					<DenteSlider
+						ariaLabel="Уровень среза Z"
+						showValueBadge={false}
+						min={0}
+						max={Math.max(1, volume.dimensions.depth - 1)}
+						step={1}
+						value={sliceZIndex}
+						onChange={onSliceZChange}
 					/>
 				</div>
 			)}

@@ -6,7 +6,12 @@ import {
 } from "@dental/shared";
 import { useRef, useState } from "react";
 import type { IngestedMappingItem } from "../../catalog/mappingDiff/types";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	readSettingsErrorMessage,
+	settingsMutateUnknown,
+} from "../../../services/settingsApi";
 import { staffMutationHeaders } from "../staffMutationRequest";
 import type {
 	ImportResultSummary,
@@ -63,53 +68,45 @@ export function usePricesAiImport(props: SettingsPricesAiImportSectionProps) {
 		setIsParsingFile(true);
 		setInternalImportResult(null);
 		try {
-			const headers = {
-				...staffMutationHeaders(accessHeaders),
-				"Idempotency-Key": generateUuidV7(),
-			};
-			const res = await fetch("/api/pricelist/parse-file", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
+			const headers = staffMutationHeaders(accessHeaders);
+			const data = await settingsMutateUnknown(
+				"POST",
+				"/api/pricelist/parse-file",
+				{
 					fileBase64,
 					filename,
 					selectedSheetIndex: sheetIndex,
 					customMapping: mapping,
-				}),
-			});
-
-			if (!res.ok) {
-				let errorJson: { message?: string } = {};
-				try {
-					errorJson = (await res.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("[usePricesAiImport] parse-file error JSON parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					});
-				}
-				throw new Error(
-					errorJson.message || `Ошибка сервера при разборе таблицы (HTTP ${res.status})`,
+				},
+				{ headers },
+				"Ошибка сервера при разборе таблицы",
+			);
+			const record = isPlainRecord(data) ? data : {};
+			if (record.success && record.analysis) {
+				setTabularAnalysis(record.analysis as TabularImportAnalysis);
+				setAvailableSheets(
+					Array.isArray(record.sheets)
+						? record.sheets.filter((s): s is string => typeof s === "string")
+						: ["Лист 1"],
 				);
-			}
-
-			const data = await res.json();
-			if (data.success && data.analysis) {
-				setTabularAnalysis(data.analysis);
-				setAvailableSheets(data.sheets || ["Лист 1"]);
-				setSelectedSheetIndex(data.selectedSheetIndex || 0);
+				setSelectedSheetIndex(
+					typeof record.selectedSheetIndex === "number" ? record.selectedSheetIndex : 0,
+				);
 				// Initialize custom mapping from detected
-				const det = data.analysis.detectedMapping;
+				const analysisNode = isPlainRecord(record.analysis) ? record.analysis : null;
+				const det = analysisNode && isPlainRecord(analysisNode.detectedMapping)
+					? analysisNode.detectedMapping
+					: {};
 				setCustomMapping({
-					...(det.codeCol !== undefined ? { codeCol: det.codeCol } : {}),
-					...(det.order804nCol !== undefined ? { order804nCol: det.order804nCol } : {}),
-					titleCol: det.titleCol,
-					...(det.categoryCol !== undefined ? { categoryCol: det.categoryCol } : {}),
-					...(det.specialtyCol !== undefined ? { specialtyCol: det.specialtyCol } : {}),
-					priceCol: det.priceCol,
-					...(det.costCol !== undefined ? { costCol: det.costCol } : {}),
-					...(det.durationCol !== undefined ? { durationCol: det.durationCol } : {}),
-					...(det.warrantyCol !== undefined ? { warrantyCol: det.warrantyCol } : {}),
+					...(typeof det.codeCol === "number" ? { codeCol: det.codeCol } : {}),
+					...(typeof det.order804nCol === "number" ? { order804nCol: det.order804nCol } : {}),
+					titleCol: typeof det.titleCol === "number" ? det.titleCol : 0,
+					...(typeof det.categoryCol === "number" ? { categoryCol: det.categoryCol } : {}),
+					...(typeof det.specialtyCol === "number" ? { specialtyCol: det.specialtyCol } : {}),
+					priceCol: typeof det.priceCol === "number" ? det.priceCol : 1,
+					...(typeof det.costCol === "number" ? { costCol: det.costCol } : {}),
+					...(typeof det.durationCol === "number" ? { durationCol: det.durationCol } : {}),
+					...(typeof det.warrantyCol === "number" ? { warrantyCol: det.warrantyCol } : {}),
 				});
 			}
 		} catch (err: unknown) {
@@ -244,37 +241,21 @@ export function usePricesAiImport(props: SettingsPricesAiImportSectionProps) {
 		}
 
 		try {
-			const headers = {
-				...staffMutationHeaders(accessHeaders),
-				"Idempotency-Key": generateUuidV7(),
-			};
-			const response = await fetch("/api/pricelist/batch-import", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
+			const headers = staffMutationHeaders(accessHeaders);
+			const data = await settingsMutateUnknown(
+				"POST",
+				"/api/pricelist/batch-import",
+				{
 					items: itemsToImport,
 					collisionStrategy,
-				}),
-			});
-
-			if (!response.ok) {
-				let errorJson: { message?: string } = {};
-				try {
-					errorJson = (await response.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("[usePricesAiImport] batch-import error JSON parse failed", {
-						status: response.status,
-						error: String(parseErr),
-					});
-				}
-				throw new Error(
-					errorJson.message ||
-						`Сбой транзакции при пакетном импорте (HTTP ${response.status})`,
-				);
-			}
-
-			const data = await response.json();
-			const committed = data.committedCount ?? itemsToImport.length;
+				},
+				{ headers },
+				"Сбой транзакции при пакетном импорте",
+			);
+			const committed =
+				isPlainRecord(data) && typeof data.committedCount === "number"
+					? data.committedCount
+					: itemsToImport.length;
 			setInternalImportResult({ count: committed });
 
 			// Reactive state refresh without page reload
@@ -282,8 +263,9 @@ export function usePricesAiImport(props: SettingsPricesAiImportSectionProps) {
 				await onImportSuccess();
 			}
 		} catch (err: unknown) {
+			clientLogger.warn("[usePricesAiImport] batch-import failed", err);
 			setInternalImportResult({
-				error: err instanceof Error ? err.message : "Ошибка транзакции импорта",
+				error: readSettingsErrorMessage(err, "Ошибка транзакции импорта"),
 			});
 		} finally {
 			setInternalIsImporting(false);

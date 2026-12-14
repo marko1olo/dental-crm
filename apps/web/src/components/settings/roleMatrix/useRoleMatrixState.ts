@@ -1,14 +1,15 @@
-import {
-	PERMISSION_DEFINITIONS,
-	generateUuidV7,
-} from "@dental/shared";
+import { PERMISSION_DEFINITIONS } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-	denteClinicalMutationHeaders,
-	getDenteAuthHeaders,
-	hasAuthenticatedSession,
-} from "../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { hasAuthenticatedSession } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchResolvedSettingsMapApi,
+	readSettingsErrorMessage,
+	saveSettingsBatchItemsApi,
+	settingsGetUnknown,
+	settingsRequestRawResult,
+} from "../../../services/settingsApi";
 import { showToast } from "../../GlobalToast";
 import {
 	CLINICAL_ROLES,
@@ -97,37 +98,26 @@ async function syncRoleMatrixAndOverrides(
 			}
 		}
 
-		const roleMatrixRes = await fetch("/api/settings/role-matrix", {
-			method: "PUT",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({ matrix: standardMatrix }),
+		const roleMatrixRes = await settingsRequestRawResult("PUT", "/api/settings/role-matrix", {
+			matrix: standardMatrix,
 		});
 
 		if (!roleMatrixRes.ok) {
 			let serverMsg = `Ошибка сохранения матрицы ролей (${roleMatrixRes.status})`;
-			try {
-				const errRaw: unknown = await roleMatrixRes.json();
-				if (isPlainObject(errRaw) && typeof errRaw.message === "string" && errRaw.message.trim()) {
-					serverMsg = errRaw.message;
-				}
-			} catch (parseErr) {
-				clientLogger.warn("[useRoleMatrixState] Failed to parse role-matrix error JSON", parseErr);
+			if (
+				isPlainRecord(roleMatrixRes.data) &&
+				typeof roleMatrixRes.data.message === "string" &&
+				roleMatrixRes.data.message.trim()
+			) {
+				serverMsg = roleMatrixRes.data.message;
 			}
 			showToast(serverMsg, "error");
 			return false;
 		}
 
-		const batchRes = await fetch("/api/settings/v2/batch", {
-			method: "PUT",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({
-				items: [
+		try {
+			await saveSettingsBatchItemsApi(
+				[
 					{
 						scopeType: "org",
 						key: "team.rbac.extended_role_overrides",
@@ -139,14 +129,15 @@ async function syncRoleMatrixAndOverrides(
 						value: userOverrides,
 					},
 				],
-				changeSource: "ui",
-				reason: "rbac_12_roles_and_user_overrides",
-			}),
-		});
-
-		if (!batchRes.ok) {
+				"rbac_12_roles_and_user_overrides",
+			);
+		} catch (batchErr) {
+			clientLogger.warn("[useRoleMatrixState] Extended RBAC batch save failed", batchErr);
 			showToast(
-				"Базовые 9 ролей сохранены, но расширенные права и исключения не обновились",
+				readSettingsErrorMessage(
+					batchErr,
+					"Базовые 9 ролей сохранены, но расширенные права и исключения не обновились",
+				),
 				"warning",
 			);
 			return false;
@@ -180,19 +171,18 @@ export function useRoleMatrixState(initialRole: MatrixRoleId = "doctor"): RoleMa
 
 		const load = async () => {
 			try {
-				const [matrixRes, v2Res] = await Promise.all([
-					fetch("/api/settings/role-matrix", {
-						headers: getDenteAuthHeaders(),
+				const [matrixResult, v2Result] = await Promise.allSettled([
+					settingsGetUnknown("/api/settings/role-matrix", {
 						signal: controller.signal,
 					}),
-					fetch(
-						`/api/settings/v2/resolved?keys=${encodeURIComponent(
-							"team.rbac.extended_role_overrides,team.rbac.user_permission_overrides",
-						)}`,
-						{
-							headers: getDenteAuthHeaders(),
-							signal: controller.signal,
-						},
+					fetchResolvedSettingsMapApi(
+						[
+							"team.rbac.extended_role_overrides",
+							"team.rbac.user_permission_overrides",
+						],
+						undefined,
+						undefined,
+						{ signal: controller.signal },
 					),
 				]);
 
@@ -200,20 +190,22 @@ export function useRoleMatrixState(initialRole: MatrixRoleId = "doctor"): RoleMa
 					...buildAllTwelveRolesDefaultMatrix(),
 				};
 
-				if (matrixRes.ok) {
-					const rawMatrix: unknown = await matrixRes.json();
-					const parsed = parseRoleMatrixPayload(rawMatrix);
+				if (matrixResult.status === "fulfilled") {
+					const parsed = parseRoleMatrixPayload(matrixResult.value);
 					for (const [k, v] of Object.entries(parsed)) {
 						merged[k] = { ...(merged[k] ?? {}), ...v };
 					}
+				} else {
+					const err = matrixResult.reason;
+					if (!(err instanceof DOMException && err.name === "AbortError")) {
+						clientLogger.warn("[useRoleMatrixState] Failed to load role matrix", err);
+					}
 				}
 
-				if (v2Res.ok) {
-					const rawV2: unknown = await v2Res.json();
-					const extRaw = extractResolvedValue(
-						rawV2,
-						"team.rbac.extended_role_overrides",
-					);
+				if (v2Result.status === "fulfilled") {
+					const resolvedMap = v2Result.value;
+					const extEntry = Reflect.get(resolvedMap, "team.rbac.extended_role_overrides");
+					const extRaw = isPlainRecord(extEntry) ? extEntry.value : undefined;
 					if (isPlainObject(extRaw)) {
 						for (const [roleKey, permsRaw] of Object.entries(extRaw)) {
 							if (!isPlainObject(permsRaw)) continue;
@@ -226,11 +218,14 @@ export function useRoleMatrixState(initialRole: MatrixRoleId = "doctor"): RoleMa
 							merged[roleKey] = nextMap;
 						}
 					}
-					const userRaw = extractResolvedValue(
-						rawV2,
-						"team.rbac.user_permission_overrides",
-					);
+					const userEntry = Reflect.get(resolvedMap, "team.rbac.user_permission_overrides");
+					const userRaw = isPlainRecord(userEntry) ? userEntry.value : undefined;
 					setUserOverrides(parseUserOverridesPayload(userRaw));
+				} else {
+					const err = v2Result.reason;
+					if (!(err instanceof DOMException && err.name === "AbortError")) {
+						clientLogger.warn("[useRoleMatrixState] Failed to load v2 overrides", err);
+					}
 				}
 
 				setCustomOverrides(merged);

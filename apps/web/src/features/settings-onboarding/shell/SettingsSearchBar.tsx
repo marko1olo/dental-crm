@@ -7,7 +7,7 @@ import {
 	type SettingsSearchMatchField,
 	type SettingsSectionId,
 } from "@dental/shared/settings";
-import { DenteBadge, DenteInput } from "../../../components/ui/index.js";
+import { DenteBadge, DenteButton, DenteInput } from "../../../components/ui/index.js";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import {
 	isSoloClinicContext,
@@ -30,10 +30,9 @@ const MATCH_FIELD_LABELS: Readonly<Record<SettingsSearchMatchField, string>> = {
 	all: "Параметр",
 };
 
-const SECTION_TITLE_BY_ID: Readonly<Record<SettingsSectionId, string>> =
-	Object.fromEntries(
-		SETTINGS_SECTIONS.map((s) => [s.id, s.titleRu]),
-	) as Readonly<Record<SettingsSectionId, string>>;
+const SECTION_TITLE_BY_ID: ReadonlyMap<SettingsSectionId, string> = new Map(
+	SETTINGS_SECTIONS.map((s) => [s.id, s.titleRu]),
+);
 
 export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 	visibility,
@@ -153,7 +152,7 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 				placeholder={
 					isMobile
 						? "Поиск настроек..."
-						: "Поиск: ККТ, чеки, бэкап"
+						: "Поиск: касса, чеки, копии, голос"
 				}
 				aria-label="Поиск по всем настройкам"
 				data-testid="settings-search-input"
@@ -183,44 +182,48 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 							{results.map((item, idx) => {
 								const isActive = idx === activeIndex;
 								const sectionLabel =
-									SECTION_TITLE_BY_ID[item.definition.section] ??
+									SECTION_TITLE_BY_ID.get(item.definition.section) ??
 									item.definition.section;
 								return (
-									<button
+									<DenteButton
 										key={item.definition.key}
 										type="button"
+										variant="ghost"
 										role="option"
 										aria-selected={isActive}
+										multiline={true}
 										data-testid={`settings-search-option-${item.definition.key}`}
 										onMouseEnter={() => setActiveIndex(idx)}
 										onClick={() => selectResult(item.definition)}
 										className={[
-											"w-full text-left px-3 py-2 min-h-[44px] rounded-lg border-0 flex items-center justify-between gap-3 cursor-pointer transition-colors",
+											"w-full h-auto text-left px-3 py-2 min-h-[44px] rounded-lg border-0 justify-between gap-3",
 											isActive
 												? "bg-[var(--paper-soft)] text-[var(--ink)] ring-1 ring-[var(--primary)]/30"
 												: "bg-transparent text-[var(--ink)] hover:bg-[var(--paper-soft)]",
 										].join(" ")}
 									>
-										<div className="min-w-0 flex-1">
-											<div className="text-sm font-medium text-[var(--ink)] leading-snug">
-												{item.definition.titleRu}
-											</div>
-											<div className="text-xs text-[var(--ink-muted)] truncate">
-												{sectionLabel} · {item.definition.subsection}
-											</div>
-										</div>
-										<div className="flex items-center gap-2 shrink-0">
-											<DenteBadge tone="neutral">
-												{MATCH_FIELD_LABELS[item.matchedIn]}
-											</DenteBadge>
-											{isActive ? (
-												<CornerDownLeft
-													className="w-3.5 h-3.5 text-[var(--primary)] shrink-0"
-													aria-hidden="true"
-												/>
-											) : null}
-										</div>
-									</button>
+										<span className="flex items-center justify-between gap-3 w-full">
+											<span className="min-w-0 flex-1">
+												<span className="block text-sm font-medium text-[var(--ink)] leading-snug">
+													{item.definition.titleRu}
+												</span>
+												<span className="block text-xs font-normal text-[var(--ink-muted)] truncate">
+													{sectionLabel} · {item.definition.subsection}
+												</span>
+											</span>
+											<span className="flex items-center gap-2 shrink-0">
+												<DenteBadge tone="neutral">
+													{MATCH_FIELD_LABELS[item.matchedIn]}
+												</DenteBadge>
+												{isActive ? (
+													<CornerDownLeft
+														className="w-3.5 h-3.5 text-[var(--primary)] shrink-0"
+														aria-hidden="true"
+													/>
+												) : null}
+											</span>
+										</span>
+									</DenteButton>
 								);
 							})}
 						</div>

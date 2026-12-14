@@ -1,9 +1,12 @@
 import type { StaffProfileExtended, StaffRole } from "@dental/shared";
 import { useState } from "react";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
-import { generateUuidV7 } from "../../../warranty/warrantyIdUtils";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	readSettingsErrorMessage,
+	settingsMutateUnknown,
+} from "../../../../services/settingsApi";
 
 export function useStaffProfileForm(
 	staffMember: StaffProfileExtended,
@@ -70,31 +73,24 @@ export function useStaffProfileForm(
 				canManageMoney,
 				canManageImports,
 			};
-			const res = await fetch(`/api/staff/${staffMember.id}/profile`, {
-				method: "PUT",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify(payload),
-			});
-			if (!res.ok) {
-				let errorJson: { message?: string } = {};
-				try {
-					errorJson = (await res.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("[useStaffProfileForm] Failed to parse error JSON:", parseErr);
-				}
-				showToast(errorJson.message || "Не удалось сохранить профиль", "error");
-				return;
-			}
-			const savedProfile = (await res.json()) as StaffProfileExtended;
+			const savedRaw = await settingsMutateUnknown(
+				"PUT",
+				`/api/staff/${encodeURIComponent(staffMember.id)}/profile`,
+				payload,
+				undefined,
+				"Не удалось сохранить профиль",
+			);
+			const nextMember: StaffProfileExtended = {
+				...staffMember,
+				...payload,
+				...(isPlainRecord(savedRaw) ? savedRaw : {}),
+			};
 			showToast("Карточка сотрудника сохранена", "success");
-			onSaved(savedProfile || { ...staffMember, ...payload });
+			onSaved(nextMember);
 			onClose();
 		} catch (err) {
 			clientLogger.warn("[useStaffProfileForm] Failed to save staff profile:", err);
-			showToast("Ошибка связи с сервером", "error");
+			showToast(readSettingsErrorMessage(err, "Ошибка связи с сервером"), "error");
 		} finally {
 			setIsSaving(false);
 		}

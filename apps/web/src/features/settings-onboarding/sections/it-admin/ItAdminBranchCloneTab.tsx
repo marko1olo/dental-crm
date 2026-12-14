@@ -20,13 +20,15 @@ import {
 	ShieldCheck,
 	Upload,
 } from "lucide-react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteEmptyState,
+	DenteFileDropzone,
 	DenteSelect,
 } from "../../../../components/ui";
 import {
@@ -79,7 +81,6 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 		() => (Array.isArray(branches) ? branches : []),
 		[branches],
 	);
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const [sourceClinicId, setSourceClinicId] = useState<string>(safeBranches[0]?.id ?? "org");
 	const [targetClinicId, setTargetClinicId] = useState<string>(
 		safeBranches[1]?.id ?? safeBranches[0]?.id ?? "org",
@@ -157,8 +158,7 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 		}
 	};
 
-	const handleUploadFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-		const file = event.target.files?.[0];
+	const handleUploadFile = async (file: File | undefined) => {
 		if (!file) return;
 		setActionError(null);
 		try {
@@ -176,8 +176,6 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 		} catch {
 			setActionError("Не удалось прочитать JSON-файл конфигурации.");
 			showToast("Ошибка чтения файла конфигурации", "error");
-		} finally {
-			event.target.value = "";
 		}
 	};
 
@@ -337,13 +335,15 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 						</div>
 					</div>
 
-					<input
-						ref={fileInputRef}
-						type="file"
+					<DenteFileDropzone
 						accept=".json,application/json"
-						onChange={(e) => void handleUploadFile(e)}
-						className="sr-only"
-						aria-label="Загрузить JSON файл конфигурации"
+						title="Загрузить шаблон конфигурации (JSON)"
+						description="Импорт параметров без секретов и персональных данных"
+						selectLabel="Загрузить JSON"
+						testId="btn-upload-config-json"
+						onFilesSelected={(selected) => {
+							void handleUploadFile(selected[0]);
+						}}
 					/>
 
 					<div className="flex flex-wrap items-center gap-2.5">
@@ -369,17 +369,6 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 							leftIcon={<Download className="w-4 h-4 shrink-0" />}
 						>
 							Экспорт JSON
-						</DenteButton>
-
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="md"
-							onClick={() => fileInputRef.current?.click()}
-							data-testid="btn-upload-config-json"
-							leftIcon={<Upload className="w-4 h-4 shrink-0" />}
-						>
-							Загрузить JSON
 						</DenteButton>
 
 						{uploadedFileName ? (
@@ -509,17 +498,18 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 								{allEntries.map((entry) => {
 									const checked = selectedKeys.has(entry.key);
 									return (
-										<label
+										<div
 											key={entry.key}
-											className="rounded-xl bg-[var(--paper-soft)]/70 p-3 flex items-start gap-3 cursor-pointer"
+											className="rounded-xl bg-[var(--paper-soft)]/70 p-3 flex items-start gap-3"
 										>
-											<input
-												type="checkbox"
-												checked={checked}
-												onChange={() => toggleKey(entry.key)}
-												className="mt-1 h-4 w-4 rounded border-[var(--line)] accent-[var(--primary)] shrink-0"
-												data-testid={`diff-checkbox-${entry.key}`}
-											/>
+											<div className="pt-0.5 shrink-0">
+												<DenteCheckbox
+													checked={checked}
+													onCheckedChange={() => toggleKey(entry.key)}
+													aria-label={`Применить ${entry.titleRu}`}
+													data-testid={`diff-checkbox-${entry.key}`}
+												/>
+											</div>
 											<div className="min-w-0 flex-1 space-y-2">
 												<div className="flex flex-wrap items-center gap-2">
 													<span className="text-sm font-semibold text-[var(--ink)]">
@@ -553,22 +543,18 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 													</div>
 												</div>
 											</div>
-										</label>
+										</div>
 									);
 								})}
 
 								{diffReport.roleMatrixChanged ? (
-									<label className="rounded-xl bg-amber-500/10 p-3 flex items-center gap-3 cursor-pointer">
-										<input
-											type="checkbox"
+									<div className="rounded-xl bg-amber-500/10 p-3">
+										<DenteCheckbox
 											checked={applyRoleMatrix}
-											onChange={(e) => setApplyRoleMatrix(e.target.checked)}
-											className="h-4 w-4 rounded border-[var(--line)] accent-[var(--primary)] shrink-0"
+											onCheckedChange={setApplyRoleMatrix}
+											label="Применить также переопределения матрицы прав ролей"
 										/>
-										<span className="text-sm font-medium text-[var(--ink)]">
-											Применить также переопределения матрицы прав ролей
-										</span>
-									</label>
+									</div>
 								) : null}
 							</div>
 						)}

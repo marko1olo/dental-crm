@@ -1,6 +1,6 @@
 import React from "react";
 import { Activity, RotateCcw, Trash2 } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../../ui";
 import type { HardwareDeviceConfig, HardwareProtocolType } from "../../../services/hardware/hardwarePresets.js";
 
 interface Props {
@@ -30,53 +30,78 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 
 			<div className="hw-editor-grid">
 				<div className="hw-field-group">
-					<label className="hw-field-label"><span>Папка автозахвата снимков</span><span className="text-xs text-[var(--muted)]">Стандарт Windows</span></label>
-					<input type="text" className="hw-field-input" value={dev.hotFolderPath} onChange={(e) => onUpdate(dev.id, { hotFolderPath: e.target.value })} placeholder="C:\DentalImages\Incoming" />
+					<DenteInput
+						label="Папка автозахвата снимков (Windows)"
+						type="text"
+						value={dev.hotFolderPath}
+						onChange={(e) => onUpdate(dev.id, { hotFolderPath: e.target.value })}
+						placeholder="C:\DentalImages\Incoming"
+					/>
 				</div>
 
 				<div className="hw-field-group">
-					<label className="hw-field-label"><span>Исполняемый файл ПО аппарата (.exe)</span></label>
-					<input type="text" className="hw-field-input" value={dev.executablePath} onChange={(e) => onUpdate(dev.id, { executablePath: e.target.value })} placeholder="C:\Program Files\..." />
+					<DenteInput
+						label="Исполняемый файл ПО аппарата (.exe)"
+						type="text"
+						value={dev.executablePath}
+						onChange={(e) => onUpdate(dev.id, { executablePath: e.target.value })}
+						placeholder="C:\Program Files\..."
+					/>
 				</div>
 
 				<div className="hw-field-group">
-					<label className="hw-field-label"><span>Протокол сопряжения</span></label>
-					<select
-						className="hw-field-select"
+					<DenteSelect
+						label="Протокол сопряжения"
 						value={dev.protocol}
-						onChange={(e) => {
-							const val = e.target.value;
-							if (val === "hot_folder" || val === "slida" || val === "vdds" || val === "cli_launch" || val === "twain" || val === "smb_scan") {
-								onUpdate(dev.id, { protocol: val as HardwareProtocolType });
+						onChange={(val) => {
+							const protocolMap: Readonly<Record<string, HardwareProtocolType>> = {
+								hot_folder: "hot_folder",
+								slida: "slida",
+								vdds: "vdds",
+								cli_launch: "cli_launch",
+								twain: "twain",
+								smb_scan: "smb_scan",
+							};
+							const parsed = protocolMap[val];
+							if (parsed) {
+								onUpdate(dev.id, { protocol: parsed });
 							}
 						}}
-					>
-						<option value="hot_folder">Папка автозахвата снимков (автоимпорт TWAIN/DICOM)</option>
-						<option value="slida">SLIDA (Sirona Command Link SiCoIn)</option>
-						<option value="vdds">VDDS-Media (Немецкий стоматологический стандарт)</option>
-						<option value="cli_launch">Запуск программы просмотра с параметрами пациента</option>
-						<option value="twain">Прямой драйвер TWAIN DSM</option>
-						<option value="smb_scan">Сетевое сканирование МФУ (SMB/FTP)</option>
-					</select>
+						options={[
+							{ value: "hot_folder", label: "Папка автозахвата снимков (автоимпорт снимков)" },
+							{ value: "slida", label: "SLIDA (Sirona Command Link)" },
+							{ value: "vdds", label: "VDDS-Media (стандарт аппаратов)" },
+							{ value: "cli_launch", label: "Запуск программы просмотра с параметрами пациента" },
+							{ value: "twain", label: "Прямой драйвер TWAIN" },
+							{ value: "smb_scan", label: "Сетевое сканирование МФУ" },
+						]}
+					/>
 				</div>
 
 				<div className="hw-field-group">
-					<label className="hw-field-label"><span>Шаблон параметров подключения</span></label>
-					<input type="text" className="hw-field-input" value={dev.protocolTemplate} onChange={(e) => onUpdate(dev.id, { protocolTemplate: e.target.value })} placeholder='"{exe}" -p "{patientId}"' />
+					<DenteInput
+						label="Шаблон параметров подключения"
+						type="text"
+						value={dev.protocolTemplate}
+						onChange={(e) => onUpdate(dev.id, { protocolTemplate: e.target.value })}
+						placeholder='"{exe}" -p "{patientId}"'
+					/>
 				</div>
 			</div>
 
 			<div className="hw-device-editor-footer">
-				<div className="flex items-center gap-4">
-					<label className="flex items-center gap-2 text-xs cursor-pointer select-none">
-						<input type="checkbox" checked={dev.autoAttachToVisit} onChange={(e) => onUpdate(dev.id, { autoAttachToVisit: e.target.checked })} className="rounded border-[var(--line)]" />
-						<span>Авто-привязка входящих снимков к активному пациенту у кресла</span>
-					</label>
+				<div className="flex items-center gap-4 flex-wrap">
+					<DenteCheckbox
+						checked={dev.autoAttachToVisit}
+						onCheckedChange={(checked) => onUpdate(dev.id, { autoAttachToVisit: checked })}
+						label="Авто-привязка входящих снимков к активному пациенту у кресла"
+					/>
 
-					<label className="flex items-center gap-2 text-xs cursor-pointer select-none">
-						<input type="checkbox" checked={dev.isActive} onChange={(e) => onUpdate(dev.id, { isActive: e.target.checked })} className="rounded border-[var(--line)]" />
-						<span>Аппарат активен</span>
-					</label>
+					<DenteCheckbox
+						checked={dev.isActive}
+						onCheckedChange={(checked) => onUpdate(dev.id, { isActive: checked })}
+						label="Аппарат активен"
+					/>
 				</div>
 
 				<div className="hw-editor-footer-actions">

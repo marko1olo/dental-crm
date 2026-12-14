@@ -9,7 +9,13 @@
  */
 
 import React from "react";
-import { DenteBadge, DenteButton, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteInput,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui";
 import {
 	formatEffectiveFrom,
 	percentLabel,
@@ -66,14 +72,15 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 				const isEditing = editingUserId === row.userId;
 				if (isEditing) {
 					return (
-						<input
+						<DenteInput
 							type="text"
 							inputMode="decimal"
 							value={draft}
 							onChange={(e) => onSetDraft(e.target.value)}
 							placeholder="0–100"
 							aria-label={`Ставка для ${row.name}`}
-							className="w-20 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+							containerClassName="w-20"
+							className="h-8 text-xs"
 							data-testid={`staff-commission-draft-${row.userId}`}
 						/>
 					);
@@ -96,14 +103,15 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 				const isEditing = editingUserId === row.userId;
 				if (isEditing) {
 					return (
-						<input
+						<DenteInput
 							type="text"
 							inputMode="decimal"
 							value={draftMaterialDeduction}
 							onChange={(e) => onSetDraftMaterial(e.target.value)}
 							placeholder="0–100"
 							aria-label={`Вычет материалов для ${row.name}`}
-							className="w-20 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+							containerClassName="w-20"
+							className="h-8 text-xs"
 							data-testid={`staff-commission-mat-draft-${row.userId}`}
 						/>
 					);
@@ -126,14 +134,15 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 				const isEditing = editingUserId === row.userId;
 				if (isEditing) {
 					return (
-						<input
+						<DenteInput
 							type="text"
 							inputMode="decimal"
 							value={draftLabDeduction}
 							onChange={(e) => onSetDraftLab(e.target.value)}
 							placeholder="0–100"
 							aria-label={`Вычет ЗТЛ для ${row.name}`}
-							className="w-20 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+							containerClassName="w-20"
+							className="h-8 text-xs"
 							data-testid={`staff-commission-lab-draft-${row.userId}`}
 						/>
 					);
@@ -238,42 +247,33 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 							{isEditing ? (
 								<div className="flex flex-col gap-2 pt-2 border-t border-[var(--line)]">
 									<div className="grid grid-cols-3 gap-2">
-										<label className="flex flex-col gap-1 text-xs text-[var(--muted)] font-medium">
-											<span>Ставка (%):</span>
-											<input
-												type="text"
-												inputMode="decimal"
-												value={draft}
-												onChange={(e) => onSetDraft(e.target.value)}
-												placeholder="0–100"
-												aria-label={`Ставка для ${row.name}`}
-												className="min-h-[44px] px-2.5 py-1.5 text-sm rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-											/>
-										</label>
-										<label className="flex flex-col gap-1 text-xs text-[var(--muted)] font-medium">
-											<span>Материалы (%):</span>
-											<input
-												type="text"
-												inputMode="decimal"
-												value={draftMaterialDeduction}
-												onChange={(e) => onSetDraftMaterial(e.target.value)}
-												placeholder="0–100"
-												aria-label={`Вычет материалов для ${row.name}`}
-												className="min-h-[44px] px-2.5 py-1.5 text-sm rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-											/>
-										</label>
-										<label className="flex flex-col gap-1 text-xs text-[var(--muted)] font-medium">
-											<span>ЗТЛ (%):</span>
-											<input
-												type="text"
-												inputMode="decimal"
-												value={draftLabDeduction}
-												onChange={(e) => onSetDraftLab(e.target.value)}
-												placeholder="0–100"
-												aria-label={`Вычет ЗТЛ для ${row.name}`}
-												className="min-h-[44px] px-2.5 py-1.5 text-sm rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-											/>
-										</label>
+										<DenteInput
+											label="Ставка (%):"
+											type="text"
+											inputMode="decimal"
+											value={draft}
+											onChange={(e) => onSetDraft(e.target.value)}
+											placeholder="0–100"
+											aria-label={`Ставка для ${row.name}`}
+										/>
+										<DenteInput
+											label="Материалы (%):"
+											type="text"
+											inputMode="decimal"
+											value={draftMaterialDeduction}
+											onChange={(e) => onSetDraftMaterial(e.target.value)}
+											placeholder="0–100"
+											aria-label={`Вычет материалов для ${row.name}`}
+										/>
+										<DenteInput
+											label="ЗТЛ (%):"
+											type="text"
+											inputMode="decimal"
+											value={draftLabDeduction}
+											onChange={(e) => onSetDraftLab(e.target.value)}
+											placeholder="0–100"
+											aria-label={`Вычет ЗТЛ для ${row.name}`}
+										/>
 									</div>
 									<div className="flex items-center gap-2">
 										<DenteButton

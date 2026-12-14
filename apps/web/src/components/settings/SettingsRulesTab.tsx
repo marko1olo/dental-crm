@@ -22,7 +22,7 @@ import "./SettingsRulesTab.css";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useSettingsDerivations } from "../../useSettingsDerivations";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput, DenteTextarea } from "../ui";
 import { SettingsModuleDisabled } from "./SettingsModuleDisabled";
 import { CLINICAL_RULES_GATE } from "./settingsModuleGate";
 
@@ -307,16 +307,13 @@ export function SettingsRulesTab() {
 
 				<div className="rules-builder-grid">
 					<div className="rules-builder-group full-width">
-						<label htmlFor="new-rule-title-input">
-							Название правила
-							<input
-								id="new-rule-title-input"
-								className="rules-builder-input"
-								placeholder="Например: Обязательный снимок КТ перед имплантацией"
-								value={newRuleTitle}
-								onChange={(e) => setNewRuleTitle?.(e.target.value)}
-							/>
-						</label>
+						<DenteInput
+							id="new-rule-title-input"
+							label="Название правила"
+							placeholder="Например: Обязательный снимок КТ перед имплантацией"
+							value={newRuleTitle}
+							onChange={(e) => setNewRuleTitle?.(e.target.value)}
+						/>
 					</div>
 
 					<div className="rules-builder-group">
@@ -362,8 +359,7 @@ export function SettingsRulesTab() {
 					<div className="rules-builder-group full-width rules-service-grid">
 						<div className="rules-service-item">
 							<span className="flex items-center gap-1.5"><Flame size={14} className="text-amber-500 shrink-0" /> Услуга-триггер</span>
-							<input
-								className="rules-builder-input"
+							<DenteInput
 								type="text"
 								list="trigger-services"
 								value={
@@ -382,8 +378,7 @@ export function SettingsRulesTab() {
 						</div>
 						<div className="rules-service-item">
 							<span className="flex items-center gap-1.5"><Plus size={14} className="text-teal-500 shrink-0" /> Обязательно добавить</span>
-							<input
-								className="rules-builder-input"
+							<DenteInput
 								type="text"
 								list="req-services"
 								value={
@@ -402,8 +397,7 @@ export function SettingsRulesTab() {
 						</div>
 						<div className="rules-service-item">
 							<span className="flex items-center gap-1.5"><CheckCircle2 size={14} className="text-emerald-500 shrink-0" /> Должно быть завершено</span>
-							<input
-								className="rules-builder-input"
+							<DenteInput
 								type="text"
 								list="comp-services"
 								value={
@@ -422,8 +416,7 @@ export function SettingsRulesTab() {
 						</div>
 						<div className="rules-service-item">
 							<span className="flex items-center gap-1.5"><Ban size={14} className="text-rose-500 shrink-0" /> Блокировать услугу</span>
-							<input
-								className="rules-builder-input"
+							<DenteInput
 								type="text"
 								list="block-services"
 								value={
@@ -463,16 +456,13 @@ export function SettingsRulesTab() {
 					</div>
 
 					<div className="rules-builder-group">
-						<label htmlFor="new-rule-warning-text">
-							Предупреждение для врача (внутреннее)
-							<textarea
-								id="new-rule-warning-text"
-								className="rules-builder-textarea"
-								value={newRuleWarningText}
-								onChange={(e) => setNewRuleWarningText?.(e.target.value)}
-								placeholder="Что увидит врач при срабатывании правила?"
-							/>
-						</label>
+						<DenteTextarea
+							id="new-rule-warning-text"
+							label="Предупреждение для врача (внутреннее)"
+							value={newRuleWarningText}
+							onChange={(e) => setNewRuleWarningText?.(e.target.value)}
+							placeholder="Что увидит врач при срабатывании правила?"
+						/>
 						<div className="rules-chip-group">
 							{[
 								"Сначала сделайте снимок",
@@ -494,16 +484,13 @@ export function SettingsRulesTab() {
 					</div>
 
 					<div className="rules-builder-group">
-						<label htmlFor="new-rule-patient-text">
-							Объяснение для пациента (в плане лечения)
-							<textarea
-								id="new-rule-patient-text"
-								className="rules-builder-textarea"
-								value={newRulePatientText}
-								onChange={(e) => setNewRulePatientText?.(e.target.value)}
-								placeholder="Как аргументировать это пациенту?"
-							/>
-						</label>
+						<DenteTextarea
+							id="new-rule-patient-text"
+							label="Объяснение для пациента (в плане лечения)"
+							value={newRulePatientText}
+							onChange={(e) => setNewRulePatientText?.(e.target.value)}
+							placeholder="Как аргументировать это пациенту?"
+						/>
 						<div className="rules-chip-group">
 							{[
 								"Обязательное требование Минздрава",

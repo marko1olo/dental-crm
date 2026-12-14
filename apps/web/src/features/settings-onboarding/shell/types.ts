@@ -82,7 +82,7 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 	],
 	clinical: [
 		{ id: "prices", label: "Прайс-лист", legacyTabId: "prices" },
-		{ id: "preferences", label: "Пресеты врача", legacyTabId: "preferences" },
+		{ id: "preferences", label: "Шаблоны и стиль врача", legacyTabId: "preferences" },
 		{ id: "protocols", label: "Протоколы", legacyTabId: "protocols" },
 		{
 			id: "rules",

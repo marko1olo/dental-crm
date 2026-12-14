@@ -27,7 +27,13 @@ import {
 	printPricelistA4,
 } from "./pricesExportPrintHelpers";
 import { showToast } from "../../GlobalToast";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	readSettingsErrorMessage,
+	settingsMutateUnknown,
+	settingsRequestRawResult,
+} from "../../../services/settingsApi";
 import type {
 	ExistingCatalogReference,
 	IngestedMappingItem,
@@ -191,11 +197,11 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 		if (!editServiceId) return;
 		setIsSaving(true);
 		try {
-			const effectiveHeaders = {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-				...staffMutationHeaders((accessHeaders as SettingsAccessHeaders | undefined) ?? (mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ?? (appLogic?.accessHeaders as SettingsAccessHeaders | undefined)),
-			};
+			const resolvedAccess =
+				(accessHeaders as SettingsAccessHeaders | undefined) ??
+				(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
+				(appLogic?.accessHeaders as SettingsAccessHeaders | undefined);
+			const effectiveHeaders = staffMutationHeaders(resolvedAccess);
 			const statutoryCode = editServiceForm.standardCode || editServiceForm.catalogCode || editServiceForm.order804nCode || editServiceForm.code || null;
 			const normalizedCategory = normalizeCategoryToBackend(editServiceForm.category || "therapy");
 			const normalizedSpecialty = editServiceForm.specialty || getSpecialtyForCategory(editServiceForm.category || "therapy");
@@ -221,48 +227,38 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 				if (typeof createServiceCatalogItem === "function") {
 					await createServiceCatalogItem(servicePayload);
 				} else {
-					const res = await fetch("/api/settings/catalog", { method: "POST", headers: effectiveHeaders, body: JSON.stringify(servicePayload) });
-					if (!res.ok) {
-						let errJson: { message?: string } = {};
-						try {
-							errJson = (await res.json()) as { message?: string };
-						} catch (parseErr) {
-							clientLogger.warn("useSettingsPricesLogic create catalog error JSON parse failed", {
-								status: res.status,
-								error: String(parseErr),
-							});
-						}
-						throw new Error(errJson.message || `Ошибка сервера ${res.status}`);
-					}
+					await settingsMutateUnknown(
+						"POST",
+						"/api/settings/catalog",
+						servicePayload,
+						{ headers: effectiveHeaders },
+						"Не удалось добавить услугу",
+					);
 				}
 			} else {
 				if (typeof updateServiceCatalogItem === "function") {
 					await updateServiceCatalogItem(editServiceId, servicePayload);
 				} else {
-					const res = await fetch(`/api/settings/catalog/${editServiceId}`, { method: "PUT", headers: effectiveHeaders, body: JSON.stringify(servicePayload) });
-					if (!res.ok) {
-						let errJson: { message?: string } = {};
-						try {
-							errJson = (await res.json()) as { message?: string };
-						} catch (parseErr) {
-							clientLogger.warn("useSettingsPricesLogic update catalog error JSON parse failed", {
-								status: res.status,
-								error: String(parseErr),
-							});
-						}
-						throw new Error(errJson.message || `Ошибка сервера ${res.status}`);
-					}
+					await settingsMutateUnknown(
+						"PUT",
+						`/api/settings/catalog/${encodeURIComponent(editServiceId)}`,
+						servicePayload,
+						{ headers: effectiveHeaders },
+						"Не удалось обновить услугу",
+					);
 				}
 			}
 
 			if (typeof mergedProps.refreshDashboard === "function") await mergedProps.refreshDashboard();
 			else if (typeof appLogic?.refreshDashboard === "function") await appLogic.refreshDashboard();
-			else if (typeof (appLogic as { loadDashboard?: unknown })?.loadDashboard === "function") await ((appLogic as { loadDashboard: () => Promise<unknown> }).loadDashboard)();
+			else if (isPlainRecord(appLogic) && typeof appLogic.loadDashboard === "function") {
+				await Promise.resolve(appLogic.loadDashboard());
+			}
 
 			showToast(editServiceId === "new" ? "Услуга добавлена в прейскурант" : "Услуга обновлена", "success");
 			setEditServiceId(null);
 		} catch (error: unknown) {
-			const msg = error instanceof Error ? error.message : "Ошибка сохранения";
+			const msg = readSettingsErrorMessage(error, "Ошибка сохранения");
 			mergedProps.setError?.(msg);
 			showToast(msg, "error");
 		} finally {
@@ -277,29 +273,25 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 			if (typeof deleteServiceCatalogItem === "function") {
 				await deleteServiceCatalogItem(id);
 			} else {
-				const effectiveHeaders = {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...staffMutationHeaders((accessHeaders as SettingsAccessHeaders | undefined) ?? (mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ?? (appLogic?.accessHeaders as SettingsAccessHeaders | undefined)),
-				};
-				const res = await fetch(`/api/settings/catalog/${id}`, { method: "DELETE", headers: effectiveHeaders });
-				if (!res.ok) {
-					let errJson: { message?: string } = {};
-					try {
-						errJson = (await res.json()) as { message?: string };
-					} catch (parseErr) {
-						clientLogger.warn("useSettingsPricesLogic delete catalog error JSON parse failed", {
-							status: res.status,
-							error: String(parseErr),
-						});
-					}
-					throw new Error(errJson.message || `Ошибка сервера ${res.status}`);
-				}
+				const resolvedAccess =
+					(accessHeaders as SettingsAccessHeaders | undefined) ??
+					(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
+					(appLogic?.accessHeaders as SettingsAccessHeaders | undefined);
+				const effectiveHeaders = staffMutationHeaders(resolvedAccess);
+				await settingsMutateUnknown(
+					"DELETE",
+					`/api/settings/catalog/${encodeURIComponent(id)}`,
+					undefined,
+					{ headers: effectiveHeaders },
+					"Не удалось удалить услугу",
+				);
 			}
 
 			if (typeof mergedProps.refreshDashboard === "function") await mergedProps.refreshDashboard();
 			else if (typeof appLogic?.refreshDashboard === "function") await appLogic.refreshDashboard();
-			else if (typeof (appLogic as { loadDashboard?: unknown })?.loadDashboard === "function") await ((appLogic as { loadDashboard: () => Promise<unknown> }).loadDashboard)();
+			else if (isPlainRecord(appLogic) && typeof appLogic.loadDashboard === "function") {
+				await Promise.resolve(appLogic.loadDashboard());
+			}
 
 			showToast("Услуга отключена в прейскуранте", "success");
 		} catch (error: unknown) {
@@ -349,22 +341,27 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 			let seededCount = 0;
 			let apiSucceeded = false;
 			try {
-				const headers = {
-					"Idempotency-Key": generateUuidV7(),
-					...staffMutationHeaders((mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ?? (appLogic?.accessHeaders as SettingsAccessHeaders | undefined)),
-				};
-				let response = await fetch("/api/pricelist/seed-standard-catalog", {
-					method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ replace }),
-				});
+				const headers = staffMutationHeaders(
+					(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
+						(appLogic?.accessHeaders as SettingsAccessHeaders | undefined),
+				);
+				let response = await settingsRequestRawResult(
+					"POST",
+					"/api/pricelist/seed-standard-catalog",
+					{ replace },
+					{ headers },
+				);
 				if (!response.ok && response.status === 404) {
-					response = await fetch("/api/pricelist/seed-baseline-804n", {
-						method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ replace }),
-					});
+					response = await settingsRequestRawResult(
+						"POST",
+						"/api/pricelist/seed-baseline-804n",
+						{ replace },
+						{ headers },
+					);
 				}
 				if (response.ok) {
-					const raw = await response.json();
-					const data = raw?.data ?? raw;
-					seededCount = data.createdCount ?? 30;
+					const data = isPlainRecord(response.data) ? response.data : {};
+					seededCount = typeof data.createdCount === "number" ? data.createdCount : 30;
 					apiSucceeded = true;
 				}
 			} catch (fetchErr) {
@@ -401,33 +398,26 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 		setIsScanningPricelist(true);
 		setScannerError(null);
 		try {
-			const headers = {
-				"Idempotency-Key": generateUuidV7(),
-				...staffMutationHeaders((mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ?? (appLogic?.accessHeaders as SettingsAccessHeaders | undefined) ?? accessHeaders),
-			};
+			const headers = staffMutationHeaders(
+				(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
+					(appLogic?.accessHeaders as SettingsAccessHeaders | undefined) ??
+					accessHeaders,
+			);
 			const payload = {
 				commit: false, collisionStrategy: scannerCollisionStrategy, filename: opts.filename || "pricelist.csv",
 				...(opts.fileBase64 ? { fileBase64: opts.fileBase64 } : {}),
 				...(opts.rawContent ? { rawContent: opts.rawContent } : {}),
 			};
-			const res = await fetch("/api/pricelist/scan-and-import", {
-				method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(payload),
-			});
-			if (!res.ok) {
-				let errData: { message?: string } = {};
-				try {
-					errData = (await res.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("useSettingsPricesLogic scan-and-import error parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					});
-				}
-				throw new Error(errData.message || `Ошибка сканирования прейскуранта (HTTP ${res.status})`);
-			}
-			const raw = await res.json();
-			const data = raw?.data ?? raw;
-			const itemsList = data.scanResult?.items || data.items;
+			const rawData = await settingsMutateUnknown(
+				"POST",
+				"/api/pricelist/scan-and-import",
+				payload,
+				{ headers },
+				"Ошибка сканирования прейскуранта",
+			);
+			const data = isPlainRecord(rawData) ? rawData : {};
+			const scanResultNode = isPlainRecord(data.scanResult) ? data.scanResult : null;
+			const itemsList = (scanResultNode?.items ?? data.items) as Parameters<typeof mapScanItemsToDiffItems>[0];
 			if (itemsList && itemsList.length > 0) {
 				const diffItems = mapScanItemsToDiffItems(itemsList);
 				if (diffItems.length === 0) {
@@ -461,10 +451,11 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 		setIsCommittingImport(true);
 		setScannerError(null);
 		try {
-			const headers = {
-				"Idempotency-Key": generateUuidV7(),
-				...staffMutationHeaders((mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ?? (appLogic?.accessHeaders as SettingsAccessHeaders | undefined) ?? accessHeaders),
-			};
+			const headers = staffMutationHeaders(
+				(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
+					(appLogic?.accessHeaders as SettingsAccessHeaders | undefined) ??
+					accessHeaders,
+			);
 			const payload = {
 				commit: true, collisionStrategy: scannerCollisionStrategy,
 				approvedItems: approvedItems.map((it) => ({
@@ -476,24 +467,15 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 				})),
 				filename: scannerFile?.name || "pricelist.csv",
 			};
-			const res = await fetch("/api/pricelist/scan-and-import", {
-				method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(payload),
-			});
-			if (!res.ok) {
-				let errData: { message?: string } = {};
-				try {
-					errData = (await res.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("useSettingsPricesLogic commit pricelist error parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					});
-				}
-				throw new Error(errData.message || `Ошибка сохранения прейскуранта (HTTP ${res.status})`);
-			}
-			const raw = await res.json();
-			const data = raw?.data ?? raw;
-			const count = data.committedCount ?? approvedItems.length;
+			const rawData = await settingsMutateUnknown(
+				"POST",
+				"/api/pricelist/scan-and-import",
+				payload,
+				{ headers },
+				"Ошибка сохранения прейскуранта",
+			);
+			const data = isPlainRecord(rawData) ? rawData : {};
+			const count = typeof data.committedCount === "number" ? data.committedCount : approvedItems.length;
 			showToast(`Прейскурант успешно сохранён: ${count} услуг в каталоге клиники`, "success");
 			setIsMappingDiffOpen(false);
 			setIsNativeScannerDropzoneOpen(false);
@@ -516,33 +498,27 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 		setIsCommittingImport(true);
 		setScannerError(null);
 		try {
-			const headers = {
-				"Idempotency-Key": generateUuidV7(),
-				...staffMutationHeaders((mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ?? (appLogic?.accessHeaders as SettingsAccessHeaders | undefined) ?? accessHeaders),
-			};
+			const headers = staffMutationHeaders(
+				(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
+					(appLogic?.accessHeaders as SettingsAccessHeaders | undefined) ??
+					accessHeaders,
+			);
 			const payload = {
 				commit: true, collisionStrategy: scannerCollisionStrategy, filename: opts.filename || "pricelist.csv",
 				...(opts.fileBase64 ? { fileBase64: opts.fileBase64 } : {}),
 				...(opts.rawContent ? { rawContent: opts.rawContent } : {}),
 			};
-			const res = await fetch("/api/pricelist/scan-and-import", {
-				method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(payload),
-			});
-			if (!res.ok) {
-				let errData: { message?: string } = {};
-				try {
-					errData = (await res.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("useSettingsPricesLogic flat import error parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					});
-				}
-				throw new Error(errData.message || `Ошибка импорта прейскуранта (HTTP ${res.status})`);
-			}
-			const raw = await res.json();
-			const data = raw?.data ?? raw;
-			const count = data.committedCount ?? data.scanResult?.items?.length ?? 0;
+			const rawData = await settingsMutateUnknown(
+				"POST",
+				"/api/pricelist/scan-and-import",
+				payload,
+				{ headers },
+				"Ошибка импорта прейскуранта",
+			);
+			const data = isPlainRecord(rawData) ? rawData : {};
+			const scanResultNode = isPlainRecord(data.scanResult) ? data.scanResult : null;
+			const scanItemsCount = Array.isArray(scanResultNode?.items) ? scanResultNode.items.length : 0;
+			const count = typeof data.committedCount === "number" ? data.committedCount : scanItemsCount;
 			showToast(`Прейскурант успешно импортирован: ${count} услуг в каталоге клиники`, "success");
 			setIsNativeScannerDropzoneOpen(false);
 			setScannerFile(null);

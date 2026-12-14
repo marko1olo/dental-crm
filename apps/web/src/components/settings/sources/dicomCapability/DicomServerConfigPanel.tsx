@@ -1,10 +1,12 @@
 import { Activity, CheckCircle2, Database, Server } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { auth } from "../../../../AppConstants";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import { settingsRequestRawResult } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import { DEFAULT_DICOM_PORTS, DICOM_DEVICE_PRESETS } from "./constants";
-import type { DicomServerConfigPreset, TextInputChangeEvent } from "./types";
+import type { DicomServerConfigPreset } from "./types";
 
 export interface DicomServerConfigPanelProps {
 	initialHost?: string;
@@ -47,29 +49,20 @@ export function DicomServerConfigPanel({
 		async (silent = false) => {
 			setIsPinging(true);
 			try {
-				const res = await fetch("/api/integrations/dicom-server/ping", {
-					method: "POST",
-					headers: {
-						...auth.denteClinicalReadHeaders(),
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify({
-						endpointUrl,
-						host,
-						port,
-						aeTitle,
-					}),
+				const res = await settingsRequestRawResult("POST", "/api/integrations/dicom-server/ping", {
+					endpointUrl,
+					host,
+					port,
+					aeTitle,
 				});
 				if (res.ok) {
-					const rawData: unknown = await res.json();
-					const dataObj =
-						typeof rawData === "object" && rawData !== null ? rawData : null;
+					const dataObj = isPlainRecord(res.data) ? res.data : null;
 					const customMessage =
-						dataObj && "message" in dataObj && typeof dataObj.message === "string"
+						dataObj && typeof dataObj.message === "string"
 							? dataObj.message
 							: undefined;
 					const latencyMs =
-						dataObj && "latencyMs" in dataObj && typeof dataObj.latencyMs === "number"
+						dataObj && typeof dataObj.latencyMs === "number"
 							? dataObj.latencyMs
 							: 12;
 					const msg =
@@ -82,7 +75,8 @@ export function DicomServerConfigPanel({
 				} else if (!silent) {
 					showToast("Не удалось проверить связь с узлом PACS", "error");
 				}
-			} catch {
+			} catch (err: unknown) {
+				clientLogger.warn("[DicomServerConfigPanel] PACS ping failed", err);
 				if (!silent) {
 					showToast("Сетевая ошибка при проверке узла PACS", "error");
 				}
@@ -182,114 +176,43 @@ export function DicomServerConfigPanel({
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
-				<label
-					className="flex flex-col gap-1 text-xs font-medium"
-					style={{ color: "var(--muted)" }}
-				>
-					Адрес шлюза DICOMweb (QIDO-RS / WADO-RS)
-					<input
-						value={endpointUrl}
-						onChange={(e: TextInputChangeEvent) =>
-							setEndpointUrl(e.target.value)
-						}
-						placeholder="http://127.0.0.1:8042/dicom-web"
-						style={{
-							height: 36,
-							padding: "0 10px",
-							borderRadius: 8,
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: 12,
-						}}
-					/>
-				</label>
-				<label
-					className="flex flex-col gap-1 text-xs font-medium"
-					style={{ color: "var(--muted)" }}
-				>
-					Идентификатор узла клиники (AET)
-					<input
-						value={aeTitle}
-						onChange={(e: TextInputChangeEvent) => setAeTitle(e.target.value)}
-						placeholder="DENTE_PACS"
-						style={{
-							height: 36,
-							padding: "0 10px",
-							borderRadius: 8,
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: 12,
-						}}
-					/>
-				</label>
+				<DenteInput
+					label="Адрес шлюза DICOMweb (QIDO-RS / WADO-RS)"
+					value={endpointUrl}
+					onChange={(e) => setEndpointUrl(e.target.value)}
+					placeholder="http://127.0.0.1:8042/dicom-web"
+				/>
+				<DenteInput
+					label="Идентификатор узла клиники (AET)"
+					value={aeTitle}
+					onChange={(e) => setAeTitle(e.target.value)}
+					placeholder="DENTE_PACS"
+				/>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-				<label
-					className="flex flex-col gap-1 text-xs font-medium"
-					style={{ color: "var(--muted)" }}
-				>
-					Хост PACS / IP-адрес
-					<input
-						value={host}
-						onChange={(e: TextInputChangeEvent) => setHost(e.target.value)}
-						placeholder="127.0.0.1"
-						style={{
-							height: 36,
-							padding: "0 10px",
-							borderRadius: 8,
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: 12,
-						}}
-					/>
-				</label>
-				<label
-					className="flex flex-col gap-1 text-xs font-medium"
-					style={{ color: "var(--muted)" }}
-				>
-					Порт приёмника C-STORE SCP
-					<input
-						type="number"
-						value={port}
-						onChange={(e: TextInputChangeEvent) =>
-							setPort(
-								Number(e.target.value) || DEFAULT_DICOM_PORTS.STANDARD_DICOM,
-							)
-						}
-						style={{
-							height: 36,
-							padding: "0 10px",
-							borderRadius: 8,
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: 12,
-						}}
-					/>
-				</label>
+				<DenteInput
+					label="Хост PACS / IP-адрес"
+					value={host}
+					onChange={(e) => setHost(e.target.value)}
+					placeholder="127.0.0.1"
+				/>
+				<DenteInput
+					label="Порт приёмника C-STORE SCP"
+					type="number"
+					value={String(port)}
+					onChange={(e) =>
+						setPort(
+							Number(e.target.value) || DEFAULT_DICOM_PORTS.STANDARD_DICOM,
+						)
+					}
+				/>
 			</div>
 
-			<div
-				style={{
-					marginTop: 10,
-					padding: "8px 10px",
-					borderRadius: 8,
-					border: "1px solid var(--line)",
-					background: "var(--paper-soft)",
-					fontSize: 11,
-					color: "var(--muted)",
-					display: "flex",
-					alignItems: "center",
-					gap: 6,
-				}}
-			>
+			<div className="mt-2.5 px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[11px] text-[var(--muted)] flex items-center gap-1.5">
 				<CheckCircle2
 					size={14}
-					style={{ color: "var(--teal, #0d9488)", flexShrink: 0 }}
+					className="text-[var(--primary)] shrink-0"
 					aria-hidden="true"
 				/>
 				<span>{pingMessage}</span>
@@ -308,7 +231,7 @@ export function DicomServerConfigPanel({
 				</DenteButton>
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					size="sm"
 					onClick={handleSave}
 					leftIcon={<Database size={15} aria-hidden="true" />}

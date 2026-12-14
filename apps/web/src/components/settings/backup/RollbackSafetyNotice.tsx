@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import type { RestoreBackupResult } from "../../../services/offline/offlineBackupService";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface RollbackSafetyNoticeProps {
 	readonly importPassphrase: string;
@@ -97,22 +97,13 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 					Пароль расшифровки архива (AES-GCM-256)
 				</label>
 				<div style={{ position: "relative", maxWidth: "420px" }}>
-					<input
+					<DenteInput
 						type={showImportPassphrase ? "text" : "password"}
+						aria-label="Пароль расшифровки архива"
 						value={importPassphrase}
 						onChange={(e) => handlePassphraseChangeForDryRun(e.target.value)}
 						placeholder="По умолчанию — ключ клиники"
-						style={{
-							width: "100%",
-							minHeight: "40px",
-							padding: "8px 40px 8px 12px",
-							borderRadius: "8px",
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: "12.5px",
-							boxSizing: "border-box",
-						}}
+						className="pr-10"
 						data-testid="restore-passphrase-input"
 					/>
 					<DenteButton

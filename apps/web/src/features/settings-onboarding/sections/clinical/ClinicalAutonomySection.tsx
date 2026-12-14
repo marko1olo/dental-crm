@@ -12,19 +12,26 @@ import {
 	Volume2,
 } from "lucide-react";
 import { showToast } from "../../../../components/GlobalToast";
-import { DenteButton, DenteCard, DenteInput } from "../../../../components/ui/index.js";
-import { generateUuidV7 } from "../../../../components/warranty/warrantyIdUtils";
-import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import {
-	denteClinicalMutationHeaders,
-	getDenteAuthHeaders,
-	hasAuthenticatedSession,
-} from "../../../../lib/denteRequestHeaders";
+	DenteButton,
+	DenteCard,
+	DenteCheckbox,
+	DenteInput,
+	DenteSelect,
+	DenteSlider,
+} from "../../../../components/ui/index.js";
+import { generateUuidV7 } from "../../../../components/warranty/warrantyIdUtils";
+import { hasAuthenticatedSession } from "../../../../lib/denteRequestHeaders";
 import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
 } from "../../../../lib/query/index.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	fetchResolvedSettingsMapApi,
+	readSettingsErrorMessage,
+	saveSettingsBatchItemsApi,
+} from "../../../../services/settingsApi";
 import {
 	CLINICAL_V2_KEYS,
 	DEFAULT_CLINICAL_AUTONOMY_SETTINGS,
@@ -40,8 +47,6 @@ import {
 export interface ClinicalAutonomySectionProps {
 	readonly organizationId?: string | undefined;
 }
-
-const ALL_CLINICAL_KEYS_QUERY = Object.values(CLINICAL_V2_KEYS).join(",");
 
 export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = ({
 	organizationId,
@@ -64,27 +69,12 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 
 		const loadFromServer = async () => {
 			try {
-				const res = await fetch(
-					`/api/settings/v2/resolved?keys=${encodeURIComponent(ALL_CLINICAL_KEYS_QUERY)}`,
-					{
-						headers: getDenteAuthHeaders(),
-						signal: controller.signal,
-					},
+				const resolvedMap = await fetchResolvedSettingsMapApi(
+					Object.values(CLINICAL_V2_KEYS),
+					undefined,
+					undefined,
+					{ signal: controller.signal },
 				);
-				if (!res.ok) {
-					clientLogger.warn(
-						`[ClinicalAutonomy] Resolved fetch failed (${res.status})`,
-						{ status: res.status },
-						{ module: "ClinicalAutonomySection" },
-					);
-					return;
-				}
-				const raw: unknown = await res.json();
-				const payload = unwrapApiEnvelope(raw);
-				const resolvedMap =
-					typeof payload === "object" && payload !== null
-						? Reflect.get(payload, "resolved")
-						: null;
 				setSettings(hydrateClinicalSettingsFromResolved(resolvedMap));
 			} catch (err) {
 				if (err instanceof DOMException && err.name === "AbortError") return;
@@ -123,40 +113,7 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 			setIsSaving(true);
 			try {
 				const items = mapClinicalSettingsToBatchItems(nextSettings, "org");
-				const res = await fetch("/api/settings/v2/batch", {
-					method: "PUT",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						items,
-						changeSource: "ui",
-						reason,
-					}),
-				});
-
-				let parsed: unknown = null;
-				try {
-					parsed = await res.json();
-				} catch (parseErr) {
-					clientLogger.warn("[ClinicalAutonomy] Failed to parse batch response", parseErr, {
-						module: "ClinicalAutonomySection",
-					});
-				}
-				const unwrapped = unwrapApiEnvelope(parsed);
-
-				if (!res.ok) {
-					const msg =
-						typeof unwrapped === "object" &&
-						unwrapped !== null &&
-						typeof Reflect.get(unwrapped, "message") === "string"
-							? String(Reflect.get(unwrapped, "message"))
-							: `Не удалось сохранить клинические настройки (${res.status})`;
-					showToast(msg, "error");
-					return;
-				}
-
+				await saveSettingsBatchItemsApi(items, reason);
 				await queryClient.invalidateQueries({
 					queryKey: clinicQueryKeys.settings.all(orgId),
 				});
@@ -165,7 +122,13 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 				clientLogger.error("[ClinicalAutonomy] Save batch failed", err, {
 					module: "ClinicalAutonomySection",
 				});
-				showToast("Ошибка соединения при сохранении клинических настроек", "error");
+				showToast(
+					readSettingsErrorMessage(
+						err,
+						"Не удалось сохранить клинические настройки",
+					),
+					"error",
+				);
 			} finally {
 				setIsSaving(false);
 			}
@@ -225,7 +188,7 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="md"
 						clinicalAutonomy={true}
 						loading={isSaving}
@@ -258,20 +221,22 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 							},
 						] as const
 					).map((preset) => (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="secondary"
+							multiline={true}
 							onClick={() => handleApplyPreset(preset.id)}
 							data-testid={`clinical-preset-${preset.id}`}
-							className="min-h-[44px] p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--line-strong)] text-left flex flex-col items-start justify-start gap-1 cursor-pointer transition-colors"
+							className="h-auto min-h-[44px] w-full p-3 rounded-xl bg-[var(--paper-soft)] flex-col items-start justify-start gap-1 text-left"
 						>
-							<span className="text-xs font-semibold text-[var(--ink)] leading-snug">
+							<span className="block text-xs font-semibold text-[var(--ink)] leading-snug">
 								{preset.title}
 							</span>
-							<span className="text-xs font-normal text-[var(--ink-muted)] leading-snug">
+							<span className="block mt-1 text-xs font-normal text-[var(--ink-muted)] leading-snug">
 								{preset.desc}
 							</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</DenteCard>
@@ -307,25 +272,17 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 							},
 						] as const
 					).map((flag) => (
-						<label
+						<div
 							key={flag.key}
-							className="flex items-start gap-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] cursor-pointer select-none"
+							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
 						>
-							<input
-								type="checkbox"
+							<DenteCheckbox
 								checked={Boolean(settings[flag.key])}
-								onChange={() => toggleBoolean(flag.key)}
-								className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)]"
+								onCheckedChange={() => toggleBoolean(flag.key)}
+								label={flag.title}
+								description={flag.hint}
 							/>
-							<span className="space-y-0.5">
-								<span className="block font-semibold text-[var(--ink)]">
-									{flag.title}
-								</span>
-								<span className="block text-[11px] text-[var(--ink-muted)]">
-									{flag.hint}
-								</span>
-							</span>
-						</label>
+						</div>
 					))}
 				</div>
 
@@ -338,25 +295,27 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 						{INFORMED_CONSENT_TEMPLATES.map((tpl) => {
 							const active = settings.informedConsentTemplate === tpl.key;
 							return (
-								<button
+								<DenteButton
 									key={tpl.key}
 									type="button"
+									variant="secondary"
+									multiline={true}
 									onClick={() =>
 										updateSettings({ informedConsentTemplate: tpl.key })
 									}
-									className={`min-h-[44px] p-3 rounded-xl border text-left flex flex-col items-start justify-start gap-1 cursor-pointer transition-colors ${
+									className={`h-auto min-h-[44px] w-full p-3 rounded-xl text-left flex-col items-start justify-start gap-1 ${
 										active
 											? "border-[var(--primary)] bg-[var(--primary-soft)]/45"
-											: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--line-strong)]"
+											: "bg-[var(--paper-soft)]"
 									}`}
 								>
-									<span className="text-xs font-semibold text-[var(--ink)] leading-snug">
+									<span className="block text-xs font-semibold text-[var(--ink)] leading-snug">
 										{tpl.title}
 									</span>
-									<span className="text-xs font-normal text-[var(--ink-muted)] leading-snug">
+									<span className="block mt-1 text-xs font-normal text-[var(--ink-muted)] leading-snug">
 										{tpl.desc}
 									</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -421,25 +380,17 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 							},
 						] as const
 					).map((flag) => (
-						<label
+						<div
 							key={flag.key}
-							className="flex items-start gap-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] cursor-pointer select-none"
+							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
 						>
-							<input
-								type="checkbox"
+							<DenteCheckbox
 								checked={Boolean(settings[flag.key])}
-								onChange={() => toggleBoolean(flag.key)}
-								className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)]"
+								onCheckedChange={() => toggleBoolean(flag.key)}
+								label={flag.title}
+								description={flag.hint}
 							/>
-							<span className="space-y-0.5">
-								<span className="block font-semibold text-[var(--ink)]">
-									{flag.title}
-								</span>
-								<span className="block text-[11px] text-[var(--ink-muted)]">
-									{flag.hint}
-								</span>
-							</span>
-						</label>
+						</div>
 					))}
 				</div>
 
@@ -530,56 +481,32 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 				</div>
 
 				<div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-					<label className="flex items-start gap-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] cursor-pointer select-none">
-						<input
-							type="checkbox"
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+						<DenteCheckbox
 							checked={settings.intercomEnabled}
-							onChange={() => toggleBoolean("intercomEnabled")}
-							className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)]"
+							onCheckedChange={() => toggleBoolean("intercomEnabled")}
+							label="Быстрый вызов ассистента и администратора"
+							description={`Отображает быстрые кнопки вызова между кабинетами (${settings.intercomRooms.join(", ")}).`}
 						/>
-						<span className="space-y-0.5">
-							<span className="block font-semibold text-[var(--ink)]">
-								Быстрый вызов ассистента и администратора
-							</span>
-							<span className="block text-[11px] text-[var(--ink-muted)]">
-								Отображает быстрые кнопки вызова между кабинетами ({settings.intercomRooms.join(", ")}).
-							</span>
-						</span>
-					</label>
+					</div>
 
-					<label className="flex items-start gap-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] cursor-pointer select-none">
-						<input
-							type="checkbox"
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+						<DenteCheckbox
 							checked={settings.simplifiedCashierWithoutInn}
-							onChange={() => toggleBoolean("simplifiedCashierWithoutInn")}
-							className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)]"
+							onCheckedChange={() => toggleBoolean("simplifiedCashierWithoutInn")}
+							label="Упрощённая касса без обязательного ИНН пациента"
+							description="Для быстрого расчёта физических лиц на месте."
 						/>
-						<span className="space-y-0.5">
-							<span className="block font-semibold text-[var(--ink)]">
-								Упрощённая касса без обязательного ИНН пациента
-							</span>
-							<span className="block text-[11px] text-[var(--ink-muted)]">
-								Для быстрого расчёта физических лиц на месте.
-							</span>
-						</span>
-					</label>
+					</div>
 
-					<label className="flex items-start gap-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] cursor-pointer select-none">
-						<input
-							type="checkbox"
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+						<DenteCheckbox
 							checked={settings.enableFamilyWalletSharedBalance}
-							onChange={() => toggleBoolean("enableFamilyWalletSharedBalance")}
-							className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)]"
+							onCheckedChange={() => toggleBoolean("enableFamilyWalletSharedBalance")}
+							label="Единый семейный авансовый счёт"
+							description="Позволяет списывать депозит семьи при оплате приёма."
 						/>
-						<span className="space-y-0.5">
-							<span className="block font-semibold text-[var(--ink)]">
-								Единый семейный авансовый счёт
-							</span>
-							<span className="block text-[11px] text-[var(--ink-muted)]">
-								Позволяет списывать депозит семьи при оплате приёма.
-							</span>
-						</span>
-					</label>
+					</div>
 
 					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
 						<div className="flex items-center justify-between">
@@ -591,16 +518,14 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 								{settings.soundVolume}%
 							</span>
 						</div>
-						<input
-							type="range"
+						<DenteSlider
 							min={0}
 							max={100}
 							step={5}
 							value={settings.soundVolume}
-							onChange={(e) =>
-								updateSettings({ soundVolume: Number(e.target.value) })
-							}
-							className="w-full accent-[var(--primary)]"
+							showValueBadge={false}
+							ariaLabel="Громкость сигналов вызова"
+							onChange={(val) => updateSettings({ soundVolume: val })}
 						/>
 					</div>
 				</div>
@@ -615,44 +540,45 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 								{settings.maxDoctorDiscountPercent}%
 							</span>
 						</div>
-						<input
-							type="range"
+						<DenteSlider
 							min={0}
 							max={100}
 							step={5}
 							value={settings.maxDoctorDiscountPercent}
-							onChange={(e) =>
-								updateSettings({
-									maxDoctorDiscountPercent: Number(e.target.value),
-								})
+							showValueBadge={false}
+							ariaLabel="Предел скидки врача без согласования"
+							testId="range-max-doctor-discount"
+							onChange={(val) =>
+								updateSettings({ maxDoctorDiscountPercent: val })
 							}
-							className="w-full accent-[var(--primary)]"
-							data-testid="range-max-doctor-discount"
 						/>
 					</div>
 
-					<label className="block p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5 text-xs font-semibold text-[var(--ink)]">
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5 text-xs font-semibold text-[var(--ink)]">
 						<span className="inline-flex items-center gap-1.5">
 							<CreditCard className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							Режим кассовой печати по умолчанию
 						</span>
-						<select
+						<DenteSelect
+							ariaLabel="Режим кассовой печати по умолчанию"
 							value={settings.defaultFiscalizationMode}
-							onChange={(e) => {
-								const v = e.target.value;
+							onChange={(v) => {
 								const nextMode: ClinicalFiscalizationMode =
 									v === "cloud_cashier" || v === "training_receipts"
 										? v
 										: "lan_kkt";
 								updateSettings({ defaultFiscalizationMode: nextMode });
 							}}
-							className="w-full h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-normal text-[var(--ink)]"
-						>
-							<option value="lan_kkt">Локальная касса в клинике</option>
-							<option value="cloud_cashier">Облачная касса</option>
-							<option value="training_receipts">Обучающий режим без печати</option>
-						</select>
-					</label>
+							options={[
+								{ value: "lan_kkt", label: "Локальная касса в клинике" },
+								{ value: "cloud_cashier", label: "Облачная касса" },
+								{
+									value: "training_receipts",
+									label: "Обучающий режим без печати",
+								},
+							]}
+						/>
+					</div>
 				</div>
 			</DenteCard>
 		</section>

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox } from "../../../ui";
 
 interface Props {
 	isEmulatorMode: boolean;
@@ -29,30 +30,20 @@ export const KktHeaderAndMode: React.FC<Props> = ({ isEmulatorMode, onEmulatorMo
 				</div>
 			</div>
 
-			<label
-				style={{
-					display: "inline-flex",
-					alignItems: "center",
-					gap: "8px",
-					padding: "6px 10px",
-					background: isEmulatorMode ? "rgba(16, 185, 129, 0.1)" : "var(--paper)",
-					border: `1px solid ${isEmulatorMode ? "rgba(16, 185, 129, 0.3)" : "var(--line)"}`,
-					borderRadius: "6px",
-					cursor: "pointer",
-					fontSize: "12px",
-					fontWeight: 500,
-					color: isEmulatorMode ? "var(--success, green)" : "var(--ink)",
-				}}
+			<div
+				className={`inline-flex items-center px-2.5 py-1.5 rounded-md border ${
+					isEmulatorMode
+						? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)]"
+						: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)]"
+				}`}
 				title="В режиме эмулятора чеки рассчитываются с генерацией QR-кода без расхода фискального накопителя"
 			>
-				<input
-					type="checkbox"
+				<DenteCheckbox
 					checked={isEmulatorMode}
-					onChange={(e) => onEmulatorModeChange(e.target.checked)}
-					style={{ accentColor: "var(--success, green)" }}
+					onCheckedChange={onEmulatorModeChange}
+					label="Режим эмулятора кассы (без расхода ФН)"
 				/>
-				<span>Режим эмулятора кассы (без расхода ФН)</span>
-			</label>
+			</div>
 		</div>
 	);
 };

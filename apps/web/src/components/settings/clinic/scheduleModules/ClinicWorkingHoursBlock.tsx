@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 
 interface ClinicWorkingHoursBlockProps {
 	start: string;
@@ -49,25 +49,19 @@ export function ClinicWorkingHoursBlock({
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink)]">
-					<span>Открытие (начало приёма)</span>
-					<input
-						type="time"
-						value={start}
-						onChange={(e) => onStartChange(e.target.value)}
-						className="px-3 h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-					/>
-				</label>
+				<DenteInput
+					type="time"
+					label="Открытие (начало приёма)"
+					value={start}
+					onChange={(e) => onStartChange(e.target.value)}
+				/>
 
-				<label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink)]">
-					<span>Закрытие (окончание смены)</span>
-					<input
-						type="time"
-						value={end}
-						onChange={(e) => onEndChange(e.target.value)}
-						className="px-3 h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-					/>
-				</label>
+				<DenteInput
+					type="time"
+					label="Закрытие (окончание смены)"
+					value={end}
+					onChange={(e) => onEndChange(e.target.value)}
+				/>
 			</div>
 		</div>
 	);

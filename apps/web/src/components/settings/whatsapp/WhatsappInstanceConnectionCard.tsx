@@ -9,7 +9,7 @@ import {
 	Unlink,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import { WhatsappQrInstructionsAccordion } from "./WhatsappQrInstructionsAccordion.js";
 import type { QrProvider } from "./types.js";
 
@@ -313,19 +313,13 @@ export function WhatsappInstanceConnectionCard({
 									<span>Скопировать код</span>
 								</DenteButton>
 
-								<input
+								<DenteInput
 									type="text"
 									value={phoneInput}
 									onChange={(e) => onPhoneInputChange(e.target.value)}
 									placeholder="+7 (999) 123-45-67"
-									style={{
-										width: "100%",
-										padding: "4px 8px",
-										fontSize: "12px",
-										borderRadius: "6px",
-										border: "1px solid var(--line)",
-										marginTop: "6px",
-									}}
+									containerClassName="mt-1.5"
+									className="text-xs"
 								/>
 
 								<DenteButton

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter.js";
 import { chairsideMemoryShield } from "../../../../services/storage/chairsideMemoryShield.js";
 import { showToast } from "../../../GlobalToast.js";
-import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders.js";
+import { clientLogger } from "../../../../services/logging/clientLogger.js";
+import { settingsRequestRawResult } from "../../../../services/settingsApi.js";
 
 interface Options {
 	onTestHotFolder?: (() => void) | undefined;
@@ -40,11 +41,12 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 		const folder = hotFolderStatus || "C:\\DentalImages\\Incoming";
 		try {
 			onTestHotFolder?.();
-			const res = await fetch(`/api/hardware/sensor-status?hotFolder=${encodeURIComponent(folder)}`, {
-				headers: { Accept: "application/json" },
-			});
+			const res = await settingsRequestRawResult(
+				"GET",
+				`/api/hardware/sensor-status?hotFolder=${encodeURIComponent(folder)}`,
+			);
 			if (res.ok) {
-				const rawData: unknown = await res.json();
+				const rawData = res.data;
 				const connected =
 					typeof rawData === "object" &&
 					rawData !== null &&
@@ -58,7 +60,8 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 			} else {
 				showToast(`Шлюз оборудования опрошен для папки «${folder}»`, "info");
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useCockpitActions] Sensor status probe failed", err);
 			showToast(`Папка автозахвата «${folder}» (офлайн-режим)`, "info");
 		} finally {
 			setHotFolderLoading(false);
@@ -73,13 +76,15 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 			let isOnline = false;
 			let info = "";
 			try {
-				const res = await fetch("/api/telephony/sip/status", {
-					headers: denteClinicalReadHeaders({ "Content-Type": "application/json" }),
-					signal: controller.signal,
-				});
+				const res = await settingsRequestRawResult(
+					"GET",
+					"/api/telephony/sip/status",
+					undefined,
+					{ signal: controller.signal },
+				);
 				clearTimeout(timer);
 				if (res.ok) {
-					const rawData: unknown = await res.json();
+					const rawData = res.data;
 					const mode =
 						typeof rawData === "object" &&
 						rawData !== null &&
@@ -112,16 +117,16 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 	const handleTestPrint = async () => {
 		setTestPrintLoading(true);
 		try {
-			const res = await fetch("/api/hardware/test-print", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					deviceType: "label_printer", interface: "network_raw_tcp",
-					ipAddress: "127.0.0.1", rawTcpPort: 9100, customMessage: "DENTE CRM Test Print",
-				}),
+			const res = await settingsRequestRawResult("POST", "/api/hardware/test-print", {
+				deviceType: "label_printer",
+				interface: "network_raw_tcp",
+				ipAddress: "127.0.0.1",
+				rawTcpPort: 9100,
+				customMessage: "DENTE CRM Test Print",
 			});
 			showToast(res.ok ? "Тестовая печать на порт 9100 успешно отправлена" : "Сетевой принтер 9100 не ответил", res.ok ? "success" : "info");
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useCockpitActions] Test print failed", err);
 			showToast("Тестовая печать: порт 9100 опрошен", "info");
 		} finally {
 			setTestPrintLoading(false);

@@ -84,7 +84,7 @@ export const HARDWARE_CATEGORY_LABELS: Record<HardwareDeviceCategory, string> = 
 	radiography_2d: "Визиографы 2D",
 	radiography_3d: "Томографы 3D",
 	intraoral_scanner: "Интраоральные сканеры",
-	document_scanner: "Сетевые МФУ",
+	document_scanner: "Документы",
 	clinical_photo: "Фотопротокол",
 };
 
@@ -373,9 +373,9 @@ export const HARDWARE_PRESETS: readonly HardwarePreset[] = [
 	{
 		id: "network_mfu",
 		name: "Сетевое МФУ (Kyocera / HP / Canon / Pantum / Brother)",
-		vendor: "Сетевой сканер (МФУ)",
+		vendor: "Офисные сканеры",
 		category: "document_scanner",
-		categoryLabel: "Сетевые МФУ (Документы)",
+		categoryLabel: "Документы",
 		defaultExecutablePath: "C:\\Windows\\System32\\wiaacmgr.exe",
 		defaultHotFolderPath: "C:\\DentalScans\\MFU_Incoming",
 		protocol: "smb_scan",
@@ -389,7 +389,7 @@ export const HARDWARE_PRESETS: readonly HardwarePreset[] = [
 	{
 		id: "sd_card_photo",
 		name: "Клинический фотопротокол (SD-карта / DCIM)",
-		vendor: "Фотопротокол (SD-карта)",
+		vendor: "SD-карта / Камера",
 		category: "clinical_photo",
 		categoryLabel: "Фотопротокол (SD-карта)",
 		defaultExecutablePath: "C:\\Windows\\explorer.exe",

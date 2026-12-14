@@ -11,6 +11,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteEmptyState,
 	DenteInput,
 	DenteSelect,
@@ -373,19 +374,15 @@ export const DicomAeRoutesCard: React.FC = () => {
 								</div>
 
 								<div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)] flex-wrap">
-									<label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer min-h-[36px] max-md:min-h-[44px]">
-										<input
-											type="checkbox"
-											checked={route.isActive}
-											onChange={(e) =>
-												handleUpdateRoute(route.localKey, {
-													isActive: e.target.checked,
-												})
-											}
-											className="w-4 h-4 accent-[var(--primary)] rounded"
-										/>
-										<span>Маршрут активен</span>
-									</label>
+									<DenteCheckbox
+										checked={route.isActive}
+										onCheckedChange={(checked) =>
+											handleUpdateRoute(route.localKey, {
+												isActive: checked,
+											})
+										}
+										label="Маршрут активен"
+									/>
 
 									<DenteButton
 										type="button"

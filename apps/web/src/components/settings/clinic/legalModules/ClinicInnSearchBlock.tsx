@@ -1,6 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import type { ClinicProfileDraft, UpdateClinicProfileDraftFn } from "./clinicLegalTypes";
 
 interface ClinicInnSearchBlockProps {
@@ -21,8 +21,9 @@ export const ClinicInnSearchBlock: React.FC<ClinicInnSearchBlockProps> = ({
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
 				<div className="dente-search-wrap flex-1">
 					<Search className="dente-search-icon" size={14} aria-hidden="true" />
-					<input
+					<DenteInput
 						type="search"
+						aria-label="Поиск реквизитов по ИНН клиники"
 						value={clinicProfileDraft.inn || ""}
 						onChange={(e) =>
 							updateClinicProfileDraft("inn", e.target.value.replace(/[^\d]/g, "").slice(0, 12))
@@ -65,30 +66,26 @@ export const ClinicInnSearchBlock: React.FC<ClinicInnSearchBlockProps> = ({
 			</div>
 
 			<div className="clinic-profile-form-grid settings-essential-block">
-				<label>
-					Название клиники (для пациентов)
-					<input
-						data-testid="input-clinic-name"
-						value={typeof clinicProfileDraft.clinicName === "string" ? clinicProfileDraft.clinicName : ""}
-						onChange={(e) => updateClinicProfileDraft("clinicName", e.target.value)}
-					/>
-				</label>
-				<label>
-					Контактный телефон регистратуры
-					<input
-						data-testid="input-clinic-phone"
-						value={typeof clinicProfileDraft.phone === "string" ? clinicProfileDraft.phone : ""}
-						onChange={(e) => updateClinicProfileDraft("phone", e.target.value)}
-					/>
-				</label>
-				<label className="form-span-2">
-					Фактический адрес клиники
-					<input
+				<DenteInput
+					label="Название клиники (для пациентов)"
+					data-testid="input-clinic-name"
+					value={typeof clinicProfileDraft.clinicName === "string" ? clinicProfileDraft.clinicName : ""}
+					onChange={(e) => updateClinicProfileDraft("clinicName", e.target.value)}
+				/>
+				<DenteInput
+					label="Контактный телефон регистратуры"
+					data-testid="input-clinic-phone"
+					value={typeof clinicProfileDraft.phone === "string" ? clinicProfileDraft.phone : ""}
+					onChange={(e) => updateClinicProfileDraft("phone", e.target.value)}
+				/>
+				<div className="form-span-2">
+					<DenteInput
+						label="Фактический адрес клиники"
 						data-testid="input-clinic-address"
 						value={typeof clinicProfileDraft.address === "string" ? clinicProfileDraft.address : ""}
 						onChange={(e) => updateClinicProfileDraft("address", e.target.value)}
 					/>
-				</label>
+				</div>
 			</div>
 		</div>
 	);

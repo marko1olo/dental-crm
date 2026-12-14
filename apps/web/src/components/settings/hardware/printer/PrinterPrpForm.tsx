@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteInput } from "../../../ui";
 
 interface Props {
 	patientName: string;
@@ -26,36 +27,27 @@ export const PrinterPrpForm: React.FC<Props> = ({
 			}}
 		>
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>ФИО пациента</span>
-				</label>
-				<input
+				<DenteInput
+					label="ФИО пациента"
 					type="text"
-					className="hw-field-input"
 					value={patientName}
 					onChange={(e) => onPatientNameChange(e.target.value)}
 				/>
 			</div>
 
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Тип и объем пробирки</span>
-				</label>
-				<input
+				<DenteInput
+					label="Тип и объем пробирки"
 					type="text"
-					className="hw-field-input"
 					value={tubeVolume}
 					onChange={(e) => onTubeVolumeChange(e.target.value)}
 				/>
 			</div>
 
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Кабинет / Назначение</span>
-				</label>
-				<input
+				<DenteInput
+					label="Кабинет / Назначение"
 					type="text"
-					className="hw-field-input"
 					value={clinicRoom}
 					onChange={(e) => onClinicRoomChange(e.target.value)}
 				/>

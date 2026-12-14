@@ -8,6 +8,7 @@
 import { HardDrive, ShieldCheck } from "lucide-react";
 import type React from "react";
 import type { Ffd12AgentSign } from "@dental/shared";
+import { DenteCheckbox, DenteSelect } from "../../../ui";
 import { FISCAL_AGENT_OPTIONS, OFD_PROVIDER_OPTIONS } from "./TaxationCardTypes";
 
 interface FiscalAgentSettingsProps {
@@ -30,63 +31,62 @@ export const FiscalAgentSettings: React.FC<FiscalAgentSettingsProps> = ({
 	return (
 		<div className="space-y-3 pt-3 border-t border-[var(--line)]" data-testid="fiscal-agent-settings-section">
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-				<label className="space-y-1 block">
-					<span className="text-[11px] font-semibold text-[var(--muted)] block">Оператор фискальных данных (ОФД)</span>
-					<select
-						aria-label="Оператор фискальных данных"
-						data-testid="select-ofd-provider"
-						value={ofdProvider}
-						onChange={(e) => onChangeOfdProvider(e.target.value)}
-						className="w-full h-9 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] outline-none focus:border-[var(--teal)]"
-					>
-						{OFD_PROVIDER_OPTIONS.map((opt) => (
-							<option key={opt.value} value={opt.value}>{opt.label}</option>
-						))}
-					</select>
-				</label>
+				<DenteSelect
+					label="Оператор фискальных данных (ОФД)"
+					ariaLabel="Оператор фискальных данных"
+					testId="select-ofd-provider"
+					value={ofdProvider}
+					onChange={onChangeOfdProvider}
+					options={OFD_PROVIDER_OPTIONS.map((opt) => ({
+						value: opt.value,
+						label: opt.label,
+					}))}
+				/>
 
-				<label className="space-y-1 block">
-					<span className="text-[11px] font-semibold text-[var(--muted)] block">Формат фискальных документов</span>
-					<select
-						aria-label="Формат фискальных документов"
-						data-testid="select-ffd-version"
-						value={ffdVersion}
-						onChange={(e) => onChangeFfdVersion(e.target.value === "1.05" ? "1.05" : "1.2")}
-						className="w-full h-9 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] outline-none focus:border-[var(--teal)]"
-					>
-						<option value="1.2">Формат чеков 1.2 (с маркировкой лекарств и имплантов)</option>
-						<option value="1.05">Формат чеков 1.05 (базовый режим медуслуг)</option>
-					</select>
-				</label>
+				<DenteSelect
+					label="Формат фискальных документов"
+					ariaLabel="Формат фискальных документов"
+					testId="select-ffd-version"
+					value={ffdVersion}
+					onChange={(val) => onChangeFfdVersion(val === "1.05" ? "1.05" : "1.2")}
+					options={[
+						{ value: "1.2", label: "Формат чеков 1.2 (с маркировкой лекарств и имплантов)" },
+						{ value: "1.05", label: "Формат чеков 1.05 (базовый режим медуслуг)" },
+					]}
+				/>
 
 				<div className="flex flex-col justify-center space-y-1.5 py-0.5">
-					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-						<input type="checkbox" checked={autoSendReceipt} onChange={(e) => onToggleAutoSendReceipt(e.target.checked)} data-testid="checkbox-auto-send-receipt" className="rounded accent-teal-600" />
-						<span>Электронный чек пациенту (SMS / Email)</span>
-					</label>
-					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
-						<input type="checkbox" checked={allowAutonomousBuffer} onChange={(e) => onToggleAutonomousBuffer(e.target.checked)} data-testid="checkbox-autonomous-buffer" className="rounded accent-teal-600" />
-						<span>Офлайн-очередь ФН при обрыве ОФД</span>
-					</label>
+					<DenteCheckbox
+						checked={autoSendReceipt}
+						onCheckedChange={onToggleAutoSendReceipt}
+						data-testid="checkbox-auto-send-receipt"
+						label="Электронный чек пациенту (SMS / Email)"
+					/>
+					<DenteCheckbox
+						checked={allowAutonomousBuffer}
+						onCheckedChange={onToggleAutonomousBuffer}
+						data-testid="checkbox-autonomous-buffer"
+						label="Офлайн-очередь ФН при обрыве ОФД"
+					/>
 				</div>
 			</div>
 
 			{onChangeAgentSign && (
-				<div className="pt-2 border-t border-[var(--line)]/50">
-					<label className="space-y-1 block max-w-md">
-						<span className="text-[11px] font-semibold text-[var(--muted)] block">Признак агента (для комиссий и лабораторий)</span>
-						<select
-							aria-label="Признак агента"
-							data-testid="select-agent-sign"
-							value={agentSign}
-							onChange={(e) => onChangeAgentSign(e.target.value as Ffd12AgentSign | "none")}
-							className="w-full h-9 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] outline-none focus:border-[var(--teal)]"
-						>
-							{FISCAL_AGENT_OPTIONS.map((opt) => (
-								<option key={opt.value} value={opt.value}>{opt.label}</option>
-							))}
-						</select>
-					</label>
+				<div className="pt-2 border-t border-[var(--line)]/50 max-w-md">
+					<DenteSelect
+						label="Признак агента (для комиссий и лабораторий)"
+						ariaLabel="Признак агента"
+						testId="select-agent-sign"
+						value={agentSign}
+						onChange={(val) => {
+							const matched = FISCAL_AGENT_OPTIONS.find((opt) => opt.value === val);
+							if (matched) onChangeAgentSign(matched.value);
+						}}
+						options={FISCAL_AGENT_OPTIONS.map((opt) => ({
+							value: opt.value,
+							label: opt.label,
+						}))}
+					/>
 				</div>
 			)}
 

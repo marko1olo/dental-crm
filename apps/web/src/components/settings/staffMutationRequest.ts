@@ -39,10 +39,12 @@ import { showToast } from "../GlobalToast";
  * Тот же приём, что в `settingsInviteRoles.ts` и `lib/panelStateText.ts`.
  */
 
+import { HttpResponseError } from "../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
+import { settingsRequestRawResult } from "../../services/settingsApi";
 import { logger } from "../../utils/logger";
 import { parseStaffMutationPayload } from "./settingsInviteRoles";
 
@@ -134,21 +136,23 @@ function requestNeedsMutationHeaders(extra: Record<string, string>): boolean {
 export async function requestStaffMutation(
 	request: StaffMutationRequest,
 ): Promise<StaffMutationResult> {
-	let response: Response;
+	let result: {
+		readonly ok: boolean;
+		readonly status: number;
+		readonly text: string;
+		readonly data: unknown;
+	};
 	try {
-		response = await fetch(request.url, {
-			method: request.method,
-			headers: staffMutationHeaders(request.accessHeaders),
-			...(request.body === undefined
-				? {}
-				: { body: JSON.stringify(request.body) }),
-		});
+		result = await settingsRequestRawResult(
+			request.method,
+			request.url,
+			request.body,
+			{ headers: staffMutationHeaders(request.accessHeaders) },
+		);
 	} catch (error) {
+		const errStatus = error instanceof HttpResponseError ? error.status : null;
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
-			),
+			actionFailureToast("Ошибка выполнения операции", errStatus),
 			"error",
 		);
 		// Текст исключения наружу не идёт: он английский («Failed to fetch»).
@@ -159,24 +163,7 @@ export async function requestStaffMutation(
 		return { ok: false, status: null, message: null };
 	}
 
-	let rawBody = "";
-	try {
-		rawBody = await response.text();
-	} catch (error) {
-		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
-			),
-			"error",
-		);
-		logger.error(
-			`[персонал] ${request.logLabel}: тело ответа не дочитано`,
-			error,
-		);
-	}
-
-	const outcome = parseStaffMutationPayload(response.status, rawBody);
+	const outcome = parseStaffMutationPayload(result.status, result.text);
 	if (outcome.ok) return { ok: true };
 	logger.error(
 		`[персонал] ${request.logLabel}: сервер ответил ${outcome.status}`,
@@ -199,14 +186,12 @@ export async function reloadStaffList(
 ): Promise<boolean> {
 	if (typeof loadDashboard !== "function") return false;
 	try {
-		await (loadDashboard as () => unknown)();
+		await Promise.resolve(loadDashboard());
 		return true;
 	} catch (error) {
+		const errStatus = error instanceof HttpResponseError ? error.status : null;
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
-			),
+			actionFailureToast("Ошибка выполнения операции", errStatus),
 			"error",
 		);
 		logger.error(

@@ -88,7 +88,7 @@ export async function applyScalePresetStores(
 				value: false,
 			},
 		);
-		showToast("Пресет «Частный кабинет / Соло-врач» применён.", "success");
+		showToast("Профиль «Частный кабинет / Соло\u2011врач» применён.", "success");
 	} else if (presetId === "standard_clinic") {
 		useSettingsStore.getState().setClinicMode("small_clinic");
 		setOperationalMode("small_clinic");
@@ -135,7 +135,7 @@ export async function applyScalePresetStores(
 				value: true,
 			},
 		);
-		showToast("Пресет «Клиника 1–3 кресла» применён.", "success");
+		showToast("Профиль «Клиника 1–3 кресла» применён.", "success");
 	} else {
 		useSettingsStore.getState().setClinicMode("network_clinic");
 		setOperationalMode("network_clinic");
@@ -186,7 +186,7 @@ export async function applyScalePresetStores(
 				value: true,
 			},
 		);
-		showToast("Пресет «Сеть филиалов» применён.", "success");
+		showToast("Профиль «Сеть филиалов» применён.", "success");
 	}
 
 	if (typeof fetch === "function") {

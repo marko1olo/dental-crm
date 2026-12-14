@@ -1,5 +1,7 @@
 import { User } from "lucide-react";
 import type React from "react";
+import { useSettingsStore } from "../../../store/settingsStore.js";
+import { DenteInput } from "../../ui";
 import { staffRoleTitle } from "../settingsInviteRoles";
 import type { StaffProfile } from "../settingsProfileLoad";
 
@@ -8,6 +10,18 @@ interface Props {
 }
 
 export const ProfilePersonalDataSection: React.FC<Props> = ({ profile }) => {
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const isAdminRole =
+		profile.role === "owner" ||
+		profile.role === "head_doctor" ||
+		profile.role === "system_admin";
+	const hintText =
+		clinicMode === "solo_doctor"
+			? "Учётные данные профиля привязаны к вашей основной учётной записи входа и документам."
+			: isAdminRole
+				? "Изменить ФИО или почту сотрудников и владельца можно в разделе «Команда и права»."
+				: "Для изменения ФИО или электронной почты обратитесь к владельцу клиники (раздел «Команда и права»).";
+
 	return (
 		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 shadow-xs">
 			<div className="flex items-center gap-3 pb-3 border-b border-[var(--line)] mb-4">
@@ -21,37 +35,34 @@ export const ProfilePersonalDataSection: React.FC<Props> = ({ profile }) => {
 			</div>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<div className="flex flex-col gap-1.5 md:col-span-2">
-					<label className="text-xs font-semibold text-[var(--muted)]">ФИО сотрудника</label>
-					<input
+				<div className="md:col-span-2">
+					<DenteInput
+						label="ФИО сотрудника"
 						type="text"
 						value={profile.fullName}
 						disabled
-						className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm font-medium focus:outline-none cursor-not-allowed opacity-90"
 					/>
 				</div>
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-semibold text-[var(--muted)]">Электронная почта</label>
-					<input
+				<div>
+					<DenteInput
+						label="Электронная почта"
 						type="email"
 						value={profile.email || "Не указана"}
 						disabled
-						className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm font-medium focus:outline-none cursor-not-allowed opacity-90"
 					/>
 				</div>
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-semibold text-[var(--muted)]">Роль в клинике</label>
-					<input
+				<div>
+					<DenteInput
+						label="Роль в клинике"
 						type="text"
 						value={staffRoleTitle(profile.role)}
 						disabled
-						className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm font-medium focus:outline-none cursor-not-allowed opacity-90"
 					/>
 				</div>
 			</div>
 
 			<p className="mt-3.5 text-xs text-[var(--muted)] m-0">
-				Изменить ФИО или почту может владелец клиники на вкладке «Команда и права».
+				{hintText}
 			</p>
 		</section>
 	);

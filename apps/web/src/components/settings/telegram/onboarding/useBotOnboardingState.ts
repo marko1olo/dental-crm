@@ -1,11 +1,15 @@
 import { useState, useEffect, useId, useMemo } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { CLINICAL_BOT_PRESETS, type BotPreset, type BotTone } from "../telegramBotPresets";
 import { downloadBotSourceZip } from "../botZipGenerator";
 import type { BotChannelType } from "../BotMessagePreviewCard";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	readSettingsErrorMessage,
+	settingsMutateVoid,
+	settingsRequestRawResult,
+} from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 
 const CHANNEL_LABELS: Record<string, string> = {
@@ -158,38 +162,38 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 		let isMounted = true;
 		const loadLiveInbox = async () => {
 			try {
-				const res = await fetch("/api/bots/inbox", {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (res.ok) {
-					const data = await res.json();
-					if (Array.isArray(data.conversations) && data.conversations.length > 0 && isMounted) {
-						setLiveLeads(
-							data.conversations.map((c: {
-								key?: string;
-								patientName?: string;
-								phone?: string;
-								senderId?: string;
-								channel?: string;
-								lastMessage?: string;
-								isIntercepted?: boolean;
-								lastMessageAt?: string | number | Date;
-							}, idx: number) => ({
-								id: c.key || `lead-${idx}`,
-								patientName: c.patientName || "Пациент",
-								phone: c.phone || c.senderId || "",
-								action: `Диалог ${formatChannelLabel(c.channel)}`,
-								detail: c.lastMessage || "Новое сообщение",
-								status: c.isIntercepted ? "inquiry" : "confirmed",
-								statusLabel: c.isIntercepted ? "Оператор" : "Отвечает бот",
-								time: c.lastMessageAt
-									? new Date(c.lastMessageAt).toLocaleTimeString("ru-RU", {
-											hour: "2-digit",
-											minute: "2-digit",
-										})
-									: "—",
-							})),
-						);
+				const res = await settingsRequestRawResult("GET", "/api/bots/inbox");
+				if (res.ok && isPlainRecord(res.data) && Array.isArray(res.data.conversations) && isMounted) {
+					const rows: BotLeadItem[] = [];
+					for (let idx = 0; idx < res.data.conversations.length; idx += 1) {
+						const c = res.data.conversations[idx];
+						if (!isPlainRecord(c)) continue;
+						const lastMsgAt = c.lastMessageAt;
+						const parsedTime =
+							typeof lastMsgAt === "string" || typeof lastMsgAt === "number" || lastMsgAt instanceof Date
+								? new Date(lastMsgAt).toLocaleTimeString("ru-RU", {
+										hour: "2-digit",
+										minute: "2-digit",
+									})
+								: "—";
+						rows.push({
+							id: typeof c.key === "string" ? c.key : `lead-${idx}`,
+							patientName: typeof c.patientName === "string" ? c.patientName : "Пациент",
+							phone:
+								typeof c.phone === "string"
+									? c.phone
+									: typeof c.senderId === "string"
+										? c.senderId
+										: "",
+							action: `Диалог ${formatChannelLabel(typeof c.channel === "string" ? c.channel : undefined)}`,
+							detail: typeof c.lastMessage === "string" ? c.lastMessage : "Новое сообщение",
+							status: c.isIntercepted ? "inquiry" : "confirmed",
+							statusLabel: c.isIntercepted ? "Оператор" : "Отвечает бот",
+							time: parsedTime,
+						});
+					}
+					if (rows.length > 0) {
+						setLiveLeads(rows);
 					}
 				}
 			} catch (err) {
@@ -222,35 +226,17 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 
 		try {
 			if (activeChannel === "telegram") {
-				const response = await fetch("/api/telegram/bot/verify", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ token: trimmed }),
+				const response = await settingsRequestRawResult("POST", "/api/telegram/bot/verify", {
+					token: trimmed,
 				});
-				let data: {
-					ok: boolean;
-					username?: string;
-					bot?: { username?: string };
-					error?: string;
-					message?: string;
-				} = { ok: false };
-				try {
-					data = (await response.json()) as {
-						ok: boolean;
-						username?: string;
-						bot?: { username?: string };
-						error?: string;
-						message?: string;
-					};
-				} catch (parseErr) {
-					clientLogger.warn("[useBotOnboardingState] verify error JSON parse failed", {
-						status: response.status,
-						error: String(parseErr),
-					});
-				}
+				const data = isPlainRecord(response.data) ? response.data : {};
+				const botNode = isPlainRecord(data.bot) ? data.bot : null;
 
-				if (response.ok && data.ok) {
-					const uname = data.bot?.username || data.username || "clinic_bot";
+				if (response.ok && data.ok === true) {
+					const uname =
+						(botNode && typeof botNode.username === "string" ? botNode.username : undefined) ||
+						(typeof data.username === "string" ? data.username : undefined) ||
+						"clinic_bot";
 					setConnectionStatus("connected");
 					setBotUsername(uname);
 					setStatusMessage(`Бот @${uname} успешно подтвержден через Telegram getMe!`);
@@ -262,12 +248,13 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 					}
 					return;
 				}
-
-				if (!isDemoShowcaseMode()) {
-					setConnectionStatus("error");
-					setStatusMessage(data.error || data.message || "Ошибка проверки токена бота Telegram. Убедитесь, что токен скопирован верно из @BotFather.");
-					return;
-				}
+				const errText =
+					(typeof data.error === "string" && data.error) ||
+					(typeof data.message === "string" && data.message) ||
+					"Не удалось проверить токен";
+				setConnectionStatus("error");
+				setStatusMessage(errText);
+				return;
 			}
 		} catch (err) {
 			if (!isDemoShowcaseMode()) {
@@ -313,45 +300,29 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 				pluginAdminChat && "admin_chat",
 			].filter(Boolean);
 
-			const res = await fetch("/api/bots/configs", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			await settingsMutateVoid(
+				"POST",
+				"/api/bots/configs",
+				{
 					channel: activeChannel,
 					botConfigId: "default",
 					token: botTokenInput.trim() || undefined,
 					isActive: true,
 					enabledPlugins: enabledPluginsList,
-				}),
-			});
+				},
+				undefined,
+				"Ошибка сохранения настроек бота.",
+			);
 
-			if (res.ok) {
-				const chLabel = formatChannelLabel(activeChannel);
-				setIsBotRunningLive(true);
-				setLiveNotice(
-					`Бот ${chLabel} успешно активирован в БД DENTE и слушает вебхук 24/7!`,
-				);
-				showToast(`Бот ${chLabel} сохранён в базе и запущен!`, "success");
-			} else {
-				let errData: { message?: string } = {};
-				try {
-					errData = (await res.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("[useBotOnboardingState] launch error JSON parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					});
-				}
-				const errMsg = errData.message || "Ошибка сохранения настроек бота.";
-				setLiveNotice(errMsg);
-				showToast(errMsg, "error");
-			}
+			const chLabel = formatChannelLabel(activeChannel);
+			setIsBotRunningLive(true);
+			setLiveNotice(
+				`Бот ${chLabel} успешно активирован в БД DENTE и слушает вебхук 24/7!`,
+			);
+			showToast(`Бот ${chLabel} сохранён в базе и запущен!`, "success");
 		} catch (err) {
 			clientLogger.warn("Ошибка регистрации бота", err, { module: "useBotOnboardingState" });
-			const netMsg = "Сетевая ошибка при регистрации бота.";
+			const netMsg = readSettingsErrorMessage(err, "Сетевая ошибка при регистрации бота.");
 			setLiveNotice(netMsg);
 			showToast(netMsg, "error");
 		} finally {

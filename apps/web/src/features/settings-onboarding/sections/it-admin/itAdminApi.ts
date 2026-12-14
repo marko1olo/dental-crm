@@ -1,22 +1,21 @@
 import {
 	clinicConfigBundleV2Schema,
 	configAuditSnapshotSchema,
-	generateUuidV7,
 	type ClinicConfigBundleV2,
 	type ConfigAuditSnapshot,
 } from "@dental/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import {
-	HttpResponseError,
-	readApiErrorMessage,
-	unwrapApiEnvelope,
-} from "../../../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../../lib/denteRequestHeaders";
+import { HttpResponseError, readApiErrorMessage } from "../../../../lib/apiResponseHandler";
 import { resolveActiveClinicQueryOrgId } from "../../../../lib/query/clinicQueryKeys";
+import {
+	settingsDownloadBlob,
+	settingsGetJson,
+	settingsMutateJson,
+	settingsMutateVoid,
+	settingsRequestRawResult,
+	triggerBrowserBlobDownload,
+} from "../../../../services/settingsApi";
 
 export type OpsQueueDomain =
 	| "background_jobs"
@@ -205,20 +204,13 @@ export async function fetchConfigBundleExport(
 	const url = clinicId
 		? `/api/settings/v2/config-bundle/export?clinicId=${encodeURIComponent(clinicId)}`
 		: "/api/settings/v2/config-bundle/export";
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось экспортировать конфигурацию");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = configExportResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Сервер вернул некорректный пакет конфигурации");
-	}
-	return parsed.data.bundle;
+	const parsed = await settingsGetJson(
+		url,
+		(d) => configExportResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось экспортировать конфигурацию",
+	);
+	return parsed.bundle;
 }
 
 export async function previewConfigBundleDiff(input: {
@@ -226,24 +218,14 @@ export async function previewConfigBundleDiff(input: {
 	readonly sourceBundle?: ClinicConfigBundleV2 | undefined;
 	readonly targetClinicId?: string | null | undefined;
 }): Promise<ConfigBundleDiffReportDto> {
-	const res = await fetch("/api/settings/v2/config-bundle/preview-diff", {
-		method: "POST",
-		headers: denteClinicalReadHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-		}),
-		body: JSON.stringify(input),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось построить сравнение конфигураций");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = configDiffResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат ответа сравнения конфигураций");
-	}
-	return parsed.data;
+	return settingsMutateJson(
+		"POST",
+		"/api/settings/v2/config-bundle/preview-diff",
+		input,
+		(d) => configDiffResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось построить сравнение конфигураций",
+	);
 }
 
 export async function applyConfigBundle(input: {
@@ -253,25 +235,14 @@ export async function applyConfigBundle(input: {
 	readonly applyRoleMatrix?: boolean | undefined;
 	readonly reason?: string | undefined;
 }): Promise<ConfigBundleApplyResultDto> {
-	const res = await fetch("/api/settings/v2/config-bundle/apply", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(input),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось применить конфигурационный пакет");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = configApplyResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат ответа применения конфигурации");
-	}
-	return parsed.data;
+	return settingsMutateJson(
+		"POST",
+		"/api/settings/v2/config-bundle/apply",
+		input,
+		(d) => configApplyResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось применить конфигурационный пакет",
+	);
 }
 
 export async function fetchConfigBundleAuditSnapshots(options: {
@@ -289,23 +260,13 @@ export async function fetchConfigBundleAuditSnapshots(options: {
 	const url = qs
 		? `/api/settings/v2/config-bundle/audit-snapshots?${qs}`
 		: "/api/settings/v2/config-bundle/audit-snapshots";
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(
-			res,
-			"Не удалось загрузить историю клонирования конфигурации",
-		);
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = configAuditSnapshotsResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат истории изменений конфигурации");
-	}
-	return parsed.data.snapshots;
+	const parsed = await settingsGetJson(
+		url,
+		(d) => configAuditSnapshotsResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось загрузить историю клонирования конфигурации",
+	);
+	return parsed.snapshots;
 }
 
 export async function exportConfigBundleAuditSnapshot(
@@ -313,49 +274,30 @@ export async function exportConfigBundleAuditSnapshot(
 	format: "json" | "markdown" = "markdown",
 ): Promise<{ readonly fileName: string; readonly snapshot: ConfigAuditSnapshot }> {
 	const url = `/api/settings/v2/config-bundle/audit-snapshots/${encodeURIComponent(batchId)}/export?format=${encodeURIComponent(format)}`;
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось выгрузить отчёт изменений");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = configAuditSnapshotExportResponseSchema.safeParse(
-		unwrapApiEnvelope(rawBody),
+	const parsed = await settingsGetJson(
+		url,
+		(d) => configAuditSnapshotExportResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось выгрузить отчёт изменений",
 	);
-	if (!parsed.success) {
-		throw new Error("Некорректный формат отчёта изменений конфигурации");
-	}
 
 	const textContent =
-		parsed.data.format === "markdown"
-			? (parsed.data.content ?? "")
-			: JSON.stringify(parsed.data.snapshot, null, 2);
+		parsed.format === "markdown"
+			? (parsed.content ?? "")
+			: JSON.stringify(parsed.snapshot, null, 2);
 	const mimeType =
-		parsed.data.format === "markdown"
+		parsed.format === "markdown"
 			? "text/markdown;charset=utf-8"
 			: "application/json;charset=utf-8";
 
-	if (typeof window !== "undefined" && typeof document !== "undefined") {
-		const blob = new Blob([textContent], { type: mimeType });
-		const objectUrl = URL.createObjectURL(blob);
-		try {
-			const link = document.createElement("a");
-			link.href = objectUrl;
-			link.download = parsed.data.fileName;
-			document.body.appendChild(link);
-			link.click();
-			document.body.removeChild(link);
-		} finally {
-			URL.revokeObjectURL(objectUrl);
-		}
-	}
+	await triggerBrowserBlobDownload(
+		new Blob([textContent], { type: mimeType }),
+		parsed.fileName,
+	);
 
 	return {
-		fileName: parsed.data.fileName,
-		snapshot: parsed.data.snapshot,
+		fileName: parsed.fileName,
+		snapshot: parsed.snapshot,
 	};
 }
 
@@ -377,27 +319,17 @@ export async function rotateVaultSecrets(): Promise<{
 	readonly totalCount: number;
 	readonly rotatedCount: number;
 }> {
-	const res = await fetch("/api/settings/v2/secrets/rotate", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось выполнить ротацию ключей сейфа");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = secretsRotateResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат ответа ротации ключей");
-	}
+	const parsed = await settingsMutateJson(
+		"POST",
+		"/api/settings/v2/secrets/rotate",
+		{},
+		(d) => secretsRotateResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось выполнить ротацию ключей сейфа",
+	);
 	return {
-		totalCount: parsed.data.totalCount,
-		rotatedCount: parsed.data.rotatedCount,
+		totalCount: parsed.totalCount,
+		rotatedCount: parsed.rotatedCount,
 	};
 }
 
@@ -405,23 +337,12 @@ export async function fetchOpsQueues(
 	domain: "all" | OpsQueueDomain = "all",
 	limit = 50,
 ): Promise<OpsQueuesOverviewDto> {
-	const res = await fetch(
+	return settingsGetJson(
 		`/api/system/ops/queues?domain=${encodeURIComponent(domain)}&limit=${limit}`,
-		{
-			method: "GET",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		},
+		(d) => opsQueuesResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось загрузить состояние очередей",
 	);
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось загрузить состояние очередей");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = opsQueuesResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат ответа состояния очередей");
-	}
-	return parsed.data;
 }
 
 export async function retryOpsQueueItem(
@@ -429,102 +350,59 @@ export async function retryOpsQueueItem(
 	id: string,
 	resetCircuitBreaker = true,
 ): Promise<{ readonly domain: string; readonly id: string; readonly newStatus: string }> {
-	const res = await fetch(
+	const parsed = await settingsMutateJson(
+		"POST",
 		`/api/system/ops/queues/${encodeURIComponent(domain)}/${encodeURIComponent(id)}/retry`,
-		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				Accept: "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({ resetCircuitBreaker }),
-		},
+		{ resetCircuitBreaker },
+		(d) => opsRetryResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось перезапустить задачу очереди",
 	);
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось перезапустить задачу очереди");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = opsRetryResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный ответ повторного запуска задачи");
-	}
 	return {
-		domain: parsed.data.domain,
-		id: parsed.data.id,
-		newStatus: parsed.data.newStatus,
+		domain: parsed.domain,
+		id: parsed.id,
+		newStatus: parsed.newStatus,
 	};
 }
 
 export async function fetchOutboundWebhooks(): Promise<readonly OutboundWebhookDto[]> {
-	const res = await fetch("/api/platform/webhooks", {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось загрузить подписки вебхуков");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = outboundWebhooksResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат списка вебхуков");
-	}
-	return parsed.data.subscriptions;
+	const parsed = await settingsGetJson(
+		"/api/platform/webhooks",
+		(d) => outboundWebhooksResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось загрузить подписки вебхуков",
+	);
+	return parsed.subscriptions;
 }
 
 export async function testOutboundWebhook(webhookId: string): Promise<void> {
-	const res = await fetch(`/api/platform/webhooks/${encodeURIComponent(webhookId)}/test`, {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось отправить тестовый вебхук");
-		throw new HttpResponseError(msg, res.status);
-	}
+	await settingsMutateVoid(
+		"POST",
+		`/api/platform/webhooks/${encodeURIComponent(webhookId)}/test`,
+		{},
+		undefined,
+		"Не удалось отправить тестовый вебхук",
+	);
 }
 
 export async function fetchWorkstationProfilesList(): Promise<readonly WorkstationProfileDto[]> {
-	const res = await fetch("/api/settings/v2/workstations", {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось загрузить рабочие места");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = workstationsResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат списка рабочих мест");
-	}
-	return parsed.data.workstations;
+	const parsed = await settingsGetJson(
+		"/api/settings/v2/workstations",
+		(d) => workstationsResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось загрузить рабочие места",
+	);
+	return parsed.workstations;
 }
 
 export async function fetchRestoreDrillRunsList(): Promise<readonly RestoreDrillRunDto[]> {
-	const res = await fetch("/api/fleet/restore-drill/runs?limit=10", {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(
-			res,
-			"Не удалось загрузить журнал проверок восстановления",
-		);
-		throw new HttpResponseError(msg, res.status);
-	}
-	const rawBody: unknown = await res.json();
-	const parsed = restoreDrillRunsResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
-	if (!parsed.success) {
-		throw new Error("Некорректный формат журнала проверок восстановления");
-	}
-	return parsed.data.runs;
+	const parsed = await settingsGetJson(
+		"/api/fleet/restore-drill/runs?limit=10",
+		(d) => restoreDrillRunsResponseSchema.safeParse(d),
+		undefined,
+		"Не удалось загрузить журнал проверок восстановления",
+	);
+	return parsed.runs;
 }
 
 export async function triggerRestoreDrillNow(): Promise<{
@@ -532,21 +410,19 @@ export async function triggerRestoreDrillNow(): Promise<{
 	readonly status: string;
 	readonly message: string;
 }> {
-	const res = await fetch("/api/fleet/restore-drill/run", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({}),
-	});
+	const res = await settingsRequestRawResult(
+		"POST",
+		"/api/fleet/restore-drill/run",
+		{},
+	);
 	if (!res.ok && res.status !== 409) {
-		const msg = await readApiErrorMessage(res, "Не удалось запустить проверку восстановления");
+		const msg = await readApiErrorMessage(
+			new Response(res.text, { status: res.status }),
+			"Не удалось запустить проверку восстановления",
+		);
 		throw new HttpResponseError(msg, res.status);
 	}
-	const rawBody: unknown = await res.json();
-	const parsed = restoreDrillTriggerResponseSchema.safeParse(unwrapApiEnvelope(rawBody));
+	const parsed = restoreDrillTriggerResponseSchema.safeParse(res.data);
 	if (!parsed.success) {
 		throw new Error("Некорректный ответ запуска проверки восстановления");
 	}
@@ -558,32 +434,16 @@ export async function triggerRestoreDrillNow(): Promise<{
 }
 
 export async function downloadSanitizedDiagnosticsBundle(): Promise<void> {
-	const res = await fetch("/api/system/diagnostics-bundle", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/zip",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось сформировать пакет диагностики");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const blob = await res.blob();
-	if (typeof window === "undefined" || typeof document === "undefined") {
-		return;
-	}
-	const url = URL.createObjectURL(blob);
-	try {
-		const link = document.createElement("a");
-		link.href = url;
-		link.download = `dente-diagnostics-${new Date().toISOString().slice(0, 10)}.zip`;
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-	} finally {
-		URL.revokeObjectURL(url);
-	}
+	const { blob } = await settingsDownloadBlob(
+		"POST",
+		"/api/system/diagnostics-bundle",
+		{ accept: "application/zip" },
+		"Не удалось сформировать пакет диагностики",
+	);
+	await triggerBrowserBlobDownload(
+		blob,
+		`dente-diagnostics-${new Date().toISOString().slice(0, 10)}.zip`,
+	);
 }
 
 export function useOpsQueuesQuery(domain: "all" | OpsQueueDomain) {

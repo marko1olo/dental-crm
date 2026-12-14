@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../../ui";
 import { STATUTORY_DIARY_TEMPLATES } from "../diaryTemplateTags";
 
 interface DoctorDiaryPlaygroundBarProps {
@@ -44,35 +44,33 @@ export function DoctorDiaryPlaygroundBar({
 			</div>
 
 			<div>
-				<label className="text-xs font-bold text-[var(--ink)] block mb-1">
-					Тестовый диагноз:
-				</label>
-				<input
+				<DenteInput
+					label="Тестовый диагноз:"
 					type="text"
 					value={testDiagnosis}
 					onChange={(e) => onDiagnosisChange(e.target.value)}
 					placeholder="К02.1 Кариес дентина"
-					className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] focus:outline-none focus:border-teal-600"
 				/>
 			</div>
 
 			<div>
-				<label className="text-xs font-bold text-[var(--ink)] block mb-1">
-					Фильтр по направлению:
-				</label>
-				<select
+				<DenteSelect
+					label="Фильтр по направлению:"
 					value={activeSpecialtyFilter}
-					onChange={(e) => onSpecialtyFilterChange(e.target.value)}
-					className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] focus:outline-none focus:border-teal-600"
-				>
-					<option value="all">Все направления ({STATUTORY_DIARY_TEMPLATES.length})</option>
-					<option value="therapist">Терапия</option>
-					<option value="surgeon">Хирургия-имплантология</option>
-					<option value="orthopedist">Ортопедия</option>
-					<option value="orthodontist">Ортодонтия</option>
-					<option value="periodontist">Пародонтология</option>
-					<option value="pediatric">Детство</option>
-				</select>
+					onChange={onSpecialtyFilterChange}
+					options={[
+						{
+							value: "all",
+							label: `Все направления (${STATUTORY_DIARY_TEMPLATES.length})`,
+						},
+						{ value: "therapist", label: "Терапия" },
+						{ value: "surgeon", label: "Хирургия-имплантология" },
+						{ value: "orthopedist", label: "Ортопедия" },
+						{ value: "orthodontist", label: "Ортодонтия" },
+						{ value: "periodontist", label: "Пародонтология" },
+						{ value: "pediatric", label: "Детство" },
+					]}
+				/>
 			</div>
 		</div>
 	);

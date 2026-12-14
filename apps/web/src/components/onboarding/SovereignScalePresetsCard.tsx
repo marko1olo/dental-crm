@@ -194,22 +194,22 @@ export function SovereignScalePresetsCard({
 	return (
 		<div className="sovereign-presets-wrapper my-3" data-testid="sovereign-presets-card">
 			{!hideHeader && (
-				<div className="flex items-center justify-between gap-3 mb-3">
-					<div className="flex items-center gap-2 min-w-0">
-						<div className="w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-							<Sparkles size={16} aria-hidden="true" />
-						</div>
-						<div className="min-w-0">
-							<h4 className="m-0 text-sm font-bold text-[var(--ink)] flex flex-wrap items-center gap-2">
-								<span>Быстрый старт профиля клиники</span>
-								<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] whitespace-nowrap shrink-0">
-									Готовые пресеты
-								</span>
+				<div className="flex items-start gap-2.5 mb-3">
+					<div className="w-8 h-8 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 mt-0.5">
+						<Sparkles size={16} aria-hidden="true" />
+					</div>
+					<div className="min-w-0 flex-1 space-y-1">
+						<div className="flex flex-wrap items-center gap-2">
+							<h4 className="m-0 text-sm font-bold text-[var(--ink)]">
+								Быстрый старт профиля клиники
 							</h4>
-							<p className="m-0 text-xs text-[var(--muted)]">
-								Автоматическая настройка кресел, расписания, кассы и протоколов под масштаб клиники
-							</p>
+							<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] whitespace-nowrap shrink-0">
+								Готовые профили
+							</span>
 						</div>
+						<p className="m-0 text-xs text-[var(--muted)] leading-relaxed">
+							Автоматическая настройка кресел, расписания, кассы и протоколов под масштаб клиники
+						</p>
 					</div>
 				</div>
 			)}

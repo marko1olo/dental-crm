@@ -1,6 +1,6 @@
 import { FolderSync, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput, DenteSwitch } from "../../../ui";
 import { DEFAULT_HOT_FOLDER_CONFIG } from "./constants";
 import type { DicomHotFolderConfig, TextInputChangeEvent } from "./types";
 
@@ -46,57 +46,45 @@ export function DicomHotFolderPanel({
 			</div>
 
 			<div className="dicomweb-input-grid">
-				<label>
-					Путь к папке снимков
-					<input
-						value={config.folderPath}
-						onChange={(e: TextInputChangeEvent) =>
-							setConfig((prev) => ({ ...prev, folderPath: e.target.value }))
-						}
-						placeholder="C:\DentalImages\Incoming"
-					/>
-				</label>
-				<label>
-					Интервал сканирования (сек)
-					<input
-						type="number"
-						value={config.scanIntervalSec}
-						onChange={(e: TextInputChangeEvent) =>
-							setConfig((prev) => ({
-								...prev,
-								scanIntervalSec: Number(e.target.value) || 15,
-							}))
-						}
-					/>
-				</label>
+				<DenteInput
+					label="Путь к папке снимков"
+					value={config.folderPath}
+					onChange={(e: TextInputChangeEvent) =>
+						setConfig((prev) => ({ ...prev, folderPath: e.target.value }))
+					}
+					placeholder="C:\DentalImages\Incoming"
+				/>
+				<DenteInput
+					label="Интервал сканирования (сек)"
+					type="number"
+					value={config.scanIntervalSec}
+					onChange={(e: TextInputChangeEvent) =>
+						setConfig((prev) => ({
+							...prev,
+							scanIntervalSec: Number(e.target.value) || 15,
+						}))
+					}
+				/>
 			</div>
 
-			<div className="mpr-check-row" style={{ marginTop: "12px" }}>
-				<label>
-					<input
-						type="checkbox"
-						className="toggle-switch"
-						checked={config.enabled}
-						onChange={(e) =>
-							setConfig((prev) => ({ ...prev, enabled: e.target.checked }))
-						}
-					/>
-					Фоновое сканирование папки
-				</label>
-				<label>
-					<input
-						type="checkbox"
-						className="toggle-switch"
-						checked={config.autoGroupSeries}
-						onChange={(e) =>
-							setConfig((prev) => ({
-								...prev,
-								autoGroupSeries: e.target.checked,
-							}))
-						}
-					/>
-					Автогруппировка серий КЛКТ
-				</label>
+			<div className="mpr-check-row flex flex-wrap gap-4" style={{ marginTop: "12px" }}>
+				<DenteSwitch
+					checked={config.enabled}
+					onCheckedChange={(checked) =>
+						setConfig((prev) => ({ ...prev, enabled: checked }))
+					}
+					label="Фоновое сканирование папки"
+				/>
+				<DenteSwitch
+					checked={config.autoGroupSeries}
+					onCheckedChange={(checked) =>
+						setConfig((prev) => ({
+							...prev,
+							autoGroupSeries: checked,
+						}))
+					}
+					label="Автогруппировка серий КЛКТ"
+				/>
 			</div>
 
 			<div className="dicomweb-action-row mt-3">

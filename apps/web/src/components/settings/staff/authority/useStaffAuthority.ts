@@ -1,11 +1,12 @@
 import {
 	type StaffAuthorityFlagKey,
 	canSignMedicalRecords,
-	generateUuidV7,
 } from "@dental/shared";
 import { useCallback, useMemo, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../../contexts/AppLogicContext";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import { settingsRequestRawResult } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 import { staffRoleTitle } from "../../settingsInviteRoles";
 import {
@@ -17,16 +18,26 @@ import {
 	flagsFromMember,
 } from "./authorityTypes";
 
+function flagsFromRecord(raw: unknown): Flags {
+	const rec = isPlainRecord(raw) ? raw : {};
+	return {
+		canSignMedicalRecords: Boolean(rec.canSignMedicalRecords),
+		canManageMoney: Boolean(rec.canManageMoney),
+		canManageImports: Boolean(rec.canManageImports),
+	};
+}
+
 export function useStaffAuthority() {
 	const appLogic = useOptionalAppLogicContext();
-	const dashboardUnknown = (appLogic as { dashboard?: unknown } | null)?.dashboard;
-	const loadDashboard = (appLogic as { loadDashboard?: () => Promise<void> | void } | null)?.loadDashboard;
+	const dashboardUnknown = isPlainRecord(appLogic) ? Reflect.get(appLogic, "dashboard") : undefined;
+	const loadDashboardRaw = isPlainRecord(appLogic) ? Reflect.get(appLogic, "loadDashboard") : undefined;
+	const loadDashboard = typeof loadDashboardRaw === "function" ? loadDashboardRaw : undefined;
 
-	const clinicSettings =
-		dashboardUnknown && typeof dashboardUnknown === "object" && dashboardUnknown !== null && "clinicSettings" in dashboardUnknown
-			? (dashboardUnknown as { clinicSettings?: { staff?: StaffMemberLite[] } }).clinicSettings
-			: undefined;
-	const staff: StaffMemberLite[] = Array.isArray(clinicSettings?.staff) ? clinicSettings.staff : [];
+	const clinicSettings = isPlainRecord(dashboardUnknown)
+		? Reflect.get(dashboardUnknown, "clinicSettings")
+		: undefined;
+	const rawStaff = isPlainRecord(clinicSettings) ? Reflect.get(clinicSettings, "staff") : undefined;
+	const staff: StaffMemberLite[] = Array.isArray(rawStaff) ? rawStaff : [];
 
 	const [overrides, setOverrides] = useState<Record<string, { roleDerived: Flags; grants: Flags; effective: Flags; role: string }>>({});
 	const [save, setSave] = useState<SaveState>({ kind: "idle" });
@@ -73,34 +84,33 @@ export function useStaffAuthority() {
 
 		setSave({ kind: "saving", staffId: row.staffId, flag });
 		try {
-			const res = await fetch(`/api/settings/staff/${row.staffId}/authority`, {
-				method: "PUT",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ [flag]: nextValue }),
-			});
+			const res = await settingsRequestRawResult(
+				"PUT",
+				`/api/settings/staff/${encodeURIComponent(row.staffId)}/authority`,
+				{ [flag]: nextValue },
+			);
 			if (!res.ok) {
 				showToast("Не удалось сохранить полномочие", "error");
 				return;
 			}
-			const rawJson = await res.json();
-			const json = rawJson?.data ?? rawJson;
-			if (json?.authority) {
+			const json = isPlainRecord(res.data) ? res.data : null;
+			const authNode = json && isPlainRecord(json.authority) ? json.authority : null;
+			if (authNode) {
+				const roleVal = json && typeof json.role === "string" ? json.role : row.role;
 				setOverrides((prev) => ({
 					...prev,
 					[row.staffId]: {
-						roleDerived: json.authority.roleDerived,
-						grants: json.authority.grants,
-						effective: json.authority.effective,
-						role: json.role ?? row.role,
+						roleDerived: flagsFromRecord(authNode.roleDerived),
+						grants: flagsFromRecord(authNode.grants),
+						effective: flagsFromRecord(authNode.effective),
+						role: roleVal,
 					},
 				}));
 			}
 			showToast(`Полномочие «${FLAG_TITLES[flag]}» обновлено`, "success");
-			if (typeof loadDashboard === "function") void loadDashboard();
-		} catch {
+			if (loadDashboard) void Promise.resolve(loadDashboard());
+		} catch (err: unknown) {
+			clientLogger.warn("[useStaffAuthority] Failed to update authority", err);
 			showToast("Ошибка связи с сервером", "error");
 		} finally {
 			setSave({ kind: "idle" });

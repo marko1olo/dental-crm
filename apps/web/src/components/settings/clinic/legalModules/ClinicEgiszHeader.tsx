@@ -1,5 +1,6 @@
 import React from "react";
 import { Network, ShieldCheck } from "lucide-react";
+import { DenteSwitch } from "../../../ui";
 import type { UpdateClinicProfileDraftFn } from "./clinicLegalTypes";
 
 interface ClinicEgiszHeaderProps {
@@ -68,16 +69,14 @@ export const ClinicEgiszHeader: React.FC<ClinicEgiszHeaderProps> = ({
 						Требуется для частных клиник по Постановлению Правительства № 140
 					</p>
 				</div>
-				<label className="relative inline-flex items-center cursor-pointer">
-					<input
-						type="checkbox"
-						data-testid="toggle-egisz-enabled"
+				<div className="shrink-0">
+					<DenteSwitch
+						testId="toggle-egisz-enabled"
 						checked={isEgiszEnabled}
-						onChange={(e) => updateClinicProfileDraft("egiszEnabled", e.target.checked)}
-						className="sr-only peer"
+						onCheckedChange={(checked) => updateClinicProfileDraft("egiszEnabled", checked)}
+						ariaLabel="Включить передачу протоколов в ЕГИСЗ"
 					/>
-					<div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-neutral-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600" />
-				</label>
+				</div>
 			</div>
 		</>
 	);

@@ -117,45 +117,49 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						multiline={true}
 						aria-pressed={cadence.reminder24hEnabled}
 						onClick={() => patchCadence("reminder24hEnabled", !cadence.reminder24hEnabled)}
 						className={[
-							"p-3 rounded-xl border text-left cursor-pointer transition-colors max-sm:min-h-[44px]",
+							"h-auto min-h-[44px] w-full p-3 rounded-xl text-left flex-col items-start",
 							cadence.reminder24hEnabled
 								? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
-								: "border-[var(--line)] bg-[var(--paper-soft)]",
+								: "bg-[var(--paper-soft)]",
 						].join(" ")}
 					>
-						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+						<span className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
 							{cadence.reminder24hEnabled ? <Check className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" /> : null}
 							<span>За 24 часа до приёма</span>
-						</div>
-						<div className="text-xs text-[var(--ink-muted)] mt-0.5">
+						</span>
+						<span className="block text-xs font-normal text-[var(--ink-muted)] mt-0.5">
 							Основное подтверждение визита с кнопками переноса или подтверждения.
-						</div>
-					</button>
+						</span>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						multiline={true}
 						aria-pressed={cadence.reminder2hEnabled}
 						onClick={() => patchCadence("reminder2hEnabled", !cadence.reminder2hEnabled)}
 						className={[
-							"p-3 rounded-xl border text-left cursor-pointer transition-colors max-sm:min-h-[44px]",
+							"h-auto min-h-[44px] w-full p-3 rounded-xl text-left flex-col items-start",
 							cadence.reminder2hEnabled
 								? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
-								: "border-[var(--line)] bg-[var(--paper-soft)]",
+								: "bg-[var(--paper-soft)]",
 						].join(" ")}
 					>
-						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+						<span className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
 							{cadence.reminder2hEnabled ? <Check className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" /> : null}
 							<span>За 2 часа до приёма</span>
-						</div>
-						<div className="text-xs text-[var(--ink-muted)] mt-0.5">
+						</span>
+						<span className="block text-xs font-normal text-[var(--ink-muted)] mt-0.5">
 							Напоминание со схемой проезда и номером кабинета.
-						</div>
-					</button>
+						</span>
+					</DenteButton>
 				</div>
 
 				<div className="space-y-1.5">

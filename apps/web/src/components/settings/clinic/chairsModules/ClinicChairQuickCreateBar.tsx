@@ -1,7 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
-import { DenteButton } from "../../../ui";
-import type { TextInputChangeEvent } from "./clinicChairsTypes";
+import { DenteButton, DenteInput } from "../../../ui";
 
 interface ClinicChairQuickCreateBarProps {
 	newChairName: string;
@@ -38,16 +37,17 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 	return (
 		<div className="space-y-3">
 			<div className="quick-create flex items-center gap-2">
-				<input
-					aria-label="Новое кресло"
-					placeholder="Название кресла или кабинета"
-					value={newChairName}
-					onChange={(e: TextInputChangeEvent) => setNewChairName?.(e.target.value)}
-					className="flex-1 h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-				/>
+				<div className="flex-1 min-w-0">
+					<DenteInput
+						aria-label="Новое кресло"
+						placeholder="Название кресла или кабинета"
+						value={newChairName}
+						onChange={(e) => setNewChairName?.(e.target.value)}
+					/>
+				</div>
 				<DenteButton
 					aria-label="Добавить кресло или кабинет"
-					variant="primary"
+					variant="secondary"
 					className="icon-button w-9 min-w-[36px] max-md:w-11 max-md:min-w-[44px] px-0 shrink-0"
 					type="button"
 					onClick={() => handleAddChair()}

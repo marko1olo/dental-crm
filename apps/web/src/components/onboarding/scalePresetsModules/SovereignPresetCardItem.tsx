@@ -18,6 +18,7 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 	onSelect,
 }) => {
 	const Icon = preset.icon;
+	const subtitleParts = preset.subtitle.split(" • ").filter(Boolean);
 
 	return (
 		<button
@@ -43,13 +44,20 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 						>
 							<Icon size={18} aria-hidden="true" />
 						</div>
-						<div>
+						<div className="min-w-0">
 							<strong className="block text-xs font-bold text-[var(--ink)]">
 								{preset.title}
 							</strong>
-							<span className="block text-[11px] text-[var(--muted)]">
-								{preset.subtitle}
-							</span>
+							<div className="flex flex-wrap items-center gap-1 mt-1">
+								{subtitleParts.map((part) => (
+									<span
+										key={part}
+										className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[11px] text-[var(--ink-muted)] leading-tight whitespace-nowrap"
+									>
+										{part}
+									</span>
+								))}
+							</div>
 						</div>
 					</div>
 
@@ -78,23 +86,30 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 				)}
 			</div>
 
-			<div className="w-full pt-3 mt-2 border-t border-[var(--line)] flex items-center justify-between text-[11px]">
+			<div className="w-full pt-2.5 mt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 text-xs">
 				<span className="text-[var(--muted)] font-medium">
-					{isSelected ? "Активный пресет" : "Выбрать пресет"}
+					{isSelected ? "Активный профиль" : "Масштаб клиники"}
 				</span>
-				<span className="font-bold text-[var(--primary)] flex items-center gap-1">
+				<span
+					className={[
+						"inline-flex items-center justify-center gap-1.5 min-h-[36px] max-md:min-h-[44px] px-3 rounded-lg font-semibold whitespace-nowrap shrink-0 transition-colors",
+						isSelected
+							? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+							: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary-text)]",
+					].join(" ")}
+				>
 					{isSelected ? (
 						<>
-							<Check size={12} aria-hidden="true" />
-							Выбрано
+							<Check size={13} aria-hidden="true" />
+							Выбран
 						</>
 					) : isApplying ? (
 						<>
-							<Clock size={12} className="animate-spin" aria-hidden="true" />
+							<Clock size={13} className="animate-spin" aria-hidden="true" />
 							Применение...
 						</>
 					) : (
-						"Применить пресет"
+						"Выбрать профиль"
 					)}
 				</span>
 			</div>

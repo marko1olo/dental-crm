@@ -148,7 +148,7 @@ export const ClinicKpiNormSettingsCard: React.FC<ClinicKpiNormSettingsCardProps>
 					onChange={handleCorridorChange}
 					options={KPI_CORRIDOR_OPTIONS}
 					size="sm"
-					ariaLabel="Выбор пресета целевой нормы клиники"
+					ariaLabel="Выбор профиля целевой нормы клиники"
 				/>
 			</div>
 

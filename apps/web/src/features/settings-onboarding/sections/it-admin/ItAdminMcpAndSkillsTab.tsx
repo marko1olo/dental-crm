@@ -10,7 +10,7 @@
  * 0 запрещённых токенов s5bS6MobileAndItAdmin BANNED_8ZG_TERMS, 1 Primary CTA на экран.
  */
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImportMcpConfigJsonInputSchema } from "@dental/shared";
 import {
@@ -28,6 +28,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteFileDropzone,
 	DenteInput,
 	DenteSegmented,
 	DenteSelect,
@@ -61,7 +62,6 @@ const MCP_TRANSPORT_LABELS_RU: Readonly<Record<string, string>> = {
 
 export const ItAdminMcpAndSkillsTab: React.FC = () => {
 	const queryClient = useQueryClient();
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const [subTab, setSubTab] = useState<McpHubSubTab>("servers");
 	const [selectedServerSlug, setSelectedServerSlug] = useState("");
 
@@ -207,8 +207,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 		},
 	});
 
-	const handleConfigFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
+	const handleConfigFileUpload = (file: File | undefined) => {
 		if (!file) return;
 		const reader = new FileReader();
 		reader.onload = () => {
@@ -287,27 +286,13 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 									Импорт mcp_config.json
 								</h4>
 							</div>
-							<div className="flex items-center gap-2">
-								<input
-									ref={fileInputRef}
-									type="file"
-									accept=".json,application/json"
-									onChange={handleConfigFileUpload}
-									className="hidden"
-									aria-label="Загрузить файл mcp_config.json"
-								/>
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									className="max-md:min-h-[44px]"
-									onClick={() => fileInputRef.current?.click()}
-									leftIcon={<Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-								>
-									<span>Выбрать файл</span>
-								</DenteButton>
-							</div>
-						</div>
+						<DenteFileDropzone
+							accept=".json,application/json"
+							title="Файл mcp_config.json"
+							selectLabel="Выбрать файл"
+							onFilesSelected={(selected) => handleConfigFileUpload(selected[0])}
+						/>
+					</div>
 						<DenteTextarea
 							value={configJsonText}
 							onChange={(e) => setConfigJsonText(e.target.value)}

@@ -1,19 +1,10 @@
-import {
-	generateUuidV7,
-	type MessageTemplate,
-	type MessageTemplateChannel,
-} from "@dental/shared";
+import type { MessageTemplate, MessageTemplateChannel } from "@dental/shared";
 import { z } from "zod";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import {
-	HttpResponseError,
-	isPlainRecord,
-	readApiErrorMessage,
-	unwrapApiEnvelope,
-} from "../../../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../../lib/denteRequestHeaders";
+	settingsGetUnknown,
+	settingsMutateUnknown,
+} from "../../../../services/settingsApi";
 
 export type ChannelId = "telegram" | "whatsapp" | "vk" | "max" | "sms";
 
@@ -72,27 +63,10 @@ export interface MessageTemplateInput {
 	readonly isActive: boolean;
 }
 
-async function fetchJsonStrict(
-	url: string,
-	init: RequestInit,
-	fallbackError: string,
-): Promise<unknown> {
-	const res = await fetch(url, init);
-	if (!res.ok) {
-		const message = await readApiErrorMessage(res, fallbackError);
-		throw new HttpResponseError(message, res.status);
-	}
-	const raw: unknown = await res.json();
-	return unwrapApiEnvelope(raw);
-}
-
 export async function fetchMessengersOverview(): Promise<readonly ChannelOverviewEntry[]> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsGetUnknown(
 		"/api/messengers/overview",
-		{
-			method: "GET",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		},
+		undefined,
 		"Не удалось загрузить обзор каналов связи",
 	);
 	const parsed = overviewResponseSchema.safeParse(payload);
@@ -121,12 +95,9 @@ export async function fetchMessengersOverview(): Promise<readonly ChannelOvervie
 }
 
 export async function fetchTelegramHubStatus(): Promise<TelegramBotStatusDto> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsGetUnknown(
 		"/api/telegram/bot/status",
-		{
-			method: "GET",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		},
+		undefined,
 		"Не удалось получить статус Telegram-бота",
 	);
 	if (!isPlainRecord(payload)) {
@@ -146,16 +117,11 @@ export async function connectTelegramBot(params: {
 	readonly webhookUrl?: string | undefined;
 	readonly adminBotUsername?: string | undefined;
 }): Promise<TelegramBotStatusDto> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsMutateUnknown(
+		"POST",
 		"/api/telegram/bot/connect",
-		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(params),
-		},
+		params,
+		undefined,
 		"Не удалось подключить Telegram-бота",
 	);
 	if (!isPlainRecord(payload)) {
@@ -169,27 +135,19 @@ export async function connectTelegramBot(params: {
 }
 
 export async function disconnectTelegramBot(): Promise<void> {
-	await fetchJsonStrict(
+	await settingsMutateUnknown(
+		"POST",
 		"/api/telegram/bot/disconnect",
-		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({}),
-		},
+		{},
+		undefined,
 		"Не удалось отключить Telegram-бота",
 	);
 }
 
 export async function fetchTelegramOutbox(): Promise<readonly TelegramOutboxEntryDto[]> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsGetUnknown(
 		"/api/telegram/outbox?limit=20",
-		{
-			method: "GET",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		},
+		undefined,
 		"Не удалось загрузить очередь сообщений Telegram",
 	);
 	const list = isPlainRecord(payload) && Array.isArray(payload.items)
@@ -213,16 +171,11 @@ export async function fetchTelegramOutbox(): Promise<readonly TelegramOutboxEntr
 }
 
 export async function flushTelegramOutbox(): Promise<number> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsMutateUnknown(
+		"POST",
 		"/api/telegram/outbox/send-due",
-		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({}),
-		},
+		{},
+		undefined,
 		"Не удалось отправить очередь Telegram",
 	);
 	if (isPlainRecord(payload) && typeof payload.sent === "number") {
@@ -232,44 +185,31 @@ export async function flushTelegramOutbox(): Promise<number> {
 }
 
 export async function startWhatsappQrSession(): Promise<WhatsappGatewayStatusDto> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsMutateUnknown(
+		"POST",
 		"/api/whatsapp/qr/session/start",
-		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({}),
-		},
+		{},
+		undefined,
 		"Не удалось запустить QR-сессию WhatsApp",
 	);
 	return parseWhatsappGatewayStatus(payload);
 }
 
 export async function fetchWhatsappQrStatus(): Promise<WhatsappGatewayStatusDto> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsGetUnknown(
 		"/api/whatsapp/qr/session/status",
-		{
-			method: "GET",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		},
+		undefined,
 		"Не удалось проверить статус WhatsApp-шлюза",
 	);
 	return parseWhatsappGatewayStatus(payload);
 }
 
 export async function disconnectWhatsappQrSession(): Promise<void> {
-	await fetchJsonStrict(
+	await settingsMutateUnknown(
+		"POST",
 		"/api/whatsapp/qr/session/disconnect",
-		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({}),
-		},
+		{},
+		undefined,
 		"Не удалось завершить QR-сессию WhatsApp",
 	);
 }
@@ -291,27 +231,19 @@ export async function sendVkTestMessage(params: {
 	readonly peerId: string;
 	readonly message: string;
 }): Promise<void> {
-	await fetchJsonStrict(
+	await settingsMutateUnknown(
+		"POST",
 		"/api/vk/bot/test-message",
-		{
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(params),
-		},
+		params,
+		undefined,
 		"Не удалось отправить тестовое сообщение ВКонтакте",
 	);
 }
 
 export async function fetchMessageTemplates(): Promise<readonly MessageTemplate[]> {
-	const payload = await fetchJsonStrict(
+	const payload = await settingsGetUnknown(
 		"/api/v1/message-templates",
-		{
-			method: "GET",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		},
+		undefined,
 		"Не удалось загрузить шаблоны сообщений",
 	);
 	const list = Array.isArray(payload)
@@ -341,16 +273,11 @@ export async function saveMessageTemplate(
 	const url = templateId
 		? `/api/v1/message-templates/${encodeURIComponent(templateId)}`
 		: "/api/v1/message-templates";
-	const payload = await fetchJsonStrict(
+	const payload = await settingsMutateUnknown(
+		templateId ? "PUT" : "POST",
 		url,
-		{
-			method: templateId ? "PUT" : "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(input),
-		},
+		input,
+		undefined,
 		"Не удалось сохранить шаблон сообщения",
 	);
 	const parsed = messageTemplateResponseSchema.safeParse(payload);
@@ -361,14 +288,11 @@ export async function saveMessageTemplate(
 }
 
 export async function deleteMessageTemplate(id: string): Promise<void> {
-	await fetchJsonStrict(
+	await settingsMutateUnknown(
+		"DELETE",
 		`/api/v1/message-templates/${encodeURIComponent(id)}`,
-		{
-			method: "DELETE",
-			headers: denteClinicalMutationHeaders({
-				"Idempotency-Key": generateUuidV7(),
-			}),
-		},
+		undefined,
+		undefined,
 		"Не удалось удалить шаблон сообщения",
 	);
 }

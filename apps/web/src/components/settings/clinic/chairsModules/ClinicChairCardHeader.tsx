@@ -1,7 +1,7 @@
 import { Edit3 } from "lucide-react";
 import React from "react";
 import type { Chair } from "@dental/shared";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSwitch } from "../../../ui";
 
 interface ClinicChairCardHeaderProps {
 	chair: Chair;
@@ -81,19 +81,13 @@ export function ClinicChairCardHeader({
 					)}
 				</div>
 
-				<label
-					className="relative inline-flex items-center cursor-pointer shrink-0 ml-1"
-					title={chair.active ? "Кресло активно в расписании" : "Кресло отключено"}
-				>
-					<input
-						type="checkbox"
+				<div className="ml-1 shrink-0" title={chair.active ? "Кресло активно в расписании" : "Кресло отключено"}>
+					<DenteSwitch
 						checked={chair.active}
-						onChange={onToggleActive}
-						className="sr-only peer"
-						aria-label={`Активность кресла ${chair.name}`}
+						onCheckedChange={() => onToggleActive()}
+						ariaLabel={`Активность кресла ${chair.name}`}
 					/>
-					<div className="w-[51px] h-[31px] bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-[20px] peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-[27px] after:w-[27px] after:transition-all peer-checked:bg-teal-600"></div>
-				</label>
+				</div>
 			</div>
 		</div>
 	);

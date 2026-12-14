@@ -1,14 +1,15 @@
-import { ArrowRight, FileArchive } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type React from "react";
 import type { LocalVaultSnapshotMeta } from "../../../services/offline/offlineBackupService";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone, DenteInput, DenteSelect } from "../../ui";
 
 export interface WizardSourceSelectorProps {
 	readonly vaultSnapshots: LocalVaultSnapshotMeta[];
 	readonly selectedSnapshotId: string | null;
 	readonly setSelectedSnapshotId: (id: string | null) => void;
 	readonly uploadedFileName: string | null;
-	readonly handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	readonly handleFileUpload?: ((e: React.ChangeEvent<HTMLInputElement>) => void) | undefined;
+	readonly onFileSelected?: ((file: File) => void) | undefined;
 	readonly passphrase: string;
 	readonly setPassphrase: (pass: string) => void;
 	readonly onProceed: () => void;
@@ -19,129 +20,56 @@ export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
 	selectedSnapshotId,
 	setSelectedSnapshotId,
 	uploadedFileName,
-	handleFileUpload,
+	onFileSelected,
 	passphrase,
 	setPassphrase,
 	onProceed,
 }) => {
 	return (
 		<div>
-			<div style={{ marginBottom: "14px" }}>
-				<label
-					style={{
-						display: "block",
-						fontSize: "13px",
-						fontWeight: 600,
-						color: "var(--ink)",
-						marginBottom: "6px",
-					}}
-				>
+			<div style={{ marginBottom: "14px" }} className="space-y-3">
+				<div className="text-[13px] font-semibold text-[var(--ink)]">
 					Шаг 1: Выберите источник резервной копии
-				</label>
+				</div>
 
 				{/* LOCAL SNAPSHOTS */}
 				{vaultSnapshots.length > 0 && (
-					<div style={{ marginBottom: "12px" }}>
-						<div style={{ fontSize: "12px", color: "var(--muted)", marginBottom: "4px" }}>
-							Локальный снимок из защищенного Vault:
-						</div>
-						<select
-							value={selectedSnapshotId || ""}
-							onChange={(e) => setSelectedSnapshotId(e.target.value)}
-							style={{
-								width: "100%",
-								minHeight: "38px",
-								padding: "0 10px",
-								borderRadius: "8px",
-								border: "1px solid var(--line)",
-								background: "var(--paper-soft)",
-								color: "var(--ink)",
-								fontSize: "12.5px",
-							}}
-						>
-							{vaultSnapshots.map((snap) => (
-								<option key={snap.id} value={snap.id}>
-									{snap.filename} ({new Date(snap.timestampMs).toLocaleDateString("ru-RU")},{" "}
-									{(snap.sizeBytes / 1024).toFixed(1)} КБ)
-								</option>
-							))}
-						</select>
-					</div>
+					<DenteSelect
+						label="Локальный снимок из защищенного Vault"
+						value={selectedSnapshotId || ""}
+						onChange={(val) => setSelectedSnapshotId(val)}
+						options={vaultSnapshots.map((snap) => ({
+							value: snap.id,
+							label: `${snap.filename} (${new Date(snap.timestampMs).toLocaleDateString("ru-RU")}, ${(snap.sizeBytes / 1024).toFixed(1)} КБ)`,
+						}))}
+					/>
 				)}
 
 				{/* EXTERNAL FILE UPLOAD */}
-				<div
-					style={{
-						border: "1px dashed var(--line)",
-						borderRadius: "8px",
-						padding: "14px",
-						textAlign: "center",
-						background: "var(--paper-soft)",
-						marginTop: "8px",
-					}}
-				>
-					<FileArchive
-						size={24}
-						style={{ color: "var(--muted)", margin: "0 auto 4px" }}
-					/>
-					<div style={{ fontSize: "12.5px", color: "var(--ink)", fontWeight: 500 }}>
-						{uploadedFileName
+				<DenteFileDropzone
+					accept=".dentalbackup,.dente,application/json"
+					title={
+						uploadedFileName
 							? `Загружен внешний файл: ${uploadedFileName}`
-							: "Или загрузите внешний файл .dentalbackup"}
-					</div>
-					<label
-						style={{
-							display: "inline-block",
-							marginTop: "8px",
-							padding: "5px 12px",
-							borderRadius: "6px",
-							background: "var(--paper)",
-							border: "1px solid var(--line)",
-							fontSize: "12px",
-							color: "var(--ink)",
-							cursor: "pointer",
-							fontWeight: 500,
-						}}
-					>
-						Выбрать файл с диска
-						<input
-							type="file"
-							accept=".dentalbackup,.dente,application/json"
-							onChange={handleFileUpload}
-							style={{ display: "none" }}
-						/>
-					</label>
-				</div>
+							: "Или загрузите внешний файл .dentalbackup"
+					}
+					selectLabel="Выбрать файл с диска"
+					onFilesSelected={(files) => {
+						const first = files[0];
+						if (first && onFileSelected) {
+							onFileSelected(first);
+						}
+					}}
+				/>
 
 				{/* PASSPHRASE */}
-				<div style={{ marginTop: "12px" }}>
-					<label
-						style={{
-							display: "block",
-							fontSize: "12px",
-							fontWeight: 500,
-							color: "var(--ink)",
-							marginBottom: "4px",
-						}}
-					>
-						Пароль расшифровки архива (если архив был защищен):
-					</label>
-					<input
+				<div className="max-w-[360px]">
+					<DenteInput
 						type="password"
+						label="Пароль расшифровки архива (если архив был защищен)"
 						value={passphrase}
 						onChange={(e) => setPassphrase(e.target.value)}
 						placeholder="Ключ клиники или персональный пароль"
-						style={{
-							width: "100%",
-							maxWidth: "360px",
-							minHeight: "36px",
-							padding: "0 10px",
-							borderRadius: "6px",
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: "12.5px",
-						}}
 					/>
 				</div>
 			</div>

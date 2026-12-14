@@ -1,5 +1,6 @@
-import { CalendarDays, Lock, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import React from "react";
+import { DenteCheckbox, DenteSelect } from "../../ui";
 import type { PublicBookingWidgetConfig } from "./bookingConfigTypes";
 
 interface Props {
@@ -18,56 +19,40 @@ export const BookingAntiSpamCard: React.FC<Props> = ({ config, onChange }) => {
 			</div>
 
 			<div className="space-y-3">
-				<label className="flex items-center gap-2.5 text-xs text-[var(--ink)] cursor-pointer">
-					<input
-						type="checkbox"
-						checked={config.requirePhoneOtp}
-						onChange={(e) => update({ requirePhoneOtp: e.target.checked })}
-						className="rounded border-[var(--line)] text-teal-600"
-					/>
-					<span>Подтверждение номера телефона через SMS / звонок-сброс</span>
-				</label>
+				<DenteCheckbox
+					checked={config.requirePhoneOtp}
+					onCheckedChange={(checked) => update({ requirePhoneOtp: checked })}
+					label="Подтверждение номера телефона через SMS / звонок-сброс"
+				/>
 
-				<label className="flex items-center gap-2.5 text-xs text-[var(--ink)] cursor-pointer">
-					<input
-						type="checkbox"
-						checked={config.honeypotSpamShield}
-						onChange={(e) => update({ honeypotSpamShield: e.target.checked })}
-						className="rounded border-[var(--line)] text-teal-600"
-					/>
-					<span>Автоматическая защита от ботов (скрытая Honeypot-ловушка)</span>
-				</label>
+				<DenteCheckbox
+					checked={config.honeypotSpamShield}
+					onCheckedChange={(checked) => update({ honeypotSpamShield: checked })}
+					label="Автоматическая защита от ботов (скрытая Honeypot-ловушка)"
+				/>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--line-subtle)]">
-					<div>
-						<label className="block text-xs font-medium text-[var(--muted)] mb-1">
-							Горизонт записи вперёд
-						</label>
-						<select
-							value={config.bookingHorizonDays}
-							onChange={(e) => update({ bookingHorizonDays: Number(e.target.value) })}
-							className="w-full h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-						>
-							<option value={7}>7 дней (1 неделя)</option>
-							<option value={14}>14 дней (2 недели)</option>
-							<option value={30}>30 дней (1 месяц)</option>
-						</select>
-					</div>
+					<DenteSelect
+						label="Горизонт записи вперёд"
+						value={String(config.bookingHorizonDays)}
+						onChange={(val) => update({ bookingHorizonDays: Number(val) })}
+						options={[
+							{ value: "7", label: "7 дней (1 неделя)" },
+							{ value: "14", label: "14 дней (2 недели)" },
+							{ value: "30", label: "30 дней (1 месяц)" },
+						]}
+					/>
 
-					<div>
-						<label className="block text-xs font-medium text-[var(--muted)] mb-1">
-							Макс. активных броней на телефон
-						</label>
-						<select
-							value={config.maxActiveBookingsPerPhone}
-							onChange={(e) => update({ maxActiveBookingsPerPhone: Number(e.target.value) })}
-							className="w-full h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-						>
-							<option value={1}>1 запись</option>
-							<option value={2}>2 записи</option>
-							<option value={3}>3 записи</option>
-						</select>
-					</div>
+					<DenteSelect
+						label="Макс. активных броней на телефон"
+						value={String(config.maxActiveBookingsPerPhone)}
+						onChange={(val) => update({ maxActiveBookingsPerPhone: Number(val) })}
+						options={[
+							{ value: "1", label: "1 запись" },
+							{ value: "2", label: "2 записи" },
+							{ value: "3", label: "3 записи" },
+						]}
+					/>
 				</div>
 			</div>
 		</div>

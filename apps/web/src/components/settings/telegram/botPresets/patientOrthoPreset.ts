@@ -3,7 +3,7 @@ import type { BotPreset } from "./botPresetTypes";
 export const orthodonticsPreset: BotPreset = {
 	id: "orthodontics",
 	backendPresetId: "orthodontics",
-	name: "Ортодонтия & Элайнеры",
+	name: "Ортодонтия и элайнеры",
 	tagline: "Исправление прикуса, брекет-системы и прозрачные элайнеры",
 	commandCount: 6,
 	commandsList: [
@@ -15,7 +15,7 @@ export const orthodonticsPreset: BotPreset = {
 		{ command: "help", description: "Справка и контакты" },
 	],
 	icon: "Activity",
-	badge: "Брекеты & Элайнеры",
+	badge: "Брекеты и элайнеры",
 	targetAudience: "Ортодонтические центры, исправление прикуса, элайнеры",
 	description: "Клиническая анкета «Брекеты или элайнеры?», инструкции при смещении аппаратуры и контроль графика смены кап.",
 	tone: "concise",

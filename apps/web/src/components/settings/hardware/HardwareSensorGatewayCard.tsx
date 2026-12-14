@@ -1,6 +1,6 @@
 import React from "react";
 import { Activity, AlertCircle, CheckCircle2, Scan } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
 import { UNIVERSAL_SENSOR_CATALOG, type DentalSensorModel } from "../../radiology/sensorGateway/index.js";
 
 interface Props {
@@ -23,10 +23,10 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 	onTestHealth,
 }) => {
 	return (
-		<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] mt-28 md:mt-0 mb-4 space-y-3" data-testid="universal-sensor-gateway-card">
+		<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] mb-4 space-y-3" data-testid="universal-sensor-gateway-card">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
-					<div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-400 flex items-center justify-center font-bold">
+					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold">
 						<Scan size={16} />
 					</div>
 					<div>
@@ -46,7 +46,7 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 						title="Автоматическое сканирование подключенных USB-датчиков"
 						leftIcon={<Scan size={13} className={isDetectingSensor ? "animate-spin" : ""} />}
 					>
-						<span>{isDetectingSensor ? "Сканирование..." : "Авто-детект сенсора"}</span>
+						<span>{isDetectingSensor ? "Сканирование..." : "Найти датчик"}</span>
 					</DenteButton>
 
 					<DenteButton
@@ -65,19 +65,17 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 
 			<div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
 				<div className="p-2.5 rounded-lg bg-[var(--paper)] space-y-1">
-					<span className="text-xs font-bold text-[var(--muted)] block">Активная модель визиографа</span>
-					<select
+					<DenteSelect
+						label="Активная модель визиографа"
 						value={activeGatewaySensorId}
-						onChange={(e) => onSensorSelect(e.target.value)}
-						className="w-full bg-transparent text-xs text-[var(--ink)] font-semibold border-none outline-none cursor-pointer"
-						data-testid="hw-select-gateway-sensor"
-					>
-						{UNIVERSAL_SENSOR_CATALOG.map((sensor) => (
-							<option key={sensor.id} value={sensor.id} className="bg-[var(--paper)] text-[var(--ink)]">
-								{sensor.brandName} — {sensor.name}
-							</option>
-						))}
-					</select>
+						onChange={onSensorSelect}
+						ariaLabel="Активная модель визиографа"
+						testId="hw-select-gateway-sensor"
+						options={UNIVERSAL_SENSOR_CATALOG.map((sensor) => ({
+							value: sensor.id,
+							label: `${sensor.brandName} — ${sensor.name}`,
+						}))}
+					/>
 				</div>
 
 				<div className="p-2.5 rounded-lg bg-[var(--paper)] space-y-1">

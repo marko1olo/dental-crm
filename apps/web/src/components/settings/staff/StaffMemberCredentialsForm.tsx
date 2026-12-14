@@ -1,5 +1,5 @@
 import type React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 interface CredentialsFormProps {
 	mode: "phone" | "pin" | "password";
@@ -23,7 +23,7 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 	if (mode === "phone") {
 		return (
 			<form onSubmit={onSubmit} className="flex flex-wrap gap-2">
-				<input
+				<DenteInput
 					type="tel"
 					inputMode="tel"
 					maxLength={80}
@@ -31,7 +31,8 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 					aria-label={`Телефон сотрудника ${fullName}`}
 					value={draftValue}
 					onChange={(e) => onChangeDraft(e.target.value)}
-					className="min-w-[7rem] flex-1 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+					containerClassName="min-w-[7rem] flex-1"
+					className="h-8 text-xs"
 				/>
 				<DenteButton
 					type="submit"
@@ -56,13 +57,14 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 
 	return (
 		<form onSubmit={onSubmit} className="flex gap-2">
-			<input
+			<DenteInput
 				type="password"
 				maxLength={mode === "pin" ? 4 : 50}
 				placeholder={mode === "pin" ? "PIN" : "Пароль"}
 				value={draftValue}
 				onChange={(e) => onChangeDraft(e.target.value)}
-				className={`${mode === "pin" ? "w-20 text-center" : "w-full"} h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]`}
+				containerClassName={mode === "pin" ? "w-20" : "w-full"}
+				className={`${mode === "pin" ? "text-center" : ""} h-8 text-xs`}
 			/>
 			<DenteButton
 				type="submit"

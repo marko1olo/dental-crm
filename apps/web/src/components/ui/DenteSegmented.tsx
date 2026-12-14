@@ -122,8 +122,8 @@ export function DenteSegmented<T extends string>({
 
 	const tabSizeClass =
 		size === "sm"
-			? "h-7 min-h-[28px] px-2.5 text-xs max-md:min-h-[44px] max-md:h-11 max-md:px-3"
-			: "h-8 min-h-[32px] px-3 text-[13px] max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm";
+			? "md:h-7 md:min-h-[28px] px-2.5 text-xs max-md:min-h-[44px] max-md:h-11 max-md:px-1.5 max-md:text-xs"
+			: "md:h-8 md:min-h-[32px] px-3 text-[13px] max-md:min-h-[44px] max-md:h-11 max-md:px-1.5 max-md:text-xs";
 
 	const isGrid2Mobile = mobileLayout === "grid2";
 

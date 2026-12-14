@@ -14,7 +14,7 @@ export function DoctorCbctModalFooter({
 	onSaveDefaults,
 }: DoctorCbctModalFooterProps) {
 	return (
-		<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--line)] bg-[var(--paper)]">
+		<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
 			<div className="flex items-center gap-2">
 				<DenteButton
 					variant="secondary"

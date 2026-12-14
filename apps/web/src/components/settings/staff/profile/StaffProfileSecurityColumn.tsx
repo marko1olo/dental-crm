@@ -1,6 +1,7 @@
 import type { StaffProfileExtended } from "@dental/shared";
 import { ShieldCheck } from "lucide-react";
 import type React from "react";
+import { DenteCheckbox } from "../../../ui";
 import { StaffSecurityTab } from "../../StaffSecurityTab";
 
 interface SecurityColumnProps {
@@ -35,44 +36,30 @@ export const StaffProfileSecurityColumn: React.FC<SecurityColumnProps> = ({
 				</h4>
 
 				<div className="flex flex-col gap-2.5">
-					<label className="flex items-start gap-2.5 text-xs cursor-pointer">
-						<input
-							type="checkbox"
-							checked={canSignMedicalRecords}
-							onChange={(e) => setCanSignMedicalRecords(e.target.checked)}
-							className="rounded mt-0.5 border-[var(--line)] text-teal-600"
-						/>
-						<div>
-							<span className="font-semibold text-[var(--ink)] block">Подпись медкарты (ЭМК)</span>
-							<span className="text-[var(--muted)] text-[11px]">Право завершать приём и подписывать дневники</span>
-						</div>
-					</label>
+					<DenteCheckbox
+						checked={canSignMedicalRecords}
+						onCheckedChange={setCanSignMedicalRecords}
+						label="Подпись медкарты (ЭМК)"
+						description="Право завершать приём и подписывать дневники"
+					/>
 
-					<label className="flex items-start gap-2.5 text-xs cursor-pointer pt-2 border-t border-[var(--line)]">
-						<input
-							type="checkbox"
+					<div className="pt-2 border-t border-[var(--line)]">
+						<DenteCheckbox
 							checked={canManageMoney}
-							onChange={(e) => setCanManageMoney(e.target.checked)}
-							className="rounded mt-0.5 border-[var(--line)] text-teal-600"
+							onCheckedChange={setCanManageMoney}
+							label="Касса и чеки"
+							description="Пробитие чеков, приём оплат и возвраты"
 						/>
-						<div>
-							<span className="font-semibold text-[var(--ink)] block">Касса и чеки</span>
-							<span className="text-[var(--muted)] text-[11px]">Пробитие чеков, приём оплат и возвраты</span>
-						</div>
-					</label>
+					</div>
 
-					<label className="flex items-start gap-2.5 text-xs cursor-pointer pt-2 border-t border-[var(--line)]">
-						<input
-							type="checkbox"
+					<div className="pt-2 border-t border-[var(--line)]">
+						<DenteCheckbox
 							checked={canManageImports}
-							onChange={(e) => setCanManageImports(e.target.checked)}
-							className="rounded mt-0.5 border-[var(--line)] text-teal-600"
+							onCheckedChange={setCanManageImports}
+							label="Управление прайсом и базой"
+							description="Перенос данных и редактирование прейскуранта"
 						/>
-						<div>
-							<span className="font-semibold text-[var(--ink)] block">Управление прайсом и базой</span>
-							<span className="text-[var(--muted)] text-[11px]">Перенос данных и редактирование прейскуранта</span>
-						</div>
-					</label>
+					</div>
 				</div>
 			</section>
 		</div>

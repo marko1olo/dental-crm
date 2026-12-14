@@ -9,7 +9,7 @@ import {
 	ToggleRight,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 import {
 	DEFAULT_WHATSAPP_TEMPLATES,
 	type WhatsappNotificationTemplate,
@@ -119,28 +119,13 @@ export function WhatsappTemplatesSection({
 
 			<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "14px" }}>
 				{/* Левая колонка: Текстовый редактор шаблона */}
-				<div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-					<label style={{ fontWeight: 600, color: "var(--ink)", fontSize: "12px" }}>
-						Текст сообщения ({activeTemplate.title})
-					</label>
-
-					<textarea
+				<div className="flex flex-col gap-2">
+					<DenteTextarea
+						label={`Текст сообщения (${activeTemplate.title})`}
 						rows={4}
 						value={activeTemplate.content}
 						onChange={(e) => handleContentChange(e.target.value)}
 						data-testid="template-textarea"
-						style={{
-							width: "100%",
-							padding: "10px 12px",
-							borderRadius: "8px",
-							border: "1px solid var(--line)",
-							background: "var(--paper)",
-							fontSize: "13px",
-							lineHeight: 1.45,
-							resize: "vertical",
-							boxSizing: "border-box",
-							fontFamily: "inherit",
-						}}
 					/>
 
 					{/* Быстрые чипы вставки переменных */}

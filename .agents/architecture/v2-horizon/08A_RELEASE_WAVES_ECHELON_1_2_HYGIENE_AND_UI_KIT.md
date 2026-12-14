@@ -346,7 +346,7 @@
 
 ---
 
-### `W08` · Полная Зачистка `settings/` & `features/settings-onboarding/` (`323` raw + `80` прямых `fetch`, `F3 / S4 / S6`)
+### `W08` · Полная Зачистка `settings/` & `features/settings-onboarding/` (`323` raw + `80` прямых `fetch`, `F3 / S4 / S6`) — **✅ DONE (`H-7`, 2026-12-14, 18 PNG `2× flash ACCEPT`)**
 **Приоритет:** 🟠 P1 (лицо конфигурации клиники, 4-скоуповый `SETTINGS_REGISTRY` и строгая изоляция `IT-Admin Console`) | **DDL:** Нет
 
 #### I. Контекст, живая телеметрия на диске и бизнес-цена дефекта

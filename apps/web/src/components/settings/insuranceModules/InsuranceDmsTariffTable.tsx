@@ -10,7 +10,7 @@
 import { Calculator, Percent } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
-import { DenteBadge, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
+import { DenteBadge, DenteSelect, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import type { InsuranceContract } from "./insuranceContractsTypes";
 
 interface InsuranceDmsTariffTableProps {
@@ -118,19 +118,16 @@ export const InsuranceDmsTariffTable: React.FC<InsuranceDmsTariffTableProps> = (
 				{contracts.length > 1 && (
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<span className="text-xs text-[var(--muted)]">Договор:</span>
-						<select
-							aria-label="Выбор договора для просмотра тарифов"
+						<DenteSelect
+							ariaLabel="Выбор договора для просмотра тарифов"
 							value={activeContractId}
-							onChange={(e) => setActiveContractId(e.target.value)}
-							className="h-9 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] outline-none"
-							data-testid="select-tariff-contract"
-						>
-							{contracts.map((c) => (
-								<option key={c.id} value={c.id}>
-									{c.companyName}
-								</option>
-							))}
-						</select>
+							onChange={setActiveContractId}
+							testId="select-tariff-contract"
+							options={contracts.map((c) => ({
+								value: c.id,
+								label: c.companyName,
+							}))}
+						/>
 					</div>
 				)}
 			</div>

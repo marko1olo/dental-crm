@@ -38,7 +38,7 @@ export const ClinicalSection: React.FC<ClinicalSectionProps> = ({
 			settingsProps.soundNotificationsMuted ?? logic.soundNotificationsMuted,
 		);
 		return (
-			<ErrorBoundary moduleName="Клинические пресеты врача">
+			<ErrorBoundary moduleName="Профиль и шаблоны врача">
 				<div className="space-y-6" data-testid="settings-domain-clinical-preferences">
 					<DoctorAssistantsCard />
 					<DoctorClinicalPreferencesSection

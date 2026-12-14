@@ -7,12 +7,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
+import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { logger } from "../../../utils/logger";
 import {
-	denteClinicalReadHeaders,
-	denteClinicalMutationHeaders,
-} from "../../../lib/denteRequestHeaders";
+	settingsDownloadBlob,
+	settingsRequestRawResult,
+	triggerBrowserBlobDownload,
+} from "../../../services/settingsApi";
+import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { ContractFormData } from "../insurance/InsuranceContractModal";
 import {
@@ -50,32 +52,63 @@ export function useInsuranceContractsController() {
 		try {
 			const lettersPromise = (async () => {
 				try {
-					return await fetch("/api/insurance/guarantee-letters", {
-						headers: denteClinicalReadHeaders(),
-					});
+					return await settingsRequestRawResult("GET", "/api/insurance/guarantee-letters");
 				} catch (lettersFetchErr) {
 					logger.warn("[договоры ДМС] не удалось загрузить гарантийные письма", lettersFetchErr);
 					return null;
 				}
 			})();
 			const [res, lettersRes] = await Promise.all([
-				fetch("/api/insurance/contracts", {
-					headers: denteClinicalReadHeaders(),
-				}),
+				settingsRequestRawResult("GET", "/api/insurance/contracts"),
 				lettersPromise,
 			]);
-			if (lettersRes?.ok) {
-				try {
-					const lettersData = (await lettersRes.json()) as unknown;
-					if (Array.isArray(lettersData)) {
-						setGuaranteeLetters(lettersData as GuaranteeLetterSummary[]);
-					}
-				} catch (parseErr) {
-					logger.warn("[договоры ДМС] некорректный JSON гарантийных писем", parseErr);
+			if (lettersRes?.ok && Array.isArray(lettersRes.data)) {
+				const parsedLetters: GuaranteeLetterSummary[] = [];
+				for (const item of lettersRes.data) {
+					if (!isPlainRecord(item)) continue;
+					const id = typeof item.id === "string" ? item.id : "";
+					const patientId = typeof item.patientId === "string" ? item.patientId : "";
+					const contractId = typeof item.contractId === "string" ? item.contractId : null;
+					const letterNumber = typeof item.letterNumber === "string" ? item.letterNumber : "";
+					const patientFullName =
+						typeof item.patientFullName === "string" ? item.patientFullName : "Пациент";
+					const policyNumber = typeof item.policyNumber === "string" ? item.policyNumber : "";
+					const insurerName = typeof item.insurerName === "string" ? item.insurerName : "";
+					const validFrom = typeof item.validFrom === "string" ? item.validFrom : "";
+					const validUntil = typeof item.validUntil === "string" ? item.validUntil : "";
+					const maxCoverageRub =
+						typeof item.maxCoverageRub === "number" ? item.maxCoverageRub : 0;
+					const usedAmountRub =
+						typeof item.usedAmountRub === "number" ? item.usedAmountRub : 0;
+					const franchisePct =
+						typeof item.franchisePct === "number" ? item.franchisePct : 0;
+					const curatorFullName =
+						typeof item.curatorFullName === "string" ? item.curatorFullName : null;
+					const curatorPhone =
+						typeof item.curatorPhone === "string" ? item.curatorPhone : null;
+					const status = typeof item.status === "string" ? item.status : "active";
+					if (!id) continue;
+					parsedLetters.push({
+						id,
+						contractId,
+						patientId,
+						patientFullName,
+						policyNumber,
+						insurerName,
+						letterNumber,
+						validFrom,
+						validUntil,
+						maxCoverageRub,
+						usedAmountRub,
+						franchisePct,
+						curatorFullName,
+						curatorPhone,
+						status,
+					});
 				}
+				setGuaranteeLetters(parsedLetters);
 			}
-			const raw = await res.text();
-			const outcome = parseInsuranceContractsPayload(res.status, raw);
+			const outcome = parseInsuranceContractsPayload(res.status, res.text);
 			if (!outcome.ok) {
 				logger.error("[договоры ДМС] не прочитаны, ответ", outcome.status);
 				setLoadState({ phase: "failed", status: outcome.status });
@@ -84,11 +117,9 @@ export function useInsuranceContractsController() {
 			setContracts(outcome.contracts);
 			setLoadState({ phase: "ready" });
 		} catch (err) {
+			const errStatus = err instanceof HttpResponseError ? err.status : null;
 			showToast(
-				actionFailureToast(
-					"Ошибка выполнения операции",
-					(err as { status?: number })?.status ?? null,
-				),
+				actionFailureToast("Ошибка выполнения операции", errStatus),
 				"error",
 			);
 			logger.error("[договоры ДМС] запрос не дошёл до сервера", err);
@@ -99,27 +130,22 @@ export function useInsuranceContractsController() {
 	const handleExportRegistry = useCallback(
 		async (format: "xml" | "csv") => {
 			try {
-				const res = await fetch(`/api/insurance/registry?format=${format}`, {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) {
-					showToast("Не удалось сформировать реестр счетов ДМС", "error");
-					return;
-				}
-				const blob = await res.blob();
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement("a");
-				a.href = url;
-				a.download = `dms-registry-${new Date().toISOString().slice(0, 10)}.${format}`;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
+				const { blob } = await settingsDownloadBlob(
+					"GET",
+					`/api/insurance/registry?format=${format}`,
+					undefined,
+					"Не удалось сформировать реестр счетов ДМС",
+				);
+				await triggerBrowserBlobDownload(
+					blob,
+					`dms-registry-${new Date().toISOString().slice(0, 10)}.${format}`,
+				);
 				showToast(
 					`Реестр оказанных услуг ДМС (${format.toUpperCase()}) сформирован`,
 					"success",
 				);
-			} catch {
+			} catch (err) {
+				logger.error("[договоры ДМС] ошибка выгрузки реестра", err);
 				showToast("Ошибка при выгрузке реестра счетов ДМС", "error");
 			}
 		},
@@ -177,24 +203,17 @@ export function useInsuranceContractsController() {
 			: `Договор «${payload.companyName}» не добавлен`;
 		setIsSaving(true);
 		try {
-			let res: Response;
-			if (editingContract) {
-				res = await fetch(`/api/insurance/contracts/${editingContract.id}`, {
-					method: "PUT",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify(payload),
-				});
-			} else {
-				res = await fetch("/api/insurance/contracts", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify(payload),
-				});
-			}
+			const res = editingContract
+				? await settingsRequestRawResult(
+						"PUT",
+						`/api/insurance/contracts/${encodeURIComponent(editingContract.id)}`,
+						payload,
+					)
+				: await settingsRequestRawResult(
+						"POST",
+						"/api/insurance/contracts",
+						payload,
+					);
 
 			if (!res.ok) {
 				logger.error("[договоры ДМС] не сохранён, ответ", res.status);
@@ -220,10 +239,10 @@ export function useInsuranceContractsController() {
 	const handleDeactivate = async (contract: InsuranceContract) => {
 		const failedAction = `Договор «${contract.companyName}» не убран из работы`;
 		try {
-			const res = await fetch(`/api/insurance/contracts/${contract.id}`, {
-				method: "DELETE",
-				headers: denteClinicalMutationHeaders(),
-			});
+			const res = await settingsRequestRawResult(
+				"DELETE",
+				`/api/insurance/contracts/${encodeURIComponent(contract.id)}`,
+			);
 			if (!res.ok) {
 				logger.error("[договоры ДМС] не убран из работы, ответ", res.status);
 				showToast(actionFailureToast(failedAction, res.status), "error");

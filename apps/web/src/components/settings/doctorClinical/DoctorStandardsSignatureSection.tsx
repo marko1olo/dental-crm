@@ -2,6 +2,7 @@ import { Check, ShieldCheck } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
 import { useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
+import { DenteButton, DenteCheckbox, DenteInput } from "../../ui";
 
 const SIGNATURE_MODES = [
 	{
@@ -54,26 +55,32 @@ export function DoctorStandardsSignatureSection() {
 					{SIGNATURE_MODES.map((item) => {
 						const isCurrent = (preferences.digitalSignatureMode || "simple") === item.mode;
 						return (
-							<button
+							<DenteButton
 								key={item.mode}
 								type="button"
+								variant="secondary"
+								multiline
 								onClick={() => {
 									updatePreferences({ digitalSignatureMode: item.mode });
 									showToast(`Режим подписи изменён: ${item.title}`, "success");
 								}}
-								className={`min-h-[44px] p-3.5 rounded-xl border text-left flex flex-col items-stretch justify-between gap-1.5 cursor-pointer transition-colors ${
+								className={`min-h-[44px] h-auto p-3.5 rounded-xl border text-left ${
 									isCurrent
-										? "bg-[var(--paper-card)] border-[var(--primary)] shadow-xs"
-										: "bg-[var(--paper-card)] border-[var(--line)] hover:border-[var(--line-strong)]"
+										? "border-[var(--primary)] shadow-xs"
+										: "border-[var(--line)] hover:border-[var(--line-strong)]"
 								}`}
 								data-testid={`signature-mode-${item.mode}`}
 							>
-								<div className="flex items-center justify-between w-full">
-									<span className="text-xs font-bold text-[var(--ink)]">{item.title}</span>
-									{isCurrent && <Check size={14} className="text-[var(--primary-text)] stroke-[3]" />}
-								</div>
-								<p className="text-xs text-[var(--ink-muted)] font-normal m-0 leading-normal w-full">{item.desc}</p>
-							</button>
+								<span className="flex flex-col items-stretch justify-between gap-1.5 w-full">
+									<span className="flex items-center justify-between w-full">
+										<span className="text-xs font-bold text-[var(--ink)]">{item.title}</span>
+										{isCurrent && <Check size={14} className="text-[var(--primary-text)] stroke-[3]" />}
+									</span>
+									<span className="block text-xs text-[var(--ink-muted)] font-normal m-0 leading-normal w-full">
+										{item.desc}
+									</span>
+								</span>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -81,29 +88,22 @@ export function DoctorStandardsSignatureSection() {
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--line)]">
 				<div>
-					<label className="text-xs font-bold text-[var(--ink)] block mb-1">
-						Должность врача в колонтитуле подписи:
-					</label>
-					<input
+					<DenteInput
+						label="Должность врача в колонтитуле подписи:"
 						type="text"
 						value={preferences.signatureTitle || "Врач-стоматолог"}
 						onChange={(e) => updatePreferences({ signatureTitle: e.target.value })}
 						placeholder="Врач-стоматолог-терапевт"
-						className="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)]"
 						data-testid="input-doctor-signature-title"
 					/>
 				</div>
-				<div className="flex items-center">
-					<label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--ink)] font-semibold mt-4">
-						<input
-							type="checkbox"
-							checked={preferences.autoStampEmkOnClose !== false}
-							onChange={(e) => updatePreferences({ autoStampEmkOnClose: e.target.checked })}
-							className="w-4 h-4 rounded border-[var(--line)] text-[var(--teal)] focus:ring-[var(--teal)]"
-							data-testid="checkbox-autostamp-emk"
-						/>
-						<span>Автоматически подписывать дневник при закрытии визита</span>
-					</label>
+				<div className="flex items-end pb-1">
+					<DenteCheckbox
+						checked={preferences.autoStampEmkOnClose !== false}
+						onCheckedChange={(checked) => updatePreferences({ autoStampEmkOnClose: checked })}
+						label="Автоматически подписывать дневник при закрытии визита"
+						data-testid="checkbox-autostamp-emk"
+					/>
 				</div>
 			</div>
 		</div>

@@ -21,17 +21,18 @@ import {
 	bundleQuarantineListResponseSchema,
 	bundleQuarantineResolveResponseSchema,
 	bundleReconciliationResponseSchema,
-	generateUuidV7,
 	migrationBundleDetailResponseSchema,
 	migrationBundleSummarySchema,
 } from "@dental/shared";
 import { z } from "zod";
-import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
-import { resolveApiUrl } from "../../../lib/resolveApiUrl";
+	settingsDownloadText,
+	settingsMutateVoid,
+	settingsOpenEventStream,
+	settingsPostBinaryJson,
+	settingsRequestRawResult,
+} from "../../../services/settingsApi";
 import {
 	type DetectedLocalCrmSummary,
 	readMigrationHttpError,
@@ -67,31 +68,15 @@ export async function fetchMigrationJsonValidated<T>(input: {
 	parse: (data: unknown) => { success: true; data: T } | { success: false };
 	signal?: AbortSignal | undefined;
 }): Promise<T> {
-	const headers =
-		input.method === "GET"
-			? denteClinicalReadHeaders({ Accept: "application/json" })
-			: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					Accept: "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				});
-
-	const res = await fetch(resolveApiUrl(input.url), {
-		method: input.method,
+	const res = await settingsRequestRawResult(input.method, input.url, input.body, {
+		useResolveApiUrl: true,
 		credentials: "include",
-		headers,
-		...(input.body !== undefined ? { body: JSON.stringify(input.body) } : {}),
 		signal: input.signal ?? AbortSignal.timeout(120_000),
 	});
-
-	const rawText = await res.text();
 	if (!res.ok) {
-		throw new Error(readMigrationHttpError(rawText, res.status));
+		throw new Error(readMigrationHttpError(res.text, res.status));
 	}
-
-	const parsedJson: unknown = rawText.trim() ? JSON.parse(rawText) : {};
-	const payload = unwrapApiEnvelope(parsedJson);
-	const validated = input.parse(payload);
+	const validated = input.parse(res.data);
 	if (!validated.success) {
 		throw new Error("Получен некорректный формат ответа от сервера миграции.");
 	}
@@ -138,27 +123,23 @@ export async function uploadAndProbeBundleApi(input: {
 		input.onProgressLabel(
 			`Передаём файл ${idx + 1} из ${input.files.length}: ${file.name}`,
 		);
-		const uploadRes = await fetch(
-			resolveApiUrl(`/api/migration/bundles/${bundleId}/upload`),
+		const validatedUpload = await settingsPostBinaryJson(
+			`/api/migration/bundles/${encodeURIComponent(bundleId)}/upload`,
+			file,
+			(d) => ({
+				success: true as const,
+				data: migrationBundleDetailResponseSchema.safeParse(d),
+			}),
 			{
-				method: "POST",
+				useResolveApiUrl: true,
 				credentials: "include",
-				headers: denteClinicalMutationHeaders({
+				headers: {
 					"Content-Type": "application/octet-stream",
 					"x-migration-file-name": encodeURIComponent(file.name),
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: file,
+				},
 				signal: AbortSignal.timeout(120_000),
 			},
-		);
-		const uploadTxt = await uploadRes.text();
-		if (!uploadRes.ok) {
-			throw new Error(readMigrationHttpError(uploadTxt, uploadRes.status));
-		}
-		const parsedUpload: unknown = JSON.parse(uploadTxt);
-		const validatedUpload = migrationBundleDetailResponseSchema.safeParse(
-			unwrapApiEnvelope(parsedUpload),
+			"Не удалось загрузить файл миграции",
 		);
 		if (validatedUpload.success) {
 			latestDetail = validatedUpload.data;
@@ -311,35 +292,21 @@ export async function resolveQuarantineApi(input: {
 }
 
 export async function rollbackBundleApi(bundleId: string): Promise<void> {
-	const res = await fetch(resolveApiUrl(`/api/migration/bundles/${bundleId}/rollback`), {
-		method: "POST",
-		credentials: "include",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({ confirm: true }),
-	});
-	const rawTxt = await res.text();
-	if (!res.ok) {
-		throw new Error(readMigrationHttpError(rawTxt, res.status));
-	}
+	await settingsMutateVoid(
+		"POST",
+		`/api/migration/bundles/${encodeURIComponent(bundleId)}/rollback`,
+		{ confirm: true },
+		{ useResolveApiUrl: true, credentials: "include" },
+		"Не удалось выполнить откат переноса",
+	);
 }
 
 export async function openPrintableActApi(bundleId: string): Promise<void> {
-	const res = await fetch(
-		resolveApiUrl(`/api/migration/bundles/${bundleId}/reconciliation.html`),
-		{
-			method: "GET",
-			credentials: "include",
-			headers: denteClinicalReadHeaders({ Accept: "text/html" }),
-		},
+	const html = await settingsDownloadText(
+		`/api/migration/bundles/${encodeURIComponent(bundleId)}/reconciliation.html`,
+		{ useResolveApiUrl: true, credentials: "include", accept: "text/html" },
+		"Не удалось сформировать печатный акт сверки",
 	);
-	const html = await res.text();
-	if (!res.ok) {
-		throw new Error(readMigrationHttpError(html, res.status));
-	}
 	const blob = new Blob([html], { type: "text/html;charset=utf-8" });
 	const url = URL.createObjectURL(blob);
 	const opened = window.open(url, "_blank", "noopener,noreferrer");
@@ -360,13 +327,11 @@ export async function subscribeBundleEventsSse(
 	onEvent: (event: BundleProgressEvent) => void,
 ): Promise<void> {
 	try {
-		const res = await fetch(resolveApiUrl(`/api/migration/bundles/${bundleId}/events`), {
-			method: "GET",
-			credentials: "include",
-			headers: denteClinicalReadHeaders({ Accept: "text/event-stream" }),
-			signal,
-		});
-		if (!res.ok || !res.body) return;
+		const res = await settingsOpenEventStream(
+			`/api/migration/bundles/${encodeURIComponent(bundleId)}/events`,
+			{ useResolveApiUrl: true, credentials: "include", signal },
+		);
+		if (!res || !res.body) return;
 		const reader = res.body.getReader();
 		const decoder = new TextDecoder();
 		let buffer = "";
@@ -393,7 +358,7 @@ export async function subscribeBundleEventsSse(
 							onEvent(parsedEv.data);
 						}
 					} catch (parseErr: unknown) {
-						console.warn("[MigrationWizard] Bad SSE frame:", parseErr);
+						clientLogger.warn("[MigrationWizard] Bad SSE frame:", parseErr);
 					}
 				}
 				idx = buffer.indexOf("\n\n");
@@ -401,7 +366,7 @@ export async function subscribeBundleEventsSse(
 		}
 	} catch (err: unknown) {
 		if (!signal.aborted) {
-			console.warn("[MigrationWizard] SSE stream closed:", err);
+			clientLogger.warn("[MigrationWizard] SSE stream closed:", err);
 		}
 	}
 }

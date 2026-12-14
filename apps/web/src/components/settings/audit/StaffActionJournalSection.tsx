@@ -8,13 +8,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StaffActionAuditEntry } from "@dental/shared";
 import { History, RefreshCw } from "lucide-react";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import clientLogger from "../../../services/logging/clientLogger";
+import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { DenteButton } from "../../ui";
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function extractAuditLogsList(raw: unknown): Array<Record<string, unknown>> {
 	if (!isPlainRecord(raw)) return [];
@@ -69,16 +66,16 @@ export function StaffActionJournalSection(): React.JSX.Element {
 		abortControllerRef.current = controller;
 		setIsLoading(true);
 		try {
-			const headers = denteClinicalReadHeaders({ "Content-Type": "application/json" });
-			const response = await fetch("/api/audit/logs?limit=100", {
-				headers,
-				signal: controller.signal,
-			});
+			const result = await settingsRequestRawResult(
+				"GET",
+				"/api/audit/logs?limit=100",
+				undefined,
+				{ signal: controller.signal },
+			);
 			const rawList: Array<Record<string, unknown>> = [];
 
-			if (response.ok) {
-				const data: unknown = await response.json();
-				rawList.push(...extractAuditLogsList(data));
+			if (result.ok) {
+				rawList.push(...extractAuditLogsList(result.data));
 			}
 
 			// Add offline local records from clientLogger

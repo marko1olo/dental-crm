@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders.js";
+	settingsMutateVoid,
+	settingsRequestRawResult,
+} from "../../../services/settingsApi.js";
 import { showToast } from "../../GlobalToast.js";
 import type { GatewayMode, QrProvider, WabaTestResult } from "./types.js";
 
@@ -54,27 +56,24 @@ export function useWhatsappPanelState({
 		async (force = false) => {
 			setIsQrLoading(true);
 			try {
-				const res = await fetch("/api/whatsapp/qr/session/start", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify({
-						phone: isPairingCodeMode ? phoneInput : null,
-						forceRefresh: force,
-					}),
+				const res = await settingsRequestRawResult("POST", "/api/whatsapp/qr/session/start", {
+					phone: isPairingCodeMode ? phoneInput : null,
+					forceRefresh: force,
 				});
 
-				if (res.ok) {
-					const data = await res.json();
-					setQrDataUrl(data.qrDataUrl);
-					setPairingCode(data.pairingCode);
-					setSecondsLeft(data.expiresInSeconds || 60);
-					if (data.status === "authenticated" && data.connectedPhone) {
+				if (res.ok && isPlainRecord(res.data)) {
+					const data = res.data;
+					if (typeof data.qrDataUrl === "string") setQrDataUrl(data.qrDataUrl);
+					if (typeof data.pairingCode === "string" || data.pairingCode === null) {
+						setPairingCode(data.pairingCode);
+					}
+					setSecondsLeft(typeof data.expiresInSeconds === "number" ? data.expiresInSeconds : 60);
+					if (data.status === "authenticated" && typeof data.connectedPhone === "string") {
 						setConnectedPhone(data.connectedPhone);
 					}
 				}
-			} catch {
+			} catch (err) {
+				clientLogger.warn("[useWhatsappPanelState] startQrSession failed", err);
 				setSecondsLeft(60);
 			} finally {
 				setIsQrLoading(false);
@@ -86,22 +85,24 @@ export function useWhatsappPanelState({
 	// Проверка статуса QR-сессии
 	const fetchQrStatus = useCallback(async () => {
 		try {
-			const res = await fetch("/api/whatsapp/qr/session/status", {
-				headers: denteClinicalReadHeaders(),
-			});
-			if (res.ok) {
-				const data = await res.json();
-				if (data.status === "authenticated" && data.connectedPhone) {
+			const res = await settingsRequestRawResult("GET", "/api/whatsapp/qr/session/status");
+			if (res.ok && isPlainRecord(res.data)) {
+				const data = res.data;
+				if (data.status === "authenticated" && typeof data.connectedPhone === "string") {
 					setConnectedPhone(data.connectedPhone);
-					setDeviceModel(data.deviceModel || "WhatsApp Web Multi-Device");
+					setDeviceModel(
+						typeof data.deviceModel === "string"
+							? data.deviceModel
+							: "WhatsApp Web Multi-Device",
+					);
 				} else if (data.status === "qr_ready") {
-					setSecondsLeft(data.secondsLeft);
-					if (data.qrDataUrl) setQrDataUrl(data.qrDataUrl);
-					if (data.pairingCode) setPairingCode(data.pairingCode);
+					if (typeof data.secondsLeft === "number") setSecondsLeft(data.secondsLeft);
+					if (typeof data.qrDataUrl === "string") setQrDataUrl(data.qrDataUrl);
+					if (typeof data.pairingCode === "string") setPairingCode(data.pairingCode);
 				}
 			}
-		} catch {
-			// fallback
+		} catch (err) {
+			clientLogger.warn("[useWhatsappPanelState] fetchQrStatus failed", err);
 		}
 	}, []);
 
@@ -126,15 +127,13 @@ export function useWhatsappPanelState({
 
 	const handleDisconnectQr = useCallback(async () => {
 		try {
-			await fetch("/api/whatsapp/qr/session/disconnect", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders(),
-			});
+			await settingsMutateVoid("POST", "/api/whatsapp/qr/session/disconnect");
 			setConnectedPhone(null);
 			setDeviceModel(null);
 			showToast("Рабочий телефон отвязан от клиники", "info");
 			void startQrSession(true);
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[useWhatsappPanelState] disconnect QR failed", err);
 			setConnectedPhone(null);
 			void startQrSession(true);
 		}
@@ -148,30 +147,34 @@ export function useWhatsappPanelState({
 		setIsTestingWaba(true);
 		setWabaTestResult(null);
 		try {
-			const res = await fetch("/api/whatsapp/waba/test", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-				}),
-				body: JSON.stringify({
-					phoneNumberId: phoneNumberIdDraft.trim() || undefined,
-					accessToken: accessTokenDraft.trim() || undefined,
-				}),
+			const res = await settingsRequestRawResult("POST", "/api/whatsapp/waba/test", {
+				phoneNumberId: phoneNumberIdDraft.trim() || undefined,
+				accessToken: accessTokenDraft.trim() || undefined,
 			});
-			const data = await res.json();
-			if (res.ok && data.ok) {
+			const data = isPlainRecord(res.data) ? res.data : {};
+			if (res.ok && data.ok === true) {
 				setWabaTestResult({
 					ok: true,
-					verifiedName: data.verifiedName,
-					displayPhoneNumber: data.displayPhoneNumber,
-					qualityRating: data.qualityRating,
-					message: data.message,
+					...(typeof data.verifiedName === "string"
+						? { verifiedName: data.verifiedName }
+						: {}),
+					...(typeof data.displayPhoneNumber === "string"
+						? { displayPhoneNumber: data.displayPhoneNumber }
+						: {}),
+					...(typeof data.qualityRating === "string"
+						? { qualityRating: data.qualityRating }
+						: {}),
+					...(typeof data.message === "string" ? { message: data.message } : {}),
 				});
 				showToast("Связь с Meta Graph API подтверждена", "success");
 			} else {
+				const errMsg =
+					typeof data.message === "string"
+						? data.message
+						: "Ошибка авторизации в Meta Graph API";
 				setWabaTestResult({
 					ok: false,
-					message: data.message || "Ошибка авторизации в Meta Graph API",
+					message: errMsg,
 				});
 				showToast("Ошибка подключения к Meta", "error");
 			}

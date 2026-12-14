@@ -37,17 +37,21 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [autoPreBackupConfirmed, setAutoPreBackupConfirmed] = useState<boolean>(true);
 
-	const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-		const file = e.target.files?.[0];
-		if (!file) return;
+	const processUploadedFile = (file: File) => {
 		setUploadedFileName(file.name);
 		const reader = new FileReader();
 		reader.onload = (event) => {
-			const text = event.target?.result as string;
+			const text = typeof event.target?.result === "string" ? event.target.result : "";
 			setUploadedRawText(text);
 			setSelectedSnapshotId(null);
 		};
 		reader.readAsText(file, "UTF-8");
+	};
+
+	const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		if (!file) return;
+		processUploadedFile(file);
 	};
 
 	const handleProceedToVerify = () => {
@@ -205,6 +209,7 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 					setSelectedSnapshotId={setSelectedSnapshotId}
 					uploadedFileName={uploadedFileName}
 					handleFileUpload={handleFileUpload}
+					onFileSelected={processUploadedFile}
 					passphrase={passphrase}
 					setPassphrase={setPassphrase}
 					onProceed={handleProceedToVerify}

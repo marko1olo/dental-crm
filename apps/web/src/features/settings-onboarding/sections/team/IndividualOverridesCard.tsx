@@ -1,7 +1,7 @@
 import { PERMISSION_DEFINITIONS } from "@dental/shared";
 import { RotateCcw, UserCog } from "lucide-react";
 import React, { useMemo, useState } from "react";
-import { DenteBadge, DenteButton, DenteCard } from "../../../../components/ui/index.js";
+import { DenteBadge, DenteButton, DenteCard, DenteSelect } from "../../../../components/ui/index.js";
 import { ROLE_DISPLAY_NAMES } from "../../../../components/settings/roleMatrix/roleMatrixConstants";
 import type {
 	UserOverrideMode,
@@ -143,22 +143,17 @@ export const IndividualOverridesCard: React.FC<IndividualOverridesCardProps> = (
 				</div>
 			) : (
 				<>
-					<div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-						<label className="text-xs font-medium text-[var(--ink)] shrink-0">
-							Сотрудник:
-						</label>
-						<select
+					<div className="max-w-sm">
+						<DenteSelect
+							label="Сотрудник"
+							testId="select-individual-override-staff"
 							value={activeStaffId}
-							onChange={(e) => setSelectedStaffId(e.target.value)}
-							className="h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--primary)] min-w-[220px]"
-							data-testid="select-individual-override-staff"
-						>
-							{staffList.map((member) => (
-								<option key={member.id} value={member.id}>
-									{member.fullName} ({resolveRoleTitle(member.role)})
-								</option>
-							))}
-						</select>
+							onChange={setSelectedStaffId}
+							options={staffList.map((member) => ({
+								value: member.id,
+								label: `${member.fullName} (${resolveRoleTitle(member.role)})`,
+							}))}
+						/>
 					</div>
 
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-2">

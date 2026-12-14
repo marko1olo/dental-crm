@@ -12,14 +12,16 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { HttpResponseError, isPlainRecord } from "../../lib/apiResponseHandler";
 import {
 	actionFailureToast,
 	NO_RESPONSE_CAUSE,
 } from "../../lib/panelStateText";
+import { settingsRequestRawResult } from "../../services/settingsApi";
 import { useSettingsDerivations } from "../../useSettingsDerivations";
 import { EmptyState } from "../EmptyState";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput } from "../ui";
 import { SterilizationBatchCycleModal as AutoclaveSterilizationLogModal } from "../sanpin/SterilizationBatchCycleModal";
 import "./SettingsProtocolsTab.css";
 import { logger } from "../../utils/logger";
@@ -31,25 +33,22 @@ import {
 } from "./protocolSnippetHelpers";
 import { SettingsProtocolsEditForm } from "./SettingsProtocolsEditForm";
 
-async function refusalMessage(
-	response: Response,
+function refusalMessageFromResult(
+	result: { readonly status: number; readonly data: unknown },
+	url: string,
 	action: string,
-): Promise<string> {
+): string {
 	let serverMessage = "";
-	try {
-		const payload = (await response.json()) as { message?: unknown };
-		if (typeof payload.message === "string")
-			serverMessage = payload.message.trim();
-	} catch {
-		// Тело не разобралось
+	if (isPlainRecord(result.data) && typeof result.data.message === "string") {
+		serverMessage = result.data.message.trim();
 	}
 	if (serverMessage && /[А-Яа-яЁё]/.test(serverMessage)) {
 		return `${action}: ${serverMessage}`;
 	}
 	logger.error(
-		`[SettingsProtocolsTab] ${response.url} ответил ${response.status}: ${serverMessage || "без сообщения"}`,
+		`[SettingsProtocolsTab] ${url} ответил ${result.status}: ${serverMessage || "без сообщения"}`,
 	);
-	return actionFailureToast(action, response.status);
+	return actionFailureToast(action, result.status);
 }
 
 export function SettingsProtocolsTab() {
@@ -63,8 +62,11 @@ export function SettingsProtocolsTab() {
 		auth,
 	} = derivations;
 
-	const typedProtocolTemplates = (dashboard?.protocolTemplates ||
-		[]) as ProtocolTemplate[];
+	const typedProtocolTemplates: readonly ProtocolTemplate[] = Array.isArray(
+		dashboard?.protocolTemplates,
+	)
+		? dashboard.protocolTemplates
+		: [];
 
 	const [isEditing, setIsEditing] = useState<boolean>(false);
 	const [editingId, setEditingId] = useState<string | null>(null);
@@ -137,16 +139,14 @@ export function SettingsProtocolsTab() {
 				? `/api/settings/protocols/${editingId}`
 				: "/api/settings/protocols";
 
-			const res = await fetch(url, {
-				method,
+			const res = await settingsRequestRawResult(method, url, editForm, {
 				headers: auth.settingsAccessHeaders({
 					"Content-Type": "application/json",
 				}),
-				body: JSON.stringify(editForm),
 			});
 
 			if (!res.ok) {
-				setError(await refusalMessage(res, "Шаблон не сохранён"));
+				setError(refusalMessageFromResult(res, url, "Шаблон не сохранён"));
 				return;
 			}
 
@@ -159,9 +159,7 @@ export function SettingsProtocolsTab() {
 			showToast("Шаблон сохранён", "success");
 		} catch (err: unknown) {
 			logger.error(err);
-			const errStatus = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number"
-				? ((err as { status: number }).status)
-				: null;
+			const errStatus = err instanceof HttpResponseError ? err.status : null;
 			showToast(
 				actionFailureToast("Шаблон не сохранён", errStatus),
 				"error",
@@ -175,13 +173,13 @@ export function SettingsProtocolsTab() {
 	const handleDelete = async (id: string) => {
 		setLoading(true);
 		try {
-			const res = await fetch(`/api/settings/protocols/${id}`, {
-				method: "DELETE",
+			const url = `/api/settings/protocols/${encodeURIComponent(id)}`;
+			const res = await settingsRequestRawResult("DELETE", url, undefined, {
 				headers: auth.settingsAccessHeaders(),
 			});
 
 			if (!res.ok) {
-				showToast(await refusalMessage(res, "Шаблон не удалён"), "error");
+				showToast(refusalMessageFromResult(res, url, "Шаблон не удалён"), "error");
 				setLoading(false);
 				return;
 			}
@@ -191,9 +189,7 @@ export function SettingsProtocolsTab() {
 			showToast("Шаблон удалён", "success");
 		} catch (err: unknown) {
 			logger.error(err);
-			const errStatus = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number"
-				? ((err as { status: number }).status)
-				: null;
+			const errStatus = err instanceof HttpResponseError ? err.status : null;
 			showToast(
 				actionFailureToast("Шаблон не удалён", errStatus),
 				"error",
@@ -207,12 +203,10 @@ export function SettingsProtocolsTab() {
 		try {
 			let createdCount = 0;
 			for (const proto of STANDARD_PROTOCOLS_SEED) {
-				const res = await fetch("/api/settings/protocols", {
-					method: "POST",
+				const res = await settingsRequestRawResult("POST", "/api/settings/protocols", proto, {
 					headers: auth.settingsAccessHeaders({
 						"Content-Type": "application/json",
 					}),
-					body: JSON.stringify(proto),
 				});
 				if (res.ok) createdCount++;
 			}
@@ -299,7 +293,7 @@ export function SettingsProtocolsTab() {
 					</DenteButton>
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						className="dente-segmented-item"
 						onClick={handleCreateNew}
@@ -325,7 +319,7 @@ export function SettingsProtocolsTab() {
 					action={
 						<div className="flex gap-2 flex-wrap justify-center">
 							<DenteButton
-								variant="primary"
+								variant="secondary"
 								clinicalAutonomy={false}
 								type="button"
 								onClick={handleSeedStandardProtocols}
@@ -353,7 +347,7 @@ export function SettingsProtocolsTab() {
 					<div className="flex items-center justify-between gap-3 flex-wrap my-4 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 						<div className="dente-search-wrap flex-1 min-w-[240px]">
 							<Search className="dente-search-icon" size={14} aria-hidden="true" />
-							<input
+							<DenteInput
 								type="search"
 								value={searchQuery}
 								onChange={(e) => setSearchQuery(e.target.value)}

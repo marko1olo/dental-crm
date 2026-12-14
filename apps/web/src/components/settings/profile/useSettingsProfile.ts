@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import {
@@ -24,10 +25,8 @@ export function useSettingsProfile(initialProfile?: StaffProfile | null) {
 		}
 		setLoadState({ phase: "loading" });
 		try {
-			const res = await fetch("/api/auth/user/me", {
-				headers: getDenteAuthHeaders(),
-			});
-			const outcome = parseProfilePayload(res.status, await res.text());
+			const res = await settingsRequestRawResult("GET", "/api/auth/user/me");
+			const outcome = parseProfilePayload(res.status, res.text);
 			if (!outcome.ok) {
 				logger.error("[мой профиль] не прочитан, ответ", outcome.status);
 				setLoadState({ phase: "failed", status: outcome.status });
@@ -36,11 +35,9 @@ export function useSettingsProfile(initialProfile?: StaffProfile | null) {
 			setProfile(outcome.profile);
 			setLoadState({ phase: "ready" });
 		} catch (err) {
+			const errStatus = err instanceof HttpResponseError ? err.status : null;
 			showToast(
-				actionFailureToast(
-					"Ошибка выполнения операции",
-					(err as { status?: number })?.status ?? null,
-				),
+				actionFailureToast("Ошибка выполнения операции", errStatus),
 				"error",
 			);
 			logger.error("[мой профиль] запрос не дошёл до сервера", err);

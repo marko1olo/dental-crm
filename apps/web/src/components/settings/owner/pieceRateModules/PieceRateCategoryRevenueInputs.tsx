@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteInput } from "../../../ui";
 
 export interface PieceRateCategoryRevenueInputsProps {
 	readonly therapyRub: number;
@@ -63,23 +64,23 @@ export const PieceRateCategoryRevenueInputs: React.FC<PieceRateCategoryRevenueIn
 			{categories.map((c) => (
 				<div key={c.label} className="grid grid-cols-12 gap-2 items-center">
 					<span className="col-span-4 text-xs font-medium text-[var(--ink)]">{c.label}</span>
-					<div className="col-span-5 relative">
-						<input
+					<div className="col-span-5">
+						<DenteInput
 							type="number"
 							value={c.rub}
 							onChange={(e) => c.setRub(Number(e.target.value) || 0)}
-							className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+							rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
+							aria-label={`${c.label} выручка`}
 						/>
-						<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--muted)]">₽</span>
 					</div>
-					<div className="col-span-3 relative">
-						<input
+					<div className="col-span-3">
+						<DenteInput
 							type="number"
 							value={c.rate}
 							onChange={(e) => c.setRate(Number(e.target.value) || 0)}
-							className="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+							rightSlot={<span className="text-[10px] text-[var(--muted)]">%</span>}
+							aria-label={`${c.label} ставка`}
 						/>
-						<span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--muted)]">%</span>
 					</div>
 				</div>
 			))}

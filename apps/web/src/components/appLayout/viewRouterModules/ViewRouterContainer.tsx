@@ -53,7 +53,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 
 	return (
 		<section
-			className={`workspace view-${currentView}`}
+			className={`workspace view-${currentView}${currentView === "settings" ? " w-full" : ""}`}
 			id="workspace-content"
 			tabIndex={-1}
 			aria-label="Рабочая область"

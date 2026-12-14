@@ -1,8 +1,11 @@
 import type { StaffProfileExtended } from "@dental/shared";
 import { LogOut, UserCheck, UserX } from "lucide-react";
 import React, { useState } from "react";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	readSettingsErrorMessage,
+	settingsMutateVoid,
+} from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton } from "../../../ui";
 
@@ -20,35 +23,22 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 		const nextState = !isActive;
 		setIsToggling(true);
 		try {
-			const res = await fetch(`/api/staff/${staffMember.id}/profile`, {
-				method: "PUT",
-				headers: denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
-				body: JSON.stringify({ active: nextState }),
-			});
-			if (!res.ok) {
-				let msg = "Не удалось изменить статус сотрудника";
-				try {
-					const errJson: unknown = await res.json();
-					if (
-						typeof errJson === "object" &&
-						errJson !== null &&
-						"message" in errJson &&
-						typeof errJson.message === "string" &&
-						errJson.message
-					) {
-						msg = errJson.message;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[StaffSecurityStatusAndSessions] Non-JSON error on profile update", parseErr);
-				}
-				showToast(msg, "error");
-				return;
-			}
+			await settingsMutateVoid(
+				"PUT",
+				`/api/staff/${encodeURIComponent(staffMember.id)}/profile`,
+				{ active: nextState },
+				undefined,
+				"Не удалось изменить статус сотрудника",
+			);
 			setIsActive(nextState);
 			showToast(nextState ? "Сотрудник активен" : "Сотрудник деактивирован", "success");
 			onSaved?.();
-		} catch {
-			showToast("Ошибка связи с сервером", "error");
+		} catch (err: unknown) {
+			clientLogger.warn("[StaffSecurityStatusAndSessions] Failed to toggle status", err);
+			showToast(
+				readSettingsErrorMessage(err, "Не удалось изменить статус сотрудника"),
+				"error",
+			);
 		} finally {
 			setIsToggling(false);
 		}
@@ -57,33 +47,21 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 	const handleTerminateSessions = async () => {
 		setIsLoggingOut(true);
 		try {
-			const res = await fetch(`/api/staff/${staffMember.id}/terminate-session`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
-			});
-			if (!res.ok) {
-				let msg = "Не удалось завершить сессию сотрудника";
-				try {
-					const errJson: unknown = await res.json();
-					if (
-						typeof errJson === "object" &&
-						errJson !== null &&
-						"message" in errJson &&
-						typeof errJson.message === "string" &&
-						errJson.message
-					) {
-						msg = errJson.message;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[StaffSecurityStatusAndSessions] Non-JSON error on terminate-session", parseErr);
-				}
-				showToast(msg, "error");
-				return;
-			}
+			await settingsMutateVoid(
+				"POST",
+				`/api/staff/${encodeURIComponent(staffMember.id)}/terminate-session`,
+				undefined,
+				undefined,
+				"Не удалось завершить сессию сотрудника",
+			);
 			showToast("Все активные сессии сотрудника завершены", "success");
 			onSaved?.();
-		} catch {
-			showToast("Ошибка связи с сервером при сбросе сессий", "error");
+		} catch (err: unknown) {
+			clientLogger.warn("[StaffSecurityStatusAndSessions] Failed to terminate session", err);
+			showToast(
+				readSettingsErrorMessage(err, "Не удалось завершить сессию сотрудника"),
+				"error",
+			);
 		} finally {
 			setIsLoggingOut(false);
 		}

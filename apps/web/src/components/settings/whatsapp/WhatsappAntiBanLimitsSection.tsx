@@ -9,6 +9,7 @@ import {
 	Sliders,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
+import { DenteInput, DenteSwitch } from "../../ui";
 import {
 	DEFAULT_ANTIBAN_LIMITS,
 	type WhatsappAntiBanLimits,
@@ -126,42 +127,26 @@ export function WhatsappAntiBanLimitsSection({
 						Имитация поведения живого человека, предотвращающая алгоритмический бан WhatsApp
 					</p>
 
-					<div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
-						<div style={{ flex: 1 }}>
-							<label style={{ fontSize: "11px", color: "var(--muted)" }}>Мин. (сек)</label>
-							<input
+					<div className="flex items-center gap-2 mt-1">
+						<div className="flex-1">
+							<DenteInput
+								label="Мин. (сек)"
 								type="number"
 								min={5}
 								max={60}
 								value={localLimits.minDelaySeconds}
 								onChange={(e) => updateField("minDelaySeconds", Number(e.target.value) || 10)}
-								style={{
-									width: "100%",
-									padding: "6px 8px",
-									borderRadius: "6px",
-									border: "1px solid var(--line)",
-									fontSize: "12px",
-									boxSizing: "border-box",
-								}}
 							/>
 						</div>
-						<span style={{ marginTop: "16px", color: "var(--muted)" }}>—</span>
-						<div style={{ flex: 1 }}>
-							<label style={{ fontSize: "11px", color: "var(--muted)" }}>Макс. (сек)</label>
-							<input
+						<span className="mt-5 text-[var(--muted)]">—</span>
+						<div className="flex-1">
+							<DenteInput
+								label="Макс. (сек)"
 								type="number"
 								min={10}
 								max={120}
 								value={localLimits.maxDelaySeconds}
 								onChange={(e) => updateField("maxDelaySeconds", Number(e.target.value) || 30)}
-								style={{
-									width: "100%",
-									padding: "6px 8px",
-									borderRadius: "6px",
-									border: "1px solid var(--line)",
-									fontSize: "12px",
-									boxSizing: "border-box",
-								}}
 							/>
 						</div>
 					</div>
@@ -187,41 +172,25 @@ export function WhatsappAntiBanLimitsSection({
 						Автоматическая передышка очереди после отправки партии сообщений
 					</p>
 
-					<div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
-						<div style={{ flex: 1 }}>
-							<label style={{ fontSize: "11px", color: "var(--muted)" }}>Лимит в день</label>
-							<input
+					<div className="flex items-center gap-2 mt-1">
+						<div className="flex-1">
+							<DenteInput
+								label="Лимит в день"
 								type="number"
 								min={50}
 								max={1000}
 								value={localLimits.dailyMessageLimit}
 								onChange={(e) => updateField("dailyMessageLimit", Number(e.target.value) || 200)}
-								style={{
-									width: "100%",
-									padding: "6px 8px",
-									borderRadius: "6px",
-									border: "1px solid var(--line)",
-									fontSize: "12px",
-									boxSizing: "border-box",
-								}}
 							/>
 						</div>
-						<div style={{ flex: 1 }}>
-							<label style={{ fontSize: "11px", color: "var(--muted)" }}>Пауза пачки (мин)</label>
-							<input
+						<div className="flex-1">
+							<DenteInput
+								label="Пауза пачки (мин)"
 								type="number"
 								min={1}
 								max={30}
 								value={localLimits.pauseDurationMinutes}
 								onChange={(e) => updateField("pauseDurationMinutes", Number(e.target.value) || 5)}
-								style={{
-									width: "100%",
-									padding: "6px 8px",
-									borderRadius: "6px",
-									border: "1px solid var(--line)",
-									fontSize: "12px",
-									boxSizing: "border-box",
-								}}
 							/>
 						</div>
 					</div>
@@ -239,24 +208,23 @@ export function WhatsappAntiBanLimitsSection({
 						gap: "8px",
 					}}
 				>
-					<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+					<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
 						<div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 600 }}>
 							<Flame size={14} className="text-amber-600" />
-							<span>Прогрев нового номера (Warm-Up)</span>
+							<span>Прогрев нового номера</span>
 						</div>
-						<input
-							type="checkbox"
+						<DenteSwitch
 							checked={localLimits.warmupModeEnabled}
-							onChange={(e) => {
-								updateField("warmupModeEnabled", e.target.checked);
+							onCheckedChange={(checked) => {
+								updateField("warmupModeEnabled", checked);
 								showToast(
-									e.target.checked
+									checked
 										? "Режим безопасного прогрева включен"
 										: "Режим прогрева отключен",
 									"info",
 								);
 							}}
-							style={{ width: "16px", height: "16px", cursor: "pointer" }}
+							ariaLabel="Прогрев нового номера"
 						/>
 					</div>
 					<p style={{ margin: 0, fontSize: "11px", color: "var(--muted)" }}>

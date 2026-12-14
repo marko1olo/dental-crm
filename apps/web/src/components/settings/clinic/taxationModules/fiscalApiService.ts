@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
-	denteClinicalMutationHeaders,
-	getDenteAuthHeaders,
-} from "../../../../lib/denteRequestHeaders";
-import { generateUuidV7 } from "../../../warranty/warrantyIdUtils";
+	settingsMutateUnknown,
+	settingsRequestRawResult,
+} from "../../../../services/settingsApi";
 import {
 	normalizeTaxationId,
 	type CanonicalTaxationSystem,
@@ -81,32 +82,29 @@ export function createFiscalAuthHeaders(
 export async function fetchClinicFiscal(
 	headers: Record<string, string>,
 ): Promise<ClinicFiscalResponseDto | null> {
-	const res = await fetch("/api/settings/clinic/fiscal", {
-		method: "GET",
+	const res = await settingsRequestRawResult("GET", "/api/settings/clinic/fiscal", undefined, {
 		headers,
 	});
-	if (!res.ok) return null;
-	const raw: unknown = await res.json();
-	return parseFiscalDto(raw);
+	if (!res.ok) {
+		clientLogger.warn("[fiscalApiService] Failed to fetch clinic fiscal", {
+			status: res.status,
+		});
+		return null;
+	}
+	return parseFiscalDto(res.data);
 }
 
 export async function putClinicFiscal(
 	payload: Record<string, unknown>,
 	headers: Record<string, string>,
 ): Promise<ClinicFiscalResponseDto> {
-	const res = await fetch("/api/settings/clinic/fiscal", {
-		method: "PUT",
-		headers: denteClinicalMutationHeaders({
-			...headers,
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(payload),
-	});
-	if (!res.ok) {
-		throw new Error("Не удалось сохранить настройки кассы и СНО");
-	}
-	const raw: unknown = await res.json();
+	const raw = await settingsMutateUnknown(
+		"PUT",
+		"/api/settings/clinic/fiscal",
+		payload,
+		{ headers },
+		"Не удалось сохранить настройки кассы и СНО",
+	);
 	const parsed = parseFiscalDto(raw);
 	if (!parsed) {
 		throw new Error("Некорректный ответ сервера по настройкам кассы");

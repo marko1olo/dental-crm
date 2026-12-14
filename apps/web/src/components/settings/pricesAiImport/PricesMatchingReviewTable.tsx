@@ -3,7 +3,13 @@ import type {
 } from "@dental/shared";
 import { AlertTriangle, Layers } from "lucide-react";
 import React from "react";
-import { DenteSegmented, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
+import {
+	DenteButton,
+	DenteSegmented,
+	DenteSelect,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui";
 import type { PricesMatchingReviewTableProps } from "./types";
 
 export const PricesMatchingReviewTable: React.FC<
@@ -66,61 +72,57 @@ export const PricesMatchingReviewTable: React.FC<
 			</div>
 
 			{/* Collision Strategy Selector */}
-			<div style={{ marginBottom: "16px" }}>
-				<label
-					htmlFor="collision-strategy-selector"
-					style={{
-						fontSize: "13px",
-						fontWeight: 600,
-						color: "var(--ink)",
-						display: "block",
-						marginBottom: "6px",
-					}}
-				>
+			<div className="mb-4">
+				<span className="block text-[13px] font-semibold text-[var(--ink)] mb-1.5">
 					Стратегия при совпадении с существующим прейскурантом:
-				</label>
-				<div id="collision-strategy-selector" className="pricelist-collision-group">
-					<label className="pricelist-collision-option">
-						<input
-							type="radio"
-							name="collisionStrat"
-							value="update_existing"
-							checked={collisionStrategy === "update_existing"}
-							onChange={() => setCollisionStrategy("update_existing")}
-						/>
-						<span>
-							<strong>Обновить цены существующих</strong> (новые услуги добавляются,
-							найденные по коду или названию обновляют цену)
-						</span>
-					</label>
-
-					<label className="pricelist-collision-option">
-						<input
-							type="radio"
-							name="collisionStrat"
-							value="skip_duplicates"
-							checked={collisionStrategy === "skip_duplicates"}
-							onChange={() => setCollisionStrategy("skip_duplicates")}
-						/>
-						<span>
-							<strong>Пропустить дубликаты</strong> (добавить только новые услуги, не
-							трогая текущие)
-						</span>
-					</label>
-
-					<label className="pricelist-collision-option">
-						<input
-							type="radio"
-							name="collisionStrat"
-							value="create_new"
-							checked={collisionStrategy === "create_new"}
-							onChange={() => setCollisionStrategy("create_new")}
-						/>
-						<span>
-							<strong>Создать новые копии</strong> (создать новую позицию для каждой
-							строки файла)
-						</span>
-					</label>
+				</span>
+				<div
+					id="collision-strategy-selector"
+					className="pricelist-collision-group"
+					role="radiogroup"
+					aria-label="Стратегия при совпадении с существующим прейскурантом"
+				>
+					{(
+						[
+							{
+								value: "update_existing",
+								title: "Обновить цены существующих",
+								desc: "(новые услуги добавляются, найденные по коду или названию обновляют цену)",
+							},
+							{
+								value: "skip_duplicates",
+								title: "Пропустить дубликаты",
+								desc: "(добавить только новые услуги, не трогая текущие)",
+							},
+							{
+								value: "create_new",
+								title: "Создать новые копии",
+								desc: "(создать новую позицию для каждой строки файла)",
+							},
+						] as const
+					).map((opt) => {
+						const active = collisionStrategy === opt.value;
+						return (
+							<DenteButton
+								key={opt.value}
+								type="button"
+								variant="secondary"
+								multiline
+								role="radio"
+								aria-checked={active}
+								onClick={() => setCollisionStrategy(opt.value)}
+								className={`pricelist-collision-option h-auto justify-start text-left ${
+									active
+										? "border-[var(--primary)] bg-[var(--primary-soft)]/40"
+										: "border-[var(--line)]"
+								}`}
+							>
+								<span className="text-xs leading-snug">
+									<strong>{opt.title}</strong> {opt.desc}
+								</span>
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 
@@ -157,28 +159,40 @@ export const PricesMatchingReviewTable: React.FC<
 								<div className="text-xs font-semibold text-[var(--ink)] truncate">
 									{hdr || `Колонка ${colIdx + 1}`}
 								</div>
-								<select
-									aria-label={`Назначение колонки ${hdr || colIdx + 1}`}
-									className="w-full h-9 px-2 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+								<DenteSelect
+									ariaLabel={`Назначение колонки ${hdr || colIdx + 1}`}
 									value={mappedValue}
-									onChange={(e) =>
-										onColumnMappingChange(
-											e.target.value as PricelistColumnTargetKey,
-											colIdx,
-										)
-									}
-								>
-									<option value="ignore">— Не импортировать —</option>
-									<option value="title">Наименование услуги (Обязательно)</option>
-									<option value="priceRub">Цена услуги в рублях (Обязательно)</option>
-									<option value="code">Артикул или код клиники</option>
-									<option value="order804nCode">Официальный код услуги (Номенклатура)</option>
-									<option value="category">Раздел или группа</option>
-									<option value="specialty">Специальность врача</option>
-									<option value="costRub">Себестоимость или расход</option>
-									<option value="durationMinutes">Длительность (мин)</option>
-									<option value="warrantyMonths">Гарантия (мес)</option>
-								</select>
+									onChange={(val) => {
+										const targetMap: Readonly<Record<string, PricelistColumnTargetKey>> = {
+											ignore: "ignore",
+											title: "title",
+											priceRub: "priceRub",
+											code: "code",
+											order804nCode: "order804nCode",
+											category: "category",
+											specialty: "specialty",
+											costRub: "costRub",
+											durationMinutes: "durationMinutes",
+											warrantyMonths: "warrantyMonths",
+										};
+										const matched = targetMap[val];
+										if (matched) {
+											onColumnMappingChange(matched, colIdx);
+										}
+									}}
+									options={[
+										{ value: "ignore", label: "— Не импортировать —" },
+										{ value: "title", label: "Наименование услуги (Обязательно)" },
+										{ value: "priceRub", label: "Цена услуги в рублях (Обязательно)" },
+										{ value: "code", label: "Артикул или код клиники" },
+										{ value: "order804nCode", label: "Официальный код услуги (Номенклатура)" },
+										{ value: "category", label: "Раздел или группа" },
+										{ value: "specialty", label: "Специальность врача" },
+										{ value: "costRub", label: "Себестоимость или расход" },
+										{ value: "durationMinutes", label: "Длительность (мин)" },
+										{ value: "warrantyMonths", label: "Гарантия (мес)" },
+									]}
+								/>
 							</div>
 						);
 					})}

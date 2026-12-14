@@ -21,6 +21,11 @@ import {
 	readDenteStaffToken,
 } from "../../../lib/safeLocalStorage";
 import { isDemoRuntimeContext } from "../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	extractSettingsFieldErrors,
+	readSettingsErrorMessage,
+} from "../../../services/settingsApi";
 import { useThemeStore } from "../../../store/themeStore";
 import type { SettingsBranchOption, SettingsWorkstationOption } from "./types.js";
 
@@ -234,6 +239,8 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 		options.initialWorkstationId ?? null,
 	);
 	const [draftChanges, setDraftChanges] = useState<Record<string, DraftSettingChange>>({});
+	const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
+	const [saveError, setSaveError] = useState<string | null>(null);
 	const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
 
 	const resolvedEndpoint = useMemo(() => {
@@ -421,8 +428,15 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 							key,
 							value,
 						},
-					]).catch(() => {
-						// Error toast & retry handled by useClinicMutation; keep query synchronized
+					]).catch((err: unknown) => {
+						clientLogger.warn("[useSettingsV2] Instant setting save failed", err, {
+							module: "useSettingsV2",
+							key,
+						});
+						const extracted = extractSettingsFieldErrors(err);
+						if (Object.keys(extracted).length > 0) {
+							setFieldErrors((prev) => ({ ...prev, ...extracted }));
+						}
 						void queryClient.invalidateQueries({
 							queryKey: clinicQueryKeys.settings.all(orgId),
 						});
@@ -430,6 +444,14 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 				}
 				return;
 			}
+
+			setSaveError(null);
+			setFieldErrors((prev) => {
+				if (!(key in prev)) return prev;
+				const next = { ...prev };
+				delete next[key];
+				return next;
+			});
 
 			setDraftChanges((prev) => ({
 				...prev,
@@ -503,13 +525,33 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 	const saveDraftChanges = useCallback(async () => {
 		const entries = Object.values(draftChanges);
 		if (entries.length === 0) return;
-		await saveItemsImmediately(entries);
-		setDraftChanges({});
-		showToast(`Сохранено настроек: ${entries.length}`, "success");
+		setSaveError(null);
+		setFieldErrors({});
+		try {
+			await saveItemsImmediately(entries);
+			setDraftChanges({});
+			showToast(`Сохранено настроек: ${entries.length}`, "success");
+		} catch (err: unknown) {
+			const extracted = extractSettingsFieldErrors(err);
+			if (Object.keys(extracted).length > 0) {
+				setFieldErrors(extracted);
+			}
+			const msg = readSettingsErrorMessage(
+				err,
+				"Не удалось сохранить изменённые настройки. Черновик сохранён.",
+			);
+			setSaveError(msg);
+			clientLogger.warn("[useSettingsV2] Batch save failed; draft preserved", err, {
+				module: "useSettingsV2",
+				keys: entries.map((item) => item.key),
+			});
+		}
 	}, [draftChanges, saveItemsImmediately]);
 
 	const discardDraftChanges = useCallback(() => {
 		setDraftChanges({});
+		setFieldErrors({});
+		setSaveError(null);
 	}, []);
 
 	const dirtyCount = Object.keys(draftChanges).length;
@@ -536,6 +578,8 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 		resetSettingToInherited,
 		draftChanges,
 		dirtyCount,
+		fieldErrors,
+		saveError,
 		saveDraftChanges,
 		discardDraftChanges,
 		isSaving: batchSaveMutation.isPending,

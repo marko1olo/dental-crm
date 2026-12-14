@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from "react";
-import { ImagePlus, Stamp, Trash2, Upload } from "lucide-react";
+import { ImagePlus, Stamp, Trash2 } from "lucide-react";
 import { showToast } from "../../../../components/GlobalToast";
-import { DenteButton, DenteCard, DenteInput } from "../../../../components/ui/index.js";
-import { generateUuidV7 } from "../../../../components/warranty/warrantyIdUtils";
-import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import {
-	denteClinicalMutationHeaders,
-	getDenteAuthHeaders,
-	hasAuthenticatedSession,
-} from "../../../../lib/denteRequestHeaders";
+	DenteButton,
+	DenteCard,
+	DenteCheckbox,
+	DenteFileDropzone,
+	DenteInput,
+} from "../../../../components/ui/index.js";
+import { hasAuthenticatedSession } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	fetchClinicBrandingSettingsApi,
+	fetchResolvedSettingsMapApi,
+	readSettingsErrorMessage,
+	saveClinicBrandingSettingsApi,
+	saveSettingsBatchItemsApi,
+} from "../../../../services/settingsApi";
 
 export interface ClinicBrandingUploadCardProps {
 	readonly clinicProfileDraft?: Record<string, unknown> | undefined;
@@ -104,9 +111,7 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 }) => {
 	const [isProcessing, setIsProcessing] = useState(false);
 
-	const handleFilePick = async (event: React.ChangeEvent<HTMLInputElement>) => {
-		const file = event.target.files?.[0];
-		event.target.value = "";
+	const handleFilePick = async (file: File | undefined) => {
 		if (!file) return;
 		setIsProcessing(true);
 		try {
@@ -123,7 +128,7 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 	};
 
 	return (
-		<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
+		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)]/70 space-y-3">
 			<div className="flex items-start justify-between gap-2">
 				<div className="min-w-0">
 					<div className="text-xs font-semibold text-[var(--ink)]">{label}</div>
@@ -143,7 +148,7 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 			</div>
 
 			<div className="flex items-center gap-3">
-				<div className="w-16 h-16 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center justify-center overflow-hidden shrink-0">
+				<div className="w-16 h-16 rounded-xl bg-[var(--paper)] flex items-center justify-center overflow-hidden shrink-0">
 					{value ? (
 						<img
 							src={value}
@@ -155,17 +160,17 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 					)}
 				</div>
 				<div className="flex-1 min-w-0 space-y-2">
-					<label className="inline-flex items-center justify-center gap-1.5 h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] cursor-pointer transition-colors">
-						<Upload className="w-3.5 h-3.5 shrink-0" />
-						<span>{isProcessing ? "Сжатие..." : "Загрузить файл"}</span>
-						<input
-							type="file"
-							accept="image/png,image/jpeg,image/webp,image/svg+xml"
-							onChange={(e) => void handleFilePick(e)}
-							className="sr-only"
-							data-testid={uploadTestId}
-						/>
-					</label>
+					<DenteFileDropzone
+						compact
+						accept="image/png,image/jpeg,image/webp,image/svg+xml"
+						title={isProcessing ? "Сжатие изображения..." : "Загрузить изображение"}
+						selectLabel={isProcessing ? "Сжатие..." : "Загрузить файл"}
+						disabled={isProcessing}
+						testId={uploadTestId}
+						onFilesSelected={(selected) => {
+							void handleFilePick(selected[0]);
+						}}
+					/>
 					<DenteInput
 						value={value}
 						onChange={(e) => onChange(e.target.value)}
@@ -199,56 +204,53 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 
 		const loadBranding = async () => {
 			try {
-				const [brandingRes, resolvedRes] = await Promise.all([
-					fetch("/api/settings/branding", {
-						headers: getDenteAuthHeaders(),
-						signal: controller.signal,
-					}),
-					fetch(
-						`/api/settings/v2/resolved?keys=${encodeURIComponent("clinic.legal.signatory_signature_url")}`,
-						{
-							headers: getDenteAuthHeaders(),
-							signal: controller.signal,
-						},
+				const [brandingResult, resolvedResult] = await Promise.allSettled([
+					fetchClinicBrandingSettingsApi({ signal: controller.signal }),
+					fetchResolvedSettingsMapApi(
+						["clinic.legal.signatory_signature_url"],
+						undefined,
+						undefined,
+						{ signal: controller.signal },
 					),
 				]);
 
-				if (brandingRes.ok) {
-					const raw: unknown = await brandingRes.json();
-					const inner = unwrapApiEnvelope(raw);
-					const branding =
-						typeof inner === "object" && inner !== null && "branding" in inner
-							? Reflect.get(inner, "branding")
-							: inner;
-					if (typeof branding === "object" && branding !== null) {
-						const l = Reflect.get(branding, "logoUrl");
-						const s = Reflect.get(branding, "stampUrl");
-						const showL = Reflect.get(branding, "showClinicLogo");
-						const showS = Reflect.get(branding, "showStamp");
-						if (typeof l === "string") setLogoUrl(l);
-						if (typeof s === "string") setStampUrl(s);
-						if (typeof showL === "boolean") setShowClinicLogo(showL);
-						if (typeof showS === "boolean") setShowStamp(showS);
+				if (brandingResult.status === "fulfilled" && brandingResult.value) {
+					const branding = brandingResult.value;
+					const l = Reflect.get(branding, "logoUrl");
+					const s = Reflect.get(branding, "stampUrl");
+					const showL = Reflect.get(branding, "showClinicLogo");
+					const showS = Reflect.get(branding, "showStamp");
+					if (typeof l === "string") setLogoUrl(l);
+					if (typeof s === "string") setStampUrl(s);
+					if (typeof showL === "boolean") setShowClinicLogo(showL);
+					if (typeof showS === "boolean") setShowStamp(showS);
+				} else if (brandingResult.status === "rejected") {
+					const err = brandingResult.reason;
+					if (!(err instanceof DOMException && err.name === "AbortError")) {
+						clientLogger.warn("[ClinicBranding] Failed to fetch branding", err, {
+							module: "ClinicBrandingUploadCard",
+						});
 					}
 				}
 
-				if (resolvedRes.ok) {
-					const rawSig: unknown = await resolvedRes.json();
-					const innerSig = unwrapApiEnvelope(rawSig);
-					const resolvedMap =
-						typeof innerSig === "object" && innerSig !== null
-							? Reflect.get(innerSig, "resolved")
-							: null;
-					const entry =
-						typeof resolvedMap === "object" && resolvedMap !== null
-							? Reflect.get(resolvedMap, "clinic.legal.signatory_signature_url")
-							: null;
+				if (resolvedResult.status === "fulfilled") {
+					const entry = Reflect.get(
+						resolvedResult.value,
+						"clinic.legal.signatory_signature_url",
+					);
 					const val =
 						typeof entry === "object" && entry !== null
 							? Reflect.get(entry, "value")
 							: null;
 					if (typeof val === "string") {
 						setSignatureUrl(val);
+					}
+				} else {
+					const err = resolvedResult.reason;
+					if (!(err instanceof DOMException && err.name === "AbortError")) {
+						clientLogger.warn("[ClinicBranding] Failed to fetch signature setting", err, {
+							module: "ClinicBrandingUploadCard",
+						});
 					}
 				}
 			} catch (err) {
@@ -273,63 +275,40 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 				showStamp,
 			};
 
-			const [brandingRes, sigRes] = await Promise.all([
-				fetch("/api/settings/branding", {
-					method: "PATCH",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify(brandingPayload),
-				}),
-				fetch("/api/settings/v2/batch", {
-					method: "PUT",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						items: [
-							{
-								scopeType: "org",
-								key: "clinic.legal.signatory_signature_url",
-								value: signatureUrl.trim(),
-							},
-						],
-						changeSource: "ui",
-						reason: "clinic_branding_assets",
-					}),
-				}),
+			const [brandingResult, sigResult] = await Promise.allSettled([
+				saveClinicBrandingSettingsApi(brandingPayload),
+				saveSettingsBatchItemsApi(
+					[
+						{
+							scopeType: "org",
+							key: "clinic.legal.signatory_signature_url",
+							value: signatureUrl.trim(),
+						},
+					],
+					"clinic_branding_assets",
+				),
 			]);
 
-			if (!brandingRes.ok) {
-				let errMsg = `Не удалось сохранить логотип и печать (код ${brandingRes.status})`;
-				try {
-					const errJson: unknown = await brandingRes.json();
-					const unwrappedErr = unwrapApiEnvelope(errJson);
-					if (typeof unwrappedErr === "object" && unwrappedErr !== null) {
-						const m = Reflect.get(unwrappedErr, "message");
-						if (typeof m === "string" && m.trim()) errMsg = m;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[ClinicBranding] Failed to parse error JSON", parseErr, {
-						module: "ClinicBrandingUploadCard",
-					});
-				}
-				showToast(errMsg, "error");
+			if (brandingResult.status === "rejected") {
+				showToast(
+					readSettingsErrorMessage(
+						brandingResult.reason,
+						"Не удалось сохранить логотип и печать",
+					),
+					"error",
+				);
 				return;
 			}
-			const savedBrandingRaw: unknown = await brandingRes.json();
-			unwrapApiEnvelope(savedBrandingRaw);
 
-			if (!sigRes.ok) {
+			if (sigResult.status === "rejected") {
+				clientLogger.warn("[ClinicBranding] Signature update failed", sigResult.reason, {
+					module: "ClinicBrandingUploadCard",
+				});
 				showToast(
 					"Логотип и печать сохранены, но подпись руководителя не обновилась",
 					"warning",
 				);
 			} else {
-				const savedSigRaw: unknown = await sigRes.json();
-				unwrapApiEnvelope(savedSigRaw);
 				showToast("Логотип, печать и подпись клиники сохранены", "success");
 			}
 
@@ -402,24 +381,16 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 			</div>
 
 			<div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-[var(--ink)]">
-				<label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[36px]">
-					<input
-						type="checkbox"
-						checked={showClinicLogo}
-						onChange={(e) => setShowClinicLogo(e.target.checked)}
-						className="h-4 w-4 rounded border-[var(--line)] text-[var(--primary)]"
-					/>
-					<span>Показывать логотип на печатных формах</span>
-				</label>
-				<label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[36px]">
-					<input
-						type="checkbox"
-						checked={showStamp}
-						onChange={(e) => setShowStamp(e.target.checked)}
-						className="h-4 w-4 rounded border-[var(--line)] text-[var(--primary)]"
-					/>
-					<span>Ставить печать клиники в документах</span>
-				</label>
+				<DenteCheckbox
+					checked={showClinicLogo}
+					onCheckedChange={setShowClinicLogo}
+					label="Показывать логотип на печатных формах"
+				/>
+				<DenteCheckbox
+					checked={showStamp}
+					onCheckedChange={setShowStamp}
+					label="Ставить печать клиники в документах"
+				/>
 			</div>
 		</DenteCard>
 	);

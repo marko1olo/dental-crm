@@ -6,7 +6,7 @@ import {
 	inviteRoleTitle,
 } from "../settingsInviteRoles";
 import { useInviteStaffForm } from "./useInviteStaffForm";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export const InviteStaffCard: React.FC = () => {
 	const {
@@ -32,24 +32,27 @@ export const InviteStaffCard: React.FC = () => {
 				</p>
 			</div>
 			<form onSubmit={handleGenerateInvite} className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2.5 items-center">
-				<input
+				<DenteInput
 					type="email"
+					aria-label="Рабочая почта сотрудника"
 					placeholder="email@example.com"
 					value={inviteEmail}
 					onChange={(e) => setInviteEmail(e.target.value)}
-					className="w-full px-3.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
 				/>
-				<select
+				<DenteSelect
 					id="invite-role"
-					aria-label="Роль нового сотрудника"
+					ariaLabel="Роль нового сотрудника"
 					value={inviteRole}
-					onChange={(e) => setInviteRole(e.target.value as StaffRole)}
-					className="w-full sm:w-auto px-3.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] min-w-[160px] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-				>
-					{INVITABLE_STAFF_ROLES.map((role) => (
-						<option key={role} value={role}>{inviteRoleTitle(role)}</option>
-					))}
-				</select>
+					onChange={(val) => {
+						const matched = INVITABLE_STAFF_ROLES.find((role) => role === val);
+						if (matched) setInviteRole(matched);
+					}}
+					options={INVITABLE_STAFF_ROLES.map((role) => ({
+						value: role,
+						label: inviteRoleTitle(role),
+					}))}
+					className="sm:min-w-[160px]"
+				/>
 				<DenteButton
 					type="submit"
 					variant="primary"

@@ -9,7 +9,7 @@ import {
 	Radio,
 } from "lucide-react";
 import type { BotChannelType } from "../BotMessagePreviewCard";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import type { BotTokenStepProps } from "./types";
 
 const CHANNEL_LABELS: Record<BotChannelType, string> = {
@@ -206,7 +206,7 @@ export function BotTokenStep({
 							<div className="bot-guide-num">2</div>
 							<div className="bot-guide-row-content">
 								<strong>Сгенерируйте сервисный ключ подключения</strong>
-								<p>Скопируйте сгенерированный API-ключ шлюза и вставьте ниже.</p>
+								<p>Скопируйте сгенерированный ключ доступа шлюза и вставьте ниже.</p>
 							</div>
 						</div>
 					</div>
@@ -218,8 +218,8 @@ export function BotTokenStep({
 						Ключ доступа / Токен бота ({CHANNEL_LABELS[activeChannel] ?? activeChannel}):
 					</label>
 					<div className="bot-token-input-row">
-						<div className="bot-token-field-group">
-							<input
+						<div className="flex-1 min-w-0">
+							<DenteInput
 								id={tokenInputId}
 								type={showToken ? "text" : "password"}
 								placeholder={
@@ -231,21 +231,23 @@ export function BotTokenStep({
 								}
 								value={botTokenInput}
 								onChange={(e) => onBotTokenChange(e.target.value)}
-								className="bot-input font-mono text-xs"
+								className="font-mono text-xs"
 								autoComplete="off"
 								spellCheck="false"
+								rightSlot={
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={onToggleShowToken}
+										className="!h-7 !min-h-0 !px-1.5"
+										title={showToken ? "Скрыть" : "Показать"}
+										aria-label={showToken ? "Скрыть" : "Показать"}
+									>
+										{showToken ? <EyeOff size={15} /> : <Eye size={15} />}
+									</DenteButton>
+								}
 							/>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={onToggleShowToken}
-								className="bot-icon-btn !h-7 !min-h-0 !px-1.5"
-								title={showToken ? "Скрыть" : "Показать"}
-								aria-label={showToken ? "Скрыть" : "Показать"}
-							>
-								{showToken ? <EyeOff size={15} /> : <Eye size={15} />}
-							</DenteButton>
 						</div>
 						<DenteButton
 							type="button"

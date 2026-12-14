@@ -19,6 +19,7 @@ export interface DenteFileDropzoneProps {
 	readonly error?: string | undefined;
 	readonly showImagePreviews?: boolean | undefined;
 	readonly disabled?: boolean | undefined;
+	readonly compact?: boolean | undefined;
 	readonly testId?: string | undefined;
 	readonly className?: string | undefined;
 }
@@ -73,6 +74,7 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 	error,
 	showImagePreviews = true,
 	disabled = false,
+	compact = false,
 	testId,
 	className = "",
 }) => {
@@ -162,8 +164,10 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 					processIncomingFiles(e.dataTransfer?.files ?? null);
 				}}
 				className={[
-					"box-border rounded-xl border border-dashed p-4 max-md:p-3 transition-colors min-w-0",
-					"flex flex-col items-center justify-center text-center gap-2",
+					"box-border rounded-xl border border-dashed transition-colors min-w-0",
+					compact
+						? "px-3 py-2.5 flex items-center justify-between gap-2.5 text-left"
+						: "p-4 max-md:p-3 flex flex-col items-center justify-center text-center gap-2",
 					disabled ? "opacity-50 cursor-not-allowed" : "",
 					effectiveError
 						? "border-[var(--bad-fg)] bg-[var(--bad-bg)]/20"
@@ -189,31 +193,48 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 					className="sr-only"
 				/>
 
-				<UploadCloud
-					className="w-6 h-6 shrink-0 text-[var(--ink-muted)]"
-					strokeWidth={1.75}
-					aria-hidden="true"
-				/>
-				<div className="space-y-0.5 min-w-0 max-w-sm">
-					<p className="m-0 text-sm font-medium text-[var(--ink)] break-words">
-						{title}
-					</p>
-					{description || maxBytes ? (
-						<p className="m-0 text-xs text-[var(--ink-muted)] break-words">
-							{description ??
-								(maxBytes ? `Максимальный размер: ${formatBytesReadable(maxBytes)}` : "")}
-						</p>
-					) : null}
-				</div>
+				{compact ? (
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						disabled={disabled}
+						onClick={() => inputRef.current?.click()}
+						leftIcon={<UploadCloud className="w-4 h-4 shrink-0 text-[var(--primary)]" strokeWidth={1.75} />}
+						className="justify-start px-1 font-medium text-[var(--ink)]"
+					>
+						{selectLabel}
+					</DenteButton>
+				) : (
+					<>
+						<UploadCloud
+							className="w-6 h-6 shrink-0 text-[var(--ink-muted)]"
+							strokeWidth={1.75}
+							aria-hidden="true"
+						/>
+						<div className="space-y-0.5 min-w-0 max-w-sm">
+							<p className="m-0 text-sm font-medium text-[var(--ink)] break-words">
+								{title}
+							</p>
+							{description || maxBytes ? (
+								<p className="m-0 text-xs text-[var(--ink-muted)] break-words">
+									{description ??
+										(maxBytes ? `Максимальный размер: ${formatBytesReadable(maxBytes)}` : "")}
+								</p>
+							) : null}
+						</div>
 
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					disabled={disabled}
-					onClick={() => inputRef.current?.click()}
-				>
-					{selectLabel}
-				</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							disabled={disabled}
+							onClick={() => inputRef.current?.click()}
+						>
+							{selectLabel}
+						</DenteButton>
+					</>
+				)}
 			</div>
 
 			{files.length > 0 ? (

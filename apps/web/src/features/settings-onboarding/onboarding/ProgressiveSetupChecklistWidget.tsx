@@ -35,6 +35,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 	const [locallyHidden, setLocallyHidden] = useState(
 		() => safeLocalStorageGetItem(WIDGET_LOCAL_DISMISSED_STORAGE_KEY) === "true",
 	);
+	const [expandedSteps, setExpandedSteps] = useState(false);
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
 	const openModal = useModalOrchestratorStore((s) => s.open);
 
@@ -128,17 +129,28 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 	}
 
 	return (
-		<DenteCard
-			padding="md"
-			title={`Запуск клиники: ${completedCount} из ${totalCount}`}
-			subtitle="Вторичные разделы можно настраивать постепенно в удобном порядке"
-			className="mb-4"
+		<div
+			className="mb-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 space-y-2.5"
 			data-testid="setup-checklist-settings-widget"
-			headerActions={
-				<div className="flex items-center gap-2">
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex items-center gap-2 min-w-0">
+					<Rocket className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<span className="text-sm font-semibold text-[var(--ink)]">
+						Запуск клиники: {completedCount} из {totalCount}
+					</span>
 					<DenteBadge tone={completedCount >= totalCount ? "success" : "accent"}>
 						{checklist.completionPercent}%
 					</DenteBadge>
+				</div>
+				<div className="flex items-center gap-1.5 shrink-0">
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={() => setExpandedSteps((v) => !v)}
+					>
+						{expandedSteps ? "Скрыть шаги" : "Показать шаги"}
+					</DenteButton>
 					<DenteButton
 						variant="secondary"
 						size="sm"
@@ -158,36 +170,41 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 						<X className="w-4 h-4 shrink-0" />
 					</DenteButton>
 				</div>
-			}
-		>
-			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-				{checklist.items.map((item) => (
-					<button
-						key={item.key}
-						type="button"
-						onClick={() => handleNavigateItem(item.href)}
-						className="text-left rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/60 hover:bg-[var(--paper-soft)] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors min-w-0"
-						data-testid={`setup-checklist-item-${item.key}`}
-					>
-						<span className="flex items-center gap-2 min-w-0">
-							{item.completed ? (
-								<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />
-							) : (
-								<Circle className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
-							)}
-							<span
-								className={[
-									"text-xs truncate",
-									item.completed ? "text-[var(--ink-muted)] line-through" : "text-[var(--ink)] font-medium",
-								].join(" ")}
-							>
-								{item.title}
-							</span>
-						</span>
-						<ChevronRight className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
-					</button>
-				))}
 			</div>
-		</DenteCard>
+
+			{expandedSteps ? (
+				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1 border-t border-[var(--line)]">
+					{checklist.items.map((item) => (
+						<DenteButton
+							key={item.key}
+							type="button"
+							variant="secondary"
+							onClick={() => handleNavigateItem(item.href)}
+							className="h-auto min-h-[44px] w-full text-left rounded-xl bg-[var(--paper)] px-3 py-2 justify-between gap-2 min-w-0"
+							data-testid={`setup-checklist-item-${item.key}`}
+						>
+							<span className="flex items-center justify-between gap-2 w-full min-w-0">
+								<span className="flex items-center gap-2 min-w-0">
+									{item.completed ? (
+										<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />
+									) : (
+										<Circle className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
+									)}
+									<span
+										className={[
+											"text-xs truncate",
+											item.completed ? "text-[var(--ink-muted)] line-through" : "text-[var(--ink)] font-medium",
+										].join(" ")}
+									>
+										{item.title}
+									</span>
+								</span>
+								<ChevronRight className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+							</span>
+						</DenteButton>
+					))}
+				</div>
+			) : null}
+		</div>
 	);
 };

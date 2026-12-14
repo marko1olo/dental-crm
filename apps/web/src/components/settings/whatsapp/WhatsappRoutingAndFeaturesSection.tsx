@@ -1,6 +1,7 @@
 import React from "react";
 import { MessageCircle } from "lucide-react";
 import type { WhatsappStaffRouting } from "../../../hooks/useWhatsappSettings.js";
+import { DenteSwitch } from "../../ui";
 import { MessengerRoutingRules } from "../MessengerRoutingRules.js";
 import {
 	type StaffOption,
@@ -29,16 +30,12 @@ export function WhatsappRoutingAndFeaturesSection({
 	return (
 		<div className="whatsapp-routing-features-section">
 			<div className="form-group form-group-toggle">
-				<label htmlFor="wa-active">Активен</label>
-				<div className="premium-switch">
-					<input
-						id="wa-active"
-						type="checkbox"
-						checked={isActiveDraft}
-						onChange={(e) => onIsActiveChange(e.target.checked)}
-					/>
-					<span className="slider"></span>
-				</div>
+				<DenteSwitch
+					checked={isActiveDraft}
+					onCheckedChange={onIsActiveChange}
+					label="Активен"
+					testId="wa-active-switch"
+				/>
 			</div>
 
 			<fieldset
@@ -49,8 +46,7 @@ export function WhatsappRoutingAndFeaturesSection({
 				{Object.entries(WHATSAPP_FEATURE_LABELS).map(([key, label]) => {
 					const enabled = enabledFeaturesDraft.includes(key);
 					return (
-						<label
-							htmlFor={`wa-feature-${key}`}
+						<div
 							key={key}
 							className={`premium-feature-card ${enabled ? "active" : ""}`}
 						>
@@ -61,16 +57,13 @@ export function WhatsappRoutingAndFeaturesSection({
 								<h4>{label}</h4>
 								<p>Автоматическая отправка</p>
 							</div>
-							<div className="premium-switch">
-								<input
-									id={`wa-feature-${key}`}
-									type="checkbox"
-									checked={enabled}
-									onChange={() => onToggleFeature(key)}
-								/>
-								<span className="slider"></span>
-							</div>
-						</label>
+							<DenteSwitch
+								checked={enabled}
+								onCheckedChange={() => onToggleFeature(key)}
+								ariaLabel={label}
+								testId={`wa-feature-${key}`}
+							/>
+						</div>
 					);
 				})}
 			</fieldset>

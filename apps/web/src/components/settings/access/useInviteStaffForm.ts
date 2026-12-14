@@ -2,7 +2,7 @@ import { type StaffRole } from "@dental/shared";
 import type React from "react";
 import { useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import {
@@ -30,17 +30,11 @@ export function useInviteStaffForm() {
 		setCopied(false);
 		setInviteLink("");
 		try {
-			const staffToken = readDenteStaffToken();
-			const response = await fetch("/api/auth/invites/create", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"x-dente-staff-token": staffToken,
-				},
-				body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
+			const res = await settingsRequestRawResult("POST", "/api/auth/invites/create", {
+				email: inviteEmail.trim(),
+				role: inviteRole,
 			});
-			const raw = await response.text();
-			const outcome = parseInviteCreationPayload(response.status, raw);
+			const outcome = parseInviteCreationPayload(res.status, res.text);
 			if (!outcome.ok) {
 				logger.error("[приглашение] не создано, ответ", outcome.status);
 				showToast(

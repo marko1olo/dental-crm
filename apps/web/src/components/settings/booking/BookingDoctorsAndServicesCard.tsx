@@ -1,5 +1,6 @@
-import { Clock, Stethoscope, Users } from "lucide-react";
+import { Stethoscope } from "lucide-react";
 import React from "react";
+import { DenteCheckbox, DenteSelect } from "../../ui";
 import type { PublicBookingWidgetConfig } from "./bookingConfigTypes";
 
 interface Props {
@@ -18,61 +19,44 @@ export const BookingDoctorsAndServicesCard: React.FC<Props> = ({ config, onChang
 			</div>
 
 			<div className="space-y-3">
-				<label className="flex items-center gap-2.5 text-xs text-[var(--ink)] cursor-pointer">
-					<input
-						type="checkbox"
-						checked={config.onlyDoctorsWithActiveShifts}
-						onChange={(e) => update({ onlyDoctorsWithActiveShifts: e.target.checked })}
-						className="rounded border-[var(--line)] text-teal-600"
-					/>
-					<span>Показывать только врачей с открытыми сменами в расписании</span>
-				</label>
+				<DenteCheckbox
+					checked={config.onlyDoctorsWithActiveShifts}
+					onCheckedChange={(checked) => update({ onlyDoctorsWithActiveShifts: checked })}
+					label="Показывать только врачей с открытыми сменами в расписании"
+				/>
 
-				<label className="flex items-center gap-2.5 text-xs text-[var(--ink)] cursor-pointer">
-					<input
-						type="checkbox"
-						checked={config.showDoctorExperience}
-						onChange={(e) => update({ showDoctorExperience: e.target.checked })}
-						className="rounded border-[var(--line)] text-teal-600"
-					/>
-					<span>Отображать стаж и специализацию врача</span>
-				</label>
+				<DenteCheckbox
+					checked={config.showDoctorExperience}
+					onCheckedChange={(checked) => update({ showDoctorExperience: checked })}
+					label="Отображать стаж и специализацию врача"
+				/>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--line-subtle)]">
-					<div>
-						<label className="block text-xs font-medium text-[var(--muted)] mb-1">
-							Доступные услуги для записи
-						</label>
-						<select
-							value={config.allowedServicesMode}
-							onChange={(e) => {
-								const val = e.target.value;
-								if (val === "consultations_only" || val === "basic_treatments" || val === "all_services") {
-									update({ allowedServicesMode: val });
-								}
-							}}
-							className="w-full h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-						>
-							<option value="consultations_only">Только первичные консультации</option>
-							<option value="basic_treatments">Консультации + гигиена и терапия</option>
-							<option value="all_services">Все услуги прейскуранта</option>
-						</select>
-					</div>
+					<DenteSelect
+						label="Доступные услуги для записи"
+						value={config.allowedServicesMode}
+						onChange={(val) => {
+							if (val === "consultations_only" || val === "basic_treatments" || val === "all_services") {
+								update({ allowedServicesMode: val });
+							}
+						}}
+						options={[
+							{ value: "consultations_only", label: "Только первичные консультации" },
+							{ value: "basic_treatments", label: "Консультации + гигиена и терапия" },
+							{ value: "all_services", label: "Все услуги прейскуранта" },
+						]}
+					/>
 
-					<div>
-						<label className="block text-xs font-medium text-[var(--muted)] mb-1">
-							Длительность слота визита
-						</label>
-						<select
-							value={config.slotDurationMinutes}
-							onChange={(e) => update({ slotDurationMinutes: Number(e.target.value) })}
-							className="w-full h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-						>
-							<option value={30}>30 минут</option>
-							<option value={45}>45 минут</option>
-							<option value={60}>60 минут (1 час)</option>
-						</select>
-					</div>
+					<DenteSelect
+						label="Длительность слота визита"
+						value={String(config.slotDurationMinutes)}
+						onChange={(val) => update({ slotDurationMinutes: Number(val) })}
+						options={[
+							{ value: "30", label: "30 минут" },
+							{ value: "45", label: "45 минут" },
+							{ value: "60", label: "60 минут (1 час)" },
+						]}
+					/>
 				</div>
 			</div>
 		</div>

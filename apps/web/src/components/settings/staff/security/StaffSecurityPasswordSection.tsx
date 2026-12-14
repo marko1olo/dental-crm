@@ -1,9 +1,10 @@
-import { evaluatePasswordEntropy, generateUuidV7, type StaffProfileExtended } from "@dental/shared";
+import { evaluatePasswordEntropy, type StaffProfileExtended } from "@dental/shared";
 import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import React, { useMemo, useState } from "react";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import { settingsRequestRawResult } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 
 interface Props {
 	staffMember: StaffProfileExtended;
@@ -25,14 +26,11 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 		}
 		setIsSaving(true);
 		try {
-			const res = await fetch(`/api/settings/staff/${staffMember.id}/credentials`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ password: passwordDraft }),
-			});
+			const res = await settingsRequestRawResult(
+				"POST",
+				`/api/settings/staff/${encodeURIComponent(staffMember.id)}/credentials`,
+				{ password: passwordDraft },
+			);
 			if (!res.ok) {
 				showToast("Не удалось обновить пароль", "error");
 				return;
@@ -40,7 +38,8 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 			setPasswordDraft("");
 			showToast("Пароль успешно обновлён", "success");
 			onSaved?.();
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[StaffSecurityPasswordSection] Password update failed", err);
 			showToast("Ошибка соединения с сервером", "error");
 		} finally {
 			setIsSaving(false);
@@ -55,12 +54,13 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 			</div>
 			<form onSubmit={handleUpdatePassword} className="space-y-2">
 				<div className="relative">
-					<input
+					<DenteInput
 						type={showPassword ? "text" : "password"}
+						aria-label="Новый надёжный пароль"
 						placeholder="Новый надёжный пароль"
 						value={passwordDraft}
 						onChange={(e) => setPasswordDraft(e.target.value)}
-						className="w-full h-9 px-3 pr-10 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)]"
+						className="pr-10"
 					/>
 					<DenteButton
 						type="button"
@@ -81,7 +81,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 				)}
 				<DenteButton
 					type="submit"
-					variant="primary"
+					variant="secondary"
 					clinicalAutonomy={false}
 					disabled={isSaving || !passwordDraft}
 					className="min-h-[44px] sm:min-h-[36px]"

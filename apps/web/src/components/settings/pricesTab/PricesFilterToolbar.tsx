@@ -9,7 +9,6 @@ import {
 	Sparkles,
 	Tag,
 	UploadCloud,
-	X,
 } from "lucide-react";
 import type React from "react";
 import {
@@ -17,7 +16,7 @@ import {
 	QUICK_CLINICAL_CHIPS,
 } from "../pricelistEditorHelpers";
 import type { PricesFilterToolbarProps } from "./types";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export function PricesFilterToolbar({
 	selectedCategoryFilter,
@@ -76,28 +75,17 @@ export function PricesFilterToolbar({
 			{/* FLEX-WRAP TOOLBAR (never crushes search icon against action buttons) */}
 			<div className="pricelist-monolithic-toolbar min-h-[44px] flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs mb-1 overflow-visible shrink-0 select-none">
 				{/* Left: Canonical Dente Search Input (Zero overlap with search icon!) */}
-				<div className="dente-search-wrap pricelist-search-wrapper flex items-center min-w-[200px] w-full sm:w-auto flex-1 max-w-full sm:max-w-[280px] relative">
-					<Search size={14} className="dente-search-icon" />
-					<input
+				<div className="min-w-[200px] w-full sm:w-auto flex-1 max-w-full sm:max-w-[280px]">
+					<DenteInput
 						type="text"
 						placeholder="Поиск по услугам или коду..."
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
-						className="dente-search-input"
+						onClear={() => onSearchChange("")}
+						leftIcon={<Search size={14} />}
+						aria-label="Поиск по услугам или коду"
+						className="sm:h-9"
 					/>
-					{searchQuery && (
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => onSearchChange("")}
-							className="dente-search-clear !h-6 !min-h-0 !px-1"
-							title="Очистить поиск"
-							aria-label="Очистить поиск"
-						>
-							<X size={13} />
-						</DenteButton>
-					)}
 				</div>
 
 				{/* Right Actions & Codes Menu Group */}

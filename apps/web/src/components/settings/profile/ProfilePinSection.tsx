@@ -2,11 +2,10 @@ import { ShieldCheck } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
-import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
+import { DenteButton, DenteInput } from "../../ui";
 import { parseStaffMutationPayload } from "../settingsInviteRoles";
 
 export const ProfilePinSection: React.FC = () => {
@@ -32,15 +31,11 @@ export const ProfilePinSection: React.FC = () => {
 
 		setPinLoading(true);
 		try {
-			const r = await fetch("/api/auth/user/update-pin", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ oldPin, newPin }),
+			const r = await settingsRequestRawResult("POST", "/api/auth/user/update-pin", {
+				oldPin,
+				newPin,
 			});
-			const outcome = parseStaffMutationPayload(r.status, await r.text());
+			const outcome = parseStaffMutationPayload(r.status, r.text);
 			if (!outcome.ok) {
 				logger.error("[мой профиль] PIN не изменён, ответ", outcome.status);
 				showToast(outcome.message ?? actionFailureToast("PIN-код не изменён", outcome.status), "error");
@@ -71,39 +66,31 @@ export const ProfilePinSection: React.FC = () => {
 			</div>
 
 			<form className="grid grid-cols-1 md:grid-cols-2 gap-4" onSubmit={handleUpdatePin}>
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-semibold text-[var(--muted)]">Новый PIN (4 цифры)</label>
-					<input
-						type="password"
-						value={newPin}
-						onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
-						placeholder="••••"
-						maxLength={4}
-						disabled={pinLoading}
-						className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-center text-lg font-bold tracking-[8px] focus:outline-none focus:border-[var(--teal)] transition-all"
-					/>
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<label className="text-xs font-semibold text-[var(--muted)]">Подтвердите PIN</label>
-					<input
-						type="password"
-						value={confirmPin}
-						onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
-						placeholder="••••"
-						maxLength={4}
-						disabled={pinLoading}
-						className={`w-full px-3.5 py-2.5 rounded-xl border bg-[var(--paper)] text-[var(--ink)] text-center text-lg font-bold tracking-[8px] focus:outline-none transition-all ${
-							confirmPin && newPin !== confirmPin ? "border-red-500 text-red-500" : "border-[var(--line)] focus:border-[var(--primary)]"
-						}`}
-					/>
-					{confirmPin && newPin !== confirmPin && (
-						<span className="text-[11px] text-red-500 font-medium">PIN-коды не совпадают</span>
-					)}
-				</div>
+				<DenteInput
+					type="password"
+					label="Новый PIN (4 цифры)"
+					value={newPin}
+					onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+					placeholder="••••"
+					maxLength={4}
+					disabled={pinLoading}
+					className="text-center text-lg font-bold tracking-[8px]"
+				/>
+				<DenteInput
+					type="password"
+					label="Подтвердите PIN"
+					value={confirmPin}
+					onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
+					placeholder="••••"
+					maxLength={4}
+					disabled={pinLoading}
+					error={confirmPin && newPin !== confirmPin ? "PIN-коды не совпадают" : undefined}
+					className="text-center text-lg font-bold tracking-[8px]"
+				/>
 				<div className="md:col-span-2 pt-2">
 					<DenteButton
 						type="submit"
-						variant="primary"
+						variant="secondary"
 						clinicalAutonomy={false}
 						disabled={pinLoading}
 						leftIcon={<ShieldCheck size={16} />}

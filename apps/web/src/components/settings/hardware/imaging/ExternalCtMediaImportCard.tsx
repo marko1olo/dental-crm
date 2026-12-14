@@ -16,6 +16,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteInput,
 	DenteSelect,
 	DenteStatusBanner,
@@ -328,17 +329,11 @@ export const ExternalCtMediaImportCard: React.FC = () => {
 								</div>
 
 								{scanResult.patientMismatchWarning ? (
-									<label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer min-h-[36px] max-md:min-h-[44px]">
-										<input
-											type="checkbox"
-											checked={confirmMismatch}
-											onChange={(e) => setConfirmMismatch(e.target.checked)}
-											className="w-4 h-4 accent-[var(--primary)] rounded"
-										/>
-										<span>
-											Подтверждаю перенос исследования в выбранную карту пациента
-										</span>
-									</label>
+									<DenteCheckbox
+										checked={confirmMismatch}
+										onCheckedChange={setConfirmMismatch}
+										label="Подтверждаю перенос исследования в выбранную карту пациента"
+									/>
 								) : null}
 							</>
 						) : null}

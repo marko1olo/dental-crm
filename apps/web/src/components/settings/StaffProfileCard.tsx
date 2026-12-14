@@ -1,9 +1,10 @@
 import type { ClinicBranch, StaffProfileExtended } from "@dental/shared";
 import React, { useState } from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 import { StaffProfileContent } from "./staff/profile/StaffProfileContent";
 import { StaffProfileFooter } from "./staff/profile/StaffProfileFooter";
-import { StaffProfileHeader } from "./staff/profile/StaffProfileHeader";
+import { StaffProfileHeaderActions } from "./staff/profile/StaffProfileHeader";
 import { useStaffProfileForm } from "./staff/profile/useStaffProfileForm";
 import "./staffProfile.css";
 
@@ -30,34 +31,57 @@ export const StaffProfileCard: React.FC<StaffProfileCardProps> = ({
 
 	const form = useStaffProfileForm(staffMember, onSaved, onClose);
 
-	if (!isOpen) return null;
-
 	return (
-		<div className="staff-profile-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs">
-			<div className="staff-profile-modal-surface bg-[var(--paper-card)] border border-[var(--line)] rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92dvh] flex flex-col overflow-hidden">
-				<StaffProfileHeader
-					staffMember={staffMember}
-					fullName={form.fullName}
-					color={form.color}
-					setColor={form.setColor}
-					onClose={onClose}
-					activeTabMobile={activeTabMobile}
-					setActiveTabMobile={setActiveTabMobile}
-				/>
-
-				<StaffProfileContent
-					form={form}
-					staffMember={staffMember}
-					callerRole={callerRole}
-					clinicsList={clinicsList}
-					chairsList={chairsList}
-					activeTabMobile={activeTabMobile}
-					onOpenFinanceCommissions={onClose}
-				/>
-
-				<StaffProfileFooter onClose={onClose} onSave={form.handleSave} isSaving={form.isSaving} />
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title={form.fullName || "Сотрудник"}
+			subtitle="Расширенная карточка сотрудника"
+			size="xl"
+			testId="staff-profile-card-modal"
+			headerActions={<StaffProfileHeaderActions color={form.color} setColor={form.setColor} />}
+			footer={<StaffProfileFooter onClose={onClose} onSave={form.handleSave} isSaving={form.isSaving} />}
+		>
+			<div className="flex md:hidden border-b border-[var(--line)] pb-2 gap-1 mb-2">
+				<DenteButton
+					type="button"
+					variant={activeTabMobile === "requisites" ? "secondary" : "ghost"}
+					size="sm"
+					onClick={() => setActiveTabMobile("requisites")}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "requisites" ? "bg-[var(--primary-soft)] text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
+				>
+					Данные
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant={activeTabMobile === "payroll" ? "secondary" : "ghost"}
+					size="sm"
+					onClick={() => setActiveTabMobile("payroll")}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "payroll" ? "bg-[var(--primary-soft)] text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
+				>
+					Оплата
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant={activeTabMobile === "security" ? "secondary" : "ghost"}
+					size="sm"
+					onClick={() => setActiveTabMobile("security")}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "security" ? "bg-[var(--primary-soft)] text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
+				>
+					Доступ
+				</DenteButton>
 			</div>
-		</div>
+
+			<StaffProfileContent
+				form={form}
+				staffMember={staffMember}
+				callerRole={callerRole}
+				clinicsList={clinicsList}
+				chairsList={chairsList}
+				activeTabMobile={activeTabMobile}
+				onOpenFinanceCommissions={onClose}
+			/>
+		</ResponsiveModalSurface>
 	);
 };
 

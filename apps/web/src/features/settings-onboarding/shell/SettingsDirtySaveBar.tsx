@@ -5,6 +5,7 @@ import { DenteButton } from "../../../components/ui/index.js";
 export interface SettingsDirtySaveBarProps {
 	readonly dirtyCount: number;
 	readonly isSaving: boolean;
+	readonly saveError?: string | null | undefined;
 	readonly onSave: () => void | Promise<void>;
 	readonly onDiscard: () => void;
 }
@@ -12,6 +13,7 @@ export interface SettingsDirtySaveBarProps {
 export const SettingsDirtySaveBar: React.FC<SettingsDirtySaveBarProps> = ({
 	dirtyCount,
 	isSaving,
+	saveError,
 	onSave,
 	onDiscard,
 }) => {
@@ -40,14 +42,25 @@ export const SettingsDirtySaveBar: React.FC<SettingsDirtySaveBarProps> = ({
 			data-testid="settings-dirty-save-bar"
 			className="sticky bottom-3 z-30 mt-4 rounded-2xl border border-[var(--line-strong)] bg-[var(--paper-strong)] shadow-lg px-4 py-2.5 min-h-[56px] max-md:min-h-[64px] flex flex-wrap items-center justify-between gap-3"
 		>
-			<div className="flex items-center gap-2 min-w-0">
-				<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" aria-hidden="true" />
-				<span className="text-sm font-medium text-[var(--ink)]">
-					Несохранённые изменения: {dirtyCount}
-				</span>
-				<span className="hidden sm:inline text-xs text-[var(--ink-muted)]">
-					Ctrl+S для быстрого сохранения
-				</span>
+			<div className="flex flex-col gap-0.5 min-w-0">
+				<div className="flex items-center gap-2 min-w-0">
+					<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" aria-hidden="true" />
+					<span className="text-sm font-medium text-[var(--ink)]">
+						Несохранённые изменения: {dirtyCount}
+					</span>
+					<span className="hidden sm:inline text-xs text-[var(--ink-muted)]">
+						Ctrl+S для быстрого сохранения
+					</span>
+				</div>
+				{saveError ? (
+					<span
+						role="alert"
+						data-testid="settings-dirty-save-error"
+						className="text-xs font-medium text-[var(--bad-fg)] pl-4"
+					>
+						{saveError}
+					</span>
+				) : null}
 			</div>
 
 			<div className="flex items-center gap-2.5 shrink-0 max-md:w-full max-md:justify-end">

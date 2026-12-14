@@ -42,15 +42,21 @@ describe("chairPersistService (6G)", () => {
 		await persistChairDetails(
 			"chair-1",
 			{ name: "Кабинет 1", isActive: false, hasMicroscope: true },
-			(extra) => ({ ...extra, "x-dente-admin-secret": "sec-123" }),
+			(extra) => ({
+				...extra,
+				Authorization: "Bearer staff-token-123",
+				"x-dente-admin-secret": "sec-123",
+			}),
 		);
 
 		assert.equal(capturedUrl, "/api/settings/chairs/chair-1");
 		assert.equal(capturedInit?.method, "PUT");
-		assert.deepEqual(capturedInit?.headers, {
-			"Content-Type": "application/json",
-			"x-dente-admin-secret": "sec-123",
-		});
+		const headers = new Headers(capturedInit?.headers);
+		assert.equal(headers.get("Content-Type"), "application/json");
+		assert.equal(headers.get("Authorization"), "Bearer staff-token-123");
+		assert.equal(headers.has("x-dente-admin-secret"), false);
+		const idempotencyKey = headers.get("Idempotency-Key") ?? "";
+		assert.ok(idempotencyKey.length >= 32);
 		const parsedBody = JSON.parse(String(capturedInit?.body));
 		assert.equal(parsedBody.name, "Кабинет 1");
 		assert.equal(parsedBody.active, false);
@@ -114,10 +120,10 @@ describe("chairPersistService (6G)", () => {
 		try {
 			await assert.rejects(
 				() => persistChairDetails("chair-502", { room: "Каб. 202" }),
-				/Не удалось сохранить параметры кресла \(502\)/,
+				/Не удалось сохранить параметры кресла \(HTTP 502\)/,
 			);
 			assert.ok(
-				warnCalls.some((m) => m.includes("Failed to read chair error response body")),
+				warnCalls.some((m) => m.includes("Failed to read error response body")),
 				"Expected explicit clientLogger.warn when res.text() rejects",
 			);
 			assert.ok(

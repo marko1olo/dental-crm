@@ -7,12 +7,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
-import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders, getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { showToast } from "../../GlobalToast";
-import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
 import {
 	isDoctorLikeRole,
 	parseCommissionInput,
@@ -29,17 +28,14 @@ export function useStaffCommissionsState() {
 	const authRef = useRef(appLogic?.auth);
 	authRef.current = appLogic?.auth;
 
-	const dashboardUnknown = (appLogic as { dashboard?: unknown } | null)?.dashboard;
-	const clinicSettings =
-		dashboardUnknown &&
-		typeof dashboardUnknown === "object" &&
-		dashboardUnknown !== null &&
-		"clinicSettings" in dashboardUnknown
-			? (dashboardUnknown as { clinicSettings?: { staff?: StaffMemberLite[] } }).clinicSettings
-			: undefined;
-	const staff: StaffMemberLite[] = Array.isArray(clinicSettings?.staff)
-		? clinicSettings?.staff
-		: [];
+	const dashboardUnknown = isPlainRecord(appLogic) ? Reflect.get(appLogic, "dashboard") : undefined;
+	const clinicSettings = isPlainRecord(dashboardUnknown)
+		? Reflect.get(dashboardUnknown, "clinicSettings")
+		: undefined;
+	const rawStaff = isPlainRecord(clinicSettings)
+		? Reflect.get(clinicSettings, "staff")
+		: undefined;
+	const staff: StaffMemberLite[] = Array.isArray(rawStaff) ? rawStaff : [];
 
 	const staffNameById = useMemo(() => {
 		const map = new Map<string, string>();
@@ -79,59 +75,36 @@ export function useStaffCommissionsState() {
 	const loadRates = useCallback(async () => {
 		setLoad({ kind: "loading" });
 		try {
-			const response = await fetch("/api/settings/staff/commissions", {
-				method: "GET",
-				headers: getDenteAuthHeaders(),
-			});
-			let payload: unknown = null;
-			try {
-				payload = unwrapApiEnvelope(await response.json());
-			} catch (err) {
-				const errStatus =
-					typeof err === "object" &&
-					err !== null &&
-					"status" in err &&
-					typeof err.status === "number"
-						? err.status
-						: response.status;
-				clientLogger.warn("[useStaffCommissionsState] JSON parse failed", {
-					status: response.status,
-					error: String(err),
-				});
-				showToast(
-					actionFailureToast("Ошибка ответа сервера", errStatus),
-					"error",
-				);
-			}
-
-			if (!response.ok) {
+			const res = await settingsRequestRawResult("GET", "/api/settings/staff/commissions");
+			if (!res.ok) {
 				const msg =
-					serverMessageOf(payload) ??
-					(response.status === 401 || response.status === 403
+					serverMessageOf(res.data) ??
+					(res.status === 401 || res.status === 403
 						? "Нет прав смотреть ставки врачей: войдите как администратор клиники."
-						: `Ставки не загружены (ответ ${response.status}).`);
+						: `Ставки не загружены (ответ ${res.status}).`);
 				setLoad({ kind: "failed", message: msg });
 				return;
 			}
-			const body = payload as { commissions?: unknown };
-			const list = Array.isArray(body.commissions) ? body.commissions : [];
+			const list = isPlainRecord(res.data) && Array.isArray(res.data.commissions)
+				? res.data.commissions
+				: [];
 			const rates: CommissionRate[] = [];
 			for (const row of list) {
-				if (!row || typeof row !== "object") continue;
-				const r = row as Record<string, unknown>;
-				const userId = typeof r.userId === "string" ? r.userId : "";
-				const commissionPct = String(r.commissionPct ?? "");
+				if (!isPlainRecord(row)) continue;
+				const userId = typeof row.userId === "string" ? row.userId : "";
+				const commissionPct = String(row.commissionPct ?? "");
 				if (!userId || !commissionPct) continue;
 				rates.push({
 					userId,
 					commissionPct,
-					materialCostDeductionPct: String(r.materialCostDeductionPct ?? "0"),
-					labCostDeductionPct: String(r.labCostDeductionPct ?? "100"),
-					effectiveFrom: String(r.effectiveFrom ?? ""),
+					materialCostDeductionPct: String(row.materialCostDeductionPct ?? "0"),
+					labCostDeductionPct: String(row.labCostDeductionPct ?? "100"),
+					effectiveFrom: String(row.effectiveFrom ?? ""),
 				});
 			}
 			setLoad({ kind: "ready", rates });
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useStaffCommissionsState] Failed to load rates", err);
 			setLoad({
 				kind: "failed",
 				message: "Ставки не загружены: нет связи с программой клиники.",
@@ -174,43 +147,20 @@ export function useStaffCommissionsState() {
 		const name = staffNameById.get(userId) ?? "врача";
 		setSave({ kind: "saving", userId });
 		try {
-			const response = await fetch(`/api/settings/staff/${userId}/commission`, {
-				method: "PUT",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			const res = await settingsRequestRawResult(
+				"PUT",
+				`/api/settings/staff/${encodeURIComponent(userId)}/commission`,
+				{
 					commissionPct: pct,
 					materialCostDeductionPct: matPct,
 					labCostDeductionPct: labPct,
-				}),
-			});
-			let payload: unknown = null;
-			try {
-				payload = unwrapApiEnvelope(await response.json());
-			} catch (err) {
-				const errStatus =
-					typeof err === "object" &&
-					err !== null &&
-					"status" in err &&
-					typeof err.status === "number"
-						? err.status
-						: response.status;
-				clientLogger.warn("[useStaffCommissionsState] JSON parse failed", {
-					status: response.status,
-					error: String(err),
-				});
-				showToast(
-					actionFailureToast("Ошибка ответа сервера", errStatus),
-					"error",
-				);
-			}
+				},
+			);
 
-			if (!response.ok) {
+			if (!res.ok) {
 				const msg =
-					serverMessageOf(payload) ??
-					actionFailureToast(`Ставка «${name}» не сохранена`, response.status);
+					serverMessageOf(res.data) ??
+					actionFailureToast(`Ставка «${name}» не сохранена`, res.status);
 				setSave({ kind: "failed", message: msg });
 				showToast(msg, "error");
 				return;
@@ -223,7 +173,8 @@ export function useStaffCommissionsState() {
 			setDraft("");
 			setSave({ kind: "idle" });
 			await loadRates();
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useStaffCommissionsState] Failed to save rate", err);
 			const msg = actionFailureToast(`Ставка «${name}» не сохранена`, null);
 			setSave({ kind: "failed", message: msg });
 			showToast(msg, "error");

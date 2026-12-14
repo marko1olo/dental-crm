@@ -99,31 +99,33 @@ export const ClinicLaunchStep1Profile: React.FC<ClinicLaunchStep1ProfileProps> =
 					{SCALE_CARDS.map((card) => {
 						const active = scaleMode === card.id;
 						return (
-							<button
+							<DenteButton
 								key={card.id}
 								type="button"
+								variant="secondary"
 								role="radio"
 								aria-checked={active}
+								multiline={true}
 								data-testid={`launch-scale-${card.id}`}
 								onClick={() => onChangeScaleMode(card.id)}
 								className={[
-									"text-left rounded-xl border p-3 transition-colors cursor-pointer flex flex-col gap-1.5 min-w-0",
+									"h-auto min-h-[44px] w-full text-left rounded-xl p-3 flex-col items-start justify-start gap-1.5 min-w-0",
 									active
 										? "border-[var(--primary)] bg-[var(--teal-surface)]/45 text-[var(--ink)]"
-										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]",
+										: "bg-[var(--paper)] text-[var(--ink)]",
 								].join(" ")}
 							>
-								<div className="flex items-center justify-between gap-2 w-full">
+								<span className="flex items-center justify-between gap-2 w-full">
 									<span className="inline-flex items-center gap-1.5 text-sm font-semibold">
 										{renderScaleIcon(card.icon)}
 										<span>{card.title}</span>
 									</span>
 									<DenteBadge tone={active ? "accent" : "neutral"}>{card.badge}</DenteBadge>
-								</div>
-								<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+								</span>
+								<span className="block mt-1.5 text-xs font-normal text-[var(--ink-muted)] leading-relaxed">
 									{card.description}
-								</p>
-							</button>
+								</span>
+							</DenteButton>
 						);
 					})}
 				</div>

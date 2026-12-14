@@ -399,10 +399,10 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 									key={skill.id ?? skill.slug}
 									data-testid={`ai-skill-card-${skill.slug}`}
 									className={[
-										"p-3.5 rounded-xl border flex flex-col justify-between gap-3 transition-colors",
+										"p-3.5 rounded-xl flex flex-col justify-between gap-3 transition-colors",
 										skill.isEnabled
-											? "border-[var(--primary)]/45 bg-[var(--teal-surface,var(--paper-soft))]"
-											: "border-[var(--line)] bg-[var(--paper-soft)]",
+											? "bg-[var(--teal-surface,var(--paper-soft))]"
+											: "bg-[var(--paper-soft)]",
 									].join(" ")}
 								>
 									<div className="space-y-1.5">
@@ -473,7 +473,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 					</div>
 
 					{showRuleForm ? (
-						<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5 space-y-2.5">
+						<div className="rounded-xl bg-[var(--paper-soft)] p-3.5 space-y-2.5">
 							<DenteInput
 								value={newRuleTitle}
 								onChange={(e) => setNewRuleTitle(e.target.value)}
@@ -519,7 +519,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 							{rules.map((rule) => (
 								<div
 									key={rule.id ?? `${rule.layer}:${rule.title}`}
-									className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+									className="p-3 rounded-xl bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
 								>
 									<div className="space-y-1 min-w-0">
 										<div className="flex flex-wrap items-center gap-2">
@@ -629,7 +629,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 			</div>
 
 			{showTaskForm ? (
-				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5 space-y-2.5">
+				<div className="rounded-xl bg-[var(--paper-soft)] p-3.5 space-y-2.5">
 					<DenteInput
 						value={newTaskTitle}
 						onChange={(e) => setNewTaskTitle(e.target.value)}
@@ -696,7 +696,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 						<div
 							key={task.id}
 							data-testid={`ai-scheduled-task-${task.id}`}
-							className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+							className="p-3.5 rounded-xl bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
 						>
 							<div className="space-y-1 flex-1 min-w-0">
 								<div className="flex flex-wrap items-center gap-2">

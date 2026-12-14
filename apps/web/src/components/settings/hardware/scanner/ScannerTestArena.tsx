@@ -1,6 +1,6 @@
 import React from "react";
 import { CornerDownLeft, Scan, Tag } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import { CLINICAL_SAMPLES } from "./scannerConstants.js";
 
 interface Props {
@@ -38,34 +38,23 @@ export const ScannerTestArena: React.FC<Props> = ({
 			</label>
 
 			<div style={{ display: "flex", gap: "8px" }}>
-				<div style={{ position: "relative", flex: 1 }}>
-					<input
+				<div style={{ flex: 1 }}>
+					<DenteInput
 						type="text"
-						className="hw-field-input"
 						value={inputCode}
 						onChange={(e) => onInputCodeChange(e.target.value)}
 						onKeyDown={handleKeyDown}
 						placeholder="Сканируйте штрихкод или DataMatrix сканером..."
-						style={{ paddingRight: "36px" }}
+						rightSlot={<Scan size={16} className="text-[var(--muted)]" />}
 						data-testid="scanner-test-input"
-					/>
-					<Scan
-						size={16}
-						style={{
-							position: "absolute",
-							right: "10px",
-							top: "50%",
-							transform: "translateY(-50%)",
-							color: "var(--muted)",
-						}}
 					/>
 				</div>
 
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					size="sm"
-					className="hw-btn-compact primary"
+					className="hw-btn-compact"
 					onClick={() => onExecuteScan(inputCode)}
 					data-testid="scanner-btn-test"
 					leftIcon={<CornerDownLeft size={13} />}

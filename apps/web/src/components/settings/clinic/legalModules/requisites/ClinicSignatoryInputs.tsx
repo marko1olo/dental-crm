@@ -1,5 +1,6 @@
 import { UserCheck } from "lucide-react";
 import React from "react";
+import { DenteInput } from "../../../../ui";
 import type {
 	ClinicProfileDraft,
 	UpdateClinicProfileDraftFn,
@@ -33,25 +34,23 @@ export function ClinicSignatoryInputs({
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink)]">
-					<span>ФИО подписанта</span>
-					<input
-						type="text" placeholder="Иванов Михаил Сергеевич" value={signatoryName}
-						onChange={(e) => updateClinicProfileDraft("signatoryName", e.target.value)}
-						className="w-full px-3 py-2 rounded-lg border border-[var(--line)] text-sm bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-					/>
-					<small className="text-xs text-[var(--muted)]">Выводится в блоке «Исполнитель» договоров</small>
-				</label>
+				<DenteInput
+					type="text"
+					label="ФИО подписанта"
+					placeholder="Иванов Михаил Сергеевич"
+					value={signatoryName}
+					onChange={(e) => updateClinicProfileDraft("signatoryName", e.target.value)}
+					hint="Выводится в блоке «Исполнитель» договоров"
+				/>
 
-				<label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink)]">
-					<span>Должность подписанта</span>
-					<input
-						type="text" placeholder={isIp ? "Индивидуальный предприниматель" : "Генеральный директор"}
-						value={signatoryTitle} onChange={(e) => updateClinicProfileDraft("signatoryTitle", e.target.value)}
-						className="w-full px-3 py-2 rounded-lg border border-[var(--line)] text-sm bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-					/>
-					<small className="text-xs text-[var(--muted)]">Действует на основании Устава или листа записи ЕГРИП</small>
-				</label>
+				<DenteInput
+					type="text"
+					label="Должность подписанта"
+					placeholder={isIp ? "Индивидуальный предприниматель" : "Генеральный директор"}
+					value={signatoryTitle}
+					onChange={(e) => updateClinicProfileDraft("signatoryTitle", e.target.value)}
+					hint="Действует на основании Устава или листа записи ЕГРИП"
+				/>
 			</div>
 		</div>
 	);

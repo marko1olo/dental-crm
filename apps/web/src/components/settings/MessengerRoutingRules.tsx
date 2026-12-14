@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteSelect } from "../ui";
 
 interface RoutingRule {
 	intent: string;
@@ -124,18 +124,19 @@ export function MessengerRoutingRules({
 		<div className="messenger-routing-rules">
 			<div className="routing-default-row">
 				<label htmlFor="routing-default-user">По умолчанию</label>
-				<select
+				<DenteSelect
 					id="routing-default-user"
 					value={routing.defaultUserId ?? ""}
-					onChange={(e) => setDefaultUser(e.target.value || null)}
-				>
-					<option value="">— Не назначен —</option>
-					{staffOptions.map((s) => (
-						<option key={s.id} value={s.id}>
-							{formatStaffLabel(s)}
-						</option>
-					))}
-				</select>
+					onChange={(val) => setDefaultUser(val || null)}
+					ariaLabel="Сотрудник по умолчанию"
+					options={[
+						{ value: "", label: "— Не назначен —" },
+						...staffOptions.map((s) => ({
+							value: s.id,
+							label: formatStaffLabel(s),
+						})),
+					]}
+				/>
 			</div>
 
 			{routing.rules
@@ -146,32 +147,28 @@ export function MessengerRoutingRules({
 				}))
 				.map(({ rule, i, ruleId }) => (
 					<div key={ruleId} className="routing-rule-row">
-						<select
+						<DenteSelect
 							value={rule.intent}
-							onChange={(e) => updateRule(i, { intent: e.target.value })}
-							aria-label={`Тип запроса ${i + 1}`}
-						>
-							{INTENTS.map((intent) => (
-								<option key={intent} value={intent}>
-									{INTENT_LABELS[intent]}
-								</option>
-							))}
-						</select>
+							onChange={(val) => updateRule(i, { intent: val })}
+							ariaLabel={`Тип запроса ${i + 1}`}
+							options={INTENTS.map((intent) => ({
+								value: intent,
+								label: INTENT_LABELS[intent] ?? intent,
+							}))}
+						/>
 						<span className="routing-arrow">→</span>
-						<select
+						<DenteSelect
 							value={rule.assignToUserId ?? ""}
-							onChange={(e) =>
-								updateRule(i, { assignToUserId: e.target.value || null })
-							}
-							aria-label={`Назначить сотруднику ${i + 1}`}
-						>
-							<option value="">— Не назначен —</option>
-							{staffOptions.map((s) => (
-								<option key={s.id} value={s.id}>
-									{formatStaffLabel(s)}
-								</option>
-							))}
-						</select>
+							onChange={(val) => updateRule(i, { assignToUserId: val || null })}
+							ariaLabel={`Назначить сотруднику ${i + 1}`}
+							options={[
+								{ value: "", label: "— Не назначен —" },
+								...staffOptions.map((s) => ({
+									value: s.id,
+									label: formatStaffLabel(s),
+								})),
+							]}
+						/>
 						<DenteButton
 							type="button"
 							variant="ghost"

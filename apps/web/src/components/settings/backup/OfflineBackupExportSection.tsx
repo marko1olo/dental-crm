@@ -8,7 +8,7 @@ import {
 	HardDrive,
 } from "lucide-react";
 import type { ExportBackupResult } from "../../../services/offline/offlineBackupService";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface OfflineBackupExportSectionProps {
 	readonly exportPassphrase: string;
@@ -113,22 +113,13 @@ export const OfflineBackupExportSection: React.FC<
 						Пароль защиты архива (необязательно)
 					</label>
 					<div style={{ position: "relative" }}>
-						<input
+						<DenteInput
 							type={showExportPassphrase ? "text" : "password"}
+							aria-label="Пароль защиты архива"
 							value={exportPassphrase}
 							onChange={(e) => setExportPassphrase(e.target.value)}
 							placeholder="По умолчанию — защищенный ключ клиники"
-							style={{
-								width: "100%",
-								minHeight: "38px",
-								padding: "6px 38px 6px 12px",
-								borderRadius: "8px",
-								border: "1px solid var(--line)",
-								background: "var(--paper-soft)",
-								color: "var(--ink)",
-								fontSize: "12.5px",
-								boxSizing: "border-box",
-							}}
+							className="pr-10"
 						/>
 						<DenteButton
 							type="button"
@@ -148,33 +139,12 @@ export const OfflineBackupExportSection: React.FC<
 				</div>
 
 				<div>
-					<label
-						style={{
-							display: "block",
-							fontSize: "12px",
-							fontWeight: "600",
-							marginBottom: "4px",
-							color: "var(--ink)",
-						}}
-					>
-						Заметка / метка смены архива
-					</label>
-					<input
+					<DenteInput
 						type="text"
+						label="Заметка / метка смены архива"
 						value={exportNotes}
 						onChange={(e) => setExportNotes(e.target.value)}
 						placeholder="Например: Копия перед закрытием смены"
-						style={{
-							width: "100%",
-							minHeight: "38px",
-							padding: "6px 12px",
-							borderRadius: "8px",
-							border: "1px solid var(--line)",
-							background: "var(--paper-soft)",
-							color: "var(--ink)",
-							fontSize: "12.5px",
-							boxSizing: "border-box",
-						}}
 					/>
 				</div>
 

@@ -17,6 +17,7 @@ import type {
 	MigrationOpeningBalancesPolicy,
 } from "@dental/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	type BundleQuarantineResolutionInput,
 	type DetectedLocalCrmSummary,
@@ -99,7 +100,7 @@ export function useMigrationWizardController() {
 		try {
 			setDetectedLocalCrms(await runLocalDiscoveryApi());
 		} catch (err: unknown) {
-			console.warn("[MigrationWizard] Local CRM discovery failed:", err);
+			clientLogger.warn("[MigrationWizard] Local CRM discovery failed:", err);
 			setErrorMessage(
 				err instanceof Error
 					? err.message
@@ -134,7 +135,7 @@ export function useMigrationWizardController() {
 				.text();
 			setFilePreviewHead(headText);
 		} catch (err: unknown) {
-			console.warn("[MigrationWizard] File slice preview failed:", err);
+			clientLogger.warn("[MigrationWizard] File slice preview failed:", err);
 			setFilePreviewHead("");
 		}
 	}, []);
@@ -181,7 +182,7 @@ export function useMigrationWizardController() {
 					setStep("autopilot");
 				}
 			} catch (err: unknown) {
-				console.warn("[MigrationWizard] Upload & probe failed:", err);
+				clientLogger.warn("[MigrationWizard] Upload & probe failed:", err);
 				setErrorMessage(
 					err instanceof Error
 						? err.message
@@ -232,7 +233,7 @@ export function useMigrationWizardController() {
 					setStep("autopilot");
 				}
 			} catch (err: unknown) {
-				console.warn("[MigrationWizard] Clarify failed:", err);
+				clientLogger.warn("[MigrationWizard] Clarify failed:", err);
 				setErrorMessage(
 					err instanceof Error
 						? err.message
@@ -269,7 +270,7 @@ export function useMigrationWizardController() {
 				setStep("autopilot");
 				setNoticeMessage("Настройка полей сохранена.");
 			} catch (err: unknown) {
-				console.warn("[MigrationWizard] Save expert spec failed:", err);
+				clientLogger.warn("[MigrationWizard] Save expert spec failed:", err);
 				setErrorMessage(
 					err instanceof Error
 						? err.message
@@ -296,7 +297,7 @@ export function useMigrationWizardController() {
 				setQuarantineOpenCount(data.openCount);
 				setQuarantineCursor(data.nextCursor);
 			} catch (err: unknown) {
-				console.warn("[MigrationWizard] Quarantine load failed:", err);
+				clientLogger.warn("[MigrationWizard] Quarantine load failed:", err);
 			}
 		},
 		[bundleDetail?.bundle.id, probeData?.bundle.id],
@@ -338,7 +339,7 @@ export function useMigrationWizardController() {
 				await loadBundleQuarantine(bundleId);
 				setStep("report");
 			} catch (err: unknown) {
-				console.warn("[MigrationWizard] Bundle execute failed:", err);
+				clientLogger.warn("[MigrationWizard] Bundle execute failed:", err);
 				setErrorMessage(
 					err instanceof Error
 						? err.message
@@ -376,7 +377,7 @@ export function useMigrationWizardController() {
 					`Обработано записей: ${resolution.resolvedCount}. Осталось на разбор: ${resolution.remainingOpenCount}.`,
 				);
 			} catch (err: unknown) {
-				console.warn("[MigrationWizard] Quarantine resolve failed:", err);
+				clientLogger.warn("[MigrationWizard] Quarantine resolve failed:", err);
 				setErrorMessage(
 					err instanceof Error
 						? err.message
@@ -407,7 +408,7 @@ export function useMigrationWizardController() {
 			setSelectedFiles([]);
 			setNoticeMessage("Перенос полностью отменён.");
 		} catch (err: unknown) {
-			console.warn("[MigrationWizard] Bundle rollback failed:", err);
+			clientLogger.warn("[MigrationWizard] Bundle rollback failed:", err);
 			setErrorMessage(
 				err instanceof Error
 					? err.message
@@ -425,7 +426,7 @@ export function useMigrationWizardController() {
 		try {
 			await openPrintableActApi(bundleId);
 		} catch (err: unknown) {
-			console.warn("[MigrationWizard] Open printable act failed:", err);
+			clientLogger.warn("[MigrationWizard] Open printable act failed:", err);
 			setErrorMessage(
 				err instanceof Error
 					? err.message

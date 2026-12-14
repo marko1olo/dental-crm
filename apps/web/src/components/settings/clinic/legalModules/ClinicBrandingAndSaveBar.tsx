@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronDown, ExternalLink, ShieldCheck } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import type {
 	ClinicProfileDraft,
 	UpdateClinicProfileDraftFn,
@@ -29,26 +29,22 @@ export const ClinicBrandingAndSaveBar: React.FC<ClinicBrandingAndSaveBarProps> =
 					<ChevronDown size={14} className="settings-advanced-chevron shrink-0" />
 				</summary>
 				<div className="clinic-profile-form-grid settings-advanced-form">
-					<label>
-						URL логотипа клиники
-						<input
-							type="text"
-							placeholder="https://... или data:image/png;base64,..."
-							value={typeof clinicProfileDraft.logoUrl === "string" ? clinicProfileDraft.logoUrl : ""}
-							data-testid="input-clinic-logo-url"
-							onChange={(e) => updateClinicProfileDraft("logoUrl", e.target.value)}
-						/>
-					</label>
-					<label>
-						URL печати / факсимиле
-						<input
-							type="text"
-							placeholder="https://... или data:image/png;base64,..."
-							value={typeof clinicProfileDraft.stampUrl === "string" ? clinicProfileDraft.stampUrl : ""}
-							data-testid="input-clinic-stamp-url"
-							onChange={(e) => updateClinicProfileDraft("stampUrl", e.target.value)}
-						/>
-					</label>
+					<DenteInput
+						type="text"
+						label="URL логотипа клиники"
+						placeholder="https://... или data:image/png;base64,..."
+						value={typeof clinicProfileDraft.logoUrl === "string" ? clinicProfileDraft.logoUrl : ""}
+						data-testid="input-clinic-logo-url"
+						onChange={(e) => updateClinicProfileDraft("logoUrl", e.target.value)}
+					/>
+					<DenteInput
+						type="text"
+						label="URL печати / факсимиле"
+						placeholder="https://... или data:image/png;base64,..."
+						value={typeof clinicProfileDraft.stampUrl === "string" ? clinicProfileDraft.stampUrl : ""}
+						data-testid="input-clinic-stamp-url"
+						onChange={(e) => updateClinicProfileDraft("stampUrl", e.target.value)}
+					/>
 					<div className="form-span-2 flex items-center justify-between pt-2">
 						<a
 							href="/#lounge-display"
@@ -72,7 +68,7 @@ export const ClinicBrandingAndSaveBar: React.FC<ClinicBrandingAndSaveBarProps> =
 							: "Изменения вступают в силу в договорах и чеках после сохранения"}
 				</span>
 				<DenteButton
-					variant="primary"
+					variant="secondary"
 					clinicalAutonomy={false}
 					type="button"
 					data-testid="btn-save-clinic-profile"

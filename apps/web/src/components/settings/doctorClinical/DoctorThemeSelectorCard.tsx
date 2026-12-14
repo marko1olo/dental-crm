@@ -2,6 +2,7 @@ import { Check, Palette } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
 import { useThemeStore } from "../../../store/themeStore";
+import { DenteButton } from "../../ui";
 import { THEME_OPTIONS } from "../doctorClinicalPreferencesConstants";
 
 export function DoctorThemeSelectorCard() {
@@ -23,49 +24,55 @@ export function DoctorThemeSelectorCard() {
 				{THEME_OPTIONS.map((theme) => {
 					const isCurrent = themeMode === theme.mode;
 					return (
-						<button
+						<DenteButton
 							key={theme.mode}
 							type="button"
+							variant="secondary"
+							multiline
 							onClick={() => {
 								setThemeMode(theme.mode);
 								showToast(`Тема «${theme.title}» активирована`, "success");
 							}}
-							className={`p-3 rounded-xl border text-left flex flex-col items-stretch justify-between gap-1.5 min-h-[44px] cursor-pointer transition-colors ${
+							className={`p-3 h-auto rounded-xl border text-left min-h-[44px] ${
 								isCurrent
-									? "bg-[var(--paper-card)] border-[var(--primary)] shadow-xs"
-									: "bg-[var(--paper-card)] border-[var(--line)] hover:border-[var(--line-strong)]"
+									? "border-[var(--primary)] shadow-xs"
+									: "border-[var(--line)] hover:border-[var(--line-strong)]"
 							}`}
 						>
-							<div className="flex items-center justify-between gap-1 w-full">
-								<span className="text-xs font-bold text-[var(--ink)]">{theme.title}</span>
-								{isCurrent && (
-									<span className="w-4 h-4 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
-										<Check size={10} className="stroke-[3]" />
-									</span>
-								)}
-							</div>
-							<div className="flex items-center gap-1 my-0.5 w-full">
-								<div
-									className="w-4 h-4 rounded-full border border-[var(--line)] shrink-0"
-									style={{ backgroundColor: theme.previewColors[0] }}
-									title="Фон"
-								/>
-								<div
-									className="w-4 h-4 rounded-full border border-[var(--line)] shrink-0"
-									style={{ backgroundColor: theme.previewColors[1] }}
-									title="Карточка"
-								/>
-								<div
-									className="w-4 h-4 rounded-full shrink-0"
-									style={{ backgroundColor: theme.previewColors[2] }}
-									title="Акцент"
-								/>
-								<span className="text-xs text-[var(--ink-muted)] ml-auto font-medium">
-									{theme.badge}
+							<span className="flex flex-col items-stretch justify-between gap-1.5 w-full">
+								<span className="flex items-center justify-between gap-1 w-full">
+									<span className="text-xs font-bold text-[var(--ink)]">{theme.title}</span>
+									{isCurrent && (
+										<span className="w-4 h-4 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+											<Check size={10} className="stroke-[3]" />
+										</span>
+									)}
 								</span>
-							</div>
-							<p className="text-xs text-[var(--ink-muted)] font-normal m-0 w-full leading-snug">{theme.desc}</p>
-						</button>
+								<span className="flex items-center gap-1 my-0.5 w-full">
+									<span
+										className="w-4 h-4 rounded-full border border-[var(--line)] shrink-0 inline-block"
+										style={{ backgroundColor: theme.previewColors[0] }}
+										title="Фон"
+									/>
+									<span
+										className="w-4 h-4 rounded-full border border-[var(--line)] shrink-0 inline-block"
+										style={{ backgroundColor: theme.previewColors[1] }}
+										title="Карточка"
+									/>
+									<span
+										className="w-4 h-4 rounded-full shrink-0 inline-block"
+										style={{ backgroundColor: theme.previewColors[2] }}
+										title="Акцент"
+									/>
+									<span className="text-xs text-[var(--ink-muted)] ml-auto font-medium">
+										{theme.badge}
+									</span>
+								</span>
+								<span className="block text-xs text-[var(--ink-muted)] font-normal m-0 w-full leading-snug">
+									{theme.desc}
+								</span>
+							</span>
+						</DenteButton>
 					);
 				})}
 			</div>

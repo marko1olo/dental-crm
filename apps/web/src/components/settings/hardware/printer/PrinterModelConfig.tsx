@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteSelect } from "../../../ui";
 
 interface Props {
 	printerModel: string;
@@ -22,35 +23,31 @@ export const PrinterModelConfig: React.FC<Props> = ({
 			}}
 		>
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Модель термопринтера</span>
-				</label>
-				<select
-					className="hw-field-select"
+				<DenteSelect
+					label="Модель термопринтера"
 					value={printerModel}
-					onChange={(e) => onPrinterModelChange(e.target.value)}
-				>
-					<option value="xprinter_365">Xprinter XP-365B (TSPL / USB / LAN)</option>
-					<option value="godex_g500">Godex G500 / EZ120 (GEPL / USB)</option>
-					<option value="tsc_te200">TSC TE200 / TDP-225 (TSPL / USB)</option>
-					<option value="zebra_zd220">Zebra ZD220 / GK420t (ZPL)</option>
-					<option value="windows_system">Системный драйвер печати Windows</option>
-				</select>
+					onChange={onPrinterModelChange}
+					options={[
+						{ value: "xprinter_365", label: "Xprinter XP-365B (TSPL / USB / LAN)" },
+						{ value: "godex_g500", label: "Godex G500 / EZ120 (GEPL / USB)" },
+						{ value: "tsc_te200", label: "TSC TE200 / TDP-225 (TSPL / USB)" },
+						{ value: "zebra_zd220", label: "Zebra ZD220 / GK420t (ZPL)" },
+						{ value: "windows_system", label: "Системный драйвер печати Windows" },
+					]}
+				/>
 			</div>
 
 			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Формат самоклеящейся ленты</span>
-				</label>
-				<select
-					className="hw-field-select"
+				<DenteSelect
+					label="Формат самоклеящейся ленты"
 					value={labelSize}
-					onChange={(e) => onLabelSizeChange(e.target.value)}
-				>
-					<option value="58x40">58 × 40 мм (Стандартная маркировка)</option>
-					<option value="43x25">43 × 25 мм (Компактная для пробирок PRP)</option>
-					<option value="58x60">58 × 60 мм (Расширенная для ЦСО)</option>
-				</select>
+					onChange={onLabelSizeChange}
+					options={[
+						{ value: "58x40", label: "58 × 40 мм (Стандартная маркировка)" },
+						{ value: "43x25", label: "43 × 25 мм (Компактная для пробирок PRP)" },
+						{ value: "58x60", label: "58 × 60 мм (Расширенная для ЦСО)" },
+					]}
+				/>
 			</div>
 		</div>
 	);

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteCheckbox, DenteInput, DenteSegmented, DenteSelect } from "../../../ui";
 
 interface Props {
 	scannerMode: "usb_hid_keyboard" | "usb_com_serial";
@@ -22,40 +23,40 @@ export const ScannerConfigForm: React.FC<Props> = ({
 	onAutoDispenseChange,
 }) => {
 	return (
-		<div
-			style={{
-				display: "grid",
-				gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-				gap: "12px",
-			}}
-		>
-			<div className="hw-field-group">
-				<label className="hw-field-label">
-					<span>Режим подключения сканера</span>
-				</label>
-				<select
-					className="hw-field-select"
+		<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+			<div className="hw-field-group md:col-span-2 flex flex-col gap-1.5">
+				<span className="text-xs font-medium text-[var(--ink-2)]">
+					Режим подключения сканера
+				</span>
+				<DenteSegmented
+					ariaLabel="Режим подключения сканера"
 					value={scannerMode}
-					onChange={(e) => {
-						const val = e.target.value;
+					onChange={(val) => {
 						if (val === "usb_hid_keyboard" || val === "usb_com_serial") {
 							onScannerModeChange(val);
 						}
 					}}
-				>
-					<option value="usb_hid_keyboard">USB HID (Эмуляция клавиатуры / Fast Burst)</option>
-					<option value="usb_com_serial">Virtual COM-порт (CDC ACM / Прямой порт)</option>
-				</select>
+					fullWidth
+					options={[
+						{
+							value: "usb_hid_keyboard",
+							label: "USB HID (Эмуляция клавиатуры / Fast Burst)",
+							shortLabel: "USB HID",
+						},
+						{
+							value: "usb_com_serial",
+							label: "Virtual COM-порт (CDC ACM / Прямой порт)",
+							shortLabel: "Virtual COM-порт",
+						},
+					]}
+				/>
 			</div>
 
 			{scannerMode === "usb_com_serial" ? (
 				<div className="hw-field-group">
-					<label className="hw-field-label">
-						<span>COM-порт сканера</span>
-					</label>
-					<input
+					<DenteInput
+						label="COM-порт сканера"
 						type="text"
-						className="hw-field-input"
 						value={comPort}
 						onChange={(e) => onComPortChange(e.target.value)}
 						placeholder="COM5"
@@ -63,45 +64,29 @@ export const ScannerConfigForm: React.FC<Props> = ({
 				</div>
 			) : (
 				<div className="hw-field-group">
-					<label className="hw-field-label">
-						<span>Разделитель GS1 (FNC1)</span>
-					</label>
-					<select
-						className="hw-field-select"
+					<DenteSelect
+						label="Разделитель GS1 (FNC1)"
 						value={gs1Separator}
-						onChange={(e) => {
-							const val = e.target.value;
+						onChange={(val) => {
 							if (val === "ascii29" || val === "tilde" || val === "auto") {
 								onGs1SeparatorChange(val);
 							}
 						}}
-					>
-						<option value="ascii29">ASCII 29 (GS / 0x1D Стандарт GS1)</option>
-						<option value="tilde">Тильда (~) в потоке данных</option>
-						<option value="auto">Авто-определение формата</option>
-					</select>
+						options={[
+							{ value: "ascii29", label: "ASCII 29 (GS / 0x1D Стандарт GS1)" },
+							{ value: "tilde", label: "Тильда (~) в потоке данных" },
+							{ value: "auto", label: "Авто-определение формата" },
+						]}
+					/>
 				</div>
 			)}
 
-			<div className="hw-field-group" style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-				<label
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "8px",
-						fontSize: "12px",
-						cursor: "pointer",
-						padding: "8px 0",
-					}}
-				>
-					<input
-						type="checkbox"
-						checked={autoDispenseCarpules}
-						onChange={(e) => onAutoDispenseChange(e.target.checked)}
-						style={{ accentColor: "var(--primary)" }}
-					/>
-					<span>Мгновенное списание карпул у кресла при сканировании</span>
-				</label>
+			<div className="hw-field-group flex flex-col justify-end pb-1">
+				<DenteCheckbox
+					checked={autoDispenseCarpules}
+					onCheckedChange={onAutoDispenseChange}
+					label="Мгновенное списание карпул у кресла при сканировании"
+				/>
 			</div>
 		</div>
 	);

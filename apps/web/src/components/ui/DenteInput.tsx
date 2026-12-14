@@ -96,7 +96,7 @@ export const DenteInput = React.forwardRef<HTMLInputElement, DenteInputProps>(
 							error
 								? "border-[var(--bad-fg)] focus:border-[var(--bad-fg)]"
 								: "border-[var(--line)] focus:border-[var(--primary)]",
-							"disabled:opacity-50 disabled:cursor-not-allowed",
+							"disabled:opacity-100 disabled:text-[var(--ink-2)] disabled:bg-[var(--paper-soft)] disabled:cursor-not-allowed",
 							paddingLeftClass,
 							paddingRightClass,
 							className,
@@ -107,7 +107,7 @@ export const DenteInput = React.forwardRef<HTMLInputElement, DenteInputProps>(
 					/>
 
 					{hasRightControls ? (
-						<div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+						<div className="absolute right-1 max-md:right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
 							{showClear ? (
 								<button
 									type="button"

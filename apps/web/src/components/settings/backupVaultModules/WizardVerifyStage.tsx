@@ -7,7 +7,7 @@ import {
 	UploadCloud,
 } from "lucide-react";
 import type React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteCheckbox } from "../../ui";
 
 export interface WizardVerifyStageProps {
 	readonly step: 2 | 3;
@@ -148,23 +148,11 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 					</div>
 				</div>
 
-				<label
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "8px",
-						fontSize: "12.5px",
-						cursor: "pointer",
-						color: "var(--ink)",
-					}}
-				>
-					<input
-						type="checkbox"
-						checked={autoPreBackupConfirmed}
-						onChange={(e) => setAutoPreBackupConfirmed(e.target.checked)}
-					/>
-					<span>Создать моментальную точку отката перед восстановлением (рекомендуется)</span>
-				</label>
+				<DenteCheckbox
+					checked={autoPreBackupConfirmed}
+					onCheckedChange={setAutoPreBackupConfirmed}
+					label="Создать моментальную точку отката перед восстановлением (рекомендуется)"
+				/>
 			</div>
 
 			<div style={{ display: "flex", justifyContent: "space-between" }}>
