@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
 import {
 	INTACT_QUADRANTS,
 	UPPER_JAW_FDI_TEETH,
@@ -61,10 +61,18 @@ export const ClinicalQuickToothSelectorStrip: React.FC<ClinicalQuickToothSelecto
 					</>
 				)}
 			</div>
-			<select value={currentTooth ?? 16} onChange={(e) => handleToothSelect(Number(e.target.value))} className="sr-only" aria-hidden="true" tabIndex={-1} title="Выбрать любой зуб из анатомической формулы FDI" data-testid="select-active-tooth-fdi">
-				<optgroup label="Верхняя челюсть (18–11, 21–28)">{UPPER_JAW_FDI_TEETH.map((t) => (<option key={t} value={t}>Зуб {t}</option>))}</optgroup>
-				<optgroup label="Нижняя челюсть (48–41, 31–38)">{LOWER_JAW_FDI_TEETH.map((t) => (<option key={t} value={t}>Зуб {t}</option>))}</optgroup>
-			</select>
+			<DenteSelect
+				testId="select-active-tooth-fdi"
+				ariaLabel="Выбрать любой зуб из анатомической формулы FDI"
+				searchable
+				value={String(currentTooth ?? 16)}
+				options={[...UPPER_JAW_FDI_TEETH, ...LOWER_JAW_FDI_TEETH].map((t) => ({
+					value: String(t),
+					label: `Зуб ${t}`,
+				}))}
+				onChange={(val) => handleToothSelect(Number(val))}
+				className="min-w-[110px]"
+			/>
 			{rightActionNode && <div className="flex items-center gap-1.5 flex-wrap shrink-0 ml-auto">{rightActionNode}</div>}
 		</div>
 	);

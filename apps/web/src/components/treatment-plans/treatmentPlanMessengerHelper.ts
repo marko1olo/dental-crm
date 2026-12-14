@@ -3,10 +3,11 @@
  * (публичная ссылка с 3 тарифами, WhatsApp и Telegram-бот).
  */
 
-import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import {
+	createPlanBudgetPublicLinkApi,
+	sendTreatmentPlanTelegramFollowupApi,
+} from "../../services/treatmentPlansApi";
 import { showToast } from "../GlobalToast";
 import { logger } from "../../utils/logger";
 import type { TreatmentPlanTier } from "./treatmentPlanTypes.js";
@@ -75,29 +76,7 @@ export async function createPlanBudgetPublicLink(
 		return null;
 	}
 	try {
-		const res = await fetch(`/api/v1/treatment-plans/${planId.trim()}/create-budget-link`, {
-			method: "POST",
-			credentials: "include",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify({}),
-		});
-		if (!res.ok) {
-			logger.warn(`[treatmentPlanMessengerHelper] create-budget-link failed with HTTP ${res.status}`);
-			return null;
-		}
-		const rawJson: unknown = await res.json();
-		const rawObj = isPlainRecord(rawJson) ? rawJson : {};
-		const payload = isPlainRecord(rawObj.data) ? rawObj.data : rawObj;
-		const rawShareUrl =
-			typeof payload.shareUrl === "string"
-				? payload.shareUrl
-				: typeof payload.publicUrl === "string"
-					? payload.publicUrl
-					: null;
+		const rawShareUrl = await createPlanBudgetPublicLinkApi(planId.trim());
 		return rawShareUrl ? resolveAbsoluteShareUrl(rawShareUrl) : null;
 	} catch (err) {
 		logger.warn("[treatmentPlanMessengerHelper] Ошибка создания ссылки на смету:", err);
@@ -153,47 +132,20 @@ export async function sendTreatmentPlanTelegramFollowup(
 	}
 
 	try {
-		const res = await fetch(`/api/telegram/treatment-plans/${planId.trim()}/send-followup`, {
-			method: "POST",
-			credentials: "include",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify(force ? { force: true } : {}),
-		});
-
-		let rawJson: unknown = {};
-		try {
-			rawJson = await res.json();
-		} catch (parseErr) {
-			logger.warn("[treatmentPlanMessengerHelper] Failed to parse Telegram followup JSON:", parseErr);
-		}
-		const rawObj = isPlainRecord(rawJson) ? rawJson : {};
-		const payload = isPlainRecord(rawObj.data) ? rawObj.data : rawObj;
-
-		if (!res.ok) {
-			const msg =
-				typeof payload.message === "string"
-					? payload.message
-					: `Не удалось отправить план в Telegram (HTTP ${res.status})`;
-			return { ok: false, message: msg };
-		}
-
+		const res = await sendTreatmentPlanTelegramFollowupApi(planId.trim(), force);
 		return {
 			ok: true,
-			messageId: typeof payload.messageId === "string" ? payload.messageId : undefined,
-			message:
-				typeof payload.message === "string"
-					? payload.message
-					: "План лечения отправлен пациенту в Telegram.",
+			messageId: res.messageId,
+			message: res.message,
 		};
 	} catch (err) {
 		logger.warn("[treatmentPlanMessengerHelper] Telegram followup error:", err);
 		return {
 			ok: false,
-			message: "Ошибка соединения при отправке плана в Telegram.",
+			message:
+				err instanceof Error && err.message
+					? err.message
+					: "Ошибка соединения при отправке плана в Telegram.",
 		};
 	}
 }

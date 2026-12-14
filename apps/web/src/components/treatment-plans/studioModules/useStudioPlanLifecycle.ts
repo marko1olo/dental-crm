@@ -8,45 +8,21 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import {
 	rublesToKopecks,
 	kopecksToRubles,
-	generateUuidV7,
 	type Synthesize3TierPlanResponse,
 	type TreatmentPlanTierVariant,
 } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	approveTreatmentPlanApi,
+	fetchPatientTreatmentPlansListApi,
+	generateInvoiceFromPlanStageApi,
+	saveTreatmentPlanApi,
+} from "../../../services/treatmentPlansApi";
 import {
 	mapSynthesized3TierResponseToStudioTiers,
 	mapThreeTierVariantToStages,
 } from "../threeTier";
-
-async function safeReadPlanJson(res: Response): Promise<Record<string, unknown>> {
-	try {
-		const text = await res.text();
-		if (!text.trim()) return {};
-		const parsed: unknown = JSON.parse(text);
-		return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-			? Object.fromEntries(Object.entries(parsed))
-			: {};
-	} catch (err) {
-		clientLogger.warn("[useStudioPlanLifecycle] Failed to parse JSON response", err, {
-			module: "TreatmentPlans",
-			status: res.status,
-		});
-		return {};
-	}
-}
-
-async function safeReadPlanText(res: Response): Promise<string> {
-	try {
-		return await res.text();
-	} catch (err) {
-		clientLogger.warn("[useStudioPlanLifecycle] Failed to read error response text", err, {
-			module: "TreatmentPlans",
-			status: res.status,
-		});
-		return "";
-	}
-}
 import type {
 	TreatmentPlanTier,
 	TreatmentPlanTierId,
@@ -190,29 +166,16 @@ export function useStudioPlanLifecycle({
 
 		const fetchPatientPlans = async () => {
 			try {
-				const res = await fetch(`/api/patients/${patientId}/treatment-plans`, {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) return;
-				const raw = await res.json();
+				const plansSource = await fetchPatientTreatmentPlansListApi(patientId);
 				if (isCancelled) return;
-				const data = raw?.data ?? raw;
-				const plansSource = Array.isArray(data?.plans)
-					? data.plans
-					: Array.isArray(raw?.plans)
-						? raw.plans
-						: Array.isArray(data)
-							? data
-							: null;
 
 				if (plansSource && plansSource.length > 0) {
-					type RemotePlanItemLike = {
+					interface RemotePlanItemLike {
 						id?: string;
 						phase?: number;
 						toothNumber?: number;
 						priceId?: string;
 						serviceCode?: string;
-						code804n?: string;
 						name?: string;
 						category?: string;
 						price?: number | string;
@@ -222,14 +185,53 @@ export function useStudioPlanLifecycle({
 						discountRub?: number;
 						quantity?: number;
 						isCompleted?: boolean;
-					};
-					type RemotePlanLike = {
+					}
+					interface RemotePlanLike {
 						id?: string;
 						status?: string | null;
 						items?: RemotePlanItemLike[];
 						stages?: Array<{ id: string; stageName: string; stageOrder: number }>;
+					}
+					const parseRemoteItem = (raw: unknown): RemotePlanItemLike | null => {
+						if (!isPlainRecord(raw)) return null;
+						return {
+							...(typeof raw.id === "string" ? { id: raw.id } : {}),
+							...(typeof raw.phase === "number" ? { phase: raw.phase } : {}),
+							...(typeof raw.toothNumber === "number" ? { toothNumber: raw.toothNumber } : {}),
+							...(typeof raw.priceId === "string" ? { priceId: raw.priceId } : {}),
+							...(typeof raw.serviceCode === "string" ? { serviceCode: raw.serviceCode } : {}),
+							...(typeof raw.name === "string" ? { name: raw.name } : {}),
+							...(typeof raw.category === "string" ? { category: raw.category } : {}),
+							...(typeof raw.price === "number" || typeof raw.price === "string" ? { price: raw.price } : {}),
+							...(typeof raw.priceRub === "number" ? { priceRub: raw.priceRub } : {}),
+							...(typeof raw.unitPriceRub === "number" ? { unitPriceRub: raw.unitPriceRub } : {}),
+							...(typeof raw.discount === "number" || typeof raw.discount === "string" ? { discount: raw.discount } : {}),
+							...(typeof raw.discountRub === "number" ? { discountRub: raw.discountRub } : {}),
+							...(typeof raw.quantity === "number" ? { quantity: raw.quantity } : {}),
+							...(typeof raw.isCompleted === "boolean" ? { isCompleted: raw.isCompleted } : {}),
+						};
 					};
-					const plansList = plansSource as readonly RemotePlanLike[];
+					const plansList: RemotePlanLike[] = [];
+					for (const entry of plansSource) {
+						if (!isPlainRecord(entry)) continue;
+						const parsedItems = Array.isArray(entry.items)
+							? entry.items.map(parseRemoteItem).filter((x): x is RemotePlanItemLike => x !== null)
+							: undefined;
+						const parsedStages = Array.isArray(entry.stages)
+							? entry.stages
+									.filter((s): s is Record<string, unknown> => isPlainRecord(s))
+									.filter(
+										(s): s is { id: string; stageName: string; stageOrder: number } =>
+											typeof s.id === "string" && typeof s.stageName === "string" && typeof s.stageOrder === "number",
+									)
+							: undefined;
+						plansList.push({
+							...(typeof entry.id === "string" ? { id: entry.id } : {}),
+							...(typeof entry.status === "string" || entry.status === null ? { status: entry.status } : {}),
+							...(parsedItems ? { items: parsedItems } : {}),
+							...(parsedStages ? { stages: parsedStages } : {}),
+						});
+					}
 					const activePlan = plansList.find((p) => p.status === "Approved" || p.status === "InProgress") || plansList[0];
 					if (activePlan && Array.isArray(activePlan.items) && activePlan.items.length > 0) {
 						const stageDefs = Array.isArray(activePlan.stages) ? activePlan.stages : [];
@@ -594,31 +596,13 @@ export function useStudioPlanLifecycle({
 				});
 			}
 
-			const res = await fetch("/api/invoices/generate-from-plan", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					patientId,
-					planId: currentPlanId || undefined,
-					planTitle: stage.title,
-					documentType: "invoice",
-					items: invoiceItemsPayload,
-				}),
+			const resJson = await generateInvoiceFromPlanStageApi({
+				patientId,
+				planId: currentPlanId || undefined,
+				planTitle: stage.title,
+				documentType: "invoice",
+				items: invoiceItemsPayload,
 			});
-
-			if (!res.ok) {
-				const errJson = await safeReadPlanJson(res);
-				const msg = (typeof errJson.message === "string" && errJson.message) || "Не удалось выставить счёт на этап";
-				setApprovalErrorMessage(msg);
-				setTimeout(() => setApprovalErrorMessage(null), 4000);
-				return false;
-			}
-
-			const rawJson = await safeReadPlanJson(res);
-			const resJson = rawJson.data ?? rawJson;
 			emitClinicEvent("invoice:created", { invoice: resJson, patientId });
 			emitClinicEvent("cashbox:updated", { patientId });
 
@@ -627,7 +611,11 @@ export function useStudioPlanLifecycle({
 			return true;
 		} catch (err) {
 			clientLogger.warn("[TreatmentPlanStudioModal] Ошибка выставления счета на этап", err, { module: "TreatmentPlans" });
-			setApprovalErrorMessage("Сетевой сбой при выставлении счёта на этап в кассу.");
+			const msg =
+				err instanceof Error && err.message
+					? err.message
+					: "Сетевой сбой при выставлении счёта на этап в кассу.";
+			setApprovalErrorMessage(msg);
 			setTimeout(() => setApprovalErrorMessage(null), 4000);
 			return false;
 		}
@@ -707,44 +695,15 @@ export function useStudioPlanLifecycle({
 				items: allItems,
 			};
 
-			const res = await fetch(`/api/patients/${patientId}/treatment-plans`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify(bodyPayload),
-			});
-
-			if (res.ok) {
-				const json = await safeReadPlanJson(res);
-				const payload = (json.data && typeof json.data === "object" ? json.data : json) as {
-					planId?: string;
-					plan?: { id?: string };
-					treatmentPlan?: { id?: string };
-				};
-				const rootJson = json as { planId?: string; plan?: { id?: string }; treatmentPlan?: { id?: string } };
-				const savedId =
-					payload?.planId ||
-					payload?.plan?.id ||
-					payload?.treatmentPlan?.id ||
-					rootJson?.planId ||
-					rootJson?.plan?.id ||
-					rootJson?.treatmentPlan?.id ||
-					currentPlanId;
-				if (savedId) {
-					setCurrentPlanId(savedId);
-					return savedId;
-				}
-				return currentPlanId;
+			const saved = await saveTreatmentPlanApi(patientId, bodyPayload);
+			const savedId = saved.planId || currentPlanId;
+			if (savedId) {
+				setCurrentPlanId(savedId);
+				return savedId;
 			}
-			const errText = await safeReadPlanText(res);
-			clientLogger.warn("[useStudioPlanLifecycle] Ошибка сохранения плана на сервере", errText, {
-				module: "TreatmentPlans",
-			});
-			throw new Error(errText || `Ошибка сохранения плана (HTTP ${res.status})`);
+			return currentPlanId;
 		} catch (saveErr) {
-			clientLogger.warn("[useStudioPlanLifecycle] Сетевой сбой при сохранении плана", saveErr, {
+			clientLogger.warn("[useStudioPlanLifecycle] Ошибка сохранения плана", saveErr, {
 				module: "TreatmentPlans",
 			});
 			throw saveErr;
@@ -774,42 +733,9 @@ export function useStudioPlanLifecycle({
 				const planIdToApprove = savedPlanId || currentPlanId;
 
 				if (planIdToApprove) {
-					const approveRes = await fetch(`/api/treatment-plans/${planIdToApprove}/approve`, {
-						method: "POST",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-						}),
-						body: JSON.stringify({
-							selectedTier: activeTier.tierId,
-						}),
-					});
-					if (!approveRes.ok) {
-						const errJson = await safeReadPlanJson(approveRes);
-						const errMsg =
-							(typeof errJson.message === "string" && errJson.message) ||
-							(typeof errJson.error === "string" && errJson.error) ||
-							"Ошибка утверждения плана лечения на сервере";
-						clientLogger.warn("[useStudioPlanLifecycle] Ошибка утверждения плана лечения", errJson, {
-							module: "TreatmentPlans",
-						});
-						setApprovalErrorMessage(errMsg);
-						return;
-					}
-
-					const resJson = await safeReadPlanJson(approveRes);
-					const approvePayload = (resJson.data && typeof resJson.data === "object" ? resJson.data : resJson) as {
-						invoice?: unknown;
-						createdInvoice?: unknown;
-					};
-					const rootApprove = resJson as { invoice?: unknown; createdInvoice?: unknown };
-					const createdInv =
-						approvePayload?.invoice ||
-						approvePayload?.createdInvoice ||
-						rootApprove?.invoice ||
-						rootApprove?.createdInvoice;
-					if (createdInv) {
-						emitClinicEvent("invoice:created", { invoice: createdInv, patientId });
+					const approved = await approveTreatmentPlanApi(planIdToApprove, activeTier.tierId);
+					if (approved.invoice) {
+						emitClinicEvent("invoice:created", { invoice: approved.invoice, patientId });
 						emitClinicEvent("cashbox:updated", { patientId });
 					}
 				}

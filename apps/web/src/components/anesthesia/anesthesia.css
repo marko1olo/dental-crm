@@ -3,88 +3,58 @@
  * Strict Apple HIG, Mandate 8e, 8am, <= 120 lines, Design Tokens, Light & Dark.
  */
 
-.anesthesia-quick-bar {
-	display: flex;
-	flex-direction: column;
-	gap: 0.375rem;
-	padding: 0.5rem 0.75rem;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	border: 1px solid var(--line, #e2e8f0);
-	border-radius: var(--radius-xl, 0.75rem);
-	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
-	max-width: 100%;
-	overflow-x: clip;
-}
-
-.anesthesia-quick-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.375rem;
-	min-height: 44px;
-	height: 44px;
-	border-radius: var(--radius-xl, 0.75rem);
-	font-size: 0.75rem;
-	font-weight: 600;
-	transition: all 0.15s ease;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	border: 1px solid var(--line, #e2e8f0);
-}
-
-.anesthesia-quick-btn:hover {
-	background: var(--paper-soft, rgba(0, 0, 0, 0.03));
-	border-color: var(--line-strong, #cbd5e1);
-}
-
-.anesthesia-quick-toast {
-	position: fixed;
-	bottom: 1.5rem;
-	right: 1.5rem;
-	z-index: 9999;
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0.625rem 1rem;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	border: 1px solid var(--line, #e2e8f0);
-	border-radius: var(--radius-xl, 0.75rem);
-	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
-	font-size: 0.8125rem;
-	font-weight: 600;
-}
-
-.anesthesia-mobile-sheet .anesthesia-sheet-close-btn {
-	background: transparent;
-	color: var(--muted);
-}
-
-.anesthesia-mobile-sheet .anesthesia-sheet-close-btn:hover {
-	background: var(--paper-soft);
-	color: var(--ink);
-}
-
-.anesthesia-mobile-sheet .anesthesia-tab-unselected {
-	background: transparent;
-	color: var(--muted);
-}
-
-.anesthesia-mobile-sheet .anesthesia-tab-unselected:hover {
-	background: var(--paper-soft);
-	color: var(--ink);
-}
-
-@media (max-width: 639px) {
-	.anesthesia-desktop-memo-btn {
-		display: none !important;
+@layer components {
+	.anesthesia-quick-bar {
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--paper, #ffffff);
+		color: var(--ink, #0f172a);
+		border: 1px solid var(--line, #e2e8f0);
+		border-radius: var(--radius-xl, 0.75rem);
+		box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+		max-width: 100%;
+		overflow-x: clip;
 	}
-}
 
-@media (min-width: 640px) {
-	.anesthesia-mobile-memo-btn {
-		display: none !important;
+	.anesthesia-quick-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.375rem;
+		min-height: 44px;
+		height: 44px;
+		border-radius: var(--radius-xl, 0.75rem);
+		font-size: 0.75rem;
+		font-weight: 600;
+		transition: all 0.15s ease;
+		background: var(--paper, #ffffff);
+		color: var(--ink, #0f172a);
+		border: 1px solid var(--line, #e2e8f0);
+	}
+
+	.anesthesia-quick-btn:hover {
+		background: var(--paper-soft, rgba(0, 0, 0, 0.03));
+		border-color: var(--line-strong, #cbd5e1);
+	}
+
+	.anesthesia-quick-toast {
+		position: fixed;
+		bottom: 1.5rem;
+		right: 1.5rem;
+		z-index: var(--z-toast, 200);
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.625rem 1rem;
+		background: var(--paper, #ffffff);
+		color: var(--ink, #0f172a);
+		border: 1px solid var(--line, #e2e8f0);
+		border-radius: var(--radius-xl, 0.75rem);
+		box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+		font-size: 0.8125rem;
+		font-weight: 600;
 	}
 }
 

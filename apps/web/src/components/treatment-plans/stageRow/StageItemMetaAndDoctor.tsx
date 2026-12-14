@@ -2,6 +2,7 @@ import React from "react";
 import { UserCheck, X } from "lucide-react";
 import type { TreatmentPlanDoctorOption, TreatmentPlanItem } from "../types";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 export interface StageItemMetaAndDoctorProps {
 	readonly item: TreatmentPlanItem;
@@ -60,10 +61,19 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 					</span>
 				) : onAssignDoctor && doctors && doctors.length > 0 ? (
 					<div className="inline-flex items-center" onClick={(e) => e.stopPropagation()}>
-						<select
+						<DenteSelect
+							testId={`assign-doctor-select-${item.id}`}
+							ariaLabel="Назначить лечащего врача на позицию"
+							placeholder="+ Врач"
 							value={item.doctorId || ""}
-							onChange={(e) => {
-								const docId = e.target.value;
+							options={[
+								{ value: "", label: "+ Врач" },
+								...doctors.map((doc) => ({
+									value: doc.id,
+									label: `${doc.fullName}${doc.specialty ? ` (${doc.specialty})` : ""}`,
+								})),
+							]}
+							onChange={(docId) => {
 								if (!docId) {
 									onAssignDoctor(item.id, null, null, null);
 								} else {
@@ -76,17 +86,8 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 									);
 								}
 							}}
-							className="h-5 text-[10px] font-semibold text-[var(--ink)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] rounded-md px-1 py-0 cursor-pointer focus:outline-hidden transition-colors"
-							title="Назначить лечащего врача на позицию"
-							data-testid={`assign-doctor-select-${item.id}`}
-						>
-							<option value="">+ Врач</option>
-							{doctors.map((doc) => (
-								<option key={doc.id} value={doc.id}>
-									{doc.fullName} {doc.specialty ? `(${doc.specialty})` : ""}
-								</option>
-							))}
-						</select>
+							className="min-w-[120px]"
+						/>
 					</div>
 				) : null}
 			</div>

@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { Camera, CheckCircle2, Upload } from "lucide-react";
-import { generateUuidV7 } from "@dental/shared";
+import { Camera } from "lucide-react";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { submitPortalOrthoCheckinApi } from "../../services/orthodonticsApi";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteFileDropzone } from "../ui/DenteFileDropzone";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteSlider } from "../ui/DenteSlider";
 
 export interface AlignerHomeCaptureWizardProps {
 	readonly alignerStep?: number | undefined;
@@ -95,12 +97,10 @@ export const AlignerHomeCaptureWizard: React.FC<AlignerHomeCaptureWizardProps> =
 	const [sending, setSending] = useState(false);
 	const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
 
-	const handleSelectAngle = async (
+	const handleSelectFile = async (
 		angle: "front" | "left" | "right",
-		e: React.ChangeEvent<HTMLInputElement>,
+		file: File,
 	) => {
-		const file = e.target.files?.[0];
-		if (!file) return;
 		const processed = await processPhotoFile(file);
 		if (angle === "front") setFront(processed);
 		else if (angle === "left") setLeft(processed);
@@ -125,35 +125,24 @@ export const AlignerHomeCaptureWizard: React.FC<AlignerHomeCaptureWizardProps> =
 
 		setSending(true);
 		try {
-			const endpoint = clinicSlug
-				? `/api/portal/${encodeURIComponent(clinicSlug)}/ortho/checkins`
-				: "/api/portal/ortho/checkins";
-			const res = await fetch(endpoint, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${portalToken}`,
-					"Idempotency-Key": generateUuidV7(),
-				},
-				body: JSON.stringify({
+			await submitPortalOrthoCheckinApi({
+				clinicSlug,
+				portalToken,
+				payload: {
 					alignerStep,
 					deviceType,
 					patientPainScore: painScore,
 					front: f,
 					left: l,
 					right: r,
-				}),
+				},
 			});
-			if (!res.ok) {
-				showToast("Не удалось отправить фотоотчёт врачу", "error");
-				return;
-			}
 			setSubmittedMsg("3 снимка отправлены лечащему ортодонту");
 			showToast("Фотоотчёт отправлен врачу", "success");
 			onSubmitted?.();
 		} catch (err) {
 			clientLogger.warn("[AlignerHomeCaptureWizard] Checkin submit failed", err);
-			showToast("Ошибка соединения при отправке фотоотчёта", "error");
+			showToast("Не удалось отправить фотоотчёт врачу", "error");
 		} finally {
 			setSending(false);
 		}
@@ -196,45 +185,29 @@ export const AlignerHomeCaptureWizard: React.FC<AlignerHomeCaptureWizardProps> =
 						["right", "3. Справа (боковой)", right],
 					] as const
 				).map(([key, label, value]) => (
-					<label
+					<DenteFileDropzone
 						key={key}
-						className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/50 p-3 min-h-[88px] cursor-pointer hover:border-[var(--primary)]"
-					>
-						{value ? (
-							<>
-								<CheckCircle2 className="w-5 h-5 text-[var(--primary)]" />
-								<span className="text-xs font-semibold text-[var(--ink)]">{label}</span>
-								<span className="text-[11px] text-[var(--primary)]">Кадр готов</span>
-							</>
-						) : (
-							<>
-								<Upload className="w-5 h-5 text-[var(--ink-muted)]" />
-								<span className="text-xs font-medium text-[var(--ink)]">{label}</span>
-								<span className="text-[11px] text-[var(--ink-muted)]">Нажмите для съёмки</span>
-							</>
-						)}
-						<input
-							type="file"
-							accept="image/*"
-							capture="environment"
-							onChange={(e) => void handleSelectAngle(key, e)}
-							className="sr-only"
-						/>
-					</label>
+						accept="image/*"
+						showImagePreviews={false}
+						label={label}
+						title={value ? "Кадр готов" : "Загрузите снимок"}
+						selectLabel={value ? "Заменить фото" : "Выбрать фото"}
+						onFilesSelected={(files) => {
+							if (files[0]) void handleSelectFile(key, files[0]);
+						}}
+					/>
 				))}
 			</div>
 
-			<label className="block text-xs text-[var(--ink-muted)]">
-				Дискомфорт при ношении: <span className="font-mono font-semibold">{painScore} / 10</span>
-				<input
-					type="range"
-					min={0}
-					max={10}
-					value={painScore}
-					onChange={(e) => setPainScore(Number(e.target.value))}
-					className="w-full accent-[var(--primary)] mt-1"
-				/>
-			</label>
+			<DenteSlider
+				min={0}
+				max={10}
+				step={1}
+				value={painScore}
+				onChange={setPainScore}
+				label="Дискомфорт при ношении"
+				unit="/ 10"
+			/>
 
 			{submittedMsg ? (
 				<div className="text-xs text-[var(--primary)] font-medium">{submittedMsg}</div>

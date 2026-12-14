@@ -16,14 +16,21 @@ export function generateSmpDispatchCheatSheet(input: EmergencyIncidentInput): st
 
 	const addressLine = `${input.clinicAddress}, Кабинет № ${input.cabinetNumber || '1'}${accessDetails ? ` (${accessDetails})` : ''}.`;
 
+	const rawDoctor = (input.doctorFullName || '').trim();
+	const callerLine = !rawDoctor
+		? 'Лечащий врач-стоматолог'
+		: /врач/i.test(rawDoctor)
+			? rawDoctor
+			: `Врач-стоматолог ${rawDoctor}`;
+
 	return (
-		`[ЭКСТРЕННО] ТЕКСТ ДЛЯ ДИСПЕТЧЕРА СКОРОЙ ПОМОЩИ (103 / 112):\n\n` +
-		`1. АДРЕС: ${addressLine}\n` +
-		`2. КТО ВЫЗЫВАЕТ: Врач-стоматолог ${input.doctorFullName}, клиника «${input.clinicName}».\n` +
-		`3. ПАЦИЕНТ: ${input.patientFullName}, ${input.patientAgeYears} лет (${input.patientGender === 'male' ? 'мужчина' : 'женщина'}), вес ${input.patientWeightKg} кг.\n` +
-		`4. ЧТО СЛУЧИЛОСЬ: ${scenario.nameRu} (${scenario.icd10Code}).\n` +
-		`5. СОСТОЯНИЕ: АД ${input.initialVitals.bpSystolic}/${input.initialVitals.bpDiastolic} мм рт. ст., Пульс ${input.initialVitals.hr} уд/мин, SpO2 ${input.initialVitals.spo2}%, Сознание: ${input.initialVitals.consciousnessRu}.\n` +
-		`6. ЧТО УЖЕ ВВЕДЕНО: ${scenario.actionSteps[2]?.dosageHintRu || 'Начата реанимационная терапия по приказу МЗ РФ'}.\n` +
-		`7. ТРЕБУЕТСЯ: Экстренная реанимационная бригада!`
+		`Текст для диспетчера скорой помощи (103 / 112):\n\n` +
+		`1. Адрес: ${addressLine}\n` +
+		`2. Кто вызывает: ${callerLine}, клиника «${input.clinicName}».\n` +
+		`3. Пациент: ${input.patientFullName}, ${input.patientAgeYears} лет (${input.patientGender === 'male' ? 'мужчина' : 'женщина'}), вес ${input.patientWeightKg} кг.\n` +
+		`4. Что случилось: ${scenario.nameRu} (${scenario.icd10Code}).\n` +
+		`5. Состояние: АД ${input.initialVitals.bpSystolic}/${input.initialVitals.bpDiastolic} мм рт. ст., пульс ${input.initialVitals.hr} уд/мин, SpO2 ${input.initialVitals.spo2}%, сознание: ${input.initialVitals.consciousnessRu}.\n` +
+		`6. Что уже введено: ${(scenario.actionSteps[2]?.dosageHintRu || 'Начата реанимационная терапия по приказу МЗ РФ').replace(/\.+$/, '')}.\n` +
+		`7. Требуется: Экстренная реанимационная бригада!`
 	);
 }

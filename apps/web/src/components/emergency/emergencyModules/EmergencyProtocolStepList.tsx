@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Activity, Check, Syringe } from 'lucide-react';
+import { DenteCheckbox } from '../../ui';
 import type { EmergencyActionStep } from '../emergencyRescuePresets';
 import type { EmergencyProtocolStepListProps } from './emergencyRescueTypes';
 
@@ -31,13 +32,14 @@ export function EmergencyProtocolStepList({
 							className={`emergency-step-item ${step.isCritical ? 'critical' : ''} ${isCompleted ? 'completed' : ''}`}
 							onClick={() => onToggleStep(step.id)}
 						>
-							<input
-								type="checkbox"
-								className="emergency-step-checkbox"
-								checked={isCompleted}
-								onChange={() => onToggleStep(step.id)}
-								onClick={(e) => e.stopPropagation()}
-							/>
+							<div onClick={(e) => e.stopPropagation()} className="shrink-0">
+								<DenteCheckbox
+									className="emergency-step-checkbox"
+									checked={isCompleted}
+									onCheckedChange={() => onToggleStep(step.id)}
+									aria-label={step.titleRu}
+								/>
+							</div>
 
 							<div className="emergency-step-content">
 								<div className="emergency-step-header">

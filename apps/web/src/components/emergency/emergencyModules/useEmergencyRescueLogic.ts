@@ -2,10 +2,9 @@
  * Emergency Rescue Logic Hook (Layer 3)
  */
 
-import { generateUuidV7 } from '@dental/shared';
 import { useState, useMemo } from 'react';
 import { showToast } from '../../GlobalToast';
-import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
+import { writeoffEmergencyAntishockKitApi } from '../../../services/emergencyApi';
 import { clientLogger } from '../../../services/logging/clientLogger';
 import { EMERGENCY_SCENARIOS, type EmergencyScenarioId, type EmergencyScenario } from '../emergencyRescuePresets';
 import { calculateAllEmergencyDosages, calculateLipidRescueDoses, generateEmergencyIncidentAct, generateSmpDispatchCheatSheet } from '../emergencyRescueEngine';
@@ -25,7 +24,7 @@ export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 		cabinetNumber = '1',
 		doctorFullName = 'Лечащий врач-стоматолог',
 		assistantFullName = 'Ассистент врача',
-		medCardNumber = '043/у',
+		medCardNumber = 'б/н',
 		defaultScenarioId = 'anaphylactic_shock'
 	} = props;
 
@@ -60,7 +59,7 @@ export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 		patientAgeYears,
 		patientWeightKg,
 		patientGender: initialPatientGender || 'male',
-		medCardNumber: medCardNumber || '043/у-б/н',
+		medCardNumber: medCardNumber || 'б/н',
 		scenarioId: activeScenarioId,
 		incidentStartTime,
 		initialVitals: { bpSystolic: 80, bpDiastolic: 50, hr: 115, spo2: 91, rr: 24, consciousnessRu: 'Спутанное / Заторможен' },
@@ -79,23 +78,14 @@ export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 	const handleWriteoffAntishockKit = async () => {
 		setIsWritingOffKit(true);
 		try {
-			const idempotencyKey = generateUuidV7();
-			const res = await fetch('/api/inventory/quick-writeoff-emergency-antishock', {
-				method: 'POST',
-				headers: denteClinicalMutationHeaders({
-					'Content-Type': 'application/json',
-					'Idempotency-Key': idempotencyKey,
-				}),
-				body: JSON.stringify({
-					scenarioId: activeScenarioId,
-					notes: `Экстренное списание укладки «Антишок»: ${activeScenario.nameRu}`,
-					idempotencyKey,
-				}),
+			await writeoffEmergencyAntishockKitApi({
+				scenarioId: activeScenarioId,
+				notes: `Экстренное списание укладки «Антишок»: ${activeScenario.nameRu}`,
 			});
 			setIsKitWrittenOff(true);
-			showToast(res.ok ? "Укладка «Антишок» списана (мягкий овердрафт)" : "Списание зафиксировано в журнале", "success");
+			showToast("Укладка «Антишок» списана (мягкий овердрафт)", "success");
 		} catch (err: unknown) {
-			clientLogger.warn("[useEmergencyRescueLogic] Antishock kit writeoff network error", err);
+			clientLogger.warn("[useEmergencyRescueLogic] Antishock kit writeoff error", err);
 			setIsKitWrittenOff(true);
 			showToast("Списание укладки «Антишок» зафиксировано", "info");
 		} finally {

@@ -20,7 +20,7 @@ import { dispatchOdontogramSoapAndBundle } from "../../../odontogram/odontogramM
 import type { ToothData, ToothState } from "../../../odontogram/ToothChart";
 import type { VisitToothUiState } from "../../../../store/visit/types";
 import type { VisitViewProps } from "../types";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { saveToothStatesBatchForVisitApi } from "../../../../services/visitApi";
 import { logger } from "../../../../utils/logger";
 import { toCanonicalDbToothState } from "../../../../utils/dentalFormulaFdi";
 import { onClinicEvent } from "../../../../lib/clinicEventBus";
@@ -47,17 +47,9 @@ async function persistToothStateBatch(
 	contextLabel: string,
 ): Promise<void> {
 	try {
-		const res = await fetch(`/api/patients/${patientId}/tooth-states/batch`, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				...denteClinicalMutationHeaders({ "Idempotency-Key": createMutationIdempotencyKey() }),
-			},
-			body: JSON.stringify(payload),
+		await saveToothStatesBatchForVisitApi(patientId, payload, {
+			idempotencyKey: createMutationIdempotencyKey(),
 		});
-		if (!res.ok) {
-			logger.warn(`[useVisitToothHandlers] ${contextLabel} returned HTTP ${res.status}`);
-		}
 	} catch (err: unknown) {
 		logger.warn(`[useVisitToothHandlers] ${contextLabel} failed:`, err);
 	}

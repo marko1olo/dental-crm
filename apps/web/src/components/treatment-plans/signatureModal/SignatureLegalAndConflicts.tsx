@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, AlertTriangle, ShieldCheck } from "lucide-react";
 import type { ConflictToothGroup } from "../starProtocolValidationEngine";
+import { DenteCheckbox } from "../../ui/DenteCheckbox";
 
 export interface SignatureLegalAndConflictsProps {
 	readonly clinicName: string;
@@ -56,15 +57,12 @@ export const SignatureLegalAndConflicts: React.FC<SignatureLegalAndConflictsProp
 				</div>
 			)}
 
-			<label className="flex items-start gap-2.5 pt-1 text-xs text-[var(--ink)] cursor-pointer select-none">
-				<input
-					type="checkbox"
-					checked={termsAccepted}
-					onChange={(e) => setTermsAccepted(e.target.checked)}
-					className="mt-0.5 w-4 h-4 rounded text-[var(--teal,var(--brand-primary))] border-[var(--border)] focus:ring-[var(--teal)] cursor-pointer"
-				/>
-				<span>Подтверждаю правильность выбранного плана и даю согласие на начало лечения.</span>
-			</label>
+			<DenteCheckbox
+				checked={termsAccepted}
+				onCheckedChange={setTermsAccepted}
+				label="Подтверждаю правильность выбранного плана и даю согласие на начало лечения."
+				containerClassName="pt-1"
+			/>
 
 			{errorText && (
 				<div className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--danger)] text-xs font-medium">

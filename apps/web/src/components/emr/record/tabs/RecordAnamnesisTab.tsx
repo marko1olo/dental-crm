@@ -7,6 +7,7 @@
 
 import React from "react";
 import { AlertTriangle, HeartPulse, Sparkles } from "lucide-react";
+import { DenteButton, DenteTextarea } from "../../../ui";
 import type { MedicalRecordData, ClinicalAnamnesisData } from "../../types/recordDataTypes";
 
 export interface RecordAnamnesisTabProps {
@@ -17,8 +18,7 @@ export interface RecordAnamnesisTabProps {
 
 export type Form043AnamnesisTabProps = RecordAnamnesisTabProps;
 
-const textareaClass =
-	"w-full rounded border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-800/80 px-2.5 py-1.5 text-xs text-[var(--ink,#0f172a)] dark:text-slate-100 placeholder:text-slate-400 focus:border-[var(--teal,#0d9488)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] transition-colors resize-y";
+const textareaClass = "text-xs";
 
 export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 	function RecordAnamnesisTab({ formData, onApplyNorm, onUpdateAnamnesis }) {
@@ -37,24 +37,24 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 							<HeartPulse className="w-4 h-4 text-sky-600" />
 							<span>2. Жалобы и соматический анамнез</span>
 						</h3>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onApplyNorm}
-							disabled={false}
 							data-testid="btn-emr-anamnesis-norm"
-							className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary"
-							style={{ fontSize: "11px", padding: "4px 10px", height: "30px" }}
+							className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary text-[11px] h-[30px]"
 							title="Заполнить незаполненные графы анамнеза физиологической нормой"
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 						>
-							<Sparkles className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
 							<span>Физиологическая норма</span>
-						</button>
+						</DenteButton>
 					</div>
 					<div className="emr-studio-grid-2">
 						<div style={{ gridColumn: "1 / -1" }}>
 							<label className="emr-studio-field-label">Жалобы при обращении:</label>
 							{onUpdateAnamnesis ? (
-								<textarea
+								<DenteTextarea
 									rows={2}
 									className={textareaClass}
 									value={a.chiefComplaint}
@@ -68,7 +68,7 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 						<div style={{ gridColumn: "1 / -1" }}>
 							<label className="emr-studio-field-label">История настоящего заболевания:</label>
 							{onUpdateAnamnesis ? (
-								<textarea
+								<DenteTextarea
 									rows={2}
 									className={textareaClass}
 									value={a.historyOfPresentIllness}
@@ -82,7 +82,7 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 						<div style={{ gridColumn: "1 / -1" }}>
 							<label className="emr-studio-field-label">Анамнез жизни:</label>
 							{onUpdateAnamnesis ? (
-								<textarea
+								<DenteTextarea
 									rows={2}
 									className={textareaClass}
 									value={a.medicalHistoryVitae}
@@ -104,7 +104,7 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 								)}
 							</div>
 							{onUpdateAnamnesis ? (
-								<textarea
+								<DenteTextarea
 									rows={2}
 									className={`${textareaClass} ${hasAllergyWarning ? "border-amber-500/80 bg-amber-500/5" : ""}`}
 									value={a.allergologicalHistory}
@@ -127,7 +127,7 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">Сопутствующие соматические патологии:</label>
 							{onUpdateAnamnesis ? (
-								<textarea
+								<DenteTextarea
 									rows={2}
 									className={textareaClass}
 									value={a.concomitantSomaticDiseases}
@@ -141,7 +141,7 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">Постоянный прием медикаментов:</label>
 							{onUpdateAnamnesis ? (
-								<textarea
+								<DenteTextarea
 									rows={2}
 									className={textareaClass}
 									value={a.currentSystemicMedications}
@@ -155,7 +155,7 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">Переносимость анестезии и вмешательств:</label>
 							{onUpdateAnamnesis ? (
-								<textarea
+								<DenteTextarea
 									rows={2}
 									className={textareaClass}
 									value={a.pastDentalInterventions}

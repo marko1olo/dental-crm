@@ -27,7 +27,7 @@ describe("Red Team Inquisition: Anesthesia Clinical Autonomy & Fast Presets (Man
 		assert.ok(html.includes('data-testid="btn-apply-anesthesia-to-card"'));
 
 		const btnMatch = html.match(/<button[^>]*data-testid="btn-apply-anesthesia-to-card"[^>]*>/);
-		assert.ok(btnMatch && !btnMatch[0].includes("disabled"), "CTA button must NEVER be disabled");
+		assert.ok(btnMatch && !/\bdisabled\b/i.test(btnMatch[0].replace(/\bclass="[^"]*"/gi, "")), "CTA button must NEVER be disabled");
 	});
 
 	it("4. Passive safety strip (Mandate 8y): 'Аллергия в анамнезе' badge, Scandonest auto-selection, CTA active", () => {
@@ -38,7 +38,7 @@ describe("Red Team Inquisition: Anesthesia Clinical Autonomy & Fast Presets (Man
 		assert.ok(html.includes("Рекомендуется препарат без вазоконстриктора (Скандонест 3%)"), "Must render passive cardio alert");
 
 		const btnMatch = html.match(/<button[^>]*data-testid="btn-apply-anesthesia-to-card"[^>]*>/);
-		assert.ok(btnMatch && !btnMatch[0].includes("disabled"), "Primary CTA button must NEVER be disabled");
+		assert.ok(btnMatch && !/\bdisabled\b/i.test(btnMatch[0].replace(/\bclass="[^"]*"/gi, "")), "Primary CTA button must NEVER be disabled");
 	});
 
 	it("5. Zero weight obsession: default weight is 70 kg without intrusive prompts", () => {
@@ -66,6 +66,6 @@ describe("Red Team Inquisition: Anesthesia Clinical Autonomy & Fast Presets (Man
 		const html = renderToString(<AnesthesiaQuickBar patientWeightKg={15} patientAgeYears={5} onApplyAnesthesia={() => {}} />);
 		assert.ok(html.includes("data-testid=\"anesthesia-passive-overdose-alert\"") || html.includes("15 кг"), "Must render weight indicator");
 		const btnMatch = html.match(/<button[^>]*data-testid="btn-apply-anesthesia-to-card"[^>]*>/);
-		assert.ok(btnMatch && !btnMatch[0].includes("disabled"), "Primary CTA button must NEVER be disabled");
+		assert.ok(btnMatch && !/\bdisabled\b/i.test(btnMatch[0].replace(/\bclass="[^"]*"/gi, "")), "Primary CTA button must NEVER be disabled");
 	});
 });

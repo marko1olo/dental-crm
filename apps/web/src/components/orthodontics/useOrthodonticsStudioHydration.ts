@@ -5,11 +5,14 @@
  */
 
 import { useEffect, useState } from "react";
-import { isPlainRecord } from "../../lib/apiResponseHandler";
-import { createDefaultOrthoProtocolState, type AngleClass, type OrthoProtocolState, type VerticalBite } from "./orthodonticsCatalogData";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { createDefaultOrthoProtocolState, normalizeAngleClass, type OrthoProtocolState } from "./orthodonticsCatalogData";
 import { subscribeCephSyncChannel, getActiveCephStudy } from "./cephStudioSyncChannel";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import {
+	fetchPatientCephAnalysisStudyApi,
+	fetchPatientOrthoProgressApi,
+} from "../../services/orthodonticsApi";
 import type { CephalometricSavedStudy } from "./cephalometricPersistence";
 
 function toCephalometricSavedStudy(raw: unknown, fallbackPatientId: string): CephalometricSavedStudy | null {
@@ -94,71 +97,73 @@ export function useOrthodonticsStudioHydration(
 
 		const fetchProgress = async () => {
 			try {
-				const res = await fetch(`/api/orthodontics/${patientId}/progress`, {
-					headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-				});
-				if (res.ok) {
-					const data = (await res.json()) as {
-						hasActiveTreatment?: boolean;
-						currentAligner?: number;
-						totalAligners?: number;
-						currentStage?: number;
-						archwire?: string;
-						lastActionSummary?: string;
-						applianceId?: string;
-						applianceName?: string;
-						applianceCategory?: "brackets" | "aligners" | "plate";
-						selectedElasticId?: string | null;
-						selectedActionIds?: string[];
-						angleClass?: AngleClass;
-						verticalBite?: VerticalBite;
-						overjetMm?: number;
-						overbitePercent?: number;
-						anbAngle?: number;
-						skeletalClass?: string;
-						treatmentPlanId?: string;
-					};
-					if (!isCancelled) {
-						if (!data || data.hasActiveTreatment === false) {
-							// Пациент без активного лечения — гарантированный сброс на дефолтный чистый стейт
-							setProtocol(createDefaultOrthoProtocolState());
-						} else {
-							setProtocol((prev) => ({
-								...prev,
-								...(data.applianceId ? { applianceId: data.applianceId } : {}),
-								...(data.applianceName ? { applianceName: data.applianceName } : {}),
-								...(data.applianceCategory ? { applianceCategory: data.applianceCategory } : {}),
-								...(data.selectedElasticId !== undefined ? { selectedElasticId: data.selectedElasticId } : {}),
-								...(Array.isArray(data.selectedActionIds) ? { selectedActionIds: data.selectedActionIds } : {}),
-								...(data.angleClass ? { angleClass: data.angleClass } : {}),
-								...(data.verticalBite ? { verticalBite: data.verticalBite } : {}),
-								...(typeof data.overjetMm === "number" ? { overjetMm: data.overjetMm } : {}),
-								...(typeof data.overbitePercent === "number" ? { overbitePercent: data.overbitePercent } : {}),
-								...(data.treatmentPlanId ? { treatmentPlanId: data.treatmentPlanId } : {}),
-								...(typeof data.anbAngle === "number"
-									? {
-											trgValues: {
-												...(prev.trgValues || {}),
-												anb: data.anbAngle,
-											},
-									  }
-									: {}),
-								...(data.currentAligner
-									? {
-											alignerTracking: {
-												...prev.alignerTracking,
-												currentStep: data.currentAligner,
-												totalSteps: data.totalAligners ?? prev.alignerTracking.totalSteps,
-											},
-									  }
-									: {}),
-								...(data.currentStage ? { currentMonth: data.currentStage } : {}),
-							}));
-						}
-					}
-				} else if (res.status === 404 && !isCancelled) {
+				const rawData = await fetchPatientOrthoProgressApi(patientId);
+				if (isCancelled) return;
+				if (!rawData || rawData.hasActiveTreatment === false) {
 					setProtocol(createDefaultOrthoProtocolState());
+					return;
 				}
+				const rawApplianceCat = rawData.applianceCategory;
+				const applianceCategory =
+					rawApplianceCat === "brackets" || rawApplianceCat === "aligners" || rawApplianceCat === "plate"
+						? rawApplianceCat
+						: undefined;
+				const rawAngleClass = typeof rawData.angleClass === "string" ? normalizeAngleClass(rawData.angleClass) : undefined;
+				const rawVerticalBite = rawData.verticalBite;
+				const verticalBite =
+					rawVerticalBite === "normal" ||
+					rawVerticalBite === "deep" ||
+					rawVerticalBite === "open" ||
+					rawVerticalBite === "cross"
+						? rawVerticalBite
+						: undefined;
+				const selectedElasticId =
+					typeof rawData.selectedElasticId === "string" || rawData.selectedElasticId === null
+						? rawData.selectedElasticId
+						: undefined;
+				const selectedActionIds = Array.isArray(rawData.selectedActionIds)
+					? rawData.selectedActionIds.filter((id): id is string => typeof id === "string")
+					: undefined;
+				const applianceId = typeof rawData.applianceId === "string" ? rawData.applianceId : undefined;
+				const applianceName = typeof rawData.applianceName === "string" ? rawData.applianceName : undefined;
+				const overjetMm = typeof rawData.overjetMm === "number" ? rawData.overjetMm : undefined;
+				const overbitePercent = typeof rawData.overbitePercent === "number" ? rawData.overbitePercent : undefined;
+				const treatmentPlanId = typeof rawData.treatmentPlanId === "string" ? rawData.treatmentPlanId : undefined;
+				const anbAngle = typeof rawData.anbAngle === "number" ? rawData.anbAngle : undefined;
+				const currentAligner = typeof rawData.currentAligner === "number" ? rawData.currentAligner : undefined;
+				const totalAligners = typeof rawData.totalAligners === "number" ? rawData.totalAligners : undefined;
+				const currentStage = typeof rawData.currentStage === "number" ? rawData.currentStage : undefined;
+				setProtocol((prev) => ({
+					...prev,
+					...(applianceId ? { applianceId } : {}),
+					...(applianceName ? { applianceName } : {}),
+					...(applianceCategory ? { applianceCategory } : {}),
+					...(selectedElasticId !== undefined ? { selectedElasticId } : {}),
+					...(selectedActionIds ? { selectedActionIds } : {}),
+					...(rawAngleClass ? { angleClass: rawAngleClass } : {}),
+					...(verticalBite ? { verticalBite } : {}),
+					...(typeof overjetMm === "number" ? { overjetMm } : {}),
+					...(typeof overbitePercent === "number" ? { overbitePercent } : {}),
+					...(treatmentPlanId ? { treatmentPlanId } : {}),
+					...(typeof anbAngle === "number"
+						? {
+								trgValues: {
+									...(prev.trgValues || {}),
+									anb: anbAngle,
+								},
+						  }
+						: {}),
+					...(currentAligner
+						? {
+								alignerTracking: {
+									...prev.alignerTracking,
+									currentStep: currentAligner,
+									totalSteps: totalAligners ?? prev.alignerTracking.totalSteps,
+								},
+						  }
+						: {}),
+					...(currentStage ? { currentMonth: currentStage } : {}),
+				}));
 			} catch (err) {
 				if (!isCancelled) {
 					clientLogger.warn("Failed to fetch ortho progress", err, { module: "useOrthodonticsStudioHydration" });
@@ -179,43 +184,37 @@ export function useOrthodonticsStudioHydration(
 
 		const fetchCephAnalysis = async () => {
 			try {
-				const res = await fetch(`/api/orthodontics/${patientId}/ceph-analysis`, {
-					headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-				});
-				if (res.ok) {
-					const data = (await res.json()) as {
-						study?: CephalometricSavedStudy;
-					};
-					if (!isCancelled) {
-						if (data?.study) {
-							setCephStudy(data.study);
-							onCephStudyLoaded?.(data.study);
+				const raw = await fetchPatientCephAnalysisStudyApi(patientId);
+				if (isCancelled || !raw) return;
+				const unwrapped = unwrapApiEnvelope(raw);
+				const studyRaw = isPlainRecord(unwrapped) ? unwrapped.study : isPlainRecord(raw) ? raw.study : undefined;
+				const study = toCephalometricSavedStudy(studyRaw, patientId);
+				if (study) {
+					setCephStudy(study);
+					onCephStudyLoaded?.(study);
+					if (study.analysis) {
+						const ca = study.analysis;
+						const extracted: Record<string, number> = {};
+
+						if (Array.isArray(ca.measurements)) {
+							Object.assign(extracted, parseCephMeasurementsArray(ca.measurements));
 						}
-						if (data?.study?.analysis) {
-							const ca = data.study.analysis;
-							const extracted: Record<string, number> = {};
 
-							if (Array.isArray(ca.measurements)) {
-								Object.assign(extracted, parseCephMeasurementsArray(ca.measurements));
-							}
+						if (typeof ca.sna === "number") extracted.sna = ca.sna;
+						if (typeof ca.snb === "number") extracted.snb = ca.snb;
+						if (typeof ca.anb === "number") extracted.anb = ca.anb;
+						if (typeof ca.u1NaDeg === "number") extracted.u1_na = ca.u1NaDeg;
+						if (typeof ca.l1NbDeg === "number") extracted.l1_nb = ca.l1NbDeg;
+						if (typeof ca.fmaDeg === "number") extracted.fma = ca.fmaDeg;
 
-							// Сохранение обратной совместимости на случай плоских свойств
-							if (typeof ca.sna === "number") extracted.sna = ca.sna;
-							if (typeof ca.snb === "number") extracted.snb = ca.snb;
-							if (typeof ca.anb === "number") extracted.anb = ca.anb;
-							if (typeof ca.u1NaDeg === "number") extracted.u1_na = ca.u1NaDeg;
-							if (typeof ca.l1NbDeg === "number") extracted.l1_nb = ca.l1NbDeg;
-							if (typeof ca.fmaDeg === "number") extracted.fma = ca.fmaDeg;
-
-							if (Object.keys(extracted).length > 0) {
-								setProtocol((prev) => ({
-									...prev,
-									trgValues: {
-										...(prev.trgValues || {}),
-										...extracted,
-									},
-								}));
-							}
+						if (Object.keys(extracted).length > 0) {
+							setProtocol((prev) => ({
+								...prev,
+								trgValues: {
+									...(prev.trgValues || {}),
+									...extracted,
+								},
+							}));
 						}
 					}
 				}

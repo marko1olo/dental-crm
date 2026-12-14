@@ -114,9 +114,9 @@ describe("Anesthesia SSOT & Clinical Protocol Suite (Mandates 8e, 8y, 8n, 8am, 8
 		// Primary CTA button #0d9488 must be present and NEVER disabled
 		const ctaMatch = html.match(/<button[^>]*data-testid="btn-apply-anesthesia-to-card"[^>]*>/);
 		assert.ok(ctaMatch, "Primary CTA button must exist");
-		assert.equal(ctaMatch[0].includes("disabled"), false, "Primary CTA must NEVER be disabled");
+		assert.equal(/\bdisabled\b/i.test(ctaMatch[0].replace(/\bclass="[^"]*"/gi, "")), false, "Primary CTA must NEVER be disabled");
 		assert.ok(ctaMatch[0].includes("primary-button") || ctaMatch[0].includes("bg-[#0d9488]"));
-		assert.ok(html.includes("✓ Зафиксировать анестезию"));
+		assert.ok(html.includes("Зафиксировать анестезию"));
 	});
 
 	it("5. Apple HIG Touch Ergonomics: renders native iOS tactile drag handle and touch targets >= 44px", () => {

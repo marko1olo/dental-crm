@@ -6,7 +6,7 @@
 import React from "react";
 import { Minus, Plus } from "lucide-react";
 import type { VisitBillingServiceItem } from "./visitBillingTypes.js";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput } from "../ui";
 
 interface ChairsidePriceEditorProps {
 	item: VisitBillingServiceItem;
@@ -67,17 +67,18 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 				</DenteButton>
 
 				<div className="relative flex items-center">
-					<input
+					<DenteInput
 						type="number"
 						min={0}
 						step={100}
 						value={item.unitPriceRub}
 						onChange={(e) => onPriceChange(item.id, Number(e.target.value) || 0)}
-						className="h-7 w-16 sm:w-20 px-1 sm:px-2 text-xs font-bold font-mono text-right bg-transparent border-0 outline-none text-[var(--ink)]"
+						containerClassName="!w-16 sm:!w-20"
+						className="!h-7 !px-1 sm:!px-2 text-xs font-bold font-mono text-right bg-transparent border-0"
 						data-testid={`input-unit-price-${item.id}`}
 						title="Прямое редактирование цены услуги"
 					/>
-					<span className="text-xs font-mono font-bold text-[var(--ink-muted)] pr-1">₽</span>
+					<span className="text-xs font-mono font-bold text-[var(--ink-muted)] pl-1 pr-1">₽</span>
 				</div>
 
 				<DenteButton

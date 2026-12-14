@@ -15,7 +15,7 @@ import {
 import { showToast } from "../../GlobalToast";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteTextarea } from "../../ui";
 import { VisitPlanStageHandoffBanner } from "../VisitPlanStageHandoffBanner";
 import { VisitDiaryAnesthesiaBar } from "../anesthesiaBar/VisitDiaryAnesthesiaBar";
 import { postQuickCarpuleWriteoff } from "../../anesthesia/anesthesiaEngine";
@@ -74,7 +74,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
         <div className="space-y-3" data-testid={`${testId}-step1-content`}>
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Жалобы пациента</div>
-            <textarea
+            <DenteTextarea
               value={visitNoteForm?.complaint || ""}
               onChange={(e) => updateVisitNoteField("complaint", e.target.value)}
               placeholder="Жалобы пациента (боли, реакция на холодное/горячее, скол, выпадение пломбы)..."
@@ -106,11 +106,12 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
 
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Анамнез заболевания и жизни</div>
-            <textarea
+            <DenteTextarea
+              rows={4}
               value={visitNoteForm?.anamnesis || ""}
               onChange={(e) => updateVisitNoteField("anamnesis", e.target.value)}
               placeholder="Анамнез (со слов пациента, сопутствующие заболевания, перенесенные операции)..."
-              className="mobile-chairside-textarea min-h-[90px]"
+              className="mobile-chairside-textarea min-h-[120px]"
               data-testid={`${testId}-anamnesis-input`}
             />
           </div>
@@ -157,7 +158,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
 
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Объективный клинический статус</div>
-            <textarea
+            <DenteTextarea
               value={visitNoteForm?.objectiveStatus || ""}
               onChange={(e) => updateVisitNoteField("objectiveStatus", e.target.value)}
               placeholder="Данные осмотра слизистой, зубных рядов, зондирования, перкуссии..."
@@ -174,12 +175,12 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Клинический диагноз</div>
             <div className="p-3">
-              <input
+              <DenteInput
                 type="text"
                 value={visitNoteForm?.diagnosis || ""}
                 onChange={(e) => updateVisitNoteField("diagnosis", e.target.value)}
                 placeholder="Диагноз и клиническое описание..."
-                className="w-full min-h-[48px] px-3.5 text-[15px] font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none"
+                className="min-h-[48px] text-[15px] font-semibold"
                 data-testid={`${testId}-diagnosis-input`}
               />
             </div>
@@ -233,7 +234,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             <div className="mobile-chairside-card-title">
               Протокол лечения и выполненные манипуляции
             </div>
-            <textarea
+            <DenteTextarea
               value={visitNoteForm?.treatmentPlan || ""}
               onChange={(e) => updateVisitNoteField("treatmentPlan", e.target.value)}
               placeholder="Опишите выполненные манипуляции (препарирование, обработка, пломбирование, рекомендации)..."

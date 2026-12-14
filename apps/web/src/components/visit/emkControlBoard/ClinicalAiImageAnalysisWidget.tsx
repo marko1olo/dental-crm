@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Activity, AlertTriangle } from "lucide-react";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchClinicalAiImagingReportsApi } from "../../../services/visitApi";
 import { logger } from "../../../utils/logger";
 import type { ClinicalAiReport, DiagnocatReport } from "./types";
 
@@ -11,27 +11,10 @@ export function ClinicalAiImageAnalysisWidget({ patientId }: { patientId: string
 	useEffect(() => {
 		if (!patientId) return;
 		let cancelled = false;
-		fetch(`/api/clinical-ai/reports/${patientId}`, {
-			headers: getDenteAuthHeaders(),
-		})
-			.then(async (res) => {
-				if (!res.ok) {
-					// Fallback to legacy path if needed
-					return fetch(`/api/integrations/diagnocat/reports/${patientId}`, {
-						headers: getDenteAuthHeaders(),
-					}).then(async (legacyRes) => {
-						if (!legacyRes.ok) throw new Error(`HTTP ${legacyRes.status}`);
-						return legacyRes.json();
-					});
-				}
-				return res.json();
-			})
-			.then((data: { success?: boolean; reports?: unknown }) => {
+		fetchClinicalAiImagingReportsApi(patientId)
+			.then((loaded) => {
 				if (cancelled) return;
-				if (!data.success || !Array.isArray(data.reports)) {
-					throw new Error("Ответ сервера не содержит списка отчётов");
-				}
-				setReports(data.reports as ClinicalAiReport[]);
+				setReports(loaded as ClinicalAiReport[]);
 				setLoadError(null);
 			})
 			.catch((err) => {

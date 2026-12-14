@@ -13,6 +13,7 @@ export interface ActPrintActionBarButtonsProps {
 	readonly onToggleMicroConsumables?: (() => void) | undefined;
 	readonly onPrint: () => void;
 	readonly onClose: () => void;
+	readonly hideClose?: boolean | undefined;
 }
 
 export const ActPrintActionBarButtons: React.FC<ActPrintActionBarButtonsProps> = ({
@@ -25,6 +26,7 @@ export const ActPrintActionBarButtons: React.FC<ActPrintActionBarButtonsProps> =
 	onToggleMicroConsumables,
 	onPrint,
 	onClose,
+	hideClose = false,
 }) => {
 	return (
 		<div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
@@ -98,14 +100,16 @@ export const ActPrintActionBarButtons: React.FC<ActPrintActionBarButtonsProps> =
 			>
 				Печать бланка (Ctrl+P)
 			</DenteButton>
-			<DenteButton
-				variant="ghost"
-				size="md"
-				onClick={onClose}
-				className="max-md:min-h-[44px] max-md:min-w-[44px] !px-2"
-				aria-label="Закрыть окно печати акта"
-				leftIcon={<X className="w-5 h-5" />}
-			/>
+			{!hideClose ? (
+				<DenteButton
+					variant="ghost"
+					size="md"
+					onClick={onClose}
+					className="max-md:min-h-[44px] max-md:min-w-[44px] !px-2"
+					aria-label="Закрыть окно печати акта"
+					leftIcon={<X className="w-5 h-5" />}
+				/>
+			) : null}
 		</div>
 	);
 };

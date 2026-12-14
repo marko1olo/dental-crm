@@ -35,7 +35,8 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
   }, [currentStep]);
 
   return (
-    <nav
+    <div
+      role="radiogroup"
       className="mobile-chairside-steps-container"
       aria-label="Этапы клинического приёма"
       data-testid={`${testId}-steps-nav`}
@@ -56,6 +57,8 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
               type="button"
               variant="secondary"
               size="sm"
+              role="radio"
+              aria-checked={isActive}
               aria-current={isActive ? "step" : undefined}
               onClick={() => {
                 triggerHaptic("selection");
@@ -67,11 +70,14 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
               data-testid={`${testId}-step-${step.id}`}
             	rightIcon={isCompleted && !isActive ? <Check className="w-3 h-3 stroke-[2.5] shrink-0" /> : undefined}
             >
-              <span className="whitespace-nowrap">{`${step.number}. ${step.label}`}</span>
+              <span className="whitespace-nowrap">
+                <span className="hidden sm:inline">{`${step.number}. ${step.label}`}</span>
+                <span className="sm:hidden">{step.id === "checkout" ? "Чек" : step.label}</span>
+              </span>
             </DenteButton>
           );
         })}
       </div>
-    </nav>
+    </div>
   );
 };

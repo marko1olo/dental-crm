@@ -9,7 +9,10 @@ import type { OrthoProtocolState } from "./orthodonticsCatalogData";
 import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import {
+	autosaveVisitDraftFromOrthoApi,
+	postOrthodonticsActionApi,
+} from "../../services/orthodonticsApi";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export interface SaveOrthoProtocolOptions {
@@ -22,32 +25,13 @@ export interface SaveOrthoProtocolOptions {
 	readonly onSaveProtocol?: ((protocol: OrthoProtocolState, summarySoap: string) => void | Promise<void>) | undefined;
 }
 
-async function postOrthoEndpoint(url: string, payload: unknown, idempotencyKey: string): Promise<Response> {
-	const res = await fetch(url, {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": idempotencyKey,
-		}),
-		body: JSON.stringify(payload),
-	});
-
-	if (!res.ok) {
-		let message = `Ошибка сервера (${res.status})`;
-		try {
-			const errJson = (await res.json()) as { message?: string; error?: string };
-			if (errJson?.message) {
-				message = errJson.message;
-			} else if (errJson?.error) {
-				message = errJson.error;
-			}
-		} catch (err: unknown) {
-			clientLogger.warn("[orthodonticsStudioPersistence] Non-JSON error response body", err);
-		}
-		throw new Error(message);
-	}
-
-	return res;
+async function postOrthoEndpoint(
+	patientId: string,
+	actionPath: string,
+	payload: Record<string, unknown>,
+	idempotencyKey: string,
+): Promise<void> {
+	await postOrthodonticsActionApi(patientId, actionPath, payload, { idempotencyKey });
 }
 
 export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOptions): Promise<boolean> {
@@ -85,7 +69,7 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 				? protocol.alignerTracking.issuedSetsCount
 				: 1;
 
-			await postOrthoEndpoint(`/api/orthodontics/${patientId}/aligners/issue-set`, {
+			await postOrthoEndpoint(patientId, "aligners/issue-set", {
 				alignerCount,
 				wearDaysPerAligner: protocol.alignerTracking.wearDaysPerStep || 14,
 				totalAligners: protocol.alignerTracking.totalSteps || 24,
@@ -101,7 +85,7 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 		} else if (protocol.applianceCategory === "plate") {
 			const completedStage = Math.min(10, Math.max(1, protocol.currentMonth || 1));
 			const nextStage = Math.min(10, completedStage + 1);
-			await postOrthoEndpoint(`/api/orthodontics/${patientId}/stages/advance`, {
+			await postOrthoEndpoint(patientId, "stages/advance", {
 				completedStage,
 				nextStage,
 				stageTitle: `Активация аппарата / винта: ${protocol.applianceName}`,
@@ -129,7 +113,7 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 			const lowerMat = materialMap[protocol.lowerAlloy] || "CuNiTi";
 
 			const isSameWire = upperMat === lowerMat && protocol.upperSection === protocol.lowerSection;
-			await postOrthoEndpoint(`/api/orthodontics/${patientId}/archwire-change`, {
+			await postOrthoEndpoint(patientId, "archwire-change", {
 				material: upperMat,
 				section: protocol.upperSection,
 				upperMaterial: upperMat,
@@ -151,7 +135,7 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 				...bitePayload,
 			}, generateUuidV7());
 
-			await postOrthoEndpoint(`/api/orthodontics/${patientId}/ligatures-activate`, {
+			await postOrthoEndpoint(patientId, "ligatures-activate", {
 				powerChain: protocol.selectedActionIds.includes("power_chain"),
 				applianceCategory: "brackets",
 				note: "Активация лигатур",
@@ -163,29 +147,19 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 		// DEF-ORTHO-04: Сохранение протокола в ЭМК через API визита
 		if (visitId) {
 			try {
-				const autoSaveRes = await fetch(`/api/visits/${visitId}/draft/autosave`, {
-					method: "PUT",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						visitId,
-						patientId,
-						selectedSpecialty: "orthodontics",
-						transcript: "",
-						draft: {
-							complaint: "Плановый визит по ортодонтическому лечению",
-							anamnesis: `Ортодонтическое лечение: ${protocol.applianceName}. Месяц ${protocol.currentMonth} из ${protocol.totalMonths}.`,
-							objectiveStatus: `Аппарат: ${protocol.applianceName}. Скелетный класс ${skeletalClass}.`,
-							diagnosis: "K07.4 Аномалии положения зубов",
-							treatmentPlan: soapSummary,
-						},
-					}),
+				await autosaveVisitDraftFromOrthoApi(visitId, {
+					visitId,
+					patientId,
+					selectedSpecialty: "orthodontics",
+					transcript: "",
+					draft: {
+						complaint: "Плановый визит по ортодонтическому лечению",
+						anamnesis: `Ортодонтическое лечение: ${protocol.applianceName}. Месяц ${protocol.currentMonth} из ${protocol.totalMonths}.`,
+						objectiveStatus: `Аппарат: ${protocol.applianceName}. Скелетный класс ${skeletalClass}.`,
+						diagnosis: "K07.4 Аномалии положения зубов",
+						treatmentPlan: soapSummary,
+					},
 				});
-				if (!autoSaveRes.ok) {
-					clientLogger.warn("Autosave draft HTTP status", { status: autoSaveRes.status }, { module: "orthodonticsStudioPersistence" });
-				}
 			} catch (vErr) {
 				clientLogger.warn("Autosave visit draft error", vErr, { module: "orthodonticsStudioPersistence" });
 			}

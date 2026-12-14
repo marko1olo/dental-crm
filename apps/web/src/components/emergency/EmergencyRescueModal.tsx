@@ -7,6 +7,9 @@
  */
 
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Copy, Check, Printer } from 'lucide-react';
+import { DenteButton } from '../ui';
 import { showToast } from '../GlobalToast';
 import { clientLogger } from '../../services/logging/clientLogger';
 import { calculateAllEmergencyDosages } from './emergencyRescueEngine';
@@ -117,13 +120,13 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 		onClose();
 	};
 
-	return (
+	const modalContent = (
 		<div className="emergency-modal-overlay" role="dialog" aria-modal="true" aria-label="Экстренная помощь у кресла">
 			<div className="emergency-modal-container">
 				<EmergencyModalHeader onCall112={() => { logic.setActiveTab('cheatsheet'); handleCopyCheatSheet(); }} onClose={onClose} />
 				<EmergencyTabsBar activeTab={logic.activeTab} setActiveTab={logic.setActiveTab} />
-				<EmergencyScenariosStrip activeScenarioId={logic.activeScenarioId} setActiveScenarioId={logic.setActiveScenarioId} />
 				<div className="emergency-modal-body-unified">
+					<EmergencyScenariosStrip activeScenarioId={logic.activeScenarioId} setActiveScenarioId={logic.setActiveScenarioId} />
 					<div className={`emergency-tab-content emergency-cheatsheet-pane ${logic.activeTab === 'cheatsheet' ? '' : 'hidden'}`} style={{ display: logic.activeTab === 'cheatsheet' ? 'flex' : 'none' }}>
 						<EmergencyBriefingGrid clinicAddress={clinicAddress} cabinetNumber={cabinetNumber} clinicPhone={clinicPhone} doctorFullName={doctorFullName} patientFullName={initialPatientName} patientAgeYears={logic.patientAgeYears} patientWeightKg={logic.patientWeightKg} patientGender={initialPatientGender} activeScenario={logic.activeScenario} />
 						<EmergencyDispatcherBox generatedCheatSheetText={logic.generatedCheatSheetText} isCopiedCheatSheet={logic.timers.isCopiedCheatSheet} onCopyCheatSheet={handleCopyCheatSheet} onPrintEmergencyAct={handlePrintEmergencyAct} isKitWrittenOff={logic.isKitWrittenOff} isWritingOffKit={logic.isWritingOffKit} onWriteoffAntishockKit={logic.handleWriteoffAntishockKit} onApplyToDiary={onApplyToDiary} onApplyToForm043={handleApplyToForm043} isCopiedAct={logic.timers.isCopiedAct} onCopyAct={handleCopyAct} isCopiedRelative={logic.timers.isCopiedRelative} onCopyRelativeNotice={handleCopyRelativeNotice} />
@@ -134,7 +137,35 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 						<EmergencyKitActionsBar isKitWrittenOff={logic.isKitWrittenOff} isWritingOffKit={logic.isWritingOffKit} onWriteoffAntishockKit={logic.handleWriteoffAntishockKit} onPrintEmergencyAct={handlePrintEmergencyAct} onApplyToDiary={onApplyToDiary} onApplyToForm043={handleApplyToForm043} />
 					</div>
 				</div>
+				<footer className="emergency-mobile-sticky-footer" data-testid="emergency-mobile-sticky-footer">
+					<DenteButton
+						type="button"
+						variant="destructive"
+						size="md"
+						className="emergency-copy-act-btn danger shrink-0"
+						data-testid="emergency-mobile-copy-cheatsheet-btn"
+						onClick={handleCopyCheatSheet}
+						leftIcon={logic.timers.isCopiedCheatSheet ? <Check size={16} /> : <Copy size={16} />}
+					>
+						<span>{logic.timers.isCopiedCheatSheet ? 'Скопировано' : '112 текст'}</span>
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						clinicalAutonomy
+						className="emergency-copy-act-btn primary flex-1 min-w-0"
+						data-testid="emergency-mobile-print-act-btn"
+						onClick={handlePrintEmergencyAct}
+						leftIcon={<Printer size={16} />}
+					>
+						<span>Печать Акта (СМП)</span>
+					</DenteButton>
+				</footer>
 			</div>
 		</div>
 	);
+
+	const canUsePortal = typeof document !== 'undefined' && Boolean(document.body?.ownerDocument?.createElementNS);
+	return canUsePortal ? createPortal(modalContent, document.body) : modalContent;
 }

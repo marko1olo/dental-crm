@@ -6,8 +6,8 @@ import { EmkPerioSummary } from "./EmkPerioSummary";
 import { EmkPerioMeasurements } from "./EmkPerioMeasurements";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { fetchPatientPeriodontogramApi } from "../../../services/visitApi";
 import { DenteButton } from "../../ui";
 
 export interface EmkPerioSectionProps extends EmkSectionProps {
@@ -96,25 +96,19 @@ export function EmkPerioSection({
 		let isMounted = true;
 		async function loadLatestSnapshot() {
 			try {
-				const res = await fetch(`/api/periodontogram/${encodeURIComponent(effectivePatientId)}`, {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (res.ok) {
-					const rawBody: unknown = await res.json();
-					const data = unwrapApiEnvelope(rawBody);
-					if (isMounted && isPlainRecord(data)) {
-						const ind = isPlainRecord(data.indices) ? data.indices : {};
-						const sum = isPlainRecord(data.summary) ? data.summary : {};
-						const deepPockets = Number(ind.deep_pockets_count ?? ind.deepPocketsCount ?? sum.deepPocketsCount ?? 0);
-						const bopVal = Number(ind.bop_pct ?? ind.bopPercent ?? sum.bleedingSitesCount ?? 0);
-						const { maxDepth, anyBop } = extractPerioTeethStats(Array.isArray(data.teeth) ? data.teeth : undefined);
-						setPocketDepthMm(maxDepth);
-						setHasBop(anyBop);
-						if (deepPockets > 0 || maxDepth >= 5) setPerioStatus("periodontitis_moderate");
-						else if (maxDepth >= 4) setPerioStatus("periodontitis_mild");
-						else if (bopVal > 0 || anyBop) setPerioStatus("gingivitis");
-						else setPerioStatus("healthy");
-					}
+				const data = await fetchPatientPeriodontogramApi(effectivePatientId);
+				if (isMounted && isPlainRecord(data)) {
+					const ind = isPlainRecord(data.indices) ? data.indices : {};
+					const sum = isPlainRecord(data.summary) ? data.summary : {};
+					const deepPockets = Number(ind.deep_pockets_count ?? ind.deepPocketsCount ?? sum.deepPocketsCount ?? 0);
+					const bopVal = Number(ind.bop_pct ?? ind.bopPercent ?? sum.bleedingSitesCount ?? 0);
+					const { maxDepth, anyBop } = extractPerioTeethStats(Array.isArray(data.teeth) ? data.teeth : undefined);
+					setPocketDepthMm(maxDepth);
+					setHasBop(anyBop);
+					if (deepPockets > 0 || maxDepth >= 5) setPerioStatus("periodontitis_moderate");
+					else if (maxDepth >= 4) setPerioStatus("periodontitis_mild");
+					else if (bopVal > 0 || anyBop) setPerioStatus("gingivitis");
+					else setPerioStatus("healthy");
 				}
 			} catch (fetchErr) {
 				clientLogger.warn("Failed to load periodontal snapshot, checking cache", fetchErr, { module: "EmkPerioSection" });

@@ -1,0 +1,516 @@
+[
+  {
+    "key": "01-visit",
+    "title": "VisitView (Формула и оболочка визита)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/01-visit_desktop_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": false,
+      "footerInViewport": true,
+      "closeButtonsCount": 0,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "02-emr",
+    "title": "MedicalRecordStudioModal (Студия ЭМК)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/02-emr_desktop_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "03-treatment-plans",
+    "title": "TreatmentPlanStudioModal (План лечения 3 тарифа)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/03-treatment-plans_desktop_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "04-orthodontics",
+    "title": "OrthodonticsStudioModal (Ортодонтия)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/04-orthodontics_desktop_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "05-emergency",
+    "title": "EmergencyRescueModal (Неотложная помощь)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/05-emergency_desktop_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "06-anesthesia",
+    "title": "AnesthesiaStudioModal (Студия анестезии)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/06-anesthesia_desktop_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [
+      {
+        "code": "UI_TEXT_WARN_HARDCODED_BRAND",
+        "message": "[06-anesthesia 1440x900 light] Подозрительный текст в DOM (HARDCODED_BRAND): Articaini."
+      }
+    ],
+    "warningsCount": 1,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "01-visit",
+    "title": "VisitView (Формула и оболочка визита)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/01-visit_desktop_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": false,
+      "footerInViewport": true,
+      "closeButtonsCount": 0,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "02-emr",
+    "title": "MedicalRecordStudioModal (Студия ЭМК)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/02-emr_desktop_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "03-treatment-plans",
+    "title": "TreatmentPlanStudioModal (План лечения 3 тарифа)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/03-treatment-plans_desktop_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "04-orthodontics",
+    "title": "OrthodonticsStudioModal (Ортодонтия)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/04-orthodontics_desktop_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "05-emergency",
+    "title": "EmergencyRescueModal (Неотложная помощь)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/05-emergency_desktop_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "06-anesthesia",
+    "title": "AnesthesiaStudioModal (Студия анестезии)",
+    "viewport": "1440x900",
+    "vpKey": "desktop",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/06-anesthesia_desktop_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [
+      {
+        "code": "UI_TEXT_WARN_HARDCODED_BRAND",
+        "message": "[06-anesthesia 1440x900 dark] Подозрительный текст в DOM (HARDCODED_BRAND): Articaini."
+      }
+    ],
+    "warningsCount": 1,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "01-visit",
+    "title": "VisitView (Формула и оболочка визита)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/01-visit_mobile_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": false,
+      "footerInViewport": true,
+      "closeButtonsCount": 0,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "02-emr",
+    "title": "MedicalRecordStudioModal (Студия ЭМК)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/02-emr_mobile_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "03-treatment-plans",
+    "title": "TreatmentPlanStudioModal (План лечения 3 тарифа)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/03-treatment-plans_mobile_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "04-orthodontics",
+    "title": "OrthodonticsStudioModal (Ортодонтия)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/04-orthodontics_mobile_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "05-emergency",
+    "title": "EmergencyRescueModal (Неотложная помощь)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/05-emergency_mobile_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "06-anesthesia",
+    "title": "AnesthesiaStudioModal (Студия анестезии)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "light",
+    "pngPath": "docs/proofs/w12a-clinical-core/06-anesthesia_mobile_light.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "01-visit",
+    "title": "VisitView (Формула и оболочка визита)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/01-visit_mobile_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": false,
+      "footerInViewport": true,
+      "closeButtonsCount": 0,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "02-emr",
+    "title": "MedicalRecordStudioModal (Студия ЭМК)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/02-emr_mobile_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "03-treatment-plans",
+    "title": "TreatmentPlanStudioModal (План лечения 3 тарифа)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/03-treatment-plans_mobile_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "04-orthodontics",
+    "title": "OrthodonticsStudioModal (Ортодонтия)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/04-orthodontics_mobile_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": false,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "05-emergency",
+    "title": "EmergencyRescueModal (Неотложная помощь)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/05-emergency_mobile_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  },
+  {
+    "key": "06-anesthesia",
+    "title": "AnesthesiaStudioModal (Студия анестезии)",
+    "viewport": "390x844",
+    "vpKey": "mobile",
+    "theme": "dark",
+    "pngPath": "docs/proofs/w12a-clinical-core/06-anesthesia_mobile_dark.png",
+    "passed": true,
+    "blockers": [],
+    "externalOdontogramSvgBlockers": [],
+    "warnings": [],
+    "warningsCount": 0,
+    "runtimeErrors": [],
+    "domAudit": {
+      "hasDialog": true,
+      "footerInViewport": true,
+      "closeButtonsCount": 1,
+      "hasLtrOdontogramContainer": true,
+      "horizontalOverflowPx": 0
+    }
+  }
+]

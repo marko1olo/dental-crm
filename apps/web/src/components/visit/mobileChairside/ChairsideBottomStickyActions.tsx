@@ -23,7 +23,10 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
   testId = "mobile-chairside-workspace",
 }) => {
   return (
-    <footer className="mobile-chairside-floating-bar" data-testid={`${testId}-bottom-bar`}>
+    <footer
+      className="mobile-chairside-floating-bar bg-[var(--paper-strong)] border-t border-[var(--line-strong)]"
+      data-testid={`${testId}-bottom-bar`}
+    >
       {currentStep !== "complaints" && (
         <DenteButton
           type="button"

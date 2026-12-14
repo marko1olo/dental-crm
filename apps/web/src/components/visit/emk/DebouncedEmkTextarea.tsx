@@ -5,7 +5,7 @@ import { ClinicalStenographerBar } from "./ClinicalStenographerBar";
 import { useClinicalStenographer } from "./useClinicalStenographer";
 import type { DebouncedEmkTextareaProps } from "./EmkTypes";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 export type { DebouncedEmkTextareaProps };
 
 function inferTargetFieldFromKey(key: string): ClinicalFormFieldTarget {
@@ -156,7 +156,7 @@ export function DebouncedEmkTextarea({
 	return (
 		<div className="w-full flex flex-col gap-1.5" data-testid={`emk-textarea-wrap-${fieldKey}`}>
 			<div className="relative w-full">
-				<textarea
+				<DenteTextarea
 					ref={setCombinedRef}
 					aria-label={label}
 					value={localValue}

@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Film, ShieldCheck } from "lucide-react";
-import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { exportOrthoTimelapseApi } from "../../services/orthodonticsApi";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteSlider } from "../ui/DenteSlider";
 
 export interface OrthoPhotoTimelapseStudioProps {
 	readonly patientId: string;
@@ -62,47 +62,25 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 				return;
 			}
 
-			const res = await fetch(
-				`/api/orthodontics/${encodeURIComponent(patientId)}/timelapse/export`,
-				{
-					method: "POST",
-					headers: getDenteAuthHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						audienceScope,
-						...(consentSignatureId.trim()
-							? { consentSignatureId: consentSignatureId.trim() }
-							: {}),
-						eyeBlurApplied,
-						cropPreset,
-						frameIds: ["baseline-step-1", "current-step"],
-						exportFormat: "collage_png",
-					}),
-				},
-			);
-			if (!res.ok) {
-				const rawErrJson: unknown = await res.json();
-				const parsedErr = unwrapApiEnvelope(rawErrJson);
-				const envelopeMsg =
-					isPlainRecord(parsedErr) && typeof parsedErr.message === "string"
-						? parsedErr.message
-						: undefined;
-				const fallbackMsg =
-					isPlainRecord(rawErrJson) && typeof rawErrJson.message === "string"
-						? rawErrJson.message
-						: undefined;
-				setErrorMessage(
-					envelopeMsg ?? fallbackMsg ?? "Не удалось сформировать таймлапс",
-				);
-				return;
-			}
+			await exportOrthoTimelapseApi(patientId, {
+				audienceScope,
+				...(consentSignatureId.trim()
+					? { consentSignatureId: consentSignatureId.trim() }
+					: {}),
+				eyeBlurApplied,
+				cropPreset,
+				frameIds: ["baseline-step-1", "current-step"],
+				exportFormat: "collage_png",
+			});
 			setStatusMessage("Таймлапс сохранён в карточке пациента");
 			showToast("Таймлапс успешно сформирован", "success");
 		} catch (err) {
 			clientLogger.warn("[OrthoPhotoTimelapseStudio] Export failed", err);
-			setErrorMessage("Ошибка сети при формировании таймлапса");
+			const errMsg =
+				err instanceof Error && err.message
+					? err.message
+					: "Не удалось сформировать таймлапс";
+			setErrorMessage(errMsg);
 		} finally {
 			setExporting(false);
 		}
@@ -295,15 +273,14 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 							</DenteButton>
 						))}
 					</div>
-					<input
-						type="range"
+					<DenteSlider
 						min={0}
 						max={3}
 						step={1}
 						value={activeMilestoneIdx}
-						onChange={(e) => setActiveMilestoneIdx(Number(e.target.value))}
-						aria-label="Этап таймлапса лечения"
-						className="w-full accent-[var(--primary)]"
+						onChange={setActiveMilestoneIdx}
+						ariaLabel="Этап таймлапса лечения"
+						showValueBadge={false}
 					/>
 				</div>
 			</div>
@@ -311,12 +288,13 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 			{audienceScope === "clinic_portfolio_public" ? (
 				<div className="flex items-center gap-2 text-xs">
 					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
-					<input
+					<DenteInput
 						type="text"
 						value={consentSignatureId}
 						onChange={(e) => setConsentSignatureId(e.target.value)}
 						placeholder="Номер подписанного согласия пациента на публикацию (ст. 152.1 ГК РФ)"
-						className="flex-1 h-9 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs"
+						containerClassName="flex-1"
+						className="text-xs"
 					/>
 				</div>
 			) : null}

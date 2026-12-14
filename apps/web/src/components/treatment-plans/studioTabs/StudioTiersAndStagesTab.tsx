@@ -18,6 +18,7 @@ import { isMicroConsumable } from "../treatmentPlanConsumables";
 import { ThreeTierComparisonPanel, ThreeTierQuickSynthesizerBar } from "../threeTier";
 import { dispatchOpenLabOrderForStage } from "../../visit/visitPlanStageHandoffEvents";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 export interface StudioTiersAndStagesTabProps {
 	readonly computedTiers: readonly TreatmentPlanTier[];
@@ -117,14 +118,14 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 
 	return (
 		<div className="space-y-2 sm:space-y-3" data-testid="studio-tiers-stages-tab">
-			{/* Типовые сметы (скрыты выше при активном 3-тарифном подборе, чтобы карточки сразу помещались на экран) */}
+			{/* Типовые сметы (на мобильном при пустом плане скрыты, чтобы не дублировать карточки пустого экрана) */}
 			{!synthesized3TierPlan && (
-				<div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs pb-1">
+				<div className={`${activeTier.stages.length === 0 ? "hidden sm:flex" : "flex flex-col sm:flex-row"} sm:items-center gap-2 text-xs pb-1`}>
 					<span className="text-[var(--muted)] font-medium shrink-0 flex items-center gap-1">
 						<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
 						Типовые сметы:
 					</span>
-					<div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 w-full sm:w-auto">
+					<div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
 						{[
 							{ label: "Кариес (K02)", code: "K02" },
 							{ label: "Пульпит (K04)", code: "K04" },
@@ -184,7 +185,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 			{/* Клинические этапы лечения и процедуры FDI 11–48 (в Экспресс-режиме после синтеза 3 вариантов этапы уже встроены в карточки выше) */}
 			{(!synthesized3TierPlan || !isExpressMode) && (
 			<div className="space-y-3">
-				<div className="flex items-center justify-between flex-wrap gap-2">
+				<div className={`${activeTier.stages.length === 0 ? "hidden sm:flex" : "flex"} items-center justify-between flex-wrap gap-2`}>
 					<h4 className="text-xs sm:text-sm font-bold tracking-wider text-[var(--muted)] m-0">
 						{isExpressMode ? "Краткая структура выбранного плана:" : "Клинические этапы и процедуры плана:"} «{sanitizedActiveTitle}»
 					</h4>
@@ -195,22 +196,23 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 
 				{activeTier.stages.length === 0 ? (
 					<div
-						className="tp-empty-plan-card p-4 sm:p-5 rounded-2xl border-2 border-dashed border-[var(--line-strong,#94a3b8)] bg-[var(--paper-soft)] text-center space-y-3"
+						className="tp-empty-plan-card p-3 sm:p-5 rounded-2xl border-2 border-dashed border-[var(--line-strong,#94a3b8)] bg-[var(--paper-soft)] text-center space-y-2 sm:space-y-3"
 						data-testid="treatment-plan-empty-state"
 					>
-						<div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center mx-auto">
+						<div className="hidden sm:flex w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] items-center justify-center mx-auto">
 							<FileText className="w-6 h-6" />
 						</div>
 						<div className="space-y-1">
-							<h4 className="text-base font-bold text-[var(--ink)] m-0">План лечения ещё не сформирован</h4>
-							<p className="text-xs text-[var(--muted)] max-w-md mx-auto m-0 leading-relaxed">
+							<h4 className="text-sm sm:text-base font-bold text-[var(--ink)] m-0">План лечения ещё не сформирован</h4>
+							<p className="hidden sm:block text-xs text-[var(--muted)] max-w-md mx-auto m-0 leading-relaxed">
 								Выберите вариант формирования плана для быстрого старта или добавьте клинические этапы вручную
 							</p>
 						</div>
-						<div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+						<div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-1 sm:pt-2">
 							<DenteButton
 								variant="secondary"
 								size="md"
+								multiline
 								onClick={() => {
 									if (onGenerateFromTeeth) {
 										onGenerateFromTeeth();
@@ -218,22 +220,25 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 										onSelectDiagnosisPreset("K02");
 									}
 								}}
-								className="max-md:min-h-[44px] !border-[var(--primary)] !text-[var(--primary)]"
+								className="max-md:min-h-[44px]"
 								data-testid="btn-generate-from-formula"
-								leftIcon={<Sparkles className="w-4 h-4" />}
+								leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 							>
-								Сформировать из зубной формулы
+								<span className="max-sm:hidden">Сформировать из зубной формулы</span>
+								<span className="sm:hidden">Из зубной формулы</span>
 							</DenteButton>
 
 							<DenteButton
 								variant="secondary"
 								size="md"
+								multiline
 								onClick={onResetToCanonical}
 								className="max-md:min-h-[44px]"
 								data-testid="btn-canonical-protocol"
-								leftIcon={<Check className="w-4 h-4 text-[var(--primary)]" />}
+								leftIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 							>
-								Полный клинический протокол
+								<span className="max-sm:hidden">Полный клинический протокол</span>
+								<span className="sm:hidden">Клинический протокол</span>
 							</DenteButton>
 
 							<DenteButton
@@ -341,28 +346,31 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 															<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2 text-xs">
 																<div className="font-bold text-[var(--ink)]">Добавление процедуры в этап:</div>
 																<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-																	<input
+																	<DenteInput
 																		type="text"
 																		placeholder="Название процедуры"
 																		value={newItemName}
 																		onChange={(e) => setNewItemName(e.target.value)}
-																		className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs"
+																		containerClassName="sm:col-span-2"
+																		className="text-xs"
 																	/>
 																	<div className="flex items-center gap-1.5">
-																		<input
+																		<DenteInput
 																			type="number"
 																			placeholder="Зуб №"
 																			value={newItemTooth}
 																			onChange={(e) => setNewItemTooth(e.target.value)}
-																			className="w-16 px-2 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs"
+																			containerClassName="!w-20 shrink-0"
+																			className="text-xs"
 																		/>
-																		<input
+																		<DenteInput
 																			type="number"
 																			step="100"
 																			placeholder="Цена ₽"
 																			value={newItemPriceRub}
 																			onChange={(e) => setNewItemPriceRub(Number(e.target.value))}
-																			className="w-24 px-2 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-bold"
+																			containerClassName="!w-28 shrink-0"
+																			className="text-xs font-bold"
 																		/>
 																	</div>
 																</div>

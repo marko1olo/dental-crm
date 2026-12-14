@@ -5,12 +5,12 @@
 
 @media (max-width: 768px) {
   .emr-studio-nav {
-    padding: 6px 10px;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x;
+    display: none !important;
+  }
+
+  .emr-mobile-tab-select-wrap {
+    display: block;
+    margin-bottom: 12px;
   }
 
   .emr-studio-nav::-webkit-scrollbar {

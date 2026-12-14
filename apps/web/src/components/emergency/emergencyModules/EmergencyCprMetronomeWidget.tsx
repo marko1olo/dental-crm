@@ -4,7 +4,8 @@
  */
 
 import React from 'react';
-import { Heart, Activity, Play, Square } from 'lucide-react';
+import { Heart, Play, Square } from 'lucide-react';
+import { DenteButton } from '../../ui';
 
 interface EmergencyCprMetronomeWidgetProps {
 	isMetronomeActive: boolean;
@@ -45,42 +46,50 @@ export function EmergencyCprMetronomeWidget({
 				</div>
 
 				<div className="emergency-cpr-bpm-selector">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className={`emergency-cpr-bpm-chip ${bpm === 100 ? 'active' : ''}`}
 						onClick={() => setBpm(100)}
 						title="100 компрессий в минуту (Минздрав РФ)"
 					>
 						100
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className={`emergency-cpr-bpm-chip ${bpm === 110 ? 'active' : ''}`}
 						onClick={() => setBpm(110)}
 						title="110 компрессий в минуту (Оптимум AHA / ERC)"
 					>
 						110
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className={`emergency-cpr-bpm-chip ${bpm === 120 ? 'active' : ''}`}
 						onClick={() => setBpm(120)}
 						title="120 компрессий в минуту"
 					>
 						120
-					</button>
+					</DenteButton>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant={isMetronomeActive ? 'destructive' : 'secondary'}
+					size="md"
 					className={`emergency-cpr-toggle-btn ${isMetronomeActive ? 'running' : ''}`}
 					onClick={toggleMetronome}
 					data-testid="cpr-metronome-toggle-btn"
 					title={isMetronomeActive ? 'Остановить метроном СЛР' : 'Запустить звуковой метроном СЛР (110 уд/мин)'}
+					leftIcon={isMetronomeActive ? <Square size={16} /> : <Play size={16} />}
 				>
-					{isMetronomeActive ? <Square size={16} /> : <Play size={16} />}
 					<span>{isMetronomeActive ? 'Стоп СЛР' : 'Старт СЛР'}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="emergency-cpr-progress-track">

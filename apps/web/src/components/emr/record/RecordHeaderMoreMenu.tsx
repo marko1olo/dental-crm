@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Download, MoreHorizontal } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface RecordHeaderMoreMenuProps {
 	readonly copiedToast: boolean;
@@ -58,18 +59,21 @@ export const RecordHeaderMoreMenu: React.FC<RecordHeaderMoreMenuProps> = React.m
 
 		return (
 			<div className="relative inline-flex items-center" ref={containerRef}>
-				<button
+				<DenteButton
 					ref={buttonRef}
 					type="button"
-					className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only"
+					variant="secondary"
+					size="sm"
+					className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only !p-0 !gap-0"
 					onClick={handleToggle}
 					aria-expanded={isOpen}
 					aria-haspopup="menu"
 					title="Дополнительные действия"
+					aria-label="Дополнительные действия"
 					data-testid="btn-emr-more-actions"
 				>
-					<MoreHorizontal className="w-4 h-4 text-current" />
-				</button>
+					<MoreHorizontal className="w-4 h-4 shrink-0 text-current" />
+				</DenteButton>
 				{isOpen && typeof document !== "undefined" && document.body &&
 					createPortal(
 						<div
@@ -79,47 +83,58 @@ export const RecordHeaderMoreMenu: React.FC<RecordHeaderMoreMenuProps> = React.m
 							style={{ top: `${menuPos.top}px`, right: `${menuPos.right}px` }}
 							className="fixed w-56 bg-[var(--paper-strong)] border border-[var(--line)] rounded-lg shadow-xl z-[140] py-1 text-xs text-[var(--ink)] min-w-[210px]"
 						>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
+								fullWidth
 								role="menuitem"
 								title="Экспорт в XML для электронной медкарты"
-								className="w-full text-left px-3 py-2 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer"
+								className="!justify-start px-3 py-2 rounded-none"
 								onClick={() => {
 									onExportXml();
 									setIsOpen(false);
 								}}
+								leftIcon={<Download className="w-3.5 h-3.5 text-current shrink-0" />}
 							>
-								<Download className="w-3.5 h-3.5 text-current shrink-0" />
 								<span>Электронная медкарта (XML)</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
+								fullWidth
 								role="menuitem"
-								className="w-full text-left px-3 py-2 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer"
+								className="!justify-start px-3 py-2 rounded-none"
 								onClick={() => {
 									onExportJson();
 									setIsOpen(false);
 								}}
+								leftIcon={<Download className="w-3.5 h-3.5 text-current shrink-0" />}
 							>
-								<Download className="w-3.5 h-3.5 text-current shrink-0" />
 								<span>Экспорт в JSON</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
+								fullWidth
 								role="menuitem"
-								className="w-full text-left px-3 py-2 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer border-t border-[var(--line)]"
+								className="!justify-start px-3 py-2 rounded-none border-t border-[var(--line)]"
 								onClick={() => {
 									onCopyText();
 									setIsOpen(false);
 								}}
+								leftIcon={
+									copiedToast ? (
+										<Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
+									) : (
+										<Copy className="w-3.5 h-3.5 text-current shrink-0" />
+									)
+								}
 							>
-								{copiedToast ? (
-									<Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
-								) : (
-									<Copy className="w-3.5 h-3.5 text-current shrink-0" />
-								)}
 								<span>{copiedToast ? "Скопировано!" : "Копировать текст карты"}</span>
-							</button>
+							</DenteButton>
 						</div>,
 						document.body,
 					)}

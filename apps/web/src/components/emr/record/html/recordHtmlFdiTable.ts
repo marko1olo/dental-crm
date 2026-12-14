@@ -23,10 +23,10 @@ function renderVectorArchSvgHtml(teethMap: Map<number, FdiToothRecord>): string 
 	const renderTooth = (num: number, x: number, isUpper: boolean) => {
 		const rec = teethMap.get(num);
 		const { symbol, isMissing, isCrown, isImplant } = resolvePrintIndex(rec?.statusCode || "healthy");
-		const yCrown = isUpper ? 34 : 88;
-		const yRoot = isUpper ? 8 : 134;
-		const yNum = isUpper ? 64 : 82;
-		const yIndex = isUpper ? 46 : 100;
+		const yCrown = isUpper ? 54 : 113;
+		const yRoot = isUpper ? 32 : 158;
+		const yNum = isUpper ? 84 : 107;
+		const yIndex = isUpper ? 66 : 125;
 
 		const rootPath = !isMissing && !isImplant
 			? isUpper
@@ -54,14 +54,14 @@ function renderVectorArchSvgHtml(teethMap: Map<number, FdiToothRecord>): string 
 
 	return `
 		<div style="width:100%; margin:4px 0; text-align:center;">
-			<svg viewBox="0 0 760 148" style="width:100%; max-width:100%; height:auto; display:block; margin:0 auto;" class="a4-print-vector-arch">
-				<rect x="8" y="4" width="744" height="140" fill="#ffffff" stroke="#000000" stroke-width="1"/>
-				<line x1="380" y1="4" x2="380" y2="144" stroke="#000000" stroke-width="1.2" stroke-dasharray="3 2"/>
-				<line x1="8" y1="74" x2="752" y2="74" stroke="#000000" stroke-width="1.2"/>
-				<text x="22" y="72" font-size="7" font-weight="bold" fill="#000000">ПРАВО (R)</text>
-				<text x="704" y="72" font-size="7" font-weight="bold" fill="#000000">ЛЕВО (L)</text>
-				<text x="380" y="14" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Верхняя челюсть (Maxilla 18–28)</text>
-				<text x="380" y="140" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Нижняя челюсть (Mandible 48–38)</text>
+			<svg viewBox="0 0 760 192" style="width:100%; max-width:100%; height:auto; display:block; margin:0 auto;" class="a4-print-vector-arch">
+				<rect x="8" y="4" width="744" height="184" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+				<line x1="380" y1="24" x2="380" y2="168" stroke="#000000" stroke-width="1.2" stroke-dasharray="3 2"/>
+				<line x1="8" y1="96" x2="752" y2="96" stroke="#000000" stroke-width="1.2"/>
+				<text x="22" y="93" font-size="7" font-weight="bold" fill="#000000">ПРАВО (R)</text>
+				<text x="704" y="93" font-size="7" font-weight="bold" fill="#000000">ЛЕВО (L)</text>
+				<text x="380" y="16" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Верхняя челюсть (Maxilla 18–28)</text>
+				<text x="380" y="180" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Нижняя челюсть (Mandible 48–38)</text>
 				${upperSvg}
 				${lowerSvg}
 			</svg>

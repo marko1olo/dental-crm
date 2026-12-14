@@ -7,13 +7,14 @@
  */
 
 import React from "react";
-import { createPortal } from "react-dom";
 if (typeof window !== "undefined") {
 	void import("../../../styles/premium-document-print.css");
 }
+import { ResponsiveModalSurface } from "../../ui/ResponsiveModalSurface";
 import { TreatmentPlanActMaterialsTable } from "../actMaterialsTable";
+import { ActPrintActionBarButtons } from "./actionBar/ActPrintActionBarButtons";
+import { ActPrintActionBarMeta } from "./actionBar/ActPrintActionBarMeta";
 import {
-	ActPrintActionBar,
 	ActPrintFinancialSummary,
 	ActPrintHeader,
 	ActPrintServicesTable,
@@ -31,55 +32,52 @@ export const TreatmentPlanCompletedActPrint: React.FC<
 
 	if (!isOpen) return null;
 
-	const modalNode = (
-		<div
-			className="fixed inset-0 z-[100] overflow-y-auto bg-black/80 backdrop-blur-md flex items-start justify-center p-2 sm:p-6 py-6 sm:py-8 print:p-0 print:static print:bg-white print:inset-auto print:overflow-visible print:block"
-			data-testid="treatment-completed-act-print-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Печатная форма акта сдачи-приемки оказанных стоматологических услуг"
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={props.onClose}
+			size="studio"
+			mobilePresentation="fullscreen-sheet"
+			title="Акт сдачи-приемки и Накладная на списание ТМЦ"
+			mobileTitle="Акт работ"
+			testId="treatment-completed-act-print-modal"
+			headerActions={<ActPrintActionBarButtons {...data.actionBarProps} hideClose />}
 		>
-			<div className="relative w-full max-w-5xl bg-[var(--paper)] text-[var(--ink)] rounded-3xl shadow-2xl overflow-hidden border border-[var(--line)] print:border-none print:shadow-none print:rounded-none print:w-full print:max-w-none print:bg-white print:text-black">
-				<ActPrintActionBar {...data.actionBarProps} />
-
-				<div className="p-3 sm:p-6 lg:p-8 bg-[var(--paper-soft)] flex justify-center overflow-x-auto print:p-0 print:bg-transparent print:overflow-visible">
-					<div
-						className={`premium-doc-sheet print-paper-sheet bg-white text-slate-900 doc-palette-${data.branding.brandAccentColor} doc-density-${data.branding.layoutDensity} doc-font-${data.branding.fontFamily} p-4 sm:p-8 md:p-12 print:p-0 relative`}
-						data-paper-sheet
-						style={
-							{
-								"--doc-primary": data.palette.primary,
-								"--doc-primary-dark": data.palette.primaryDark,
-								"--doc-soft-bg": data.palette.softBg,
-								"--doc-accent-border": data.palette.accentBorder,
-								"--doc-border": "#cbd5e1",
-								"--doc-ink": "#0f172a",
-								"--doc-muted": "#475569",
-								"--doc-paper": "#ffffff",
-							} as React.CSSProperties
-						}
-					>
-						<ActPrintWatermark status={actData.status} />
-						<ActPrintHeader {...data.headerProps} />
-						<ActPrintServicesTable {...data.servicesTableProps} />
-						<TreatmentPlanActMaterialsTable
-							actData={actData}
-							palette={data.palette}
-							netMaterialRub={data.netMaterialRub}
-							netMaterialKopecks={data.netMaterialKopecks}
-							materialsInWords={data.materialsInWords}
-							hasDeficit={data.hasDeficit}
-						/>
-						<ActPrintFinancialSummary {...data.financialSummaryProps} />
-						<ActPrintSignaturesAndLegal {...data.signaturesProps} />
-					</div>
+			<div className="mb-3 print:hidden">
+				<ActPrintActionBarMeta actData={actData} palette={data.palette} />
+			</div>
+			<div className="p-3 sm:p-6 lg:p-8 bg-[var(--paper-soft)] rounded-2xl flex justify-center overflow-x-auto print:p-0 print:bg-transparent print:overflow-visible">
+				<div
+					className={`premium-doc-sheet print-paper-sheet bg-white text-slate-900 doc-palette-${data.branding.brandAccentColor} doc-density-${data.branding.layoutDensity} doc-font-${data.branding.fontFamily} p-4 sm:p-8 md:p-12 print:p-0 relative`}
+					data-paper-sheet
+					style={
+						{
+							"--doc-primary": data.palette.primary,
+							"--doc-primary-dark": data.palette.primaryDark,
+							"--doc-soft-bg": data.palette.softBg,
+							"--doc-accent-border": data.palette.accentBorder,
+							"--doc-border": "#cbd5e1",
+							"--doc-ink": "#0f172a",
+							"--doc-muted": "#475569",
+							"--doc-paper": "#ffffff",
+						} as React.CSSProperties
+					}
+				>
+					<ActPrintWatermark status={actData.status} />
+					<ActPrintHeader {...data.headerProps} />
+					<ActPrintServicesTable {...data.servicesTableProps} />
+					<TreatmentPlanActMaterialsTable
+						actData={actData}
+						palette={data.palette}
+						netMaterialRub={data.netMaterialRub}
+						netMaterialKopecks={data.netMaterialKopecks}
+						materialsInWords={data.materialsInWords}
+						hasDeficit={data.hasDeficit}
+					/>
+					<ActPrintFinancialSummary {...data.financialSummaryProps} />
+					<ActPrintSignaturesAndLegal {...data.signaturesProps} />
 				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	if (typeof document !== "undefined" && document.body) {
-		return createPortal(modalNode, document.body);
-	}
-	return modalNode;
 };

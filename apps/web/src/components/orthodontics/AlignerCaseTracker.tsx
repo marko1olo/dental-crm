@@ -16,6 +16,9 @@ import { Smile, CheckCircle2, AlertCircle, Clock, CreditCard, Sparkles, Layers, 
 import { formatKopecksToRub } from "@dental/shared";
 import type { AlignerTrackingState, IprContactItem } from "./orthodonticsCatalogData";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteDateInput } from "../ui/DenteDateInput";
+import { DenteSelect } from "../ui/DenteSelect";
 
 export type AlignerCaseStage =
 	| "setup_pending"
@@ -259,7 +262,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 				<div className="p-2.5 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between min-h-[56px]">
 					<label htmlFor="tracker-issued-sets-input" className="text-[10px] text-[var(--ink-muted)] font-medium">Выдано на руки</label>
 					<div className="flex items-center gap-1.5 mt-0.5">
-						<input
+						<DenteInput
 							id="tracker-issued-sets-input"
 							data-testid="aligner-issued-sets-input"
 							type="number"
@@ -270,7 +273,8 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 								const val = Math.max(1, parseInt(e.target.value, 10) || 1);
 								onChange((prev) => ({ ...prev, issuedSetsCount: val }));
 							}}
-							className="ortho-issued-sets-input w-14 text-xs font-bold text-[var(--ink)] bg-[var(--paper)] border border-[var(--line)] rounded px-1.5 py-0.5 text-center"
+							containerClassName="!w-16 shrink-0"
+							className="ortho-issued-sets-input !h-7 !px-1.5 !py-0.5 text-xs font-bold text-center"
 						/>
 						<span className="text-xs text-[var(--ink-muted)] font-medium">компл.</span>
 					</div>
@@ -278,16 +282,14 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 
 				<div className="p-2.5 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between min-h-[56px]">
 					<label htmlFor="tracker-next-date-input" className="text-[10px] text-[var(--ink-muted)] font-medium">Следующий визит</label>
-					<input
+					<DenteDateInput
 						id="tracker-next-date-input"
 						data-testid="next-aligner-date-input"
-						type="date"
 						value={tracking.nextPlannedDate}
-						onChange={(e) => {
-							const val = e.target.value;
+						onChange={(val) => {
 							onChange((prev) => ({ ...prev, nextPlannedDate: val }));
 						}}
-						className="text-xs font-bold text-[var(--ink)] bg-transparent border-none outline-none p-0 cursor-pointer w-full mt-0.5"
+						className="!h-7 !px-1.5 text-xs font-bold bg-transparent mt-0.5"
 					/>
 				</div>
 
@@ -429,24 +431,22 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 											<span className="text-[9px] font-mono text-[var(--ink-muted)]">A16.07.025.001</span>
 										</div>
 										<div className="flex items-center gap-1 pt-0.5">
-											<span className="text-[10px] text-[var(--ink-muted)]">Толщина:</span>
-											<select
-												aria-label={`Толщина сепарации ${item.contact}`}
-												value={item.thicknessMm}
-												onChange={(e) => {
-													const val = parseFloat(e.target.value) || 0.2;
+											<span className="text-[10px] text-[var(--ink-muted)] shrink-0">Толщина:</span>
+											<DenteSelect
+												ariaLabel={`Толщина сепарации ${item.contact}`}
+												value={String(item.thicknessMm)}
+												options={[0.1, 0.2, 0.3, 0.4, 0.5].map((v) => ({
+													value: String(v),
+													label: `${v} мм`,
+												}))}
+												onChange={(rawVal) => {
+													const val = parseFloat(rawVal) || 0.2;
 													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 													const next = cur.map((c) => (c.contact === item.contact ? { ...c, thicknessMm: val } : c));
 													onChange((prev) => ({ ...prev, iprContacts: next }));
 												}}
-												className="h-6 px-1 text-[11px] font-bold rounded border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
-											>
-												<option value={0.1}>0.1 мм</option>
-												<option value={0.2}>0.2 мм</option>
-												<option value={0.3}>0.3 мм</option>
-												<option value={0.4}>0.4 мм</option>
-												<option value={0.5}>0.5 мм</option>
-											</select>
+												className="!h-7 !px-1.5 text-[11px] font-bold flex-1 min-w-0"
+											/>
 										</div>
 									</div>
 								);
@@ -489,24 +489,22 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 											<span className="text-[9px] font-mono text-[var(--ink-muted)]">A16.07.025.001</span>
 										</div>
 										<div className="flex items-center gap-1 pt-0.5">
-											<span className="text-[10px] text-[var(--ink-muted)]">Толщина:</span>
-											<select
-												aria-label={`Толщина сепарации ${item.contact}`}
-												value={item.thicknessMm}
-												onChange={(e) => {
-													const val = parseFloat(e.target.value) || 0.2;
+											<span className="text-[10px] text-[var(--ink-muted)] shrink-0">Толщина:</span>
+											<DenteSelect
+												ariaLabel={`Толщина сепарации ${item.contact}`}
+												value={String(item.thicknessMm)}
+												options={[0.1, 0.2, 0.3, 0.4, 0.5].map((v) => ({
+													value: String(v),
+													label: `${v} мм`,
+												}))}
+												onChange={(rawVal) => {
+													const val = parseFloat(rawVal) || 0.2;
 													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 													const next = cur.map((c) => (c.contact === item.contact ? { ...c, thicknessMm: val } : c));
 													onChange((prev) => ({ ...prev, iprContacts: next }));
 												}}
-												className="h-6 px-1 text-[11px] font-bold rounded border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
-											>
-												<option value={0.1}>0.1 мм</option>
-												<option value={0.2}>0.2 мм</option>
-												<option value={0.3}>0.3 мм</option>
-												<option value={0.4}>0.4 мм</option>
-												<option value={0.5}>0.5 мм</option>
-											</select>
+												className="!h-7 !px-1.5 text-[11px] font-bold flex-1 min-w-0"
+											/>
 										</div>
 									</div>
 								);

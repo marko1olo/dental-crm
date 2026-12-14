@@ -42,7 +42,7 @@ export function VisitHeaderQuickTools({
 				aria-label="Наряд в ЗТЛ"
 				leftIcon={<FlaskConical className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden 2xl:inline">ЗТЛ</span>
+				<span className="hidden lg:inline">ЗТЛ</span>
 			</DenteButton>
 
 			<DenteButton
@@ -57,7 +57,7 @@ export function VisitHeaderQuickTools({
 				aria-label="Ассистент у кресла"
 				leftIcon={<Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden 2xl:inline">Ассистент</span>
+				<span className="hidden lg:inline">Ассистент</span>
 			</DenteButton>
 
 			<DenteButton
@@ -72,7 +72,7 @@ export function VisitHeaderQuickTools({
 				aria-label="Очередь смены"
 				leftIcon={<UserCheck className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden 2xl:inline">Очередь</span>
+				<span className="hidden lg:inline">Очередь</span>
 			</DenteButton>
 		</div>
 	);

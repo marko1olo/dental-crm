@@ -7,10 +7,10 @@
  */
 
 import { useCallback, useState } from "react";
-import { resolveDentalSpecialty, generateUuidV7 } from "@dental/shared";
+import { resolveDentalSpecialty } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { createDiaryEntryApi, patchPatientEmrRecordApi } from "../../../services/emrApi";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { deleteOfflineDraft } from "../../../services/offline/storage/idbDraftOps";
 import type { MedicalRecordData } from "../types/recordDataTypes";
@@ -88,56 +88,26 @@ export function useMedicalRecordSave({
 							const diaryTreatmentDescription = diary?.procedureProtocol || formData.generalTreatmentPlan || treatmentDescription;
 							const diaryTooth = diary?.toothNumber ? String(diary.toothNumber).trim() : undefined;
 
-							const idempotencyKey =
-								typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-									? crypto.randomUUID()
-									: generateUuidV7();
-
-							const diaryRes = await fetch("/api/diaries", {
-								method: "POST",
-								headers: {
-									"Content-Type": "application/json",
-									"Idempotency-Key": idempotencyKey,
-									...getDenteAuthHeaders(),
-								},
-								credentials: "same-origin",
-								body: JSON.stringify({
-									visitId: effectiveVisitId,
-									patientId: effectivePatientId,
-									complaint: diaryComplaint,
-									anamnesis: diaryAnamnesis,
-									statusLocalis: diaryStatusLocalis,
-									diagnosisIcd10: diaryDiagnosisIcd10 || undefined,
-									diagnosisTooth: diaryTooth,
-									treatmentDescription: diaryTreatmentDescription,
-									status: effectiveIsDraft ? "draft" : "signed",
-								}),
+							await createDiaryEntryApi({
+								visitId: effectiveVisitId,
+								patientId: effectivePatientId,
+								complaint: diaryComplaint,
+								anamnesis: diaryAnamnesis,
+								statusLocalis: diaryStatusLocalis,
+								diagnosisIcd10: diaryDiagnosisIcd10 || undefined,
+								diagnosisTooth: diaryTooth,
+								treatmentDescription: diaryTreatmentDescription,
+								status: effectiveIsDraft ? "draft" : "signed",
 							});
-
-							if (!diaryRes.ok) {
-								anyDiaryFailed = true;
-								let errJson: Record<string, unknown> | null = null;
-								try {
-									const rawErrJson: unknown = await diaryRes.json();
-									errJson = isPlainRecord(rawErrJson) ? rawErrJson : null;
-								} catch (parseErr) {
-									clientLogger.warn("useMedicalRecordSave diary error JSON parse failed", {
-										status: diaryRes.status,
-										error: String(parseErr),
-									});
-								}
-								const errorMessage =
-									(typeof errJson?.message === "string" && errJson.message) ||
-									(typeof errJson?.error === "string" && errJson.error) ||
-									"Ошибка сохранения дневника приёма в базу данных";
-								clientLogger.warn("Ошибка сохранения дневника в /api/diaries", errJson, { module: "useMedicalRecordSave" });
-								showToast(errorMessage, "error", 5000);
-							}
 						}
 					} catch (diaryPersistErr) {
 						anyDiaryFailed = true;
 						clientLogger.warn("Ошибка персистентности в /api/diaries", diaryPersistErr, { module: "useMedicalRecordSave" });
-						showToast("Сетевая ошибка при сохранении дневника приёма", "error", 5000);
+						const errorMessage =
+							diaryPersistErr instanceof Error && diaryPersistErr.message
+								? diaryPersistErr.message
+								: "Ошибка сохранения дневника приёма в базу данных";
+						showToast(errorMessage, "error", 5000);
 					}
 
 					if (!anyDiaryFailed) {
@@ -193,31 +163,13 @@ export function useMedicalRecordSave({
 						},
 					};
 
-					const res = await fetch(`/api/patients/${effectivePatientId}`, {
-						method: "PATCH",
-						headers: {
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-							...getDenteAuthHeaders(),
-						},
-						body: JSON.stringify(patchPayload),
-					});
-
-					if (!res.ok) {
-						let errorPayload: Record<string, unknown> | null = null;
-						try {
-							const rawErrorPayload: unknown = await res.json();
-							errorPayload = isPlainRecord(rawErrorPayload) ? rawErrorPayload : null;
-						} catch (parseErr) {
-							clientLogger.warn("useMedicalRecordSave patient patch error parse failed", {
-								status: res.status,
-								error: String(parseErr),
-							});
-						}
+					try {
+						await patchPatientEmrRecordApi(effectivePatientId, patchPayload);
+					} catch (patchErr: unknown) {
 						const errorMessage =
-							(typeof errorPayload?.error === "string" && errorPayload.error) ||
-							(typeof errorPayload?.message === "string" && errorPayload.message) ||
-							"Не удалось сохранить медицинскую карту";
+							patchErr instanceof Error && patchErr.message
+								? patchErr.message
+								: "Не удалось сохранить медицинскую карту";
 						showToast(errorMessage, "error", 4000);
 						return;
 					}

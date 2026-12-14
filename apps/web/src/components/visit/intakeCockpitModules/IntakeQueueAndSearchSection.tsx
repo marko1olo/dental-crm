@@ -18,6 +18,7 @@ import {
 	type EnrichedQueueItem,
 } from "./IntakeQueueListColumn";
 import { IntakePatientsCardGridColumn } from "./IntakePatientsCardGridColumn";
+import { DenteInput } from "../../ui";
 
 export interface IntakeQueueAndSearchSectionProps {
 	readonly dashboard?: Dashboard | null | undefined;
@@ -146,18 +147,14 @@ export function IntakeQueueAndSearchSection({
 			{/* Поиск пациента + KPI очереди */}
 			<div className="p-4 sm:p-5 border-b border-[var(--line)] bg-[var(--paper-soft)]/50">
 				<div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-					<div className="lg:col-span-7 relative flex items-center">
-						<Search
-							size={16}
-							className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-						/>
-						<input
+					<div className="lg:col-span-7">
+						<DenteInput
 							type="search"
+							leftIcon={<Search size={16} />}
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
 							placeholder="Быстрый поиск пациента по ФИО, телефону (+7...) или № карты..."
-							style={{ paddingLeft: "42px" }}
-							className="w-full min-h-[44px] pr-4 py-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line-strong,var(--line))] text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)] transition-all shadow-2xs"
+							className="min-h-[44px] text-sm"
 							data-testid="visit-intake-patient-search"
 						/>
 					</div>

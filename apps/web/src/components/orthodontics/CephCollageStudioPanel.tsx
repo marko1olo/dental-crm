@@ -3,17 +3,20 @@ import { CheckCircle2, Printer, ShieldAlert, SlidersHorizontal, Sparkles } from 
 import {
 	cephCriticAdvisorySchema,
 	computeSnSuperpositionTransform,
-	generateUuidV7,
 	type CephCriticAdvisory,
 	type CephLandmarkCoord,
 	type CephMethod,
 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	requestCephCriticAdvisoryApi,
+	saveCephAnalysisV2Api,
+} from "../../services/orthodonticsApi";
 import { showToast } from "../GlobalToast";
 import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../print/DentePrintEngine";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 import { DenteSegmented } from "../ui/DenteSegmented";
 
 export interface CephCollageStudioPanelProps {
@@ -93,28 +96,14 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				});
 				return;
 			}
-			const res = await fetch(
-				`/api/orthodontics/${encodeURIComponent(patientId)}/ceph-critic`,
-				{
-					method: "POST",
-					headers: getDenteAuthHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						...(analysisId ? { analysisId } : {}),
-						method,
-						rulerMmPerPx,
-						landmarksJson: landmarks,
-						measurementsJson: { snaDeg, snbDeg, anbDeg },
-					}),
-				},
-			);
-			if (!res.ok) {
-				showToast("Не удалось выполнить проверку разметки ТРГ", "error");
-				return;
-			}
-			const payload = unwrapApiEnvelope(await res.json());
+			const rawRes = await requestCephCriticAdvisoryApi(patientId, {
+				...(analysisId ? { analysisId } : {}),
+				method,
+				rulerMmPerPx,
+				landmarksJson: landmarks,
+				measurementsJson: { snaDeg, snbDeg, anbDeg },
+			});
+			const payload = unwrapApiEnvelope(rawRes);
 			const rawAdvisory = isPlainRecord(payload) ? payload.advisory : undefined;
 			const parsedAdvisory = cephCriticAdvisorySchema.safeParse(rawAdvisory);
 			if (parsedAdvisory.success) {
@@ -136,32 +125,17 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				showToast("Цефалометрический расчёт подтверждён врачом", "success");
 				return;
 			}
-			const res = await fetch(
-				`/api/orthodontics/${encodeURIComponent(patientId)}/ceph-analyses`,
-				{
-					method: "POST",
-					headers: getDenteAuthHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						...(analysisId ? { id: analysisId } : {}),
-						method,
-						stage: "diagnostic",
-						rulerMmPerPx,
-						landmarksJson: landmarks,
-						measurementsJson: { snaDeg, snbDeg, anbDeg },
-						verifyNow: true,
-					}),
-				},
-			);
-			if (!res.ok) {
-				showToast("Не удалось сохранить расчёт ТРГ", "error");
-				return;
-			}
-			const saved = unwrapApiEnvelope(await res.json());
-			if (isPlainRecord(saved) && isPlainRecord(saved.analysis) && typeof saved.analysis.id === "string") {
-				setAnalysisId(saved.analysis.id);
+			const savedResult = await saveCephAnalysisV2Api(patientId, {
+				...(analysisId ? { id: analysisId } : {}),
+				method,
+				stage: "diagnostic",
+				rulerMmPerPx,
+				landmarksJson: landmarks,
+				measurementsJson: { snaDeg, snbDeg, anbDeg },
+				verifyNow: true,
+			});
+			if (savedResult.analysisId) {
+				setAnalysisId(savedResult.analysisId);
 			}
 			setVerified(true);
 			showToast("Расчёт ТРГ подтверждён и сохранён в карту", "success");
@@ -266,18 +240,18 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				</DenteButton>
 
 				{showCalibration ? (
-					<label className="block rounded-lg border border-[#243342] bg-[#111b24] p-2.5 space-y-1 text-xs max-w-xs">
-						<span className="text-slate-400">Масштаб снимка (мм/пикс)</span>
-						<input
+					<div className="block rounded-lg border border-[#243342] bg-[#111b24] p-2.5 max-w-xs">
+						<DenteInput
 							type="number"
 							step="0.005"
 							min={0.02}
 							max={1}
+							label="Масштаб снимка (мм/пикс)"
 							value={rulerMmPerPx}
 							onChange={(e) => setRulerMmPerPx(Number(e.target.value) || 0.125)}
-							className="w-full h-8 max-md:h-10 px-2 rounded border border-[#2a394a] bg-[#0b1218] text-slate-100 font-mono"
+							className="!h-8 max-md:!h-10 !px-2 rounded border-[#2a394a] bg-[#0b1218] text-slate-100 font-mono text-xs"
 						/>
-					</label>
+					</div>
 				) : null}
 			</div>
 

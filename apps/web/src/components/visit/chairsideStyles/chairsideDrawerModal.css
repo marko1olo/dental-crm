@@ -7,7 +7,7 @@
 .mobile-chairside-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: var(--z-modal, 100);
   background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -24,7 +24,7 @@
 
 .mobile-chairside-drawer-surface {
   position: relative;
-  z-index: 10001;
+  z-index: var(--z-modal-content, 101);
   width: 100%;
   max-width: 100vw;
   box-sizing: border-box;

@@ -6,6 +6,7 @@
 import React from "react";
 import { Check, X } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export interface MissingPriceInlineEditorProps {
 	readonly itemId: string;
@@ -33,7 +34,7 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 	return (
 		<div className="inline-flex items-center gap-1.5 flex-wrap">
 			<div className="relative inline-flex items-center">
-				<input
+				<DenteInput
 					ref={inputRef}
 					type="text"
 					inputMode="decimal"
@@ -44,7 +45,8 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 					}}
 					onKeyDown={handleKeyDown}
 					placeholder="0"
-					className="w-24 px-2 py-1 text-xs font-mono font-bold bg-[var(--paper-strong,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--primary,#0d9488)] rounded-lg outline-none shadow-2xs focus:ring-1 focus:ring-[var(--primary)] transition-all"
+					containerClassName="!w-24"
+					className="!h-7 !px-2 text-xs font-mono font-bold !border-[var(--primary,#0d9488)]"
 					data-testid={`inline-price-input-${itemId}`}
 					aria-label="Цена услуги в рублях"
 				/>

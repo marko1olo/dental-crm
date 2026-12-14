@@ -21,15 +21,13 @@ import {
 	ExternalLink,
 	AlertCircle,
 } from "lucide-react";
-import { generateUuidV7 } from "@dental/shared";
-import type { TreatmentPlanTier } from "../treatmentPlanTypes";
-import { formatRubles } from "../treatmentPlanTypes";
-import { printHtmlViaIframe } from "../../documents/printHtmlViaIframe";
 import { generateCertificateId, generateSha256 } from "../../warranty/warrantyIdUtils";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { registerWarrantyCertificateApi } from "../../../services/treatmentPlansApi";
+import { printHtmlViaIframe } from "../../documents/printHtmlViaIframe";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
+import type { TreatmentPlanTier } from "../types";
 
 export interface StudioWarrantyPassportTabProps {
 	readonly activeTier: TreatmentPlanTier;
@@ -324,47 +322,30 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 		);
 
 		try {
-			const res = await fetch("/api/warranty/certificates", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					patientId: effectivePatientId,
-					certificateNumber: certNumber,
-					status: "active",
-					items: certItems,
-					warrantyMonths,
-					serviceLifeMonths,
-					issuedAt: issuedAtDate.toISOString(),
-					expiresAt: expiresAtDate.toISOString(),
-					nextRecallDate: nextRecallDate.toISOString(),
-					integritySha256,
-					notes: `Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}». Врач: ${doctorFullName}. Клиника: ${effectiveClinicName}.`,
-				}),
+			await registerWarrantyCertificateApi({
+				patientId: effectivePatientId,
+				certificateNumber: certNumber,
+				status: "active",
+				items: certItems,
+				warrantyMonths,
+				serviceLifeMonths,
+				issuedAt: issuedAtDate.toISOString(),
+				expiresAt: expiresAtDate.toISOString(),
+				nextRecallDate: nextRecallDate.toISOString(),
+				integritySha256,
+				notes: `Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}». Врач: ${doctorFullName}. Клиника: ${effectiveClinicName}.`,
 			});
-
-			if (res.ok) {
-				const result = {
-					certificateNumber: certNumber,
-					integritySha256,
-					status: "active",
-				};
-				setRegisteredCert(result);
-				return result;
-			}
-			clientLogger.warn(
-				"[StudioWarrantyPassportTab] Сервер вернул ошибку при регистрации гарантийного сертификата",
-				{ status: res.status },
-				{ module: "TreatmentPlans" },
-			);
-			setPatientWarning("Не удалось зарегистрировать сертификат на сервере — сформирован локальный бланк.");
-			showToast("Сертификат не сохранён на сервере; сформирован локальный бланк", "warning");
+			const result = {
+				certificateNumber: certNumber,
+				integritySha256,
+				status: "active",
+			};
+			setRegisteredCert(result);
+			return result;
 		} catch (err) {
 			clientLogger.warn("[StudioWarrantyPassportTab] Не удалось сохранить гарантийный сертификат на сервере", err, { module: "TreatmentPlans" });
-			setPatientWarning("Нет связи с сервером — сформирован локальный бланк без записи в реестр.");
-			showToast("Нет связи с сервером; сформирован локальный бланк", "warning");
+			setPatientWarning("Не удалось зарегистрировать сертификат на сервере — сформирован локальный бланк.");
+			showToast("Сертификат не сохранён на сервере; сформирован локальный бланк", "warning");
 		} finally {
 			setIsRegistering(false);
 		}

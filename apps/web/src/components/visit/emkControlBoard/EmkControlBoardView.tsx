@@ -12,7 +12,7 @@ import { EmkMetricsSummaryStrip } from "./EmkMetricsSummaryStrip";
 import { EmkVisitCard } from "./EmkVisitCard";
 import { EmkVisitHandoffModal } from "./EmkVisitHandoffModal";
 import type { useEmkControlBoard } from "./useEmkControlBoard";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface EmkControlBoardViewProps {
 	readonly board: ReturnType<typeof useEmkControlBoard>;
@@ -185,33 +185,14 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 				</div>
 
 				{/* Search Input */}
-				<div style={{ position: "relative", minWidth: "260px" }}>
-					<input
+				<div className="min-w-[260px]">
+					<DenteInput
 						type="text"
+						leftIcon={<Filter size={14} />}
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
 						placeholder="Поиск по пациенту, врачу или МКБ..."
-						style={{
-							width: "100%",
-							padding: "8px 12px 8px 32px",
-							borderRadius: "8px",
-							border: "1px solid var(--line, #cbd5e1)",
-							background: "var(--paper, #ffffff)",
-							color: "var(--ink, #0f172a)",
-							fontSize: "13px",
-							outline: "none",
-							boxSizing: "border-box",
-						}}
-					/>
-					<Filter
-						size={14}
-						style={{
-							position: "absolute",
-							left: "10px",
-							top: "50%",
-							transform: "translateY(-50%)",
-							color: "var(--ink-2, #64748b)",
-						}}
+						className="text-[13px]"
 					/>
 				</div>
 			</div>

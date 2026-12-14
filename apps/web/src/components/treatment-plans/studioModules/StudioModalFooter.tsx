@@ -26,7 +26,7 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 }) => {
 
 	return (
-		<footer className="tp-studio-footer relative z-10 flex items-center justify-between flex-wrap gap-2 sm:gap-3 px-3 sm:px-6 py-2 sm:py-2.5 pb-[max(10px,env(safe-area-inset-bottom))] bg-[var(--paper)] text-[var(--ink)] border-t border-[var(--line)] shrink-0">
+		<footer className="tp-studio-footer w-full relative z-10 flex items-center justify-between flex-wrap gap-2 sm:gap-3 text-[var(--ink)]">
 			<div className="flex flex-col min-w-0">
 				<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">Выбранный вариант:</span>
 				<span className="text-sm sm:text-lg font-black text-[var(--ink)] truncate">«{sanitizedActiveTitle}» — {formatRubles(activeTierTotalRub)}</span>

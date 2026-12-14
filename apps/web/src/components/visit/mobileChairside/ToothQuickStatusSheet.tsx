@@ -11,11 +11,11 @@
  * 5. Natural Thumb Zone Sticky Footer with 1-click Norm action
  */
 
-import React, { useMemo, useRef, useState } from "react";
-import { CheckCircle2, ShieldCheck, Stethoscope, Zap, Crown, Syringe, Camera } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { CheckCircle2, ShieldCheck, Stethoscope, Zap, Crown, Syringe } from "lucide-react";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone } from "../../ui";
 import { TOOTH_STATUS_OPTIONS, type ToothStatusOptionItem } from "./types";
 import { getToothFolkAndAnatomicalNameRu } from "../../../lib/clinicalProtocols";
 import { compressChairsidePhoto } from "../../photography/chairsidePhotoCompressor";
@@ -49,14 +49,12 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
   testId = "mobile-tooth-quick-status-sheet",
 }) => {
   const [isPhotoCapturing, setIsPhotoCapturing] = useState(false);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const numericTooth = toothNumber ? Number.parseInt(toothNumber, 10) : null;
   const subtitle = numericTooth ? getToothFolkAndAnatomicalNameRu(numericTooth) : undefined;
 
-  const handleCapturePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !toothNumber) return;
+  const handleCaptureFile = async (file: File) => {
+    if (!toothNumber) return;
     setIsPhotoCapturing(true);
     try {
       const compressed = await compressChairsidePhoto(file, {
@@ -82,7 +80,6 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
       showToast("Не удалось обработать фотоснимок", "error");
     } finally {
       setIsPhotoCapturing(false);
-      e.target.value = "";
     }
   };
 
@@ -170,26 +167,16 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
       <div className="w-full max-w-full overflow-x-clip box-border space-y-4 pb-4">
         {/* Quick Instant Tooth Snapshot from Camera (Apple HIG & Mandates 8e, 8aw) */}
         <div className="pt-1">
-          <DenteButton
-            type="button"
-            variant="secondary"
-            size="lg"
-            onClick={() => cameraInputRef.current?.click()}
-            loading={isPhotoCapturing}
-            className="w-full min-h-[44px] h-11 rounded-xl font-semibold text-sm"
-            data-testid={`${testId}-photo-btn`}
-          	leftIcon={<Camera className="w-4 h-4 text-[var(--primary)] shrink-0" />}
-          >
-            <span>{isPhotoCapturing ? "Сжатие снимка..." : `Сделать фото зуба ${toothNumber} с камеры`}</span>
-          </DenteButton>
-          <input
-            ref={cameraInputRef}
-            type="file"
+          <DenteFileDropzone
             accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={handleCapturePhoto}
-            data-testid={`${testId}-camera-input`}
+            showImagePreviews={false}
+            disabled={isPhotoCapturing}
+            title={`Сделать фото зуба ${toothNumber}`}
+            selectLabel={isPhotoCapturing ? "Сжатие снимка..." : `Фото зуба ${toothNumber}`}
+            testId={`${testId}-photo-dropzone`}
+            onFilesSelected={(files) => {
+              if (files[0]) void handleCaptureFile(files[0]);
+            }}
           />
         </div>
 

@@ -11,7 +11,7 @@ import React from "react";
 import { EndodonticStudioModal } from "../../../endo/EndodonticStudioModal";
 import { RadiologyConsultationSplit } from "../../../radiology/RadiologyConsultationSplit";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
-import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import { saveToothEndoProtocolApi } from "../../../../services/visitApi";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { VisitModalPatientEntity, VisitModalDashboardEntity } from "./visitViewModalsTypes";
@@ -79,37 +79,28 @@ export const EndoAndImagingModals: React.FC<EndoAndImagingModalsProps> = ({
 						if (!patId || !endoModalToothNumber) return;
 						const toothNum = Number(endoModalToothNumber);
 						try {
-							const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined;
-							const res = await fetch(`/api/patients/${patId}/tooth-states/${toothNum}/endo`, {
-								method: "POST",
-								headers: getDenteAuthHeaders({
-									"Content-Type": "application/json",
-									...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-								}),
-								body: JSON.stringify({
-									toothNumber: toothNum,
-									canals,
-									irrigation: clinicalData.irrigation,
-									rotarySystem: clinicalData.rotarySystem,
-									radiologyControl: clinicalData.radiologyControl,
-									apexLocator: clinicalData.apexLocator,
-									stageStamp: clinicalData.stageStamp,
-									notes: clinicalData.notes,
-									visitId:
-										((dashboard as Record<string, unknown> | null | undefined)?.activeVisit as { id?: string } | undefined)?.id ||
-										((dashboard as Record<string, unknown> | null | undefined)?.activeVisitId as string | undefined),
-								}),
+							await saveToothEndoProtocolApi(patId, toothNum, {
+								toothNumber: toothNum,
+								canals,
+								irrigation: clinicalData.irrigation,
+								rotarySystem: clinicalData.rotarySystem,
+								radiologyControl: clinicalData.radiologyControl,
+								apexLocator: clinicalData.apexLocator,
+								stageStamp: clinicalData.stageStamp,
+								notes: clinicalData.notes,
+								visitId:
+									((dashboard as Record<string, unknown> | null | undefined)?.activeVisit as { id?: string } | undefined)?.id ||
+									((dashboard as Record<string, unknown> | null | undefined)?.activeVisitId as string | undefined),
 							});
-							if (!res.ok) {
-								clientLogger.warn("onSaveCanals POST failed", { status: res.status, toothNum }, { module: "EndoAndImagingModals" });
-								showToast(`Не удалось сохранить протокол каналов на сервере (${res.status})`, "error", 4000);
-								throw new Error(`HTTP ${res.status}`);
-							}
 						} catch (saveErr) {
 							clientLogger.error("onSaveCanals error", saveErr, { module: "EndoAndImagingModals" });
-							if (!(saveErr instanceof Error && saveErr.message.startsWith("HTTP "))) {
-								showToast("Ошибка соединения при сохранении протокола каналов", "error", 4000);
-							}
+							showToast(
+								saveErr instanceof Error && saveErr.message
+									? saveErr.message
+									: "Ошибка соединения при сохранении протокола каналов",
+								"error",
+								4000,
+							);
 							throw saveErr;
 						}
 					}}

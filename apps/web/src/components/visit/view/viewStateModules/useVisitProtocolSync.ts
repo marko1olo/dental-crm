@@ -9,7 +9,8 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { rublesToKopecks } from "@dental/shared";
-import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import { fetchPatientTreatmentPlansListApi } from "../../../../services/treatmentPlansApi";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import { useVisitStore } from "../../../../store/visitStore";
 import {
@@ -54,22 +55,16 @@ export function useVisitProtocolSync({
 		let cancelled = false;
 		async function fetchPatientTreatmentPlan() {
 			try {
-				const res = await fetch(`/api/patients/${patientId}/treatment-plans`, {
-					headers: getDenteAuthHeaders(),
-				});
-				if (!res.ok) return;
-				const data = await res.json();
-				if (cancelled) return;
-				if (data?.success && Array.isArray(data.plans) && data.plans.length > 0) {
-					const plan =
-						data.plans.find(
-							(p: VisitLoadedTreatmentPlan) =>
-								p.status === "Approved" || p.status === "Active",
-						) || data.plans[0];
-					setLoadedTreatmentPlan(plan);
-				}
-			} catch {
-				// Non-blocking in offline / test mode
+				const plans = await fetchPatientTreatmentPlansListApi(patientId);
+				if (cancelled || plans.length === 0) return;
+				const typedPlans = plans as VisitLoadedTreatmentPlan[];
+				const plan =
+					typedPlans.find(
+						(p) => p.status === "Approved" || p.status === "Active",
+					) || typedPlans[0];
+				if (plan) setLoadedTreatmentPlan(plan);
+			} catch (err) {
+				clientLogger.debug("Non-blocking treatment plan load in visit sync", err, { module: "useVisitProtocolSync" });
 			}
 		}
 		fetchPatientTreatmentPlan();

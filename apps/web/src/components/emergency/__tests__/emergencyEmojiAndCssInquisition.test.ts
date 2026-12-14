@@ -169,6 +169,7 @@ describe("Red Team Inquisition: Emergency UI Render, Scenarios & Emoji Purity", 
 				onApplyToDiary: () => {},
 			}),
 		);
-		assert.equal(openHtml.includes("disabled"), false);
+		const openButtonTags = openHtml.match(/<button\b[^>]*>/gi) ?? [];
+		assert.equal(openButtonTags.some((tag) => /\bdisabled\b/i.test(tag.replace(/\bclass="[^"]*"/gi, ""))), false);
 	});
 });

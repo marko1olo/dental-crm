@@ -6,8 +6,9 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { Camera, Sparkles, CheckCircle2, Image as ImageIcon } from "lucide-react";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { fetchPatientPhotoProtocolForPlanApi } from "../../../services/treatmentPlansApi";
 import { BeforeAfterSplitSlider, type BeforeAfterPhotoItem } from "../../photography/BeforeAfterSplitSlider";
 import type { TreatmentPlanTier } from "../treatmentPlanTypes";
 import { DenteButton } from "../../ui/DenteButton";
@@ -41,31 +42,36 @@ export const StudioPhotoProtocolTab: React.FC<StudioPhotoProtocolTabProps> = ({
 		}
 
 		let isCancelled = false;
-		fetch(`/api/patients/${patientId}/photos`, {
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		})
-			.then((res) => (res.ok ? res.json() : null))
+		void fetchPatientPhotoProtocolForPlanApi(patientId)
 			.then((raw) => {
 				if (isCancelled || !raw) return;
-				const data = raw?.data ?? raw;
+				const unwrapped = unwrapApiEnvelope(raw);
+				const data = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 				const items: BeforeAfterPhotoItem[] = [];
 
-				if (data?.protocol?.slots && typeof data.protocol.slots === "object") {
+				if (data && isPlainRecord(data.protocol) && isPlainRecord(data.protocol.slots)) {
 					for (const [slotId, slotVal] of Object.entries(data.protocol.slots)) {
 						if (typeof slotVal === "string" && slotVal.trim()) {
 							items.push({ id: slotId, url: slotVal, label: slotId });
-						} else if (slotVal && typeof slotVal === "object") {
-							const s = slotVal as { url?: string; imageUrl?: string; label?: string };
-							const u = s.url || s.imageUrl;
-							if (u) items.push({ id: slotId, url: u, label: s.label || slotId });
+						} else if (isPlainRecord(slotVal)) {
+							const u =
+								(typeof slotVal.url === "string" && slotVal.url) ||
+								(typeof slotVal.imageUrl === "string" && slotVal.imageUrl) ||
+								"";
+							const label = typeof slotVal.label === "string" ? slotVal.label : slotId;
+							if (u) items.push({ id: slotId, url: u, label });
 						}
 					}
 				}
 
-				if (Array.isArray(data?.photos)) {
+				if (data && Array.isArray(data.photos)) {
 					for (const p of data.photos) {
-						if (p.url && !items.some((it) => it.url === p.url)) {
-							items.push({ id: p.id, url: p.url, label: p.name || "Снимок" });
+						if (isPlainRecord(p) && typeof p.url === "string" && p.url && !items.some((it) => it.url === p.url)) {
+							items.push({
+								id: typeof p.id === "string" ? p.id : p.url,
+								url: p.url,
+								label: typeof p.name === "string" ? p.name : "Снимок",
+							});
 						}
 					}
 				}

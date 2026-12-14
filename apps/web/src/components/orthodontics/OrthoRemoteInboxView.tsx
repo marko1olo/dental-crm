@@ -9,15 +9,18 @@ import {
 } from "lucide-react";
 import {
 	checkinAnnotationSchema,
-	generateUuidV7,
 	type CheckinAnnotation,
 	type DoctorCheckinVerdict,
 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	fetchOrthoRemoteInboxApi,
+	submitOrthoRemoteVerdictApi,
+} from "../../services/orthodonticsApi";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 import { DenteSegmented } from "../ui/DenteSegmented";
 
 export interface OrthoRemoteInboxItem {
@@ -137,22 +140,16 @@ export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
 	const loadInbox = useCallback(async () => {
 		setLoading(true);
 		try {
-			const res = await fetch("/api/orthodontics/remote-inbox?status=pending_review", {
-				headers: getDenteAuthHeaders(),
+			const rawPayload = await fetchOrthoRemoteInboxApi("pending_review");
+			const data = rawPayload.flatMap((entry) => {
+				const parsed = parseOrthoRemoteInboxItem(entry);
+				return parsed ? [parsed] : [];
 			});
-			if (!res.ok) return;
-			const rawPayload = unwrapApiEnvelope(await res.json());
-			if (Array.isArray(rawPayload)) {
-				const data = rawPayload.flatMap((entry) => {
-					const parsed = parseOrthoRemoteInboxItem(entry);
-					return parsed ? [parsed] : [];
-				});
-				const filtered = patientId
-					? data.filter((item) => item.patientId === patientId)
-					: data;
-				setItems(filtered.length > 0 ? filtered : data);
-				setSelectedIdx(0);
-			}
+			const filtered = patientId
+				? data.filter((item) => item.patientId === patientId)
+				: data;
+			setItems(filtered.length > 0 ? filtered : data);
+			setSelectedIdx(0);
 		} catch (err) {
 			clientLogger.warn("Ortho remote inbox load failed", { err });
 		} finally {
@@ -171,25 +168,11 @@ export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
 			if (!activeItem) return;
 			setSubmitting(true);
 			try {
-				const res = await fetch(
-					`/api/orthodontics/remote-inbox/${encodeURIComponent(activeItem.id)}/verdict`,
-					{
-						method: "POST",
-						headers: getDenteAuthHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-						}),
-						body: JSON.stringify({
-							verdict,
-							comment: comment.trim() || null,
-							annotations,
-						}),
-					},
-				);
-				if (!res.ok) {
-					showToast("Не удалось сохранить решение по фотоотчёту", "error");
-					return;
-				}
+				await submitOrthoRemoteVerdictApi(activeItem.id, {
+					verdict,
+					comment: comment.trim() || null,
+					annotations,
+				});
 				showToast(
 					verdict === "approved_next_stage"
 						? "Одобрен переход на следующий шаг — пациент уведомлён"
@@ -412,12 +395,12 @@ export const OrthoRemoteInboxView: React.FC<OrthoRemoteInboxViewProps> = ({
 						</div>
 					</div>
 
-					<input
+					<DenteInput
 						type="text"
 						value={comment}
 						onChange={(e) => setComment(e.target.value)}
 						placeholder="Короткий комментарий пациенту (необязательно)"
-						className="w-full h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
+						className="text-sm"
 					/>
 
 					<div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">

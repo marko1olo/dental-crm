@@ -5,6 +5,7 @@
  */
 
 import React, { useId } from "react";
+import { DenteInput, DenteSelect } from "../../ui";
 import type { PregnancyTrimester } from "./types";
 
 export interface SomaticRiskClarifyInputsProps {
@@ -39,12 +40,10 @@ export const SomaticRiskClarifyInputs: React.FC<SomaticRiskClarifyInputsProps> =
 		<div className="anamnesis-clarify-card">
 			{hasAnti && (
 				<div className="flex flex-col gap-1">
-					<label htmlFor={anticoagulantInputId} className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
-						Препарат антикоагулянта и МНО:
-					</label>
-					<input
+					<DenteInput
 						id={anticoagulantInputId}
 						type="text"
+						label="Препарат антикоагулянта и МНО:"
 						value={anticoagulantName}
 						onChange={(e) => setAnticoagulantName(e.target.value)}
 						placeholder="Варфарин (МНО 2.1), Ксарелто 20 мг..."
@@ -55,12 +54,10 @@ export const SomaticRiskClarifyInputs: React.FC<SomaticRiskClarifyInputsProps> =
 
 			{hasBis && (
 				<div className="flex flex-col gap-1">
-					<label htmlFor={bisphosphonateInputId} className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
-						Препарат бисфосфонатов (риск БОНЧ):
-					</label>
-					<input
+					<DenteInput
 						id={bisphosphonateInputId}
 						type="text"
+						label="Препарат бисфосфонатов (риск БОНЧ):"
 						value={bisphosphonateName}
 						onChange={(e) => setBisphosphonateName(e.target.value)}
 						placeholder="Акласта 5 мг/год, Пролиа, Зомета..."
@@ -71,20 +68,28 @@ export const SomaticRiskClarifyInputs: React.FC<SomaticRiskClarifyInputsProps> =
 
 			{hasPreg && (
 				<div className="flex flex-col gap-1">
-					<span className="text-[11px] font-bold text-pink-800 dark:text-pink-300">
-						Срок / Период лактации:
-					</span>
-					<select
+					<DenteSelect
+						label="Срок / Период лактации:"
+						ariaLabel="Срок беременности или период лактации"
 						value={pregnancyTrimester}
-						onChange={(e) => setPregnancyTrimester(e.target.value as PregnancyTrimester)}
+						options={[
+							{ value: "trimester_1", label: "1-й триместр (неотложка, без адреналина)" },
+							{ value: "trimester_2", label: "2-й триместр (безопасное окно)" },
+							{ value: "trimester_3", label: "3-й триместр" },
+							{ value: "lactation", label: "Период лактации / ГВ" },
+						]}
+						onChange={(val) => {
+							if (
+								val === "trimester_1" ||
+								val === "trimester_2" ||
+								val === "trimester_3" ||
+								val === "lactation"
+							) {
+								setPregnancyTrimester(val);
+							}
+						}}
 						className="anamnesis-input"
-						aria-label="Срок беременности или период лактации"
-					>
-						<option value="trimester_1">1-й триместр (неотложка, без адреналина)</option>
-						<option value="trimester_2">2-й триместр (безопасное окно)</option>
-						<option value="trimester_3">3-й триместр</option>
-						<option value="lactation">Период лактации / ГВ</option>
-					</select>
+					/>
 				</div>
 			)}
 		</div>

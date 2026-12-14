@@ -7,6 +7,7 @@
 import { CheckCircle2, Share2, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import React, { useId, useState } from "react";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
+import { DenteButton } from "../ui";
 import { AnesthesiaStudioModal } from "./AnesthesiaStudioModal";
 import {
 	type AnestheticDrugId,
@@ -218,7 +219,7 @@ export function ChairsideAnesthesiaQuickBar(props: ChairsideAnesthesiaQuickBarPr
 					: "Артикаин 1:100к (Ультракаин Форте)";
 		const memo = formatAnesthesiaPatientMemo({
 			clinicName: "Стоматологическая клиника DENTE",
-			clinicPhone: "+7 (495) 123-45-67",
+			clinicPhone: "",
 			patientName: "Пациент",
 			doctorName: "Лечащий врач",
 			drugTradeName: name,
@@ -255,15 +256,17 @@ export function ChairsideAnesthesiaQuickBar(props: ChairsideAnesthesiaQuickBarPr
 					maxSafeCarpulesCount={safety.maxSafeCarpulesCount}
 				/>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={openEmergency}
-					className="px-2.5 py-1 min-h-[48px] rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-rose-500/10 hover:border-rose-500/40 text-[var(--muted)] hover:text-rose-600 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 ml-auto"
+					className="min-h-[48px] text-[var(--ink-muted)] hover:text-[var(--bad-fg)] shrink-0 ml-auto"
 					data-testid="btn-anesthesia-quick-emergency"
+					leftIcon={<ShieldAlert size={14} className="shrink-0 text-[var(--bad-fg)]" />}
 				>
-					<ShieldAlert size={14} className="shrink-0 text-rose-500" />
 					<span>Аптечка</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Строка управления: техники, пресеты в 1 тап, степпер дозы и 1 Primary CTA */}
@@ -286,50 +289,59 @@ export function ChairsideAnesthesiaQuickBar(props: ChairsideAnesthesiaQuickBarPr
 						onToggleAspiration={() => setIsAspirationNegative((v) => !v)}
 					/>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setIsStudioOpen(true)}
-						className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer shrink-0"
+						className="min-h-[44px] shrink-0"
 						data-testid="btn-open-anesthesia-studio"
 						title="Открыть Студию анестезии"
+						leftIcon={<SlidersHorizontal size={13} className="text-[var(--primary)] shrink-0" />}
 					>
-						<SlidersHorizontal size={13} className="text-teal-600 shrink-0" />
 						<span className="hidden sm:inline">Студия</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						id={memoBtnId}
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={copyMemo}
-						className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer shrink-0"
+						className="min-h-[44px] shrink-0"
 						title="Скопировать памятку пациенту"
+						leftIcon={<Share2 size={12} className="text-[var(--primary)] shrink-0" />}
 					>
-						<Share2 size={12} className="text-teal-600 shrink-0" />
 						<span className="hidden xl:inline">Памятка</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setIsMobileDrawerOpen(true)}
-						className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] shrink-0 cursor-pointer transition-colors active:scale-98"
+						className="lg:hidden min-h-[44px] shrink-0"
 						data-testid="btn-open-anesthesia-mobile-sheet"
 						title="Открыть параметры анестезии"
+						leftIcon={<SlidersHorizontal size={14} className="text-[var(--primary)] shrink-0" />}
 					>
-						<SlidersHorizontal size={14} className="text-teal-600 shrink-0" />
 						<span>Параметры</span>
-					</button>
+					</DenteButton>
 
 					{/* РОВНО ОДНА PRIMARY CTA КНОПКА — МАНДАТ 8am & 8e (НИКОГДА НЕ DISABLED) */}
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						clinicalAutonomy
 						onClick={() => applyAnesthesiaAction(selectedDrugId, carpulesCount)}
-						className="primary-button inline-flex items-center gap-1.5 px-4 min-h-[44px] h-11 rounded-xl border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-98 shrink-0 whitespace-nowrap ml-auto"
+						className="primary-button min-h-[44px] h-11 shrink-0 whitespace-nowrap ml-auto"
 						data-testid="btn-apply-anesthesia-to-card"
+						leftIcon={<CheckCircle2 size={14} className="shrink-0" />}
 					>
-						<CheckCircle2 size={14} className="shrink-0" />
 						<span>Внести анестезию в дневник приёма</span>
 						<span className="sr-only">Применить анестезию В карту В дневник</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

@@ -1,5 +1,4 @@
 import {
-	Activity,
 	CheckCircle2,
 	ChevronDown,
 	ChevronUp,
@@ -14,7 +13,6 @@ import {
 	Sparkles,
 	Stethoscope,
 	User,
-	X,
 } from "lucide-react";
 import type React from "react";
 import {
@@ -27,7 +25,7 @@ import { PatientMemoPrintModal } from "../PatientMemoPrintModal";
 import { VisitFollowUpSection } from "./VisitFollowUpSection";
 import { VisitRecommendationsSection } from "./VisitRecommendationsSection";
 import { VisitBillingSummarySection } from "./VisitBillingSummarySection";
-import { DenteButton } from "../../ui";
+import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import type { VisitSummaryModalProps } from "./types";
 import type { VisitSummaryModalState } from "./useVisitSummaryModalState";
 
@@ -89,57 +87,218 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 	const doctorName = props.doctorName;
 
 	return (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Клиническая сводка приёма"
-			data-testid="visit-summary-modal"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) onClose();
-			}}
-		>
-			<div className="relative flex flex-col w-full max-w-4xl max-h-[90vh] rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xl overflow-hidden">
-				{/* Modal Header */}
-				<div className="flex items-center justify-between px-6 py-4 border-b border-[var(--line)] bg-[var(--paper-soft)]">
-					<div className="flex items-center gap-3">
-						<div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--line)]">
-							<Activity className="w-5 h-5" />
-						</div>
-						<div>
-							<h3 className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
-								Клиническая сводка приёма
-								{isLocked ? (
-									<span className="inline-flex items-center gap-1 px-3 py-1 min-h-[32px] sm:min-h-[44px] rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--teal-dark)] border border-[var(--teal)] min-w-0 break-words">
-										<Lock className="w-3 h-3 shrink-0" />
-										<span className="min-w-0 break-words">Подписано в карте</span>
-									</span>
-								) : (
-									<span className="inline-flex items-center gap-1 px-3 py-1 min-h-[32px] sm:min-h-[44px] rounded-full text-xs font-semibold bg-[var(--amber-soft,rgba(217,119,6,0.12))] text-[var(--amber,#b45309)] border border-[var(--amber,#b45309)] min-w-0 break-words">
-										<Clock className="w-3 h-3 shrink-0" />
-										<span className="min-w-0 break-words">Черновик</span>
-									</span>
+		<>
+			<ResponsiveModalSurface
+				open={true}
+				onClose={onClose}
+				size="xl"
+				mobilePresentation="fullscreen-sheet"
+				testId="visit-summary-modal"
+				title="Клиническая сводка приёма"
+				subtitle={`${patientName}${patientCard ? ` · Карта № ${patientCard}` : ""}`}
+				headerActions={
+					isLocked ? (
+						<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--teal-dark)] border border-[var(--teal)]">
+							<Lock className="w-3 h-3 shrink-0" />
+							<span>Подписано в карте</span>
+						</span>
+					) : (
+						<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--amber-soft,rgba(217,119,6,0.12))] text-[var(--amber,#b45309)] border border-[var(--amber,#b45309)]">
+							<Clock className="w-3 h-3 shrink-0" />
+							<span>Черновик</span>
+						</span>
+					)
+				}
+				footer={
+					<div className="w-full flex flex-wrap items-center justify-between gap-3 no-print">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={onClose}
+							className="max-md:min-h-[44px] text-[var(--muted)] hover:text-[var(--ink)] font-bold"
+						>
+							Отмена
+						</DenteButton>
+						<div className="flex flex-wrap items-center gap-3">
+							{/* Dropup Menu: Документы и справки */}
+							<div className="relative" ref={docsDropupRef}>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									onClick={() => setIsDocsDropupOpen((prev) => !prev)}
+									className="max-md:min-h-[44px]"
+									data-testid="summary-docs-dropup-btn"
+									aria-haspopup="true"
+									aria-expanded={isDocsDropupOpen}
+									title="Сопутствующие документы и справки"
+									leftIcon={<FileText className="w-4 h-4 text-[var(--muted)] shrink-0" />}
+									rightIcon={isDocsDropupOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+								>
+									<span>Документы и справки</span>
+								</DenteButton>
+
+								{isDocsDropupOpen && (
+									<div
+										className="absolute left-0 bottom-full mb-2 z-50 flex flex-col p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl min-w-[280px] animate-in fade-in slide-in-from-bottom-2 duration-150"
+										data-testid="summary-docs-dropup-menu"
+									>
+										<div className="px-3 py-1.5 text-[11px] font-bold text-[var(--muted)] border-b border-[var(--line)]">
+											Документы и направления
+										</div>
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={() => {
+												setIsDocsDropupOpen(false);
+												if (onOpenProtocolGenerator) {
+													onClose();
+													onOpenProtocolGenerator();
+												} else {
+													state.setIsProtocolGeneratorOpen(true);
+												}
+											}}
+											className="justify-start px-3 py-2 text-xs font-semibold"
+											data-testid="summary-open-protocol-generator-btn"
+											leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />}
+										>
+											<span>Дневник приёма (по диагнозу)</span>
+										</DenteButton>
+										{onOpenPrescription ? (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsDocsDropupOpen(false);
+													onClose();
+													onOpenPrescription();
+												}}
+												className="justify-start px-3 py-2 text-xs font-semibold"
+												data-testid="summary-prescription-btn"
+												leftIcon={<Pill className="w-4 h-4 text-blue-500 shrink-0" />}
+											>
+												<span>Рецепт на лекарства</span>
+											</DenteButton>
+										) : null}
+										{onOpenRadiologyReferral ? (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsDocsDropupOpen(false);
+													onClose();
+													onOpenRadiologyReferral();
+												}}
+												className="justify-start px-3 py-2 text-xs font-semibold"
+												data-testid="summary-radiology-btn"
+												leftIcon={<Scan className="w-4 h-4 text-teal-500 shrink-0" />}
+											>
+												<span>Направление на снимок (КЛКТ/ОПТГ)</span>
+											</DenteButton>
+										) : null}
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={() => {
+												setIsDocsDropupOpen(false);
+												setIsMemoModalOpen(true);
+											}}
+											className="justify-start px-3 py-2 text-xs font-semibold"
+											data-testid="summary-print-memo-btn"
+											leftIcon={<FileText className="w-4 h-4 text-indigo-500 shrink-0" />}
+										>
+											<span>Памятка пациенту</span>
+										</DenteButton>
+										{onOpenEgiszExport ? (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsDocsDropupOpen(false);
+													onClose();
+													onOpenEgiszExport();
+												}}
+												className="justify-start px-3 py-2 text-xs font-semibold"
+												data-testid="summary-egisz-btn"
+												leftIcon={<ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />}
+											>
+												<span>Электронная карта (Госуслуги)</span>
+											</DenteButton>
+										) : null}
+
+										{/* Quick Chairside POS inside Dropup */}
+										{!isVisitPaid ? (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setIsDocsDropupOpen(false);
+													handleOpenPaymentModal("sbp_qr");
+												}}
+												className="justify-start px-3 py-2 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-t-none border-t border-[var(--line)]"
+												data-testid="summary-quick-pay-btn"
+												title="Оплатить приём в кресле"
+												leftIcon={<CreditCard className="w-4 h-4 text-teal-600 shrink-0" />}
+											>
+												<span>Оплата приёма ({effectiveTotalDueRub.toLocaleString("ru-RU")} ₽)</span>
+											</DenteButton>
+										) : (
+											<div
+												className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-600 border-t border-[var(--line)]"
+												data-testid="summary-paid-indicator"
+											>
+												<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+												<span>Оплачено ({paidAmountRub || effectiveTotalDueRub} ₽)</span>
+											</div>
+										)}
+									</div>
 								)}
-							</h3>
-							<p className="text-xs text-[var(--muted)]">
-								{patientName} {patientCard ? `· Карта № ${patientCard}` : ""}
-							</p>
+							</div>
+
+							{/* Secondary CTA: Печать медицинской карты */}
+							<DenteButton
+								type="button"
+								variant="secondary"
+								onClick={() => {
+									if (onPrint) {
+										onClose();
+										onPrint();
+									} else {
+										window.print();
+									}
+								}}
+								className="max-md:min-h-[44px] whitespace-nowrap shrink-0"
+								data-testid="summary-print-btn"
+								title="Печать медицинской карты приёма"
+								aria-label="Печать медицинской карты приёма"
+								leftIcon={<Printer className="w-4 h-4 text-[var(--muted)] shrink-0" />}
+							>
+								<span>Печать медицинской карты</span>
+							</DenteButton>
+
+							{/* Primary CTA: Завершить приём */}
+							<DenteButton
+								type="button"
+								variant="primary"
+								onClick={handleCompleteVisitAction}
+								loading={isCompleting}
+								className="max-md:min-h-[44px] min-w-[190px] whitespace-nowrap shrink-0"
+								data-testid="summary-complete-visit-btn"
+								title="Завершить приём и сформировать чек"
+								leftIcon={!isCompleting ? <CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" /> : undefined}
+							>
+								<span>{isCompleting ? "Завершаю..." : "Завершить приём и чек"}</span>
+							</DenteButton>
 						</div>
 					</div>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						className="w-9 h-9 px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
-						aria-label="Закрыть сводку"
-					>
-						<X className="w-5 h-5 shrink-0" />
-					</DenteButton>
-				</div>
-
-				{/* Modal Scrollable Content */}
-				<div className="flex-1 overflow-y-auto p-6 space-y-6">
+				}
+			>
+				<div className="space-y-6">
 					{/* Status Line & Autosave Status */}
 					<VisitFollowUpSection onScheduleNextStage={handleScheduleNextStage} />
 
@@ -257,229 +416,41 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 						</div>
 					) : null}
 				</div>
+			</ResponsiveModalSurface>
 
-				{/* Modal Footer */}
-				<div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--line)] bg-[var(--paper-soft)] no-print">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						onClick={onClose}
-						className="max-md:min-h-[44px] text-[var(--muted)] hover:text-[var(--ink)] font-bold"
-					>
-						Закрыть
-					</DenteButton>
-					<div className="flex flex-wrap items-center gap-3">
-						{/* Dropup Menu: Документы и справки */}
-						<div className="relative" ref={docsDropupRef}>
-							<DenteButton
-								type="button"
-								variant="secondary"
-								onClick={() => setIsDocsDropupOpen((prev) => !prev)}
-								className="max-md:min-h-[44px]"
-								data-testid="summary-docs-dropup-btn"
-								aria-haspopup="true"
-								aria-expanded={isDocsDropupOpen}
-								title="Сопутствующие документы и справки"
-								leftIcon={<FileText className="w-4 h-4 text-[var(--muted)] shrink-0" />}
-								rightIcon={isDocsDropupOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
-							>
-								<span>Документы и справки</span>
-							</DenteButton>
+			{/* 1-Click Human Post-Op Memo Print Modal */}
+			<PatientMemoPrintModal
+				isOpen={isMemoModalOpen}
+				onClose={() => setIsMemoModalOpen(false)}
+				initialMemoId={
+					diary.treatmentDescription?.toLowerCase().includes("удален") ||
+					diary.diagnosisIcd10?.startsWith("K01")
+						? "surgery_extraction"
+						: diary.diagnosisIcd10?.startsWith("K04") ||
+						  diary.treatmentDescription?.toLowerCase().includes("канал")
+						? "endodontics"
+						: "anesthesia_caries"
+				}
+				patient={
+					patient
+						? {
+								fullName: patientName,
+								birthDate: patient.birthDate || patient.dateOfBirth,
+								phone: patient.phone,
+								cardNumber: patient.cardNumber || patient.medicalCardNumber || patient.chartNumber,
+						  }
+						: null
+				}
+				doctorName={doctorName}
+				doctorSpecialty={doctorSpecialty || "Врач-стоматолог"}
+				toothNumber={abnormalTeeth[0]?.toothNumber}
+			/>
 
-							{isDocsDropupOpen && (
-								<div
-									className="absolute left-0 bottom-full mb-2 z-50 flex flex-col p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl min-w-[280px] animate-in fade-in slide-in-from-bottom-2 duration-150"
-									data-testid="summary-docs-dropup-menu"
-								>
-									<div className="px-3 py-1.5 text-[11px] font-bold text-[var(--muted)] border-b border-[var(--line)]">
-										Документы и направления
-									</div>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => {
-											setIsDocsDropupOpen(false);
-											if (onOpenProtocolGenerator) {
-												onClose();
-												onOpenProtocolGenerator();
-											} else {
-												state.setIsProtocolGeneratorOpen(true);
-											}
-										}}
-										className="justify-start px-3 py-2 text-xs font-semibold"
-										data-testid="summary-open-protocol-generator-btn"
-										leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />}
-									>
-										<span>Дневник приёма (по диагнозу)</span>
-									</DenteButton>
-									{onOpenPrescription ? (
-										<DenteButton
-											type="button"
-											variant="ghost"
-											size="sm"
-											onClick={() => {
-												setIsDocsDropupOpen(false);
-												onClose();
-												onOpenPrescription();
-											}}
-											className="justify-start px-3 py-2 text-xs font-semibold"
-											data-testid="summary-prescription-btn"
-											leftIcon={<Pill className="w-4 h-4 text-blue-500 shrink-0" />}
-										>
-											<span>Рецепт на лекарства</span>
-										</DenteButton>
-									) : null}
-									{onOpenRadiologyReferral ? (
-										<DenteButton
-											type="button"
-											variant="ghost"
-											size="sm"
-											onClick={() => {
-												setIsDocsDropupOpen(false);
-												onClose();
-												onOpenRadiologyReferral();
-											}}
-											className="justify-start px-3 py-2 text-xs font-semibold"
-											data-testid="summary-radiology-btn"
-											leftIcon={<Scan className="w-4 h-4 text-teal-500 shrink-0" />}
-										>
-											<span>Направление на снимок (КЛКТ/ОПТГ)</span>
-										</DenteButton>
-									) : null}
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => {
-											setIsDocsDropupOpen(false);
-											setIsMemoModalOpen(true);
-										}}
-										className="justify-start px-3 py-2 text-xs font-semibold"
-										data-testid="summary-print-memo-btn"
-										leftIcon={<FileText className="w-4 h-4 text-indigo-500 shrink-0" />}
-									>
-										<span>Памятка пациенту</span>
-									</DenteButton>
-									{onOpenEgiszExport ? (
-										<DenteButton
-											type="button"
-											variant="ghost"
-											size="sm"
-											onClick={() => {
-												setIsDocsDropupOpen(false);
-												onClose();
-												onOpenEgiszExport();
-											}}
-											className="justify-start px-3 py-2 text-xs font-semibold"
-											data-testid="summary-egisz-btn"
-											leftIcon={<ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />}
-										>
-											<span>Электронная карта (Госуслуги)</span>
-										</DenteButton>
-									) : null}
-
-									{/* Quick Chairside POS inside Dropup */}
-									{!isVisitPaid ? (
-										<DenteButton
-											type="button"
-											variant="ghost"
-											size="sm"
-											onClick={() => {
-												setIsDocsDropupOpen(false);
-												handleOpenPaymentModal("sbp_qr");
-											}}
-											className="justify-start px-3 py-2 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-t-none border-t border-[var(--line)]"
-											data-testid="summary-quick-pay-btn"
-											title="Оплатить приём в кресле"
-											leftIcon={<CreditCard className="w-4 h-4 text-teal-600 shrink-0" />}
-										>
-											<span>Оплата приёма ({effectiveTotalDueRub.toLocaleString("ru-RU")} ₽)</span>
-										</DenteButton>
-									) : (
-										<div
-											className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-600 border-t border-[var(--line)]"
-											data-testid="summary-paid-indicator"
-										>
-											<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-											<span>Оплачено ({paidAmountRub || effectiveTotalDueRub} ₽)</span>
-										</div>
-									)}
-								</div>
-							)}
-						</div>
-
-						{/* Secondary CTA: Печать медицинской карты */}
-						<DenteButton
-							type="button"
-							variant="secondary"
-							onClick={() => {
-								if (onPrint) {
-									onClose();
-									onPrint();
-								} else {
-									window.print();
-								}
-							}}
-							className="max-md:min-h-[44px] whitespace-nowrap shrink-0"
-							data-testid="summary-print-btn"
-							title="Печать медицинской карты приёма"
-							aria-label="Печать медицинской карты приёма"
-							leftIcon={<Printer className="w-4 h-4 text-[var(--muted)] shrink-0" />}
-						>
-							<span>Печать медицинской карты</span>
-						</DenteButton>
-
-						{/* Primary CTA: Завершить приём */}
-						<DenteButton
-							type="button"
-							variant="primary"
-							onClick={handleCompleteVisitAction}
-							loading={isCompleting}
-							className="max-md:min-h-[44px] min-w-[190px] whitespace-nowrap shrink-0"
-							data-testid="summary-complete-visit-btn"
-							title="Завершить приём и сформировать чек"
-							leftIcon={!isCompleting ? <CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" /> : undefined}
-						>
-							<span>{isCompleting ? "Завершаю..." : "Завершить приём и чек"}</span>
-						</DenteButton>
-					</div>
-				</div>
-
-				{/* 1-Click Human Post-Op Memo Print Modal */}
-				<PatientMemoPrintModal
-					isOpen={isMemoModalOpen}
-					onClose={() => setIsMemoModalOpen(false)}
-					initialMemoId={
-						diary.treatmentDescription?.toLowerCase().includes("удален") ||
-						diary.diagnosisIcd10?.startsWith("K01")
-							? "surgery_extraction"
-							: diary.diagnosisIcd10?.startsWith("K04") ||
-							  diary.treatmentDescription?.toLowerCase().includes("канал")
-							? "endodontics"
-							: "anesthesia_caries"
-					}
-					patient={
-						patient
-							? {
-									fullName: patientName,
-									birthDate: patient.birthDate || patient.dateOfBirth,
-									phone: patient.phone,
-									cardNumber: patient.cardNumber || patient.medicalCardNumber || patient.chartNumber,
-							  }
-							: null
-					}
-					doctorName={doctorName}
-					doctorSpecialty={doctorSpecialty || "Врач-стоматолог"}
-					toothNumber={abnormalTeeth[0]?.toothNumber}
-				/>
-
-				{/* Zoom Lightbox In-Modal Overlay */}
-				<RadiologyZoomLightbox
-					zoomImage={zoomImage}
-					onClose={() => setZoomImage(null)}
-				/>
-			</div>
-		</div>
+			{/* Zoom Lightbox In-Modal Overlay */}
+			<RadiologyZoomLightbox
+				zoomImage={zoomImage}
+				onClose={() => setZoomImage(null)}
+			/>
+		</>
 	);
 };

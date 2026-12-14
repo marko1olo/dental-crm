@@ -7,9 +7,6 @@ import { ChairsidePatientSubRow } from "./ChairsidePatientSubRow";
 
 export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> = ({
 	activePatient,
-	activeAppointment,
-	patientAge,
-	consolidatedAllergyChip,
 	handlePrintMedicalCardFast,
 	handlePrintForm043uFast,
 	handleOpenPrescription,
@@ -21,6 +18,11 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 	testId = "mobile-chairside-workspace",
 }) => {
 	const patientName = activePatient?.fullName || activePatient?.name || "Пациент";
+	const nameParts = patientName.trim().split(/\s+/).filter(Boolean);
+	const shortName =
+		nameParts.length >= 2
+			? `${nameParts[0]} ${nameParts[1]?.[0] ?? ""}.${nameParts[2]?.[0] ? ` ${nameParts[2][0]}.` : ""}`
+			: patientName;
 	const onPrintMedicalCard = handlePrintMedicalCardFast ?? handlePrintForm043uFast;
 
 	return (
@@ -36,6 +38,12 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 					data-testid={`${testId}-back-btn`}
 				/>
 
+				<div className="min-w-0 flex-1 px-0.5 text-left">
+					<span className="block truncate text-[13px] font-bold text-[var(--ink)]" title={patientName}>
+						{shortName}
+					</span>
+				</div>
+
 				<ChairsidePatientHeaderActions
 					handlePrintMedicalCardFast={onPrintMedicalCard}
 					handlePrintForm043uFast={onPrintMedicalCard}
@@ -47,16 +55,35 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 					testId={testId}
 				/>
 			</div>
+		</header>
+	);
+};
 
-			<div className="mobile-chairside-patient-title-box">
-				<div className="mobile-chairside-patient-name" title={patientName}>
-					{patientName}
-				</div>
+export const ChairsidePatientSummaryCard: React.FC<
+	Pick<
+		ChairsidePatientQuickBarProps,
+		"activePatient" | "activeAppointment" | "patientAge" | "consolidatedAllergyChip" | "testId"
+	> & {
+		readonly evidenceChip?: React.ReactNode | undefined;
+	}
+> = ({
+	activePatient,
+	activeAppointment,
+	patientAge,
+	consolidatedAllergyChip,
+	evidenceChip,
+	testId = "mobile-chairside-workspace",
+}) => {
+	const patientName = activePatient?.fullName || activePatient?.name || "Пациент";
+	return (
+		<section className="mobile-chairside-grouped-card px-3 py-1.5 space-y-0.5" aria-label="Карточка пациента приёма">
+			<div className="mobile-chairside-patient-name" title={patientName}>
+				{patientName}
 			</div>
 
-			{(patientAge || activePatient?.phone) && (
-				<div className="mobile-chairside-patient-meta-row">
-					<div className="mobile-chairside-patient-subtext">
+			{(patientAge || activePatient?.phone || evidenceChip) && (
+				<div className="flex items-center justify-between gap-2 min-w-0">
+					<div className="mobile-chairside-patient-subtext min-w-0 flex-1">
 						{patientAge && <span>{patientAge}</span>}
 						{Boolean(patientAge && activePatient?.phone) && <span className="opacity-40">·</span>}
 						{activePatient?.phone ? (
@@ -70,6 +97,7 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 							</a>
 						) : null}
 					</div>
+					{evidenceChip ? <div className="shrink-0">{evidenceChip}</div> : null}
 				</div>
 			)}
 
@@ -78,6 +106,6 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 				consolidatedAllergyChip={consolidatedAllergyChip}
 				testId={testId}
 			/>
-		</header>
+		</section>
 	);
 };

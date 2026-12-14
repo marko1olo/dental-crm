@@ -1,8 +1,8 @@
 import React from "react";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import { showToast } from "../../GlobalToast";
+import { quickWriteoffEmergencyAntishockApi } from "../../../services/anesthesiaApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { EmkAnesthesiaAlert } from "./EmkAnesthesiaAlert";
 import { EmkAnesthesiaPresetChips, ANESTHESIA_METHODS } from "./EmkAnesthesiaPresetChips";
@@ -80,28 +80,13 @@ export function EmkAnesthesiaSection({
 	const handleAntishockEmergency = async () => {
 		useUiSurfaceStore.getState().openPrimaryModal("emergency_rescue");
 		try {
-			const idempotencyKey = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : undefined;
-			const res = await fetch("/api/inventory/quick-writeoff-emergency-antishock", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-					...getDenteAuthHeaders(),
-				},
-				body: JSON.stringify({
-					scenarioId: "anaphylactic_shock",
-					notes: "Экстренное списание укладки «Антишок»",
-					...(idempotencyKey ? { idempotencyKey } : {}),
-				}),
+			await quickWriteoffEmergencyAntishockApi({
+				scenarioId: "anaphylactic_shock",
+				notes: "Экстренное списание укладки «Антишок»",
 			});
-			if (res.ok) {
-				showToast("Экстренная укладка «Антишок» списана. Протокол открыт.", "warning", 4500);
-			} else {
-				clientLogger.error("Emergency antishock write-off failed", { status: res.status }, { module: "EmkAnesthesiaSection" });
-				showToast("Списание укладки не зафиксировано на сервере, зафиксируйте вручную", "error", 6000);
-			}
+			showToast("Экстренная укладка «Антишок» списана. Протокол открыт.", "warning", 4500);
 		} catch (err) {
-			clientLogger.error("Emergency antishock network error", err, { module: "EmkAnesthesiaSection" });
+			clientLogger.error("Emergency antishock write-off failed", err, { module: "EmkAnesthesiaSection" });
 			showToast("Списание укладки не зафиксировано на сервере, зафиксируйте вручную", "error", 6000);
 		}
 	};

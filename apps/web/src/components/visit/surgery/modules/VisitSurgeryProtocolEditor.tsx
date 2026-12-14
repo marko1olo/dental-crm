@@ -1,6 +1,6 @@
 import React from "react";
 import { Copy } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteTextarea } from "../../../ui";
 
 interface VisitSurgeryProtocolEditorProps {
 	protocolText: string;
@@ -34,12 +34,12 @@ export const VisitSurgeryProtocolEditor: React.FC<VisitSurgeryProtocolEditorProp
 				</DenteButton>
 			</div>
 
-			<textarea
+			<DenteTextarea
 				id="visit-surgery-text"
 				value={protocolText}
 				onChange={(e) => onChangeText(e.target.value)}
 				rows={4}
-				className="w-full p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-mono text-[var(--ink)] resize-y focus:outline-none focus:border-[var(--primary)]"
+				className="text-xs font-mono resize-y"
 				data-testid="textarea-visit-surgery-protocol"
 			/>
 		</div>

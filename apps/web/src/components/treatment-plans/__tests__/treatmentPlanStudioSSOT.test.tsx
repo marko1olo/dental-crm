@@ -290,7 +290,10 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 			html.includes('role="tablist"') && html.includes('data-testid="tab-tiers-stages"'),
 			"Должен присутствовать Segmented Control табов студии",
 		);
-		assert.ok(html.includes("tp-studio-drag-handle"), "Должен присутствовать тактильный Drag Handle");
+		assert.ok(
+			html.includes('data-dente-modal-surface="true"') && html.includes("rounded-full"),
+			"Должен присутствовать тактильный Drag Handle UI Kit",
+		);
 		assert.ok(html.includes("rounded-t-[24px]"), "Верхние углы шторки обязаны быть скруглены на 24px");
 	});
 

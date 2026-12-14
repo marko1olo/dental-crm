@@ -108,12 +108,13 @@ describe("Wave 40: Doctor Autonomy & Dead-Ends Elimination (Mandates 8e, 8i, 8k,
 				"Elastic size select must be present",
 			);
 			const selectMatch = html.match(
-				/<select[^>]*aria-label="Размер эластиков"[^>]*>/,
+				/<(?:select|button)[^>]*aria-label="Размер эластиков"[^>]*>/,
 			);
-			assert.ok(selectMatch, "Select element found");
+			assert.ok(selectMatch, "Elastic size UI Kit select trigger found");
+			const attrsWithoutClass = selectMatch[0].replace(/\sclass="[^"]*"/g, "");
 			assert.ok(
-				!selectMatch[0].includes("disabled"),
-				"Select must not have disabled attribute",
+				!/\bdisabled(?:=|(?=\s|>))/i.test(attrsWithoutClass),
+				"Elastic size select must not have disabled attribute",
 			);
 		});
 	});

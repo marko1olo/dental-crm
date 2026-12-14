@@ -7,6 +7,7 @@ import {
 	planLineTotalRub,
 } from "../completedServicesPlan";
 import { serviceTitleOf, toothSuffixOf } from "./serviceChecklistHelpers";
+import { DenteCheckbox } from "../../ui";
 import type {
 	CompletedServiceRowItemProps,
 	PreliminaryTreatmentPlanSectionProps,
@@ -21,28 +22,29 @@ export const CompletedServiceRowItem: React.FC<CompletedServiceRowItemProps> = (
 	const quantity = planLineQuantity(item);
 
 	return (
-		<label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-800 dark:text-slate-200 min-h-[44px] py-1.5 px-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-slate-700">
-			<input
-				type="checkbox"
+		<div className="flex items-center justify-between gap-2.5 text-xs text-[var(--ink)] min-h-[44px] py-1.5 px-2 rounded-lg hover:bg-[var(--paper-soft)] transition-colors border border-transparent hover:border-[var(--line)]">
+			<DenteCheckbox
 				checked={marked}
-				onChange={() => onToggle(item)}
-				className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-[var(--teal,var(--brand-primary))] focus:ring-[var(--teal,var(--brand-primary))]"
+				onCheckedChange={() => onToggle(item)}
+				containerClassName="flex-1 min-w-0"
+				label={
+					<span>
+						{serviceTitleOf(item)}
+						{toothSuffixOf(item)}
+						{quantity !== null && quantity > 1 ? `, ${quantity} шт.` : ""}
+					</span>
+				}
 			/>
-			<span className="flex-1">
-				{serviceTitleOf(item)}
-				{toothSuffixOf(item)}
-				{quantity !== null && quantity > 1 ? `, ${quantity} шт.` : ""}
-			</span>
 			{totalRub === null ? (
-				<em className="whitespace-nowrap text-amber-700 dark:text-amber-400 not-italic">
+				<em className="whitespace-nowrap text-[var(--warn-fg)] not-italic shrink-0">
 					{PRICE_UNKNOWN_TEXT}
 				</em>
 			) : (
-				<strong className="tabular-nums whitespace-nowrap">
+				<strong className="tabular-nums whitespace-nowrap shrink-0">
 					{money(totalRub)}
 				</strong>
 			)}
-		</label>
+		</div>
 	);
 };
 

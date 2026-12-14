@@ -5,7 +5,7 @@ import {
 	COMPOSITE_MATERIALS_CATALOG,
 	ADHESIVE_SYSTEMS_CATALOG,
 } from "@dental/shared";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteSelect } from "../../../ui";
 
 interface TherapyDetailsAccordionProps {
 	showDetailsAccordion: boolean; isAnterior: boolean;
@@ -85,33 +85,35 @@ export const TherapyDetailsAccordion: React.FC<TherapyDetailsAccordionProps> = (
 			{isAnterior && (
 				<div className="grid grid-cols-2 gap-2 pt-1 border-t border-[var(--line)]">
 					<div>
-						<label className="mb-1 block text-[11px] font-medium text-[var(--ink-muted)]">Оттенок дентина:</label>
-						<select
+						<DenteSelect
+							label="Оттенок дентина:"
+							ariaLabel="Оттенок дентина"
 							value={shadeDentin}
-							onChange={(e) => onChangeShadeDentin(e.target.value)}
-							className="min-h-[44px] w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs text-[var(--ink)]"
-						>
-							<option value="A1B">A1 Body</option>
-							<option value="A2B">A2 Body</option>
-							<option value="A3B">A3 Body</option>
-							<option value="A3.5B">A3.5 Body</option>
-							<option value="OA2">OA2 Opaque</option>
-							<option value="OA3">OA3 Opaque</option>
-						</select>
+							options={[
+								{ value: "A1B", label: "A1 Body" },
+								{ value: "A2B", label: "A2 Body" },
+								{ value: "A3B", label: "A3 Body" },
+								{ value: "A3.5B", label: "A3.5 Body" },
+								{ value: "OA2", label: "OA2 Opaque" },
+								{ value: "OA3", label: "OA3 Opaque" },
+							]}
+							onChange={onChangeShadeDentin}
+						/>
 					</div>
 					<div>
-						<label className="mb-1 block text-[11px] font-medium text-[var(--ink-muted)]">Оттенок эмали:</label>
-						<select
+						<DenteSelect
+							label="Оттенок эмали:"
+							ariaLabel="Оттенок эмали"
 							value={shadeEnamel}
-							onChange={(e) => onChangeShadeEnamel(e.target.value)}
-							className="min-h-[44px] w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs text-[var(--ink)]"
-						>
-							<option value="A1E">A1 Enamel</option>
-							<option value="A2E">A2 Enamel</option>
-							<option value="A3E">A3 Enamel</option>
-							<option value="NE">NE (Natural Enamel)</option>
-							<option value="WE">WE (White Enamel)</option>
-						</select>
+							options={[
+								{ value: "A1E", label: "A1 Enamel" },
+								{ value: "A2E", label: "A2 Enamel" },
+								{ value: "A3E", label: "A3 Enamel" },
+								{ value: "NE", label: "NE (Natural Enamel)" },
+								{ value: "WE", label: "WE (White Enamel)" },
+							]}
+							onChange={onChangeShadeEnamel}
+						/>
 					</div>
 				</div>
 			)}

@@ -1,8 +1,8 @@
 import { Camera, MoveHorizontal, Paperclip, QrCode, Sparkles } from "lucide-react";
 import type React from "react";
-import { useRef } from "react";
+import { useState } from "react";
 import { navigateToStudio } from "../../../lib/clinicEventBus";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteFileDropzone } from "../../ui";
 
 export interface VisitDiaryPhotoActionsToolbarProps {
 	isLocked: boolean;
@@ -11,7 +11,8 @@ export interface VisitDiaryPhotoActionsToolbarProps {
 	isUploading: boolean;
 	onCameraOpen: () => void;
 	onBeforeAfterOpen: () => void;
-	onFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	onFileInputChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	onFileSelected?: ((file: File) => void) | undefined;
 	onQrBridgeOpen?: () => void;
 	onDsdOpen?: () => void;
 }
@@ -24,31 +25,19 @@ export function VisitDiaryPhotoActionsToolbar({
 	onCameraOpen,
 	onBeforeAfterOpen,
 	onFileInputChange,
+	onFileSelected,
 	onQrBridgeOpen,
 	onDsdOpen,
 }: VisitDiaryPhotoActionsToolbarProps) {
-	const fileInputRef = useRef<HTMLInputElement>(null);
-	const cameraInputRef = useRef<HTMLInputElement>(null);
+	const [showDropzone, setShowDropzone] = useState(false);
 
 	const handleAttachClick = () => {
 		if (isUploading) return;
-		fileInputRef.current?.click();
+		setShowDropzone((prev) => !prev);
 	};
 
 	const handleCameraClick = () => {
 		if (isUploading) return;
-		const isDesktopViewport =
-			typeof window !== "undefined" &&
-			window.innerWidth >= 1024 &&
-			!document.documentElement.classList.contains("mobile-touch-shell");
-		if (
-			typeof window !== "undefined" &&
-			!isDesktopViewport &&
-			window.matchMedia("(pointer: coarse)").matches
-		) {
-			cameraInputRef.current?.click();
-			return;
-		}
 		onCameraOpen();
 	};
 
@@ -141,26 +130,35 @@ export function VisitDiaryPhotoActionsToolbar({
 					>
 						<span>{isUploading ? "Сжатие..." : "Прикрепить фото"}</span>
 					</DenteButton>
-
-					<input
-						ref={fileInputRef}
-						id="visit-diary-photo-upload"
-						type="file"
-						accept="image/*,.heic,.heif,image/heic,image/heif"
-						className="hidden"
-						onChange={onFileInputChange}
-					/>
-					<input
-						ref={cameraInputRef}
-						id="visit-diary-camera-upload"
-						type="file"
-						accept="image/*,.heic,.heif,image/heic,image/heif"
-						capture="environment"
-						className="hidden"
-						onChange={onFileInputChange}
-					/>
 				</div>
 			)}
+			{showDropzone && !isLocked && diaryId ? (
+				<div className="w-full pt-1">
+					<DenteFileDropzone
+						accept="image/*,.heic,.heif,image/heic,image/heif"
+						showImagePreviews={false}
+						disabled={isUploading}
+						title="Перетащите фото или выберите на устройстве"
+						selectLabel={isUploading ? "Сжатие..." : "Выбрать фото"}
+						testId="visit-diary-photo-dropzone"
+						onFilesSelected={(files) => {
+							const file = files[0];
+							if (!file) return;
+							if (onFileSelected) {
+								onFileSelected(file);
+							} else if (onFileInputChange && typeof DataTransfer !== "undefined") {
+								const dt = new DataTransfer();
+								dt.items.add(file);
+								const input = document.createElement("input");
+								input.type = "file";
+								input.files = dt.files;
+								onFileInputChange({ target: input, currentTarget: input } as React.ChangeEvent<HTMLInputElement>);
+							}
+							setShowDropzone(false);
+						}}
+					/>
+				</div>
+			) : null}
 		</div>
 	);
 }

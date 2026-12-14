@@ -5,9 +5,9 @@
  */
 
 import React from "react";
-import { Check, ChevronDown, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { ALLERGY_REACTIONS, type DentalAllergen } from "./types";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
 
 export interface AllergenChipItemProps {
 	readonly item: DentalAllergen;
@@ -55,27 +55,16 @@ export const AllergenChipItem: React.FC<AllergenChipItemProps> = ({
 			>
 				<span>{item.name}</span>
 			</DenteButton>
-			<div className="anamnesis-reaction-selector" title="Тип аллергической реакции">
-				<span>{currentReaction}</span>
-				<ChevronDown className="anamnesis-reaction-arrow" />
-				<select
-					value={currentReaction}
-					onChange={(e) => onReactionChange(e.target.value)}
-					className="anamnesis-reaction-select"
-					title="Тип аллергической реакции"
-					aria-label={`Тип реакции на ${item.name}`}
-				>
-					{ALLERGY_REACTIONS.map((reaction) => (
-						<option
-							key={reaction}
-							value={reaction}
-							className="text-[var(--ink)] bg-[var(--paper)]"
-						>
-							{reaction}
-						</option>
-					))}
-				</select>
-			</div>
+			<DenteSelect
+				ariaLabel={`Тип реакции на ${item.name}`}
+				value={currentReaction}
+				options={ALLERGY_REACTIONS.map((reaction) => ({
+					value: reaction,
+					label: reaction,
+				}))}
+				onChange={onReactionChange}
+				className="min-w-[140px]"
+			/>
 		</div>
 	);
 };

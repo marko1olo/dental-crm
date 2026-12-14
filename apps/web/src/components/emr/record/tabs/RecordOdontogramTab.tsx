@@ -7,7 +7,16 @@
 
 import React from "react";
 import { Activity, Sparkles } from "lucide-react";
+import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../../../ui";
 import type { MedicalRecordData } from "../../types/recordDataTypes";
+
+type EmrDentitionMode = "adult" | "pediatric" | "mixed";
+
+const EMR_DENTITION_OPTIONS: readonly DenteSegmentedOption<EmrDentitionMode>[] = [
+	{ value: "adult", label: "Постоянный (11–48)" },
+	{ value: "pediatric", label: "Молочный (51–85)" },
+	{ value: "mixed", label: "Сменный" },
+];
 import type { calculateDmftIndex, calculateCpitnIndex } from "../../clinicalDiaryMath";
 import { dentalBiteTypeLabels } from "@dental/shared";
 import { WheelerToothArch } from "../../../odontogram/WheelerToothArch";
@@ -81,18 +90,18 @@ export const RecordOdontogramTab: React.FC<RecordOdontogramTabProps> = React.mem
 							<Activity className="w-4 h-4 text-sky-600" />
 							<span>3. Стоматологический статус, зубная формула FDI и клинические индексы</span>
 						</h3>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onApplyNorm}
-							disabled={false}
 							data-testid="btn-emr-status-norm"
-							className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary"
-							style={{ fontSize: "11px", padding: "4px 10px", height: "30px" }}
+							className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary text-[11px] h-[30px]"
 							title="Зафиксировать физиологическую норму слизистой оболочки и прикуса"
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 						>
-							<Sparkles className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
 							<span>Норма статуса</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
@@ -103,47 +112,16 @@ export const RecordOdontogramTab: React.FC<RecordOdontogramTabProps> = React.mem
 									? "Зубная формула сменного прикуса (FDI 11–85) · Wheeler 2.5D:"
 									: "Зубная формула постоянного прикуса (FDI 11–48) · Wheeler 2.5D:"}
 						</div>
-						<div
-							role="group"
-							aria-label="Переключение прикуса"
-							className="inline-flex p-1 bg-[var(--paper-soft,#f1f5f9)] dark:bg-[var(--paper-soft)] rounded-xl border border-[var(--line,#e2e8f0)] dark:border-[var(--line,#334155)] gap-1 text-xs font-medium self-start sm:self-auto"
-						>
-							<button
-								type="button"
-								onClick={() => setDentitionMode("adult")}
-								className={`px-2.5 py-1 rounded-lg transition-colors ${
-									dentitionMode === "adult"
-										? "bg-[var(--paper,#ffffff)] dark:bg-[var(--paper)] text-[var(--ink,#0f172a)] dark:text-[var(--ink)] shadow-2xs font-semibold"
-										: "text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
-								}`}
-							>
-								Постоянный (11–48)
-							</button>
-							<button
-								type="button"
-								onClick={() => setDentitionMode("pediatric")}
-								className={`px-2.5 py-1 rounded-lg transition-colors ${
-									dentitionMode === "pediatric"
-										? "bg-[var(--paper,#ffffff)] dark:bg-[var(--paper)] text-[var(--ink,#0f172a)] dark:text-[var(--ink)] shadow-2xs font-semibold"
-										: "text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
-								}`}
-							>
-								Молочный (51–85)
-							</button>
-							<button
-								type="button"
-								onClick={() => setDentitionMode("mixed")}
-								className={`px-2.5 py-1 rounded-lg transition-colors ${
-									dentitionMode === "mixed"
-										? "bg-[var(--paper,#ffffff)] dark:bg-[var(--paper)] text-[var(--ink,#0f172a)] dark:text-[var(--ink)] shadow-2xs font-semibold"
-										: "text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
-								}`}
-							>
-								Сменный
-							</button>
-						</div>
+						<DenteSegmented<EmrDentitionMode>
+							options={EMR_DENTITION_OPTIONS}
+							value={dentitionMode}
+							onChange={(next) => setDentitionMode(next)}
+							size="sm"
+							ariaLabel="Переключение прикуса"
+							className="self-start sm:self-auto"
+						/>
 					</div>
-					<div className="w-full bg-[var(--paper-strong,#f8fafc)] dark:bg-[var(--paper-subtle,#0f172a)] border border-[var(--line,#e2e8f0)] dark:border-[var(--line,#334155)] rounded-2xl p-2 sm:p-4 my-2 overflow-x-auto flex justify-center">
+					<div dir="ltr" className="w-full bg-[var(--paper-strong,#f8fafc)] border border-[var(--line,#e2e8f0)] rounded-2xl p-2 sm:p-4 my-2 overflow-x-auto flex justify-center">
 						<WheelerToothArch
 							teethData={teethData}
 							zoom={0.44}

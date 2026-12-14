@@ -4,7 +4,7 @@ import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
 import { DiagnosticsPhotoCard } from "./DiagnosticsStudyCard";
 import type { PhotoStageType } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export interface DiagnosticsPhotoSectionProps {
 	isVisible: boolean;
@@ -99,45 +99,58 @@ export function DiagnosticsPhotoSection({
 				<div className="pt-2.5 border-t border-[var(--line-subtle)] flex flex-wrap items-center gap-2">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] font-medium">
 						<span>Зуб:</span>
-						<select
+						<DenteSelect
 							id="photo-tooth-select"
-							value={selectedToothForPhoto}
-							onChange={(e) => setSelectedToothForPhoto(Number(e.target.value))}
-							className="h-8 text-xs font-semibold rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] text-[var(--ink)] px-2 focus:outline-none focus:border-[var(--teal)] cursor-pointer"
-						>
-							<option value={0}>Общий вид</option>
-							{[18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28, 48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38].map((t) => (
-								<option key={t} value={t}>
-									Зуб {t}
-								</option>
-							))}
-						</select>
+							ariaLabel="Зуб для фото"
+							value={String(selectedToothForPhoto)}
+							options={[
+								{ value: "0", label: "Общий вид" },
+								...[18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28, 48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38].map((t) => ({
+									value: String(t),
+									label: `Зуб ${t}`,
+								})),
+							]}
+							onChange={(val) => setSelectedToothForPhoto(Number(val))}
+							className="min-w-[120px]"
+						/>
 					</div>
 
 					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] font-medium">
 						<span>Этап:</span>
-						<select
+						<DenteSelect
 							id="photo-stage-select"
+							ariaLabel="Этап лечения для фото"
 							value={selectedPhotoType}
-							onChange={(e) => setSelectedPhotoType(e.target.value as PhotoStageType)}
-							className="h-8 text-xs font-semibold rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] text-[var(--ink)] px-2 focus:outline-none focus:border-[var(--teal)] cursor-pointer"
-						>
-							<option value="before">До лечения</option>
-							<option value="process">В процессе (коффердам/преп)</option>
-							<option value="after">После лечения (контроль)</option>
-							<option value="intraoral_macro">Внутриротовой макро</option>
-							<option value="face_portrait">Портрет лица</option>
-						</select>
+							options={[
+								{ value: "before", label: "До лечения" },
+								{ value: "process", label: "В процессе (коффердам/преп)" },
+								{ value: "after", label: "После лечения (контроль)" },
+								{ value: "intraoral_macro", label: "Внутриротовой макро" },
+								{ value: "face_portrait", label: "Портрет лица" },
+							]}
+							onChange={(val) => {
+								if (
+									val === "before" ||
+									val === "process" ||
+									val === "after" ||
+									val === "intraoral_macro" ||
+									val === "face_portrait"
+								) {
+									setSelectedPhotoType(val);
+								}
+							}}
+							className="min-w-[170px]"
+						/>
 					</div>
 
 					<div className="flex-1 min-w-[200px]">
-						<input
+						<DenteInput
 							id="photo-comment-input"
 							type="text"
 							placeholder="Клинический комментарий (цвет, анатомическая моделировка)..."
 							value={photoComment}
 							onChange={(e) => setPhotoComment(e.target.value)}
-							className="w-full h-8 px-2.5 text-xs font-medium rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--teal)]"
+							className="text-xs font-medium"
 						/>
 					</div>
 

@@ -3,6 +3,7 @@
  */
 
 import { act } from 'react';
+import { onClinicEvent } from '../../../lib/clinicEventBus';
 
 export interface MockDomNode {
 	nodeType: number; tagName: string; style: Record<string, string>; dataset: Record<string, string>;
@@ -25,6 +26,9 @@ export function setupMockDom() {
 	let lastToast: CustomEvent | null = null;
 	let printCalled = false;
 	const winListeners: Record<string, EventListener[]> = {};
+	const unsubToast = onClinicEvent('toast:show', (detail) => {
+		lastToast = { type: 'dente-toast', detail } as unknown as CustomEvent;
+	});
 
 	// biome-ignore lint/suspicious/noExplicitAny: mock DOM
 	let doc: any;
@@ -85,7 +89,8 @@ export function setupMockDom() {
 
 	return {
 		doc, win, getClipboardText: () => writtenClipboard, getLastToast: () => lastToast, wasPrintCalled: () => printCalled,
-		reset: () => { writtenClipboard = ''; lastToast = null; printCalled = false; }
+		reset: () => { writtenClipboard = ''; lastToast = null; printCalled = false; },
+		cleanup: () => { unsubToast(); }
 	};
 }
 

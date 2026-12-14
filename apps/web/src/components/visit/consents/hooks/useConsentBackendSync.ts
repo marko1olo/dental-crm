@@ -1,10 +1,12 @@
 import { useEffect, useCallback } from "react";
-import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 import { safeLocalStorageSetItem } from "../../../../lib/safeLocalStorage";
 import { generateSha256 } from "../../../consents/consentIntegrityHash";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	createPatientConsentApi,
+	fetchPatientDocumentsApi,
+} from "../../../../services/visitApi";
 import type { ConsentTemplateKey, ConsentSubstitutionContext } from "../../../consents/consentTemplates";
 import {
 	CONSENT_KEY_TO_DOCUMENT_KIND,
@@ -48,12 +50,8 @@ export function useConsentBackendSync({
 
 		async function loadExistingDocuments() {
 			try {
-				const res = await fetch(`/api/documents?patientId=${encodeURIComponent(patientId)}`, {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) return;
-				const parsed: unknown = await res.json();
-				const docs = extractBackendDocuments(parsed);
+				const rawDocs = await fetchPatientDocumentsApi(patientId);
+				const docs = extractBackendDocuments({ documents: rawDocs });
 				if (!isSubscribed || docs.length === 0) return;
 
 				setConsentRecords((prev) => {
@@ -113,52 +111,33 @@ export function useConsentBackendSync({
 			const verificationMethod = methodToVerification[methodKey] || "paper_signed";
 			const signatureType = methodKey === "tablet" ? "tablet_stylus" : "paper_signed";
 
-			const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					kind,
-					consentType: key,
-					title: itemTitle,
-					isSigned: true,
-					signedAt: new Date().toISOString(),
-					signatureType,
-					verificationMethod,
-					doctorFullName: record.doctorName || substitutionContext.doctorName || "Врач-стоматолог",
-					visitId: activeAppointment?.id || undefined,
+			await createPatientConsentApi(patientId, {
+				kind,
+				consentType: key,
+				title: itemTitle,
+				isSigned: true,
+				signedAt: new Date().toISOString(),
+				signatureType,
+				verificationMethod,
+				doctorFullName: record.doctorName || substitutionContext.doctorName || "Врач-стоматолог",
+				visitId: activeAppointment?.id || undefined,
+				integrityHash: record.integrityHash,
+				notes: record.notes || "Подписано и зафиксировано в медицинской карте",
+				payload: {
+					consentKey: key,
+					patientName: substitutionContext.patientName,
+					doctorName: record.doctorName,
+					signedAt: record.signedAt,
 					integrityHash: record.integrityHash,
-					notes: record.notes || "Подписано и зафиксировано в медицинской карте",
-					payload: {
-						consentKey: key,
-						patientName: substitutionContext.patientName,
-						doctorName: record.doctorName,
-						signedAt: record.signedAt,
-						integrityHash: record.integrityHash,
-						method: record.method,
-						notes: record.notes,
-					},
-				}),
+					method: record.method,
+					notes: record.notes,
+				},
 			});
-
-			if (!res.ok) {
-				let errData: unknown = {};
-				try {
-					errData = await res.json();
-				} catch (parseErr) {
-					clientLogger.warn("Failed to parse consent error JSON", parseErr, { module: "useConsentBackendSync" });
-				}
-				clientLogger.warn("Failed to persist consent to backend", { status: res.status, errData }, { module: "useConsentBackendSync" });
-				showToast(`Согласие сохранено локально. Ошибка синхронизации с сервером (${res.status}).`, "warning");
-				return;
-			}
 
 			showToast(`Согласие «${itemTitle}» успешно сохранено в базу данных клиники.`, "success");
 		} catch (err) {
-			clientLogger.error("Network error persisting consent", err, { module: "useConsentBackendSync" });
-			showToast("Согласие сохранено локально (автономный режим).", "warning");
+			clientLogger.warn("Failed to persist consent to backend", err, { module: "useConsentBackendSync" });
+			showToast("Согласие сохранено локально. Проверьте синхронизацию с сервером.", "warning");
 		}
 	}, [activeAppointment?.id, patientId, substitutionContext.doctorName, substitutionContext.patientName]);
 

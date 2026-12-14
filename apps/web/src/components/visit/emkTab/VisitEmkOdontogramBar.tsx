@@ -18,8 +18,8 @@ import {
 	mergeMultiToothObjective,
 	mergeMultiToothTreatmentPlan,
 } from "../../../utils/clinicalTextSanitizer";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
+import { saveToothStatesBatchForVisitApi } from "../../../services/visitApi";
 import { showToast } from "../../GlobalToast";
 import {
 	toOdontogramToothState,
@@ -142,20 +142,10 @@ export function VisitEmkOdontogramBar({
 					// Async background persist to PostgreSQL
 					void (async () => {
 						try {
-							const res = await fetch(`/api/patients/${patId}/tooth-states/batch`, {
-								method: "POST",
-								headers: {
-									"Content-Type": "application/json",
-									...getDenteAuthHeaders(),
-								},
-								body: JSON.stringify({
-									toothNumbers: [num],
-									state: canonicalState,
-								}),
+							await saveToothStatesBatchForVisitApi(patId, {
+								toothNumbers: [num],
+								state: canonicalState,
 							});
-							if (!res.ok) {
-								logger.warn(`[VisitEmkOdontogramBar] Background tooth-state batch sync HTTP ${res.status}`);
-							}
 						} catch (err) {
 							logger.warn("[VisitEmkOdontogramBar] Background tooth-state batch sync failed:", err);
 						}
@@ -311,22 +301,10 @@ export function VisitEmkOdontogramBar({
 
 			void (async () => {
 				try {
-					const res = await fetch(`/api/patients/${patId}/tooth-states/batch`, {
-						method: "POST",
-						headers: {
-							"Content-Type": "application/json",
-							...getDenteAuthHeaders(),
-						},
-						body: JSON.stringify({
-							toothNumbers: numbers,
-							state: "Healthy",
-						}),
+					await saveToothStatesBatchForVisitApi(patId, {
+						toothNumbers: numbers,
+						state: "Healthy",
 					});
-					if (!res.ok) {
-						logger.warn("[VisitEmkOdontogramBar] Background all-intact batch sync HTTP error:", {
-							status: res.status,
-						});
-					}
 				} catch (err) {
 					logger.warn("[VisitEmkOdontogramBar] Background all-intact batch sync failed:", err);
 				}
@@ -521,17 +499,19 @@ export function VisitEmkOdontogramBar({
 							</DenteButton>
 						</div>
 					</div>
-					{activePatient?.id ? (
-						<OdontogramModule
-							patientId={activePatient.id}
-							pediatricMode={dentitionMode !== "adult"}
-							dentitionMode={dentitionMode}
-						/>
-					) : (
-						<div className="py-6 text-center text-xs text-[var(--muted)]">
-							Пациент не выбран. Выберите пациента для работы с зубной формулой.
-						</div>
-					)}
+					<div dir="ltr">
+						{activePatient?.id ? (
+							<OdontogramModule
+								patientId={activePatient.id}
+								pediatricMode={dentitionMode !== "adult"}
+								dentitionMode={dentitionMode}
+							/>
+						) : (
+							<div className="py-6 text-center text-xs text-[var(--muted)]">
+								Пациент не выбран. Выберите пациента для работы с зубной формулой.
+							</div>
+						)}
+					</div>
 				</div>
 			)}
 		</div>

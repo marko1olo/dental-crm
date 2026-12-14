@@ -8,7 +8,7 @@ import {
 	type SurgicalOperationNorm,
 } from "../../../surgery/surgeryCatalogData";
 import { useVisitStore } from "../../../../store/visitStore";
-import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import { registerImplantInstallationApi } from "../../../../services/visitApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { useVisitSurgeryState } from "./useVisitSurgeryState";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
@@ -80,29 +80,18 @@ async function registerImplantInstallationOnce(payload: {
 	inFlightOrRegisteredInstallations.add(idempKey);
 
 	try {
-		const res = await fetch("/api/clinical/implants/installations", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": idempKey,
-				...getDenteAuthHeaders(),
-			},
-			body: JSON.stringify({
+		await registerImplantInstallationApi(
+			{
 				...payload,
 				idempotencyKey: idempKey,
-			}),
-		});
-		if (!res.ok) {
-			inFlightOrRegisteredInstallations.delete(idempKey);
-			clientLogger.warn("Implant installation registration returned non-OK status", { status: res.status }, { module: "visitSurgeryActions" });
-			showToast("Протокол записан в карту, но сервер не подтвердил регистрацию имплантата", "warning", 4000);
-			return false;
-		}
+			},
+			{ idempotencyKey: idempKey },
+		);
 		return true;
 	} catch (err) {
 		inFlightOrRegisteredInstallations.delete(idempKey);
 		clientLogger.warn("Non-blocking installation registration error", err, { module: "visitSurgeryActions" });
-		showToast("Протокол записан в карту, но возникла сетевая ошибка регистрации имплантата", "warning", 4000);
+		showToast("Протокол записан в карту, но возникла ошибка регистрации имплантата", "warning", 4000);
 		return false;
 	}
 }

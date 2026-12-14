@@ -172,7 +172,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					voiceSummary,
 					installmentMonths: 12,
 				},
-				controller.signal,
+				{ signal: controller.signal },
 			)
 				.then((result) => {
 					const hasSynthesizedContent = Boolean(

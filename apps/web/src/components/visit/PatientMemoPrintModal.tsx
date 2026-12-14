@@ -1,10 +1,8 @@
 import React, { useState, useMemo } from "react";
 import {
-	X,
 	Printer,
 	Copy,
 	Check,
-	FileText,
 	AlertTriangle,
 	Sparkles,
 	ShieldAlert,
@@ -18,7 +16,7 @@ import {
 	type PostOpMemoId,
 } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 
 export interface PatientMemoPrintModalProps {
 	readonly isOpen: boolean;
@@ -152,43 +150,57 @@ export function PatientMemoPrintModal({
 	if (!isOpen) return null;
 
 	return (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="patient-memo-modal-title"
-		>
-			<div className="bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] w-full max-w-3xl rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
-				{/* Modal Header */}
-				<div className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-3.5">
-					<div className="flex items-center gap-3">
-						<div className="w-10 h-10 rounded-xl bg-[var(--teal-surface)] text-[var(--teal,var(--brand-primary))] flex items-center justify-center shrink-0 border border-[var(--teal-soft)]">
-							<FileText size={22} />
-						</div>
-						<div>
-							<h3 id="patient-memo-modal-title" className="text-base font-extrabold text-[var(--ink)] m-0 flex items-center gap-2">
-								<span>Послеоперационные памятки пациенту (печать А4/А5)</span>
-								<span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[var(--teal-surface)] text-[var(--teal,var(--brand-primary))] border border-[var(--teal-soft)]">
-									Медицинская карта
-								</span>
-							</h3>
-							<p className="text-xs text-[var(--muted)] m-0 leading-relaxed mt-0.5">
-								Официальные клинические рекомендации по уходу, режиму и обезболиванию после приёма
-							</p>
-						</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			size="lg"
+			testId="patient-memo-print-modal"
+			title="Послеоперационные памятки пациенту (печать А4/А5)"
+			mobileTitle="Памятки пациенту"
+			subtitle="Официальные клинические рекомендации по уходу, режиму и обезболиванию после приёма"
+			footer={
+				<div className="w-full flex items-center justify-between gap-2.5 flex-wrap">
+					<div className="flex items-center gap-2 flex-wrap">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={handleCopy}
+							className="max-md:min-h-[44px]"
+							data-testid="btn-copy-memo-text"
+							title="Скопировать текст памятки для отправки в WhatsApp / Telegram"
+							leftIcon={isCopied ? <Check className="w-4 h-4 shrink-0 text-[var(--ok-fg)]" /> : <Copy className="w-4 h-4 shrink-0" />}
+						>
+							<span>{isCopied ? "Скопировано!" : "Скопировать текст"}</span>
+						</DenteButton>
+
+						{onApplyToSoap && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								onClick={handleApplySoap}
+								className="max-md:min-h-[44px] border-[var(--primary)]/30 bg-[var(--teal-surface)] text-[var(--primary)]"
+								data-testid="btn-apply-memo-soap"
+								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							>
+								<span>В дневник приёма</span>
+							</DenteButton>
+						)}
 					</div>
+
 					<DenteButton
 						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={onClose}
-						className="w-9 h-9 px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
-						aria-label="Закрыть окно печати памятки"
+						variant="primary"
+						onClick={handlePrint}
+						className="max-md:min-h-[44px]"
+						data-testid="btn-print-active-memo"
+						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 					>
-						<X className="w-5 h-5 shrink-0" />
+						<span>Распечатать памятку (А4 / А5)</span>
 					</DenteButton>
 				</div>
-
+			}
+		>
+			<div className="space-y-4">
 				{/* 3 Memo Selector Tabs */}
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
 					{POST_OP_PATIENT_MEMOS.map((memo) => {
@@ -299,58 +311,7 @@ export function PatientMemoPrintModal({
 						</div>
 					</div>
 				</div>
-
-				{/* Modal Footer Controls */}
-				<div className="pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2.5 flex-wrap">
-					<div className="flex items-center gap-2">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							onClick={handleCopy}
-							className="max-md:min-h-[44px]"
-							data-testid="btn-copy-memo-text"
-							title="Скопировать текст памятки для отправки в WhatsApp / Telegram"
-							leftIcon={isCopied ? <Check className="w-4 h-4 shrink-0 text-[var(--ok-fg)]" /> : <Copy className="w-4 h-4 shrink-0" />}
-						>
-							<span>{isCopied ? "Скопировано!" : "Скопировать текст"}</span>
-						</DenteButton>
-
-						{onApplyToSoap && (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								onClick={handleApplySoap}
-								className="max-md:min-h-[44px] border-[var(--primary)]/30 bg-[var(--teal-surface)] text-[var(--primary)]"
-								data-testid="btn-apply-memo-soap"
-								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
-							>
-								<span>В дневник приёма</span>
-							</DenteButton>
-						)}
-					</div>
-
-					<div className="flex items-center gap-2">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							onClick={onClose}
-							className="max-md:min-h-[44px]"
-						>
-							Закрыть
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="primary"
-							onClick={handlePrint}
-							className="max-md:min-h-[44px]"
-							data-testid="btn-print-active-memo"
-							leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-						>
-							<span>Распечатать памятку (А4 / А5)</span>
-						</DenteButton>
-					</div>
-				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 }

@@ -3,6 +3,7 @@ import { IntraoralCameraModal } from "../../photography/IntraoralCameraModal";
 import { ChairsidePhotoQrBridgeModal } from "../../photography/ChairsidePhotoQrBridgeModal";
 import { DsdAestheticStudioModal, type DsdPatientPhotoOption } from "../../photography/dsd/DsdAestheticStudioModal";
 import { BeforeAfterSplitter, type BeforeAfterSplitterPhotoItem } from "../BeforeAfterSplitter";
+import { ResponsiveModalSurface } from "../../ui";
 
 export interface VisitDiaryPhotoModalsProps {
 	readonly isDsdModalOpen: boolean;
@@ -82,16 +83,18 @@ export function VisitDiaryPhotoModals({
 			/>
 
 			{/* Интерактивный режим сравнения До/После для экрана пациента */}
-			{isBeforeAfterOpen && (
-				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-xs animate-in fade-in duration-150">
-					<div className="w-full max-w-4xl">
-						<BeforeAfterSplitter
-							photos={splitterPhotos}
-							onClose={onCloseBeforeAfter}
-						/>
-					</div>
-				</div>
-			)}
+			<ResponsiveModalSurface
+				open={isBeforeAfterOpen}
+				onClose={onCloseBeforeAfter}
+				size="xl"
+				title="Сравнение снимков До и После"
+				testId="before-after-splitter-modal"
+			>
+				<BeforeAfterSplitter
+					photos={splitterPhotos}
+					onClose={onCloseBeforeAfter}
+				/>
+			</ResponsiveModalSurface>
 		</>
 	);
 }

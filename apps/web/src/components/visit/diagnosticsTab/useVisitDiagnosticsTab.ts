@@ -9,12 +9,12 @@ import {
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { subscribeCbctSyncEvents } from "../../radiology/mpr/cbctStudioSyncChannel";
 import { showToast } from "../../GlobalToast";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
-import { generateUuidV7 } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import {
+	bindImagingStudyToVisitApi,
+	fetchVisitImagingStudiesApi,
+} from "../../../services/visitApi";
 import { imagingWriteTarget, realVisitFieldId } from "../visitIdentity";
 import type {
 	DiagnosticStudy,
@@ -181,24 +181,13 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 				null;
 
 			if (studyId && activeVisitId) {
-				const idempotencyKey = generateUuidV7();
-
-				void fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/bind-visit`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": idempotencyKey,
-					}),
-					body: JSON.stringify({
-						visitId: activeVisitId,
-						toothCode: targetTooth ? String(targetTooth) : undefined,
-					}),
+				void bindImagingStudyToVisitApi(studyId, {
+					visitId: activeVisitId,
+					toothCode: targetTooth ? String(targetTooth) : undefined,
 				})
-					.then((res) => {
-						if (res.ok) {
-							emitClinicEvent("odontogram:scan-bound");
-							emitClinicEvent("radiology:rvg-scan-saved");
-						}
+					.then(() => {
+						emitClinicEvent("odontogram:scan-bound");
+						emitClinicEvent("radiology:rvg-scan-saved");
 					})
 					.catch((err) => {
 						clientLogger.warn("Failed to bind study to visit", err, { module: "useVisitDiagnosticsTab" });
@@ -280,40 +269,42 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 			activeController?.abort();
 			const controller = new AbortController();
 			activeController = controller;
-			fetch(`/api/imaging/studies?patientId=${encodeURIComponent(targetId)}`, {
-				headers: denteClinicalReadHeaders(),
-				signal: controller.signal,
-			})
-				.then((res) => (res.ok ? res.json() : []))
+			fetchVisitImagingStudiesApi(targetId, { signal: controller.signal })
 				.then((studies) => {
 					if (cancelled || controller.signal.aborted) return;
 					const formatted: DiagnosticStudy[] = Array.isArray(studies)
-						? studies.map((st: {
-								id: string;
-								patientId?: string;
-								visitId?: string;
-								title?: string;
-								toothCode?: string | null;
-								kind?: string;
-								capturedAt?: string;
-								createdAt?: string;
-								previewUrl?: string;
-								viewerUrl?: string;
-								fileUrl?: string;
-								status?: string;
-							}) => ({
-								id: st.id,
-								patientId: st.patientId,
-								visitId: st.visitId,
-								title: st.title || (st.toothCode ? `RVG · Зуб #${st.toothCode}` : "Прицельный снимок RVG"),
-								kind: st.kind || "periapical",
-								modality: "RVG",
-								toothCode: st.toothCode,
-								capturedAt: st.capturedAt || st.createdAt,
-								previewUrl: st.previewUrl || st.fileUrl || `/api/imaging/studies/${st.id}/file`,
-								fileUrl: st.fileUrl || `/api/imaging/studies/${st.id}/file`,
-								status: st.status,
-							}))
+						? studies
+								.filter((item): item is Record<string, unknown> => isPlainRecord(item) && typeof item.id === "string")
+								.map((st): DiagnosticStudy => {
+									const id = typeof st.id === "string" ? st.id : "";
+									const toothCode = typeof st.toothCode === "string" ? st.toothCode : st.toothCode === null ? null : undefined;
+									const previewUrl =
+										(typeof st.previewUrl === "string" && st.previewUrl) ||
+										(typeof st.fileUrl === "string" && st.fileUrl) ||
+										`/api/imaging/studies/${id}/file`;
+									const fileUrl =
+										(typeof st.fileUrl === "string" && st.fileUrl) ||
+										`/api/imaging/studies/${id}/file`;
+									return {
+										id,
+										...(typeof st.patientId === "string" ? { patientId: st.patientId } : {}),
+										...(typeof st.visitId === "string" || st.visitId === null ? { visitId: st.visitId } : {}),
+										title:
+											(typeof st.title === "string" && st.title) ||
+											(toothCode ? `RVG · Зуб #${toothCode}` : "Прицельный снимок RVG"),
+										kind: (typeof st.kind === "string" && st.kind) || "periapical",
+										modality: "RVG",
+										...(toothCode !== undefined ? { toothCode } : {}),
+										...(typeof st.capturedAt === "string"
+											? { capturedAt: st.capturedAt }
+											: typeof st.createdAt === "string"
+												? { capturedAt: st.createdAt }
+												: {}),
+										previewUrl,
+										fileUrl,
+										...(typeof st.status === "string" ? { status: st.status } : {}),
+									};
+								})
 						: [];
 					setLiveStudies(formatted);
 				})

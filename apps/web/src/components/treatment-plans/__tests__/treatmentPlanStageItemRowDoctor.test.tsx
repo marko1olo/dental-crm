@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { StageItemMetaAndDoctor } from "../stageRow/StageItemMetaAndDoctor";
 import { TreatmentPlanStageItemRow } from "../TreatmentPlanStageItemRow";
 import {
 	mockDoctorsConsortium,
@@ -29,7 +30,7 @@ describe("Multi-Doctor Consortium — TreatmentPlanStageItemRow", () => {
 		assert.ok(html.includes("Терапевт"));
 	});
 
-	it("2. TreatmentPlanStageItemRow renders doctor assignment selector when unassigned", () => {
+	it("2. TreatmentPlanStageItemRow renders doctor assignment selector and invokes onAssignDoctor", () => {
 		const html = renderToString(
 			<TreatmentPlanStageItemRow
 				item={mockItemWithoutDoctorConsortium}
@@ -37,10 +38,31 @@ describe("Multi-Doctor Consortium — TreatmentPlanStageItemRow", () => {
 				onAssignDoctor={() => {}}
 			/>,
 		);
-
 		assert.ok(html.includes("assign-doctor-select-item-surgery-01"));
 		assert.ok(html.includes("+ Врач"));
-		assert.ok(html.includes("Д-р Барабаш С.В."));
-		assert.ok(html.includes("Д-р Ковалев В.Н."));
+
+		const assigned: Array<[string, string | null, string | null, string | null]> = [];
+		const tree = StageItemMetaAndDoctor({
+			item: mockItemWithoutDoctorConsortium,
+			doctors: mockDoctorsConsortium,
+			onAssignDoctor: (...args) => assigned.push(args),
+		});
+		const findSelectProps = (node: unknown): { options?: Array<{ value: string; label: string }>; onChange?: (v: string) => void } | null => {
+			if (!React.isValidElement<{ children?: unknown; testId?: string; options?: Array<{ value: string; label: string }>; onChange?: (v: string) => void }>(node)) {
+				return null;
+			}
+			if (node.props.testId === "assign-doctor-select-item-surgery-01") return node.props;
+			const children = React.Children.toArray(node.props.children);
+			for (const child of children) {
+				const hit = findSelectProps(child);
+				if (hit) return hit;
+			}
+			return null;
+		};
+		const selectProps = findSelectProps(tree);
+		assert.ok(selectProps?.options?.some((opt) => opt.label.includes("Д-р Барабаш С.В.")));
+		assert.ok(selectProps?.options?.some((opt) => opt.label.includes("Д-р Ковалев В.Н.")));
+		selectProps?.onChange?.("doc-surgeon-1");
+		assert.deepEqual(assigned[0], ["item-surgery-01", "doc-surgeon-1", "Д-р Барабаш С.В.", "Хирург-имплантолог"]);
 	});
 });

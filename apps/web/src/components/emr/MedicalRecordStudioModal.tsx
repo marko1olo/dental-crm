@@ -36,6 +36,7 @@ import {
 import { useRecordExports } from "./record/useRecordExports";
 import { useMedicalRecordSave } from "./record/useMedicalRecordSave";
 import { RecordHeaderMoreMenu } from "./record/RecordHeaderMoreMenu";
+import { DenteButton, DenteSelect } from "../ui";
 import { ClinicalProtocolsCatalogModal } from "../visit/clinicalCatalog/ClinicalProtocolsCatalogModal";
 import { RecordPassportTab } from "./record/tabs/RecordPassportTab";
 import { RecordAnamnesisTab } from "./record/tabs/RecordAnamnesisTab";
@@ -112,12 +113,23 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 					}
 				}
 			}
+			const rawGender =
+				resolvedPatient && "gender" in resolvedPatient && typeof resolvedPatient.gender === "string"
+					? resolvedPatient.gender
+					: undefined;
+			const inferredSex: ClinicalPassportData["patientSex"] =
+				rawGender === "male" || rawGender === "female"
+					? rawGender
+					: resolvedPatient?.fullName && /(вна|чна|шна)$/i.test(resolvedPatient.fullName.trim())
+						? "female"
+						: "unspecified";
 			const patientOverlay: ExtendedMedicalRecordInitialData | undefined = resolvedPatient
 				? {
 						passport: {
 							patientFullName: resolvedPatient.fullName || DEFAULT_MEDICAL_CARD_DATA.passport.patientFullName,
 							patientBirthDate: resolvedPatient.birthDate || DEFAULT_MEDICAL_CARD_DATA.passport.patientBirthDate,
 							patientPhone: resolvedPatient.phone || DEFAULT_MEDICAL_CARD_DATA.passport.patientPhone,
+							patientSex: inferredSex,
 						},
 				  }
 				: undefined;
@@ -268,39 +280,41 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 					<header className={`emr-studio-header ${isProtocolGeneratorOpen ? "max-md:hidden" : ""}`}>
 						<div className="emr-studio-title-group">
 							{onBack && (
-								<button type="button" onClick={onBack} data-testid="btn-emr-back-to-card" className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
-									<ArrowLeft className="w-3.5 h-3.5 shrink-0" /><span>{backLabel || "Назад"}</span>
-								</button>
+								<DenteButton type="button" variant="secondary" size="sm" onClick={onBack} data-testid="btn-emr-back-to-card" leftIcon={<ArrowLeft className="w-3.5 h-3.5 shrink-0" />}>
+									<span>{backLabel || "Назад"}</span>
+								</DenteButton>
 							)}
-							<span
-								data-testid="badge-emr-draft-status"
-								data-legacy-testid="badge-emr-draft-status"
-								className={`px-2 py-0.5 rounded border text-[11px] font-medium flex items-center gap-1 shrink-0 ${
-									effectiveIsDraft
-										? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
-										: "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
-								}`}
-							>
-								{effectiveIsDraft ? <FileText className="w-3 h-3 text-current shrink-0" /> : <Check className="w-3 h-3 text-current shrink-0" />}
-								{effectiveIsDraft ? "Черновик (приём не закрыт)" : "Подписано врачом"}
-							</span>
-							<span
-								data-testid="badge-emr-completeness"
-								title={validation.missingFields.length > 0 ? `Рекомендации: ${validation.missingFields.map((m) => m.label).join(", ")}` : "Карта заполнена полностью"}
-								className={`px-2 py-0.5 rounded-full border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 ${
-									validation.completenessScore >= 80
-										? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
-										: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
-								}`}
-							>
-								<ShieldCheck className="w-3 h-3 text-current shrink-0" />
-								<span className="tabular-nums font-semibold">{validation.completenessScore}%</span>
-							</span>
-							<div className="min-w-0 w-full">
-								<h2 className="emr-studio-title truncate">
-									Медицинская карта приёма № {formData.passport.medicalCardNumber || "—"}
-								</h2>
-								<div className="truncate text-xs text-[var(--muted,#64748b)]">
+							<div className="w-full max-w-full flex-1 min-w-0 flex flex-col gap-0.5">
+								<div className="flex items-center gap-2 flex-wrap min-w-0">
+									<h2 className="emr-studio-title truncate">
+										Медицинская карта приёма № {formData.passport.medicalCardNumber || "—"}
+									</h2>
+									<span
+										data-testid="badge-emr-draft-status"
+										data-legacy-testid="badge-emr-draft-status"
+										className={`px-2 py-0.5 rounded border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
+											effectiveIsDraft
+												? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+												: "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
+										}`}
+									>
+										{effectiveIsDraft ? <FileText className="w-3 h-3 text-current shrink-0" /> : <Check className="w-3 h-3 text-current shrink-0" />}
+										{effectiveIsDraft ? "Черновик (приём не закрыт)" : "Подписано врачом"}
+									</span>
+									<span
+										data-testid="badge-emr-completeness"
+										title={validation.missingFields.length > 0 ? `Рекомендации: ${validation.missingFields.map((m) => m.label).join(", ")}` : "Карта заполнена полностью"}
+										className={`px-2 py-0.5 rounded-full border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
+											validation.completenessScore >= 80
+												? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
+												: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+										}`}
+									>
+										<ShieldCheck className="w-3 h-3 text-current shrink-0" />
+										<span className="tabular-nums font-semibold">{validation.completenessScore}%</span>
+									</span>
+								</div>
+								<div className="w-full max-w-full max-md:whitespace-normal max-md:break-words md:truncate leading-snug text-xs text-[var(--muted,#64748b)]">
 									Пациент: <strong>{formData.passport.patientFullName || "Пациент"}</strong> ({ageText}) • Врач:{" "}
 									<strong>{formData.passport.attendingDoctorFullName || "Врач клиники"}</strong>
 								</div>
@@ -310,29 +324,29 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 						{/* Действия десктопной шапки */}
 						<div className="emr-studio-actions">
 							{activeTab === "overview" && (
-								<div className="emr-studio-zoom-toolbar inline-flex items-center gap-1 border border-[var(--glass-border,#cbd5e1)] rounded-md px-1.5 py-0.5 bg-[var(--paper,#f8fafc)] h-8">
-									<button type="button" onClick={() => setZoomScale((v) => Math.max(0.5, Number((v - 0.1).toFixed(1))))} disabled={zoomScale <= 0.5} title="Уменьшить масштаб" className="p-0.5 border-none bg-transparent cursor-pointer disabled:opacity-40">
+								<div className="emr-studio-zoom-toolbar inline-flex items-center gap-1 border border-[var(--glass-border,#cbd5e1)] rounded-md px-1 py-0.5 bg-[var(--paper,#f8fafc)] h-8">
+									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.max(0.5, Number((v - 0.1).toFixed(1))))} disabled={zoomScale <= 0.5} title="Уменьшить масштаб" className="h-7 min-h-0 px-1">
 										<ZoomOut className="w-3.5 h-3.5" />
-									</button>
+									</DenteButton>
 									<span className="text-[11px] font-bold min-w-9 text-center select-none">{Math.round(zoomScale * 100)}%</span>
-									<button type="button" onClick={() => setZoomScale((v) => Math.min(1.5, Number((v + 0.1).toFixed(1))))} disabled={zoomScale >= 1.5} title="Увеличить масштаб" className="p-0.5 border-none bg-transparent cursor-pointer disabled:opacity-40">
+									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.min(1.5, Number((v + 0.1).toFixed(1))))} disabled={zoomScale >= 1.5} title="Увеличить масштаб" className="h-7 min-h-0 px-1">
 										<ZoomIn className="w-3.5 h-3.5" />
-									</button>
+									</DenteButton>
 									{zoomScale !== 1.0 && (
-										<button type="button" onClick={() => setZoomScale(1.0)} title="Сбросить масштаб" className="p-0.5 border-none bg-transparent cursor-pointer text-[var(--muted,#64748b)]">
+										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale(1.0)} title="Сбросить масштаб" className="h-7 min-h-0 px-1 text-[var(--muted,#64748b)]">
 											<RotateCcw className="w-3 h-3" />
-										</button>
+										</DenteButton>
 									)}
 								</div>
 							)}
 
-							<button type="button" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary" onClick={handleApplyNorm} disabled={false} data-testid="btn-emr-apply-norm" title="Заполнить физиологической нормой / Интактные зубы">
-								<Sparkles className="w-4 h-4 shrink-0 text-current" /><span className="hidden sm:inline">Физиологическая норма</span><span className="sm:hidden">Норма</span>
-							</button>
+							<DenteButton type="button" variant="secondary" size="sm" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary" onClick={handleApplyNorm} data-testid="btn-emr-apply-norm" title="Заполнить физиологической нормой / Интактные зубы" leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-current" />}>
+								<span className="hidden sm:inline">Физиологическая норма</span><span className="sm:hidden">Норма</span>
+							</DenteButton>
 
-							<button type="button" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary" onClick={handlePrint} disabled={false} data-testid="btn-emr-print-card" data-legacy-testid="btn-print-medical-record" title="Печать или экспорт в PDF (A4)">
-								<Printer className="w-4 h-4 shrink-0 text-current" /><span className="hidden sm:inline">Печать A4</span><span className="sm:hidden">Печать</span>
-							</button>
+							<DenteButton type="button" variant="secondary" size="sm" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary" onClick={handlePrint} data-testid="btn-emr-print-card" data-legacy-testid="btn-print-medical-record" title="Печать или экспорт в PDF (A4)" leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" />}>
+								<span className="hidden sm:inline">Печать A4</span><span className="sm:hidden">Печать</span>
+							</DenteButton>
 
 							{/* Меню дополнительных действий (createPortal против overflow-x клиппинга) */}
 							<RecordHeaderMoreMenu
@@ -343,46 +357,50 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							/>
 
 							{/* Ровно ОДНА Primary CTA кнопка (#0d9488, var(--teal), НИКОГДА не disabled) */}
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="sm"
+								clinicalAutonomy
 								className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary"
 								onClick={handleSaveForm}
-								disabled={false}
 								data-testid="btn-emr-save-card"
 								title="Сохранить и подписать медицинскую карту приёма"
+								leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}
 							>
-								{isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}
 								<span className="hidden sm:inline">{isSaving ? "Сохранение..." : "Сохранить и подписать"}</span>
 								<span className="sm:hidden">{isSaving ? "Сохранение..." : "Сохранить"}</span>
-							</button>
+							</DenteButton>
 
-							<button type="button" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-fullscreen" onClick={() => setIsFullscreen((v) => !v)} title={isFullscreen ? "Свернуть" : "На весь экран"}>
-								{isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-							</button>
-							<button type="button" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-close" onClick={handleClose} title="Закрыть окно">
-								<X className="w-5 h-5" />
-							</button>
+							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-fullscreen !p-0 !gap-0" onClick={() => setIsFullscreen((v) => !v)} title={isFullscreen ? "Свернуть" : "На весь экран"} aria-label={isFullscreen ? "Свернуть" : "На весь экран"}>
+								{isFullscreen ? <Minimize2 className="w-4 h-4 shrink-0" /> : <Maximize2 className="w-4 h-4 shrink-0" />}
+							</DenteButton>
+							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-close !p-0 !gap-0" onClick={handleClose} title="Закрыть окно" aria-label="Закрыть окно">
+								<X className="w-5 h-5 shrink-0" />
+							</DenteButton>
 						</div>
 					</header>
 
-					{/* Навигационные табы приёма */}
-					<nav className={`emr-studio-nav ${isProtocolGeneratorOpen ? "max-md:hidden" : ""}`} style={{ flexWrap: "nowrap", width: "100%", padding: "4px 16px", gap: "6px", overflowX: "auto" }}>
+					{/* Навигационные табы приёма (на мобильных переносим в компактный селект внутри тела, чтобы не обрезать табы на 390px) */}
+					<nav className={`emr-studio-nav max-md:hidden ${isProtocolGeneratorOpen ? "max-md:hidden" : ""}`} style={{ flexWrap: "nowrap", width: "100%", padding: "4px 16px", gap: "6px", overflowX: "auto" }}>
 						{RECORD_TABS.map((tab) => {
 							const Icon = tab.icon;
 							const isActive = activeTab === tab.id;
 							return (
-								<button
+								<DenteButton
 									key={tab.id}
 									type="button"
+									variant="ghost"
+									size="sm"
 									className={`emr-studio-tab-btn ${isActive ? "active" : ""}`}
 									onClick={() => setActiveTab(tab.id)}
+									leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
 								>
-									<Icon className="w-3.5 h-3.5 shrink-0" />
 									<span>{tab.label}</span>
 									{tab.id === "diaries" && (
-										<span className="text-[11px] font-bold opacity-80">({formData.visitDiaries.length})</span>
+										<span className="ml-1 text-xs font-bold opacity-80">({formData.visitDiaries.length})</span>
 									)}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</nav>
@@ -390,15 +408,34 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 					{/* Тело активной вкладки + встроенный боковой каталог протоколов без двойного дравера */}
 					<div className="flex flex-1 min-h-0 overflow-hidden relative">
 						<main className={`emr-studio-body flex-1 min-w-0 ${isProtocolGeneratorOpen ? "max-md:hidden" : ""}`}>
+							<div className="emr-mobile-tab-select-wrap">
+								<DenteSelect
+									ariaLabel="Раздел медицинской карты"
+									testId="emr-mobile-tab-select"
+									value={activeTab}
+									onChange={(val) => setActiveTab(val as RecordTabType)}
+									options={RECORD_TABS.map((t) => ({
+										value: t.id,
+										label: t.id === "diaries" ? `${t.label} (${formData.visitDiaries.length})` : t.label,
+									}))}
+								/>
+							</div>
 							{activeTab === "overview" && (
 								<div className="emr-studio-preview-container flex flex-col items-center">
 									<div
-										className="emr-studio-a4-sheet print-paper-sheet pro-a4-physical-sheet"
+										className="emr-studio-a4-sheet emr-studio-preview-inline print-paper-sheet pro-a4-physical-sheet"
 										data-paper-sheet="true"
 										data-preserve-white="true"
 										style={{ transform: `scale(${zoomScale})`, transformOrigin: "top center" }}
 										dangerouslySetInnerHTML={{ __html: generateMedicalRecordPrintHtml(formData, { isLocked: !effectiveIsDraft, isDraft: effectiveIsDraft, status: effectiveIsDraft ? "draft" : "signed" }) }}
 									/>
+									<div className="emr-studio-preview-iframe-wrap">
+										<iframe
+											title="Предпросмотр медицинской карты приёма"
+											srcDoc={generateMedicalRecordPrintHtml(formData, { isLocked: !effectiveIsDraft, isDraft: effectiveIsDraft, status: effectiveIsDraft ? "draft" : "signed" })}
+											className="w-full h-[58dvh] border-0 bg-[var(--paper-strong)] block"
+										/>
+									</div>
 								</div>
 							)}
 							{activeTab === "passport" && <RecordPassportTab formData={formData} ageText={ageText} onUpdatePassport={handleUpdatePassport} />}
@@ -428,13 +465,12 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 					{/* Мобильная нижняя плашка в Natural Thumb Zone (Apple HIG) */}
 					{!isProtocolGeneratorOpen && (
 						<footer className="emr-studio-bottom-bar sm:hidden">
-							<button type="button" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary flex-1" onClick={handleApplyNorm} disabled={false} title="Физиологическая норма">
-								<Sparkles className="w-4 h-4 shrink-0" /><span>Норма</span>
-							</button>
-							<button type="button" className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary flex-[2]" onClick={handleSaveForm} disabled={false} title="Сохранить и подписать карту приёма">
-								{isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}
+							<DenteButton type="button" variant="secondary" size="md" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary flex-1" onClick={handleApplyNorm} title="Физиологическая норма" leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}>
+								<span>Норма</span>
+							</DenteButton>
+							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary flex-[2]" onClick={handleSaveForm} title="Сохранить и подписать карту приёма" leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}>
 								<span>{isSaving ? "Сохранение..." : "Подписать карту"}</span>
-							</button>
+							</DenteButton>
 						</footer>
 					)}
 				</div>

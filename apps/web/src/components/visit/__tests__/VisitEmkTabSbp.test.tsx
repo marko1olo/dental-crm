@@ -88,7 +88,8 @@ describe("Mandate 8d/8am — VisitEmkModals SBP QR layout, CTA order & vector ic
 	it("3. guarantees zero raw checkmarks, zero cartoon emojis, and accessible dialog attributes", () => {
 		const html = renderSbpModal(950000);
 		assert.ok(html.includes('role="dialog"'));
-		assert.ok(html.includes('aria-labelledby="sbp-qr-modal-title"'));
+		assert.ok(html.includes('data-dente-modal-surface="true"'));
+		assert.ok(html.includes("Оплата через СБП (QR-код)"));
 		assert.ok(html.includes('data-testid="sbp-qr-svg-container"'));
 		assert.ok(html.includes("9") && html.includes("500"), "Must format amount from totalNetKop");
 		assert.strictEqual(html.includes("✓"), false);

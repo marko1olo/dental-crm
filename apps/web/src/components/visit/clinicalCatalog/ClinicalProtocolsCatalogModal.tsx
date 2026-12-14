@@ -8,6 +8,7 @@ import { ClinicalChunksGrid } from "./modalModules/ClinicalChunksGrid";
 import { ClinicalDiagnosesGrid } from "./modalModules/ClinicalDiagnosesGrid";
 import { ClinicalProceduresGrid } from "./modalModules/ClinicalProceduresGrid";
 import { useClinicalCatalogModalState } from "./modalModules/useClinicalCatalogModalState";
+import { ResponsiveModalSurface } from "../../ui";
 
 export interface ClinicalProtocolsCatalogModalProps {
 	readonly isOpen: boolean;
@@ -31,9 +32,8 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 
 		if (!isOpen) return null;
 
-		const panelBody = (
+		const catalogContent = (
 			<>
-				<ClinicalCatalogModalHeader activeTooth={activeTooth} onClose={onClose} embedded={embedded} />
 				<ClinicalCatalogSearchAndModes
 					searchQuery={state.searchQuery}
 					setSearchQuery={state.setSearchQuery}
@@ -90,8 +90,6 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 						/>
 					)}
 				</div>
-
-				<ClinicalCatalogModalFooter onClose={onClose} />
 			</>
 		);
 
@@ -102,27 +100,33 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 					aria-label="Каталог клинических протоколов"
 					data-testid="clinical-protocols-catalog-drawer"
 				>
-					{panelBody}
+					<ClinicalCatalogModalHeader activeTooth={activeTooth} onClose={onClose} embedded={embedded} />
+					{catalogContent}
+					<ClinicalCatalogModalFooter onClose={onClose} embedded={embedded} />
 				</aside>
 			);
 		}
 
 		return (
-			<div
-				className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-				role="dialog"
-				aria-modal="true"
-				aria-label="Каталог клинических протоколов и дневников приёма"
-				data-testid="clinical-protocols-catalog-modal"
-				onClick={onClose}
+			<ResponsiveModalSurface
+				open={isOpen}
+				onClose={onClose}
+				size="xl"
+				mobilePresentation="fullscreen-sheet"
+				title="Каталог клинических протоколов"
+				subtitle="Заполнение карты и дневника приёма: жалобы, анамнез, объективно, лечение, рекомендации"
+				testId="clinical-protocols-catalog-modal"
+				headerActions={
+					activeTooth ? (
+						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-line)] shrink-0">
+							{`Зуб ${activeTooth}`}
+						</span>
+					) : undefined
+				}
+				footer={<ClinicalCatalogModalFooter onClose={onClose} />}
 			>
-				<div
-					className="bg-[var(--paper-strong)] border border-[var(--glass-border)] text-[var(--ink)] rounded-2xl w-full max-w-6xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
-					onClick={(e) => e.stopPropagation()}
-				>
-					{panelBody}
-				</div>
-			</div>
+				<div className="flex flex-col min-h-0">{catalogContent}</div>
+			</ResponsiveModalSurface>
 		);
 	},
 );

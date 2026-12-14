@@ -25,6 +25,114 @@ export interface StudioModalHeaderProps {
 	readonly onClose: () => void;
 }
 
+export const StudioModalHeaderActions: React.FC<
+	Pick<
+		StudioModalHeaderProps,
+		| "depthMode"
+		| "setDepthMode"
+		| "doctorDiscountPercent"
+		| "isDiscountBarOpen"
+		| "setIsDiscountBarOpen"
+		| "handleExportPdf"
+	>
+> = ({
+	depthMode,
+	setDepthMode,
+	doctorDiscountPercent,
+	setIsDiscountBarOpen,
+	handleExportPdf,
+}) => (
+	<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+		<div className="tp-depth-switch hidden sm:flex">
+			<DenteSegmented
+				size="sm"
+				value={depthMode}
+				onChange={setDepthMode}
+				ariaLabel="Режим студии планов лечения"
+				options={[
+					{
+						value: "express",
+						label: "Экспресс",
+						icon: <Zap className="w-3.5 h-3.5" />,
+						testId: "depth-mode-express-btn",
+					},
+					{
+						value: "expert",
+						label: "Эксперт",
+						icon: <ShieldCheck className="w-3.5 h-3.5" />,
+						testId: "depth-mode-expert-btn",
+					},
+				]}
+			/>
+		</div>
+
+		<DenteButton
+			variant="secondary"
+			size="sm"
+			onClick={() => setDepthMode(depthMode === "express" ? "expert" : "express")}
+			className="sm:!hidden max-md:min-h-[44px] px-2.5 text-xs"
+			title={depthMode === "express" ? "Переключить в режим Эксперт" : "Переключить в режим Экспресс"}
+			data-testid="toggle-depth-mode-mobile-btn"
+			leftIcon={depthMode === "express" ? <Zap className="w-3.5 h-3.5 text-[var(--primary)]" /> : <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+		>
+			{depthMode === "express" ? "Экспресс" : "Эксперт"}
+		</DenteButton>
+
+		<DenteButton
+			variant="ghost"
+			size="md"
+			onClick={() => setIsDiscountBarOpen((prev) => !prev)}
+			className={`tp-studio-header-btn !hidden sm:!inline-flex ${
+				doctorDiscountPercent > 0 ? "!bg-[var(--primary-soft)] !text-[var(--primary)]" : ""
+			}`}
+			title="Скидка врача до 100%"
+			data-testid="toggle-discount-btn"
+			leftIcon={<Percent className="w-4 h-4 shrink-0" />}
+		>
+			<span>{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка"}</span>
+		</DenteButton>
+
+		<DenteButton
+			variant="ghost"
+			size="md"
+			onClick={handleExportPdf}
+			className="!hidden sm:!inline-flex"
+			title="Печать плана и договора"
+			data-testid="print-plan-btn"
+			id="print-plan-btn"
+			leftIcon={<Printer className="w-4 h-4" />}
+		>
+			Печать
+		</DenteButton>
+	</div>
+);
+
+export const StudioDoctorDiscountBar: React.FC<
+	Pick<
+		StudioModalHeaderProps,
+		"isDiscountBarOpen" | "doctorDiscountPercent" | "setDoctorDiscountPercent"
+	>
+> = ({ isDiscountBarOpen, doctorDiscountPercent, setDoctorDiscountPercent }) =>
+	isDiscountBarOpen ? (
+		<div className="px-4 sm:px-6 py-2.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl flex items-center gap-3 flex-wrap text-xs mb-2" data-testid="doctor-discount-bar">
+			<span className="font-bold text-[var(--ink)]">Скидка врача:</span>
+			<div className="flex items-center gap-1.5 flex-wrap">
+				{DISCOUNT_PRESETS.map((pct) => (
+					<DenteButton
+						key={pct}
+						variant="secondary"
+						size="sm"
+						onClick={() => setDoctorDiscountPercent(pct)}
+						className={doctorDiscountPercent === pct ? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)] font-bold" : ""}
+					>
+						{pct === 100 ? "100% (Гарантия)" : `${pct}%`}
+					</DenteButton>
+				))}
+			</div>
+			{doctorDiscountPercent > 0 && <span className="text-[var(--primary)] font-semibold ml-auto">Применена скидка {doctorDiscountPercent}% на все варианты</span>}
+		</div>
+	) : null;
+
 export const StudioModalHeader: React.FC<StudioModalHeaderProps> = ({
 	patientName,
 	doctorFullName,

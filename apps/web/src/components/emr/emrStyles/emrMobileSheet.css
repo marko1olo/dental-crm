@@ -76,7 +76,7 @@
 
   .emr-studio-title-group {
     display: flex; align-items: flex-start; flex-direction: column;
-    gap: 2px; padding-right: 8px; width: calc(100% - 48px);
+    gap: 2px; padding-right: 8px; width: calc(100% - 52px); min-width: 0; overflow: hidden;
   }
 
   .emr-studio-title {
@@ -114,5 +114,19 @@
     background: var(--paper-strong, #0f172a) !important;
     border-top-color: var(--line) !important;
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  .emr-studio-preview-inline {
+    display: none !important;
+  }
+
+  .emr-studio-preview-iframe-wrap {
+    display: block !important;
+    width: 100%;
+    padding: 6px;
+    border: 1px solid var(--line, #cbd5e1);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--paper-strong, #ffffff);
   }
 }

@@ -7,7 +7,14 @@
 
 import React from "react";
 import { User } from "lucide-react";
+import { DenteInput, DenteSelect, type DenteSelectOption } from "../../../ui";
 import type { MedicalRecordData, ClinicalPassportData } from "../../types/recordDataTypes";
+
+const PATIENT_SEX_OPTIONS: readonly DenteSelectOption[] = [
+	{ value: "unspecified", label: "Не указан" },
+	{ value: "male", label: "Мужской" },
+	{ value: "female", label: "Женский" },
+];
 
 export interface RecordPassportTabProps {
 	formData: MedicalRecordData;
@@ -17,8 +24,7 @@ export interface RecordPassportTabProps {
 
 export type Form043PassportTabProps = RecordPassportTabProps;
 
-const inputClass =
-	"w-full rounded border border-[var(--line,#e2e8f0)] dark:border-slate-700 bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-800/80 px-2.5 py-1.5 text-xs text-[var(--ink,#0f172a)] dark:text-slate-100 placeholder:text-slate-400 focus:border-[var(--teal,#0d9488)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] transition-colors";
+const inputClass = "text-xs";
 
 export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 	function RecordPassportTab({ formData, ageText, onUpdatePassport }) {
@@ -34,7 +40,7 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">ФИО Пациента:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="text"
 									className={inputClass}
 									value={p.patientFullName}
@@ -49,23 +55,22 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 							<label className="emr-studio-field-label">Пол и Дата рождения:</label>
 							{onUpdatePassport ? (
 								<div className="flex items-center gap-2">
-									<select
-										className={inputClass}
-										style={{ width: "110px" }}
-										value={p.patientSex}
-										onChange={(e) => {
-							const v = e.target.value;
-							if (v === "male" || v === "female") {
-								onUpdatePassport({ patientSex: v });
-							}
-						}}
-									>
-										<option value="male">Мужской</option>
-										<option value="female">Женский</option>
-									</select>
-									<input
+									<div className="w-[120px] shrink-0">
+										<DenteSelect
+											ariaLabel="Пол пациента"
+											options={PATIENT_SEX_OPTIONS}
+											value={p.patientSex}
+											onChange={(v) => {
+												if (v === "male" || v === "female") {
+													onUpdatePassport({ patientSex: v });
+												}
+											}}
+										/>
+									</div>
+									<DenteInput
 										type="text"
 										className={inputClass}
+										containerClassName="flex-1"
 										value={p.patientBirthDate}
 										onChange={(e) => onUpdatePassport({ patientBirthDate: e.target.value })}
 										placeholder="ГГГГ-ММ-ДД"
@@ -81,21 +86,21 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">Номер медицинской карты:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="text"
-									className={`${inputClass} font-bold text-sky-700 dark:text-sky-400`}
+									className={`${inputClass} font-bold text-[var(--primary)]`}
 									value={p.medicalCardNumber}
 									onChange={(e) => onUpdatePassport({ medicalCardNumber: e.target.value })}
 									placeholder="Номер карты"
 								/>
 							) : (
-								<div className="emr-studio-field-value font-bold text-sky-700">{p.medicalCardNumber}</div>
+								<div className="emr-studio-field-value font-bold text-[var(--primary)]">{p.medicalCardNumber}</div>
 							)}
 						</div>
 						<div>
 							<label className="emr-studio-field-label">Дата открытия карты:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="text"
 									className={inputClass}
 									value={p.cardOpenedDate}
@@ -109,7 +114,7 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">Документ, удостоверяющий личность:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="text"
 									className={inputClass}
 									value={p.patientIdentityDocument}
@@ -123,7 +128,7 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">СНИЛС пациента:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="text"
 									className={inputClass}
 									value={p.patientSnils || ""}
@@ -138,16 +143,18 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 							<label className="emr-studio-field-label">Полис ОМС / ДМС и Страховая компания:</label>
 							{onUpdatePassport ? (
 								<div className="flex items-center gap-2">
-									<input
+									<DenteInput
 										type="text"
 										className={inputClass}
+										containerClassName="flex-1"
 										value={p.patientInsurancePolicy || ""}
 										onChange={(e) => onUpdatePassport({ patientInsurancePolicy: e.target.value })}
 										placeholder="Номер полиса"
 									/>
-									<input
+									<DenteInput
 										type="text"
 										className={inputClass}
+										containerClassName="flex-1"
 										value={p.patientInsuranceCompany || ""}
 										onChange={(e) => onUpdatePassport({ patientInsuranceCompany: e.target.value })}
 										placeholder="Страховая компания"
@@ -162,7 +169,7 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">Контактный телефон:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="tel"
 									className={inputClass}
 									value={p.patientPhone || ""}
@@ -176,7 +183,7 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div style={{ gridColumn: "1 / -1" }}>
 							<label className="emr-studio-field-label">Адрес регистрации и фактического проживания:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="text"
 									className={inputClass}
 									value={p.patientAddressRegistration}
@@ -191,23 +198,25 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 							<label className="emr-studio-field-label">Диагноз при первичном обращении:</label>
 							{onUpdatePassport ? (
 								<div className="flex items-center gap-2">
-									<input
+									<DenteInput
 										type="text"
-										className={`${inputClass} flex-[3] font-semibold`}
+										containerClassName="flex-[3]"
+										className={`${inputClass} font-semibold`}
 										value={p.primaryDiagnosisText}
 										onChange={(e) => onUpdatePassport({ primaryDiagnosisText: e.target.value })}
 										placeholder="Клинический диагноз"
 									/>
-									<input
+									<DenteInput
 										type="text"
-										className={`${inputClass} flex-1 font-bold text-sky-700 dark:text-sky-400`}
+										containerClassName="flex-1"
+										className={`${inputClass} font-bold text-[var(--primary)]`}
 										value={p.primaryDiagnosisIcd10}
 										onChange={(e) => onUpdatePassport({ primaryDiagnosisIcd10: e.target.value })}
 										placeholder="Код МКБ-10 (напр. K02.1)"
 									/>
 								</div>
 							) : (
-								<div className="emr-studio-field-value font-bold text-sky-800">
+								<div className="emr-studio-field-value font-bold text-[var(--primary)]">
 									{p.primaryDiagnosisText} [МКБ-10: {p.primaryDiagnosisIcd10}]
 								</div>
 							)}
@@ -216,15 +225,17 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 							<label className="emr-studio-field-label">Лечащий врач и Специальность:</label>
 							{onUpdatePassport ? (
 								<div className="flex items-center gap-2">
-									<input
+									<DenteInput
 										type="text"
+										containerClassName="flex-1"
 										className={`${inputClass} font-semibold`}
 										value={p.attendingDoctorFullName}
 										onChange={(e) => onUpdatePassport({ attendingDoctorFullName: e.target.value })}
 										placeholder="ФИО врача"
 									/>
-									<input
+									<DenteInput
 										type="text"
+										containerClassName="flex-1"
 										className={inputClass}
 										value={p.attendingDoctorSpecialty}
 										onChange={(e) => onUpdatePassport({ attendingDoctorSpecialty: e.target.value })}
@@ -240,7 +251,7 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">СНИЛС лечащего врача:</label>
 							{onUpdatePassport ? (
-								<input
+								<DenteInput
 									type="text"
 									className={inputClass}
 									value={p.attendingDoctorSnils || ""}

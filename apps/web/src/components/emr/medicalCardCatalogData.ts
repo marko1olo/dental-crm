@@ -73,7 +73,7 @@ export const DEFAULT_MEDICAL_CARD_DATA: MedicalRecordData = {
 		cardOpenedDate: "",
 		patientFullName: "",
 		patientBirthDate: "",
-		patientSex: "male",
+		patientSex: "unspecified",
 		patientPhone: "",
 		patientEmail: "",
 		patientAddressRegistration: "",

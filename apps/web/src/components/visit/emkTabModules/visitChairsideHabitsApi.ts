@@ -5,12 +5,16 @@
  */
 
 import React from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
 import { denteQueryClient } from "../../../lib/queryClient";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	createVisitAppointmentApi,
+	fetchNextFreeAppointmentSlotsApi,
+	fetchPatientRecentVisitSummariesApi,
+} from "../../../services/visitApi";
 import { appendClinicalText } from "../emk";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -76,19 +80,8 @@ export async function fetchNextFreeSlots(
 	if (doctorId && doctorId.trim()) {
 		params.set("doctorId", doctorId.trim());
 	}
-	const res = await fetch(`/api/appointments/next-free-slots?${params.toString()}`, {
-		headers: denteClinicalReadHeaders(),
-		...(signal ? { signal } : {}),
-	});
-	if (!res.ok) {
-		throw new Error(`Не удалось загрузить свободные окна врача (${res.status})`);
-	}
-	const raw: unknown = await res.json();
-	if (typeof raw === "object" && raw !== null) {
-		if ("data" in raw && Array.isArray(raw.data)) return raw.data as NextFreeSlotCandidate[];
-		if ("slots" in raw && Array.isArray(raw.slots)) return raw.slots as NextFreeSlotCandidate[];
-	}
-	return [];
+	const slots = await fetchNextFreeAppointmentSlotsApi(params, signal ? { signal } : undefined);
+	return slots as NextFreeSlotCandidate[];
 }
 
 export async function bookFollowupSlot(params: {
@@ -100,7 +93,6 @@ export async function bookFollowupSlot(params: {
 	if (typeof fetch !== "function") {
 		throw new Error("Сетевой клиент недоступен");
 	}
-	const idempotencyKey = generateUuidV7();
 	const body: Record<string, unknown> = {
 		patientId: params.patientId,
 		doctorUserId: params.slot.doctorId,
@@ -115,33 +107,14 @@ export async function bookFollowupSlot(params: {
 	if (params.sourceVisitId) {
 		body.rebookingSourceVisitId = params.sourceVisitId;
 	}
-	const res = await fetch("/api/appointments", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": idempotencyKey,
-		}),
-		body: JSON.stringify(body),
-	});
-	let raw: unknown = null;
-	try {
-		raw = await res.json();
-	} catch (parseErr) {
-		clientLogger.warn("[visitChairsideHabitsApi] Failed to parse appointment response JSON:", parseErr);
-	}
-	const root = typeof raw === "object" && raw !== null ? raw : null;
-	const rawMessage = root && "message" in root && typeof root.message === "string" ? root.message : undefined;
-	const rawError = root && "error" in root && typeof root.error === "string" ? root.error : undefined;
-	if (!res.ok) {
-		const msg = rawMessage || rawError || `Ошибка записи на повторный визит (${res.status})`;
-		throw new Error(msg);
-	}
-	const dataObj = root && "data" in root && typeof root.data === "object" && root.data !== null ? root.data : null;
-	const apptObj = root && "appointment" in root && typeof root.appointment === "object" && root.appointment !== null ? root.appointment : null;
+	const result = await createVisitAppointmentApi(body);
+	const rawRecord = isPlainRecord(result) && isPlainRecord(result.raw) ? result.raw : null;
 	const createdId =
-		(dataObj && "id" in dataObj && typeof dataObj.id === "string" ? dataObj.id : undefined) ??
-		(apptObj && "id" in apptObj && typeof apptObj.id === "string" ? apptObj.id : undefined) ??
-		(root && "id" in root && typeof root.id === "string" ? root.id : undefined);
+		result && typeof result === "object" && "appointment" in result && isPlainRecord(result.appointment) && typeof result.appointment.id === "string"
+			? result.appointment.id
+			: rawRecord && typeof rawRecord.id === "string"
+				? rawRecord.id
+				: undefined;
 	return { ...(createdId ? { appointmentId: createdId } : {}) };
 }
 
@@ -150,22 +123,11 @@ export async function fetchRecentVisitSummaries(
 	signal?: AbortSignal,
 ): Promise<RecentVisitSummaryItem[]> {
 	if (typeof fetch !== "function" || !patientId.trim()) return [];
-	const res = await fetch(
-		`/api/patients/${encodeURIComponent(patientId.trim())}/visits/recent-summary`,
-		{
-			headers: denteClinicalReadHeaders(),
-			...(signal ? { signal } : {}),
-		},
+	const items = await fetchPatientRecentVisitSummariesApi(
+		patientId.trim(),
+		signal ? { signal } : undefined,
 	);
-	if (!res.ok) {
-		throw new Error(`Ошибка загрузки прошлых визитов (${res.status})`);
-	}
-	const raw: unknown = await res.json();
-	if (typeof raw === "object" && raw !== null) {
-		if ("data" in raw && Array.isArray(raw.data)) return raw.data as RecentVisitSummaryItem[];
-		if ("visits" in raw && Array.isArray(raw.visits)) return raw.visits as RecentVisitSummaryItem[];
-	}
-	return [];
+	return items as RecentVisitSummaryItem[];
 }
 
 export interface UseVisitChairsideHabitsParams {

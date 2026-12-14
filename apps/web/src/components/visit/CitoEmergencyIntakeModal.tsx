@@ -716,13 +716,15 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 						<AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
 						<div className="flex-1 min-w-0 space-y-1">
 							<p className="m-0 font-medium">{submitError}</p>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => void handleSubmit()}
-								className="underline font-semibold cursor-pointer bg-transparent border-0 p-0 text-current"
+								className="!h-auto !min-h-0 !px-0 underline font-semibold text-current"
 							>
 								Повторить попытку
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				)}
@@ -769,8 +771,10 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 						leftIcon={<Phone />}
 						error={validationError && (phone.length > 0 || fullName.trim().length >= 2) ? validationError : undefined}
 						rightSlot={
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => {
 									if (phoneDictation.isRecording) {
 										void phoneDictation.stopDictation();
@@ -780,14 +784,14 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 								}}
 								aria-label={phoneDictation.isRecording ? "Остановить диктовку телефона" : "Продиктовать телефон"}
 								title={phoneDictation.isRecording ? "Остановить диктовку" : "Продиктовать телефон"}
-								className={`dente-ui-control inline-flex items-center justify-center w-7 h-7 max-md:w-10 max-md:h-10 rounded-md cursor-pointer border-0 ${
+								className={`!w-7 !h-7 max-md:!w-10 max-md:!h-10 !px-0 rounded-md ${
 									phoneDictation.isRecording
 										? "bg-rose-500/15 text-[var(--bad-fg)] animate-pulse"
-										: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--primary)]"
+										: "text-[var(--ink-muted)] hover:text-[var(--primary)]"
 								}`}
 							>
 								{phoneDictation.isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-							</button>
+							</DenteButton>
 						}
 						data-testid="cito-patient-phone-input"
 					/>
@@ -801,18 +805,20 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 							<span>Найдены в картотеке — нажмите, чтобы выбрать:</span>
 						</div>
 						{matchedPatients.map((candidate) => (
-							<button
+							<DenteButton
 								key={candidate.id}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => handlePickExistingPatient(candidate)}
 								data-testid={`cito-match-patient-${candidate.id}`}
-								className="w-full text-left px-2.5 py-2 max-md:min-h-[44px] rounded-lg hover:bg-[var(--paper)] transition-colors flex items-center justify-between gap-2 text-xs text-[var(--ink)] cursor-pointer border-0 bg-transparent"
+								className="w-full justify-between px-2.5 py-2 max-md:min-h-[44px] hover:bg-[var(--paper)]"
 							>
 								<span className="font-semibold truncate">{candidate.fullName}</span>
 								<span className="font-mono text-[var(--ink-muted)] shrink-0">
 									{candidate.phone || "без телефона"}
 								</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}
@@ -822,13 +828,15 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 						<span className="text-[var(--ink)] font-medium truncate">
 							Выбрана карта: {selectedPatient.fullName}
 						</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setSelectedPatient(null)}
-							className="text-xs font-semibold text-[var(--primary)] hover:underline cursor-pointer bg-transparent border-0 p-0 shrink-0"
+							className="!h-auto !min-h-0 !px-0 text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
 						>
 							Новый пациент
-						</button>
+						</DenteButton>
 					</div>
 				)}
 
@@ -841,19 +849,21 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 						{CITO_COMPLAINT_CHIPS.map((chip) => {
 							const active = complaint === chip;
 							return (
-								<button
+								<DenteButton
 									key={chip}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setComplaint(chip)}
 									data-testid={`cito-complaint-chip-${chip}`}
-									className={`h-8 max-md:min-h-[44px] px-3 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+									className={`h-8 max-md:min-h-[44px] px-3 text-xs font-medium ${
 										active
-											? "bg-[var(--teal-surface,rgba(13,148,136,0.12))] border-[var(--primary)] text-[var(--primary-hover,#0f766e)] dark:bg-teal-500/20 dark:border-teal-400 dark:text-teal-200"
-											: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+											? "!bg-[var(--teal-surface,rgba(13,148,136,0.12))] !border-[var(--primary)] !text-[var(--primary-hover,#0f766e)] dark:!bg-teal-500/20 dark:!border-teal-400 dark:!text-teal-200"
+											: ""
 									}`}
 								>
 									{chip}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -868,19 +878,21 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 						{CITO_QUICK_TEETH.map((num) => {
 							const active = toothNumber === num;
 							return (
-								<button
+								<DenteButton
 									key={num}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setToothNumber((prev) => (prev === num ? null : num))}
 									data-testid={`cito-tooth-chip-${num}`}
-									className={`h-8 min-w-[38px] max-md:w-full max-md:min-h-[44px] max-md:min-w-[44px] px-2.5 rounded-lg text-xs font-mono font-semibold border transition-colors cursor-pointer ${
+									className={`h-8 min-w-[38px] max-md:w-full max-md:min-h-[44px] max-md:min-w-[44px] px-2.5 text-xs font-mono font-semibold ${
 										active
-											? "bg-[var(--teal-surface,rgba(13,148,136,0.12))] border-[var(--primary)] text-[var(--primary-hover,#0f766e)] dark:bg-teal-500/20 dark:border-teal-400 dark:text-teal-200"
-											: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+											? "!bg-[var(--teal-surface,rgba(13,148,136,0.12))] !border-[var(--primary)] !text-[var(--primary-hover,#0f766e)] dark:!bg-teal-500/20 dark:!border-teal-400 dark:!text-teal-200"
+											: ""
 									}`}
 								>
 									{num}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

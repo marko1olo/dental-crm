@@ -94,7 +94,7 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 						: {}),
 					installmentMonths: 12,
 				},
-				controller.signal,
+				{ signal: controller.signal },
 			);
 			onSynthesized(response);
 			setIsExpanded(false);
@@ -156,7 +156,7 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 						<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
 							Подбор 3 вариантов плана по прейскуранту
 						</h3>
-						<p className="text-xs text-[var(--ink-muted)] m-0">
+						<p className="hidden sm:block text-xs text-[var(--ink-muted)] m-0">
 							Надиктуйте или опишите клинические задачи для смет Эконом, Оптимум и Премиум
 						</p>
 					</div>
@@ -189,11 +189,12 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 
 			<div className="space-y-2">
 				<DenteTextarea
-					rows={1}
+					rows={3}
 					value={summaryText}
 					onChange={(e) => setSummaryText(e.target.value)}
-					placeholder="Например: профессиональная гигиена, лечение кариеса зуба 16, эндодонтия 36, имплантация и коронка на 25"
+					placeholder="Например: гигиена, лечение кариеса зуба 16, коронка на 25"
 					aria-label="Клиническое описание для 3 вариантов плана"
+					className="min-h-[76px]"
 					isVoiceListening={isRecording}
 					onVoiceInsert={() => {
 						void toggleDictation();
@@ -230,8 +231,8 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 						}}
 						className="max-md:w-full max-md:min-h-[44px]"
 						data-testid="three-tier-synthesize-btn"
+						leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 					>
-						<Sparkles className="w-4 h-4 shrink-0" />
 						<span>{isLoading ? "Подбор вариантов..." : "Подобрать 3 варианта"}</span>
 					</DenteButton>
 				</div>

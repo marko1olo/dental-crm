@@ -27,6 +27,7 @@ import { DenteButton } from "../../ui/DenteButton";
 import { DenteEmptyState } from "../../ui/DenteEmptyState";
 import { DenteMoney } from "../../ui/DenteMoney";
 import { DenteSegmented, type DenteSegmentedOption } from "../../ui/DenteSegmented";
+import { DenteSelect } from "../../ui/DenteSelect";
 import type { TreatmentPlanTier, TreatmentPlanTierId } from "../treatmentPlanTypes";
 import {
 	normalizeThreeTierComparisonInput,
@@ -568,23 +569,21 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 					/>
 
 					{paymentMode === "installment" && (
-						<select
-							aria-label="Срок рассрочки"
-							value={installmentMonths}
-							onChange={(e) => {
-								const next = Number(e.target.value);
+						<DenteSelect
+							ariaLabel="Срок рассрочки"
+							value={String(installmentMonths)}
+							options={INSTALLMENT_TERMS.map((m) => ({
+								value: String(m),
+								label: `${m} мес`,
+							}))}
+							onChange={(val) => {
+								const next = Number(val);
 								if (next === 3 || next === 6 || next === 12 || next === 24) {
 									setInstallmentMonths(next);
 								}
 							}}
-							className="h-8 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-						>
-							{INSTALLMENT_TERMS.map((m) => (
-								<option key={m} value={m}>
-									{m} мес
-								</option>
-							))}
-						</select>
+							className="min-w-[100px]"
+						/>
 					)}
 				</div>
 

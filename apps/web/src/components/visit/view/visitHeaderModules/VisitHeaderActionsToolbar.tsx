@@ -1,5 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import { SomaticSafetyAlertWidget } from "../../../clinical/SomaticSafetyAlertWidget";
+import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../../ui";
 import type { VisitViewHeaderProps } from "../types";
 import { VisitHeaderFastPrintCluster } from "./VisitHeaderFastPrintCluster";
@@ -82,7 +83,7 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				type="button"
 				variant="ghost"
 				size="sm"
-				onClick={() => setIsEmergencyModalOpen(true)}
+				onClick={() => useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" })}
 				data-testid="btn-visit-emergency-rescue"
 				className="sr-only"
 				aria-hidden="true"

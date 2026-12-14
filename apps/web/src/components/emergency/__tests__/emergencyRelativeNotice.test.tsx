@@ -69,6 +69,6 @@ describe('Wave 53: Emergency Relative Notice & Markup', () => {
 		assert.equal(html.includes('data-testid="emergency-print-act-btn"'), true);
 		assert.equal(html.includes('data-testid="emergency-copy-relative-notice-btn"'), true);
 		assert.equal(html.includes('emergency-copy-act-btn'), true);
-		assert.equal(/<button[^>]*\bdisabled\b[^>]*>/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?:=(?:""|"disabled"|true))?(?=[\s>])/i.test(html.replace(/\bclass="[^"]*"/gi, '')), false);
 	});
 });

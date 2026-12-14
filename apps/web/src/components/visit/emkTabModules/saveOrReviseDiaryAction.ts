@@ -5,11 +5,14 @@
  * Автономия врача («Исправленному верить», Мандаты 8e, 8n).
  */
 
-import { generateUuidV7 } from "@dental/shared";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	createDiaryEntryApi,
+	fetchVisitDiaryByVisitIdApi,
+	reviseDiaryEntryApi,
+} from "../../../services/emrApi";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface SaveOrReviseDiaryParams {
@@ -64,7 +67,7 @@ export async function executeSaveOrReviseDiary(
 		const idempotencyKey =
 			typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
 				? crypto.randomUUID()
-				: generateUuidV7();
+				: undefined;
 
 		if (isSignedVisit && isRevisingVisitNote) {
 			let targetDiaryId: string | null =
@@ -74,27 +77,9 @@ export async function executeSaveOrReviseDiary(
 
 			if (!targetDiaryId) {
 				try {
-					const diaryLookupRes = await fetch(`/api/diaries/visit/${effectiveVisitId}`, {
-						headers: { ...getDenteAuthHeaders() },
-						credentials: "same-origin",
-					});
-					if (diaryLookupRes.ok) {
-						let diaryLookupJson: { diary?: { id?: string | null } | null } | null = null;
-						try {
-							diaryLookupJson = (await diaryLookupRes.json()) as {
-								diary?: { id?: string | null } | null;
-							} | null;
-						} catch (parseErr) {
-							clientLogger.warn("saveOrReviseDiaryAction: lookup JSON parse failed", {
-								error: String(parseErr),
-							}, { module: "saveOrReviseDiaryAction" });
-						}
-						if (
-							typeof diaryLookupJson?.diary?.id === "string" &&
-							isUuid(diaryLookupJson.diary.id)
-						) {
-							targetDiaryId = diaryLookupJson.diary.id;
-						}
+					const diaryLookup = await fetchVisitDiaryByVisitIdApi(effectiveVisitId);
+					if (diaryLookup && isUuid(diaryLookup.id)) {
+						targetDiaryId = diaryLookup.id;
 					}
 				} catch (fetchErr) {
 					clientLogger.warn(
@@ -106,87 +91,60 @@ export async function executeSaveOrReviseDiary(
 			}
 
 			if (targetDiaryId) {
-				const reviseRes = await fetch(`/api/diaries/${targetDiaryId}/revise`, {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"Idempotency-Key": idempotencyKey,
-						...getDenteAuthHeaders(),
-					},
-					credentials: "same-origin",
-					body: JSON.stringify({
-						complaint: complaintText,
-						anamnesis: anamnesisText,
-						statusLocalis: statusLocalisText,
-						diagnosisIcd10: diagnosisIcd10Code || undefined,
-						diagnosisTooth: toothRaw,
-						treatmentDescription: treatmentText,
-						revisionReason: "Исправленному верить",
-					}),
-				});
-
-				if (!reviseRes.ok) {
-					let errJson: { error?: string; message?: string } | null = null;
-					try {
-						errJson = (await reviseRes.json()) as { error?: string; message?: string } | null;
-					} catch (parseErr) {
-						clientLogger.warn("saveOrReviseDiaryAction: revise error JSON parse failed", {
-							status: reviseRes.status,
-							error: String(parseErr),
-						}, { module: "saveOrReviseDiaryAction" });
-					}
+				try {
+					await reviseDiaryEntryApi(
+						targetDiaryId,
+						{
+							complaint: complaintText,
+							anamnesis: anamnesisText,
+							statusLocalis: statusLocalisText,
+							diagnosisIcd10: diagnosisIcd10Code || undefined,
+							diagnosisTooth: toothRaw,
+							treatmentDescription: treatmentText,
+							revisionReason: "Исправленному верить",
+						},
+						...(idempotencyKey ? [{ idempotencyKey }] : []),
+					);
+				} catch (reviseErr: unknown) {
 					const errorMsg =
-						errJson?.message ||
-						"Ошибка сохранения ревизии дневника приёма («Исправленному верить»)";
+						reviseErr instanceof Error && reviseErr.message
+							? reviseErr.message
+							: "Ошибка сохранения ревизии дневника приёма («Исправленному верить»)";
 					clientLogger.warn(
 						"saveOrReviseDiaryAction: отказ ревизии дневника в /api/diaries/:id/revise",
-						errJson,
+						reviseErr,
 						{ module: "saveOrReviseDiaryAction" },
 					);
 					showToast(errorMsg, "error", 5000);
 					return false;
 				}
 			} else {
-				// Если прямой diaryId не найден, бэкенд saveOrSignDiaryTx.ts (строки 37-109)
-				// автоматически сопоставляет дневник по visitId и при наличии заблокированного/подписанного
-				// дневника создаёт ревизию в visitDiaryRevisions («Исправленному верить»), устраняя блокировку
-				const diaryRes = await fetch("/api/diaries", {
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"Idempotency-Key": idempotencyKey,
-						...getDenteAuthHeaders(),
-					},
-					credentials: "same-origin",
-					body: JSON.stringify({
-						visitId: effectiveVisitId,
-						patientId: effectivePatientId,
-						complaint: complaintText,
-						anamnesis: anamnesisText,
-						statusLocalis: statusLocalisText,
-						diagnosisIcd10: diagnosisIcd10Code || undefined,
-						diagnosisTooth: toothRaw,
-						treatmentDescription: treatmentText,
-						status: "signed",
-					}),
-				});
-
-				if (!diaryRes.ok) {
-					let errJson: { error?: string; message?: string } | null = null;
-					try {
-						errJson = (await diaryRes.json()) as { error?: string; message?: string } | null;
-					} catch (parseErr) {
-						clientLogger.warn("saveOrReviseDiaryAction: create error JSON parse failed", {
-							status: diaryRes.status,
-							error: String(parseErr),
-						}, { module: "saveOrReviseDiaryAction" });
-					}
+				try {
+					await createDiaryEntryApi(
+						{
+							visitId: effectiveVisitId,
+							patientId: effectivePatientId,
+							complaint: complaintText,
+							anamnesis: anamnesisText,
+							statusLocalis: statusLocalisText,
+							diagnosisIcd10: diagnosisIcd10Code || undefined,
+							diagnosisTooth: toothRaw,
+							treatmentDescription: treatmentText,
+							status: "signed",
+						},
+						...(idempotencyKey ? [{ idempotencyKey }] : []),
+					);
+				} catch (createErr: unknown) {
+					const errorMsg =
+						createErr instanceof Error && createErr.message
+							? createErr.message
+							: "Ошибка сохранения ревизии дневника приёма";
 					clientLogger.warn(
 						"saveOrReviseDiaryAction: ошибка сохранения ревизии дневника по visitId в /api/diaries",
-						errJson,
+						createErr,
 						{ module: "saveOrReviseDiaryAction" },
 					);
-					showToast(errJson?.message || "Ошибка сохранения ревизии дневника приёма", "error", 5000);
+					showToast(errorMsg, "error", 5000);
 					return false;
 				}
 			}
@@ -205,43 +163,32 @@ export async function executeSaveOrReviseDiary(
 			return true;
 		}
 
-		const diaryRes = await fetch("/api/diaries", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": idempotencyKey,
-				...getDenteAuthHeaders(),
-			},
-			credentials: "same-origin",
-			body: JSON.stringify({
-				visitId: effectiveVisitId,
-				patientId: effectivePatientId,
-				complaint: complaintText,
-				anamnesis: anamnesisText,
-				statusLocalis: statusLocalisText,
-				diagnosisIcd10: diagnosisIcd10Code || undefined,
-				diagnosisTooth: toothRaw,
-				treatmentDescription: treatmentText,
-				status: isSignedVisit ? "signed" : "draft",
-			}),
-		});
-
-		if (!diaryRes.ok) {
-			let errJson: { error?: string; message?: string } | null = null;
-			try {
-				errJson = (await diaryRes.json()) as { error?: string; message?: string } | null;
-			} catch (parseErr) {
-				clientLogger.warn("saveOrReviseDiaryAction: direct diary error JSON parse failed", {
-					status: diaryRes.status,
-					error: String(parseErr),
-				}, { module: "saveOrReviseDiaryAction" });
-			}
+		try {
+			await createDiaryEntryApi(
+				{
+					visitId: effectiveVisitId,
+					patientId: effectivePatientId,
+					complaint: complaintText,
+					anamnesis: anamnesisText,
+					statusLocalis: statusLocalisText,
+					diagnosisIcd10: diagnosisIcd10Code || undefined,
+					diagnosisTooth: toothRaw,
+					treatmentDescription: treatmentText,
+					status: isSignedVisit ? "signed" : "draft",
+				},
+				...(idempotencyKey ? [{ idempotencyKey }] : []),
+			);
+		} catch (diaryErr: unknown) {
+			const errorMsg =
+				diaryErr instanceof Error && diaryErr.message
+					? diaryErr.message
+					: "Ошибка сохранения дневника приёма";
 			clientLogger.warn(
 				"saveOrReviseDiaryAction: ошибка сохранения дневника в /api/diaries",
-				errJson,
+				diaryErr,
 				{ module: "saveOrReviseDiaryAction" },
 			);
-			showToast(errJson?.message || "Ошибка сохранения дневника приёма", "error", 5000);
+			showToast(errorMsg, "error", 5000);
 			return false;
 		}
 

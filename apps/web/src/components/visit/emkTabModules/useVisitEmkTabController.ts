@@ -82,6 +82,12 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		[],
 	);
 
+	const matchedActiveVisitId =
+		dashboard?.activeVisit?.id &&
+		(!activePatient?.id || dashboard.activeVisit.patientId === activePatient.id)
+			? dashboard.activeVisit.id
+			: undefined;
+	const resolvedRealVisitId = matchedActiveVisitId ?? openVisitId;
 	const hasActivePatient = Boolean(activePatient?.id ?? dashboard?.activeVisit?.patientId);
 	const activeVisitWithTooth = dashboard?.activeVisit as
 		| { diagnosisTooth?: string | number | null }
@@ -98,7 +104,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		lastSavedAt: soloLastSavedAt,
 		flushPendingSave: flushSoloPendingSave,
 	} = useVisitSave({
-		visitId: openVisitId ?? dashboard?.activeVisit?.id ?? null,
+		visitId: resolvedRealVisitId ?? null,
 		patientId: activePatient?.id ?? dashboard?.activeVisit?.patientId ?? null,
 		visitNoteForm: visitNoteForm as VisitNoteForm,
 		onSaveSuccess: () => {
@@ -269,8 +275,8 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 
 		// DEF-EMR-01 / SEV-1: Мгновенная синхронизация дневника с PostgreSQL 18 через POST /api/diaries (draft)
 		// Устраняет Hydration Gap (амнезию) между экраном кресла и ЭМК (MedicalRecordStudioModal)
-		const effectiveVisitId = openVisitId || (dashboard?.activeVisit?.id as string | undefined) || "";
-		const effectivePatientId = activePatient?.id || (dashboard?.activeVisit?.patientId as string | undefined) || "";
+		const effectiveVisitId = resolvedRealVisitId ?? "";
+		const effectivePatientId = activePatient?.id ?? dashboard?.activeVisit?.patientId ?? "";
 
 		if (!effectiveVisitId || !effectivePatientId) {
 			showToast(
@@ -329,7 +335,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		setIsSbpQrModalOpen,
 		handleCompleteVisitAndGenerateReceipt,
 	} = useVisitCompletionWorkflow({
-		openVisitId: openVisitId || "",
+		openVisitId: resolvedRealVisitId ?? "",
 		dashboard,
 		activePatient,
 		visitNoteForm,
@@ -368,7 +374,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 	} = useVisitChairsideHabits({
 		patientId: effectiveHabitPatientId,
 		doctorId: effectiveHabitDoctorId,
-		visitId: openVisitId || dashboard?.activeVisit?.id || null,
+		visitId: resolvedRealVisitId ?? null,
 		isSignedVisit,
 		isRevisingVisitNote,
 		setIsRevisingVisitNote,

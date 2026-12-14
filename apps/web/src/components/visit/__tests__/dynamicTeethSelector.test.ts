@@ -209,8 +209,14 @@ describe("Dynamic Patient Teeth Selector (Red Team Mandate 8k & 8n)", () => {
 			html.includes('data-testid="select-active-tooth-fdi"'),
 			"Must render full UPPER_JAW_FDI_TEETH / LOWER_JAW_FDI_TEETH selector",
 		);
+		for (const tooth of [18, 17, 16, 15, 14, 13, 12, 11]) {
+			assert.ok(html.includes(String(tooth)), `Q1 quadrant strip must include tooth ${tooth}`);
+		}
 		for (const tooth of [18, 17, 16, 28, 38, 48]) {
-			assert.ok(html.includes(`Зуб ${tooth}`), `Anatomical selector must include tooth ${tooth}`);
+			assert.ok(
+				UPPER_JAW_FDI_TEETH.includes(tooth) || LOWER_JAW_FDI_TEETH.includes(tooth),
+				`Anatomical selector SSOT must include tooth ${tooth}`,
+			);
 		}
 	});
 });

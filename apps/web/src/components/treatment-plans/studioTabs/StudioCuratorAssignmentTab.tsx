@@ -4,10 +4,9 @@
  */
 
 import React, { useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { UserCheck, Calendar, FileText, CheckCircle2, AlertCircle } from "lucide-react";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { patchTreatmentPlanCuratorApi } from "../../../services/treatmentPlansApi";
 import { useAppStore } from "../../../store/appStore";
 import {
 	normalizeToPipelineStage,
@@ -15,6 +14,8 @@ import {
 } from "../curatorStageMapping";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteDateInput } from "../../ui/DenteDateInput";
+import { DenteSelect } from "../../ui/DenteSelect";
+import { DenteTextarea } from "../../ui/DenteTextarea";
 
 export interface StudioCuratorAssignmentTabProps {
 	readonly doctorFullName?: string | undefined;
@@ -69,34 +70,15 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 		if (isValidUuid && typeof window !== "undefined" && typeof window.fetch === "function") {
 			setIsSaving(true);
 			try {
-				const res = await fetch(`/api/treatment-plans/${encodeURIComponent(planId)}`, {
-					method: "PATCH",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						curatorId: actualCuratorId,
-						curatorName,
-						curatorFunnelStage: funnelStage,
-						curatorNextContactDate: nextContactDate || null,
-						curatorNotes: notes || null,
-					}),
+				await patchTreatmentPlanCuratorApi(planId, {
+					curatorId: actualCuratorId,
+					curatorName,
+					curatorFunnelStage: funnelStage,
+					curatorNextContactDate: nextContactDate || null,
+					curatorNotes: notes || null,
 				});
-
-				if (!res.ok) {
-					let errMsg = "Ошибка сохранения настроек куратора на сервере";
-					try {
-						const errJson = (await res.json()) as { message?: string; error?: string };
-						errMsg = errJson?.message || errJson?.error || errMsg;
-					} catch (parseErr) {
-						clientLogger.warn("[StudioCuratorAssignmentTab] Non-JSON error response", parseErr);
-					}
-					setSaveError(errMsg);
-					setIsSaving(false);
-					return;
-				}
 			} catch (err: unknown) {
+				clientLogger.warn("[StudioCuratorAssignmentTab] Curator patch failed", err);
 				const errMsg = err instanceof Error ? err.message : "Сетевой сбой при обращении к серверу";
 				setSaveError(errMsg);
 				setIsSaving(false);
@@ -149,19 +131,19 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 							<UserCheck className="w-4 h-4 text-[var(--teal,#0d9488)]" />
 							Ответственный куратор плана:
 						</label>
-						<select
+						<DenteSelect
 							id="curator-select"
+							ariaLabel="Ответственный куратор плана"
 							value={selectedCuratorId}
-							onChange={(e) => setSelectedCuratorId(e.target.value)}
-							className="w-full h-10 px-3 text-xs font-medium bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] cursor-pointer"
-						>
-							<option value="doctor_self">{`Веду сам (${doctorFullName})`}</option>
-							{staffList.map((member) => (
-								<option key={member.id} value={member.id}>
-									{member.name} ({member.role})
-								</option>
-							))}
-						</select>
+							options={[
+								{ value: "doctor_self", label: `Веду сам (${doctorFullName})` },
+								...staffList.map((member) => ({
+									value: member.id,
+									label: `${member.name} (${member.role})`,
+								})),
+							]}
+							onChange={setSelectedCuratorId}
+						/>
 					</div>
 
 					{/* 2. Этап воронки куратора */}
@@ -169,18 +151,16 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 						<label htmlFor="funnel-stage-select" className="text-xs font-bold text-[var(--ink)] block mb-1.5">
 							Текущий этап воронки принятия решения:
 						</label>
-						<select
+						<DenteSelect
 							id="funnel-stage-select"
+							ariaLabel="Текущий этап воронки принятия решения"
 							value={funnelStage}
-							onChange={(e) => setFunnelStage(e.target.value)}
-							className="w-full h-10 px-3 text-xs font-medium bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] cursor-pointer"
-						>
-							{UNIFIED_PIPELINE_STAGE_OPTIONS.map((opt) => (
-								<option key={opt.stage} value={opt.stage}>
-									{opt.label}
-								</option>
-							))}
-						</select>
+							options={UNIFIED_PIPELINE_STAGE_OPTIONS.map((opt) => ({
+								value: opt.stage,
+								label: opt.label,
+							}))}
+							onChange={setFunnelStage}
+						/>
 					</div>
 				</div>
 
@@ -218,13 +198,13 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 							{isSaving ? "Сохранение..." : "Обновить параметры"}
 						</DenteButton>
 					</div>
-					<textarea
+					<DenteTextarea
 						id="curator-notes"
 						rows={4}
 						placeholder="Приоритеты пациента, финансовые договоренности, соображения по рассрочке..."
 						value={notes}
 						onChange={(e) => setNotes(e.target.value)}
-						className="w-full p-2.5 text-xs bg-[var(--paper)] border border-[var(--line)] rounded-xl text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)] resize-none"
+						className="text-xs resize-none"
 					/>
 				</div>
 			</div>

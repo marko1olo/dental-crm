@@ -1,5 +1,5 @@
 import { generateQrCodeSvg, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { Check, X, Zap } from "lucide-react";
+import { Check, Zap } from "lucide-react";
 import React from "react";
 import { InformedConsentModal } from "../../documents/DocumentsStudioModal";
 import { MedicalRecordStudioModal } from "../../emr/MedicalRecordStudioModal";
@@ -9,7 +9,7 @@ import { appendClinicalText } from "../emk";
 import type { VisitEmkModalsProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { DenteButton } from "../../ui";
+import { DenteButton, ResponsiveModalSurface } from "../../ui";
 
 export function VisitEmkModals({
 	isSbpQrModalOpen,
@@ -52,33 +52,49 @@ export function VisitEmkModals({
 		<>
 			{/* Окно оплаты по СБП QR (Мандаты 8d, 8e) */}
 			{isSbpQrModalOpen && completionResult && (
-				<div
-					className="fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-md animate-in fade-in duration-150"
-					style={{ backgroundColor: "rgba(15, 23, 42, 0.65)" }}
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby="sbp-qr-modal-title"
-				>
-					<div className="bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4 text-center">
-						<div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
-							<div className="flex items-center gap-2 text-[var(--ok-fg)] font-extrabold text-sm sm:text-base">
-								<Zap className="w-4 h-4" />
-								<h3 id="sbp-qr-modal-title" className="m-0 text-base font-extrabold text-[var(--ink)]">
-									Оплата через СБП (QR-код)
-								</h3>
-							</div>
+				<ResponsiveModalSurface
+					open={Boolean(isSbpQrModalOpen && completionResult)}
+					onClose={() => setIsSbpQrModalOpen(false)}
+					size="md"
+					title="Оплата через СБП (QR-код)"
+					testId="visit-sbp-qr-modal"
+					footer={
+						<>
 							<DenteButton
 								type="button"
-								variant="ghost"
-								size="sm"
+								variant="secondary"
 								onClick={() => setIsSbpQrModalOpen(false)}
-								className="w-8 px-0 text-[var(--muted)] hover:text-[var(--ink)]"
-								aria-label="Закрыть окно оплаты СБП"
+								className="min-h-[44px]"
 							>
-								<X className="w-4 h-4 shrink-0" />
+								Закрыть
 							</DenteButton>
-						</div>
-
+							<DenteButton
+								type="button"
+								variant="primary"
+								onClick={() => {
+									setIsSbpQrModalOpen(false);
+									if (typeof window !== "undefined") {
+										emitClinicEvent("cashbox:open", {
+											mode: "checkout",
+											amountKopecks: totalNetKopecks,
+											amountRub: totalNetRub,
+											patientId: activePatient?.id,
+											patientName: patientName,
+											patientPhone: activePatient?.phone ?? undefined,
+										});
+									}
+									showToast("Переход в кассовую студию для чекаута", "info", 3000);
+								}}
+								className="flex-1 min-h-[48px]"
+								data-testid="btn-confirm-sbp-paid"
+								leftIcon={<Check className="w-4 h-4 shrink-0" />}
+							>
+								<span>Подтвердить оплату в кассе</span>
+							</DenteButton>
+						</>
+					}
+				>
+					<div className="space-y-4 text-center">
 						<div className="p-3 rounded-xl bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 text-xs text-[var(--ok-fg)] font-medium">
 							Пациент сканирует QR-код камерой смартфона или в приложении любого банка РФ (0% комиссии)
 						</div>
@@ -123,42 +139,8 @@ export function VisitEmkModals({
 								{receiptNumber} • {patientName}
 							</div>
 						</div>
-
-						<div className="pt-3 border-t border-[var(--line)] flex gap-2">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								onClick={() => setIsSbpQrModalOpen(false)}
-								className="min-h-[44px]"
-							>
-								Закрыть
-							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="primary"
-								onClick={() => {
-									setIsSbpQrModalOpen(false);
-									if (typeof window !== "undefined") {
-										emitClinicEvent("cashbox:open", {
-													mode: "checkout",
-													amountKopecks: totalNetKopecks,
-													amountRub: totalNetRub,
-													patientId: activePatient?.id,
-													patientName: patientName,
-													patientPhone: activePatient?.phone ?? undefined,
-												});
-									}
-									showToast("Переход в кассовую студию для чекаута", "info", 3000);
-								}}
-								className="flex-1 min-h-[48px]"
-								data-testid="btn-confirm-sbp-paid"
-								leftIcon={<Check className="w-4 h-4 shrink-0" />}
-							>
-								<span>Подтвердить оплату в кассе</span>
-							</DenteButton>
-						</div>
 					</div>
-				</div>
+				</ResponsiveModalSurface>
 			)}
 
 			{/* Полный промышленный каталог клинических протоколов (1 142 шаблона) */}

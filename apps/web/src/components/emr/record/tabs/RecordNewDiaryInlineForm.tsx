@@ -6,7 +6,8 @@
  */
 
 import React from "react";
-import { Sparkles, Plus, RotateCcw, Check } from "lucide-react";
+import { Sparkles, Plus, RotateCcw } from "lucide-react";
+import { DenteButton, DenteInput, DenteTextarea } from "../../../ui";
 
 export interface RecordNewDiaryInlineFormProps {
 	readonly selectedTooth: string;
@@ -53,27 +54,30 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 						<span className="text-xs font-bold text-[var(--ink)]">
 							Зуб FDI:
 						</span>
-						<input
+						<DenteInput
 							type="number"
 							min={11}
 							max={85}
 							value={selectedTooth}
 							onChange={(e) => setSelectedTooth(e.target.value)}
-							className="w-14 h-8 text-center font-bold text-sm rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:border-[var(--teal)] focus:outline-none transition-colors"
+							containerClassName="w-16"
+							className="text-center font-bold text-sm"
 							data-testid="input-inline-diary-tooth"
 						/>
 						<div className="flex gap-1 flex-wrap">
 							{commonTeeth.map((tooth) => (
-								<button
+								<DenteButton
 									key={tooth}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setSelectedTooth(String(tooth))}
 									className={`dente-btn-pill ${
-										selectedTooth === String(tooth) ? "active" : ""
+										selectedTooth === String(tooth) ? "active border-[var(--primary)] bg-[var(--teal-surface)]" : ""
 									}`}
 								>
 									{tooth}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -82,16 +86,18 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 						<span className="text-[11px] text-[var(--muted)] hidden sm:inline" data-testid="inline-diary-autosave-indicator">
 							Автосохранение активно
 						</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onApplyNorm}
-							className="dente-btn dente-btn-secondary min-h-[36px] text-xs px-3 py-1 inline-flex items-center gap-1.5"
+							className="dente-btn dente-btn-secondary text-xs"
 							data-testid="btn-inline-diary-norm"
 							title="Физиологическая норма: интактный ряд"
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
 						>
-							<Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" />
 							<span>Интактный ряд</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -101,98 +107,96 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 							<label className="text-[11px] font-bold text-[var(--muted)]">
 								S (Жалобы):
 							</label>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setSubjective("Жалоб на момент осмотра активно не предъявляет (плановый осмотр).")}
-								className="dente-btn-pill text-[11px] py-0.5 px-2 hover:border-[var(--teal)] transition-colors"
+								className="dente-btn-pill h-auto min-h-0 text-[11px] py-0.5 px-2"
 								data-testid="btn-inline-diary-complaint-norm"
 							>
 								Жалоб нет (плановый осмотр)
-							</button>
+							</DenteButton>
 						</div>
-						<input
+						<DenteInput
 							type="text"
 							value={subjective}
 							onChange={(e) => setSubjective(e.target.value)}
 							placeholder="Жалобы пациента..."
-							className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:border-[var(--teal)] focus:outline-none transition-colors"
+							className="text-xs"
 						/>
 					</div>
 					<div>
-						<label className="text-[11px] font-bold text-[var(--muted)] block mb-1">
-							O (Status localis):
-						</label>
-						<input
+						<DenteInput
+							label="O (Status localis):"
 							type="text"
 							value={objective}
 							onChange={(e) => setObjective(e.target.value)}
 							placeholder="Данные осмотра..."
-							className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:border-[var(--teal)] focus:outline-none transition-colors"
+							className="text-xs"
 						/>
 					</div>
 				</div>
 
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 					<div className="md:col-span-2">
-						<label className="text-[11px] font-bold text-[var(--muted)] block mb-1">
-							A (Диагноз):
-						</label>
-						<input
+						<DenteInput
+							label="A (Диагноз):"
 							type="text"
 							value={diagnosisText}
 							onChange={(e) => setDiagnosisText(e.target.value)}
 							placeholder="К02.1 Кариес дентина..."
-							className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:border-[var(--teal)] focus:outline-none transition-colors"
+							className="text-xs"
 						/>
 					</div>
 					<div>
-						<label className="text-[11px] font-bold text-[var(--muted)] block mb-1">
-							МКБ-10:
-						</label>
-						<input
+						<DenteInput
+							label="МКБ-10:"
 							type="text"
 							value={icd10Code}
 							onChange={(e) => setIcd10Code(e.target.value)}
 							placeholder="K02.1"
-							className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] font-mono font-bold focus:border-[var(--teal)] focus:outline-none transition-colors"
+							className="text-xs font-mono font-bold"
 						/>
 					</div>
 				</div>
 
 				<div>
-					<label className="text-[11px] font-bold text-[var(--muted)] block mb-1">
-						P (Протокол лечения):
-					</label>
-					<textarea
+					<DenteTextarea
+						label="P (Протокол лечения):"
 						rows={3}
 						value={protocol}
 						onChange={(e) => setProtocol(e.target.value)}
 						placeholder="Препарирование, антисептическая обработка, пломбирование..."
-						className="w-full text-xs p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:border-[var(--teal)] focus:outline-none transition-colors"
+						className="text-xs"
 					/>
 				</div>
 
 				{/* Вторичные действия формы добавления записи */}
 				<div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[var(--line-subtle)]">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onClear}
-						className="dente-btn dente-btn-secondary min-h-[36px] text-xs px-3 inline-flex items-center gap-1.5"
+						className="dente-btn dente-btn-secondary text-xs"
+						leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[var(--muted)]" />}
 					>
-						<RotateCcw className="w-3.5 h-3.5 text-[var(--muted)]" />
 						<span>Очистить черновик</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onSave}
-						className="dente-btn dente-btn-secondary min-h-[36px] px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
+						className="dente-btn dente-btn-secondary text-xs font-semibold"
 						data-testid="btn-save-inline-diary"
 						title="Добавить запись в медицинскую карту"
+						leftIcon={<Plus className="w-4 h-4" />}
 					>
-						<Plus className="w-4 h-4" />
 						<span>Добавить запись в карту</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		);

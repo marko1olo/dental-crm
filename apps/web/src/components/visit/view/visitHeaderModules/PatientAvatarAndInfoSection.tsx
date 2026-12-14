@@ -35,11 +35,21 @@ export function PatientAvatarAndInfoSection({
 	consolidatedAllergyChip,
 	consolidatedSomaticChip,
 }: PatientAvatarAndInfoSectionProps) {
+	const formatShortName = (raw: string) => {
+		const p = raw.trim().split(/\s+/).filter(Boolean);
+		if (p.length < 2) return raw;
+		const initials = p.slice(1).map((part) => (part[0] ? `${part[0]}.` : "")).join(" ");
+		return `${p[0]} ${initials}`.trim();
+	};
 	const fullName = activePatient?.fullName || activePatient?.name || "";
 	const parts = fullName.trim().split(/\s+/);
 	const shortName = parts.length >= 2
 		? `${parts[0]} ${parts.slice(1).map((p) => (p[0] ? `${p[0]}.` : "")).join("")}`
 		: fullName;
+	const compactPeers = activePeers.map((peer) => ({
+		...peer,
+		staffName: formatShortName(peer.staffName || ""),
+	}));
 
 	const allergyBadges = activePatientCriticalBadges.filter((b) => ALLERGY_BADGE_IDS.has(b.id));
 	const somaticBadges = activePatientCriticalBadges.filter((b) => SOMATIC_BADGE_IDS.has(b.id));
@@ -55,8 +65,8 @@ export function PatientAvatarAndInfoSection({
 				className="!w-5 !h-5 sm:!w-[26px] sm:!h-[26px] shrink-0"
 			/>
 			<span className="font-bold text-xs sm:text-sm text-[var(--ink)] shrink-0 whitespace-nowrap" title={fullName}>
-				<span className="sm:hidden font-bold">{shortName}</span>
-				<span className="hidden sm:inline">{fullName}</span>
+				<span className="2xl:hidden font-bold">{shortName}</span>
+				<span className="hidden 2xl:inline">{fullName}</span>
 			</span>
 			{patientAge && <span className="text-xs text-[var(--muted)] shrink-0 hidden xs:inline whitespace-nowrap">· {patientAge}</span>}
 			<span className="hidden sm:inline-flex shrink-0">
@@ -66,7 +76,7 @@ export function PatientAvatarAndInfoSection({
 					return raw instanceof Date ? raw.toISOString() : String(raw);
 				})()} />
 			</span>
-			<SoftPresenceIndicator activePeers={activePeers} summaryText={summaryText ?? null} className="hidden sm:inline-flex min-w-0 shrink" />
+			<SoftPresenceIndicator activePeers={compactPeers} summaryText={summaryText ?? null} className="hidden sm:inline-flex min-w-0 shrink-0" />
 
 			{/* 1. Суверенный бейдж аллергии: ТОЛЬКО реальные аллергены */}
 			{hasAllergy ? (

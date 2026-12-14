@@ -9,6 +9,7 @@ export interface TreatmentPlanContractPrintHeaderProps {
 	readonly isCopiedMessenger: boolean;
 	readonly onCopyForMessenger: () => void;
 	readonly onClose: () => void;
+	readonly actionsOnly?: boolean | undefined;
 }
 
 export const TreatmentPlanContractPrintHeader: React.FC<TreatmentPlanContractPrintHeaderProps> = ({
@@ -17,7 +18,66 @@ export const TreatmentPlanContractPrintHeader: React.FC<TreatmentPlanContractPri
 	isCopiedMessenger,
 	onCopyForMessenger,
 	onClose,
+	actionsOnly = false,
 }) => {
+	const controls = (
+		<div className="flex items-center gap-2 flex-wrap">
+			<DenteSegmented
+				size="sm"
+				value={viewMode}
+				onChange={setViewMode}
+				ariaLabel="Режим отображения сметы"
+				options={[
+					{ value: "patient_friendly", label: "Для пациента", testId: "contract-view-patient-friendly-btn" },
+					{ value: "official_appendix", label: "Официальная смета", testId: "contract-view-official-btn" },
+				]}
+			/>
+
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={onCopyForMessenger}
+				title="Скопировать смету для отправки в WhatsApp или Telegram"
+				data-testid="contract-copy-messenger-btn"
+				leftIcon={
+					isCopiedMessenger ? (
+						<Check className="w-3.5 h-3.5 text-[var(--primary)]" />
+					) : (
+						<Share2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+					)
+				}
+			>
+				<span className={isCopiedMessenger ? "text-[var(--primary)]" : ""}>
+					{isCopiedMessenger ? "Скопировано!" : "В мессенджер"}
+				</span>
+			</DenteButton>
+
+			<DenteButton
+				variant="primary"
+				size="sm"
+				onClick={() => window.print()}
+				data-testid="contract-print-btn"
+				leftIcon={<Printer className="w-3.5 h-3.5" />}
+			>
+				Печать (Ctrl+P)
+			</DenteButton>
+			{!actionsOnly ? (
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onClose}
+					className="!px-2"
+					aria-label="Закрыть"
+					leftIcon={<X className="w-4 h-4" />}
+				/>
+			) : null}
+		</div>
+	);
+
+	if (actionsOnly) {
+		return controls;
+	}
+
 	return (
 		<div className="flex items-center justify-between px-5 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] print:hidden shrink-0">
 			<div className="flex items-center gap-2.5">
@@ -33,56 +93,7 @@ export const TreatmentPlanContractPrintHeader: React.FC<TreatmentPlanContractPri
 					</p>
 				</div>
 			</div>
-
-			<div className="flex items-center gap-2 flex-wrap">
-				<DenteSegmented
-					size="sm"
-					value={viewMode}
-					onChange={setViewMode}
-					ariaLabel="Режим отображения сметы"
-					options={[
-						{ value: "patient_friendly", label: "Для пациента", testId: "contract-view-patient-friendly-btn" },
-						{ value: "official_appendix", label: "Официальная смета", testId: "contract-view-official-btn" },
-					]}
-				/>
-
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					onClick={onCopyForMessenger}
-					title="Скопировать смету для отправки в WhatsApp или Telegram"
-					data-testid="contract-copy-messenger-btn"
-					leftIcon={
-						isCopiedMessenger ? (
-							<Check className="w-3.5 h-3.5 text-[var(--primary)]" />
-						) : (
-							<Share2 className="w-3.5 h-3.5 text-[var(--primary)]" />
-						)
-					}
-				>
-					<span className={isCopiedMessenger ? "text-[var(--primary)]" : ""}>
-						{isCopiedMessenger ? "Скопировано!" : "В мессенджер"}
-					</span>
-				</DenteButton>
-
-				<DenteButton
-					variant="primary"
-					size="sm"
-					onClick={() => window.print()}
-					data-testid="contract-print-btn"
-					leftIcon={<Printer className="w-3.5 h-3.5" />}
-				>
-					Печать (Ctrl+P)
-				</DenteButton>
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					onClick={onClose}
-					className="!px-2"
-					aria-label="Закрыть"
-					leftIcon={<X className="w-4 h-4" />}
-				/>
-			</div>
+			{controls}
 		</div>
 	);
 };

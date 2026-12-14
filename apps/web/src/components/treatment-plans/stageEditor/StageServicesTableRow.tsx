@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react";
 import { getItemUnitPrice } from "../stageRow/stageRowHelpers";
 import type { StageServicesTableRowProps } from "./StageServicesTableRowTypes";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 export type { StageServicesTableRowProps };
 
@@ -38,20 +39,19 @@ export const StageServicesTableRow: React.FC<StageServicesTableRowProps> = ({
 
 			<div className="stage-col-doctor">
 				{doctors && doctors.length > 0 && onAssignDoctorToItem ? (
-					<select
+					<DenteSelect
+						ariaLabel="Назначить врача на услугу"
 						value={item.doctorId || ""}
-						onChange={(e) => {
-							const doc = doctors.find((d) => d.id === e.target.value);
+						options={[
+							{ value: "", label: "Не назначен" },
+							...doctors.map((d) => ({ value: d.id, label: d.fullName })),
+						]}
+						onChange={(val) => {
+							const doc = doctors.find((d) => d.id === val);
 							onAssignDoctorToItem(item.id, doc?.id ?? null, doc?.fullName ?? null, doc?.specialty ?? null);
 						}}
-						className="stage-doctor-select"
-						aria-label="Назначить врача на услугу"
-					>
-						<option value="">Не назначен</option>
-						{doctors.map((d) => (
-							<option key={d.id} value={d.id}>{d.fullName}</option>
-						))}
-					</select>
+						className="stage-doctor-select min-w-[140px]"
+					/>
 				) : (
 					<span className="stage-doctor-label">{item.doctorName || "—"}</span>
 				)}

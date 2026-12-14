@@ -292,7 +292,7 @@ describe("Medical Record Completeness Validation", () => {
 describe("Medical Record Document Generators", () => {
 	it("generates magazine-grade printable HTML conforming to Order 834n", () => {
 		const html = generateMedicalRecordPrintHtml(MOCK_CARD_DATA);
-		assert.ok(html.includes("МЕДИЦИНСКАЯ КАРТА ПРИЁМА"), "Contains Medical Card badge");
+		assert.ok(html.includes("Медицинская карта приёма"), "Contains Medical Card badge");
 		assert.ok(html.includes("Приказ Минздрава России от 15.12.2014 № 834н"), "References Order 834n");
 		assert.ok(html.includes("ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"), "Contains clinic legal name");
 		assert.ok(html.includes("Смирнов Алексей Владимирович"), "Contains patient name");

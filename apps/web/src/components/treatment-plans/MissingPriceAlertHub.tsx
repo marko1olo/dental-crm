@@ -13,6 +13,7 @@ import { loadCanonicalPricelist } from "../catalog/pricelistCatalogData";
 import { createPriceUpdatedPlanItem } from "./missingPriceItemUtils";
 import { MissingPriceInlineEditor, type MissingPriceInlineEditorProps } from "./MissingPriceInlineEditor";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 
 export type { MissingPriceInlineEditorProps };
 
@@ -80,7 +81,7 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 	return (
 		<div className="flex items-center gap-1.5 flex-wrap">
 			<div className="relative inline-flex items-center">
-				<input
+				<DenteInput
 					ref={inputRef}
 					type="text"
 					inputMode="decimal"
@@ -91,7 +92,8 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 					}}
 					onKeyDown={handleKeyDown}
 					placeholder="0"
-					className="w-28 px-2.5 py-1 text-xs font-mono font-bold bg-[var(--paper-strong,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--teal,#0d9488)] rounded-lg outline-none shadow-2xs focus:ring-1 focus:ring-[var(--teal)] transition-all"
+					containerClassName="!w-28"
+					className="!h-8 !px-2.5 text-xs font-mono font-bold !border-[var(--teal,#0d9488)]"
 					data-testid={`full-price-input-${itemId}`}
 					aria-label="Цена процедуры в рублях"
 				/>

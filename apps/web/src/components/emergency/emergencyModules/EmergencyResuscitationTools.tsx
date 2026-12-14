@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Clock, RotateCcw, Syringe, Heart, AlertTriangle, Check, PackageCheck } from 'lucide-react';
+import { DenteButton } from '../../ui';
 import { STATUTORY_EMERGENCY_KIT_MEMO, formatTimerSeconds } from '../emergencyRescueEngine';
 import type { EmergencyResuscitationToolsProps } from './emergencyRescueTypes';
 // Emergency CSS unified in EmergencyRescueModal.css
@@ -25,29 +26,38 @@ export function EmergencyResuscitationTools({
 			<div className="emergency-timer-box">
 				<div className="emergency-timer-title min-w-0">
 					<Clock size={20} />
-					<span className="truncate min-w-0">ТАЙМЕР ПОВТОРНОГО ВВЕДЕНИЯ АДРЕНАЛИНА</span>
+					<span className="truncate min-w-0">Таймер повторного введения адреналина</span>
 				</div>
 				<div className={`emergency-timer-display ${isAdrenalineDue ? 'due' : ''}`}>{formatTimerSeconds(adrenalineTimerSeconds)}</div>
 				{isAdrenalineDue && (
 					<div className="emergency-timer-alert">
 						<AlertTriangle className="w-4 h-4 shrink-0" />
-						<span>ВРЕМЯ ПОВТОРНОГО ВВЕДЕНИЯ АДРЕНАЛИНА (0.3–0.5 МЛ В/М)!</span>
+						<span>Время повторного введения адреналина (0.3–0.5 мл в/м)!</span>
 					</div>
 				)}
 				<div className="emergency-timer-buttons">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className={`emergency-timer-btn ${isAdrenalineTimerRunning ? 'active' : ''}`}
 						onClick={() => onStartAdrenalineTimer(300)}
 						title="Запустить таймер повторного введения адреналина (5 минут по стандарту МЗ РФ № 1079н)"
+						leftIcon={<Clock size={14} />}
 					>
-						<Clock size={14} />
 						<span>Старт 5 мин</span>
-					</button>
-					<button type="button" className="emergency-timer-btn" onClick={onResetAdrenalineTimer} title="Сбросить таймер адреналина">
-						<RotateCcw size={14} />
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="emergency-timer-btn"
+						onClick={onResetAdrenalineTimer}
+						title="Сбросить таймер адреналина"
+						leftIcon={<RotateCcw size={14} />}
+					>
 						<span>Сброс</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -59,16 +69,18 @@ export function EmergencyResuscitationTools({
 						<span className="truncate min-w-0" data-statutory="786н / 1144н">Укладка неотложной помощи</span>
 					</div>
 					{onWriteoffAntishockKit && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							className={`emergency-writeoff-kit-btn ${isKitWrittenOff ? 'written-off' : ''}`}
 							onClick={onWriteoffAntishockKit}
 							data-testid="emergency-writeoff-kit-btn"
 							title="Списание экстренной аптечки «Антишок» со склада (мягкий овердрафт)"
+							leftIcon={isKitWrittenOff ? <Check size={14} /> : <PackageCheck size={14} />}
 						>
-							{isKitWrittenOff ? <Check size={14} /> : <PackageCheck size={14} />}
 							<span>{isWritingOffKit ? "Списание..." : isKitWrittenOff ? "Списано" : "Списать укладку"}</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 				<div className="emergency-cpr-guidelines-list">

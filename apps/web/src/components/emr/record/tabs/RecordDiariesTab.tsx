@@ -16,12 +16,13 @@ import {
 	Tag,
 	Edit3,
 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { MedicalRecordData, ClinicalVisitDiaryEntry } from "../../types/recordDataTypes";
-import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
-import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { denteQueryClient } from "../../../../lib/queryClient";
 import { useCatalogQuery } from "../../../../lib/query/index";
+import { reviseDiaryEntryApi } from "../../../../services/emrApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DiaryRevisionHistoryPanel } from "../../../../features/medlegal/chairside/DiaryRevisionHistoryPanel";
 import { RecordNewDiaryInlineForm } from "./RecordNewDiaryInlineForm";
@@ -213,60 +214,27 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 				if (isServerUuid) {
 					void (async () => {
 						try {
-							const reviseRes = await fetch(`/api/diaries/${existing.id}/revise`, {
-								method: "POST",
-								headers: {
-									"Content-Type": "application/json",
-									"Idempotency-Key": generateUuidV7(),
-									...getDenteAuthHeaders(),
-								},
-								credentials: "same-origin",
-								body: JSON.stringify({
-									complaint: subjective || existing.subjectiveComplaints || "Жалоб нет",
-									anamnesis: existing.assessmentDiagnosisText || "Соматически здоров. Аллергоанамнез не отягощен.",
-									statusLocalis: objective || existing.objectiveStatusLocalis || "Статус без патологии",
-									diagnosisIcd10: icd10Code || existing.assessmentIcd10Code || undefined,
-									diagnosisTooth: selectedTooth ? String(selectedTooth) : (existing.toothNumber ?? undefined),
-									treatmentDescription: protocol || existing.procedureProtocol || "Проведен осмотр",
-									revisionReason: "Исправленному верить",
-								}),
+							const rawRes = await reviseDiaryEntryApi(existing.id, {
+								complaint: subjective || existing.subjectiveComplaints || "Жалоб нет",
+								anamnesis: existing.assessmentDiagnosisText || "Соматически здоров. Аллергоанамнез не отягощен.",
+								statusLocalis: objective || existing.objectiveStatusLocalis || "Статус без патологии",
+								diagnosisIcd10: icd10Code || existing.assessmentIcd10Code || undefined,
+								diagnosisTooth: selectedTooth ? String(selectedTooth) : (existing.toothNumber ?? undefined),
+								treatmentDescription: protocol || existing.procedureProtocol || "Проведен осмотр",
+								revisionReason: "Исправленному верить",
 							});
-
-							if (!reviseRes.ok) {
-								let errJson: { error?: string; message?: string } | null = null;
-								try {
-									errJson = (await reviseRes.json()) as { error?: string; message?: string } | null;
-								} catch (parseErr) {
-									clientLogger.warn("RecordDiariesTab revise error JSON parse failed", {
-										status: reviseRes.status,
-										error: String(parseErr),
-									});
-								}
-								const errorMsg = errJson?.message || "Ошибка сохранения ревизии дневника приёма («Исправленному верить»)";
-								clientLogger.warn("Отказ ревизии дневника в /api/diaries/:id/revise", errJson, { module: "RecordDiariesTab" });
-								showToast(errorMsg, "error", 5000);
-								return;
-							}
-
-							let json: {
-								data?: { hash?: string; digitalSignatureHash?: string };
-								hash?: string;
-								digitalSignatureHash?: string;
-							} | null = null;
-							try {
-								json = (await reviseRes.json()) as {
-									data?: { hash?: string; digitalSignatureHash?: string };
-									hash?: string;
-									digitalSignatureHash?: string;
-								} | null;
-							} catch (parseErr) {
-								clientLogger.warn("RecordDiariesTab revise response JSON parse failed", {
-									error: String(parseErr),
-								});
-							}
-							const payload = json?.data ?? json;
-							if (payload?.hash || payload?.digitalSignatureHash) {
-								revisedEntry.digitalSignatureHash = payload.hash || payload.digitalSignatureHash;
+							const unwrapped = unwrapApiEnvelope(rawRes);
+							const payload = isPlainRecord(unwrapped)
+								? unwrapped
+								: isPlainRecord(rawRes)
+									? rawRes
+									: null;
+							const sigHash =
+								(payload && typeof payload.hash === "string" && payload.hash) ||
+								(payload && typeof payload.digitalSignatureHash === "string" && payload.digitalSignatureHash) ||
+								undefined;
+							if (sigHash) {
+								revisedEntry.digitalSignatureHash = sigHash;
 							}
 
 							void denteQueryClient.invalidateQueries({ queryKey: ["diaries"] });
@@ -278,9 +246,13 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 							handleClearDraft();
 							setIsFormOpen(false);
 							showToast("Исправление в дневнике приёма сохранено («Исправленному верить»)", "success", 3000);
-						} catch (reviseErr) {
-							clientLogger.warn("Ошибка вызова /api/diaries/:id/revise", reviseErr, { module: "RecordDiariesTab" });
-							showToast("Сетевая ошибка сохранения ревизии дневника приёма", "error", 5000);
+						} catch (reviseErr: unknown) {
+							const errorMsg =
+								reviseErr instanceof Error && reviseErr.message
+									? reviseErr.message
+									: "Ошибка сохранения ревизии дневника приёма («Исправленному верить»)";
+							clientLogger.warn("Отказ ревизии дневника в /api/diaries/:id/revise", reviseErr, { module: "RecordDiariesTab" });
+							showToast(errorMsg, "error", 5000);
 						}
 					})();
 					return;
@@ -373,26 +345,30 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 							<span>4. Дневники визитов (Медицинская карта приёма)</span>
 						</h3>
 						<div className="flex items-center gap-2 flex-wrap">
-							<button
+							<DenteButton
 								type="button"
-								className="dente-btn dente-btn-secondary touch-manipulation min-h-[36px] px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5"
+								variant="secondary"
+								size="md"
+								className="dente-btn dente-btn-secondary text-xs"
 								onClick={() => setIsFormOpen((prev) => !prev)}
 								data-testid="btn-toggle-inline-diary-form"
+								leftIcon={<Plus className="w-4 h-4 text-[var(--ink-muted)]" />}
 							>
-								<Plus className="w-4 h-4 text-slate-600 dark:text-slate-300" />
 								<span>{isFormOpen ? "Свернуть форму" : "+ Быстрая запись"}</span>
-							</button>
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
-								className="dente-btn dente-btn-secondary touch-manipulation min-h-[36px] px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5"
+								variant="secondary"
+								size="md"
+								className="dente-btn dente-btn-secondary text-xs"
 								onClick={() => (onOpenProtocolGenerator ? onOpenProtocolGenerator() : onOpenInternalProtocolGenerator(selectedTooth))}
 								data-testid="btn-emr-synthesize-diary"
 								title="Сформировать дневник по МКБ-10 и шаблонам СтАР"
+								leftIcon={<Sparkles className="w-4 h-4 text-[var(--ink-muted)]" />}
 							>
-								<Sparkles className="w-4 h-4 text-slate-600 dark:text-slate-300" />
 								<span>Шаблоны протоколов СтАР</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 
@@ -470,25 +446,29 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 								</div>
 								<div className="flex items-center gap-2 text-xs text-[var(--muted,#64748b)]">
 									<span>Врач: <strong>{diary.doctorFullName}</strong></span>
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleStartEditDiary(diary, index)}
-										className="dente-btn dente-btn-secondary p-1 rounded font-semibold text-xs inline-flex items-center gap-1 cursor-pointer"
+										className="dente-btn dente-btn-secondary text-xs"
 										title="Внести исправление в протокол («Исправленному верить»)"
 										data-testid={`btn-revise-diary-${index}`}
+										leftIcon={<Edit3 className="w-3.5 h-3.5" />}
 									>
-										<Edit3 className="w-3.5 h-3.5" />
 										<span>Исправить</span>
-									</button>
-									<button
+									</DenteButton>
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => handleCopyDiaryText(diary, index)}
-										className="p-1 rounded hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
+										className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
 										title="Скопировать текст дневника"
 										data-testid={`btn-copy-diary-${index}`}
 									>
 										{copiedIndex === index ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 							<div className="mb-1.5 text-xs">
@@ -521,10 +501,10 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 					))}
 
 					{formData.visitDiaries.length === 0 && !isFormOpen && (
-						<div className="p-8 text-center text-xs text-[var(--muted,#64748b)] rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
-							<Calendar className="w-8 h-8 mx-auto mb-2 opacity-40 text-teal-600" />
-							<p className="font-semibold text-sm text-slate-700 dark:text-slate-300 m-0">Дневники приёма пока не добавлены</p>
-							<p className="mt-1 text-slate-500">Добавьте запись через быструю форму выше или сформируйте по клиническим протоколам СтАР.</p>
+						<div className="p-8 text-center text-xs text-[var(--muted)] rounded-xl border border-dashed border-[var(--line)]">
+							<Calendar className="w-8 h-8 mx-auto mb-2 opacity-40 text-[var(--primary)]" />
+							<p className="font-semibold text-sm text-[var(--ink)] m-0">Дневники приёма пока не добавлены</p>
+							<p className="mt-1 text-[var(--ink-muted)]">Добавьте запись через быструю форму выше или сформируйте по клиническим протоколам СтАР.</p>
 						</div>
 					)}
 				</div>

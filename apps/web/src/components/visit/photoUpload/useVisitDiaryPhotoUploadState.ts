@@ -1,12 +1,12 @@
-import { generateUuidV7 } from "@dental/shared";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { fetchAuthedApiFileObjectUrl } from "../../../lib/authedApiFile";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
 import { requestFailureCause } from "../../../lib/panelStateText";
+import {
+	fetchVisitAttachmentsApi,
+	uploadVisitAttachmentApi,
+} from "../../../services/visitApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import { compressChairsidePhoto } from "../../photography/chairsidePhotoCompressor";
@@ -68,38 +68,13 @@ export function useVisitDiaryPhotoUploadState({
 				return;
 			}
 			setLoadState({ phase: "loading" });
-			const cleanVisitId = visitId.startsWith("visit-")
-				? visitId.slice(6)
-				: visitId;
 			let status: number | null = null;
 			try {
-				const res = await fetch(
-					`/api/files/visits/${cleanVisitId}/attachments`,
-					{
-						headers: denteClinicalReadHeaders(),
-						...(signal ? { signal } : {}),
-					},
+				const rawFiles = await fetchVisitAttachmentsApi(visitId, signal ? { signal } : undefined);
+				const files = rawFiles.filter(
+					(item): item is Attachment =>
+						isPlainRecord(item) && typeof item.id === "string",
 				);
-				status = res.status;
-				if (!res.ok) {
-					setLoadState({ phase: "failed", status });
-					return;
-				}
-				let files: Attachment[] | null = null;
-				try {
-					const rawJson: unknown = await res.json();
-					if (typeof rawJson === "object" && rawJson !== null && "files" in rawJson && Array.isArray(rawJson.files)) {
-						files = rawJson.files.filter(
-							(item): item is Attachment => typeof item === "object" && item !== null && "id" in item && typeof item.id === "string",
-						);
-					}
-				} catch (parseErr) {
-					logger.warn("[useVisitDiaryPhotoUploadState] Failed to parse attachments JSON:", parseErr);
-				}
-				if (!files) {
-					setLoadState({ phase: "failed", status });
-					return;
-				}
 				setAttachments(files);
 				setSelectedPrintIds(new Set(files.map((f) => f.id)));
 				setLoadState(
@@ -111,6 +86,9 @@ export function useVisitDiaryPhotoUploadState({
 					(err instanceof DOMException && err.name === "AbortError")
 				)
 					return;
+				if (err instanceof HttpResponseError) {
+					status = err.status;
+				}
 				setLoadState({ phase: "failed", status });
 			}
 		},
@@ -198,38 +176,26 @@ export function useVisitDiaryPhotoUploadState({
 				if (toothNumber !== undefined && toothNumber !== null && String(toothNumber).trim()) {
 					formData.append("toothNumber", String(toothNumber).trim());
 				}
-				const res = await fetch(`/api/files/visits/${visitId}/attachments`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: formData,
-				});
-				const rawBody = await res.text();
-				if (!res.ok) {
-					logger.error(
-						`[diary photo upload] ${res.status} ${rawBody.slice(0, 300)}`,
-					);
-					void savePhotoOfflineDraft(compressedBlob, diaryId || "visit_direct", visitId);
-					showToast(
-						`Снимок не загружен: ${requestFailureCause(res.status)}. Повторите загрузку.`,
-						"error",
-						14000,
-					);
-					return;
+				let rawFile: unknown = null;
+				try {
+					rawFile = await uploadVisitAttachmentApi(visitId, formData);
+				} catch (uploadErr) {
+					if (uploadErr instanceof HttpResponseError) {
+						logger.error(`[diary photo upload] ${uploadErr.status} ${uploadErr.message}`);
+						void savePhotoOfflineDraft(compressedBlob, diaryId || "visit_direct", visitId);
+						showToast(
+							`Снимок не загружен: ${requestFailureCause(uploadErr.status)}. Повторите загрузку.`,
+							"error",
+							14000,
+						);
+						return;
+					}
+					throw uploadErr;
 				}
-
-				const parsed: unknown = rawBody.trim() ? JSON.parse(rawBody) : null;
-				const rawFile =
-					typeof parsed === "object" && parsed !== null && "file" in parsed ? parsed.file : null;
 				const uploaded: Attachment | undefined =
-					typeof rawFile === "object" &&
-					rawFile !== null &&
-					"id" in rawFile &&
+					isPlainRecord(rawFile) &&
 					typeof rawFile.id === "string" &&
-					"url" in rawFile &&
 					typeof rawFile.url === "string" &&
-					"name" in rawFile &&
 					typeof rawFile.name === "string"
 						? { id: rawFile.id, url: rawFile.url, name: rawFile.name }
 						: undefined;
@@ -280,13 +246,10 @@ export function useVisitDiaryPhotoUploadState({
 		});
 	}, [uploadBlobAttachment]);
 
-	const handlePhotoUpload = useCallback(
-		async (e: React.ChangeEvent<HTMLInputElement>) => {
-			const file = e.target.files?.[0];
-			if (!file) return;
+	const uploadSelectedFile = useCallback(
+		async (file: File) => {
 			if (isLocked) {
 				showToast("Дневник уже подписан", "info");
-				e.target.value = "";
 				return;
 			}
 			setIsUploading(true);
@@ -307,10 +270,22 @@ export function useVisitDiaryPhotoUploadState({
 				);
 			} finally {
 				setIsUploading(false);
+			}
+		},
+		[isLocked, uploadBlobAttachment],
+	);
+
+	const handlePhotoUpload = useCallback(
+		async (e: React.ChangeEvent<HTMLInputElement>) => {
+			const file = e.target.files?.[0];
+			if (!file) return;
+			try {
+				await uploadSelectedFile(file);
+			} finally {
 				e.target.value = "";
 			}
 		},
-		[diaryId, isLocked, uploadBlobAttachment],
+		[uploadSelectedFile],
 	);
 
 	const handleDeletePhoto = useCallback((id: string) => {
@@ -368,6 +343,7 @@ export function useVisitDiaryPhotoUploadState({
 		unreadablePhotoIds,
 		reloadAttachments: () => void fetchAttachments(),
 		uploadBlobAttachment,
+		uploadSelectedFile,
 		handlePhotoUpload,
 		handleDeletePhoto,
 		togglePrintSelection,

@@ -5,8 +5,9 @@
  */
 
 import React, { useEffect, useMemo, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { fetchPlanPatientToothStatesApi } from "../../services/treatmentPlansApi";
 import type { ToothData, ToothState } from "../odontogram/ToothChart";
 import { loadStoredTeethData } from "../odontogram/odontogramStorage";
 import { formatWarrantyYearsText, type DigitalSignatureAgreementData, type TreatmentPlanStage, type TreatmentPlanTier } from "./types";
@@ -17,6 +18,7 @@ import { TreatmentPlanContractClinicPatientInfo } from "./TreatmentPlanContractC
 import { TreatmentPlanContractServicesTable } from "./TreatmentPlanContractServicesTable";
 import { TreatmentPlanContractFinancialSummary } from "./TreatmentPlanContractFinancialSummary";
 import { TreatmentPlanContractSignatures } from "./TreatmentPlanContractSignatures";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 if (typeof window !== "undefined") {
 	void import("../../styles/premium-document-print.css");
 }
@@ -61,24 +63,25 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 		if (cached && cached.length > 0) setHydratedTeethData(cached);
 		if (!isOpen || !patientId || typeof fetch !== "function") return;
 		const controller = new AbortController();
-		void fetch(`/api/patients/${encodeURIComponent(patientId)}/tooth-states`, {
-			headers: getDenteAuthHeaders(),
-			signal: controller.signal,
-		})
-			.then(async (res) => {
-				if (!res.ok) return;
-				const rawJson = (await res.json()) as { states?: unknown; data?: { states?: unknown } };
-				const payload = rawJson.data ?? rawJson;
-				if (!Array.isArray(payload.states)) return;
-				const parsed: ToothData[] = payload.states
-					.filter((item): item is { toothNumber: number; state: ToothState; surfaces?: string[] } =>
-						typeof item === "object" && item !== null && typeof (item as { toothNumber?: unknown }).toothNumber === "number" && typeof (item as { state?: unknown }).state === "string",
-					)
-					.map((item) => ({
+		void fetchPlanPatientToothStatesApi(patientId, { signal: controller.signal })
+			.then((rawJson) => {
+				const unwrapped = unwrapApiEnvelope(rawJson);
+				const payload = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawJson) ? rawJson : null;
+				if (!payload || !Array.isArray(payload.states)) return;
+				const parsed: ToothData[] = [];
+				for (const item of payload.states) {
+					if (!isPlainRecord(item) || typeof item.toothNumber !== "number" || typeof item.state !== "string") {
+						continue;
+					}
+					const entry: ToothData = {
 						toothNumber: item.toothNumber,
-						state: item.state,
-						...(Array.isArray(item.surfaces) ? { surfaces: item.surfaces } : {}),
-					}));
+						state: item.state as ToothState,
+						...(Array.isArray(item.surfaces)
+							? { surfaces: item.surfaces.filter((s): s is string => typeof s === "string") }
+							: {}),
+					};
+					parsed.push(entry);
+				}
 				if (parsed.length > 0) setHydratedTeethData(parsed);
 			})
 			.catch((err: unknown) => {
@@ -129,18 +132,34 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 	if (!isOpen) return null;
 
 	return (
-		<div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-6 overflow-y-auto print:p-0 print:static print:bg-white print:inset-auto print:overflow-visible print:block print-layer" role="dialog" aria-modal="true" aria-label="Печатная форма Договора и сметы" data-testid="treatment-plan-contract-print-modal">
-			<div className="bg-[var(--paper)] w-full max-w-4xl rounded-2xl shadow-2xl border border-[var(--line)] flex flex-col max-h-[92vh] overflow-hidden my-auto print:max-h-none print:shadow-none print:border-none print:rounded-none print:w-full print:max-w-none print:bg-white print:text-black print:overflow-visible print:block">
-				<TreatmentPlanContractPrintHeader viewMode={viewMode} setViewMode={setViewMode} isCopiedMessenger={isCopiedMessenger} onCopyForMessenger={handleCopyForMessenger} onClose={onClose} />
-				<div className="relative p-6 sm:p-10 overflow-y-auto print:p-0 print:overflow-visible print:text-black print:bg-white bg-[var(--paper)] text-[var(--ink)] text-xs leading-relaxed space-y-6 premium-doc-sheet print-paper-sheet" data-paper-sheet>
-					<div className="doc-watermark" aria-hidden="true" style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%) rotate(-32deg)", fontSize: signedAgreement ? "50pt" : "64pt", fontWeight: 900, color: signedAgreement ? "rgba(16, 185, 129, 0.045)" : "rgba(15, 23, 42, 0.045)", textTransform: "uppercase", letterSpacing: "0.12em", pointerEvents: "none", zIndex: 0, whiteSpace: "nowrap", userSelect: "none" }}>{signedAgreement ? "ПОДПИСАНО" : "ЧЕРНОВИК"}</div>
-					<TreatmentPlanContractClinicPatientInfo clinicName={clinicName} clinicLegalName={clinicLegalName} clinicInn={clinicInn} clinicOgrn={clinicOgrn} clinicAddress={clinicAddress} clinicLicense={clinicLicense} displayContractNumber={displayContractNumber} todayRu={todayRu} qrPayload={qrPayload} doctorFullName={doctorFullName} patientName={patientName} patientBirthDate={patientBirthDate} patientId={patientId} patientPhone={patientPhone} tier={tier} teethData={effectiveTeethData} plannedToothNumbers={plannedToothNumbers} />
-					<TreatmentPlanContractServicesTable activeStages={activeStages} allItemsCount={allItems.length} viewMode={viewMode} showMicroConsumables={showMicroConsumables} setShowMicroConsumables={setShowMicroConsumables} />
-					<TreatmentPlanContractFinancialSummary tier={tier} activeStages={activeStages} grossTotalRub={grossTotalRub} discountPercent={discountPercent} discountTotalRub={discountTotalRub} bonusPointsDeductedRub={bonusPointsDeductedRub} finalTotalKopecks={finalTotalKopecks} finalTotalRub={finalTotalRub} installmentMonths={installmentMonths} planAgeDays={planAgeDays} />
-					<TreatmentPlanContractSignatures tier={tier} doctorFullName={doctorFullName} qrPayload={qrPayload} signedAgreement={signedAgreement} patientName={patientName} />
-				</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			size="studio"
+			mobilePresentation="fullscreen-sheet"
+			title="Договор на оказание медицинских услуг и утвержденная смета"
+			mobileTitle="Договор и смета"
+			subtitle="Официальный бланк клиники (Клинические протоколы СтАР)"
+			testId="treatment-plan-contract-print-modal"
+			headerActions={
+				<TreatmentPlanContractPrintHeader
+					viewMode={viewMode}
+					setViewMode={setViewMode}
+					isCopiedMessenger={isCopiedMessenger}
+					onCopyForMessenger={handleCopyForMessenger}
+					onClose={onClose}
+					actionsOnly
+				/>
+			}
+		>
+			<div className="relative p-4 sm:p-8 overflow-y-auto print:p-0 print:overflow-visible print:text-black print:bg-white bg-[var(--paper)] text-[var(--ink)] text-xs leading-relaxed space-y-6 premium-doc-sheet print-paper-sheet" data-paper-sheet>
+				<div className="doc-watermark" aria-hidden="true" style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%) rotate(-32deg)", fontSize: signedAgreement ? "50pt" : "64pt", fontWeight: 900, color: signedAgreement ? "rgba(16, 185, 129, 0.045)" : "rgba(15, 23, 42, 0.045)", letterSpacing: "0.12em", pointerEvents: "none", zIndex: 0, whiteSpace: "nowrap", userSelect: "none" }}>{signedAgreement ? "Подписано" : "Черновик"}</div>
+				<TreatmentPlanContractClinicPatientInfo clinicName={clinicName} clinicLegalName={clinicLegalName} clinicInn={clinicInn} clinicOgrn={clinicOgrn} clinicAddress={clinicAddress} clinicLicense={clinicLicense} displayContractNumber={displayContractNumber} todayRu={todayRu} qrPayload={qrPayload} doctorFullName={doctorFullName} patientName={patientName} patientBirthDate={patientBirthDate} patientId={patientId} patientPhone={patientPhone} tier={tier} teethData={effectiveTeethData} plannedToothNumbers={plannedToothNumbers} />
+				<TreatmentPlanContractServicesTable activeStages={activeStages} allItemsCount={allItems.length} viewMode={viewMode} showMicroConsumables={showMicroConsumables} setShowMicroConsumables={setShowMicroConsumables} />
+				<TreatmentPlanContractFinancialSummary tier={tier} activeStages={activeStages} grossTotalRub={grossTotalRub} discountPercent={discountPercent} discountTotalRub={discountTotalRub} bonusPointsDeductedRub={bonusPointsDeductedRub} finalTotalKopecks={finalTotalKopecks} finalTotalRub={finalTotalRub} installmentMonths={installmentMonths} planAgeDays={planAgeDays} />
+				<TreatmentPlanContractSignatures tier={tier} doctorFullName={doctorFullName} qrPayload={qrPayload} signedAgreement={signedAgreement} patientName={patientName} />
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
 

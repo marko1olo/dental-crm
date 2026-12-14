@@ -4,10 +4,15 @@
  * Compliant with Mandate 8b (<= 120 lines) and Apple HIG touch ergonomics.
  */
 
-import React from "react";
+import React, { useId } from "react";
 import { FDI_LOWER_TEETH, FDI_UPPER_TEETH } from "./completedServicesPlan.js";
 import { getToothBadgeColor, toAnatomicalToothState } from "./chairsideToothColors.js";
 import { AnatomicalTooth } from "../odontogram/gate0/AnatomicalTooth";
+import {
+	OdontogramGlobalSharedDefs,
+	OdontogramIdPrefixContext,
+	OdontogramSharedDefsContext,
+} from "../odontogram/gate0/OdontogramSharedDefsContext";
 import { toothDataToGate0Flags } from "../odontogram/gate0/gate0ToothFlagsConverter";
 import type { ToothState } from "../../store/visitStore";
 import { DenteButton } from "../ui";
@@ -23,8 +28,9 @@ export const ChairsideToothFdiGrid: React.FC<ChairsideToothFdiGridProps> = ({
 	toothStateByCode,
 	onToothClick,
 }) => {
+	const gridPrefix = `fdigrid-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 	const renderRow = (teeth: readonly number[]) => (
-		<div className="flex flex-wrap gap-1.5 items-center">
+		<div className="flex flex-wrap gap-1.5 items-center" dir="ltr">
 			{teeth.map((t) => {
 				const active = selectedTeethList.includes(String(t));
 				const state = toothStateByCode[String(t)];
@@ -70,15 +76,20 @@ export const ChairsideToothFdiGrid: React.FC<ChairsideToothFdiGridProps> = ({
 	);
 
 	return (
-		<div className="mt-3 pt-2.5 border-t border-[var(--line)] space-y-2">
-			<div className="text-[11px] text-[var(--muted)] font-semibold flex items-center gap-1.5">
-				<span>Верхняя челюсть (18–11, 21–28):</span>
-			</div>
-			{renderRow(FDI_UPPER_TEETH)}
-			<div className="text-[11px] text-[var(--muted)] font-semibold flex items-center gap-1.5 pt-1">
-				<span>Нижняя челюсть (48–41, 31–38):</span>
-			</div>
-			{renderRow(FDI_LOWER_TEETH)}
-		</div>
+		<OdontogramIdPrefixContext.Provider value={gridPrefix}>
+			<OdontogramSharedDefsContext.Provider value={true}>
+				<div className="mt-3 pt-2.5 border-t border-[var(--line)] space-y-2">
+					<OdontogramGlobalSharedDefs idPrefix={gridPrefix} />
+					<div className="text-[11px] text-[var(--muted)] font-semibold flex items-center gap-1.5">
+						<span>Верхняя челюсть (18–11, 21–28):</span>
+					</div>
+					{renderRow(FDI_UPPER_TEETH)}
+					<div className="text-[11px] text-[var(--muted)] font-semibold flex items-center gap-1.5 pt-1">
+						<span>Нижняя челюсть (48–41, 31–38):</span>
+					</div>
+					{renderRow(FDI_LOWER_TEETH)}
+				</div>
+			</OdontogramSharedDefsContext.Provider>
+		</OdontogramIdPrefixContext.Provider>
 	);
 };

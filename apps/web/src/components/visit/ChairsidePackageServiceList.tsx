@@ -5,6 +5,7 @@
 
 import React from "react";
 import { money } from "../../AppHelpers";
+import { DenteCheckbox } from "../ui";
 
 interface ServiceItem {
 	code804n: string;
@@ -25,34 +26,35 @@ export const ChairsidePackageServiceList: React.FC<ChairsidePackageServiceListPr
 	return (
 		<div className="space-y-1 mb-3 bg-[var(--paper)] rounded-lg p-2 border border-[var(--line)] divide-y divide-[var(--line)]">
 			{items.map((svc) => (
-				<label
+				<div
 					key={svc.code804n}
-					className="flex items-start justify-between gap-2.5 py-2 px-1 rounded hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer select-none min-h-[44px]"
+					className="flex items-start justify-between gap-2.5 py-2 px-1 rounded hover:bg-[var(--paper-soft)] min-h-[44px]"
 				>
-					<div className="flex items-start gap-2 min-w-0 flex-1">
-						<input
-							type="checkbox"
-							checked={svc.checked}
-							onChange={() => onToggleCode(svc.code804n)}
-							className="w-4 h-4 mt-0.5 rounded border-slate-300 dark:border-slate-700 text-teal-600 focus:ring-teal-500 shrink-0"
-						/>
-						<span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0 mt-0.5">
-							[{svc.code804n}]
-						</span>
-						<span
-							className={`text-xs ${
-								svc.checked
-									? "text-slate-900 dark:text-slate-100 font-medium"
-									: "text-slate-400 dark:text-slate-500 line-through"
-							} break-words leading-tight flex-1`}
-						>
-							{svc.title}
-						</span>
-					</div>
-					<span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200 shrink-0 mt-0.5 whitespace-nowrap">
+					<DenteCheckbox
+						checked={svc.checked}
+						onCheckedChange={() => onToggleCode(svc.code804n)}
+						containerClassName="flex-1 min-w-0"
+						label={
+							<span className="inline-flex items-start gap-2 min-w-0">
+								<span className="font-mono text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">
+									[{svc.code804n}]
+								</span>
+								<span
+									className={`text-xs ${
+										svc.checked
+											? "text-[var(--ink)] font-medium"
+											: "text-[var(--ink-muted)] line-through"
+									} break-words leading-tight`}
+								>
+									{svc.title}
+								</span>
+							</span>
+						}
+					/>
+					<span className="font-mono text-xs font-bold text-[var(--ink)] shrink-0 mt-1 whitespace-nowrap">
 						{money(svc.priceRub)}
 					</span>
-				</label>
+				</div>
 			))}
 		</div>
 	);

@@ -30,6 +30,8 @@ import { OrthoRemoteInboxView } from "./OrthoRemoteInboxView";
 import { OrthoPhotoTimelapseStudio } from "./OrthoPhotoTimelapseStudio";
 import type { CephalometricSavedStudy } from "./cephalometricPersistence";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
 
 export type OrthoStudioTabId =
 	| "brackets"
@@ -238,45 +240,38 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							variant="secondary"
 							size="sm"
 							onClick={handleSyncUpperToLower}
-							className="px-2.5 rounded-lg text-[11px] font-semibold text-[var(--primary)] hover:border-[var(--primary)] min-h-[36px]"
 						>
 							Скопировать на НЧ
 						</DenteButton>
 					)}
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-					<label className="flex flex-col gap-1">
-						<span className="text-[11px] font-medium text-[var(--ink-muted)]">Сплав дуги</span>
-						<select
-							aria-label={`Сплав дуги (${isUpper ? "ВЧ" : "НЧ"})`}
-							value={currentAlloy}
-							onChange={(e) => {
-								const matched = ARCHWIRE_ALLOYS_SSOT.find((a) => a.key === e.target.value);
-								if (matched) setAlloy(matched.key);
-							}}
-							className="h-9 max-md:h-11 w-full pl-3 pr-8 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer"
-						>
-							{ARCHWIRE_ALLOYS_SSOT.map((alloy) => (
-								<option key={alloy.key} value={alloy.key}>{alloy.label}</option>
-							))}
-						</select>
-					</label>
-					<label className="flex flex-col gap-1">
-						<span className="text-[11px] font-medium text-[var(--ink-muted)]">Сечение дуги</span>
-						<select
-							aria-label={`Сечение дуги (${isUpper ? "ВЧ" : "НЧ"})`}
-							value={currentSection}
-							onChange={(e) => {
-								const matched = ARCHWIRE_SECTIONS_SSOT.find((s) => s.section === e.target.value);
-								if (matched) setSection(matched.section);
-							}}
-							className="h-9 max-md:h-11 w-full pl-3 pr-8 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer"
-						>
-							{ARCHWIRE_SECTIONS_SSOT.map((sec) => (
-								<option key={sec.section} value={sec.section}>{sec.dimensionRu}</option>
-							))}
-						</select>
-					</label>
+					<DenteSelect
+						label="Сплав дуги"
+						ariaLabel={`Сплав дуги (${isUpper ? "ВЧ" : "НЧ"})`}
+						value={currentAlloy}
+						options={ARCHWIRE_ALLOYS_SSOT.map((alloy) => ({
+							value: alloy.key,
+							label: alloy.label,
+						}))}
+						onChange={(val) => {
+							const matched = ARCHWIRE_ALLOYS_SSOT.find((a) => a.key === val);
+							if (matched) setAlloy(matched.key);
+						}}
+					/>
+					<DenteSelect
+						label="Сечение дуги"
+						ariaLabel={`Сечение дуги (${isUpper ? "ВЧ" : "НЧ"})`}
+						value={currentSection}
+						options={ARCHWIRE_SECTIONS_SSOT.map((sec) => ({
+							value: sec.section,
+							label: sec.dimensionRu,
+						}))}
+						onChange={(val) => {
+							const matched = ARCHWIRE_SECTIONS_SSOT.find((s) => s.section === val);
+							if (matched) setSection(matched.section);
+						}}
+					/>
 				</div>
 			</div>
 			</div>
@@ -289,26 +284,26 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 		<div className="ortho-content-body">
 			{activeTab === "brackets" && (
 				<div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-					<div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="tablist" aria-label="Выбор челюсти">
+					<div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="radiogroup" aria-label="Выбор челюсти">
 						<DenteButton
 							type="button"
-							variant="ghost"
+							variant={mobileActiveJaw === "upper" ? "secondary" : "ghost"}
 							size="sm"
-							role="tab"
-							aria-selected={mobileActiveJaw === "upper"}
+							role="radio"
+							aria-checked={mobileActiveJaw === "upper"}
 							onClick={() => setMobileActiveJaw("upper")}
-							className={`min-h-[44px] h-auto rounded-lg text-xs font-semibold ${mobileActiveJaw === "upper" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)]"}`}
+							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "upper" ? "!bg-[var(--paper-strong)] !text-[var(--ink)] !border-[var(--primary)] font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
 						>
 							Верхняя (ВЧ)
 						</DenteButton>
 						<DenteButton
 							type="button"
-							variant="ghost"
+							variant={mobileActiveJaw === "lower" ? "secondary" : "ghost"}
 							size="sm"
-							role="tab"
-							aria-selected={mobileActiveJaw === "lower"}
+							role="radio"
+							aria-checked={mobileActiveJaw === "lower"}
 							onClick={() => setMobileActiveJaw("lower")}
-							className={`min-h-[44px] h-auto rounded-lg text-xs font-semibold ${mobileActiveJaw === "lower" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)]"}`}
+							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "lower" ? "!bg-[var(--paper-strong)] !text-[var(--ink)] !border-[var(--primary)] font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
 						>
 							Нижняя (НЧ)
 						</DenteButton>
@@ -317,45 +312,48 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					{renderJawCard("Нижняя челюсть (НЧ)", false)}
 
 					<div className="ortho-card">
-						<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center justify-between gap-2 flex-wrap">
 							<div className="min-w-0">
 								<span className="text-sm font-semibold text-[var(--ink)] block">Межчелюстные эластики</span>
 								<span className="text-xs text-[var(--ink-muted)]">
-									{selectedElastic ? `${selectedElastic.classNameRu} · ${selectedElasticSize}` : "Не назначены"}
+									{selectedElastic ? `${selectedElastic.classNameRu} · ${selectedElasticSize}` : "Схема тяг не выбрана"}
 								</span>
 							</div>
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => setShowElasticsPicker((prev) => !prev)}
-								rightIcon={showElasticsPicker ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
-								className="max-md:min-h-[44px]"
-							>
-								{showElasticsPicker ? "Скрыть" : "Выбрать"}
-							</DenteButton>
+							<div className="flex items-center gap-2 shrink-0">
+								<DenteSelect
+									ariaLabel="Размер эластиков"
+									value={selectedElasticSize}
+									options={[
+										{ value: "3/16 Medium", label: 'Размер: 3/16" (4.5 oz)' },
+										{ value: "1/4 Medium", label: 'Размер: 1/4" (4.5 oz)' },
+										{ value: "5/16 Medium", label: 'Размер: 5/16" (4.5 oz)' },
+										{ value: "1/8 Heavy", label: 'Размер: 1/8" (6.0 oz)' },
+									]}
+									onChange={setSelectedElasticSize}
+									className="w-[172px]"
+								/>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => setShowElasticsPicker((prev) => !prev)}
+									rightIcon={showElasticsPicker ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+									className="max-md:min-h-[44px] whitespace-nowrap"
+								>
+									{showElasticsPicker ? "Скрыть" : "Выбрать тяги"}
+								</DenteButton>
+							</div>
 						</div>
 
 						{showElasticsPicker ? (
 							<div className="space-y-2 pt-2 border-t border-[var(--line)]">
-								<div className="flex items-center justify-between gap-2 flex-wrap">
-									<select
-										aria-label="Размер эластиков"
-										value={selectedElasticSize}
-										onChange={(e) => setSelectedElasticSize(e.target.value)}
-										className="h-8 max-md:h-10 px-2 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer"
-									>
-										<option value="3/16 Medium">3/16" Medium (4.5 oz)</option>
-										<option value="1/4 Medium">1/4" Medium (4.5 oz)</option>
-										<option value="5/16 Medium">5/16" Medium (4.5 oz)</option>
-										<option value="1/8 Heavy">1/8" Heavy (6.0 oz)</option>
-									</select>
-									{protocol.selectedElasticId ? (
+								{protocol.selectedElasticId ? (
+									<div className="flex items-center justify-end">
 										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: null }))}>
 											Снять тяги
 										</DenteButton>
-									) : null}
-								</div>
+									</div>
+								) : null}
 								<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
 									{ELASTICS_CATALOG.map((elastic) => {
 										const isSelected = protocol.selectedElasticId === elastic.id;
@@ -753,60 +751,60 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-sum-upper-4" className="text-[10px] text-[var(--ink-muted)] font-medium">Сумма 4 резцов ВЧ (SI ВЧ, мм)</label>
-									<input
+									<DenteInput
 										id="bio-sum-upper-4"
+										label="Сумма 4 резцов ВЧ (SI ВЧ, мм)"
+										hint="Норма: ~28–35 мм"
 										type="number"
 										step="0.1"
 										min="10"
 										max="60"
 										value={sumUpper4}
 										onChange={(e) => setSumUpper4(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Норма: ~28–35 мм</span>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-sum-upper-6" className="text-[10px] text-[var(--ink-muted)] font-medium">Сумма 6 передних ВЧ (13–23, мм)</label>
-									<input
+									<DenteInput
 										id="bio-sum-upper-6"
+										label="Сумма 6 передних ВЧ (13–23, мм)"
+										hint="Для переднего Болтона"
 										type="number"
 										step="0.1"
 										min="20"
 										max="80"
 										value={sumUpper6}
 										onChange={(e) => setSumUpper6(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Для переднего Болтона</span>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-apical-upper" className="text-[10px] text-[var(--ink-muted)] font-medium">Ширина апикального базиса ВЧ (мм)</label>
-									<input
+									<DenteInput
 										id="bio-apical-upper"
+										label="Ширина апикального базиса ВЧ (мм)"
+										hint="Индекс Снагиной (норма 61.4%)"
 										type="number"
 										step="0.1"
 										min="20"
 										max="80"
 										value={apicalBaseUpper}
 										onChange={(e) => setApicalBaseUpper(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Индекс Снагиной (норма 61.4%)</span>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-upper-12" className="text-[10px] text-[var(--ink-muted)] font-medium">Сумма 12 зубов ВЧ (16–26, мм)</label>
-									<input
+									<DenteInput
 										id="bio-upper-12"
+										label="Сумма 12 зубов ВЧ (16–26, мм)"
+										hint="Для общего Болтона"
 										type="number"
 										step="0.1"
 										min="40"
 										max="130"
 										value={upper12Sum}
 										onChange={(e) => setUpper12Sum(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Для общего Болтона</span>
 								</div>
 							</div>
 						</div>
@@ -819,60 +817,60 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-sum-lower-4" className="text-[10px] text-[var(--ink-muted)] font-medium">Сумма 4 резцов НЧ (SI НЧ, мм)</label>
-									<input
+									<DenteInput
 										id="bio-sum-lower-4"
+										label="Сумма 4 резцов НЧ (SI НЧ, мм)"
+										hint="Индекс Тонна: ВЧ / НЧ"
 										type="number"
 										step="0.1"
 										min="10"
 										max="50"
 										value={sumLower4}
 										onChange={(e) => setSumLower4(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Индекс Тонна: ВЧ / НЧ</span>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-sum-lower-6" className="text-[10px] text-[var(--ink-muted)] font-medium">Сумма 6 передних НЧ (43–33, мм)</label>
-									<input
+									<DenteInput
 										id="bio-sum-lower-6"
+										label="Сумма 6 передних НЧ (43–33, мм)"
+										hint="Передний Болтон (норма 77.2%)"
 										type="number"
 										step="0.1"
 										min="20"
 										max="70"
 										value={sumLower6}
 										onChange={(e) => setSumLower6(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Передний Болтон (норма 77.2%)</span>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-apical-lower" className="text-[10px] text-[var(--ink-muted)] font-medium">Ширина апикального базиса НЧ (мм)</label>
-									<input
+									<DenteInput
 										id="bio-apical-lower"
+										label="Ширина апикального базиса НЧ (мм)"
+										hint="Индекс Снагиной (норма 63.8%)"
 										type="number"
 										step="0.1"
 										min="20"
 										max="70"
 										value={apicalBaseLower}
 										onChange={(e) => setApicalBaseLower(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Индекс Снагиной (норма 63.8%)</span>
 								</div>
 								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<label htmlFor="bio-meas-premolars" className="text-[10px] text-[var(--ink-muted)] font-medium">Ширина зубного ряда в премолярах (мм)</label>
-									<input
+									<DenteInput
 										id="bio-meas-premolars"
+										label="Ширина зубного ряда в премолярах (мм)"
+										hint={`Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)`}
 										type="number"
 										step="0.1"
 										min="20"
 										max="60"
 										value={measuredPremolars}
 										onChange={(e) => setMeasuredPremolars(parseFloat(e.target.value) || 0)}
-										className="h-8 px-2 text-xs font-mono font-bold bg-[var(--paper)] border border-[var(--line)] rounded text-[var(--ink)]"
+										className="!h-8 text-xs font-mono font-bold"
 									/>
-									<span className="text-[9px] text-[var(--ink-muted)]">Индекс Пона (расч. {pontResult.calculatedPremolarWidthMm} мм)</span>
 								</div>
 							</div>
 						</div>

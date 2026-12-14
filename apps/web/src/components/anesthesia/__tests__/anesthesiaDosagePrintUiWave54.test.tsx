@@ -27,11 +27,11 @@ describe("Wave 54: UI Rendering and 1-Click Action Buttons in QuickBar", () => {
 		);
 		const btnApplyMatch = html.match(/<button[^>]*data-testid="btn-apply-anesthesia-to-card"[^>]*>/);
 		assert.ok(btnApplyMatch, "CTA button must be rendered");
-		assert.equal(btnApplyMatch[0].includes("disabled"), false, "Primary CTA must NEVER be disabled");
+		assert.equal(/\bdisabled\b/i.test(btnApplyMatch[0].replace(/\bclass="[^"]*"/gi, "")), false, "Primary CTA must NEVER be disabled");
 
 		const normPresetMatch = html.match(/<button[^>]*data-testid="anesthesia-dose-norm-preset"[^>]*>/);
 		assert.ok(normPresetMatch, "Norm preset button must be rendered");
-		assert.equal(normPresetMatch[0].includes("disabled"), false, "Norm preset must NEVER be disabled");
+		assert.equal(/\bdisabled\b/i.test(normPresetMatch[0].replace(/\bclass="[^"]*"/gi, "")), false, "Norm preset must NEVER be disabled");
 	});
 
 	it("renders 1-click carpule buttons with compliant touch target (min-height >= 44px)", () => {

@@ -54,7 +54,7 @@ describe('Red Team Inquisition: Statutory Standards & Memory Safety', () => {
 		const html = renderToString(React.createElement(EmergencyRescueModal, { isOpen: true, onClose: () => {} }));
 		assert.equal(html.includes('role="dialog"'), true);
 		const dosages = calculateAllEmergencyDosages(70, 40, true);
-		assert.equal(Array.isArray(dosages) && dosages.length > 0, true);
+		assert.equal(typeof dosages === 'object' && dosages !== null && Object.keys(dosages).length > 0, true);
 		assert.equal(formatTimerSeconds(0), '00:00');
 		assert.equal(formatTimerSeconds(-5), '00:00');
 	});

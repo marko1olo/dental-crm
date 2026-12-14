@@ -2,6 +2,7 @@ import React from "react";
 import { UserCheck, X } from "lucide-react";
 import type { TreatmentPlanDoctorOption, TreatmentPlanStage } from "./types";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteSelect } from "../ui/DenteSelect";
 
 export interface TreatmentPlanStageDoctorSelectorProps {
 	readonly stage: TreatmentPlanStage;
@@ -39,25 +40,22 @@ export const TreatmentPlanStageDoctorSelector: React.FC<TreatmentPlanStageDoctor
 					)}
 				</span>
 			) : onAssignStageDoctor && doctors && doctors.length > 0 ? (
-				<select
+				<DenteSelect
+					testId={`assign-stage-doctor-select-${stage.stageNumber}`}
+					ariaLabel="Назначить специалиста на все процедуры этапа"
+					placeholder="+ Врач этапа"
 					value=""
-					onChange={(e) => {
-						const docId = e.target.value;
+					options={doctors.map((doc) => ({
+						value: doc.id,
+						label: `${doc.fullName}${doc.specialty ? ` (${doc.specialty})` : ""}`,
+					}))}
+					onChange={(docId) => {
 						if (!docId) return;
 						const found = doctors.find((d) => d.id === docId);
 						onAssignStageDoctor(stage, docId, found?.fullName || "Врач-стоматолог", found?.specialty || (found?.role === "doctor" ? "Стоматолог" : found?.role) || null);
 					}}
-					className="h-6 text-[10.5px] font-semibold text-[var(--ink)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] rounded-full px-2 py-0 cursor-pointer focus:outline-hidden transition-colors"
-					title="Назначить специалиста на все процедуры этапа"
-					data-testid={`assign-stage-doctor-select-${stage.stageNumber}`}
-				>
-					<option value="">+ Врач этапа</option>
-					{doctors.map((doc) => (
-						<option key={doc.id} value={doc.id}>
-							{doc.fullName} {doc.specialty ? `(${doc.specialty})` : ""}
-						</option>
-					))}
-				</select>
+					className="min-w-[140px]"
+				/>
 			) : null}
 		</div>
 	);

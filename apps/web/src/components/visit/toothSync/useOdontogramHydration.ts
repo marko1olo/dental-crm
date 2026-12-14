@@ -15,7 +15,7 @@ import {
 	saveStoredTeethData,
 } from "../../odontogram/odontogramStorage";
 import type { ToothData } from "../../odontogram/ToothChart";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchPatientToothStatesForVisitApi } from "../../../services/visitApi";
 import { toVisitToothUiState } from "./toothStateConverters.js";
 
 interface UseOdontogramHydrationParams {
@@ -101,32 +101,16 @@ export function useOdontogramHydration({
 		} else {
 			let fetchSucceeded = false;
 			const controller = new AbortController();
-			fetch(`/api/patients/${patientId}/tooth-states`, { headers: getDenteAuthHeaders(), signal: controller.signal })
-				.then(async (res) => {
-					if (!res.ok) {
-						clientLogger.error("Failed to fetch tooth states", { status: res.status }, { module: "useOdontogramHydration" });
-						showToast("Не удалось загрузить зубную формулу пациента", "error");
-						return;
+			fetchPatientToothStatesForVisitApi(patientId, { signal: controller.signal })
+				.then((rawStates) => {
+					const validStates = rawStates.filter(
+						(item): item is ToothData => typeof item === "object" && item !== null && "toothNumber" in item,
+					);
+					if (validStates.length > 0) {
+						saveStoredTeethData(patientId, validStates);
+						syncStateMap(validStates);
 					}
-					let rawJson: unknown = null;
-					try {
-						rawJson = await res.json();
-					} catch (parseErr) {
-						clientLogger.warn("Failed to parse tooth states JSON", parseErr, { module: "useOdontogramHydration" });
-					}
-					const rootObj = typeof rawJson === "object" && rawJson !== null ? rawJson : null;
-					const isSuccess = Boolean(rootObj && "success" in rootObj && rootObj.success);
-					const rawStates = rootObj && "states" in rootObj && Array.isArray(rootObj.states) ? rootObj.states : null;
-					if (isSuccess && rawStates) {
-						const validStates = rawStates.filter(
-							(item): item is ToothData => typeof item === "object" && item !== null && "toothNumber" in item,
-						);
-						if (validStates.length > 0) {
-							saveStoredTeethData(patientId, validStates);
-							syncStateMap(validStates);
-						}
-						fetchSucceeded = true;
-					}
+					fetchSucceeded = true;
 				})
 				.catch((err) => {
 					if (err?.name !== "AbortError") {

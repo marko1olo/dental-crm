@@ -3,7 +3,7 @@ import { Sparkles, Zap } from "lucide-react";
 import type { StandardImplantationParams } from "../../surgery/surgeryCatalogData";
 import { ImplantSystemSelector } from "./barModules/ImplantSystemSelector";
 import { ImplantParametersGrid } from "./barModules/ImplantParametersGrid";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 
 export interface VisitSurgeryImplantBarProps {
 	readonly implantBrand: string;
@@ -83,7 +83,7 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="text-[11px] font-bold text-[var(--muted)] shrink-0">Стабильность ISQ (55–85):</span>
 					<div className="flex items-center gap-1">
-						<input
+						<DenteInput
 							type="number"
 							min={55}
 							max={85}
@@ -92,7 +92,8 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 								const val = Number(e.target.value);
 								if (!Number.isNaN(val)) setImplantIsq(val);
 							}}
-							className="w-16 h-8 px-2 rounded-lg bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] font-mono text-xs font-bold text-center focus:border-[var(--primary)] outline-none"
+							containerClassName="!w-16 shrink-0"
+							className="!h-8 !px-2 font-mono text-xs font-bold text-center"
 							data-testid="input-implant-isq"
 							title="Коэффициент первичной стабильности имплантата ISQ (шкала Остелл 55–85)"
 						/>

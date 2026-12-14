@@ -46,7 +46,7 @@ export function VisitHeaderMoreActionsNavItems({
 			>
 				<span className="flex flex-col">
 					<span className="font-semibold">Сменить пациента / Очередь</span>
-					<span className="text-[10px] font-normal text-[var(--muted)]">Открыть клинический кокпит смены</span>
+					<span className="text-xs font-normal text-[var(--muted)]">Открыть клинический кокпит смены</span>
 				</span>
 			</DenteButton>
 			<DenteButton
@@ -55,7 +55,7 @@ export function VisitHeaderMoreActionsNavItems({
 				size="sm"
 				onClick={() => {
 					onCloseMenu();
-					setIsEmergencyModalOpen(true);
+					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}}
 				data-testid="visit-more-action-emergency"
 				className="w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
@@ -64,7 +64,7 @@ export function VisitHeaderMoreActionsNavItems({
 			>
 				<span className="flex flex-col">
 					<span className="font-semibold text-rose-700 dark:text-rose-300">Экстренная помощь у кресла</span>
-					<span className="text-[10px] font-normal text-[var(--muted)]">Шпаргалка 112, аптечка первой линии</span>
+					<span className="text-xs font-normal text-[var(--muted)]">Шпаргалка 112, аптечка первой линии</span>
 				</span>
 			</DenteButton>
 			<DenteButton
@@ -82,7 +82,7 @@ export function VisitHeaderMoreActionsNavItems({
 			>
 				<span className="flex flex-col">
 					<span className="font-semibold">Наряд в зуботехническую лабораторию (ЗТЛ)</span>
-					<span className="text-[10px] font-normal text-[var(--muted)]">Заказ коронок, мостов, вкладок, All-on-4</span>
+					<span className="text-xs font-normal text-[var(--muted)]">Заказ коронок, мостов, вкладок, All-on-4</span>
 				</span>
 			</DenteButton>
 			<DenteButton

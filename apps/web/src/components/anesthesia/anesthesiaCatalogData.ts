@@ -4,8 +4,10 @@
  * 4 canonical drugs in Russian clinical practice, carpule volumes, 1-click presets & soft negative stock writeoff.
  */
 
-import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
+import {
+	quickWriteoffCarpulesApi,
+	quickWriteoffEmergencyAntishockApi,
+} from "../../services/anesthesiaApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 
 export type AnestheticDrugId =
@@ -299,29 +301,8 @@ export async function postQuickCarpuleWriteoff(params: {
 	needlesCount?: number | undefined;
 }): Promise<void> {
 	if (params.count <= 0) return;
-	const idempotencyKey = generateUuidV7();
 	try {
-		const res = await fetch("/api/inventory/quick-writeoff-carpules", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": idempotencyKey,
-				...denteClinicalMutationHeaders(),
-			},
-			body: JSON.stringify({
-				visitId: params.visitId || null,
-				patientId: params.patientId || null,
-				carpulesCount: params.count,
-				drugName: params.drugId || "Артикаин 1:200к",
-				needleName: params.needleName,
-				needlesCount: params.needlesCount ?? (params.count > 0 ? 1 : 0),
-				notes: `Списание ${params.count} карпул (${params.drugId || "Артикаин"}) у кресла`,
-				idempotencyKey,
-			}),
-		});
-		if (!res.ok) {
-			clientLogger.warn("[anesthesia] Quick carpule writeoff non-OK status", { status: res.status }, { module: "anesthesiaCatalogData" });
-		}
+		await quickWriteoffCarpulesApi(params);
 	} catch (err) {
 		clientLogger.warn("[anesthesia] Quick carpule writeoff fallback", err, { module: "anesthesiaCatalogData" });
 	}
@@ -331,25 +312,12 @@ export async function postQuickCarpuleWriteoff(params: {
  * 1-Click Emergency Antishock writeoff
  */
 export async function postEmergencyAntishockWriteoff(visitId?: string): Promise<void> {
-	const idempotencyKey = generateUuidV7();
 	try {
-		const res = await fetch("/api/inventory/quick-writeoff-emergency-antishock", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": idempotencyKey,
-				...denteClinicalMutationHeaders(),
-			},
-			body: JSON.stringify({
-				visitId: visitId || null,
-				scenarioId: "anaphylactic_shock",
-				notes: "Экстренное списание укладки «Антишок» у кресла",
-				idempotencyKey,
-			}),
+		await quickWriteoffEmergencyAntishockApi({
+			...(visitId !== undefined ? { visitId } : {}),
+			scenarioId: "anaphylactic_shock",
+			notes: "Экстренное списание укладки «Антишок» у кресла",
 		});
-		if (!res.ok) {
-			clientLogger.warn("[anesthesia] Emergency writeoff non-OK status", { status: res.status }, { module: "anesthesiaCatalogData" });
-		}
 	} catch (err) {
 		clientLogger.warn("[anesthesia] Emergency writeoff fallback", err, { module: "anesthesiaCatalogData" });
 	}

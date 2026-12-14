@@ -44,6 +44,7 @@ export function VisitDiaryPhotoUpload({
 		unreadablePhotoIds,
 		reloadAttachments,
 		uploadBlobAttachment,
+		uploadSelectedFile,
 		handlePhotoUpload,
 		handleDeletePhoto,
 		togglePrintSelection,
@@ -86,6 +87,7 @@ export function VisitDiaryPhotoUpload({
 				onCameraOpen={() => setIsCameraModalOpen(true)}
 				onBeforeAfterOpen={() => setIsBeforeAfterOpen(true)}
 				onFileInputChange={handlePhotoUpload}
+				onFileSelected={(file) => void uploadSelectedFile(file)}
 				onQrBridgeOpen={() => setIsQrBridgeOpen(true)}
 				onDsdOpen={() => {
 					setActiveDsdPhotoUrl(null);

@@ -83,7 +83,7 @@ export interface ClinicalPassportData {
 	cardOpenedDate: string;
 	patientFullName: string;
 	patientBirthDate: string;
-	patientSex: "male" | "female";
+	patientSex: "male" | "female" | "unspecified";
 	patientPhone: string;
 	patientEmail: string;
 	patientAddressRegistration: string;

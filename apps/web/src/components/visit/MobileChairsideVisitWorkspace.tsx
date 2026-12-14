@@ -8,6 +8,7 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import "./mobile-chairside-visit.css";
 import {
   ChairsidePatientQuickBar,
+  ChairsidePatientSummaryCard,
   ChairsideStepNav,
   ChairsideSmartMicrophone,
   ChairsideProtocolsSection,
@@ -21,7 +22,7 @@ import { ClinicalTasksPanel } from "../../ClinicalTasksPanel";
 import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
 import { AmbientVisitBar } from "../copilot/AmbientVisitBar";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteInput, DenteTextarea } from "../ui";
 import type {
   MobileChairsideStep,
   MobileChairsideBillingItem,
@@ -61,50 +62,53 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
         onPrevStep={ws.handlePrevStep} testId={testId}
       />
 
-      <div className="px-3 pt-2 space-y-2">
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0 flex-1">
-            <VisitSpecialtyFocus compact activePatient={activePatient} activeDoctor={props.activeDoctor} />
-          </div>
-          <ClinicalEvidenceChip
-            visitId={resolvedVisitId}
+      <main className="mobile-chairside-content" data-testid={`${testId}-main-content`}>
+        <ChairsidePatientSummaryCard
+          activePatient={activePatient}
+          activeAppointment={activeAppointment}
+          patientAge={patientAge ?? null}
+          consolidatedAllergyChip={consolidatedAllergyChip ?? null}
+          evidenceChip={
+            <ClinicalEvidenceChip
+              visitId={resolvedVisitId}
+              patientId={activePatient?.id}
+              patientName={activePatient?.fullName}
+            />
+          }
+          testId={testId}
+        />
+        <ChairsideStepNav
+          currentStep={ws.currentStep} onStepSelect={ws.setCurrentStep} visitNoteForm={visitNoteForm}
+          billingItemsCount={ws.billingItems.length} testId={testId}
+        />
+        <div className="space-y-1.5 mb-0">
+          <VisitSpecialtyFocus compact activePatient={activePatient} activeDoctor={props.activeDoctor} />
+          <AmbientVisitBar
+            compactMobile
             patientId={activePatient?.id}
-            patientName={activePatient?.fullName}
+            visitId={activeAppointment?.id}
+            updateVisitNoteField={updateVisitNoteField}
+            setToothState={setToothState}
           />
         </div>
-        <AmbientVisitBar
-          compactMobile
-          patientId={activePatient?.id}
-          visitId={activeAppointment?.id}
-          updateVisitNoteField={updateVisitNoteField}
-          setToothState={setToothState}
-        />
-      </div>
-
-      <ChairsideStepNav
-        currentStep={ws.currentStep} onStepSelect={ws.setCurrentStep} visitNoteForm={visitNoteForm}
-        billingItemsCount={ws.billingItems.length} testId={testId}
-      />
-
-      <main className="mobile-chairside-content" data-testid={`${testId}-main-content`}>
         {ws.currentStep !== "checkout" && (
           <DenteButton
             type="button"
             variant="secondary"
-            size="lg"
+            size="md"
             onClick={ws.onApplyChairsideNorm}
             className={`mobile-chairside-norm-btn w-full justify-start text-left ${ws.isNormApplied ? "is-applied" : ""}`}
             data-testid={`${testId}-norm-btn`}
           >
-            <span className="flex items-center gap-3 w-full text-left min-w-0">
-              <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--primary)]" />
-              <span className="flex flex-col items-start text-left min-w-0 leading-tight">
-                <span className="text-[15px] font-bold">
+            <span className="flex items-center justify-between gap-2 w-full text-left min-w-0">
+              <span className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+                <span className="text-[14px] font-bold">
                   {ws.isNormApplied ? "Норма внесена" : "Соматически здоров / Норма"}
                 </span>
-                <span className="text-[12px] text-[var(--muted)] font-medium mt-0.5">
-                  Внести в карту
-                </span>
+              </span>
+              <span className="text-[11px] text-[var(--muted)] font-medium shrink-0">
+                Внести в карту
               </span>
             </span>
           </DenteButton>
@@ -234,7 +238,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
           {/* SOAP Grouped Cards */}
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Жалобы (Subjective)</div>
-            <textarea
+            <DenteTextarea
               value={String(visitNoteForm?.complaint || "")}
               onChange={(e) => updateVisitNoteField("complaint", e.target.value)}
               placeholder="Жалобы пациента..."
@@ -246,7 +250,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
 
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Анамнез жизни и соматика</div>
-            <textarea
+            <DenteTextarea
               value={String(visitNoteForm?.anamnesis || "")}
               onChange={(e) => updateVisitNoteField("anamnesis", e.target.value)}
               placeholder="Анамнез, сопутствующие заболевания..."
@@ -258,7 +262,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
 
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Объективный статус (Objective)</div>
-            <textarea
+            <DenteTextarea
               value={String(visitNoteForm?.objectiveStatus || "")}
               onChange={(e) => updateVisitNoteField("objectiveStatus", e.target.value)}
               placeholder="Данные осмотра полости рта..."
@@ -270,19 +274,19 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
 
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Диагноз (Assessment)</div>
-            <input
+            <DenteInput
               type="text"
               value={String(visitNoteForm?.diagnosis || "")}
               onChange={(e) => updateVisitNoteField("diagnosis", e.target.value)}
               placeholder="Диагноз МКБ-10..."
-              className="w-full text-sm font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-[var(--ink)]"
+              className="text-sm font-semibold"
               data-testid={`${testId}-diary-sheet-diagnosis`}
             />
           </div>
 
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Лечение и протокол (Plan)</div>
-            <textarea
+            <DenteTextarea
               value={String(visitNoteForm?.treatmentPlan || "")}
               onChange={(e) => updateVisitNoteField("treatmentPlan", e.target.value)}
               placeholder="Проведённое лечение и манипуляции..."
@@ -294,7 +298,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
 
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Рекомендации и назначения</div>
-            <textarea
+            <DenteTextarea
               value={String(visitNoteForm?.recommendations || "")}
               onChange={(e) => updateVisitNoteField("recommendations", e.target.value)}
               placeholder="Рекомендации пациенту..."

@@ -3,6 +3,7 @@
  * Doctor Autonomy & Ergonomics (Mandate 8e: 0 disabled buttons, weight chips, 112 cheat sheet, writeoff)
  */
 
+import React from 'react';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { renderToString } from 'react-dom/server';
@@ -22,7 +23,7 @@ describe('Red Team Inquisition: Doctor Autonomy (Mandate 8e)', () => {
 		);
 		const buttonTags = html.match(/<button\b[^>]*>/gi) ?? [];
 		assert.ok(buttonTags.length > 0, 'EmergencyRescueModal must render actionable buttons');
-		const disabledButtons = buttonTags.filter((tag) => /\bdisabled\b/i.test(tag));
+		const disabledButtons = buttonTags.filter((tag) => /\bdisabled\b/i.test(tag.replace(/\bclass="[^"]*"/gi, '')));
 		assert.equal(disabledButtons.length, 0, 'Rendered HTML must have zero disabled buttons');
 		const closedHtml = renderToString(React.createElement(EmergencyRescueModal, { isOpen: false, onClose: () => {} }));
 		assert.equal(closedHtml, '', 'Closed modal must render empty markup');

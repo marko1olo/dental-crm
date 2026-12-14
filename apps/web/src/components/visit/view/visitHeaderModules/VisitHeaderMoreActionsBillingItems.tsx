@@ -85,7 +85,7 @@ export function VisitHeaderMoreActionsBillingItems({
 			>
 				<span className="flex flex-col">
 					<span className="font-semibold">Презентация планов лечения</span>
-					<span className="text-[10px] font-normal text-[var(--muted)]">Студия у кресла: 3 тарифа, одонтограмма, смета</span>
+					<span className="text-xs font-normal text-[var(--muted)]">Студия у кресла: 3 тарифа, одонтограмма, смета</span>
 				</span>
 			</DenteButton>
 			<DenteButton

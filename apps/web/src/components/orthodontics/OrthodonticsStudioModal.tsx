@@ -25,6 +25,7 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteSelect } from "../ui/DenteSelect";
 
 export { formatOrthodonticPatientMemo, type OrthodonticPatientMemoParams } from "./orthodonticPatientMemo";
 
@@ -275,36 +276,33 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 					<div className="ortho-subbar">
 						<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs min-w-0">
 							<div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
-								<select
-									aria-label="Ортодонтический аппарат"
+								<DenteSelect
+									ariaLabel="Ортодонтический аппарат"
 									value={protocol.applianceId}
-									onChange={(e) => {
-										const item = APPLIANCES_CATALOG.find((a) => a.id === e.target.value);
+									options={APPLIANCES_CATALOG.map((app) => ({
+										value: app.id,
+										label: app.name.replace("брекет-система (пропись ", "(").replace(", паз ", " "),
+									}))}
+									onChange={(val) => {
+										const item = APPLIANCES_CATALOG.find((a) => a.id === val);
 										if (item) setProtocol((p) => ({ ...p, applianceId: item.id, applianceCategory: item.category, applianceName: item.name }));
 									}}
-									className="w-full sm:w-auto max-w-full min-w-0 h-8 max-md:h-9 pl-2.5 pr-8 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
-								>
-									{APPLIANCES_CATALOG.map((app) => (
-										<option key={app.id} value={app.id}>
-											{app.name.replace("брекет-система (пропись ", "(").replace(", паз ", " ")}
-										</option>
-									))}
-								</select>
-								<select
-									aria-label="Быстрый сценарий приёма"
-									defaultValue=""
-									onChange={(e) => {
-										const preset = ORTHO_ACTIVATION_PRESETS.find((p) => p.id === e.target.value);
+									className="w-full sm:w-auto max-w-full min-w-0 sm:min-w-[200px]"
+								/>
+								<DenteSelect
+									ariaLabel="Быстрый сценарий приёма"
+									placeholder="Быстрый сценарий"
+									value=""
+									options={ORTHO_ACTIVATION_PRESETS.map((preset) => ({
+										value: preset.id,
+										label: preset.title,
+									}))}
+									onChange={(val) => {
+										const preset = ORTHO_ACTIVATION_PRESETS.find((p) => p.id === val);
 										if (preset) handleApplyPreset(preset);
-										e.target.value = "";
 									}}
-									className="w-full sm:w-auto max-w-full min-w-0 h-8 max-md:h-9 pl-2 pr-6 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] cursor-pointer truncate"
-								>
-									<option value="" disabled>Быстрый сценарий</option>
-									{ORTHO_ACTIVATION_PRESETS.map((preset) => (
-										<option key={preset.id} value={preset.id}>{preset.title}</option>
-									))}
-								</select>
+									className="w-full sm:w-auto max-w-full min-w-0 sm:min-w-[170px]"
+								/>
 								<div className="flex items-center gap-1.5 flex-wrap">
 									<span className="px-2 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] font-medium whitespace-nowrap">Месяц {protocol.currentMonth} из {protocol.totalMonths}</span>
 									<span className="px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-semibold whitespace-nowrap">{skeletalClassInfo.skeletalClass} класс</span>

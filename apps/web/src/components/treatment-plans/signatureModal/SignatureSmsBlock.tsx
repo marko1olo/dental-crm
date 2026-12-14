@@ -1,6 +1,7 @@
 import React from "react";
 import { Phone, RefreshCw, Smartphone } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 export interface SignatureSmsBlockProps {
 	readonly phone: string;
@@ -32,19 +33,15 @@ export const SignatureSmsBlock: React.FC<SignatureSmsBlockProps> = ({
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
-						Номер телефона пациента:
-					</label>
-					<div className="relative">
-						<Phone size={14} className="absolute left-3 top-3 text-[var(--ink-muted)]" />
-						<input
-							type="tel"
-							value={phone}
-							onChange={(e) => setPhone(e.target.value)}
-							className="w-full h-10 pl-8 pr-3 rounded-xl text-xs font-mono bg-[var(--paper-strong,var(--paper))] border border-[var(--border)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
-							placeholder="+7 (999) 000-00-00"
-						/>
-					</div>
+					<DenteInput
+						label="Номер телефона пациента:"
+						type="tel"
+						leftIcon={<Phone size={14} />}
+						value={phone}
+						onChange={(e) => setPhone(e.target.value)}
+						className="text-xs font-mono"
+						placeholder="+7 (999) 000-00-00"
+					/>
 				</div>
 
 				<div>
@@ -76,13 +73,14 @@ export const SignatureSmsBlock: React.FC<SignatureSmsBlockProps> = ({
 						Введите 6-значный проверочный код из СМС:
 					</label>
 					<div className="flex items-center gap-3">
-						<input
+						<DenteInput
 							type="text"
 							maxLength={6}
 							value={smsCode}
 							onChange={(e) => setSmsCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
 							placeholder="123456"
-							className="w-40 h-11 text-center font-mono text-base font-black tracking-widest rounded-xl bg-[var(--paper-strong,var(--paper))] border border-[var(--teal,var(--border))] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+							containerClassName="!w-40 shrink-0"
+							className="!h-11 text-center font-mono text-base font-black tracking-widest"
 							data-testid="sms-code-input"
 						/>
 						<span className="text-xs text-[var(--muted)] leading-tight">

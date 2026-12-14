@@ -9,7 +9,7 @@ import { Check, Plus, Stethoscope } from "lucide-react";
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
 import { PATIENT_COMPLAINTS_LIST } from "./types";
 import { AnamnesisBottomBar } from "./AnamnesisBottomBar";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteTextarea } from "../../ui";
 
 export interface AnamnesisVoiceInputProps {
 	readonly selectedComplaints: readonly string[];
@@ -71,13 +71,13 @@ export const AnamnesisVoiceInput: React.FC<AnamnesisVoiceInputProps> = ({
 						/>
 					</div>
 				</div>
-				<textarea
+				<DenteTextarea
 					id={customNotesId}
 					rows={3}
 					value={customNotes}
 					onChange={(e) => setCustomNotes(e.target.value)}
 					placeholder="Индивидуальные особенности, перенесенные операции, реакция на анестезию, принимаемые препараты..."
-					className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm focus:ring-2 focus:ring-[var(--primary)] outline-none resize-y transition-all placeholder:text-[var(--muted)]"
+					className="text-xs sm:text-sm resize-y"
 					data-testid="anamnesis-custom-notes"
 				/>
 			</div>

@@ -3,8 +3,12 @@
  * Утилиты сохранения цефалометрии для радиологии (Мандат 8b).
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	fetchPatientCephAnalysisStudyApi,
+	saveCephAnalysisStudyApi,
+} from "../../services/orthodonticsApi";
 import type { LandmarkMap, CephalometricAnalysisResult, CephalometricMeasurement } from "./cephalometric";
 
 export interface CephalometricSavedStudy {
@@ -24,11 +28,27 @@ export interface CephalometricSavedStudy {
 	savedAt?: string | undefined;
 }
 
-function getCephApiUrl(path: string): string {
-	const origin = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
-		? window.location.origin
-		: "http://localhost";
-	return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
+function parseCephalometricStudyPayload(raw: unknown): CephalometricSavedStudy | null {
+	const payload = unwrapApiEnvelope(raw);
+	if (!isPlainRecord(payload) || !isPlainRecord(payload.study)) return null;
+	const study = payload.study;
+	if (typeof study.id !== "string" && typeof study.patientId !== "string") return null;
+	return {
+		id: typeof study.id === "string" ? study.id : `ceph-${String(study.patientId)}`,
+		...(typeof study.patientId === "string" ? { patientId: study.patientId } : {}),
+		...(typeof study.patientName === "string" ? { patientName: study.patientName } : {}),
+		...(typeof study.imageUrl === "string" || study.imageUrl === null ? { imageUrl: study.imageUrl } : {}),
+		...(typeof study.scaleMmPerPixel === "number" ? { scaleMmPerPixel: study.scaleMmPerPixel } : {}),
+		...(typeof study.source === "string" ? { source: study.source } : {}),
+		...(typeof study.backendUsed === "string" ? { backendUsed: study.backendUsed } : {}),
+		...(typeof study.isCalibratedFallback === "boolean" ? { isCalibratedFallback: study.isCalibratedFallback } : {}),
+		...(typeof study.placedCount === "number" ? { placedCount: study.placedCount } : {}),
+		...(typeof study.latencyMs === "number" ? { latencyMs: study.latencyMs } : {}),
+		...(typeof study.savedAt === "string" ? { savedAt: study.savedAt } : {}),
+		...(study.landmarks && typeof study.landmarks === "object" ? { landmarks: study.landmarks as CephalometricSavedStudy["landmarks"] } : {}),
+		...(study.analysis && typeof study.analysis === "object" ? { analysis: study.analysis as CephalometricSavedStudy["analysis"] } : {}),
+		...(Array.isArray(study.measurements) ? { measurements: study.measurements as CephalometricSavedStudy["measurements"] } : {}),
+	};
 }
 
 export async function saveCephalometricAnalysisToApi(
@@ -36,16 +56,10 @@ export async function saveCephalometricAnalysisToApi(
 	clientMutationId?: string,
 ): Promise<CephalometricSavedStudy | null> {
 	if (!study.patientId || typeof window === "undefined") return null;
-	const idempotencyKey = clientMutationId || generateUuidV7();
 	try {
-		const res = await fetch(getCephApiUrl(`/api/orthodontics/${study.patientId}/ceph-analysis`), {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Accept: "application/json",
-				"Idempotency-Key": idempotencyKey,
-			},
-			body: JSON.stringify({
+		const raw = await saveCephAnalysisStudyApi(
+			study.patientId,
+			{
 				id: study.id,
 				patientName: study.patientName,
 				imageUrl: study.imageUrl,
@@ -57,16 +71,10 @@ export async function saveCephalometricAnalysisToApi(
 				isCalibratedFallback: study.isCalibratedFallback,
 				placedCount: study.placedCount,
 				latencyMs: study.latencyMs,
-			}),
-		});
-
-		if (res.ok) {
-			const json = (await res.json()) as unknown;
-			const payload = (json && typeof json === "object" && "data" in json && (json as { data: unknown }).data
-				? (json as { data: unknown }).data
-				: json) as { success?: boolean; study?: CephalometricSavedStudy } | null;
-			return payload?.study ?? null;
-		}
+			},
+			...(clientMutationId ? [{ idempotencyKey: clientMutationId }] : []),
+		);
+		return parseCephalometricStudyPayload(raw);
 	} catch (err) {
 		clientLogger.warn("API save offline fallback", err, { module: "cephalometricPersistence" });
 	}
@@ -76,18 +84,8 @@ export async function saveCephalometricAnalysisToApi(
 export async function fetchPatientCephalometricStudyFromApi(patientId: string): Promise<CephalometricSavedStudy | null> {
 	if (!patientId || typeof window === "undefined") return null;
 	try {
-		const res = await fetch(getCephApiUrl(`/api/orthodontics/${patientId}/ceph-analysis`), {
-			headers: {
-				Accept: "application/json",
-			},
-		});
-		if (res.ok) {
-			const json = (await res.json()) as unknown;
-			const payload = (json && typeof json === "object" && "data" in json && (json as { data: unknown }).data
-				? (json as { data: unknown }).data
-				: json) as { success?: boolean; study?: CephalometricSavedStudy } | null;
-			return payload?.study ?? null;
-		}
+		const raw = await fetchPatientCephAnalysisStudyApi(patientId);
+		return parseCephalometricStudyPayload(raw);
 	} catch (err) {
 		clientLogger.warn("API fetch offline fallback", err, { module: "cephalometricPersistence" });
 	}

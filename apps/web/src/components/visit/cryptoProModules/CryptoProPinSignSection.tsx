@@ -1,4 +1,5 @@
 import { UserCheck } from "lucide-react";
+import { DenteInput } from "../../ui";
 
 export interface CryptoProPinSignSectionProps {
 	lockInProgress: boolean;
@@ -26,20 +27,15 @@ export function CryptoProPinSignSection({
 				</p>
 			</div>
 
-			<label
-				htmlFor="cryptopro-pincode"
-				className="block text-xs font-semibold text-[var(--muted)] mb-2"
-			>
-				ПИН-код сотрудника (опционально)
-			</label>
-			<input
+			<DenteInput
 				id="cryptopro-pincode"
+				label="ПИН-код сотрудника (опционально)"
 				type="password"
 				inputMode="numeric"
 				autoComplete="off"
 				maxLength={4}
 				disabled={lockInProgress}
-				className="w-full bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl px-4 py-3 text-[var(--ink)] text-center text-2xl tracking-[1em] focus:ring-2 focus:ring-[var(--teal,var(--brand-primary))] focus:outline-none disabled:opacity-60 min-h-[44px]"
+				className="text-center text-2xl tracking-[1em] min-h-[44px]"
 				value={pinCode}
 				onChange={(e) => {
 					setPinCode(e.target.value.replace(/\D/g, ""));

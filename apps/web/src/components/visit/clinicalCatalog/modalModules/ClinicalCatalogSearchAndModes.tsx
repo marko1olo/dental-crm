@@ -1,5 +1,5 @@
-import { Activity, FileText, Layers, Search, X } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { Activity, FileText, Layers, Search } from "lucide-react";
+import { DenteButton, DenteInput } from "../../../ui";
 
 export interface ClinicalCatalogSearchAndModesProps {
 	searchQuery: string;
@@ -28,29 +28,17 @@ export function ClinicalCatalogSearchAndModes({
 				stacked ? "items-stretch" : "sm:flex-row items-stretch sm:items-center"
 			} justify-between gap-2.5 shrink-0`}
 		>
-			<div className={`dente-search-wrap ${stacked ? "w-full shrink-0" : "w-full sm:flex-1"}`}>
-				<Search size={15} className="dente-search-icon" />
-				<input
+			<div className={stacked ? "w-full shrink-0" : "w-full sm:flex-1"}>
+				<DenteInput
 					type="text"
+					leftIcon={<Search size={15} />}
 					value={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
+					onClear={() => setSearchQuery("")}
 					placeholder="Поиск по процедуре, МКБ-10, материалу или симптому (например: кариес, пульпит, виниры)..."
-					className="dente-search-input"
 					autoFocus
 					data-testid="input-search-protocols"
 				/>
-				{searchQuery && (
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setSearchQuery("")}
-						className="dente-search-clear w-7 h-7 px-0"
-						aria-label="Очистить поиск"
-					>
-						<X className="w-3.5 h-3.5 shrink-0" />
-					</DenteButton>
-				)}
 			</div>
 
 			<div className="dente-segmented-bar w-full shrink-0">

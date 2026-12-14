@@ -43,7 +43,7 @@ export const VisitOdontogramTab: React.FC<VisitOdontogramTabProps> = React.memo(
 					smartDentitionMode={smartDentitionMode}
 				/>
 
-				<div className="w-full">
+				<div className="w-full" dir="ltr">
 					<React.Suspense fallback={<OdontogramSkeleton />}>
 						<OdontogramModule
 							patientId={activePatient.id}

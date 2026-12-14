@@ -4,13 +4,14 @@
  */
 
 import React from 'react';
+import { DenteButton } from '../../ui';
 import { EMERGENCY_SCENARIOS, type EmergencyScenarioId } from '../emergencyRescuePresets';
 
-const SCENARIO_SHORT_NAMES: Record<EmergencyScenarioId, string> = {
+const SCENARIO_MOBILE_NAMES: Record<EmergencyScenarioId, string> = {
 	anaphylactic_shock: 'Анафилаксия',
-	local_anesthetic_toxicity: 'Токсичность анестетиков',
-	syncope_collapse: 'Обморок / Коллапс',
-	hypertensive_crisis: 'Гипертонический криз',
+	local_anesthetic_toxicity: 'Токсичность',
+	syncope_collapse: 'Обморок',
+	hypertensive_crisis: 'Криз АД',
 	angina_myocardial_infarction: 'Стенокардия',
 	bronchospasm_asthma: 'Бронхоспазм',
 	hypoglycemia_diabetic: 'Гипогликемия',
@@ -27,26 +28,41 @@ export function EmergencyScenariosStrip({
 	setActiveScenarioId,
 }: EmergencyScenariosStripProps) {
 	return (
-		<div className="emergency-scenarios-strip" role="tablist" aria-label="Повод к вызову и клинический сценарий">
+		<div className="emergency-scenarios-strip" role="radiogroup" aria-label="Повод к вызову и клинический сценарий">
 			{(Object.keys(EMERGENCY_SCENARIOS) as EmergencyScenarioId[]).map((scId) => {
 				const scenario = EMERGENCY_SCENARIOS[scId];
 				const isActive = scenario.id === activeScenarioId;
-				const shortName = SCENARIO_SHORT_NAMES[scenario.id] || scenario.nameRu;
+				const shortName = SCENARIO_MOBILE_NAMES[scenario.id] || scenario.nameRu;
+				const fullShortNames: Record<EmergencyScenarioId, string> = {
+					anaphylactic_shock: 'Анафилаксия',
+					local_anesthetic_toxicity: 'Токсичность анестетиков',
+					syncope_collapse: 'Обморок / Коллапс',
+					hypertensive_crisis: 'Гипертонический криз',
+					angina_myocardial_infarction: 'Стенокардия',
+					bronchospasm_asthma: 'Бронхоспазм',
+					hypoglycemia_diabetic: 'Гипогликемия',
+					accidental_swallowing: 'Аспирация',
+				};
+				const desktopName = fullShortNames[scenario.id] || scenario.nameRu;
 				return (
-					<button
+					<DenteButton
 						key={scenario.id}
 						type="button"
-						role="tab"
-						aria-selected={isActive}
+						variant="secondary"
+						size="md"
+						multiline
+						role="radio"
+						aria-checked={isActive}
 						className={`emergency-scenario-card ${isActive ? 'active' : ''}`}
 						onClick={() => setActiveScenarioId(scenario.id)}
 						title={`${scenario.nameRu} (${scenario.icd10Code}) — ${scenario.subtitleRu}`}
 					>
 						<div className="emergency-scenario-name min-w-0">
-							<span className="min-w-0">{shortName}</span>
+							<span className="min-w-0 max-md:hidden">{desktopName}</span>
+							<span className="min-w-0 md:hidden">{shortName}</span>
 							<span className="emergency-scenario-icd">{scenario.icd10Code}</span>
 						</div>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

@@ -12,6 +12,7 @@
 import React from "react";
 import { Compass, Check, ArrowRightLeft, ShieldAlert } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
 import {
 	ANGLE_CLASSES_CATALOG,
 	calculateSkeletalClassFromAnb,
@@ -140,8 +141,8 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 
 				<div className="flex items-center gap-2 w-full sm:w-auto justify-end">
 					<label htmlFor="anb-angle-input" className="text-[11px] text-[var(--ink-muted)] whitespace-nowrap">Угол ANB:</label>
-					<div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)]">
-						<input
+					<div className="flex items-center gap-1">
+						<DenteInput
 							id="anb-angle-input"
 							data-testid="anb-angle-input"
 							type="number"
@@ -153,7 +154,8 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 								const val = parseFloat(e.target.value) || 0;
 								if (onAnbDegChange) onAnbDegChange(val);
 							}}
-							className="w-14 text-center font-bold font-mono text-xs bg-transparent border-none outline-none text-[var(--ink)]"
+							containerClassName="!w-16"
+							className="!h-7 !px-1 text-center font-bold font-mono text-xs"
 						/>
 						<span className="text-xs text-[var(--ink-muted)]">°</span>
 					</div>
@@ -201,14 +203,15 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 						<div className="flex items-center justify-between p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] min-h-[44px]">
 							<span className="text-[11px] text-[var(--ink-muted)] font-medium">Сагиттальная щель (Overjet):</span>
 							<div className="flex items-center gap-1">
-								<input
+								<DenteInput
 									type="number"
 									step="0.5"
 									min="0"
 									max="20"
 									value={overjetMm ?? 2.0}
 									onChange={(e) => onOverjetMmChange(parseFloat(e.target.value) || 0)}
-									className="w-12 text-center font-bold text-xs bg-[var(--paper)] border border-[var(--line)] rounded px-1 py-0.5"
+									containerClassName="!w-16"
+									className="!h-7 !px-1 text-center font-bold text-xs"
 								/>
 								<span className="text-xs text-[var(--ink-muted)]">мм</span>
 							</div>
@@ -219,14 +222,15 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 						<div className="flex items-center justify-between p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] min-h-[44px]">
 							<span className="text-[11px] text-[var(--ink-muted)] font-medium">Перекрытие резцов (Overbite):</span>
 							<div className="flex items-center gap-1">
-								<input
+								<DenteInput
 									type="number"
 									step="5"
 									min="0"
 									max="100"
 									value={overbitePercent ?? 30}
 									onChange={(e) => onOverbitePercentChange(parseInt(e.target.value, 10) || 0)}
-									className="w-12 text-center font-bold text-xs bg-[var(--paper)] border border-[var(--line)] rounded px-1 py-0.5"
+									containerClassName="!w-16"
+									className="!h-7 !px-1 text-center font-bold text-xs"
 								/>
 								<span className="text-xs text-[var(--ink-muted)]">%</span>
 							</div>

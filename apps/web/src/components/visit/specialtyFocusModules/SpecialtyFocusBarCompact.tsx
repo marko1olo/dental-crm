@@ -20,15 +20,15 @@ export function SpecialtyFocusBarCompact({
 			data-testid="visit-specialty-focus"
 			className="specialty-focus-bar-compact flex flex-nowrap items-center justify-between gap-2 px-3 py-1 mb-1.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs min-h-[44px] sm:min-h-[34px] box-border max-w-full overflow-hidden"
 		>
-			<div className="flex items-center gap-1.5 min-w-0 flex-1">
+			<div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
 				<span className="text-[11px] font-semibold text-[var(--muted)] shrink-0 hidden sm:inline">
 					Фокус:
 				</span>
-				<span className="text-xs font-semibold text-[var(--ink)] truncate">
+				<span className="text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
 					{specialtyName}
 				</span>
 				<span className="text-xs font-mono text-[var(--teal)] font-bold shrink-0">
-					(Зуб {activeTooth || "—"})
+					· Зуб {activeTooth || "—"}
 				</span>
 			</div>
 

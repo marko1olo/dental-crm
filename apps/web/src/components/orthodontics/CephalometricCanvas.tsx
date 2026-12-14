@@ -11,8 +11,9 @@
  */
 
 import React, { useState, useRef, useCallback } from "react";
-import { UploadCloud, ZoomIn, ZoomOut, RotateCcw, Ruler, Hand } from "lucide-react";
+import { ZoomIn, ZoomOut, RotateCcw, Ruler, Hand } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteFileDropzone } from "../ui/DenteFileDropzone";
 import { resolveOcclusalPlane } from "./cephalometric/cephalometricEngine";
 import { logger } from "../../utils/logger";
 
@@ -114,7 +115,6 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 }) => {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
-	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const [draggingKey, setDraggingKey] = useState<string | null>(null);
 	const [zoom, setZoom] = useState<number>(1);
@@ -362,28 +362,18 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 			onWheel={handleWheel}
 		>
 			{!imageUrl ? (
-				<div
-					data-testid="ceph-dropzone"
-					onClick={() => fileInputRef.current?.click()}
-					className="flex flex-col items-center justify-center p-8 text-center text-[var(--ink-muted)] border-2 border-dashed border-[var(--line)] rounded-2xl hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] transition-all cursor-pointer m-4 max-w-md"
-				>
-					<UploadCloud className="w-12 h-12 text-[var(--primary)] mb-3 animate-pulse" />
-					<p className="text-sm font-bold text-[var(--ink)] mb-1">
-						Для проведения цефалометрического анализа требуется реальный рентгеновский снимок
-					</p>
-					<p className="text-xs text-[var(--ink-muted)]">
-						Загрузите или перетащите файл боковой ТРГ (DICOM, TIFF, JPG, PNG)
-					</p>
-					<input
-						ref={fileInputRef}
-						type="file"
-						accept="image/*,.dcm"
-						className="hidden"
-						onChange={(e) => {
-							if (e.target.files?.[0]) handleFileSelect(e.target.files[0]);
-						}}
-					/>
-				</div>
+				<DenteFileDropzone
+					testId="ceph-dropzone"
+					accept="image/*,.dcm"
+					showImagePreviews={false}
+					title="Для проведения цефалометрического анализа требуется реальный рентгеновский снимок"
+					description="Загрузите или перетащите файл боковой ТРГ (DICOM, TIFF, JPG, PNG)"
+					selectLabel="Выбрать снимок ТРГ"
+					onFilesSelected={(files) => {
+						if (files[0]) handleFileSelect(files[0]);
+					}}
+					className="m-4 max-w-md"
+				/>
 			) : (
 				<div
 					className="relative w-full h-full flex items-center justify-center pointer-events-none"

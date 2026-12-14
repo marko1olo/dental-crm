@@ -10,7 +10,6 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
 	BarChart3, Package, UserCheck,
 	ShieldCheck, Camera, Save, CreditCard, AlertCircle,
@@ -39,9 +38,11 @@ import {
 	type StudioDepthMode,
 	type StudioTab,
 } from "./studioModules/useStudioPlanLifecycle";
-import { StudioModalHeader } from "./studioModules/StudioModalHeader";
+import { StudioDoctorDiscountBar, StudioModalHeaderActions } from "./studioModules/StudioModalHeader";
 import { StudioModalFooter } from "./studioModules/StudioModalFooter";
+import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented, type DenteSegmentedOption } from "../ui/DenteSegmented";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 
 if (typeof window !== "undefined") {
 	void import("./styles/treatmentPlanStudio.css");
@@ -187,15 +188,8 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		mainRef,
 	});
 
-	const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 	const [showcasePhotos, setShowcasePhotos] = useState<readonly PatientShowcasePhoto[]>([]);
 	const [installmentMonths, setInstallmentMonths] = useState<3 | 6 | 12 | 24>(12);
-
-	useEffect(() => {
-		if (typeof document !== "undefined" && document.body) {
-			setPortalTarget(document.body);
-		}
-	}, []);
 
 	useEffect(() => {
 		if (!isOpen || activeTab !== "showcase" || !patientId || patientId === "anonymous") {
@@ -213,36 +207,44 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	if (!isOpen) return null;
 
 	const modalContent = (
-		<div
-			className={`tp-studio-overlay fixed inset-0 z-[100] flex flex-col justify-end sm:items-center sm:justify-center overflow-x-clip max-w-[100vw] h-full ${className}`}
-			data-testid="treatment-plan-studio-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="treatment-studio-title"
-		>
-			<div className="tp-studio-dialog flex flex-col w-full max-w-[1152px] bg-[var(--paper)] text-[var(--ink)] border-t sm:border border-[var(--line)] rounded-t-[24px] sm:rounded-2xl shadow-2xl overflow-hidden h-[94dvh] sm:h-auto sm:max-h-[calc(100vh-84px)] mt-auto sm:my-auto">
-				{/* 0. Тактильный Drag Handle для смартфонов по Apple HIG */}
-				<div className="tp-studio-drag-handle-wrap sm:hidden flex justify-center pt-1.5 pb-0.5">
-					<div className="tp-studio-drag-handle w-9 h-1 rounded-full bg-[var(--line-strong,#94a3b8)] opacity-60" />
-				</div>
-
-				{/* 1. ШАПКА СТУДИИ (Мандат 8am: 1 строка, скидка врача до 100%, сенсорные зоны >= 44x44px) */}
-				<StudioModalHeader
-					patientName={patientName}
-					doctorFullName={doctorFullName}
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleCloseWithReset}
+			size="studio"
+			mobilePresentation="fullscreen-sheet"
+			testId="treatment-plan-studio-modal"
+			title="Комплексный план лечения"
+			mobileTitle="План лечения"
+			subtitle={doctorFullName ? `${patientName || "Пациент не выбран"} · ${doctorFullName}` : (patientName || "Пациент не выбран")}
+			headerActions={
+				<StudioModalHeaderActions
 					depthMode={depthMode}
 					setDepthMode={setDepthMode}
 					doctorDiscountPercent={doctorDiscountPercent}
-					setDoctorDiscountPercent={setDoctorDiscountPercent}
 					isDiscountBarOpen={isDiscountBarOpen}
 					setIsDiscountBarOpen={setIsDiscountBarOpen}
 					handleExportPdf={handleExportPdf}
-					onClose={handleCloseWithReset}
 				/>
+			}
+			footer={
+				<StudioModalFooter
+					sanitizedActiveTitle={sanitizedActiveTitle}
+					activeTierTotalRub={activeTier.totalRub}
+					handleSaveDraft={handleSaveDraft}
+					handleApprove={handleApprove}
+					isCompactMobile={isCompactMobileFooter}
+				/>
+			}
+		>
+			<StudioDoctorDiscountBar
+				isDiscountBarOpen={isDiscountBarOpen}
+				doctorDiscountPercent={doctorDiscountPercent}
+				setDoctorDiscountPercent={setDoctorDiscountPercent}
+			/>
 
-				{/* 1.1. Вкладки студии */}
-				<div className="px-2 sm:px-6 py-0 sm:py-1 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0 overflow-x-clip">
-					<DenteSegmented<StudioTab>
+			{/* 1.1. Вкладки студии */}
+			<div className="hidden md:block px-2 sm:px-4 py-1 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl shrink-0 overflow-x-clip">
+				<DenteSegmented<StudioTab>
 						size="sm"
 						value={activeTab}
 						onChange={setActiveTab}
@@ -308,6 +310,36 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 				{/* 2. ОСНОВНОЕ ТЕЛО СТУДИИ */}
 				<main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-2 sm:px-5 sm:py-2 space-y-2">
+					{/* Мобильный переключатель вкладок внутри прокручиваемого тела (не раздувает верхнюю шапку > 125px) */}
+					<div className="md:hidden pb-1">
+						<div role="radiogroup" aria-label="Разделы плана лечения" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
+							{(
+								[
+									{ id: "tiers" as const, label: "Тарифы" },
+									{ id: "showcase" as const, label: "Витрина" },
+									{ id: "installment" as const, label: "Рассрочка" },
+								]
+							).map((item) => {
+								const isAct = activeTab === item.id;
+								return (
+									<DenteButton
+										key={item.id}
+										type="button"
+										variant={isAct ? "secondary" : "ghost"}
+										size="sm"
+										role="radio"
+										aria-checked={isAct}
+										onClick={() => setActiveTab(item.id)}
+										className={`min-h-[44px] w-full justify-center text-xs font-semibold ${
+											isAct ? "shadow-xs font-bold" : "text-[var(--muted)]"
+										}`}
+									>
+										{item.label}
+									</DenteButton>
+								);
+							})}
+						</div>
+					</div>
 					{/* Индикатор успеха утверждения */}
 					{approvedSuccessMessage && (
 						<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.15))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2">
@@ -362,7 +394,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 									});
 									setStages(adaptive);
 								} else {
-									setStages(CANONICAL_CLINICAL_STAGES);
+									setStages(isDemo ? CANONICAL_CLINICAL_STAGES : []);
 								}
 								resetScrollTop();
 							}}
@@ -458,20 +490,10 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 						/>
 					)}
 				</main>
-
-				{/* 3. ПОДВАЛ СТУДИИ (Мандат 8am: РОВНО ОДНА Primary CTA КНОПКА #0d9488, ВСЕГДА КЛИКАБЕЛЬНАЯ ПО МАНДАТУ 8e) */}
-				<StudioModalFooter
-					sanitizedActiveTitle={sanitizedActiveTitle}
-					activeTierTotalRub={activeTier.totalRub}
-					handleSaveDraft={handleSaveDraft}
-					handleApprove={handleApprove}
-					isCompactMobile={isCompactMobileFooter}
-				/>
-			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 
-	return portalTarget ? createPortal(modalContent, portalTarget) : modalContent;
+	return modalContent;
 };
 
 export default TreatmentPlanStudioModal;

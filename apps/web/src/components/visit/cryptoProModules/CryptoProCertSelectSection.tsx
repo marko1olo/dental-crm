@@ -1,7 +1,7 @@
 import { AlertCircle, ExternalLink } from "lucide-react";
 import type { CertificateInfo } from "../../../lib/cryptopro";
 import { CRYPTO_SIGNING_UNAVAILABLE_TEXT } from "./cryptoProSigningTypes";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export interface CryptoProCertSelectSectionProps {
 	cryptoSigningUnavailable: boolean;
@@ -40,28 +40,27 @@ export function CryptoProCertSelectSection({
 				</p>
 			)}
 			<div>
-				<label htmlFor="cryptopro-cert-select" className="block text-xs font-medium text-[var(--muted)] mb-2">
-					Выберите сертификат
-				</label>
-				<select
+				<DenteSelect
 					id="cryptopro-cert-select"
-					className="w-full bg-[var(--paper-soft)] border border-[var(--line-strong)] rounded-xl px-4 py-3 text-sm text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none min-h-[44px]"
-					value={selectedCert}
-					onChange={(e) => { setSelectedCert(e.target.value); setFailureText(null); }}
+					label="Выберите сертификат"
+					ariaLabel="Выберите сертификат"
 					disabled={isLoadingCerts || lockInProgress}
-				>
-					{isLoadingCerts ? (
-						<option>Читаем сертификаты…</option>
-					) : certificates.length === 0 ? (
-						<option value="">Сертификаты не найдены</option>
-					) : (
-						certificates.map((c) => (
-							<option key={c.thumbprint} value={c.thumbprint}>
-								{c.name} (до {new Date(c.validTo).toLocaleDateString("ru-RU")})
-							</option>
-						))
-					)}
-				</select>
+					value={selectedCert}
+					options={
+						isLoadingCerts
+							? [{ value: "", label: "Читаем сертификаты…" }]
+							: certificates.length === 0
+								? [{ value: "", label: "Сертификаты не найдены" }]
+								: certificates.map((c) => ({
+										value: c.thumbprint,
+										label: `${c.name} (до ${new Date(c.validTo).toLocaleDateString("ru-RU")})`,
+									}))
+					}
+					onChange={(val) => {
+						setSelectedCert(val);
+						setFailureText(null);
+					}}
+				/>
 				{!isLoadingCerts && certificatesLoaded && certificates.length === 0 && (
 					<div className="mt-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs leading-relaxed space-y-2">
 						<div className="font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
@@ -100,15 +99,12 @@ export function CryptoProCertSelectSection({
 			</div>
 			{needsTokenPin && (
 				<div>
-					<label htmlFor="cryptopro-token-pin" className="block text-xs font-semibold text-[var(--muted)] mb-2">
-						ПИН-код токена или контейнера (опционально)
-					</label>
-					<input
+					<DenteInput
 						id="cryptopro-token-pin"
+						label="ПИН-код токена или контейнера (опционально)"
 						type="password"
 						autoComplete="off"
 						disabled={lockInProgress}
-						className="w-full bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl px-4 py-3 text-[var(--ink)] focus:ring-2 focus:ring-[var(--teal,var(--brand-primary))] focus:outline-none disabled:opacity-60"
 						value={pinCode}
 						onChange={(e) => { setPinCode(e.target.value); setFailureText(null); }}
 						placeholder="ПИН токена / пароль контейнера"

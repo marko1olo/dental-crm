@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Check } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DenteInput } from "../../../ui";
 import type { StandardImplantationParams } from "../../../surgery/surgeryCatalogData";
 
 export interface ImplantSystemSelectorProps {
@@ -50,13 +50,14 @@ export const ImplantSystemSelector: React.FC<ImplantSystemSelectorProps> = ({
 
 			{isCustomBrandOpen ? (
 				<div className="flex items-center gap-1">
-					<input
+					<DenteInput
 						type="text"
 						value={customBrandName}
 						onChange={(e) => setCustomBrandName(e.target.value)}
 						onKeyDown={(e) => e.key === "Enter" && handleCustomBrandSubmit()}
 						placeholder="Название системы..."
-						className="min-h-[38px] px-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] flex-1"
+						containerClassName="flex-1 min-w-0"
+						className="min-h-[38px] text-xs"
 						data-testid="input-custom-brand-name"
 					/>
 					<DenteButton

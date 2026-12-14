@@ -8,7 +8,7 @@
 
 import React from "react";
 import { Activity, AlertTriangle, Check, HeartPulse } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteInput } from "../../ui";
 import type {
 	IntakeAdrenalineAssessment,
 	IntakeVitalSignsBarProps,
@@ -108,7 +108,7 @@ export function IntakeVitalSignsBar({
 					<span className="text-[11px] font-semibold text-[var(--muted)]">
 						АД:
 					</span>
-					<input
+					<DenteInput
 						type="number"
 						min={60}
 						max={260}
@@ -118,12 +118,13 @@ export function IntakeVitalSignsBar({
 								systolicBp: Number(e.target.value) || 120,
 							})
 						}
-						className="w-12 text-center text-xs font-bold bg-transparent text-[var(--ink)] focus:outline-none"
+						containerClassName="!w-14 shrink-0"
+						className="!h-7 !px-1 text-center text-xs font-bold bg-transparent border-0"
 						aria-label="Систолическое артериальное давление"
 						data-testid="input-intake-bp-systolic"
 					/>
 					<span className="text-xs font-bold text-[var(--muted)]">/</span>
-					<input
+					<DenteInput
 						type="number"
 						min={40}
 						max={160}
@@ -133,7 +134,8 @@ export function IntakeVitalSignsBar({
 								diastolicBp: Number(e.target.value) || 80,
 							})
 						}
-						className="w-12 text-center text-xs font-bold bg-transparent text-[var(--ink)] focus:outline-none"
+						containerClassName="!w-14 shrink-0"
+						className="!h-7 !px-1 text-center text-xs font-bold bg-transparent border-0"
 						aria-label="Диастолическое артериальное давление"
 						data-testid="input-intake-bp-diastolic"
 					/>
@@ -146,7 +148,7 @@ export function IntakeVitalSignsBar({
 					<span className="text-[11px] font-semibold text-[var(--muted)]">
 						Пульс:
 					</span>
-					<input
+					<DenteInput
 						type="number"
 						min={40}
 						max={200}
@@ -156,7 +158,8 @@ export function IntakeVitalSignsBar({
 								pulseBpm: Number(e.target.value) || 72,
 							})
 						}
-						className="w-11 text-center text-xs font-bold bg-transparent text-[var(--ink)] focus:outline-none"
+						containerClassName="!w-14 shrink-0"
+						className="!h-7 !px-1 text-center text-xs font-bold bg-transparent border-0"
 						aria-label="Частота сердечных сокращений (уд/мин)"
 						data-testid="input-intake-pulse"
 					/>
@@ -168,7 +171,7 @@ export function IntakeVitalSignsBar({
 					<span className="text-[11px] font-semibold text-[var(--muted)]">
 						T°:
 					</span>
-					<input
+					<DenteInput
 						type="number"
 						step="0.1"
 						min={35.0}
@@ -179,7 +182,8 @@ export function IntakeVitalSignsBar({
 								temperatureC: Number(e.target.value) || 36.6,
 							})
 						}
-						className="w-12 text-center text-xs font-bold bg-transparent text-[var(--ink)] focus:outline-none"
+						containerClassName="!w-14 shrink-0"
+						className="!h-7 !px-1 text-center text-xs font-bold bg-transparent border-0"
 						aria-label="Температура тела (°C)"
 						data-testid="input-intake-temperature"
 					/>

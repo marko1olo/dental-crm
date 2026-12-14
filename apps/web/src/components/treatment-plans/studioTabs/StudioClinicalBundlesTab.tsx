@@ -8,6 +8,7 @@ import { Package, Plus, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-r
 import { CLINICAL_BUNDLES, type ClinicalBundleDefinition, type ClinicalBundleCategory } from "../bundlesEngine";
 import { formatRubles } from "../treatmentPlanTypes";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 export interface StudioClinicalBundlesTabProps {
 	readonly onAddBundleToStages: (bundle: ClinicalBundleDefinition, toothNumber?: number) => void;
@@ -130,7 +131,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 					<label htmlFor="bundle-tooth-input" className="text-xs text-[var(--muted)] font-semibold whitespace-nowrap">
 						Привязать к зубу:
 					</label>
-					<input
+					<DenteInput
 						id="bundle-tooth-input"
 						type="number"
 						min={11}
@@ -141,7 +142,8 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 							const val = parseInt(e.target.value, 10);
 							setSelectedTooth(isNaN(val) ? undefined : val);
 						}}
-						className="w-24 h-9 px-2.5 text-xs font-bold bg-[var(--paper)] border border-[var(--line)] rounded-lg text-center text-[var(--ink)] focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
+						containerClassName="!w-24 shrink-0"
+						className="text-xs font-bold text-center"
 					/>
 				</div>
 			</div>

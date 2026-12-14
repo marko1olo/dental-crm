@@ -7,12 +7,11 @@ import {
 	Sparkles,
 	Square,
 	Trash2,
-	X,
 } from "lucide-react";
 import { useState } from "react";
 import { AUTHED_API_FILE_FAILURE } from "../../../lib/authedApiFile";
 import { requestFailureCause } from "../../../lib/panelStateText";
-import { DenteButton } from "../../ui";
+import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import type {
 	Attachment,
 	AttachmentsLoadState,
@@ -201,58 +200,36 @@ export function VisitDiaryPhotoThumbnailGrid({
 				</div>
 
 				{/* Lightbox / Полноэкранный зум снимка */}
-				{zoomPhoto && (
-					<div
-						role="dialog"
-						aria-modal="true"
-						aria-label={zoomPhoto.name}
-						className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-xs p-4 animate-in fade-in duration-150"
-					>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							onClick={() => onZoomChange(null)}
-							className="absolute inset-0 w-full h-full cursor-default bg-transparent hover:bg-transparent border-0 p-0 m-0 rounded-none"
-							aria-label="Закрыть полноэкранный просмотр"
-						/>
-						<div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center bg-[var(--paper)] rounded-2xl p-3 shadow-2xl border border-[var(--line)] z-10">
-							<div className="w-full flex items-center justify-between pb-2 mb-2 border-b border-[var(--line)]">
-								<span className="text-sm font-medium text-[var(--ink)] truncate max-w-md">
-									{zoomPhoto.name}
-								</span>
-								<div className="flex items-center gap-2">
-									<a
-										href={zoomPhoto.url}
-										download={zoomPhoto.name}
-										className="cursor-pointer min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-xs text-[var(--ink)] flex items-center gap-1.5 transition-colors border border-[var(--line)]"
-										title="Скачать снимок на рабочий стол"
-									>
-										<Download className="w-3.5 h-3.5" />
-										<span>Скачать</span>
-									</a>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => onZoomChange(null)}
-										className="w-9 h-9 px-0 text-[var(--muted)] hover:text-[var(--ink)]"
-										title="Закрыть просмотр"
-										aria-label="Закрыть просмотр"
-									>
-										<X className="w-5 h-5 shrink-0" />
-									</DenteButton>
-								</div>
-							</div>
-							<div className="overflow-auto max-h-[75vh] flex items-center justify-center">
-								<img
-									src={zoomPhoto.url}
-									alt={zoomPhoto.name}
-									className="max-h-[75vh] max-w-full object-contain rounded-lg"
-								/>
-							</div>
+				<ResponsiveModalSurface
+					open={Boolean(zoomPhoto)}
+					onClose={() => onZoomChange(null)}
+					size="xl"
+					title={zoomPhoto?.name ?? "Просмотр снимка"}
+					testId="visit-diary-photo-zoom-modal"
+					headerActions={
+						zoomPhoto ? (
+							<a
+								href={zoomPhoto.url}
+								download={zoomPhoto.name}
+								className="cursor-pointer min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-xs text-[var(--ink)] flex items-center gap-1.5 transition-colors border border-[var(--line)]"
+								title="Скачать снимок на рабочий стол"
+							>
+								<Download className="w-3.5 h-3.5" />
+								<span>Скачать</span>
+							</a>
+						) : undefined
+					}
+				>
+					{zoomPhoto ? (
+						<div className="overflow-auto max-h-[75vh] flex items-center justify-center">
+							<img
+								src={zoomPhoto.url}
+								alt={zoomPhoto.name}
+								className="max-h-[75vh] max-w-full object-contain rounded-lg"
+							/>
 						</div>
-					</div>
-				)}
+					) : null}
+				</ResponsiveModalSurface>
 			</div>
 		);
 	}

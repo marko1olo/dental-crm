@@ -6,7 +6,10 @@ import {
 	type EmkQualityStatus,
 	calculateCmoAuditSummary,
 } from "./cmoAuditEngine.js";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	fetchVisitsQualityControlApi,
+	updateVisitQualityControlApi,
+} from "../../../services/visitApi.js";
 
 interface RawQualityControlRow {
 	id: string;
@@ -67,14 +70,8 @@ export function useEmkControlBoard() {
 		try {
 			setLoading(true);
 			setError(null);
-			const res = await fetch("/api/visits/quality-control", {
-				headers: getDenteAuthHeaders(),
-			});
-			if (!res.ok) {
-				throw new Error("Не удалось загрузить приемы для проверки");
-			}
-			const data = await res.json();
-			const visitsList = (data.visits || []).map(
+			const rawVisitsRows = await fetchVisitsQualityControlApi();
+			const visitsList = (rawVisitsRows as RawQualityControlRow[]).map(
 				(row: RawQualityControlRow): CmoAuditVisitItem => ({
 					id: row.id,
 					organizationId: row.organizationId || undefined,
@@ -153,18 +150,10 @@ export function useEmkControlBoard() {
 		if (submittingId) return;
 		try {
 			setSubmittingId(visitId);
-			const res = await fetch(`/api/visits/${visitId}/quality-control`, {
-				method: "PUT",
-				headers: {
-					...getDenteAuthHeaders(),
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({
-					status: "approved",
-					cmoRemarks: "Утверждено Главным врачом. Стандарты СтАР соблюдены.",
-				}),
+			await updateVisitQualityControlApi(visitId, {
+				status: "approved",
+				cmoRemarks: "Утверждено Главным врачом. Стандарты СтАР соблюдены.",
 			});
-			if (!res.ok) throw new Error("Не удалось утвердить карту");
 			await loadVisits();
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Ошибка утверждения";
@@ -181,19 +170,11 @@ export function useEmkControlBoard() {
 	) => {
 		try {
 			setSubmittingId(visitId);
-			const res = await fetch(`/api/visits/${visitId}/quality-control`, {
-				method: "PUT",
-				headers: {
-					...getDenteAuthHeaders(),
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({
-					status: "needs_correction",
-					cmoRemarks: rejectionReason,
-					defectTags,
-				}),
+			await updateVisitQualityControlApi(visitId, {
+				status: "needs_correction",
+				cmoRemarks: rejectionReason,
+				defectTags,
 			});
-			if (!res.ok) throw new Error("Не удалось отправить карту на доработку");
 			await loadVisits();
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Ошибка возврата карты";
@@ -210,17 +191,9 @@ export function useEmkControlBoard() {
 		try {
 			setBatchSubmitting(true);
 			for (const v of eligible) {
-				await fetch(`/api/visits/${v.id}/quality-control`, {
-					method: "PUT",
-					headers: {
-						...getDenteAuthHeaders(),
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify({
-						status: "approved",
-						cmoRemarks:
-							"Пакетное утверждение Главным врачом (100% готовность).",
-					}),
+				await updateVisitQualityControlApi(v.id, {
+					status: "approved",
+					cmoRemarks: "Пакетное утверждение Главным врачом (100% готовность).",
 				});
 			}
 			await loadVisits();

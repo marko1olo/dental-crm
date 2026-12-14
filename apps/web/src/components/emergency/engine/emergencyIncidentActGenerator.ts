@@ -26,7 +26,7 @@ export function generateEmergencyIncidentAct(input: EmergencyIncidentInput): str
 	const vitalsFinal = input.finalVitals || input.initialVitals;
 
 	let actText = `АКТ ОКАЗАНИЯ ЭКСТРЕННОЙ МЕДИЦИНСКОЙ ПОМОЩИ ПРИ НЕОТЛОЖНОМ СОСТОЯНИИ\n`;
-	actText += `(Вкладыш в медицинскую карту стоматологического пациента 043/у)\n`;
+	actText += `(Вкладыш в медицинскую карту стоматологического пациента)\n`;
 	actText += `================================================================================\n\n`;
 
 	actText += `1. ОБЩИЕ СВЕДЕНИЯ:\n`;
@@ -46,7 +46,7 @@ export function generateEmergencyIncidentAct(input: EmergencyIncidentInput): str
 		actText += `   - Ассистент врача: ${input.assistantFullName}\n`;
 	}
 	actText += `   - Пациент: ${input.patientFullName || 'Ф.И.О. пациента'}, ${input.patientAgeYears} лет, пол: ${input.patientGender === 'male' ? 'мужской' : 'женский'}, вес: ${input.patientWeightKg} кг\n`;
-	actText += `   - Номер амбулаторной карты: ${input.medCardNumber || '043/у-б/н'}\n\n`;
+	actText += `   - Номер амбулаторной карты: ${input.medCardNumber || 'б/н'}\n\n`;
 
 	actText += `2. ДИАГНОЗ НЕОТЛОЖНОГО СОСТОЯНИЯ:\n`;
 	actText += `   - Клинический диагноз: ${scenario.nameRu} (${scenario.subtitleRu})\n`;

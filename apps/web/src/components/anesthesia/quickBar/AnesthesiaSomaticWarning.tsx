@@ -6,6 +6,14 @@
 
 import React from "react";
 import { AlertTriangle, Syringe } from "lucide-react";
+import { DenteSegmented, type DenteSegmentedOption } from "../../ui";
+
+type SomaticRiskMode = "healthy" | "cardio";
+
+const SOMATIC_MODE_OPTIONS: readonly DenteSegmentedOption<SomaticRiskMode>[] = [
+	{ value: "healthy", label: "Здоров" },
+	{ value: "cardio", label: "Кардиориск" },
+];
 
 export interface AnesthesiaSomaticWarningProps {
 	readonly weight: number;
@@ -49,25 +57,13 @@ export function AnesthesiaSomaticWarning({
 				{`Вес пациента: ${weight} кг`}
 			</span>
 
-			{/* 1-клик селектор соматического профиля (Мандат 8e, 8y) */}
-			<div className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-0.5 shrink-0" role="group" aria-label="Соматический статус">
-				<button
-					type="button"
-					onClick={() => onToggleCardioRisk(false)}
-					className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${!isCardioRisk ? "bg-[var(--paper)] text-teal-700 dark:text-teal-300 font-bold shadow-2xs" : "bg-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}
-					title="Пациент соматически здоров, стандартная дозировка адреналина"
-				>
-					Здоров
-				</button>
-				<button
-					type="button"
-					onClick={() => onToggleCardioRisk(true)}
-					className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${isCardioRisk ? "bg-amber-500/20 text-amber-800 dark:text-amber-200 font-bold border border-amber-500/40" : "bg-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}
-					title="Сердечно-сосудистый риск: ограничение адреналина 0.04 мг или без вазоконстриктора"
-				>
-					Кардиориск
-				</button>
-			</div>
+			<DenteSegmented<SomaticRiskMode>
+				options={SOMATIC_MODE_OPTIONS}
+				value={isCardioRisk ? "cardio" : "healthy"}
+				onChange={(next) => onToggleCardioRisk(next === "cardio")}
+				size="sm"
+				ariaLabel="Соматический статус"
+			/>
 
 			{hasLidocaineAllergy && (
 				<span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-rose-500/15 text-rose-800 dark:text-rose-200 border border-rose-500/40 inline-flex items-center gap-1 shrink-0" data-testid="allergy-passive-badge">

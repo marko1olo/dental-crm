@@ -12,7 +12,6 @@
  */
 
 import React from "react";
-import { EmergencyRescueModal } from "../../../emergency/EmergencyRescueModal";
 import {
 	WarrantyPassportModal,
 	type CompletedTreatmentStage,
@@ -167,41 +166,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 }) => {
 	return (
 		<>
-			{/* Emergency Rescue / Anaphylaxis Anti-Shock Modal (Мандаты 8c, 8e) */}
-			{(effectiveActiveModal === "emergency_rescue" || isEmergencyModalOpen) && (
-				<EmergencyRescueModal
-					key={`emergency-${activePatient?.id || "draft"}`}
-					isOpen={true}
-					onClose={() => {
-						setIsEmergencyModalOpen(false);
-						useUiSurfaceStore.getState().closePrimaryModal("emergency_rescue");
-					}}
-					onApplyToDiary={(protocolText) => {
-						appendToEMKField("diary", protocolText);
-						showToast(
-							"Протокол оказания экстренной помощи внесён в дневник приёма",
-							"warning",
-						);
-					}}
-					initialPatientName={activePatient?.fullName || activePatient?.name || ""}
-					initialPatientAgeYears={
-						patientAge != null
-							? (typeof patientAge === "number" ? patientAge : Number.parseInt(String(patientAge), 10)) || undefined
-							: undefined
-					}
-					doctorFullName={
-						activeDoctor?.fullName || activeDoctor?.name || "Врач-стоматолог"
-					}
-					medCardNumber={
-						(typeof activePatient?.cardNumber === "string" ? activePatient.cardNumber : undefined) ||
-						((activePatient as Record<string, unknown> | null | undefined)?.medCardNumber as string | undefined) ||
-						(typeof activePatient?.id === "string" ? activePatient.id : "")
-					}
-					clinicName={
-						(dashboard?.organization as { name?: string } | undefined)?.name || "Стоматологическая клиника"
-					}
-				/>
-			)}
+			{/* Emergency Rescue монтируется централизованно в ModalOrchestrator (Single-Door, Depth = 1) */}
 
 			{/* Warranty Passport Modal (Мандаты 8e, 8k — Авто-заполнение из выполненных услуг визита и 0 ₽ переделка) */}
 			{(effectiveActiveModal === "warranty_passport" || isWarrantyModalOpen) && (() => {

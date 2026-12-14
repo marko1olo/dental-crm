@@ -6,7 +6,7 @@
 
 import { useState, useEffect } from "react";
 import { kopecksToRubles } from "@dental/shared";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders.js";
+import { fetchActiveDmsGuaranteeLettersApi } from "../../../services/visitApi.js";
 import { logger } from "../../../utils/logger.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 
@@ -86,11 +86,8 @@ export function useVisitBillingDms({
 	useEffect(() => {
 		if (availableDmsCoverageRub !== undefined || !patientId || patientId === "pat-walkin" || isDemo) return;
 		let isMounted = true;
-		fetch(`/api/insurance/guarantee-letters?patientId=${encodeURIComponent(patientId)}&status=active`, {
-			headers: getDenteAuthHeaders(),
-		})
-			.then((r) => (r.ok ? r.json() : []))
-			.then((letters: unknown) => {
+		fetchActiveDmsGuaranteeLettersApi(patientId)
+			.then((letters) => {
 				if (!isMounted || !Array.isArray(letters) || letters.length === 0) return;
 				const typedLetters = letters as DmsLetterPayloadLike[];
 				const active = typedLetters.find((l) => l.status === "active") || typedLetters[0];

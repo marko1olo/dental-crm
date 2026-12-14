@@ -5,7 +5,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
+import { createAnesthesiaLogApi } from "../../services/anesthesiaApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
 	DENTAL_ANESTHETICS,
@@ -311,19 +311,7 @@ export async function persistAnesthesiaLog(params: PersistAnesthesiaLogParams): 
 	};
 
 	try {
-		const endpoint = params.patientId ? `/api/anesthesia/patients/${params.patientId}/logs` : "/api/anesthesia/logs";
-		const res = await fetch(endpoint, {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": idempotencyKey,
-			}),
-			credentials: "include",
-			body: JSON.stringify(payload),
-		});
-		if (!res.ok) {
-			clientLogger.warn("[anesthesia] Log persist returned non-OK status", { status: res.status }, { module: "anesthesiaEngine" });
-		}
+		await createAnesthesiaLogApi(params.patientId, payload, { idempotencyKey });
 	} catch (err) {
 		clientLogger.warn("[anesthesia] Log persist fallback", err, { module: "anesthesiaEngine" });
 	}

@@ -4,7 +4,7 @@ import type { VisitDiaryEntry043, FdiToothRecord, ToothSurface } from "../../emr
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import { useVisitCompletion, assembleVisitStoreCompletedServices } from "../useVisitCompletion";
 import type { ClinicalEstimateItem } from "../clinicalVisitWorkflow";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { createVisitAppointmentApi } from "../../../services/visitApi";
 import { showToast } from "../../GlobalToast";
 import { logger } from "../../../utils/logger";
 import {
@@ -307,12 +307,11 @@ export function useVisitSummaryModalState(
 
 	const handleSaveNextStageAppointment = async (_appointmentId: string, draft: Partial<Appointment>) => {
 		try {
-			const res = await fetch("/api/appointments", {
-				method: "POST",
-				headers: appLogic?.auth?.scheduleMutationHeaders
-					? appLogic.auth.scheduleMutationHeaders({ "Content-Type": "application/json" })
-					: getDenteAuthHeaders({ "Content-Type": "application/json" }),
-				body: JSON.stringify({
+			const customHeaders = appLogic?.auth?.scheduleMutationHeaders
+				? appLogic.auth.scheduleMutationHeaders({ "Content-Type": "application/json" })
+				: undefined;
+			const created = await createVisitAppointmentApi(
+				{
 					patientId: draft.patientId,
 					doctorUserId: draft.doctorUserId,
 					assistantUserId: draft.assistantUserId,
@@ -323,20 +322,20 @@ export function useVisitSummaryModalState(
 					reason: draft.reason,
 					comment: draft.comment,
 					clientMutationId: `next-visit-${Date.now()}`,
-				}),
-			});
-			if (!res.ok) {
-				showToast("Не удалось записать пациента на прием", "error");
-				return false;
-			}
-			const nextDash = await res.json();
-			if (appLogic?.setDashboard) appLogic.setDashboard(nextDash);
+				},
+				customHeaders ? { headers: customHeaders } : undefined,
+			);
+			const nextDash =
+				created && typeof created === "object" && "dashboard" in created
+					? (created as { dashboard?: Parameters<NonNullable<AppLogicContextType["setDashboard"]>>[0] }).dashboard
+					: undefined;
+			if (appLogic?.setDashboard && nextDash) appLogic.setDashboard(nextDash);
 			showToast("Пациент успешно записан на следующий этап!", "success", 4000);
 			setIsNextStageModalOpen(false);
 			return true;
 		} catch (err) {
 			logger.error("[VisitSummaryModal] Ошибка сохранения записи на прием:", err);
-			showToast("Ошибка сохранения записи", "error");
+			showToast("Не удалось записать пациента на прием", "error");
 			return false;
 		}
 	};

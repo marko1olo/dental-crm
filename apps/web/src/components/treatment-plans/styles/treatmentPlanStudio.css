@@ -296,23 +296,23 @@
 .tp-studio-footer {
 	position: relative;
 	z-index: 10;
+	width: 100%;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	flex-wrap: wrap;
 	gap: 0.75rem;
-	padding: 0.75rem 1rem;
-	padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-	background: var(--paper, #ffffff);
+	padding: 0;
+	background: transparent;
 	color: var(--ink, #0f172a);
-	border-top: 1px solid var(--line, #e2e8f0);
+	border-top: none;
 	flex-shrink: 0;
 	box-sizing: border-box;
 }
 
 @media (min-width: 640px) {
 	.tp-studio-footer {
-		padding: 0.75rem 1.5rem;
+		padding: 0;
 	}
 }
 
@@ -357,3 +357,28 @@
 /* ==========================================================================
    7. ПЕЧАТЬ ПЛАНА ЛЕЧЕНИЯ А4 (A4 print stylesheet)
    ========================================================================== */
+@media print {
+	body:has(> .dente-modal-backdrop [data-paper-sheet]) > *:not(.dente-modal-backdrop:has([data-paper-sheet])) {
+		display: none;
+	}
+	.dente-modal-backdrop:has([data-paper-sheet]) {
+		position: static;
+		inset: auto;
+		background: #ffffff;
+		padding: 0;
+		display: block;
+		overflow: visible;
+	}
+	.dente-modal-backdrop:has([data-paper-sheet]) > .dente-modal-surface {
+		max-width: none;
+		max-height: none;
+		border: none;
+		box-shadow: none;
+		border-radius: 0;
+		overflow: visible;
+	}
+	.dente-modal-backdrop:has([data-paper-sheet]) > .dente-modal-surface > :first-child,
+	.dente-modal-backdrop:has([data-paper-sheet]) > .dente-modal-surface > :nth-child(2) {
+		display: none;
+	}
+}
