@@ -382,6 +382,23 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   .copilot-text-input { height: 48px; min-height: 48px; font-size: 13px; }
   .copilot-tab-btn { min-height: 48px; padding: 10px 4px; font-size: 13px; }
   .copilot-action-item-btn { height: 48px; min-height: 48px; font-size: 13px; }
+  .copilot-studio-panel .copilot-back-btn.dente-ui-btn { min-height: 46px; height: 46px; }
+  .copilot-studio-panel .dente-segmented-bar [role="tab"] { min-height: 46px; }
+  .copilot-studio-panel .copilot-mode-segmented [role="tab"] { min-height: 46px; height: 46px; }
+}
+
+html.mobile-touch-shell .copilot-studio-panel .copilot-back-btn.dente-ui-btn {
+  min-height: 46px;
+  height: 46px;
+}
+
+html.mobile-touch-shell .copilot-studio-panel .dente-segmented-bar [role="tab"] {
+  min-height: 46px;
+}
+
+html.mobile-touch-shell .copilot-studio-panel .copilot-mode-segmented [role="tab"] {
+  min-height: 46px;
+  height: 46px;
 }
 
 @keyframes pulse {

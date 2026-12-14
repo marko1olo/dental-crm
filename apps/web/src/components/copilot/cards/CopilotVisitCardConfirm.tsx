@@ -13,7 +13,7 @@ import type { CopilotSoapDiaryCardProps } from "./types";
 import { useVisitStore } from "../../../store/visitStore";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteTextarea } from "../../ui/index.js";
 
 export interface CopilotVisitCardConfirmProps extends CopilotSoapDiaryCardProps {
   onEditToggle?: (isEditing: boolean) => void;
@@ -126,12 +126,13 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
         </div>
       </div>
 
-      {/* Поля дневника приёма (SOAP) */}
+      {/* Поля дневника приёма */}
       <div className="copilot-043-grid">
         <div className="copilot-043-field">
           <span className="copilot-043-field-label">Жалобы:</span>
           {isEditing ? (
-            <textarea
+            <DenteTextarea
+              aria-label="Жалобы"
               className="copilot-043-textarea"
               value={formData.complaints || formData.complaint || ""}
               onChange={(e) => handleFieldChange("complaints", e.target.value)}
@@ -145,7 +146,8 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
         <div className="copilot-043-field">
           <span className="copilot-043-field-label">Анамнез заболевания:</span>
           {isEditing ? (
-            <textarea
+            <DenteTextarea
+              aria-label="Анамнез заболевания"
               className="copilot-043-textarea"
               value={formData.anamnesis || ""}
               onChange={(e) => handleFieldChange("anamnesis", e.target.value)}
@@ -159,7 +161,8 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
         <div className="copilot-043-field">
           <span className="copilot-043-field-label">Объективный статус:</span>
           {isEditing ? (
-            <textarea
+            <DenteTextarea
+              aria-label="Объективный статус"
               className="copilot-043-textarea"
               value={formData.objectiveStatus || formData.objective || ""}
               onChange={(e) => handleFieldChange("objectiveStatus", e.target.value)}
@@ -173,7 +176,8 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
         <div className="copilot-043-field">
           <span className="copilot-043-field-label">Лечение и манипуляции:</span>
           {isEditing ? (
-            <textarea
+            <DenteTextarea
+              aria-label="Лечение и манипуляции"
               className="copilot-043-textarea"
               value={formData.treatmentPlan || formData.treatment || ""}
               onChange={(e) => handleFieldChange("treatmentPlan", e.target.value)}

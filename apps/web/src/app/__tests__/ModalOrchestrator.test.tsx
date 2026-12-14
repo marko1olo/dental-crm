@@ -250,4 +250,53 @@ describe("ModalOrchestrator & clinicEventBus Behavioral Suite (Wave F1-B)", () =
 		);
 		assert.ok(docsHtml.includes("Открытие модуля"));
 	});
+
+	it("7. syncFromLocation closes active studio overlay and bumps draftResetNonce when leaving studio routes (#copilot -> #warehouse/#marketing/#portal) without wiping URL or inline modals on same route", () => {
+		const prevWindow = (globalThis as { window?: unknown }).window;
+		const mockLoc = { pathname: "/", search: "", hash: "#copilot", href: "http://127.0.0.1:5173/#copilot" };
+		(globalThis as { window: unknown }).window = {
+			location: mockLoc,
+			history: {
+				replaceState: () => {
+					throw new Error("syncFromLocation close must not overwrite new URL via replaceState");
+				},
+			},
+		};
+
+		try {
+			const store = useModalOrchestratorStore.getState();
+			store.syncFromLocation();
+			assert.equal(useModalOrchestratorStore.getState().active?.kind, "copilot");
+
+			for (const nonStudioHash of ["#warehouse", "#lab", "#scanner", "#communications", "#analytics", "#marketing", "#/portal/cabinet/org-1"]) {
+				mockLoc.hash = "#copilot";
+				mockLoc.href = "http://127.0.0.1:5173/#copilot";
+				useModalOrchestratorStore.getState().syncFromLocation();
+				assert.equal(useModalOrchestratorStore.getState().active?.kind, "copilot");
+				const nonceBefore = useModalOrchestratorStore.getState().draftResetNonce;
+
+				mockLoc.hash = nonStudioHash;
+				mockLoc.href = `http://127.0.0.1:5173/${nonStudioHash}`;
+				useModalOrchestratorStore.getState().syncFromLocation();
+				assert.equal(useModalOrchestratorStore.getState().active, null, `Studio overlay must close on ${nonStudioHash}`);
+				assert.equal(useModalOrchestratorStore.getState().draftResetNonce, nonceBefore + 1);
+				assert.equal(mockLoc.hash, nonStudioHash);
+			}
+
+			// Programmatic inline modal opened on #schedule stays open if location did not change
+			mockLoc.hash = "#schedule";
+			mockLoc.href = "http://127.0.0.1:5173/#schedule";
+			useModalOrchestratorStore.getState().open({ kind: "cashbox" });
+			useModalOrchestratorStore.getState().syncFromLocation();
+			assert.equal(useModalOrchestratorStore.getState().active?.kind, "cashbox");
+
+			// Navigating away from #schedule to #marketing closes even the programmatic modal
+			mockLoc.hash = "#marketing";
+			mockLoc.href = "http://127.0.0.1:5173/#marketing";
+			useModalOrchestratorStore.getState().syncFromLocation();
+			assert.equal(useModalOrchestratorStore.getState().active, null);
+		} finally {
+			(globalThis as { window?: unknown }).window = prevWindow;
+		}
+	});
 });

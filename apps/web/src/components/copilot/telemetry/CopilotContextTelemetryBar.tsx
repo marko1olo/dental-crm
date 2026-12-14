@@ -114,17 +114,21 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 					{activeDoctor}
 				</span>
 			)}
-			<span className="hidden sm:inline text-[var(--line)] shrink-0 select-none">•</span>
-			<div
-				className={[
-					"flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)]",
-					"border border-[var(--line)] text-xs font-semibold text-[var(--ink)] shrink-0 ml-auto sm:ml-0",
-				].join(" ")}
-				title="Клинический ассистент"
-			>
-				<Sparkles size={11} className="text-[var(--primary)] shrink-0" />
-				<span>{modelLabel}</span>
-			</div>
+			{!compact && (
+				<>
+					<span className="hidden sm:inline text-[var(--line)] shrink-0 select-none">•</span>
+					<div
+						className={[
+							"flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)]",
+							"border border-[var(--line)] text-xs font-semibold text-[var(--ink)] shrink-0 ml-auto sm:ml-0",
+						].join(" ")}
+						title="Клинический ассистент"
+					>
+						<Sparkles size={11} className="text-[var(--primary)] shrink-0" />
+						<span>{modelLabel}</span>
+					</div>
+				</>
+			)}
 			{!compact && (
 				<>
 					<span className="text-[var(--line)] shrink-0 select-none">•</span>

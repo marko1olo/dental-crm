@@ -6,9 +6,9 @@
  */
 
 import React from "react";
-import { Command, HardDrive, Mic, Radio, Shield, Volume2 } from "lucide-react";
+import { Command, Mic, Radio, Shield, Volume2 } from "lucide-react";
 import type { SpeechEngine, WebSpeechSensitivity } from "../../../store/copilotStore";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../../ui/index.js";
 
 export interface CopilotSettingsVoicePrivacyTabProps {
 	speechEngine?: SpeechEngine;
@@ -40,8 +40,6 @@ export function CopilotSettingsVoicePrivacyTab({
 	setAutoMic,
 	globalDictationHotkey = "F9",
 	setGlobalHotkey,
-	localDropzonePath = "C:\\Radiology\\Export",
-	setLocalDropzonePath,
 }: CopilotSettingsVoicePrivacyTabProps) {
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-voice-privacy-tab">
@@ -50,22 +48,22 @@ export function CopilotSettingsVoicePrivacyTab({
 				<div>
 					<div className="font-bold text-[var(--ink)]">Голосовое управление и безопасность данных</div>
 					<p className="text-[11px] text-[var(--muted)] leading-relaxed">
-						Распознавание речи у кресла пациента, локальная фильтрация шума и обезличивание медицинских данных.
+						Распознавание речи у кресла пациента, подавление шума кабинета и защита персональных данных.
 					</p>
 				</div>
 			</div>
 
 			{setSpeechEngine && (
 				<section className="space-y-1.5">
-					<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<Radio size={14} className="text-[var(--primary)]" />
-						<span>Движок распознавания речи</span>
-					</label>
+						<span>Режим распознавания речи</span>
+					</span>
 					<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
 						{[
 							{ id: "gemini_live" as SpeechEngine, label: "Потоковая диктовка", note: "Распознавание в реальном времени" },
 							{ id: "whisper" as SpeechEngine, label: "Медицинская диктовка", note: "Клинический словарь терминов" },
-							{ id: "web_speech" as SpeechEngine, label: "Встроенная диктовка", note: "Локальный резерв браузера" },
+							{ id: "web_speech" as SpeechEngine, label: "Встроенная диктовка", note: "Резервный режим устройства" },
 						].map((item) => (
 							<DenteButton
 								key={item.id}
@@ -89,90 +87,80 @@ export function CopilotSettingsVoicePrivacyTab({
 			)}
 
 			<section className="space-y-1.5">
-				<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 					<Volume2 size={14} className="text-[var(--primary)]" />
 					<span>Чувствительность распознавания речи</span>
-				</label>
-				<select
+				</span>
+				<DenteSelect
+					ariaLabel="Чувствительность распознавания речи"
 					value={webSpeechSensitivity}
-					onChange={(e) => setSpeechSensitivity(e.target.value as WebSpeechSensitivity)}
-					className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--primary)]"
-				>
-					<option value="high">Высокая (у изголовья кресла, тихая диктовка)</option>
-					<option value="normal">Стандартная (сбалансированная фильтрация шума)</option>
-					<option value="low">Умеренная (подавление шума слюноотсоса и компрессора)</option>
-				</select>
+					onChange={(val) => setSpeechSensitivity(val as WebSpeechSensitivity)}
+					options={[
+						{ value: "high", label: "Высокая (у изголовья кресла, тихая диктовка)" },
+						{ value: "normal", label: "Стандартная (сбалансированная фильтрация шума)" },
+						{ value: "low", label: "Умеренная (подавление шума слюноотсоса и компрессора)" },
+					]}
+				/>
 			</section>
 
 			{setGlobalHotkey && (
 				<section className="space-y-1.5">
-					<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<Command size={14} className="text-[var(--primary)]" />
 						<span>Горячая клавиша быстрой диктовки</span>
-					</label>
-					<div className="flex gap-2">
-						<input
+					</span>
+					<div className="flex flex-wrap items-center gap-2">
+						<DenteInput
 							type="text"
 							value={globalDictationHotkey}
 							onChange={(e) => setGlobalHotkey(e.target.value)}
 							placeholder="F9"
-							className="w-32 h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs focus:ring-1 focus:ring-[var(--primary)]"
+							aria-label="Горячая клавиша быстрой диктовки"
+							containerClassName="w-32 shrink-0"
+							className="font-mono text-xs"
 						/>
-						<span className="text-[10px] text-[var(--muted)] self-center">Нажатие {globalDictationHotkey || "F9"} мгновенно активирует микрофон</span>
+						<span className="text-[11px] text-[var(--muted)]">
+							{`Нажатие ${globalDictationHotkey || "F9"} мгновенно включает микрофон`}
+						</span>
 					</div>
 				</section>
 			)}
 
-			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<HardDrive size={14} className="text-[var(--primary)]" />
-						<span>Папка снимков и КЛКТ на ПК (DICOM Dropzone)</span>
-					</label>
-					<span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)]">
-						Только приложение для ПК
-					</span>
-				</div>
-				<input
-					type="text" value={localDropzonePath} onChange={(e) => setLocalDropzonePath?.(e.target.value)}
-					placeholder="C:\Radiology\Export" data-testid="copilot-dropzone-path-input"
-					className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs"
+			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+				<DenteCheckbox
+					checked={autoSaveDrafts}
+					onCheckedChange={setAutoSaveDrafts}
+					label="Автосохранение черновиков дневников приёма"
+					description="Сохраняет набранный врачом текст при переключении вкладок."
 				/>
-				<div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--muted)]">
-					<span>Быстрые пути:</span>
-					<DenteButton variant="ghost" size="sm" onClick={() => setLocalDropzonePath?.("C:\\Radiology\\Export")} className="h-auto px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline">C:\Radiology\Export</DenteButton>
-					<span>•</span>
-					<DenteButton variant="ghost" size="sm" onClick={() => setLocalDropzonePath?.("C:\\Planmeca\\Romexis\\Export")} className="h-auto px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline">Romexis</DenteButton>
-					<span>•</span>
-					<DenteButton variant="ghost" size="sm" onClick={() => setLocalDropzonePath?.("C:\\Vatech\\Ez3D\\Export")} className="h-auto px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline">Ez3D</DenteButton>
-				</div>
-				<p className="text-[10px] text-[var(--muted)] m-0">
-					Локальный автоимпорт КЛКТ доступен в десктопном приложении; в браузере используется ручная загрузка файлов.
-				</p>
 			</section>
 
-			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-semibold text-[var(--ink)]">
-					<input type="checkbox" checked={autoSaveDrafts} onChange={(e) => setAutoSaveDrafts(e.target.checked)} className="rounded text-[var(--primary)]" />
-					<span>Автосохранение черновиков дневников приёма</span>
-				</label>
-				<p className="text-[10px] text-[var(--muted)] pl-5 m-0">Сохраняет набранный врачом текст при переключении вкладок.</p>
+			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+				<DenteCheckbox
+					checked={maskPhiData}
+					onCheckedChange={setMaskPhiData}
+					label={
+						<span className="inline-flex items-center gap-1.5">
+							<Shield size={13} className="text-[var(--primary)] shrink-0" />
+							<span>Защита персональных данных пациента</span>
+						</span>
+					}
+					description="ФИО и телефоны заменяются обезличенным кодом перед отправкой."
+				/>
 			</section>
 
-			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-semibold text-[var(--ink)]">
-					<input type="checkbox" checked={maskPhiData} onChange={(e) => setMaskPhiData(e.target.checked)} className="rounded text-[var(--primary)]" />
-					<span className="flex items-center gap-1.5"><Shield size={13} className="text-[var(--primary)]" /><span>Защита персональных данных пациента (Маскирование PHI)</span></span>
-				</label>
-				<p className="text-[10px] text-[var(--muted)] pl-5 m-0">ФИО и телефоны заменяются псевдонимами перед передачей данных.</p>
-			</section>
-
-			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-semibold text-[var(--ink)]">
-					<input type="checkbox" checked={autoMicOnAppointmentOpen} onChange={(e) => setAutoMic(e.target.checked)} className="rounded text-[var(--primary)]" />
-					<span className="flex items-center gap-1.5"><Mic size={13} className="text-[var(--primary)]" /><span>Автоматический переход к микрофону в карте приёма</span></span>
-				</label>
-				<p className="text-[10px] text-[var(--muted)] pl-5 m-0">Сразу активирует голосовое стенографирование при переходе врача в активный визит.</p>
+			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+				<DenteCheckbox
+					checked={autoMicOnAppointmentOpen}
+					onCheckedChange={setAutoMic}
+					label={
+						<span className="inline-flex items-center gap-1.5">
+							<Mic size={13} className="text-[var(--primary)] shrink-0" />
+							<span>Автоматический старт микрофона в карте приёма</span>
+						</span>
+					}
+					description="Сразу включает голосовую диктовку при переходе врача в активный приём."
+				/>
 			</section>
 		</div>
 	);

@@ -1,6 +1,6 @@
 import React from "react";
 import { Mic, MicOff, Send } from "lucide-react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 
 export interface ChairsideHUDComposerProps {
   promptInput: string;
@@ -18,12 +18,14 @@ export const ChairsideHUDComposer: React.FC<ChairsideHUDComposerProps> = ({
   onToggleVoice,
 }) => (
   <form onSubmit={onSubmit} className="chairside-hud-composer flex items-center gap-2 pt-1">
-    <input
+    <DenteInput
       type="text"
       value={promptInput}
       onChange={(e) => onPromptInputChange(e.target.value)}
       placeholder="Команда ассистенту..."
-      className="input-chairside-prompt flex-1 h-9 max-sm:min-h-[44px] max-sm:h-11 px-3 text-sm rounded-lg max-sm:rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+      aria-label="Команда ассистенту"
+      containerClassName="flex-1 min-w-0"
+      className="input-chairside-prompt bg-[var(--paper)]"
     />
     <DenteButton
       type="button"

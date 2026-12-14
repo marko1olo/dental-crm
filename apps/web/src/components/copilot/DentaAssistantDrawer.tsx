@@ -518,13 +518,13 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         className={
           isSecretSheetOpen
             ? "hidden"
-            : "copilot-studio-overlay fixed inset-0 z-[100] flex justify-end max-md:items-end pointer-events-auto"
+            : "copilot-studio-overlay z-[100] flex justify-end max-md:items-end pointer-events-auto"
         }
         aria-hidden={isSecretSheetOpen || undefined}
         data-testid="chairside-copilot-studio-root"
       >
       <div
-        className="copilot-studio-backdrop fixed inset-0 bg-black/45 transition-opacity"
+        className="copilot-studio-backdrop bg-black/45 transition-opacity"
         onClick={handleClose}
         aria-hidden="true"
         data-testid="copilot-host-backdrop"
@@ -544,6 +544,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         <CopilotStudioHeaderAndTabs
           ctxSnapshot={ctxSnapshot}
           activeTab={activeTab}
+          hideNavigationTabs={isSettingsOpen || isHistoryOpen}
           setActiveTab={(tab) => {
             setSettingsOpen(false);
             setHistoryOpen(false);

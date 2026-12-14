@@ -10,7 +10,7 @@ import { CanvasWaveform } from "../../audio/CanvasWaveform";
 import type { SpeechGatewayHealthSummary } from "../../../hooks/useUnifiedDictation";
 import type { UnifiedAudioMode } from "../../../services/voice/UnifiedAudioClient";
 import type { CopilotChatMessage } from "./copilotStudioHelpers";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 
 export interface CopilotVoiceDockProps {
   messages: CopilotChatMessage[];
@@ -153,7 +153,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             ) : null}
           </DenteButton>
 
-          <input
+          <DenteInput
             type="text"
             value={inputText}
             onChange={(e) => onInputChange(e.target.value)}
@@ -164,11 +164,9 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
               }
             }}
             placeholder="Запрос или диктовка..."
-            className={[
-              "copilot-text-input flex-1 h-11 min-h-[44px] px-3.5 rounded-xl",
-              "border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)]",
-              "placeholder:text-[var(--muted)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]",
-            ].join(" ")}
+            aria-label="Запрос ассистенту"
+            containerClassName="flex-1 min-w-0"
+            className="copilot-text-input h-11 min-h-[44px] rounded-xl text-xs"
           />
 
           <DenteButton

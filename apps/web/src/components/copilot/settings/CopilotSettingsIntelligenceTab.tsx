@@ -6,181 +6,77 @@
  */
 
 import React from "react";
-import { Brain, Cpu, Layers, Sparkles, Zap } from "lucide-react";
+import { Brain } from "lucide-react";
 import type { AiProvider, AiSpeedMode, ModelRoutingMode } from "../../../store/copilotStore";
-import { CopilotSettingsModelRouting } from "./CopilotSettingsModelRouting";
-import { DenteButton } from "../../ui/index.js";
+import { DenteCheckbox, DenteSegmented } from "../../ui/index.js";
 
 export interface CopilotSettingsIntelligenceTabProps {
-	modelRoutingMode: ModelRoutingMode;
-	setModelRoutingMode: (mode: ModelRoutingMode) => void;
-	byokProvider: AiProvider;
-	setByokProvider: (p: AiProvider) => void;
-	byokApiKey: string;
-	setByokApiKey: (k: string) => void;
-	byokModel: string;
-	setByokModel: (m: string) => void;
+	modelRoutingMode?: ModelRoutingMode | undefined;
+	setModelRoutingMode?: ((mode: ModelRoutingMode) => void) | undefined;
+	byokProvider?: AiProvider | undefined;
+	setByokProvider?: ((p: AiProvider) => void) | undefined;
+	byokApiKey?: string | undefined;
+	setByokApiKey?: ((k: string) => void) | undefined;
+	byokModel?: string | undefined;
+	setByokModel?: ((m: string) => void) | undefined;
 	speedMode: AiSpeedMode;
 	setSpeedMode: (mode: AiSpeedMode) => void;
 	showThinkingProcess: boolean;
 	setShowThinkingProcess: (val: boolean) => void;
-	showTypingAnimation?: boolean;
-	setShowTypingAnimation?: (val: boolean) => void;
-	temperature: number;
-	setTemperature: (val: number) => void;
-	contextLimitTokens?: number;
-	setContextLimitTokens?: (val: number) => void;
+	showTypingAnimation?: boolean | undefined;
+	setShowTypingAnimation?: ((val: boolean) => void) | undefined;
+	temperature?: number | undefined;
+	setTemperature?: ((val: number) => void) | undefined;
+	contextLimitTokens?: number | undefined;
+	setContextLimitTokens?: ((val: number) => void) | undefined;
 }
 
 export function CopilotSettingsIntelligenceTab({
-	modelRoutingMode,
-	setModelRoutingMode,
-	byokProvider,
-	setByokProvider,
-	byokApiKey,
-	setByokApiKey,
-	byokModel,
-	setByokModel,
 	speedMode,
 	setSpeedMode,
 	showThinkingProcess,
 	setShowThinkingProcess,
 	showTypingAnimation = true,
 	setShowTypingAnimation,
-	temperature,
-	setTemperature,
-	contextLimitTokens = 32768,
-	setContextLimitTokens,
 }: CopilotSettingsIntelligenceTabProps) {
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-intelligence-tab" data-legacy-tab="copilot-settings-general-tab">
-			<CopilotSettingsModelRouting
-				modelRoutingMode={modelRoutingMode}
-				setModelRoutingMode={setModelRoutingMode}
-				byokProvider={byokProvider}
-				setByokProvider={setByokProvider}
-				byokApiKey={byokApiKey}
-				setByokApiKey={setByokApiKey}
-				byokModel={byokModel}
-				setByokModel={setByokModel}
-			/>
-
-			{/* Режим скорости и консилиума: Chairside Flash (<300 мс) vs CoT Reasoning */}
-			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2.5">
-				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-					<div>
+			<section className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
+				<div className="space-y-2">
+					<div className="min-w-0">
 						<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 							<Brain size={14} className="text-[var(--primary)] shrink-0" />
-							<span>Режим клинического консилиума и скорость отклика</span>
+							<span>Глубина клинического ответа</span>
 						</span>
-						<p className="text-[10px] text-[var(--muted)]">Быстрый отклик у кресла или глубокий клинический разбор</p>
+						<p className="text-xs text-[var(--muted)] m-0 mt-0.5">
+							Быстрая подсказка у кресла или подробный разбор клинического случая
+						</p>
 					</div>
-					<div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] w-full sm:w-auto shrink-0">
-						<DenteButton
-							type="button"
-							variant={speedMode === "turbo" ? "secondary" : "ghost"}
-							size="sm"
-							onClick={() => setSpeedMode("turbo")}
-							className={speedMode === "turbo" ? "font-semibold" : "text-[var(--muted)]"}
-							title="Быстрый отклик у кресла"
-						>
-							Быстрый режим
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant={speedMode === "deep_reasoning" ? "secondary" : "ghost"}
-							size="sm"
-							onClick={() => setSpeedMode("deep_reasoning")}
-							className={speedMode === "deep_reasoning" ? "font-semibold" : "text-[var(--muted)]"}
-							title="Глубокий клинический разбор"
-						>
-							Консилиум
-						</DenteButton>
-					</div>
-				</div>
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-medium text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={showThinkingProcess}
-						onChange={(e) => setShowThinkingProcess(e.target.checked)}
-						className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
+					<DenteSegmented<AiSpeedMode>
+						value={speedMode}
+						onChange={setSpeedMode}
+						fullWidth
+						ariaLabel="Глубина клинического ответа"
+						options={[
+							{ value: "turbo", label: "Быстрый режим" },
+							{ value: "deep_reasoning", label: "Консилиум" },
+						]}
 					/>
-					<span>Показывать ход рассуждений при формировании ответа</span>
-				</label>
-				{setShowTypingAnimation && (
-					<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-medium text-[var(--ink)]">
-						<input
-							type="checkbox"
-							checked={showTypingAnimation}
-							onChange={(e) => setShowTypingAnimation(e.target.checked)}
-							className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
-						/>
-						<span>Анимация набора текста (печатания) и фаз размышлений в реальном времени</span>
-					</label>
-				)}
-			</section>
-
-			{/* Лимиты контекстного окна (Мандат 8ab & Token Budget Law) */}
-			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
-					<div className="flex items-center justify-between">
-						<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-							<Layers size={14} className="text-[var(--primary)]" />
-							<span>Лимит контекстного окна (Token Budget)</span>
-						</span>
-						<span className="text-xs text-[var(--primary)] font-semibold">
-							{contextLimitTokens <= 8192 ? "8k (Быстрый)" : contextLimitTokens <= 32768 ? "32k" : "128k"}
-						</span>
-					</div>
-					<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-						{[
-							{ val: 8192, label: "8k", sub: "Быстрый Chairside" },
-							{ val: 32768, label: "32k", sub: "Стандарт визита" },
-							{ val: 131072, label: "128k", sub: "Архив и КЛКТ 3D" },
-						].map((tier) => (
-							<DenteButton
-								key={tier.val}
-								variant={contextLimitTokens === tier.val ? "secondary" : "ghost"}
-								onClick={() => setContextLimitTokens?.(tier.val)}
-								className={`h-auto p-2 rounded-lg border text-left justify-start ${
-									contextLimitTokens === tier.val
-										? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] shadow-xs font-bold"
-										: "border-[var(--line)] bg-[var(--paper)]/50 text-[var(--muted)] hover:text-[var(--ink)]"
-								}`}
-							>
-								<div className="w-full flex sm:flex-col items-center sm:items-start justify-between sm:justify-start gap-1">
-									<div className="text-xs font-semibold">{tier.label}</div>
-									<div className="text-xs text-[var(--muted)] font-normal">{tier.sub}</div>
-								</div>
-							</DenteButton>
-						))}
-					</div>
-			</section>
-
-			{/* Температура и клиническая строгость инференса */}
-			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
-				<div className="flex items-center justify-between">
-					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Sparkles size={14} className="text-[var(--primary)]" />
-						<span>{`Клиническая строгость ответа (Температура: ${temperature})`}</span>
-					</span>
-					<span className="text-[10px] text-[var(--primary)] font-semibold">
-						{temperature <= 0.1 ? "Строгий EBM протокол" : temperature <= 0.3 ? "Оптимальный баланс" : "Клинический синтез"}
-					</span>
 				</div>
-				<input
-					type="range"
-					min={0}
-					max={0.7}
-					step={0.1}
-					value={temperature}
-					onChange={(e) => setTemperature(parseFloat(e.target.value))}
-					className="w-full accent-[var(--primary)] cursor-pointer"
+
+				<DenteCheckbox
+					checked={showThinkingProcess}
+					onCheckedChange={setShowThinkingProcess}
+					label="Показывать ход клинических рассуждений"
 				/>
-				<div className="flex justify-between text-[10px] text-[var(--muted)]">
-					<span>0.0 (Строгий регламент)</span>
-					<span>0.2 (Рекомендуемый)</span>
-					<span>0.7 (Творческий поиск)</span>
-				</div>
+
+				{setShowTypingAnimation && (
+					<DenteCheckbox
+						checked={showTypingAnimation}
+						onCheckedChange={setShowTypingAnimation}
+						label="Плавный вывод текста ответа в реальном времени"
+					/>
+				)}
 			</section>
 		</div>
 	);

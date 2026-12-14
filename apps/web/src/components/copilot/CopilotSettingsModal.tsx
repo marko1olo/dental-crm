@@ -6,19 +6,13 @@
  */
 
 import React, { useState } from "react";
-import {
-	Brain, Globe, Mic, Monitor, ShieldCheck, Sliders, Smartphone,
-	Sparkles, Stethoscope, Table, X
-} from "lucide-react";
+import { ArrowLeft, HardDrive, Mic, Sliders } from "lucide-react";
 import {
 	useCopilotStore,
-	type AiProvider,
 	type AiSpeedMode,
 	type AiTrustLevel,
 	type ClinicalSpecialization,
-	type CopilotRuntimeEnvironment,
 	type DiaryTemplate,
-	type ModelRoutingMode,
 	type SpeechEngine,
 	type WebSpeechSensitivity,
 } from "../../store/copilotStore";
@@ -27,10 +21,7 @@ import { CopilotSettingsIntelligenceTab } from "./settings/CopilotSettingsIntell
 import { CopilotSettingsTrustTab } from "./settings/CopilotSettingsTrustTab";
 import { CopilotSettingsPersonaTab } from "./settings/CopilotSettingsPersonaTab";
 import { CopilotSettingsVoicePrivacyTab } from "./settings/CopilotSettingsVoicePrivacyTab";
-import { CopilotSettingsMemoryTab } from "./settings/CopilotSettingsMemoryTab";
-import { CopilotSettingsCapabilitiesTable } from "./settings/CopilotSettingsCapabilitiesTable";
-import { MODERN_BYOK_MODELS } from "./settings/CopilotSettingsModelRouting";
-import { DenteButton } from "../ui/index.js";
+import { DenteButton, DenteInput, DenteSegmented, ResponsiveModalSurface } from "../ui/index.js";
 
 export interface CopilotSettingsModalProps {
 	isOpen: boolean;
@@ -39,25 +30,17 @@ export interface CopilotSettingsModalProps {
 	onOpenMemoryTab?: () => void;
 }
 
-export type SettingsTab = "intelligence" | "trust" | "persona" | "voice_privacy" | "memory" | "matrix";
+export type SettingsTab = "style" | "voice" | "radiology";
 
-export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpenMemoryTab }: CopilotSettingsModalProps) {
+export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: CopilotSettingsModalProps) {
 	const settings = useCopilotStore((s) => s.settings);
-	const memoryCount = useCopilotStore((s) => s.memoryFacts.length);
 	const updateSettings = useCopilotStore((s) => s.updateSettings);
 
-	const [activeTab, setActiveTab] = useState<SettingsTab>("intelligence");
+	const [activeTab, setActiveTab] = useState<SettingsTab>("style");
 	const [trustLevel, setTrustLevelState] = useState<AiTrustLevel>(settings.trustLevel);
-	const [model, setModelState] = useState<string>(settings.model);
-	const [modelRoutingMode, setModelRoutingMode] = useState<ModelRoutingMode>(settings.modelRoutingMode || "server_managed");
-	const [byokProvider, setByokProvider] = useState<AiProvider>(settings.byokProvider || "gemini");
-	const [byokApiKey, setByokApiKey] = useState<string>(settings.byokApiKey || "");
-	const [byokModel, setByokModel] = useState<string>(settings.byokModel || "gemini-3.6-flash");
 	const [speedMode, setSpeedModeState] = useState<AiSpeedMode>(settings.speedMode);
 	const [showThinkingProcess, setShowThinkingState] = useState<boolean>(settings.showThinkingProcess);
 	const [showTypingAnimation, setShowTypingAnimation] = useState<boolean>(settings.showTypingAnimation ?? true);
-	const [temperature, setTemperatureState] = useState<number>(settings.temperature ?? 0.2);
-	const [contextLimitTokens, setContextLimitTokensState] = useState<number>(settings.contextLimitTokens ?? 32768);
 	const [clinicalSpecialization, setSpecState] = useState<ClinicalSpecialization>(settings.clinicalSpecialization);
 	const [diaryTemplate, setDiaryTemplateState] = useState<DiaryTemplate>(settings.diaryTemplate);
 	const [customDoctorInstructions, setCustomDoctorInstructions] = useState<string>(settings.customDoctorInstructions || "");
@@ -69,33 +52,20 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpen
 		autoApproveExternalSoftware: false,
 	});
 
-	// Голос и приватность (152-ФЗ)
 	const [speechEngine, setSpeechEngine] = useState<SpeechEngine>(settings.speechEngine || "gemini_live");
 	const [autoSaveDrafts, setAutoSaveDrafts] = useState<boolean>(settings.autoSaveDrafts);
 	const [webSpeechSensitivity, setSpeechSensitivity] = useState<WebSpeechSensitivity>(settings.webSpeechSensitivity || "normal");
 	const [maskPhiData, setMaskPhiData] = useState<boolean>(settings.maskPhiData ?? true);
 	const [autoMicOnAppointmentOpen, setAutoMic] = useState<boolean>(settings.autoMicOnAppointmentOpen ?? false);
 	const [globalDictationHotkey, setGlobalHotkey] = useState<string>(settings.globalDictationHotkey || "F9");
-
-	// Рабочая станция и сенсорная эргономика
 	const [localDropzonePath, setLocalDropzonePath] = useState<string>(settings.localDropzonePath || "C:\\Radiology\\Export");
-
-	const runtimeMode: CopilotRuntimeEnvironment = settings.runtimeMode;
-	const isChairside = runtimeMode === "chairside_tablet" || runtimeMode === "mobile_tablet";
 
 	React.useEffect(() => {
 		if (!isOpen) return;
 		setTrustLevelState(settings.trustLevel);
-		setModelState(settings.model);
-		setModelRoutingMode(settings.modelRoutingMode || "server_managed");
-		setByokProvider(settings.byokProvider || "gemini");
-		setByokApiKey(settings.byokApiKey || "");
-		setByokModel(settings.byokModel || "gemini-3.6-flash");
 		setSpeedModeState(settings.speedMode);
 		setShowThinkingState(settings.showThinkingProcess);
 		setShowTypingAnimation(settings.showTypingAnimation ?? true);
-		setTemperatureState(settings.temperature ?? 0.2);
-		setContextLimitTokensState(settings.contextLimitTokens ?? 32768);
 		setSpecState(settings.clinicalSpecialization);
 		setDiaryTemplateState(settings.diaryTemplate);
 		setCustomDoctorInstructions(settings.customDoctorInstructions || "");
@@ -116,31 +86,22 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpen
 	}, [isOpen, settings]);
 
 	React.useEffect(() => {
-		if (!isOpen) return;
+		if (!isOpen || !embedded) return;
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") onClose();
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen, onClose]);
+	}, [isOpen, embedded, onClose]);
 
 	if (!isOpen) return null;
 
 	const handleSave = () => {
-		const targetModel = MODERN_BYOK_MODELS.find((m) => m.id === (modelRoutingMode === "custom_byok" ? byokModel : model));
 		updateSettings({
 			trustLevel,
-			model: modelRoutingMode === "custom_byok" ? byokModel : "server_managed",
-			modelRoutingMode,
-			byokProvider,
-			byokApiKey,
-			byokModel,
-			provider: modelRoutingMode === "custom_byok" ? byokProvider : (targetModel?.provider || "gemini"),
 			speedMode,
 			showThinkingProcess,
 			showTypingAnimation,
-			temperature,
-			contextLimitTokens,
 			clinicalSpecialization,
 			diaryTemplate,
 			customDoctorInstructions,
@@ -156,179 +117,166 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpen
 			hapticFeedbackEnabled: settings.hapticFeedbackEnabled ?? true,
 			autoMicOnAppointmentOpen,
 		});
-		showToast("Настройки ИИ успешно сохранены", "success");
+		showToast("Настройки ассистента сохранены", "success");
 		onClose();
 	};
 
-	const modalPanel = (
-		<div
-			className={
-				embedded
-					? "flex-1 min-h-0 w-full flex flex-col bg-[var(--paper)] text-[var(--ink)] overflow-hidden"
-					: [
-							"relative z-10 w-full max-w-4xl max-h-[92vh] flex flex-col bg-[var(--paper)] text-[var(--ink)]",
-							"rounded-2xl max-md:rounded-b-none max-md:rounded-t-[24px] border border-[var(--line)] shadow-2xl overflow-hidden",
-						].join(" ")
-			}
-			data-testid="copilot-settings-modal"
-		>
-			{/* Apple HIG тактильный Drag Handle на мобильных экранах */}
-			{!embedded && (
-				<div className="md:hidden flex justify-center pt-2.5 pb-1 shrink-0">
-					<div className="w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
-				</div>
-			)}
+	const tabControl = (
+		<DenteSegmented<SettingsTab>
+			value={activeTab}
+			onChange={setActiveTab}
+			fullWidth
+			mobileLayout="grid2"
+			ariaLabel="Разделы настроек ассистента"
+			options={[
+				{ value: "style", label: "Стиль и ответы", icon: <Sliders size={13} className="shrink-0" /> },
+				{ value: "voice", label: "Голос и микрофон", icon: <Mic size={13} className="shrink-0" /> },
+				{ value: "radiology", label: "Папка КЛКТ на ПК", icon: <HardDrive size={13} className="shrink-0" /> },
+			]}
+		/>
+	);
 
-			{/* Шапка */}
-				<header className="px-5 py-3 border-b border-[var(--line)] flex items-center justify-between gap-3 shrink-0">
-					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] shrink-0">
-							<Sliders size={16} />
-						</div>
-						<div className="min-w-0">
-							<h3 className="text-sm font-bold text-[var(--ink)] truncate">Настройки ИИ и Копайлота</h3>
-							<p className="text-xs text-[var(--muted)] hidden sm:block truncate">Интеллект, уровни доверия, персона врача, голос и память</p>
-							<p className="text-xs text-[var(--muted)] sm:hidden">Интеллект, доверие и персона</p>
-						</div>
-					</div>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="md"
-						onClick={onClose}
-						aria-label="Закрыть"
-						leftIcon={<X size={16} />}
+	const tabBody = (
+		<div className="space-y-4 text-xs">
+			{activeTab === "style" && (
+				<>
+					<CopilotSettingsPersonaTab
+						clinicalSpecialization={clinicalSpecialization}
+						setClinicalSpecialization={setSpecState}
+						diaryTemplate={diaryTemplate}
+						setDiaryTemplate={setDiaryTemplateState}
+						customInstructions={customDoctorInstructions}
+						setCustomInstructions={setCustomDoctorInstructions}
 					/>
-				</header>
-
-				{/* Тихий индикатор обнаруженного устройства (без ручных селекторов) */}
-				<div className="px-5 py-2.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-xs shrink-0">
-					<div className="flex items-center gap-2">
-						<span className="text-[11px] text-[var(--muted)]">Обнаружено устройство:</span>
-						<span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]">
-							{runtimeMode === "desktop_native" ? (
-								<><Monitor size={13} className="text-[var(--primary)]" /><span>Рабочая станция ОС</span></>
-							) : runtimeMode === "android_capacitor" ? (
-								<><Smartphone size={13} className="text-[var(--primary)]" /><span>Android-приложение</span></>
-							) : runtimeMode === "mobile_tablet" ? (
-								<><Smartphone size={13} className="text-[var(--primary)]" /><span>Смартфон</span></>
-							) : isChairside ? (
-								<><Smartphone size={13} className="text-[var(--primary)]" /><span>Сенсорный планшет</span></>
-							) : (
-								<><Globe size={13} className="text-[var(--primary)]" /><span>Веб-браузер</span></>
-							)}
-						</span>
+					<CopilotSettingsIntelligenceTab
+						speedMode={speedMode}
+						setSpeedMode={setSpeedModeState}
+						showThinkingProcess={showThinkingProcess}
+						setShowThinkingProcess={setShowThinkingState}
+						showTypingAnimation={showTypingAnimation}
+						setShowTypingAnimation={setShowTypingAnimation}
+					/>
+					<CopilotSettingsTrustTab
+						trustLevel={trustLevel}
+						setTrustLevel={setTrustLevelState}
+						granularPermissions={granularPermissions}
+						setGranularPermissions={setGranularPermissions}
+					/>
+				</>
+			)}
+			{activeTab === "voice" && (
+				<CopilotSettingsVoicePrivacyTab
+					speechEngine={speechEngine}
+					setSpeechEngine={setSpeechEngine}
+					webSpeechSensitivity={webSpeechSensitivity}
+					setSpeechSensitivity={setSpeechSensitivity}
+					autoSaveDrafts={autoSaveDrafts}
+					setAutoSaveDrafts={setAutoSaveDrafts}
+					maskPhiData={maskPhiData}
+					setMaskPhiData={setMaskPhiData}
+					autoMicOnAppointmentOpen={autoMicOnAppointmentOpen}
+					setAutoMic={setAutoMic}
+					globalDictationHotkey={globalDictationHotkey}
+					setGlobalHotkey={setGlobalHotkey}
+				/>
+			)}
+			{activeTab === "radiology" && (
+				<section className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2.5" data-testid="copilot-settings-radiology-tab">
+					<div className="flex items-start gap-2.5">
+						<HardDrive size={16} className="text-[var(--primary)] shrink-0 mt-0.5" />
+						<div className="min-w-0">
+							<div className="font-bold text-[var(--ink)]">Папка снимков и КЛКТ на компьютере</div>
+							<p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
+								Укажите папку, куда томограф или визиограф сохраняет исследования в приложении для ПК. В веб-версии снимки загружаются вручную.
+							</p>
+						</div>
 					</div>
-					<span className="text-[10px] text-[var(--muted)] hidden sm:inline">Определяется автоматически</span>
-				</div>
-
-				{/* Логические навигационные вкладки настроек */}
-				<div className="flex sm:flex-wrap border-b border-[var(--line)] px-3 sm:px-5 gap-2 sm:gap-x-4 sm:gap-y-0.5 text-xs font-semibold shrink-0 overflow-x-auto sm:overflow-x-visible no-scrollbar snap-x bg-[var(--paper)]">
-					{[
-						{ id: "intelligence" as const, label: "Интеллект и модель", icon: <Brain size={14} className="shrink-0" /> },
-						{ id: "trust" as const, label: "Уровень доверия", icon: <ShieldCheck size={14} className="shrink-0" /> },
-						{ id: "persona" as const, label: "Профиль врача", icon: <Stethoscope size={14} className="shrink-0" /> },
-						{ id: "voice_privacy" as const, label: "Голос и приватность", icon: <Mic size={14} className="shrink-0" /> },
-						{ id: "memory" as const, label: `Память ИИ (${memoryCount})`, icon: <Sparkles size={14} className="shrink-0" /> },
-						{ id: "matrix" as const, label: "Матрица возможностей", icon: <Table size={14} className="shrink-0" /> },
-					].map((tab) => (
-						<DenteButton
-							key={tab.id}
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => setActiveTab(tab.id)}
-							className={`rounded-none border-b-2 px-1 shrink-0 snap-start ${
-								activeTab === tab.id
-									? "border-b-[var(--primary)] text-[var(--primary)] font-bold"
-									: "border-b-transparent text-[var(--muted)] hover:text-[var(--ink)]"
-							}`}
-							leftIcon={tab.icon}
-						>
-							{tab.label}
+					<DenteInput
+						type="text"
+						value={localDropzonePath}
+						onChange={(e) => setLocalDropzonePath(e.target.value)}
+						placeholder="C:\Radiology\Export"
+						data-testid="copilot-dropzone-path-input"
+						aria-label="Путь к папке снимков и КЛКТ"
+						className="font-mono text-xs"
+					/>
+					<div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--muted)]">
+						<span>Быстрые пути:</span>
+						<DenteButton variant="secondary" size="sm" onClick={() => setLocalDropzonePath("C:\\Radiology\\Export")}>
+							C:\Radiology\Export
 						</DenteButton>
-					))}
-					<div className="w-6 shrink-0" aria-hidden="true" />
-				</div>
-
-				{/* Контент активной вкладки со скроллом */}
-				<div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-					{activeTab === "intelligence" && (
-						<CopilotSettingsIntelligenceTab
-							modelRoutingMode={modelRoutingMode} setModelRoutingMode={setModelRoutingMode}
-							byokProvider={byokProvider} setByokProvider={setByokProvider}
-							byokApiKey={byokApiKey} setByokApiKey={setByokApiKey}
-							byokModel={byokModel} setByokModel={setByokModel}
-							speedMode={speedMode} setSpeedMode={setSpeedModeState}
-							showThinkingProcess={showThinkingProcess} setShowThinkingProcess={setShowThinkingState}
-							showTypingAnimation={showTypingAnimation} setShowTypingAnimation={setShowTypingAnimation}
-							temperature={temperature} setTemperature={setTemperatureState}
-							contextLimitTokens={contextLimitTokens} setContextLimitTokens={setContextLimitTokensState}
-						/>
-					)}
-					{activeTab === "trust" && (
-						<CopilotSettingsTrustTab
-							trustLevel={trustLevel}
-							setTrustLevel={setTrustLevelState}
-							granularPermissions={granularPermissions}
-							setGranularPermissions={setGranularPermissions}
-						/>
-					)}
-					{activeTab === "persona" && (
-						<CopilotSettingsPersonaTab
-							clinicalSpecialization={clinicalSpecialization}
-							setClinicalSpecialization={setSpecState}
-							diaryTemplate={diaryTemplate}
-							setDiaryTemplate={setDiaryTemplateState}
-							customInstructions={customDoctorInstructions}
-							setCustomInstructions={setCustomDoctorInstructions}
-						/>
-					)}
-					{activeTab === "voice_privacy" && (
-						<CopilotSettingsVoicePrivacyTab
-							speechEngine={speechEngine} setSpeechEngine={setSpeechEngine}
-							webSpeechSensitivity={webSpeechSensitivity} setSpeechSensitivity={setSpeechSensitivity}
-							autoSaveDrafts={autoSaveDrafts} setAutoSaveDrafts={setAutoSaveDrafts}
-							maskPhiData={maskPhiData} setMaskPhiData={setMaskPhiData}
-							autoMicOnAppointmentOpen={autoMicOnAppointmentOpen} setAutoMic={setAutoMic}
-							globalDictationHotkey={globalDictationHotkey} setGlobalHotkey={setGlobalHotkey}
-							localDropzonePath={localDropzonePath} setLocalDropzonePath={setLocalDropzonePath}
-						/>
-					)}
-					{activeTab === "memory" && (
-						<CopilotSettingsMemoryTab onOpenFullMemory={() => { onClose(); onOpenMemoryTab?.(); }} />
-					)}
-					{activeTab === "matrix" && <CopilotSettingsCapabilitiesTable runtimeMode={runtimeMode} />}
-				</div>
-				<footer className="px-5 py-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-[var(--line)] bg-[var(--paper)] flex items-center justify-end gap-2 shrink-0">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						onClick={onClose}
-					>
-						Отмена
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="md"
-						onClick={handleSave}
-					>
-						Сохранить настройки
-					</DenteButton>
-				</footer>
+						<DenteButton variant="secondary" size="sm" onClick={() => setLocalDropzonePath("C:\\Planmeca\\Romexis\\Export")}>
+							Romexis
+						</DenteButton>
+						<DenteButton variant="secondary" size="sm" onClick={() => setLocalDropzonePath("C:\\Vatech\\Ez3D\\Export")}>
+							Ez3D
+						</DenteButton>
+					</div>
+				</section>
+			)}
 		</div>
 	);
 
 	if (embedded) {
-		return modalPanel;
+		return (
+			<div
+				className="flex-1 min-h-0 w-full flex flex-col bg-[var(--paper)] text-[var(--ink)] overflow-hidden"
+				data-testid="copilot-settings-modal"
+			>
+				<header className="px-4 sm:px-5 py-2.5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
+					<div className="flex items-center gap-2 min-w-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={onClose}
+							aria-label="Назад к диалогу"
+							className="copilot-back-btn max-md:[&.dente-ui-btn]:min-h-[46px] max-md:[&.dente-ui-btn]:h-[46px] max-md:[&.dente-ui-btn]:px-4"
+							leftIcon={<ArrowLeft size={15} />}
+						>
+							Назад
+						</DenteButton>
+						<h3 className="text-sm font-bold text-[var(--ink)] truncate m-0">Настройки ассистента</h3>
+					</div>
+				</header>
+
+				<div className="px-3 sm:px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
+					{tabControl}
+				</div>
+
+				<div className="flex-1 overflow-y-auto p-3.5 sm:p-5">{tabBody}</div>
+
+				<footer className="px-5 py-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-[var(--line)] bg-[var(--paper)] flex items-center justify-end gap-2 shrink-0">
+					<DenteButton type="button" variant="secondary" size="md" onClick={onClose}>
+						Отмена
+					</DenteButton>
+					<DenteButton type="button" variant="primary" size="md" onClick={handleSave}>
+						Сохранить настройки
+					</DenteButton>
+				</footer>
+			</div>
+		);
 	}
 
 	return (
-		<div className="fixed inset-0 z-[100] flex items-center justify-center p-3 max-md:p-0 max-md:items-end">
-			<div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-			{modalPanel}
-		</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Настройки ассистента"
+			subtitle="Стиль работы, диктовка и папка снимков на ПК"
+			size="lg"
+			cancelLabel="Отмена"
+			primaryAction={{
+				label: "Сохранить настройки",
+				onClick: handleSave,
+				variant: "primary",
+			}}
+			testId="copilot-settings-modal"
+		>
+			<div className="space-y-4">
+				{tabControl}
+				{tabBody}
+			</div>
+		</ResponsiveModalSurface>
 	);
 }

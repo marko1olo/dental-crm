@@ -38,6 +38,7 @@ describe("CopilotStudioModal Zero-Leak Draft Reset (COP-01)", () => {
 		// Check that pulse dot uses var(--success) instead of hardcoded emerald
 		assert.ok(html.includes("bg-[var(--success)]"), "Pulse dot must use var(--success) token");
 		assert.ok(!html.includes("bg-emerald-500"), "Hardcoded bg-emerald-500 must not exist in modal");
-		assert.ok(html.includes("ДЕНТА Копайлот"), "Header title must render");
+		assert.ok(html.includes("Ассистент ДЕНТА"), "Header title must render");
+		assert.doesNotMatch(html, /Копайлот|Память ИИ|Браузер/i, "No dev-jargon in rendered header");
 	});
 });

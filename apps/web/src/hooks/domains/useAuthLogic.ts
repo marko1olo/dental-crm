@@ -4,7 +4,7 @@ import {
 	operatorWorkflowFailureMessage,
 } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
-import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders";
+import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../lib/panelStateText";
 
 function readErrorStatus(error: unknown): number | null {
@@ -183,53 +183,41 @@ export function useAuthLogic({
 	const settingsAccessHeaders = useCallback(
 		function settingsAccessHeaders(
 			extra: Record<string, string> = {},
-			adminSecretOverride?: string,
+			_adminSecretOverride?: string,
 		): Record<string, string> {
-			return denteAdminSecretRequestHeaders(
-				extra,
-				adminSecretOverride ?? settingsAdminSecretSession,
-			);
+			return getDenteAuthHeaders(extra);
 		},
-		[settingsAdminSecretSession],
+		[],
 	);
 
 	const scheduleMutationHeaders = useCallback(
 		function scheduleMutationHeaders(
 			extra: Record<string, string> = {},
-			adminSecretOverride?: string,
+			_adminSecretOverride?: string,
 		): Record<string, string> {
-			return denteAdminSecretRequestHeaders(
-				extra,
-				adminSecretOverride ?? scheduleAdminSecretSession,
-			);
+			return getDenteAuthHeaders(extra);
 		},
-		[scheduleAdminSecretSession],
+		[],
 	);
 
 	const denteClinicalMutationHeaders = useCallback(
 		function denteClinicalMutationHeaders(
 			extra: Record<string, string> = {},
-			adminSecretOverride?: string,
+			_adminSecretOverride?: string,
 		): Record<string, string> {
-			return denteAdminSecretRequestHeaders(
-				extra,
-				adminSecretOverride ?? clinicalAdminSecretSession,
-			);
+			return getDenteAuthHeaders(extra);
 		},
-		[clinicalAdminSecretSession],
+		[],
 	);
 
 	const denteClinicalReadHeaders = useCallback(
 		function denteClinicalReadHeaders(
 			extra: Record<string, string> = {},
-			adminSecretOverride?: string,
+			_adminSecretOverride?: string,
 		): Record<string, string> {
-			return denteAdminSecretRequestHeaders(
-				extra,
-				adminSecretOverride ?? clinicalAdminSecretSession,
-			);
+			return getDenteAuthHeaders(extra);
 		},
-		[clinicalAdminSecretSession],
+		[],
 	);
 
 	const revokeObjectUrlIfNeeded = useCallback(function revokeObjectUrlIfNeeded(

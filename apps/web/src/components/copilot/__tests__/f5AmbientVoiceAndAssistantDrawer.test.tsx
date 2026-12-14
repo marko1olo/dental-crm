@@ -120,13 +120,13 @@ describe("Horizon-F5 AmbientVisitBar, DentaAssistantDrawer & 3-Env Detection (6G
 		);
 		assert.ok(agentHtml.includes('data-assistant-drawer="denta"'));
 		assert.ok(agentHtml.includes('data-testid="denta-interaction-mode-toggle"'));
-		assert.ok(agentHtml.includes('data-testid="denta-runtime-env-badge"'));
+		assert.ok(!agentHtml.includes("Браузер"), "Redundant 'Браузер' badge must not appear in drawer header");
 		assert.ok(agentHtml.includes("Агент"));
 		assert.ok(agentHtml.includes("Чат"));
 
 		const closeBtnMatches = agentHtml.match(/data-testid="copilot-studio-close-btn"/g) ?? [];
 		assert.strictEqual(closeBtnMatches.length, 1, "Must contain strictly 1 [X] close button");
-		assert.ok(!/(043\/у|804н|54-ФЗ|1 клик|#0d9488|Speech-to-Text|Gemini|Whisper|ReAct|WebSocket|BiDi|300мс|50мс)/i.test(agentHtml));
+		assert.ok(!/(043\/у|804н|54-ФЗ|1 клик|#0d9488|Speech-to-Text|Gemini|Whisper|ReAct|WebSocket|BiDi|300мс|50мс|Копайлот|Память ИИ)/i.test(agentHtml));
 
 		const chatHtml = renderToString(
 			<DentaAssistantDrawer

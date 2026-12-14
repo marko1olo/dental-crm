@@ -17,15 +17,19 @@ import {
 	formatKopecksRu,
 	generateAnteriorDsdFrames,
 	generateUuidV7,
+	rublesToKopecks,
 	type DsdComparisonMode,
 	type DsdCurveData,
 	type DsdEnamelTranslucency,
 	type DsdProportionTemplate,
 	type DsdVitaShade,
+	type ServiceCatalogItem,
 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
@@ -97,6 +101,48 @@ const FORM_OPTIONS: readonly DsdProportionTemplate[] = [
 	"dominant_rect",
 ];
 
+function readHttpErrorMessage(raw: unknown, fallback: string): string {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (isPlainRecord(unwrapped)) {
+		if (typeof unwrapped.message === "string" && unwrapped.message.trim()) return unwrapped.message;
+		if (typeof unwrapped.error === "string" && unwrapped.error.trim()) return unwrapped.error;
+	}
+	if (isPlainRecord(raw)) {
+		if (typeof raw.message === "string" && raw.message.trim()) return raw.message;
+		if (typeof raw.error === "string" && raw.error.trim()) return raw.error;
+	}
+	return fallback;
+}
+
+export function resolveDsdVeneerPricing(
+	serviceCatalog: readonly ServiceCatalogItem[] | undefined,
+	isDemo: boolean,
+): { unitPriceKopecks: number; estimatedTotalKopecks: number } {
+	if (Array.isArray(serviceCatalog) && serviceCatalog.length > 0) {
+		const veneerItem = serviceCatalog.find((item) => {
+			const label = `${item.title ?? ""} ${item.name ?? ""}`.toLowerCase();
+			return item.active !== false && /винир|emax|e\.max|керамическ.*реставр/.test(label);
+		});
+		if (veneerItem) {
+			const unitPriceKopecks =
+				typeof veneerItem.basePriceKopecks === "number" && veneerItem.basePriceKopecks > 0
+					? veneerItem.basePriceKopecks
+					: typeof veneerItem.priceKopecks === "number" && veneerItem.priceKopecks > 0
+						? veneerItem.priceKopecks
+						: typeof veneerItem.basePriceRub === "number" && veneerItem.basePriceRub > 0
+							? rublesToKopecks(veneerItem.basePriceRub)
+							: 0;
+			if (unitPriceKopecks > 0) {
+				return { unitPriceKopecks, estimatedTotalKopecks: unitPriceKopecks * 6 };
+			}
+		}
+	}
+	if (isDemo) {
+		return { unitPriceKopecks: 3_500_000, estimatedTotalKopecks: 21_000_000 };
+	}
+	return { unitPriceKopecks: 0, estimatedTotalKopecks: 0 };
+}
+
 export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 	isOpen,
 	onClose,
@@ -136,6 +182,14 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 	const [saving, setSaving] = useState(false);
 	const [exporting, setExporting] = useState(false);
 	const [lastExportSummary, setLastExportSummary] = useState<string | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
+
+	const serviceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
+	const veneerPricing = useMemo(
+		() => resolveDsdVeneerPricing(serviceCatalog, isDemoShowcaseMode()),
+		[serviceCatalog],
+	);
 
 	const calibrationMmPerPx = useMemo(() => {
 		if (curve.calibrationPointA && curve.calibrationPointB) {
@@ -164,13 +218,27 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 		DSD_TRANSLUCENCY_OPTIONS[0] ?? { code: "ht", labelRu: "Высокая прозрачность", opacity: 0.72 };
 
 	const loadSavedDesigns = useCallback(async () => {
-		if (!isOpen || !patientId || patientId === "demo-patient") return;
+		if (!isOpen || !patientId || patientId === "demo-patient") {
+			setLoadError(null);
+			return;
+		}
+		setLoadError(null);
 		try {
 			const res = await fetch(
 				`/api/aesthetic/dsd/patients/${encodeURIComponent(patientId)}/designs`,
 				{ headers: getDenteAuthHeaders() },
 			);
-			if (!res.ok) return;
+			if (!res.ok) {
+				let msg = `Не удалось загрузить сохранённые проекты улыбки (${res.status})`;
+				try {
+					const errJson: unknown = await res.json();
+					msg = readHttpErrorMessage(unwrapApiEnvelope(errJson), msg);
+				} catch (parseErr) {
+					clientLogger.warn("DSD saved designs error parse failed", { parseErr });
+				}
+				setLoadError(msg);
+				return;
+			}
 			const raw: unknown = await res.json();
 			const rows = unwrapApiEnvelope(raw);
 			const latest = Array.isArray(rows) && isPlainRecord(rows[0]) ? rows[0] : undefined;
@@ -194,6 +262,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 			}
 		} catch (err) {
 			clientLogger.warn("DSD saved designs load failed", { err });
+			setLoadError("Ошибка сети при загрузке проектов дизайна улыбки");
 		}
 	}, [isOpen, patientId]);
 
@@ -231,6 +300,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 
 	const handleSaveDesign = async (): Promise<string | null> => {
 		setSaving(true);
+		setActionError(null);
 		try {
 			if (!patientId || patientId === "demo-patient") {
 				showToast("Дизайн улыбки сохранён в текущей сессии", "success");
@@ -256,23 +326,34 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 						enamelTranslucency: translucency,
 						innerLipShadowOpacity: innerLipShadow,
 						comparisonMode,
-						estimatedTotalKopecks: 21_000_000,
+						estimatedTotalKopecks: veneerPricing.estimatedTotalKopecks,
 						showcasePublished,
 					}),
 				},
 			);
 			if (!res.ok) {
-				showToast("Не удалось сохранить дизайн улыбки", "error");
+				let msg = `Не удалось сохранить дизайн улыбки (${res.status})`;
+				try {
+					const errJson: unknown = await res.json();
+					msg = readHttpErrorMessage(unwrapApiEnvelope(errJson), msg);
+				} catch (parseErr) {
+					clientLogger.warn("[Dsd2StudioModal] Save error parse failed", parseErr);
+				}
+				setActionError(msg);
+				showToast(msg, "error");
 				return null;
 			}
-			const savedRaw = unwrapApiEnvelope(await res.json());
+			const rawSaved: unknown = await res.json();
+			const savedRaw = unwrapApiEnvelope(rawSaved);
 			const savedId = isPlainRecord(savedRaw) && typeof savedRaw.id === "string" ? savedRaw.id : null;
 			if (savedId) setDesignId(savedId);
 			showToast("Дизайн улыбки сохранён", "success");
 			return savedId ?? designId;
 		} catch (err) {
 			clientLogger.warn("[Dsd2StudioModal] Save failed", err);
-			showToast("Ошибка сети при сохранении дизайна улыбки", "error");
+			const msg = "Ошибка сети при сохранении дизайна улыбки";
+			setActionError(msg);
+			showToast(msg, "error");
 			return null;
 		} finally {
 			setSaving(false);
@@ -281,11 +362,15 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 
 	const handleExportToLabAndPlan = async () => {
 		setExporting(true);
+		setActionError(null);
 		try {
 			const ensuredId = designId ?? (await handleSaveDesign());
-			if (!ensuredId || patientId === "demo-patient") {
+			if (patientId === "demo-patient") {
 				setLastExportSummary("Сформирован проект на 6 виниров (оттенок " + vitaShade + ")");
 				showToast("Сформирован наряд в лабораторию и план лечения", "success");
+				return;
+			}
+			if (!ensuredId) {
 				return;
 			}
 			const res = await fetch(
@@ -299,20 +384,36 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 					body: JSON.stringify({
 						designId: ensuredId,
 						unitCount: 6,
-						unitPriceKopecks: 3_500_000,
+						unitPriceKopecks: veneerPricing.unitPriceKopecks,
 						teethRange: "13-23",
 					}),
 				},
 			);
 			if (!res.ok) {
-				showToast("Не удалось передать проект в лабораторию", "error");
+				let msg = `Не удалось передать проект в лабораторию (${res.status})`;
+				try {
+					const errJson: unknown = await res.json();
+					msg = readHttpErrorMessage(unwrapApiEnvelope(errJson), msg);
+				} catch (parseErr) {
+					clientLogger.warn("[Dsd2StudioModal] Export error parse failed", parseErr);
+				}
+				setActionError(msg);
+				showToast(msg, "error");
 				return;
 			}
-			setLastExportSummary(`Наряд в лабораторию и смета на ${formatKopecksRu(21_000_000)} созданы`);
+			const exportRaw: unknown = await res.json();
+			unwrapApiEnvelope(exportRaw);
+			setLastExportSummary(
+				veneerPricing.estimatedTotalKopecks > 0
+					? `Наряд в лабораторию и смета на ${formatKopecksRu(veneerPricing.estimatedTotalKopecks)} созданы`
+					: "Наряд в лабораторию и план лечения созданы (стоимость уточняется по прайсу)",
+			);
 			showToast("Проект улыбки передан в лабораторию и план лечения", "success");
 		} catch (err) {
 			clientLogger.warn("[Dsd2StudioModal] Export to lab failed", err);
-			showToast("Ошибка сети при передаче проекта в лабораторию", "error");
+			const msg = "Ошибка сети при передаче проекта в лабораторию";
+			setActionError(msg);
+			showToast(msg, "error");
 		} finally {
 			setExporting(false);
 		}
@@ -351,6 +452,25 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 				</div>
 			}
 		>
+			{(loadError || actionError) ? (
+				<div
+					role="alert"
+					data-testid="dsd2-error-banner"
+					className="mb-3 rounded-xl border border-[var(--bad-fg)]/40 bg-[var(--bad-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)]"
+				>
+					<span>{actionError ?? loadError}</span>
+					{loadError ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void loadSavedDesigns()}
+						>
+							Повторить
+						</DenteButton>
+					) : null}
+				</div>
+			) : null}
 			<div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
 				{/* Left: Locked Image-Space [0..1] Preview Canvas (0 distortion across viewports) */}
 				<div className="lg:col-span-7 space-y-3">

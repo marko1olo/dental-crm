@@ -90,7 +90,8 @@ describe("Clean Mounting into CopilotStudioModal (Zero Mockup Leaks)", () => {
 		assert.ok(html.includes("data-testid=\"copilot-context-telemetry-bar\""), "Телеметрия контекста обязана присутствовать в студии");
 		assert.ok(html.includes("Клинический диалог"), "Вкладка 'Клинический диалог' обязана присутствовать");
 		assert.ok(html.includes("Быстрые действия"), "Вкладка 'Быстрые действия' обязана присутствовать");
-		assert.ok(html.includes("Память ИИ"), "Вкладка 'Память ИИ' обязана присутствовать");
+		assert.ok(html.includes("Заметки и правила"), "Вкладка 'Заметки и правила' обязана присутствовать");
+		assert.ok(!html.includes("Память ИИ"), "Дев-жаргон 'Память ИИ' обязан отсутствовать");
 		assert.ok(!html.includes("Клинический рой"), "Бутафорская вкладка 'Клинический рой' обязана отсутствовать");
 		assert.ok(!html.includes("Triage Agent"), "Внутренние промпт-архетипы субагентов не должны просачиваться врачу");
 	});

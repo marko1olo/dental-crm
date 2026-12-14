@@ -1,6 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import { DenteButton } from '../../ui/index.js';
+import { DenteButton, DenteInput } from '../../ui/index.js';
 
 interface ActionConfirmRejectPromptProps {
   actualCallId: string;
@@ -25,9 +25,10 @@ export const ActionConfirmRejectPrompt: React.FC<ActionConfirmRejectPromptProps>
         <span>Укажите причину отклонения (необязательно):</span>
       </label>
       <div className="copilot-action-confirm-reject-input-row">
-        <input
+        <DenteInput
           id={`reject_reason_${actualCallId}`}
           type="text"
+          containerClassName="flex-1 min-w-0"
           className="copilot-action-confirm-input"
           placeholder="Например: Пациент передумал / Ошибка времени"
           value={rejectReason}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Edit3 } from 'lucide-react';
 import { humanizeArg } from './actionConfirmDiff';
-import { DenteButton } from '../../ui/index.js';
+import { DenteButton, DenteInput } from '../../ui/index.js';
 
 interface ActionConfirmParamsGridProps {
   argEntries: [string, unknown][];
@@ -62,7 +62,7 @@ export const ActionConfirmParamsGrid: React.FC<ActionConfirmParamsGridProps> = (
                   <span>{h.label}:</span>
                 </label>
                 <div className="copilot-action-confirm-field-input-wrap">
-                  <input
+                  <DenteInput
                     id={`input_${actualCallId}_${key}`}
                     type={isNumeric ? 'number' : 'text'}
                     className="copilot-action-confirm-input"

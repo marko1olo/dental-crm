@@ -1,19 +1,7 @@
 /**
- * Заголовки авторизации запроса.
+ * Заголовки авторизации запроса (`staffToken || clinicToken`).
  *
- * ЗАЧЕМ ОТДЕЛЬНЫЙ ФАЙЛ. `denteAdminSecretRequestHeaders` зависела от константы
- * `denteAdminSecretHeaderName` внутри `AppHelpers.tsx` (~6158 строк) и замыкала
- * статический цикл импортов:
- *
- *   AppHelpers.tsx:305  ->  workspaceShell.tsx:32  ->  hooks/useWorkspaceProfile.ts:22  ->  AppHelpers
- *
- * Перенос сюда рвёт петлю структурно. `AppHelpers.tsx` реэкспортирует оба символа
- * для совместимости вызывающих.
- *
- * ИЗВЕСТНОЕ ДУБЛИРОВАНИЕ, оставлено сознательно. `lib/apiAuthFetch.ts` оборачивает
- * глобальный `fetch` и вставляет те же clinic/staff токены (`installApiAuthFetch()`
- * в `main.tsx`). Обёртка идемпотентна (`!headers.has(...)`); уникально эта функция
- * даёт `x-dente-admin-secret` и проброс `extra`.
+ * ЗАЧЕМ ОТДЕЛЬНЫЙ ФАЙЛ. Предотвращает циклические импорты через `AppHelpers.tsx` (~6158 строк).
  *
  * Токены читаются через `safeLocalStorage` (`readDenteClinicToken` /
  * `readDenteStaffToken`) — try/catch внутри, без throw в private mode.
@@ -25,7 +13,7 @@ import {
 	safeLocalStorageGetItem,
 } from "./safeLocalStorage";
 
-/** Имя заголовка админского секрета. Реэкспортируется из `AppHelpers.tsx` для совместимости. */
+/** Имя заголовка админского секрета (используется в очистке/тестах). */
 export const denteAdminSecretHeaderName = "x-dente-admin-secret";
 
 /**
@@ -86,28 +74,6 @@ export function getDenteAuthHeaders(
 		headers.Authorization = `Bearer ${token}`;
 	}
 	return headers;
-}
-
-export function denteAdminSecretRequestHeaders(
-	extraOrSecret?: Record<string, string> | string | null,
-	explicitAdminSecret?: string,
-): Record<string, string> {
-	let extra: Record<string, string> = {};
-	let secret: string | undefined = explicitAdminSecret?.trim();
-
-	if (typeof extraOrSecret === "string") {
-		if (!secret) {
-			secret = extraOrSecret.trim();
-		}
-	} else if (extraOrSecret && typeof extraOrSecret === "object") {
-		extra = { ...extraOrSecret };
-	}
-
-	const headers: Record<string, string> = secret
-		? { ...extra, [denteAdminSecretHeaderName]: secret }
-		: { ...extra };
-
-	return getDenteAuthHeaders(headers);
 }
 
 /** Проверка активной сессии сотрудника/клиники или демо-режима */

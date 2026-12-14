@@ -6,11 +6,11 @@
 
 import React, { useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { Check, Cpu, Eye, EyeOff, KeyRound, Loader2, Server, Sparkles, Zap, HardDrive } from "lucide-react";
+import { Check, Cpu, Eye, EyeOff, KeyRound, Server, Sparkles, Zap, HardDrive } from "lucide-react";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { AiProvider, ModelRoutingMode } from "../../../store/copilotStore";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../../ui/index.js";
 
 export const MODERN_BYOK_MODELS: Array<{ id: string; provider: AiProvider; label: string; note: string }> = [
 	{ id: "gemini-3.6-flash", provider: "gemini", label: "Gemini 3.6 Flash", note: "Основной клинический интеллект" },
@@ -107,32 +107,19 @@ export function CopilotSettingsModelRouting({
 	return (
 		<section className="space-y-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]" data-testid="copilot-model-routing-root">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-				<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Cpu size={14} className="text-[var(--teal,#0d9488)] shrink-0" />
-					<span>Интеллект и маршрутизация модели</span>
-				</label>
-				<div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] w-full sm:w-auto shrink-0">
-					<DenteButton
-						type="button"
-						variant={modelRoutingMode === "server_managed" ? "secondary" : "ghost"}
-						size="sm"
-						onClick={() => setModelRoutingMode("server_managed")}
-						className={modelRoutingMode === "server_managed" ? "font-semibold" : "text-[var(--muted)]"}
-						data-testid="copilot-routing-mode-server-btn"
-					>
-						Серверный роутинг
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant={modelRoutingMode === "custom_byok" ? "secondary" : "ghost"}
-						size="sm"
-						onClick={() => setModelRoutingMode("custom_byok")}
-						className={modelRoutingMode === "custom_byok" ? "font-semibold" : "text-[var(--muted)]"}
-						data-testid="copilot-routing-mode-byok-btn"
-					>
-						Свой ключ (BYOK)
-					</DenteButton>
-				</div>
+				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+					<Cpu size={14} className="text-[var(--primary)] shrink-0" />
+					<span>Профиль клинического анализа</span>
+				</span>
+				<DenteSegmented<ModelRoutingMode>
+					value={modelRoutingMode}
+					onChange={setModelRoutingMode}
+					ariaLabel="Режим подключения профиля анализа"
+					options={[
+						{ value: "server_managed", label: "Профиль клиники", testId: "copilot-routing-mode-server-btn" },
+						{ value: "custom_byok", label: "Свой ключ доступа", testId: "copilot-routing-mode-byok-btn" },
+					]}
+				/>
 			</div>
 
 			{modelRoutingMode === "server_managed" ? (
@@ -140,7 +127,7 @@ export function CopilotSettingsModelRouting({
 					<div className="p-2.5 rounded-lg border border-[var(--primary)]/20 bg-[var(--primary-soft)] flex items-start gap-2.5">
 						<Server size={15} className="text-[var(--primary)] shrink-0 mt-0.5" />
 						<div className="text-xs text-[var(--ink)] leading-relaxed">
-							<strong>Умный серверный роутер DENTE активен.</strong> Система автоматически распределяет запросы между моделями с кулдауном 429 и мгновенным локальным фолбеком при сетевых сбоях.
+							<strong>Автоматический выбор профиля клиники активен.</strong> Система подбирает рабочий профиль и переходит на локальный справочник при сбое связи.
 						</div>
 					</div>
 					<div className="grid grid-cols-1 gap-1.5 pt-0.5">
@@ -164,62 +151,56 @@ export function CopilotSettingsModelRouting({
 			) : (
 				<div className="space-y-2.5 pt-1" data-testid="copilot-byok-controls">
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-						<div>
-							<label className="text-xs font-semibold text-[var(--muted)] block mb-1">Провайдер ИИ</label>
-							<select
-								value={byokProvider}
-								onChange={(e) => setByokProvider(e.target.value as AiProvider)}
-								className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--primary)]"
-							>
-								<option value="gemini">Google Gemini</option>
-								<option value="anthropic">Anthropic Claude</option>
-								<option value="openai">OpenAI</option>
-								<option value="deepseek">DeepSeek</option>
-								<option value="groq">Groq</option>
-								<option value="custom">Свой OpenAI-совместимый URL</option>
-							</select>
-						</div>
-						<div>
-							<label className="text-xs font-semibold text-[var(--muted)] block mb-1">Модель нейросети</label>
-							<select
-								value={byokModel}
-								onChange={(e) => setByokModel(e.target.value)}
-								className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--primary)]"
-							>
-								{MODERN_BYOK_MODELS.map((m) => (
-									<option key={m.id} value={m.id}>{m.label} ({m.note})</option>
-								))}
-							</select>
-						</div>
+						<DenteSelect
+							label="Провайдер клиники"
+							value={byokProvider}
+							onChange={(val) => setByokProvider(val as AiProvider)}
+							options={[
+								{ value: "gemini", label: "Google Gemini" },
+								{ value: "anthropic", label: "Anthropic Claude" },
+								{ value: "openai", label: "OpenAI" },
+								{ value: "deepseek", label: "DeepSeek" },
+								{ value: "groq", label: "Groq" },
+								{ value: "custom", label: "Свой совместимый адрес" },
+							]}
+						/>
+						<DenteSelect
+							label="Профиль анализа"
+							value={byokModel}
+							onChange={setByokModel}
+							options={MODERN_BYOK_MODELS.map((m) => ({
+								value: m.id,
+								label: `${m.label} (${m.note})`,
+							}))}
+						/>
 					</div>
 
 					<div>
-						<label className="text-xs font-semibold text-[var(--muted)] block mb-1 flex items-center justify-between">
+						<div className="text-xs font-semibold text-[var(--muted)] mb-1 flex items-center justify-between">
 							<span className="flex items-center gap-1">
 								<KeyRound size={11} className="text-[var(--primary)]" />
-								<span>Персональный API-ключ</span>
+								<span>Персональный ключ доступа</span>
 							</span>
-							<span className="text-xs font-normal text-[var(--muted)]">Хранится локально в браузере</span>
-						</label>
-						<div className="relative">
-							<input
-								type={showKey ? "text" : "password"}
-								value={byokApiKey}
-								onChange={(e) => setByokApiKey(e.target.value)}
-								placeholder="AIzaSy... / sk-ant-... / sk-..."
-								className="w-full h-9 pl-3 pr-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs focus:ring-1 focus:ring-[var(--primary)] outline-none"
-							/>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setShowKey(!showKey)}
-								className="absolute right-1 top-0.5 text-[var(--muted)] hover:text-[var(--ink)]"
-								title={showKey ? "Скрыть ключ" : "Показать ключ"}
-								aria-label={showKey ? "Скрыть ключ" : "Показать ключ"}
-								leftIcon={showKey ? <EyeOff size={14} /> : <Eye size={14} />}
-							/>
+							<span className="text-xs font-normal text-[var(--muted)]">Хранится локально на рабочем месте</span>
 						</div>
+						<DenteInput
+							type={showKey ? "text" : "password"}
+							value={byokApiKey}
+							onChange={(e) => setByokApiKey(e.target.value)}
+							placeholder="Введите ключ доступа"
+							className="font-mono text-xs"
+							rightSlot={
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setShowKey(!showKey)}
+									title={showKey ? "Скрыть ключ" : "Показать ключ"}
+									aria-label={showKey ? "Скрыть ключ" : "Показать ключ"}
+									leftIcon={showKey ? <EyeOff size={14} /> : <Eye size={14} />}
+								/>
+							}
+						/>
 						<div className="flex items-center justify-between gap-2 pt-1.5">
 							<DenteButton
 								type="button"
@@ -235,7 +216,7 @@ export function CopilotSettingsModelRouting({
 							{testStatus === "success" && (
 								<span className="text-xs font-semibold text-[var(--success)] flex items-center gap-1">
 									<Check size={12} />
-									<span>Активен ({testLatency} мс)</span>
+									<span>{`Активен (${testLatency} мс)`}</span>
 								</span>
 							)}
 							{testStatus === "error" && (

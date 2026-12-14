@@ -66,10 +66,7 @@ import {
 	type MprProjection,
 	type MprWindowPreset,
 } from "../imagingUiLabels";
-import {
-	denteAdminSecretRequestHeaders,
-	getDenteAuthHeaders,
-} from "../lib/denteRequestHeaders";
+import { getDenteAuthHeaders } from "../lib/denteRequestHeaders";
 import { actionFailureToast } from "../lib/panelStateText";
 import {
 	readDenteClinicToken,
@@ -353,24 +350,16 @@ export const onboardingSteps: Array<{
 export const auth = {
 	denteClinicalReadHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
-	): Record<string, string> => {
-		const trimmedSecret = adminSecret?.trim();
-		return trimmedSecret
-			? denteAdminSecretRequestHeaders(customHeaders, trimmedSecret)
-			: getDenteAuthHeaders(customHeaders);
-	},
+		_adminSecret?: string,
+	): Record<string, string> => getDenteAuthHeaders(customHeaders),
 	denteClinicalMutationHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
+		_adminSecret?: string,
 	): Record<string, string> => {
 		const baseHeaders: Record<string, string> = {
 			"Content-Type": "application/json",
 			...customHeaders,
 		};
-		const trimmedSecret = adminSecret?.trim();
-		return trimmedSecret
-			? denteAdminSecretRequestHeaders(baseHeaders, trimmedSecret)
-			: getDenteAuthHeaders(baseHeaders);
+		return getDenteAuthHeaders(baseHeaders);
 	},
 };

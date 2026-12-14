@@ -68,7 +68,7 @@ export function CopilotSettingsCapabilitiesTable({ runtimeMode }: CopilotSetting
 			},
 			{
 				key: "web",
-				header: "Браузер",
+				header: "Веб-кабинет",
 				align: "center",
 				render: (cap) => renderCapabilityStatusBadge(cap.web),
 			},
@@ -92,8 +92,8 @@ export function CopilotSettingsCapabilitiesTable({ runtimeMode }: CopilotSetting
 		<div className="space-y-3 text-xs" data-testid="copilot-capabilities-matrix">
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
 				<div>
-					<h4 className="font-bold text-[var(--ink)]">Сравнительная матрица сред DENTE</h4>
-					<p className="text-xs text-[var(--ink-muted)]">Честное разделение возможностей без скрытых эмуляций</p>
+					<h4 className="font-bold text-[var(--ink)]">Возможности по устройствам DENTE</h4>
+					<p className="text-xs text-[var(--ink-muted)]">Доступные функции на текущем рабочем месте</p>
 				</div>
 				<DenteBadge tone="accent">
 					{`Текущая: ${currentLabel}`}
@@ -106,7 +106,7 @@ export function CopilotSettingsCapabilitiesTable({ runtimeMode }: CopilotSetting
 				getRowKey={(cap) => cap.id}
 				rowHeightPx={52}
 				containerHeightPx={420}
-				ariaLabel="Сравнительная матрица сред DENTE"
+				ariaLabel="Возможности по устройствам DENTE"
 				renderMobileCard={(cap) => (
 					<DenteCard padding="sm" data-testid="copilot-capabilities-mobile-cards">
 						<div className="space-y-2">
@@ -116,7 +116,7 @@ export function CopilotSettingsCapabilitiesTable({ runtimeMode }: CopilotSetting
 							</div>
 							<div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-[var(--line)]/60 text-xs">
 								<div className="flex flex-col items-center gap-1 text-center p-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]/40">
-									<span className="text-xs font-semibold text-[var(--ink-muted)]">Браузер</span>
+									<span className="text-xs font-semibold text-[var(--ink-muted)]">Веб-кабинет</span>
 									{renderCapabilityStatusBadge(cap.web)}
 								</div>
 								<div className="flex flex-col items-center gap-1 text-center p-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]/40">

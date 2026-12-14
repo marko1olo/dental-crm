@@ -6,7 +6,7 @@
 
 import React, { useState } from "react";
 import { MessageSquareQuote } from "lucide-react";
-import { DenteBadge, ResponsiveModalSurface } from "../ui/index.js";
+import { DenteBadge, DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 
 export interface AmbientEvidenceBadgeEntry {
 	readonly id?: string | undefined;
@@ -62,8 +62,10 @@ export const AmbientLinkedEvidenceBadge: React.FC<AmbientLinkedEvidenceBadgeProp
 
 	return (
 		<span className="inline-flex items-center">
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => setIsOpen((prev) => !prev)}
 				aria-expanded={isOpen}
 				data-testid={testId}
@@ -72,11 +74,11 @@ export const AmbientLinkedEvidenceBadge: React.FC<AmbientLinkedEvidenceBadgeProp
 						? `${SPEAKER_ROLE_RU[firstItem.speakerRole]} (${formatTimecodeMs(firstItem.startMs)}): ${firstItem.quoteText}`
 						: label
 				}
-				className="inline-flex items-center gap-1 h-6 max-md:min-h-[44px] max-md:px-2.5 px-2 rounded-full border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[11px] font-medium text-[var(--ink-2)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+				leftIcon={<MessageSquareQuote className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+				className="h-6 min-h-0 max-md:min-h-[44px] max-md:px-2.5 px-2 rounded-full border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[11px] font-medium text-[var(--ink-2)] whitespace-nowrap shrink-0"
 			>
-				<MessageSquareQuote className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 				<span>{label}</span>
-			</button>
+			</DenteButton>
 
 			<ResponsiveModalSurface
 				open={isOpen}

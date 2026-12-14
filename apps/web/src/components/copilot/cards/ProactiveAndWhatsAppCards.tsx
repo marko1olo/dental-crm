@@ -21,7 +21,7 @@ import {
 import type { ProactiveAlertCardData } from "../copilotTypes";
 import type { ProactiveAlertCardViewProps, WhatsAppApprovalCardViewProps } from "./types";
 import { formatDateTime } from "../useCopilotFormat";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteTextarea } from "../../ui/index.js";
 
 export const ProactiveAlertCardView: React.FC<ProactiveAlertCardViewProps> = ({
 	alert,
@@ -65,7 +65,7 @@ export const ProactiveAlertCardView: React.FC<ProactiveAlertCardViewProps> = ({
 						<span
 							className={`copilot-urgency-pill ${isCritical ? "critical" : isUrgent ? "urgent" : "normal"}`}
 						>
-							{isCritical ? "Критично (0-Click)" : isUrgent ? "Срочно" : "Инфо"}
+							{isCritical ? "Критично" : isUrgent ? "Срочно" : "Инфо"}
 						</span>
 					</div>
 					{alert.subtitle && (
@@ -173,12 +173,12 @@ export const WhatsAppApprovalCardView: React.FC<
 			<div className="copilot-hitl-header">
 				<div className="copilot-hitl-channel-badge">
 					<MessageCircle size={16} />
-					<span>WhatsApp HitL</span>
+					<span>WhatsApp · На проверке</span>
 				</div>
 
 				<div className="flex items-center gap-2">
 					<span className="copilot-hitl-confidence">
-						Черновик ИИ
+						Черновик ответа
 					</span>
 					<span
 						className={`copilot-urgency-pill ${card.urgency === "CRITICAL" ? "critical" : card.urgency === "URGENT" ? "urgent" : "normal"}`}
@@ -228,7 +228,8 @@ export const WhatsAppApprovalCardView: React.FC<
 				</div>
 
 				{isEditing ? (
-					<textarea
+					<DenteTextarea
+						aria-label="Текст ответа пациенту"
 						className="copilot-hitl-textarea"
 						value={draftText}
 						onChange={(e) => setDraftText(e.target.value)}
@@ -283,8 +284,8 @@ export const WhatsAppApprovalCardView: React.FC<
 							size="sm"
 							className="copilot-hitl-discuss-btn"
 							onClick={handleDiscuss}
-							title="Обсудить с Copilot"
-							aria-label="Обсудить с Copilot"
+							title="Обсудить с ассистентом"
+							aria-label="Обсудить с ассистентом"
 							leftIcon={<Sparkles size={14} />}
 						/>
 					</div>

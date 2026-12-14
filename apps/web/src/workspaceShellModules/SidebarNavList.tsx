@@ -1,14 +1,32 @@
 import type { LucideIcon } from "lucide-react";
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import { extractHashRouteToken } from "../appModules/appRoutingHelpers";
 import { type AppView, appViews, viewHints, viewLabels } from "../utils/routeUtils";
 import { collapsedNavLabels, sidebarHints, sidebarIcons } from "./sidebarNavigationData";
 
 export interface SidebarNavListProps {
 	readonly allowedViews: AppView[];
 	readonly currentView: AppView;
+	readonly locationHash?: string | undefined;
 	readonly collapsed?: boolean | undefined;
 	readonly onViewIntent?: ((view: AppView, intent: "hover" | "cancel") => void) | undefined;
 	readonly reorderItemsCount: number;
+}
+
+export function resolveEffectiveSidebarView(
+	currentView: AppView,
+	allowedViews: readonly AppView[],
+	rawHash: string,
+): AppView {
+	const token = extractHashRouteToken(rawHash);
+	if (
+		currentView === "analytics" &&
+		(token === "marketing" || token === "romi" || token === "campaigns") &&
+		allowedViews.includes("marketing")
+	) {
+		return "marketing";
+	}
+	return currentView;
 }
 
 export function SidebarIcon({ section }: { section: AppView }) {
@@ -24,10 +42,22 @@ export function ActionIcon({ section }: { section: AppView }) {
 export function SidebarNavList({
 	allowedViews,
 	currentView,
+	locationHash,
 	collapsed = false,
 	onViewIntent,
 	reorderItemsCount,
 }: SidebarNavListProps) {
+	const rawHash =
+		locationHash ?? (typeof window !== "undefined" ? window.location.hash ?? "" : "");
+	const activeView = resolveEffectiveSidebarView(currentView, allowedViews, rawHash);
+	const activeLinkRef = useRef<HTMLAnchorElement | null>(null);
+
+	useEffect(() => {
+		if (typeof activeLinkRef.current?.scrollIntoView === "function") {
+			activeLinkRef.current.scrollIntoView({ block: "nearest" });
+		}
+	}, [activeView]);
+
 	const navSlotClass = collapsed
 		? "flex w-full min-w-0 flex-col items-center gap-[0.1875rem] text-center"
 		: "flex w-full min-w-0 items-center gap-[0.5rem]";
@@ -40,7 +70,8 @@ export function SidebarNavList({
 			{appViews.map((view) =>
 				allowedViews.includes(view) ? (
 					<a
-						className={`nav-item ${currentView === view ? "active" : ""}`}
+						ref={activeView === view ? activeLinkRef : undefined}
+						className={`nav-item ${activeView === view ? "active" : ""}`}
 						href={`#${view}`}
 						data-tour={
 							view === "visit"
@@ -56,7 +87,7 @@ export function SidebarNavList({
 												: undefined
 						}
 						key={view}
-						aria-current={currentView === view ? "page" : undefined}
+						aria-current={activeView === view ? "page" : undefined}
 						aria-label={`${viewLabels[view]}: ${sidebarHints[view] || viewHints[view]}`}
 						title={`${viewLabels[view]}: ${sidebarHints[view] || viewHints[view]}`}
 						onPointerEnter={() => onViewIntent?.(view, "hover")}
@@ -67,7 +98,7 @@ export function SidebarNavList({
 					>
 						<span className={navSlotClass}>
 							<SidebarIcon section={view} />
-							<span className="nav-copy min-w-0 overflow-hidden flex-1">
+							<span className="nav-copy min-w-0 overflow-hidden flex-1 pr-1">
 								<span className="nav-label truncate min-w-0 block">{viewLabels[view]}</span>
 								<small className="nav-hint truncate min-w-0 block">{sidebarHints[view] || viewHints[view]}</small>
 							</span>

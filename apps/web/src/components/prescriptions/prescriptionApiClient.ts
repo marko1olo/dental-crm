@@ -69,23 +69,31 @@ export async function savePrescriptionToBackend(
 
 export async function fetchPatientPrescriptions(patientId: string) {
 	if (!patientId) return [];
-	try {
-		const res = await fetch(
-			`/api/prescriptions?patientId=${encodeURIComponent(patientId)}`,
-			{
-				headers: getDenteAuthHeaders(),
-			},
+	const res = await fetch(
+		`/api/prescriptions?patientId=${encodeURIComponent(patientId)}`,
+		{
+			headers: getDenteAuthHeaders(),
+		},
+	);
+	if (!res.ok) {
+		let errMessage: string | undefined;
+		try {
+			const errJson: unknown = await res.json();
+			errMessage =
+				readOptionalStringProp(errJson, "message") ||
+				readOptionalStringProp(errJson, "error");
+		} catch (parseErr) {
+			clientLogger.warn("[prescriptionApiClient] fetchPatientPrescriptions error JSON parse failed", {
+				status: res.status,
+				error: String(parseErr),
+			});
+		}
+		throw new Error(
+			errMessage || `Не удалось загрузить рецепты (${res.status} ${res.statusText})`,
 		);
-		if (!res.ok) return [];
-		const data = await res.json();
-		return data.prescriptions || [];
-	} catch (e) {
-		clientLogger.warn(
-			"[prescriptionApiClient] failed to fetch patient prescriptions:",
-			e,
-		);
-		return [];
 	}
+	const data = await res.json();
+	return data.prescriptions || [];
 }
 
 export async function signPrescriptionOnBackend(

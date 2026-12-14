@@ -21,17 +21,17 @@ export interface EnvironmentCapability {
 
 export const ENVIRONMENT_CAPABILITIES_MATRIX: EnvironmentCapability[] = [
   { id: "emr_diary", name: "Ведение дневников приёма и медкарт", description: "Заполнение протоколов приёма по стандартам СтАР", web: "available", desktop: "available", mobile: "available" },
-  { id: "voice_web_speech", name: "Голосовая диктовка (Web Speech)", description: "Стенографирование жалоб и объективного статуса", web: "available", desktop: "available", mobile: "available" },
-  { id: "phi_masking", name: "Защита персональных данных", description: "Маскирование ФИО и телефонов перед отправкой в LLM", web: "available", desktop: "available", mobile: "available" },
-  { id: "dicom_import", name: "Импорт DICOM и снимков КЛКТ", description: "Загрузка исследований с диска, дисковода или папки экспорта", web: "available", desktop: "available", mobile: "available" },
+  { id: "voice_web_speech", name: "Голосовая диктовка", description: "Стенографирование жалоб и объективного статуса", web: "available", desktop: "available", mobile: "available" },
+  { id: "phi_masking", name: "Защита персональных данных", description: "Обезличивание ФИО и телефонов при обработке", web: "available", desktop: "available", mobile: "available" },
+  { id: "dicom_import", name: "Импорт снимков КЛКТ", description: "Загрузка исследований с диска, дисковода или папки экспорта", web: "available", desktop: "available", mobile: "available" },
   { id: "fiscal_kassa", name: "Кассовые сметы и чеки", description: "Расчет скидок врача, сплит-оплата и печать кассовых чеков", web: "available", desktop: "available", mobile: "available" },
   { id: "treatment_plans", name: "Многоэтапные планы лечения", description: "Альтернативные планы терапии с расчётом стоимости", web: "available", desktop: "available", mobile: "available" },
   { id: "dental_chart", name: "Зубная формула FDI", description: "Одонтограмма 11-48 / 51-85 с патологиями", web: "available", desktop: "available", mobile: "available" },
-  { id: "deterministic_nlp", name: "Локальные клинические эвристики", description: "Разбор формулы FDI и протоколов (<5 мс)", web: "available", desktop: "available", mobile: "available" },
+  { id: "deterministic_nlp", name: "Локальные клинические подсказки", description: "Мгновенный разбор зубной формулы и протоколов", web: "available", desktop: "available", mobile: "available" },
   { id: "global_hotkeys", name: "Системные горячие клавиши ОС", description: "Мгновенная диктовка поверх всех окон Windows", web: "desktop_required", desktop: "available", mobile: "unavailable" },
-  { id: "glove_mode", name: "Режим в перчатках (>= 48px)", description: "Увеличенные тач-таргеты для работы у кресла", web: "unavailable", desktop: "unavailable", mobile: "mobile_specific" },
-  { id: "screen_wake_lock", name: "Удержание экрана (Wake Lock)", description: "Защита от засыпания экрана во время манипуляций", web: "available", desktop: "unavailable", mobile: "mobile_specific" },
-  { id: "haptic_feedback", name: "Тактильный виброотклик (Haptic)", description: "Вибрация при фиксации голосовой команды", web: "unavailable", desktop: "unavailable", mobile: "mobile_specific" },
+  { id: "glove_mode", name: "Крупные сенсорные кнопки (>= 48px)", description: "Увеличенные области нажатия для работы у кресла", web: "unavailable", desktop: "unavailable", mobile: "mobile_specific" },
+  { id: "screen_wake_lock", name: "Подсветка экрана во время приёма", description: "Защита от засыпания экрана во время манипуляций", web: "available", desktop: "unavailable", mobile: "mobile_specific" },
+  { id: "haptic_feedback", name: "Тактильный отклик", description: "Вибрация при фиксации голосовой команды", web: "unavailable", desktop: "unavailable", mobile: "mobile_specific" },
   { id: "auto_mic_open", name: "Авто-микрофон в карточке приёма", description: "Мгновенный старт записи при открытии визита", web: "unavailable", desktop: "unavailable", mobile: "mobile_specific" },
 ];
 
@@ -335,7 +335,7 @@ export function inspectSpeechEngineHealth(
   }
   return {
     engine: hasBrowserSpeech ? "webspeech" : "unsupported", status: hasBrowserSpeech ? "operational" : "degraded",
-    label: hasBrowserSpeech ? "Web Speech API (Нативный)" : "Голосовой ввод недоступен",
+    label: hasBrowserSpeech ? "Голосовой ввод (встроенный)" : "Голосовой ввод недоступен",
     isCloudActive: false, activeProvider: hasBrowserSpeech ? audioStatus.providerLabel : "Локальный шаблонный ввод",
     details: hasBrowserSpeech ? "Крайний браузерный fallback" : "Служба распознавания речи не поддерживается браузером",
   };

@@ -8,7 +8,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import {
-	denteAdminSecretRequestHeaders,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 	getDenteAuthHeaders,
@@ -109,15 +108,19 @@ describe("Web request auth headers (staffToken || clinicToken SSOT)", () => {
 		assert.equal(mutHeaders["x-dente-admin-secret"], undefined);
 	});
 
-	test("denteAdminSecretRequestHeaders only sets x-dente-admin-secret when explicit secret provided", () => {
+	test("auth helpers always use staffToken || clinicToken Bearer and never attach x-dente-admin-secret", () => {
 		installMemoryLocalStorage({
 			dente_clinic_token: "clinic-tok-666",
 			dente_staff_token: "staff-tok-777",
 		});
 
-		const withoutSecret = denteAdminSecretRequestHeaders({});
-		assert.equal(withoutSecret["x-dente-admin-secret"], undefined);
-		assert.equal(withoutSecret.Authorization, "Bearer staff-tok-777");
+		const readWithLegacyArg = auth.denteClinicalReadHeaders({}, "legacy-secret-ignored");
+		assert.equal(readWithLegacyArg["x-dente-admin-secret"], undefined);
+		assert.equal(readWithLegacyArg.Authorization, "Bearer staff-tok-777");
+
+		const mutWithLegacyArg = auth.denteClinicalMutationHeaders({}, "legacy-secret-ignored");
+		assert.equal(mutWithLegacyArg["x-dente-admin-secret"], undefined);
+		assert.equal(mutWithLegacyArg.Authorization, "Bearer staff-tok-777");
 
 		const mut = denteClinicalMutationHeaders();
 		assert.equal(mut["x-dente-admin-secret"], undefined);

@@ -9,7 +9,7 @@ import { Brain, Check, Edit3, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useCopilotStore, type AiMemoryFact } from "../../store/copilotStore";
 import { showToast } from "../GlobalToast";
 import { useShallow } from "zustand/react/shallow";
-import { DenteButton } from "../ui/index.js";
+import { DenteButton, DenteInput, DenteSelect } from "../ui/index.js";
 
 const CATEGORY_LABELS: Record<AiMemoryFact["category"], { label: string; badgeClass: string }> = {
 	materials: { label: "Материалы", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/25" },
@@ -42,7 +42,7 @@ export function CopilotMemoryTab() {
 		if (!trimmed) return;
 		addMemoryFact(newFactCategory, trimmed);
 		setNewFactText("");
-		showToast("Клиническое предпочтение сохранено в память ИИ", "success");
+		showToast("Клиническое предпочтение сохранено", "success");
 	};
 
 	const handleSaveEdit = (id: string) => {
@@ -61,31 +61,41 @@ export function CopilotMemoryTab() {
 			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start gap-3">
 				<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5"><Brain size={16} /></div>
 				<div className="min-w-0 flex-1">
-					<h4 className="font-bold text-[var(--ink)] m-0">Долговременная память ассистента</h4>
+					<h4 className="font-bold text-[var(--ink)] m-0">Клинические заметки и правила</h4>
 					<p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
-						ИИ учитывает ваши клинические привычки при формировании дневников приёма, выборе композитов и формулировках диагнозов.
+						Ассистент учитывает ваши клинические привычки при формировании дневников приёма, выборе материалов и формулировках диагнозов.
 					</p>
 				</div>
 			</div>
 			<form onSubmit={handleAddFact} className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2.5">
-				<div className="flex items-center justify-between gap-2">
-					<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<Plus size={14} className="text-[var(--primary)]" /><span>Добавить клиническое предпочтение</span>
-					</label>
-					<select
+					</span>
+					<DenteSelect
+						ariaLabel="Категория предпочтения"
 						value={newFactCategory}
-						onChange={(e) => setNewFactCategory(e.target.value as AiMemoryFact["category"])}
-						className="h-9 sm:h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] cursor-pointer"
-					>
-						<option value="materials">Материалы</option><option value="anesthesia">Анестезия</option><option value="protocols">Протоколы</option>
-						<option value="diagnosis">Диагнозы</option><option value="equipment">Оборудование</option><option value="custom">Общее</option>
-					</select>
+						onChange={(val) => setNewFactCategory(val as AiMemoryFact["category"])}
+						className="w-40 shrink-0"
+						options={[
+							{ value: "materials", label: "Материалы" },
+							{ value: "anesthesia", label: "Анестезия" },
+							{ value: "protocols", label: "Протоколы" },
+							{ value: "diagnosis", label: "Диагнозы" },
+							{ value: "equipment", label: "Оборудование" },
+							{ value: "custom", label: "Общее" },
+						]}
+					/>
 				</div>
 				<div className="flex gap-2">
-					<input
-						type="text" value={newFactText} onChange={(e) => setNewFactText(e.target.value)}
+					<DenteInput
+						type="text"
+						value={newFactText}
+						onChange={(e) => setNewFactText(e.target.value)}
 						placeholder="Например: Пломбирование каналов методом латеральной компакции..."
-						className="flex-1 h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm sm:text-xs"
+						aria-label="Текст клинического предпочтения"
+						containerClassName="flex-1"
+						className="text-sm sm:text-xs"
 					/>
 					<DenteButton
 						type="submit"
@@ -155,10 +165,15 @@ export function CopilotMemoryTab() {
 								</div>
 								{isEditing ? (
 									<div className="flex items-center gap-1.5 pt-1">
-										<input
-											type="text" value={editingText} onChange={(e) => setEditingText(e.target.value)}
+										<DenteInput
+											type="text"
+											value={editingText}
+											onChange={(e) => setEditingText(e.target.value)}
 											onKeyDown={(e) => { if (e.key === "Enter") handleSaveEdit(item.id); if (e.key === "Escape") setEditingId(null); }}
-											className="flex-1 h-9 px-2.5 rounded-lg border border-[var(--primary)] bg-[var(--paper)] text-xs text-[var(--ink)]" autoFocus
+											aria-label="Редактировать правило"
+											containerClassName="flex-1"
+											className="text-xs"
+											autoFocus
 										/>
 										<DenteButton variant="primary" size="sm" onClick={() => handleSaveEdit(item.id)} className="px-2" title="Сохранить" aria-label="Сохранить"><Check size={14} /></DenteButton>
 										<DenteButton variant="secondary" size="sm" onClick={() => setEditingId(null)} className="px-2" title="Отмена" aria-label="Отмена"><X size={14} /></DenteButton>

@@ -6,10 +6,10 @@
 
 import React, { useEffect, useState } from "react";
 import {
-	Calendar, MessageSquare, Pin, Plus, Search, Trash2, User, X
+	ArrowLeft, Calendar, MessageSquare, Pin, Plus, Search, Trash2, User
 } from "lucide-react";
 import { useCopilotStore, type CopilotThread } from "../../store/copilotStore";
-import { DenteButton } from "../ui/index.js";
+import { DenteButton, DenteInput, ResponsiveModalSurface } from "../ui/index.js";
 import { fetchRemoteSessions } from "../../store/copilotSessionApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
@@ -189,140 +189,157 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 		);
 	};
 
-	const panelBody = (
-		<div
-			className={
-				embedded
-					? "flex-1 min-h-0 w-full flex flex-col bg-[var(--paper)] text-[var(--ink)] overflow-hidden"
-					: [
-							"relative z-10 w-full max-w-md max-h-[88vh] flex flex-col bg-[var(--paper)] text-[var(--ink)]",
-							"rounded-2xl max-md:rounded-b-none max-md:rounded-t-[24px] border border-[var(--line)] shadow-2xl overflow-hidden",
-						].join(" ")
-			}
-			data-testid={embedded ? "copilot-history-drawer" : undefined}
-		>
-			{!embedded && (
-				<div className="md:hidden flex justify-center pt-2.5 pb-1 shrink-0">
-					<div className="w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
+	const searchBlock = (
+		<div className="px-5 py-2.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
+			<DenteInput
+				type="text"
+				value={searchQuery}
+				onChange={(e) => setSearchQuery(e.target.value)}
+				onClear={searchQuery ? () => setSearchQuery("") : undefined}
+				leftIcon={<Search size={14} />}
+				placeholder="Поиск по диалогам, сообщениям и пациентам..."
+				aria-label="Поиск по диалогам"
+				className="text-sm sm:text-xs"
+			/>
+		</div>
+	);
+
+	const listBlock = (
+		<div className="flex-1 overflow-y-auto p-5 space-y-3.5 text-xs">
+			{pinnedThreads.length > 0 && (
+				<div className="space-y-1.5">
+					<div className="text-[10px] font-semibold text-[var(--primary)] flex items-center gap-1"><Pin size={10} /><span>Закрепленные</span></div>
+					{pinnedThreads.map(renderThreadCard)}
 				</div>
 			)}
-			<header className="px-5 py-3.5 border-b border-[var(--line)] flex items-center justify-between gap-3 shrink-0">
-				<div className="flex items-center gap-2 min-w-0">
-					<MessageSquare size={16} className="text-[var(--primary)]" />
-					<h3 className="text-sm font-bold text-[var(--ink)] m-0">История диалогов</h3>
-					<span className="text-[11px] text-[var(--muted)]">({threads.length})</span>
+			{todayThreads.length > 0 && (
+				<div className="space-y-1.5">
+					<div className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1 pt-1"><Calendar size={10} /><span>Сегодня</span></div>
+					{todayThreads.map(renderThreadCard)}
 				</div>
-				<div className="flex items-center gap-1.5">
+			)}
+			{yesterdayThreads.length > 0 && (
+				<div className="space-y-1.5">
+					<div className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1 pt-1"><Calendar size={10} /><span>Вчера</span></div>
+					{yesterdayThreads.map(renderThreadCard)}
+				</div>
+			)}
+			{earlierThreads.length > 0 && (
+				<div className="space-y-1.5">
+					<div className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1 pt-1"><Calendar size={10} /><span>Ранее</span></div>
+					{earlierThreads.map(renderThreadCard)}
+				</div>
+			)}
+			{filteredThreads.length === 0 && (
+				<div className="p-8 text-center text-[var(--muted)] border border-dashed border-[var(--line)] rounded-xl">
+					<p className="m-0">Диалогов не найдено</p>
+				</div>
+			)}
+		</div>
+	);
+
+	const footerContent = isConfirmingClear ? (
+		<div className="flex items-center justify-between w-full gap-2">
+			<span className="text-[var(--danger)] font-semibold text-xs">Очистить все диалоги?</span>
+			<div className="flex items-center gap-1.5">
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => setIsConfirmingClear(false)}
+				>
+					Отмена
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant="destructive"
+					size="sm"
+					onClick={() => { clearThreads(); setIsConfirmingClear(false); showToast("Вся история диалогов очищена", "info"); }}
+				>
+					Да, очистить
+				</DenteButton>
+			</div>
+		</div>
+	) : (
+		<div className="flex items-center justify-between w-full gap-2">
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				onClick={() => setIsConfirmingClear(true)}
+				className="text-[var(--muted)] hover:text-[var(--danger)]"
+			>
+				Очистить историю
+			</DenteButton>
+			<span className="text-xs text-[var(--muted)] whitespace-nowrap">{`Диалогов: ${threads.length}`}</span>
+		</div>
+	);
+
+	if (embedded) {
+		return (
+			<div
+				className="flex-1 min-h-0 w-full flex flex-col bg-[var(--paper)] text-[var(--ink)] overflow-hidden"
+				data-testid="copilot-history-drawer"
+			>
+				<header className="px-4 sm:px-5 py-2.5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
+					<div className="flex items-center gap-2 min-w-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={onClose}
+							aria-label="Вернуться к диалогу"
+							className="copilot-back-btn max-md:[&.dente-ui-btn]:min-h-[46px] max-md:[&.dente-ui-btn]:h-[46px] max-md:[&.dente-ui-btn]:px-4"
+							leftIcon={<ArrowLeft size={15} />}
+						>
+							Назад
+						</DenteButton>
+						<h3 className="text-sm font-bold text-[var(--ink)] m-0 truncate">История диалогов</h3>
+					</div>
 					<DenteButton
 						type="button"
 						variant="primary"
-						size="md"
+						size="sm"
 						onClick={handleCreateNew}
 						leftIcon={<Plus size={14} />}
 					>
 						Новый диалог
 					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="md"
-						onClick={onClose}
-						aria-label={embedded ? "Вернуться к диалогу" : "Закрыть"}
-						leftIcon={<X size={16} />}
-					/>
-				</div>
-			</header>
-
-			<div className="px-5 py-2.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-				<div className="relative">
-					<Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
-					<input
-						type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Поиск по диалогам, сообщениям и пациентам..."
-						style={{ paddingLeft: "38px" }}
-						className="w-full h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] pl-10 pr-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm sm:text-xs text-[var(--ink)]"
-					/>
-				</div>
+				</header>
+				{searchBlock}
+				{listBlock}
+				<footer className="px-5 py-2.5 max-md:pb-[calc(10px+env(safe-area-inset-bottom,0px))] border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-xs shrink-0">
+					{footerContent}
+				</footer>
 			</div>
-
-			<div className="flex-1 overflow-y-auto p-5 space-y-3.5 text-xs">
-				{pinnedThreads.length > 0 && (
-					<div className="space-y-1.5">
-						<div className="text-[10px] font-semibold text-[var(--primary)] flex items-center gap-1"><Pin size={10} /><span>Закрепленные</span></div>
-						{pinnedThreads.map(renderThreadCard)}
-					</div>
-				)}
-				{todayThreads.length > 0 && (
-					<div className="space-y-1.5">
-						<div className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1 pt-1"><Calendar size={10} /><span>Сегодня</span></div>
-						{todayThreads.map(renderThreadCard)}
-					</div>
-				)}
-				{yesterdayThreads.length > 0 && (
-					<div className="space-y-1.5">
-						<div className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1 pt-1"><Calendar size={10} /><span>Вчера</span></div>
-						{yesterdayThreads.map(renderThreadCard)}
-					</div>
-				)}
-				{earlierThreads.length > 0 && (
-					<div className="space-y-1.5">
-						<div className="text-[10px] font-semibold text-[var(--muted)] flex items-center gap-1 pt-1"><Calendar size={10} /><span>Ранее</span></div>
-						{earlierThreads.map(renderThreadCard)}
-					</div>
-				)}
-				{filteredThreads.length === 0 && (
-					<div className="p-8 text-center text-[var(--muted)] border border-dashed border-[var(--line)] rounded-xl">
-						<p className="m-0">Диалогов не найдено</p>
-					</div>
-				)}
-			</div>
-
-			<footer className="px-5 py-2.5 max-md:pb-[calc(10px+env(safe-area-inset-bottom,0px))] border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-xs shrink-0">
-				{isConfirmingClear ? (
-					<div className="flex items-center justify-between w-full gap-2">
-						<span className="text-[var(--danger)] font-semibold text-xs">Очистить все диалоги?</span>
-						<div className="flex items-center gap-1.5">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => setIsConfirmingClear(false)}
-							>
-								Отмена
-							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="destructive"
-								size="sm"
-								onClick={() => { clearThreads(); setIsConfirmingClear(false); showToast("Вся история диалогов очищена", "info"); }}
-							>
-								Да, очистить
-							</DenteButton>
-						</div>
-					</div>
-				) : (
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setIsConfirmingClear(true)}
-						className="text-[var(--muted)] hover:text-[var(--danger)]"
-					>
-						Очистить историю
-					</DenteButton>
-				)}
-				<span className="text-xs text-[var(--muted)] whitespace-nowrap">Сессий: {threads.length}</span>
-			</footer>
-		</div>
-	);
-
-	if (embedded) {
-		return panelBody;
+		);
 	}
 
 	return (
-		<div className="fixed inset-0 z-[100] flex items-center justify-center p-3 max-md:p-0 max-md:items-end" data-testid="copilot-history-drawer">
-			<div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-			{panelBody}
-		</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="История диалогов"
+			subtitle={`Сохранено диалогов: ${threads.length}`}
+			size="md"
+			testId="copilot-history-drawer"
+			headerActions={
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="sm"
+					onClick={handleCreateNew}
+					leftIcon={<Plus size={14} />}
+				>
+					Новый диалог
+				</DenteButton>
+			}
+			footer={footerContent}
+		>
+			<div className="-mx-6 -my-6 max-md:-mx-4 max-md:-my-4 flex flex-col">
+				{searchBlock}
+				{listBlock}
+			</div>
+		</ResponsiveModalSurface>
 	);
 }

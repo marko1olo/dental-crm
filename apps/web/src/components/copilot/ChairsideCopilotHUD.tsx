@@ -285,10 +285,10 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
           onClick={() => setIsMinimized(false)}
           className="chairside-hud-pill"
           data-testid="btn-chairside-hud-expand"
-          aria-label="Развернуть копилот у кресла"
+          aria-label="Развернуть ассистента у кресла"
         >
           <div className="chairside-hud-pill-icon" />
-          <span>Копилот у кресла</span>
+          <span>Ассистент у кресла</span>
           <span className="chairside-hud-pill-badge">Готов</span>
         </DenteButton>
       </div>
@@ -298,7 +298,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
   return (
     <aside
       className={`chairside-copilot-hud ${isDocked ? "chairside-copilot-hud--docked" : "chairside-copilot-hud--floating"} ${className}`}
-      aria-label="Кресельный ИИ-Копилот ДЕНТА"
+      aria-label="Клинический ассистент ДЕНТА"
       data-testid="chairside-copilot-hud"
     >
       <div className={`chairside-hud-panel ${!isDrawerOpen ? "chairside-hud-panel--compact" : ""}`}>
@@ -308,7 +308,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
           onClick={() => setIsDrawerOpen((d) => !d)}
           role="button"
           tabIndex={0}
-          aria-label="Свернуть или развернуть панель копайлота"
+          aria-label="Свернуть или развернуть панель ассистента"
         >
           <div className="w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
         </div>

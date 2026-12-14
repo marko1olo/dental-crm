@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { showToast } from "../GlobalToast";
 import { readOptionalStringProp } from "../../utils/typeGuards";
 import type { PrescriptionModalProps } from "./PrescriptionModal";
 import { fetchPatientPrescriptions } from "./prescriptionApiClient";
@@ -99,6 +100,12 @@ export function usePrescriptionCockpit(props: PrescriptionModalProps) {
 			if (patient?.id) {
 				fetchPatientPrescriptions(patient.id).catch((err: unknown) => {
 					clientLogger.warn("[usePrescriptionCockpit] Failed to fetch patient prescriptions", err);
+					showToast(
+						err instanceof Error && err.message
+							? err.message
+							: "Не удалось загрузить ранее выписанные рецепты",
+						"error",
+					);
 				});
 			}
 		}

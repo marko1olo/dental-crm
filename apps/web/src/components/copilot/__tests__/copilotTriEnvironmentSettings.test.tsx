@@ -151,31 +151,27 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.ok(htmlDesk.includes("var(--paper-soft)"));
 	});
 
-	it("7. CopilotSettingsModal рендерит тихий авто-индикатор устройства и 6 логических клинических категорий", () => {
+	it("7. CopilotSettingsModal рендерит 3 спокойные клинические вкладки без дев-жаргона (Token Budget/BYOK/Температура/Матрица)", () => {
 		const html = renderToString(
 			<CopilotSettingsModal
 				isOpen={true}
+				embedded={true}
 				onClose={() => {}}
 			/>
 		);
 
-		// Шапка и авто-индикатор устройства
-		assert.ok(html.includes("Настройки ИИ и Копайлота"));
-		assert.ok(html.includes("Обнаружено устройство:"));
-		assert.ok(html.includes("Веб-браузер"));
+		assert.ok(html.includes("Настройки ассистента"));
+		assert.ok(html.includes("Стиль и ответы"));
+		assert.ok(html.includes("Голос и микрофон"));
+		assert.ok(html.includes("Папка КЛКТ на ПК"));
 
-		// Запрет ручного селектора сред!
+		// Запрет дев-жаргона и ручного селектора сред!
 		assert.ok(!html.includes("Текущая рабочая среда врача:"), "Ручной селектор сред обязан быть полностью удален!");
-
-		// 6 логических вкладок
-		assert.ok(html.includes("Интеллект и модель"));
-		assert.ok(html.includes("Уровень доверия"));
-		assert.ok(html.includes("Профиль врача"));
-		assert.ok(html.includes("Голос и приватность"));
-		assert.ok(html.includes("Память ИИ"));
-		assert.ok(html.includes("Матрица возможностей"));
-
-		// Ликвидация вкладки «Оборудование кабинета» (Мандат 8e)
+		assert.doesNotMatch(
+			html,
+			/Token Budget|Температура|BYOK|DICOM Dropzone|Матрица возможностей|Копайлот|Память ИИ|Auto-Approve|Браузер/i,
+			"Дев-жаргон не должен попадать в видимый UI настроек ассистента",
+		);
 		assert.ok(!html.includes("Оборудование кабинета"), "Вкладка Оборудование кабинета обязана отсутствовать");
 
 		// Мандат 8e: кнопка Сохранить настройки не заблокирована
@@ -224,12 +220,12 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 			/>
 		);
 
-		assert.ok(html.includes("Уровень доверия к действиям ИИ"));
+		assert.ok(html.includes("Уровень самостоятельности ассистента"));
 		assert.ok(html.includes("Максимальный контроль"));
-		assert.ok(html.includes("Сбалансированный (Копайлот)"));
+		assert.ok(html.includes("Сбалансированный"));
 		assert.ok(html.includes("Высокая автономия"));
-		assert.ok(html.includes("Гранулярные разрешения действий"));
-		assert.ok(html.includes("Разметка формулы и дневника ЭМК"));
+		assert.ok(html.includes("Разрешённые действия без подтверждения"));
+		assert.ok(html.includes("Разметка формулы и дневника приёма"));
 	});
 
 	it("10. CopilotSettingsPersonaTab рендерит 6 специализаций врача, шаблоны дневников и клинические пресеты", () => {
@@ -248,39 +244,27 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.ok(html.includes("Специализация врача"));
 		assert.ok(html.includes("Терапевтическая стоматология"));
 		assert.ok(html.includes("Формат дневника приёма"));
-		assert.ok(html.includes("Индивидуальные инструкции и персональный стиль врача"));
+		assert.ok(html.includes("Индивидуальные рекомендации и стиль ведения записей"));
 		assert.ok(html.includes("Микроскопист-эндодонтист"));
 		assert.ok(html.includes("Хирург-имплантолог"));
 		assert.ok(html.includes("Ортопед-гнатолог"));
 		assert.ok(html.includes("Детский стоматолог"));
 	});
 
-	it("11. CopilotSettingsIntelligenceTab рендерит маршрутизацию модели, CoT консилиум и строгость ответа", () => {
+	it("11. CopilotSettingsIntelligenceTab рендерит глубину ответа без дев-жаргона (Температура/Token Budget/CoT)", () => {
 		const html = renderToString(
 			<CopilotSettingsIntelligenceTab
-				modelRoutingMode="server_managed"
-				setModelRoutingMode={() => {}}
-				byokProvider="gemini"
-				setByokProvider={() => {}}
-				byokApiKey=""
-				setByokApiKey={() => {}}
-				byokModel="gemini-2.5-flash"
-				setByokModel={() => {}}
 				speedMode="turbo"
 				setSpeedMode={() => {}}
 				showThinkingProcess={true}
 				setShowThinkingProcess={() => {}}
-				temperature={0.2}
-				setTemperature={() => {}}
 			/>
 		);
 
-		assert.ok(html.includes("Интеллект и маршрутизация модели"));
-		assert.ok(html.includes("Режим клинического консилиума"));
+		assert.ok(html.includes("Глубина клинического ответа"));
 		assert.ok(html.includes("Быстрый режим"));
 		assert.ok(html.includes("Консилиум"));
-		assert.ok(!/(300мс|Турбо|CoT)/i.test(html));
-		assert.ok(html.includes("Клиническая строгость ответа (Температура: 0.2)"));
+		assert.doesNotMatch(html, /(300мс|Турбо|CoT|Температура|Token Budget|BYOK)/i);
 	});
 
 	it("12. Матрица возможностей ENVIRONMENT_CAPABILITIES_MATRIX и настройки showTypingAnimation/localDropzonePath корректно инициализируются", () => {
@@ -357,31 +341,20 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.ok(html.includes("Запуск внешнего стоматологического ПО (Romexis, Ez3D Plus)"));
 	});
 
-	it("15. CopilotSettingsIntelligenceTab рендерит селектор лимита контекста (contextLimitTokens)", () => {
+	it("15. CopilotSettingsIntelligenceTab не протекает внутренними настройками лимита токенов в видимый UI", () => {
 		const html = renderToString(
 			<CopilotSettingsIntelligenceTab
-				modelRoutingMode="server_managed"
-				setModelRoutingMode={() => {}}
-				byokProvider="gemini"
-				setByokProvider={() => {}}
-				byokApiKey=""
-				setByokApiKey={() => {}}
-				byokModel="gemini-2.5-flash"
-				setByokModel={() => {}}
 				speedMode="turbo"
 				setSpeedMode={() => {}}
 				showThinkingProcess={true}
 				setShowThinkingProcess={() => {}}
-				temperature={0.2}
-				setTemperature={() => {}}
 				contextLimitTokens={32768}
 				setContextLimitTokens={() => {}}
 			/>
 		);
 
-		assert.ok(html.includes("Лимит контекстного окна (Token Budget)"));
-		assert.ok(html.includes("32k"));
-		assert.ok(html.includes("128k"));
+		assert.equal(html.includes("Token Budget"), false);
+		assert.equal(html.includes("128k"), false);
 	});
 
 	it("16. CopilotThinkingIndicator отображает живой секундомер, фазы размышления и CoT", () => {
@@ -432,7 +405,7 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 			<CopilotMemoryMainTab />
 		);
 
-		assert.ok(html.includes("Долговременная память ассистента"));
+		assert.ok(html.includes("Клинические заметки и правила"));
 		assert.ok(html.includes("Быстрые пресеты"));
 		assert.ok(html.includes("Диагнозы"));
 	});

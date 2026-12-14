@@ -37,16 +37,16 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
         initialTab="dialog"
       />
     );
-    assert.ok(html.includes("ДЕНТА Копайлот"), "Заголовок ДЕНТА Копайлот обязан отображаться");
+    assert.ok(html.includes("Ассистент ДЕНТА"), "Заголовок Ассистент ДЕНТА обязан отображаться");
     assert.ok(html.includes("Петров С. В."), "Имя пациента обязано отображаться в шапке");
     assert.ok(html.includes("Зуб 36"), "Активный зуб обязан отображаться в контексте");
     assert.ok(
-      html.includes("Web Speech API") || html.includes("Нативный") || html.includes("Голосовой ввод"),
+      html.includes("Голосовой ввод") || html.includes("Нативный"),
       "Должен отображаться статус речевого движка"
     );
   });
 
-  it("2. содержит 3 канонические клинические вкладки: «Клинический диалог», «Быстрые действия» и «Память ИИ»", () => {
+  it("2. содержит 3 канонические клинические вкладки: «Клинический диалог», «Быстрые действия» и «Заметки и правила»", () => {
     const html = renderToString(
       <CopilotStudioModal
         isOpen={true}
@@ -56,8 +56,9 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
     );
     assert.ok(html.includes("Клинический диалог"), "Вкладка Диалог обязана присутствовать");
     assert.ok(html.includes("Быстрые действия"), "Вкладка Быстрые действия обязана присутствовать");
-    assert.ok(html.includes("Память ИИ"), "Вкладка Память ИИ обязана присутствовать");
+    assert.ok(html.includes("Заметки и правила"), "Вкладка Заметки и правила обязана присутствовать");
     assert.ok(!html.includes("Станция ПК"), "Фейковая вкладка Станция ПК обязана быть полностью ликвидирована");
+    assert.doesNotMatch(html, /Копайлот|Память ИИ|Браузер/i, "Запрещён дев-жаргон в шапке студии");
   });
 
   it("3. Мандат 8am: ровно ОДНА Primary CTA кнопка #0d9488 («Применить действие»)", () => {
@@ -156,9 +157,9 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
     assert.equal(html.includes("copilot-trigger-btn"), false, "Класс .copilot-trigger-btn не должен монтироваться в DOM");
   });
 
-  it("10. CopilotMemoryTab: управление долгосрочной клинической памятью врача", () => {
+  it("10. CopilotMemoryTab: управление долгосрочными клиническими заметками и правилами врача", () => {
     const html = renderToString(<CopilotMemoryTab />);
-    assert.ok(html.includes("Долговременная память ассистента"), "Заголовок памяти обязан отображаться");
+    assert.ok(html.includes("Клинические заметки и правила"), "Заголовок заметок обязан отображаться");
     assert.ok(html.includes("Добавить клиническое предпочтение"), "Форма добавления обязана присутствовать");
     assert.ok(html.includes("Материалы"), "Категория Материалы обязана присутствовать");
     assert.ok(html.includes("Анестезия"), "Категория Анестезия обязана присутствовать");
@@ -172,7 +173,7 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
         initialTab="memory"
       />
     );
-    assert.ok(html.includes("Долговременная память ассистента"));
+    assert.ok(html.includes("Клинические заметки и правила"));
     assert.ok(html.includes("Добавить клиническое предпочтение"));
   });
 

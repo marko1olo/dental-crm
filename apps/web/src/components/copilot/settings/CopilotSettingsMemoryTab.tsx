@@ -7,7 +7,7 @@
 import React, { useState } from "react";
 import { Brain, Plus, Trash2 } from "lucide-react";
 import { useCopilotStore, type AiMemoryFact } from "../../../store/copilotStore";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 
 export interface CopilotSettingsMemoryTabProps {
 	onOpenFullMemory?: () => void;
@@ -46,9 +46,9 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 				<div className="flex items-start gap-2.5">
 					<Brain size={18} className="text-[var(--teal,#0d9488)] shrink-0 mt-0.5" />
 					<div>
-						<div className="font-bold text-[var(--ink)]">Долгосрочная клиническая память врача</div>
+						<div className="font-bold text-[var(--ink)]">Персональные правила врача</div>
 						<p className="text-[11px] text-[var(--muted)] leading-relaxed">
-							ИИ запоминает ваши клинические протоколы, используемые бонды и анестетики, формируя дневники по вашему персональному стилю.
+							Ассистент учитывает ваши клинические протоколы, используемые бонды и анестетики, формируя дневники по вашему стилю.
 						</p>
 					</div>
 				</div>
@@ -68,26 +68,30 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft,#f8fafc)] space-y-2">
 				<div className="font-bold text-[var(--ink)]">Добавить клиническое предпочтение:</div>
 				<div className="flex flex-col sm:flex-row gap-2">
-					<select
+					<DenteSelect
+						ariaLabel="Категория правила"
 						value={category}
-						onChange={(e) => {
-							if (isMemoryCategory(e.target.value)) setCategory(e.target.value);
+						onChange={(val) => {
+							if (isMemoryCategory(val)) setCategory(val);
 						}}
-						className="h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--primary)] shrink-0"
-					>
-						<option value="materials">Материалы</option>
-						<option value="anesthesia">Анестезия</option>
-						<option value="protocols">Протоколы</option>
-						<option value="equipment">Оборудование</option>
-						<option value="custom">Другое</option>
-					</select>
-					<input
+						className="sm:w-44 shrink-0"
+						options={[
+							{ value: "materials", label: "Материалы" },
+							{ value: "anesthesia", label: "Анестезия" },
+							{ value: "protocols", label: "Протоколы" },
+							{ value: "equipment", label: "Оборудование" },
+							{ value: "custom", label: "Другое" },
+						]}
+					/>
+					<DenteInput
 						type="text"
 						value={newFactText}
 						onChange={(e) => setNewFactText(e.target.value)}
 						onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
 						placeholder="Например: Любимый композит светового отверждения Harmonize A2..."
-						className="flex-1 h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs focus:ring-1 focus:ring-[var(--primary)]"
+						aria-label="Новое клиническое предпочтение"
+						containerClassName="flex-1"
+						className="text-xs"
 					/>
 					<DenteButton
 						type="button"

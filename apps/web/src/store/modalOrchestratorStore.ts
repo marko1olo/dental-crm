@@ -12,7 +12,7 @@
 import { create } from "zustand";
 import type { WorkspaceOverlayStudio } from "@dental/shared";
 import { onClinicEvent, emitClinicEvent } from "../lib/clinicEventBus.js";
-import { clearStudioFromBrowserUrl, resolveClinicRoute } from "../router/routeResolver.js";
+import { clearStudioFromBrowserUrl, parseTopLevelSurface, resolveClinicRoute } from "../router/routeResolver.js";
 import { hasLocationToken, isCbctDirectActive } from "../appModules/appRoutingHelpers.js";
 import { usePatientStore } from "./patientStore.js";
 import { useAppStore } from "./appStore.js";
@@ -208,14 +208,24 @@ function restoreOpenerFocus(el: HTMLElement | null): void {
 	}
 }
 
+function currentLocationSignature(): string | null {
+	if (typeof window === "undefined" || !window.location) return null;
+	return `${window.location.pathname ?? ""}|${window.location.search ?? ""}|${window.location.hash ?? ""}`;
+}
+
 export function resolveModalSurfaceFromLocation(
 	rawSearch: string,
 	rawHash: string,
 ): OrchestratedModalSurface | null {
+	const topLevel = parseTopLevelSurface({ search: rawSearch, hash: rawHash });
+	if (topLevel.surface === "public_portal") {
+		return null;
+	}
+
 	const studio = resolveClinicRoute(rawSearch, rawHash).studio;
 	if (studio) return studio;
 
-	if (isCbctDirectActive()) return { kind: "cbct_direct" };
+	if (isCbctDirectActive(rawSearch, rawHash)) return { kind: "cbct_direct" };
 	if (hasLocationToken(rawSearch, rawHash, ["ct-selector", "ct_selector"])) {
 		return { kind: "ct_selector" };
 	}
@@ -273,6 +283,8 @@ export interface ModalOrchestratorStore {
 	readonly boundPatientId: string | null;
 	readonly draftResetNonce: number;
 	readonly openerElement: HTMLElement | null;
+	readonly openedFromLocation: boolean;
+	readonly openedAtLocation: string | null;
 
 	readonly open: (surface: OrchestratedModalSurface, options?: OpenModalOptions) => void;
 	readonly openStudio: (
@@ -292,6 +304,8 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 	boundPatientId: null,
 	draftResetNonce: 0,
 	openerElement: null,
+	openedFromLocation: false,
+	openedAtLocation: null,
 
 	open: (surface, options) => {
 		const prev = get();
@@ -323,6 +337,8 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 			backStack: nextBackStack,
 			boundPatientId: resolvedPatientId,
 			openerElement,
+			openedFromLocation: false,
+			openedAtLocation: currentLocationSignature(),
 		});
 		syncCtActiveAttribute(surface);
 		emitClinicEvent("studio:opened", { kind: surface.kind });
@@ -365,6 +381,8 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 			backStack: [],
 			draftResetNonce: prev.draftResetNonce + 1,
 			openerElement: null,
+			openedFromLocation: false,
+			openedAtLocation: null,
 		});
 		syncCtActiveAttribute(null);
 		clearOrchestratedUrlParams();
@@ -380,15 +398,49 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 
 	syncFromLocation: () => {
 		if (typeof window === "undefined") return;
+		const locSig = currentLocationSignature();
 		const surface = resolveModalSurfaceFromLocation(window.location.search, window.location.hash);
 		if (surface) {
 			set((prev) => ({
 				active: surface,
 				backStack: [],
 				draftResetNonce: prev.draftResetNonce + 1,
+				openedFromLocation: true,
+				openedAtLocation: locSig,
 			}));
 			syncCtActiveAttribute(surface);
+			return;
 		}
+		const prev = get();
+		if (!prev.active) {
+			if (prev.openedFromLocation || prev.openedAtLocation !== null) {
+				set({ openedFromLocation: false, openedAtLocation: null });
+			}
+			return;
+		}
+		const navigatedAway =
+			prev.openedFromLocation ||
+			(prev.openedAtLocation !== null && prev.openedAtLocation !== locSig);
+		if (!navigatedAway) {
+			return;
+		}
+		const closedKind = prev.active.kind;
+		const opener = prev.openerElement;
+		set({
+			active: null,
+			backStack: [],
+			draftResetNonce: prev.draftResetNonce + 1,
+			openerElement: null,
+			openedFromLocation: false,
+			openedAtLocation: null,
+		});
+		syncCtActiveAttribute(null);
+		const currentSurfaceModal = useUiSurfaceStore.getState().primaryModal;
+		if (currentSurfaceModal && ORCHESTRATED_PRIMARY_MODAL_IDS.has(currentSurfaceModal.id)) {
+			useUiSurfaceStore.getState().closePrimaryModal(currentSurfaceModal.id);
+		}
+		restoreOpenerFocus(opener);
+		emitClinicEvent("studio:closed", { kind: closedKind });
 	},
 
 	onPatientChanged: (nextPatientId) => {

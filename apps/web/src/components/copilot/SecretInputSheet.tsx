@@ -9,7 +9,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react";
-import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
+import { DenteButton, DenteInput, ResponsiveModalSurface } from "../ui/index.js";
 import { denteQueryClient } from "../../lib/queryClient";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { saveSecretDirectToVault } from "./client/c1c4ConfiguratorApi";
@@ -150,7 +150,7 @@ export const SecretInputSheet: React.FC<SecretInputSheetProps> = ({
 						<span>Ключ доступа или токен</span>
 					</label>
 					<div className="flex items-center gap-2">
-						<input
+						<DenteInput
 							id="dente-secret-vault-input"
 							type={showSecret ? "text" : "password"}
 							value={plaintextValue}
@@ -164,7 +164,7 @@ export const SecretInputSheet: React.FC<SecretInputSheetProps> = ({
 							spellCheck={false}
 							placeholder="Вставьте секретный ключ или пароль интеграции"
 							data-testid="secret-input-sheet-field"
-							className="flex-1 min-w-0 h-11 md:h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/40"
+							containerClassName="flex-1 min-w-0"
 						/>
 						<DenteButton
 							type="button"

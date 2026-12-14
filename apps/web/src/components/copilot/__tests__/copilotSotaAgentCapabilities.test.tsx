@@ -83,9 +83,9 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 		);
 
 		assert.strictEqual(updated, null);
-		assert.ok(html.includes("Гранулярные разрешения действий (Auto-Approve)"));
+		assert.ok(html.includes("Разрешённые действия без подтверждения"));
 		assert.ok(html.includes("Чтение снимков и файлов на ПК"));
-		assert.ok(html.includes("Разметка формулы и дневника ЭМК"));
+		assert.ok(html.includes("Разметка формулы и дневника приёма"));
 		assert.ok(html.includes("Формирование черновиков сметы"));
 		assert.ok(html.includes("Запись и экспорт файлов на диск"));
 	});
@@ -102,7 +102,7 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 			/>
 		);
 
-		assert.ok(personaHtml.includes("Индивидуальные инструкции и персональный стиль врача"));
+		assert.ok(personaHtml.includes("Индивидуальные рекомендации и стиль ведения записей"));
 		assert.ok(personaHtml.includes("Я терапевт-микроскопист, коффердам обязателен"));
 
 		const trustHtml = renderToString(
@@ -120,8 +120,8 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 			/>
 		);
 
-		assert.ok(trustHtml.includes("Уровень доверия к действиям ИИ"));
-		assert.ok(trustHtml.includes("Гранулярные разрешения действий"));
+		assert.ok(trustHtml.includes("Уровень самостоятельности ассистента"));
+		assert.ok(trustHtml.includes("Разрешённые действия без подтверждения"));
 	});
 
 	it("5. saveThreadMessages persistently saves messages per thread and retrieves cleanly", () => {
@@ -155,9 +155,9 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 		assert.ok(html.includes("Печатает"));
 	});
 
-	it("7. CopilotMemoryTab renders long-term memory categories with zero cartoon emojis", () => {
+	it("7. CopilotMemoryTab renders long-term clinical notes categories with zero cartoon emojis", () => {
 		const html = renderToString(<CopilotMemoryTab />);
-		assert.ok(html.includes("Долговременная память ассистента"));
+		assert.ok(html.includes("Клинические заметки и правила"));
 		assert.ok(html.includes("Добавить клиническое предпочтение"));
 		assert.ok(html.includes("Материалы"));
 		assert.ok(html.includes("Анестезия"));
@@ -166,7 +166,7 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 		assert.strictEqual(emojiRegex.test(html), false, "Must contain strictly 0 cartoon emojis in CopilotMemoryTab");
 	});
 
-	it("8. CopilotSettingsModelRouting defaults to server managed routing and reveals BYOK controls only when requested", () => {
+	it("8. CopilotSettingsModelRouting defaults to clinic profile and reveals custom key controls only when requested", () => {
 		// Server managed view
 		const serverHtml = renderToString(
 			<CopilotSettingsModelRouting
@@ -180,11 +180,11 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 				setByokModel={() => {}}
 			/>
 		);
-		assert.ok(serverHtml.includes("Умный серверный роутер DENTE активен"));
-		assert.ok(serverHtml.includes("Серверный роутинг"));
-		assert.strictEqual(serverHtml.includes("Персональный API-ключ"), false, "BYOK inputs must be hidden in server_managed mode");
+		assert.ok(serverHtml.includes("Автоматический выбор профиля клиники активен"));
+		assert.ok(serverHtml.includes("Профиль клиники"));
+		assert.strictEqual(serverHtml.includes("Персональный ключ доступа"), false, "Custom key inputs must be hidden in server_managed mode");
 
-		// BYOK view
+		// Custom key view
 		const byokHtml = renderToString(
 			<CopilotSettingsModelRouting
 				modelRoutingMode="custom_byok"
@@ -197,8 +197,8 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 				setByokModel={() => {}}
 			/>
 		);
-		assert.ok(byokHtml.includes("Персональный API-ключ"));
-		assert.ok(byokHtml.includes("Провайдер ИИ"));
+		assert.ok(byokHtml.includes("Персональный ключ доступа"));
+		assert.ok(byokHtml.includes("Провайдер клиники"));
 	});
 
 	it("9. CopilotContextTelemetryBar renders intelligent server routing badge without hardcoded model strings", () => {

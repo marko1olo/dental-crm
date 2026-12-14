@@ -37,11 +37,11 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
         initialTab="dialog"
       />
     );
-    assert.ok(html.includes("ДЕНТА Копайлот"), "Должен отображаться заголовок ДЕНТА Копайлот");
+    assert.ok(html.includes("Ассистент ДЕНТА"), "Должен отображаться заголовок Ассистент ДЕНТА");
     assert.ok(html.includes("Сидоров А. П."), "Должно отображаться имя пациента");
     assert.ok(html.includes("Зуб 36"), "Должен отображаться номер зуба");
     assert.ok(
-      html.includes("Web Speech API") || html.includes("Нативный") || html.includes("Голосовой ввод"),
+      html.includes("Голосовой ввод") || html.includes("Нативный"),
       "Должен отображаться честный статус речевого движка"
     );
   });
@@ -113,7 +113,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
     assert.ok(html.includes("min-w-[44px]"), "Кнопки управления обязаны иметь min-w-[44px]");
   });
 
-  it("6. Мандат 8wy: 3 клинические вкладки кабинета (Клинический диалог, Быстрые действия и Память ИИ)", () => {
+  it("6. Мандат 8wy: 3 клинические вкладки кабинета (Клинический диалог, Быстрые действия и Заметки и правила)", () => {
     const html = renderToString(
       <CopilotStudioModal
         isOpen={true}
@@ -121,8 +121,9 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
       />
     );
     assert.ok(html.includes("Клинический диалог"), "Должен присутствовать клинический диалог");
-    assert.ok(html.includes("Память ИИ"), "Должна присутствовать память ИИ");
+    assert.ok(html.includes("Заметки и правила"), "Должны присутствовать заметки и правила");
     assert.ok(!html.includes("Станция ПК"), "Фейковая вкладка Станция ПК ликвидирована");
+    assert.doesNotMatch(html, /Копайлот|Память ИИ|Браузер/i, "Дев-жаргон не должен попадать в шапку студии");
   });
 
   it("7. Вкладка «Быстрые действия»: рендерит 4 реальных Fastify инструмента без блокировок врача (Мандат 8e)", () => {
@@ -262,7 +263,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
       store.setIsStudioOpen(true);
       const openHtml = renderToString(<CopilotGlobalHost />);
       assert.ok(openHtml.includes('data-testid="copilot-workspace-panel"'), "При открытии в store должен монтироваться CopilotStudioModal");
-      assert.ok(openHtml.includes("ДЕНТА Копайлот"), "Открытая студия обязана отображать заголовок 'ДЕНТА Копайлот'");
+      assert.ok(openHtml.includes("Ассистент ДЕНТА"), "Открытая студия обязана отображать заголовок 'Ассистент ДЕНТА'");
       assert.ok(openHtml.includes("Клинический диалог"), "Открытая студия обязана отображать вкладку 'Клинический диалог'");
 
       syncCopilotStudioBodyClasses(true, classListAdapter);

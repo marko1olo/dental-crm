@@ -6,6 +6,7 @@
 
 import React from "react";
 import type { GranularAgentPermissions } from "../../../store/copilotStore";
+import { DenteCheckbox } from "../../ui/index.js";
 
 export interface CopilotSettingsGranularPermissionsProps {
 	granularPermissions?: GranularAgentPermissions | undefined;
@@ -28,58 +29,39 @@ export function CopilotSettingsGranularPermissions({
 	return (
 		<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
 			<div className="font-bold text-[var(--ink)] flex items-center justify-between">
-				<span>Гранулярные разрешения действий (Auto-Approve)</span>
-				<span className="text-[10px] text-[var(--teal,#0d9488)] font-semibold">Автономные права</span>
+				<span>Разрешённые действия без подтверждения</span>
+				<span className="text-[10px] text-[var(--primary)] font-semibold">Быстрое применение</span>
 			</div>
 			<p className="text-[10px] text-[var(--muted)] m-0 leading-relaxed">
 				Выберите, какие действия ассистент выполняет без всплывающих подтверждений:
 			</p>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={perms.autoApproveFileReads}
-						onChange={(e) => setGranularPermissions({ ...perms, autoApproveFileReads: e.target.checked })}
-						className="rounded text-[var(--teal,#0d9488)]"
-					/>
-					<span>Чтение снимков и файлов на ПК</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={perms.autoApproveClinicalMutations}
-						onChange={(e) => setGranularPermissions({ ...perms, autoApproveClinicalMutations: e.target.checked })}
-						className="rounded text-[var(--teal,#0d9488)]"
-					/>
-					<span>Разметка формулы и дневника ЭМК</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={perms.autoApproveFinancialDrafts}
-						onChange={(e) => setGranularPermissions({ ...perms, autoApproveFinancialDrafts: e.target.checked })}
-						className="rounded text-[var(--teal,#0d9488)]"
-					/>
-					<span>Формирование черновиков сметы</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-[var(--ink)]">
-					<input
-						type="checkbox"
-						checked={perms.autoApproveFileWrites}
-						onChange={(e) => setGranularPermissions({ ...perms, autoApproveFileWrites: e.target.checked })}
-						className="rounded text-[var(--teal,#0d9488)]"
-					/>
-					<span>Запись и экспорт файлов на диск</span>
-				</label>
-				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-[var(--ink)] sm:col-span-2">
-					<input
-						type="checkbox"
-						checked={perms.autoApproveExternalSoftware}
-						onChange={(e) => setGranularPermissions({ ...perms, autoApproveExternalSoftware: e.target.checked })}
-						className="rounded text-[var(--teal,#0d9488)]"
-					/>
-					<span>Запуск внешнего стоматологического ПО (Romexis, Ez3D Plus)</span>
-				</label>
+				<DenteCheckbox
+					checked={perms.autoApproveFileReads}
+					onCheckedChange={(checked) => setGranularPermissions({ ...perms, autoApproveFileReads: checked })}
+					label="Чтение снимков и файлов на ПК"
+				/>
+				<DenteCheckbox
+					checked={perms.autoApproveClinicalMutations}
+					onCheckedChange={(checked) => setGranularPermissions({ ...perms, autoApproveClinicalMutations: checked })}
+					label="Разметка формулы и дневника приёма"
+				/>
+				<DenteCheckbox
+					checked={perms.autoApproveFinancialDrafts}
+					onCheckedChange={(checked) => setGranularPermissions({ ...perms, autoApproveFinancialDrafts: checked })}
+					label="Формирование черновиков сметы"
+				/>
+				<DenteCheckbox
+					checked={perms.autoApproveFileWrites}
+					onCheckedChange={(checked) => setGranularPermissions({ ...perms, autoApproveFileWrites: checked })}
+					label="Запись и экспорт файлов на диск"
+				/>
+				<DenteCheckbox
+					containerClassName="sm:col-span-2"
+					checked={perms.autoApproveExternalSoftware}
+					onCheckedChange={(checked) => setGranularPermissions({ ...perms, autoApproveExternalSoftware: checked })}
+					label="Запуск внешнего стоматологического ПО (Romexis, Ez3D Plus)"
+				/>
 			</div>
 		</section>
 	);

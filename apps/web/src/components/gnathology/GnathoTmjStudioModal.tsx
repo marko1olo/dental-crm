@@ -4,17 +4,20 @@ import {
 	canAccessGnathologyModule,
 	generateUuidV7,
 	GNATHO_SPLINT_LABELS,
+	rublesToKopecks,
 	type GnathoMuscleKey,
 	type GnathoMusclePalpation,
 	type GnathoOcclusiogramContact,
 	type GnathoOpeningTrajectory,
 	type GnathoSplintType,
 	type GnathoTmjNoises,
+	type ServiceCatalogItem,
 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
@@ -89,6 +92,32 @@ const MUSCLE_PAIRS: ReadonlyArray<{
 	{ labelRu: "Двубрюшная", leftKey: "digastricLeft", rightKey: "digastricRight" },
 ];
 
+export function resolveGnathoSplintFeeKopecks(
+	serviceCatalog: readonly ServiceCatalogItem[] | undefined,
+	splintType: GnathoSplintType | null,
+	isDemo: boolean,
+): number {
+	if (!splintType) return 0;
+	if (Array.isArray(serviceCatalog) && serviceCatalog.length > 0) {
+		const splintItem = serviceCatalog.find((item) => {
+			const label = `${item.title ?? ""} ${item.name ?? ""}`.toLowerCase();
+			return item.active !== false && /сплинт|мичиган|капа|шина|окклюзионн/.test(label);
+		});
+		if (splintItem) {
+			const kopecks =
+				typeof splintItem.basePriceKopecks === "number" && splintItem.basePriceKopecks > 0
+					? splintItem.basePriceKopecks
+					: typeof splintItem.priceKopecks === "number" && splintItem.priceKopecks > 0
+						? splintItem.priceKopecks
+						: typeof splintItem.basePriceRub === "number" && splintItem.basePriceRub > 0
+							? rublesToKopecks(splintItem.basePriceRub)
+							: 0;
+			if (kopecks > 0) return kopecks;
+		}
+	}
+	return isDemo ? 2_800_000 : 0;
+}
+
 export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 	isOpen,
 	onClose,
@@ -141,15 +170,42 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 	const [createLabOrder, setCreateLabOrder] = useState<boolean>(true);
 	const [vasHistory, setVasHistory] = useState<Array<{ id: string; recordedAt: string; vasPainScore: number }>>([]);
 	const [saving, setSaving] = useState(false);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [saveError, setSaveError] = useState<string | null>(null);
+
+	const serviceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
+	const splintFeeKopecks = useMemo(
+		() => resolveGnathoSplintFeeKopecks(serviceCatalog, splintType, isDemoShowcaseMode()),
+		[serviceCatalog, splintType],
+	);
 
 	const loadAssessments = useCallback(async () => {
-		if (!isOpen || !allowed || !patientId || patientId === "demo-patient") return;
+		if (!isOpen || !allowed || !patientId || patientId === "demo-patient") {
+			setLoadError(null);
+			return;
+		}
+		setLoadError(null);
 		try {
 			const res = await fetch(
 				`/api/gnathology/patients/${encodeURIComponent(patientId)}/assessments`,
 				{ headers: getDenteAuthHeaders() },
 			);
-			if (!res.ok) return;
+			if (!res.ok) {
+				let msg = `Не удалось загрузить гнатологические осмотры (${res.status})`;
+				try {
+					const rawErr: unknown = await res.json();
+					const unwrappedErr = unwrapApiEnvelope(rawErr);
+					if (isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string" && unwrappedErr.message.trim()) {
+						msg = unwrappedErr.message;
+					} else if (isPlainRecord(rawErr) && typeof rawErr.message === "string" && rawErr.message.trim()) {
+						msg = rawErr.message;
+					}
+				} catch (parseErr) {
+					clientLogger.warn("Gnathology error JSON parse failed", { parseErr });
+				}
+				setLoadError(msg);
+				return;
+			}
 			const data = unwrapApiEnvelope(await res.json());
 			if (isPlainRecord(data) && Array.isArray(data.vasTimeline)) {
 				const parsedTimeline = data.vasTimeline.flatMap((row) =>
@@ -168,6 +224,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 			}
 		} catch (err) {
 			clientLogger.warn("Gnathology assessments load failed", { err });
+			setLoadError("Ошибка сети при загрузке гнатологических осмотров");
 		}
 	}, [allowed, isOpen, patientId]);
 
@@ -189,6 +246,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 
 	const handleSave = async () => {
 		setSaving(true);
+		setSaveError(null);
 		try {
 			if (!patientId || patientId === "demo-patient") {
 				showToast("Карта ВНЧС сохранена", "success");
@@ -213,13 +271,15 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 						occlusiogramContactsJson: contacts,
 						centricRelationNote: centricNote,
 						splintType,
-						splintFeeKopecks: splintType ? 2_800_000 : 0,
+						splintFeeKopecks,
 						createSplintLabOrder: Boolean(splintType && createLabOrder),
 					}),
 				},
 			);
 			if (!res.ok) {
-				showToast("Не удалось сохранить гнатологический осмотр", "error");
+				const msg = `Не удалось сохранить гнатологический осмотр (${res.status})`;
+				setSaveError(msg);
+				showToast(msg, "error");
 				return;
 			}
 			showToast(
@@ -231,7 +291,9 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 			await loadAssessments();
 		} catch (err) {
 			clientLogger.warn("[GnathoTmjStudioModal] Save assessment failed", err);
-			showToast("Ошибка соединения при сохранении карты ВНЧС", "error");
+			const msg = "Ошибка соединения при сохранении карты ВНЧС";
+			setSaveError(msg);
+			showToast(msg, "error");
 		} finally {
 			setSaving(false);
 		}
@@ -272,6 +334,25 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 			}
 		>
 			<div className="space-y-3 pb-2">
+				{(loadError || saveError) ? (
+					<div
+						role="alert"
+						data-testid="gnatho-error-banner"
+						className="rounded-xl border border-[var(--bad-fg)]/40 bg-[var(--bad-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)]"
+					>
+						<span>{saveError ?? loadError}</span>
+						{loadError ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => void loadAssessments()}
+							>
+								Повторить
+							</DenteButton>
+						) : null}
+					</div>
+				) : null}
 				<div className="md:hidden">
 					<DenteSegmented<MobileSection>
 						size="sm"

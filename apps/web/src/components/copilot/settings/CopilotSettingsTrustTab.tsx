@@ -20,15 +20,15 @@ export const TRUST_LEVELS: Array<{
 	{
 		id: "confirm_all",
 		title: "Максимальный контроль",
-		badge: "100% подтверждений",
-		description: "Двухфазное подтверждение каждого вызова инструмента и мутации БД (зубная формула, расписание, списание, файлы). Подтверждать каждый шаг без самодеятельности.",
+		badge: "Всегда спрашивать",
+		description: "Подтверждение каждого изменения в карте пациента (зубная формула, расписание, списание, файлы).",
 		icon: Lock,
 	},
 	{
 		id: "balanced",
-		title: "Сбалансированный (Копайлот)",
+		title: "Сбалансированный",
 		badge: "Рекомендуемый",
-		description: "Авто-запись дневников приёма и смет, свободное чтение снимков и разметка формулы; подтверждение только деструктивных мутаций и удаления.",
+		description: "Быстрая подготовка дневников приёма, смет и разметки формулы; подтверждение только при удалении или важных изменениях.",
 		icon: ShieldCheck,
 	},
 	{
@@ -64,10 +64,10 @@ export function CopilotSettingsTrustTab({
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-trust-tab">
 			<section className="space-y-2">
-				<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 					<ShieldAlert size={14} className="text-[var(--primary)]" />
-					<span>Уровень доверия к действиям ИИ</span>
-				</label>
+					<span>Уровень самостоятельности ассистента</span>
+				</span>
 				<div className="grid grid-cols-1 gap-2">
 					{TRUST_LEVELS.map((lvl) => {
 						const isSelected = normalizedActive === lvl.id;

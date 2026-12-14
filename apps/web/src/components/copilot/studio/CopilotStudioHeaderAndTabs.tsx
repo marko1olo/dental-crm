@@ -9,12 +9,9 @@ import {
   BookOpen,
   Bot,
   Brain,
-  Globe,
   MessageSquare,
   Minimize2,
-  Monitor,
   Sliders,
-  Smartphone,
   Sparkles,
   X,
 } from "lucide-react";
@@ -30,6 +27,7 @@ export interface CopilotStudioHeaderAndTabsProps {
   ctxSnapshot: StudioContextSnapshot;
   activeTab: CopilotStudioTab;
   setActiveTab: (tab: CopilotStudioTab) => void;
+  hideNavigationTabs?: boolean | undefined;
   interactionMode?: CopilotInteractionMode | undefined;
   onInteractionModeChange?: ((mode: CopilotInteractionMode) => void) | undefined;
   runtimeMode?: CopilotRuntimeEnvironment | undefined;
@@ -46,7 +44,7 @@ const TAB_ITEMS: Array<{
 }> = [
   { id: "dialog", full: "Клинический диалог", short: "Диалог" },
   { id: "actions", full: "Быстрые действия", short: "Действия" },
-  { id: "memory", full: "Память ИИ", short: "Память" },
+  { id: "memory", full: "Заметки и правила", short: "Заметки" },
 ];
 
 function renderTabIcon(tabId: CopilotStudioTab) {
@@ -59,9 +57,10 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
   ctxSnapshot,
   activeTab,
   setActiveTab,
+  hideNavigationTabs = false,
   interactionMode = "agent",
   onInteractionModeChange,
-  runtimeMode = "web_browser",
+  runtimeMode: _runtimeMode = "web_browser",
   onOpenHistory,
   onOpenSettings,
   onCollapseToHud,
@@ -77,12 +76,6 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
     { value: "agent", label: "Агент", icon: <Bot size={12} className="shrink-0" /> },
     { value: "chat", label: "Чат", icon: <MessageSquare size={12} className="shrink-0" /> },
   ];
-  const envBadge =
-    runtimeMode === "desktop_native"
-      ? { label: "ПК-станция", icon: <Monitor size={11} className="shrink-0 text-[var(--primary)]" /> }
-      : runtimeMode === "android_capacitor"
-        ? { label: "Android", icon: <Smartphone size={11} className="shrink-0 text-[var(--primary)]" /> }
-        : { label: "Браузер", icon: <Globe size={11} className="shrink-0 text-[var(--primary)]" /> };
 
   return (
     <>
@@ -109,11 +102,11 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
           <div className="copilot-studio-title-box min-w-0 flex-1">
             <div className="copilot-studio-title-row flex items-center gap-1.5">
               <h2 className="copilot-studio-heading text-sm font-bold tracking-tight text-[var(--ink)] whitespace-nowrap">
-                ДЕНТА Копайлот
+                Ассистент ДЕНТА
               </h2>
               <span
                 className="copilot-pulse-dot w-2 h-2 rounded-full bg-[var(--success)] animate-pulse shrink-0"
-                title="Движок активен"
+                title="Ассистент готов"
               />
             </div>
             <div className="copilot-studio-submeta flex items-center gap-1 text-xs text-[var(--muted)]">
@@ -142,8 +135,8 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             size="md"
             onClick={onOpenSettings}
             data-testid="copilot-settings-trigger"
-            title="Настройки ИИ"
-            aria-label="Настройки ИИ"
+            title="Настройки ассистента"
+            aria-label="Настройки ассистента"
             leftIcon={<Sliders size={15} />}
           />
           <DenteButton
@@ -153,7 +146,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             onClick={onCollapseToHud}
             data-testid="copilot-collapse-to-hud-trigger"
             className="copilot-studio-collapse-btn"
-            title="Свернуть в панель у кресла (HUD)"
+            title="Свернуть в панель у кресла"
             aria-label="Свернуть в панель у кресла"
             leftIcon={<Minimize2 size={15} />}
           />
@@ -164,51 +157,49 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             onClick={onClose}
             data-testid="copilot-studio-close-btn"
             className="copilot-close-btn"
-            aria-label="Закрыть кабинет копайлота"
+            aria-label="Закрыть кабинет ассистента"
             leftIcon={<X size={16} />}
           />
         </div>
       </header>
 
-      <CopilotContextTelemetryBar
-        patientName={ctxSnapshot.patientName}
-        patientId={ctxSnapshot.patientId}
-        activeTooth={ctxSnapshot.activeTooth}
-        activeDoctor={ctxSnapshot.activeDoctor}
-        activeView={ctxSnapshot.activeViewLabel}
-        allergies={ctxSnapshot.allergies ?? null}
-        compact
-      />
+      {!hideNavigationTabs && (
+        <>
+          <CopilotContextTelemetryBar
+            patientName={ctxSnapshot.patientName}
+            patientId={ctxSnapshot.patientId}
+            activeTooth={ctxSnapshot.activeTooth}
+            activeDoctor={ctxSnapshot.activeDoctor}
+            activeView={ctxSnapshot.activeViewLabel}
+            allergies={ctxSnapshot.allergies ?? null}
+            compact
+          />
 
-      <div className="copilot-tabs-segmented-wrapper px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 space-y-1.5 sm:space-y-2">
-        <DenteSegmented
-          options={tabOptions}
-          value={activeTab}
-          onChange={setActiveTab}
-          fullWidth
-          ariaLabel="Вкладки кабинета ДЕНТА Копайлот"
-          className="copilot-tabs-segmented"
-        />
-        {onInteractionModeChange && (
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <div data-testid="denta-interaction-mode-toggle" className="shrink-0">
-              <DenteSegmented
-                options={modeOptions}
-                value={interactionMode}
-                onChange={onInteractionModeChange}
-                ariaLabel="Режим работы ассистента"
-              />
-            </div>
-            <div
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[11px] font-medium text-[var(--ink-muted)] whitespace-nowrap shrink-0"
-              data-testid="denta-runtime-env-badge"
-            >
-              {envBadge.icon}
-              <span>{envBadge.label}</span>
-            </div>
+          <div className="copilot-tabs-segmented-wrapper px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 space-y-1.5 sm:space-y-2">
+            <DenteSegmented
+              options={tabOptions}
+              value={activeTab}
+              onChange={setActiveTab}
+              fullWidth
+              ariaLabel="Вкладки кабинета ассистента ДЕНТА"
+              className="copilot-tabs-segmented"
+            />
+            {onInteractionModeChange && (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div data-testid="denta-interaction-mode-toggle" className="w-full md:w-auto shrink-0">
+                  <DenteSegmented
+                    options={modeOptions}
+                    value={interactionMode}
+                    onChange={onInteractionModeChange}
+                    ariaLabel="Режим работы ассистента"
+                    className="copilot-mode-segmented max-md:w-full max-md:[&_[role=tab]]:flex-1 max-md:[&_[role=tab]]:min-h-[46px] max-md:[&_[role=tab]]:h-[46px] max-md:[&_[role=tab]]:px-3"
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </>
   );
 };

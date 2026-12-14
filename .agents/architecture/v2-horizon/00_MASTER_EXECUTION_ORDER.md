@@ -1,6 +1,6 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-10`)
 
-> **Актуальный срез:** `2026-12-14` (`HEAD = b6a563e1ae`, ветка `main`; вершина DDL в `main` = **`0344`** `W18 DONE`; следующий свободный монотонный слот = **`0345`** взят `🔒 Neon-OmniOffline-W21`, слот **`0346`** закреплён за `H-54` `W15` `CASCADE→RESTRICT`; в схеме **`321` Drizzle / `322` PG18 таблиц** в `105` файлах `apps/api/src/db/schema`, `0` drift).
+> **Актуальный срез:** `2026-12-14` (`HEAD = bb4a54e09a`, ветка `main`; вершина DDL в `main` = **`0346`** `W21/0345 ✅ + H-54/0346 ✅`; следующий свободный монотонный слот = **`0347`**; в схеме **`323` Drizzle / `324` PG18 таблиц** в `105` файлах `apps/api/src/db/schema`, `0` drift).
 > **Назначение:** Единая точка правды по порядку исполнения **67 волн (`08A..08P`)**, владельцам SSOT-контрактов и **строго монотонной очереди DDL (`0341..0373`)** (`PG18` `FORCE RLS` vs Zero-PHI `dente_control_plane`). Правило анти-коллизии DDL: 1 DDL-воркер в моменте, либо следующий свободный номер присваивается строго по порядку коммита на L1 без дырок в `_journal.json`.
 > **📦 Архив завершённых планов (`16` документов `v1/v2` на 2.3+ МБ перенесены в `_archive/`):** см. [`_archive/README_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/README_ARCHIVE.md). В рутинной работе архив **НЕ читать**!
 
@@ -39,10 +39,10 @@
 
 ## 1. Единый монотонный арбитражный реестр DDL (`PG18 FORCE RLS`, `0000` + `0315..0373`)
 
-> **Жёсткий закон против коллизий (`MINE-01`):** актуальная вершина в `apps/api/drizzle/` в `main` = **`0343`** (`W15/W16/W17` + `0340` `d1d34f61fc`). **ЗАПРЕЩЕНО вставлять новые миграции с номерами `<= 0343`** (`0336..0339` исторически пропущены и перенесены на монотонную вершину `0357..0360`, чтобы не ломать порядок Drizzle `_journal.json`!). Любой новый SQL-файл обязан брать **строго свой номер (`>= 0344`)** из таблицы ниже и проходить `npm run check:migration-drift` (`0` drift).
+> **Жёсткий закон против коллизий (`MINE-01`):** актуальная вершина в `apps/api/drizzle/` в `main` = **`0346`** (`bb4a54e09a`: `0340`..`0346`). **ЗАПРЕЩЕНО вставлять новые миграции с номерами `<= 0346`** (`0336..0339` исторически пропущены и перенесены на монотонную вершину `0357..0360`, чтобы не ломать порядок Drizzle `_journal.json`!). Любой новый SQL-файл обязан брать **строго свой номер (`>= 0347`)** из таблицы ниже и проходить `npm run check:migration-drift` (`0` drift).
 
-### 1.1. Уже в `HEAD` (`0000` + `0315..0335` + `0340..0343`, `0` drift)
-- **`0000`** (`ROT-014` baseline) | **`0315..0335`** (`B8..V3-3D`) | **`0340`** (`✅ IN MAIN d1d34f61fc` — `V3-A1..A4`) | **`0341`** (`✅ APPLIED W15/DB-01` — `38→0` `CASCADE→RESTRICT` + `moneyBigint.ts`) | **`0342`** (`✅ APPLIED W16` — `31→0` `TEXT`-дат → `DATE`/`TIMESTAMPTZ` + `clinicTime.ts`) | **`0343`** (`✅ APPLIED W17` — СНГ `country_code`, 6 валют, `translations JSONB`, `country_fiscal_codes` с `FORCE RLS` + `ON DELETE RESTRICT`).
+### 1.1. Уже в `HEAD` (`0000` + `0315..0335` + `0340..0346`, `0` drift)
+- **`0000`** (`ROT-014` baseline) | **`0315..0335`** (`B8..V3-3D`) | **`0340..0344`** (`V3-A1..A4`, `W15/DB-01`, `W16`, `W17`, `W18`) | **`0345`** (`✅ APPLIED bb4a54e09a` — `W21` + `HYB-05`: `sync_tombstones`, `migration_media_backfill_queue`, `sync_device_watermarks`, `lz4`, soft-cancel, `PgOfflineReconcilerStore`, `TempIdResolver`) | **`0346`** (`✅ APPLIED bb4a54e09a` — `H-54`/`W15`: `189` FK `CASCADE→RESTRICT` + `// SAFE CASCADE:` AST-гейт).
 
 ### 1.2. Строго монотонная очередь миграций (`0341..0373`)
 | Слот | Волна | Статус (`14.12`) | Основные таблицы / изменения (`FORCE RLS` + `uuidv7()` + `*Kopecks BIGINT`) |
@@ -51,8 +51,8 @@
 | **`0342`** | `W16` | **✅ DONE (`5cc4dfe7`)** | `normalize_text_dates_and_tz`: `31→0` `TEXT`-дат (`30 DATE` + `1 TIMESTAMPTZ`) + `dente_date_iso_immutable` GIN + VIEW + `clinicTime.ts` + `check:backend-rot=0` |
 | **`0343`** | `W17` (`H-13`) | **✅ DONE (`W17+W09`)** | `i18n_currency_and_cis_profiles`: `country_code`, 6 валют (`RUB..KGS`), `translations JSONB`, `country_fiscal_codes` (17-зн. ИКПУ РУз + КНД 1151156 Код 1/2, `FORCE RLS`, `RESTRICT`) |
 | **`0344`** | `W18` | **✅ DONE (`6f4148b65e`)** | `fiscal_saga_clearing_and_acquiring`: `fiscal_saga_jobs`, `interbranch_clearing_entries`, `acquiring_reconcile_*` + Hamilton 2FP + Billing UI (`2× flash ACCEPT`) |
-| **`0345`** | `W21` (`H-15`) + `HYB-05` | 🔒 IN PROGRESS (`Neon-OmniOffline-W21`, 2026-12-14) | `sync_outbox_tombstones_and_backfill`: `sync_tombstones`, `migration_media_backfill_queue`, `HYB-05` `lz4`/retention + живой `syncEngine` pull + `TempIdResolver` + `PgOfflineReconcilerStore` + снос физического `tx.delete` в `SyncEntityHandlers` (`MINE-39`) |
-| **`0346`** | `W15` (`H-54`, `MINE-40A`) | ⏳ OPEN | `restrict_remaining_clinical_finance_fk`: перевод `107+` критичных `onDelete: "cascade"` (`medlegalL2L3`, `v3AestheticOrthoPerio`, `supplyEdo`, `medlegalL4L6`, `implantsAndOrtho`, `labExchange`, `imaging`, `dmsClaimsRegistry`, `bankStatementsTables`, `treatmentPlans/Items`, `warranties` и др.) на `RESTRICT` + AST-гейт `// SAFE CASCADE:` (`05B` §1.2) |
+| **`0345`** | `W21` (`H-15`) + `HYB-05` | **✅ DONE (`bb4a54e09a`)** | `sync_outbox_tombstones_and_backfill`: `sync_tombstones`, `migration_media_backfill_queue`, `sync_device_watermarks`, `HYB-05` `lz4` + `syncEngine` pull + `TempIdResolver` + `PgOfflineReconcilerStore` + снос физического `tx.delete` (`MINE-39`) |
+| **`0346`** | `W15` (`H-54`, `MINE-40A`) | **✅ DONE (`bb4a54e09a`)** | `restrict_remaining_clinical_finance_fk`: `189` FK (`237→48` с `44 // SAFE CASCADE:` + `4 sync.ts`) переведены на `RESTRICT` + AST-гейт + 203 `pg_constraint` `confdeltype='r'` (`05B` §1.2) |
 | **`0347–0348`** | `W38` | ⏳ OPEN | `v4_case_coordinator_cadence` + `v4_slot_gap_filler_claims` (`SKIP LOCKED`) |
 | **`0349–0350`** | `W39` | ⏳ OPEN | `v4_longitudinal_perio_endo` (PG-триггер неизменяемости) + `v4_radiology_comparison_pairs` |
 | **`0351–0352`** | `W40` | ⏳ OPEN | `v4_vk_quality_control_audit` (Приказ `785н`, протоколы ВК) + `v4_qms_samd_traceability` |
@@ -105,10 +105,10 @@ flowchart TD
 
 | Слот | Замок | Скоуп | Следующий шаг |
 |---|---|---|---|
-| 1 | `Neon-OmniOffline-W21` (`834b22a9`) | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `08O_*` | `W21` + `HYB-05` (`syncEngine` pull + `TempIdResolver` + `MINE-39`) |
-| 2 | `Neon-DeepMines` (`10c0e7fa`) | `serverModules/index.ts`, `daemonScheduler`, `ai/privacy/**`, `speech*`, `mdlp`, `aesthetic*`, `05B_*` | разминирование `MINE-37`, `MINE-38`, `MINE-42` + доки |
-| 3 | `Neon-ElectronLanMobile` (`00d66436`) | `electron/**`, `native/mobile/**`, `pwa/**`, `omniPlatform/**`, `components/network/**`, `08N_*` | `HYB-GAP-3..4` (`:4443`, Standby/Branch демоны, мобилы/PWA) |
-| ⏸️ | Активные волны (`H-10` ✅ `4096f2455c`, `W12D` ✅ `d9b436bece`, `W12A` ✅ `fdcc208840`, `H-49 P1` ✅ `948b6bad41`, `HYB` ✅ `aab11ed8ac`, `MINE-37/38/42` ✅ `da193a2d02`, `W21/0345` + `H-54/0346` + `P0UiRouting` готовы к L1-коммиту) | `W11-Radiology` (дорабатывает REJECT PNG), `W12B2` (`5f12f9dc`), `W12C` (`6bf1d34a`) | См. [`05C`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md): **`H-57A..D`** (`665` роутов / `314` динамических `fetch` / `302` клиентских дубля) + фикс `GET /api/imaging/studies?offset=0` (`400`) |
+| 1 | *(закрыт `bb4a54e09a`)* `Neon-OmniOffline-W21` (`834b22a9`) | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `08O_*` | **✅ DONE (`bb4a54e09a`)** |
+| 2 | *(закрыт `da193a2d02`)* `Neon-DeepMines` | `MINE-37/38/42`, `speech*`, `mdlp`, `05B_*` | **✅ DONE (`da193a2d02`)** |
+| 3 | *(закрыт `aab11ed8ac`)* `Neon-ElectronLanMobile` | `electron/**`, `:4443`, `Warm Standby`, `08N_*` | **✅ DONE (`aab11ed8ac`)** |
+| ⏸️ | Активные волны (`W21/0345` ✅ `bb4a54e09a`, `H-54/0346` ✅ `bb4a54e09a`, `05C` + OpenAPI + RBAC `faf8cc1d2d`, `P0UiRoutingCopilot` ✅) | В работе 5 слотов: `W11-Radiology` (`6acdb58d`), `W12B2` (`5f12f9dc`), `W12C` (`6bf1d34a`), **`H-57AB`** (`fb018d25`, `05C`), **`H-53`** (`35235743`, `W15` Батч A+B) | Далее: `H-57C/D`, `H-53` Батч C+D, `H-55/H-56` (Control Plane & `offloadResearchTask`), `H-59..62` (`08N`) |
 
 **Очередь на освободившийся слот:** `H-10` (коммит L1) → `H-11 / W12A` (досъём `01-visit` X-Ray и коммит) → `W11-Radiology` → `W12D` → `H-49` (Одонтограмма 3.0) + `W12C` + `H-53` (`243 mode:"number"` Батчи A–D) + `H-54` (`DDL 0346`) + `H-52` (финал `.gitignore`/S3) + `H-57` (UI-провода/2FP дублей); сложные мины **`H-55` (Control Plane)** & **`H-56` (`offloadResearchTask`)** & **`MINE-37/38/39/42`** → строго **Неонам**!
 

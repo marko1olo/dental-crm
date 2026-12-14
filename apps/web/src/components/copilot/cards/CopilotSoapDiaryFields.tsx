@@ -1,5 +1,6 @@
 import React from "react";
 import type { Protocol043Data } from "../copilotTypes";
+import { DenteTextarea } from "../../ui/index.js";
 
 export interface CopilotSoapDiaryFieldsProps {
   isEditing: boolean;
@@ -18,7 +19,8 @@ export const CopilotSoapDiaryFields: React.FC<CopilotSoapDiaryFieldsProps> = ({
       <div className="copilot-043-field">
         <span className="copilot-043-field-label">Жалобы:</span>
         {isEditing ? (
-          <textarea
+          <DenteTextarea
+            aria-label="Жалобы"
             className="copilot-043-textarea"
             value={formData.complaints || formData.complaint || ""}
             onChange={(e) => onChangeField("complaints", e.target.value)}
@@ -32,7 +34,8 @@ export const CopilotSoapDiaryFields: React.FC<CopilotSoapDiaryFieldsProps> = ({
       <div className="copilot-043-field">
         <span className="copilot-043-field-label">Анамнез заболевания:</span>
         {isEditing ? (
-          <textarea
+          <DenteTextarea
+            aria-label="Анамнез заболевания"
             className="copilot-043-textarea"
             value={formData.anamnesis || ""}
             onChange={(e) => onChangeField("anamnesis", e.target.value)}
@@ -46,7 +49,8 @@ export const CopilotSoapDiaryFields: React.FC<CopilotSoapDiaryFieldsProps> = ({
       <div className="copilot-043-field">
         <span className="copilot-043-field-label">Объективный статус:</span>
         {isEditing ? (
-          <textarea
+          <DenteTextarea
+            aria-label="Объективный статус"
             className="copilot-043-textarea"
             value={formData.objectiveStatus || formData.objective || ""}
             onChange={(e) => onChangeField("objectiveStatus", e.target.value)}
@@ -60,7 +64,8 @@ export const CopilotSoapDiaryFields: React.FC<CopilotSoapDiaryFieldsProps> = ({
       <div className="copilot-043-field">
         <span className="copilot-043-field-label">Лечение и манипуляции:</span>
         {isEditing ? (
-          <textarea
+          <DenteTextarea
+            aria-label="Лечение и манипуляции"
             className="copilot-043-textarea"
             value={formData.treatmentPlan || formData.treatment || ""}
             onChange={(e) => onChangeField("treatmentPlan", e.target.value)}

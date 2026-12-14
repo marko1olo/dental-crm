@@ -7,7 +7,7 @@
 import React from "react";
 import { Sparkles, Stethoscope } from "lucide-react";
 import type { ClinicalSpecialization, DiaryTemplate } from "../../../store/copilotStore";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteSelect, DenteTextarea } from "../../ui/index.js";
 
 export interface CopilotSettingsPersonaTabProps {
 	clinicalSpecialization: ClinicalSpecialization;
@@ -66,53 +66,45 @@ export function CopilotSettingsPersonaTab({
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<section className="space-y-1.5">
-					<label className="font-bold text-[var(--ink)]">Специализация врача</label>
-					<select
-						value={clinicalSpecialization}
-						onChange={(e) => setClinicalSpecialization(e.target.value as ClinicalSpecialization)}
-						className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
-					>
-						<option value="therapy">Терапевтическая стоматология</option>
-						<option value="orthopedics">Ортопедическая стоматология</option>
-						<option value="surgery">Хирургия и имплантология</option>
-						<option value="orthodontics">Ортодонтия</option>
-						<option value="perio">Пародонтология</option>
-						<option value="pediatric">Детская стоматология</option>
-					</select>
-				</section>
-				<section className="space-y-1.5">
-					<label className="font-bold text-[var(--ink)]">Формат дневника приёма</label>
-					<select
-						value={(diaryTemplate as string) === "form043" ? "clinical_protocol" : diaryTemplate}
-						onChange={(e) => setDiaryTemplate(e.target.value as DiaryTemplate)}
-						className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
-					>
-						<option value="soap">Дневник приёма (Жалобы, Осмотр, Диагноз, План)</option>
-						<option value="treatment_diary">Медицинская карта приёма</option>
-						<option value="clinical_protocol">Клинический протокол приёма</option>
-						<option value="express">Краткий экспресс-протокол приёма</option>
-					</select>
-				</section>
+				<DenteSelect
+					label="Специализация врача"
+					value={clinicalSpecialization}
+					onChange={(val) => setClinicalSpecialization(val as ClinicalSpecialization)}
+					options={[
+						{ value: "therapy", label: "Терапевтическая стоматология" },
+						{ value: "orthopedics", label: "Ортопедическая стоматология" },
+						{ value: "surgery", label: "Хирургия и имплантология" },
+						{ value: "orthodontics", label: "Ортодонтия" },
+						{ value: "perio", label: "Пародонтология" },
+						{ value: "pediatric", label: "Детская стоматология" },
+					]}
+				/>
+				<DenteSelect
+					label="Формат дневника приёма"
+					value={String(diaryTemplate) === "form043" ? "clinical_protocol" : diaryTemplate}
+					onChange={(val) => setDiaryTemplate(val as DiaryTemplate)}
+					options={[
+						{ value: "soap", label: "Дневник приёма (стандартный)" },
+						{ value: "treatment_diary", label: "Медицинская карта приёма" },
+						{ value: "clinical_protocol", label: "Клинический протокол" },
+						{ value: "express", label: "Краткий протокол" },
+					]}
+				/>
 			</div>
 
 			<section className="space-y-2">
-				<label className="font-bold text-[var(--ink)] flex items-center justify-between">
-					<span>Индивидуальные инструкции и персональный стиль врача</span>
-					<span className="text-[10px] text-[var(--muted)]">Промпт врача</span>
-				</label>
-				<textarea
+				<DenteTextarea
+					label="Индивидуальные рекомендации и стиль ведения записей"
 					value={customInstructions}
 					onChange={(e) => setCustomInstructions(e.target.value)}
 					placeholder="Опишите любимые материалы, протокол препарирования или особенности ведения записей..."
 					rows={3}
-					className="w-full p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs leading-relaxed focus:ring-1 focus:ring-[var(--teal,#0d9488)] outline-none resize-none"
 				/>
 
 				<div className="space-y-1.5">
 					<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1">
 						<Sparkles size={12} className="text-[var(--primary)]" />
-						<span>Клинический стиль копайлота:</span>
+						<span>Готовые профили специализации:</span>
 					</span>
 					<div className="flex flex-wrap gap-1.5">
 						{CLINICAL_PRESETS.map((p) => (
